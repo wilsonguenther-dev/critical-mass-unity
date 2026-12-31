@@ -73,6 +73,8 @@ namespace CriticalMass.Net
                 // off fingerprints exactly as before the block existed (older replays and peers still match), and any switch on
                 // (with every knob) is seen.
                 if (f.FieldType == typeof(MovesConfig) && !(f.GetValue(o) is MovesConfig mv && mv.AnyOn)) continue;   // mv-hook
+                // demo tools: the same rule. Without this line even a switched-off demo block would move every fingerprint.
+                if (f.FieldType == typeof(DemoConfig) && !(f.GetValue(o) is DemoConfig demo && demo.On)) continue;   // demo-hook
                 if (f.FieldType.IsPointer || typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;
                 Str(ref h, f.Name);
                 Mix(ref h, f.GetValue(o), depth + 1, seen);

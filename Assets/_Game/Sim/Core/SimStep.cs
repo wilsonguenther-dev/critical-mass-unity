@@ -30,6 +30,7 @@ namespace CriticalMass.Sim.Core
             k.PrevX = k.X;
             k.PrevZ = k.Z;
 
+            DemoHooks.BeginStep(w, dt);   // demo-hook: lane steps (no-op outside a sandbox match)
             MovesHooks.BeginStep(w, dt);   // mv-hook: class moves intents and lane steps (no-op with every switch off)
             Abilities.AbilitiesSystem(w, dt);
             Movement.MovementSystem(w, dt);
@@ -47,7 +48,7 @@ namespace CriticalMass.Sim.Core
             Sources.SourcesSystem(w, dt); // U-064: groves and springs, the bank at the base
             Blacksmith.HutSystem(w);   // b13-hook: CM b13 [H]
             SimProfile.Begin?.Invoke(SimProfile.KaijuHill);   // fix/frame-cost-1: "CM.KaijuHill" in the player (timing only)
-            Kaiju.KaijuSystem(w, dt);
+            if (!DemoHooks.HoldKaiju(w)) Kaiju.KaijuSystem(w, dt);   // demo-hook
             TerrainHeight.HeightSystem(w); // b15 terrain height: the Kaiju smashes stacks of 2+ under its body (no-op without the rule)
             SimProfile.End?.Invoke(SimProfile.KaijuHill);
             Stations.StationSystem(w); // U-065: upgrade purchases at the base station
@@ -55,12 +56,14 @@ namespace CriticalMass.Sim.Core
             Respawn.RespawnSystem(w, dt);
             // CM-37: after respawn (a fresh respawn is already at full HP), before the hill / match bookkeeping.
             Heal.HealSystem(w);
-            Hill.HillSystem(w, dt);
-            Match.MatchSystem(w, dt);
+            bool holdClock = DemoHooks.HoldClock(w);   // demo-hook: false outside a sandbox match
+            if (!holdClock) Hill.HillSystem(w, dt);
+            if (!holdClock) Match.MatchSystem(w, dt);
 
             MovesHooks.EndStep(w);   // mv-hook
             DepthState.EndStep(w); // U-063 onward: interact edges for next step
-            w.Match.Time += dt;
+            DemoHooks.EndStep(w);   // demo-hook
+            if (!holdClock) w.Match.Time += dt;
         }
     }
 }

@@ -634,6 +634,7 @@ namespace CriticalMass.Sim.Core
             world.KaijuKind.Reset(world);   // b13-hook
             world.Corrupt.Reset(world);   // b13-hook
             world.Moves?.Reset(world);   // mv-hook: class moves (null with every switch off)
+            world.Demo?.Reset(world);   // demo-hook: null outside a sandbox match
 
             SpatialHash.Rebuild(world.Hash, world.X, world.Z, world.Actors, world.ActorCount);
         }
@@ -873,6 +874,7 @@ namespace CriticalMass.Sim.Core
                 KaijuKind = new KaijuTypeState(),   // b13-hook
                 Corrupt = new CorruptionState(),   // b13-hook
                 Moves = MovesState.Create(cfg),   // mv-hook: null unless the Full rules and a class-moves switch are on
+                Demo = DemoState.Create(cfg),   // demo-hook: null outside a sandbox match
             };
             // CM b13: the item states allocate once here, after the actor arrays exist (no per-tick allocation).
             world.Hut.Init(world);   // b13-hook
@@ -884,6 +886,7 @@ namespace CriticalMass.Sim.Core
             world.KaijuKind.Init(world);   // b13-hook
             world.Corrupt.Init(world);   // b13-hook
             world.Moves?.Init(world);   // mv-hook
+            world.Demo?.Init(world);   // demo-hook
             InitWorld(world, opts);
             // b14-c: the Kaiju clearance build state exists from the start, so the route guard's first pre-hatch refresh allocates nothing.
             Kaiju.WarmClearanceBuild(world);
@@ -1033,6 +1036,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>Class moves (2026-11-22, Sim/B17/MovesState.cs): null unless the world was built with the Full rules and a
         /// MovesConfig switch on. Fingerprinted only when not null (StateHashCoverageTests.HashedWhenSet).</summary>
         public MovesState Moves;   // mv-hook
+        /// <summary>Demo tools (Sim/Demo/DemoState.cs): null unless this is a sandbox match. Fingerprinted only when not null
+        /// (StateHashCoverageTests.HashedWhenSet).</summary>
+        public DemoState Demo;   // demo-hook
         /// <summary>Mechanics depth (U-063 onward): roles, sources, stations, pickups, pings and map events (DepthState.cs).</summary>
         public DepthState Depth;
     }

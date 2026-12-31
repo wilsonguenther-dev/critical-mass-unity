@@ -1,0 +1,35 @@
+// Demo tools, Foundation lane: the one demo switch. Same pattern as MovesConfig: off by default, and while it is off nothing
+// is allocated, hashed or read, so every pinned fingerprint is the base game's. How to use it: docs/demo/HOOKS.md.
+namespace CriticalMass.Sim.Config
+{
+    /// <summary>
+    /// The demo switch and each lane's knobs (hung off DepthConfig.Demo). <see cref="On"/> is false by default: World.Demo is
+    /// then null, every DemoHooks call returns its input, and ConfigHash skips this block. Only a sandbox match turns it on
+    /// (DemoRules.ApplySandbox, on that match's own config).
+    /// <para>Each lane's knob class is declared in that lane's own Sim/Demo/DemoHooks.*.cs file; a lane never edits this one.</para>
+    /// </summary>
+    public sealed class DemoConfig
+    {
+        /// <summary>The demo switch. Off everywhere except a sandbox match.</summary>
+        public bool On = false;
+
+        /// <summary>Lane 1 (class switch, enemy spawn, freeze, health): DemoHooks.Roster.cs.</summary>
+        public RosterDemoConfig Roster = new RosterDemoConfig();
+        /// <summary>Lane 2 (carry limit, carry slowdown, throw): DemoHooks.Biomass.cs.</summary>
+        public BiomassDemoConfig Biomass = new BiomassDemoConfig();
+        /// <summary>Lane 3 (young kaiju, corruption number): DemoHooks.Juvenile.cs.</summary>
+        public JuvenileDemoConfig Juvenile = new JuvenileDemoConfig();
+        /// <summary>Lane 5 (attack timing that belongs to the demo only): DemoHooks.Feel.cs.</summary>
+        public FeelDemoConfig Feel = new FeelDemoConfig();
+
+        public DemoConfig Clone()
+        {
+            var c = (DemoConfig)MemberwiseClone();
+            c.Roster = Roster.Clone();
+            c.Biomass = Biomass.Clone();
+            c.Juvenile = Juvenile.Clone();
+            c.Feel = Feel.Clone();
+            return c;
+        }
+    }
+}

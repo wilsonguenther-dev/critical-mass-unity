@@ -35,12 +35,14 @@ namespace CriticalMass.Sim.Bots
         public static void Advance(World w, InputFrame humanFrame, InputFrame scratch)
         {
             Tap?.OnAdvance(w, humanFrame);
+            DemoHooks.BeginTick(w);   // demo-hook: waiting demo commands, before any input is read
             BotReflex.BeginFills(w);   // b13 r3 integrator: the dodge reflex's per-tick threat lists (sim cost)
             // (1) actor 0: the human's frame, or the bots on autopilot (b16: also after AfkSeconds of frames with no input).
             if (humanFrame != null && !MechRules.AutopilotFrame(w, 0, humanFrame)) SimInput.ApplyInput(w, 0, humanFrame);
             else
             {
                 BotBrain.FillBotInput(w, 0, scratch);
+                DemoHooks.BotFrame(w, 0, scratch);   // demo-hook
                 SimInput.ApplyInput(w, 0, scratch);
             }
             // (2) bot thinking.
@@ -49,6 +51,7 @@ namespace CriticalMass.Sim.Bots
             for (int id = 1; id < w.ActorCount; id++)
             {
                 BotBrain.FillBotInput(w, id, scratch);
+                DemoHooks.BotFrame(w, id, scratch);   // demo-hook
                 SimInput.ApplyInput(w, id, scratch);
             }
             BotReflex.EndFills(w);
@@ -65,12 +68,14 @@ namespace CriticalMass.Sim.Bots
         public static void AdvanceHumans(World w, InputFrame[] frames, InputFrame scratch)
         {
             Tap?.OnAdvanceHumans(w, frames);
+            DemoHooks.BeginTick(w);   // demo-hook: waiting demo commands, before any input is read
             BotReflex.BeginFills(w);
             InputFrame f0 = frames != null && frames.Length > 0 ? frames[0] : null;
             if (f0 != null && !MechRules.AutopilotFrame(w, 0, f0)) SimInput.ApplyInput(w, 0, f0);   // b16-hook: idle players
             else
             {
                 BotBrain.FillBotInput(w, 0, scratch);
+                DemoHooks.BotFrame(w, 0, scratch);   // demo-hook
                 SimInput.ApplyInput(w, 0, scratch);
             }
             BotBrain.BotsThink(w, SimStep.Dt(w.Config));
@@ -81,6 +86,7 @@ namespace CriticalMass.Sim.Bots
                 else
                 {
                     BotBrain.FillBotInput(w, id, scratch);
+                    DemoHooks.BotFrame(w, id, scratch);   // demo-hook
                     SimInput.ApplyInput(w, id, scratch);
                 }
             }
@@ -117,11 +123,13 @@ namespace CriticalMass.Sim.Bots
         public static void AdvanceNoHuman(World w, InputFrame scratch)
         {
             Tap?.OnAdvanceNoHuman(w);
+            DemoHooks.BeginTick(w);   // demo-hook: waiting demo commands, before any input is read
             BotReflex.BeginFills(w);
             BotBrain.BotsThink(w, SimStep.Dt(w.Config));
             for (int id = 1; id < w.ActorCount; id++)
             {
                 BotBrain.FillBotInput(w, id, scratch);
+                DemoHooks.BotFrame(w, id, scratch);   // demo-hook
                 SimInput.ApplyInput(w, id, scratch);
             }
             BotReflex.EndFills(w);

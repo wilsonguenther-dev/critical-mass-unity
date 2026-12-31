@@ -62,6 +62,7 @@ namespace CriticalMass.Net.Replay
             Done = false;
             Refused = null;
             if (w == null) { Refused = "no world"; return false; }
+            if (w.Demo != null) { Refused = "a sandbox match (the format has no room for demo commands)"; return false; }   // demo-hook
             if (w.ActorCount > ReplayInputStream.MaxActors) { Refused = "more than 64 fighters"; return false; }
             Header = header ?? new ReplayHeader();
             if (Header.HashEvery < 1) Header.HashEvery = 30;

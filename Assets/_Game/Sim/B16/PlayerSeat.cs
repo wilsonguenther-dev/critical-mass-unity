@@ -268,7 +268,7 @@ namespace CriticalMass.Sim.Core
             }
             if (other) return;
             // a node in reach that takes nothing from you: your hands are full, or it is empty / not yours to gather
-            if (nodeNear && a.CarryAmount >= w.Config.Class(a.Cls).CarryCapacity) Refuse(w, i, PlayerReasons.ButtonInteract, PlayerReasons.RefusedCarryFull);
+            if (nodeNear && a.CarryAmount >= DemoHooks.CarryCap(w, i, w.Config.Class(a.Cls).CarryCapacity)) Refuse(w, i, PlayerReasons.ButtonInteract, PlayerReasons.RefusedCarryFull);
             else Refuse(w, i, PlayerReasons.ButtonInteract, PlayerReasons.RefusedNoTarget);
         }
 

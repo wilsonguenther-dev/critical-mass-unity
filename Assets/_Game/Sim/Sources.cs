@@ -208,7 +208,7 @@ namespace CriticalMass.Sim.Core
         public static int SourceInReach(World w, int id)
         {
             Actor a = w.Actors[id];
-            if (a.CarryAmount >= w.Config.Class(a.Cls).CarryCapacity) return -1;
+            if (a.CarryAmount >= DemoHooks.CarryCap(w, id, w.Config.Class(a.Cls).CarryCapacity)) return -1;
             double reach = w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, id);
             double r2 = reach * reach;
             SourceNode[] list = w.Depth.Sources;
@@ -336,7 +336,7 @@ namespace CriticalMass.Sim.Core
             bool egg = w.Kaiju.State == KaijuState.Egg && !w.Match.Hatched;
             int food = d.Stock[t * StockKinds + StockFood];
             if (!egg || food <= 0 || a.CarryAmount > 0 || a.Carry == CarryKind.Ore || !Roles.On(w) || !Roles.MayFeed(w, a.Cls)) return false;
-            int cap = (int)w.Config.Class(a.Cls).CarryCapacity;
+            int cap = (int)DemoHooks.CarryCap(w, id, w.Config.Class(a.Cls).CarryCapacity);   // demo-hook
             int take = food < cap ? food : cap;
             d.Stock[t * StockKinds + StockFood] -= take;
             d.Withdrawn += take;

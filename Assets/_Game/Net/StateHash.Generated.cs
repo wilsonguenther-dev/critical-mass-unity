@@ -60,6 +60,7 @@ namespace CriticalMass.Net
             H_CleanseState(ref h, o.Cleanse);
             // Config: not hashed (see the header)
             H_CorruptionState(ref h, o.Corrupt);
+            if (o.Demo != null) H_DemoState(ref h, o.Demo);
             H_DemolitionsState(ref h, o.Demolitions);
             H_DepthState(ref h, o.Depth);
             H_DodgeState(ref h, o.Dodges);
@@ -327,18 +328,47 @@ namespace CriticalMass.Net
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
         }
 
-        private static void H_DemolitionsState(ref ulong h, global::CriticalMass.Sim.Core.DemolitionsState o)
+        private static void H_DemoState(ref ulong h, global::CriticalMass.Sim.Core.DemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            M(ref h, o.Applied);
+            H_BiomassDemoState(ref h, o.Biomass);
+            M(ref h, o.Dropped);
+            H_FeelDemoState(ref h, o.Feel);
+            H_JuvenileDemoState(ref h, o.Juvenile);
             {
-                var a6 = o.Bombs;
+                var a6 = o.Queue;
                 if (a6 == null) M(ref h, -1);
                 else
                 {
                     M(ref h, a6.Length);
                     for (int i6 = 0; i6 < a6.Length; i6++)
                     {
-                        H_Bomb(ref h, a6[i6]);
+                        M(ref h, a6[i6].Actor);
+                        M(ref h, a6[i6].Amount);
+                        M(ref h, (long)a6[i6].Class);
+                        M(ref h, (long)a6[i6].Kind);
+                        D(ref h, a6[i6].X);
+                        D(ref h, a6[i6].Z);
+                    }
+                }
+            }
+            M(ref h, o.QueueCount);
+            H_RosterDemoState(ref h, o.Roster);
+        }
+
+        private static void H_DemolitionsState(ref ulong h, global::CriticalMass.Sim.Core.DemolitionsState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            {
+                var a7 = o.Bombs;
+                if (a7 == null) M(ref h, -1);
+                else
+                {
+                    M(ref h, a7.Length);
+                    for (int i7 = 0; i7 < a7.Length; i7++)
+                    {
+                        H_Bomb(ref h, a7[i7]);
                     }
                 }
             }
@@ -346,14 +376,14 @@ namespace CriticalMass.Net
             A(ref h, o.BotTntX);
             A(ref h, o.BotTntZ);
             {
-                var a7 = o.Mines;
-                if (a7 == null) M(ref h, -1);
+                var a8 = o.Mines;
+                if (a8 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a7.Length);
-                    for (int i7 = 0; i7 < a7.Length; i7++)
+                    M(ref h, a8.Length);
+                    for (int i8 = 0; i8 < a8.Length; i8++)
                     {
-                        H_Mine(ref h, a7[i7]);
+                        H_Mine(ref h, a8[i8]);
                     }
                 }
             }
@@ -382,23 +412,7 @@ namespace CriticalMass.Net
             A(ref h, o.ClassLevel);
             A(ref h, o.CoinSpotNextTick);
             {
-                var a8 = o.CoinSpots;
-                if (a8 == null) M(ref h, -1);
-                else
-                {
-                    M(ref h, a8.Length);
-                    for (int i8 = 0; i8 < a8.Length; i8++)
-                    {
-                        D(ref h, a8[i8].X);
-                        D(ref h, a8[i8].Z);
-                    }
-                }
-            }
-            M(ref h, o.CoinsTaken);
-            M(ref h, o.DropContest);
-            A(ref h, o.DropProgress);
-            {
-                var a9 = o.DropSpots;
+                var a9 = o.CoinSpots;
                 if (a9 == null) M(ref h, -1);
                 else
                 {
@@ -407,6 +421,22 @@ namespace CriticalMass.Net
                     {
                         D(ref h, a9[i9].X);
                         D(ref h, a9[i9].Z);
+                    }
+                }
+            }
+            M(ref h, o.CoinsTaken);
+            M(ref h, o.DropContest);
+            A(ref h, o.DropProgress);
+            {
+                var a10 = o.DropSpots;
+                if (a10 == null) M(ref h, -1);
+                else
+                {
+                    M(ref h, a10.Length);
+                    for (int i10 = 0; i10 < a10.Length; i10++)
+                    {
+                        D(ref h, a10[i10].X);
+                        D(ref h, a10[i10].Z);
                     }
                 }
             }
@@ -436,14 +466,14 @@ namespace CriticalMass.Net
             A(ref h, o.PassUnits);
             M(ref h, o.PickupOverflows);
             {
-                var a10 = o.Pickups;
-                if (a10 == null) M(ref h, -1);
+                var a11 = o.Pickups;
+                if (a11 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a10.Length);
-                    for (int i10 = 0; i10 < a10.Length; i10++)
+                    M(ref h, a11.Length);
+                    for (int i11 = 0; i11 < a11.Length; i11++)
                     {
-                        H_Pickup(ref h, a10[i10]);
+                        H_Pickup(ref h, a11[i11]);
                     }
                 }
             }
@@ -451,14 +481,14 @@ namespace CriticalMass.Net
             A(ref h, o.PingFieldNext);
             A(ref h, o.PingFieldSerial);
             {
-                var a11 = o.PingFields;
-                if (a11 == null) M(ref h, -1);
+                var a12 = o.PingFields;
+                if (a12 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a11.Length);
-                    for (int i11 = 0; i11 < a11.Length; i11++)
+                    M(ref h, a12.Length);
+                    for (int i12 = 0; i12 < a12.Length; i12++)
                     {
-                        H_FlowField(ref h, a11[i11]);
+                        H_FlowField(ref h, a12[i12]);
                     }
                 }
             }
@@ -471,15 +501,15 @@ namespace CriticalMass.Net
             M(ref h, o.PowerIndex);
             A(ref h, o.PowerKind);
             {
-                var a12 = o.PowerSpots;
-                if (a12 == null) M(ref h, -1);
+                var a13 = o.PowerSpots;
+                if (a13 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a12.Length);
-                    for (int i12 = 0; i12 < a12.Length; i12++)
+                    M(ref h, a13.Length);
+                    for (int i13 = 0; i13 < a13.Length; i13++)
                     {
-                        D(ref h, a12[i12].X);
-                        D(ref h, a12[i12].Z);
+                        D(ref h, a13[i13].X);
+                        D(ref h, a13[i13].Z);
                     }
                 }
             }
@@ -493,14 +523,14 @@ namespace CriticalMass.Net
             A(ref h, o.SourceOf);
             A(ref h, o.SourceProgress);
             {
-                var a13 = o.Sources;
-                if (a13 == null) M(ref h, -1);
+                var a14 = o.Sources;
+                if (a14 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a13.Length);
-                    for (int i13 = 0; i13 < a13.Length; i13++)
+                    M(ref h, a14.Length);
+                    for (int i14 = 0; i14 < a14.Length; i14++)
                     {
-                        H_SourceNode(ref h, a13[i13]);
+                        H_SourceNode(ref h, a14[i14]);
                     }
                 }
             }
@@ -594,15 +624,15 @@ namespace CriticalMass.Net
             A(ref h, o.ChannelVein);
             M(ref h, o.FieldBuildTick);
             {
-                var a14 = o.Goal;
-                if (a14 == null) M(ref h, -1);
+                var a15 = o.Goal;
+                if (a15 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a14.Length);
-                    for (int i14 = 0; i14 < a14.Length; i14++)
+                    M(ref h, a15.Length);
+                    for (int i15 = 0; i15 < a15.Length; i15++)
                     {
-                        D(ref h, a14[i14].X);
-                        D(ref h, a14[i14].Z);
+                        D(ref h, a15[i15].X);
+                        D(ref h, a15[i15].Z);
                     }
                 }
             }
@@ -612,14 +642,14 @@ namespace CriticalMass.Net
             A(ref h, o.MinedBy);
             A(ref h, o.Ore);
             {
-                var a15 = o.PadField;
-                if (a15 == null) M(ref h, -1);
+                var a16 = o.PadField;
+                if (a16 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a15.Length);
-                    for (int i15 = 0; i15 < a15.Length; i15++)
+                    M(ref h, a16.Length);
+                    for (int i16 = 0; i16 < a16.Length; i16++)
                     {
-                        H_FlowField(ref h, a15[i15]);
+                        H_FlowField(ref h, a16[i16]);
                     }
                 }
             }
@@ -759,22 +789,7 @@ namespace CriticalMass.Net
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
             {
-                var a16 = o.BiomassNodes;
-                if (a16 == null) M(ref h, -1);
-                else
-                {
-                    M(ref h, a16.Length);
-                    for (int i16 = 0; i16 < a16.Length; i16++)
-                    {
-                        D(ref h, a16[i16].X);
-                        D(ref h, a16[i16].Z);
-                    }
-                }
-            }
-            H_BoundsDef(ref h, o.Bounds);
-            A(ref h, o.Cells);
-            {
-                var a17 = o.CorruptionNodes;
+                var a17 = o.BiomassNodes;
                 if (a17 == null) M(ref h, -1);
                 else
                 {
@@ -786,15 +801,30 @@ namespace CriticalMass.Net
                     }
                 }
             }
+            H_BoundsDef(ref h, o.Bounds);
+            A(ref h, o.Cells);
             {
-                var a18 = o.Decorations;
+                var a18 = o.CorruptionNodes;
                 if (a18 == null) M(ref h, -1);
                 else
                 {
                     M(ref h, a18.Length);
                     for (int i18 = 0; i18 < a18.Length; i18++)
                     {
-                        H_DecorationDef(ref h, a18[i18]);
+                        D(ref h, a18[i18].X);
+                        D(ref h, a18[i18].Z);
+                    }
+                }
+            }
+            {
+                var a19 = o.Decorations;
+                if (a19 == null) M(ref h, -1);
+                else
+                {
+                    M(ref h, a19.Length);
+                    for (int i19 = 0; i19 < a19.Length; i19++)
+                    {
+                        H_DecorationDef(ref h, a19[i19]);
                     }
                 }
             }
@@ -807,14 +837,14 @@ namespace CriticalMass.Net
             D(ref h, o.LiftCostLadder);
             D(ref h, o.LiftStepU);
             {
-                var a19 = o.Pads;
-                if (a19 == null) M(ref h, -1);
+                var a20 = o.Pads;
+                if (a20 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a19.Length);
-                    for (int i19 = 0; i19 < a19.Length; i19++)
+                    M(ref h, a20.Length);
+                    for (int i20 = 0; i20 < a20.Length; i20++)
                     {
-                        H_PadDef(ref h, a19[i19]);
+                        H_PadDef(ref h, a20[i20]);
                     }
                 }
             }
@@ -829,14 +859,14 @@ namespace CriticalMass.Net
             H_PerTeam(ref h, o.Allegiance);
             M(ref h, o.BerserkLocked ? 1 : 2);
             {
-                var a20 = o.Delivered;
-                if (a20 == null) M(ref h, -1);
+                var a21 = o.Delivered;
+                if (a21 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a20.Length);
-                    for (int i20 = 0; i20 < a20.Length; i20++)
+                    M(ref h, a21.Length);
+                    for (int i21 = 0; i21 < a21.Length; i21++)
                     {
-                        H_DeliveredTally(ref h, a20[i20]);
+                        H_DeliveredTally(ref h, a21[i21]);
                     }
                 }
             }
@@ -996,14 +1026,14 @@ namespace CriticalMass.Net
             A(ref h, o.FieldOfNode);
             A(ref h, o.GoalCount);
             {
-                var a21 = o.Goals;
-                if (a21 == null) M(ref h, -1);
+                var a22 = o.Goals;
+                if (a22 == null) M(ref h, -1);
                 else
                 {
-                    M(ref h, a21.Length);
-                    for (int i21 = 0; i21 < a21.Length; i21++)
+                    M(ref h, a22.Length);
+                    for (int i22 = 0; i22 < a22.Length; i22++)
                     {
-                        A(ref h, a21[i21]);
+                        A(ref h, a22[i22]);
                     }
                 }
             }
@@ -1059,6 +1089,26 @@ namespace CriticalMass.Net
             M(ref h, o.PutDown);
             M(ref h, o.Refused);
             M(ref h, o.RouteDeferred);
+        }
+
+        private static void H_BiomassDemoState(ref ulong h, global::CriticalMass.Sim.Core.BiomassDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+        }
+
+        private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+        }
+
+        private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+        }
+
+        private static void H_RosterDemoState(ref ulong h, global::CriticalMass.Sim.Core.RosterDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
         }
 
         private static void H_Bomb(ref ulong h, global::CriticalMass.Sim.Core.Bomb o)

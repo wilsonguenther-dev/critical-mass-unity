@@ -103,7 +103,7 @@ namespace CriticalMass.Sim.Core
         private static int CargoRoom(World w, Actor r, CarryKind kind)
         {
             if (r.Carry != CarryKind.None && r.CarryAmount > 0 && r.Carry != kind) return 0;
-            int cap = (int)w.Config.Class(r.Cls).CarryCapacity;
+            int cap = (int)DemoHooks.CarryCap(w, r.Id, w.Config.Class(r.Cls).CarryCapacity);   // demo-hook
             return cap > r.CarryAmount ? cap - r.CarryAmount : 0;
         }
 
@@ -126,7 +126,7 @@ namespace CriticalMass.Sim.Core
                 if (j == id) continue;
                 Actor r = w.Actors[j];
                 if (!r.Alive || r.StandUp > 0 || r.Team != a.Team || !MayFeed(w, r.Cls) || (!IsBestFeeder(w, r.Cls) && MayFeed(w, a.Cls))) continue; // U-070: to a Farmer
-                bool room = (cargo && CargoRoom(w, r, a.Carry) > 0) || (a.CarryMeat > 0 && r.CarryMeat < meatCap && r.Carry != CarryKind.Corruption);
+                bool room = (cargo && CargoRoom(w, r, a.Carry) > 0) || (a.CarryMeat > 0 && r.CarryMeat < DemoHooks.MeatCap(w, j, meatCap) && r.Carry != CarryKind.Corruption);   // demo-hook
                 if (!room) continue;
                 double reach = range + cfg.Class(r.Cls).Radius;
                 double dx = w.X[j] - w.X[id];
@@ -175,9 +175,10 @@ namespace CriticalMass.Sim.Core
                         World.PushEvent(w, SimEventType.Handoff, id, j, w.X[j], w.Z[j], give, BioOf(kind), DamageCause.None);
                     }
                 }
-                if (a.CarryMeat > 0 && r.CarryMeat < meatCap && r.Carry != CarryKind.Corruption)
+                int meatRoom = DemoHooks.MeatCap(w, j, meatCap) - r.CarryMeat;   // demo-hook
+                if (a.CarryMeat > 0 && meatRoom > 0 && r.Carry != CarryKind.Corruption)
                 {
-                    int room = meatCap - r.CarryMeat;
+                    int room = meatRoom;
                     int give = a.CarryMeat < room ? a.CarryMeat : room;
                     r.CarryMeat += give;
                     a.CarryMeat -= give;

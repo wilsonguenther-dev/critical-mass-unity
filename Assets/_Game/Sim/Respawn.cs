@@ -152,6 +152,7 @@ namespace CriticalMass.Sim.Core
                     continue;
                 }
 
+                if (DemoHooks.HoldRespawn(w, i)) continue;   // demo-hook: a benched slot stays down
                 a.RespawnIn -= dt;
                 if (a.RespawnIn > Combat.TimerEps) continue;
 

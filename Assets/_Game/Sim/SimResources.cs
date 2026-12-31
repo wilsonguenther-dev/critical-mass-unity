@@ -137,7 +137,7 @@ namespace CriticalMass.Sim.Core
         public static int GatherNode(World w, int id)
         {
             Actor a = w.Actors[id];
-            double cap = w.Config.Class(a.Cls).CarryCapacity;
+            double cap = DemoHooks.CarryCap(w, id, w.Config.Class(a.Cls).CarryCapacity);   // demo-hook
             if (a.CarryAmount >= cap) return -1;
             double reach = w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, id);
             double r2 = reach * reach;
@@ -207,7 +207,7 @@ namespace CriticalMass.Sim.Core
         {
             Actor a = w.Actors[id];
             if (a.Carry == CarryKind.Corruption) return false;
-            int cap = (int)w.Config.Resources.MeatCarryCapacity;
+            int cap = DemoHooks.MeatCap(w, id, (int)w.Config.Resources.MeatCarryCapacity);   // demo-hook
             if (a.CarryMeat >= cap) return false;
             double reach = w.Config.Resources.MeatPickupRange + Collide.ActorRadius(w, id);
             double r2 = reach * reach;
@@ -321,7 +321,7 @@ namespace CriticalMass.Sim.Core
                 if (a.GatherProgress >= need - Combat.TimerEps)
                 {
                     ResourceNode node = nodes[ni];
-                    node.Charges -= 1;
+                    node.Charges -= DemoHooks.NodeCost(w, id, node);   // demo-hook: 1 outside a sandbox match
                     a.Carry = CarryOf(node.Kind);
                     a.CarryAmount += 1;
                     a.GatherProgress = 0;

@@ -91,6 +91,7 @@ namespace CriticalMass.Sim.Core
                     speed *= B13Hooks.SpeedScale(w, i);   // b13-hook
                     speed *= TerrainHeight.SpeedScale(w, i); // b15: the short slow after a level change (exactly 1 without the rule)
                     speed *= MovesHooks.SpeedScale(w, i);   // mv-hook: travel (lane 3) x guard (lane 2) x charge (lane 4); exactly 1 when off
+                    speed *= DemoHooks.SpeedScale(w, i);   // demo-hook: carry weight x attack feel; exactly 1 outside a sandbox match
                     tx = mx * speed;
                     tz = mz * speed;
                 }

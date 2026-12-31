@@ -55,6 +55,8 @@ namespace CriticalMass.Sim.Config
         public PlayerSeatConfig Seat = new PlayerSeatConfig();
         /// <summary>Class moves (2026-11-22, lane 1): every class-moves switch, all off by default; MovesConfig.cs.</summary>
         public MovesConfig Moves = new MovesConfig();   // mv-hook
+        /// <summary>Demo tools: the sandbox match's switch and knobs, off by default; Sim/Demo/DemoConfig.cs.</summary>
+        public DemoConfig Demo = new DemoConfig();   // demo-hook
 
         public DepthConfig Clone()
         {
@@ -80,6 +82,7 @@ namespace CriticalMass.Sim.Config
             c.Mech = Mech.Clone();   // b16
             c.Seat = Seat.Clone();   // player-experience S2
             c.Moves = Moves.Clone();   // mv-hook
+            c.Demo = Demo.Clone();   // demo-hook
             return c;
         }
     }
