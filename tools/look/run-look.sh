@@ -60,7 +60,7 @@ while IFS='|' read -r name limit cls args; do
     echo "- graphics device: ${gpu:-not named in the log}; $verdict"
     echo "- exception lines: $(grep -a -cE '^[A-Za-z.]*Exception(:|$)' "$log")"
     echo '```'
-    grep -a -E 'SANDBOX|MATCH END|TIMEOUT|QUIT exit|NOT REACHED|\[CM\.FlowShots\] done|\[CM\.DemoTour\]|\[CM\.MatchVideo\]|^[A-Za-z.]*Exception(:|$)|invalid pass|[Ss]hader.*error' "$log" | cut -c1-300 | head -150
+    grep -a -E 'SANDBOX|MATCH END|TIMEOUT|QUIT exit|NOT REACHED|\[CM\.FlowShots\] done|\[CM\.DemoTour\]|\[CM\.PoseDoctor\] VERDICT|\[CM\.MatchVideo\]|^[A-Za-z.]*Exception(:|$)|invalid pass|[Ss]hader.*error' "$log" | cut -c1-300 | head -150
     echo '```'
   } >> "$SUM"
   echo "::endgroup::"
