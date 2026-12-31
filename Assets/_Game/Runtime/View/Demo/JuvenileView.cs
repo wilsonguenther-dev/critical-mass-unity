@@ -174,6 +174,8 @@ namespace CriticalMass.Runtime.View.Demo
             else _gestureT += dt;
             _gestureW = Mathf.MoveTowards(_gestureW, on ? (grumble ? 0.5f : 1f) : 0f, dt / Blend);
 
+            if (_grind.Step(turned * Mathf.Rad2Deg, dt, out float grind))
+                SoundDirector.PlayCueAt("stone_turn", s.X, s.Z, grind * RockWeight.Gain(JointSize), RockWeight.Rate(JointSize));
             Voice(s, sim, on, look, roar, grumble, gesture == null ? sec : _gestureT);
 
             RestoreHead();
@@ -195,6 +197,9 @@ namespace CriticalMass.Runtime.View.Demo
             if (walking) Steps(w, before, _walkT);
         }
 
+        /// <summary>How heavy its joints sound beside the grown kaiju's (1).</summary>
+        const float JointSize = 0.6f;
+        TurnGrind _grind;
         double _voiceT = -1, _grumbleAt = double.NaN;
         int _grumbled = int.MinValue;
 

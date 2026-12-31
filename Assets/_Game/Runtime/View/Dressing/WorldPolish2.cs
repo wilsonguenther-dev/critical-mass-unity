@@ -227,6 +227,54 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static byte Byte(float v) => (byte)(v < 0f ? 0f : v > 255f ? 255f : v + 0.5f);
 
+        // ------------------------------------------------------------------------------------------------- wall tops
+        /// <summary>Walls with a walk of planks on top and stone blocks standing on it.</summary>
+        public static bool HasWalk(string mesh) => mesh != null && (mesh.StartsWith("cm_hill_arc", StringComparison.Ordinal) || mesh.StartsWith("cm_hill_breakable_intact", StringComparison.Ordinal)
+            || mesh.StartsWith("cm_district_walls", StringComparison.Ordinal) || mesh.StartsWith("cm_wall_", StringComparison.Ordinal));
+
+        /// <summary>The blocks on a wall began below the planks, which ran through them. Here each block's foot is lifted onto the planks
+        /// it stands over; its top stays where it was. v is changed in place. Returns the blocks moved.</summary>
+        public static int Seat(Vector3[] v, Color32[] c, int[] tris)
+        {
+            if (c.Length != v.Length || tris.Length == 0) return 0;
+            int[] of = ShrineEgg.Islands(v, tris, out int count);
+            var lo = new Vector3[count];
+            var hi = new Vector3[count];
+            var plank = new bool[count];
+            for (int i = 0; i < count; i++) { lo[i] = Vector3.one * 1e9f; hi[i] = Vector3.one * -1e9f; }
+            foreach (int i in tris)
+            {
+                int k = of[i];
+                lo[k] = Vector3.Min(lo[k], v[i]);
+                hi[k] = Vector3.Max(hi[k], v[i]);
+                plank[k] = !WorldView.IsCloth(c[i]) && c[i].r > c[i].b * 1.7f && c[i].r > c[i].g * 1.25f;
+            }
+            for (int k = 0; k < count; k++) plank[k] &= hi[k].y - lo[k].y < 0.14f && hi[k].y > 1f && Mathf.Max(hi[k].x - lo[k].x, hi[k].z - lo[k].z) > 0.3f;
+            var foot = new float[count];
+            int moved = 0;
+            for (int k = 0; k < count; k++)
+            {
+                foot[k] = float.MinValue;
+                if (plank[k] || hi[k].y - lo[k].y < 0.4f) continue;
+                for (int p = 0; p < count; p++)
+                {
+                    // The planks it stands in: its foot is under their top (by less than half a u), its body well above them.
+                    if (!plank[p] || lo[k].y > hi[p].y - 0.01f || lo[k].y < hi[p].y - 0.5f || hi[k].y < hi[p].y + 0.35f) continue;
+                    if (lo[k].x > hi[p].x || hi[k].x < lo[p].x || lo[k].z > hi[p].z || hi[k].z < lo[p].z) continue;
+                    foot[k] = Mathf.Max(foot[k], hi[p].y + 0.004f);
+                }
+                if (foot[k] > float.MinValue) moved++;
+            }
+            if (moved == 0) return 0;
+            for (int i = 0; i < v.Length; i++)
+            {
+                int k = of[i];
+                if (k < 0 || k >= count || foot[k] == float.MinValue) continue;
+                v[i].y = foot[k] + (v[i].y - lo[k].y) * (hi[k].y - foot[k]) / (hi[k].y - lo[k].y);
+            }
+            return moved;
+        }
+
         // ------------------------------------------------------------------------------------------------- roofs
         /// <summary>The bases' and gates' own buildings; the hill's and the shrine's stay as they are.</summary>
         public static bool TilesRoof(string mesh) => mesh != null && !mesh.StartsWith("cm_hill_", StringComparison.Ordinal) && !mesh.StartsWith("cm_shrine_", StringComparison.Ordinal);

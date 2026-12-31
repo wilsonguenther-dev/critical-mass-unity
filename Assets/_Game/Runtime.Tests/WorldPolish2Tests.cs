@@ -105,6 +105,31 @@ namespace CriticalMass.Runtime.Tests
             Assert.Greater(seen.Count, 6);
         }
 
+        /// <summary>A block that began under the planks stands on them; its top, and everything that is no block, stays.</summary>
+        [TestCase("cm_hill_arc_a")]
+        [TestCase("cm_hill_arc_b")]
+        [TestCase("cm_hill_breakable_intact")]
+        public void TheBlocksOfTheHillsWallsStandOnThePlanks(string piece)
+        {
+            Assert.IsTrue(WorldPolish2.HasWalk(piece));
+            int moved = 0;
+            foreach (MeshFilter mf in WorldKitCatalog.Load().Find(piece).GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = mf.sharedMesh;
+                Vector3[] was = mesh.vertices, now = mesh.vertices;
+                moved += WorldPolish2.Seat(now, mesh.colors32, mesh.triangles);
+                Assert.AreEqual(was.Max(p => p.y), now.Max(p => p.y), 1e-4, "no taller");
+                for (int i = 0; i < was.Length; i++)
+                {
+                    Assert.AreEqual(was[i].x, now[i].x); Assert.AreEqual(was[i].z, now[i].z);
+                    Assert.GreaterOrEqual(now[i].y, was[i].y - 1e-4f, "only upwards");
+                    Assert.Less(now[i].y - was[i].y, 0.51f);
+                }
+                Assert.AreEqual(0, WorldPolish2.Seat(now, mesh.colors32, mesh.triangles), "nothing left to lift");
+            }
+            Assert.Greater(moved, 0);
+        }
+
         [Test]
         public void ARoofGetsTilesAndKeepsItsTeamTrim()
         {

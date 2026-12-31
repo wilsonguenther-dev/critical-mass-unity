@@ -334,26 +334,59 @@ def title_loop():
     return loop
 
 
+# The end of a match: one tune, told twice. The fighter on the results page turns once, from about 3.3 s to 11.5 s after the end;
+# the tune starts at 0, climbs while they turn and arrives (ARRIVE) as they face the player again.
+ARRIVE = 15 * BEAT
+#        beat, length in beats, the note when we won, the note when we lost (F major, F minor)
+TUNE = [(0, 1, "C4", "C4"), (1, 1, "F4", "F4"), (2, 1, "G4", "G4"), (3, 2, "A4", "Ab4"),
+        (5, 1, "G4", "G4"), (6, 1, "A4", "Ab4"), (7, 2, "C5", "C5"), (9, 1, "Bb4", "Bb4"), (10, 1, "A4", "Ab4"),
+        (11, 1, "G4", "G4"), (12, 1, "A4", "Ab4"), (13, 2, "C5", "G4"), (15, 4, "F5", "F4")]
+#          beat, beats, won, lost
+END_CHORDS = [(0, 5, "F2 C3 F3 A3", "F2 C3 F3 Ab3"), (5, 4, "D2 A2 F3 A3", "Db2 Ab2 F3 Ab3"), (9, 3, "Bb2 F3 Bb3 D4", "Bb1 F2 Db3 F3"),
+              (12, 3, "C3 G3 C4 E4", "C2 G2 C3 E3"), (15, 4, "F2 C3 F3 A3 C4", "F2 C3 F3 Ab3")]
+
+
+def ending(buf, won):
+    for k, (b, n, major, minor) in enumerate(TUNE):
+        t, dur, f = b * BEAT, n * BEAT, hz(major if won else minor)
+        up = b * BEAT / ARRIVE                      # 0 at the start, 1 at the arrival
+        if won:
+            buf.add(t, SI.horn(f, dur * 0.92, 0.10 + 0.05 * up, a=0.05, r=0.5, p=-0.1))
+            buf.add(t, SI.horn(f / 2, dur * 0.92, 0.06 + 0.03 * up, a=0.05, r=0.5, p=0.1))
+            if b >= 9:
+                buf.add(t, SI.glass(f * 2, max(1.2, dur), 0.022 + 0.02 * up, p=0.25 * (-1) ** k))
+        else:                                       # the same tune, alone and softer
+            buf.add(t, SI.horn(f, dur * 0.95, 0.085 + 0.02 * up, a=0.12, r=0.7, p=-0.05))
+            if b in (3, 7, 15):
+                buf.add(t, SI.glass(f, 2.2, 0.022, p=0.2))
+    for b, n, major, minor in END_CHORDS:
+        t, dur, up = b * BEAT, n * BEAT, b * BEAT / ARRIVE
+        if won:
+            buf.add(t, SI.strings(notes(major), dur, 0.045 + 0.04 * up, a=0.15, r=1.2, bright=2400 + 1600 * up))
+            buf.add(t, SI.timpani(hz(major.split()[0]), 0.14 + 0.12 * up, 1.2))
+        else:
+            buf.add(t, SI.strings(notes(minor), dur, 0.05 + 0.01 * up, a=0.4, r=1.4, bright=1500))
+            buf.add(t, SI.timpani(hz(minor.split()[0]), 0.10, 1.2, soft=True))
+    if won:
+        buf.add(0.0, SI.taiko(0.42, 58, -0.2, big=True)); buf.add(0.01, SI.taiko(0.36, 64, 0.2, big=True))
+        buf.add(0.0, SI.braam(notes("F1 F2 C3 A3"), 1.0, 0.15, r=1.4, top=2200, sat=1.4))
+        for k in range(6):                          # drums under the last bar and a half, growing into the arrival
+            buf.add(ARRIVE - (6 - k) * BEAT / 2, SI.taiko(0.08 + 0.03 * k, p=0.3 * (-1) ** k))
+        buf.add(6.75, SI.choir(notes("F4 A4 C5"), 4.4, 0.035, "o", a=1.6, r=0.8))
+        buf.add(ARRIVE, SI.taiko(0.46, 58, -0.2, big=True)); buf.add(ARRIVE + 0.01, SI.taiko(0.40, 64, 0.2, big=True))
+        buf.add(ARRIVE, SI.braam(notes("F1 F2 C3 A3"), 1.2, 0.17, r=1.6, top=2200, sat=1.4))
+        buf.add(ARRIVE, SI.choir(notes("F4 A4 C5"), 1.8, 0.07, "o", a=0.08, r=1.4))
+    else:
+        buf.add(0.0, SI.taiko(0.16, 52, 0.0, big=True))
+        buf.add(3.75, SI.choir(notes("F3 Ab3 C4"), 6.0, 0.03, "u", a=1.8, r=1.6))
+        buf.add(ARRIVE, SI.choir(notes("F3 Ab3 C4"), 1.8, 0.035, "u", a=0.4, r=1.6))
+
+
 def sting(kind):
     reseed("sting-" + kind)
-    buf = Buf(9.0)
-    if kind == "victory":
-        buf.add(0.0, SI.braam(notes("F1 F2 C3 A3"), 1.2, 0.20, r=1.6, top=2200, sat=1.4))
-        buf.add(0.0, SI.taiko(0.45, 58, -0.2, big=True)); buf.add(0.01, SI.taiko(0.38, 64, 0.2, big=True))
-        buf.add(0.0, SI.timpani(hz("F2"), 0.28, 1.6))
-        motif(buf, 0.0, MOTIF["feed"], "horn", 0.12, held=3.0)
-        buf.add(0.0, SI.strings(notes("F3 A3 C4 F4 A4"), 4.6, 0.08, a=0.05, r=2.0, bright=3600))
-        buf.add(0.6, SI.choir(notes("F4 A4 C5"), 3.6, 0.06, "o", a=0.4, r=1.8))
-        buf.add(3.0, SI.glass(hz("F5"), 2.4, 0.05))
-    elif kind == "defeat":
-        buf.add(0.0, SI.strings(notes("F2 C3 F3 Ab3"), 4.5, 0.07, a=0.5, r=2.2, bright=1800))
-        buf.add(0.0, SI.choir(notes("F3 Ab3 C4"), 4.0, 0.05, "u", a=0.8, r=2.0))
-        for k, nm in enumerate(["C4", "F4", "G4", "Ab4"]):
-            buf.add(0.4 + k * 1.0, SI.horn(hz(nm), 0.9 if k < 3 else 1.4, 0.09, a=0.12, r=0.6))
-        buf.add(4.4, SI.horn(hz("G4"), 2.0, 0.07, a=0.2, r=1.2))   # the third falls back: a sigh, unresolved upward
-        buf.add(4.4, SI.timpani(hz("F2"), 0.16, 1.4, soft=True))
-        buf.add(4.4, SI.strings(notes("Db3 F3 Ab3"), 1.2, 0.05, a=0.3, r=0.6, bright=1500))
-        buf.add(5.6, SI.strings(notes("F2 C3 F3 Ab3"), 1.0, 0.05, a=0.3, r=1.8, bright=1400))
+    buf = Buf(9.0 if kind == "draw" else 16.0)
+    if kind in ("victory", "defeat"):
+        ending(buf, kind == "victory")
     elif kind == "draw":
         buf.add(0.0, SI.strings(notes("F4 G4 C5"), 4.0, 0.045, a=0.6, r=2.0, bright=3000))   # F sus2: neither third
         motif(buf, 0.3, ["C5", "F5", "G5"], "glass", 0.06, held=3.2)                       # the question, unanswered
@@ -622,7 +655,7 @@ def limit(x, ceil=TP_CEIL):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wav-dir", default=os.path.expanduser("~/cm-audio-review-2026-11-18/_wav"))
-    ap.add_argument("--only", choices=["music", "sfx"], default=None)
+    ap.add_argument("--only", choices=["music", "sfx", "endings"], default=None)
     a = ap.parse_args()
     wd = a.wav_dir
     manifest = dict(source="Skybreak (tools/audio/skybreak/score_intro.py): F minor, 80 BPM, motif C F G Ab",
@@ -648,9 +681,12 @@ def main():
             files[rel] = dict(seconds=round(len(y) / SR, 4), samples=len(y), limiter_db=round(gr, 2),
                               wav_sha256=hashlib.sha256(np.asarray(y, np.float32).tobytes()).hexdigest()[:16])
         print("title, stings, hatch", flush=True)
+    if a.only in (None, "music", "endings"):
         one = [("CMMusic/music-title", title_loop(), MUSIC_LUFS)]
         one += [(f"CMStings/sting-{k}", sting(k), STING_LUFS) for k in ("victory", "defeat", "draw")]
         one += [(f"CMStings/sting-hatch-{k}", hatch(k), STING_LUFS) for k in HATCH_TYPES]
+        if a.only == "endings":
+            one = [r for r in one if r[0].endswith(("victory", "defeat"))]
         for rel0, x, target in one:
             y, gr = limit(x * gain_to(x, target))
             wav = f"{wd}/{rel0}.wav"

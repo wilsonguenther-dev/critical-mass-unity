@@ -64,7 +64,8 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         public bool MapOpen => Map.IsOpen;
         public bool CursorFree { get; private set; }
-        public bool PadHudFocus => _padHudFocus;
+        /// <summary>A controller is on the HUD's cards or on the demo controls, so the fighter's controls rest.</summary>
+        public bool PadHudFocus => _padHudFocus || (Reasons & GateReason.PadHudFocus) != 0;
         public GateReason Reasons { get; private set; }
         public int Hovered => _hovered;
 
@@ -212,12 +213,15 @@ namespace CriticalMass.Runtime.Hud.Interact
                 // 2026-11-12: shared d-pad resolved by context (InputContext): spectating, it belongs to the objective jumps.
                 InputContextKind ctx = InputContext.Current;
                 _ctx = ctx;
-                if (MapKey.WasPressedIn(ctx) && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
+                bool mapKey = MapKey.WasPressedIn(ctx) ||
+                    (ctx == InputContextKind.PadBoard && !CriticalMass.Runtime.Menus.DemoPanel.PadDrives && MapKey.WasPressedOnGamepad);   // knocked out: the classes only take left and right
+                if (mapKey && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
                 // b17-chat: online, a controller's D-pad right is a hold for quick chat; its short tap zooms on release (TakeZoomTap)
                 bool chatHold = ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Online.OnlineChatHud.PadQuickChatOwnsZoom;
                 if (ZoomKey.WasPressedIn(ctx) && !chatHold && !Map.IsOpen && !_padHudFocus && !(ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad)) Minimap.ToggleZoom();   // b15-hook: D-pad right votes
                 if (CriticalMass.Runtime.Online.OnlineChatHud.TakeZoomTap() && !Map.IsOpen && !_padHudFocus) Minimap.ToggleZoom();
-                if (CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
+                // the demo has no pointer for a controller: every HUD card it could reach there says what the screen says
+                if (!DemoHud.Active && CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
                 {
                     SetPadFocus(true);
                     _navRepeatAt = now + 0.35f;   // the press that entered focus does not also move it
@@ -239,6 +243,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 else if (Card.IsOpen) TickCard(rootLocal, pad, mouse, swallow, ref reasons);
                 else TickHud(w, screen, rootLocal, cam, now, padActive, pad, mouse, swallow, ref reasons);
             }
+            if (CriticalMass.Runtime.Menus.DemoPanel.PadDrives) reasons |= GateReason.PadHudFocus;   // the stick and the buttons walk the demo controls
             Reasons = reasons;
             Gate.Apply(reasons);
             HookPause(Map.IsOpen || Card.IsOpen || Wheel.IsOpen || _padHudFocus);
@@ -373,7 +378,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             }
             if (padActive && pad != null && !Wheel.IsOpen)
             {
-                Vector2 rs = pad.rightStick.ReadValue();
+                Vector2 rs = pad.leftStick.ReadValue();   // the left stick, as on every map; the right one does it too
+                if (rs.sqrMagnitude <= 0.04f) rs = pad.rightStick.ReadValue();
                 if (rs.sqrMagnitude > 0.04f) Map.PanBy(-rs * (FullMapView.PadPanSpeed * dt));
                 float zr = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
                 if (Mathf.Abs(zr) > 0.05f) Map.ZoomAt(Mathf.Exp(zr * FullMapView.PadZoomRate * dt), Vector2.zero);

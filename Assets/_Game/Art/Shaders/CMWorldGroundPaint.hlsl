@@ -8,7 +8,7 @@
 // Field channels in this mode (WorldField.Paint): R path distance, G tone (+1 a light grass patch, -1 a dark or mossy one), B dirt
 // (sites, dirt patches and wheel ruts), A shade where things meet the ground.
 //
-// Kept free of engine calls (only SAMPLE_TEXTURE2D*, Hash21, VNoise, Field, Hex from the caller), so
+// Kept free of engine calls (only SAMPLE_TEXTURE2D*, Hash21, VNoise, Field, CMPixel, Hex from the caller), so
 // tools/art/world_finish/preview.sh can compile this very file on a plain Mac and draw the ground with it.
 #ifndef CM_WORLD_GROUND_PAINT_INCLUDED
 #define CM_WORLD_GROUND_PAINT_INCLUDED
@@ -17,6 +17,7 @@
 #define CM_TILE_TURN 0.70710678 // tiles lie turned on the diagonal, so grass grows up the screen of the match camera (Unity yaw 225)
 #include "CMStoneCentres.hlsl"
 #define CM_SICK float3(56.0, 64.0, 11.5)   // second polish: the corruption island, middle and reach, sim x and z
+#define CM_HILL_RING 8.88      // second polish: where the lane round the hill begins, u from its middle
 #define CM_LANE 1.35          // second polish: half the width of a lane, u
 #define CM_CALM 0.28          // how much quieter the paving's own edges are where it is laid solid: the hill, the base yards, the bridge ends
 
@@ -91,12 +92,15 @@ CMGroundPaint CMPaintGround(float2 sim)
     // Second polish: the lane is a band of small pale cobbles in a dark kerb on every island, so the way to the hill can be followed;
     // what lies beside it belongs to the island.
     int look = _Polish2 > 0.5h ? CMLook(sim) : 0;
-    half lane = _Polish2 > 0.5h ? (half)step(F.r, CM_LANE) : 0.0h;
+    // Round the hill the path map ends in steps, so the lane's inner side is a circle of its own.
+    float ring = length(sim - _P2Fight.xy) - CM_HILL_RING;
+    half lane = _Polish2 > 0.5h ? (half)(step(F.r, CM_LANE) * step(0.0, ring)) : 0.0h;
     float fine = look == 3 || lane > 0.5h ? 1.9 : 1.0;   // cobbles are the same stones, about half as big
     float2 t = float2(-sim.x - sim.y, sim.x - sim.y) * CM_TILE_TURN;   // x to the right of the screen, y down it
     float2 uv = float2(t.x, -t.y) / CM_TILE_U;   // picture rows run down
     half4 grassT = SAMPLE_TEXTURE2D(_GrassTex, sampler_GrassTex, uv);
-    half4 stoneT = SAMPLE_TEXTURE2D(_StoneTex, sampler_StoneTex, uv * fine);
+    float px = CMPixel(sim);
+    half4 stoneT = SAMPLE_TEXTURE2D_BIAS(_StoneTex, sampler_StoneTex, uv * fine, -0.7 * _Polish2);   // the second polish reads the stones a little sharper
     half3 dirtT = SAMPLE_TEXTURE2D(_DirtTex, sampler_DirtTex, uv).rgb;
     int stoneNo = (int)(SAMPLE_TEXTURE2D_LOD(_StoneIdTex, sampler_StoneIdTex, uv * fine, 0).r * 255.0 + 0.5);
     half blade = grassT.a;
@@ -151,12 +155,14 @@ CMGroundPaint CMPaintGround(float2 sim)
     // Where it is laid solid people fight on it: its joints, light rims and odd stones step back, so the fighters stand out.
     half calm = (half)(CM_CALM * laid * (1.0 - smoothstep(width - 0.4, width + 0.4, path)));
     slab = lerp(slab, Hex(0xD9, 0xC2, 0x9A), calm * 1.6h);
+    half fightHere = 0.0h;
     [branch] if (_Polish2 > 0.5h)
     {
         calm = max(calm * (1.0h - lane), lane * 0.12h);
         slab = lerp(slab, Hex(0xEE, 0xDF, 0xBE), lane);
         // Where people fight the stone has a third less colour and is a little darker (WorldPolish2.Fight).
         half fight = (half)(max(1.0 - smoothstep(_P2Fight.z - 2.5, _P2Fight.z, length(sim - _P2Fight.xy)), 1.0 - smoothstep(_P2FightEgg.z - 2.0, _P2FightEgg.z, length(sim - _P2FightEgg.xy))));
+        fightHere = fight;
         half light = dot(slab, half3(0.2126h, 0.7152h, 0.0722h));
         slab = lerp(slab, lerp(half3(light, light, light), slab, 0.55h) * 0.66h, fight);
     }
@@ -164,8 +170,18 @@ CMGroundPaint CMPaintGround(float2 sim)
     col = lerp(col, slab, stone);
     half3 stonePaint = lerp(stoneT.rgb, half3(0.47h, 0.47h, 0.47h), calm);
     [branch] if (_Polish2 > 0.5h) CMOldRoad(centre, h, path, width, field, blade, calm, (half)F.r, lane, stonePaint, paint);
+    [branch] if (_Polish2 > 0.5h)
+    {
+        // The joint is a line of its own, about two pixels wide at any size of picture, thinner and fainter where people fight; the
+        // stone's rim beside it catches a little light. stoneT.a rises by about 1.9 a u from the middle of a joint.
+        half reach = (half)(px * 1.9 * fine);
+        half joined = 1.0h - smoothstep(reach * 0.7h, reach * 1.7h, stoneT.a);
+        half rim = smoothstep(reach * 1.5h, reach * 2.2h, stoneT.a) * (1.0h - smoothstep(reach * 3.0h, reach * 4.5h, stoneT.a));
+        stonePaint *= (1.0h - joined * lerp(0.52h, 0.32h, fightHere)) * (1.0h + rim * lerp(0.08h, 0.03h, fightHere));
+        stone = max(stone, joined * (half)laid * 0.85h);
+    }
     paint = lerp(paint, stonePaint, stone);
-    if (_Polish2 > 0.5h) paint *= 1.0h - 0.52h * (half)(1.0 - smoothstep(0.03, 0.085, abs(F.r - CM_LANE))) * step(0.5h, 3.5h - (half)look);   // the kerb's dark seam
+    if (_Polish2 > 0.5h) paint *= 1.0h - 0.52h * (half)(1.0 - smoothstep(0.03, 0.085, min(ring > 0.0 ? abs(F.r - CM_LANE) : 1.0, F.r < CM_LANE ? abs(ring) : 1.0))) * step(0.5h, 3.5h - (half)look);   // the kerb's dark seam
 
     CMGroundPaint o;
     o.flatColor = col;

@@ -309,6 +309,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The hill's floor is a disc: only the crown on it has a right way up, so it is turned to the camera (FaceCrown), not
         /// half round like the rest.</summary>
         public const string CrownPiece = "cm_hill_dais";
+        /// <summary>The spike and ring that hung over the hill and the egg are left out: from the match camera they read as a grey pyramid
+        /// in the way of the fighters. The hill is told by its crown, its coloured ring and the HILL sign, the egg by itself and its sign.</summary>
+        public const string FloatingMarker = "cm_marker_diamond";
         public static bool TurnsBack(string piece) => piece != CrownPiece;
 
         /// <summary>The match camera's Unity yaw unless a setting says otherwise (CameraHeading: the creator's angle, 360 - 135).</summary>
@@ -1426,6 +1429,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     BasesItem it = s.items[idx];
                     if (it.piece == null || it.pos == null || it.pos.Length < 3) continue;
                     if (district && !kept[idx]) continue;   // b15 W07: base density to the bible
+                    if (it.piece == FloatingMarker) continue;
                     var p = anchor + siteRot * new Vector3(it.pos[0], it.pos[1], it.pos[2]);
                     Quaternion rot = Quaternion.Euler(0f, it.yaw + siteYaw, 0f);
                     Matrix4x4 m = Matrix4x4.TRS(p, rot, Vector3.one);

@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.View.B17
     public static class MovesHelp
     {
         public const string HeavyLine = "Heavy (hold attack)", ComboLine = "Combo (attack on a hit)", SlideLine = "Slide (dodge while travelling)",
-            GlideLine = "Glide, Healer (hold jump)", TntLine = "TNT, Demolitions";
+            GlideLine = "Glide, Healer (hold jump)", TntLine = "TNT, Demolitionist";
 
         /// <summary>Card lines in order (after Guard / parry).</summary>
         public static readonly string[] CardLines = { HeavyLine, ComboLine, SlideLine, GlideLine, TntLine };

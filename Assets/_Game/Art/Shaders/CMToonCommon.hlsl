@@ -9,7 +9,7 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 // Time of day (arena night life 1): the global grade, the void colour, stars and moon; all globals 0 = Day.
 #include "CMTimeOfDay.hlsl"
-// fix/px-camera-in-editor: the third-person camera's fade volumes, lens sphere and self keep (all zero = no effect).
+// The clean windows before a hidden body, the lens sphere, the line of sight (all zero = no effect).
 #include "CMFadeVolumes.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
@@ -107,6 +107,7 @@ float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of 
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"
+#include "CMDugBridge.hlsl"   // the bridge squares that are dug out
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);
@@ -132,35 +133,30 @@ float4 _CMSwayParams;
 float _CMLife;
 float4 _CMFeet[8];
 float _CMFeetCount;
+float4 _CMWaterLight;   // WaterLight.cs (CMWaterLight.hlsl says what is in it): x 1 on, 0 off
 
-// follow-camera-2: the low views' see-through line. Globals (set by GroundView once a frame, outside the per-material
-// buffer so the SRP batcher is untouched): _CMFadeCam.xyz = camera position, w = 1 on / 0 off; _CMFadeTarget.xyz = the
-// followed fighter's chest, w = tube radius. Surfaces near the sight line lose up to 80 percent of their pixels in a
-// screen-space dither (clip, no blending, no extra pass); ViewCull.FadeAmount in C# is the same maths (tests).
-float4 _CMFadeCam;
-float4 _CMFadeTarget;
-// b15 combat feel (audit item 8): _CMFadeKeep.xyz = the chest of the fighter the local player just hit, w = keep radius
-// (0 = none). Surfaces inside that sphere are never dithered, so the victim of your own hit stays solid for ~0.35 s.
-float4 _CMFadeKeep;
+// A fighter, his gear or the kaiju: never opened by a window, so nobody has holes in him (they carry the rigged outline or a rim light).
+float CMToonIsBody()
+{
+    return abs(_OutlineSource - 3.0) < 0.5 || _RimStrength > 0.0h || _KaijuTone.a > 0.0h || _KaijuLook.x > 0.5h ? 1.0 : 0.0;
+}
+
+// Everything that takes pixels away, in every pass alike (the depth passes must leave the same holes): a dug bridge square, the
+// round windows before a hidden body, the low views' line of sight (CMFadeVolumes.hlsl). Gives back how far outside a window's edge
+// the point is (u, at most 1); behind is above 0 for the outline only.
+float CMToonFade(float3 positionWS, float behind)
+{
+    if (_SwayOn > 0.5 || _GrainAmount > 0.0h) CMDugBridgeClip(positionWS);   // scenery only: never a body, never the torn boards
+    float body = CMToonIsBody();
+    float edge = CMFadeWindows(positionWS, body, behind);
+    clip(edge);
+    if (body < 0.5 && !CMFadeInSelf(positionWS) && CMFadeLine(positionWS)) discard;
+    return edge;
+}
 
 void CMToonFadeClip(float3 positionWS, float4 positionCS)
 {
-    // fix/px-camera-in-editor: the third-person fade volumes (crowns, props in the way) and the lens sphere first; rigged
-    // characters (_OutlineSource 3) are never faded by a volume, and the local fighter never by the see-through line
-    CMFadeVolumesClip(positionWS, positionCS, abs(_OutlineSource - 3.0) < 0.5 ? 1.0 : 0.0);
-    if (CMFadeInSelf(positionWS)) return;
-    if (_CMFadeCam.w < 0.5) return;
-    if (_CMFadeKeep.w > 0.0 && distance(positionWS, _CMFadeKeep.xyz) < _CMFadeKeep.w) return;
-    float3 a = _CMFadeCam.xyz;
-    float3 s = _CMFadeTarget.xyz - a;
-    float t = dot(positionWS - a, s) / max(dot(s, s), 1e-4);
-    if (t <= 0.02 || t >= 0.85) return;
-    float d = length(a + s * t - positionWS);
-    float r = _CMFadeTarget.w;
-    float amount = saturate((r - d) / (r * 0.5)) * 0.8;
-    // Interleaved gradient noise on the pixel position: a stable, even dither with no texture.
-    float n = frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715))));
-    clip(n - amount);
+    CMToonFade(positionWS, 0.0);
 }
 
 // Shared vertex input. uv0 is read only when _DecalOn is set and outlineW (UV4.x, baked by ArtImportPostprocessor) only
@@ -474,8 +470,20 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
     if (kind == 1) o.y -= saturate(f.z) * 0.12 * w * amp;                         // flattened under a blast or a walker
     if (kind == 5)
     {
+        // Water and light on Low, which has no force map: a deck gives under the nearest feet and the kaiju (z their reach, w their push).
+        [branch] if (_CMWaterLight.x > 0.5 && _CMSwayParams.z < 0.5)
+        {
+            [loop] for (int j = 0; j < 8; j++)
+            {
+                float2 d = positionWS.xz - _CMFeet[j].xy;
+                f.z += saturate(1.0 - dot(d, d) / max(_CMFeet[j].z * _CMFeet[j].z, 1e-3)) * (_CMFeet[j].w > 0.95 ? 1.0 : 0.3) * step((float)j, _CMFeetCount - 0.5);
+            }
+        }
         float p = saturate(f.z);
         o.y -= (_CMSwayParams.y * p + 0.02 * p * sin(t * 25.0 + phase * 6.2831853)) * w * amp;   // sag + plank bounce
+        // Water and light: the side ropes swing between their posts (WorldView adds up to 0.4 to the kind: how far from a post), more while the deck is pressed.
+        float rope = saturate((sway.w - 5.0) * 2.5);
+        o.xz += _CMWind.xy * (rope * amp * (0.045 + 0.05 * p) * (gust + 0.4) * sin(t * 1.9 + dot(positionWS.xz, float2(0.9, 0.7))));
     }
     return o;
 }
