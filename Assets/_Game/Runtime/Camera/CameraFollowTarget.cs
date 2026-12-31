@@ -249,6 +249,7 @@ namespace CriticalMass.Runtime.Camera
                 _hatchTime = d.SimTime;
                 _hatchX = w.Kaiju.X;
                 _hatchZ = w.Kaiju.Z;
+                View.Demo.HatchWalk.Hatched(w, ref _hatchX, ref _hatchZ);
             }
             d.Hatched = _hatchSeen && !watching;
             d.HatchSimTime = _hatchTime;

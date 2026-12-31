@@ -168,7 +168,11 @@ namespace CriticalMass.Runtime.Menu
             new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.555f, 0.185f, 0.36f), new Vector3(0.475f, 0.2f, 0.4f),
         };
         public static Vector3 HeadOf(ClassId c) => (NewMenuPictures.On ? NewHead : Head)[(int)c];
-        public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+        public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+
+        /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on.</summary>
+        public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
+            state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild : Hatchling;
 
         /// <summary>Every picture of the look (tests).</summary>
         public static IEnumerable<string> Pictures()
@@ -177,6 +181,7 @@ namespace CriticalMass.Runtime.Menu
             yield return SoftHill;
             yield return Kaiju;
             yield return Hatchling;
+            yield return HatchlingWild;
             for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
         }
 

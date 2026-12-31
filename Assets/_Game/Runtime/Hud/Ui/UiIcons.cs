@@ -62,6 +62,11 @@ namespace CriticalMass.Runtime.Hud.Ui
         public const string Biomass = "carry-biomass", Corruption = "carry-corruption", CarryEmpty = "carry-empty";
         public const string Crown = "crown", MapCrown = "map-crown", Egg = "kaiju-egg", MapEgg = "map-egg", You = "map-you";
         public const string Hatchling = "kaiju-hatchling";
+        /// <summary>The frightened, purple one of a corrupted egg (KaijuLook.FrightenedBaby).</summary>
+        public const string HatchlingWild = "kaiju-hatchling-wild";
+        /// <summary>The baby's picture; a wild one has its own once the switch is on.</summary>
+        public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
+            state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild : Hatchling;
         /// <summary>hud-art-1: the egg in its last seconds before the hatch (GameHud.CrackSeconds).</summary>
         public const string EggCracking = "kaiju-egg-cracking";
         /// <summary>hud-art-1: resource icons (coin chip, team stock).</summary>
