@@ -136,6 +136,7 @@ namespace CriticalMass.Runtime.View
                 _hitAt[k] = -10f;
             }
 
+            BuildDust(decs.Length);
             _cubesPerActor = Terraform.CarryMax(w.Config);
             int cap = World.ActorCapacity(w.Config);
             _cubes = new Renderer[cap * _cubesPerActor];
@@ -180,6 +181,16 @@ namespace CriticalMass.Runtime.View
                 }
             }
             if (!(hi > lo + 0.1f)) return false;
+            Renderer kit = model.GetComponentInChildren<Renderer>(true);
+            if (kit != null && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Clear))
+            {
+                // World finish: the scripted pillar that looks ready to fall, in the kit's own vertex-colour material.
+                var made = new GameObject("Column");
+                made.transform.SetParent(pivot, false);
+                made.AddComponent<MeshFilter>().sharedMesh = Dressing.PillarModel.Shared;
+                made.AddComponent<MeshRenderer>().sharedMaterial = kit.sharedMaterial;
+                return true;
+            }
             GameObject go = Instantiate(model, pivot, false);
             go.name = "Column";
             foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
@@ -292,6 +303,7 @@ namespace CriticalMass.Runtime.View
                 }
                 if (standing)
                 {
+                    if (k < _downAt.Length) _downAt[k] = -1f;
                     // A counted hit (Hp dropped) wobbles the column for WobbleSeconds: view-only, wall time.
                     byte hp = w.Topple.Hp != null && k < w.Topple.Hp.Length ? w.Topple.Hp[k] : (byte)0;
                     if (k < _lastHp.Length)
@@ -313,7 +325,57 @@ namespace CriticalMass.Runtime.View
                 var dirWorld = new Vector3(dir.Dx, 0, -dir.Dz);
                 double u = Topple.FallPhase(w, k, alpha);
                 float eased = (float)(u * u); // gravity-like ease-in
+                Dust(k, p.localPosition, dirWorld, u >= 1.0);
                 p.localRotation = Quaternion.AngleAxis(90f * eased, Vector3.Cross(Vector3.up, dirWorld));
+            }
+        }
+
+        // ---- the dust of a pillar that lands: soft lumps thrown out both sides along its length, gone after DustSeconds ----
+        private const int DustLumps = 14;
+        public const float DustSeconds = 0.9f;
+        private const string DustHex = "#CDBB97";
+        private Transform[] _dust = new Transform[0];
+        private float[] _downAt = new float[0];
+
+        private void BuildDust(int pillars)
+        {
+            _dust = new Transform[pillars * DustLumps];
+            _downAt = new float[pillars];
+            Material mat = ToonMaterials.Toon("dust", DustHex, DustHex, 0f, 0f, ToonMaterials.OutlineFromNormal);
+            for (int i = 0; i < _dust.Length; i++)
+            {
+                GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(g.GetComponent<Collider>());
+                g.name = "Pillar dust";
+                g.transform.SetParent(_root, false);
+                Renderer r = g.GetComponent<Renderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                g.SetActive(false);
+                _dust[i] = g.transform;
+            }
+            for (int k = 0; k < pillars; k++) _downAt[k] = -1f;
+        }
+
+        /// <summary>_downAt: -1 not down yet, else the wall time it landed (view only).</summary>
+        private void Dust(int k, Vector3 foot, Vector3 dir, bool down)
+        {
+            if (!down || k >= _downAt.Length) return;
+            if (_downAt[k] < 0f) _downAt[k] = Time.time;
+            float t = (Time.time - _downAt[k]) / DustSeconds;
+            if (t > 1.5f) return;
+            Vector3 fwd = dir.normalized, side = Vector3.Cross(Vector3.up, fwd);
+            for (int i = 0; i < DustLumps; i++)
+            {
+                Transform d = _dust[k * DustLumps + i];
+                float h = Mathf.Repeat(i * 0.618f, 1f), own = Mathf.Clamp01(t * (1f + 0.4f * h));
+                bool on = own < 1f;
+                if (d.gameObject.activeSelf != on) d.gameObject.SetActive(on);
+                if (!on) continue;
+                float open = 1f - (1f - own) * (1f - own);
+                float size = (0.35f + 0.4f * h) * Mathf.Sin(Mathf.PI * Mathf.Sqrt(own));
+                d.localPosition = foot + fwd * (0.5f + PillarHeight * i / DustLumps) + side * ((i % 2 == 0 ? 1f : -1f) * (0.35f + open * (0.7f + 0.6f * h))) + Vector3.up * (0.1f + open * (0.25f + 0.45f * h));
+                d.localScale = new Vector3(size, size * 0.8f, size);
             }
         }
 
