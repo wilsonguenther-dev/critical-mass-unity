@@ -69,8 +69,11 @@ namespace CriticalMass.Runtime.Flow
         protected virtual string HintPad => "A SELECT   ·   B BACK";
         protected virtual float WashAlpha => 0.55f;
         /// <summary>The painted picture behind the screen in the demo build's look (WoodSprites.Backdrops); null = this screen
-        /// does not wear the look. The approved picture has no hint line.</summary>
+        /// does not wear the look.</summary>
         protected virtual string Backdrop => null;
+        /// <summary>The key-hint line stays under the painted look (the approved main menu picture has none).</summary>
+        protected virtual bool PaintedHint => false;
+        bool HintOff => Painted && !PaintedHint;
         bool Painted => MenuLook.On && Backdrop != null;
 
         public void EnsureBuilt()
@@ -106,8 +109,9 @@ namespace CriticalMass.Runtime.Flow
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
             Space = space;
             using (MenuLook.Begin(Painted)) BuildContent(space);
-            _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
-            if (Painted) _hint.gameObject.SetActive(false);
+            using (MenuLook.Begin(Painted))
+                _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
+            if (HintOff) _hint.gameObject.SetActive(false);
             Canvas.enabled = false;
             // Polish pass 1: the UI scale setting grows every line inside its own box (UiTextScale).
             _textScale = UiTextScale.Capture(space);
@@ -203,13 +207,14 @@ namespace CriticalMass.Runtime.Flow
 
         void UpdateHint()
         {
-            if (_hint == null || Painted) return;
+            if (_hint == null || HintOff) return;
             string hint = ControlBindings.ActiveDevice == ControlDevice.Gamepad ? HintPad : HintKeys;
             HudText.Set(_hint, hint);
             // 2026-11-12: the hint's key words are drawn as glyphs (the text stays as the hidden plain line).
             if (_hintStrip == null && _hint != null)
             {
                 _hintStrip = PromptStrip.Make(_hint.transform.parent, "Hint Prompts", 30f, _hint.fontSize, _hint.color);
+                _hintStrip.Sentences = Painted;
                 RectTransform hr = _hint.rectTransform, sr = _hintStrip.Rect;
                 sr.anchorMin = hr.anchorMin;
                 sr.anchorMax = hr.anchorMax;

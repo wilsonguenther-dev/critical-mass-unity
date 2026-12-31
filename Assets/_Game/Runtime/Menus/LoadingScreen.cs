@@ -165,7 +165,7 @@ namespace CriticalMass.Runtime.Menus
         CanvasGroup _group;
         RawImage _art;
         SkyGradient _sky;
-        RawImage _logo;
+        RawImage _logo, _backdrop;   // _backdrop: the demo build's painting, null in a normal build
         Text _lore, _tip, _step, _pct, _speed;
         float _minSeconds = MinSeconds;
         VectorShape _bar;
@@ -371,12 +371,24 @@ namespace CriticalMass.Runtime.Menus
             shade.raycastTarget = false;
             shade.transform.SetSiblingIndex(3);
 
+            using MenuLook.Scope look = MenuLook.Begin();
+            bool wood = MenuLook.Building;
+            if (wood)
+            {
+                _backdrop = WoodSprites.Backdrop(root, "bg-classes");
+                _backdrop.raycastTarget = false;
+                _backdrop.transform.SetSiblingIndex(2);   // over the plain sky, under any key art
+                shade.enabled = false;                    // the words sit on paper and wood instead
+                WoodSprites.Put(space, "Lore Paper", "paper", 84f, 552f, 1062f, 166f);
+                WoodSprites.Put(space, "Progress Board", "board-a", 74f, 912f, 1772f, 116f);
+            }
             Color cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color;
             _logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
             MenuUi.Place(_logo.rectTransform, 110f, 80f, 560f, 560f * 470f / 600f);
             _logo.raycastTarget = false;
 
-            _lore = MenuUi.Fit(MenuUi.Label(space, "Lore", CMTokens.Ui, UiScale.TypeLead, cream, TextAnchor.LowerLeft, 120f, 560f, 1000f, 150f, "", 3f), 34);
+            _lore = MenuUi.Fit(MenuUi.Label(space, "Lore", CMTokens.Ui, UiScale.TypeLead, wood ? MenuLook.Dark : cream,
+                wood ? TextAnchor.MiddleLeft : TextAnchor.LowerLeft, 120f, 560f, 1000f, 150f, "", 3f), 34);
             MenuUi.Fit(_lore, LoreMinSize);   // 2026-11-12: a long words-pack line shrinks before it spills (LayoutTextFitTests)
             VectorShape tipPanel = MenuUi.Panel(space, "Tip Panel", 110f, 740f, 1010f, 150f);
             MenuUi.Fit(MenuUi.Label(tipPanel.transform, "Tip Head", CMTokens.Display, UiScale.TypeButton, brass, TextAnchor.MiddleLeft, 30f, 18f, 300f, 36f, "TIP", 3f), 26);
@@ -390,7 +402,7 @@ namespace CriticalMass.Runtime.Menus
             // The match speed (Play Now / setup), between the step line and the percent, in brass so it reads as a setting.
             _speed = MenuUi.Label(space, "Speed", CMTokens.Display, UiScale.TypeBody, brass, TextAnchor.MiddleCenter, 760f, 930f, 600f, 34f, "", 2f);
             _bar = MenuUi.Shape(space, "Bar", ShapeKind.RoundRect, 110f, 972f, 1700f, 30f, CMTokens.Biomass.Color, -1f);
-            _bar.EmptyColor = CMTokens.MeterEmpty.Color;
+            _bar.EmptyColor = MenuLook.Trough;
             _bar.OutlinePx = 3f;
             _bar.RimPx = 2f;
             _bar.Fill01 = 0f;

@@ -50,6 +50,21 @@ namespace CriticalMass.Runtime.Menu
         public static readonly Color Resting = CMTokens.ParseHex("#C9BCAF");
         public static readonly Color LipOnGold = CMTokens.ParseHex("#FFE9A8");
         public static readonly Color Recess = CMTokens.ParseHex("#3A2117");
+        /// <summary>The thin inner edge of a box cut into the wood.</summary>
+        public static readonly Color Rim = CMTokens.ParseHex("#6B4026");
+
+        /// <summary>The empty part of a bar: a dark cut in the wood, or the usual navy.</summary>
+        public static Color Trough => Building ? Recess : CMTokens.MeterEmpty.Color;
+
+        /// <summary>A navy box is a dark cut in the wood here; every other colour means something and stays.</summary>
+        public static Color Plate(Color c) => Same(c, CMTokens.VoidNavy.Color) || Same(c, CMTokens.PanelNavy.Color) ? CMTokens.WithAlpha(Recess, c.a) : c;
+
+        /// <summary>Letters on a gold box (dark, with a light lower lip) or back on wood.</summary>
+        public static void Carve(Text t, bool gold)
+        {
+            WoodLetters l = t != null ? t.GetComponent<WoodLetters>() : null;
+            if (l != null) l.Paint(gold, LipOnGold, Vector2.zero);
+        }
 
         /// <summary>The smallest letters any of these screens may shrink to.</summary>
         public const int SmallestType = 14;
@@ -103,7 +118,7 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly HashSet<string> Codes = new HashSet<string>
         {
-            "HUD", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
+            "HUD", "MVP", "TNT", "HP", "SP", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
         };
 
         public static string Sentence(string s)

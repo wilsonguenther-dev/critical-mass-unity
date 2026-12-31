@@ -267,7 +267,12 @@ namespace CriticalMass.Runtime.Menu
             s.Radius = radius;
             s.FillColor = fill;
             s.raycastTarget = raycast;
-            if (MenuLook.Building && (fill == CMTokens.VoidNavy.Color || fill == CMTokens.PanelNavy.Color)) s.FillColor = MenuLook.Recess;
+            if (MenuLook.Building)
+            {
+                s.OutlineColor = MenuLook.Ink;
+                s.RimColor = MenuLook.Rim;
+                s.FillColor = MenuLook.Plate(fill);
+            }
             return s;
         }
 

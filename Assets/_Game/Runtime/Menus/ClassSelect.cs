@@ -140,6 +140,7 @@ namespace CriticalMass.Runtime.Menus
         public ClassRack Rack => _rack;
         public MenuItem ConfirmItem => _confirm;
         public MenuItem BackItem => _back;
+        public string HowToHintText => _howToHint != null ? _howToHint.text : string.Empty;
 
         RectTransform _space, _setupPage, _respawnPage;
         Image _wash;
@@ -150,6 +151,7 @@ namespace CriticalMass.Runtime.Menus
         MenuItem _howTo;   // b13-v: SEE HOW TO PLAY opens the CHARACTERS screen on the focused class
         const float HowW = 230f;
         MenuItem _back;    // the demo build's BACK button
+        Text _howToHint;   // and the key that opens HOW TO PLAY there (the approved picture has no button for it)
         RawImage _backdrop;
         ClassRack _rack;
         readonly List<ClassTile> _setupNav = new List<ClassTile>(6);
@@ -260,11 +262,22 @@ namespace CriticalMass.Runtime.Menus
             else BuildSetup();
             WireSetupNavigation();
 
-            // ---- respawn page
+            // ---- respawn page (no wash and no backdrop: the match goes on behind it)
+            using (MenuLook.Begin()) BuildRespawn();
+
+            _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1028f, 1400f, 36f, "", 2f);
+            Canvas.enabled = false;
+            _setupPage.gameObject.SetActive(false);
+            _respawnPage.gameObject.SetActive(false);
+        }
+
+        void BuildRespawn()
+        {
             _respawnPage = MenuUi.Rt(_space, "Respawn Page");
             MenuUi.Stretch(_respawnPage);
             int nR = ClassIds.All.Count;
             float rx0 = (HudLayout.RefW - (nR * RTileW + (nR - 1) * RTileGap)) * 0.5f;
+            if (MenuLook.Building) WoodSprites.Put(_respawnPage, "Next Life Plank", "wood-s", 620f, RTileY - 52f, 680f, 44f);
             _respawnLine = MenuUi.Label(_respawnPage, "Next Life", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, rx0, RTileY - 46f, nR * RTileW + (nR - 1) * RTileGap, 36f, "", 3f);
             for (int i = 0; i < ClassIds.All.Count; i++)
             {
@@ -278,11 +291,6 @@ namespace CriticalMass.Runtime.Menus
             _respawnLines = new string[ClassIds.All.Count];
             for (int i = 0; i < _respawnLines.Length; i++)
                 _respawnLines[i] = "NEXT LIFE: " + LoreWords.Class(ClassIds.All[i]).Name.ToUpperInvariant() + "     1-" + ClassIds.All.Count + " TO SWITCH";
-
-            _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1028f, 1400f, 36f, "", 2f);
-            Canvas.enabled = false;
-            _setupPage.gameObject.SetActive(false);
-            _respawnPage.gameObject.SetActive(false);
         }
 
         /// <summary>The demo build's setup page: the rack of six, PLAY AS and BACK.</summary>
@@ -303,6 +311,8 @@ namespace CriticalMass.Runtime.Menus
             _confirm.Submitted = () => ConfirmSetup(Focused);
             _back = MenuUi.Item(_setupPage, "Back", 1200f, 968f, 230f, 80f, "BACK", MenuItem.Kind.Button, 50, true, CMTokens.Display);
             _back.Submitted = GoBack;
+            WoodSprites.Put(_setupPage, "How To Paper", "paper", 1486f, 976f, 330f, 60f);
+            _howToHint = MenuUi.Fit(MenuUi.Label(_setupPage, "How To Hint", CMTokens.Ui, 26, MenuLook.Dark, TextAnchor.MiddleCenter, 1498f, 976f, 306f, 60f, "", 0f), 18);
         }
 
         /// <summary>Escape, B and the BACK button: closes without a choice.</summary>
@@ -538,7 +548,11 @@ namespace CriticalMass.Runtime.Menus
             // mv-6 readability-3 item 4: on the death screen the NEXT LIFE line already says "1-6 TO SWITCH"; this bottom row
             // sat on the view-mode hints and under the slot row, so under the class moves it is not drawn there
             if (Mode != SelectMode.Setup && CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap) s = string.Empty;
-            if (Mode == SelectMode.Setup && _rack != null) s = string.Empty;   // the approved picture has no hint line; H, Y and Esc still work
+            if (Mode == SelectMode.Setup && _rack != null)
+            {
+                s = string.Empty;   // PLAY and BACK are buttons there; only HOW TO PLAY needs its key named
+                HudText.Set(_howToHint, pad ? "Y: how to play" : "H: how to play");
+            }
             HudText.Set(_hint, s);
         }
 

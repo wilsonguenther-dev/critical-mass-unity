@@ -1677,10 +1677,13 @@ namespace CriticalMass.Runtime.Menu
         public void Note(RectTransform tab, int line, string text) => Note(tab, line, text, LineW);
 
         /// <summary>A note of a given width (batch 8: the WORLD tab's note shares its row with the reset button).</summary>
-        public void Note(RectTransform tab, int line, string text, float width)
+        public void Note(RectTransform tab, int line, string text, float width) => Note(tab, line, text, width, 36f);
+
+        /// <summary>A note tall enough for a long text (the ACCESS tab's was cut off with an ellipsis on one line).</summary>
+        public void Note(RectTransform tab, int line, string text, float width, float height)
         {
             MenuUi.Label(tab, "Note", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.8f), TextAnchor.MiddleLeft, ContentX + 8f,
-                ContentY + line * (LineH + LineGap) + 10f, width, 36f, text, 2f);
+                ContentY + line * (LineH + LineGap) + 10f, width, height, text, 2f);
         }
 
         public MenuItem Slider(RectTransform tab, int line, string label, Func<float> get, Action<float> set)
@@ -1689,7 +1692,7 @@ namespace CriticalMass.Runtime.Menu
             MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, LineH, label, MenuItem.Kind.Slider, UiScale.TypeButton, false, CMTokens.Display);
             LabelColumn(it);
             VectorShape bar = MenuUi.Shape(it.transform, "Bar", ShapeKind.RoundRect, ColBarX, 18f, ColBarW, 28f, CMTokens.Biomass.Color, -1f);
-            bar.EmptyColor = CMTokens.MeterEmpty.Color;
+            bar.EmptyColor = MenuLook.Trough;
             bar.RimPx = 0f;
             it.Bar = bar;
             it.Value = MenuUi.Label(it.transform, "Value", CMTokens.Mono, UiScale.TypeBody, MenuItem.IdleText, TextAnchor.MiddleRight, LineW - 20f - ColNumberW, 0f, ColNumberW, LineH, "", 2f);   // numbers right-aligned in a fixed slot

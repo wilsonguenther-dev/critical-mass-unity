@@ -103,6 +103,14 @@ namespace CriticalMass.Runtime.Menus
         protected override string HintKeys => "ENTER SELECT   ·   ESC BACK";
         protected override string HintPad => "A SELECT   ·   B BACK";
         protected override float WashAlpha => 0.78f;
+        protected override string Backdrop => "bg-wall";
+        protected override bool PaintedHint => true;
+
+        // The demo build's look (MenuLook): dark cuts in the wood instead of navy, its own yellow for headings.
+        bool _wood;
+        Color Plate(Color navy) => _wood ? MenuLook.Plate(navy) : navy;
+        Color Gold => _wood ? MenuLook.Heading : Brass;
+        Color OnGold => _wood ? MenuLook.Dark : Navy;
 
         static readonly string[] StatNames = { "KNOCK-OUTS", "DEATHS", "HILL TIME", "BIOMASS FED", "CORRUPTION FED", "DAMAGE", "POINTS" };
 
@@ -111,16 +119,28 @@ namespace CriticalMass.Runtime.Menus
 
         protected override void BuildContent(RectTransform space)
         {
+            _wood = MenuLook.Building;
             // ---- headline zone ----
-            _title = L(space, "Title", CMTokens.Display, UiScale.TypeHero, Cream, TextAnchor.MiddleCenter, ResultsLayout.Title, 6f, UiScale.TypeTitle);
+            Rect tr = ResultsLayout.Title;
+            if (_wood)
+            {
+                // the same words in the same places: the headline on its plank, the lines under it on one board
+                tr.height = 90f;
+                WoodSprites.Put(space, "Header Board", "board-a", 180f, 100f, 1560f, 134f);
+                WoodSprites.Put(space, "Title Plank", "wood-m", 510f, tr.y, 900f, tr.height);
+                MenuLook.Nails(space, 510f, tr.y, 900f, tr.height);
+            }
+            _title = L(space, "Title", CMTokens.Display, _wood ? 80 : UiScale.TypeHero, Cream, TextAnchor.MiddleCenter, tr, 6f, _wood ? 60 : UiScale.TypeTitle);
             _line = L(space, "Line", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, ResultsLayout.Line, 2f);
             _reason = L(space, "Reason", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, ResultsLayout.Reason, 3f, UiScale.TypeSmall);
             // Hill split bar: Azure's share of the hill seconds from the left, Crimson's the rest.
             _azSecs = L(space, "Azure Hill", CMTokens.Mono, UiScale.TypeBody, CMTokens.Azure.Color, TextAnchor.MiddleRight, ResultsLayout.AzureSecs, 3f);
+            _azSecs.color = CMTokens.Azure.Color;
             Rect hb = ResultsLayout.HillBar;
             _bar = MenuUi.Shape(space, "Hill Bar", ShapeKind.RoundRect, hb.x, hb.y, hb.width, hb.height, CMTokens.Azure.Color, -1f);
             _bar.EmptyColor = CMTokens.Crimson.Color;
             _crSecs = L(space, "Crimson Hill", CMTokens.Mono, UiScale.TypeBody, CMTokens.CrimsonInk.Color, TextAnchor.MiddleLeft, ResultsLayout.CrimsonSecs, 3f);
+            _crSecs.color = CMTokens.CrimsonInk.Color;
 
             // ---- tab row ----
             for (int i = 0; i < ResultsLayout.TabCount; i++)
@@ -161,6 +181,7 @@ namespace CriticalMass.Runtime.Menus
             _again = Button(space, "Play Again", pr.x, pr.y, pr.width, pr.height, "PLAY AGAIN", () => Director.PlayAgain(), UiScale.TypeHeading);
             _again.Body.RimPx = 4f;
             _again.Body.SetRim(Brass);
+            _again.SetChosen(true);   // the painted look: the gold plank is the button to press
             WireNavigation();
 
             // The results own the end of the match: the highlights, the rewards and the achievement list never open by
@@ -217,7 +238,8 @@ namespace CriticalMass.Runtime.Menus
             {
                 bool on = i == (int)tab;
                 if (_pages[i] != null && _pages[i].gameObject.activeSelf != on) _pages[i].gameObject.SetActive(on);
-                if (_tabMarks[i] != null) _tabMarks[i].gameObject.SetActive(on);
+                if (_tabMarks[i] != null) _tabMarks[i].gameObject.SetActive(on && !_wood);   // painted: the open tab is the gold one
+                if (_tabs[i] != null) _tabs[i].SetChosen(on);
             }
             switch (tab)
             {
@@ -243,6 +265,12 @@ namespace CriticalMass.Runtime.Menus
             _turn = L(page, "Turning Point", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleLeft, ResultsLayout.StoryTurn, 2f);
 
             Rect g = ResultsLayout.StoryGraph;
+            if (_wood)
+            {
+                VectorShape back = MenuUi.Shape(page, "Graph Back", ShapeKind.RoundRect, g.x - 6f, g.y - 6f, g.width + 12f, g.height + 12f, Navy, 10f);
+                back.OutlinePx = 2f;
+                back.RimPx = 0f;
+            }
             RectTransform grt = MenuUi.Rt(page, "Lead Graph");
             MenuUi.Place(grt, g.x, g.y, g.width, g.height);
             _graph = grt.gameObject.AddComponent<LeadGraph>();
@@ -336,7 +364,7 @@ namespace CriticalMass.Runtime.Menus
                 AwardResult a = _awards[i];
                 bool none = a.Actor < 0;
                 bool mine = a.Actor == LocalSeat.Actor;
-                _awardPlates[i].SetFill(mine ? CMTokens.WithAlpha(Brass, 0.35f) : none ? CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.6f) : CMTokens.VoidNavy.Color);
+                _awardPlates[i].SetFill(mine ? CMTokens.WithAlpha(Brass, 0.35f) : Plate(none ? CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.6f) : CMTokens.VoidNavy.Color));
                 HudText.Set(_awardLine[i], RoleAwards.Line(a));
                 _awardLine[i].color = none ? CMTokens.WithAlpha(Cream, 0.6f) : Cream;
                 if (none)
@@ -349,7 +377,7 @@ namespace CriticalMass.Runtime.Menus
                 _awardPortrait[i].Set(UiIcons.Portrait[(int)who.Cls, (int)who.Team], _tier);
                 _awardPortrait[i].Image.enabled = _awardPortrait[i].Image.texture != null;
                 HudText.Set(_awardWho[i], mine ? MatchWords.You : ActorName(a.Actor));
-                _awardWho[i].color = mine ? Brass : CMTokens.TeamInk(who.Team);
+                _awardWho[i].color = mine ? Gold : CMTokens.TeamInk(who.Team);
             }
             HudText.Set(_bestLine, BestLineFor(LocalSeat.Actor));
         }
@@ -421,11 +449,13 @@ namespace CriticalMass.Runtime.Menus
             {
                 if (_achPlates[i] == null) continue;
                 bool now = a != null && a.EarnedThisMatch(i), ever = a != null && a.IsUnlocked(i);
-                _achPlates[i].SetFill(now ? Brass : CMTokens.WithAlpha(CMTokens.PanelNavy.Color, ever ? 1f : 0.7f));
-                Color text = now ? Navy : CMTokens.WithAlpha(Cream, ever ? 1f : 0.6f);
+                _achPlates[i].SetFill(now ? Brass : Plate(CMTokens.WithAlpha(CMTokens.PanelNavy.Color, ever ? 1f : 0.7f)));
+                Color text = now ? OnGold : CMTokens.WithAlpha(Cream, ever ? 1f : 0.6f);
                 _achTitle[i].color = text;
                 _achLine[i].color = text;
-                _achState[i].color = now ? Navy : ever ? Brass : CMTokens.WithAlpha(Cream, 0.6f);
+                _achState[i].color = now ? OnGold : ever ? Gold : CMTokens.WithAlpha(Cream, 0.6f);
+                MenuLook.Carve(_achTitle[i], now);
+                MenuLook.Carve(_achState[i], now);
                 HudText.Set(_achState[i], now ? "EARNED" : ever ? "UNLOCKED" : "LOCKED");
             }
         }
@@ -479,7 +509,7 @@ namespace CriticalMass.Runtime.Menus
                 string icon = has && still == null ? StandInIcon(kind, m) : null;
                 if (icon != null) _stand[k].Set(icon, _tier);
                 _stand[k].Image.enabled = icon != null && _stand[k].Image.texture != null;
-                _tileFill[k].SetFill(has && still == null ? StandInFill(kind, m) : CMTokens.PanelNavy.Color);
+                _tileFill[k].SetFill(Plate(has && still == null ? StandInFill(kind, m) : CMTokens.PanelNavy.Color));
                 HudText.Set(_tileLabel[k], HighlightLabel(kind, has, m));
                 HudText.Set(_tileTime[k], has ? "AT " + NumberCache.Mmss(m.MatchTime) : string.Empty);
                 // Text in the tile only when there is no moment at all (says what did not happen), never "NO PICTURE".
@@ -637,12 +667,14 @@ namespace CriticalMass.Runtime.Menus
                 float y = Top + 72f + t * 214f;
                 Color team = t == 0 ? CMTokens.Azure.Color : CMTokens.Crimson.Color;
                 VectorShape tag = MenuUi.Shape(p, "MVP Tag " + t, ShapeKind.RoundRect, x + 30f, y, 460f, 196f, CMTokens.WithAlpha(team, 0.22f), 14f);
+                if (_wood) tag.FillColor = MenuLook.Recess;
                 tag.OutlinePx = 0f;
                 tag.RimPx = 2f;
                 tag.RimColor = team;
                 // Inset 24 px inside the tag (it used to start at the tag's edge and clip "AZURE" / "CRIMSON").
-                MenuUi.Label(p, "MVP Team " + t, CMTokens.Display, UiScale.TypeBody, team, TextAnchor.MiddleLeft, x + 54f, y + 8f, 400f, 34f,
+                Text side = MenuUi.Label(p, "MVP Team " + t, CMTokens.Display, UiScale.TypeBody, team, TextAnchor.MiddleLeft, x + 54f, y + 8f, 400f, 34f,
                     t == 0 ? "AZURE" : "CRIMSON", 3f);
+                side.color = team;
                 _mvpPortrait[t] = HudIcon.Make(p, "MVP Portrait " + t, x + 50f, y + 50f, 110f, 110f);
                 _mvpName[t] = Wrap(MenuUi.Fit(MenuUi.Label(p, "MVP Name " + t, CMTokens.Display, UiScale.TypeButton, Cream, TextAnchor.MiddleLeft, x + 176f, y + 50f, 296f, 40f, "", 3f), 26));
                 _mvpLine[t] = Wrap(MenuUi.Label(p, "MVP Line " + t, CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.UpperLeft, x + 176f, y + 94f, 296f, 50f, "", 2f));
@@ -724,7 +756,7 @@ namespace CriticalMass.Runtime.Menus
                 ActorStats a = _stats.Actors[id];
                 _mvpPortrait[t].Set(UiIcons.Portrait[(int)a.Cls, t], _tier);
                 HudText.Set(_mvpName[t], ActorName(id));
-                _mvpName[t].color = id == LocalSeat.Actor ? Brass : Cream;
+                _mvpName[t].color = id == LocalSeat.Actor ? Gold : Cream;
                 // b15 item 2: the MVP's line names what they did best (their job), not only knock-outs
                 HudText.Set(_mvpLine[t], BestLineFor(id));
                 HudText.Set(_mvpPoints[t], a.Points.ToString(CultureInfo.InvariantCulture) + " PTS");

@@ -545,6 +545,8 @@ namespace CriticalMass.Runtime.Menus
         public ClassId Class;
         /// <summary>Draws the focus itself (the demo build's rack); the tile then keeps its size.</summary>
         public Action<bool> Painted;
+        /// <summary>The painted look's yellow ring, in place of the brass rim (null = the rim).</summary>
+        public GameObject Ring;
         bool _focus;
         float _scale = 1f;
 
@@ -582,6 +584,7 @@ namespace CriticalMass.Runtime.Menus
         {
             _focus = state == SelectionState.Selected || state == SelectionState.Pressed;   // integrator b15: hover alone never lights a second card (OnPointerEnter selects the tile, so hover still lights it)
             Painted?.Invoke(_focus);
+            if (Ring != null && Ring.activeSelf != _focus) Ring.SetActive(_focus);
             if (Body == null) return;
             Body.SetRim(_focus ? CMTokens.ToolBrass.Color : CMTokens.WarmCream.Color);
             float rim = _focus ? 5f : 2f;
@@ -682,6 +685,16 @@ namespace CriticalMass.Runtime.Menus
             Tile.Body = Body;
             Tile.targetGraphic = Body;
             Tile.transition = Selectable.Transition.None;
+            if (MenuLook.Building)
+            {
+                // the same card on a painted board, no bigger than before: the match shows around it
+                Body.Hidden = true;
+                Image ring = WoodSprites.Put(Root, "Ring", "ring", 0f, 0f, _w, _h);
+                WoodSprites.Cover(ring, "ring", 0f, 8f);
+                ring.gameObject.SetActive(false);
+                Tile.Ring = ring.gameObject;
+                WoodSprites.Put(Root, "Board", "panel", 0f, 0f, _w, _h);
+            }
             float p = Mathf.Min(_w * 0.46f, _h * 0.42f);
             _portraitPx = p;
             // Portrait on a team-coloured disc.
@@ -703,6 +716,7 @@ namespace CriticalMass.Runtime.Menus
             // owner walk 1: the key chip is wide enough for RIGHT CLICK (it overflowed the 78 px chip into the ability name)
             _tileKey = Chip(Root, "Key", 12f, y, 104f, 28f, 16, out _);
             _tileAbility = MenuUi.Label(Root, "Ability", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 124f, y, _w - 132f, 28f, "", 2f);
+            if (MenuLook.Building) Fit(_tileKey, 12);   // "Right click" touched both ends of its box
             Fit(_name, 14);
             Fit(_role, 12);
             Fit(_tileAbility, 10);   // batch 4: "LADDER AND BRIDGE" was cut at 12 px on the 236 px respawn tile
