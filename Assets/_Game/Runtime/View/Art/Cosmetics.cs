@@ -158,7 +158,7 @@ namespace CriticalMass.Runtime.View.Art
         public static Material BodyMaterial(Transform modelRoot)
         {
             foreach (SkinnedMeshRenderer smr in modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                if (smr.sharedMaterial != null) return smr.sharedMaterial;
+                if (smr.sharedMaterial != null && FighterLod.RoleOf(smr.name) != FighterLod.Role.Face) return smr.sharedMaterial;   // a moving face has a picture of its own
             Renderer r = modelRoot.GetComponentInChildren<Renderer>(true);
             return r != null ? r.sharedMaterial : null;
         }

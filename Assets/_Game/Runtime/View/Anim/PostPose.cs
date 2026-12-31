@@ -55,7 +55,7 @@ namespace CriticalMass.Runtime.View.Anim
     /// <summary>The listener registry behind ActorViews.PostPose: a fixed array, no allocation per call.</summary>
     public static class PostPoseHooks
     {
-        public const int MaxListeners = 8;
+        public const int MaxListeners = 12;
         static readonly IPostPoseListener[] _list = new IPostPoseListener[MaxListeners];
         static int _count;
 

@@ -106,6 +106,22 @@ namespace CriticalMass.Runtime.View.Art
             return m;
         }
 
+        static readonly Dictionary<Material, Material> LiveFaceCache = new Dictionary<Material, Material>();
+
+        /// <summary>The body's material with the moving face's own picture (ModelSpec.LiveFace). One per body material, flashes
+        /// included. The body material itself when the model has no moving face or its picture is missing.</summary>
+        public static Material LiveFace(ModelSpec spec, Material body)
+        {
+            if (spec == null || spec.LiveFace == null || body == null) return body;
+            if (LiveFaceCache.TryGetValue(body, out Material cached) && cached != null) return cached;
+            Texture2D picture = Resources.Load<Texture2D>(spec.LiveFace.Picture);
+            if (picture == null) return body;
+            var m = new Material(body) { name = body.name + " (Live Face)" };
+            m.SetTexture("_BaseMap", picture);
+            LiveFaceCache[body] = m;
+            return m;
+        }
+
         /// <summary>A character or prop in its team's colours, rim in the team core colour (characters only).</summary>
         public static Material ForTeam(ModelSpec spec, TeamId team)
         {
