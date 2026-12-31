@@ -112,6 +112,41 @@ namespace CriticalMass.Runtime.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        /// <summary>
+        /// Build five's false alarm (new Warrior, run phase 0.32): both feet in the air, the kicked-up one with the lower ankle and
+        /// its toes pointing back. With hips on the rig that foot does not count; turned legs under right hips still do.
+        /// </summary>
+        [Test]
+        public void AKickedUpFootIsNotTheFrontButATurnedModelOrTurnedFeetAre()
+        {
+            var root = new GameObject("cue rig");
+            try
+            {
+                Transform hips = Bone("hips", root.transform, new Vector3(0f, 0.9f, 0f));
+                Bone("upperleg.l", hips, new Vector3(-0.1f, 0f, 0f));
+                Bone("upperleg.r", hips, new Vector3(0.1f, 0f, 0f));
+                Transform fl = Bone("foot.l", hips, new Vector3(-0.1f, -0.53f, -0.40f)), fr = Bone("foot.r", hips, new Vector3(0.1f, -0.50f, 0.30f));
+                Transform tl = Bone("toes.l", fl, new Vector3(0f, -0.126f, -0.12f)), tr = Bone("toes.r", fr, new Vector3(0f, -0.10f, 0.14f));
+                float Read(out string cue)
+                {
+                    Assert.IsTrue(SanityRig.TryFront(root.transform, out Vector3 front, out cue), cue);
+                    return SanityRig.AngleDeg(front, Vector3.forward);
+                }
+                Assert.LessOrEqual(Read(out string c), 5f, "a correct runner reads forward (" + c + ")");
+                root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                Assert.GreaterOrEqual(Read(out c), 175f, "a model drawn turned around reads turned around (" + c + ")");
+                root.transform.rotation = Quaternion.identity;
+                tr.localPosition = new Vector3(0f, -0.10f, -0.14f);
+                Assert.GreaterOrEqual(Read(out c), 175f, "both feet behind the hips is a fault, not a kick (" + c + ")");
+                tl.localPosition = new Vector3(0.12f, -0.05f, 0.08f);
+                tr.localPosition = new Vector3(0.12f, -0.05f, 0.08f);
+                Assert.GreaterOrEqual(Read(out c), 45f, "feet turned sideways under straight hips read turned (" + c + ")");
+                tl.localPosition = tr.localPosition = new Vector3(0f, -0.17f, -0.02f);
+                Assert.LessOrEqual(Read(out c), 5f, "on both toes the hips say it (" + c + ")");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         static Transform Bone(string name, Transform parent, Vector3 local)
         {
             var t = new GameObject(name).transform;

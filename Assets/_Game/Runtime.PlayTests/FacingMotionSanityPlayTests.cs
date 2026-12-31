@@ -204,7 +204,9 @@ namespace CriticalMass.Runtime.PlayTests
         // Explicit from the batch 3 finisher (8.8 % of Warrior and 8.6 % of Farmer samples "turned around": leg yaw 0, 180
         // degrees, moving backwards) until fix/facing-frame-timing: those reads were the planted-toe cue picking the
         // trailing foot (Run reversed, Walk, the strafes reversed: 1 to 6 % of phases by forward kinematics, every one a
-        // 180 degree read). SanityRig now picks the planted foot by its ankle. Budget unchanged (5 %).
+        // 180 degree read). SanityRig then picked the planted foot by its ankle. Budget unchanged (5 %).
+        // Build five (2026-12-31) read 5 to 17 % wrong in every class, new Warrior included, with root and hip line on the facing in
+        // every printed sample: a kicked-up foot had the lower ankle. TryFront now leaves such a foot out. Budget unchanged.
         [UnityTest]
         public IEnumerator EveryMovingBotModelFacesItsSimFacing()
         {
