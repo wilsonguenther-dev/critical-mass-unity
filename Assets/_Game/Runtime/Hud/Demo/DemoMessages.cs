@@ -21,7 +21,8 @@ namespace CriticalMass.Runtime.Hud
     /// <summary>
     /// The one place for words about the match: one message at a time, most urgent first, the goal line when there is none.
     /// A message that is pushed aside comes back if it still had time left, a note is dropped rather than kept waiting, and
-    /// nothing waits longer than KeepSeconds (old news is no news). Fixed arrays, no allocation; the clock is handed in.
+    /// nothing waits longer than KeepSeconds (old news is no news). News and alarms are the yellow banners: at most one in
+    /// BannerGap seconds, and the same words are not news twice. Fixed arrays, no allocation; the clock is handed in.
     /// </summary>
     public static class DemoMessages
     {
@@ -29,13 +30,23 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A line of the same urgency waits until the one on screen has been up this long.</summary>
         public const float MinSeconds = 1.4f;
         public const float KeepSeconds = 5f, LongestSeconds = 6f;
+        /// <summary>From one banner to the next; and how long the same words count as the same news.</summary>
+        public const float BannerGap = 8f, RepeatSeconds = 20f;
+        /// <summary>A banner that must come on the second is close: no other one starts now.</summary>
+        public static bool KeepFree;
 
         struct Item
         {
             public string Text, Icon;
             public Urgency Level;
             public float Seconds, At;
+            public bool Back;   // it was on the screen before: its place is paid for
         }
+
+        static float _bannerAt = float.NegativeInfinity;
+        static string _bannerText;
+        static bool IsBanner(Urgency l) => l == Urgency.News || l == Urgency.Alarm;
+        static bool Free(in Item it) => it.Back || !IsBanner(it.Level) || (!KeepFree && _clock - _bannerAt >= BannerGap);
 
         static readonly Item[] Queue = new Item[Waiting];
         static int _n;
@@ -75,12 +86,15 @@ namespace CriticalMass.Runtime.Hud
                     RemoveAt(i);
                     break;
                 }
+            if (IsBanner(level) && it.Text == _bannerText && _clock - _bannerAt < RepeatSeconds) return;
+            if (!Free(it)) { Wait(it); return; }
             if (!_up) { Show(it); return; }
             if (it.Level > _now.Level)
             {
                 Item old = _now;
                 old.Seconds -= _clock - _shownAt;
                 old.At = _clock;
+                old.Back = true;
                 Show(it);
                 if (old.Level > Urgency.Note && old.Seconds >= MinSeconds) Wait(old);
                 return;
@@ -97,10 +111,11 @@ namespace CriticalMass.Runtime.Hud
             if (held)
             {
                 _shownAt += dt;
+                _bannerAt += dt;
                 for (int i = 0; i < _n; i++) Queue[i].At += dt;
                 return;
             }
-            for (int i = _n - 1; i >= 0; i--) if (now - Queue[i].At > KeepSeconds) RemoveAt(i);
+            for (int i = _n - 1; i >= 0; i--) if (now - Queue[i].At > (IsBanner(Queue[i].Level) ? BannerGap + 1f : KeepSeconds)) RemoveAt(i);
             float age = now - _shownAt;
             int next = Best();
             if (_up)
@@ -126,9 +141,21 @@ namespace CriticalMass.Runtime.Hud
             Version++;
         }
 
+        /// <summary>These words are no longer true: off the screen and out of the queue.</summary>
+        public static void Drop(string text)
+        {
+            for (int i = _n - 1; i >= 0; i--) if (Queue[i].Text == text) RemoveAt(i);
+            if (!_up || _now.Text != text) return;
+            _up = false;
+            Version++;
+        }
+
         public static void Clear()
         {
             _n = 0;
+            KeepFree = false;
+            _bannerAt = float.NegativeInfinity;
+            _bannerText = null;
             if (_up) Version++;
             _up = false;
         }
@@ -142,13 +169,16 @@ namespace CriticalMass.Runtime.Hud
             _up = true;
             _shownAt = _clock;
             Version++;
+            if (!IsBanner(it.Level) || it.Back) return;
+            _bannerAt = _clock;
+            _bannerText = it.Text;
         }
 
-        /// <summary>The most urgent, and among equals the one that has waited longest.</summary>
+        /// <summary>The most urgent that may come now, and among equals the one that has waited longest.</summary>
         static int Best()
         {
             int b = -1;
-            for (int i = 0; i < _n; i++) if (b < 0 || Queue[i].Level > Queue[b].Level) b = i;
+            for (int i = 0; i < _n; i++) if (Free(Queue[i]) && (b < 0 || Queue[i].Level > Queue[b].Level)) b = i;
             return b;
         }
 

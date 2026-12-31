@@ -284,6 +284,9 @@ namespace CriticalMass.Runtime.Audio
 
         World _world;
         int _cursor;
+        /// <summary>The first knock-out of the match: who is out and who did it (-1 = nobody).</summary>
+        public int FirstOut { get; private set; } = -1;
+        public int FirstBy { get; private set; } = -1;
         bool _started, _finalCalled, _eggCalled, _firstKoCalled, _endCalled, _rallyCalled, _kaijuHillCalled;
         int _owner;               // 0 none, 1 Azure, 2 Crimson
         int _koCount;
@@ -347,6 +350,8 @@ namespace CriticalMass.Runtime.Audio
                         if (!_firstKoCalled)
                         {
                             _firstKoCalled = true;
+                            FirstOut = e.A;
+                            FirstBy = e.B;
                             q.Enqueue(AnnouncerTrigger.FirstKnockOut, now);
                         }
                         if (e.B == LocalSeat.Actor && e.A != LocalSeat.Actor)
@@ -663,10 +668,19 @@ namespace CriticalMass.Runtime.Audio
             UpdateSubtitle(now, paused || title || CriticalMass.Runtime.Menus.MenuGate.AnyOpen);
         }
 
+        /// <summary>The sandbox screen's words for a line, or null when only the voice says it.</summary>
+        string ScreenWords(AnnouncerLine line)
+        {
+            World w = _driver != null ? _driver.World : null;
+            return line.Trigger == AnnouncerTrigger.FirstKnockOut && w != null
+                ? CriticalMass.Runtime.Hud.DemoHudWords.FirstKnockOut(w, _decoder.FirstBy, _decoder.FirstOut, LocalSeat.Actor)
+                : CriticalMass.Runtime.Hud.DemoHudWords.Spoken(line.Trigger, line.Text);
+        }
+
         void Begin(AnnouncerLine line)
         {
             _current = line;
-            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(CriticalMass.Runtime.Hud.DemoHudWords.Spoken(line.Trigger, line.Text), CriticalMass.Runtime.Hud.Urgency.Note, 3f);
+            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(ScreenWords(line), CriticalMass.Runtime.Hud.Urgency.News, 3f);
             float now = Time.unscaledTime;
             _lineStart = now;
             float len = line.Clip != null ? line.Clip.length : Mathf.Max(1.6f, line.Text.Length * 0.06f);

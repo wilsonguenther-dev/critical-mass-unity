@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using CriticalMass.Runtime.Audio;
 using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
@@ -12,6 +13,10 @@ using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.Onboarding;
+using CriticalMass.Runtime.View;
+using CriticalMass.Runtime.View.Affordance;
+using CriticalMass.Runtime.View.B17;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -178,6 +183,151 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(prompt.Overlaps(chip), "prompt and chip");
             Assert.IsFalse(MatchEndingView.NumberAt.Overlaps(line) && !panel, "the last seconds and the line");
             if (tv) Assert.GreaterOrEqual(chip.yMin, TvSize.EdgeY);
+        }
+
+        // ---- every word true, once, and in one voice
+
+        [Test]
+        public void NoTipFeedsAnEggThatHasHatched()
+        {
+            foreach (ClassId c in ClassIds.All)
+            {
+                StringAssert.DoesNotContain("egg", ClassGoals.Tip(c, ControlDevice.KeyboardMouse, true));
+                Assert.AreEqual(ClassGoals.Line(c, ControlDevice.KeyboardMouse), ClassGoals.Tip(c, ControlDevice.KeyboardMouse, false));
+            }
+            StringAssert.Contains("feed the egg", ClassGoals.Tip(ClassId.Farmer, ControlDevice.KeyboardMouse, false));
+        }
+
+        [Test]
+        public void ATipAndThePromptNameTheSameKey([Values] KeyboardHand hand)
+        {
+            KeyboardHand was = ControlBindings.Hand;
+            try
+            {
+                ControlBindings.SetHand(hand);
+                foreach (string action in new[] { "Interact", "DigPlace" })
+                    Assert.AreEqual(InputGlyphs.ForAction(action, ControlDevice.KeyboardMouse).Words.ToUpperInvariant(), TrialText.Glyph(action, ControlDevice.KeyboardMouse).ToUpperInvariant(), hand + " " + action);
+            }
+            finally { ControlBindings.SetHand(was); }
+        }
+
+        [Test]
+        public void TheVoiceKeepsHillNewsAndTheStartOffTheScreen()
+        {
+            foreach (AnnouncerTrigger t in new[] { AnnouncerTrigger.MatchStart, AnnouncerTrigger.HillTaken, AnnouncerTrigger.HillTakenByEnemy, AnnouncerTrigger.HillLost, AnnouncerTrigger.HillContested, AnnouncerTrigger.EggSoon })
+                Assert.IsNull(DemoHudWords.Spoken(t, "said"), t.ToString());
+            Assert.AreEqual("The kaiju is down", DemoHudWords.Spoken(AnnouncerTrigger.KaijuKnockedOut, "The Kaiju is down!"));
+            Assert.AreEqual("The kaiju is down", DemoHudWords.Moment(View.Moments.MomentId.KaijuDown, KaijuState.Azure));
+            Assert.AreEqual("The kaiju is down", DemoFeed.KaijuDown);
+            Assert.AreEqual(DemoHudWords.WildEgg, KaijuMomentTracker.BerserkLockBanner().Headline, "one wording for a corrupted egg");
+            HudState s = State();
+            s.Hill = HillState.Crimson;
+            Assert.AreEqual("Goal: push Crimson off the hill", DemoHudWords.Line(GuideStep.None, s), "who has the hill is on the goal line");
+        }
+
+        [Test]
+        public void TheFirstKnockOutHasAName()
+        {
+            World w = MenuLookTests.Sandbox();
+            Assert.AreEqual("You got the first knock-out", DemoHudWords.FirstKnockOut(w, 0, 1, 0));
+            string other = DemoHudWords.FirstKnockOut(w, 1, 0, 0);
+            StringAssert.EndsWith(" got the first knock-out", other);
+            StringAssert.DoesNotStartWith("You", other);
+            Assert.AreEqual("You are the first one out", DemoHudWords.FirstKnockOut(w, -1, 0, 0), "a fall");
+            Assert.IsNull(DemoHudWords.FirstKnockOut(w, -1, -1, 0));
+        }
+
+        [Test]
+        public void TheBoxSaysDownAndWhenItIsBack([Values] bool two, [Values] bool panel)
+        {
+            MatchScreenTwo.Override = two;
+            World w = MenuLookTests.Sandbox();
+            w.Match.Hatched = true;
+            w.Kaiju.State = KaijuState.Berserk;
+            w.Kaiju.KoIn = 48;
+            var read = new HudState();
+            HudBinder.Read(w, 0, read);
+            Assert.AreEqual(48, read.KaijuDownFor, 0.01);
+            var v = new GameObject("View").AddComponent<DemoHudView>();
+            v.transform.SetParent(_root.transform, false);
+            v.Build(_root.transform);
+            HudState s = State();
+            s.Hatched = true;
+            s.FreePlay = true;   // no quiet start
+            s.Kaiju = KaijuState.Berserk;
+            s.KaijuDownFor = 48;
+            v.Apply(w, s, panel, false, 0.016f);
+            string box = string.Join("|", v.Box(DemoBox.Kaiju).GetComponentsInChildren<Text>().Where(t => t.enabled).Select(t => t.text));
+            StringAssert.Contains("Down for", box);
+            StringAssert.Contains("0:48", box);
+            s.KaijuDownFor = 0;
+            v.Apply(w, s, panel, false, 0.016f);
+            box = string.Join("|", v.Box(DemoBox.Kaiju).GetComponentsInChildren<Text>().Where(t => t.enabled).Select(t => t.text));
+            StringAssert.DoesNotContain("Down for", box);
+            StringAssert.DoesNotContain("0:48", box);
+        }
+
+        [Test]
+        public void TheDemoControlsCutNothingOffTheEggBoxOfTheSecondScreen([Values] bool tv)
+        {
+            TvSize.Override = tv;
+            MatchScreenTwo.Override = false;
+            Assert.AreEqual(100f, DemoHudLayout.Approved(DemoBox.Kaiju, false, true).height, "as approved");
+            MatchScreenTwo.Override = true;
+            Assert.AreEqual(118f, DemoHudLayout.Approved(DemoBox.Kaiju, false, true).height, "as tall as with the board closed");
+            Rect box = DemoHudLayout.Of(DemoBox.Kaiju, false, true);
+            Assert.IsFalse(box.Overlaps(DemoHudLayout.PanelBoard));
+            foreach (DemoBox b in new[] { DemoBox.Frozen, DemoBox.Line, DemoBox.Score, DemoBox.Load, DemoBox.Wood }) Assert.IsFalse(box.Overlaps(DemoHudLayout.Of(b, false, true)), b.ToString());
+        }
+
+        [Test]
+        public void APickUpHasOneBarAndNoNumbers()
+        {
+            Assert.AreEqual("", ChannelBar.WordFor(ActionTags.WorldGather));
+            Assert.AreEqual("", TerrainAffordanceView.BarWords(-1, 0.7, true));
+            Assert.AreEqual("2 more hits", TerrainAffordanceView.BarWords(2, -1, true));
+            Assert.AreEqual("1 more hit", TerrainAffordanceView.BarWords(1, -1, true));
+            Assert.AreEqual("0.7 s", TerrainAffordanceView.BarWords(-1, 0.7, false), "the full game keeps its own");
+        }
+
+        [Test]
+        public void PromptsStartWithWhatToDoAndHaveNoBrackets()
+        {
+            var all = new System.Collections.Generic.List<string>(MatchWords.ShortGoals) { View.Mechanics.DepthWords.PassToFarmer };
+            for (int i = 1; i < 6; i++) all.Add(MenuWords.Sentence(AffordanceScan.StackVerb(i)));
+            for (int i = 0; i < (int)MovesHelp.Verb.Count; i++) all.Add(MovesHelp.PlainHint((MovesHelp.Verb)i, "F"));
+            foreach (string s in all)
+            {
+                Assert.IsFalse(s.Contains("(") || s.Contains(")") || s.Contains(":"), s);
+                Assert.IsTrue(char.IsUpper(s[0]) && s.Length > 1 && char.IsLower(s[1]), s);
+                foreach (ClassId c in ClassIds.All) Assert.IsFalse(s.StartsWith(KillWords.ClassName(c)), s);
+            }
+            Assert.AreEqual("Stack it 2 high", MenuWords.Sentence(AffordanceScan.StackVerb(2)));
+        }
+
+        [Test]
+        public void ThereIsOneWayToWriteTheTime()
+        {
+            Assert.AreEqual("7:56", FullMapView.ClockWords(476));
+            Assert.AreEqual(DemoHudWords.Clock(476), FullMapView.ClockWords(476));
+            Assert.AreEqual("0:09", FullMapView.ClockWords(9));
+        }
+
+        [Test]
+        public void AStagedResultPageAddsUp([Values] bool azureWon, [Values(466.4, 3.0, 0.0)] double more)
+        {
+            World w = MenuLookTests.Sandbox();
+            DemoTour.StagePage(w, azureWon, more);
+            var sum = new double[2];
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                Assert.LessOrEqual(a.HillSeconds, w.Match.HillSeconds[a.Team]);
+                sum[(int)a.Team] += a.HillSeconds;
+            }
+            Assert.LessOrEqual(sum[0], w.Match.HillSeconds.Azure);
+            Assert.LessOrEqual(sum[1], w.Match.HillSeconds.Crimson);
+            if (more > 100) Assert.Greater(w.Actors[0].HillSeconds, 0);
         }
 
         // ---- the goal line knows where I am

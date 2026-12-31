@@ -602,7 +602,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_scoreA, NumberCache.Int(s.ScoreAzure));
             HudText.Set(_scoreC, NumberCache.Int(s.ScoreCrimson));
             _hillBar.Fill01 = s.HillShareAzure;
-            HudText.Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : NumberCache.Mmss(s.ClockRemaining));
+            HudText.Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : ClockWords(s.ClockRemaining));
             _clock.color = !s.FreePlay && s.ClockRemaining <= 60 ? Brass : Cream;
             float allyTotal = s.AllegianceAzure + s.AllegianceCrimson;
             _allyBar.Fill01 = allyTotal > 1e-4f ? s.AllegianceAzure / allyTotal : 0.5f;
@@ -952,7 +952,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
                     if (egg)
-                        SetTip("KAIJU EGG", Demo.DemoBuild.On ? DemoHudWords.FeedToWin : "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", NumberCache.Mmss(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
+                        SetTip("KAIJU EGG", Demo.DemoBuild.On ? DemoHudWords.FeedToWin : "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", ClockWords(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
                     else
                         SetTip("THE KAIJU", KaijuWord(s, false), "HEALTH", NumberCache.Int(Mathf.CeilToInt((float)Math.Max(0, w.Kaiju.Hp))), "/",
                             NumberCache.Int(Mathf.CeilToInt((float)w.Kaiju.MaxHp)), "DISTANCE", Distance(_kaijuX, _kaijuZ));
@@ -1039,6 +1039,9 @@ namespace CriticalMass.Runtime.Hud.Interact
         public Vector2 KaijuView => _kaiju.anchoredPosition;
         public bool PingShown(int slot) => _pings[slot].gameObject.activeSelf;
         public Vector2 PingView(int slot) => _pings[slot].anchoredPosition;
+        /// <summary>The map's clocks read like the score box's: "7:56".</summary>
+        public static string ClockWords(double seconds) => DemoHud.Active || Demo.DemoBuild.On ? DemoHudWords.Clock(seconds) : NumberCache.Mmss(seconds);
+
         public string ActorName(int id) => _actors[id].Name.text;
 
         // ---------------------------------------------------------------- words

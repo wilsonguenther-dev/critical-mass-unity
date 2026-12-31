@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.Hud
         public const int Lines = 3, Classes = 6;
         public const float Seconds = 4f;
         static readonly string[,] ByMe = new string[2, Classes], OnMe = new string[2, Classes], ByKaiju = new string[2, Classes];
-        public const string KaijuOnMe = "The kaiju knocked you out", Alone = "You were knocked out", KaijuByMe = "You knocked out the kaiju", KaijuDown = "The kaiju is knocked out";
+        public const string KaijuOnMe = "The kaiju knocked you out", Alone = "You were knocked out", KaijuByMe = "You knocked out the kaiju", KaijuDown = DemoHudWords.KaijuDown;
 
         /// <summary>The line for an event, or null when it is none of the player's business.</summary>
         public static string Line(in CombatEvent e, int me)

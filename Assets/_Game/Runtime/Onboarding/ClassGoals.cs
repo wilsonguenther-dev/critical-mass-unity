@@ -27,6 +27,9 @@ namespace CriticalMass.Runtime.Onboarding
             return TrialText.Fill((CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoals : MatchWords.ClassGoals)[i], device);
         }
 
+        /// <summary>The line worth saying now: once the egg has hatched nobody can feed it.</summary>
+        public static string Tip(ClassId cls, ControlDevice device, bool hatched) => hatched && cls == ClassId.Farmer ? string.Empty : Line(cls, device);
+
         public static bool IsDone(PlayerProfile p, ClassId cls) => p != null && (p.ClassGoalsDone & (1 << (int)cls)) != 0;
 
         /// <summary>Sets the class's bit; true when it was not set before.</summary>
@@ -114,7 +117,7 @@ namespace CriticalMass.Runtime.Onboarding
             PlayerProfile p = Profile.Current;
             ClassId cls = w.Actors[me].Cls;
             if (p == null || ClassGoals.IsDone(p, cls)) { _head = w.EventHead; return; }
-            if (fresh) Show(ClassGoals.Line(cls, ControlBindings.ActiveDevice), StartSeconds);
+            if (fresh) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
             int head = w.EventHead;
             if (head - _head > World.EventCapacity) _head = head - World.EventCapacity;
             for (; _head < head; _head++)
@@ -127,7 +130,7 @@ namespace CriticalMass.Runtime.Onboarding
                     _head = head;
                     return;
                 }
-                if (e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Line(cls, ControlBindings.ActiveDevice), RespawnSeconds);
+                if (e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
             }
         }
 

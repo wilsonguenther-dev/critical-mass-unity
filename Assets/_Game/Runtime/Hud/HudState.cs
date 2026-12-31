@@ -38,6 +38,8 @@ namespace CriticalMass.Runtime.Hud
         public KaijuState Kaiju;
         public bool Hatched;
         public double UntilHatch;
+        /// <summary>A kaiju that was knocked out: the seconds until it is back (0 = it stands).</summary>
+        public double KaijuDownFor;
         /// <summary>Review fix (lane F): no Kaiju this match (Duel, Practice Range: HatchSeconds past MatchSeconds).</summary>
         public bool NoKaiju;
         public static bool NoKaijuIn(CriticalMass.Sim.Config.GameConfig c) => c != null && c.HatchSeconds > c.MatchSeconds;
@@ -82,7 +84,7 @@ namespace CriticalMass.Runtime.Hud
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
             OffHill = o.OffHill; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill;
-            Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuMeter01 = o.KaijuMeter01;
+            Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
             AttackCd01 = o.AttackCd01; AbilityCd01 = o.AbilityCd01; AbilityCdSeconds = o.AbilityCdSeconds;
@@ -128,6 +130,7 @@ namespace CriticalMass.Runtime.Hud
             s.NoKaiju = HudState.NoKaijuIn(c);
             s.NoHill = HudState.NoHillIn(c);
             s.UntilHatch = Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(c.HatchSeconds - m.Time));
+            s.KaijuDownFor = m.Hatched && k.State != KaijuState.Egg && k.KoIn > 0 ? global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(k.KoIn) : 0;
             if (!m.Hatched || k.State == KaijuState.Egg)
                 s.KaijuMeter01 = c.HatchSeconds > 0 ? Clamp01((float)(m.Time / c.HatchSeconds)) : 1f;
             else

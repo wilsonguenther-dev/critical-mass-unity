@@ -256,7 +256,7 @@ namespace CriticalMass.Runtime.View
 
         public static BannerSpec BerserkLockBanner() => new BannerSpec
         {
-            Headline = WordEggCorrupted, Reason = WordEggCorruptedReason, Style = BannerStyle.Corruption,
+            Headline = DemoHud.Active ? DemoHudWords.WildEgg : WordEggCorrupted, Reason = WordEggCorruptedReason, Style = BannerStyle.Corruption,
             Icon = UiIcons.Egg, Badge = UiIcons.Corruption, Priority = 2,
         };
     }
@@ -657,7 +657,7 @@ namespace CriticalMass.Runtime.View
                 if (on && _calloutAt != _calloutSaid && _calloutKind != KaijuMomentKind.HatchSoon)
                 {
                     _calloutSaid = _calloutAt;
-                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? KaijuMomentTracker.WordKaijuDown : KaijuMomentTracker.WordKaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State));
+                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.KaijuDown : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State));
                 }
                 on = false;
             }

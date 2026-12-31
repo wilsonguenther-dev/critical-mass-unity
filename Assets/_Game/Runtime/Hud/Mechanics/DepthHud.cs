@@ -609,7 +609,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 else if (!food && a.CarryAmount <= 0 && a.Cls == ClassId.Farmer && f.InBase && f.FoodStock > 0 && DepthRead.SourcesOn(w)) { words = DepthWords.Withdraw; action = "Interact"; }
                 else if (f.InStation && !StationPanel.IsOpen) { words = DepthWords.OpenStation; action = "OpenStation"; }
                 float g = DepthRead.GatherProgress01(w, me);
-                if (words == null && g > 0f) { words = DepthWords.Gathering; progress = g; }
+                if (words == null && g > 0f && !DemoHud.Active) { words = DepthWords.Gathering; progress = g; }
             }
             if (DemoHud.Active)
             {

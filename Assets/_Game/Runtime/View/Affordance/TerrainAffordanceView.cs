@@ -1127,9 +1127,25 @@ namespace CriticalMass.Runtime.View.Affordance
             return 0;
         }
 
+        /// <summary>The bar at his feet (ChannelBar) fills while he picks something up: a second one is not needed on the sandbox screen.</summary>
+        static bool Gathers(World w, int me)
+        {
+            Actor a = w.Actors[me];
+            var d = w.Depth;
+            return a.GatherNodeId >= 0 && a.GatherProgress > 0 || d != null && d.SourceOf != null && d.SourceOf[me] >= 0 && d.SourceProgress[me] > 0;
+        }
+
+        /// <summary>The words beside a bar. The sandbox screen: "2 more hits", and no seconds, the bar shows them. Pure.</summary>
+        public static string BarWords(int hits, double seconds, bool demo)
+        {
+            if (demo) return hits >= 0 ? hits + (hits == 1 ? " more hit" : " more hits") : string.Empty;
+            return hits >= 0 ? hits + (hits == 1 ? " HIT" : " HITS")
+                : seconds >= 0 ? seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : string.Empty;
+        }
+
         void UpdateBar(World w, UnityEngine.Camera cam, bool local)
         {
-            bool show = local && WorldFeedbackSettings.Progress && Focus.Has;
+            bool show = local && WorldFeedbackSettings.Progress && Focus.Has && !(DemoHud.Active && Gathers(w, LocalActor));
             Vector2 sp = Vector2.zero;
             if (show)
             {
@@ -1154,8 +1170,7 @@ namespace CriticalMass.Runtime.View.Affordance
             if (key != _barKey)
             {
                 _barKey = key;
-                _barText = Focus.HitsLeft >= 0 ? Focus.HitsLeft + (Focus.HitsLeft == 1 ? " HIT" : " HITS")
-                    : Focus.SecondsLeft >= 0 ? Focus.SecondsLeft.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : string.Empty;
+                _barText = BarWords(Focus.HitsLeft, Focus.SecondsLeft, DemoHud.Active);
                 HudText.Set(_barLabel, _barText);
             }
             if (!_bar.gameObject.activeSelf) _bar.gameObject.SetActive(true);

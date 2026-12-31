@@ -80,7 +80,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.DoesNotContain("berserk", all.ToLowerInvariant());
             }
             foreach (CriticalMass.Runtime.Audio.AnnouncerLine l in CriticalMass.Runtime.Audio.AnnouncerLines.Table)
-                StringAssert.DoesNotContain("berserk", DemoHudWords.Spoken(l.Trigger, l.Text).ToLowerInvariant());
+                StringAssert.DoesNotContain("berserk", (DemoHudWords.Spoken(l.Trigger, l.Text) ?? "").ToLowerInvariant());
         }
 
         /// <summary>A corrupted kaiju is confused and frightened. The word for it is wild, and nothing a player reads or hears calls it angry.</summary>
@@ -128,7 +128,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             foreach (CriticalMass.Runtime.Audio.AnnouncerLine l in CriticalMass.Runtime.Audio.AnnouncerLines.Table)
                 if (l.Trigger == CriticalMass.Runtime.Audio.AnnouncerTrigger.BerserkLocked || l.Trigger == CriticalMass.Runtime.Audio.AnnouncerTrigger.BerserkHatch)
+                {
                     Assert.AreEqual(l.Text, DemoHudWords.Spoken(l.Trigger, l.Text), l.Id);
+                    Assert.AreEqual(l.Text, l.Trigger == CriticalMass.Runtime.Audio.AnnouncerTrigger.BerserkHatch ? DemoHudWords.WentWild : DemoHudWords.WildEgg, "the banner of the same event, or there would be two");
+                }
         }
 
         /// <summary>The words packs (tips, results, story, voice) and every text written in the game's own code. Names of objects and of
