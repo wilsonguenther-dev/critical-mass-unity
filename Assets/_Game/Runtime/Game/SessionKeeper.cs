@@ -380,7 +380,7 @@ namespace CriticalMass.Runtime.Game
                 "render={9}x{10}@{11:0.00}\nmode={12}\ndisplays={13}\nfocus={14}\nbattery={15}\nquality={16}\nsafe={17}\ntick={18}\nphase={19}\n",
                 DateTime.UtcNow, BuildInfo.Label, (DateTime.UtcNow - _startedUtc).TotalSeconds, p50, p95, CpuFrameMs, GpuFrameMs, rssMb, gfxMb,
                 Screen.width, Screen.height, FrameGovernor.AppliedRenderScale, Screen.fullScreenMode, Display.displays.Length,
-                Application.isFocused ? 1 : 0, SystemInfo.batteryStatus, q >= 0 && q < QualitySettings.names.Length ? QualitySettings.names[q] : "?",
+                Application.isFocused ? 1 : 0, PowerWatch.Text, q >= 0 && q < QualitySettings.names.Length ? QualitySettings.names[q] : "?",
                 SafeMode ? 1 : 0, MatchTick, Phase);
         }
 

@@ -45,9 +45,14 @@ namespace CriticalMass.Runtime.Hud
         MenuItem _playNow, _toMenu, _demo, _watch;
         float _t;
 
+        static TitleScreen _shown;
+        /// <summary>A title is on screen now (asked twice a second, so it is remembered instead of searched for).</summary>
+        public static bool IsUp => _shown != null && _shown.gameObject.activeInHierarchy;
+
         public static TitleScreen Show(GameObject host, GameHud hud)
         {
             var t = host.AddComponent<TitleScreen>();
+            _shown = t;
             t.Hud = hud;
             // The demo build has one front screen, the main menu: the title draws nothing and hands over (Update).
             if (!DemoBuild.On) t.Build();

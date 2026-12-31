@@ -345,6 +345,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 return;
             }
             if (Plan == null) return;
+            // Behind a menu picture no camera shows the world: nothing to pick a detail level for.
+            if (_replanning == null && !_replanPending && CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;
             UpdateLods();
             if (w.Match != null) ApplyHill(w.Match.HillState);
             if (_replanning != null)
@@ -721,10 +723,14 @@ namespace CriticalMass.Runtime.View.Dressing
                     jobs.Add(PrepareGroup("Shadow " + kv.Key, caster, kv.Value, ShadowCastingMode.ShadowsOnly));
                     yield return null;
                 }
-            ComputeOnWorkers(jobs);
+            groups.Clear();   // the jobs hold what they need
+            shadows.Clear();
+            // Only a few jobs ahead of the one being finished, in lists that are used again: every group at once was 150 to 200 MB.
+            var ahead = new JobsAhead(jobs.Count, JobWindow, k => ComputeOnWorker(jobs[k]));
             _stage = "finish groups";
             for (int k = 0; k < groupKeys.Count; k++)
             {
+                ahead.Reach(k);
                 while (!jobs[k].Done) yield return null;
                 (int chunk, int level, Material mat) = groupKeys[k];
                 GameObject go = FinishGroup(jobs[k]);
@@ -749,6 +755,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int k = 0; k < shadowKeys.Count; k++)
             {
                 int jk = groupKeys.Count + k;
+                ahead.Reach(jk);
                 while (!jobs[jk].Done) yield return null;
                 GameObject go = FinishGroup(jobs[jk]);
                 jobs[jk] = null;
@@ -760,6 +767,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 yield return null;
             }
             _combineMs = bgw.Elapsed.TotalMilliseconds - _collectMs;
+            _streams = new StreamPool();
             UpdateLods();
         }
 
@@ -841,6 +849,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 BuildProgress = 1f;
             }
             Clear();
+            DropCopies();
         }
 
         private void OnDestroy()
@@ -854,6 +863,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 BuildProgress = 1f;
             }
             Clear();
+            DropCopies();
             if (_field != null) Destroy(_field);
             _field = null;
             if (_shadeTex != null) Destroy(_shadeTex);
@@ -1095,10 +1105,13 @@ namespace CriticalMass.Runtime.View.Dressing
             _dressedTypes = Plan.CellsAtPlan;
             // perf-smooth-1: the build leaves tens of MB of garbage (combine buffers, mesh copies). Collect it now, in
             // incremental slices behind the loading screen, so no stop-the-world collection lands in the match.
+            _streams = new StreamPool();
             if (!Application.isEditor && UnityEngine.Scripting.GarbageCollector.isIncremental)
+            {
                 _stage = "gc settle";
                 for (int k = 0; k < GcSettleMaxSteps && UnityEngine.Scripting.GarbageCollector.CollectIncremental(GcSettleSliceNs); k++)
                     yield return null;
+            }
             _buildDone = _buildTotal;
             DressVersion++;
         }
@@ -1654,11 +1667,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public ShadowCastingMode? Casting;
             public bool SwayMat, Sways;
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
-            public List<Vector3> V, N, UV2, UV3;
-            public List<Color32> C;
-            public List<Vector2> UV;
-            public List<Vector4> UV5;
-            public List<int> Tri;
+            /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
+            public GroupStreams S;
             public volatile bool Done;
             public Exception Error;
         }
@@ -1690,16 +1700,15 @@ namespace CriticalMass.Runtime.View.Dressing
                 int indices = 0;
                 foreach (var part in job.Parts) indices += part.d.Subs[part.sub].Length;
                 int verts = indices / 2 + 16;
-                var uv5 = job.SwayMat ? new List<Vector4>(verts) : null;
+                GroupStreams s = job.S;
+                s.Begin(verts, indices, job.SwayMat);
+                List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
                 bool sways = false;
-                var v = new List<Vector3>(verts);
-                var n = new List<Vector3>(verts);
-                var c = new List<Color32>(verts);
-                var uv = new List<Vector2>(verts);
-                var uv2 = new List<Vector3>(verts);
-                var uv3 = new List<Vector3>(verts);
-                var tri = new List<int>(indices);
-                var map = new Dictionary<int, int>(1024);
+                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+                List<Color32> c = s.C;
+                List<Vector2> uv = s.UV;
+                List<int> tri = s.Tri;
+                Dictionary<int, int> map = s.Map;
                 foreach (var (d, sub, m, nm, sw) in job.Parts)
                 {
                     map.Clear();
@@ -1732,24 +1741,34 @@ namespace CriticalMass.Runtime.View.Dressing
                         tri.Add(j);
                     }
                 }
-                job.V = v; job.N = n; job.C = c; job.UV = uv; job.UV2 = uv2; job.UV3 = uv3; job.UV5 = uv5; job.Tri = tri;
                 job.Sways = sways;
             }
             catch (Exception e) { job.Error = e; }
             finally { job.Done = true; }
         }
 
-        /// <summary>Runs the jobs' Compute on up to (cores - 2) worker threads, in list order per worker (never the main thread).</summary>
-        private static void ComputeOnWorkers(List<GroupJob> jobs)
+        /// <summary>Groups computed ahead of the one the main thread is finishing.</summary>
+        public const int JobWindow = 16;
+
+        /// <summary>The working lists of this view's group builds (main thread); a new, empty pool once a build is done.</summary>
+        private StreamPool _streams = new StreamPool();
+
+        /// <summary>Runs one job's Compute on a worker thread (never the main thread), in lists handed to it here.</summary>
+        private void ComputeOnWorker(GroupJob job)
         {
-            int next = -1;
-            int workers = Math.Max(1, Math.Min(jobs.Count, Environment.ProcessorCount - 2));
-            for (int w = 0; w < workers; w++)
-                System.Threading.Tasks.Task.Run(() =>
-                {
-                    for (int k = System.Threading.Interlocked.Increment(ref next); k < jobs.Count; k = System.Threading.Interlocked.Increment(ref next))
-                        ComputeGroup(jobs[k]);
-                });
+            job.S = _streams.Take();
+            System.Threading.Tasks.Task.Run(() => ComputeGroup(job));
+        }
+
+        /// <summary>The copies of the kit's meshes go with the view: the next match's view makes its own.</summary>
+        private void DropCopies()
+        {
+            _meshData.Clear();
+            _crowns.Clear();
+            _stones.Clear();
+            _parts.Clear();
+            _parts.TrimExcess();
+            _streams = new StreamPool();
         }
 
         /// <summary>One combined mesh: positions, normals, UV2 (foam extrusion) and UV3 (outline direction) transformed.</summary>
@@ -1757,6 +1776,7 @@ namespace CriticalMass.Runtime.View.Dressing
             ShadowCastingMode? casting = null)
         {
             GroupJob job = PrepareGroup(name, mat, parts, casting);
+            job.S = _streams.Take();
             ComputeGroup(job);
             return FinishGroup(job);
         }
@@ -1768,11 +1788,12 @@ namespace CriticalMass.Runtime.View.Dressing
             string name = job.Name;
             Material mat = job.Mat;
             ShadowCastingMode? casting = job.Casting;
-            List<Vector3> v = job.V, n = job.N, uv2 = job.UV2, uv3 = job.UV3;
-            List<Color32> c = job.C;
-            List<Vector2> uv = job.UV;
-            List<Vector4> uv5 = job.UV5;
-            List<int> tri = job.Tri;
+            GroupStreams s = job.S;
+            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+            List<Color32> c = s.C;
+            List<Vector2> uv = s.UV;
+            List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
+            List<int> tri = s.Tri;
             bool sways = job.Sways;
             var mesh = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.SetVertices(v);
@@ -1800,6 +1821,8 @@ namespace CriticalMass.Runtime.View.Dressing
             if (mat != _ground && casting != ShadowCastingMode.ShadowsOnly && _sceneryMats.Add(mat) && !Application.isEditor)
                 mat.SetShaderPassEnabled("SRPDefaultUnlit", RenderTier.Policy(RenderTier.Level).sceneryOutline);
             Triangles += tri.Count / 3;
+            job.S = null;
+            _streams.Give(s);   // the mesh has its own copy
 
             Renderers++;
             return go;

@@ -84,6 +84,9 @@ namespace CriticalMass.Runtime.View.Atmosphere
             if (data != null && data.renderPostProcessing != on) data.renderPostProcessing = on;
         }
 
+        /// <summary>Whether the glow runs (pure; tests): never on a painted menu, which has nothing that glows, only its cost.</summary>
+        public static bool WantsBloom(bool post, bool tierBloom, bool hdr, bool paintedMenu) => post && tierBloom && hdr && !paintedMenu;
+
         void LateUpdate()
         {
             WorldLookBudgets.AirTier tier = WorldLookBudgets.For(RenderTier.Level);
@@ -93,7 +96,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             bool hdr = cam != null && cam.allowHDR && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u && u.supportsHDR;
             // No graphics device (-nographics): no post (URP logs "Setup PostFX passes: Unable to find surface" there).
             PostOn = tier.Post && cam != null && !AmbientParticles.NoGpu;
-            BloomOn = PostOn && tier.Bloom && hdr;
+            BloomOn = WantsBloom(PostOn, tier.Bloom, hdr, MenuCover.Painted);
             if (cam != null) SetCameraPost(cam, PostOn);
             if (_volume == null) return;
             _volume.enabled = PostOn;
