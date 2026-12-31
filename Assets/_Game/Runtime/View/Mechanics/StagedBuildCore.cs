@@ -42,7 +42,8 @@ namespace CriticalMass.Runtime.View.Mechanics
 
         /// <summary>Models the staged build cuts into parts, so they import with read/write on (ArtImportPostprocessor).</summary>
         public static bool NeedsReadable(string modelKey) =>
-            modelKey == ArtMapping.BuilderLadder || modelKey == ArtMapping.BuilderRopeBridge || modelKey == ArtMapping.MinerBarricade;
+            modelKey == ArtMapping.BuilderLadder || modelKey == ArtMapping.BuilderRopeBridge || modelKey == ArtMapping.MinerBarricade
+            || modelKey == ArtMapping.BuilderBlocks;   // cut once into its nine pieces (B13.BuilderBlocks)
 
         /// <summary>The child mesh of that model that shows the built structure.</summary>
         public static string PlacedMesh(int kind)

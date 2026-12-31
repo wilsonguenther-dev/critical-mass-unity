@@ -11,6 +11,7 @@ using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View;
 using CriticalMass.Runtime.View.Art;
+using CriticalMass.Runtime.View.B13;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -271,6 +272,24 @@ namespace CriticalMass.Runtime.Game
                 yield return Film(what, 1.8f, 1);
                 yield return Shoot(what + "-up", () => World.Walls.Built[0] > before, "F built nothing, last refusal " + BuilderWalls.Refusal(World, 0, wx, wz));
             }
+            // One more on a full tower is refused: the preview lies flat, dashed and crossed.
+            MouseAt(wx, wz);
+            yield return Seconds(0.3f);
+            MouseAt(wx, wz);
+            yield return Film("builder-cannot-build", 0.8f, 1);
+            yield return Shoot("builder-cannot-build-shown", () => WallView.GhostCells > 0 && !WallView.GhostOkShown,
+                $"preview cells {WallView.GhostCells}, ok {WallView.GhostOkShown}, refusal {BuilderWalls.Refusal(World, 0, wx, wz)}");
+
+            // The two walls beside the tower, hurt by the film itself (as WallShots does): one cracked, one broken.
+            int hurt = 0;
+            for (int s = 0; s < World.Barricades.Length && hurt < 2; s++)
+            {
+                if (BuilderWalls.SlotKind(World, s) != BuilderWalls.KindShort || World.Barricades[s].Team != Me.Team) continue;
+                World.Barricades[s].Hp = BuilderWalls.SlotMaxHp(World, s) * (hurt == 0 ? 0.5 : 0.2);
+                hurt++;
+            }
+            yield return Film("builder-wall-cracked", 0.8f, 1);
+            yield return Shoot("builder-wall-cracked-shown", () => hurt > 0 && WallView.CracksDrawn >= hurt, $"{hurt} walls hurt, {WallView.CracksDrawn} drawn cracked");
             Debug.Log($"{LogTag} the Builder put {World.Walls.Built[0] - had} pieces on one spot, {World.Map.Lift[cell]} levels high");
         }
 

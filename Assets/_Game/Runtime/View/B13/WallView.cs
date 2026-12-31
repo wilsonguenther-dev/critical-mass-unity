@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Sim.Config;
@@ -18,6 +19,9 @@ namespace CriticalMass.Runtime.View.B13
     /// above the ground, so the cap sits on its flat top inside the 0.07 u bevel): a team-coloured top, cracks by HP;</item>
     /// <item>every wall cell in its last WarnTicks (BuilderPieces' crumble warning, 3 s): a flickering outline box.</item>
     /// </list>
+    /// <para>The new block set (BuilderBlocks.Ready): every short wall is one ready mesh on the shared block material, picked by team
+    /// and health and turned along its row; a build or a hit only swaps that one object's mesh. The preview is BuildPreview's (stands
+    /// in a solid frame = will build, flat with a cross = will not), and the layer is only written again when something in it changed.</para>
     /// Tall walls are Cell.Barricade cells in barricade slots, so ActorViews' palisade model (team material, damage stages)
     /// draws them. Budget: 4096 vertices; per frame at most 5 ghost cells x 20 vertices plus 12 per wall cell.
     /// </summary>
@@ -89,13 +93,17 @@ namespace CriticalMass.Runtime.View.B13
         void LateUpdate()
         {
             if (_mesh == null) return;
+            World now = _driver != null ? _driver.World : null;
+            if (BuilderBlocks.Ready) { NewLook(now != null && now.Map != null && BuilderWalls.On(now) ? now : null); return; }
+            if (_stonesOut > 0) PutAllAway();
+            _drawn = 0;
             _mesh.Clear();
             GhostCells = CapsDrawn = CracksDrawn = WarnDrawn = 0;
             KeepoutRingShown = false;
             GhostOkShown = false;
             GhostWhyShown = 0;
             StackGhostLevel = 0;
-            World w = _driver != null ? _driver.World : null;
+            World w = now;
             if (w != null && w.Map != null && BuilderWalls.On(w))
             {
                 DrawWalls(w);
@@ -182,7 +190,7 @@ namespace CriticalMass.Runtime.View.B13
                     CapsDrawn++;
                     double max = BuilderWalls.SlotMaxHp(w, s);
                     double share = max > 0 ? b.Hp / max : 1;
-                    int cracks = share < 0.34 ? 2 : share < 0.67 ? 1 : 0;
+                    int cracks = BuilderBlocks.Stage(share);
                     for (int k = 0; k < cracks && _mesh.Room(4, 6); k++)
                     {
                         float o = 0.25f + 0.4f * k;
@@ -230,6 +238,195 @@ namespace CriticalMass.Runtime.View.B13
             int e = _mesh.V(SimSpace.ToWorld(xa, y1, za), c);
             _mesh.T(a, b, d);
             _mesh.T(a, d, e);
+        }
+
+        // ------------------------------------------------------------------------------------------------ the block set
+
+        sealed class Stone
+        {
+            public GameObject Go;
+            public MeshFilter Filter;
+            public MeshRenderer Renderer;
+            public int Cell = -1, Look = -1;
+        }
+
+        /// <summary>Wall objects made ahead of the first wall (one Builder may have this many cells standing).</summary>
+        public const int Ready = 15;
+        Stone[] _stones = new Stone[0];
+        readonly Stack<Stone> _spare = new Stack<Stone>();
+        readonly List<BuildPreview.Face> _faces = new List<BuildPreview.Face>(256);
+        int _stonesOut;
+        ShadowCastingMode _shadow;
+        long _drawn;
+        /// <summary>How often the preview and warning layer was written (tests, captures): it stands still while nothing changes.</summary>
+        public static int LayerWrites { get; private set; }
+
+        void NewLook(World w)
+        {
+            if (w == null)
+            {
+                if (_stonesOut > 0) PutAllAway();
+                GhostCells = CapsDrawn = CracksDrawn = WarnDrawn = 0;
+                if (_drawn != 0) { _mesh.Clear(); _mesh.Upload(); _drawn = 0; }
+                return;
+            }
+            bool blink = (Mathf.FloorToInt(Time.unscaledTime * 8f) & 1) == 0;
+            double warn = w.Config.Abilities.BuilderPieces.WarnTicks / CriticalMass.Sim.Config.Durations.ReferenceHz;
+            long sign = Walls(w, warn, blink);
+            Aim a = ReadAim(w);
+            sign = a.Has ? Mix(Mix(Mix(sign, a.Cx * 4096 + a.Cz), (a.Dx + 1) * 1024 + (a.Dz + 1) * 256 + a.Len * 4 + (a.Ok ? 2 : 0) + 1), (int)(a.High * 1000f) * 8192 + (int)(a.Y * 100f)) : sign;
+            GhostCells = a.Has ? a.Len : 0;
+            GhostOkShown = a.Has && a.Ok;
+            GhostWhyShown = a.Has ? BuilderWalls.GhostWhy(w, a.Me) : 0;
+            StackGhostLevel = a.Level;
+            if (sign == _drawn) return;
+            _drawn = sign;
+            LayerWrites++;
+            _mesh.Clear();
+            KeepoutRingShown = false;
+            if (WarnDrawn > 0)
+                for (int s = 0; s < w.Barricades.Length; s++)
+                {
+                    byte kind = BuilderWalls.SlotKind(w, s);
+                    Barricade b = w.Barricades[s];
+                    if (kind == 0 || b.Ttl > warn) continue;
+                    float h = (float)GroundHeight.At(w.Map, b.Cx + 0.5, b.Cz + 0.5);
+                    Box(b.Cx, b.Cz, h, h + (kind == BuilderWalls.KindTall ? TallTop : ShortTop) + 0.05f, -0.03f, Warn, Warn);
+                }
+            if (a.Has)
+            {
+                DrawHillKeepout(w, a.Cx, a.Cz);
+                _faces.Clear();
+                int half = a.Len / 2, x0 = a.Cx - half * a.Dx, z0 = a.Cz - half * a.Dz, x1 = x0 + (a.Len - 1) * a.Dx, z1 = z0 + (a.Len - 1) * a.Dz;
+                BuildPreview.Add(_faces, Mathf.Min(x0, x1), Mathf.Min(z0, z1), Mathf.Max(x0, x1) + 1, Mathf.Max(z0, z1) + 1, a.Y, a.High, a.Ok);
+                foreach (BuildPreview.Face f in _faces)
+                {
+                    if (!_mesh.Room(4, 6)) break;
+                    int i = _mesh.V(f.A, f.Col), j = _mesh.V(f.B, f.Col), k = _mesh.V(f.C, f.Col), l = _mesh.V(f.D, f.Col);
+                    _mesh.T(i, j, k);
+                    _mesh.T(i, k, l);
+                }
+            }
+            _mesh.Upload();
+        }
+
+        static long Mix(long h, int v) => unchecked((h ^ v) * 1099511628211L + 1);
+
+        /// <summary>Every short wall as its own ready mesh. Returns a number that changes when a warning box does.</summary>
+        long Walls(World w, double warn, bool blink)
+        {
+            Barricade[] list = w.Barricades;
+            if (_stones.Length != list.Length)
+            {
+                PutAllAway();
+                _stones = new Stone[list.Length];
+                while (_spare.Count < Ready) _spare.Push(NewStone());
+            }
+            ShadowCastingMode shadow = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            bool shade = shadow != _shadow;
+            _shadow = shadow;
+            CapsDrawn = CracksDrawn = WarnDrawn = 0;
+            long sign = 17;
+            for (int s = 0; s < list.Length; s++)
+            {
+                byte kind = BuilderWalls.SlotKind(w, s);
+                Stone t = _stones[s];
+                if (kind != BuilderWalls.KindShort)
+                {
+                    if (t != null) { PutAway(t); _stones[s] = null; }
+                    if (kind == 0) continue;
+                }
+                Barricade b = list[s];
+                if (kind == BuilderWalls.KindShort)
+                {
+                    if (t == null)
+                    {
+                        _stones[s] = t = _spare.Count > 0 ? _spare.Pop() : NewStone();
+                        t.Renderer.shadowCastingMode = shadow;
+                        t.Renderer.enabled = true;
+                        _stonesOut++;
+                    }
+                    int cell = b.Cz * w.Map.Width + b.Cx;
+                    if (t.Cell != cell)
+                    {
+                        t.Cell = cell;
+                        t.Go.transform.position = SimSpace.ToWorld(b.Cx + 0.5, GroundHeight.At(w.Map, b.Cx + 0.5, b.Cz + 0.5), b.Cz + 0.5);
+                        t.Go.transform.rotation = BuilderBlocks.TurnOf(BuilderBlocks.WallTurn(w.Map.Cells, w.Map.Width, w.Map.Height, b.Cx, b.Cz));
+                    }
+                    double max = BuilderWalls.SlotMaxHp(w, s);
+                    int stage = BuilderBlocks.Stage(max > 0 ? b.Hp / max : 1), look = (int)b.Team * 3 + stage;
+                    if (t.Look != look) { t.Look = look; t.Filter.sharedMesh = BuilderBlocks.Wall(b.Team, stage); }
+                    if (shade) t.Renderer.shadowCastingMode = shadow;
+                    CapsDrawn++;
+                    if (stage > 0) CracksDrawn++;
+                }
+                if (b.Ttl <= warn && blink) { WarnDrawn++; sign = Mix(sign, s + 1); }
+            }
+            return sign;
+        }
+
+        Stone NewStone()
+        {
+            var t = new Stone { Go = new GameObject("Builder Wall") };
+            t.Go.transform.SetParent(transform, false);
+            t.Filter = t.Go.AddComponent<MeshFilter>();
+            t.Renderer = t.Go.AddComponent<MeshRenderer>();
+            t.Renderer.sharedMaterial = TerrainEditMesh.Material();
+            t.Renderer.enabled = false;
+            return t;
+        }
+
+        void PutAway(Stone t)
+        {
+            t.Renderer.enabled = false;
+            t.Cell = -1;
+            _spare.Push(t);
+            _stonesOut--;
+        }
+
+        void PutAllAway()
+        {
+            for (int s = 0; s < _stones.Length; s++)
+                if (_stones[s] != null) { PutAway(_stones[s]); _stones[s] = null; }
+        }
+
+        /// <summary>What the player aims at: the cells, the surface they stand on, the height of the piece, and whether it may be built.</summary>
+        struct Aim { public bool Has, Ok; public int Me, Cx, Cz, Dx, Dz, Len, Level; public float Y, High; }
+
+        Aim ReadAim(World w)
+        {
+            var a = new Aim();
+            int me = CriticalMass.Runtime.View.Affordance.TerrainAffordanceView.LocalActor;
+            if (me < 0 || me >= w.ActorCount || w.Match.Phase != MatchPhase.Playing) return a;
+            var belt = CriticalMass.Runtime.Input.BuilderToolbelt.Local;
+            if (belt != null && (belt.Actor < 0 || belt.Actor == me) && CriticalMass.Runtime.Input.BuilderToolbelt.IsClimb(belt.Selected)) return a;
+            if (!BuilderWalls.Ghost(w, me, out a.Cx, out a.Cz, out a.Dx, out a.Dz, out a.Len, out bool tall, out a.Ok)) return a;
+            a.Has = true;
+            a.Me = me;
+            bool stack = BuilderWalls.GhostStack(w, me, out a.Level);
+            int lift = 0;
+            a.Y = float.MinValue;
+            int half = a.Len / 2;
+            for (int k = -half; k < a.Len - half; k++)
+            {
+                int x = a.Cx + k * a.Dx, z = a.Cz + k * a.Dz;
+                if (x < 0 || z < 0 || x >= w.Map.Width || z >= w.Map.Height) continue;
+                byte c = w.Map.Cells[z * w.Map.Width + x];
+                // a wall that stands there already: the preview goes on its top
+                float on = c == Cell.LowWall ? ShortTop : c == Cell.Barricade ? TallTop : 0f;
+                a.Y = Mathf.Max(a.Y, (float)GroundHeight.At(w.Map, x + 0.5, z + 0.5) + on);
+                if (stack) lift = w.Map.Lift[z * w.Map.Width + x];
+            }
+            if (a.Y == float.MinValue) { a.Has = false; return a; }
+            a.High = tall ? TallTop : ShortTop;
+            if (stack)
+            {
+                // the height the stack will have: a block on a short wall (lift 0) makes level 2 of the two of them
+                float ground = (float)GroundHeight.At(w.Map, a.Cx + 0.5, a.Cz + 0.5);
+                a.High = ground + (float)(w.Map.LiftStepU * Mathf.Max(1, a.Level - lift)) - a.Y;
+            }
+            if (BuilderWalls.GhostFill(w, me)) { a.Y = (float)GroundHeight.At(w.Map, w.X[me], w.Z[me]); a.High = 0.05f; }
+            return a;
         }
 
         void OnDestroy()
