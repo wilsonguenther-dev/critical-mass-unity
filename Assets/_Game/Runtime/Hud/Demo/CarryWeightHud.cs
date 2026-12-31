@@ -41,6 +41,11 @@ namespace CriticalMass.Runtime.Hud
             return whole.ToString(CultureInfo.InvariantCulture) + "%";
         }
 
+        /// <summary>How full the bar under the load is: 0 with nothing, about a quarter at 10, 0.6 at 50 and full at LoadFull. It fills fast at first,
+        /// so every unit of a small load is seen, and still moves between 100 and 200 (pure; tests).</summary>
+        public const int LoadFull = 200;
+        public static float LoadShare(int units) => units <= 0 ? 0f : Mathf.Clamp01(Mathf.Log(1f + units / 10f) / Mathf.Log(1f + LoadFull / 10f));
+
         void Start()
         {
             _driver = GetComponent<SimDriverBehaviour>();
@@ -107,7 +112,7 @@ namespace CriticalMass.Runtime.Hud
 
         int Tag(int n, int units, Vector3 at, UnityEngine.Camera cam, float scale)
         {
-            if (!PxProject.Screen(cam, at, 0f, out Vector2 px)) return n;
+            if (!PxProject.Screen(cam, at, 0f, out Vector2 px) || KaijuCover.Hides(_driver.World, cam, at)) return n;
             if (_tag[n] == null)
             {
                 _tag[n] = HudText.Make(_tags, "Pile Number " + n, DemoHudLook.Letters, DemoHudLook.Bold ? NumberPx + 6 : NumberPx, DemoHudLook.Cream, TextAnchor.MiddleLeft, 2.8f);

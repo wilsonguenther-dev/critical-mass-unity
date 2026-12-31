@@ -40,6 +40,11 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual((Color32)CMTokens.Team(TeamId.Crimson), KaijuTypeView.HaloColour(KaijuState.Crimson));
             Assert.Less(Saturation(KaijuTypeView.HaloColour(KaijuState.Neutral)), 0.12f, "nobody's: stone grey");
             Assert.That(Hue(KaijuTypeView.HaloColour(KaijuState.Berserk)), Is.InRange(250f, 290f), "wild: purple");
+            foreach (KaijuState s in new[] { KaijuState.Neutral, KaijuState.Berserk })
+            {
+                Assert.IsTrue(ColorUtility.TryParseHtmlString(CriticalMass.Runtime.View.B16.UnderRings.NoSideHex(s), out Color foot));
+                Assert.AreEqual((Color32)foot, KaijuTypeView.HaloColour(s), "the same as his footprint");
+            }
             float gold = Hue(CMTokens.ToolBrass.Color);
             foreach (KaijuState s in new[] { KaijuState.Azure, KaijuState.Crimson, KaijuState.Neutral, KaijuState.Berserk })
             {

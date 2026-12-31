@@ -109,6 +109,7 @@ namespace CriticalMass.Runtime.Flow
             if (Current == this) Current = null;
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
             if (Input != null && Input.PauseHandler == _onPause) Input.PauseHandler = null;
+            MatchEnding.Stop();
         }
 
         void EnterState()
@@ -438,6 +439,7 @@ namespace CriticalMass.Runtime.Flow
         bool OnPause()
         {
             if (_loadPath != null) return true;
+            if (MatchEnding.On) return true;   // "Time!" is up: any key skips it (MatchEnding), none opens the pause menu
             // The loading screen covers the match: the press is swallowed (no pause menu under it).
             if (Menus.LoadingScreen.IsOpen) return true;
             // The story intro is on screen (WATCH INTRO from Home): it owns Esc (a deliberate skip); Home must not go Back
@@ -494,7 +496,7 @@ namespace CriticalMass.Runtime.Flow
         void ManagePause(FlowState st)
         {
             if (Input == null) return;
-            bool mine = FlowOwnsPause(st, _settingsBridge, Menus.LoadingScreen.IsOpen);
+            bool mine = MatchEnding.On || FlowOwnsPause(st, _settingsBridge, Menus.LoadingScreen.IsOpen);
             if (mine) Input.PauseHandler = _onPause;
             else if (Input.PauseHandler == _onPause) Input.PauseHandler = null;   // the pause menu takes it back
         }
@@ -512,8 +514,19 @@ namespace CriticalMass.Runtime.Flow
             {
                 EndedAt = Time.unscaledTime;
                 ResultsScreen.Prepare(w);
+                if (DemoHud.Active) MatchEnding.Begin();
+                return;
             }
-            if (Time.unscaledTime - EndedAt >= ResultsDelaySeconds) ShowResults();
+            if (!MatchEnding.On)
+            {
+                if (Time.unscaledTime - EndedAt >= ResultsDelaySeconds) ShowResults();
+                return;
+            }
+            // the demo: "Time!", a slow breath, the winners cheer, then the page
+            bool boxes = !MatchEnding.BoxesAway;
+            MatchEnding.Tick((float)Driver.FrameDt, Menus.StoryIntro.SkipAnyKeyDown());
+            if (boxes && MatchEnding.BoxesAway) SetHud(false);
+            if (MatchEnding.Over) ShowResults();
         }
 
         /// <summary>The match is over: close the pause menu, hide the HUD, show why it ended.</summary>
@@ -521,6 +534,7 @@ namespace CriticalMass.Runtime.Flow
         {
             World w = Driver != null ? Driver.World : null;
             if (w == null) return;
+            MatchEnding.Stop();
             PauseMenu pm = GetComponent<PauseMenu>();
             if (pm != null && pm.IsOpen) pm.Resume();
             _settingsBridge = false;

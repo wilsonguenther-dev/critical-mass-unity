@@ -1,0 +1,227 @@
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Editor.Art;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Runtime.View.Art;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests
+{
+    /// <summary>A crowd that reads on Low: the far body made of what is seen, the line on every level, no blue on the red team.</summary>
+    public class CrowdAndLoadsTests
+    {
+        static readonly string[] Fighters = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.HealerNew };
+
+        /// <summary>A box of half a metre round this point, faces outwards (clockwise from outside).</summary>
+        static void Box(List<Vector3> v, List<int> t, Vector3 at, float half)
+        {
+            foreach (Vector3 n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+            {
+                Vector3 a = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up, b = Vector3.Cross(n, a);
+                int o = v.Count;
+                v.Add(at + (n - a - b) * half); v.Add(at + (n + a - b) * half); v.Add(at + (n + a + b) * half); v.Add(at + (n - a + b) * half);
+                bool outward = Vector3.Dot(Vector3.Cross(v[o + 1] - v[o], v[o + 2] - v[o]), n) > 0f;
+                t.AddRange(outward ? new[] { o, o + 1, o + 2, o, o + 2, o + 3 } : new[] { o, o + 2, o + 1, o, o + 3, o + 2 });
+            }
+        }
+
+        [Test]
+        public void WhatIsInsideAnotherPieceIsNeverSeenAndGoesFirst()
+        {
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            Box(v, t, Vector3.up, 0.2f);   // hidden
+            Box(v, t, Vector3.up, 0.5f);
+            int[] tris = t.ToArray();
+            long[] seen = FarBodyPostprocessor.Seen(v.ToArray(), tris, FarBodyPostprocessor.Pitches);
+            Assert.AreEqual(0, seen.Take(12).Sum(), "the inner box");
+            Assert.AreEqual(0, seen[14] + seen[15], "the outer box's underside, from above");
+            Assert.Greater(seen[12], 0, "its top");
+            Assert.Greater(FarBodyPostprocessor.Seen(v.ToArray(), tris, FarBodyPostprocessor.Below)[14], 0, "its underside, from below");
+            int[] kept = FarBodyPostprocessor.Best(tris, seen, 10);
+            Assert.AreEqual(30, kept.Length);
+            Assert.IsTrue(kept.All(i => i >= 24), "only corners of the outer box");
+            Assert.AreEqual(1.0, FarBodyPostprocessor.Share(tris, seen, kept), 1e-9);
+        }
+
+        [TestCaseSource(nameof(Fighters))]
+        public void TheFarBodyIsPartOfTheMatchBody(string key)
+        {
+            ArtCatalog catalog = ArtCatalogBuilder.Build();
+            SkinnedMeshRenderer[] all = catalog.Find(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            SkinnedMeshRenderer near = all.First(r => r.name == key + "_LOD0"), far = all.First(r => r.name == key + "_LOD1");
+            Assert.IsTrue(FarBodyPostprocessor.Covers(ArtMapping.Spec(key)));
+            CollectionAssert.AreEqual(near.bones, far.bones);
+            Assert.AreSame(near.rootBone, far.rootBone);
+            Assert.Less(far.sharedMesh.vertexCount, 3000, "corners to move for each far fighter");
+            Assert.Less(far.sharedMesh.vertexCount, near.sharedMesh.vertexCount);
+            using Mesh.MeshDataArray a = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(near.sharedMesh), b = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(far.sharedMesh);
+            var nv = new Unity.Collections.NativeArray<Vector3>(a[0].vertexCount, Unity.Collections.Allocator.Temp);
+            var fv = new Unity.Collections.NativeArray<Vector3>(b[0].vertexCount, Unity.Collections.Allocator.Temp);
+            a[0].GetVertices(nv);
+            b[0].GetVertices(fv);
+            var have = new HashSet<Vector3>(nv.ToArray());
+            Assert.IsTrue(fv.ToArray().All(have.Contains), "every corner is one of the match body's");
+        }
+
+        [Test]
+        public void OnlyTheHealersWingsAreKeptWhole()
+        {
+            ArtCatalog catalog = ArtCatalogBuilder.Build();
+            foreach (string key in Fighters)
+            {
+                SkinnedMeshRenderer near = catalog.Find(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => FighterLod.RoleOf(r.name) == FighterLod.Role.Lod0);
+                Assert.AreEqual(key == ArtMapping.HealerNew ? 6 : 0, near.bones.Count(b => FarBodyPostprocessor.Whole(b.name)), key);
+            }
+        }
+
+        [Test]
+        public void OnlyTheRedMinersCrystalsTurnRed()
+        {
+            foreach (string key in Fighters)
+                foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson })
+                    Assert.AreEqual(key == ArtMapping.MinerNew && team == TeamId.Crimson ? 1f : 0f,
+                        ArtMaterials.ForTeam(ArtMapping.Spec(key), team).GetFloat(ArtMaterials.CrystalRed), key + " " + team);
+        }
+
+        [Test]
+        public void EveryFighterHasHisLineAtEveryLevel()
+        {
+            for (int level = 0; level <= 5; level++)
+            {
+                Assert.IsTrue(QualityTable.For(level).Lod1Outline, "level " + level);
+                Assert.IsTrue(QualityTable.ForTitle(level).Lod1Outline, "title, level " + level);
+            }
+        }
+
+        // ---------------------------------------------------------------- what a carrier carries
+
+        static readonly CarryKind[] Kinds = { CarryKind.Biomass, CarryKind.Corruption, CarryKind.Wood, CarryKind.Water };
+
+        [Test]
+        public void SixLoadsAreSixSizes()
+        {
+            Assert.IsFalse(CarriedLoads.Draws(CarryKind.Biomass, 1), "a plant or two stay the bundles they were");
+            Assert.IsFalse(CarriedLoads.Draws(CarryKind.Biomass, CarryProp.PlainStack));
+            Assert.IsFalse(CarriedLoads.Draws(CarryKind.Ore, 200), "ore keeps its lumps");
+            Assert.IsFalse(CarriedLoads.Draws(CarryKind.None, 200));
+            foreach (CarryKind kind in Kinds) Assert.IsTrue(CarriedLoads.Draws(kind, CarryProp.PlainStack + 1), kind.ToString());
+            Assert.AreEqual(-1, CarriedLoads.StepOf(1));
+            for (int k = 0; k < CarriedLoads.Sizes.Length; k++) Assert.AreEqual(k, CarriedLoads.StepOf(CarriedLoads.Sizes[k]), "a load of " + CarriedLoads.Sizes[k]);
+            for (int n = 1; n < 400; n++)
+            {
+                int a = CarriedLoads.StepOf(n), b = CarriedLoads.StepOf(n + 1);
+                Assert.That(b - a, Is.InRange(0, 1), "no step back and none left out at " + n);
+                if (a == b) Assert.LessOrEqual(CarriedLoads.GrowthOf(n), CarriedLoads.GrowthOf(n + 1), "it grows inside a step too, at " + n);
+                Assert.That(CarriedLoads.GrowthOf(n), Is.InRange(0.6f, 1.0601f));
+            }
+        }
+
+        [Test]
+        public void TheBarFillsWithTheLoad()
+        {
+            Assert.AreEqual(0f, CarryWeightHud.LoadShare(0));
+            Assert.AreEqual(1f, CarryWeightHud.LoadShare(CarryWeightHud.LoadFull), 1e-4f);
+            Assert.AreEqual(1f, CarryWeightHud.LoadShare(5000), 1e-4f, "never past its end");
+            for (int n = 0; n < CarryWeightHud.LoadFull; n++) Assert.Less(CarryWeightHud.LoadShare(n), CarryWeightHud.LoadShare(n + 1), "at " + n);
+            // 326 px of bar: every size is far from the next
+            foreach (var (a, b) in new[] { (1, 10), (10, 25), (25, 50), (50, 100), (100, 200) })
+                Assert.Greater(CarryWeightHud.LoadShare(b) - CarryWeightHud.LoadShare(a), 0.15f, a + " to " + b);
+        }
+
+        [Test]
+        public void AHeavierLoadBendsAndSwaysHimMoreButOnlyALittle()
+        {
+            Assert.AreEqual(0.0, ActorAnimator.LoadLean(1, 5), 1e-9, "nothing carried");
+            double Pace(int n) => 1 / (1 + 0.08 * n);
+            int[] loads = { 1, 10, 25, 50, 100, 200 };
+            for (int k = 0; k < loads.Length; k++)
+            {
+                double p = Pace(loads[k]), walk = ActorAnimator.LoadLean(p, 4 * p), stand = ActorAnimator.LoadLean(p, 0);
+                Assert.Less(stand, walk);
+                Assert.LessOrEqual(walk, ActorAnimator.LoadLeanDeg);
+                if (k > 0) Assert.Greater(walk, ActorAnimator.LoadLean(Pace(loads[k - 1]), 4 * Pace(loads[k - 1])), "a load of " + loads[k]);
+            }
+            for (int s = 0; s < CarriedLoads.Sizes.Length; s++)
+            {
+                Assert.AreEqual(0f, CarriedLoads.Rig.SwayDegrees(s, 0f, 1f), "standing still");
+                Assert.That(CarriedLoads.Rig.SwayDegrees(s, 1f, 1f), Is.InRange(2f, 5f));
+            }
+        }
+
+        /// <summary>The corners of every triangle of a piece and points between them, as the fighter's own model space has them (he faces -Z).</summary>
+        static List<Vector3> Points(MeshFilter f, out int triangles)
+        {
+            using Mesh.MeshDataArray a = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(f.sharedMesh);
+            var v = new Unity.Collections.NativeArray<Vector3>(a[0].vertexCount, Unity.Collections.Allocator.Temp);
+            var t = new Unity.Collections.NativeArray<int>((int)f.sharedMesh.GetIndexCount(0), Unity.Collections.Allocator.Temp);
+            a[0].GetVertices(v);
+            a[0].GetIndices(t, 0);
+            Matrix4x4 at = f.transform.localToWorldMatrix;
+            var o = new List<Vector3>();
+            for (int i = 0; i < t.Length; i += 3)
+                for (int p = 0; p <= 3; p++)
+                    for (int q = 0; p + q <= 3; q++)
+                        o.Add(at.MultiplyPoint3x4((v[t[i]] * p + v[t[i + 1]] * q + v[t[i + 2]] * (3 - p - q)) / 3f));
+            triangles = t.Length / 3;
+            return o;
+        }
+
+        /// <summary>From the match camera, whichever way he faces, nothing of the load is between it and a circle round his head.</summary>
+        static void ClearOfHisHead(List<Vector3> load, Vector3 at, float radius, string what)
+        {
+            var head = new Vector3(0f, 1.62f, -0.05f);
+            for (int turn = 0; turn < 24; turn++)
+            {
+                Vector3 eye = Quaternion.Euler(0f, turn * 15f, 0f) * new Vector3(0f, Mathf.Sin(55f * Mathf.Deg2Rad), Mathf.Cos(55f * Mathf.Deg2Rad));
+                foreach (Vector3 p in load)
+                {
+                    Vector3 d = at + p * 1.06f - head;   // 1.06: the most a step grows
+                    float near = Vector3.Dot(d, eye);
+                    if (near > 0f && (d - eye * near).sqrMagnitude < radius * radius) Assert.Fail(what + " covers his head, turned " + turn * 15);
+                }
+            }
+        }
+
+        [TearDown]
+        public void PutTheSwitchBack() => CarriedLoads.On = CarriedLoads.Default;
+
+        [Test]
+        public void TheLoadsGrowAreCheapAndNeverHideTheHead()
+        {
+            ArtCatalog catalog = ArtCatalogBuilder.Build();
+            CarriedLoads.On = false;
+            Assert.IsFalse(CarriedLoads.Load(catalog), "switched off, the old bundles are drawn");
+            CarriedLoads.On = true;
+            Assert.IsTrue(CarriedLoads.Load(catalog), "every piece is in the file");
+            Dictionary<string, MeshFilter> piece = catalog.Find(ArtMapping.CarriedLoads).Model.GetComponentsInChildren<MeshFilter>(true).ToDictionary(f => f.name);
+            CollectionAssert.AreEquivalent(CarriedLoads.Names, piece.Keys);
+            foreach (CarryKind kind in Kinds)
+            {
+                float before = 0f;
+                for (int step = 0; step < CarriedLoads.Sizes.Length; step++)
+                {
+                    string what = kind + " " + CarriedLoads.Sizes[step];
+                    List<Vector3> arms = Points(piece[CarriedLoads.ArmsName(kind, step)], out int tris);
+                    ClearOfHisHead(arms, new Vector3(0f, 1.15f, -0.48f), 0.3f, what + " in his arms");   // where his hands are in the carrying pose
+                    if (step == 0) continue;
+                    List<Vector3> body = Points(piece[CarriedLoads.BodyName(kind, step)], out int more);
+                    Assert.LessOrEqual(tris + more, 4400, what + ": triangles");
+                    Assert.Greater(body.Min(p => p.y), 0.2f, what + " clears the ground");
+                    Assert.Greater(body.Average(p => p.z), 0.1f, what + " hangs behind him (he faces -Z)");
+                    var size = new Bounds(body[0], Vector3.zero);
+                    foreach (Vector3 p in body) size.Encapsulate(p);
+                    float big = size.size.x * size.size.y * size.size.z;
+                    Assert.Greater(big, before * 1.15f, what + " is plainly bigger than the size before");
+                    before = big;
+                    ClearOfHisHead(body, Vector3.zero, 0.35f, what);
+                }
+            }
+        }
+    }
+}

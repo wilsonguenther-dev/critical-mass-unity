@@ -113,7 +113,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Colours, letters and wording of a new label (its font is already the look's).</summary>
         public static void Dress(Text t, Color asked)
         {
-            bool dark = asked == CMTokens.VoidNavy.Color || asked == Dark;
+            bool dark = asked == CMTokens.VoidNavy.Color || asked == Dark || asked == BoldLook.OnGold;   // the letters of a key cap ask for OnGold: made cream here, they were lost on the cream cap
             bool brass = Same(asked, CMTokens.ToolBrass.Color);
             t.color = Bold ? dark ? BoldLook.OnGold : brass ? BoldLook.Heading : BoldLook.Cream : dark ? Dark : brass ? Heading : Cream;
             if (Bold) { if (t.font == CMTokens.Font(CMTokens.Lean)) WoodLetters.On(t).Plain = true; }

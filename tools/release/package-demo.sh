@@ -9,7 +9,8 @@
 #
 # Steps (see tools/release/README.md for the why of each):
 #   1. ditto the .app into scratch as "Critical Mass.app", clear xattrs, make it world-readable.
-#   2. Verify the build stamp inside Data/resources.assets matches --version and --commit (dirty=0, development=0).
+#   2. Verify the build stamp inside Data/resources.assets matches --version and --commit (dirty=0, development=0),
+#      and that both are the demo build (demo=1); anything else is refused with the reason.
 #   3. Sign inside-out: every Mach-O under Contents/Frameworks and Contents/PlugIns first (hardened runtime +
 #      timestamp, no entitlements), then the app with tools/release/CriticalMass.entitlements. No --deep.
 #   4. codesign --verify --deep --strict; spctl -a -vv (expected "Unnotarized Developer ID" until stapled).
@@ -50,8 +51,15 @@ SAPP="$STAGE/Critical Mass.app"; rm -rf "$SAPP"; ditto "$APP" "$SAPP"; xattr -cr
 stamp() { python3 -I -c 'import re,sys
 d=open(sys.argv[1],"rb").read(); m=re.search(rb"version=([^\n]*)\ncommit=([^\n]*)\ndirty=([^\n]*)\n(?:[^\n]*\n)*?development=([^\n]*)",d)
 print(" ".join(x.decode() for x in m.groups()) if m else "none")' "$1"; }
+# Only the demo build may go out: Build.cs -demoBuild writes demo=1 into the stamp, every other build has demo=0 or no line.
+demo_only() {  # $1 = resources.assets, $2 = which build
+  local D; D="$(python3 -I -c 'import re,sys
+m=re.search(rb"\ndevelopment=[^\n]*\ndemo=([^\n]*)",open(sys.argv[1],"rb").read()); print(m.group(1).decode() if m else "none")' "$1")"
+  [[ "$D" == 1 ]] || { echo "refused: the $2 build is not the demo build (its stamp says demo=$D). It would show the full game's menus. Build it again with -demoBuild (the unity-ci input 'demo')." >&2; exit 1; }
+}
 S="$(stamp "$SAPP/Contents/Resources/Data/resources.assets")"; say "mac stamp: $S"
 [[ "$S" == "$VERSION $COMMIT 0 0" ]] || { echo "stamp mismatch (want $VERSION $COMMIT 0 0)" >&2; exit 1; }
+demo_only "$SAPP/Contents/Resources/Data/resources.assets" Mac
 
 # 3-4. sign inside-out
 NESTED=(); while IFS= read -r -d '' f; do NESTED+=("$f"); done < <(python3 -I -c 'import os,sys
@@ -106,6 +114,7 @@ if [[ -n "$WINDIR" ]]; then
   [[ -f "$WS/CriticalMass.exe" && -f "$WS/UnityPlayer.dll" ]] && compgen -G "$WS/*_Data" >/dev/null || { echo "windows build incomplete" >&2; exit 1; }
   WSTAMP="$(stamp "$WS/CriticalMass_Data/resources.assets")"; say "windows stamp: $WSTAMP"
   [[ "$WSTAMP" == "$VERSION $COMMIT 0 0" ]] || { echo "windows stamp mismatch" >&2; exit 1; }
+  demo_only "$WS/CriticalMass_Data/resources.assets" Windows
   sed "s/@VERSION@/$VERSION/" "$HERE/READ-ME-windows.txt" | awk '{ printf "%s\r\n", $0 }' > "$WS/READ-ME.txt"
   rm -f "$ZIP"; (cd "$SCRATCH/win" && zip -r -q -9 -X "$ZIP" "CriticalMass-Windows-$VERSION")
   (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" && cat "$(basename "$ZIP").sha256")

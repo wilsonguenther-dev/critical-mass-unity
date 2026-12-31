@@ -81,6 +81,7 @@ namespace CriticalMass.Runtime.Menus
 
         Canvas _canvas;
         Text _prompt;
+        Color _promptInk = CMTokens.ToolBrass.Color;
         bool _showing;
         double _t;
         SkipGate _gate;
@@ -106,7 +107,7 @@ namespace CriticalMass.Runtime.Menus
             _gate = new SkipGate(DismissLockSeconds);
             _showing = true;
             _canvas.enabled = true;
-            _prompt.color = CMTokens.WithAlpha(CMTokens.ToolBrass.Color, 0f);
+            _prompt.color = CMTokens.WithAlpha(_promptInk, 0f);
             OverlayGuard.Begin(gameObject, () => true, true);
         }
 
@@ -136,14 +137,40 @@ namespace CriticalMass.Runtime.Menus
                 _device = d;
                 HudText.Set(_prompt, d == ControlDevice.Gamepad ? PromptPad : PromptKeyboard);
             }
-            _prompt.color = CMTokens.WithAlpha(CMTokens.ToolBrass.Color, MotionComic.SkipPromptAlpha(_t, DismissLockSeconds));
+            _prompt.color = CMTokens.WithAlpha(_promptInk, MotionComic.SkipPromptAlpha(_t, DismissLockSeconds));
             if (_gate.Update(_t, StoryIntro.SkipAnyKeyDown())) Dismiss();
+        }
+
+        /// <summary>The demo's page: the menus' still hill and plates, the same words, and the way on as a gold plate.</summary>
+        void BuildBold(RectTransform space)
+        {
+            using (MenuLook.BeginMenu())
+            {
+                MenuLook.Backdrop(_canvas.transform, "bg-wall").transform.SetSiblingIndex(0);
+                Transform page = MenuUi.Rt(space, "Notice Panel");
+                MenuUi.Stretch((RectTransform)page);
+                BoldLook.Title(page, "Before you play", out _);
+                const float x = 330f, y = 214f, w = 1260f, h = 560f;
+                BoldLook.Plate(page, "Plate", BoldLook.Navy, x, y, w, h);
+                Text head = MenuUi.Label(page, "Heading", CMTokens.Display, 52, BoldLook.Heading, TextAnchor.MiddleLeft, x + 78f, y + 34f, w - 156f, 68f, Heading, 0f);
+                MenuUi.Fit(head, UiScale.TypeLead);
+                Text body = MenuUi.Label(page, "Body", CMTokens.Ui, 32, BoldLook.Cream, TextAnchor.UpperLeft, x + 78f, y + 122f, w - 156f, h - 160f, Body, 0f);
+                body.horizontalOverflow = HorizontalWrapMode.Wrap;
+                body.lineSpacing = 1.1f;
+                MenuUi.Fit(body, UiScale.TypeBody);
+                BoldLook.Plate(page, "Way On", BoldLook.Gold, 610f, 822f, 700f, 104f);
+                _prompt = MenuUi.Label(page, "Prompt", CMTokens.Display, 40, BoldLook.OnGold, TextAnchor.MiddleCenter, 650f, 822f, 620f, 104f, PromptKeyboard, 0f);
+            }
+            _promptInk = BoldLook.OnGold;
+            _canvas.enabled = false;
+            MenuCanvas.UpdateScale(_canvas);
         }
 
         void Build()
         {
             if (_canvas != null) return;
             _canvas = MenuCanvas.Make(transform, "Photosensitivity Notice Canvas", Sorting, out RectTransform space);
+            if (MenuLook.BoldMenus) { BuildBold(space); return; }
             MenuCanvas.Wash(_canvas.transform, 1f);   // opaque Void Navy: nothing flashes behind the words
             const float w = 1120f, h = 620f;
             float x = (HudLayout.RefW - w) * 0.5f, y = (HudLayout.RefH - h) * 0.5f;

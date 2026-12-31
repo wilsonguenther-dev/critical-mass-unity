@@ -63,8 +63,8 @@ namespace CriticalMass.Runtime.View.B13
             s == KaijuState.Azure ? Hud.Style.CMTokens.Team(TeamId.Azure)
             : s == KaijuState.Crimson ? Hud.Style.CMTokens.Team(TeamId.Crimson)
             : s == KaijuState.Berserk ? WildHalo : StoneHalo;
-        static readonly Color32 WildHalo = Hex(B16.UnderRings.WildRing), StoneHalo = Hex(B16.UnderRings.NeutralRing);
-        static Color32 Hex(string h) => ColorUtility.TryParseHtmlString(h, out Color c) ? (Color32)c : new Color32(185, 192, 200, 255);
+        /// <summary>UnderRings.WildRing and NeutralRing (PlainSignsTests compares them).</summary>
+        static readonly Color32 WildHalo = new Color32(0xB4, 0x7B, 0xFF, 0xFF), StoneHalo = new Color32(0xB9, 0xC0, 0xC8, 0xFF);
 
         SimDriverBehaviour _driver;
         Material _mat;
@@ -332,9 +332,10 @@ namespace CriticalMass.Runtime.View.B13
                 PaintHalo(ti, ring);
                 if (ti != _haloType) { _haloType = ti; _haloFilter.sharedMesh = _halo[ti]; }
             }
-            float h = (float)GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z);
+            Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
+            float h = (float)GroundHeight.At(w.Map, kx, kz);
             float rad = HaloRadius * KaijuTypeLook.Scale(type);
-            _haloGo.transform.localPosition = SimSpace.ToWorld(w.Kaiju.X, h + 0.03, w.Kaiju.Z);
+            _haloGo.transform.localPosition = SimSpace.ToWorld(kx, h + 0.03, kz);
             _haloGo.transform.localScale = new Vector3(rad, 1f, rad);
             _haloGo.transform.localRotation = Quaternion.Euler(0, Time.time * 9f % 360f, 0);
             if (!_haloGo.activeSelf) _haloGo.SetActive(true);

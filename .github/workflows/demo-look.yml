@@ -17,13 +17,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # side by side, five at a time at most; every set of flag-sets.txt that should play is named in one part
+        # side by side, five at a time at most, the sixth waits for a free place; every set of flag-sets.txt that should play is named in one part
         include:
           - { part: match, sets: 'whole-match' }
+          - { part: match-two, sets: 'whole-match-two' }
           - { part: tour, sets: 'smoke|demo-tour-720' }
           - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-polish2|world-cams-water|world-cams-lime' }
           - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
           - { part: moments, sets: 'cams-ground|cams-kaiju' }
+          - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

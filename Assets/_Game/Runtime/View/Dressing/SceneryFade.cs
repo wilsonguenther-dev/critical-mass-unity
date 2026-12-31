@@ -137,9 +137,9 @@ namespace CriticalMass.Runtime.View.Dressing
             Kaiju k = w.Kaiju;
             if (k == null || !w.Match.Hatched || k.State == KaijuState.Egg) return;
             double alpha = _driver.Alpha, radius = w.Config.Kaiju.Radius, height = w.Config.Render.KaijuHeight;
-            double x = k.PrevX + (k.X - k.PrevX) * alpha, z = k.PrevZ + (k.Z - k.PrevZ) * alpha;
+            bool onHisWay = Demo.HatchWalk.Shown(w, alpha, out double x, out double z);   // just hatched: where he is drawn
             if ((x - mx) * (x - mx) + (z - mz) * (z - mz) > Reach * Reach) return;
-            double y = GroundHeight.At(w.Map, x, z);
+            double y = onHisWay ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z);
             int slot = SlotOf(KaijuBody);
             FadeWindow window = FadeWindow.Big(x, y, z, radius, height);
             if (slot >= 0) _window[slot] = window;

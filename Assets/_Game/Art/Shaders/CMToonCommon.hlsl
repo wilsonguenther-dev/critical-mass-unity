@@ -85,6 +85,8 @@ CBUFFER_START(UnityPerMaterial)
     // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
     // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
     half _GrainAmount;
+    // The blue crystals of a base map in red: 1 on the red Miner only (ArtMaterials.ForTeam).
+    half _CrystalRed;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
     half4 _Finish;
     // World polish 1: a fighter's lines (ArtMaterials.ForTeam). rgb the dark line inside the body, a 1 = on; _OutlineColor is then
@@ -268,6 +270,14 @@ half3 CMToonDecal(half3 albedo, float2 uv)
 TEXTURE2D(_BaseMap);
 SAMPLER(sampler_BaseMap);
 
+// A bright blue of the paint itself (sRGB) in red. Each facet keeps its brightness and its paleness; navy cloth, stone and lamps are
+// not touched. The Miner has one picture with blue crystals in it, so on the red team they were the other team's colour.
+half3 CMToonCrystalRed(half3 srgb)
+{
+    if (srgb.b < srgb.r + 0.18h || srgb.b < srgb.g * 0.98h || srgb.b < 0.5h) return srgb;
+    return half3(srgb.b, lerp(srgb.r, srgb.g, 0.15h), lerp(srgb.r, srgb.g, 0.19h));
+}
+
 void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
 {
     half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
@@ -280,6 +290,7 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
     half glow = saturate(t.a * 2.0h - 1.0h);
     half3 c = lerp(srgb, CMToonSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);
     c = lerp(c, CMToonSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow);
+    if (_CrystalRed > 0.5h && cloth < 0.4h) c = CMToonCrystalRed(srgb);
     selfLit = glow > 0.5h ? 1.0h : 0.0h;
 #if defined(UNITY_COLORSPACE_GAMMA)
     albedo = c;
@@ -295,6 +306,60 @@ TEXTURE2D(_KaijuGlowMap);
 SAMPLER(sampler_KaijuGlowMap);
 TEXTURE2D(_KaijuCorruptMap);
 SAMPLER(sampler_KaijuCorruptMap);
+
+// How much of a painted colour (sRGB numbers) is crystal cyan; the lime crown, moss and eyes are not.
+half CMToonKaijuCyan(half3 c)
+{
+    return smoothstep(0.55h, 0.75h, c.b / max(c.g, 1e-3h));
+}
+
+// A crystal of brightness l (sRGB grey) in the look's own colours.
+half3 CMToonKaijuCrystal(half l)
+{
+    half3 glow = _KaijuLookGlow.rgb;
+    if (_KaijuLookLight.a > 0.5h)
+    {
+        half q = 0.8h * saturate((l - 0.64h) / 0.16h);
+        return glow * (0.35h + 0.65h * min(l / 0.62h, 1.0h)) * (1.0h - q) + _KaijuLookLight.rgb * q;
+    }
+    half t = l / 0.80h;
+    return t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
+}
+
+// The young ones' crystals: one picture, no mask in it (the vertex colour says where the crystals are).
+half3 CMToonKaijuCrystals(half3 albedo)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    half3 c = albedo;
+#else
+    half3 c = LinearToSRGB(albedo);
+#endif
+    c = lerp(c, CMToonKaijuCrystal(dot(c, half3(0.3h, 0.59h, 0.11h))), CMToonKaijuCyan(c));
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    return SRGBToLinear(c);
+#endif
+}
+
+// The same purple as the grown one's corruption (#8F3DF2), as bright as the painted colour was: dark pupils stay dark.
+half3 CMToonKaijuFear(half3 albedo)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    half3 c = albedo;
+#else
+    half3 c = LinearToSRGB(albedo);
+#endif
+    half l = saturate(dot(c, half3(0.3h, 0.59h, 0.11h)));
+    half3 purple = saturate(half3(0.561h, 0.239h, 0.949h) * (0.35h + 1.0h * l));
+    purple = lerp(purple, half3(0.93h, 0.86h, 1.0h), 0.8h * smoothstep(0.88h, 1.0h, l));   // the glint in an eye, the lightest edge of a crystal
+    c = lerp(c, purple, saturate(_KaijuLook.y) * smoothstep(0.10h, 0.25h, l));
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    return SRGBToLinear(c);
+#endif
+}
 
 void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
 {
@@ -312,19 +377,9 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
     half3 emit = e.rgb;
     if (_KaijuLookGlow.a > 0.5h)
     {
-        half cyan = b.a * smoothstep(0.55h, 0.75h, b.b / max(b.g, 1e-3h));   // crystals and seams; the lime crown and eyes stay
-        half3 glow = _KaijuLookGlow.rgb, crystal;
-        if (_KaijuLookLight.a > 0.5h)
-        {
-            half q = 0.8h * saturate((l - 0.64h) / 0.16h);
-            crystal = glow * (0.35h + 0.65h * min(l / 0.62h, 1.0h)) * (1.0h - q) + _KaijuLookLight.rgb * q;
-        }
-        else
-        {
-            half t = l / 0.80h;
-            crystal = t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
-        }
-        c = lerp(c, crystal, cyan);
+        half cyan = b.a * CMToonKaijuCyan(b.rgb);   // crystals and seams; the lime crown and eyes stay
+        half3 glow = _KaijuLookGlow.rgb;
+        c = lerp(c, CMToonKaijuCrystal(l), cyan);
         emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);
     }
     if (_KaijuLook.y > 0.0h)

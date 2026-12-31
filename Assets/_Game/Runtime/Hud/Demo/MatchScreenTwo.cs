@@ -1,0 +1,91 @@
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Hud
+{
+    /// <summary>
+    /// The one switch for changes to the size, the place or the look of the approved match screen. They wait for the owners'
+    /// yes. A yes is one line: <see cref="Default"/> = true. A run started with -matchScreenTwo has it on for a film. On:
+    /// a quiet first ten seconds, who scores under the score, a gold clock at the end, two lines in the egg box, a gold bar for
+    /// the player, no names over the others until they are asked for, three lines of knock-outs that are about the player, the
+    /// painted picture under the corner map, and a scoreboard with four columns.
+    /// </summary>
+    public static class MatchScreenTwo
+    {
+        /// <summary>The owners' yes.</summary>
+        public const bool Default = false;
+
+        public const string Flag = "-matchScreenTwo";
+        /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
+        public static bool? Override;
+        static bool _asked = Default;
+        public static bool On => Override ?? _asked;
+
+        /// <summary>The map, the egg box and the demo tools tag wait this long; the tag goes again a little later.</summary>
+        public const double QuietSeconds = 10, TagSeconds = 5, FadeSeconds = 0.4;
+        /// <summary>From here the clock is gold and the line under the score says who leads.</summary>
+        public const double LastSeconds = 30;
+        public const float ClockGrows = 1.25f;
+
+        /// <summary>How much of a box shows at this moment of the match, 0 to 1. Pure.</summary>
+        public static float Shows(DemoBox b, double matchTime, bool freePlay)
+        {
+            if (freePlay || (b != DemoBox.Map && b != DemoBox.Kaiju && b != DemoBox.Tag)) return 1f;
+            float come = Mathf.Clamp01((float)((matchTime - QuietSeconds) / FadeSeconds));
+            return b != DemoBox.Tag ? come : come * Mathf.Clamp01((float)((QuietSeconds + TagSeconds - matchTime) / FadeSeconds));
+        }
+
+        /// <summary>Fades a box that is on (its owner switches it off at nothing, so it takes no space from the markers).</summary>
+        internal static void Fade(RectTransform box, float a)
+        {
+            if (box == null) return;
+            if (!box.TryGetComponent(out CanvasGroup g))
+            {
+                if (a >= 1f) return;
+                g = box.gameObject.AddComponent<CanvasGroup>();
+            }
+            if (g.alpha != a) g.alpha = a;
+        }
+
+        static readonly string[] Scoring = { "The hill is empty", "Azure is scoring", "Crimson is scoring", "Both teams are on the hill" };
+        static readonly string[,,] Leads = new string[4, 2, 1000];
+        static readonly string[] Tied = new string[4];
+
+        /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
+        public static string Chip(HudState s)
+        {
+            int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
+            if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
+            if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Scoring[i];
+            int by = Mathf.Min(999, Mathf.Abs(s.ScoreAzure - s.ScoreCrimson));
+            if (by == 0) return Tied[i] ??= "Tied. " + Scoring[i];
+            int t = s.ScoreAzure > s.ScoreCrimson ? 0 : 1;
+            return Leads[i, t, by] ??= DemoHudWords.TeamName((TeamId)t) + " leads by " + NumberCache.Int(by) + ". " + Scoring[i];
+        }
+
+        /// <summary>The egg box's two lines.</summary>
+        public static string EggLine(KaijuState k, bool hatched)
+        {
+            if (!hatched || k == KaijuState.Egg) return DemoHudWords.HatchesIn;
+            switch (k)
+            {
+                case KaijuState.Azure: return "It fights for Azure";
+                case KaijuState.Crimson: return "It fights for Crimson";
+                case KaijuState.Berserk: return "It fights everyone";
+                default: return "It fights for nobody";
+            }
+        }
+
+        public static string FedLine(double azure, double crimson) =>
+            azure > crimson ? "Azure fed it more" : crimson > azure ? "Crimson fed it more" : azure > 0 ? "Both fed it the same" : "Nobody has fed it yet";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Override = null;
+            _asked = Default || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), Flag) >= 0;
+        }
+    }
+}

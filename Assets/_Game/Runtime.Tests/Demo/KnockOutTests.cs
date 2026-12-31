@@ -206,7 +206,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("152 seconds", ResultsWords.Seconds(152.4));
             Assert.AreEqual("111 seconds", ResultsWords.Seconds(110.6));
             Assert.AreEqual("Crimson held it 1 second longer.", ResultsWords.HillLine(MatchResult.Crimson, 9, 10));
-            Assert.AreEqual("Crimson held it a moment longer.", ResultsWords.HillLine(MatchResult.Crimson, 9.8, 10.2));
+            Assert.AreEqual("Crimson held it 0.4 seconds longer.", ResultsWords.HillLine(MatchResult.Crimson, 9.8, 10.2));
             Assert.AreEqual("Nobody held the hill.", ResultsWords.HillLine(MatchResult.Draw, 0, 0));
             Assert.AreEqual("Azure won the match.", ResultsWords.HillLine(MatchResult.Azure, 5, 9));
             Assert.AreEqual("It is a draw!", ResultsWords.Title(MatchResult.Draw));

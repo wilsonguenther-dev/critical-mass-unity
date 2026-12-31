@@ -7,7 +7,7 @@ python3 -I - "$R" "$B/generated" "$W" <<'P'
 import re,sys,numpy as np
 from PIL import Image
 root,out,work=sys.argv[1:4]; sh=root+'/Assets/_Game/Art/Shaders/'
-def cpp(s): return re.sub(r'\b(?:float|half)([23])\(',r'mk\1(',s)
+def cpp(s): return re.sub(r'\b(?:float|half)([23])\(',r'mk\1(',re.sub(r'\binout (\w+) ',r'\1& ',s.replace('[branch] ','')))
 s=open(sh+'CMWorldGround.shader').read(); a=s.index('float Hash21(float2 p)'); b=s.index('// Voronoi F1 with the distance'); open(out+'/functions.hlsl','w').write(cpp(s[a:b]))
 open(out+'/paint.hlsl','w').write(cpp(open(sh+'CMWorldGroundPaint.hlsl').read().replace('#include "CMStoneCentres.hlsl"',open(sh+'CMStoneCentres.hlsl').read())))
 open(out+'/corrupt.hlsl','w').write(cpp(open(sh+'CMCorrupt.hlsl').read()))

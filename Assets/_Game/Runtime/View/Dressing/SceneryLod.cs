@@ -123,7 +123,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>The small clutter pieces thinned by quality.</summary>
         public static bool IsClutter(string piece) =>
-            piece == "env_grass_tuft" || piece == "env_flowers" || piece == "env_pebbles" || piece == "env_stump" || piece == "env_bush";
+            piece == "env_grass_tuft" || piece == "env_flowers" || piece == "env_pebbles" || piece == "env_stump" || piece == "env_bush" || WorldPolish2.Sways(piece ?? "");
 
         /// <summary>Share of small clutter kept per quality level (Very Low, Low, Medium, High and up).</summary>
         public static float ClutterDensity(int quality)

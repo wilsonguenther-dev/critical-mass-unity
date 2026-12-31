@@ -1,0 +1,116 @@
+{
+ "pieces": {
+  "all": 49,
+  "turned_off_the_arch": {
+   "P02": -20,
+   "P16": 40,
+   "Q13": 20
+  },
+  "on_the_pedestal": 25.0,
+  "furthest_m": 4.17,
+  "in_the_ground_mm": 0,
+  "over_the_ground_mm": 0,
+  "jump_between_clips_mm": 0.0,
+  "stay": [
+   "P02",
+   "P05",
+   "P08",
+   "P09",
+   "P13",
+   "P16",
+   "P23",
+   "P25",
+   "P26",
+   "P27",
+   "P28",
+   "P29",
+   "P30",
+   "P32",
+   "P33",
+   "P34",
+   "P35",
+   "P36",
+   "P37",
+   "P38",
+   "Q06",
+   "Q08",
+   "Q13",
+   "Q15",
+   "Q22"
+  ],
+  "heights_over_the_ground": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   1.6,
+   1.7,
+   1.8,
+   1.9
+  ]
+ },
+ "triangles": 1786,
+ "points": 1007,
+ "bones": 52,
+ "written_mm": 0.001,
+ "round_trip": {
+  "rig": "Rig",
+  "bones": 52,
+  "clips": {
+   "Idle": {
+    "seconds": 1.6,
+    "want": 1.6,
+    "worst_mm": 0.206
+   },
+   "Shake": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.057
+   },
+   "Crack1": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.048
+   },
+   "Crack2": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.013
+   },
+   "Crack3": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.02
+   },
+   "Burst": {
+    "seconds": 2.6667,
+    "want": 2.6667,
+    "worst_mm": 0.177
+   }
+  },
+  "meshes": {
+   "Kaiju_Egg_Painted": {
+    "tris": 1786,
+    "lo": [
+     -0.8799999952316284,
+     -0.8068000078201294,
+     -0.0
+    ],
+    "hi": [
+     0.8999999761581421,
+     0.819599986076355,
+     1.781499981880188
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 1
+   }
+  },
+  "joined_by_reader": [
+   "Shell"
+  ],
+  "rest_joint_mm": 0.0,
+  "worst_mm": 0.206
+ },
+ "bytes": 2477276
+}
