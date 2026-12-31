@@ -263,6 +263,11 @@ namespace CriticalMass.Runtime.View
         /// <summary>The imported model drawn for actor i (tests' pose diagnostics), or null (capsule, dead, out of range).</summary>
         public ModelView ModelOf(int i) => _actors != null && i >= 0 && i < _actors.Length ? _actors[i].Model : null;
 
+        /// <summary>PoseDoctor (automated runs): how many bodies of a model wait in the pool, and one of them, taken as a class
+        /// switch takes it. The caller disposes of it.</summary>
+        internal int PooledForDoctor(string key) => _pool.TryGetValue(key, out Stack<ModelView> s) ? s.Count : 0;
+        internal ModelView TakeForDoctor(string key, string objectName) => Take(key, objectName);
+
         /// <summary>The Kaiju's animator (tests).</summary>
         public Anim.KaijuAnimator KaijuAnimator => _kaijuAnim;
 

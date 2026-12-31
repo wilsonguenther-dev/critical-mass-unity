@@ -19,6 +19,14 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ThePoseDoctorFlagHidesItsWindowToo()
+        {
+            CollectionAssert.Contains(AutomationWindow.AutomationFlags, DemoTour.DoctorFlag);
+            Assert.IsTrue(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-poseDoctor" }, DemoTour.DoctorFlag));
+            Assert.IsFalse(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-demoTour" }, DemoTour.DoctorFlag), "the tour alone tries no remedies");
+        }
+
+        [Test]
         public void NothingElseStartsTheTour()
         {
             Assert.IsFalse(AutoplayArgs.HasAutomationFlag(new[] { "Game" }, DemoTour.Flag));

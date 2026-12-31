@@ -1,5 +1,7 @@
 # name | time limit (s) | class played (0 Warrior, 1 Farmer, 2 Miner, 3 Demolitions, 4 Builder, 5 Healer) | game arguments
 # @OUT@ is this set's own folder. The runner's screen is small: -demoTour and -flowShots size the window themselves, the others come out 1024x360.
-smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
-demo-tour | 1500 | 0 | -demoTour -quality High
-flow | 900 | 0 | -flowShots
+# smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
+# demo-tour | 1500 | 0 | -demoTour -quality High
+# flow | 900 | 0 | -flowShots
+# While a frozen body is being looked into, only this set plays; take the # off the three above afterwards.
+pose-doctor | 1300 | 0 | -poseDoctor -quality High
