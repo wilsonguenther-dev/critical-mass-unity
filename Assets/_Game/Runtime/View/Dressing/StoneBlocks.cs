@@ -87,8 +87,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Vector3 Into(Vector3 q) => new Vector3(q.x * cs + q.z * sn, q.y, -q.x * sn + q.z * cs);
             Vector3 Back(Vector3 q) => new Vector3(q.x * cs - q.z * sn, q.y, q.x * sn + q.z * cs);
 
-            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
-            foreach (int t in part) for (int k = 0; k < 3; k++) { Vector3 q = Into(v[tris[t + k]]); lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); }
+            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity, own0 = lo, own1 = hi;   // turned with the stone, and as it stands
+            foreach (int t in part) for (int k = 0; k < 3; k++) { Vector3 q = Into(v[tris[t + k]]); lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); own0 = Vector3.Min(own0, v[tris[t + k]]); own1 = Vector3.Max(own1, v[tris[t + k]]); }
             Vector3 mid = (lo + hi) * 0.5f, half = Vector3.Max((hi - lo) * 0.5f, Vector3.one * 1e-5f);
             float volume = 0f;
             foreach (int t in part) volume += Vector3.Dot(Into(v[tris[t]]) - mid, Vector3.Cross(Into(v[tris[t + 1]]) - mid, Into(v[tris[t + 2]]) - mid)) / 6f;
@@ -111,7 +111,7 @@ namespace CriticalMass.Runtime.View.Dressing
                         if (d > best) { best = d; at = q; }
                     }
                 for (int k = 0; k < 3; k++) if (at[k] * s[k] < 0.2f) at[k] = s[k] * 0.9f;
-                corner[i] = Back(mid + Vector3.Scale(at, half));
+                corner[i] = Vector3.Max(own0, Vector3.Min(own1, Back(mid + Vector3.Scale(at, half))));   // never past the stone it stands for
             }
             Vector3 centre = Back(mid);
             foreach (int[] q in Faces)
