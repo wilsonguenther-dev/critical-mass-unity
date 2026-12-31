@@ -365,6 +365,35 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void TheHillsMarkSaysHillAndIsBiggerForTheFirstMinute()
+        {
+            Assert.AreEqual("HILL", DemoHillMark.Word);
+            Assert.Greater(DemoHillMark.SizeAt(0), 1.3f);
+            Assert.Greater(DemoHillMark.SizeAt(59.9), 1.3f);
+            Assert.AreEqual(1f, DemoHillMark.SizeAt(60));
+            // Bigger or not, it finds a place on the edge that is clear of every box, and the next marker keeps clear of it.
+            var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+            foreach (bool panel in new[] { false, true })
+            foreach (float size in new[] { DemoHillMark.Big, 1f })
+            {
+                int n = 0;
+                foreach (DemoBox b in System.Enum.GetValues(typeof(DemoBox)))
+                    if (DemoHudLayout.Shown(b, panel)) boxes[n++] = HudEdgeMarkers.ToSpace(DemoHudLayout.Of(b, true, panel), 1920f, 1080f, 1f);
+                float free = panel ? HudEdgeMarkers.FreeWidth(1920f, 1f) : 1920f;
+                Vector2 half = HudEdgeMarkers.MarkerHalf * size;
+                foreach (Vector2 want in new[] { new Vector2(60, 60), new Vector2(960, 1060), new Vector2(1900, 540), new Vector2(20, 900), new Vector2(1800, 1070) })
+                {
+                    Vector2 hill = HudEdgeMarkers.Place(want, half, free, 1080f, 1f, 70f, boxes, n);
+                    Rect mine = HudEdgeMarkers.Box(hill, half, 1f);
+                    for (int i = 0; i < n; i++) Assert.IsFalse(mine.Overlaps(boxes[i]), want + " at size " + size + " sits on box " + i);
+                    boxes[n] = HudEdgeMarkers.Taken(hill, half, 1f);
+                    Vector2 young = HudEdgeMarkers.Place(want, HudEdgeMarkers.MarkerHalf, free, 1080f, 1f, 70f, boxes, n + 1);
+                    Assert.IsFalse(mine.Overlaps(HudEdgeMarkers.Box(young, HudEdgeMarkers.MarkerHalf, 1f)), "the young kaiju's marker is on the hill's");
+                }
+            }
+        }
+
+        [Test]
         public void TheEggBoxSaysWhoIsWinningItAndTheHatchSaysWhoItChose()
         {
             Assert.AreEqual("Nobody has fed it yet", DemoHudWords.Fed(KaijuState.Egg, false, 0, 0));
@@ -377,7 +406,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             // The box never disagrees with the hatch itself.
             foreach ((double a, double c) in new[] { (0d, 0d), (3d, 0d), (0d, 3d), (4d, 4d) })
             {
-                var m = new MatchState();
+                var m = new MatchState { Allegiance = new PerTeam() };
                 m.Allegiance.Azure = a;
                 m.Allegiance.Crimson = c;
                 KaijuState k = CriticalMass.Sim.Core.Kaiju.ResolveHatch(m);
@@ -393,7 +422,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("It attacks both teams", DemoHudWords.Note(KaijuState.Berserk, true, 100));
+            Assert.AreEqual("It has hatched", DemoHudWords.Note(KaijuState.Berserk, true, 100));
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));
             Assert.AreEqual("0:09", DemoHudWords.Clock(8.2));

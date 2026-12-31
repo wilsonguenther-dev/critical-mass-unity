@@ -68,6 +68,62 @@ namespace CriticalMass.Runtime.Hud
     }
 
     /// <summary>
+    /// The hill's two marks: over the hill while it is on screen, else on the screen's edge. Both say HILL, and both are bigger
+    /// for the first minute, when a new player has to find it. The edge one takes its place before any other marker.
+    /// </summary>
+    public sealed class DemoHillMark
+    {
+        public const string Word = "HILL";
+        public const double FirstSeconds = 60;
+        public const float Big = 1.4f;
+
+        /// <summary>How much bigger than the other markers it is at this moment of the match.</summary>
+        public static float SizeAt(double matchTime) => matchTime < FirstSeconds ? Big : 1f;
+
+        readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;
+        readonly Text _name, _far, _overName;
+        float _size;
+
+        /// <summary>edge = the pointer on the screen's edge, over = the mark above the hill, as GameHud builds them.</summary>
+        public DemoHillMark(RectTransform edge, RectTransform over)
+        {
+            _edge = edge;
+            _disc = (RectTransform)edge.Find("Icon");
+            _crown = (RectTransform)_disc.Find("Crown");
+            _pivot = (RectTransform)edge.Find("Arrow Pivot");
+            _arrow = (RectTransform)_pivot.Find("Arrow");
+            _far = edge.Find("Distance").GetComponent<Text>();
+            DemoHudUi.AsDistance(_far);
+            _name = DemoHudUi.Words(edge, "Name", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 90f, 88f, Word, 2f);
+            _over = over;
+            _overDisc = (RectTransform)over.Find("Medallion");
+            _overCrown = (RectTransform)_overDisc.Find("Crown");
+            over.Find("Word").gameObject.SetActive(false);
+            _overName = DemoHudUi.Words(over, "Name", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 60f, 66f, 110f, Word, 2.2f);
+            Size(1f);
+        }
+
+        /// <summary>Lays both marks out f times as big; nothing happens while f stays the same.</summary>
+        public void Size(float f)
+        {
+            if (f == _size) return;
+            _size = f;
+            _edge.sizeDelta = 2f * f * HudEdgeMarkers.MarkerHalf;
+            MenuUi.Place(_disc, 14f * f, 11f * f, 60f * f, 60f * f);
+            MenuUi.Place(_crown, 8f * f, 8f * f, 44f * f, 44f * f);
+            MenuUi.Place(_pivot, 44f * f, 41f * f, 0f, 0f);
+            _arrow.sizeDelta = new Vector2(18f * f, 24f * f);
+            _arrow.anchoredPosition = new Vector2(37f * f, 0f);
+            DemoHudUi.At(_name, CMTokens.Ui, Mathf.RoundToInt(18f * f), 44f * f, 90f * f, 88f * f);
+            DemoHudUi.At(_far, CMTokens.Ui, Mathf.RoundToInt(DemoHudUi.DistancePx * f), 44f * f, 114f * f, 88f * f);
+            _over.sizeDelta = new Vector2(120f * f, 76f * f);
+            MenuUi.Place(_overDisc, 38f * f, 0f, 44f * f, 44f * f);
+            MenuUi.Place(_overCrown, 4f * f, 4f * f, 36f * f, 36f * f);
+            DemoHudUi.At(_overName, CMTokens.Ui, Mathf.RoundToInt(20f * f), 60f * f, 66f * f, 110f * f);
+        }
+    }
+
+    /// <summary>
     /// A bar whose filled part keeps its shape at any length: round for friends, slanted for the other team. It is drawn again
     /// only when the filled part grows or shrinks by a whole pixel.
     /// </summary>

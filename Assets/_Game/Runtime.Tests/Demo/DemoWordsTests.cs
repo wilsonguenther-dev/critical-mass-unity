@@ -72,7 +72,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson, KaijuState.Neutral, KaijuState.Berserk })
             {
-                string all = DemoHudWords.Kaiju(k, true) + "|" + DemoHudWords.OverHead(k) + "|" + DemoHudWords.Note(k, true, 40);
+                string all = DemoHudWords.Kaiju(k, true) + "|" + DemoHudWords.OverHead(k) + "|" + DemoHudWords.Chose(k);
                 Assert.AreEqual(k == KaijuState.Berserk, all.ToLowerInvariant().Contains("wild"), all);
                 StringAssert.DoesNotContain("berserk", all.ToLowerInvariant());
             }

@@ -169,7 +169,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
             if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
-            return k == KaijuState.Berserk ? "It attacks both teams" : "It has hatched";
+            return "It has hatched";
         }
 
         public static string KaijuIcon(KaijuState k, bool hatched, bool hot)

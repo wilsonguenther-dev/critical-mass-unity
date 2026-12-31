@@ -20,7 +20,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "kaiju.corruption",
                 Section = "CORRUPTION",
                 Order = 300,
-                Text = c => DemoHooks.CorruptionOpen(c.World) ? "At 100 it goes wild and attacks everyone." : "It has hatched. Restart to change this.",
+                Text = c => DemoHooks.CorruptionOpen(c.World) ? "At 100 it goes wild." : "It has hatched. Restart to change this.",
                 Buttons = new[]
                 {
                     new DemoPanelButton("-10", c => c.Send(new DemoCommand(DemoCommandKind.AddCorruption, amount: -10)),

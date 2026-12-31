@@ -310,7 +310,7 @@ namespace CriticalMass.Runtime.Hud
             _kaijuNote = DemoHudUi.Words(rt, "Note", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
-        void ApplyKaiju(HudState s, int corruption, in PerTeam fed, bool panel)
+        void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], !s.NoKaiju);
             if (s.NoKaiju) return;
