@@ -287,6 +287,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (bases != null) Bases(g, map, bases, plan, centroidOf, bodyOf);
             if (extraClutter) Clutter(g, map, plan, fl, flH, spans);
             if (FacesLayout) TurnModels(plan);
+            if (KeepsFloorClear) ClearFloor.Apply(plan, map, FacesLayout);
             return plan;
         }
 
@@ -301,6 +302,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// stays as it is. Off (-worldOff turn): the world as it was.
         /// </summary>
         public static bool FacesLayout = true;
+
+        /// <summary>World finish: tall pieces make room for the fighters behind them (ClearFloor). Off only for a before picture.</summary>
+        public static bool KeepsFloorClear = true;
 
         /// <summary>The hill's floor is a disc: only the crown on it has a right way up, so it is turned to the camera (FaceCrown), not
         /// half round like the rest.</summary>

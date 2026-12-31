@@ -34,12 +34,14 @@ namespace CriticalMass.Runtime.View.Dressing
         Lines = 2048,
         /// <summary>Step 7: more sway in leaves and grass, rippling cloth, drifting clouds, grass round the feet on Low.</summary>
         Life = 4096,
-        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns | Edges | Cliff | Water | Clouds | Lines | Life,
+        /// <summary>Nothing tall hides a fighter: small stones on the hill, the arch round the egg, low crystals, the fade.</summary>
+        Clear = 8192,
+        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns | Edges | Cliff | Water | Clouds | Lines | Life | Clear,
     }
 
     /// <summary>
     /// World finish: every step is ON by default and can be turned off alone, so a before / after picture or timing run can say
-    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns,edges,cliff,water,clouds,lines,life</c> (any comma list, or
+    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns,edges,cliff,water,clouds,lines,life,clear</c> (any comma list, or
     /// <c>all</c>; a bare <c>-worldOff</c> = all). View only: nothing here reaches the simulation or a checksum.
     /// </summary>
     public static class WorldSwitches
@@ -104,6 +106,7 @@ namespace CriticalMass.Runtime.View.Dressing
         static void Apply()
         {
             WorldDresser.FacesLayout = On(WorldSwitch.Turn);
+            WorldDresser.KeepsFloorClear = On(WorldSwitch.Clear);
             if (Off != WorldSwitch.None) Debug.Log("[CM.World] off: " + Off + " (" + Flag + ")");
         }
     }

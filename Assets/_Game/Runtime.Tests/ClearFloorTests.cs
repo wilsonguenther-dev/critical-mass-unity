@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.View.Dressing;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Grid;
+using CriticalMass.Sim.Maps;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests
+{
+    /// <summary>Nothing taller than a fighter hides floor a fighter can use, seen from the match camera's side at its flattest pitch.</summary>
+    public sealed class ClearFloorTests
+    {
+        [TearDown]
+        public void Reset() => WorldSwitches.ResetForTests();
+
+        static WorldPlan PlanNow() => WorldDresser.Plan(SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault()), BasesFile.Load(), WorldKitCatalog.Load().Centroid, WorldKitCatalog.Load().Body);
+
+        static Bounds Drawn(in WorldPlacement p)
+        {
+            GameObject model = WorldKitCatalog.Load().Find(p.Piece);
+            Bounds? b = null;
+            foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Matrix4x4 m = p.Matrix * (model.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix);
+                foreach (Vector3 v in mf.sharedMesh.vertices)
+                {
+                    Vector3 w = m.MultiplyPoint3x4(v);
+                    if (b == null) b = new Bounds(w, Vector3.zero);
+                    else { Bounds c = b.Value; c.Encapsulate(w); b = c; }
+                }
+            }
+            return b.Value;
+        }
+
+        [Test]
+        public void TheHillsStonesAreSmallAndStandOnTheFarWall()
+        {
+            WorldPlan plan = PlanNow();
+            Vector3 view = Quaternion.Euler(0f, (float)WorldDresser.MatchCameraYaw, 0f) * Vector3.forward;
+            WorldPlacement dais = plan.Placements.Single(p => p.Piece == WorldDresser.CrownPiece);
+            Vector3 middle = dais.Matrix.GetColumn(3), both = Vector3.zero;
+            foreach (string piece in new[] { ClearFloor.StoneLeft, ClearFloor.StoneRight })
+            {
+                Bounds b = Drawn(plan.Placements.Single(p => p.Piece == piece));
+                both += (b.center - middle) * 0.5f;
+                Assert.Less(b.size.y, 3.2f, piece + " (it was 7.3)");
+                Assert.AreEqual(middle.y + 2.25f, b.min.y, 0.05f, piece + " still stands on the wall");
+            }
+            Assert.Greater(Vector3.Dot(both, view), 4f, "behind the ring as the camera sees it");
+        }
+
+        [Test]
+        public void ItCanBeTurnedOffAndMovesNoPlace()
+        {
+            WorldPlan on = PlanNow();
+            WorldSwitches.Set(WorldSwitch.Clear);
+            WorldPlan off = PlanNow();
+            Assert.AreEqual(off.Placements.Count, on.Placements.Count);
+            for (int i = 0; i < on.Placements.Count; i++)
+            {
+                Assert.AreEqual(off.Placements[i].Piece, on.Placements[i].Piece);
+                Assert.AreEqual(off.Placements[i].SimX, on.Placements[i].SimX);
+                Assert.AreEqual(off.Placements[i].SimZ, on.Placements[i].SimZ);
+            }
+        }
+
+        [Test]
+        public void ASightLineMeetsAColumnOnlyWhereItStands()
+        {
+            var c = new SeeThroughCylinder { X = 0, Z = 0, R = 1, Y0 = 1, Y1 = 4 };
+            Assert.IsTrue(SceneryFade.Crosses(c, -10, 10, 0, 2, 1, 0), "through its side");
+            Assert.IsFalse(SceneryFade.Crosses(c, -10, 10, 3, 2, 1, 3), "past it");
+            Assert.IsFalse(SceneryFade.Crosses(c, -10, 30, 0, 9, 14, 0), "over it");
+            Assert.IsFalse(SceneryFade.Crosses(c, -10, 10, 0, -3, 1, 0), "it ends in front of it");
+        }
+
+        /// <summary>Every tree, post and tower: a fighter right behind it is seen through it, one in front of it is not asked for.</summary>
+        [Test]
+        public void EveryTallPieceMakesRoomForTheFighterBehindIt()
+        {
+            WorldPlan plan = PlanNow();
+            SeeThroughCylinder[] all = SceneryFade.Gather(plan, WorldKitCatalog.Load());
+            Assert.Greater(all.Length, 100);
+            double yaw = WorldDresser.MatchCameraYaw * Math.PI / 180, flat = Math.Cos(ClearFloor.LowPitch * Math.PI / 180), up = Math.Sin(ClearFloor.LowPitch * Math.PI / 180);
+            double ax = Math.Sin(yaw), az = -Math.Cos(yaw);
+            foreach (string piece in new[] { "env_tree_round_l", "cm_tower", "cm_gate_post_ring", "env_ruin_column_intact" })
+            {
+                var some = new List<SeeThroughCylinder>();
+                WorldPlacement p = plan.Placements.First(q => q.Piece == piece);
+                Bounds b = Drawn(p);
+                foreach (SeeThroughCylinder c in all) if (Math.Abs(c.X - b.center.x) < 2 && Math.Abs(-c.Z - b.center.z) < 2) some.Add(c);
+                Assert.IsNotEmpty(some, piece);
+                foreach (int side in new[] { 1, -1 })
+                {
+                    double reach = side > 0 ? 1.2 : Math.Max(b.extents.x, b.extents.z) + 1.5;
+                    double x = b.center.x + ax * reach * side, z = -b.center.z + az * reach * side;
+                    double lx = x - ax * flat * 23.4, ly = p.Y + up * 23.4, lz = z - az * flat * 23.4;
+                    int most = some.Where(c => SceneryFade.Near(c, lx, lz, x, p.Y, z)).Select(c => SceneryFade.Lines(c, lx, ly, lz, x, p.Y, z)).DefaultIfEmpty(0).Max();
+                    if (side > 0) Assert.GreaterOrEqual(most, SceneryFade.LinesHidden, piece + ": hides the fighter behind it");
+                    else Assert.Less(most, SceneryFade.LinesHidden, piece + ": the fighter in front");
+                }
+            }
+        }
+    }
+}

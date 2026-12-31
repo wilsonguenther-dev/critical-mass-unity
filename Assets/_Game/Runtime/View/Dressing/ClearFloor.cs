@@ -1,0 +1,64 @@
+using System;
+using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.View.Dressing
+{
+    /// <summary>
+    /// World finish: nothing taller than a fighter stands between the match camera and floor a fighter can use. Measured from
+    /// the camera's own side (Unity yaw 225) and its flattest pitch (38). Three things were in the way because of where or how
+    /// big they are, and are put right here: the hill's two giant stones, the arch over the egg, and crystals beside a path or a
+    /// bridge. Trees, posts and towers keep their place and fade instead (<see cref="SceneryFade"/>). Pictures only: every place
+    /// the plan chose stays, no cell, wall or height of the match changes.
+    /// </summary>
+    public static class ClearFloor
+    {
+        /// <summary>The flattest the match camera gets (degrees).</summary>
+        public const double LowPitch = 38;
+        /// <summary>The hill's giant stones: this much of their size, about their own feet on the wall. Full size one hid 28 floor cells
+        /// and the other 14; now 7 between them, and there they fade.</summary>
+        public const float StoneSize = 0.4f;
+        /// <summary>A fighter's chest above the floor (u): the part that must stay in sight.</summary>
+        public const double Chest = 1.0;
+        /// <summary>A crystal is never cut below this share of its size.</summary>
+        public const double SmallestCrystal = 0.45;
+
+        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r";
+        // The middle of each stone's foot in its own model (they stand on top of the hill's wall).
+        static readonly Vector3 FootLeft = new Vector3(5.93f, 2.25f, -8.71f), FootRight = new Vector3(-5.93f, 2.25f, -8.71f);
+
+        public static void Apply(WorldPlan plan, MapDef map, bool turned)
+        {
+            for (int i = 0; i < plan.Placements.Count; i++)
+            {
+                WorldPlacement p = plan.Placements[i];
+                if (p.Piece == StoneLeft || p.Piece == StoneRight)
+                {
+                    // They belong on the far side of the ring: the half turn had carried them round to the near one.
+                    if (turned) p.Matrix = WorldDresser.HalfTurn(p.Matrix);
+                    p.Matrix *= About(p.Piece == StoneLeft ? FootLeft : FootRight, StoneSize);
+                }
+                else continue;
+                plan.Placements[i] = p;
+            }
+        }
+
+        /// <summary>Scaled about a point of the model.</summary>
+        static Matrix4x4 About(Vector3 at, float s)
+        {
+            Matrix4x4 m = Matrix4x4.Scale(new Vector3(s, s, s));
+            m.m03 = at.x * (1f - s); m.m13 = at.y * (1f - s); m.m23 = at.z * (1f - s);
+            return m;
+        }
+
+        /// <summary>Floor or bridge a fighter can stand on.</summary>
+        public static bool Usable(MapDef map, double x, double z)
+        {
+            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
+            if (cx < 0 || cz < 0 || cx >= map.Width || cz >= map.Height) return false;
+            byte t = map.Cells[cz * map.Width + cx];
+            return t == Cell.Floor || t == Cell.Bridge || t == Cell.BreakableDestroyed;
+        }
+    }
+}
