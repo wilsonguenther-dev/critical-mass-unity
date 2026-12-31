@@ -111,6 +111,7 @@ Shader "CM/AmbientCreature"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS   : TEXCOORD1;
                 half4  color      : COLOR;
+                half   clear      : TEXCOORD2;   // share of the height fog: the skyray keeps its paint, or it is a grey ghost
             };
 
             V Vert(CreatureAttributes i)
@@ -119,6 +120,7 @@ Shader "CM/AmbientCreature"
                 CreaturePose(i, o.positionWS, o.normalWS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = i.color;
+                o.clear = i.uv1.y < 0.5 ? 0.55h : 1.0h;
                 return o;
             }
 
@@ -134,7 +136,7 @@ Shader "CM/AmbientCreature"
                 // Glow spots: self-lit, only as bright as the night asks (0 in Day: they read as pale markings).
                 half glow = step(0.5h, i.color.a);
                 col = lerp(col, lerp(col, _GlowColor.rgb, saturate((half)_CMAmbient.w)), glow);
-                float f = _FogAmount * saturate((_FogTop - i.positionWS.y) / max(1e-3, _FogTop - _FogBottom)) * (1.0 - glow * saturate(_CMAmbient.w) * 0.7);
+                float f = _FogAmount * saturate((_FogTop - i.positionWS.y) / max(1e-3, _FogTop - _FogBottom)) * (1.0 - glow * saturate(_CMAmbient.w) * 0.7) * i.clear;
                 if (f > 0.0) col = lerp(col, CMTodFogColor(_FogColor.rgb, i.positionWS, (half)min(f, 0.9)), f);
                 return half4(col, 1.0);
             }

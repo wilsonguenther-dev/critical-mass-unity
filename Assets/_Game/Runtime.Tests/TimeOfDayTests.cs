@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Atmosphere;
+using CriticalMass.Runtime.View.Dressing;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -268,6 +269,15 @@ namespace CriticalMass.Runtime.Tests
             {
                 Assert.LessOrEqual(c.Height, -1.5f, "every creature flies below the island tops");
                 if (c.Kind < 2) Assert.LessOrEqual(c.Height, -6f, "skyrays and loafers far below");   // 2 birds, 3 night gliders fly higher, outside the island ring
+                if (c.Kind == 0)
+                {
+                    Assert.LessOrEqual(c.Height, -8.5f, "the skyrays well below the fights");
+                    for (float t = 0f; t < 6.3f; t += 0.1f)
+                    {
+                        Vector3 at = AmbientLayout.PositionAt(c, t / Mathf.Abs(c.Speed));
+                        Assert.Greater(new Vector2(at.x - (float)WorldField.HillX, at.z + (float)WorldField.HillZ).magnitude, 24f, "and never beside the hill");
+                    }
+                }
                 Assert.Greater(Mathf.Abs(c.Speed), 0f);
                 Assert.Less(Mathf.Abs(c.Speed) * Mathf.Max(c.RadiusX, c.RadiusZ), 6f, "slow: under 6 u/s");
             }
