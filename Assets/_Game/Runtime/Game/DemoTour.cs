@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
@@ -223,6 +224,8 @@ namespace CriticalMass.Runtime.Game
             foreach (ClassId c in ClassIds.All) yield return Attack(c);
             yield return Biomass();
             yield return KaijuPart();
+            yield return Restart();
+            yield return HatchUpClose();
             yield return Restart();
             foreach ((int corruption, TeamId side) in new[] { (0, TeamId.Azure), (50, TeamId.Azure), (0, TeamId.Crimson) })
             {
@@ -621,6 +624,45 @@ namespace CriticalMass.Runtime.Game
             yield return Film("young-kaiju-walk", 4f, 2);
             yield return Shoot("young-kaiju", () => JuvenileView.Shown, "the young kaiju is not on the map");
             if (JuvenileView.Shown) yield return Press("kaiju.young", "STOP");
+        }
+
+        /// <summary>One film from the egg to the grown kaiju, near by: the shell breaks, the baby climbs out, runs, and grows up.</summary>
+        IEnumerator HatchUpClose()
+        {
+            var actors = UnityEngine.Object.FindAnyObjectByType<ActorViews>();
+            if (!InSandbox() || actors == null) { Miss("hatch-to-grown", "no match"); yield break; }
+            yield return Press("roster.others", "CLEAR");
+            HatchShot.Watch(true);
+            HatchShot.Near(() => actors.KaijuDrawnAt);
+            yield return Seconds(0.6f);
+            var stages = new List<string>();
+            Coroutine notes = StartCoroutine(NoteStages(actors, stages));
+            if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
+            yield return Film("hatch-to-grown", (float)(HatchShot.LeadSeconds + ArtMapping.HatchlingSeconds + 2.0), 2);
+            StopCoroutine(notes);
+            string seen = string.Join(" > ", stages);
+            string want = string.Join(" > ", ArtMapping.KaijuEgg, ArtMapping.KaijuHatchling, ArtMapping.KaijuAdult);
+            yield return Shoot("hatch-to-grown-there", () => seen == want, "the stages drawn were " + seen);
+            string old = string.Join(", ", OldHatchlingMeshes());
+            yield return Shoot("old-hatchling-gone", () => !ArtMapping.NewKaijuHatchling || old == "", "still in memory: " + old);
+            HatchShot.Watch(false);
+        }
+
+        static IEnumerator NoteStages(ActorViews actors, List<string> stages)
+        {
+            while (true)
+            {
+                string s = actors.KaijuStage;
+                if (s != null && (stages.Count == 0 || stages[stages.Count - 1] != s)) stages.Add(s);
+                yield return null;
+            }
+        }
+
+        /// <summary>Meshes of the old hatchling that are loaded: what is not in memory is not drawn anywhere.</summary>
+        static IEnumerable<string> OldHatchlingMeshes()
+        {
+            string[] names = ArtMapping.KaijuHatchlingSpec(false).Meshes;
+            return Resources.FindObjectsOfTypeAll<Mesh>().Select(m => m.name).Where(n => names.Contains(n)).Distinct();
         }
 
         IEnumerator Restart()

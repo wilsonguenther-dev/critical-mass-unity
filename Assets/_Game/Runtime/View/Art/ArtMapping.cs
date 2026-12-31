@@ -359,7 +359,7 @@ namespace CriticalMass.Runtime.View.Art
             PickUp = "PickUp", Carry = "Carry", IdleLook = "IdleLook", SitDown = "SitDown", SitIdle = "SitIdle";
 
         /// <summary>Kaiju clips the Kaiju art branch adds (art/kaiju-blender, DG-91); used when present, else the old poses.</summary>
-        public const string Swipe = "Swipe", SwipeWindup = "SwipeWindup", Flinch = "Flinch";
+        public const string Swipe = "Swipe", SwipeWindup = "SwipeWindup", Flinch = "Flinch", Hatch = "Hatch";
 
         /// <summary>rig-kaiju-2: the green-crystal adult's bridge walk (same cycle and stride as Walk, fists tucked, stance
         /// narrowed to about 1.6 m): blended over Walk by KaijuAnimator.Squeeze (feat/kaiju-bridges-1) once that lands.</summary>
@@ -529,6 +529,17 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>THE SWITCH for the grown kaiju. true: the new body, which wakes up and gets confused. false: the old one is back
         /// everywhere. Only the chosen one goes into the game, so the other costs no memory (the catalog follows by itself).</summary>
         public const bool NewKaijuAdult = true;
+
+        /// <summary>THE SWITCH for the baby that climbs out of the egg. true: the round young kaiju. false: the old one is back. Only the
+        /// chosen one goes into the game, as for the grown one.</summary>
+        public const bool NewKaijuHatchling = true;
+
+        /// <summary>How tall the hatchling stands in the world, whichever body it has; the grown kaiju starts to grow from here.</summary>
+        public const float HatchlingHeight = 2.235f;
+        /// <summary>The new hatchling's Run at full size: the ground its planted feet cover in a second, and when each foot comes down
+        /// (share of the clip; 0 = left). Measured on the sole of the model.</summary>
+        public const double HatchlingRunSpeed = 2.48;
+        public static readonly double[] HatchlingRunLands = { 0.03, 0.95 };
 
         /// <summary>The first seconds of the hatchling stage show the sleepy face (egg-fresh).</summary>
         public const double HatchlingSleepySeconds = 3.0;
@@ -703,10 +714,7 @@ namespace CriticalMass.Runtime.View.Art
             new ModelSpec { Key = KaijuEgg, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_Egg.fbx", Kind = ArtKind.Kaiju, Rigged = true,
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
-            new ModelSpec { Key = KaijuHatchling, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_Hatchling.fbx", Kind = ArtKind.Kaiju, Rigged = true,
-                Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
-                MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 2.235f, FaceTexture = KaijuFace,
-                Expressions = KaijuExpressionTextures, ArtYawDeg = 180f },
+            KaijuHatchlingSpec(NewKaijuHatchling),
             YoungKaiju(YoungKaijuHatchling, 2.266f),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
@@ -759,6 +767,22 @@ namespace CriticalMass.Runtime.View.Art
                         OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = KaijuAdultMeshes(),
                         MaskCodes = new[] { 0, 2, 6, 8 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 5.0f,
                         VertexColourFace = true, ArtYawDeg = 180f, Variants = KaijuAdultVariants };
+
+        /// <summary>The baby of the hatch. The new one has no SlamWindup, Slam, Berserk or KO yet: KaijuAnimator fills in for them, and
+        /// plays them by itself once the file has them and they are listed here.</summary>
+        public static ModelSpec KaijuHatchlingSpec(bool young)
+        {
+            if (!young)
+                return new ModelSpec { Key = KaijuHatchling, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_Hatchling.fbx", Kind = ArtKind.Kaiju, Rigged = true,
+                    Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
+                    MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = HatchlingHeight, FaceTexture = KaijuFace,
+                    Expressions = KaijuExpressionTextures, ArtYawDeg = 180f };
+            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f);
+            s.Key = KaijuHatchling;
+            s.OwnClips = new[] { Idle, Walk, Run, Roar, Hatch, Swipe, Flinch };
+            s.RoarMouthAt = 1.4;
+            return s;
+        }
 
         /// <summary>A young kaiju model. Code 2 = the crystals and eyes, lit by themselves in their own painted colours.</summary>
         static ModelSpec YoungKaiju(string key, float height, string worried = null) => new ModelSpec

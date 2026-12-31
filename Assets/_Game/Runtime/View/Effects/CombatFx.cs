@@ -332,6 +332,15 @@ namespace CriticalMass.Runtime.View.Effects
             return true;
         }
 
+        /// <summary>The hatch's own dust rings again, without its sound or its push: they cover the change to the grown kaiju.</summary>
+        internal void HatchDust(double x, double z)
+        {
+            if (_scene == null || !enabled) return;
+            World w = _driver.World;
+            var e = new FxEvent { Kind = FxKind.Hatch, Tick = w.Tick, A = -1, B = -1, X = x, Z = z };
+            _scene.OnFx(ref e, w);
+        }
+
         internal bool InjectLand(int actor)
         {
             World w = _driver != null ? _driver.World : null;

@@ -36,6 +36,31 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Seconds into the Roar clip when the jaw opens (measured on the two models' Jaw bone).</summary>
         const double HatchlingMouth = 0.3, AdultMouth = 0.42;
         public const float RoarWhileMoving = 0.4f;
+
+        // The new hatchling's climb (the Hatch clip, 30 frames a second): it stirs at frame 14, one fist out, then the other, and lands
+        // at 46. That part runs over the jump from the pedestal, so it lands when the jump does; then it shakes itself, unless it runs off.
+        public const double HatchClipFrom = 14 / 30.0, HatchClipLands = 46 / 30.0, HatchOutSeconds = 0.18, HatchEndSeconds = 0.3;
+        /// <summary>Where in its stride the run starts as it lands (share of the clip): the feet are where the landing left them. From other
+        /// places the change dips them up to 0.13 u into the ground.</summary>
+        public const double RunFromLanding = 0.6;
+        /// <summary>It runs above the first speed and is back to a walk below the second (u/s); the change takes RunEaseSeconds.</summary>
+        public const double RunFrom = 1.6, RunUntil = 1.2, RunEaseSeconds = 0.2;
+
+        /// <summary>The time in the Hatch clip, this long after the hatch (pure).</summary>
+        public static double HatchClipTime(double since)
+        {
+            double jump = Demo.HatchLeap.Seconds;
+            if (!(since > 0)) return HatchClipFrom;
+            return since < jump ? HatchClipFrom + (HatchClipLands - HatchClipFrom) * since / jump : HatchClipLands + (since - jump);
+        }
+
+        /// <summary>Its size at that time in the clip: half of it fits the shell, all of it lands. The artist's own growth, which the
+        /// file cannot carry (build_young_kaiju.py writes the numbers in its report); within 0.015 of it at every frame (pure).</summary>
+        public static float HatchGrowth(double clipTime)
+        {
+            double u = Math.Max(0, Math.Min(1, (clipTime * 30 - 11) / 34));
+            return (float)(0.5 + 0.5 * u * u * (3 - 2 * u));
+        }
         /// <summary>The new grown kaiju's roar begins with a long breath, so the clip starts late and fades in: the roar is heard when it always was.</summary>
         public const double RoarFadeIn = 0.2;
         /// <summary>How fast the purple on its body follows the corruption number (0 to 100), seconds.</summary>
@@ -83,6 +108,7 @@ namespace CriticalMass.Runtime.View.Anim
 
         readonly Dictionary<ModelView, Measured> _measured = new Dictionary<ModelView, Measured>();
         double _idleT, _walkT, _prevWalkT;
+        double _run, _runT, _prevRunT, _hatchW;   // the new hatchling: how much it runs, and how much of its climb is still shown
         double _strikeAt = double.NegativeInfinity, _flinchAt = double.NegativeInfinity, _growAt = double.NegativeInfinity;
         double _roarAt = double.NegativeInfinity, _getUpAt = double.NegativeInfinity, _hatchAt = double.NegativeInfinity;
         double _teleTotal, _lastTeleIn;
@@ -188,8 +214,8 @@ namespace CriticalMass.Runtime.View.Anim
                 // Roars: the hatch, a side chosen (or switched), berserk.
                 if (k.State != _lastState)
                 {
-                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; }
-                    else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, false);   // the Berserk clip is the roar
+                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _hatchW = 1; _run = 0; }
+                    else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, isHatchling && !m.HasClip(ArtMapping.Berserk));   // the Berserk clip is the roar
                     else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
                     _lastState = k.State;
                 }
@@ -198,7 +224,8 @@ namespace CriticalMass.Runtime.View.Anim
                 {
                     // The clip starts early so that the mouth is open when the roar is heard, HatchRoarDelay after the break.
                     _roarPending = false;
-                    StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, Math.Max(0, _hatchAt + HatchRoarDelay - simTime));
+                    // The new hatchling's mouth opens at that moment in its climb itself.
+                    StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, !(isHatchling && m.HasClip(ArtMapping.Hatch)), Math.Max(0, _hatchAt + HatchRoarDelay - simTime));
                 }
             }
             if (_lastModel == hatchling && hatchling != null && m == adult) _growAt = simTime;
@@ -210,10 +237,14 @@ namespace CriticalMass.Runtime.View.Anim
             double g = simTime - _growAt;
             if (m == adult && g >= 0 && g < GrowSeconds)
             {
-                ModelSpec hs = ArtMapping.Spec(ArtMapping.KaijuHatchling), asp = ArtMapping.Spec(ArtMapping.KaijuAdult);
-                float from = hs != null && asp != null && asp.Height > 0 ? hs.Height / asp.Height : 0.45f;
+                ModelSpec asp = ArtMapping.Spec(ArtMapping.KaijuAdult);
+                float from = asp != null && asp.Height > 0 ? ArtMapping.HatchlingHeight / asp.Height : 0.45f;
                 s = Mathf.Lerp(from, 1f, Locomotion.Smooth(0, 1, g / GrowSeconds));
             }
+            double hatched = simTime - _hatchAt;
+            bool climbs = isHatchling && hatched >= 0 && m.HasClip(ArtMapping.Hatch);
+            if (isHatchling && m.Spec != null && m.Spec.Height > 0) s = ArtMapping.HatchlingHeight / m.Spec.Height;
+            if (climbs) s *= HatchGrowth(HatchClipTime(hatched));
             // b13-k (from b12-r): the hatch-picked type draws the same model within 10 % of its size, and tints it.
             KaijuType type = w.Match.Hatched ? KaijuTypes.Type(w) : KaijuType.Elder;
             s *= KaijuTypeLook.Scale(type);
@@ -279,6 +310,22 @@ namespace CriticalMass.Runtime.View.Anim
             LastStrideMetres = me.WalkSpeed * m.ClipLength(ArtMapping.Walk);
             _prevWalkT = _walkT;
             _walkT += dSim * walkRate;
+            bool runs = isHatchling && m.HasClip(ArtMapping.Run);
+            if (!runs) _run = 0;
+            else
+            {
+                if (dSim > 0) _run = Toward(_run, stepSpeed > (_run > 0 ? RunUntil : RunFrom) ? 1 : 0, dSim / RunEaseSeconds);
+                double runRate = Math.Max(MinWalkRate, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, ArtMapping.HatchlingRunSpeed * s)));
+                if (climbs && hatched < Demo.HatchLeap.Seconds) _runT = RunFromLanding * m.ClipLength(ArtMapping.Run);
+                _prevRunT = _runT;
+                _runT += dSim * runRate;
+                if (_run >= 0.5)
+                {
+                    WalkRate = runRate;
+                    LastWalkSpeed = ArtMapping.HatchlingRunSpeed;
+                    LastStrideMetres = ArtMapping.HatchlingRunSpeed * m.ClipLength(ArtMapping.Run);
+                }
+            }
             if (_story)
             {
                 _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), MinWalkRate, MaxWalkRate);
@@ -292,16 +339,23 @@ namespace CriticalMass.Runtime.View.Anim
             double since = simTime - slamAt, strike = simTime - _strikeAt, roar = simTime - _roarAt, getUp = simTime - _getUpAt;
             float slamLen = m.ClipLength(ArtMapping.Slam), berserkLen = m.ClipLength(ArtMapping.Berserk), roarLen = m.ClipLength(ArtMapping.Roar);
             float koLen = m.ClipLength(ArtMapping.KO);
-            double breath = m.Spec != null && m.Spec.RoarMouthAt > AdultMouth ? m.Spec.RoarMouthAt - AdultMouth : 0;
+            double mouthAt = isHatchling ? HatchlingMouth : AdultMouth;
+            double breath = m.Spec != null && m.Spec.RoarMouthAt > mouthAt ? m.Spec.RoarMouthAt - mouthAt : 0;
             roarLen -= (float)breath;
             const double lead = 2.0 / 30.0;
             string dom;
-            if (k.KoIn > 0) { m.Pose(ArtMapping.KO, cfg.Kaiju.KoSeconds - k.KoIn, 1f, false); dom = ArtMapping.KO; }
+            // A body without a slam of its own strikes with the claw; without a knock-out it stands while the root tips over (DownPose).
+            bool clawSlam = slamLen <= 0f && since >= 0 && since < StrikeSeconds;
+            if (clawSlam) strike = strike >= 0 ? Math.Min(strike, since) : since;
+            if (k.KoIn > 0 && koLen <= 0f) { PoseGait(m, 1f, 0f); dom = ArtMapping.KO; }
+            else if (climbs && hatched < Demo.HatchLeap.Seconds && k.KoIn <= 0) { m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), 1f, false); dom = ArtMapping.Hatch; }
+            else if (k.KoIn > 0) { m.Pose(ArtMapping.KO, cfg.Kaiju.KoSeconds - k.KoIn, 1f, false); dom = ArtMapping.KO; }
             else if (telegraph)
             {
                 double total = _teleTotal > 0 ? _teleTotal : cfg.Kaiju.SlamTelegraphSeconds;
                 double u = Math.Max(0, Math.Min(1, (total - k.TelegraphIn) / Math.Max(1e-3, total)));
-                m.Pose(ArtMapping.SlamWindup, u * m.ClipLength(ArtMapping.SlamWindup), 1f, false);
+                if (m.HasClip(ArtMapping.SlamWindup)) m.Pose(ArtMapping.SlamWindup, u * m.ClipLength(ArtMapping.SlamWindup), 1f, false);
+                else m.Pose(ArtMapping.Swipe, u * Math.Max(0, (me.SwipeContact >= 0 ? me.SwipeContact : 0.1) - lead), 1f, false);
                 dom = ArtMapping.SlamWindup;
             }
             else if (k.MeleeWindupIn > 0)
@@ -341,7 +395,7 @@ namespace CriticalMass.Runtime.View.Anim
                     walkW *= 1f - wgt;
                     PoseGait(m, 1f - wgt - walkW, walkW);
                 }
-                dom = sc;
+                dom = clawSlam ? ArtMapping.Slam : sc;
             }
             else if (getUp >= 0 && getUp < GetUpSeconds && koLen > 0f)
             {
@@ -375,9 +429,16 @@ namespace CriticalMass.Runtime.View.Anim
             else if (simTime - berserkAt < berserkLen) { m.Pose(ArtMapping.Berserk, simTime - berserkAt, 1f, false); dom = ArtMapping.Berserk; }
             else
             {
+                // Landed: running off ends the climb's last part at once, standing still plays it to its end.
+                double left = climbs ? m.ClipLength(ArtMapping.Hatch) - HatchClipTime(hatched) : 0;
                 walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
-                PoseGait(m, 1f - walkW, walkW);
-                dom = walkW >= 0.5f ? ArtMapping.Walk : ArtMapping.Idle;
+                if (left <= 0) _hatchW = 0;
+                else if (walkW > 0f && dSim > 0) _hatchW = Toward(_hatchW, 0, dSim / HatchOutSeconds);
+                float hatchW = left > 0 ? (float)Math.Min(_hatchW, left / HatchEndSeconds) : 0f;
+                if (hatchW > 0f) m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), hatchW, false);
+                walkW *= 1f - hatchW;
+                PoseGait(m, 1f - hatchW - walkW, walkW);
+                dom = hatchW >= 0.5f ? ArtMapping.Hatch : walkW >= 0.5f ? (_run >= 0.5 ? ArtMapping.Run : ArtMapping.Walk) : ArtMapping.Idle;
             }
             if (flinch > 0f && m.HasClip(ArtMapping.Flinch)) m.Pose(ArtMapping.Flinch, fl, flinch * 0.6f, false);
             Dominant = dom;
@@ -398,15 +459,17 @@ namespace CriticalMass.Runtime.View.Anim
             // Footfalls on the measured contacts of the Walk clip (the force bus makes the shake, dust and thud).
             float walkLen = m.ClipLength(ArtMapping.Walk);
             int main = _gait.Main;
-            double[] lands = _story ? KaijuGait.Landings[main] : me.Contacts;
+            bool running = _run >= 0.5;
+            double[] lands = _story ? KaijuGait.Landings[main] : running ? ArtMapping.HatchlingRunLands : me.Contacts;
+            if (running) walkLen = m.ClipLength(ArtMapping.Run);
             if (walkW > 0.5f && walkLen > 0f && lands.Length > 0 && dSim > 0)
             {
-                double p0 = _story ? _gait.LastShareOf(main) : Locomotion.Frac(_prevWalkT / walkLen);
-                double p1 = _story ? _gait.ShareOf(main) : Locomotion.Frac(_walkT / walkLen);
+                double p0 = _story ? _gait.LastShareOf(main) : Locomotion.Frac((running ? _prevRunT : _prevWalkT) / walkLen);
+                double p1 = _story ? _gait.ShareOf(main) : Locomotion.Frac((running ? _runT : _walkT) / walkLen);
                 for (int i = 0; i < lands.Length; i++)
                 {
                     if (!Locomotion.Crossed(p0, p1, lands[i])) continue;
-                    bool leftStep = _story ? KaijuGait.LandingFoot(i) == 0 : i < me.ContactFoot.Length ? me.ContactFoot[i] == 0 : (i & 1) == 0;
+                    bool leftStep = _story ? KaijuGait.LandingFoot(i) == 0 : running ? i == 0 : i < me.ContactFoot.Length ? me.ContactFoot[i] == 0 : (i & 1) == 0;
                     Transform foot = m.Bone(leftStep ? "Foot_L" : "Foot_R");
                     bool adultStep = m == adult;
                     Steps++;
@@ -458,7 +521,8 @@ namespace CriticalMass.Runtime.View.Anim
             if (!_story)
             {
                 m.Pose(ArtMapping.Idle, _idleT, idle, true);
-                m.Pose(ArtMapping.Walk, _walkT, walk, true);
+                m.Pose(ArtMapping.Walk, _walkT, walk * (float)(1 - _run), true);
+                if (_run > 0) m.Pose(ArtMapping.Run, _runT, walk * (float)_run, true);
                 return;
             }
             for (int i = 0; i < KaijuGait.Idles.Length; i++)
@@ -597,6 +661,7 @@ namespace CriticalMass.Runtime.View.Anim
             _roarPending = _roarSoundPending = false;
             _yaw = double.NaN;
             _yawRate = _lean = _tail = _look = 0;
+            _run = _hatchW = 0;
             _lastTick = -1;
         }
 
@@ -649,7 +714,9 @@ namespace CriticalMass.Runtime.View.Anim
                 Vector3 p = foot.position;
                 // Plant on landing while walking; a planted foot stays planted (through a stop, too) until it lifts AND the
                 // other foot has the weight, so the body is never left with no foot down.
-                if (!_pinned[f] && bearing && _lockWalkW > 0.05f) { _pinned[f] = true; _pin[f] = p; _pinW[f] = 1f; _lastFix[f] = Quaternion.identity; }
+                // Its run leaves the ground with both feet and its planted feet already keep pace: a pin would hold it back in the air.
+                if (_run > 0) _pinned[f] = false;
+                else if (!_pinned[f] && bearing && _lockWalkW > 0.05f) { _pinned[f] = true; _pin[f] = p; _pinW[f] = 1f; _lastFix[f] = Quaternion.identity; }
                 else if (_pinned[f] && !bearing && otherBearing) _pinned[f] = false;
                 if (_pinned[f])
                 {
@@ -751,8 +818,8 @@ namespace CriticalMass.Runtime.View.Anim
             Vector3 centre = hips != null ? hips.position : m.Transform.position;
             KaijuDownPose.Splay(m.Bone("Thigh_L"), m.Bone("Shin_L"), centre, side, KaijuDownPose.ThighSplayDeg * wgt);
             KaijuDownPose.Splay(m.Bone("Thigh_R"), m.Bone("Shin_R"), centre, side, KaijuDownPose.ThighSplayDeg * wgt);
-            KaijuDownPose.Splay(m.Bone("Arm_L"), m.Bone("Forearm_L"), centre, side, KaijuDownPose.ArmSplayDeg * wgt);
-            KaijuDownPose.Splay(m.Bone("Arm_R"), m.Bone("Forearm_R"), centre, side, KaijuDownPose.ArmSplayDeg * wgt);
+            KaijuDownPose.Splay(m.Bone("Arm_L") ?? m.Bone("UArm_L"), m.Bone("Forearm_L") ?? m.Bone("FArm_L"), centre, side, KaijuDownPose.ArmSplayDeg * wgt);
+            KaijuDownPose.Splay(m.Bone("Arm_R") ?? m.Bone("UArm_R"), m.Bone("Forearm_R") ?? m.Bone("FArm_R"), centre, side, KaijuDownPose.ArmSplayDeg * wgt);
             Transform neck = m.Bone("Neck"), head = m.Bone("Head");
             if (neck != null && head != null)
             {
@@ -859,7 +926,7 @@ namespace CriticalMass.Runtime.View.Anim
         static double PeakTime(ModelView m, string clip)
         {
             float len = m.ClipLength(clip);
-            Transform hand = m.Bone("Fist_R") ?? m.Bone("Forearm_R") ?? m.Bone("Arm_R");
+            Transform hand = m.Bone("Fist_R") ?? m.Bone("Forearm_R") ?? m.Bone("Arm_R") ?? m.Bone("Hand_R");
             if (len <= 0f || hand == null) return -1;
             const int n = 40;
             Vector3 prev = Vector3.zero;

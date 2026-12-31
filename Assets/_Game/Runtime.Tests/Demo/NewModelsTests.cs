@@ -190,6 +190,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1.35, JuvenileModel.WalkClipSpeed);
         }
 
+        [Test]
+        public void TheBabyOfTheHatchIsTheNewOneAndTheOldFileStaysOut()
+        {
+            Assert.IsTrue(ArtMapping.NewKaijuHatchling);
+            ModelSpec s = ArtMapping.Spec(ArtMapping.KaijuHatchling), old = ArtMapping.KaijuHatchlingSpec(false);
+            Assert.AreEqual(ArtMapping.Spec(ArtMapping.YoungKaijuHatchling).AssetPath, s.AssetPath);
+            Assert.AreEqual(ArtMapping.KaijuHatchling, old.Key, "one key, so everything that shows a hatchling follows the switch");
+            Assert.AreEqual(ArtMapping.HatchlingHeight, old.Height, "as tall in the world as before");
+            foreach (ArtEntry e in AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath).Entries)
+                Assert.AreNotEqual(old.AssetPath, AssetDatabase.GetAssetPath(e.Model), e.Key + " still brings the old hatchling into the game");
+        }
+
         // --------------------------------------------------------------------------------------------------- the files
 
         [TestCase(ArtMapping.MinerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
@@ -214,6 +226,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.YoungKaijuHatchling, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
+        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         public void EveryClipTheGameAsksForIsThereAndBinds(string key, params string[] clips)
         {

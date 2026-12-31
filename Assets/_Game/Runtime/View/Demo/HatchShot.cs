@@ -76,6 +76,17 @@ namespace CriticalMass.Runtime.View.Demo
             _faceYaw = float.NaN;
         }
 
+        /// <summary>While the picture is held: near by, following this point (the tour's film from the egg to the grown kaiju). null = as before.</summary>
+        public static void Near(Func<Vector3> point)
+        {
+            _near = point;
+            _nearAt = null;
+        }
+
+        static Func<Vector3> _near;
+        static Vector3? _nearAt;
+        const float NearYaw = 330f, NearPitch = 24f, NearReach = 15f, NearUp = 1.8f, NearFollow = 7f;   // from the open side of the shrine
+
         static Transform _face;
         static float _faceYaw = float.NaN;
         const float FacePitch = 18f, FaceReach = 9f, FaceTurn = 50f;
@@ -115,6 +126,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (!_active) return;
             _active = false;
             _face = null;
+            _near = null;
             ShrineEgg.Stir = 0f;
             GroundView.ViewOverride = _viewBefore;
             if (GroundView.Current != null) GroundView.Current.EndClearView();
@@ -156,7 +168,14 @@ namespace CriticalMass.Runtime.View.Demo
             double k = out_ ? Lean(now - _hatchedAt) : 0;
             double kx = w.Kaiju.PrevX + (w.Kaiju.X - w.Kaiju.PrevX) * Driver.Alpha, kz = w.Kaiju.PrevZ + (w.Kaiju.Z - w.Kaiju.PrevZ) * Driver.Alpha;
             double x = w.Map.Shrine.X + (kx - w.Map.Shrine.X) * k, z = w.Map.Shrine.Z + (kz - w.Map.Shrine.Z) * k;
-            if (_face != null && k >= 1)
+            if (_near != null)
+            {
+                Vector3 at = _near() + Vector3.up * NearUp;
+                _nearAt = _nearAt.HasValue ? Vector3.Lerp(_nearAt.Value, at, 1f - Mathf.Exp(-NearFollow * Time.deltaTime)) : at;
+                _camera.SetShot(x, z, NearYaw);
+                _camera.SetCloseShot(_nearAt.Value, NearPitch, NearReach);
+            }
+            else if (_face != null && k >= 1)
             {
                 // In front of the face; it cuts to the new front only when the kaiju has turned well away.
                 float front = SimSpace.YawDeg(w.Kaiju.Facing) + 180f;
@@ -190,7 +209,7 @@ namespace CriticalMass.Runtime.View.Demo
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() { _live = null; _watch = false; _face = null; }
+        static void ResetOnPlay() { _live = null; _watch = false; _face = null; _near = null; }
     }
 
     /// <summary>The new kaiju's jump from the pedestal down to the place the rules put him, view only (sandbox matches).</summary>
@@ -198,12 +217,21 @@ namespace CriticalMass.Runtime.View.Demo
     {
         public const double Seconds = 0.65;
         const float Height = 1.6f;
+        /// <summary>The new hatchling's feet are wider than the old one's: straight up out of the shell first, then over its rim and the
+        /// stone, or they would go through both.</summary>
+        const float YoungHeight = 2.8f;
 
         /// <summary>Where he is drawn, this long after the hatch; to: the rules' place.</summary>
         public static Vector3 At(double sinceHatch, Vector3 from, Vector3 to)
         {
             if (!(sinceHatch >= 0) || sinceHatch >= Seconds) return to;
             float u = (float)(sinceHatch / Seconds);
+            if (Art.ArtMapping.NewKaijuHatchling)
+            {
+                Vector3 q = Vector3.Lerp(from, to, u * u * (2f - u));
+                q.y = Mathf.Lerp(from.y, to.y, u * u * u) + YoungHeight * 4f * u * (1f - u);
+                return q;
+            }
             Vector3 p = Vector3.Lerp(from, to, u);
             p.y += Height * 4f * u * (1f - u);
             return p;
