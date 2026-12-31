@@ -14,7 +14,7 @@
 #define CM_WORLD_GROUND_PAINT_INCLUDED
 
 #define CM_TILE_U 8.0          // one tile covers 8 x 8 u
-#define CM_TILE_TURN 0.70710678 // tiles lie turned 45 degrees, so grass grows up the screen of the play camera
+#define CM_TILE_TURN 0.70710678 // tiles lie turned on the diagonal, so grass grows up the screen of the match camera (Unity yaw 225)
 #include "CMStoneCentres.hlsl"
 
 struct CMGroundPaint
@@ -25,7 +25,7 @@ struct CMGroundPaint
 
 CMGroundPaint CMPaintGround(float2 sim)
 {
-    float2 t = float2(sim.x - sim.y, sim.x + sim.y) * CM_TILE_TURN;
+    float2 t = float2(-sim.x - sim.y, sim.x - sim.y) * CM_TILE_TURN;   // x to the right of the screen, y down it
     float2 uv = float2(t.x, -t.y) / CM_TILE_U;   // picture rows run down
     half4 grassT = SAMPLE_TEXTURE2D(_GrassTex, sampler_GrassTex, uv);
     half4 stoneT = SAMPLE_TEXTURE2D(_StoneTex, sampler_StoneTex, uv);
@@ -55,7 +55,7 @@ CMGroundPaint CMPaintGround(float2 sim)
     float2 own = CM_STONE_CENTRES[stoneNo];
     float2 tile = floor((t - own) / CM_TILE_U + 0.5);
     float2 c = own + tile * CM_TILE_U;
-    float2 centre = float2(c.x + c.y, c.y - c.x) * CM_TILE_TURN;
+    float2 centre = float2(c.y - c.x, -c.x - c.y) * CM_TILE_TURN;
     float path = Field(centre).r;
     float width = 2.25 + 0.7 * VNoise(centre * 0.18);
     float h = Hash21(float2(tile.x * 64.0 + stoneNo + 7.0, tile.y + 31.0));
