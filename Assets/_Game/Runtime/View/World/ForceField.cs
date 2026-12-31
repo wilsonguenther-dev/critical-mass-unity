@@ -70,12 +70,21 @@ namespace CriticalMass.Runtime.View.Reactions
             Shader sh = Resources.Load<Shader>("CMReactionStamp");
             if (sh == null) sh = Shader.Find("CM/ReactionStamp");
             if (sh != null) _mat = new Material(sh) { name = "Force Field Stamps", hideFlags = HideFlags.DontSave };
+            if (_mat != null && !CanStamp(_mat)) { Destroy(_mat); _mat = null; }
             _quad = FullScreenQuad("Force Field Quad");
             _stamps = new Mesh { name = "Force Field Stamps" };
             _stamps.MarkDynamic();
             _cmd = new CommandBuffer { name = "CM Force Field" };
             Allocate();
         }
+
+        /// <summary>Passes in CM/ReactionStamp: the field's decay and stamps, the ground paint's stamps and fade.</summary>
+        public const int StampPasses = 4;
+
+        /// <summary>The stamp material can be drawn here. On a machine without a graphics device (the Windows check) the shader has
+        /// no such passes and every draw is an error in the log; nothing is seen there, so nothing is drawn.</summary>
+        public static bool CanStamp(Material m) =>
+            m != null && m.passCount >= StampPasses && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
 
         private void OnDestroy()
         {

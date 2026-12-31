@@ -408,5 +408,38 @@ namespace CriticalMass.Runtime.Tests.Demo
             public void Fuse(int slot, double x, double z, int endTick, int cue) { }
             public void Berserk(bool on, int cue) { }
         }
+
+        /// <summary>Many ticks in one frame ask the audio engine once for each voice: the newest sound of a voice is the one that starts.</summary>
+        [Test]
+        public void AVoiceStartsOnlyTheNewestSoundOfTheFrame()
+        {
+            var list = new StartList(3);
+            for (int tick = 0; tick < 40; tick++) list.Set(1, new SoundStart { Pitch = tick });
+            list.Set(2, new SoundStart { Pitch = 7 });
+            Assert.AreEqual(2, list.Waiting);
+            Assert.IsFalse(list.Take(0, out _));
+            Assert.IsTrue(list.Take(1, out SoundStart s));
+            Assert.AreEqual(39f, s.Pitch);
+            Assert.IsFalse(list.Take(1, out _), "once");
+            list.Clear();
+            Assert.AreEqual(0, list.Waiting);
+            Assert.IsFalse(list.Take(2, out _), "a stopped sound never starts");
+        }
+
+        /// <summary>What runs inside a tick only writes down what starts; the audio engine is asked once a frame, in FlushStarts.</summary>
+        [Test]
+        public void NoTickTouchesTheAudioEngine()
+        {
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "_Game", "Runtime", "Audio", "Sound", "SoundDirector.cs"));
+            foreach (string head in new[] { "private void OnTicked(World w)", "public void Play(in SoundRequest r)", "public void Fuse(int slot", "public void Berserk(bool on",
+                "private void PlayBehindTick(", "private bool PlayCue(int cue", "private bool PlaySub(int cue", "void UpdateHatch(World w)" })
+            {
+                int from = src.IndexOf(head, StringComparison.Ordinal);
+                Assert.Greater(from, 0, head);
+                string body = src.Substring(from, src.IndexOf("\n        }", from, StringComparison.Ordinal) - from);
+                foreach (string call in new[] { ".Play()", ".PlayDelayed(", ".Stop()", ".clip =", "SoundSynth.Clip(" })
+                    Assert.IsFalse(body.Contains(call), head + " calls " + call);
+            }
+        }
     }
 }

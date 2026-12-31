@@ -392,11 +392,20 @@ namespace CriticalMass.Runtime.Game
 
         // ── crash log and repeat guard (any thread) ──
 
+        /// <summary>What the exceptions and errors in the counts were: each different one once, by name, before QUIT.</summary>
+        static readonly ErrorNames ErrorsSeen = new ErrorNames();
+
+        static void LogErrorNames()
+        {
+            foreach (string line in ErrorsSeen.Lines()) Debug.Log($"{LogTag} COUNTED {line}");
+        }
+
         static void OnLog(string condition, string stack, LogType type)
         {
             if (type == LogType.Exception) Interlocked.Increment(ref _exceptions);
             else if (type == LogType.Error || type == LogType.Assert) Interlocked.Increment(ref _errors);
             else return;
+            ErrorsSeen.Add(type.ToString(), condition);
             // DG-56: a lost graphics device (Windows TDR, a GPU reset) counts the session as unclean.
             if (condition != null && (condition.IndexOf("DEVICE_REMOVED", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       condition.IndexOf("device removed", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -412,6 +421,7 @@ namespace CriticalMass.Runtime.Game
         static void OnUnhandled(object sender, UnhandledExceptionEventArgs e)
         {
             Interlocked.Increment(ref _exceptions);
+            ErrorsSeen.Add("Unhandled", e.ExceptionObject?.ToString());
             _crash?.Submit("Unhandled", e.ExceptionObject?.ToString() ?? "unknown", "");
             _crash?.FlushNow();
         }
@@ -762,6 +772,7 @@ namespace CriticalMass.Runtime.Game
             if (o.QuitAfterMatch)
             {
                 int code = _timedOut ? ExitTimeout : _exceptions > 0 ? ExitExceptions : ExitClean;
+                LogErrorNames();
                 Debug.Log($"{LogTag} QUIT exit={code} matches={_match} exceptions={_exceptions} errors={_errors}");
                 _quitting = true;
                 Application.Quit(code);
@@ -933,5 +944,50 @@ namespace CriticalMass.Runtime.Game
 
         static string Q(string s) => "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         static string Num(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The different errors of a run, each with how often it came: a count alone ("errors=1") says nothing to the person who
+    /// reads the log. Any thread; keeps the first <see cref="Most"/> different ones and counts the rest.
+    /// </summary>
+    public sealed class ErrorNames
+    {
+        public const int Most = 8, Longest = 240;
+        readonly List<string> _names = new List<string>();
+        readonly List<int> _times = new List<int>();
+        int _others;
+
+        public void Add(string kind, string text)
+        {
+            string name = kind + ": " + OneLine(text);
+            lock (_names)
+            {
+                int i = _names.IndexOf(name);
+                if (i >= 0) { _times[i]++; return; }
+                if (_names.Count >= Most) { _others++; return; }
+                _names.Add(name);
+                _times.Add(1);
+            }
+        }
+
+        /// <summary>One line for each different error, in the order they came.</summary>
+        public string[] Lines()
+        {
+            lock (_names)
+            {
+                var o = new List<string>(_names.Count + 1);
+                for (int i = 0; i < _names.Count; i++) o.Add(_times[i].ToString(CultureInfo.InvariantCulture) + "x " + _names[i]);
+                if (_others > 0) o.Add(_others.ToString(CultureInfo.InvariantCulture) + "x other");
+                return o.ToArray();
+            }
+        }
+
+        static string OneLine(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "(no text)";
+            int end = s.IndexOf('\n');
+            string first = (end >= 0 ? s.Substring(0, end) : s).Trim();
+            return first.Length > Longest ? first.Substring(0, Longest) : first;
+        }
     }
 }

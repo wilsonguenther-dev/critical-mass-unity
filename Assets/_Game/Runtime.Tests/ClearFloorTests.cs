@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using CriticalMass.Runtime.Camera;
@@ -189,6 +190,62 @@ namespace CriticalMass.Runtime.Tests
                     else Assert.Less(most, SceneryFade.LinesHidden, piece + ": the fighter in front");
                 }
             }
+        }
+
+        static int Run(IEnumerator job) { int n = 0; while (job.MoveNext()) n++; return n; }
+
+        static readonly Vector3[] Post = { new Vector3(-0.3f, 0f, -0.3f), new Vector3(0.3f, 0f, 0.3f), new Vector3(-0.3f, 3f, 0.3f), new Vector3(0.3f, 3f, -0.3f) };
+
+        static WorldPlan Posts(int many, int moved = -1)
+        {
+            var plan = new WorldPlan();
+            for (int i = 0; i < many; i++)
+                plan.Placements.Add(new WorldPlacement { Piece = "post" + i % 3, Cat = "tree", Matrix = Matrix4x4.Translate(new Vector3(i * 2f, 0f, i == moved ? 1f : 0f)) });
+            plan.Placements.Add(new WorldPlacement { Piece = "tile", Cat = "ground", Surface = true, Matrix = Matrix4x4.identity });
+            return plan;
+        }
+
+        /// <summary>A dig changes a few pieces of the world: only those are worked out again, and no step takes more than one of them.</summary>
+        [Test]
+        public void AChangedWorldCostsOnlyItsNewPieces()
+        {
+            var book = new SceneryColumns();
+            Func<string, Vector3[]> shape = _ => Post;
+            Assert.AreEqual(300, Run(book.Learn(Posts(300), shape)), "one new piece a step");
+            Assert.AreEqual(300, book.Worked);
+            Assert.AreEqual(300, book.All.Length);
+            SeeThroughCylinder[] before = book.All;
+
+            IEnumerator next = book.Learn(Posts(300, 7), shape);
+            Assert.IsTrue(next.MoveNext());
+            Assert.AreSame(before, book.All, "the old columns serve until the new ones are ready");
+            Assert.LessOrEqual(Run(next), 3);
+            Assert.AreEqual(301, book.Worked, "299 of the 300 were known");
+            Assert.AreEqual(-1.0, book.All[7].Z, 1e-6);
+            for (int i = 0; i < 300; i++) Assert.AreEqual(i + 1, book.All[i].Id);
+        }
+
+        /// <summary>The next dig comes while the last one is still being worked out: nothing is done twice.</summary>
+        [Test]
+        public void AnUnfinishedRunIsNotLost()
+        {
+            var book = new SceneryColumns();
+            Func<string, Vector3[]> shape = _ => Post;
+            IEnumerator first = book.Learn(Posts(50), shape);
+            for (int i = 0; i < 20; i++) first.MoveNext();
+            Run(book.Learn(Posts(50), shape));
+            Assert.AreEqual(50, book.Worked);
+            Assert.AreEqual(50, book.All.Length);
+        }
+
+        /// <summary>Step by step gives the very columns the whole world gives at once.</summary>
+        [Test]
+        public void StepByStepIsTheSameAsAllAtOnce()
+        {
+            WorldPlan plan = PlanNow();
+            var book = new SceneryColumns();
+            Run(book.Learn(plan, WorldKitCatalog.Load()));
+            CollectionAssert.AreEqual(SceneryFade.Gather(plan, WorldKitCatalog.Load()), book.All);
         }
     }
 }

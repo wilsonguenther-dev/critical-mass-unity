@@ -34,6 +34,7 @@ namespace CriticalMass.Runtime.Audio.Sound
     /// <item>A pool of 28 one-shot voices (each on its own child with a low-pass filter), 4 fuse loops, wind, water and berserk
     /// loops and 2 sub voices, all made at load. VoicePlanner caps voices per cue, applies cooldowns, caps new voices per
     /// frame and steals by priority (the player's own actions and nearby threats win).</item>
+    /// <item>A tick never touches the audio engine: it writes down what starts (StartList), and LateUpdate starts it once a frame.</item>
     /// <item>Distance attenuation, stereo pan, low-pass and blast delay from the gameplay camera's ground focus (SoundSpace).</item>
     /// <item>Ducking under announcer lines and big-moment takeovers (DuckMix); crowd gain when many voices play.</item>
     /// <item>Low-frequency layer for big impacts: full when camera shake is off (it replaces the shake), softer with shake on.</item>
@@ -81,6 +82,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         private readonly AudioSource[] _sub = new AudioSource[SubVoices];
         private readonly double[] _subEnds = new double[SubVoices];
         private double[] _subLast;
+        private readonly StartList _starts = new StartList(Voices), _subStarts = new StartList(SubVoices);
+        private readonly bool[] _fuseChanged = new bool[FuseVoices];
 
         private SimDriverBehaviour _driver, _subscribedDriver;
         private HumanInputSource _input;
@@ -204,6 +207,8 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private void LoadClips()
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            int made = 0;
             var byName = new Dictionary<string, AudioClip>();
             foreach (AudioClip c in Resources.LoadAll<AudioClip>(ClipFolder)) byName[c.name] = c;
             foreach (AudioClip c in Resources.LoadAll<AudioClip>(ScoreSfxFolder)) byName[c.name] = c;
@@ -225,12 +230,13 @@ namespace CriticalMass.Runtime.Audio.Sound
                     for (int v = 0; v < variants; v++)
                     {
                         AudioClip clip = SoundSynth.Clip(s, v);
-                        if (clip != null) list.Add(clip);
+                        if (clip != null) { list.Add(clip); made++; }
                     }
                 }
                 _clips[i] = list.ToArray();
                 ClipsLoaded += _clips[i].Length;
             }
+            Debug.Log($"[CM.Audio] {ClipsLoaded} sounds ready before the first picture, {made} of them made here, in {Ms(t0, System.Diagnostics.Stopwatch.GetTimestamp()):0} ms; none is made later");
         }
 
         private void BuildVoices()
@@ -497,19 +503,15 @@ namespace CriticalMass.Runtime.Audio.Sound
             _fuseCue[k] = cue;
             _fuseX[k] = x;
             _fuseZ[k] = z;
-            AudioSource s = _fuse[k];
-            s.clip = _clips[cue][0];
-            s.volume = 0f;
-            if (!_paused) s.Play();
+            _fuseChanged[k] = true;
             CueDef c = SoundTable.Cue(cue);
             float g = Audible(c, x, z, false, out float pan, out _);
-            if (c.Caption != null && g >= 0.25f && !_title) _captions.Show(cue, pan, Time.unscaledTime, CaptionShown);
+            if (c.Caption != null && g >= 0.25f && !_title) Caption(cue, pan);
         }
 
         public void Berserk(bool on, int cue)
         {
-            _berserkCue = on ? cue : -1;
-            if (!on) _berserk.Stop();
+            _berserkCue = on ? cue : -1;   // UpdateLoops starts and stops it
         }
 
         const float RumbleNear = 14f;
@@ -563,14 +565,101 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private void OnTicked(World w)
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            _captionMs = 0;
             UpdateHatch(w);   // before the feed: the crack on this tick already plays as the hatch's own
+            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             _feed.OnTick(w, this);
             for (int i = 0; i < FuseVoices; i++)
                 if (_fuseSlot[i] >= 0 && w.Tick >= _fuseEnd[i])
                 {
                     _fuseSlot[i] = -1;
-                    _fuse[i].Stop();
+                    _fuseChanged[i] = true;
                 }
+            long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (Ms(t0, t2) > SimDriverBehaviour.FreezeMs)
+                Debug.LogWarning($"[CM.Freeze] in the sound tick: hatch {Ms(t0, t1):0} ms, events {Ms(t1, t2):0} ms, of that captions {_captionMs:0} ms (tick {w.Tick})");
+        }
+
+        // ------------------------------------------------------------------ starting
+        // No pauses: a tick only decides and writes down what starts. The audio engine itself is asked once a frame, here, so many
+        // ticks in one frame ask it once for each voice and not once for each tick, and a slow answer never sits inside a tick.
+
+        private double _captionMs, _slowMs;
+        private string _slowWhat;
+
+        static double Ms(long from, long to) => (to - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        private void Caption(int cue, float pan)
+        {
+            long t = System.Diagnostics.Stopwatch.GetTimestamp();
+            _captions.Show(cue, pan, Time.unscaledTime, CaptionShown);
+            _captionMs += Ms(t, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
+
+        /// <summary>One engine call is over: remembers the slowest one of this frame by name.</summary>
+        private void Took(string call, AudioClip clip, ref long t)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms = Ms(t, now);
+            t = now;
+            if (ms <= _slowMs) return;
+            _slowMs = ms;
+            if (ms > 1.0) _slowWhat = call + " " + (clip != null ? clip.name + " (" + clip.loadState + ")" : "no clip");
+        }
+
+        /// <summary>Starts everything written down since the last call.</summary>
+        private void FlushStarts()
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), t = t0;
+            _slowMs = 0;
+            _slowWhat = null;
+            int n = 0;
+            for (int i = 0; i < Voices; i++)
+            {
+                if (!_starts.Take(i, out SoundStart p)) continue;
+                _lpf[i].cutoffFrequency = p.Cutoff;
+                Begin(_src[i], in p, ref t);
+                n++;
+            }
+            for (int i = 0; i < SubVoices; i++)
+            {
+                if (!_subStarts.Take(i, out SoundStart p)) continue;
+                Begin(_sub[i], in p, ref t);
+                n++;
+            }
+            for (int i = 0; i < FuseVoices; i++)
+            {
+                if (!_fuseChanged[i]) continue;
+                _fuseChanged[i] = false;
+                AudioSource s = _fuse[i];
+                s.Stop();
+                n++;
+                if (_fuseSlot[i] >= 0)
+                {
+                    s.clip = _clips[_fuseCue[i]][0];
+                    s.volume = 0f;
+                    if (!_paused) s.Play();
+                }
+                Took("fuse", s.clip, ref t);
+            }
+            double all = Ms(t0, t);
+            if (all > SimDriverBehaviour.FreezeMs)
+                Debug.LogWarning($"[CM.Freeze] the audio engine held the game for {all:0} ms while {n} sounds started; the slowest call: {_slowWhat} {_slowMs:0} ms");
+        }
+
+        private void Begin(AudioSource s, in SoundStart p, ref long t)
+        {
+            s.Stop();
+            Took("stop", s.clip, ref t);
+            s.clip = p.Clip;
+            s.pitch = p.Pitch;
+            s.panStereo = p.Pan;
+            s.volume = p.Volume;
+            Took("set", p.Clip, ref t);
+            if (p.Delay > 0.005f) s.PlayDelayed(p.Delay);
+            else s.Play();
+            Took("play", p.Clip, ref t);
         }
 
         // ------------------------------------------------------------------ playing
@@ -666,20 +755,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             int slot = _plan.Request(_behindCue, SoundSpace.Priority(c.Priority, 1f, false, true), now, clip.length, false);
             if (slot < 0) return;
             _lastBehind = now;
-            AudioSource s = _src[slot];
-            s.Stop();
-            s.clip = clip;
-            s.pitch = 1f;
-            s.panStereo = Mathf.Clamp(pan * 1.2f, -1f, 1f);
-            _lpf[slot].cutoffFrequency = SoundSpace.OpenCutoff;
             _base[slot] = c.Gain;
             _own[slot] = true;
             _hero[slot] = false;
             _busOf[slot] = c.Bus;
-            s.volume = c.Gain * DuckFor(c.Bus, true);
-            s.Play();
+            _starts.Set(slot, new SoundStart { Clip = clip, Pitch = 1f, Pan = Mathf.Clamp(pan * 1.2f, -1f, 1f), Cutoff = SoundSpace.OpenCutoff, Volume = c.Gain * DuckFor(c.Bus, true) });
             Played++;
-            if (c.Caption != null && !_title) _captions.Show(_behindCue, pan, Time.unscaledTime, CaptionShown);
+            if (c.Caption != null && !_title) Caption(_behindCue, pan);
         }
 
         /// <summary>b15: a hit on a barricade slot: a Builder wall gets the stone chip (sb_wall_hit), a barricade its wood knock.
@@ -741,23 +823,15 @@ namespace CriticalMass.Runtime.Audio.Sound
             _plan.BeginFrame(Time.frameCount);
             int slot = _plan.Request(cue, SoundSpace.Priority(c.Priority, g, own, threat), now, clip.length / pitch + delay, own);
             if (slot < 0) { Refused++; return false; }
-            AudioSource s = _src[slot];
             _lastSlot = slot;
             _lastGain = gain;
-            s.Stop();
-            s.clip = clip;
-            s.pitch = pitch;
-            s.panStereo = pan;
-            _lpf[slot].cutoffFrequency = cutoff;
             _base[slot] = gain;
             _own[slot] = own;
             _hero[slot] = hero;
             _busOf[slot] = c.Bus;
-            s.volume = hero ? gain : gain * DuckFor(c.Bus, own);
-            if (delay > 0.005f) s.PlayDelayed(delay);
-            else s.Play();
+            _starts.Set(slot, new SoundStart { Clip = clip, Pitch = pitch, Pan = pan, Cutoff = cutoff, Volume = hero ? gain : gain * DuckFor(c.Bus, own), Delay = delay });
             Played++;
-            if (c.Caption != null && g >= 0.15f && !_title) _captions.Show(cue, pan, Time.unscaledTime, CaptionShown);
+            if (c.Caption != null && g >= 0.15f && !_title) Caption(cue, pan);
             if (SoundSpace.BehindYou(threat, own, below, now, _lastBehind)) PlayBehindTick(pan, tick);
             return true;
         }
@@ -771,12 +845,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             CueDef c = SoundTable.Cue(cue);
             if (now - _subLast[cue] < c.Cooldown) { Refused++; return false; }
             int k = _subEnds[0] <= _subEnds[1] ? 0 : 1;
-            AudioSource s = _sub[k];
-            s.Stop();
-            s.clip = clips[0];
-            s.pitch = 1f;
-            s.volume = Mathf.Clamp01(c.Gain * Mathf.Clamp01(intensity) * (shakeOff ? 1f : SubWithShake) * _duckSfx);
-            s.Play();
+            _subStarts.Set(k, new SoundStart { Clip = clips[0], Pitch = 1f, Volume = Mathf.Clamp01(c.Gain * Mathf.Clamp01(intensity) * (shakeOff ? 1f : SubWithShake) * _duckSfx) });
             _subEnds[k] = now + clips[0].length;
             _subLast[cue] = now;
             Played++;
@@ -796,6 +865,9 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private void StopAll(bool loopsToo)
         {
+            _starts.Clear();
+            _subStarts.Clear();
+            for (int i = 0; i < FuseVoices; i++) _fuseChanged[i] = false;
             if (_src == null) return;
             for (int i = 0; i < Voices; i++) _src[i].Stop();
             for (int i = 0; i < SubVoices; i++) { _sub[i].Stop(); _subEnds[i] = 0; }
@@ -842,7 +914,8 @@ namespace CriticalMass.Runtime.Audio.Sound
                 _paused = paused;
                 if (paused)
                 {
-                    for (int i = 0; i < Voices; i++) if (_busOf[i] != SoundBus.Ui && _busOf[i] != SoundBus.Stinger) { _src[i].Stop(); _plan.Release(i); }
+                    for (int i = 0; i < Voices; i++) if (_busOf[i] != SoundBus.Ui && _busOf[i] != SoundBus.Stinger) { _starts.Drop(i); _src[i].Stop(); _plan.Release(i); }
+                    _subStarts.Clear();
                     for (int i = 0; i < SubVoices; i++) _sub[i].Stop();
                     for (int i = 0; i < FuseVoices; i++) _fuse[i].Pause();
                     _wind.Pause();
@@ -872,6 +945,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             _duckAmb = _rawAmb * hush;
             _duckOwn = _rawOwn * HatchMix.Own(_hatchT, HatchClock.Shared.Berserk);
 
+            FlushStarts();   // what this frame's ticks asked for, before the levels below are set on it
             if (!_muted)
             {
                 double dnow = Time.unscaledTimeAsDouble;
@@ -891,6 +965,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                     PlayUiCue(SoundTable.EdgeCue(SoundEdge.LevelUp), 1f);
                 }
             }
+            FlushStarts();   // the birds, the heartbeat and the level up of just now
             if (!_fallsFound && w != null && (Time.frameCount % 30) == 0 && _fallTries < 40) FindFalls(w);
             // b14 review: no sound caption over the Characters screen, Controls page or another menu that covers the match
             // review fix round 2 (pass-2 defect 5): no caption line under my feet during a fight (PxFight); they come back after
@@ -1041,6 +1116,47 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             _fallsFound = true;
         }
+    }
+
+    /// <summary>One sound to start: what the audio engine is told.</summary>
+    public struct SoundStart
+    {
+        public AudioClip Clip;
+        public float Pitch, Pan, Cutoff, Volume, Delay;
+    }
+
+    /// <summary>The sounds waiting to start, at most one for each voice: a newer one takes the place of one that never began. Pure.</summary>
+    public sealed class StartList
+    {
+        readonly SoundStart[] _at;
+        readonly bool[] _on;
+        public int Waiting { get; private set; }
+
+        public StartList(int voices) { _at = new SoundStart[voices]; _on = new bool[voices]; }
+
+        public void Set(int voice, in SoundStart s)
+        {
+            if (!_on[voice]) Waiting++;
+            _on[voice] = true;
+            _at[voice] = s;
+        }
+
+        /// <summary>Hands the voice's waiting sound over, once.</summary>
+        public bool Take(int voice, out SoundStart s)
+        {
+            s = _at[voice];
+            return Drop(voice);
+        }
+
+        public bool Drop(int voice)
+        {
+            if (!_on[voice]) return false;
+            _on[voice] = false;
+            Waiting--;
+            return true;
+        }
+
+        public void Clear() { for (int i = 0; i < _on.Length; i++) Drop(i); }
     }
 
     /// <summary>
