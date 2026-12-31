@@ -25,6 +25,8 @@ namespace CriticalMass.Runtime.Game
         float _wallYaw, _wallReach;
         double _aimX, _aimZ;
         bool _aiming;
+        /// <summary>What stands between the lens and the chosen ground: 0, or the pictures do not count.</summary>
+        int _before;
 
         IEnumerator Walls()
         {
@@ -96,7 +98,7 @@ namespace CriticalMass.Runtime.Game
             yield return Seconds(0.6f);
             int code = BuilderWalls.Build(World, red, at.WallX, at.WallZ(0));
             yield return Film("builder-crimson-wall", 1.8f, 1);
-            yield return Shoot("builder-crimson-wall-up", () => code == BuilderWalls.Built && ShortWalls(World.Actors[red].Team) == 3, $"code {code}, {ShortWalls(World.Actors[red].Team)} red squares stand");
+            yield return Shoot("builder-crimson-wall-up", () => code == BuilderWalls.Built && ShortWalls(World.Actors[red].Team) == 3 && _before == 0, $"code {code}, {_before} things before the lens, {ShortWalls(World.Actors[red].Team)} red squares stand");
             yield return Tap(Key.F2);
             yield return Press("roster.enemies", "REMOVE ALL");
         }
@@ -110,8 +112,8 @@ namespace CriticalMass.Runtime.Game
             yield return Frames(2);
             Hold(Key.F, false);
             yield return Film(name, seconds, 1);
-            yield return Shoot(name + "-up", () => World.Walls.Built[0] == before + 1,
-                $"{World.Walls.Built[0] - before} built, refusal at ({F(x)}, {F(z)}) {BuilderWalls.Refusal(World, 0, x, z)}, he aims at ({F(World.Inputs[0].AimX)}, {F(World.Inputs[0].AimZ)})");
+            yield return Shoot(name + "-up", () => World.Walls.Built[0] == before + 1 && _before == 0,
+                $"{World.Walls.Built[0] - before} built, {_before} things before the lens, refusal at ({F(x)}, {F(z)}) {BuilderWalls.Refusal(World, 0, x, z)}, he aims at ({F(World.Inputs[0].AimX)}, {F(World.Inputs[0].AimZ)})");
         }
 
         static string Preview() => $"preview squares {WallView.GhostCells}, ok {WallView.GhostOkShown}, why {WallView.GhostWhyShown}";
@@ -166,7 +168,7 @@ namespace CriticalMass.Runtime.Game
         }
 
         /// <summary>The open ground with the least standing between it and this lens; the match's own side of the camera first.</summary>
-        static bool FindGround(out TourRoute.WallPlace best, out float yaw)
+        bool FindGround(out TourRoute.WallPlace best, out float yaw)
         {
             best = default;
             yaw = 0f;
@@ -174,7 +176,7 @@ namespace CriticalMass.Runtime.Game
             if (view == null) return false;
             float own = GameplayCamera.Rotation(World.Config).eulerAngles.y;
             double least = double.PositiveInfinity;
-            int things = 0;
+            _before = 0;
             for (int turn = 0; turn < 4; turn++)
             {
                 float y = own + turn * 90f;
@@ -192,13 +194,13 @@ namespace CriticalMass.Runtime.Game
                     score += n;
                     if (score >= least || !TourRoute.KeepsWays(World, p)) continue;
                     least = score;
-                    things = n;
+                    _before = n;
                     best = p;
                     yaw = y;
                 }
             }
             if (least < double.PositiveInfinity)
-                Debug.Log($"{LogTag} the walls go to ({F(best.WallX)}, {F(best.WallZ(0))}), the camera looks from {F(yaw)} degrees, {things} things before the lens");
+                Debug.Log($"{LogTag} the walls go to ({F(best.WallX)}, {F(best.WallZ(0))}), the camera looks from {F(yaw)} degrees, {_before} things before the lens");
             return least < double.PositiveInfinity;
         }
     }
