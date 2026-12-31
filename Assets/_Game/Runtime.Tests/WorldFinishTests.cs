@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -253,6 +254,57 @@ namespace CriticalMass.Runtime.Tests
             }
             foreach (string f in Directory.GetFiles(Path.Combine(Application.dataPath, "_Game/Resources/Toon"), "*.mat"))
                 StringAssert.DoesNotContain("_GrainAmount", File.ReadAllText(f), "no character material asks for grain: " + Path.GetFileName(f));
+        }
+
+        // ------------------------------------------------------------------------------------------- step 5: crowns
+        [Test]
+        public void ACrownFillsTheSameBoxAndIsAlwaysTheSame()
+        {
+            WorldKitCatalog kit = WorldKitCatalog.Load();
+            if (kit == null || kit.Find("env_tree_round_l") == null) Assert.Ignore("kit not imported");
+            foreach (string piece in new[] { "env_bush", "env_bush_berry", "env_tree_gnarl", "env_tree_oak", "env_tree_round_l", "env_tree_round_s", "env_tree_tall_l", "env_tree_tall_s" })
+            foreach (CrownMesh.Detail detail in new[] { CrownMesh.Detail.Middle, CrownMesh.Detail.Full })
+            {
+                Mesh m = kit.Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                int[] tri = m.GetTriangles(0);
+                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail), b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail);
+                Assert.IsNotNull(a, piece);
+                CollectionAssert.AreEqual(a.V, b.V, piece + " grows the same every time");
+                CollectionAssert.AreEqual(a.T, b.T, piece);
+                Bounds was = BoundsOf(m.vertices, tri), now = BoundsOf(a.V, a.T);
+                Assert.Less((was.min - now.min).magnitude + (was.max - now.max).magnitude, 0.02f, piece + " " + detail + " outer size");
+                Assert.LessOrEqual(a.T.Length / 3, detail == CrownMesh.Detail.Full ? 3600 : 1000, piece + " " + detail);
+                Assert.Greater(a.T.Length, tri.Length, piece + " is fuller");
+                Assert.IsTrue(a.N.All(n => Mathf.Abs(n.magnitude - 1f) < 0.01f), piece + " normals");
+                Assert.IsTrue(a.V.All(v => !float.IsNaN(v.x + v.y + v.z)), piece);
+            }
+        }
+
+        static Bounds BoundsOf(Vector3[] v, int[] tri)
+        {
+            var b = new Bounds(v[tri[0]], Vector3.zero);
+            foreach (int i in tri) b.Encapsulate(v[i]);
+            return b;
+        }
+
+        [Test]
+        public void OnlyMediumAndHighGrowCrowns()
+        {
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.None);
+                for (int q = 0; q <= FramePolicy.LevelLow; q++)
+                    for (int l = 0; l < SceneryLod.Levels; l++) Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", q, l), "Low keeps the light models");
+                Assert.AreEqual((int)CrownMesh.Detail.Middle, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium, 0));
+                Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium, 2), "far away on Medium");
+                Assert.AreEqual((int)CrownMesh.Detail.Full, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 0));
+                Assert.AreEqual((int)CrownMesh.Detail.Middle, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 1));
+                Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_pine", FramePolicy.LevelMedium + 1, 0));
+                Assert.AreEqual(-1, SceneryLod.CrownAt("env_rocks", FramePolicy.LevelMedium + 1, 0));
+                WorldSwitches.Set(WorldSwitch.Crowns);
+                Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 0), "switched off");
+            }
+            finally { WorldSwitches.Set(WorldSwitch.None); }
         }
 
         // ------------------------------------------------------------------------------------------- step 4: contact shade

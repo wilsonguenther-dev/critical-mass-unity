@@ -108,6 +108,17 @@ namespace CriticalMass.Runtime.View.Dressing
             return 0;
         }
 
+        /// <summary>World finish 5: the grown crown a piece is drawn with at a quality and level, or -1 for the kit's own. Low and Very
+        /// Low keep today's light models everywhere, Medium gets the middle crown up close and today's light one far away, High the
+        /// full crown up close and the middle one farther out. Bushes are small: the middle one is enough. The pine keeps its cones.</summary>
+        public static int CrownAt(string piece, int quality, int level)
+        {
+            if (piece == null || quality < FramePolicy.LevelMedium || level >= 2 || !WorldSwitches.On(WorldSwitch.Crowns)) return -1;
+            bool bush = piece == "env_bush" || piece == "env_bush_berry";
+            if (!bush && (!piece.StartsWith("env_tree_", StringComparison.Ordinal) || piece == "env_tree_pine")) return -1;
+            return !bush && quality > FramePolicy.LevelMedium && level == 0 ? (int)CrownMesh.Detail.Full : (int)CrownMesh.Detail.Middle;
+        }
+
         /// <summary>The small clutter pieces thinned by quality.</summary>
         public static bool IsClutter(string piece) =>
             piece == "env_grass_tuft" || piece == "env_flowers" || piece == "env_pebbles" || piece == "env_stump" || piece == "env_bush";

@@ -668,7 +668,8 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (!SceneryLod.Builds(q, level)) continue;
                     int drawn = SceneryLod.Resolve(p.Piece, level, hasFile);
                     if (drawn < 0) continue; // tiny on screen: culled at the far level
-                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, drawn), chunk, layout, only, parts);
+                    int crown = SceneryLod.CrownAt(p.Piece, q, level);
+                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 ? 0 : drawn), chunk, layout, only, parts, crown);
                     foreach (var (pc, mat, d, sub, m) in parts)
                     {
                         Material look = SwayMaterial(mat, sw.Kind);
@@ -773,7 +774,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// material, mesh data, sub-mesh and world matrix per part. Layouts draw only their cm_district_* children, each in
         /// the chunk of its own centre.</summary>
         private void CollectParts(WorldPlacement p, string file, int chunk, bool layout, HashSet<int> only,
-            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into)
+            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into, int crown = -1)
         {
             into.Clear();
             GameObject model = _catalog.Find(file);
@@ -797,7 +798,10 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int s = 0; s < d.Subs.Length; s++)
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
-                    if (mat != null) into.Add((pieceChunk, mat, d, s, m));
+                    if (mat == null) continue;
+                    MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown) : null;
+                    if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
+                    else into.Add((pieceChunk, mat, d, s, m));
                 }
             }
         }
@@ -1447,6 +1451,18 @@ namespace CriticalMass.Runtime.View.Dressing
                 default:
                     return 0f;
             }
+        }
+
+        private readonly Dictionary<(Mesh, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int), MeshData>();
+
+        /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
+        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail)
+        {
+            var key = (mesh, sub, detail);
+            if (_crowns.TryGetValue(key, out MeshData k)) return k;
+            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail);
+            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max };
+            return _crowns[key] = k;
         }
 
         private MeshData Data(Mesh mesh)
