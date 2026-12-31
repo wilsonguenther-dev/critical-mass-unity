@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -wholeMatch (player build, automation only): presses PLAY and plays that one match to the whistle, the results and PLAY
-    /// AGAIN, with the tour's own keyboard and mouse. Nothing sets the match's state: no demo board, no commands. Every moment in
+    /// AGAIN, with the tour's own keyboard and mouse, then lets the next match run out by itself for a results page of a loss. Nothing sets the match's state: no demo board, no commands. Every moment in
     /// <see cref="Moments"/> ends as REACHED or NOT REACHED in the log.
     /// <list type="bullet">
     /// <item>tour-NN-moment/fNNN.jpg (15 a second) and sound.wav: one film of each moment, at the game's own speed.</item>
@@ -35,6 +35,8 @@ namespace CriticalMass.Runtime.Game
         public const string WholeFlag = "-wholematch", FastFlag = "-fastclock";
         const float WholeRunLimit = 2700f;
         const int ClipFrames = 40 * FilmFps;
+        /// <summary>The results page is filmed this long: long enough for the turning figure to come and go round.</summary>
+        const int PageSeconds = 12;
 
         /// <summary>Everything the film has to show, in the order it is tried.</summary>
         public static readonly string[] Moments =
@@ -81,6 +83,7 @@ namespace CriticalMass.Runtime.Game
                 Debug.Log($"{LogTag} whole match timing: " + FrameRecorder.End(Path.Combine(GamePaths.DataDir, "frames-whole-match.csv")));
                 yield return ResultsPart();
                 yield return Again();
+                yield return SecondMatch();
             }
         }
 
@@ -378,9 +381,11 @@ namespace CriticalMass.Runtime.Game
         IEnumerator LastSeconds()
         {
             double end = World.Config.MatchSeconds;
-            yield return Until(() => end - World.Match.Time <= 40, end, true);
+            yield return Until(() => end - World.Match.Time <= 45, end, true);
             HillDef hill = World.Map.Hill;
             yield return Up();
+            yield return Become(ClassId.Warrior);   // the figure that turns on the results page is his
+            if (Playing && Me.Cls != ClassId.Warrior) Debug.Log($"{LogTag} he is still a {Me.Cls}: the results page shows that class");
             if (Playing) yield return Go(TourRoute.Around(World, hill.X, hill.Z, 0, hill.R * 0.6), Math.Max(3, end - World.Match.Time - 12));
             yield return Until(() => end - World.Match.Time <= 10, 60, true);
             yield return BeginClip("last-seconds");
@@ -397,10 +402,36 @@ namespace CriticalMass.Runtime.Game
         {
             yield return WaitFor(() => GameFlow.State == FlowState.Results && D.Results.IsVisible, 15f);
             bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
-            yield return Frames(4 * FilmFps);
-            EndClip();   // the last seconds, the whistle and the results are one film
-            yield return Shoot("results-screen", () => up, "no results screen came");
+            yield return FilmPage("results-screen", up);
             Tell("results", up, "no results screen came");
+        }
+
+        /// <summary>The page at the game's own speed, in the same film as the last seconds and the whistle; then the frame times.</summary>
+        IEnumerator FilmPage(string picture, bool up)
+        {
+            yield return Frames(PageSeconds * FilmFps);
+            EndClip();
+            string figure = D != null && D.Results != null ? D.Results.Stage.State.ToString() : "no page";
+            Debug.Log($"{LogTag} {picture}: figure {figure}, {(World != null ? Me.Cls + ", " + World.Match.Winner : "no match")}; {PageTimes.Words()}");
+            yield return Shoot(picture, () => up, "no results screen came");
+        }
+
+        /// <summary>The match PLAY AGAIN started, to its end with nobody at the keys: with one fighter fewer his team mostly loses, and
+        /// the losing page gets its film. How it went is said in the log; the rules decide, so nothing here has to be REACHED.</summary>
+        IEnumerator SecondMatch()
+        {
+            if (!Playing) yield break;
+            double end = World.Config.MatchSeconds;
+            yield return Until(() => end - World.Match.Time <= 8, end, true);
+            if (!Playing) { Debug.Log($"{LogTag} second match: it was over before its last seconds"); yield break; }
+            yield return BeginClip("second-match-end");
+            yield return Until(() => false, 20);
+            yield return WaitFor(() => GameFlow.State == FlowState.Results && D.Results.IsVisible, 15f);
+            bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
+            World w = World;
+            bool lost = w != null && w.Match.Winner.ToString() != Me.Team.ToString();
+            if (w != null) Debug.Log($"{LogTag} second match: {(lost ? "his team did not win" : "his team won again, so there is no film of a loss")}; Azure {F(w.Match.HillSeconds[TeamId.Azure])} s, Crimson {F(w.Match.HillSeconds[TeamId.Crimson])} s, {w.Match.Winner}");
+            yield return FilmPage(lost ? "results-of-a-loss" : "results-second-match", up);
         }
 
         IEnumerator Again()
@@ -468,6 +499,7 @@ namespace CriticalMass.Runtime.Game
             _matchNumber++;
             _eventHead = d.World.EventHead;
             _normal = d.TimeScale;
+            PageTimes.Clear();
             _wantFast = false;
             d.Ticked += Count;
         }
@@ -564,6 +596,50 @@ namespace CriticalMass.Runtime.Game
             if (Playing) Debug.Log($"{LogTag} clock {(on ? "SPED UP x" + _fast : "back to normal")} at {Clock(World.Match.Time)}");
         }
 
+        /// <summary>Real milliseconds of the frames around the whistle: the match's last 3 s, what lies between, the page's first 3 s.
+        /// A frame is always 1/30 s of play here, so 3 s are 90 frames however long they took.</summary>
+        public static class PageTimes
+        {
+            public const int Kept = 3 * FilmFps;
+            static readonly List<double> Last = new List<double>(Kept + 1), Between = new List<double>(64), First = new List<double>(Kept);
+
+            public static void Clear()
+            {
+                Last.Clear();
+                Between.Clear();
+                First.Clear();
+            }
+
+            public static void Match(double ms)
+            {
+                if (Last.Count == Kept) Last.RemoveAt(0);
+                Last.Add(ms);
+            }
+
+            public static void After(double ms, bool page)
+            {
+                if (!page && First.Count == 0) Between.Add(ms);
+                else if (First.Count < Kept) First.Add(ms);
+            }
+
+            public static string Words() =>
+                $"frame times: last 3 s of the match {Line(Last)}; whistle to page {Line(Between)}; first 3 s of the page {Line(First)}";
+
+            static string Line(List<double> ms)
+            {
+                if (ms.Count == 0) return "no frames";
+                double sum = 0, worst = 0;
+                int slow = 0;
+                foreach (double m in ms)
+                {
+                    sum += m;
+                    worst = Math.Max(worst, m);
+                    if (m > 1000.0 / FilmFps) slow++;
+                }
+                return string.Format(CultureInfo.InvariantCulture, "{0} frames, {1:0.0} ms on average, {2:0.0} at worst, {3} over {4:0} ms", ms.Count, sum / ms.Count, worst, slow, 1000.0 / FilmFps);
+            }
+        }
+
         // ---------------------------------------------------------------- the recorder
 
         bool _recorderOn, _audioOn;
@@ -624,8 +700,10 @@ namespace CriticalMass.Runtime.Game
                 if (Pause != null && Pause.IsOpen) Pause.Resume();   // a hidden window that loses focus pauses the match
                 _rows.WriteLine(string.Join(",", (_frame++).ToString(CultureInfo.InvariantCulture), ms.ToString("0.0", CultureInfo.InvariantCulture), _matchNumber.ToString(CultureInfo.InvariantCulture), World.Tick.ToString(CultureInfo.InvariantCulture),
                     World.Match.Time.ToString("0.00", CultureInfo.InvariantCulture), F(want / _normal), _clipName ?? ""));
+                PageTimes.Match(ms);
                 if (World.Match.Time > 5 && ms > _worst) { _worst = ms; _worstAt = Clock(World.Match.Time); }
             }
+            else if (_match != null && Driver == _match) PageTimes.After(ms, D != null && D.Results != null && D.Results.IsVisible);
             if (_audioOn)
             {
                 int n = AudioRenderer.GetSampleCountForCaptureFrame();
