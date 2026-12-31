@@ -103,7 +103,7 @@ namespace CriticalMass.Runtime.Onboarding
                 MascotLines.Register(OfferPlay, "PLAY THE GUIDED MATCH");
                 MascotLines.Register(OfferSkip, "SKIP, I KNOW HOW TO PLAY");
                 MascotLines.Register(Done, "That's the lot. You're dangerous now. Go win one for real.");
-                MascotLines.Register(DoneHint, "{Confirm}  REAL MATCH, 16 V 16    {Toggle}  KEEP PLAYING");
+                MascotLines.Register(DoneHint, "{Confirm}  REAL MATCH, 16 V 16    OR KEEP PLAYING");
                 MascotLines.Register(Left, "Fine, learn by doing. I'll be in the pause menu if you need me.");
             }
             if (steps == null) return;

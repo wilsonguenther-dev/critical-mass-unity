@@ -94,7 +94,6 @@ namespace CriticalMass.Runtime.Demo.Rows
     [GameOverlay(Order = 98, Scope = OverlayScope.MatchOnly)]
     public sealed class RosterKeys : MonoBehaviour
     {
-        const float BadgeW = 340f, BadgeH = 74f;
 
         SimDriverBehaviour _driver;
         HumanInputSource _input;
@@ -161,16 +160,19 @@ namespace CriticalMass.Runtime.Demo.Rows
             if (!_badge.activeSelf) _badge.SetActive(true);
         }
 
-        /// <summary>Top left, the one corner no HUD piece uses.</summary>
+        /// <summary>Top left, where the approved match screen has it.</summary>
         void BuildBadge()
         {
             _canvas = FeedUi.MakeCanvas(transform, "Bots Frozen Canvas", 21);
-            RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), HudZones.M, -HudZones.M, BadgeW, BadgeH);
+            Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
+            RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), z.x, -z.y, z.width, z.height);
             _badge = rt.gameObject;
-            MenuUi.Panel(rt, "Panel", 0f, 0f, BadgeW, BadgeH);
-            MenuUi.Label(rt, "Title", CMTokens.Display, UiScale.TypeButton, CMTokens.ToolBrass.Color, TextAnchor.MiddleCenter, 12f, 8f, BadgeW - 24f, 34f, "BOTS FROZEN");
-            MenuUi.Label(rt, "Hint", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 12f, 42f, BadgeW - 24f, 24f, "Press F2 to let them move", 2f);
+            WoodSprites.Put(rt, "Tray", "hud-tray-ice", 0f, 0f, z.width, z.height);
+            WoodSprites.Put(rt, "Flake", "hud-flake", 18f, 15f);
+            DemoHudUi.Words(rt, "Title", CMTokens.Chunky, 28, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, 36f, 216f, "BOTS FROZEN");
+            DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, "F2 lets them move", 1.7f);
             HudZones.RegisterPanel(rt);
+            HudKeepOut.Add(rt);
         }
     }
 }

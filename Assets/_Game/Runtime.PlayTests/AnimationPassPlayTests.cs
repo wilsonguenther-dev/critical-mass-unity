@@ -185,11 +185,16 @@ namespace CriticalMass.Runtime.PlayTests
             // b13 r3: every direction starts from the same spawn spot at rest. Before, each row started where the last one
             // ended, so after right and up-right (60 ticks each) the up and up-left rows ran into the map (seed 4242: up-left
             // body travel under 0.3 u, up 0.23 u/u over 7 pairs while bumping) and which rows bumped depended on the match.
+            // The spawn island is 17 u wide and a row walks 8.5 u, so from the spawn spot itself the down-right row ended on the
+            // wall corner by the bridge (18.5, 35.6): its last two ticks slid along the wall, not along the command. Each row
+            // now starts HalfRow behind the spot and walks across it: the same ticks and limit, on open ground.
+            const double HalfRow = 4.2;
             double x0 = _w.W.X[0], z0 = _w.W.Z[0];
             for (int k = 0; k < 8; k++)
             {
-                _w.W.X[0] = x0;
-                _w.W.Z[0] = z0;
+                SanityWorld.FromScreenIntent(Math.Cos(k * Math.PI / 4), Math.Sin(k * Math.PI / 4), out double rx, out double rz);
+                _w.W.X[0] = x0 - HalfRow * rx;
+                _w.W.Z[0] = z0 - HalfRow * rz;
                 _w.W.Vx[0] = 0;
                 _w.W.Vz[0] = 0;
                 _w.Tick(2);

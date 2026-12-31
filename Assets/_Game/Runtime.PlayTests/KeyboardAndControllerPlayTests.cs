@@ -329,5 +329,45 @@ namespace CriticalMass.Runtime.PlayTests
             }
             Assert.Ignore("no controller layouts registered on this platform");
         }
+
+        /// <summary>Review defect 0 as a player meets it: controllers are plugged in and pulled out fifteen times in a match,
+        /// then the real left Shift is pressed while walking. The fighter must dodge.</summary>
+        [UnityTest]
+        public IEnumerator LeftShiftStillDodgesAfterFifteenControllersComeAndGo()
+        {
+            TakeControl();
+            TitleScreen title = UnityEngine.Object.FindAnyObjectByType<TitleScreen>();
+            if (title != null) title.Hide();
+            yield return null;
+            PauseMenu menu = UnityEngine.Object.FindAnyObjectByType<PauseMenu>();
+            for (int i = 0; i < 15; i++)
+            {
+                Gamepad pad = InputSystem.AddDevice<Gamepad>();
+                _extra.Add(pad);
+                yield return null;
+                InputSystem.RemoveDevice(pad);
+                yield return null;
+                yield return null;
+                if (menu != null && menu.IsOpen) menu.Resume();   // pulling a controller out pauses the match
+                yield return null;
+            }
+            _driver.HumanAutopilot = false;
+            _driver.TimeScale = 0;   // Resume may start the clock again; this test steps every tick itself
+            World w = _driver.World;
+            Assert.IsTrue(w.Actors[0].Alive, "the player is standing");
+            int head = w.EventHead;
+            yield return Send(_kb, new KeyboardState(Key.W));
+            _driver.StepTicks(2);
+            yield return Send(_kb, new KeyboardState(Key.W, Key.LeftShift));
+            _driver.StepTicks(3);
+            yield return Send(_kb, new KeyboardState());
+            bool dodged = false;
+            for (; head < w.EventHead; head++)
+            {
+                SimEvent e = w.Events[head % World.EventCapacity];
+                if (e.Type == SimEventType.Dodge && e.A == 0) dodged = true;
+            }
+            Assert.IsTrue(dodged, "left Shift dodges after 15 controllers came and went");
+        }
     }
 }

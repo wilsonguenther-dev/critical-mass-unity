@@ -762,6 +762,15 @@ namespace CriticalMass.Runtime.View.Moments
 
         private void BeginStinger(in ActiveMoment m)
         {
+            if (DemoHud.Active)   // the sandbox screen: the title goes on the one line, the sound stays
+            {
+                ActiveMoment a = m;
+                bool wild = a.Request.Id == MomentId.Hatch && a.Request.Kaiju == KaijuState.Berserk;
+                DemoMessages.Say(MomentWords.Title(wild ? MomentId.Berserk : a.Request.Id), Urgency.News, 3f);
+                PlaySound(false, a);
+                Started?.Invoke(a);
+                return;
+            }
             if (_canvas == null) Build();
             _canvas.gameObject.SetActive(true);
             _group.alpha = 1f;

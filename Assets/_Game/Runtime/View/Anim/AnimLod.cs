@@ -6,15 +6,15 @@ namespace CriticalMass.Runtime.View.Anim
     /// Animation level of detail for 32 fighters (DG-108, A22): a model's graph is evaluated every frame within NearRadius of
     /// the camera's ground focus, every second frame beyond it (staggered by actor id so half the far crowd updates each
     /// frame), and not at all while none of its renderers is visible. Clip times are absolute (set from sim time every
-    /// frame), so a skipped frame only holds last frame's pose; nothing drifts. Models whose animator is set to
-    /// AlwaysAnimate (the sanity tests) are never throttled, nor is a model in its first frames after being shown.
+    /// frame), so a skipped frame only holds last frame's pose; nothing drifts. A model in its first frames after
+    /// being shown is never throttled, and nothing is while Enabled is false (the sanity tests).
     /// </summary>
     public static class AnimLod
     {
         public const float NearRadius = 15f;
         /// <summary>Frames after a model is shown that always evaluate (isVisible is false until it has rendered once).</summary>
         public const int FreshFrames = 3;
-        /// <summary>Global switch (the capture tool and perf comparisons can turn the throttle off).</summary>
+        /// <summary>Global switch (the sanity tests, the capture tool and perf comparisons turn the throttle off).</summary>
         public static bool Enabled = true;
 
         static Vector3 _focus;

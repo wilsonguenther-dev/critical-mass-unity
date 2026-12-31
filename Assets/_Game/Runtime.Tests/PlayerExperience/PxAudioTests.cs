@@ -270,6 +270,21 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             Step(w, feed, rec);
             Assert.AreEqual(0, rec.Plays.Count, "someone else's shield: the Hit plays its block");
 
+            // class moves: my guard, my parry and my jump over a swing answer me too, at own priority
+            foreach (int code in new[] { PlayerReasons.BlockedGuard, PlayerReasons.BlockedParried, PlayerReasons.BlockedAir })
+            {
+                string cue = code == PlayerReasons.BlockedAir ? "my_dodge" : "my_shield";
+                rec.Plays.Clear();
+                World.PushEvent(w, SimEventType.HitBlocked, me, foe, w.X[me], w.Z[me], code);
+                Step(w, feed, rec);
+                Assert.AreEqual(1, rec.Plays.Count, "blocked code " + code + " on me: one cue");
+                Assert.IsTrue(rec.Has(cue) && rec.Get(cue).Own, "blocked code " + code + " on me plays " + cue);
+            }
+            rec.Plays.Clear();
+            World.PushEvent(w, SimEventType.HitBlocked, ally, foe, w.X[ally], w.Z[ally], PlayerReasons.BlockedParried);
+            Step(w, feed, rec);
+            Assert.IsTrue(rec.Has("shield_clang"), "a teammate's parry clangs: it deals no damage, so no Hit sounds it");
+
             int hz = (int)w.Config.SimHz, played = 0;
             for (int k = 0; k < hz; k++)   // a glancing hit on the same target every tick for one second
             {

@@ -227,7 +227,15 @@ namespace CriticalMass.Runtime.Hud
         public static BannerSpec Current => Queue.Current;
         public static Banner Instance { get; private set; }
 
-        public static void Show(BannerSpec spec) => Queue.Show(spec, Now());
+        public static void Show(BannerSpec spec)
+        {
+            if (DemoHud.Active)   // the sandbox match screen: one line, one place
+            {
+                DemoMessages.Say(spec.Headline, DemoMessages.UrgencyOf(spec), 4f, spec.Icon);
+                return;
+            }
+            Queue.Show(spec, Now());
+        }
 
         /// <summary>b13-v: the corruption roll's result banner, seen by both teams: "THE KAIJU GOES WILD" or "THE KAIJU RESISTED".</summary>
         public static BannerSpec CorruptionRollSpec(bool wild) => new BannerSpec

@@ -376,6 +376,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>Any refusal for me: words already chosen, reason = PlayerReasons.Refused* code.</summary>
         public void OnRefused(World w, int me, string text, int reason, int key)
         {
+            if (DemoHud.Active) { DemoMessages.Say(text, Urgency.Answer, 1.8f); return; }
             Text t = _words.Show(text, 3000 + key, me, Vector3.zero, SelfLift, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, false, RefusalSeconds);
             if (t != null) PlayerFeedback.Report(FeedbackChannel.RefusalTag, me, key, t, reason);
         }
@@ -400,6 +401,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>A structure that cannot be broken (StructureSolid, Value 0) answered my swing.</summary>
         public void OnCantBreak(World w, double x, double z, int kind)
         {
+            if (DemoHud.Active) { DemoMessages.Say(CantBreak, Urgency.Answer, 1.8f); return; }
             Text t = _words.Show(CantBreak, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);
             if (t != null) PlayerFeedback.Report(FeedbackChannel.WorldActionPop, -1, 0f, t, kind);
         }

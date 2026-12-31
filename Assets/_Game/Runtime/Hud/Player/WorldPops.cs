@@ -198,6 +198,7 @@ namespace CriticalMass.Runtime.Hud.Player
             if (hold && (!_hillWas || now - _hillAt >= HillRepeat))
             {
                 _hillAt = now;
+                if (DemoHud.Active) { _hillWas = hold; return; }   // the goal line says it
                 Text t = _words.Show(HoldWord, 5100, me, Vector3.zero, Lift + 0.3f, PxPalette.Cream, PxPalette.Brass, true, 2f);
                 if (t != null)
                 {

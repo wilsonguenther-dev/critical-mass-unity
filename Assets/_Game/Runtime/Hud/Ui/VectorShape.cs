@@ -9,6 +9,8 @@ namespace CriticalMass.Runtime.Hud.Ui
     public enum ShapeKind
     {
         RoundRect, Circle, Chamfer, Shield, Heart, TriangleDown, TriangleRight, Diamond, Crown, Egg, Hexagon, Pie, Banner,
+        /// <summary>A bar with slanted ends (Radius = the slant, -1 = 0.62 of the height): the other team's health bars.</summary>
+        Slant,
     }
 
     /// <summary>
@@ -35,6 +37,8 @@ namespace CriticalMass.Runtime.Hud.Ui
         public float ShadowPx;
         /// <summary>Draws nothing and still catches the mouse (a painted plank covers it: Menu.WoodSkin).</summary>
         public bool Hidden;
+        /// <summary>Keeps the finish it was built with: the shared HUD finish (HudStyle) leaves it alone.</summary>
+        public bool OwnFinish;
         static readonly List<Vector2> Shadow = new List<Vector2>(256);
         public Color OutlineColor = CMTokens.VoidNavy.Color;
         public Color RimColor = CMTokens.WarmCream.Color;
@@ -166,6 +170,12 @@ namespace CriticalMass.Runtime.Hud.Ui
                     Add(pts, r.xMin + c, r.yMin); Add(pts, r.xMax - c, r.yMin); Add(pts, r.xMax, r.yMin + c);
                     Add(pts, r.xMax, r.yMax - c); Add(pts, r.xMax - c, r.yMax); Add(pts, r.xMin + c, r.yMax);
                     Add(pts, r.xMin, r.yMax - c); Add(pts, r.xMin, r.yMin + c);
+                    return r.center;
+                }
+                case ShapeKind.Slant:
+                {
+                    float k = Mathf.Min(radius < 0f ? r.height * 0.62f : radius, r.width * 0.5f);
+                    Add(pts, r.xMin, r.yMin); Add(pts, r.xMax - k, r.yMin); Add(pts, r.xMax, r.yMax); Add(pts, r.xMin + k, r.yMax);
                     return r.center;
                 }
                 case ShapeKind.Hexagon:

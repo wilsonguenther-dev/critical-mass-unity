@@ -135,7 +135,8 @@ namespace CriticalMass.Runtime.Tests
             for (int i = 0; i < 300; i++) plain.Step(f);
             Assert.AreEqual(0, look.LaX, 1e-6, "no cursor look-ahead while looking");
             Assert.AreEqual(5 + 2 * HumanInputState.ScreenUpX, look.SX.X, 1e-3);
-            Assert.Greater(plain.LaX, 0.5, "the plain follow still leans toward the cursor");
+            // capped at 0.3 u since b81a07d8 (2026-11-22, "top-down aim lean 0.3 u"); it was up to 3 u when this was written
+            Assert.AreEqual(0.3, plain.LaX, 1e-3, "the plain follow still leans toward the cursor");
         }
 
         [Test]

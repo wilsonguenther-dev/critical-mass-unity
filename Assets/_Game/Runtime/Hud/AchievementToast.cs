@@ -203,7 +203,7 @@ namespace CriticalMass.Runtime.Hud
             }
             Subscribe();
             FeedUi.Refresh(Canvas);
-            bool hide = _log == null || _log.Suppressed;
+            bool hide = DemoHud.Active || _log == null || _log.Suppressed;
             if (Canvas.enabled == hide) Canvas.enabled = !hide;
             if (w != null && _ach != null && local >= 0 && local < w.ActorCount)
             {

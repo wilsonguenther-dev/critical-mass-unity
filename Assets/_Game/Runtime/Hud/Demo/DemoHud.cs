@@ -1,0 +1,173 @@
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Hud
+{
+    /// <summary>
+    /// The one switch of the sandbox match screen. While it is on, DemoHudView draws the boxes and DemoMessages the one line of
+    /// news, and every older box, tip, caption and banner of the match stays away. A normal match never turns it on.
+    /// </summary>
+    public static class DemoHud
+    {
+        static SimDriverBehaviour _driver;
+
+        /// <summary>Tests: on or off whatever is running; null = by the match.</summary>
+        public static bool? Override;
+
+        public static bool Active => Override ?? (_driver != null && DemoHooks.On(_driver.World));
+
+        /// <summary>The demo controls panel is open, so the right side of the screen is taken.</summary>
+        public static bool PanelOpen => Menus.DemoPanel.IsOpen;
+
+        internal static void Bind(SimDriverBehaviour d) => _driver = d;
+
+        internal static void Unbind(SimDriverBehaviour d)
+        {
+            if (_driver == d) _driver = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { _driver = null; Override = null; }
+    }
+
+    /// <summary>The boxes of the sandbox match screen.</summary>
+    public enum DemoBox { Score, Line, Kaiju, Load, Player, Map, Tag, Prompt, Frozen, Wood }
+
+    /// <summary>Where each box sits, in the 1920 x 1080 reference (top-left origin). Every box keeps to its nearest screen side.</summary>
+    public static class DemoHudLayout
+    {
+        public const int Boxes = 10;
+        /// <summary>How far a wooden rim is painted outside its box.</summary>
+        public const float Rim = 9.5f;
+        /// <summary>Widest line of news and widest prompt (they grow with their words up to this).</summary>
+        public const float LineMax = 1000f, LineMaxPanel = 780f, PromptMax = 736f;
+        public const float GoalH = 40f, MessageH = 54f, PromptH = 54f;
+        /// <summary>The demo controls board: what may never be covered while it is open.</summary>
+        public static readonly Rect PanelBoard = new Rect(Menus.DemoPanelView.X, 100f, Menus.DemoPanelView.Width, 966f);
+
+        /// <summary>The box at its largest. hot = the last seconds before the hatch; panel = the demo controls are open.</summary>
+        public static Rect Of(DemoBox b, bool hot, bool panel)
+        {
+            switch (b)
+            {
+                case DemoBox.Score: return new Rect(714f, 14f, 492f, 80f);
+                case DemoBox.Line:
+                {
+                    float w = panel ? LineMaxPanel : LineMax;
+                    return new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, MessageH);
+                }
+                case DemoBox.Kaiju: return panel ? new Rect(1556f, 10f, 340f, 76f) : new Rect(1556f, 14f, 340f, hot ? 138f : 122f);
+                case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
+                case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
+                case DemoBox.Map: return new Rect(1656f, 808f, 240f, 248f);
+                case DemoBox.Tag: return new Rect(1712f, 764f, 184f, 34f);
+                case DemoBox.Prompt: return new Rect((HudLayout.RefW - PromptMax) * 0.5f, 974f, PromptMax, PromptH);
+                case DemoBox.Frozen: return new Rect(24f, 20f, 300f, 74f);
+                default: return new Rect(24f, 798f, 236f, 48f);
+            }
+        }
+
+        /// <summary>The map and its F1 tag lie behind the open board, so they are switched off with it.</summary>
+        public static bool Shown(DemoBox b, bool panel) => !panel || (b != DemoBox.Tag && b != DemoBox.Map);
+    }
+
+    /// <summary>The words of the sandbox match screen (pure; no text is built per frame).</summary>
+    public static class DemoHudWords
+    {
+        /// <summary>The last seconds before the hatch, when the kaiju box turns orange and shows whole seconds.</summary>
+        public const double HotSeconds = 10;
+
+        public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it turns on everyone";
+        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools";
+
+        public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
+
+        /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for.</summary>
+        public static string Goal(HillState hill, TeamId mine, bool noHill)
+        {
+            if (noHill) return string.Empty;
+            if (hill == HillState.Contested) return "Goal: win the fight on the hill";
+            if (hill == HillState.Neutral) return "Goal: take the hill";
+            bool ours = hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson);
+            return ours ? "Goal: hold the hill" : mine == TeamId.Azure ? "Goal: push Crimson off the hill" : "Goal: push Azure off the hill";
+        }
+
+        /// <summary>The kaiju box's first line: the hatch, then who the kaiju fights for.</summary>
+        public static string Kaiju(KaijuState k, bool hatched)
+        {
+            if (!hatched || k == KaijuState.Egg) return HatchesIn;
+            switch (k)
+            {
+                case KaijuState.Azure: return "Fights for Azure";
+                case KaijuState.Crimson: return "Fights for Crimson";
+                case KaijuState.Berserk: return "Fights everyone";
+                default: return "Fights for nobody";
+            }
+        }
+
+        /// <summary>The line under the corruption bar.</summary>
+        public static string Note(KaijuState k, bool hatched, int corruption)
+        {
+            if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
+            return k == KaijuState.Berserk ? "It turned on everyone" : "It has hatched";
+        }
+
+        public static string KaijuIcon(KaijuState k, bool hatched, bool hot)
+        {
+            if (!hatched || k == KaijuState.Egg) return hot ? Ui.UiIcons.EggCracking : Ui.UiIcons.Egg;
+            return Ui.UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
+        }
+
+        static readonly string[] Times = new string[3600];
+
+        /// <summary>"17:12", "1:12", "0:09"; each is built once.</summary>
+        public static string Clock(double seconds)
+        {
+            int s = Mathf.Clamp((int)System.Math.Ceiling(seconds - 1e-6), 0, Times.Length - 1);
+            return Times[s] ??= (s / 60).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static readonly string[] Seconds = new string[(int)HotSeconds + 1];
+
+        /// <summary>"8 sec" ("sec", because a lone chunky s beside a number reads as a dollar sign).</summary>
+        public static string Sec(int s)
+        {
+            s = Mathf.Clamp(s, 0, Seconds.Length - 1);
+            return Seconds[s] ??= s.ToString(System.Globalization.CultureInfo.InvariantCulture) + " sec";
+        }
+
+        static readonly string[] Far = new string[1000];
+
+        /// <summary>"31 m"</summary>
+        public static string Metres(double d)
+        {
+            int m = Mathf.Clamp((int)System.Math.Round(d), 0, Far.Length - 1);
+            return Far[m] ??= m.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m";
+        }
+
+        static readonly string[] Hard = new string[1000];
+
+        /// <summary>"38!": a hit from behind or on an opening.</summary>
+        public static string HardHit(int v)
+        {
+            v = Mathf.Clamp(v, 0, Hard.Length - 1);
+            return Hard[v] ??= v.ToString(System.Globalization.CultureInfo.InvariantCulture) + "!";
+        }
+    }
+
+    /// <summary>Colours of the match screen that are not team colours.</summary>
+    public static class DemoHudLook
+    {
+        public static readonly Color Ink = CMTokens.ParseHex("#211522"), Cream = CMTokens.ParseHex("#F7F0E3"), Dark = CMTokens.ParseHex("#3A2010");
+        public static readonly Color Tray = CMTokens.ParseHex("#2A1A1C"), BarBack = CMTokens.ParseHex("#160D12");
+        public static readonly Color FaceAzure = CMTokens.ParseHex("#1B6E80"), FaceCrimson = CMTokens.ParseHex("#8A2F38");
+        public static readonly Color Low = CMTokens.ParseHex("#FF8A3D"), Heal = CMTokens.ParseHex("#5CE38A"), Hard = CMTokens.ParseHex("#FFA3DC");
+        public static readonly Color You = CMTokens.ParseHex("#FFE08A"), Bio = CMTokens.ParseHex("#B7F238"), Ice = CMTokens.ParseHex("#BFEFFF");
+        public static readonly Color Corrupt = CMTokens.ParseHex("#8B3FD1"), CorruptHot = CMTokens.ParseHex("#C04BFF"), CorruptWord = CMTokens.ParseHex("#E3C8FF"),
+            CorruptNumber = CMTokens.ParseHex("#F0B8FF");
+    }
+}

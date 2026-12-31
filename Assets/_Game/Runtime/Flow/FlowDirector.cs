@@ -116,7 +116,8 @@ namespace CriticalMass.Runtime.Flow
             if (_fadeInNext)
             {
                 _fadeInNext = false;
-                StartFade(1f, 0f);
+                float from = CurtainAlpha(Menus.LoadingScreen.IsOpen);
+                if (from > 0f) StartFade(from, 0f);
             }
             switch (GameFlow.State)
             {
@@ -368,8 +369,12 @@ namespace CriticalMass.Runtime.Flow
             _loadPath = scenePath;
             HideScreens();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-            StartFade(_fade != null ? _fade.color.a : 0f, 1f);
+            StartFade(_fade != null ? _fade.color.a : 0f, CurtainAlpha(Menus.LoadingScreen.IsOpen));
         }
+
+        /// <summary>How dark the curtain gets for a load: full, or clear when the loading screen (opaque) already covers the
+        /// scene change. The dark curtain used to hide the loading screen, so a match start was an empty navy picture (pure).</summary>
+        public static float CurtainAlpha(bool loadingScreenOpen) => loadingScreenOpen ? 0f : 1f;
 
         void StartFade(float from, float to)
         {

@@ -12,22 +12,19 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.View.Demo
 {
     /// <summary>
-    /// Lane 3's marks on the match screen: the corruption number (always up), and the young kaiju's one pointer (a name over its
-    /// head, or an arrow and a distance on the screen's edge) and one minimap icon. Reads the World, never writes it.
+    /// The young kaiju's one pointer (a name over its head, or its face, an arrow and a distance on the screen's edge) and its one
+    /// icon on the minimap. The corruption number is in DemoHudView's kaiju box. Reads the World, never writes it.
     /// </summary>
     [DefaultExecutionOrder(210)]   // after the camera and GameHud
     public sealed class JuvenileHud : MonoBehaviour
     {
-        /// <summary>Between the score and the kaiju's box, clear of the demo panel's column, so the number shows with the panel open.</summary>
-        public static readonly Rect Plate = new Rect(1370f, 8f, 146f, 104f);
         const float EdgePad = 70f;
         const int SpreadId = 500;
 
         public SimDriverBehaviour Driver;
         Canvas _canvas;
-        RectTransform _root, _space, _plate, _tag, _edge, _arrow, _map;
-        VectorShape _plateShape;
-        Text _number, _line, _tagHint, _distance;
+        RectTransform _root, _space, _tag, _edge, _arrow, _map;
+        Text _tagHint, _distance;
         HudIcon _edgeIcon, _mapIcon;
         GameHud _hud;
 
@@ -36,44 +33,27 @@ namespace CriticalMass.Runtime.View.Demo
             _hud = GetComponent<GameHud>();
             _canvas = InteractUi.MakeHudCanvas(transform, "Young Kaiju HUD", 12, out _root, out _space);
 
-            _plateShape = MenuUi.Panel(_space, "Corruption", Plate.x, Plate.y, Plate.width, Plate.height);
-            _plate = _plateShape.rectTransform;
-            Text title = MenuUi.Label(_plate, "Title", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 6f, 6f, Plate.width - 12f, 20f, "CORRUPTION", 2f);
-            MenuUi.Fit(title, 14);
-            _number = MenuUi.Label(_plate, "Number", CMTokens.Mono, UiScale.TypeLead, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 6f, 24f, Plate.width - 12f, 38f, "0", 2.5f);
-            _line = MenuUi.Label(_plate, "Line", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 6f, 60f, Plate.width - 12f, 38f, "", 2f);
-            MenuUi.Fit(_line, 14);
-            HudZones.RegisterPanel(_plate);
-            HudKeepOut.Add(_plate);
-
             _tag = InteractUi.Centred(_space, "Young Kaiju Name", 180f, 60f);
-            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, "YOUNG KAIJU", 2.5f);
+            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, "Young kaiju", 2.5f);
             _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 0f, 24f, 180f, 20f, "F5: back to you", 2.5f);
             VectorShape point = MenuUi.Shape(_tag, "Point", ShapeKind.TriangleDown, 82f, 44f, 16f, 14f, Gold, 2f);
             point.RimPx = 0f;
 
-            _edge = InteractUi.Centred(_space, "Young Kaiju Pointer", 60f, 70f);
-            VectorShape disc = MenuUi.Shape(_edge, "Disc", ShapeKind.Circle, 10f, 0f, 40f, 40f, CMTokens.VoidNavy.Color);
-            disc.RimColor = Gold;
-            _edgeIcon = HudIcon.Make(disc.transform, "Icon", 5f, 5f, 30f, 30f);
+            // as wide and as high as HudEdgeMarkers.MarkerHalf allows, so the arrow and the distance keep clear of the boxes too
+            _edge = InteractUi.Centred(_space, "Young Kaiju Pointer", 88f, 120f);
+            _edge.gameObject.AddComponent<Canvas>();   // it moves every frame and draws nothing again
+            VectorShape disc = DemoHudUi.Shape(_edge, "Disc", ShapeKind.Circle, 14f, 26f, 60f, 60f, CMTokens.WithAlpha(DemoHudLook.Tray, 0.85f), -1f, 4f);
+            disc.RimPx = 3.5f;
+            disc.SetRim(DemoHudLook.Bio);
+            _edgeIcon = HudIcon.Make(disc.transform, "Icon", 8f, 8f, 44f, 44f);
             _arrow = MenuUi.Rt(_edge, "Arrow Pivot");
-            MenuUi.Place(_arrow, 30f, 20f, 0f, 0f);
-            VectorShape arrow = MenuUi.Shape(_arrow, "Arrow", ShapeKind.TriangleRight, 0f, 0f, 16f, 18f, Gold);
-            arrow.RimPx = 0f;
+            MenuUi.Place(_arrow, 44f, 56f, 0f, 0f);
+            VectorShape arrow = DemoHudUi.Shape(_arrow, "Arrow", ShapeKind.TriangleRight, 0f, 0f, 18f, 24f, DemoHudLook.Bio, 0f, 2.5f);
             arrow.rectTransform.anchorMin = arrow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            arrow.rectTransform.anchoredPosition = new Vector2(30f, 0f);
-            _distance = MenuUi.Label(_edge, "Distance", CMTokens.Mono, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, -10f, 44f, 80f, 24f, "", 2.5f);
+            arrow.rectTransform.anchoredPosition = new Vector2(37f, 0f);
+            _distance = DemoHudUi.Words(_edge, "Distance", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 112f, 88f);
             _tag.gameObject.SetActive(false);
             _edge.gameObject.SetActive(false);
-        }
-
-        static readonly string[] Metres = BuildMetres();
-
-        static string[] BuildMetres()
-        {
-            var a = new string[200];
-            for (int i = 0; i < a.Length; i++) a[i] = i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "m";
-            return a;
         }
 
         static Color Gold => Art.ArtMaterials.Hex(JuvenileModel.Glow);
@@ -89,7 +69,6 @@ namespace CriticalMass.Runtime.View.Demo
             if (!on) return;
             InteractUi.UpdateScale(_canvas);
             int tier = UiIcons.TierFor(_canvas.scaleFactor);
-            Corruption(w);
             if (!young) { Show(_tag, false); Show(_edge, false); return; }
             _edgeIcon.Set(UiIcons.Hatchling, tier);
             if (_map != null)
@@ -99,17 +78,6 @@ namespace CriticalMass.Runtime.View.Demo
                 _map.anchoredPosition = new Vector2(px.x, -px.y);
             }
             Point(w);
-        }
-
-        void Corruption(World w)
-        {
-            int n = DemoHooks.CorruptionNumber(w);
-            bool wild = w.Kaiju != null && w.Kaiju.State == KaijuState.Berserk, full = n >= DemoHooks.CorruptionMax;
-            HudText.Set(_number, NumberCache.Int(n));
-            Color c = wild || full ? CMTokens.Corruption.Color : CMTokens.WarmCream.Color;
-            _plateShape.SetRim(c);
-            HudText.Set(_line, DemoHooks.CorruptionOpen(w) ? full ? "It will hatch wild." : "At 100 it turns on everyone."
-                : wild ? "It turned on everyone." : "It has hatched.");
         }
 
         /// <summary>The one pointer: over its head while that is on screen, else on the screen's edge toward it.</summary>
@@ -145,7 +113,7 @@ namespace CriticalMass.Runtime.View.Demo
             pos = EdgeSpread.Spread(SpreadId, pos, HudEdgeMarkers.MarkerHalf * k, r.width, r.height, dist, out _);
             _edge.anchoredPosition = pos + r.min;
             _arrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-            HudText.Set(_distance, Metres[Mathf.Clamp(Mathf.RoundToInt(dist), 0, Metres.Length - 1)]);
+            HudText.Set(_distance, DemoHudWords.Metres(dist));
         }
 
         /// <summary>The minimap icon lives on GameHud's map, which is built after this.</summary>
@@ -156,10 +124,8 @@ namespace CriticalMass.Runtime.View.Demo
             _map.anchorMin = _map.anchorMax = new Vector2(0f, 1f);
             _map.pivot = new Vector2(0.5f, 0.5f);
             _map.sizeDelta = new Vector2(24f, 24f);
-            VectorShape disc = MenuUi.Shape(_map, "Disc", ShapeKind.Circle, 0f, 0f, 24f, 24f, CMTokens.VoidNavy.Color);
-            disc.RimColor = Gold;
-            _mapIcon = HudIcon.Make(_map, "Icon", 3f, 3f, 18f, 18f);
-            MenuUi.Fit(MenuUi.Label(_map, "Label", CMTokens.Ui, UiScale.TypeMin, Gold, TextAnchor.MiddleCenter, -38f, 23f, 100f, 16f, "YOUNG KAIJU", 2f), 12);
+            DemoHudUi.Shape(_map, "Disc", ShapeKind.Circle, -3f, -3f, 30f, 30f, DemoHudLook.Ink);
+            _mapIcon = HudIcon.Make(_map, "Icon", 0f, 0f, 24f, 24f);
         }
 
         static void Show(RectTransform rt, bool on)

@@ -362,7 +362,7 @@ namespace CriticalMass.Runtime.Hud
             int tier = FeedUi.Refresh(Canvas);
             if (tier != _tier) { _tier = tier; for (int i = 0; i < Lines; i++) SetTier(_slots[i], tier); }
             // owner walk 1: the feed steps away under the full map (its panel covers the right column) and the scoreboard
-            bool hide = _log == null || _log.Suppressed || CriticalMass.Runtime.Hud.Interact.FullMap.IsOpen || Scoreboard.AnyOpen;
+            bool hide = DemoHud.Active || _log == null || _log.Suppressed || CriticalMass.Runtime.Hud.Interact.FullMap.IsOpen || Scoreboard.AnyOpen;
             if (Canvas.enabled == hide) Canvas.enabled = !hide;
             Tick(_log != null && _log.Paused ? 0f : Time.unscaledDeltaTime);
         }

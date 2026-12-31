@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Onboarding
         {
             int i = (int)cls;
             if (i < 0 || i >= MatchWords.ClassGoals.Length) return string.Empty;
-            return TrialText.Fill(MatchWords.ClassGoals[i], device);
+            return TrialText.Fill((CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoals : MatchWords.ClassGoals)[i], device);
         }
 
         public static bool IsDone(PlayerProfile p, ClassId cls) => p != null && (p.ClassGoalsDone & (1 << (int)cls)) != 0;

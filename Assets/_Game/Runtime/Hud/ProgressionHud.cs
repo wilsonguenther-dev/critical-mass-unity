@@ -116,7 +116,7 @@ namespace CriticalMass.Runtime.Hud
         void LateUpdate()
         {
             if (_canvas == null) return;
-            bool hudOn = _hud != null && _hud.Canvas != null && _hud.Canvas.enabled;
+            bool hudOn = !DemoHud.Active && _hud != null && _hud.Canvas != null && _hud.Canvas.enabled;
             if (_canvas.enabled != hudOn) _canvas.enabled = hudOn;
             Hotkeys();
             if (!hudOn) return;

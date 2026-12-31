@@ -116,6 +116,7 @@ namespace CriticalMass.Runtime.Camera
         private void LateUpdate()
         {
             if (_done && !_shown) return;
+            if (CriticalMass.Runtime.Hud.DemoHud.Active) { if (_canvas != null && _canvas.enabled) _canvas.enabled = false; return; }   // the controls page says it
             var w = Driver != null ? Driver.World : null;
             if (w == null) return;
             double t = w.Match.Time;

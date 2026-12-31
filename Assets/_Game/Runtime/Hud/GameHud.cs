@@ -720,9 +720,15 @@ namespace CriticalMass.Runtime.Hud
             HudBinder.Read(w, HudBinder.LocalActor, State);
             PreviewOverride?.Invoke(State);
             if (SnapAnimations) dt = 10f;
-            ApplyMatch(State);
-            ApplyKaiju(State);
-            ApplyPlayer(State, dt);
+            bool demo = DemoHud.Active;
+            WearDemo(demo);
+            if (demo) ApplyDenied(_buttons[1], dt);   // its sound; DemoHudView shakes its own picture
+            else
+            {
+                ApplyMatch(State);
+                ApplyKaiju(State);
+                ApplyPlayer(State, dt);
+            }
             ApplyMinimap(w, State);
             ApplyWorld(w, State, dt);
             ApplyDeath(w, State);
@@ -734,7 +740,66 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        bool _countedMatch;
+        bool _countedMatch, _demoWorn;
+
+        /// <summary>How far the skill's picture is shaken now (px): the skill was pressed too early.</summary>
+        public float DeniedShake => SnapAnimations || _denied >= DeniedSeconds ? 0f : DeniedOffset(_denied);
+
+        /// <summary>The attack's picture and the seconds until it is ready (only the Demolitionist's bomb is slow enough to count).</summary>
+        public void AttackSlot(HudState s, out string icon, out float wait)
+        {
+            int cls = Mathf.Clamp((int)s.Cls, 0, ClassNames.Length - 1);
+            World w = Driver != null ? Driver.World : null;
+            bool tnt = cls == (int)ClassId.Demolitions && s.DemoTntOnAttack && !(w != null && MovesHooks.OffenceTntOnDigOnly(w));
+            icon = UiIcons.Attack[SlotIconRow(cls, tnt && s.DemoTntReady), s.Team == TeamId.Crimson ? 1 : 0];
+            wait = tnt && !s.DemoTntReady ? s.DemoTntSeconds : 0f;
+        }
+
+        /// <summary>
+        /// The sandbox match screen (DemoHudView) draws the score, the kaiju and the player card itself. The map stays this
+        /// one, in the same dark tray, with pictures and no words on it.
+        /// </summary>
+        void WearDemo(bool on)
+        {
+            if (on)
+            {
+                bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen);
+                GameObject m = Clusters[(int)HudCluster.Minimap].gameObject;
+                if (m.activeSelf != map) m.SetActive(map);
+            }
+            if (on == _demoWorn) return;
+            _demoWorn = on;
+            for (int i = 0; i < 3; i++) Clusters[i].gameObject.SetActive(!on);
+            if (!on) return;
+            RectTransform c = Clusters[(int)HudCluster.Minimap];
+            Transform frame = c.Find("Map Frame");
+            if (frame != null)
+            {
+                frame.gameObject.SetActive(false);
+                Rect r = DemoHudLayout.Of(DemoBox.Map, false, false);
+                CriticalMass.Runtime.Menu.WoodSprites.Put(c, "Tray", "hud-tray", 0f, 0f, r.width, r.height).transform.SetAsFirstSibling();
+            }
+            foreach (RectTransform mark in new[] { _mapHill.rectTransform, _mapBases[0].Rt, _mapBases[1].Rt, _mapEgg.Rt, _mapYou })
+            {
+                Transform word = mark.Find("Label");
+                if (word != null) word.gameObject.SetActive(false);
+            }
+            for (int t = 0; t < 2; t++) _mapBases[t].Rt.sizeDelta = new Vector2(30f, 34f);
+            _mapEgg.Rt.sizeDelta = new Vector2(26f, 32f);
+            for (int i = 0; i < MaxDots; i++) _dots[i].rectTransform.sizeDelta = new Vector2(9f, 9f);
+            Transform you = _mapYou.Find("Marker"), arrow = _youFacing.Find("Arrow");
+            if (you != null) you.gameObject.SetActive(false);
+            if (arrow != null)
+            {
+                VectorShape a = arrow.GetComponent<VectorShape>();
+                CriticalMass.Runtime.Menu.MenuUi.Place(a.rectTransform, -5f, -4f, 28f, 26f);
+                a.OutlineColor = DemoHudLook.Ink;
+                a.OutlinePx = 2.5f;
+                a.SetFill(DemoHudLook.You);
+                a.SetVerticesDirty();
+            }
+            _hillMarkerWord.gameObject.SetActive(false);
+        }
 
         static readonly string[] OnHillA = { "0 ON HILL", "1 ON HILL", "2 ON HILL", "3 ON HILL", "4 ON HILL", "5+ ON HILL" };
 
@@ -1183,7 +1248,7 @@ namespace CriticalMass.Runtime.Hud
                 // fix/hud-containment-5 (owner: "CRIMSON" over the hill bar and CRIMSON HOLDS): off the top band and its stack
                 HudZones.SlideOffPanels(hm, Canvas);
                 _hillMarker.SetFill(HillColour(s.Hill));
-                HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
+                if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
             Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh);
@@ -1232,7 +1297,8 @@ namespace CriticalMass.Runtime.Hud
             if (!spreadShown) { p.gameObject.SetActive(false); return; }
             p.anchoredPosition = pos / scale;
             _ptrArrow[i].localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-            HudText.Set(_ptrDist[i], Metres[Math.Min(999, (int)Math.Round(Math.Sqrt(dx * dx + dz * dz)))]);
+            double far = Math.Sqrt(dx * dx + dz * dz);
+            HudText.Set(_ptrDist[i], DemoHud.Active ? DemoHudWords.Metres(far) : Metres[Math.Min(999, (int)Math.Round(far))]);
         }
 
         static bool Project(UnityEngine.Camera cam, Vector3 world, out Vector2 px)

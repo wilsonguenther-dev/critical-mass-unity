@@ -385,7 +385,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 double fadeTicks = Math.Max(1.0, ReachFadeSeconds * w.Config.SimHz);
                 ReachWindow01 = Mathf.Clamp01(1f - (float)((w.Tick - _reachTick) / fadeTicks));
                 Scan.Scan(w, LocalActor, hasAim, ax, az, ShowAllHeld);
-                if (WorldFeedbackSettings.Outline) { DrawTarget(w, Scan.Primary, true); DrawTarget(w, Scan.Secondary, false); }
+                _usable = !DemoHud.Active || UsableNow(Scan.Primary, me.Cls, CriticalMass.Runtime.Hud.Player.PxFight.Active);
+                if (WorldFeedbackSettings.Outline && _usable) { DrawTarget(w, Scan.Primary, true); DrawTarget(w, Scan.Secondary, false); }
             }
             // b12-jk: the aim arc (Demolitions, with the target outline switch), then the live fuse rings, the "!" and the
             // owner team's mine rings (Signs switch). Everyone in a match sees the rings; enemies never see a mine ring.
@@ -393,9 +394,9 @@ namespace CriticalMass.Runtime.View.Affordance
                 WorldFeedbackSettings.Signs, camRight, camUp, camFwd);
             DrawReactions(w, now, camRight, camUp, camFwd);
             DrawStages(w, camRight, camUp, camFwd);
-            if (terrain && (WorldFeedbackSettings.Markers || ShowAllHeld)) DrawMarkers(w);
+            if (terrain && (ShowAllHeld || (WorldFeedbackSettings.Markers && _usable))) DrawMarkers(w);
             for (int k = 0; k < SignsDrawn.Length; k++) SignsDrawn[k] = 0;
-            if (local && WorldFeedbackSettings.Signs)
+            if (local && WorldFeedbackSettings.Signs && (!DemoHud.Active || ShowAllHeld))   // the sandbox screen: only while the show key is held
             {
                 Signs.Scan(w, LocalActor, terrain ? Scan : null);
                 DrawSigns(w, camRight, camUp, camFwd);
@@ -409,6 +410,15 @@ namespace CriticalMass.Runtime.View.Affordance
             UpdateBar(w, cam, local);
             UpdateMiniBars(w, cam, local, now);
         }
+
+        bool _usable = true;
+
+        /// <summary>
+        /// The sandbox match screen: the ground marks and the prompt for the class's tool show only while the tool would work
+        /// right here and nobody is fighting the player. A Builder keeps the outline of a piece that does not fit yet, so
+        /// there is something to line up. Pure (tests).
+        /// </summary>
+        public static bool UsableNow(AffTarget t, ClassId cls, bool fighting) => t != null && t.Has && !fighting && (t.Valid || cls == ClassId.Builder);
 
         /// <summary>
         /// b14 review: a full-screen menu is up over the match (CHARACTERS, the Controls page, a codex card, the character or
@@ -995,6 +1005,11 @@ namespace CriticalMass.Runtime.View.Affordance
             // CARRYING strip says it); in a fight (PxFight) the pill is the ONE line under my feet and shows only an action
             // I can do now
             bool want = terrain && WorldFeedbackSettings.Prompts && Scan.Primary.Has && WorthPrompting(Scan.Primary, CriticalMass.Runtime.Hud.Player.PxFight.Active);
+            if (DemoHud.Active)
+            {
+                if (want && Scan.Primary.Valid) DemoPrompts.AskGround(Scan.Primary.Button, Scan.Primary.Verb, Scan.Primary.Hold, Scan.Primary.Count);
+                want = false;
+            }
             int slot = -1;
             if (want) { PromptStack.Want(PromptStack.Source.Pill); slot = PromptStack.SlotOf(PromptStack.Source.Pill); }
             else PromptStack.Release(PromptStack.Source.Pill);
@@ -1073,7 +1088,7 @@ namespace CriticalMass.Runtime.View.Affordance
                 _hintDecided = false;
             }
             Actor me = w.Actors[LocalActor];
-            bool inWindow = terrain && w.Match.Time < HintSeconds;
+            bool inWindow = terrain && w.Match.Time < HintSeconds && !DemoHud.Active;   // the prompt names the key when it is of use
             if (inWindow && !_hintDecided)
             {
                 _hintDecided = true;
