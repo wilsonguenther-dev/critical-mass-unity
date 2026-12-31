@@ -146,7 +146,7 @@ namespace CriticalMass.Runtime.View.B13
 
         /// <summary>b16: the hill keep-out ring was drawn this frame (tests, WallShots).</summary>
         public static bool KeepoutRingShown { get; private set; }
-        static readonly Color32 KeepoutInk = Pm(240, 64, 56, 90);
+        static readonly Color32 KeepoutInk = Pm(240, 64, 56, 90), KeepoutStone = Pm(185, 192, 200, 130);
         /// <summary>b16: the ghost within this many units of the keep-out edge shows the ring.</summary>
         public const float KeepoutHintReach = 5f;
 
@@ -163,7 +163,7 @@ namespace CriticalMass.Runtime.View.B13
             float y = (float)GroundHeight.At(w.Map, hx, hz) + 0.04f;
             Vector3 c = SimSpace.ToWorld(hx, y, hz);
             Vector3 right = SimSpace.ToWorld(hx + 1f, y, hz) - c, up = SimSpace.ToWorld(hx, y, hz + 1f) - c;
-            _mesh.Ring(c, right, up, r - 0.12f, r + 0.12f, 0f, Mathf.PI * 2f, 64, KeepoutInk);
+            _mesh.Ring(c, right, up, r - 0.12f, r + 0.12f, 0f, Mathf.PI * 2f, 64, GhostBlock.On ? KeepoutStone : KeepoutInk);
             KeepoutRingShown = true;
         }
 
@@ -267,6 +267,7 @@ namespace CriticalMass.Runtime.View.B13
             {
                 if (_stonesOut > 0) PutAllAway();
                 GhostCells = CapsDrawn = CracksDrawn = WarnDrawn = 0;
+                _ghost?.Only(0);
                 if (_drawn != 0) { _mesh.Clear(); _mesh.Upload(); _drawn = 0; }
                 return;
             }
@@ -279,6 +280,12 @@ namespace CriticalMass.Runtime.View.B13
             GhostOkShown = a.Has && a.Ok;
             GhostWhyShown = a.Has ? BuilderWalls.GhostWhy(w, a.Me) : 0;
             StackGhostLevel = a.Level;
+            if (GhostBlock.On)
+            {
+                if (_ghost == null) _ghost = GhostBlock.Set3.Make(transform, w.Map);
+                if (!a.Has) _ghost?.Only(0);
+                else sign = Mix(sign, (int)w.Actors[a.Me].Team * 2 + (CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams ? 1 : 0) + 7);
+            }
             if (sign == _drawn) return;
             _drawn = sign;
             LayerWrites++;
@@ -296,6 +303,7 @@ namespace CriticalMass.Runtime.View.B13
             if (a.Has)
             {
                 DrawHillKeepout(w, a.Cx, a.Cz);
+                if (_ghost != null) { Ghost(w, a); _mesh.Upload(); return; }
                 _faces.Clear();
                 int half = a.Len / 2, x0 = a.Cx - half * a.Dx, z0 = a.Cz - half * a.Dz, x1 = x0 + (a.Len - 1) * a.Dx, z1 = z0 + (a.Len - 1) * a.Dz;
                 BuildPreview.Add(_faces, Mathf.Min(x0, x1), Mathf.Min(z0, z1), Mathf.Max(x0, x1) + 1, Mathf.Max(z0, z1) + 1, a.Y, a.High, a.Ok);
@@ -308,6 +316,24 @@ namespace CriticalMass.Runtime.View.B13
                 }
             }
             _mesh.Upload();
+        }
+
+        GhostBlock.Set3 _ghost;
+
+        /// <summary>GhostBlock: the real block, see-through, on every cell of the piece.</summary>
+        void Ghost(World w, in Aim a)
+        {
+            TeamId team = w.Actors[a.Me].Team;
+            _ghost.Paint(GhostBlock.Colour(team, a.Ok));
+            int half = a.Len / 2;
+            for (int k = 0; k < a.Len; k++)
+            {
+                int x = a.Cx + (k - half) * a.Dx, z = a.Cz + (k - half) * a.Dz;
+                bool stack = a.Level > 0;
+                int turn = stack ? ((x * 3 + z * 5) & 3) + a.Level - 1 : BuilderBlocks.WallTurn(w.Map.Cells, w.Map.Width, w.Map.Height, x, z);   // as the real ones lie
+                _ghost.Put(k, SimSpace.ToWorld(x + 0.5, a.Y, z + 0.5), turn, team, stack, a.High);
+            }
+            _ghost.Only(Mathf.Min(a.Len, GhostBlock.Cells));
         }
 
         static long Mix(long h, int v) => unchecked((h ^ v) * 1099511628211L + 1);
@@ -432,6 +458,7 @@ namespace CriticalMass.Runtime.View.B13
         void OnDestroy()
         {
             if (_layer != null) Destroy(_layer);
+            _ghost?.Destroy();
         }
     }
 }

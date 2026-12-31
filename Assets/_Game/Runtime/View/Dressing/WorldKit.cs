@@ -103,6 +103,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (piece.StartsWith("env_ledge_", StringComparison.Ordinal) || piece == "env_bridge_cell" || piece == "env_grass_tuft" ||
                 piece == "env_flowers" || piece.StartsWith("env_cloud_", StringComparison.Ordinal) || piece == "env_ground_cell" ||
                 piece == "env_ground_fill_tri" || IsV4GroundDecal(piece)) return WorldLook.Flat;
+            if (WorldPolish2.IsFlat(piece)) return WorldLook.Flat;
             if (piece == "env_waterfall") return WorldLook.Water;
             if (piece.StartsWith("env_sky_rock_", StringComparison.Ordinal)) return WorldLook.Sky;
             if (piece == "env_pebbles" || piece == "env_stump" || piece == "env_bush" || IsV4SmallProp(piece)) return WorldLook.Prop;
@@ -132,6 +133,7 @@ namespace CriticalMass.Runtime.View.Dressing
             piece = SceneryLod.BasePiece(piece);
             if (piece == "env_grass_tuft" || piece == "env_flowers" || piece == "env_grass_clump" || piece == "env_flower_clump_a" ||
                 piece == "env_flower_clump_b" || piece == "env_reeds") return 1;
+            if (WorldPolish2.Sways(piece)) return 1;
             if (piece == "env_bush" || piece == "env_bush_berry") return 2;
             if (piece == "env_banner_worship") return 4;
             if (piece == "env_bridge_span_damaged") return 5;   // same deck sag as the tile it replaces (SpanA/SpanB kept)

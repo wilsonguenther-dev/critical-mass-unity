@@ -10,7 +10,8 @@ namespace CriticalMass.Runtime
     /// <summary>
     /// rough-spots pass 2: the game's one door to its saved settings (the PlayerPrefs API, same names and defaults).
     /// <para>A player build: every call goes straight to UnityEngine.PlayerPrefs (the shipped store, com.drivia.criticalmass
-    /// on macOS), exactly as before.</para>
+    /// on macOS), exactly as before; the demo
+    /// build puts DemoMark in front of every name.</para>
     /// <para>The Unity Editor: the game never writes the Editor's PlayerPrefs store ("unity.Drivia.Critical Mass") and can
     /// never reach the shipped one. Values live in memory and in a small file, editor-prefs.txt, in the Editor's own data
     /// folder (GamePaths.PersistentRoot, "Critical Mass (Editor)"), written on Save and when Play ends. Tests can point it at
@@ -20,6 +21,12 @@ namespace CriticalMass.Runtime
     public static class CmPrefs
     {
         public const string EditorFileName = "editor-prefs.txt";
+
+        /// <summary>The demo's own settings carry this in front of their name: it shares the computer with the other builds and
+        /// never reads, changes or deletes theirs.</summary>
+        public const string DemoMark = "demo.";
+        /// <summary>The name a setting is kept under (pure; tests).</summary>
+        public static string NameFor(string key, bool demo) => demo && key != null ? DemoMark + key : key;
 
 #if UNITY_EDITOR
         static Dictionary<string, object> _map;
@@ -146,18 +153,32 @@ namespace CriticalMass.Runtime
             catch (Exception e) { Debug.LogWarning("[CM.Prefs] Editor prefs not saved: " + e.GetType().Name + ": " + e.Message); }
         }
 #else
-        public static void SetInt(string key, int value) => PlayerPrefs.SetInt(key, value);
-        public static void SetFloat(string key, float value) => PlayerPrefs.SetFloat(key, value);
-        public static void SetString(string key, string value) => PlayerPrefs.SetString(key, value);
-        public static int GetInt(string key, int defaultValue) => PlayerPrefs.GetInt(key, defaultValue);
-        public static int GetInt(string key) => PlayerPrefs.GetInt(key);
-        public static float GetFloat(string key, float defaultValue) => PlayerPrefs.GetFloat(key, defaultValue);
-        public static float GetFloat(string key) => PlayerPrefs.GetFloat(key);
-        public static string GetString(string key, string defaultValue) => PlayerPrefs.GetString(key, defaultValue);
-        public static string GetString(string key) => PlayerPrefs.GetString(key);
-        public static bool HasKey(string key) => PlayerPrefs.HasKey(key);
-        public static void DeleteKey(string key) => PlayerPrefs.DeleteKey(key);
-        public static void DeleteAll() => PlayerPrefs.DeleteAll();
+        // each name is put together once: settings are also read during a match
+        static readonly Dictionary<string, string> Names = new Dictionary<string, string>(StringComparer.Ordinal);
+        static string Own(string key)
+        {
+            if (!Demo.DemoBuild.On || key == null) return key;
+            if (!Names.TryGetValue(key, out string own)) Names[key] = own = NameFor(key, true);
+            return own;
+        }
+
+        public static void SetInt(string key, int value) => PlayerPrefs.SetInt(Own(key), value);
+        public static void SetFloat(string key, float value) => PlayerPrefs.SetFloat(Own(key), value);
+        public static void SetString(string key, string value) => PlayerPrefs.SetString(Own(key), value);
+        public static int GetInt(string key, int defaultValue) => PlayerPrefs.GetInt(Own(key), defaultValue);
+        public static int GetInt(string key) => PlayerPrefs.GetInt(Own(key));
+        public static float GetFloat(string key, float defaultValue) => PlayerPrefs.GetFloat(Own(key), defaultValue);
+        public static float GetFloat(string key) => PlayerPrefs.GetFloat(Own(key));
+        public static string GetString(string key, string defaultValue) => PlayerPrefs.GetString(Own(key), defaultValue);
+        public static string GetString(string key) => PlayerPrefs.GetString(Own(key));
+        public static bool HasKey(string key) => PlayerPrefs.HasKey(Own(key));
+        public static void DeleteKey(string key) => PlayerPrefs.DeleteKey(Own(key));
+        /// <summary>The demo takes away only its own settings (those this run has touched).</summary>
+        public static void DeleteAll()
+        {
+            if (!Demo.DemoBuild.On) { PlayerPrefs.DeleteAll(); return; }
+            foreach (string own in Names.Values) PlayerPrefs.DeleteKey(own);
+        }
         public static void Save() => PlayerPrefs.Save();
 #endif
     }

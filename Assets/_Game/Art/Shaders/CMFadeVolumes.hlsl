@@ -9,6 +9,8 @@
 //   _CMFadeSelf    : xyz = the local fighter's feet, w = radius of his keep capsule (2.6 u tall)
 //   _CMFadeCam / _CMFadeTarget / _CMFadeKeep : the low views' line from the lens to the followed fighter (GroundView.SetFade)
 //   _CMGroundTex, _CMGroundInfo : the ground's height, one texel a cell (FadeGround.cs); Info = width, height, 1 when set
+//   _CMKeepWhole[i], _CMKeepWholeCount (<= 16) : world x, world z, radius of what the player is sent to (KeepWhole.cs): the pillar, the
+//     hill's stones, the egg's stand. Neither a window nor the line cuts inside; only a lens standing in the stone itself still does.
 // Bodies (fighters, their gear, the kaiju) are never cut by a window or by the line, so nobody has holes in him.
 #ifndef CM_FADE_VOLUMES_INCLUDED
 #define CM_FADE_VOLUMES_INCLUDED
@@ -23,6 +25,8 @@ float4 _CMFadeTarget;
 float4 _CMFadeKeep;
 Texture2D<float> _CMGroundTex;
 float4 _CMGroundInfo;
+float4 _CMKeepWhole[16];
+float _CMKeepWholeCount;
 
 bool CMFadeInSelf(float3 p)
 {
@@ -37,6 +41,18 @@ float CMAboveGround(float3 p)
     float2 c = float2(p.x, -p.z);
     if (_CMGroundInfo.z < 0.5 || c.x < 0.0 || c.y < 0.0 || c.x >= _CMGroundInfo.x || c.y >= _CMGroundInfo.y) return 1000.0;
     return p.y - _CMGroundTex.Load(int3((int2)c, 0));
+}
+
+// Asked only at a pixel that would be cut or rimmed.
+bool CMKeptWhole(float3 p)
+{
+    int n = (int)min(_CMKeepWholeCount, 16.0);
+    for (int i = 0; i < n; i++)
+    {
+        float2 d = p.xz - _CMKeepWhole[i].xy;
+        if (dot(d, d) < _CMKeepWhole[i].z * _CMKeepWhole[i].z) return true;
+    }
+    return false;
 }
 
 // Below 0: not drawn. Else how far outside the nearest window's edge the point is (u at the body), at most 1. behind: how far past the
@@ -68,7 +84,7 @@ float CMFadeWindows(float3 p, float isBody, float behind)
         if (t <= 0.0 || (1.0 - t) * far < 0.55 - behind) continue;
         float out1 = length(a + s * t - p) / t - v.z;   // measured at the body: the same circle on the screen at any depth
         if (out1 >= edge) continue;
-        if (CMAboveGround(p) < y.z) continue;
+        if (CMAboveGround(p) < y.z || CMKeptWhole(p)) continue;
         edge = out1;
     }
     return edge;
@@ -83,7 +99,7 @@ bool CMFadeLine(float3 p)
     float t = dot(p - a, s) / max(dot(s, s), 1e-4);
     if (t <= 0.02 || t >= 0.85) return false;
     float amount = saturate((_CMFadeTarget.w - length(a + s * t - p)) / (_CMFadeTarget.w * 0.5)) * 0.8;   // ViewCull.FadeAmount
-    return amount > 0.4 && p.y > _CMFadeTarget.y - 1.2 && CMAboveGround(p) > 0.6;                          // ViewCull.CutFrom
+    return amount > 0.4 && p.y > _CMFadeTarget.y - 1.2 && CMAboveGround(p) > 0.6 && !CMKeptWhole(p);                          // ViewCull.CutFrom
 }
 
 void CMFadeVolumesClip(float3 p, float4 positionCS, float isBody)

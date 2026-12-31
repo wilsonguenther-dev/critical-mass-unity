@@ -9,7 +9,7 @@ kit's own springs."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import *
-import wings
+import wings, healer_swing
 WHO, KIT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 CFG = {
  'miner': dict(name='Miner', version='v5', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
@@ -30,11 +30,11 @@ CFG = {
  'builder': dict(name='Builder', version='v1', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
                block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True),
  # her lantern hangs from her LEFT fist on two bones of its own (hang): a pendulum, so it hangs straight down in every clip, and lies down where the ground is too close.
- # furthest: where the kit's flick has the lantern furthest out; the clip is stretched (1.4 frames) so that this is on the hit.
+ # sweep: her attack is made in healer_swing.py, not taken from the kit, whose flick moved the lantern 0.2 m into the hit.
  # its cream light and the lime gems are the same on both teams. staff_arm: which arm keeps her stance in the staff clips. Mend: her own clip, for every heal
  # whole: clips the kit made for her from the older fighter's, body, cloth, lantern and wings, taken as they are
  # her leaf wings (six bones, wings.py) are kept apart on the distance models: from above they are what says who she is
- 'healer': dict(name='Healer', version='v3', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, furthest=.1665, more=['Mend'],
+ 'healer': dict(name='Healer', version='v3', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, sweep=True, more=['Mend'],
                block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
                staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
@@ -83,7 +83,6 @@ for o in (body, tool):
 R0 = rest(arm); own = {}
 for game, kit in OWN.items():
     fr = kit_acts[kit].frame_range; frames = list(range(int(fr[0]), int(fr[1]) + 1))
-    if kit == 'Chop' and 'furthest' in CFG: a, h, f = fr[0], CFG['hit'] * FPS, CFG['furthest'] * FPS; e = frames[-1] - a; frames = [a + (k * f / h if k < h else f + (k - h) * (e - f) / (e - h)) for k in range(len(frames))]
     own[game] = sample(arm, kit_acts[kit], frames)
 given = {}
 if 'whole' in CFG:
@@ -338,6 +337,9 @@ def moved(name):
     off_floor(out, n)
     out['_up'] = up
     return out
+if CFG.get('sweep'):
+    P = healer_swing.make(own['Idle'], R, PAR, ORDER); keep = {k: P.pop(k) for k in ('_lantern', '_turn')}; assert len(P['hips']) == len(own[CFG['attack']]['hips']), 'as long as the clip it replaces'
+    swing(KIT, WHO, P, R, PAR, RENAME, False, 0.); own[CFG['attack']] = healer_swing.finish({**P, **keep}, {b: own['Idle'][b][0] for b in ORDER}, R, PAR)
 poses = {**own, **given}; rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
 FALLS = ['KnockDown', 'GetUp', 'Death', 'DeathB']                            # on the ground cloth and hair lie still: a spring knows no floor
 SPEED = {'Walk': 1., 'WalkBack': -1.}

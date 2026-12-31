@@ -306,7 +306,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 Vector3 head = CriticalMass.Runtime.Camera.GroundView.TagPoint(w, i, PxProject.Actor(w, i, alpha, Lift), Lift);   // fix/px-combat-camera-2: under his tag while framed
                 float dist = (head - cp).magnitude;
                 if (low && !TagLens.Show(dist, TagLens.BarMaxDistance)) { Hide(b); continue; }
-                if (!PxProject.Screen(cam, head, 0f, out Vector2 p) || HudKeepOut.Contains(p, 24f * scale)) { Hide(b); continue; }
+                if (!PxProject.Screen(cam, head, 0f, out Vector2 p) || HudKeepOut.Contains(p, 24f * scale) || (demo && KaijuCover.Hides(w, cam, head))) { Hide(b); continue; }
 
                 bool enemy = a.Team != mine;
                 bool focus = enemy && i == _focus;

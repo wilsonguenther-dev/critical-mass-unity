@@ -37,6 +37,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TearDown]
         public void TearDown()
         {
+            MatchScreenTwo.Override = null;
             CameraHeading.Pin = _pin;
             DemoBuild.On = false;
             DepthNames.Unbind();
@@ -275,14 +276,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheBoardLeavesOutDamageAndHealingAndIsLargeEnough()
+        public void TheBoardLeavesOutDamageAndHealingAndIsLargeEnough([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             GameObject host = Host();
             Scoreboard board = host.AddComponent<Scoreboard>();
             board.Build();
             Text[] words = host.GetComponentsInChildren<Text>(true);
             string[] heads = words.Where(t => t.name.StartsWith("Heading ") && t.transform.parent.name == "Azure Table").Select(t => t.text).ToArray();
-            CollectionAssert.AreEquivalent(new[] { "Fighter", "KO", "Assists", "Deaths", "Hill sec", "Biomass", "Corruption" }, heads);
+            CollectionAssert.AreEquivalent(two ? new[] { "Fighter", "Hill seconds", "Knock-outs", "Fed the egg" }
+                : new[] { "Fighter", "KO", "Assists", "Deaths", "Hill sec", "Biomass", "Corruption" }, heads);
             foreach (Text t in words)
             {
                 if (t.name.StartsWith("Heading ")) Assert.GreaterOrEqual(Size(t), 22, t.text);

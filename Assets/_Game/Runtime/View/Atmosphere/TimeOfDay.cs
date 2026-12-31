@@ -479,7 +479,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Shader.SetGlobalVector(RimId, new Vector4(rim.r, rim.g, rim.b, p.RimStrength));
             Shader.SetGlobalVector(FogId, new Vector4(fog.r, fog.g, fog.b, p.FogMix));
             Shader.SetGlobalVector(VoidId, new Vector4(v.r, v.g, v.b, p.VoidAmount));
-            Shader.SetGlobalVector(SkyId, new Vector4(p.Stars, p.Moon, p.GlowBoost, Time.time));
+            // The match camera looks down, so a moon in its picture always hangs under the islands: the second polish keeps only the stars.
+            Shader.SetGlobalVector(SkyId, new Vector4(p.Stars, Dressing.WorldPolish2.On ? 0f : p.Moon, p.GlowBoost, Time.time));
             // The eye-level sky's zenith: the preset's background, deepened toward the void colour at dusk and night.
             Color zen = Color.Lerp(p.Background, p.Void, p.VoidAmount * 0.45f * Mathf.Clamp01(p.FogMix)).linear;
             Shader.SetGlobalVector(ZenithId, new Vector4(zen.r, zen.g, zen.b, 1f));

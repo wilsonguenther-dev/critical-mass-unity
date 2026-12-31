@@ -319,8 +319,14 @@ namespace CriticalMass.Runtime.Hud
             _other.Cap.color = BoldLook.OnGold;
         }
 
+        /// <summary>A key that has nothing to print, but has a name, prints its name: a cap is never empty. Pure.</summary>
+        public static GlyphSpec NeverEmpty(GlyphSpec s) =>
+            (s.IsEmpty || (s.Kind == GlyphKind.Key && string.IsNullOrEmpty(s.Cap) && s.Mark == GlyphMark.None)) && !string.IsNullOrEmpty(s.Words) && s.Words != GlyphSpec.Empty.Words
+                ? new GlyphSpec(GlyphKind.Key, GlyphMark.None, s.Words, s.Words, s.Face) : s;
+
         public void Set(GlyphSpec s)
         {
+            s = NeverEmpty(s);
             if (_set && s.Equals(_spec)) return;
             _set = true;
             _spec = s;

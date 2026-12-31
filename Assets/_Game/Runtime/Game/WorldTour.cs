@@ -47,6 +47,9 @@ namespace CriticalMass.Runtime.Game
             ("corruption-island", 56f, 64f), ("start-pad", 8f, 38f), ("pillar", 14f, 28f), ("trees", 50f, 28f),
         };
 
+        /// <summary>Everything on and the second polish (WorldPolish2) too: compare it with "water and light off".</summary>
+        public const string PolishRow = "everything on + second polish, water and light off";
+
         /// <summary>The timing rows: everything off, each switch added on top of the ones before it, everything on once more, and the
         /// first row again (what it differs from the first by is drift, not cost).</summary>
         public static List<(string label, WorldSwitch off)> Rows()
@@ -171,6 +174,26 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot("hill-before", Spots[0].x, Spots[0].z);
             yield return Shoot("egg-before", Spots[1].x, Spots[1].z);
             yield return Shoot("trees-before", 50f, 28f);
+            if (!WorldPolish2.On) yield return PolishPictures();   // asked for from the start: the pictures above have it
+        }
+
+        IEnumerator PolishPictures()
+        {
+            // The second polish is off in a game started without its flag: every place once more with it on, same camera, so both can be
+            // laid side by side with the first round of pictures.
+            yield return Polish(true);
+            foreach (var s in Spots) yield return Shoot(s.name + "-polish2", s.x, s.z);
+            SpoiltGround.Preview = 100;
+            yield return Shoot("egg-corruption-100-polish2", Spots[1].x, Spots[1].z);
+            SpoiltGround.Preview = -1f;
+            yield return Polish(false);
+        }
+
+        /// <summary>The second polish on or off, everything else as the game has it.</summary>
+        IEnumerator Polish(bool on)
+        {
+            WorldPolish2.Set(on);
+            yield return Switches(WorldSwitch.None);
         }
 
         /// <summary>Water and light (WaterLight.cs) at the places that show it best: the same camera as the pictures above, with it on.</summary>
@@ -193,6 +216,10 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot("hill-crowd", Spots[0].x, Spots[0].z);
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-crowd-before", Spots[0].x, Spots[0].z);
+            if (WorldPolish2.On) yield break;
+            yield return Polish(true);
+            yield return Shoot("hill-crowd-polish2", Spots[0].x, Spots[0].z);
+            yield return Polish(false);
         }
 
         IEnumerator Shoot(string name, float x, float z)
@@ -285,14 +312,16 @@ namespace CriticalMass.Runtime.Game
                 tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
             var rows = new List<Row>();
             List<double> ms = new List<double>(4096), gpu = new List<double>(4096), d = new List<double>(4096), p = new List<double>(4096), t = new List<double>(4096);
-            var list = new List<(string label, WorldSwitch off, bool water)>();
-            bool asked = WaterLight.On;
-            foreach ((string label, WorldSwitch off) in Rows()) list.Add((label, off, asked));
-            list.Add(("everything on, water and light off", WorldSwitch.None, false));
-            list.Add(("everything on, water and light on", WorldSwitch.None, true));
-            foreach ((string label, WorldSwitch off, bool water) in list)
+            var list = new List<(string label, WorldSwitch off, bool water, bool polish)>();
+            bool asked = WaterLight.On, polished = WorldPolish2.On;
+            foreach ((string label, WorldSwitch off) in Rows()) list.Add((label, off, asked, polished));
+            list.Add(("everything on, water and light off", WorldSwitch.None, false, false));
+            list.Add(("everything on, water and light on", WorldSwitch.None, true, false));
+            list.Add((PolishRow, WorldSwitch.None, false, true));
+            foreach ((string label, WorldSwitch off, bool water, bool polish) in list)
             {
                 WaterLight.Set(water);
+                WorldPolish2.Set(polish);
                 yield return Switches(off);
                 yield return new WaitForSecondsRealtime(WarmSeconds);
                 ms.Clear(); gpu.Clear(); d.Clear(); p.Clear(); t.Clear();
@@ -310,6 +339,7 @@ namespace CriticalMass.Runtime.Game
                 rows.Add(new Row { Label = label, Median = Percentile(ms, .5), P95 = Percentile(ms, .95), Gpu = Percentile(gpu, .5), Draws = Percentile(d, .5), SetPass = Percentile(p, .5), Tris = Percentile(t, .5), Frames = ms.Count });
             }
             WaterLight.Set(asked);
+            WorldPolish2.Set(polished);
             draws.Dispose();
             setPass.Dispose();
             tris.Dispose();

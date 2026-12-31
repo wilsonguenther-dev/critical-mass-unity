@@ -588,6 +588,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 rep.Pillars++;
             }
             // The beacon: a sky-glass octahedron 7.5 u over the hill centre, folded to a point from the top-down camera.
+            if (Dressing.WorldPolish2.On) return;   // it hung over the fight like a forgotten marker; the hill's own ring says where it is
             double cy = Y((int)hx, (int)hz) + 7.5;
             int[] p = new int[6];
             double[,] o = { { 0, 1.3, 0 }, { 0, -1.6, 0 }, { 0.8, 0, 0 }, { -0.8, 0, 0 }, { 0, 0, 0.8 }, { 0, 0, -0.8 } };
