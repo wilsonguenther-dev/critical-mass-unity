@@ -126,6 +126,11 @@ namespace CriticalMass.Runtime.View.Dressing
             m = new Material(src) { name = src.name + " (sway)" };
             m.SetFloat("_SwayOn", 1f);
             if (kind == 7 && m.HasProperty("_WaterFlow")) m.SetFloat("_WaterFlow", 1f);
+            if (!WorldSwitches.On(WorldSwitch.Leaves) && src.name.StartsWith("WorldFoliage", StringComparison.Ordinal))
+            {
+                m.SetColor("_MidRatio", WorldKit.LeafRatioOld(1));
+                m.SetColor("_ShadowRatio", WorldKit.LeafRatioOld(2));
+            }
             _swayMats[src] = m;
             return m;
         }
@@ -986,6 +991,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
+                BindField();
             }
             double tFieldWait = st.Elapsed.TotalMilliseconds - tGroups;
             yield return null;
@@ -1141,10 +1147,22 @@ namespace CriticalMass.Runtime.View.Dressing
             var baseMat = Resources.Load<Material>(WorldKit.ResourcePath(WorldLook.Ground));
             if (baseMat == null) return null;
             _ground = new Material(baseMat) { name = "WorldGround (field)" };
-            _ground.SetTexture("_FieldTex", _field);
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
+            BindField();
             return _ground;
         }
+
+        /// <summary>World finish, step 1: gives the ground its path and shade map. The corner triangles ask for the ground material
+        /// while the groups build, before the worker has finished the map; the material then kept an empty one for the whole match
+        /// (no roads, no worn edges), so the map is bound again when it arrives.</summary>
+        private void BindField()
+        {
+            if (_ground != null && _field != null && WorldSwitches.On(WorldSwitch.Paths)) _ground.SetTexture("_FieldTex", _field);
+        }
+
+        /// <summary>The ground material and its path map of the running view (tests).</summary>
+        public Material GroundShown => _ground;
+        public Texture2D FieldShown => _field;
 
         /// <summary>The material for a kit slot and team: the look material, a team clone where the look swaps team.</summary>
         private Material Resolve(Material src, WorldTeam team)
@@ -1291,6 +1309,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     if (sw.SpanB <= sw.SpanA) return 1f; // a deck cell not under a span: the local pressure alone shapes the dip
                     float a = Mathf.Clamp01((v.z - d.Min.z) / Mathf.Max(1e-3f, d.Max.z - d.Min.z));
+                    if (WorldDresser.FacesLayout) a = 1f - a;   // the tile's own +z now looks back along the deck
                     return Mathf.Sin(Mathf.PI * Mathf.Lerp(sw.SpanA, sw.SpanB, a));
                 }
                 case 7:

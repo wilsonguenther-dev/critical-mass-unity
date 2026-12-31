@@ -60,5 +60,13 @@
     "player_log_mb": 5,
     "exceptions": 0
   },
-  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0)."
+  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0).",
+  "_world_finish": {
+    "_note": "World finish (branch demo/world-look), view only. Every step has an off switch for timing: -worldOff turn,paths,leaves,... (a bare -worldOff turns all of it off). Costs are counted from the files and shaders; milliseconds must come from the real game on the floor machine.",
+    "step_1_mistakes": {
+      "switches": "turn, paths, leaves",
+      "cost": "0 triangles, 0 draw calls, 0 textures, 0 shader work: the same models turned, a map that was already made now read, two numbers in one material",
+      "low": "all three", "medium": "all three", "high": "all three"
+    }
+  }
 }

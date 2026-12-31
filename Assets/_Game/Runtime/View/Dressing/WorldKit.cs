@@ -15,6 +15,25 @@ namespace CriticalMass.Runtime.View.Dressing
     /// <summary>Which look each kit piece and FBX material slot takes, and the outline width of each look.</summary>
     public static class WorldKit
     {
+        /// <summary>The three leaf tones: lit, middle, shade (kit README v3).</summary>
+        public static readonly string[] LeafTones = { "#86BD4E", "#5E9A45", "#3F6E36" };
+
+        /// <summary>Tone 1 (middle) or 2 (shade) over the lit leaf colour, in linear light: what the shader multiplies by.</summary>
+        public static UnityEngine.Color LeafRatioLinear(int tone)
+        {
+            UnityEngine.ColorUtility.TryParseHtmlString(LeafTones[0], out UnityEngine.Color a);
+            UnityEngine.ColorUtility.TryParseHtmlString(LeafTones[tone], out UnityEngine.Color b);
+            a = a.linear;
+            b = b.linear;
+            return new UnityEngine.Color(b.r / a.r, b.g / a.g, b.b / a.b, 1f);
+        }
+
+        /// <summary>The value to store in the material's colour property so that the shader reads LeafRatioLinear.</summary>
+        public static UnityEngine.Color LeafRatio(int tone) => LeafRatioLinear(tone).gamma;
+
+        /// <summary>What was stored before the world finish (-worldOff leaves).</summary>
+        public static UnityEngine.Color LeafRatioOld(int tone) => LeafRatioLinear(tone);
+
         public const string EnvDir = "Assets/_Game/Art/Environment/";
         public const string BasesDir = "Assets/_Game/Art/Bases/";
         public const string MaterialResourceDir = "Toon/World/";
