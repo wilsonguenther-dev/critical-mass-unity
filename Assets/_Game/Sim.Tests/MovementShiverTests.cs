@@ -326,6 +326,8 @@ namespace CriticalMass.Sim.Tests
         /// a lone walker starting on the hill goes out through the ring to the nearest biomass node, gathers, and brings it to
         /// the shrine, while the 5v5 bots play the match around it. Allies plugging a gap, or any bot freezing in the way,
         /// fails it. Its health is refilled each tick so only bodies and steering are under test. Bound: 120 sim seconds.
+        /// Only the walker's OWN delivery counts: the test read the team's total, so a bot feeding the egg first ended it early
+        /// (seed 1337: a bot at 12.5 s, read as "stuck"; seed 7 passed on a bot's delivery and proved nothing).
         /// </summary>
         [TestCase(1337)]
         [TestCase(7)]
@@ -341,7 +343,7 @@ namespace CriticalMass.Sim.Tests
             int goalKey = int.MinValue;
             ClassConfig cc = w.Config.Class(w.Actors[0].Cls);
             double start = w.Match.Time;
-            double before = w.Match.Delivered[(int)w.Actors[0].Team].Biomass;
+            int head = w.EventHead;
             bool gathered = false, delivered = false;
             for (int t = 0; t < 120 * 30 && !delivered && w.Match.Phase != MatchPhase.Ended; t++)
             {
@@ -379,7 +381,11 @@ namespace CriticalMass.Sim.Tests
                     else frame.Interact = true;
                 }
                 MatchTick.Advance(w, frame, scratch);
-                delivered = w.Match.Delivered[(int)w.Actors[0].Team].Biomass > before;
+                for (; head < w.EventHead; head++)
+                {
+                    SimEvent e = w.Events[head % World.EventCapacity];
+                    if (e.Type == SimEventType.DeliverBiomass && e.A == 0) delivered = true;
+                }
             }
             Console.WriteLine("{\"item\":\"lone walker\",\"seed\":" + seed + ",\"gathered\":" + (gathered ? "true" : "false") +
                               ",\"delivered\":" + (delivered ? "true" : "false") + ",\"seconds\":" + (w.Match.Time - start).ToString("F1") +
