@@ -489,6 +489,12 @@ namespace CriticalMass.Runtime.Audio.Sound
             // Grown and awake: a deep hum with stones in it.
             R("kaiju_mutter", 0.95f, 1.8f, L(Sw, 0, 0.9f, 72, 61, 0.07f, 0.26f, 2.6f, fm: 0.04f, fmRate: 7f, am: 0.55f, amRate: 21f, bp0: 400, bp1: 300, q: 1.7f), L(Sw, 0, 0.9f, 73, 62, 0.08f, 0.22f, 1.8f, am: 0.5f, amRate: 21f, bp0: 840, bp1: 620, q: 2.6f),
                 L(Cr, 0.05f, 0.8f, 40, 0, 0.05f, 0.2f, 0.5f, bp0: 1200, bp1: 900, q: 1.2f), L(Nz, 0, 0.8f, 1, 1, 0.08f, 0.25f, 0.35f, bp0: 700, bp1: 480, q: 1.2f)),
+            // The baby shakes itself: grit flying off in quick turns, then a few small stones.
+            Stones("baby_shake", 0.85f, 0f, new[] { Stone(0.5f, 1500, 0.3f), Stone(0.6f, 1850, 0.2f), Stone(0.68f, 1300, 0.14f) },
+                L(Nz, 0, 0.6f, 1, 1, 0.08f, 0.17f, 2.2f, am: 0.95f, amRate: 11f, bp0: 900, bp1: 1300, q: 1.2f), L(Cr, 0, 0.7f, 150, 0, 0.06f, 0.2f, 0.9f, am: 0.8f, amRate: 11f, bp0: 2300, bp1: 1700, q: 1f)),
+            // A pillar that is hit rocks on its foot: stone rubbing on stone, back and forth once, and it stands again.
+            Stones("pillar_rock", 0.55f, 0.9f, new[] { Stone(0.31f, 480, 0.5f) }, L(Nz, 0.03f, 0.24f, 1, 1, 0.05f, 0.05f, 2.2f, am: 0.7f, amRate: 34f, bp0: 330, bp1: 520, q: 1.8f),
+                L(Nz, 0.2f, 0.26f, 1, 1, 0.05f, 0.05f, 1.6f, am: 0.7f, amRate: 34f, bp0: 500, bp1: 340, q: 1.8f), L(Cr, 0.03f, 0.45f, 70, 0, 0.03f, 0.11f, 0.5f, bp0: 1500, bp1: 1100, q: 1f)),
             // The voices he hears, from the other side of him: air in the rhythm of talk, never a word.
             R("kaiju_whisper", 1.3f, 0f, L(Nz, 0, 1.25f, 1, 1, 0.12f, 0.6f, 2f, am: 0.95f, amRate: 5.9f, bp0: 1500, bp1: 1900, q: 1.7f), L(Nz, 0.05f, 1.2f, 1, 1, 0.12f, 0.55f, 1.1f, am: 0.95f, amRate: 4.3f, bp0: 2500, bp1: 2900, q: 2.2f),
                 L(Sw, 0.1f, 1f, 98, 84, 0.2f, 0.3f, 0.8f, fm: 0.06f, fmRate: 3.1f, am: 0.6f, amRate: 5.9f, bp0: 820, bp1: 700, q: 2.4f)),
@@ -623,8 +629,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("sw_demolitions", 0.3f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.06f, 0.018f, 0.7f, bp0: 1200, bp1: 2600, q: 1.8f), L(Nz, 0.066f, 0.16f, 1, 1, 0.002f, 0.03f, 1.4f, bp0: 1900, bp1: 850, q: 2f), L(Si, 0.066f, 0.22f, 742, 736, 0.001f, 0.06f, 0.5f, am: 0.7f, amRate: 46f), L(Si, 0.066f, 0.18f, 2090, 2080, 0.001f, 0.04f, 0.25f)),
             // the mallet: a barrel of wood, more push than edge
             R("sw_builder", 0.4f, 1.4f, L(Nz, 0, 0.1f, 1, 1, 0.066f, 0.02f, 0.6f, bp0: 250, bp1: 650, q: 1f), L(Nz, 0.066f, 0.3f, 1, 1, 0.002f, 0.07f, 3f, bp0: 620, bp1: 260, q: 1f), L(Si, 0.066f, 0.3f, 160, 84, 0.002f, 0.07f, 0.5f), L(Tr, 0.066f, 0.14f, 330, 250, 0.001f, 0.035f, 0.9f)),
-            // the brass lantern on its ring
-            R("sw_healer", 0.5f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.065f, 0.015f, 0.3f, bp0: 1500, bp1: 3000, q: 1.2f), L(Nz, 0.066f, 0.14f, 1, 1, 0.002f, 0.028f, 0.9f, bp0: 1500, bp1: 800, q: 1.4f), L(Si, 0.066f, 0.42f, 1046.5f, 1046.5f, 0.0015f, 0.12f, 0.55f), L(Si, 0.066f, 0.32f, 2428, 2428, 0.0015f, 0.06f, 0.25f), L(Tr, 0.066f, 0.08f, 760, 640, 0.001f, 0.015f, 0.5f)),
+            // the brass lantern on its ring, swept across the front: the air of it falls away until she is past her right side
+            R("sw_healer", 0.5f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.065f, 0.015f, 0.5f, bp0: 1000, bp1: 2600, q: 1.2f), L(Nz, 0.066f, 0.2f, 1, 1, 0.002f, 0.042f, 1.3f, bp0: 2000, bp1: 700, q: 1.4f), L(Si, 0.066f, 0.42f, 1046.5f, 1046.5f, 0.0015f, 0.12f, 0.55f), L(Si, 0.066f, 0.32f, 2428, 2428, 0.0015f, 0.06f, 0.25f), L(Tr, 0.066f, 0.08f, 760, 640, 0.001f, 0.015f, 0.5f)),
             R("wi_warrior", 0.42f, 0f, L(Nz, 0, 0.4f, 1, 1, 0.3f, 0.05f, 1f, am: 0.75f, amRate: 27f, bp0: 420, bp1: 780, q: 1.6f), L(Cr, 0, 0.38f, 160, 0, 0.28f, 0.05f, 0.8f, bp0: 1500, bp1: 2000, q: 1f)),
             R("wi_farmer", 0.3f, 0f, L(Nz, 0, 0.28f, 1, 1, 0.2f, 0.035f, 1f, bp0: 600, bp1: 1500, q: 1.3f)),
             R("wi_miner", 0.3f, 0f, L(Si, 0.02f, 0.26f, 2090, 2080, 0.001f, 0.05f, 0.6f), L(Si, 0.02f, 0.2f, 3370, 3360, 0.001f, 0.03f, 0.35f), L(Tr, 0.02f, 0.05f, 900, 800, 0.001f, 0.01f, 0.5f)),

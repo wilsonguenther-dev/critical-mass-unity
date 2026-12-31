@@ -50,7 +50,7 @@ namespace CriticalMass.Runtime.Onboarding
             },
             new TrialStep
             {
-                Id = "tour-egg", Prompt = "4/4  Walk to the egg. One corruption load here hatches it berserk.",
+                Id = "tour-egg", Prompt = "4/4  Walk to the egg. One corruption load here hatches it wild.",
                 Goal = TrialGoal.ReachTarget, Target = TrialTarget.Shrine, Param = 4.5,
             },
         };

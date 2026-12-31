@@ -95,20 +95,20 @@
     {
       "id": "an-11",
       "role": "announcer",
-      "text": "Too much corruption.",
+      "text": "Too much corruption. It's hearing voices.",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 930,
-      "key": "42de340aeae3"
+      "ms": 2342,
+      "key": "ec8e636903fd"
     },
     {
       "id": "an-12",
       "role": "announcer",
-      "text": "Too much corruption. The Kaiju sides with nobody.",
+      "text": "It's wild and frightened. Get clear!",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 2466,
-      "key": "6265a003b478"
+      "ms": 2065,
+      "key": "a4d46b2becf8"
     },
     {
       "id": "an-13",

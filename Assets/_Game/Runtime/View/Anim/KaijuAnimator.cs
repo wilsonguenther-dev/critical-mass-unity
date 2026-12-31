@@ -147,6 +147,9 @@ namespace CriticalMass.Runtime.View.Anim
         readonly KaijuVoice _voice = new KaijuVoice();
         TurnGrind _grind;
         bool _landed;
+        int _bounds;
+        /// <summary>How hard a bound of the baby comes down, beside his leap out of the egg (0.5) and a grown step (1).</summary>
+        const float BoundStep = 0.4f;
         ModelView _lastModel;
         // the new grown kaiju: waking up, then corruption
         readonly KaijuGait _gait = new KaijuGait();
@@ -243,7 +246,7 @@ namespace CriticalMass.Runtime.View.Anim
                 // Roars: the hatch, a side chosen (or switched), berserk.
                 if (k.State != _lastState)
                 {
-                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _landed = false; _hatchW = 1; _run = 0; }
+                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _landed = false; _bounds = 0; _hatchW = 1; _run = 0; }
                     else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, isHatchling && !m.HasClip(ArtMapping.Berserk));   // the Berserk clip is the roar
                     else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
                     _lastState = k.State;
@@ -586,6 +589,16 @@ namespace CriticalMass.Runtime.View.Anim
                         Position = OnHisWay != null && OnHisWay.Away ? OnHisWay.At : SimSpace.ToWorld(k.X, GroundHeight.Body(w.Map, k.X, k.Z), k.Z),
                         Strength = Footfalls.KaijuStepStrength * size, Radius = Footfalls.KaijuStepRadius * size, Left = true, Team = TeamId.Azure });
             }
+            if (isHatchling && OnHisWay != null && OnHisWay.Down != _bounds)
+            {
+                bool down = OnHisWay.Down > _bounds && hatched < Demo.HatchWalk.ArrivesAt + 0.3;
+                _bounds = OnHisWay.Down;
+                if (down)
+                    Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = -2, Kind = FootfallKind.KaijuStep,
+                        Position = OnHisWay.Away ? OnHisWay.At : SimSpace.ToWorld(k.X, GroundHeight.Body(w.Map, k.X, k.Z), k.Z),
+                        Strength = Footfalls.KaijuStepStrength * BoundStep, Radius = Footfalls.KaijuStepRadius * BoundStep, Left = (_bounds & 1) == 0, Team = TeamId.Azure });
+            }
+            if (ShookNow) SoundDirector.PlayCueAt("baby_shake", k.X, k.Z);
             if (!isHatchling && !_story || !DemoHooks.On(w)) return;
             bool busy = k.KoIn > 0 || telegraph || k.MeleeWindupIn > 0 || k.State == KaijuState.Berserk || dom == ArtMapping.Roar || dom == ArtMapping.Slam || w.Match.Phase == MatchPhase.Ended;
             string say = _voice.Step(simTime, isHatchling, hatched, Awake, _confused, busy);

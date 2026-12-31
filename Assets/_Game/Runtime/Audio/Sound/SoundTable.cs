@@ -154,6 +154,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("own_shield", null, S("shield_hit"), 0.75f, 1f, 0.03f, 2, 0f, 88, Ui, caption: "Blocked", variants: 2),
             C("shield_up", null, S("shield_up"), 0.5f, 1f, 0.04f, 2, 0.2f, 32, Mid, variants: 1),
             C("hit_stone", null, S("hit_stone"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid),
+            C("pillar_hit", null, S("hit_stone"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid, layer: "pillar_rock", layerGain: 0.7f),   // the knock, and the pillar rocking under it
+            C("pillar_rock", null, S("pillar_rock"), 0.4f, 1f, 0.06f, 2, 0.08f, 28, Mid, variants: 1),
             C("hit_wood", null, S("hit_wood"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid),
             C("kaiju_melee", F("impactPunch_heavy_002"), null, 0.8f, 0.8f, 0.05f, 2, 0.1f, 70, Far),
             C("kaiju_hurt", null, S("kaiju_hurt"), 0.55f, 1f, 0.08f, 3, 0.06f, 35, Far),
@@ -250,6 +252,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("kaiju_groggy", null, S("kaiju_groggy"), 0.55f, 1f, 0.06f, 1, 1f, 48, Far, variants: 1),
             C("kaiju_mutter", null, S("kaiju_mutter"), 0.5f, 1f, 0.06f, 1, 1.5f, 46, Mid, variants: 2),
             C("kaiju_murmur", null, S("kaiju_murmur"), 0.6f, 1f, 0.05f, 1, 1.5f, 48, Far, caption: "Kaiju whispers", variants: 1),
+            C("baby_shake", null, S("baby_shake"), 0.4f, 1f, 0.05f, 1, 1f, 35, Mid, variants: 1),
             C("kaiju_whisper", null, S("kaiju_whisper"), 0.4f, 1f, 0.08f, 1, 1.5f, 30, Far, variants: 2),
             C("stone_turn", null, S("stone_turn"), 0.5f, 1f, 0.07f, 2, 0.25f, 40, Mid, variants: 2),
             C("kaiju_windup", null, S("kaiju_windup"), 0.75f, 1f, 0.04f, 2, 0.3f, 85, Far, caption: "Claw winding up"),
@@ -428,7 +431,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             R(SimEventType.Ability, Pick.Ability, "ability_shield", "ability_farmer", "refused", "shield_up"),
             R(SimEventType.Terraform, Pick.Terraform, "sb_pit_dig", "place_block", "refused"),   // b15: the dig is the Skybreak pit dig
             R(SimEventType.Topple, Pick.Topple, "topple_creak"),
-            R(SimEventType.ToppleHit, Pick.Fixed, "hit_stone"),
+            R(SimEventType.ToppleHit, Pick.Fixed, "pillar_hit"),
             R(SimEventType.ToppleDown, Pick.Fixed, "topple_crash"),
             R(SimEventType.Fall, Pick.Fixed, "fall"),
             R(SimEventType.AttackStart, Pick.Swing, "swing_warrior", "swing_mid", "swing_heavy", "swing_mid", "swing_mid", "swing_light",

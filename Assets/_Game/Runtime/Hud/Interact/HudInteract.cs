@@ -619,7 +619,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             string sub = egg ? "EGG · HATCHES IN " + Clock(global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(c.HatchSeconds - m.Time))
                 : w.Kaiju.State == KaijuState.Azure ? "AZURE · FIGHTS FOR AZURE"
                 : w.Kaiju.State == KaijuState.Crimson ? "CRIMSON · FIGHTS FOR CRIMSON"
-                : w.Kaiju.State == KaijuState.Berserk ? "BERSERK · FIGHTS EVERYONE" : "WILD · FIGHTS WHOEVER HITS IT";
+                : w.Kaiju.State == KaijuState.Berserk ? "WILD · FIGHTS EVERYONE" : "NO SIDE · FIGHTS WHOEVER HITS IT";
             if (DemoHud.Active)
             {
                 Card.Open("kaiju", egg ? "THE KAIJU EGG" : "THE KAIJU", egg ? sub : DemoHudWords.CardSub(w.Kaiju.State),
@@ -629,11 +629,11 @@ namespace CriticalMass.Runtime.Hud.Interact
             var f = c.KaijuFeed;
             string[] lines =
             {
-                "Allegiance now: Azure " + N(m.Allegiance.Azure) + ", Crimson " + N(m.Allegiance.Crimson) + ". Rage " + N(m.Instability) + " of " + N(f.BerserkThreshold) + (m.BerserkLocked ? ", locked: it will hatch berserk." : "."),
+                "Allegiance now: Azure " + N(m.Allegiance.Azure) + ", Crimson " + N(m.Allegiance.Crimson) + ". Corruption " + N(m.Instability) + " of " + N(f.BerserkThreshold) + (m.BerserkLocked ? ", locked: it will hatch wild." : "."),
                 LoreText.Tip("tip-04", c) ?? "The egg hatches at " + Clock(c.HatchSeconds) + ". Whatever it was fed by then decides who it fights for.",
                 LoreText.Tip("tip-05", c) ?? "Each biomass delivered is worth " + N(f.BiomassAllegiancePerUnit) + " allegiance. Corruption gives " + N(f.CorruptionAllegiancePerUnit) + ", and costs far more than it pays.",
-                LoreText.Tip("tip-06", c) ?? "Each corruption delivered adds " + N(f.CorruptionInstabilityPerUnit) + " rage. At " + N(f.BerserkThreshold) + ", the egg is lost to berserk for good.",
-                LoreText.Tip("tip-08", c) ?? "A berserk Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
+                LoreText.Tip("tip-06", c) ?? "Each corruption delivered adds " + N(f.CorruptionInstabilityPerUnit) + " to that. At " + N(f.BerserkThreshold) + ", the egg will hatch wild, for good.",
+                LoreText.Tip("tip-08", c) ?? "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
             };
             Card.Open("kaiju", egg ? "THE KAIJU EGG" : "THE KAIJU", sub, lines, CardHint);
         }
@@ -657,7 +657,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     carrying,
                     DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
-                    DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption raises its rage toward berserk.",
+                    DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);
                 return;

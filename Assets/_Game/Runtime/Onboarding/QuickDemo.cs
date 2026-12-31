@@ -60,8 +60,8 @@ namespace CriticalMass.Runtime.Onboarding
             MascotLines.Register("demo.hit", "Here they come. Hit back with {Attack}.");
             MascotLines.Register("demo.hill", "See the hill in the middle? Your team scores while more of you stand on it than them.");
             MascotLines.Register("demo.terrain", "The ground is yours to change. Miners dig it up and drop it anywhere; hit a stone pillar and it falls into a ramp or a wall.");
-            MascotLines.Register("demo.egg", "That egg in the shrine hatches in a few seconds. Biomass wins it over. Violet corruption makes it angry.");
-            MascotLines.Register("demo.corrupt", "Feed the egg enough corruption and it hatches berserk: it hunts both teams. That's the gamble.");
+            MascotLines.Register("demo.egg", "That egg in the shrine hatches in a few seconds. Biomass wins it over. Violet corruption can turn it wild.");
+            MascotLines.Register("demo.corrupt", "Feed the egg enough corruption and it hatches wild: it hunts both teams. That's the gamble.");
             MascotLines.Register("demo.kaiju", "There it is. A Kaiju. Stay out from under its slam and point it at them.");
             MascotLines.Register("demo.end", "That's Critical Mass. The full battle is sixteen a side. Ready for a real one?");
             MascotLines.Register(HintId, "QUICK DEMO   ·   PAUSE TO LEAVE");

@@ -438,7 +438,7 @@ namespace CriticalMass.Runtime.Spectator
         }
 
         static readonly string[] HillLines = { "THE HILL IS NEUTRAL", "AZURE TAKE THE HILL", "CRIMSON TAKE THE HILL", "THE HILL IS CONTESTED" };
-        static readonly string[] HatchLines = { "THE KAIJU HATCHES", "THE KAIJU HATCHES FOR AZURE", "THE KAIJU HATCHES FOR CRIMSON", "THE KAIJU HATCHES BERSERK" };
+        static readonly string[] HatchLines = { "THE KAIJU HATCHES", "THE KAIJU HATCHES FOR AZURE", "THE KAIJU HATCHES FOR CRIMSON", "THE KAIJU HATCHES WILD" };
 
         /// <summary>The ticker line for an event, or null (most events stay off the ticker; the kill feed has the rest).</summary>
         public static string LineFor(World w, SimEvent e, int followed)
@@ -449,7 +449,7 @@ namespace CriticalMass.Runtime.Spectator
                 case SimEventType.Hatch: return HatchLines[Mathf.Clamp((int)e.Value, 0, 3)];
                 case SimEventType.KaijuKO: return "THE KAIJU IS DOWN";
                 case SimEventType.KaijuRecover: return "THE KAIJU IS BACK UP";
-                case SimEventType.BerserkLocked: return "THE KAIJU GOES BERSERK";
+                case SimEventType.BerserkLocked: return "THE EGG WILL HATCH WILD";
                 case SimEventType.MatchEnd: return "MATCH OVER";
                 case SimEventType.Death:
                     if (followed < 0 || w == null) return null;

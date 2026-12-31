@@ -27,6 +27,8 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>Climbing out of the shell; in the air on his way.</summary>
         public bool Climbing { get; private set; }
         public bool Bounding { get; private set; }
+        /// <summary>How many of his bounds have come down.</summary>
+        public int Down { get; private set; }
         /// <summary>Where he is drawn, and the way he faces while Away.</summary>
         public Vector3 At { get; private set; }
         public float Yaw { get; private set; }
@@ -57,6 +59,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (since < _hurry && double.IsPositiveInfinity(_hurry) == false) _hurry = double.PositiveInfinity;   // the clock went back
             if (hurry && since >= 0 && since < ArrivesAt && double.IsPositiveInfinity(_hurry)) _hurry = since;
             Away = since >= 0 && since < Arrival(_hurry);
+            Down = Landings(since, _hurry);
             if (!Away)
             {
                 Climbing = Bounding = false;
@@ -103,6 +106,14 @@ namespace CriticalMass.Runtime.View.Demo
             if (since <= hurry) return Calm(since);
             double from = Calm(hurry);
             return from + (1 - from) * (since - hurry) / (end - hurry);
+        }
+
+        /// <summary>Bounds that have come down by now (pure): one leap to his place, when he had to hurry, is one landing.</summary>
+        public static int Landings(double since, double hurry)
+        {
+            if (!(since > 0)) return 0;
+            if (since >= Arrival(hurry)) return Bounds;
+            return (int)(Calm(Math.Min(since, hurry)) * Bounds + 1e-9);
         }
 
         static double Calm(double since) => Math.Max(0, Math.Min(1, (since - LeavesAt) / (ArrivesAt - LeavesAt)));

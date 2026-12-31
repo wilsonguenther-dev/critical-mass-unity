@@ -709,7 +709,7 @@ namespace CriticalMass.Runtime.Menus
                 case MomentKind.FirstKnockOut: return "FIRST KNOCK-OUT";
                 case MomentKind.Hatch:
                     if (!has) return "THE HATCH";
-                    return m.Code == 1 ? "THE HATCH: AZURE" : m.Code == 2 ? "THE HATCH: CRIMSON" : m.Code == 3 ? (Demo.DemoBuild.On ? "THE HATCH: WILD" : "THE HATCH: BERSERK") : "THE HATCH: NO SIDE";
+                    return m.Code == 1 ? "THE HATCH: AZURE" : m.Code == 2 ? "THE HATCH: CRIMSON" : m.Code == 3 ? "THE HATCH: WILD" : "THE HATCH: NO SIDE";
                 default:
                     if (!has) return "MULTI KNOCK-OUT";
                     return m.Count == 2 ? "DOUBLE KNOCK-OUT" : m.Count == 3 ? "TRIPLE KNOCK-OUT" : m.Count + "X KNOCK-OUT";

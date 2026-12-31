@@ -157,21 +157,21 @@ namespace CriticalMass.Runtime.View
 
         public const string WordSidesWith = "THE KAIJU SIDES WITH ";
         public const string WordNobody = "NOBODY";
-        public const string WordBerserk = "BERSERK";
+        public const string WordBerserk = "THE KAIJU WENT WILD";
         public const string WordCorruptionWon = "corruption won";
         public const string WordFed = "fed ";
         public const string WordTo = " to ";
         public const string WordDeadEven = "dead even at ";
         public const string WordEggCracking = "THE EGG IS CRACKING!";
         public const string WordEggCorrupted = "THE EGG IS CORRUPTED";
-        public const string WordEggCorruptedReason = "too much corruption: it will hatch berserk";
+        public const string WordEggCorruptedReason = "too much corruption: it will hatch wild";
         public const string WordKaijuDown = "THE KAIJU IS DOWN!";
         public const string WordKaijuUp = "THE KAIJU IS BACK UP";
 
         public static string TeamWord(TeamId t) => t == TeamId.Azure ? "AZURE" : "CRIMSON";
 
         /// <summary>
-        /// The hatch banner, headline and reason: "THE KAIJU SIDES WITH AZURE" / "fed 64 to 41", "BERSERK" / "corruption
+        /// The hatch banner, headline and reason: "THE KAIJU SIDES WITH AZURE" / "fed 64 to 41", "THE KAIJU WENT WILD" / "corruption
         /// won", "THE KAIJU SIDES WITH NOBODY" / "dead even at 50". Tallies are whole numbers, or one decimal when two
         /// different tallies would round to the same whole number.
         /// </summary>

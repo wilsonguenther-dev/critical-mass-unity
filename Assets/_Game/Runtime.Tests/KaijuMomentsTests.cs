@@ -27,7 +27,7 @@ namespace CriticalMass.Runtime.Tests
             MatchState m = w.Match;
             switch (w.Kaiju.State)
             {
-                case KaijuState.Berserk: return "BERSERK: corruption won";
+                case KaijuState.Berserk: return "THE KAIJU WENT WILD: corruption won";
                 case KaijuState.Azure: return "THE KAIJU SIDES WITH AZURE: fed " + Whole(m.Allegiance.Azure, m.Allegiance.Crimson) + " to " + Whole(m.Allegiance.Crimson, m.Allegiance.Azure);
                 case KaijuState.Crimson: return "THE KAIJU SIDES WITH CRIMSON: fed " + Whole(m.Allegiance.Crimson, m.Allegiance.Azure) + " to " + Whole(m.Allegiance.Azure, m.Allegiance.Crimson);
                 default: return "THE KAIJU SIDES WITH NOBODY: dead even at " + Math.Round(m.Allegiance.Azure).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
@@ -45,7 +45,7 @@ namespace CriticalMass.Runtime.Tests
         {
             Assert.AreEqual("THE KAIJU SIDES WITH AZURE: fed 64 to 41", KaijuMomentTracker.BannerText(KaijuState.Azure, 64, 41));
             Assert.AreEqual("THE KAIJU SIDES WITH CRIMSON: fed 52 to 30", KaijuMomentTracker.BannerText(KaijuState.Crimson, 30, 52));
-            Assert.AreEqual("BERSERK: corruption won", KaijuMomentTracker.BannerText(KaijuState.Berserk, 90, 10));
+            Assert.AreEqual("THE KAIJU WENT WILD: corruption won", KaijuMomentTracker.BannerText(KaijuState.Berserk, 90, 10));
             Assert.AreEqual("THE KAIJU SIDES WITH NOBODY: dead even at 50", KaijuMomentTracker.BannerText(KaijuState.Neutral, 50, 50));
             // two tallies that round alike show one decimal, so the winner never reads as a tie
             Assert.AreEqual("THE KAIJU SIDES WITH AZURE: fed 64.4 to 64.2", KaijuMomentTracker.BannerText(KaijuState.Azure, 64.4, 64.2));

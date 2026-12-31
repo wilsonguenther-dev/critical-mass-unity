@@ -65,13 +65,13 @@
       "id": "an-11",
       "trigger": "berserkLocked",
       "priority": 3,
-      "text": "Too much corruption."
+      "text": "Too much corruption. It's hearing voices."
     },
     {
       "id": "an-12",
       "trigger": "berserkHatch",
       "priority": 3,
-      "text": "Too much corruption. The Kaiju sides with nobody."
+      "text": "It's wild and frightened. Get clear!"
     },
     {
       "id": "an-13",
