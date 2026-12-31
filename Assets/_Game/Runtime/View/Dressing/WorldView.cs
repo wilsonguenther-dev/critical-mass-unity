@@ -802,7 +802,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
                     if (mat == null) continue;
-                    MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), p.Piece == "env_tree_pine") : null;
+                    MeshData leaves = crown >= 0 && (mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) || p.Piece == "env_stump") ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), CrownMesh.KindOf(p.Piece).Value) : null;
                     MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
                     if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
                     else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
@@ -1448,6 +1448,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public int[][] Subs;
             /// <summary>Mesh-local bounds (sway weights are relative to the piece).</summary>
             public Vector3 Min, Max;
+            /// <summary>Grown plants: the mesh-local x and z each point swings round (its clump) and its weight; null = the piece's own pivot and SwayWeight.</summary>
+            public Vector3[] Sway;
             /// <summary>The box round the team cloth (sway kind 8): an emblem sewn on it is inside, the pole and rod are not.</summary>
             public Vector3 ClothMin = Vector3.one * 1e9f, ClothMax = Vector3.one * -1e9f;
         }
@@ -1505,12 +1507,12 @@ namespace CriticalMass.Runtime.View.Dressing
         private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
 
         /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
-        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, bool cone)
+        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, CrownMesh.Kind kind)
         {
             var key = (mesh, sub, detail, shape);
             if (_crowns.TryGetValue(key, out MeshData k)) return k;
-            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, cone);
-            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max };
+            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, kind);
+            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, Sway = s.Sway };
             return _crowns[key] = k;
         }
 
@@ -1654,9 +1656,16 @@ namespace CriticalMass.Runtime.View.Dressing
                             uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
                             if (uv5 != null)
                             {
-                                float wgt = SwayWeight(d, i, in sw);
+                                bool own = d.Sway != null && sw.Kind > 0;
+                                float wgt = own ? d.Sway[i].z : SwayWeight(d, i, in sw), px = sw.PivotX, pz = sw.PivotZ;
+                                if (own)
+                                {
+                                    Vector3 round = m.MultiplyPoint3x4(new Vector3(d.Sway[i].x, 0f, d.Sway[i].y));
+                                    px = round.x;
+                                    pz = round.z;
+                                }
                                 if (wgt > 0f) sways = true;
-                                uv5.Add(new Vector4(sw.PivotX, sw.PivotZ, wgt, sw.Kind));
+                                uv5.Add(new Vector4(px, pz, wgt, sw.Kind));
                             }
                         }
                         tri.Add(j);

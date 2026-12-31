@@ -90,10 +90,10 @@
     },
     "step_5_crowns": {
       "switches": "crowns",
-      "cost": "No files, no textures, no extra draw calls: trees and bushes grown at load from the kit's models, three shapes a kind, about 80 meshes at 0.2 to 2.5 ms each once. All 78 of the map drawn once, before culling: Low 43,000 triangles, Medium 87,000, High 160,000 (the kit's own models: 22,000). The same tree at every distance, so its mesh is held once per distance band: about 8 MB on Low and 31 MB on High. High draws them up to twice, fill and line; shadows still use the kit's light models. Sway: the wind the grass has, worked out per corner, as before",
-      "low": "about 260 triangles a bush and 270 to 1,220 a tree; the wind moves them about a third as far as on High",
-      "medium": "about 710 to 1,020 a bush, 480 to 2,300 a tree",
-      "high": "about 1,330 to 1,630 a bush, 1,400 to 4,160 a tree"
+      "cost": "No files, no textures, no extra draw calls: the plants of the drawn tree sheet grown at load in place of the kit's, big leaf clumps with jagged skirts, three shapes a kind, about 90 meshes at 0.1 to 1.4 ms each once. All 94 plants and stumps of the map drawn once, before culling: Low 31,000 triangles, Medium 56,000, High 95,000 (the kit's own models: 23,000). The same plant at every distance, so its mesh is held once per distance band: about 9 MB on Low and 28 MB on High. High draws them up to twice, fill and line; shadows still use the kit's light models. Wind: each clump swings round its own middle, worked out per corner with the channel the grass uses",
+      "low": "234 to 306 triangles a bush, 152 to 818 a tree; the wind moves them about a third as far as on High, and the clumps do not bob",
+      "medium": "414 to 594 a bush, 272 to 1,262 a tree",
+      "high": "690 to 906 a bush, 352 to 2,104 a tree"
     },
     "step_6_edges_cliff_water_clouds_lines": {
       "switches": "edges, cliff, water, clouds, lines",
