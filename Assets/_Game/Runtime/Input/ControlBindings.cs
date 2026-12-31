@@ -604,7 +604,7 @@ namespace CriticalMass.Runtime.Input
         }
 
         /// <summary>Stick deflection (after the binding dead zones) that counts as "the controller was used".</summary>
-        public const float StickUseThreshold = 0.35f;
+        public const float StickUseThreshold = 0.25f;
 
         /// <summary>Polls the current devices once per frame and updates ActiveDevice.</summary>
         public static void Sample()
@@ -620,6 +620,14 @@ namespace CriticalMass.Runtime.Input
             }
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
+            if (_active == ControlDevice.Gamepad)
+            {
+                // A nudged desk or a stray key does not take the prompts from a controller player.
+                bool click = mouse != null && MouseClicked(mouse);
+                if (mouse != null && !click) click = Nudge.Moved(mouse.delta.ReadValue(), Time.unscaledTime);
+                if (!click && !(kb != null && kb.anyKey.wasPressedThisFrame && UsefulKey(kb))) return;
+                Nudge.Clear();
+            }
             bool mouseUsed = mouse != null && MouseUsed(mouse);
             if (mouseUsed)
             {
@@ -630,6 +638,48 @@ namespace CriticalMass.Runtime.Input
             if ((kb != null && kb.anyKey.wasPressedThisFrame) || mouseUsed)
                 SetActiveDevice(ControlDevice.KeyboardMouse);
         }
+
+        /// <summary>The way a mouse has gone lately, to tell a hand on it from a nudge (pure; tests).</summary>
+        public sealed class MouseNudge
+        {
+            /// <summary>More than this many px inside this many seconds is a hand.</summary>
+            public const float Px = 12f, Seconds = 0.1f;
+            float _from = float.NegativeInfinity;
+            Vector2 _way;
+
+            public bool Moved(Vector2 delta, float now)
+            {
+                if (delta == Vector2.zero) return false;
+                if (now - _from > Seconds) { _from = now; _way = Vector2.zero; }
+                _way += delta;
+                return _way.sqrMagnitude > Px * Px;
+            }
+
+            public void Clear() => _from = float.NegativeInfinity;
+        }
+
+        static readonly MouseNudge Nudge = new MouseNudge();
+        static readonly Key[] MenuKeys =
+        {
+            Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Enter, Key.NumpadEnter, Key.Escape, Key.Space, Key.Tab, Key.Backspace, Key.F1,
+            Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6,
+        };
+
+        /// <summary>A key went down that does something here: one of the menus' or one an action of the match is bound to.</summary>
+        static bool UsefulKey(Keyboard kb)
+        {
+            for (int i = 0; i < MenuKeys.Length; i++) if (kb[MenuKeys[i]].wasPressedThisFrame) return true;
+            InputActionMap map = Map(InputSystem.actions);
+            if (map == null) return true;
+            foreach (InputAction a in map.actions)
+                foreach (InputControl c in a.controls)
+                    if (c.device == kb && c is ButtonControl b && b.wasPressedThisFrame) return true;
+            return false;
+        }
+
+        static bool MouseClicked(Mouse mouse) =>
+            mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame ||
+            mouse.backButton.wasPressedThisFrame || mouse.forwardButton.wasPressedThisFrame;
 
         /// <summary>The mouse moved more than 2 px or a button went down this frame.</summary>
         public static bool MouseUsed(Mouse mouse) =>

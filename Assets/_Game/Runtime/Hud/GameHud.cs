@@ -439,14 +439,9 @@ namespace CriticalMass.Runtime.Hud
             for (int i = 0; i < 3; i++) _buttons[i].Name.gameObject.SetActive(showNames);
         }
 
-        // Six classes (batch 3): names of the new ones come from the sim's name tables (DemolitionsNames, BuilderNames, HealerNames).
         /// <summary>The six class names as the HUD shows them; the info cards and the full map read this list too
         /// (skills-and-walls-audit-1: their own five-name copies clamped a Healer to BUILDER).</summary>
-        public static readonly string[] ClassNames =
-        {
-            "WARRIOR", "FARMER", "MINER", CriticalMass.Sim.Core.DemolitionsNames.ClassName, CriticalMass.Sim.Core.BuilderNames.ClassName,
-            CriticalMass.Sim.Core.HealerNames.ClassName,
-        };
+        public static readonly string[] ClassNames = KillWords.ClassUpper;
         static readonly string[] AbilityNames =
         {
             "SHIELD", "ROOTS", MinerAbility, CriticalMass.Sim.Core.DemolitionsNames.Mine, CriticalMass.Sim.Core.BuilderNames.Build,
@@ -774,6 +769,8 @@ namespace CriticalMass.Runtime.Hud
                 bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen);
                 GameObject m = Clusters[(int)HudCluster.Minimap].gameObject;
                 if (m.activeSelf != map) m.SetActive(map);
+                Vector2 at = HudLayout.AnchoredPosition(HudCluster.Minimap) + DemoHudLayout.MapShift;
+                if (Clusters[(int)HudCluster.Minimap].anchoredPosition != at) Clusters[(int)HudCluster.Minimap].anchoredPosition = at;
             }
             if (on == _demoWorn) return;
             _demoWorn = on;

@@ -6,11 +6,14 @@ using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using CriticalMass.Runtime.Hud.Interact;
+using CriticalMass.Runtime.Spectator;
+using CriticalMass.Sim.Config;
 
 namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
-    /// DEMO CONTROLS (F1, or the pause menu's line of the same name), in a sandbox match only. The match keeps running behind it: the panel never sets Paused, so a command
+    /// DEMO CONTROLS (F1, D-pad left on a controller, or the pause menu's line of the same name), in a sandbox match only. The match keeps running behind it: the panel never sets Paused, so a command
     /// lands on the next tick and its result shows at once. Rows come from DemoPanelRows; DemoPanelView
     /// draws them and nothing else.
     /// </summary>
@@ -22,6 +25,15 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>The match on screen is a sandbox match, so F1 belongs to this panel and not to the debug box.</summary>
         public static bool OwnsF1 { get; private set; }
+
+        /// <summary>Opens the board on a controller (pings, its other job, are off in the demo).</summary>
+        public const string PadPath = "<Gamepad>/dpad/left";
+
+        /// <summary>A controller is on the board now: its stick, D-pad, A and B belong to the board and not to the fighter.</summary>
+        public static bool PadDrives => IsOpen && _front && ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+
+        static bool _front;   // nothing lies over the board
+        bool _wasFree;
 
         readonly DemoPanelContext _context = new DemoPanelContext();
         HumanInputSource _input;
@@ -52,8 +64,29 @@ namespace CriticalMass.Runtime.Menus
             bool paused = _input != null && _input.State.Paused;
             Keyboard kb = Keyboard.current;
             if (!paused && kb != null && kb.f1Key.wasPressedThisFrame) SetOpen(!IsOpen);
+            _front = !paused && !LoadingScreen.IsOpen && !ControlsCardScreen.IsOpen && !FullMap.IsOpen && _context.World.Match.Phase != MatchPhase.Ended;
+            Pad(Gamepad.current);
             _view.Show(IsOpen && !paused);
         }
+
+        /// <summary>D-pad left opens the board, B closes it, and the view walks it. A press counts only if nothing lay over the
+        /// match a frame ago: the button that closes the pause menu does not work the board too.</summary>
+        void Pad(Gamepad pad)
+        {
+            ControlBindings.Sample();
+            bool free = _front && _wasFree;
+            _wasFree = _front;
+            if (pad != null && free)
+            {
+                if (!IsOpen) { if (pad.dpad.left.wasPressedThisFrame && PadMayOpen()) { SetOpen(true); free = false; } }
+                else if (pad.buttonEast.wasPressedThisFrame && PadDrives) SetOpen(false);
+            }
+            if (PadDrives && pad != null) _view.Steer(pad, free, Time.unscaledTime);
+            else _view.LeavePad();
+        }
+
+        /// <summary>D-pad left picks a class on the knocked-out board, walks the HUD's cards, and jumps between places while watching.</summary>
+        static bool PadMayOpen() => !KnockedOutBoard.Shown && !SpectatorMode.IsSpectating && !(HudInteract.Instance != null && HudInteract.Instance.HudFocus);
 
         public void SetOpen(bool open)
         {
@@ -69,7 +102,7 @@ namespace CriticalMass.Runtime.Menus
         void OnDestroy()
         {
             if (_view == null) return;   // a normal match: never owned the statics
-            IsOpen = false;
+            IsOpen = _front = false;
             OwnsF1 = false;
         }
 
@@ -85,7 +118,7 @@ namespace CriticalMass.Runtime.Menus
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay()
         {
-            IsOpen = false;
+            IsOpen = _front = false;
             OwnsF1 = false;
         }
     }

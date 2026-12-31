@@ -105,7 +105,7 @@ namespace CriticalMass.Runtime.Menus
 
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
-            Lit = state == SelectionState.Highlighted || state == SelectionState.Selected || state == SelectionState.Pressed;
+            Lit = (state == SelectionState.Highlighted && ControlBindings.ActiveDevice != ControlDevice.Gamepad) || state == SelectionState.Selected || state == SelectionState.Pressed;
             if (Ring != null)
             {
                 // keyboard / controller focus draws the thick cream ring the buttons use; hover the brass ring
@@ -119,8 +119,10 @@ namespace CriticalMass.Runtime.Menus
 
         public override void OnPointerEnter(PointerEventData e)
         {
-            MenuItem.PointerNavigated = true;
+            bool counts = MenuItem.PointerCounts();
+            if (counts) MenuItem.PointerNavigated = true;
             base.OnPointerEnter(e);
+            if (!counts) return;
             UiCursor.Hover(true);
             if (IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
         }
