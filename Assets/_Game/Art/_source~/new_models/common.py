@@ -233,15 +233,16 @@ def mark_glow(ob, glow, level, lined=()):
 
 def mark_crystals(ob):
     """Blue 0 in the vertex colour of every polygon of a whole crystal or eye (worried_hatchling.py names them); mark_glow alone misses
-    the faces of a crystal that are painted dark. Nothing else reads the colour of a body that has a picture."""
+    the faces of a crystal that are painted dark. An eye has green 0 as well: it never takes a side's colour. Nothing else reads the colour of a body that has a picture."""
     a = ob.data.attributes.get('crystal'); n = 0
     if a is None: return 0
-    on = [bool(d.value) for d in a.data]; c = ob.data.color_attributes['Col'].data
+    on = [bool(d.value) for d in a.data]; eye = [bool(d.value) for d in ob.data.attributes['eye'].data]; c = ob.data.color_attributes['Col'].data
     for p in ob.data.polygons:
         if on[p.index]:
             n += 1
-            for l in p.loop_indices: r, g, _, m = c[l].color_srgb; c[l].color_srgb = (r, g, 0, m)
-    ob.data.attributes.remove(ob.data.attributes['crystal']); return n
+            for l in p.loop_indices: r, g, _, m = c[l].color_srgb; c[l].color_srgb = (r, 0 if eye[p.index] else g, 0, m)
+    for k in ('crystal', 'eye'): ob.data.attributes.remove(ob.data.attributes[k])
+    return n
 
 def save_png(path, rgb, alpha):
     """8-bit RGBA, rows bottom-up in, no colour change."""

@@ -39,6 +39,22 @@
   "Flinch": [
    -0.0,
    0.0
+  ],
+  "SlamWindup": [
+   -0.0,
+   0.0
+  ],
+  "Slam": [
+   -0.0,
+   26.3
+  ],
+  "Berserk": [
+   -0.0,
+   0.0
+  ],
+  "KO": [
+   -15.3,
+   9.1
   ]
  },
  "grows": {
@@ -196,6 +212,26 @@
     "seconds": 0.8,
     "want": 0.8,
     "worst_mm": 0.086
+   },
+   "SlamWindup": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.041
+   },
+   "Slam": {
+    "seconds": 0.5833,
+    "want": 0.5667,
+    "worst_mm": 0.099
+   },
+   "Berserk": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.063
+   },
+   "KO": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.075
    }
   },
   "meshes": {
@@ -265,7 +301,7 @@
   "rest_joint_mm": 0.0020000000949949026,
   "worst_mm": 0.349
  },
- "bytes": 3105180,
+ "bytes": 3927676,
  "shapes": [
   "Troubled"
  ],
