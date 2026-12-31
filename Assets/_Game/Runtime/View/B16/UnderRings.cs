@@ -162,8 +162,7 @@ namespace CriticalMass.Runtime.View.B16
                     Color c;
                     if (ColorUtility.TryParseHtmlString(Palette.Brass, out c)) _material.SetColor("_SelfColor", c);
                     if (ColorUtility.TryParseHtmlString(Palette.VoidNavy, out c)) _material.SetColor("_OutlineColor", c);
-                    _material.SetColor("_AzureColor", CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Azure));
-                    _material.SetColor("_CrimsonColor", CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Crimson));
+                    ApplyTeamColours();
                     _material.SetFloat("_Radius", UnitRings.Radius);
                     _material.SetFloat("_SelfWidth", UnitRings.SelfWidth);
                     _material.SetFloat("_TeamWidth", UnitRings.TeamWidth);
@@ -224,10 +223,21 @@ namespace CriticalMass.Runtime.View.B16
             _vertices[v] = _vertices[v + 1] = _vertices[v + 2] = _vertices[v + 3] = Vector3.zero;
         }
 
+        bool _colourBlind;
+
+        /// <summary>The rings follow the colour-blind setting, also when it is changed during a match (as UnitRings does).</summary>
+        void ApplyTeamColours()
+        {
+            _colourBlind = CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            _material.SetColor("_AzureColor", CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Azure));
+            _material.SetColor("_CrimsonColor", CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Crimson));
+        }
+
         /// <summary>One view update (allocation-free). Without a camera position the view is taken as parallel.</summary>
         public void Sync(double alpha, Vector3 cameraForward, Vector3? cameraAt = null, float dt = 0f)
         {
             World w = _world;
+            if (_material != null && _colourBlind != CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams) ApplyTeamColours();
             _visible = 0;
             int slots = _vertices.Length / 4;
             for (int s = 0; s < slots; s++) Hide(s);
@@ -241,7 +251,10 @@ namespace CriticalMass.Runtime.View.B16
                 string stage = _views != null ? _views.KaijuStage : null;
                 bool painted = Painted(DemoHooks.On(w), stage, ArtMapping.NewKaijuAdult, ArtMapping.NewKaijuHatchling);
                 // (1) the true footprint: a dashed ring of the body radius (shader radius 0.55 u, so the quad scales by body / 0.55)
-                float side = 1f, shown = 1f;
+                // Always his side's colour: the plain body's footprint used to be Crimson's whoever he fought for.
+                float side = SideSlot(k.State), shown = 1f;
+                string hex = NoSideHex(k.State);
+                if (_noSide != hex && _material != null && ColorUtility.TryParseHtmlString(hex, out Color c)) { _material.SetColor("_KaijuColor", c); _noSide = hex; }
                 if (painted)
                 {
                     bool near = false;
@@ -251,9 +264,6 @@ namespace CriticalMass.Runtime.View.B16
                         near = AtHim(System.Math.Sqrt(sx * sx + sz * sz), w.Config.Physics.KaijuBodyRadius);
                     }
                     shown = _fade = Fade(_fade, near, dt);
-                    side = SideSlot(k.State);
-                    string hex = NoSideHex(k.State);
-                    if (_noSide != hex && _material != null && ColorUtility.TryParseHtmlString(hex, out Color c)) { _material.SetColor("_KaijuColor", c); _noSide = hex; }
                 }
                 // An alpha of 0 means 1 to the shader, so a ring that has faded out is not drawn at all.
                 if (shown > 0f) Quad(0, kx, kz, (float)(w.Config.Physics.KaijuBodyRadius / UnitRings.Radius), 2f, side, 0f, FootprintAlpha * shown);

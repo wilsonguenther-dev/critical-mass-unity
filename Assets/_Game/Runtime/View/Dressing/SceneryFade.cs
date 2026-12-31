@@ -56,7 +56,7 @@ namespace CriticalMass.Runtime.View.Dressing
         const int KaijuBody = -2;
         readonly Vector4[] _a = new Vector4[Most], _b = new Vector4[Most];
         int _count;
-        bool _sent;
+        bool _sent, _eggThere = true;
 
         /// <summary>Windows open now, and all the columns known (tests, pictures).</summary>
         public int Fading => _count;
@@ -73,6 +73,8 @@ namespace CriticalMass.Runtime.View.Dressing
             if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             World w = _driver != null ? _driver.World : null;
             GroundView low = GroundView.Current;
+            _eggThere = w == null || !w.Match.Hatched;
+            if (w != null && WorldSwitches.On(WorldSwitch.Clear)) KeepWhole.Follow(_all, w.Map, _eggThere);
             if (w == null || !WorldSwitches.On(WorldSwitch.Clear)) { Clear(); return; }
             if (GroundView.IsActive || (low != null && low.FadeVolumes > 0)) { _count = 0; _sent = false; return; }   // they send their own
             if (_view == null || _view.Plan == null || WorldView.Building) { Clear(); return; }
@@ -124,7 +126,7 @@ namespace CriticalMass.Runtime.View.Dressing
             int slot = SlotOf(i), need = slot >= 0 ? 1 : LinesHidden;
             float keep = float.MaxValue;
             for (int c = 0; c < _all.Length; c++)
-                if (Near(_all[c], lx, lz, x, y, z) && Lines(_all[c], lx, ly, lz, x, y, z) >= need) keep = Mathf.Min(keep, KeptOf(_all[c]));
+                if (!KeepWhole.Holds(_all[c], _eggThere) && Near(_all[c], lx, lz, x, y, z) && Lines(_all[c], lx, ly, lz, x, y, z) >= need) keep = Mathf.Min(keep, KeptOf(_all[c]));
             if (slot >= 0) _window[slot] = FadeWindow.Fighter(x, y, z);   // it goes with him, also while it closes
             if (keep < float.MaxValue) Want(i, FadeWindow.Fighter(x, y, z), keep);
         }
@@ -141,7 +143,7 @@ namespace CriticalMass.Runtime.View.Dressing
             int slot = SlotOf(KaijuBody);
             FadeWindow window = FadeWindow.Big(x, y, z, radius, height);
             if (slot >= 0) _window[slot] = window;
-            if (Covered(_all, lx, ly, lz, x, y, z, radius, height, 0f) > (slot >= 0 ? KaijuStays : KaijuOpens)) Want(KaijuBody, window, FootKept);
+            if (Covered(_all, lx, ly, lz, x, y, z, radius, height, 0f, true) > (slot >= 0 ? KaijuStays : KaijuOpens)) Want(KaijuBody, window, FootKept);
         }
 
         int SlotOf(int body)
@@ -233,14 +235,16 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>
         /// The share of a big body (0..1, twenty sight lines over its width and height) that columns hide from the lens. window above 0:
         /// what is still hidden when a window of that radius stands open in them (its foot, FootKept, is under every column).
+        /// openOnly: count only what a window may open (he is out, so the egg's stand is among it).
         /// </summary>
-        public static float Covered(SeeThroughCylinder[] all, double lx, double ly, double lz, double x, double y, double z, double radius, double height, float window)
+        public static float Covered(SeeThroughCylinder[] all, double lx, double ly, double lz, double x, double y, double z, double radius, double height, float window, bool openOnly = false)
         {
             double dx = x - lx, dz = z - lz, d = Math.Sqrt(dx * dx + dz * dz);
             double sx = d > 1e-6 ? -dz / d : 1, sz = d > 1e-6 ? dx / d : 0;
             uint hidden = 0;
             for (int c = 0; c < all.Length; c++)
             {
+                if (openOnly && KeepWhole.Holds(all[c], false)) continue;
                 double ox = all[c].X - x, oz = all[c].Z - z, reach = radius + all[c].R + (all[c].Y1 - y) * 1.6 + 1;
                 if (ox * ox + oz * oz > reach * reach) continue;
                 for (int i = 0; i < 20; i++)
@@ -304,7 +308,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var shapes = new Dictionary<string, Vector3[]>();
             var o = new List<SeeThroughCylinder>();
             foreach (WorldPlacement p in plan.Placements)
-                if (Tall(p)) Add(o, Shape(shapes, kit, p.Piece), p.Matrix);
+                if (Tall(p)) Add(o, Shape(shapes, kit, p.Piece), p.Matrix, KeepWhole.Of(p.Piece, p.Cat));
             foreach (WorldBreakable b in plan.Breakables) Add(o, Shape(shapes, kit, b.Family + "intact"), b.Matrix);
             return o.ToArray();
         }
@@ -325,7 +329,7 @@ namespace CriticalMass.Runtime.View.Dressing
         }
 
         /// <summary>One placed shape as columns: a slim piece is one, a wide one is cut over the ground it covers.</summary>
-        public static void Add(List<SeeThroughCylinder> into, Vector3[] shape, Matrix4x4 place)
+        public static void Add(List<SeeThroughCylinder> into, Vector3[] shape, Matrix4x4 place, byte keep = KeepWhole.None)
         {
             if (shape.Length == 0) return;
             var at = new Vector3[shape.Length];
@@ -350,7 +354,7 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Bounds b in parts.Values)
             {
                 float r = Mathf.Max(b.extents.x, b.extents.z) * (whole ? 1f : 1.15f) + 0.1f;
-                into.Add(new SeeThroughCylinder { X = b.center.x, Z = -b.center.z, R = r, Y0 = from, Y1 = b.max.y + 0.1f, Soft = true, Wide = !whole, Id = into.Count + 1 });
+                into.Add(new SeeThroughCylinder { X = b.center.x, Z = -b.center.z, R = r, Y0 = from, Y1 = b.max.y + 0.1f, Soft = true, Wide = !whole, Keep = keep, Id = into.Count + 1 });
             }
         }
     }
@@ -385,12 +389,14 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 string piece;
                 Matrix4x4 at;
+                byte keep = KeepWhole.None;
                 if (i < trees)
                 {
                     WorldPlacement p = plan.Placements[i];
                     if (!SceneryFade.Tall(p)) continue;
                     piece = p.Piece;
                     at = p.Matrix;
+                    keep = KeepWhole.Of(p.Piece, p.Cat);
                 }
                 else
                 {
@@ -402,7 +408,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (fresh)
                 {
                     _one.Clear();
-                    SceneryFade.Add(_one, shapeOf(piece), at);
+                    SceneryFade.Add(_one, shapeOf(piece), at, keep);
                     columns = _one.ToArray();
                     _known[(piece, at)] = columns;
                     Worked++;

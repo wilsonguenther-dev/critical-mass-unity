@@ -204,7 +204,13 @@ Shader "CM/Toon"
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && selfLit < 0.5h && CMToonMaskCode(input.color.a) == 0)
                 {
                     albedo = CMSpoiltScenery(albedo, CMSpoiltShare(input.positionWS.xz));
-                    albedo = CMStainedStone(albedo, CMStainShare(input.positionWS.xz) * smoothstep(0.55h, 0.8h, (half)normalWS.y) * (half)step(input.positionWS.y, 2.2));
+                    half stain = CMStainShare(input.positionWS.xz);
+                    [branch] if (stain > 0.0h)
+                    {
+                        half on = smoothstep(0.55h, 0.8h, (half)normalWS.y) * (half)step(input.positionWS.y, 2.2);   // the paving
+                        if (_SwayOn < 0.5) on = max(on, CMStainClimb(input.positionWS.xz, CMAboveGround(input.positionWS)));   // and up the stones, never the leaves
+                        albedo = CMStainedStone(albedo, stain * on);
+                    }
                 }
 
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one

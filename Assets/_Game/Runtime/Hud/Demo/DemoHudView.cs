@@ -655,7 +655,7 @@ namespace CriticalMass.Runtime.Hud
             else if (DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (DemoPrompts.Ground.Fresh)
             {
-                kind = DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
+                kind = DemoPrompts.Ground.Action == null ? 3 : DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
             }
             else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) kind = 8;
             SetPrompt(kind, text, action, count, progress);

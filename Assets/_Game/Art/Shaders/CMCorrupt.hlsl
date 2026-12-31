@@ -23,6 +23,20 @@ half CMStainShare(float2 at)
     return (half)(_CMStain.w * (1.0 - smoothstep(0.82, 1.0, r / max(0.01, _CMStain.z * tongue))));
 }
 
+// How far the stain has climbed whatever stands in it, 0..1, for a point this high (u) above the ground: highest beside the egg, nothing
+// at the stain's edge, and only as high as the match's number (at 100 about 3.8 u up the arch, whose tops at 6.4 u keep their warm
+// stone; at 50 just its feet). It ends in tongues. The egg itself, on its stand 1.45 u up, stays clean.
+half CMStainClimb(float2 at, float above)
+{
+    float2 d = at - _CMStain.xy;
+    float r = length(d), n = saturate((_CMStain.z - 1.2) / 8.2);   // SpoiltGround.Stain: 1.2 u at 0, 9.4 u at 100
+    float up = 4.8 * n * saturate(1.0 - r / max(0.01, _CMStain.z));
+    up *= 1.0 + 0.14 * sin((at.x + at.y) * 4.3 + 1.0) + 0.09 * sin((at.x - at.y) * 9.7);
+    if (above >= up) return 0.0h;
+    float egg = above > 1.42 ? smoothstep(0.82, 0.95, r) : 1.0;
+    return (half)((1.0 - smoothstep(0.55, 1.0, above / max(0.01, up))) * egg);
+}
+
 // Scenery on the corruption island: whatever is green is dead, the rest loses half its colour.
 half3 CMSpoiltScenery(half3 c, half share)
 {

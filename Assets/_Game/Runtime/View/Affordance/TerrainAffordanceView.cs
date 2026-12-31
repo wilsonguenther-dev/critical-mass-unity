@@ -781,8 +781,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 Vector3 c = SimSpace.ToWorld(p.X, ObjectY(m, p.Kind, p.X, p.Z), p.Z) - fwd * 0.55f;
                 float s = (float)p.Strength;
                 // Shake and squash: a direction-aware jolt of the object's shell (decays in about a fifth of a second).
-                // wall-damage-1: walls and barricades shake for real (BreakableCellSet, BarricadeDamage); no shell over them.
-                if (shake && p.Phase == 0 && p.Kind != ReactKind.Wall && p.Kind != ReactKind.Barricade)
+                // wall-damage-1: walls, barricades and pillars shake for real (BreakableCellSet, BarricadeDamage, DecorationView); no shell over them.
+                if (shake && p.Phase == 0 && p.Kind != ReactKind.Wall && p.Kind != ReactKind.Barricade && p.Kind != ReactKind.Pillar)
                 {
                     float jolt = Mathf.Sin((float)age * 70f) * Mathf.Exp(-(float)age * 14f) * 0.14f * (0.5f + s);
                     Vector3 dir = SimSpace.ToWorld(p.DirX, 0, p.DirZ);
@@ -914,9 +914,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 if (left < 0) continue;
                 int stage = WorldReactions.StageOf(left);
                 if (stage == 0) continue;
-                float g = (float)GroundHeight.At(m, ds[k].Cx + 0.5, ds[k].Cz + 0.5);
-                Billboard(SimSpace.ToWorld(ds[k].Cx + 0.5, g + 1.1f, ds[k].Cz + 0.5) - fwd * 0.6f, 0.6f, right, up, CellCrack1 + stage - 1, A(new Color32(255, 255, 255, 255), 0.9f));
-                GroundQuad(ds[k].Cx + 0.5, ds[k].Cz + 0.5, g + 0.03f, 0.8f, CellCrack1 + stage - 1, A(new Color32(255, 255, 255, 255), 0.8f));
+                // The two crack pictures that floated in front of the pillar and lay at its foot are gone: from the match camera they
+                // were a white scribble. The pillar itself rocks at every hit and its bar counts them down.
                 DecalsDrawn++;
             }
         }
@@ -1008,6 +1007,11 @@ namespace CriticalMass.Runtime.View.Affordance
             if (DemoHud.Active)
             {
                 if (want && Scan.Primary.Valid) DemoPrompts.AskGround(Scan.Primary.Button, Scan.Primary.Verb, Scan.Primary.Hold, Scan.Primary.Count);
+                else if (terrain && WorldFeedbackSettings.Prompts && CriticalMass.Runtime.View.B13.GhostBlock.On && Scan.Primary.Has && !Scan.Primary.Valid && CriticalMass.Runtime.View.B13.WallView.GhostCells > 0)
+                {
+                    string why = CriticalMass.Runtime.View.B13.GhostBlock.Reason(CriticalMass.Runtime.View.B13.WallView.GhostWhyShown, Scan.Primary.Why);
+                    if (why != null) DemoPrompts.AskGround(null, why, false, -1);   // the grey ghost's reason, no key
+                }
                 want = false;
             }
             int slot = -1;

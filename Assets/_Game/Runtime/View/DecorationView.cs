@@ -130,8 +130,12 @@ namespace CriticalMass.Runtime.View
             {
                 var m = new GameObject("Pillar " + k + " fall marks").transform;
                 m.SetParent(_root, false);
-                Arrow(m, decs[k].Ramp, rampMat, "Ramp arrow");
-                Arrow(m, decs[k].Block, wallMat, "Wall arrow");
+                if (PillarMarks.On) PillarMarks.Lay(m, decs[k]);   // the fan that says what each way of hitting makes waits for a yes
+                else
+                {
+                    Arrow(m, decs[k].Ramp, rampMat, "Ramp arrow");
+                    Arrow(m, decs[k].Block, wallMat, "Wall arrow");
+                }
                 _markers[k] = m;
                 _lastHp[k] = w.Topple.Hp != null && k < w.Topple.Hp.Length ? w.Topple.Hp[k] : (byte)0;
                 _hitAt[k] = -10f;

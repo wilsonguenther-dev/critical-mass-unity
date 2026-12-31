@@ -32,7 +32,7 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>Fade time of the silhouette (s, view clock).</summary>
         public const float FadeSeconds = 0.12f;
         /// <summary>Hard caps: renderers of the player, trees considered, cylinders per probe.</summary>
-        public const int MaxRenderers = 16, MaxTrees = 768, MaxCylinders = 48;
+        public const int MaxRenderers = 16, MaxTrees = 768, MaxCylinders = 64;
         /// <summary>Tree trunks and crowns as cylinders (the kit prints no heights: chosen here, flagged in the PR).</summary>
         public const double TreeRadius = 0.9, TreeHeightTall = 5.0, TreeHeightRound = 3.2;
         /// <summary>Only trees within this distance (u) of the camera-to-player line are tested.</summary>
@@ -117,7 +117,7 @@ namespace CriticalMass.Runtime.Camera
                 double py = GroundHeight.At(map, px, pz);
                 Vector3 cp = cam.transform.position;
                 SimSpace.ToSim(cp, out double cx, out double cz);
-                int n = GatherCylinders(w, cx, cz, px, pz);
+                int n = GatherCylinders(w, cx, cz, px, py, pz);
                 covered = SeeThroughProbe.Covered(map, cx, cp.y, cz, px, py, pz, _cyl, n);
                 chest = SimSpace.ToWorld(px, py + 1.0, pz);
                 if (_material != null || covered)
@@ -140,18 +140,19 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>Trees near the sight line plus the hatched Kaiju, into _cyl; returns the count.</summary>
-        private int GatherCylinders(World w, double cx, double cz, double px, double pz)
+        private int GatherCylinders(World w, double cx, double cz, double px, double py, double pz)
         {
             RefreshTrees();
             int n = 0;
             // fix/px-camera-in-editor: the robust third-person camera fades a tree in the way instead (GroundView fade
             // volumes); a 25% crown must not paint the fighter as a striped silhouette
             int trees = GroundView.RobustThirdPerson ? 0 : _treeCount;
-            for (int i = 0; i < trees && n < MaxCylinders - 1; i++)
+            for (int i = 0; i < trees && n < MaxCylinders - 17; i++)
             {
                 if (WorldDresser.SegDist(_treeX[i], _treeZ[i], cx, cz, px, pz) > TreeBand + TreeRadius) continue;
                 _cyl[n++] = new SeeThroughCylinder { X = _treeX[i], Z = _treeZ[i], R = TreeRadius, Y0 = _treeY[i], Y1 = _treeY[i] + _treeH[i] };
             }
+            n = KeepWhole.Gather(cx, cz, px, py, pz, _cyl, n, MaxCylinders - 1);   // the pillar, the hill's stones, the egg's stand: whole, so he shows through
             Kaiju k = w.Kaiju;
             if (w.Match.Hatched && k.State != KaijuState.Egg)
             {

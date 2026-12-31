@@ -3,6 +3,7 @@
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Config;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -46,10 +47,24 @@ namespace CriticalMass.Runtime.View.B13
         GameObject _haloGo;
         MeshFilter _haloFilter;
         readonly Mesh[] _halo = new Mesh[5];
+        // The shape says which kind he is; the colour says whose he is. It used to be the kind's own colour, and an elder's gold ring
+        // read as the player's (gold is only ever "you").
+        readonly float[][] _haloGlow = new float[5][];
+        Color32[] _haloWork;
+        Color32 _haloColour;
         int _haloType = -1;
         /// <summary>The halo is drawn this frame, and for which type (tests, capture tool).</summary>
         public bool HaloDrawn { get; private set; }
         public KaijuType HaloType => (KaijuType)Mathf.Max(0, _haloType);
+
+        /// <summary>The ring's colour: his side's, by the team colours in use (so also the colour-blind pair); nobody's kaiju has stone
+        /// grey and a wild one purple, as in his footprint. Never gold.</summary>
+        public static Color32 HaloColour(KaijuState s) =>
+            s == KaijuState.Azure ? Hud.Style.CMTokens.Team(TeamId.Azure)
+            : s == KaijuState.Crimson ? Hud.Style.CMTokens.Team(TeamId.Crimson)
+            : s == KaijuState.Berserk ? WildHalo : StoneHalo;
+        static readonly Color32 WildHalo = Hex(B16.UnderRings.WildRing), StoneHalo = Hex(B16.UnderRings.NeutralRing);
+        static Color32 Hex(string h) => ColorUtility.TryParseHtmlString(h, out Color c) ? (Color32)c : new Color32(185, 192, 200, 255);
 
         SimDriverBehaviour _driver;
         Material _mat;
@@ -82,7 +97,8 @@ namespace CriticalMass.Runtime.View.B13
             _bandGo = Layer("Shroud Band", _band);
             _discGo.SetActive(false);
             _bandGo.SetActive(false);
-            for (int t = 0; t < _halo.Length; t++) _halo[t] = BuildHalo((KaijuType)t);
+            _haloColour = HaloColour(KaijuState.Neutral);
+            for (int t = 0; t < _halo.Length; t++) _halo[t] = BuildHalo(t);
             _haloGo = Layer("Kaiju Type Halo", _halo[0]);
             _haloFilter = _haloGo.GetComponent<MeshFilter>();
             _haloGo.SetActive(false);
@@ -229,15 +245,37 @@ namespace CriticalMass.Runtime.View.B13
             }
         }
 
-        Mesh BuildHalo(KaijuType type)
+        /// <summary>One point of the halo: glow (0..1) of the ring's colour over the dark contact shadow of alpha shadow.</summary>
+        public static Color32 HaloPoint(Color32 ring, float glow, float shadow)
         {
-            Color32 glow = ColorUtility.TryParseHtmlString(KaijuTypeLook.GlowHex(type), out Color gc) ? (Color32)gc : new Color32(255, 210, 74, 255);
+            float alpha = glow * HaloGlowAlpha + shadow * (1f - glow);
+            float wg = alpha > 1e-4f ? glow * HaloGlowAlpha / alpha : 0f;
+            return new Color32((byte)Mathf.Lerp(HaloShadow.r, ring.r, wg), (byte)Mathf.Lerp(HaloShadow.g, ring.g, wg),
+                (byte)Mathf.Lerp(HaloShadow.b, ring.b, wg), (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 255f), 0, 255));
+        }
+
+        /// <summary>Gives mesh t the ring colour (3,481 points; only when the kind or the side changes, into an array made at the start).</summary>
+        void PaintHalo(int t, Color32 ring)
+        {
+            float[] glow = _haloGlow[t];
+            _haloWork[0] = new Color32(HaloShadow.r, HaloShadow.g, HaloShadow.b, (byte)(HaloShadowAlpha * 255));
+            for (int ri = 0; ri < HaloRings; ri++)
+            {
+                float shadow = ContactShadowAlpha((ri + 1) / (float)HaloRings * ContactReach);
+                for (int i = 1 + ri * HaloSegments, end = i + HaloSegments; i < end; i++) _haloWork[i] = HaloPoint(ring, glow[i], shadow);
+            }
+            _halo[t].colors32 = _haloWork;
+        }
+
+        Mesh BuildHalo(int ti)
+        {
+            var type = (KaijuType)ti;
             int nr = HaloRings, na = HaloSegments;
             var v = new Vector3[1 + nr * na];
-            var c = new Color32[v.Length];
+            var glow = new float[v.Length];
+            if (_haloWork == null) _haloWork = new Color32[v.Length];
             var t = new int[na * 3 + (nr - 1) * na * 6];
             v[0] = Vector3.zero;
-            c[0] = new Color32(HaloShadow.r, HaloShadow.g, HaloShadow.b, (byte)(HaloShadowAlpha * 255));
             for (int ri = 0; ri < nr; ri++)
             {
                 float r = (ri + 1) / (float)nr * ContactReach;
@@ -246,12 +284,7 @@ namespace CriticalMass.Runtime.View.B13
                     float a = ai * Mathf.PI * 2f / na;
                     int idx = 1 + ri * na + ai;
                     v[idx] = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-                    float g = r <= 1f ? Mathf.Clamp01(HaloPattern(type, r, a)) : 0f;
-                    float sh = ContactShadowAlpha(r);
-                    float alpha = g * HaloGlowAlpha + sh * (1f - g);
-                    float wg = alpha > 1e-4f ? g * HaloGlowAlpha / alpha : 0f;
-                    c[idx] = new Color32((byte)Mathf.Lerp(HaloShadow.r, glow.r, wg), (byte)Mathf.Lerp(HaloShadow.g, glow.g, wg),
-                        (byte)Mathf.Lerp(HaloShadow.b, glow.b, wg), (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 255f), 0, 255));
+                    glow[idx] = r <= 1f ? Mathf.Clamp01(HaloPattern(type, r, a)) : 0f;
                 }
             }
             int k = 0;
@@ -271,10 +304,12 @@ namespace CriticalMass.Runtime.View.B13
             var m = new Mesh { name = "Kaiju Halo " + type };
             if (v.Length > 65000) m.indexFormat = IndexFormat.UInt32;
             m.vertices = v;
-            m.colors32 = c;
             m.triangles = t;
             m.bounds = new Bounds(Vector3.zero, new Vector3(2f * ContactReach, 0.2f, 2f * ContactReach));
-            m.UploadMeshData(true);
+            _halo[ti] = m;
+            _haloGlow[ti] = glow;
+            PaintHalo(ti, _haloColour);
+            m.UploadMeshData(false);   // kept readable: the side can change
             return m;
         }
 
@@ -289,7 +324,14 @@ namespace CriticalMass.Runtime.View.B13
             }
             KaijuType type = KaijuTypes.Type(w);
             int ti = Mathf.Clamp((int)type, 0, _halo.Length - 1);
-            if (ti != _haloType) { _haloType = ti; _haloFilter.sharedMesh = _halo[ti]; }
+            Color32 ring = HaloColour(w.Kaiju.State);
+            bool other = ring.r != _haloColour.r || ring.g != _haloColour.g || ring.b != _haloColour.b;
+            if (ti != _haloType || other)
+            {
+                _haloColour = ring;
+                PaintHalo(ti, ring);
+                if (ti != _haloType) { _haloType = ti; _haloFilter.sharedMesh = _halo[ti]; }
+            }
             float h = (float)GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z);
             float rad = HaloRadius * KaijuTypeLook.Scale(type);
             _haloGo.transform.localPosition = SimSpace.ToWorld(w.Kaiju.X, h + 0.03, w.Kaiju.Z);
