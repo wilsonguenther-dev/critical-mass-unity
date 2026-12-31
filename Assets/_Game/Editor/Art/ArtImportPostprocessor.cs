@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 19;   // 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 20;   // 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -327,7 +327,7 @@ namespace CriticalMass.Editor.Art
         /// <summary>
         /// fix/hit-feel-5: the held weapon's tip, measured while the vertices are still on the CPU (characters import
         /// without a CPU copy): of the skinned vertices bound at least 90% to the weapon hand ("handslot.r" or "hand.r"),
-        /// the one farthest from "handslot.r", in that bone's local space at the import (bind) pose. Written on the model
+        /// the one farthest from "handslot.r", in that bone's local space at the bind pose (the pose the mesh was built in). Written on the model
         /// root as a WeaponTip; distance 0 when the hand holds nothing.
         /// </summary>
         private static void MeasureWeaponTip(GameObject root)
@@ -356,11 +356,16 @@ namespace CriticalMass.Editor.Art
                 Vector3[] v = mesh.vertices;
                 BoneWeight[] bw = mesh.boneWeights;
                 if (bw == null || bw.Length != v.Length) continue;
-                Matrix4x4 toWorld = smr.transform.localToWorldMatrix;
+                // The vertices are in the pose the mesh was built in. A file with its own clips opens in the first clip's pose, so
+                // its hand is somewhere else by now: then the hand's place in the built pose (its bind matrix) is the right one.
+                Matrix4x4 toSlot = at.worldToLocalMatrix * smr.transform.localToWorldMatrix;
+                int atBone = Array.IndexOf(bones, at);
+                Matrix4x4[] bind = mesh.bindposes;
+                if (atBone >= 0 && atBone < bind.Length && !SamePlace(toSlot, bind[atBone])) toSlot = bind[atBone];
                 for (int k = 0; k < v.Length; k++)
                 {
                     if (!weaponBones.Contains(bw[k].boneIndex0) || bw[k].weight0 < 0.9f) continue;
-                    Vector3 p = at.InverseTransformPoint(toWorld.MultiplyPoint3x4(v[k]));
+                    Vector3 p = toSlot.MultiplyPoint3x4(v[k]);
                     count++;
                     pts.Add(p);
                     float d = p.magnitude;
@@ -385,6 +390,14 @@ namespace CriticalMass.Editor.Art
             }
             tip.OtherDistance = otherD > 0.2f ? otherD : 0f;
             tip.OtherEnd = otherD > 0.2f ? other : Vector3.zero;
+        }
+
+        /// <summary>Two matrices put a point a weapon's length away in the same place (to a millimetre or so).</summary>
+        private static bool SamePlace(Matrix4x4 a, Matrix4x4 b)
+        {
+            float size = 1f, off = 0f;
+            for (int i = 0; i < 16; i++) { size = Mathf.Max(size, Mathf.Abs(b[i])); off = Mathf.Max(off, Mathf.Abs(a[i] - b[i])); }
+            return off <= 1e-3f * size;
         }
 
         private void OnPostprocessModel(GameObject root)

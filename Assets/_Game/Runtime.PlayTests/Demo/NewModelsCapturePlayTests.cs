@@ -124,7 +124,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam.transform.SetPositionAndRotation(at - q * Vector3.forward * far, q);
         }
 
-        void Shoot(string name)
+        Color32[] Shoot(string name)
         {
             _cam.Render();
             RenderTexture old = RenderTexture.active;
@@ -142,6 +142,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Object.Destroy(tex);
             Debug.Log("[NewModels] " + path + ", " + seen.Count + " colours");
             Assert.Greater(seen.Count, 12, name + " is an empty picture");
+            return px;
         }
 
         // ------------------------------------------------------------------------------------------------ side by side
@@ -224,10 +225,12 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreEqual(ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner, _w.ActorModelKey(0), "the player's model");
             World w = _w.W;
             Actor me = w.Actors[0];
+            yield return null;   // a model is drawn in one pose per frame
             Shot("match-miner-idle");
 
             _w.HumanInput.SetMove(0.7, -0.7);
             _w.Tick(_w.Ticks(0.8));
+            yield return null;   // a model is drawn in one pose per frame
             Shot("match-miner-run");
             _w.HumanInput.SetMove(0, 0);
             _w.Tick(_w.Ticks(0.5));
@@ -240,27 +243,43 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreNotEqual(before, me.SwingTick, "the press started a swing");
             int hit = me.SwingTick + me.SwingWindup;
             while (w.Tick < hit - Math.Max(1, me.SwingWindup / 4)) _w.Tick(1);
-            Shot("match-miner-attack-held");
+            yield return null;   // a model is drawn in one pose per frame
+            Color32[] held = Shot("match-miner-attack-held");
             while (w.Tick < hit) _w.Tick(1);
-            Shot("match-miner-attack-hit");
-            _w.Tick(_w.Ticks(1.0));
+            yield return null;   // a model is drawn in one pose per frame
+            Color32[] struck = Shot("match-miner-attack-hit");
+            int moved = 0;
+            for (int y = H / 4; y < H * 3 / 4; y++)
+                for (int x = W / 3; x < W * 2 / 3; x++)
+                {
+                    Color32 a = held[y * W + x], b = struck[y * W + x];
+                    if (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) > 60) moved++;
+                }
+            Debug.Log("[NewModels] held to hit: " + moved + " pixels changed");
+            Assert.Greater(moved, 5000, "the two pictures show two poses");
+            _w.Tick(_w.Ticks(0.2));
+            yield return null;
+            Shot("match-miner-attack-after");
+            _w.Tick(_w.Ticks(0.8));
 
             Damage.ApplyDamage(w, 0, 10, -1, w.X[0], w.Z[0]);
             _w.Tick(3);
+            yield return null;   // a model is drawn in one pose per frame
             Shot("match-miner-hurt");
             _w.Tick(_w.Ticks(1.0));
 
             me.Carry = CarryKind.Biomass;
             me.CarryAmount = 6;
             _w.Tick(_w.Ticks(0.4));
+            yield return null;   // a model is drawn in one pose per frame
             Shot("match-miner-carry");
             yield return null;
         }
 
-        void Shot(string name)
+        Color32[] Shot(string name)
         {
             Aim(_w.WorldPos(0) + Vector3.up * 0.9f, 8f);
-            Shoot(name);
+            return Shoot(name);
         }
 
         [UnityTest]

@@ -23,6 +23,10 @@ namespace CriticalMass.Runtime.Tests.Demo
     {
         static readonly string[] Keys = { ArtMapping.MinerNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile };
 
+        /// <summary>The model of every class, and the new Miner.</summary>
+        static IEnumerable<string> Fighters() =>
+            ((ClassId[])Enum.GetValues(typeof(ClassId))).Select(c => ArtMapping.ClassModel(c)).Append(ArtMapping.MinerNew).Distinct();
+
         readonly List<Object> _made = new List<Object>();
 
         [OneTimeSetUp]
@@ -199,6 +203,46 @@ namespace CriticalMass.Runtime.Tests.Demo
             Debug.Log($"[NewModels] chop: reach {held:F2} held, {now:F2} at the hit, best {best:F2} at {at:F3} s");
             Assert.Greater(now, best * 0.95f, "at the hit the pick is out");
             Assert.Greater(now, held + 0.4f, "and it came a long way");
+        }
+
+        /// <summary>The game follows one point of the weapon (reach, swing trail, travel). It has to be on the weapon.</summary>
+        [TestCaseSource(nameof(Fighters))]
+        public void TheWeaponPointIsOnTheWeapon(string key)
+        {
+            GameObject go = Stand(key);
+            WeaponTip tip = go.GetComponentInChildren<WeaponTip>(true);
+            Assert.IsNotNull(tip, key);
+            Assert.Greater(tip.Distance, 0.2f, key + " holds a weapon");
+            AnimationClip idle = Entry(key).Clip(ArtMapping.Idle);
+            Assert.IsNotNull(idle, key + " idle");
+            idle.SampleAnimation(go, 0f);
+            Vector3 at = Find(go, tip.Bone).TransformPoint(tip.Local);
+            float near = float.MaxValue;
+            foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                foreach (Vector3 v in Skin(go, r.name)) near = Mathf.Min(near, Vector3.Distance(v, at));
+            Debug.Log($"[NewModels] {key}: weapon point {tip.Local.ToString("F2")} from {tip.Bone}, {near:F3} u from the drawn model");
+            Assert.Less(near, 0.05f, key + ": the weapon point floats beside the weapon");
+        }
+
+        [Test]
+        public void ThePickHeadTravelsIntoTheHitAndOutOfIt()
+        {
+            FeelClip hit = FeelLook.ClipOf(ArtMapping.Spec(ArtMapping.MinerNew).ClipSource, ArtMapping.Attack2HChop);
+            GameObject go = Stand(ArtMapping.MinerNew);
+            WeaponTip tip = go.GetComponentInChildren<WeaponTip>(true);
+            Transform hand = Find(go, tip.Bone);
+            AnimationClip c = Entry(ArtMapping.MinerNew).Clip(ArtMapping.Attack2HChop);
+            Vector3 At(double t)
+            {
+                c.SampleAnimation(go, (float)t);
+                return hand.TransformPoint(tip.Local);
+            }
+            Vector3 struck = At(hit.HitAt);
+            float into = Vector3.Distance(At(hit.HoldAt), struck), after = 0f;
+            for (double t = hit.HitAt; t <= hit.DoneAt; t += 1.0 / 60) after = Mathf.Max(after, Vector3.Distance(At(t), struck));
+            Debug.Log($"[NewModels] pick head travels {into:F2} u into the hit, {after:F2} u after it");
+            Assert.Greater(into, 1.8f, "a big overhead swing");
+            Assert.Greater(after, 1f, "and he pulls it back");
         }
 
         [Test]
