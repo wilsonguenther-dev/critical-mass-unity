@@ -436,6 +436,16 @@ namespace CriticalMass.Runtime.Tests.Demo
                 if (azTag.gameObject.activeSelf) Assert.IsFalse(Of(azTag).Overlaps(Of(crTag)) && crTag.gameObject.activeSelf);
             }
             Assert.AreEqual(0.5f, ResultsBoard.Share(0.3, 0.4), "nobody held it: the bar is cut in the middle");
+
+            void Says(double azure, double crimson, string a, string c, bool tag)
+            {
+                r.Board.Bind(MatchResult.Azure, azure, crimson, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
+                Assert.AreEqual((a, c, tag), (r.Board.AzureSeconds.text, r.Board.CrimsonSeconds.text, Part("Crimson Tag").gameObject.activeSelf));
+            }
+            Says(210, 190, "Azure 210 seconds", "Crimson 190 seconds", false);
+            Says(267, 137, "Azure 267 sec", "Crimson 137 sec", false);
+            Says(300, 60, "Azure 300 sec", "60 sec", false);
+            Says(300, 3, "Azure 300 sec", "Crimson 3 sec", true);
         }
 
         static Rect Of(RectTransform t) => new Rect(t.anchoredPosition.x - t.sizeDelta.x * t.pivot.x, t.anchoredPosition.y - t.sizeDelta.y * t.pivot.y, t.sizeDelta.x, t.sizeDelta.y);
