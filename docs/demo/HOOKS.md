@@ -99,12 +99,21 @@ Put public fields in your `<Lane>DemoState`. They join the match fingerprint, so
 
 Two lanes adding state will conflict in the generated file. Do not merge it by hand: regenerate after the merge.
 
+## Add a knob
+
+Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field needs a row in the tuning index, or
+`TuningIndexTests` fails. Run that test: it writes `Temp/balance/TUNING-INDEX.md`. Copy it over
+`docs/balance/TUNING-INDEX.md`; never add the row by hand. After a merge, regenerate it.
+
 ## Run the tests
 
 - With dotnet: `tools/ci/sim-tests.sh`. On a Mac without it: `tools/ci/sim-tests-mac.sh --library <a Unity Library folder>`.
   Add fixture names to filter; `--all` includes the slow ones.
 - These pins must never move: `SimVersionTests`, `BotDifficultyTests`, `CombatFeelTests`, `B15RulesTests`,
   `SimPhysicsSoakTests`. If one does, a demo change leaked into the normal game: find it, do not re-pin.
+- Five tests failed on the starting commit (078b7648) on this Mac, before any demo work, with the same numbers since: three in
+  `MovementShiverTests`, `PhysicsFeelTests.Items3678...` and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed`. A sixth,
+  `SimTickCostTests.HeavyTicks...`, measures speed and comes and goes with the machine's load.
 - `DemoSoakTests` plays whole sandbox matches with bots. Run it after any sim change.
 
 ## Notes per lane

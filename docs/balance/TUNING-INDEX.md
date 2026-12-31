@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1031 fields.
+1033 fields.
 
 ## (top level)
 
@@ -1021,7 +1021,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.JumpEvade` | false | bool | `Assets/_Game/Sim/Config/MovesConfig.cs` | T2-7 (lanes 2 + 3): ground melee misses an airborne body on air ticks JumpEvadeFrom..JumpEvadeTo (lane 2's hit test, BlockedAir), then the landing recovery and the jump lock (lane 3). |
 | `Depth.Moves.SecondWind` | false | bool | `Assets/_Game/Sim/Config/MovesConfig.cs` | T2-8 (lane 2): once per life below SecondWindBelowShare, the next dodge / parry / guard block heals. |
 | `Depth.Moves.LungeConeDeg` | 35 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | A dodge within this many degrees of an enemy direction is a dodge-in. |
-| `Depth.Moves.LungeStopShare` | 0.85 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | The dash is clipped to end at this share of the dodger's reach from the enemy body. |
+| `Depth.Moves.LungeStopShare` | 0.6 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | The dash is clipped to end at this share of the dodger's reach from the enemy body. |
 | `Depth.Moves.LungeWindupMul` | 0.75 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | The lunge swing's wind-up multiplier (Warrior 12 to 9 ticks). |
 | `Depth.Moves.AvoidRefundShare` | 0.4 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | Share of the dodge cooldown LEFT given back by a dodge that avoided a hit (BlockedDodge). |
 | `Depth.Moves.FeintBaitBeforeTicks` | 6 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
@@ -1040,7 +1040,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.ParryWindowTicks` | [3, 4, 4, 4, 3, 0] | int[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | Parry window: ticks before an enemy melee contact in which a Guard press edge parries (0 = no parry). |
 | `Depth.Moves.WarriorParryWindowShieldDown` | 2 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` | The Warrior's parry window while his shield is down (3 with it up is ParryWindowTicks[0]). |
 | `Depth.Moves.GuardFrontalDeg` | 60 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
-| `Depth.Moves.GuardRaiseTicks` | 3 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
+| `Depth.Moves.GuardRaiseTicks` | 2 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` | guard fix: 3 -> 2, the guard cuts from the press tick + 2 (the Healer, who has no parry, cut from + 3) |
 | `Depth.Moves.GuardReleaseTicks` | 2 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Moves.GuardRefillPerSecond` | 15 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Moves.GuardRefillDelaySeconds` | 1 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
@@ -1077,7 +1077,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.FinisherDamageMul` | 1.35 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Moves.FinisherKnockMul` | 1.8 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Moves.FinisherDamageMulByClass` | [-1, -1, -1, 1.3, -1, -1] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | Integrator: per-class finisher damage, -1 = FinisherDamageMul. Demolitions on 2 steps: passive time to kill fell 0.170 at 1.35 (band 0.05 to 0.15). |
-| `Depth.Moves.AvoidRefundShareByClass` | [0.2, -1, -1, -1, -1, -1] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | Healer ruling (fix/mv-healer-ruling): per-class AvoidRefundShare, -1 = AvoidRefundShare. Read with DodgeAvoidRefund. |
+| `Depth.Moves.AvoidRefundShareByClass` | [-1, -1, -1, -1, -1, -1] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | Healer ruling (fix/mv-healer-ruling): per-class AvoidRefundShare, -1 = AvoidRefundShare. Read with DodgeAvoidRefund. |
 | `Depth.Moves.SecondWindByClass` | [1, 1, 1, 1, 1, 1] | int[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | Healer ruling: 1 = the class may get the second wind (read with SecondWind), 0 = never. |
 | `Depth.Moves.GlideStrikeDamageMul` | 0.8 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | Healer ruling: with Glide on, a melee strike by a GlideClasses class on an enemy actor deals this share of its damage (the glide's price: she escapes, she does not out-fight). 1 = unchanged. |
 | `Depth.Moves.GlideStrikeKnockMul` | 1 | double | `Assets/_Game/Sim/Config/MovesConfig.cs` | Healer ruling: with Glide on, the knock distance of a melee strike by a GlideClasses class (her lantern's shove) is multiplied by this. 1 = unchanged. |
@@ -1116,3 +1116,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.SlideCarryTicks` | 30 | int | `Assets/_Game/Sim/Config/MovesConfig.cs` | T2-5 (lane 3's constant, now a knob): after TRAVEL ends because an enemy came within TravelEnemyRadius, Dodge stays the SLIDE for this many ticks unless a press, a hit or an enemy wind-up within 8 u ends it. |
 | `Depth.Moves.BotChargeChance` | [0.1, 0, 0.2] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | T2-2 / T2-3 bot use (lane 5's constants, now knobs; Normal, Easy, Hard): the chance a bot charges a heavy at a human in heavy reach once per swing cycle, and the chance it chains a LANDED light hit on a human. |
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
+| `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
+| `Depth.Demo.Roster.SpareSlotsPerTeam` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies (6 = one per class). 0 until lane 1 can bench them, or they would just be six more bots. Both sides get the same number because the sim needs equal teams. |
