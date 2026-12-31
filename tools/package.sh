@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # DG-57: package a release for testers. Zips the .app only (ditto -c -k --keepParent; Windows: the player files only),
+# (the Windows zip gets READ-ME.txt instead, the same text tools/release/package-demo.sh ships)
 # leaving out every *DoNotShip* / *ButDontShip* folder, adds FIRST-RUN.txt (with the streamer note and where the game
 # keeps its files) and writes a SHA-256 checksum. Records the Gatekeeper assessment of a quarantined copy.
 #   tools/package.sh [--mac PATH.app] [--windows DIR] [--version V] [--out DIR]
@@ -35,16 +36,18 @@ Where the game keeps its files (settings, logs, problem reports):
   Windows: %USERPROFILE%\AppData\LocalLow\Drivia\Critical Mass\ (Player.log is there too)
 Something wrong? Settings, Game, "Save a problem report" puts a zip on your Desktop. Send us that zip.
 TXT
+sed "s/@VERSION@/${VER:-test build}/" "$ROOT/tools/release/READ-ME-windows.txt" | awk '{ printf "%s\r\n", $0 }' > "$OUT/READ-ME.txt"
 fail=0
 pack() {  # $1 source dir parent, $2 item, $3 zip
-  local stage; stage="$(mktemp -d)"
+  local stage note=FIRST-RUN.txt; stage="$(mktemp -d)"
+  [[ "$3" == *windows* ]] && note=READ-ME.txt
   rsync -a --exclude '*DoNotShip*' --exclude '*ButDontShip*' "$1/$2" "$stage/"
-  cp "$OUT/FIRST-RUN.txt" "$stage/"
+  cp "$OUT/$note" "$stage/"
   [[ "$3" == *windows* ]] && cp "$ROOT/tools/windows-run.ps1" "$stage/$2/"
   if command -v ditto >/dev/null 2>&1; then
-    (cd "$stage" && ditto -c -k --keepParent "$2" "$3.tmp.zip" && zip -q "$3.tmp.zip" FIRST-RUN.txt && mv "$3.tmp.zip" "$3")
+    (cd "$stage" && ditto -c -k --keepParent "$2" "$3.tmp.zip" && zip -q "$3.tmp.zip" "$note" && mv "$3.tmp.zip" "$3")
   else
-    (cd "$stage" && zip -q -r -X "$3.tmp.zip" "$2" FIRST-RUN.txt && mv "$3.tmp.zip" "$3")
+    (cd "$stage" && zip -q -r -X "$3.tmp.zip" "$2" "$note" && mv "$3.tmp.zip" "$3")
   fi
   local mb; mb="$(du -sm "$stage/$2" | awk '{print $1}')"
   rm -rf "$stage"
