@@ -50,6 +50,11 @@ namespace CriticalMass.Runtime.Input
         public const string KeyPath = "<Keyboard>/x", PadPath = "<Gamepad>/buttonEast";
 
         static readonly ThrowGesture Gesture = new ThrowGesture();
+        static bool _could;
+
+        /// <summary>A press counts only when the throw was already allowed a frame earlier: the B that closes the pause menu, the
+        /// map or the demo controls must not throw as well (pure; tests).</summary>
+        public static bool PressCounts(bool pressed, bool allowedLastFrame) => pressed && allowedLastFrame;
 
         /// <summary>This is a sandbox match, so the two buttons belong to the throw.</summary>
         public static bool On { get; private set; }
@@ -85,12 +90,15 @@ namespace CriticalMass.Runtime.Input
             if (!On || !mayThrow || !w.Actors[me].Alive || w.Match.Phase == MatchPhase.Ended)
             {
                 Gesture.Cancel();
+                _could = false;
                 return;
             }
+            bool could = _could;
+            _could = true;
             Keyboard kb = Keyboard.current;
             Gamepad pad = Gamepad.current;
             double now = Time.unscaledTimeAsDouble;
-            if ((kb != null && kb.xKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
+            if (PressCounts((kb != null && kb.xKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame), could))
             {
                 if (DemoHooks.ThrowUnits(w, me, 0) > 0) Gesture.Press(now);
                 else EmptyPressAt = Time.unscaledTime;
@@ -135,7 +143,7 @@ namespace CriticalMass.Runtime.Input
         public static void Clear()
         {
             Cancel();
-            On = false;
+            On = _could = false;
             Units = 0;
             EmptyPressAt = -100f;
         }

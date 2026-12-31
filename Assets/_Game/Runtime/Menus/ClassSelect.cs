@@ -625,6 +625,8 @@ namespace CriticalMass.Runtime.Menus
                 else if (kb.digit5Key.wasPressedThisFrame) PickRespawn(ClassId.Builder);
                 else if (kb.digit6Key.wasPressedThisFrame) PickRespawn(ClassId.Healer);
             }
+            // the demo controls lie over this board and a controller is on them: one chosen item, and one place for its A
+            if (DemoPanel.PadDrives) { DeselectIfOurs(); return; }
             EventSystem es = EventSystem.current;
             // controls-1: the keyboard gets the focus too (arrows, W A S D, TAB or ENTER), not only a controller.
             if (es != null && es.currentSelectedGameObject == null &&

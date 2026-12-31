@@ -699,6 +699,7 @@ namespace CriticalMass.Runtime.Menus
                     foreach (InputAction a in map.actions)
                         foreach (InputBinding b in a.bindings)
                             if (!b.isComposite && !ControlBindings.ActionLeftOut(a.name) && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));
+                if (Demo.DemoBuild.On && path == DemoPanel.PadPath) names.Add(DemoControlsName);
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");
                 if (controls[c] == "buttonEast") names.Add("Menus: back");
@@ -707,6 +708,9 @@ namespace CriticalMass.Runtime.Menus
             }
             return sb.ToString();
         }
+
+        /// <summary>The demo build's own button: the board of demo controls.</summary>
+        public const string DemoControlsName = "Demo controls";
 
         static string Verb(string action)
         {

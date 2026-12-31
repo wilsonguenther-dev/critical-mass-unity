@@ -541,8 +541,24 @@ namespace CriticalMass.Runtime.Hud
         {
             if (Bold) DemoHudUi.Plate(rt, "Plate", 1f, 0f, 182f, 32f, 0.9f, 0f, 3f);
             else DemoHudUi.Plate(rt, "Plate", -2f, -2f, 188f, 38f, 0.8f, 7f, 2f);
-            DemoHudUi.Words(rt, "Key", Head, Size(24, 18), Bold ? BoldLook.Gold.Face : DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
+            _tagKey = DemoHudUi.Words(rt, "Key", Head, Size(24, 18), Bold ? BoldLook.Gold.Face : DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
             Label(rt, "Words", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 48f, At(23f, 24f), 130f, DemoHudWords.DemoTools, 1.5f);
+            _tagPad = new DemoKey(rt, "Pad Key", 0.8f);
+            DemoHudUi.Show(_tagPad.Rt, false);
+        }
+
+        Text _tagKey;
+        DemoKey _tagPad;
+
+        /// <summary>The key that opens the demo controls, on the device used last.</summary>
+        void TagKey()
+        {
+            bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+            DemoHudUi.Show(_tagKey, !pad);
+            DemoHudUi.Show(_tagPad.Rt, pad);
+            if (!pad) return;
+            _tagPad.Set(InputGlyphs.ForPath(Menus.DemoPanel.PadPath));
+            _tagPad.At(27f - _tagPad.Width * 0.5f, 3f);
         }
 
         HudIcon _woodIcon;
@@ -850,6 +866,7 @@ namespace CriticalMass.Runtime.Hud
                 _keysChanged = false;
                 _promptKeysStale = true;
                 DemoGuide.KeysChanged();
+                TagKey();
                 _attackKey.Set(InputGlyphs.ForAction("Attack"));
                 _abilityKey.Set(InputGlyphs.ForAction("Ability"));
                 _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);

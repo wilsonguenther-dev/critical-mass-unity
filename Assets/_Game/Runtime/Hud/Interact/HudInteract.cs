@@ -64,7 +64,8 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         public bool MapOpen => Map.IsOpen;
         public bool CursorFree { get; private set; }
-        public bool PadHudFocus => _padHudFocus;
+        /// <summary>A controller is on the HUD's cards or on the demo controls, so the fighter's controls rest.</summary>
+        public bool PadHudFocus => _padHudFocus || (Reasons & GateReason.PadHudFocus) != 0;
         public GateReason Reasons { get; private set; }
         public int Hovered => _hovered;
 
@@ -212,7 +213,9 @@ namespace CriticalMass.Runtime.Hud.Interact
                 // 2026-11-12: shared d-pad resolved by context (InputContext): spectating, it belongs to the objective jumps.
                 InputContextKind ctx = InputContext.Current;
                 _ctx = ctx;
-                if (MapKey.WasPressedIn(ctx) && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
+                bool mapKey = MapKey.WasPressedIn(ctx) ||
+                    (ctx == InputContextKind.PadBoard && !CriticalMass.Runtime.Menus.DemoPanel.PadDrives && MapKey.WasPressedOnGamepad);   // knocked out: the classes only take left and right
+                if (mapKey && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
                 // b17-chat: online, a controller's D-pad right is a hold for quick chat; its short tap zooms on release (TakeZoomTap)
                 bool chatHold = ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Online.OnlineChatHud.PadQuickChatOwnsZoom;
                 if (ZoomKey.WasPressedIn(ctx) && !chatHold && !Map.IsOpen && !_padHudFocus && !(ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad)) Minimap.ToggleZoom();   // b15-hook: D-pad right votes
@@ -239,6 +242,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 else if (Card.IsOpen) TickCard(rootLocal, pad, mouse, swallow, ref reasons);
                 else TickHud(w, screen, rootLocal, cam, now, padActive, pad, mouse, swallow, ref reasons);
             }
+            if (CriticalMass.Runtime.Menus.DemoPanel.PadDrives) reasons |= GateReason.PadHudFocus;   // the stick and the buttons walk the demo controls
             Reasons = reasons;
             Gate.Apply(reasons);
             HookPause(Map.IsOpen || Card.IsOpen || Wheel.IsOpen || _padHudFocus);

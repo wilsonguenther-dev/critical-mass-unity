@@ -590,7 +590,7 @@ namespace CriticalMass.Runtime.Menus
         public override void OnPointerEnter(PointerEventData e)
         {
             base.OnPointerEnter(e);
-            if (IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
+            if (MenuItem.PointerCounts() && IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
         }
 
         protected override void DoStateTransition(SelectionState state, bool instant)

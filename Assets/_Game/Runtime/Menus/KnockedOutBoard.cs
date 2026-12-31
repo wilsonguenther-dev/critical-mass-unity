@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -14,7 +15,7 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>What the knocked-out board says (pure).</summary>
     public static class KnockedOutWords
     {
-        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6";
+        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", Then = "then";
 
         static readonly string[] Hits =
         {
@@ -69,6 +70,9 @@ namespace CriticalMass.Runtime.Menus
         readonly Text _who, _how, _seconds, _unit, _watching;
         readonly List<ClassTile> _tiles = new List<ClassTile>();
         readonly List<ButtonSkin> _skins = new List<ButtonSkin>();
+        readonly Text _keys;
+        readonly RectTransform _pad;
+        bool _padShown;
         int _secondsShown = -1, _chosen = -1;
 
         public IReadOnlyList<ClassTile> Tiles => _tiles;
@@ -119,10 +123,38 @@ namespace CriticalMass.Runtime.Menus
 
             RectTransform row = Box("Classes", X, ClassY, W, 186f, "board-b");
             Body(row, "Pick", 30, TextAnchor.MiddleLeft, 36f, 42f, 560f, KnockedOutWords.Pick);
-            Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, 360f, KnockedOutWords.Keys);
+            _keys = Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, 360f, KnockedOutWords.Keys);
+            // a controller: the cross chooses, A takes it
+            _pad = MenuUi.Rt(row, "Pad Keys");
+            MenuUi.Place(_pad, W - 236f, 25f, 200f, 34f);
+            Glyph(_pad, "Choose", "<Gamepad>/dpad", 0f);
+            Body(_pad, "Then", 30, TextAnchor.MiddleCenter, 100f, 17f, 110f, KnockedOutWords.Then);
+            Glyph(_pad, "Take", "<Gamepad>/buttonSouth", 166f);
+            Device();
             float each = (W - 60f) / ClassIds.All.Count;
             for (int i = 0; i < ClassIds.All.Count; i++) Tile(row, i, 30f + i * each + 5f, 58f, each - 10f, 112f, pick);
         }
+
+        static void Glyph(Transform p, string name, string path, float x)
+        {
+            var k = new DemoKey(p, name);
+            k.Set(InputGlyphs.ForPath(path));
+            k.At(x, 0f);
+        }
+
+        static bool Pad => ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+
+        /// <summary>The keys of the device used last, and the ring of a controller (also on the gold class).</summary>
+        void Device()
+        {
+            _padShown = Pad;
+            DemoHudUi.Show(_keys, !_padShown);
+            DemoHudUi.Show(_pad, _padShown);
+            for (int i = 0; i < _skins.Count; i++) Paint(i, _tiles[i].HasFocus);
+        }
+
+        /// <summary>With the keys the gold one says enough by itself; with a controller the item it is on always has the ring.</summary>
+        void Paint(int i, bool on) => _skins[i].Paint(on && (Pad || i != _chosen), false, false);
 
         RectTransform Box(string name, float x, float y, float w, float h, string part)
         {
@@ -157,7 +189,7 @@ namespace CriticalMass.Runtime.Menus
             t.transition = Selectable.Transition.None;
             t.targetGraphic = hit;
             t.Class = cls;
-            t.Painted = on => skin.Paint(on && i != _chosen, false, false);   // the gold one says enough by itself
+            t.Painted = on => skin.Paint(on && (Pad || i != _chosen), false, false);
             t.Submitted = () => pick(cls);
             _tiles.Add(t);
             _skins.Add(skin);
@@ -196,6 +228,7 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(_watching, watching);
             Vector2 at = _home + new Vector2(panel ? -PanelShift : 0f, 0f);
             if (_root.anchoredPosition != at) _root.anchoredPosition = at;
+            if (_padShown != Pad) Device();
             Choose(next);
         }
 
@@ -206,7 +239,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _skins.Count; i++)
             {
                 _skins[i].Use(i == _chosen ? "tile-gold" : "tile-stone");
-                _skins[i].Paint(_tiles[i].HasFocus && i != _chosen, false, false);
+                Paint(i, _tiles[i].HasFocus);
             }
         }
 
