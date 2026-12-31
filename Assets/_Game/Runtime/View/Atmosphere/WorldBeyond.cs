@@ -331,6 +331,52 @@ namespace CriticalMass.Runtime.View.Atmosphere
             return path[4];
         }
 
+        /// <summary>World finish: a root of the play island. It leaves the rock just under the grass as a thick knuckle, bends out over the
+        /// cliff and down along it, and forks once; the thin ends sway. Bark brown, so it cannot be taken for ice or a loose spike.</summary>
+        public Vector3 RimRoot(Vector3 edge, Vector3 outward, float length, float radius, uint seed)
+        {
+            uint s = seed | 1u;
+            Vector3 o = outward.normalized, along = new Vector3(-o.z, 0f, o.x) * (WorldBeyondLayout.R(ref s) < 0.5f ? 1f : -1f);
+            Color bark = WorldBeyondLayout.R(ref s) < 0.5f ? Wood : WoodDark;
+            float lean = 0.15f + 0.25f * WorldBeyondLayout.R(ref s);
+            var path = new List<Vector3>(5)
+            {
+                edge - o * 0.18f + Vector3.down * 0.18f,
+                edge + o * 0.14f + Vector3.down * 0.26f + along * lean * 0.2f,
+                edge + o * 0.20f + Vector3.down * (0.26f + length * 0.3f) + along * lean * 0.6f,
+                edge + o * 0.10f + Vector3.down * (0.26f + length * 0.65f) + along * lean * 0.7f,
+                edge + o * 0.16f + Vector3.down * (0.26f + length) + along * lean * 1.3f,
+            };
+            Tube(path, radius, radius * 0.22f, bark, 3, 2f, 0f, 1f);
+            var fork = new List<Vector3>(3) { path[2], path[2] + Vector3.down * length * 0.22f - along * lean * 0.9f + o * 0.04f, path[2] + Vector3.down * length * 0.45f - along * lean * 1.2f };
+            Tube(fork, radius * 0.6f, radius * 0.15f, bark, 3, 2f, 0.3f, 1f);
+            return path[4];
+        }
+
+        /// <summary>World finish: a buttress of the cliff under a rim edge: as wide as the edge where it leaves the rock, tapering down and
+        /// back into it, in the skirt's own rock tones. It replaces the thin cones that hung in the air beside the cliff.</summary>
+        public void Keel(Vector3 p0, Vector3 p1, Vector3 outward, float length, uint seed)
+        {
+            uint s = seed | 1u;
+            Vector3 o = outward.normalized, mid = Vector3.Lerp(p0, p1, 0.35f + 0.3f * WorldBeyondLayout.R(ref s));
+            Vector3 a = p0 - o * 0.12f + Vector3.down * 0.42f, b = p1 - o * 0.12f + Vector3.down * 0.42f;
+            Vector3 front = mid + o * 0.20f + Vector3.down * (0.55f + 0.2f * WorldBeyondLayout.R(ref s));
+            Vector3 low = mid + o * 0.06f + Vector3.down * (0.5f + length * 0.6f), tip = mid - o * 0.35f + Vector3.down * (0.5f + length);
+            void Face(Vector3 x, Vector3 y, Vector3 z, Color c)
+            {
+                Vector3 n = Vector3.Cross(y - x, z - x).normalized;
+                bool flip = Vector3.Dot(n, (x + y + z) / 3f - (mid - o * 0.6f + Vector3.down * 0.9f)) < 0f;
+                if (flip) n = -n;
+                int i = Add(x, n, c), j = Add(y, n, c), k = Add(z, n, c);
+                if (flip) Tri(i, k, j); else Tri(i, j, k);
+            }
+            Face(a, b, front, Rock);
+            Face(a, front, low, Rock);
+            Face(front, b, low, RockBand);
+            Face(a, low, tip, RockBand);
+            Face(low, b, tip, RockDark);
+        }
+
         /// <summary>A drooping grass fringe over a rim edge p0..p1 (world horizon 1): three teeth hanging out and down over
         /// the lip, the tips sway a few centimetres. Flat, double-sided (the shader draws both faces), three triangles.</summary>
         public void Fringe(Vector3 p0, Vector3 p1, Vector3 outward, float len, uint seed)
@@ -757,13 +803,11 @@ namespace CriticalMass.Runtime.View.Atmosphere
                     if (e.Bridge) continue;
                     uint h = (uint)(i * 2654435761u) ^ 0x9E3779B9u;
                     if ((int)((R(ref h)) * 100f) >= b.RimRootPercent) continue;
-                    float t = 0.2f + 0.6f * R(ref h);
-                    float sx = (float)(e.Px + (e.Qx - e.Px) * t), sz = (float)(e.Pz + (e.Qz - e.Pz) * t);
+                    float t = 0.25f + 0.5f * R(ref h);
                     var n = new Vector3((float)e.Nx, 0f, (float)-e.Nz);
                     if (n.sqrMagnitude < 1e-6f) continue;
-                    n.Normalize();
-                    var at = new Vector3(sx, (float)e.H - 0.35f - 0.9f * R(ref h), -sz) + n * 0.1f;
-                    Vector3 tip = m.Root(at, n, 1.2f + 2.6f * R(ref h), 0.07f + 0.05f * R(ref h), h);
+                    var at = new Vector3((float)(e.Px + (e.Qx - e.Px) * t), (float)e.H, (float)-(e.Pz + (e.Qz - e.Pz) * t));
+                    Vector3 tip = m.RimRoot(at, n, 0.9f + 1.1f * R(ref h), 0.11f + 0.05f * R(ref h), h);
                     if (rootTips != null && placed % 5 == 0) rootTips.Add(tip);
                     placed++;
                 }
@@ -788,8 +832,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                     m.Fringe(p0, p1, n, 0.22f + 0.18f * R(ref h), h);
                     if (tufts % 3 == 0)
                     {
-                        Vector3 at = Vector3.Lerp(p0, p1, 0.3f + 0.4f * R(ref h)) + n * 0.12f + Vector3.down * (0.5f + 0.4f * R(ref h));
-                        m.Spike(at, new Vector3(n.x * 0.15f, -1f, n.z * 0.15f), 0.9f + 1.3f * R(ref h), 0.22f, R(ref h) < 0.5f ? BeyondMesh.RockBand : BeyondMesh.RockDark);
+                        m.Keel(p0, p1, n, 0.9f + 0.8f * R(ref h), h);
                     }
                     tufts++;
                 }
