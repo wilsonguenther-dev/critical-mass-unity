@@ -110,7 +110,8 @@ namespace CriticalMass.Runtime.Hud
             if (CriticalMass.Runtime.Flow.GameFlow.MenuIdle) return;   // batch 4: hidden behind a menu over a backdrop match
             int tier = FeedUi.Refresh(Canvas);
             if (tier != _tier) { _tier = tier; _portrait.SetTier(tier); }
-            bool hide = _log == null || _log.Suppressed;
+            bool hide = _log == null || _log.Suppressed ||
+                        CriticalMass.Runtime.Menus.KnockedOutBoard.Replaces(_log.Driver != null && _log.Driver.HumanAutopilot);
             if (Canvas.enabled == hide) Canvas.enabled = !hide;
             if (!IsOpen) return;
             if (!hide) { HudZones.Hold(HudZone.Callout, HudPriority.Recap); HudZones.HoldFullPanel(); }

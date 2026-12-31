@@ -138,6 +138,8 @@ namespace CriticalMass.Runtime.Menus
         public ClassCard Detail => _detail;
         /// <summary>The demo build's rack, PLAY AS and BACK (tests); null in a normal build.</summary>
         public ClassRack Rack => _rack;
+        /// <summary>The demo build's knocked-out board (tests); null in a normal build.</summary>
+        public KnockedOutBoard Board => _board;
         public MenuItem ConfirmItem => _confirm;
         public MenuItem BackItem => _back;
 
@@ -152,6 +154,7 @@ namespace CriticalMass.Runtime.Menus
         MenuItem _back;    // the demo build's BACK button
         RawImage _backdrop;
         ClassRack _rack;
+        KnockedOutBoard _board;   // the demo build's knocked-out screen, in place of the strip of cards
         readonly List<ClassTile> _setupNav = new List<ClassTile>(6);
         Text _hint, _respawnLine, _setupTitle;
         RawImage _previewImage;
@@ -273,9 +276,14 @@ namespace CriticalMass.Runtime.Menus
         {
             _respawnPage = MenuUi.Rt(_space, "Respawn Page");
             MenuUi.Stretch(_respawnPage);
+            if (MenuLook.Building)
+            {
+                _board = new KnockedOutBoard(_respawnPage, PickRespawn);
+                WireRow(new List<ClassTile>(_board.Tiles), null);
+                return;
+            }
             int nR = ClassIds.All.Count;
             float rx0 = (HudLayout.RefW - (nR * RTileW + (nR - 1) * RTileGap)) * 0.5f;
-            if (MenuLook.Building) WoodSprites.Put(_respawnPage, "Next Life Plank", "wood-s", 620f, RTileY - 52f, 680f, 44f);
             _respawnLine = MenuUi.Label(_respawnPage, "Next Life", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, rx0, RTileY - 46f, nR * RTileW + (nR - 1) * RTileGap, 36f, "", 3f);
             for (int i = 0; i < ClassIds.All.Count; i++)
             {
@@ -463,15 +471,19 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Bind(ClassIds.All[i], Team, _scale);
             _shownPending = (ClassId)(-1);
             ClassId next = NextClass(w);
+            _board?.Open(w, LocalSeat.Actor);
             ShowPending(next);
-            Select(_respawnTiles[(int)next].Tile);
+            Select(RespawnTile(next));
             UpdateHint();
         }
+
+        ClassTile RespawnTile(ClassId c) => _board != null ? _board.Tiles[(int)c] : _respawnTiles[(int)c].Tile;
 
         void CloseRespawn(bool deselect)
         {
             if (Mode != SelectMode.Respawn) return;
             Mode = SelectMode.None;
+            _board?.Close();
             if (deselect) DeselectIfOurs();
             if (_respawnPage != null) _respawnPage.gameObject.SetActive(false);
             if (Canvas != null) Canvas.enabled = false;
@@ -520,12 +532,18 @@ namespace CriticalMass.Runtime.Menus
             _input.State.QueueClassPick(cls);
             SelectedClass = cls;
             ShowPending(cls);
-            if (Mode == SelectMode.Respawn) Select(_respawnTiles[(int)cls].Tile);
+            if (Mode == SelectMode.Respawn) Select(RespawnTile(cls));
             RespawnPicked?.Invoke(cls);
         }
 
         void ShowPending(ClassId cls)
         {
+            if (_board != null)
+            {
+                World w = _driver != null ? _driver.World : null;
+                _board.Tick(w != null ? w.Actors[LocalSeat.Actor].RespawnIn : 0, cls, View.Demo.KnockOutWatch.Line, DemoPanel.IsOpen);
+                return;
+            }
             if (cls == _shownPending) return;
             _shownPending = cls;
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Tile.SetPicked(ClassIds.All[i] == cls);
@@ -544,6 +562,7 @@ namespace CriticalMass.Runtime.Menus
             // mv-6 readability-3 item 4: on the death screen the NEXT LIFE line already says "1-6 TO SWITCH"; this bottom row
             // sat on the view-mode hints and under the slot row, so under the class moves it is not drawn there
             if (Mode != SelectMode.Setup && CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap) s = string.Empty;
+            if (_board != null && Mode == SelectMode.Respawn) s = string.Empty;   // the board says which keys
             if (Mode == SelectMode.Setup && _rack != null) s = string.Empty;   // PLAY and BACK are buttons there, and there is no other page
             HudText.Set(_hint, s);
         }
@@ -609,7 +628,7 @@ namespace CriticalMass.Runtime.Menus
             // controls-1: the keyboard gets the focus too (arrows, W A S D, TAB or ENTER), not only a controller.
             if (es != null && es.currentSelectedGameObject == null &&
                 ((Gamepad.current != null && ControlBindings.ActiveDevice == ControlDevice.Gamepad) || ClassSelectNav.Pressed()))
-                Select(_respawnTiles[(int)NextClass(w)].Tile);
+                Select(RespawnTile(NextClass(w)));
         }
 
         void UpdateSetup()

@@ -135,7 +135,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- the screens around a fight ----
 
         [Test]
-        public void TheRespawnCardsArePaintedAndLeaveTheFightInView()
+        public void TheKnockedOutBoardIsPaintedAndLeavesTheFightInView()
         {
             ClassSelect c = Host().AddComponent<ClassSelect>();
             c.Build();
@@ -148,22 +148,24 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 part.rectTransform.GetWorldCorners(corners);
                 float y = top.rect.yMax - top.InverseTransformPoint(corners[1]).y;
-                Assert.Greater(y, 580f, part.name + " stays in the lower part of the screen");
+                Assert.Greater(y, 455f, part.name + " stays in the lower part of the screen");
             }
             Assert.AreEqual(ClassIds.All.Count, page.GetComponentsInChildren<ClassTile>(true).Count(t => t.Ring != null && !t.Ring.activeSelf));
         }
 
         [Test]
-        public void TheResultsOpenOnAGoldTabAndTheOpenTabIsTheOnlyGoldOne()
+        public void TheResultsAreOnePageWithoutTabsAndPlayAgainIsTheGoldPlank()
         {
             ResultsScreen r = Host().AddComponent<ResultsScreen>();
             r.EnsureBuilt();
+            Assert.IsNotNull(r.Board);
+            r.ShowTab(ResultsTab.Rewards);
+            Assert.AreEqual(ResultsTab.Summary, r.ActiveTab, "there is no other page to go to");
             foreach (ResultsTab tab in new[] { ResultsTab.Summary, ResultsTab.Story, ResultsTab.Rewards, ResultsTab.Achievements, ResultsTab.Highlights })
-            {
-                r.ShowTab(tab);
-                foreach (ResultsTab other in new[] { ResultsTab.Summary, ResultsTab.Story, ResultsTab.Rewards, ResultsTab.Achievements, ResultsTab.Highlights })
-                    Assert.AreEqual(other == tab, r.TabItem(other).GetComponentInChildren<WoodSkin>(true).Gold, other + " while " + tab + " is open");
-            }
+                Assert.IsNull(r.TabItem(tab), tab.ToString());
+            Assert.AreEqual(3, r.GetComponentsInChildren<MenuItem>(true).Length, "play again, change class, home");
+            Assert.IsFalse(r.ChangeClassItem.GetComponentInChildren<WoodSkin>(true).Gold);
+            Assert.IsFalse(r.MainMenuItem.GetComponentInChildren<WoodSkin>(true).Gold);
             Assert.IsTrue(r.PlayAgainItem.GetComponentInChildren<WoodSkin>(true).Gold, "PLAY AGAIN is the gold plank");
         }
 

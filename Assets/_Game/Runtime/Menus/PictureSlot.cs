@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Menus
+{
+    /// <summary>
+    /// A cut-stone tile with a picture in it. The picture is found by its file name in Resources/UI/Menu, so a new one is
+    /// dropped in without touching code: any square PNG, with or without its own background. The first name that has a file is
+    /// shown; with none of them, the game's own icon.
+    /// <para>Names: portrait-(class)-(azure|crimson), else portrait-(class); portrait-hill;
+    /// portrait-kaiju-(azure|crimson|wild|none|egg).</para>
+    /// </summary>
+    public sealed class PictureSlot
+    {
+        const float Inset = 8f;
+        static readonly Dictionary<string, Texture2D> Files = new Dictionary<string, Texture2D>();
+
+        readonly RawImage _picture;
+        readonly Image _tile;
+        readonly float _size;
+
+        /// <summary>The file or icon on show (tests).</summary>
+        public string Shown { get; private set; }
+
+        public PictureSlot(Transform parent, string name, float x, float y, float size)
+        {
+            _size = size;
+            _tile = WoodSprites.Put(parent, name + " Tile", "tile-stone", x, y, size, size);
+            RectTransform rt = MenuUi.Rt(parent, name);
+            MenuUi.Place(rt, x + Inset, y + Inset, size - 2f * Inset, size - 2f * Inset);
+            _picture = rt.gameObject.AddComponent<RawImage>();
+            _picture.raycastTarget = false;
+        }
+
+        /// <summary>The stone in a team's colour.</summary>
+        public static Color Stone(TeamId t) => t == TeamId.Azure ? CMTokens.ParseHex("#4FC3D6") : CMTokens.ParseHex("#F0696C");
+
+        public static readonly Color PlainStone = Color.white;
+
+        public static string[] ForClass(ClassId c, TeamId t)
+        {
+            string cls = "portrait-" + UiIcons.Classes[Mathf.Clamp((int)c, 0, UiIcons.Classes.Length - 1)];
+            return new[] { cls + "-" + UiIcons.Teams[(int)t], cls };
+        }
+
+        public static string ForKaiju(KaijuState k) => "portrait-kaiju-" + (k == KaijuState.Azure ? "azure" : k == KaijuState.Crimson ? "crimson"
+            : k == KaijuState.Berserk ? "wild" : k == KaijuState.Egg ? "egg" : "none");
+
+        public static string KaijuIcon(KaijuState k) => k == KaijuState.Egg ? UiIcons.Egg
+            : UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
+
+        public void Show(Color stone, string icon, params string[] files)
+        {
+            _tile.color = stone;
+            Texture2D t = null;
+            Shown = icon;
+            foreach (string f in files)
+            {
+                t = File(f);
+                if (t == null) continue;
+                Shown = f;
+                break;
+            }
+            if (t == null) t = UiIcons.Get(icon, 4);
+            _picture.texture = t;
+            _picture.enabled = t != null;
+            if (t == null) return;
+            // the whole picture, in its own proportions
+            float k = (_size - 2f * Inset) / Mathf.Max(t.width, t.height), w = t.width * k, h = t.height * k;
+            RectTransform rt = _picture.rectTransform;
+            Vector2 mid = rt.anchoredPosition + new Vector2((0.5f - rt.pivot.x) * rt.sizeDelta.x, (0.5f - rt.pivot.y) * rt.sizeDelta.y);
+            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = mid + new Vector2((rt.pivot.x - 0.5f) * w, (rt.pivot.y - 0.5f) * h);
+        }
+
+        static Texture2D File(string name)
+        {
+            if (!Files.TryGetValue(name, out Texture2D t)) Files[name] = t = Resources.Load<Texture2D>(WoodSprites.Folder + name);
+            return t;
+        }
+    }
+}

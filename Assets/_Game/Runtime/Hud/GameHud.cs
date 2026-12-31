@@ -659,6 +659,7 @@ namespace CriticalMass.Runtime.Hud
 
         RectTransform _death;
         Text _respawn;
+        GameObject _respawnWords;
         VectorShape _koRing;
         Vector3 _koWorld;
         bool _wasAlive = true;
@@ -691,6 +692,7 @@ namespace CriticalMass.Runtime.Hud
             RectTransform mid = Rt(_death, "Centre");
             mid.anchorMin = mid.anchorMax = new Vector2(0.5f, 0.5f);
             mid.sizeDelta = new Vector2(400f, 160f);
+            _respawnWords = mid.gameObject;
             Label(mid, "Respawn Label", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, 0f, 0f, 400f, 34f, "RESPAWN IN", 3f);
             _respawn = CriticalMass.Runtime.Menu.MenuUi.Fit(Label(mid, "Respawn Seconds", CMTokens.Mono, UiScale.TypeHero, Cream, TextAnchor.MiddleCenter, 0f, 34f, 400f, 110f, "5", 3f), 100);
             _koRing = Shape(_world, "KO Ring", ShapeKind.Circle, 0f, 0f, 72f, 72f, new Color(0, 0, 0, 0));
@@ -1345,6 +1347,8 @@ namespace CriticalMass.Runtime.Hud
             }
             if (_koRing.gameObject.activeSelf != dead) _koRing.gameObject.SetActive(dead);
             if (!dead) return;
+            bool words = !CriticalMass.Runtime.Menus.KnockedOutBoard.Replaces(Driver != null && Driver.HumanAutopilot);
+            if (_respawnWords.activeSelf != words) _respawnWords.SetActive(words);
             HudText.Set(_respawn, NumberCache.Int(Mathf.CeilToInt((float)s.RespawnIn)));
             _koRing.SetRim(CMTokens.Team(s.Team));
             UnityEngine.Camera cam = Canvas.worldCamera;

@@ -104,13 +104,66 @@ namespace CriticalMass.Runtime.Menus
         protected override string HintPad => "A SELECT   ·   B BACK";
         protected override float WashAlpha => 0.78f;
         protected override string Backdrop => "bg-wall";
-        protected override bool PaintedHint => true;
 
-        // The demo build's look (MenuLook): dark cuts in the wood instead of navy, its own yellow for headings.
-        bool _wood;
-        Color Plate(Color navy) => _wood ? MenuLook.Plate(navy) : navy;
-        Color Gold => _wood ? MenuLook.Heading : Brass;
-        Color OnGold => _wood ? MenuLook.Dark : Navy;
+        // ---- the demo build: one page (ResultsBoard) and the fighter's stage in place of the tabs
+        ResultsBoard _board;
+        readonly ResultStage _stage = new ResultStage();
+        /// <summary>The demo build's one page (tests); null in a normal build.</summary>
+        public ResultsBoard Board => _board;
+        public ResultStage Stage => _stage;
+
+        void BuildBoard(RectTransform space)
+        {
+            _board = new ResultsBoard(space);
+            _title = _board.Title;
+            _again = MenuUi.Item(space, "Play Again", 680f, 926f, 500f, 104f, ResultsWords.Again, MenuItem.Kind.Button, 70, true, CMTokens.Display, "gold-l");
+            _change = MenuUi.Item(space, "Change Class", 1210f, 932f, 370f, 92f, ResultsWords.Change, MenuItem.Kind.Button, 48, true, CMTokens.Display);
+            _menu = MenuUi.Item(space, "Home", 1610f, 932f, 260f, 92f, ResultsWords.Home, MenuItem.Kind.Button, 50, true, CMTokens.Display);
+            _again.Submitted = () => Director.PlayAgain();
+            _change.Submitted = PressChange;
+            _menu.Submitted = () => Director.ToMainMenu();
+            MenuItem[] row = { _again, _change, _menu };
+            for (int i = 0; i < row.Length; i++)
+                row[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit, selectOnLeft = row[(i + row.Length - 1) % row.Length], selectOnRight = row[(i + 1) % row.Length],
+                };
+            ResultsHighlights.AutoShowOnMatchEnd = false;
+            RewardsOverlay.AutoShow = false;
+            AchievementToast.ShowListAtMatchEnd = false;
+            DefaultFocus = _again;
+        }
+
+        void RefreshBoard()
+        {
+            ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
+            MatchState m = _world.Match;
+            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0);
+        }
+
+        void OpenStage()
+        {
+            if (_board == null || _sum == null || _stats == null || _stats.ActorCount <= LocalSeat.Actor) return;
+            bool on = _stage.Show(_stats.Actors[LocalSeat.Actor].Cls, _sum.PlayerTeam, _sum.Winner, ResultsBoard.Stage.width, ResultsBoard.Stage.height);
+            _board.StageImage.texture = _stage.Texture;
+            _board.StageImage.enabled = on;
+        }
+
+        void CloseStage()
+        {
+            if (!_stage.Built) return;
+            _board.StageImage.enabled = false;
+            _board.StageImage.texture = null;
+            _stage.Release();
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (_board == null) return;
+            if (IsVisible) _stage.Tick(Time.unscaledDeltaTime);
+            else if (!IsLeaving) CloseStage();   // it stays for the short fade
+        }
 
         static readonly string[] StatNames = { "KNOCK-OUTS", "DEATHS", "HILL TIME", "BIOMASS FED", "CORRUPTION FED", "DAMAGE", "POINTS" };
 
@@ -119,18 +172,14 @@ namespace CriticalMass.Runtime.Menus
 
         protected override void BuildContent(RectTransform space)
         {
-            _wood = MenuLook.Building;
+            if (MenuLook.Building)
+            {
+                BuildBoard(space);
+                return;
+            }
             // ---- headline zone ----
             Rect tr = ResultsLayout.Title;
-            if (_wood)
-            {
-                // the same words in the same places: the headline on its plank, the lines under it on one board
-                tr.height = 90f;
-                WoodSprites.Put(space, "Header Board", "board-a", 180f, 100f, 1560f, 134f);
-                WoodSprites.Put(space, "Title Plank", "wood-m", 510f, tr.y, 900f, tr.height);
-                MenuLook.Nails(space, 510f, tr.y, 900f, tr.height);
-            }
-            _title = L(space, "Title", CMTokens.Display, _wood ? 80 : UiScale.TypeHero, Cream, TextAnchor.MiddleCenter, tr, 6f, _wood ? 60 : UiScale.TypeTitle);
+            _title = L(space, "Title", CMTokens.Display, UiScale.TypeHero, Cream, TextAnchor.MiddleCenter, tr, 6f, UiScale.TypeTitle);
             _line = L(space, "Line", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, ResultsLayout.Line, 2f);
             _reason = L(space, "Reason", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, ResultsLayout.Reason, 3f, UiScale.TypeSmall);
             // Hill split bar: Azure's share of the hill seconds from the left, Crimson's the rest.
@@ -181,7 +230,6 @@ namespace CriticalMass.Runtime.Menus
             _again = Button(space, "Play Again", pr.x, pr.y, pr.width, pr.height, "PLAY AGAIN", () => Director.PlayAgain(), UiScale.TypeHeading);
             _again.Body.RimPx = 4f;
             _again.Body.SetRim(Brass);
-            _again.SetChosen(true);   // the painted look: the gold plank is the button to press
             WireNavigation();
 
             // The results own the end of the match: the highlights, the rewards and the achievement list never open by
@@ -197,6 +245,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>Tabs: left/right wrap, down to the buttons. Buttons: left/right wrap, up to the tab on show.</summary>
         void WireNavigation()
         {
+            if (_board != null) return;   // wired where it was built
             MenuItem[] row = { _menu, _change, _again };
             for (int i = 0; i < _tabs.Length; i++)
             {
@@ -232,13 +281,14 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>Shows one page; the others hide. Never covers the headline or the button row.</summary>
         public void ShowTab(ResultsTab tab)
         {
+            if (_board != null) return;   // one page
             ActiveTab = tab;
             MomentRecorder.HighlightsPageOpen = tab == ResultsTab.Highlights && IsVisible;
             for (int i = 0; i < ResultsLayout.TabCount; i++)
             {
                 bool on = i == (int)tab;
                 if (_pages[i] != null && _pages[i].gameObject.activeSelf != on) _pages[i].gameObject.SetActive(on);
-                if (_tabMarks[i] != null) _tabMarks[i].gameObject.SetActive(on && !_wood);   // painted: the open tab is the gold one
+                if (_tabMarks[i] != null) _tabMarks[i].gameObject.SetActive(on);
                 if (_tabs[i] != null) _tabs[i].SetChosen(on);
             }
             switch (tab)
@@ -265,12 +315,6 @@ namespace CriticalMass.Runtime.Menus
             _turn = L(page, "Turning Point", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleLeft, ResultsLayout.StoryTurn, 2f);
 
             Rect g = ResultsLayout.StoryGraph;
-            if (_wood)
-            {
-                VectorShape back = MenuUi.Shape(page, "Graph Back", ShapeKind.RoundRect, g.x - 6f, g.y - 6f, g.width + 12f, g.height + 12f, Navy, 10f);
-                back.OutlinePx = 2f;
-                back.RimPx = 0f;
-            }
             RectTransform grt = MenuUi.Rt(page, "Lead Graph");
             MenuUi.Place(grt, g.x, g.y, g.width, g.height);
             _graph = grt.gameObject.AddComponent<LeadGraph>();
@@ -364,7 +408,7 @@ namespace CriticalMass.Runtime.Menus
                 AwardResult a = _awards[i];
                 bool none = a.Actor < 0;
                 bool mine = a.Actor == LocalSeat.Actor;
-                _awardPlates[i].SetFill(mine ? CMTokens.WithAlpha(Brass, 0.35f) : Plate(none ? CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.6f) : CMTokens.VoidNavy.Color));
+                _awardPlates[i].SetFill(mine ? CMTokens.WithAlpha(Brass, 0.35f) : none ? CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.6f) : CMTokens.VoidNavy.Color);
                 HudText.Set(_awardLine[i], RoleAwards.Line(a));
                 _awardLine[i].color = none ? CMTokens.WithAlpha(Cream, 0.6f) : Cream;
                 if (none)
@@ -377,7 +421,7 @@ namespace CriticalMass.Runtime.Menus
                 _awardPortrait[i].Set(UiIcons.Portrait[(int)who.Cls, (int)who.Team], _tier);
                 _awardPortrait[i].Image.enabled = _awardPortrait[i].Image.texture != null;
                 HudText.Set(_awardWho[i], mine ? MatchWords.You : ActorName(a.Actor));
-                _awardWho[i].color = mine ? Gold : CMTokens.TeamInk(who.Team);
+                _awardWho[i].color = mine ? Brass : CMTokens.TeamInk(who.Team);
             }
             HudText.Set(_bestLine, BestLineFor(LocalSeat.Actor));
         }
@@ -449,11 +493,11 @@ namespace CriticalMass.Runtime.Menus
             {
                 if (_achPlates[i] == null) continue;
                 bool now = a != null && a.EarnedThisMatch(i), ever = a != null && a.IsUnlocked(i);
-                _achPlates[i].SetFill(now ? Brass : Plate(CMTokens.WithAlpha(CMTokens.PanelNavy.Color, ever ? 1f : 0.7f)));
-                Color text = now ? OnGold : CMTokens.WithAlpha(Cream, ever ? 1f : 0.6f);
+                _achPlates[i].SetFill(now ? Brass : CMTokens.WithAlpha(CMTokens.PanelNavy.Color, ever ? 1f : 0.7f));
+                Color text = now ? Navy : CMTokens.WithAlpha(Cream, ever ? 1f : 0.6f);
                 _achTitle[i].color = text;
                 _achLine[i].color = text;
-                _achState[i].color = now ? OnGold : ever ? Gold : CMTokens.WithAlpha(Cream, 0.6f);
+                _achState[i].color = now ? Navy : ever ? Brass : CMTokens.WithAlpha(Cream, 0.6f);
                 MenuLook.Carve(_achTitle[i], now);
                 MenuLook.Carve(_achState[i], now);
                 HudText.Set(_achState[i], now ? "EARNED" : ever ? "UNLOCKED" : "LOCKED");
@@ -509,7 +553,7 @@ namespace CriticalMass.Runtime.Menus
                 string icon = has && still == null ? StandInIcon(kind, m) : null;
                 if (icon != null) _stand[k].Set(icon, _tier);
                 _stand[k].Image.enabled = icon != null && _stand[k].Image.texture != null;
-                _tileFill[k].SetFill(Plate(has && still == null ? StandInFill(kind, m) : CMTokens.PanelNavy.Color));
+                _tileFill[k].SetFill(has && still == null ? StandInFill(kind, m) : CMTokens.PanelNavy.Color);
                 HudText.Set(_tileLabel[k], HighlightLabel(kind, has, m));
                 HudText.Set(_tileTime[k], has ? "AT " + NumberCache.Mmss(m.MatchTime) : string.Empty);
                 // Text in the tile only when there is no moment at all (says what did not happen), never "NO PICTURE".
@@ -596,6 +640,7 @@ namespace CriticalMass.Runtime.Menus
         protected override void OnShow()
         {
             HideStrayOverlays();
+            OpenStage();
             // px lane F: after a duel the way out is REMATCH (same classes, a new seed) and SWAP CLASSES (yours and theirs trade).
             bool duel = GameFlow.LastSetup.Mode == MatchMode.Duel;
             if (_again != null && _again.Label != null) HudText.Set(_again.Label, duel ? "REMATCH" : "PLAY AGAIN");
@@ -667,7 +712,6 @@ namespace CriticalMass.Runtime.Menus
                 float y = Top + 72f + t * 214f;
                 Color team = t == 0 ? CMTokens.Azure.Color : CMTokens.Crimson.Color;
                 VectorShape tag = MenuUi.Shape(p, "MVP Tag " + t, ShapeKind.RoundRect, x + 30f, y, 460f, 196f, CMTokens.WithAlpha(team, 0.22f), 14f);
-                if (_wood) tag.FillColor = MenuLook.Recess;
                 tag.OutlinePx = 0f;
                 tag.RimPx = 2f;
                 tag.RimColor = team;
@@ -708,6 +752,11 @@ namespace CriticalMass.Runtime.Menus
         void Refresh()
         {
             if (_sum == null || _stats == null || _world == null) return;
+            if (_board != null)
+            {
+                RefreshBoard();
+                return;
+            }
             MatchState m = _world.Match;
             bool draw = _sum.Winner == MatchResult.Draw;
             TeamId winTeam = _sum.Winner == MatchResult.Crimson ? TeamId.Crimson : TeamId.Azure;
@@ -756,7 +805,7 @@ namespace CriticalMass.Runtime.Menus
                 ActorStats a = _stats.Actors[id];
                 _mvpPortrait[t].Set(UiIcons.Portrait[(int)a.Cls, t], _tier);
                 HudText.Set(_mvpName[t], ActorName(id));
-                _mvpName[t].color = id == LocalSeat.Actor ? Gold : Cream;
+                _mvpName[t].color = id == LocalSeat.Actor ? Brass : Cream;
                 // b15 item 2: the MVP's line names what they did best (their job), not only knock-outs
                 HudText.Set(_mvpLine[t], BestLineFor(id));
                 HudText.Set(_mvpPoints[t], a.Points.ToString(CultureInfo.InvariantCulture) + " PTS");
@@ -779,6 +828,7 @@ namespace CriticalMass.Runtime.Menus
         void OnDestroy()
         {
             if (_photoHooked) MomentRecorder.PhotoSaved -= OnPhotoSaved;
+            _stage.Release();
         }
 
         public override void Hide()
