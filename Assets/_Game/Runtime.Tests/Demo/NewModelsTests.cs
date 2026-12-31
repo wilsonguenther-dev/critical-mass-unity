@@ -409,8 +409,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             float now = Reach((float)hit.HitAt), held = Reach((float)hit.HoldAt);
             Debug.Log($"[NewModels] {key} swing: reach {held:F2} held, {now:F2} at the hit, best {best:F2} at {at:F3} s");
             Assert.Greater(now, best * 0.95f, "at the hit the weapon is out");
-            // hers is a flick across the front, not a chop: the lantern hangs near her leading boot, which is already 0.5 u ahead
-            Assert.Greater(now, held + (key == ArtMapping.HealerNew ? 0.25f : 0.4f), "and it came a long way");
+            Assert.Greater(now, held + 0.4f, "and it came a long way");
         }
 
         /// <summary>The game follows one point of the weapon (reach, swing trail, travel). It has to be on the weapon.</summary>
@@ -450,9 +449,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (double t = hit.HitAt; t <= hit.DoneAt; t += 1.0 / 60) after = Mathf.Max(after, Vector3.Distance(At(t), struck));
             Debug.Log($"[NewModels] {key} weapon travels {into:F2} u into the hit, {after:F2} u after it");
             // the Farmer's is a poke: her staff goes straight out, 1.4 u, where the others come round in an arc
-            // the Healer's is a flick: the lantern whips across her front, 0.2 u as the crow flies, and carries on 0.6 u past the hit
-            Assert.Greater(into, key == ArtMapping.HealerNew ? 0.15f : key == ArtMapping.FarmerNew ? 1.2f : 1.8f, "a big swing");
-            Assert.Greater(after, key == ArtMapping.HealerNew ? 0.5f : 1f, "and he pulls it back");
+            Assert.Greater(into, key == ArtMapping.FarmerNew ? 1.2f : 1.8f, "a big swing");
+            Assert.Greater(after, 1f, "and he pulls it back");
         }
 
         [Test]
