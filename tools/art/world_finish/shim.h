@@ -24,6 +24,7 @@ struct Tex{int w=0,h=0,n=4;bool point=false,clampUv=false;std::vector<float>d;
   bool flip=true; float4 get(float2 uv)const{float x=uv.x*w,y=(flip?1-uv.y:uv.y)*h;if(point)return at((int)floorf(x),(int)floorf(y));x-=.5f;y-=.5f;int i=(int)floorf(x),j=(int)floorf(y);float a=x-i,b=y-j;return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;}
   void load(const char*f,int W,int H){w=W;h=H;d.resize((size_t)W*H*4);FILE*p=fopen(f,"rb");if(!p||fread(d.data(),4,d.size(),p)!=d.size()){printf("cannot read %s\n",f);exit(2);}fclose(p);}};
 #define SAMPLE_TEXTURE2D(t,s,uv) (t).get(uv)
+#define SAMPLE_TEXTURE2D_BIAS(t,s,uv,b) (t).get(uv)
 #define SAMPLE_TEXTURE2D_LOD(t,s,uv,l) (t).get(uv)
 #define SAMPLE_TEXTURE2D_GRAD(t,s,uv,dx,dy) (t).get(uv)
 static inline float SRGBToLinear1(float c){return c<=.04045f?c/12.92f:powf((c+.055f)/1.055f,2.4f);} static inline half3 SRGBToLinear(half3 c){return half3{SRGBToLinear1(c.x),SRGBToLinear1(c.y),SRGBToLinear1(c.z)};}

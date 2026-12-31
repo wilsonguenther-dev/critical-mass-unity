@@ -44,6 +44,20 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 0);
 
+        /// <summary>World polish 2: a heavy rock under every island in place of the thin rings (set by whoever builds the world).</summary>
+        public static bool Heavy;
+        /// <summary>The heavy rock: courses of facets 1 to 2 u wide. Depth under the ground, how far in (minus: it bulges out, always well
+        /// below the walkable edge), how much a corner strays, and smoothing passes. The last course ends in hanging points.</summary>
+        static readonly float[] RockDepth = { 0.95f, 2.3f, 4.1f, 6.2f, 8.4f };
+        static readonly float[] RockInset = { 0.06f, -0.22f, 0.10f, 0.95f, 2.30f };
+        static readonly float[] RockStray = { 0.12f, 0.45f, 0.75f, 0.90f, 0.80f };
+        static readonly int[] RockSmooth = { 0, 1, 1, 2, 4 };
+        /// <summary>Facet width, u. Most of the rock anyone sees is the side that faces the match camera, about 2 to 4 u of it.</summary>
+        public const float Facet = 1.45f;
+        /// <summary>Added to the depth in UV4.y: the cliff paint leaves these faces flat (CMCliff).</summary>
+        public const float FlatRock = 20f;
+        public int RockTris;
+
         /// <summary>One chunk's mesh streams.</summary>
         public sealed class Part
         {
@@ -81,7 +95,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public void Build(List<WorldEdge> rim)
         {
             Parts.Clear();
-            Loops = ClosedLoops = CappedLoops = Samples = Teeth = CapTris = Tris = 0;
+            Loops = ClosedLoops = CappedLoops = Samples = Teeth = CapTris = Tris = RockTris = 0;
             MaxOverhang = MaxSeam = 0;
             List<List<WorldEdge>> loops = Chain(rim, out List<bool> closed);
             for (int i = 0; i < loops.Count; i++)
@@ -211,7 +225,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 MaxOverhang = Math.Max(MaxOverhang, LipOut);
             }
             _rings.Add(r0); _rings.Add(r1); _rings.Add(r2);
-            for (int k = 0; k < RingDepth.Length; k++)
+            bool heavy = Heavy;
+            for (int k = 0; k < (heavy ? 1 : RingDepth.Length); k++)
             {
                 _ring.Clear();
                 for (int j = 0; j < m; j++)
@@ -252,7 +267,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 Quad(part, inkA, inkB, r2[j1], r2[j], outN, Ink, 1f, dirA, dirB);
                 Teeth += Fringe(part, r2[j], r2[j1], outN, s.X, s.Z);
                 // Lip underside back to the outline, then the rock rings.
-                for (int k = 0; k < RingDepth.Length; k++)
+                for (int k = 0; k < (heavy ? 1 : RingDepth.Length); k++)
                 {
                     Vector3[] up = k == 0 ? r2 : _rings[2 + k], dn = _rings[3 + k];
                     Color32 col = BandColor(RingBand[k], s.X, s.Z);
@@ -260,6 +275,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
                 for (int k = from; k < part.V.Count; k++) part.W[k] = new Vector2(part.W[k].x, Math.Max(0f, (float)s.H - part.V[k].y));   // world finish 6: depth under the edge
             }
+            if (heavy) Rock(m, segs, closed);
             if (closed) MaxSeam = Math.Max(MaxSeam, 0);   // rings index modulo m: the seam shares its points by construction
 
             // Cap the keel of an outer loop (normals pointing away from the loop's centre).
@@ -270,6 +286,66 @@ namespace CriticalMass.Runtime.View.Dressing
                 Cap(keel);
                 if (CapTris > before) CappedLoops++;
             }
+        }
+
+        /// <summary>The heavy rock from the lip's foot (the last ring made so far) down to the hanging points: every facet one flat plane in
+        /// one of three stone values, by how much of the light from the upper left it gets.</summary>
+        void Rock(int m, int segs, bool closed)
+        {
+            Vector3[] top = _rings[_rings.Count - 1];
+            double round = 0;
+            for (int j = 0; j < segs; j++) round += (top[(j + 1) % m] - top[j]).magnitude;
+            int n = Math.Max(closed ? 5 : 2, Math.Min(segs, (int)Math.Round(round / Facet)));
+            int points = closed ? n : n + 1;
+            var at = new int[n + 1];
+            for (int i = 0; i <= n; i++) at[i] = (int)((long)i * segs / n);
+            Vector3[] above = null;
+            for (int k = 0; k < RockDepth.Length; k++)
+            {
+                _ring.Clear();
+                for (int i = 0; i < points; i++)
+                {
+                    Sample s = _s[at[i] % m];
+                    double stray = (Hash01(s.X, s.Z, 131 + k) - 0.5) * RockStray[k], drop = (Hash01(s.X, s.Z, 161 + k) - 0.5) * (k == 4 ? 4.2 : 0.35 * RockDepth[k]);
+                    double ins = Math.Max(RockInset[k] + stray, k == 0 ? 0.02 : -0.45);
+                    _ring.Add(new Vector3((float)(s.X - s.Mx * ins), (float)(s.H - RockDepth[k] - drop), (float)(s.Z - s.Mz * ins)));
+                }
+                for (int it = 0; it < RockSmooth[k]; it++) Smooth(_ring, closed);
+                Vector3[] here = _ring.ToArray();
+                for (int i = 0; i < n; i++)
+                {
+                    int i1 = (i + 1) % points;
+                    Sample s = _s[at[i] % m], e = _s[at[i + 1] % m];
+                    var facing = new Vector3((float)(s.Mx + e.Mx), 0f, (float)(s.Mz + e.Mz));
+                    Part part = PartFor(top[at[i] % m].x, top[at[i] % m].z);
+                    if (k == 0)
+                    {
+                        // Fan the fine edge of the lip into the facet's two corners.
+                        int half = (at[i] + at[i + 1]) / 2;
+                        for (int j = at[i]; j < at[i + 1]; j++) Facing(part, top[j % m], top[(j + 1) % m], j < half ? here[i] : here[i1], facing, s, k, i);
+                        Facing(part, top[half % m], here[i1], here[i], facing, s, k, i);
+                    }
+                    else if (((i + k) & 1) == 0) { Facing(part, above[i], above[i1], here[i1], facing, s, k, i); Facing(part, above[i], here[i1], here[i], facing, s, k, i + 7); }
+                    else { Facing(part, above[i], above[i1], here[i], facing, s, k, i); Facing(part, above[i1], here[i1], here[i], facing, s, k, i + 7); }
+                }
+                above = here;
+            }
+            _rings.Add(above);
+        }
+
+        void Facing(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Sample s, int k, int salt)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            if (n.sqrMagnitude < 1e-10f) return;
+            if (Vector3.Dot(n, facing) < 0f) n = -n;
+            n.Normalize();
+            float lit = n.x * 0.35f + n.y * 0.80f - n.z * 0.45f + (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f;   // sim z runs south
+            Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, 1.02f - 0.05f * k);
+            if (k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);
+            int from = part.V.Count;
+            Tri(part, a, b, c, facing, col, 0f);
+            for (int i = from; i < part.V.Count; i++) part.W[i] = new Vector2(0f, k == 0 ? Math.Max(0f, (float)s.H - part.V[i].y) : FlatRock + Math.Max(0f, (float)s.H - part.V[i].y));
+            RockTris++;
         }
 
         void Add(double x, double z, double h, double nx, double nz, double miter, bool arc, double mx, double mz, double mmiter) =>

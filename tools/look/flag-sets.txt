@@ -8,7 +8,7 @@ demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
 whole-match | 2200 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
 flow | 500 | 0 | -flowShots
 # The world finish. Pictures: every spot day and night, the hill and egg before. Timing (needs -stressHill, the 32 fighters): one table in the log.
-world-pictures | 600 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High
+world-pictures | 900 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High
 world-timing-low | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 world-timing-high | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality High
 # The camera stops (DemoTour.Cameras): what one picture of a normal match cannot settle. ground: first launch, credits, pause; six loads in one picture; holes in a

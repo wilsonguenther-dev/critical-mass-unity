@@ -49,6 +49,7 @@ half3 CMRockBlocks(half3 c, float3 p, float3 n, float px, float down, float tall
 /// depth: u below the ground's edge (IslandSkirt, UV4.y).
 half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 {
+    [branch] if (depth > 19.5) return lerp(c, half3(0.275h, 0.456h, 0.604h), (half)saturate((depth - 23.0) / 7.0) * 0.35h);   // IslandSkirt.FlatRock: plain facets, a little cooler far down
     half3 d = CMSheet(p, n, dpx, dpy, 2.6);
     float slow = sin(p.x * 0.83 + sin(p.z * 0.61) * 1.7) * 0.5 + 0.5;
     c = lerp(c, CMRockBlocks(c, p, n, length(dpx) + length(dpy), depth + 0.22 * slow + 0.10 * d.r, 0.56), (half)saturate((depth - 0.35) * 5.0) * (half)step(c.g, c.r * 1.12h));   // the moss ledge stays moss

@@ -25,6 +25,13 @@ Shader "CM/WorldGround"
         [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
         _ContactAmount ("Contact shade on", Float) = 0
         _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
+        _Polish2 ("Second polish on (WorldPolish2.cs)", Float) = 0
+        _P2Court ("Yard islands (sim x, z, radius; mirrored)", Vector) = (0, 0, 0, 0)
+        _P2Garden ("Garden islands", Vector) = (0, 0, 0, 0)
+        _P2TrackN ("Cart track islands, north", Vector) = (0, 0, 0, 0)
+        _P2TrackS ("Cart track islands, south", Vector) = (0, 0, 0, 0)
+        _P2Fight ("Calmer stone round the hill", Vector) = (0, 0, 0, 0)
+        _P2FightEgg ("Calmer stone round the egg", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -37,6 +44,13 @@ Shader "CM/WorldGround"
             half4 _ShadowTint;
             half _ContactAmount;
             half _PoolAmount;
+            half _Polish2;
+            float4 _P2Court;
+            float4 _P2Garden;
+            float4 _P2TrackN;
+            float4 _P2TrackS;
+            float4 _P2Fight;
+            float4 _P2FightEgg;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -126,6 +140,8 @@ Shader "CM/WorldGround"
             TEXTURE2D(_StoneTex); SAMPLER(sampler_StoneTex);
             TEXTURE2D(_StoneIdTex); SAMPLER(sampler_StoneIdTex);
             TEXTURE2D(_DirtTex); SAMPLER(sampler_DirtTex);
+            // How wide one screen pixel is on the ground, u (the sum of both directions of a turned camera, brought back to one).
+            float CMPixel(float2 sim) { float2 w = fwidth(sim); return 0.32 * (w.x + w.y); }
             #include "CMWorldGroundPaint.hlsl"
         #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
@@ -208,7 +224,7 @@ Shader "CM/WorldGround"
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
                 {
                     half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
-                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
+                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y, _Polish2);
                 }
                 half2 lamp = half2(0.0h, 0.0h);
                 half dry = 1.0h;   // water takes little of a lamp's colour, so it stays slate blue beside a brazier
@@ -229,9 +245,21 @@ Shader "CM/WorldGround"
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 half atten = MainLightRealtimeShadow(shadowCoord);
                 half3 paint = col;
-                if (atten < 0.5) col = lerp(col * 0.66, _ShadowTint.rgb, 0.12);
-                col = CMTodGrade(col, atten < 0.5 ? 0.0h : 1.0h, 0.0h);
-                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint * dry, atten < 0.5 ? 0.0h : 1.0h, i.air, lamp, i.positionWS.xz);
+                half lit = atten < 0.5 ? 0.0h : 1.0h;
+            #if defined(MAIN_LIGHT_CALCULATE_SHADOWS) && !defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+                // Second polish: one hard cut through a coarse shadow map gives stairs. The mean of four reads around the point has a
+                // smooth outline, and the edge is a few pixels wide.
+                [branch] if (_Polish2 > 0.5h)
+                {
+                    float2 off = _MainLightShadowmapSize.xy;
+                    half sum = MainLightRealtimeShadow(shadowCoord + float4(off.x, off.y * 0.4, 0.0, 0.0)) + MainLightRealtimeShadow(shadowCoord + float4(-off.x, -off.y * 0.4, 0.0, 0.0))
+                             + MainLightRealtimeShadow(shadowCoord + float4(-off.x * 0.4, off.y, 0.0, 0.0)) + MainLightRealtimeShadow(shadowCoord + float4(off.x * 0.4, -off.y, 0.0, 0.0));
+                    lit = smoothstep(0.32h, 0.68h, sum * 0.25h);
+                }
+            #endif
+                col = lerp(lerp(col * 0.66, _ShadowTint.rgb, 0.12), col, lit);
+                col = CMTodGrade(col, lit, 0.0h);
+                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint * dry, lit, i.air, lamp, i.positionWS.xz);
                 return half4(col, 1.0);
             }
             ENDHLSL
