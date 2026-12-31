@@ -27,6 +27,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>Ticks after landing before anybody can pick a pile up, and after a throw before the thrower can.</summary>
         public int SettleTicks = 6;
         public int OwnerWaitTicks = 45;
+        /// <summary>And the thrower must have moved this far from where he threw, u: a pile that fell at his feet (a throw at a cliff
+        /// or a wall is short) does not jump back into the hands that threw it.</summary>
+        public double OwnerStepAway = 0.5;
         /// <summary>Piles that come to rest closer than this become one, u.</summary>
         public double MergeRange = 1;
 
@@ -385,8 +388,8 @@ namespace CriticalMass.Sim.Core
                 if (!Terraform.WalkableAt(w.Map, s.PileX[k], s.PileZ[k]))
                 {
                     NearestGround(w, s.PileX[k], s.PileZ[k], out double gx, out double gz);
-                    s.PileX[k] = s.PileFromX[k] = gx;
-                    s.PileZ[k] = s.PileFromZ[k] = gz;
+                    s.PileX[k] = gx;
+                    s.PileZ[k] = gz;
                 }
                 for (int j = 0; j < BiomassDemoState.PileCapacity; j++)
                 {
@@ -400,13 +403,25 @@ namespace CriticalMass.Sim.Core
                     {
                         s.PileOwner[to] = s.PileOwner[from];
                         s.PileOwnerTick[to] = s.PileOwnerTick[from];
+                        s.PileFromX[to] = s.PileFromX[from];
+                        s.PileFromZ[to] = s.PileFromZ[from];
                     }
                     s.Free(from);
                     if (from == k) return;
                 }
                 if (w.Tick < s.PileLandTick[k] + Durations.T30(w.Config, b.SettleTicks)) return;
             }
+            HoldOffThrower(w, s, k, b);
             PickUp(w, s, k, air);
+        }
+
+        /// <summary>The thrower's wait goes on for as long as he stands where he threw.</summary>
+        static void HoldOffThrower(World w, BiomassDemoState s, int k, BiomassDemoConfig b)
+        {
+            int o = s.PileOwner[k];
+            if (o < 0 || w.Tick < s.PileOwnerTick[k] || !w.Actors[o].Alive) return;
+            double dx = w.X[o] - s.PileFromX[k], dz = w.Z[o] - s.PileFromZ[k];
+            if (dx * dx + dz * dz < b.OwnerStepAway * b.OwnerStepAway) s.PileOwnerTick[k] = w.Tick + 1;
         }
 
         /// <summary>Walking over a pile picks it up: the nearest fighter who may, one a tick, takes all he has room for. In the air

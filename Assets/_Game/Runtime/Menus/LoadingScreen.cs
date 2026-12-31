@@ -448,7 +448,7 @@ namespace CriticalMass.Runtime.Menus
             _keyWords = new Text[DemoKeys.Length];
             for (int i = 0; i < DemoKeys.Length; i++)
             {
-                _keys[i] = new Hud.DemoKey(space, "Key " + DemoKeys[i].action, KeyScale);
+                _keys[i] = new Hud.DemoKey(space, "Key " + DemoKeys[i].action, KeyScale, 14f);
                 _keyWords[i] = MenuUi.Label(space, "Key Word " + DemoKeys[i].action, CMTokens.Ui, KeyWordSize, MenuLook.OnPaper, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, DemoKeys[i].word);
             }
             PlaceKeys();
@@ -486,8 +486,7 @@ namespace CriticalMass.Runtime.Menus
             _logo.enabled = art == null;
             if (art == null)
             {
-                float h = Canvas.worldCamera != null ? Canvas.worldCamera.pixelHeight : Screen.height;
-                _logo.texture = _backdrop != null ? Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x") : Resources.Load<Texture2D>(h > 1440 ? "UI/Logo/critical-mass-logo@4x" : "UI/Logo/critical-mass-logo@2x");
+                _logo.texture = _backdrop != null ? Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x") : Resources.Load<Texture2D>("UI/Logo/critical-mass-logo@2x");
                 _logo.enabled = _logo.texture != null;
                 return;
             }

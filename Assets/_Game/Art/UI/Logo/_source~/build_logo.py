@@ -265,7 +265,7 @@ def main():
     for name, fn, base_w in (('critical-mass-logo', primary, 600), ('critical-mass-badge', badge, 400)):
         W, H, parts = fn()
         svg = write(name, W, H, parts)
-        for k in (1, 2, 4):
+        for k in (1, 2):   # 4x imports at the same 2048 px as 2x (TextureBudget)
             out = os.path.join(OUT_PNG, f'{name}@{k}x.png')
             subprocess.run(['rsvg-convert', '-w', str(base_w * k), '-o', out, svg], check=True)
             print(out)

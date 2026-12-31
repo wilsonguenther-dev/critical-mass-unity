@@ -14,6 +14,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>The demo board has been opened in this match: it does not end by itself any more. False outside a sandbox match.</summary>
         public static bool FreePlay(World w) => w != null && w.Demo != null && w.Demo.BoardOpened;
 
+        /// <summary>How much faster than normal everybody walks (DemoRules.WalkPace); 1 outside a sandbox match. For the view.</summary>
+        public static double WalkPace(World w) => On(w) ? DemoRules.WalkPace : 1.0;
+
         /// <summary>The demo knobs of this world.</summary>
         public static DemoConfig Cfg(World w) => w.Config.Depth.Demo;
 

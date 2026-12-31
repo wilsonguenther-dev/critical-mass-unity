@@ -17,6 +17,15 @@ namespace CriticalMass.Sim.Core
         /// <summary>Wall wood each team starts with. Wood gathering is off, so the usual 4 would run out and never come back.</summary>
         public const double WallWood = 999;
 
+        /// <summary>THE walking pace of a sandbox match: every fighter of both teams, played or computer, walks this many times his normal
+        /// speed (1 = as a normal match). Change it here and nowhere else; everything that has to go with it reads it.</summary>
+        public const double WalkPace = 1.15;
+
+        /// <summary>The hatched adult's walking pace in a sandbox match, times its normal speed (1 = as a normal match; WalkPace here would
+        /// give back the chase of before everybody walked faster). Its claw and slam keep their timing. The young one is not touched:
+        /// JuvenileDemoConfig.MoveSpeed.</summary>
+        public const double KaijuPace = 1.15;
+
         /// <summary>Players per team the world is built with: the fighters plus the spare slots lane 1 asks for
         /// (RosterDemoConfig.SpareSlotsPerTeam), capped at what the sim allows.</summary>
         public static int TeamSize(GameConfig cfg)
@@ -65,6 +74,21 @@ namespace CriticalMass.Sim.Core
             d.Build.StartWood = WallWood;
 
             DemoHooks.LaneRules(cfg);
+            Walk(cfg);
+        }
+
+        /// <summary>The pace goes onto the class speeds themselves, so whatever is a share of them keeps its share: the load, the shield walk,
+        /// the walk during a swing, the end of a dodge, getting going and stopping (the same fraction of a second), and what the
+        /// computer players reckon with. Left alone, because the reach of weapons and slams did not grow: how far a dodge, a
+        /// knock and a throw go. The adult kaiju has its own number, KaijuPace; the young one keeps its speed.</summary>
+        static void Walk(GameConfig cfg)
+        {
+            foreach (ClassConfig row in cfg.Classes) row.MoveSpeed *= WalkPace;
+            foreach (ClassConfig row in cfg.Depth.CombatFeel.Classes) row.MoveSpeed *= WalkPace;
+            // A jump flies at the walking speed: less time in the air, so nobody leaps a gap he could not leap before.
+            cfg.Jump.AirTicks /= WalkPace;
+            cfg.Kaiju.MoveSpeed *= KaijuPace;
+            cfg.Depth.PhysicsFeel.KaijuNetSpeedMax *= KaijuPace;   // the most it moves in a tick when it gives way to a pinned fighter
         }
     }
 }

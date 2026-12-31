@@ -121,6 +121,33 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             }
         }
 
+        /// <summary>Seconds the line is up after it was raised, with these frames (then 60 a second).</summary>
+        static float ShownFor(params float[] frames)
+        {
+            float age = 0f, shownAt = 100f, now = 100f, up = 0f;
+            for (int f = 0; f < 1000; f++)
+            {
+                float dt = f < frames.Length ? frames[f] : 1f / 60f;
+                now += dt;
+                age = KillConfirm.Grow(age, ref shownAt, now, dt);
+                if (age >= KillConfirm.Seconds) return up;
+                up += f < frames.Length && dt > KillConfirm.LongFrame ? 0f : dt;   // nobody reads during a standstill
+            }
+            return up;
+        }
+
+        [Test]
+        public void AKnockOutLineOutlivesAStandstillOfTheGame()
+        {
+            Assert.AreEqual(KillConfirm.Seconds, ShownFor(), 0.03f, "no hold");
+            Assert.AreEqual(KillConfirm.Seconds, ShownFor(0.1f, 0.1f, 0.1f, 0.1f), 0.12f, "a slow machine changes nothing");
+            Assert.Greater(ShownFor(1.884f), 0.9f, "the hold of the test run that lost the third knock-out");
+            Assert.Greater(ShownFor(1f / 60f, 5.8f), 0.9f, "the longest hold in that log");
+            float age = 0f, at = 100f;
+            Assert.GreaterOrEqual(KillConfirm.Grow(age, ref at, 102f, 1f / 60f), KillConfirm.Seconds, "a HUD that was away for 2 s brings no old line back");
+            Assert.GreaterOrEqual(KillConfirm.Grow(0f, ref at, 100f, KillConfirm.SnapFrame), KillConfirm.Seconds, "settled pictures");
+        }
+
         [Test]
         public void StreakWordsAndDebugArgument()
         {

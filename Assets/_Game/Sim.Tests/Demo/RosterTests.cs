@@ -533,6 +533,48 @@ namespace CriticalMass.Sim.Tests.Demo
             }
         }
 
+        /// <summary>The board is shut on six added enemies, or on one, and the player just stands there: he is in a fight within
+        /// seconds, at his base and out in the field. They used to walk off to the bushes and the hill.</summary>
+        [Test]
+        public void AddedEnemiesComeForThePlayerWithinSecondsOfClosingTheBoard()
+        {
+            for (int seed = 1; seed <= 12; seed++)
+                foreach (bool six in new[] { true, false })
+                    foreach (bool hill in new[] { false, true })
+                    {
+                        World w = Empty(seed);
+                        if (hill) Put(w, 0, w.Map.Hill.X, w.Map.Hill.Z);
+                        Do(w, six ? DemoCommandKind.SpawnAllEnemies : DemoCommandKind.SpawnEnemy, ClassId.Warrior, DemoHooks.StandStill);
+                        DemoKit.Run(w, 5 * Hz, DemoKit.Still());
+                        Do(w, DemoCommandKind.ReleaseEnemies);
+                        int from = w.Tick, swing = -1, hurt = -1;
+                        double hp = w.Actors[0].Hp;
+                        DemoKit.Run(w, 10 * Hz, DemoKit.Still(), v =>
+                        {
+                            for (int id = 1; id < v.ActorCount && swing < 0; id++) if (v.Actors[id].Alive && v.Actors[id].SwingTick >= from) swing = v.Tick - from;
+                            if (hurt < 0 && v.Actors[0].Hp < hp) hurt = v.Tick - from;
+                            hp = v.Actors[0].Hp;
+                        });
+                        string at = $"seed {seed}, {(six ? "six" : "one")}, {(hill ? "hill" : "base")}";
+                        Assert.That(swing, Is.InRange(2 * Hz, 6 * Hz), at + ": the first swing");   // two seconds of grace, then at once
+                        if (six) Assert.That(hurt, Is.InRange(2 * Hz, 7 * Hz), at + ": the first wound");
+                    }
+        }
+
+        [Test]
+        public void AnAddedEnemyFarFromThePlayerPlaysTheMatch()
+        {
+            World w = Empty(3);
+            w.Actors[0].SpawnProtect = 0;
+            Do(w, DemoCommandKind.SpawnEnemy, ClassId.Miner);
+            int id = DemoHooks.EnemySlot(w, ClassId.Miner);
+            Assert.IsTrue(DemoHooks.GoesForPlayer(w, id));
+            Put(w, id, w.Map.Hill.X, w.Map.Hill.Z);
+            Assert.IsFalse(DemoHooks.GoesForPlayer(w, id), "half the map away");
+            World n = DemoKit.Normal(3);
+            for (int i = 0; i < n.ActorCount; i++) Assert.IsFalse(DemoHooks.GoesForPlayer(n, i) || DemoHooks.OpensFight(n, i, 0), "a normal match knows no added enemy");
+        }
+
         [Test]
         public void ClosingThePanelAgainDoesNotStopAnEnemyThatIsAlreadyMoving()
         {

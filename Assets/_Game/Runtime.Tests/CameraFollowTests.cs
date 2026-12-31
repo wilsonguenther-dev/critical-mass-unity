@@ -1,3 +1,4 @@
+using UnityEngine;
 using System;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Input;
@@ -158,6 +159,38 @@ namespace CriticalMass.Runtime.Tests
             f.Step(o);
             Assert.AreEqual(-30, f.SX.X, 1e-9);
             Assert.AreEqual(12, f.SZ.X, 1e-9);
+        }
+
+        /// <summary>Set off, run, turn right round, run, stop, at walk speed v and camera pace p: the furthest the picture's middle gets
+        /// from its place over the fighter (u), and the furthest it still is 0.3 s after he stands.</summary>
+        static void Drift(double v, double p, out double worst, out double late)
+        {
+            var f = new CameraFollow(UpX, UpZ) { Pace = p };
+            double x = 0, vx = 0;
+            worst = late = 0;
+            for (int i = 0; i < 360; i++)
+            {
+                double want = i < 30 ? 0 : i < 120 ? v : i < 210 ? -v : 0;
+                double most = v * Dt / (want == 0 || want * vx < 0 ? 0.08 : 0.12);   // MovementConfig: stop, start
+                vx += System.Math.Max(-most, System.Math.Min(most, want - vx));
+                x += vx * Dt;
+                f.Step(Frame(x, 0));
+                double off = System.Math.Abs(f.SX.X - (x + 2 * UpX));
+                worst = System.Math.Max(worst, off);
+                if (i >= 210 + 0.38 / Dt) late = System.Math.Max(late, off);
+            }
+        }
+
+        [Test]
+        public void AFasterWalkNeitherTrailsNorOvershootsMoreThanTheNormalOne([Values(3.61, 4.0, 4.2)] double v)
+        {
+            double pace = CriticalMass.Sim.Core.DemoRules.WalkPace;
+            Drift(v, 1, out double worst, out double late);
+            Drift(v * pace, 1, out double plainWorst, out _);
+            Drift(v * pace, pace, out double nowWorst, out double nowLate);
+            Debug.Log($"[camera pace] {v} u/s: {worst:F3} u off at the worst and {late:F3} u just after stopping; {pace} times faster {nowWorst:F3} and {nowLate:F3} (without the pace {plainWorst:F3})");
+            Assert.LessOrEqual(nowWorst, worst + 0.01);
+            Assert.LessOrEqual(nowLate, late + 0.01);
         }
     }
 }

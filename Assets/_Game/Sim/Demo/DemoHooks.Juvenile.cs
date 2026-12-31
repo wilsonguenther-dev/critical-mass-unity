@@ -18,7 +18,7 @@ namespace CriticalMass.Sim.Config
     {
         /// <summary>The young kaiju walks the map in a sandbox match.</summary>
         public bool On = true;
-        /// <summary>Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.8 or more).</summary>
+        /// <summary>Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.61 or more, times DemoRules.WalkPace).</summary>
         public double MoveSpeed = 2.4;
         /// <summary>Fastest the young kaiju turns, degrees per second; it eases in and out of every turn.</summary>
         public double TurnDegPerSec = 120;

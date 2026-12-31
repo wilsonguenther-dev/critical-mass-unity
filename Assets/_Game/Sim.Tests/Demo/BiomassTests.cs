@@ -292,6 +292,58 @@ namespace CriticalMass.Sim.Tests.Demo
             }
         }
 
+        /// <summary>Beside a cliff or a wall a throw is pulled back to his feet, inside his own pick-up reach. The load then jumped back
+        /// into his hands a second and a half later although he had not moved: a hold had "thrown nothing".</summary>
+        [Test]
+        public void AHoldEmptiesTheHandsForGoodAtAnyLoadForEveryClassAlsoAtACliff()
+        {
+            foreach (ClassId cls in ClassIds.All)
+            {
+                World w = Alone(cls);
+                double reach = w.Demo != null ? DemoHooks.Cfg(w).Biomass.PickupRange + Collide.ActorRadius(w, 0) : 0;
+                double cliffX = double.NaN, cliffZ = double.NaN, aimX = 0, aimZ = 0;
+                for (int cz = 2; cz < w.Map.Height - 2 && double.IsNaN(cliffX); cz++)
+                    for (int cx = 2; cx < w.Map.Width - 2 && double.IsNaN(cliffX); cx++)
+                        for (int k = 0; k < 8; k++)
+                        {
+                            double x = cx + 0.5, z = cz + 0.5;
+                            if (!Collide.FootprintClear(w, 0, x, z)) continue;
+                            w.X[0] = x;
+                            w.Z[0] = z;
+                            double ax = x + 5 * Math.Cos(k * Math.PI / 4), az = z + 5 * Math.Sin(k * Math.PI / 4);
+                            DemoHooks.ThrowLanding(w, 0, 200, ax, az, out double lx, out double lz);
+                            if ((lx - x) * (lx - x) + (lz - z) * (lz - z) > reach * reach * 0.8) continue;
+                            cliffX = x;
+                            cliffZ = z;
+                            aimX = ax;
+                            aimZ = az;
+                            break;
+                        }
+                Assert.IsFalse(double.IsNaN(cliffX), "a place where the throw falls short");
+                foreach (int load in new[] { 1, 5, 10, 50, 200, 5000 })
+                {
+                    string at = $"{cls}, {load} units";
+                    World v = Alone(cls);
+                    Stand(v, 0, cliffX, cliffZ);
+                    Send(v, DemoCommandKind.SetBiomass, load);
+                    DemoKit.Run(v, 1, DemoKit.Still());
+                    Send(v, DemoCommandKind.ThrowBiomass, 0, aimX, aimZ);
+                    DemoKit.Run(v, 1, DemoKit.Still());
+                    Assert.AreEqual(0, Carried(v), at);
+                    DemoKit.Run(v, 5 * Hz, DemoKit.Still(), x => Assert.AreEqual(0, Carried(x), at + ": back in his hands though he stood still"));
+                    Assert.AreEqual(load, Piled(v), at);
+                    // A step away and back over it: that is picking it up.
+                    double px = v.Demo.Biomass.PileX[0], pz = v.Demo.Biomass.PileZ[0];
+                    v.X[0] = cliffX + 3;
+                    DemoKit.Run(v, 1, DemoKit.Still());
+                    v.X[0] = px;
+                    v.Z[0] = pz;
+                    DemoKit.Run(v, 1, DemoKit.Still());
+                    Assert.AreEqual(load, Carried(v), at + ": walked over");
+                }
+            }
+        }
+
         [Test]
         public void AThrowWithNothingToThrowDoesNothing()
         {

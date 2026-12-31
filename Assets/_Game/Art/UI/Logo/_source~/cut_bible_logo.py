@@ -15,13 +15,13 @@ Steps (deterministic, re-runnable):
      debris touching the right edge.
   5. Exports, trimmed with an 8 px margin:
        @1x = the native pixels (no resampling at all),
-       @2x / @4x = Lanczos-3 on premultiplied colour, then the alpha edge re-sharpened (smoothstep around the 0.5
-       crossing, which keeps the anti-aliased edge one output pixel wide instead of 2 / 4) and a light unsharp mask on
+       @2x = Lanczos-3 on premultiplied colour, then the alpha edge re-sharpened (smoothstep around the 0.5
+       crossing, which keeps the anti-aliased edge one output pixel wide instead of 2) and a light unsharp mask on
        colour (radius 0.8 px of the output, 50%).
      A glow mask of the egg's teal and red seams is exported the same way (critical-mass-bible-logo-glow@Nx.png) for
      the title screen's egg pulse.
 
-Usage: python3 cut_bible_logo.py   (writes Assets/_Game/Resources/UI/Logo/critical-mass-bible-logo*@{1,2,4}x.png)
+Usage: python3 cut_bible_logo.py   (writes Assets/_Game/Resources/UI/Logo/critical-mass-bible-logo*@{1,2}x.png)
 """
 import json
 import os
@@ -151,7 +151,7 @@ def export(src, name, caption_top, right_edge, glow):
     os.makedirs(OUT, exist_ok=True)
     info = {"source": os.path.basename(src), "source_px": [rgb.shape[1], rgb.shape[0]], "trim": [int(x0), int(y0), int(x1), int(y1)],
             "px_1x": [int(a.shape[1]), int(a.shape[0])], "cream": [round(float(v), 1) for v in cream]}
-    for k in (1, 2, 4):
+    for k in (1, 2):   # 4x imports at the same 2048 px as 2x (TextureBudget)
         if k == 1:
             c1, a1, g1, m1 = col, a, gc, gm
         else:
