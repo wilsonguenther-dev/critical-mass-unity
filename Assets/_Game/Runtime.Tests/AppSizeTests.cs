@@ -107,6 +107,7 @@ namespace CriticalMass.Runtime.Tests
             r.Crunch = false;
             Assert.AreEqual(2560L * 1428 / 2, TextureBudget.EstimateBytes(2560, 1428, false, r), 2048, "DXT1 at 0.5 byte a pixel");
             Assert.IsFalse(File.Exists("Assets/_Game/Resources/UI/Logo/critical-mass-badge@4x.png"), "nothing loads the badges above 1x");
+            Assert.IsEmpty(Directory.GetFiles("Assets/_Game/Resources/UI/Logo", "*@4x.png"), "a 4x logo imports at the same 2048 px as the 2x one: a second copy of the same picture");
         }
     }
 }

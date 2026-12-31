@@ -436,7 +436,7 @@ namespace CriticalMass.Runtime.Menus.Story
             Stretch(_logoGlow.rectTransform);
             Stretch(_logo.rectTransform);
             _logo.raycastTarget = _logoGlow.raycastTarget = false;
-            string tier = Screen.height > 1440 ? "4x" : Screen.height > 720 ? "2x" : "1x";
+            string tier = Screen.height > 720 ? "2x" : "1x";
             _logo.texture = Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@" + tier);
             _logoGlow.texture = Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo-glow@" + tier);
             _logoGlow.color = new Color(1f, 1f, 1f, 0.6f);
