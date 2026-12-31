@@ -140,7 +140,7 @@ namespace CriticalMass.Runtime.View.Anim
         public void PredictSwing(ModelView m, Actor actor, GameConfig cfg, double simTime, bool refused, bool simTook)
         {
             if (m == null || actor == null || _predicting || (_kind == 1 && _actClip != null && _lastActW > 0f)) return;
-            string clip = AttackTiming.AttackClip(m, actor.Cls);
+            string clip = HitFeelDemo.SwingClip(m, cfg, actor.Cls, AttackTiming.AttackClip(m, actor.Cls));
             if (clip == null || !m.HasClip(clip)) return;
             if (_actClip != null && _lastActW > 0f)
             {
@@ -185,6 +185,18 @@ namespace CriticalMass.Runtime.View.Anim
             _commitReady = false;
             return true;
         }
+
+        // Demo tools, lane 5 (sandbox matches only; HitFeelDemo, FeelLook): the pose laid over the clip, and the mend or TNT
+        // throw being wound up. All of it stays idle while World.Demo is null.
+        byte _cast;
+        int _castStart = FeelDemoState.Never, _castAt = FeelDemoState.Never, _brokenSeen = int.MinValue;
+        readonly double[] _demoP = new double[FeelPose.Count], _demoFrom = new double[FeelPose.Count];
+        double _demoK, _demoFromK, _demoLastK;
+        Vector3 _tipFar;
+        /// <summary>Demo (tests): how much of the attack pose is on the body this frame, 0..1.</summary>
+        public float DemoPoseWeight => (float)_demoK;
+        /// <summary>Demo (tests): the far end of the held weapon in the world (Vector3.zero before the first swing).</summary>
+        public Vector3 FarTipWorld => _tipHand != null ? _tipHand.TransformPoint(_tipFar) : Vector3.zero;
 
         // Hits.
         int _lastHitTick = int.MinValue;
@@ -246,6 +258,7 @@ namespace CriticalMass.Runtime.View.Anim
             _hasYaw = false;
             _vx = _vz = _speed = _prevSpeed = _accel = 0;
             _actClip = _prevClip = null;
+            _cast = FeelCast.None; _castStart = _castAt = FeelDemoState.Never; _demoK = _demoFromK = _demoLastK = 0;
             _kind = 0;
             _lastAnimAction = double.PositiveInfinity;
             _wasCorpse = false;
@@ -347,7 +360,8 @@ namespace CriticalMass.Runtime.View.Anim
                 HitFeelTuning.PredictStep step = HitFeelTuning.StepPrediction(actor.SwingTick != _predSwingTick, other, Time.unscaledTimeAsDouble - _predWall);
                 if (step == HitFeelTuning.PredictStep.Abort) AbortPrediction(simTime);
             }
-            if (!corpse && aa + 1e-9 < _lastAnimAction && (actor.AttackCd > 0 || actor.AbilityCd > 0 || cue != null)) BeginAction(m, actor, cfg, simTime, cue, w.Tick);
+            bool castTook = HitFeelDemo.On(w) && !corpse && StepCast(m, w, actor, cfg, i, simTime, aa);
+            if (!castTook && !corpse && aa + 1e-9 < _lastAnimAction && (actor.AttackCd > 0 || actor.AbilityCd > 0 || cue != null)) BeginAction(m, actor, cfg, simTime, cue, w.Tick);
             _lastAnimAction = aa;
 
             // ---- hits
@@ -383,6 +397,8 @@ namespace CriticalMass.Runtime.View.Anim
             _warp = 0;
             _legYaw = 0f;
             _heavyUpper = 0f;   // fix/hit-feel-4: PoseGround sets it; air, stand-up and the end screen do not
+            _demoLastK = _demoK;
+            _demoK = 0;   // demo: SampleSwing sets it
 
             if (corpse)
             {
@@ -485,6 +501,7 @@ namespace CriticalMass.Runtime.View.Anim
             bool evaluated = m.Evaluate(evaluate);
             if (evaluated) ApplyLegWarp(m);
             if (evaluated && !corpse && !air) ApplyClimb(m, w, i, simTime);
+            if (evaluated && !corpse && _demoK > 0) HitFeelDemo.Apply(m, _demoP, (float)_demoK, _tipHand, _tipFar);   // demo: the held wind-up, the strike, the follow-through
             if (evaluated && !corpse && _mvGuardW > 0.01f) ApplyGuardRaise(m);   // class moves readability item 1
             {
                 // Breathing: a 2% chest swell at 0.3 Hz while idle. fix/model-scale: set from the chest's rest scale, never
@@ -898,7 +915,8 @@ namespace CriticalMass.Runtime.View.Anim
             if (_actClip == null) return false;
             double hz = w.Config.SimHz;
             double len = m.ClipLength(_actClip);
-            double windup = AttackTiming.SwingWindupSeconds(actor, hz);   // the sim's own swing: contact on SwingTick + SwingWindup
+            bool demo = HitFeelDemo.On(w);
+            double windup = _cast != FeelCast.None ? (_castAt - _castStart) / hz : AttackTiming.SwingWindupSeconds(actor, hz);   // the sim's own swing: contact on SwingTick + SwingWindup
             if (_predicting)
             {
                 // fix round 5 (item 4): before the sim's tick: the wind-up from the press, held short of the strike
@@ -922,17 +940,18 @@ namespace CriticalMass.Runtime.View.Anim
                 }
                 else if (actor.SwingTick != _predSwingTick) _predicting = false;
             }
-            double age = AttackTiming.SwingAge(actor, w.Tick, alpha, hz);
+            double age = _cast != FeelCast.None ? (w.Tick - _castStart + alpha) / hz : AttackTiming.SwingAge(actor, w.Tick, alpha, hz);
             double rawAge = age;
-            if (combat != null && hasFx) age = combat.AttackTime(i, age, fx); // the attacker freezes on contact during the hold
+            if (_cast == FeelCast.None && combat != null && hasFx) age = combat.AttackTime(i, age, fx); // the attacker freezes on contact during the hold
             CombatFeed feed = combat != null ? combat.Feed : null;
             bool whiff = false;
-            if (feed != null && i < feed.ContactTick.Length && feed.ContactTick[i] >= actor.SwingTick && actor.SwingTick > 0 && feed.ContactHits[i] == 0)
+            if (_cast == FeelCast.None && feed != null && i < feed.ContactTick.Length && feed.ContactTick[i] >= actor.SwingTick && actor.SwingTick > 0 && feed.ContactHits[i] == 0)
                 whiff = true;
             double contactAge = age;
             if (whiff && age > windup) contactAge = windup + (age - windup) * HitFeelTuning.WhiffRate;   // swing through
             t = AttackTiming.ClipTime(contactAge, ViewContact(_actClip, ClipFacts.Contact(_actClip, (float)(len * 0.5))), len, windup, _actExtreme);
             actW = AttackTiming.Envelope(age, t, len, windup, i == LocalSeat.Actor);
+            if (demo) SampleDemo(m, w, actor, i, simTime, rawAge, age, windup, len, commit, ref t, ref actW);
             if (_predFloor > 0f)
             {
                 // fix round 5 (item 4): after a predicted start the pose never drops below what the press frame drew, and
@@ -957,9 +976,10 @@ namespace CriticalMass.Runtime.View.Anim
             }
             if (_feinting)
             {
-                double u = Math.Min(1, Math.Max(0, (simTime - _feintAt) / HitFeelTuning.FeintAbortSeconds));
+                double u = Math.Min(1, Math.Max(0, (simTime - _feintAt) / (demo ? FeelLook.BrokenSwingSeconds * w.Dur.Pace : HitFeelTuning.FeintAbortSeconds)));
                 t = _feintFromT * (1 - u);
                 actW = (float)(_feintFromW * (1 - u));
+                if (demo && commit) _demoK *= 1 - u;
             }
             if (commit)
             {
@@ -971,6 +991,88 @@ namespace CriticalMass.Runtime.View.Anim
                 _whiffPitch = (float)(HitFeelTuning.WhiffLeanDeg * ws);
             }
             return true;
+        }
+
+        /// <summary>
+        /// Demo: the mend and the TNT throw have a wind-up of their own in the sim (World.Demo.Feel). Starts their action on the
+        /// press, drops it when the sim breaks it, and swallows the shared code's second animation start on the release.
+        /// Returns true when this frame's action start is dealt with.
+        /// </summary>
+        bool StepCast(ModelView m, World w, Actor actor, GameConfig cfg, int i, double simTime, double aa)
+        {
+            FeelDemoState s = w.Demo.Feel;
+            if (s.CastKind[i] != FeelCast.None && s.CastStart[i] != _castStart)
+            {
+                string clip = HitFeelDemo.CastClip(m, s.CastKind[i]);
+                BeginAction(m, actor, cfg, simTime, null, w.Tick, clip);
+                _cast = clip != null ? s.CastKind[i] : FeelCast.None;
+                _castStart = s.CastStart[i];
+                _castAt = s.CastAt[i];
+                return true;
+            }
+            if (_cast == FeelCast.None) return false;
+            if (s.CastStart[i] != _castStart)
+            {
+                // broken by a hit: let go of the pose
+                if (_actClip != null && _lastActW > 0f)
+                {
+                    _prevClip = _actClip; _prevTime = _lastActTime; _prevW = _lastActW; _prevLoop = false; _prevAt = simTime; _slot = 1 - _slot;
+                }
+                _actClip = null;
+                _lastActW = 0f;
+                _cast = FeelCast.None;
+                return false;
+            }
+            bool fresh = aa + 1e-9 < _lastAnimAction;
+            if (fresh && w.Tick <= _castAt + 1) return true;   // the release itself
+            if (fresh || actor.SwingTick > _castStart || _actClip == null) _cast = FeelCast.None;
+            return false;
+        }
+
+        /// <summary>Demo: the clip time, the clip weight and the pose for this moment, from the sim's real wind-up, hit and recovery.</summary>
+        void SampleDemo(ModelView m, World w, Actor actor, int i, double simTime, double rawAge, double age, double windup, double len, bool commit,
+            ref double t, ref float actW)
+        {
+            double pace = Math.Max(1e-6, w.Dur.Pace), hz = w.Config.SimHz;
+            double wind = windup / pace, recovery = _cast == FeelCast.Mend ? FeelLook.MendFollowSeconds
+                : _cast == FeelCast.Throw ? FeelLook.ThrowFollowSeconds : actor.SwingRecovery / hz / pace;
+            double now = rawAge / pace;
+            if (now > wind) now = wind + FeelBeat.AfterHit(now - wind, Math.Max(0, (rawAge - age) / pace), recovery);
+            FeelSwingLook look = HitFeelDemo.Look(actor.Cls, _cast);
+            FeelBeat.At(now, wind, recovery, look.StickSeconds, out double k, out double strike, out double follow);
+
+            // which clip moment is the hit: the one named in FeelLook.Clips, else the one measured on this model
+            FeelClip named = FeelLook.ClipOf(m.Spec != null ? m.Spec.ClipSource : null, _actClip);
+            double hit = named != null ? named.HitAt : ViewContact(_actClip, ClipFacts.Contact(_actClip, (float)(len * 0.5)));
+            double hold = named != null ? named.HoldAt : _actExtreme >= 0 && _actExtreme <= hit ? _actExtreme : AttackTiming.Extreme(hit);
+            double done = named != null && named.DoneAt >= 0 ? Math.Min(len, named.DoneAt) : len;
+            t = FeelBeat.ClipTime(now, wind, recovery, hold, hit, done);
+            if (now >= wind) actW = (float)k;
+            if (now > wind + recovery + FeelLook.SettleSeconds) { actW = 0f; t = len; }   // finished: the action lets go
+            if (!commit) return;
+
+            // a swing the sim dropped (knocked out of her hands) stops here instead of striking the air
+            if (_cast == FeelCast.None && !actor.SwingPending && actor.SwingTick > 0 && w.Tick < actor.SwingTick + actor.SwingWindup && _brokenSeen != actor.SwingTick)
+            {
+                _brokenSeen = actor.SwingTick;
+                _feinting = true;
+                _feintAt = simTime;
+                _feintFromT = _lastActTime;
+                _feintFromW = Math.Max(_lastActW, 0.01f);
+            }
+
+            double share = named != null ? named.PoseShare : 1.0;
+            double rise = Math.Min(1, k);
+            double[] coil = look.Coil.V, at = look.Hit.V, end = look.Follow.V;
+            bool rising = strike <= 0 && _demoFromK > 0.01;
+            for (int n = 0; n < _demoP.Length; n++)
+            {
+                double v = coil[n] + (at[n] - coil[n]) * strike;
+                v += (end[n] - v) * follow;
+                _demoP[n] = rising ? _demoFrom[n] + (v - _demoFrom[n]) * rise : v;
+            }
+            _demoK = share * (rising ? _demoFromK + (1 - _demoFromK) * rise : k);
+            if (_feinting) _demoK = Math.Min(_demoK, _demoLastK);   // fading: never rises again
         }
 
         double _actAge;
@@ -1002,6 +1104,7 @@ namespace CriticalMass.Runtime.View.Anim
             _vcTime = _vcFact;
             Vector3 endA = HitPose.Ends(m, out _tipHand, out Vector3 endB, out _);
             _tipLocal = endA;
+            _tipFar = endA;
             _endName = "a";
             Transform spine = m.Bone("spine");
             if (_tipHand == null || spine == null || len <= 0f) return;
@@ -1054,8 +1157,11 @@ namespace CriticalMass.Runtime.View.Anim
         string _terraClip;
         double _terraAt;
 
-        void BeginAction(ModelView m, Actor actor, GameConfig cfg, double simTime, string cue = null, int tick = int.MinValue)
+        void BeginAction(ModelView m, Actor actor, GameConfig cfg, double simTime, string cue = null, int tick = int.MinValue, string castClip = null)
         {
+            // demo: the pose rises from wherever the last one left the body (no pop when attack is held down)
+            Array.Copy(_demoP, _demoFrom, _demoP.Length);
+            _demoFromK = _demoK;
             _feinting = false;
             _actThrow = false;   // fix/px-view-2
             _whiffTwist = _whiffPitch = 0f;
@@ -1075,14 +1181,16 @@ namespace CriticalMass.Runtime.View.Anim
             byte kind = attack ? (byte)1 : ability ? (byte)2 : actor.AttackCd > 0 ? (byte)1 : (byte)2;
             string clip = kind == 1 ? AttackTiming.AttackClip(m, actor.Cls) : AttackTiming.AbilityClip(m, actor.Cls);
             if (lantern && kind == 1 && m.HasClip(ArtMapping.Attack)) clip = ArtMapping.Attack;
+            if (kind == 1) clip = HitFeelDemo.SwingClip(m, cfg, actor.Cls, clip);
             if (clip != null && !m.HasClip(clip)) clip = null;
+            if (castClip != null) { kind = 1; clip = castClip; }   // demo: a mend or a TNT throw being wound up
             // a skill cue (not a melee press this tick) plays its own clip on the ability timing
             if (cue != null && !attack && m.HasClip(cue)) { clip = cue; kind = 2; }
             // fix/px-view-2 (review: the TNT arm at full weight to +24): a Demolitions kind-1 action that is NOT this tick's
             // pry-bar swing (Combat sets SwingTick on the tick it resets AnimAction) is her TNT throw: ThrowTnt resets AnimAction
             // with the attack cooldown still running (or set by ThrowFromAttack), and the Throw cue is noted after this frame's
             // pose, so the throw took the swing envelope of her Attack clip. It plays on the throw timing (ThrowPose) instead.
-            else if (kind == 1 && actor.Cls == ClassId.Demolitions && tick != int.MinValue
+            else if (castClip == null && kind == 1 && actor.Cls == ClassId.Demolitions && tick != int.MinValue
                      && !(Math.Abs((tick - actor.SwingTick) / cfg.SimHz - aa) < 1.5 / cfg.SimHz))
             { if (m.HasClip(ArtMapping.Throw)) clip = ArtMapping.Throw; kind = 2; _actThrow = true; }
             // fix round 5 (item 4): the sim took the predicted press: continue the same clip, no crossfade, the pose never dips
@@ -1090,7 +1198,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (_predicting && !fromPredict) LastPredictionEnded = true;
             _predicting = false;
             if (fromPredict) { _predFloor = Math.Max(_lastActW, 0.01f); _predFloorT = _lastActTime; _predFloorWall = _predWall; _predFloorFrame = _predFrame; }
-            else if (kind == 1 && clip != null && !_actThrow && _pressFrame >= 0 && Time.frameCount - _pressFrame <= PressFloorFrames)
+            else if (kind == 1 && clip != null && castClip == null && !_actThrow && _pressFrame >= 0 && Time.frameCount - _pressFrame <= PressFloorFrames)
             {
                 // mv-6 readability-2 item 1: the local press was seen but not predicted (third person: the press frame's tick
                 // already took it, or a swing was still fading), so the sim's swing would restart the rise from its own

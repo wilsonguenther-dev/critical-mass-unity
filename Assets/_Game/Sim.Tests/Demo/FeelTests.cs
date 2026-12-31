@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CriticalMass.Net;
+using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -321,6 +322,170 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         static int Thrown(World w) => w.Demolitions.TntReadyTick[0] > w.Tick + 5 ? 1 : 0;
+
+        // ---- the three beats as they are drawn (pure arithmetic, FeelBeat)
+
+        [Test]
+        public void EveryAttackIsHeldThenStrikesFastAndEndsExactlyOnTheHit()
+        {
+            FeelDemoConfig f = new FeelDemoConfig();
+            for (int c = 0; c < 6; c++)
+            {
+                double w = f.Swings[c].WindupSeconds, r = f.Swings[c].RecoverySeconds, stick = FeelLook.Swings[c].StickSeconds, s = FeelBeat.StrikeOf(w);
+                double held = 0;
+                for (double t = 0; t < w - s; t += 0.001)
+                {
+                    FeelBeat.At(t, w, r, stick, out double k, out double strike, out _);
+                    Assert.AreEqual(0, strike, "no strike before the strike");
+                    if (k >= 0.89) held += 0.001;
+                }
+                Assert.GreaterOrEqual(held, c == (int)ClassId.Healer ? 0.03 : 0.045, Six[c] + " the raised pose is held (s)");
+                FeelBeat.At(w - 1e-6, w, r, stick, out _, out double before, out _);
+                FeelBeat.At(w, w, r, stick, out double kHit, out double at, out double follow);
+                Assert.AreEqual(1, before, 1e-3);
+                Assert.AreEqual(1, at);
+                Assert.AreEqual(1, kHit);
+                Assert.AreEqual(0, follow, "the follow-through starts after the hit");
+                FeelBeat.At(w - s * 0.5, w, r, stick, out _, out double half, out _);
+                Assert.Less(half, 0.5, "the weapon is fastest at the hit");
+            }
+        }
+
+        [Test]
+        public void EveryFollowThroughIsReachedBeforeTheNextSwingEvenAfterTheHitFreeze()
+        {
+            FeelDemoConfig f = new FeelDemoConfig();
+            for (int c = 0; c < 6; c++)
+            {
+                double w = f.Swings[c].WindupSeconds, r = f.Swings[c].RecoverySeconds, best = 0;
+                const double freeze = 0.06;
+                for (double t = 0; t <= r; t += 0.001)
+                {
+                    double after = FeelBeat.AfterHit(t, Math.Min(t, freeze), r);
+                    FeelBeat.At(w + after, w, r, FeelLook.Swings[c].StickSeconds, out double k, out _, out double follow);
+                    if (t <= freeze) Assert.AreEqual(0, after, "frozen on the hit");
+                    best = Math.Max(best, Math.Min(k, follow));
+                }
+                Assert.GreaterOrEqual(best, 0.95, Six[c] + " shows its whole follow-through pose");
+                Assert.AreEqual(r, FeelBeat.AfterHit(r, freeze, r), 1e-9, "and is back on time");
+                FeelBeat.At(w + r + FeelLook.SettleSeconds + 1e-6, w, r, 0, out double end, out _, out _);
+                Assert.AreEqual(0, end, 1e-6, "then the pose lets go");
+            }
+        }
+
+        [Test]
+        public void AClipsHitMomentLandsOnTheHitWhateverTheTimes()
+        {
+            // the new Miner's chop: raised by 0.20 s, hits at 0.35 s, settled at 0.65 s
+            foreach (double w in new[] { 0.2, 0.35, 0.46 })
+            {
+                Assert.AreEqual(0.35, FeelBeat.ClipTime(w, w, 0.25, 0.20, 0.35, 0.65), 1e-9);
+                Assert.AreEqual(0.65, FeelBeat.ClipTime(w + 0.25 + FeelLook.SettleSeconds, w, 0.25, 0.20, 0.35, 0.65), 1e-9);
+                double last = -1;
+                for (double t = 0; t < 1; t += 0.005)
+                {
+                    double now = FeelBeat.ClipTime(t, w, 0.25, 0.20, 0.35, 0.65);
+                    Assert.GreaterOrEqual(now, last - 1e-12, "the clip never runs backwards");
+                    last = now;
+                }
+            }
+        }
+
+        [Test]
+        public void EveryAttackHasThreeWholePoses()
+        {
+            Assert.AreEqual(8, FeelLook.Swings.Length, "six classes, the mend, the TNT throw");
+            foreach (FeelSwingLook s in FeelLook.Swings)
+                foreach (FeelPose p in new[] { s.Coil, s.Hit, s.Follow }) Assert.AreEqual(FeelPose.Count, p.V.Length);
+        }
+
+        // ---- does the player matter?
+
+        struct Impact { public double Kills, Damage, Lead; }
+
+        /// <summary>Whole-team 5v5 sandbox matches with the player's seat played well (Hard) or like the others (Normal):
+        /// the player's share of the team's kills and damage, and the team's lead in kills.</summary>
+        static Impact Play5v5(bool strong, int seeds, int ticks, Action<GameConfig> tweak)
+        {
+            double k0 = 0, kt = 0, d0 = 0, dt = 0, lead = 0;
+            for (int seed = 0; seed < seeds; seed++)
+            {
+                World w = DemoKit.Sandbox(9000 + seed, Six[seed % 6], tweak);
+                var f = new InputFrame();
+                int head = w.EventHead;
+                for (int t = 0; t < ticks && w.Match.Phase != MatchPhase.Ended; t++)
+                {
+                    BotReflex.BeginFills(w);
+                    BotDifficulty keep = w.Opts.AllyBotDifficulty;
+                    if (strong) w.Opts.AllyBotDifficulty = BotDifficulty.Hard;
+                    BotBrain.FillBotInput(w, 0, f);
+                    SimInput.ApplyInput(w, 0, f);
+                    w.Opts.AllyBotDifficulty = keep;
+                    BotBrain.BotsThink(w, SimStep.Dt(w.Config));
+                    for (int id = 1; id < w.ActorCount; id++) { BotBrain.FillBotInput(w, id, f); SimInput.ApplyInput(w, id, f); }
+                    BotReflex.EndFills(w);
+                    SimStep.Step(w);
+                    for (; head < w.EventHead; head++)
+                    {
+                        SimEvent e = w.Events[head % World.EventCapacity];
+                        if (e.B < 0 || e.B >= w.ActorCount || e.A < 0 || e.A >= w.ActorCount || w.Actors[e.A].Team == w.Actors[e.B].Team) continue;
+                        bool ours = w.Actors[e.B].Team == w.Actors[0].Team;
+                        if (e.Type == SimEventType.Hit && ours) { dt += e.Value; if (e.B == 0) d0 += e.Value; }
+                        if (e.Type != SimEventType.Death) continue;
+                        lead += ours ? 1 : -1;
+                        if (ours) { kt++; if (e.B == 0) k0++; }
+                    }
+                }
+            }
+            return new Impact { Kills = k0 / Math.Max(1, kt), Damage = d0 / Math.Max(1, dt), Lead = lead / seeds };
+        }
+
+        static void AsBefore(GameConfig c)
+        {
+            GameConfig plain = GameConfig.CreateDefault();
+            for (int k = 0; k < 6; k++)
+            {
+                c.Depth.CombatFeel.Classes[k].AttackWindupSeconds = plain.Depth.CombatFeel.Classes[k].AttackWindupSeconds;
+                c.Depth.CombatFeel.Classes[k].RecoverySeconds = plain.Depth.CombatFeel.Classes[k].RecoverySeconds;
+                c.Depth.Demo.Feel.Swings[k].PlayerWindupWalk = c.Depth.Demo.Feel.Swings[k].PlayerRecoveryWalk = 1;
+            }
+            c.Depth.Demo.Feel.MendWindupSeconds = c.Depth.Demo.Feel.ThrowWindupSeconds = 0;
+            c.Depth.Demo.Feel.PlayerHitPower = 1;
+        }
+
+        /// <summary>The slower, readable swings cost the player influence (measured over 36 matches: 0.20 of the team's kills before,
+        /// 0.15 with the new times alone, 0.22 with PlayerHitPower 1.5). This keeps the number from slipping back.</summary>
+        [Test]
+        public void ThePlayersBlowsCountForMoreThanABots()
+        {
+            const int seeds = 12, ticks = 5400;
+            Impact with = Play5v5(true, seeds, ticks, null), without = Play5v5(true, seeds, ticks, c => c.Depth.Demo.Feel.PlayerHitPower = 1), before = Play5v5(true, seeds, ticks, AsBefore);
+            foreach (var (name, r) in new[] { ("before this lane", before), ("new times only", without), ("with hit power", with) })
+                Console.WriteLine("[impact] " + name + ": player's share of kills " + r.Kills.ToString("0.00") + ", of damage " + r.Damage.ToString("0.00") + ", team kill lead " + r.Lead.ToString("0.0"));
+            Assert.Greater(with.Damage, without.Damage + 0.04, "the player's share of the damage");
+            Assert.Greater(with.Kills, without.Kills, "the player's share of the kills");
+            Assert.GreaterOrEqual(with.Damage, before.Damage, "no less than before the new times");
+        }
+
+        [Test]
+        public void OnlyThePlayersOwnBlowIsStrongerAndTheClassRowIsPutBack()
+        {
+            double Blow(bool human)
+            {
+                World w = FaceToFace(ClassId.Miner, ClassId.Farmer, 1.2, out int e);
+                w.Actors[0].IsHuman = human;
+                double row = w.Config.Class(ClassId.Miner).AttackDamage, hp = w.Actors[e].Hp;
+                for (int t = 0; t < 30; t++)
+                {
+                    Step(w, Press(w, e, 0, t == 0), e);
+                    Assert.AreEqual(row, w.Config.Class(ClassId.Miner).AttackDamage, "the row between ticks");
+                }
+                return hp - w.Actors[e].Hp;
+            }
+            double bot = Blow(false), player = Blow(true);
+            Assert.Greater(bot, 0);
+            Assert.AreEqual(new FeelDemoConfig().PlayerHitPower, player / bot, 0.02);
+        }
 
         [Test]
         public void SteeringHelpIsOffInASandboxMatch() => Assert.IsFalse(Feel(DemoKit.Sandbox()).MovementAssist);

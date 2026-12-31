@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1061 fields.
+1062 fields.
 
 ## (top level)
 
@@ -1145,4 +1145,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Feel.MendWindupSeconds` | 0.18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Healer's mend: from the press to the moment the friend is healed (real seconds). 0 = heals at once, as the normal game does. |
 | `Depth.Demo.Feel.ThrowWindupSeconds` | 0.3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Demolitions' TNT: from the player's press to the moment it leaves her hand (real seconds). 0 = at once. Bots throw at once. |
 | `Depth.Demo.Feel.PlayerThrowWalk` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the player walks while drawing the arm back for a TNT throw, as a share of normal. |
+| `Depth.Demo.Feel.PlayerHitPower` | 1.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How hard the PLAYER's weapon hits, as a multiple of the class's normal damage (1 = the same as a bot). Bots never get it. |
 | `Depth.Demo.Feel.MovementAssist` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The steering help that bends a player's walk toward things nearby. Off in a sandbox match: your keys do exactly what you press. |
