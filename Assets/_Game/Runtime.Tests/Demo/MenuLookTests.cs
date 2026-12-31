@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Style;
@@ -62,6 +63,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase("ENTER   PRESS      ESC   BACK", "Enter   Press      Esc   Back")]
         [TestCase("31 SOUNDS   ·   CC0 1.0", "31 sounds   ·   CC0 1.0")]
         [TestCase("FREEZE BOTS (F2)", "Freeze bots (F2)")]
+        [TestCase("MVP", "MVP")]
         [TestCase("+10", "+10")]
         [TestCase("At 100 it turns on everyone.", "At 100 it turns on everyone.")]
         [TestCase("", "")]
@@ -112,6 +114,65 @@ namespace CriticalMass.Runtime.Tests.Demo
             p.Build();
             Assert.IsEmpty(p.Canvas.GetComponentsInChildren<WoodSkin>(true));
             Assert.IsFalse(p.Canvas.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Chunky)));
+            GameObject results = Host(), loading = Host(), select = Host();
+            results.AddComponent<ResultsScreen>().EnsureBuilt();
+            Call(loading.AddComponent<LoadingScreen>(), "Build");
+            select.AddComponent<ClassSelect>().Build();
+            foreach (GameObject go in new[] { results, loading, select })
+            {
+                Assert.IsEmpty(go.GetComponentsInChildren<WoodSkin>(true));
+                Assert.IsFalse(go.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null), "no painted part");
+            }
+        }
+
+        static void Call(object on, string method) =>
+            on.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(on, null);
+
+        internal static GameObject RespawnPage(ClassSelect c) =>
+            ((RectTransform)typeof(ClassSelect).GetField("_respawnPage", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(c)).gameObject;
+
+        // ---- the screens around a fight ----
+
+        [Test]
+        public void TheRespawnCardsArePaintedAndLeaveTheFightInView()
+        {
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject page = RespawnPage(c);
+            page.SetActive(true);
+            Assert.IsEmpty(page.GetComponentsInChildren<Image>(true).Where(i => i.sprite == null), "no wash");
+            var corners = new Vector3[4];
+            var top = (RectTransform)page.transform;
+            foreach (Image part in page.GetComponentsInChildren<Image>(true))
+            {
+                part.rectTransform.GetWorldCorners(corners);
+                float y = top.rect.yMax - top.InverseTransformPoint(corners[1]).y;
+                Assert.Greater(y, 580f, part.name + " stays in the lower part of the screen");
+            }
+            Assert.AreEqual(ClassIds.All.Count, page.GetComponentsInChildren<ClassTile>(true).Count(t => t.Ring != null && !t.Ring.activeSelf));
+        }
+
+        [Test]
+        public void TheResultsOpenOnAGoldTabAndTheOpenTabIsTheOnlyGoldOne()
+        {
+            ResultsScreen r = Host().AddComponent<ResultsScreen>();
+            r.EnsureBuilt();
+            foreach (ResultsTab tab in new[] { ResultsTab.Summary, ResultsTab.Story, ResultsTab.Rewards, ResultsTab.Achievements, ResultsTab.Highlights })
+            {
+                r.ShowTab(tab);
+                foreach (ResultsTab other in new[] { ResultsTab.Summary, ResultsTab.Story, ResultsTab.Rewards, ResultsTab.Achievements, ResultsTab.Highlights })
+                    Assert.AreEqual(other == tab, r.TabItem(other).GetComponentInChildren<WoodSkin>(true).Gold, other + " while " + tab + " is open");
+            }
+            Assert.IsTrue(r.PlayAgainItem.GetComponentInChildren<WoodSkin>(true).Gold, "PLAY AGAIN is the gold plank");
+        }
+
+        [Test]
+        public void ClassSelectNamesTheKeyThatOpensHowToPlay()
+        {
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            ClassSelect.ShowSetup(TeamId.Azure);
+            StringAssert.EndsWith(": how to play", c.HowToHintText);
         }
 
         // ---- button states ----
