@@ -66,7 +66,9 @@ namespace CriticalMass.Runtime.PlayTests
 
         static IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
 
-        [UnityTest, Timeout(180000)]
+        /// <summary>RequiresGpu: the camera draws into a texture, which builds the render pipeline; with no graphics device that logs
+        /// "RenderTexture.Create failed" and the log fails the test. CI runs it in the PlayMode graphics leg.</summary>
+        [UnityTest, Timeout(180000), Category("RequiresGpu")]
         public IEnumerator TheMatchHudNeverCollidesAtAnyScreenShape()
         {
             SceneManager.LoadScene(BootScene);

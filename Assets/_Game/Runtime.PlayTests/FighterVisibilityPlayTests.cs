@@ -51,7 +51,9 @@ namespace CriticalMass.Runtime.PlayTests
 
         static bool HasGpu => SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
 
-        [UnityTest]
+        /// <summary>RequiresGpu: the camera draws into a texture, which builds the render pipeline; with no graphics device that logs
+        /// "RenderTexture.Create failed" and the log fails the test. CI runs it in the PlayMode graphics leg.</summary>
+        [UnityTest, Category("RequiresGpu")]
         public IEnumerator EveryFighterInViewIsDrawnAsACharacterAtEveryTierAndScreen()
         {
             var bad = new List<string>();
