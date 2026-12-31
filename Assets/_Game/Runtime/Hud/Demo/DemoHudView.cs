@@ -152,13 +152,14 @@ namespace CriticalMass.Runtime.Hud
             if (rt.localScale.x != z) rt.localScale = new Vector3(z, z, 1f);
         }
 
-        bool _tv;
+        bool _tv, _tvPanel;
 
         /// <summary>TV size was switched: every box again.</summary>
         void Seat(bool panel)
         {
-            if (_tv == TvSize.On) return;
+            if (_tv == TvSize.On && (!_tv || _tvPanel == panel)) return;
             _tv = TvSize.On;
+            _tvPanel = panel;
             foreach (DemoBox b in new[] { DemoBox.Score, DemoBox.Load, DemoBox.Player, DemoBox.Tag, DemoBox.Wood }) Place(b, DemoHudLayout.Approved(b, false, panel), panel);
             Put(_panelSpace, DemoHudLayout.PanelBoard);
             _messageSeen = -1;          // the line, the kaiju and the prompt are laid with their words
@@ -746,7 +747,7 @@ namespace CriticalMass.Runtime.Hud
             for (; t < Words; t++) DemoHudUi.Show(_promptWords[t], false);
             for (; k < Keys; k++) DemoHudUi.Show(_promptKeys[k].Rt, false);
             float w = Mathf.Min(DemoHudLayout.PromptMax, x - Gap + Pad);
-            Place(DemoBox.Prompt, new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH), false);
+            Place(DemoBox.Prompt, new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH), DemoHud.PanelOpen);
             _promptTray.Fit(w, DemoHudLayout.PromptH);
             MenuUi.Place(_progress.Rt, Pad, 45f, Mathf.Max(10f, w - 2f * Pad), 5f);
             _progress.Size(Mathf.Max(10f, w - 2f * Pad), 5f, 2f);

@@ -78,8 +78,8 @@ namespace CriticalMass.Runtime.Hud
                 case DemoBox.Player: return new Rect(L, playerTop, w, h);
                 case DemoBox.Map: return new Rect(R - w, mapTop, w, h);
                 case DemoBox.Tag: return new Rect(R - w, mapTop - Air - h, w, h);
-                // in the middle, over the player's box; a wide one moves right, off the load
-                case DemoBox.Prompt: return new Rect(Mathf.Max(mid - w * 0.5f, L + 404f * 1.3f + PromptAir + 4f), playerTop - Air - h, w, h);
+                // in the middle, over the player's box; a wide one moves right, off the load, or stands over it beside the board
+                case DemoBox.Prompt: return panel ? new Rect(Mathf.Min(mid - w * 0.5f, TvPanelX - Air - w), loadTop - Air - h, w, h) : new Rect(Mathf.Max(mid - w * 0.5f, L + 404f * 1.3f + PromptAir + 4f), playerTop - Air - h, w, h);
                 case DemoBox.Frozen: return new Rect(L, T, w, h);
                 default: return new Rect(L, loadTop - Air - h, w, h);
             }
