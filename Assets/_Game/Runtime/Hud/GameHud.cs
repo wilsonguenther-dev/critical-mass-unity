@@ -346,7 +346,7 @@ namespace CriticalMass.Runtime.Hud
             }
             VectorShape cap = Shape(c, "Meter Cap", ShapeKind.Hexagon, 288f, 6f, 52f, 54f, Navy);
             _kaijuNumber = Label(cap.transform, "Meter Number", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 0f, 0f, 52f, 54f, "0", 2f);
-            CriticalMass.Runtime.Menu.MenuUi.Fit(Label(c, "Rage Label", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 92f, 60f, 44f, 22f, "RAGE", 2f), 13);
+            CriticalMass.Runtime.Menu.MenuUi.Fit(Label(c, "Rage Label", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 92f, 60f, 44f, 22f, "WILD", 2f), 13);
             for (int i = 0; i < RagePips; i++)
             {
                 VectorShape p = Shape(c, "Rage " + i, ShapeKind.TriangleDown, RagePipX0 + i * RagePipPitch, 62f, 20f, 16f, Empty);
@@ -981,7 +981,7 @@ namespace CriticalMass.Runtime.Hud
             for (int i = 0; i < RagePips; i++) _rage[i].SetFill(i < rage ? RageColour[i] : Empty);
             string word = egg ? HatchWords[Math.Min(600, (int)Math.Ceiling(s.UntilHatch - 1e-6))] :
                 s.Kaiju == KaijuState.Azure ? "AZURE" : s.Kaiju == KaijuState.Crimson ? "CRIMSON" :
-                s.Kaiju == KaijuState.Berserk ? "BERSERK" : "NEUTRAL";
+                s.Kaiju == KaijuState.Berserk ? "WILD" : "NEUTRAL";
             HudText.SetOneLine(_kaijuWord, word, KaijuWordMax, KaijuWordFloor);
             _kaijuWord.color = egg || s.Kaiju == KaijuState.Neutral ? Cream : state;
         }

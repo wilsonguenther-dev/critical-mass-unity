@@ -9,9 +9,6 @@ stock voices only: never an imitation of a real person).
     # (ffmpeg only; a clip already at that speed is left alone):
     python3 tools/audio/bake_voice.py --faster --announcer Assets/_Game/Resources/Lore/announcer.json
 
-    # no voice engine: the lines in CUTS, put together from words the voice has already said (ffmpeg only):
-    python3 tools/audio/bake_voice.py --cut --announcer Assets/_Game/Resources/Lore/announcer.json
-
     # the voice audition the owner picks from (same line, three deep male stock voices, 0.9 speed):
     nice -n 10 ~/.venvs/kokoro/bin/python tools/audio/bake_voice.py --audition <folder>
 
@@ -38,25 +35,18 @@ OUT = ROOT / "Assets/_Game/Audio/Voice/Resources/CMVoice"
 MANIFEST = ROOT / "Assets/_Game/Audio/Voice/voice-manifest.json"
 RATE = 24000
 
+# The model: hexgrad/Kokoro-82M on Hugging Face, Apache-2.0, no account needed. Revision f3ff3571; sha256 of kokoro-v1_0.pth
+# 496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4, of voices/bm_george.pt
+# f1bc812213dc59774769e5c80004b13eeb79bd78130b11b2d7f934542dab811b.
+
 # The narrator voice. bm_george is the 2026-11-12 decision D2 default and the best guess until the owner picks from
 # the audition (am_onyx, am_fenrir, bm_george); change it here and run again to re-bake every line.
 VOICE = "bm_george"
 NARRATOR_SPEED = 0.9      # story.json: "deep, warm and slow"
 ANNOUNCER_SPEED = 1.22    # was 0.95; the owner after a match: "too slow, make it faster" (the story film keeps its own pace)
 
-# --faster on a clip whose first words are not said any more: seconds of the old clip to skip (an-12 said "Berserk!" first;
-# the word on screen is "wild").
-SKIP = {"an-12": 0.735}
-
-# --cut: lines put together from words this voice has already said (id: pieces of clips, seconds), for a machine without the
-# voice engine. The corrupted kaiju is confused and hears voices; it is not angry. With the engine, these two say more: put
-#   an-11 "Too much corruption. That egg will wake up wild."
-#   an-12 "It trusts nobody. Get clear!"
-# into announcer.json and Announcer.cs and run the plain bake.
-CUTS = {
-    "an-12": [("an-11", 0.0, 0.93), ("an-10", 0.80, 2.336)],
-    "an-11": [("an-11", 0.0, 0.93)],
-}
+# --faster on a clip whose first words are not said any more: seconds of the old clip to skip, by line id.
+SKIP = {}
 
 AUDITION_VOICES = ["am_onyx", "am_fenrir", "bm_george"]
 AUDITION_LINE = "Far away, a Kaiju egg sleeps. It remembers every meal. Hold the hill."
@@ -71,7 +61,7 @@ FALLBACK_ANNOUNCER = [
     ("an-07", "The egg is cracking!"),
     ("an-08", "The Kaiju sides with Azure!"),
     ("an-09", "The Kaiju sides with Crimson!"),
-    ("an-12", "Too much corruption. The Kaiju sides with nobody."),
+    ("an-12", "It's wild and frightened. Get clear!"),
     ("an-19", "Victory. The hill is yours."),
     ("an-20", "Defeat. Regroup, and climb again."),
     ("an-21", "A draw. The hill will take a rematch."),
@@ -109,22 +99,6 @@ def faster(src, was, speed, skip, dst):
         cut = f"atrim=start={skip},asetpts=PTS-STARTPTS," if skip else ""
         r = audionorm.run(["ffmpeg", "-y", "-hide_banner", "-nostats", "-i", str(src), "-af",
                            cut + trim(0.02, 0.05) + f"atempo={speed / was:.4f}", str(raw)])
-        if r.returncode != 0:
-            raise RuntimeError(r.stderr[-2000:])
-        return audionorm.normalise(raw, dst, "voice", channels=1, sample_rate=RATE, quality=4)
-
-
-def cut(pieces, dst):
-    """One line from pieces of the clips that are there, each with a 12 ms fade at both ends."""
-    with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "raw.wav"
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-nostats"]
-        for lid, _, _ in pieces:
-            cmd += ["-i", str(OUT / f"{lid}.ogg")]
-        parts = [f"[{i}:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={b - a - 0.012:.3f}:d=0.012[p{i}]"
-                 for i, (_, a, b) in enumerate(pieces)]
-        join = "".join(f"[p{i}]" for i in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1,{trim(0.02, 0.05)}anull[o]"
-        r = audionorm.run(cmd + ["-filter_complex", ";".join(parts + [join]), "-map", "[o]", str(raw)])
         if r.returncode != 0:
             raise RuntimeError(r.stderr[-2000:])
         return audionorm.normalise(raw, dst, "voice", channels=1, sample_rate=RATE, quality=4)
@@ -170,7 +144,6 @@ def main():
     ap.add_argument("--audition")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--faster", action="store_true", help="speed up the announcer clips that are there, no voice engine")
-    ap.add_argument("--cut", action="store_true", help="make the CUTS lines from the clips that are there, no voice engine")
     a = ap.parse_args()
 
     if a.audition:
@@ -181,32 +154,19 @@ def main():
         return 0
 
     old = {}
-    if (a.faster or a.cut) and not a.story:
+    if a.faster and not a.story:
         a.story = str(ROOT / "Assets/_Game/Resources/Lore/story.json")   # its rows stay in the manifest as they are
     if MANIFEST.exists():
         old = {r["id"]: r for r in json.loads(MANIFEST.read_text())["lines"]}
     rows = []
-    todo = lines(a.announcer, a.story)
-    made = {}
-    if a.cut:   # in the order of CUTS: an-12 takes words from an-11 before that clip is cut short itself
-        said = {lid: (text, speed) for lid, text, speed, _ in todo}
-        for lid, pieces in CUTS.items():
-            text, speed = said[lid]
-            if a.force or old[lid]["key"] != key(VOICE, speed, text):
-                made[lid] = cut(pieces, OUT / f"{lid}.ogg")
-    for lid, text, speed, role in todo:
+    for lid, text, speed, role in lines(a.announcer, a.story):
         k = key(VOICE, speed, text)
         dst = OUT / f"{lid}.ogg"
         prev = old.get(lid)
         if not a.force and prev and prev.get("key") == k and dst.exists():
             rows.append(prev)
             continue
-        if a.cut:
-            if lid not in made:
-                rows.append(prev)
-                continue
-            st = made[lid]
-        elif a.faster:
+        if a.faster:
             if role != "announcer" or not prev or prev["speed"] >= speed or not dst.exists():
                 rows.append(prev)
                 continue

@@ -4,6 +4,7 @@ using CriticalMass.Runtime.Audio;
 using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Moments;
 using CriticalMass.Runtime.View.Reactions;
 using CriticalMass.Sim.Config;
@@ -101,6 +102,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase("kaiju_mutter")]
         [TestCase("kaiju_murmur")]
         [TestCase("kaiju_whisper")]
+        [TestCase("baby_shake")]
+        [TestCase("pillar_rock")]
         [TestCase("ht_warrior")]
         [TestCase("ht_builder")]
         [TestCase("stone_set")]
@@ -277,6 +280,37 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1, rec.Of("stone_fall").Count);
             Assert.AreEqual(0, rec.Of("sb_wall_break").Count);
             for (int s = 1; s < 3; s++) Assert.Greater(SandboxSounds.CrackRate(s), SandboxSounds.CrackRate(s + 1), "the worse it is, the lower");
+        }
+
+        [Test]
+        public void EveryBoundOfTheBabyComesDownOnce()
+        {
+            double never = double.PositiveInfinity;
+            int last = 0, heard = 0;
+            for (double t = 0; t < 4; t += 1 / 60.0)
+            {
+                int n = HatchWalk.Landings(t, never);
+                Assert.GreaterOrEqual(n, last);
+                if (n > last) { heard++; Assert.Less(HatchWalk.Lift(t, never), 0.35f, "he is at the ground at " + t); }
+                last = n;
+            }
+            Assert.AreEqual(HatchWalk.Bounds, heard);
+            // Hurried in his second bound: one leap, one landing.
+            heard = 0;
+            last = 0;
+            for (double t = 0; t < 4; t += 1 / 60.0) { int n = HatchWalk.Landings(t, 1.9); if (n > last) heard++; last = n; }
+            Assert.AreEqual(2, heard);
+        }
+
+        [Test]
+        public void APillarRocksAtEveryHit()
+        {
+            World w = Sandbox();
+            (SoundFeed feed, Rec rec) = Feed(w);
+            World.PushEvent(w, SimEventType.ToppleHit, 1, 0, 5, 5, 1);
+            Step(w, feed, rec);
+            Assert.AreEqual(1, rec.Of("pillar_hit").Count);
+            Assert.AreEqual("pillar_rock", SoundTable.Cue(SoundTable.IndexOf("pillar_hit")).Layer);
         }
 
         [Test]

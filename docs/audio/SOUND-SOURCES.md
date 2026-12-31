@@ -113,8 +113,7 @@ voice of the engine; it imitates no real person. The words are the game's own (w
 lists every line's id, text, voice, speed and length. The owner picks the final narrator voice by ear from the
 audition in a folder outside the repo (am_onyx, am_fenrir, bm_george);
 changing `VOICE` in tools/audio/bake_voice.py and running it again re-bakes every line.
-Lines an-11 and an-12 are put together from words of an-10 and an-11, the same voice (`bake_voice.py --cut`, no voice engine
-needed); the longer wording for them is written beside `CUTS` in that file.
+The revision and checksums of the model are in that file.
 
 ## Procedural sounds (sound coverage, 2026-11-12)
 

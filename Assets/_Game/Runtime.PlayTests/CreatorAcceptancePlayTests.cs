@@ -798,7 +798,7 @@ namespace CriticalMass.Runtime.PlayTests
                 bool moment = CriticalMass.Runtime.View.Moments.BigMoments.IsPlaying;
                 // The berserk hatch is announced by the big-moment takeover (headline BERSERK) and/or the centre banner; a
                 // windowless runner may queue the banner behind the takeover, so either counts (capture c13 shows both).
-                Assert.IsTrue(all.ToUpperInvariant().Contains("BERSERK") || moment, "the berserk hatch is announced: banners '" + all + "', takeover " + moment);
+                Assert.IsTrue(all.ToUpperInvariant().Contains("WILD") || moment, "the berserk hatch is announced: banners '" + all + "', takeover " + moment);
                 all += " | takeover playing " + moment;
                 Debug.Log($"[Creator] need5 PASS: instability {inst0:0.0} -> {inst1:0.0} (line {C.KaijuFeed.BerserkThreshold}), HUD carry {carryState.Carry} label '{carryLabel}', " +
                           $"HUD instability {hs.Instability01:0.00} locked {hs.BerserkLocked}; Kaiju {W.Kaiju.State}; banners: {all}");

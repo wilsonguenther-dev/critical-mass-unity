@@ -279,16 +279,15 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The word over its health bar.</summary>
         public static string OverHead(KaijuState k) => k == KaijuState.Berserk ? "Wild" : Kaiju(k, true);
 
-        /// <summary>What the voice says, in the screen's own words where they differ: a corrupted kaiju is wild, nothing else.</summary>
+        /// <summary>What the voice says, in the screen's own words where they differ: a corrupted kaiju is wild, nothing else.
+        /// The two lines about corruption are read out as they are written: confused and frightened, never angry.</summary>
         public static string Spoken(Audio.AnnouncerTrigger t, string said)
         {
             switch (t)
             {
-                case Audio.AnnouncerTrigger.BerserkLocked: return WildEgg;
                 case Audio.AnnouncerTrigger.HatchAzure: return Chose(KaijuState.Azure);
                 case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
                 case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
-                case Audio.AnnouncerTrigger.BerserkHatch: return News(KaijuState.Berserk);
                 default: return said;
             }
         }

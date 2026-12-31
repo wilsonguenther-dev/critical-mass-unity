@@ -555,7 +555,7 @@ namespace CriticalMass.Runtime.PlayTests
                 }
                 else
                 {
-                    Expect("Kaiju Word", k.State == KaijuState.Azure ? "AZURE" : k.State == KaijuState.Crimson ? "CRIMSON" : k.State == KaijuState.Berserk ? "BERSERK" : "NEUTRAL");
+                    Expect("Kaiju Word", k.State == KaijuState.Azure ? "AZURE" : k.State == KaijuState.Crimson ? "CRIMSON" : k.State == KaijuState.Berserk ? "WILD" : "NEUTRAL");
                     Near("Meter Number", Mathf.RoundToInt(Mathf.Clamp01(k.MaxHp > 0 ? (float)(k.Hp / k.MaxHp) : 0f) * 100f));
                 }
                 Actor me = w.Actors[0];
