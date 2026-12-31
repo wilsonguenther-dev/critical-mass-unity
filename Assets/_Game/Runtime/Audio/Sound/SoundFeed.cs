@@ -512,8 +512,14 @@ namespace CriticalMass.Runtime.Audio.Sound
                 case PlayerReasons.BlockedImmune: cue = cues[0]; break;
                 case PlayerReasons.BlockedPassive: cue = cues[0]; g = 0.6f; break;
                 // MY successful dodge has its own rising cue at own priority; their dodge of my swing is the phew
-                case PlayerReasons.BlockedDodge: cue = ext && ev.A == me ? cues[3] : cues[1]; break;
+                // BlockedAir (class moves T2-7) is the same kind of answer: the swing passed under a jump and nothing landed.
+                case PlayerReasons.BlockedDodge:
+                case PlayerReasons.BlockedAir: cue = ext && ev.A == me ? cues[3] : cues[1]; break;
                 case PlayerReasons.BlockedWall: cue = cues[2]; break;
+                // class moves T2-1: a parry takes the whole hit, so no Hit event sounds it: mine rings like my shield, the
+                // crowd's is the plain clang.
+                case PlayerReasons.BlockedParried: cue = ext && (ev.A == me || ev.B == me) ? cues[4] : cues[0]; break;
+                case PlayerReasons.BlockedGuard:   // class moves T2-1: a guard cut the hit (it still landed): as a shield
                 case PlayerReasons.BlockedShield:
                     // my raised shield took it (A = me) or my swing hit a raised shield (B = me); the crowd's: the Hit's block cue
                     if (!ext || (ev.A != me && ev.B != me)) { Silenced++; return; }
@@ -538,7 +544,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             bool own = ev.A == me || ev.B == me;
             if (!own) g *= 0.7f;
-            Emit(sink, cue, w, ev.X, ev.Z, own, ev.A == me && code != PlayerReasons.BlockedDodge, g, 1f, ev.A, ev.B == me ? Fb(FeedbackChannelWhiff) : 0, ev.A, code);
+            Emit(sink, cue, w, ev.X, ev.Z, own, ev.A == me && code != PlayerReasons.BlockedDodge && code != PlayerReasons.BlockedAir, g, 1f, ev.A, ev.B == me ? Fb(FeedbackChannelWhiff) : 0, ev.A, code);
         }
 
         /// <summary>px lane F: a structure took a hit (A attacker, B Structure* kind). cues: barricade, built wall, breakable,
