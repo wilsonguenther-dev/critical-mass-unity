@@ -283,7 +283,9 @@ def verify(shards, fx, d, category):
     unknown = [f"{f}.{t}" for f, t, c in left_out if c is None]
     skipped = sum(c or 0 for _, _, c in left_out)
     missing = sorted(f for f, ts in fx.items() if any(want(k) for _, _, k in ts) and f not in where)
-    bad += [f"{f} ran in no shard" for f in missing]
+    bad += [f"{f} ran in no shard" for f in missing[:10]]
+    if len(missing) > 10:
+        bad.append(f"and {len(missing) - 10} more fixtures ran in no shard")
     if len(fulls) != 1:
         bad.append(f"the shards disagree on the full list: {sorted(fulls)}")
     else:
