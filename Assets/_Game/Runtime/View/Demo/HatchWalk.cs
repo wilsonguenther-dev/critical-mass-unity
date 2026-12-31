@@ -8,7 +8,8 @@ namespace CriticalMass.Runtime.View.Demo
     /// The new kaiju's first steps, view only (sandbox matches). The rules put him outside the shrine at once; the picture shows him
     /// break out of the shell where the egg stood, stand there facing the match camera, then jump down between the towers and bound to
     /// the rules' place, wherever that has gone by then. When a blow of his is about to land, or he is knocked out, he hurries there: a
-    /// blow never comes from where he is not (but for one in his first 0.65 seconds, when he is still in the air). Everything drawn at his feet or over his head asks Shown, so it stays with him.
+    /// blow never comes from where he is not. In his first moments he then leaves the shell in one leap, straight to that place: the rules'
+    /// shortest wind-up is longer than that leap. Everything drawn at his feet or over his head asks Shown, so it stays with him.
     /// </summary>
     public sealed class HatchWalk
     {
@@ -78,7 +79,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (way <= 0) { Yaw = FaceYaw; Speed = 0; }
             _was = since;
             At = p;
-            Climbing = since < OutSeconds;
+            Climbing = since < OutSeconds && since <= _hurry;
             Bounding = !Climbing && way > 0;
             _shownIn = w;
             _shownAt = p;
@@ -92,7 +93,19 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>When he is where the rules have him (pure). hurry: seconds after the hatch at which he had to, infinity = never.</summary>
         public static double Arrival(double hurry) =>
-            hurry < ArrivesAt ? Math.Min(ArrivesAt, Math.Max(OutSeconds, hurry + HurrySeconds)) : ArrivesAt;
+            hurry < ArrivesAt ? Math.Min(ArrivesAt, hurry + HurrySeconds) : ArrivesAt;
+
+        /// <summary>Seconds after the hatch as his climb counts them (pure): when he had to leave before he was out, the rest of the climb is
+        /// over when he lands, so that he is up, at his full size and free to strike there.</summary>
+        public static double Clock(double since, double hurry)
+        {
+            double lands = hurry + HurrySeconds;
+            if (!(since > hurry) || lands >= OutSeconds) return since;
+            return since < lands ? hurry + (OutSeconds - hurry) * (since - hurry) / HurrySeconds : since + OutSeconds - lands;
+        }
+
+        /// <summary>The same for this hatch.</summary>
+        public double Clock(double since) => Clock(since, _hurry);
 
         /// <summary>The share of the way done, 0 on the pedestal, 1 at the rules' place (pure).</summary>
         public static double Way(double since, double hurry)

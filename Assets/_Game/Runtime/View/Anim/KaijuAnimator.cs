@@ -272,6 +272,7 @@ namespace CriticalMass.Runtime.View.Anim
                 s = Mathf.Lerp(from, 1f, Locomotion.Smooth(0, 1, g / GrowSeconds));
             }
             double hatched = simTime - _hatchAt;
+            if (OnHisWay != null) hatched = OnHisWay.Clock(hatched);
             bool climbs = isHatchling && hatched >= 0 && m.HasClip(ArtMapping.Hatch);
             if (isHatchling && m.Spec != null && m.Spec.Height > 0) s = ArtMapping.HatchlingHeight / m.Spec.Height;
             if (climbs) s *= HatchGrowth(HatchClipTime(hatched));
