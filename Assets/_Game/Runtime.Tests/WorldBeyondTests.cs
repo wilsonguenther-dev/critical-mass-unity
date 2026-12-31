@@ -108,9 +108,19 @@ namespace CriticalMass.Runtime.Tests
             bool rootsFound = false;
             foreach (BeyondFeature x in fr) rootsFound |= x.Band == 3;
             Assert.IsTrue(rootsFound, "the play island gets hanging roots on High");
+            // What can be seen of a root (at the edge and outside it) stays below the lip. Its thick end starts inside the rock, 0.13 u
+            // or more behind the edge (WorldBeyond.RimRoot since ee6cd9ce), so there it only has to stay under the grass.
+            int seen = 0, buried = 0;
             for (int i = 0; i < r.V.Count; i++)
-                if (r.U1[i].z > 1.5f && r.V[i].x > -0.5f && r.V[i].x < MapW + 0.5f && r.V[i].z < 0.5f && r.V[i].z > -MapH - 0.5f)
-                    Assert.Less(r.V[i].y, -0.15f, "a rim root hangs below the lip");
+            {
+                Vector3 v = r.V[i];
+                if (r.U1[i].z <= 1.5f || v.x <= -0.5f || v.x >= MapW + 0.5f || v.z >= 0.5f || v.z <= -MapH - 0.5f) continue;
+                float behind = Mathf.Min(Mathf.Min(v.x, MapW - v.x), Mathf.Min(-v.z, MapH + v.z));
+                if (behind > 0.1f) { buried++; Assert.Less(v.y, -0.03f, "a rim root's end inside the rock is under the grass"); }
+                else { seen++; Assert.Less(v.y, -0.15f, "a rim root hangs below the lip"); }
+                Assert.Less(behind, 0.4f, "a root does not run in under the island");
+            }
+            Assert.Greater(seen, buried, "most of a root hangs where it is seen");
         }
 
         [Test]

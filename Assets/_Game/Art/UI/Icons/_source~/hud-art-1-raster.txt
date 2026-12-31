@@ -1,5 +1,6 @@
 # hud-art-1 raster icons (no SVG source): rebuilt by Assets/_Game/Resources/UI/BigMoments/_source~/hud_art_1/icons.py from the
 # generated sheets (gen.py icon_jobs.json); class-<class>-<team> are copies of attack-<class>-<team>.
+# attack-prybar-<team>: tools/art/menu_parts/prybar_icon.py.
 ability-builder-azure
 ability-builder-crimson
 ability-demolitions-azure
@@ -22,6 +23,8 @@ attack-healer-azure
 attack-healer-crimson
 attack-miner-azure
 attack-miner-crimson
+attack-prybar-azure
+attack-prybar-crimson
 attack-warrior-azure
 attack-warrior-crimson
 item-haste
