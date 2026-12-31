@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
@@ -121,6 +122,85 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(want.r, seen.r, 0.01f, "red");
             Assert.AreEqual(want.g, seen.g, 0.01f, "green");
             Assert.AreEqual(want.b, seen.b, 0.01f, "blue");
+        }
+
+        // ------------------------------------------------------------------------------------------- step 2: the painted ground
+        static Color[] Pixels(string tile, out int w)
+        {
+            string path = Path.Combine(Application.dataPath, "_Game/Resources/" + WorldFinish.Dir + tile + ".png");
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            Assert.IsTrue(t.LoadImage(File.ReadAllBytes(path)), path);
+            w = t.width;
+            Color[] px = t.GetPixels();
+            UnityEngine.Object.DestroyImmediate(t);
+            return px;
+        }
+
+        static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
+        /// <summary>How well a fighter reads rests on the ground's average colour, so the paint may not move it, only play around it.</summary>
+        [TestCase("ground_grass", 0.05f)]
+        [TestCase("ground_dirt", 0.05f)]
+        [TestCase("ground_stone", 0.05f)]
+        public void PaintKeepsTheAverageGroundColour(string tile, float maxSpread)
+        {
+            Color[] px = Pixels(tile, out _);
+            if (tile == "ground_stone") px = px.Where(c => c.a > 0.4f).ToArray();   // the stones; the joints between them are meant to be darker
+            float mean = px.Average(Luma) * 2f, spread = Mathf.Sqrt(px.Average(c => (Luma(c) * 2f - mean) * (Luma(c) * 2f - mean)));
+            Debug.Log($"[world finish] {tile}: mean {mean:0.000}, spread {spread:0.000}");
+            Assert.AreEqual(1f, mean, 0.02f, "average amount (1 = the flat colour)");
+            Assert.Less(spread, maxSpread * 2f, "quiet paint");
+        }
+
+        [Test]
+        public void TheStoneTileHoldsSixtyFourWholeStones()
+        {
+            Color[] px = Pixels("ground_stone_id", out int w);
+            var n = new int[64];
+            foreach (Color c in px) n[Mathf.RoundToInt(c.r * 255f)]++;
+            Assert.AreEqual(512, w);
+            Assert.IsTrue(n.All(k => k > 512), "every stone has its pixels");
+        }
+
+        /// <summary>All 132 flat plates of the layout end up in the map, and nothing else of the map changes.</summary>
+        [Test]
+        public void TheFlatPlatesArePaintedIn()
+        {
+            WorldPlan plan = WorldDresser.Plan(Map(), BasesFile.Load(), Cat.Centroid, Cat.Body, true);
+            Color[] before = WorldField.Compute(plan, out int cols, out int rows), after = (Color[])before.Clone();
+            int plates = plan.Placements.Count(p => WorldField.IsPlate(p.Piece));
+            Assert.AreEqual(plates, WorldField.Paint(after, cols, rows, plan.Placements));
+            Assert.Greater(plates, 100, "plates in the layout");
+            foreach (WorldPlacement p in plan.Placements.Where(q => WorldField.IsPlate(q.Piece)))
+            {
+                Color c = after[(int)(p.SimZ * WorldField.TexelsPerUnit) * cols + (int)(p.SimX * WorldField.TexelsPerUnit)];
+                Assert.Greater(Mathf.Max(Mathf.Abs(c.g), c.b), 0.5f, p.Piece + " at " + p.SimX + ", " + p.SimZ);
+            }
+            for (int i = 0; i < before.Length; i++)
+            {
+                Assert.AreEqual(before[i].r, after[i].r, "path distance");
+                Assert.AreEqual(before[i].a, after[i].a, "shade");
+                Assert.GreaterOrEqual(after[i].b, before[i].b, "dirt is only added");
+            }
+        }
+
+        [Test]
+        public void TheGroundSwitchPutsTheOldGroundBack()
+        {
+            var m = new Material(Shader.Find("CM/WorldGround"));
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.Ground);
+                Assert.IsFalse(WorldFinish.BindGround(m));
+                Assert.IsFalse(m.IsKeywordEnabled(WorldFinish.PaintedKeyword));
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.IsTrue(WorldFinish.BindGround(m), "every tile is in Resources/" + WorldFinish.Dir);
+                Assert.IsTrue(m.IsKeywordEnabled(WorldFinish.PaintedKeyword));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(m);
+            }
         }
 
         [Test]

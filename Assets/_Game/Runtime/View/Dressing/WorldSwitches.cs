@@ -14,12 +14,14 @@ namespace CriticalMass.Runtime.View.Dressing
         Paths = 2,
         /// <summary>Step 1: the two darker leaf tones as authored.</summary>
         Leaves = 4,
-        All = Turn | Paths | Leaves,
+        /// <summary>Step 2: the painted ground, the flat plates painted in.</summary>
+        Ground = 8,
+        All = Turn | Paths | Leaves | Ground,
     }
 
     /// <summary>
     /// World finish: every step is ON by default and can be turned off alone, so a before / after picture or timing run can say
-    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves</c> (any comma list, or
+    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground</c> (any comma list, or
     /// <c>all</c>; a bare <c>-worldOff</c> = all). View only: nothing here reaches the simulation or a checksum.
     /// </summary>
     public static class WorldSwitches

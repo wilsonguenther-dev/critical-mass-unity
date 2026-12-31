@@ -640,6 +640,7 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (WorldPlacement p in Plan.Placements)
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
+                if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
                 if (p.Cat == "decor" && CriticalMass.Runtime.View.DecorationView.DrawsKitColumn) continue;   // b15 W04: DecorationView draws (and topples) it
                 if (_catalog.Find(p.Piece) == null) continue;
@@ -969,10 +970,17 @@ namespace CriticalMass.Runtime.View.Dressing
             _field = null;
             // perf-smooth-1: the field texture's pixels (about 0.5 s of pure math) are computed on a worker thread while
             // the groups build; the texture is made on the main thread before the ground needs it.
+            // World finish 2: the painted ground takes the layout's flat plates into the map too. Only High's plan lists them; every
+            // level gets them painted, because painted they cost nothing (the extra plan is made on the worker as well).
             WorldPlan fieldPlan = Plan;
+            _groundPainted = WorldFinish.GroundPainted;
+            bool paint = _groundPainted, listed = _clutterOn;
+            MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
+            BasesFile paintBases = _bases;
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
+                if (paint) WorldField.Paint(fpx, fc, fr, (listed ? fieldPlan : WorldDresser.Plan(paintMap, paintBases, null, null, true)).Placements);
                 return (fpx, fc, fr);
             });
             double tField = st.Elapsed.TotalMilliseconds;
@@ -1149,8 +1157,12 @@ namespace CriticalMass.Runtime.View.Dressing
             _ground = new Material(baseMat) { name = "WorldGround (field)" };
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
             BindField();
+            if (_groundPainted) WorldFinish.BindGround(_ground);
             return _ground;
         }
+
+        /// <summary>This build's ground is the painted one (decided once a build, so the plates and the ground always agree).</summary>
+        private bool _groundPainted;
 
         /// <summary>World finish, step 1: gives the ground its path and shade map. The corner triangles ask for the ground material
         /// while the groups build, before the worker has finished the map; the material then kept an empty one for the whole match

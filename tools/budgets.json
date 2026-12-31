@@ -67,6 +67,12 @@
       "switches": "turn, paths, leaves",
       "cost": "0 triangles, 0 draw calls, 0 textures, 0 shader work: the same models turned, a map that was already made now read, two numbers in one material",
       "low": "all three", "medium": "all three", "high": "all three"
+    },
+    "step_2_painted_ground": {
+      "switches": "ground",
+      "gfx_mb": 4.3,
+      "cost": "4.3 MB (three 1024 BC7 tiles with mipmaps, one 512 byte tile); per ground pixel 5 tile reads, 2 map reads and 3 noises in place of up to 3 cell patterns (34 hashed cells each), 8 noises and 3 to 4 map reads; one extra shader variant; the layout's 132 flat plates are no longer drawn; one more layout plan on the loading worker below High",
+      "low": "same as High (Low never had the plates; painted in they cost nothing)", "medium": "same", "high": "same, minus 132 plates"
     }
   }
 }

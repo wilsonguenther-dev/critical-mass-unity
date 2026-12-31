@@ -9,6 +9,8 @@
 // The field texture (_FieldTex, 4 texels per unit, RGBA half: R path distance, G feature distance, B dirt, A ledge
 // shadow) is baked from the Sim grid by WorldField.Bake; _FieldRect = (x0, z0, width, height) in sim units.
 // World reactions (2026-11-12): the ground paint texture (_CMPaintTex, global) is mixed over the colour.
+// World finish (demo/world-look): keyword _PAINTED draws the ground from paint tiles (CMWorldGroundPaint.hlsl); without it the
+// ground is the one described above, to the pixel. WorldView sets the keyword and the tiles (WorldFinish.BindGround).
 Shader "CM/WorldGround"
 {
     Properties
@@ -16,6 +18,10 @@ Shader "CM/WorldGround"
         _FieldTex ("Field (R path, G feature, B dirt, A ledge shadow)", 2D) = "black" {}
         _FieldRect ("Field rect (sim x0, z0, w, h)", Vector) = (0, 0, 112, 72)
         _ShadowTint ("Shadow Tint (Void Navy)", Color) = (0.094118, 0.137255, 0.231373, 1)
+        [NoScaleOffset] _GrassTex ("Grass paint (a blade height)", 2D) = "gray" {}
+        [NoScaleOffset] _StoneTex ("Paving paint (a joint distance)", 2D) = "gray" {}
+        [NoScaleOffset] _StoneIdTex ("Paving stones (which of the 64)", 2D) = "gray" {}
+        [NoScaleOffset] _DirtTex ("Dirt paint", 2D) = "gray" {}
     }
     SubShader
     {
@@ -39,6 +45,7 @@ Shader "CM/WorldGround"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_local_fragment _ _PAINTED
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             // Arena night life 1: the time-of-day grade (all globals 0 = Day).
@@ -104,11 +111,22 @@ Shader "CM/WorldGround"
                 return SAMPLE_TEXTURE2D_LOD(_FieldTex, sampler_FieldTex, uv, 0);
             }
             half3 Hex(float r, float g, float b) { return SRGBToLinear(half3(r, g, b) / 255.0); }
+        #if defined(_PAINTED)
+            TEXTURE2D(_GrassTex); SAMPLER(sampler_GrassTex);
+            TEXTURE2D(_StoneTex); SAMPLER(sampler_StoneTex);
+            TEXTURE2D(_StoneIdTex); SAMPLER(sampler_StoneIdTex);
+            TEXTURE2D(_DirtTex); SAMPLER(sampler_DirtTex);
+            #include "CMWorldGroundPaint.hlsl"
+        #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
 
             half4 Frag(V i) : SV_Target
             {
                 float2 sim = float2(i.positionWS.x, -i.positionWS.z);
+            #if defined(_PAINTED)
+                CMGroundPaint painted = CMPaintGround(sim);
+                half3 col = painted.flatColor;
+            #else
                 float2 q = sim + (float2(VNoise(sim * 0.55), VNoise(sim * 0.55 + 31.7)) - 0.5) * 0.28;
                 float4 F = Field(q);
 
@@ -155,6 +173,8 @@ Shader "CM/WorldGround"
                     }
                 }
 
+            #endif
+
                 // Ground paint over the ground colour (before the shadow, so marks in shade darken with the ground).
                 if (_CMPaintRect.z > 0.0)
                 {
@@ -168,6 +188,9 @@ Shader "CM/WorldGround"
 
                 // b15 world look: the ground grade (paving and seams toward the grass value, the ground a band under the fighters).
                 col = CMTodGroundGrade(col);
+            #if defined(_PAINTED)
+                col *= painted.paint;
+            #endif
 
                 // Flat; cast shadows only.
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
