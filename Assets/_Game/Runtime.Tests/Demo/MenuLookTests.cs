@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.Menus;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>The demo build's painted menus: words, letters, pictures, button states, the order the focus moves in, and a
+    /// demo panel that shows every registered row. Where words sit is ScreenContainmentTests.</summary>
+    public sealed class MenuLookTests
+    {
+        readonly List<GameObject> _made = new List<GameObject>();
+        ClassId _class;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _class = ClassSelect.SelectedClass;
+            DemoBuild.On = true;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            DemoBuild.On = false;
+            foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
+            _made.Clear();
+            ClassSelect.SelectedClass = _class;
+            DemoPanelRows.Build();
+        }
+
+        GameObject Host()
+        {
+            var go = new GameObject("Menu Look Host", typeof(RectTransform));
+            _made.Add(go);
+            return go;
+        }
+
+        internal static World Sandbox()
+        {
+            MatchSetupChoice choice = PlayModes.ToChoice(MatchMode.Sandbox, MatchSetupChoice.Default, 5);
+            return World.CreateWorld(MatchRequest.From(choice, 7).ToWorldOptions(GameConfig.CreateDefault()));
+        }
+
+        // ---- words ----
+
+        [TestCase("CHANGE CLASS", "Change class")]
+        [TestCase("PLAY AS DEMOLITIONIST", "Play as Demolitionist")]
+        [TestCase("PRESS AGAIN: QUIT", "Press again: quit")]
+        [TestCase("W A S D / ARROWS", "W A S D / arrows")]
+        [TestCase("ADD A BOT", "Add a bot")]
+        [TestCase("L SHIFT", "L Shift")]
+        [TestCase("ENTER   PRESS      ESC   BACK", "Enter   Press      Esc   Back")]
+        [TestCase("31 SOUNDS   ·   CC0 1.0", "31 sounds   ·   CC0 1.0")]
+        [TestCase("FREEZE BOTS (F2)", "Freeze bots (F2)")]
+        [TestCase("+10", "+10")]
+        [TestCase("At 100 it turns on everyone.", "At 100 it turns on everyone.")]
+        [TestCase("", "")]
+        public void LoudWordsAreWrittenAsASentence(string said, string shown) => Assert.AreEqual(shown, MenuWords.Sentence(said));
+
+        // ---- letters and pictures ----
+
+        [Test]
+        public void EveryPictureOfTheLookIsThereAndNamedOnce()
+        {
+            foreach (string part in WoodSprites.Parts.Keys) Assert.IsNotNull(WoodSprites.Get(part), part);
+            foreach (string b in WoodSprites.Backdrops) Assert.IsNotNull(Resources.Load<Texture2D>(WoodSprites.Folder + b), b);
+            foreach (ClassId c in ClassIds.All)
+                foreach (string part in new[] { ClassRack.Figure(c), ClassRack.Head(c), ClassRack.Face(c) })
+                    Assert.IsTrue(WoodSprites.Parts.ContainsKey(part), part);
+        }
+
+        [Test]
+        public void EveryLetterOnTheMenusIsInItsTypefaceAndNoneIsTiny()
+        {
+            Assert.IsNotNull(CMTokens.Font(CMTokens.Chunky), "the menu typeface loads");
+            MainMenu home = Host().AddComponent<MainMenu>();
+            home.EnsureBuilt();
+            PauseMenu pause = Host().AddComponent<PauseMenu>();
+            pause.Build();
+            ClassSelect pick = Host().AddComponent<ClassSelect>();
+            pick.Build();
+            DemoPanelView panel = Panel(Sandbox());
+            int painted = 0;
+            foreach (Canvas c in new[] { home.Canvas, pause.Canvas, pick.Canvas, panel.Canvas })
+                foreach (Text t in c.GetComponentsInChildren<Text>(false))
+                {
+                    if (t.text.Length == 0) continue;
+                    Assert.GreaterOrEqual(t.fontSize, 12, t.name + " '" + t.text + "'");
+                    if (t.font != CMTokens.Font(CMTokens.Chunky)) continue;
+                    painted++;
+                    foreach (char ch in t.text)
+                        Assert.IsTrue(ch == '\n' || ch >= ' ' && ch <= '~' || "·×…–—‘’“”•°é".IndexOf(ch) >= 0, "'" + ch + "' in '" + t.text + "'");
+                }
+            Assert.Greater(painted, 30, "the menus wear the look");
+        }
+
+        [Test]
+        public void ANormalBuildWearsNoneOfIt()
+        {
+            DemoBuild.On = false;
+            PauseMenu p = Host().AddComponent<PauseMenu>();
+            p.Build();
+            Assert.IsEmpty(p.Canvas.GetComponentsInChildren<WoodSkin>(true));
+            Assert.IsFalse(p.Canvas.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Chunky)));
+        }
+
+        // ---- button states ----
+
+        [Test]
+        public void AButtonLiftsWhenPointedAtSinksWhenPressedAndTurnsGoldWhenChosen()
+        {
+            PauseMenu p = Host().AddComponent<PauseMenu>();
+            p.Build();
+            WoodSkin resume = p.RootItems[0].GetComponentInChildren<WoodSkin>(true), other = p.RootItems[1].GetComponentInChildren<WoodSkin>(true);
+            Assert.IsTrue(resume.Gold, "one gold button on a page: the one to press");
+            Assert.IsFalse(other.Gold);
+            other.Paint(false, false, false);
+            Assert.AreEqual(0f, other.Shift);
+            other.Paint(true, false, false);
+            Assert.AreEqual(WoodSkin.Lift, other.Shift);
+            Assert.IsTrue(other.Pointed);
+            other.Paint(true, true, false);
+            Assert.AreEqual(-WoodSkin.Press, other.Shift);
+        }
+
+        // ---- the order the focus moves in ----
+
+        static void GoesDown(IReadOnlyList<Selectable> items, string where)
+        {
+            for (int i = 0; i + 1 < items.Count; i++)
+            {
+                Assert.AreSame(items[i + 1], items[i].navigation.selectOnDown, where + ": down from " + items[i].name);
+                Assert.AreSame(items[i], items[i + 1].navigation.selectOnUp, where + ": up from " + items[i + 1].name);
+            }
+        }
+
+        [Test]
+        public void TheFocusFollowsWhatTheEyeSees()
+        {
+            MainMenu home = Host().AddComponent<MainMenu>();
+            home.EnsureBuilt();
+            var signs = home.Canvas.GetComponentsInChildren<MenuItem>(false).OrderByDescending(i => i.transform.position.y).ToArray();
+            Assert.AreSame(home.PlayItem, signs[0]);
+            GoesDown(signs, "main menu");
+
+            PauseMenu pause = Host().AddComponent<PauseMenu>();
+            pause.Build();
+            GoesDown(pause.RootItems.ToArray(), "pause");
+
+            GameObject at = Host();
+            at.AddComponent<ClassSelect>().Build();
+            ClassSelect pick = ClassSelect.ShowSetup(TeamId.Azure);
+            Assert.AreEqual(ClassIds.All.Count, pick.Rack.Tiles.Count);
+            for (int i = 0; i < pick.Rack.Tiles.Count; i++)
+            {
+                Navigation n = pick.Rack.Tiles[i].navigation;
+                if (i + 1 < pick.Rack.Tiles.Count) Assert.AreSame(pick.Rack.Tiles[i + 1], n.selectOnRight, "right from column " + i);
+                Assert.AreSame(pick.ConfirmItem, n.selectOnDown, "down from column " + i);
+            }
+            pick.FocusClass(ClassId.Miner);
+            Assert.AreEqual(ClassId.Miner, pick.Rack.Chosen);
+            Assert.AreEqual("Play as Miner", pick.ConfirmItem.Label.text);
+            Assert.AreSame(pick.Rack.Tiles[(int)ClassId.Miner], pick.ConfirmItem.navigation.selectOnUp, "up goes back to the chosen class");
+            Assert.AreSame(pick.BackItem, pick.ConfirmItem.navigation.selectOnRight);
+            Assert.AreSame(pick.ConfirmItem, pick.BackItem.navigation.selectOnLeft);
+        }
+
+        // ---- the demo panel ----
+
+        DemoPanelView Panel(World w, System.Action close = null)
+        {
+            DemoPanelRows.Build();
+            DemoPanelView v = Host().AddComponent<DemoPanelView>();
+            v.Build(new DemoPanelContext { World = w }, close);
+            v.Show(true);
+            return v;
+        }
+
+        [Test]
+        public void ThePanelHasAKeyForEveryButtonOfEveryRowAndFitsTheScreen()
+        {
+            DemoPanelView v = Panel(Sandbox());
+            DemoPanelButton[] all = DemoPanelRows.All.SelectMany(r => r.Buttons).Where(b => !b.Reading).ToArray();
+            CollectionAssert.AreEquivalent(all, v.Keys.Where(k => k.Button != null).Select(k => k.Button).ToArray());
+            Assert.LessOrEqual(v.ContentEnd, 1080f, "all of it shows without scrolling");
+            Assert.IsEmpty(v.Canvas.GetComponentsInChildren<ScrollRect>(true));
+        }
+
+        [Test]
+        public void ThePanelNeverTakesTheKeyboardOrTheControllerFromTheFight()
+        {
+            Assert.IsEmpty(Panel(Sandbox()).Canvas.GetComponentsInChildren<Selectable>(true));
+        }
+
+        [Test]
+        public void AClickPressesARestingKeyDoesNotAndTheCrossCloses()
+        {
+            World w = Sandbox();
+            int closed = 0;
+            DemoPanelView v = Panel(w, () => closed++);
+            DemoPanelContext c = new DemoPanelContext { World = w };
+            var click = new PointerEventData(null) { button = PointerEventData.InputButton.Left };
+            DemoPanelKey empty = v.Keys.Single(k => k.Button != null && k.Button.Label(c) == "EMPTY");
+            Assert.IsFalse(empty.Usable, "nothing to empty");
+            empty.OnPointerClick(click);
+            Assert.AreEqual(0, w.Demo.QueueCount);
+            v.Keys.Single(k => k.Button != null && k.Button.Label(c) == "HATCH NOW").OnPointerClick(click);
+            Assert.AreEqual(1, w.Demo.QueueCount);
+            v.CloseKey.OnPointerClick(click);
+            Assert.AreEqual(1, closed);
+        }
+
+        [Test]
+        public void ThePanelMarksTheClassInPlay()
+        {
+            World w = Sandbox();
+            DemoPanelView v = Panel(w);
+            DemoPanelKey[] tiles = v.Keys.Where(k => k.name.StartsWith("Class ")).ToArray();
+            Assert.AreEqual(ClassIds.All.Count, tiles.Length);
+            Assert.AreEqual(w.Actors[new DemoPanelContext { World = w }.Player].Cls, tiles.Single(k => k.Skin.Gold).Button.Class);
+        }
+    }
+}
