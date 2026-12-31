@@ -11,6 +11,7 @@ using CriticalMass.Sim.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using AnimLod = CriticalMass.Runtime.View.Anim.AnimLod;
 using Object = UnityEngine.Object;
 
 namespace CriticalMass.Runtime.PlayTests
@@ -119,9 +120,8 @@ namespace CriticalMass.Runtime.PlayTests
             if (settleSeconds > 0) Driver.StepTicks((int)Math.Ceiling(settleSeconds * Cfg.SimHz));
             yield return null;
             // fix/builder-strafe-1: since perf/start-hitch-1 (57b693f) ActorViews builds its spare fighter models two per
-            // frame after the load instead of all in Start, so spares built after the Sync below kept the game's
-            // AnimatorCullingMode.CullCompletely. Under -nographics nothing is ever visible, so a fighter that respawned into
-            // a late spare was never evaluated again (FacingSanity, Builder actor 29: "evaluated 3, skipped 19": stale legs
+            // frame after the load instead of all in Start. Under -nographics nothing is ever visible, so a fighter that
+            // respawned into a late spare was never evaluated again (FacingSanity, Builder actor 29: "evaluated 3, skipped 19": stale legs
             // from its last Run pose under a StrafeR blend, 45 degrees off). The sim clock is stopped here, so waiting for
             // the spares changes no tick.
             for (int f = 0; f < 240 && Views.SparesPending; f++) yield return null;
@@ -129,19 +129,19 @@ namespace CriticalMass.Runtime.PlayTests
         }
 
         /// <summary>
-        /// Every fighter Animator always animates (test-only; see Sync). Sampling loops that step the driver themselves
-        /// call it before yielding the frame, so a model the views built since the last Sync is evaluated too.
+        /// Every fighter is posed on every view update (test-only; see Sync): only the game's throttle is off, the models keep
+        /// the animator settings the game gave them, so a body the engine would not pose fails here too.
         /// </summary>
         public static void AnimateAll()
         {
-            foreach (Animator a in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None))
-                if (a.cullingMode != AnimatorCullingMode.AlwaysAnimate) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            AnimLod.Enabled = false;
         }
 
         /// <summary>Back to the flow's first-boot state (QueueMatch changed it); call from every TearDown.</summary>
         public static void Reset()
         {
             Time.captureDeltaTime = 0f;
+            AnimLod.Enabled = true;
             GameFlow.ResetForTests();
         }
 
@@ -150,9 +150,8 @@ namespace CriticalMass.Runtime.PlayTests
 
         /// <summary>One view update now (the frame's LateUpdate does the same; this lets a test sample every tick).</summary>
         /// <summary>
-        /// Sync the views. The PlayMode gate runs -nographics, where no camera renders, so ModelView's
-        /// AnimatorCullingMode.CullCompletely would cull every model and leave its bones in the bind pose; the sanity
-        /// checks measure bones, so every Animator here always animates (a test-only setting, the game is unchanged).
+        /// Sync the views. The PlayMode gate runs -nographics, where no camera renders, so the animation level of detail
+        /// (AnimLod) would stop posing every model; the sanity checks measure bones, so the throttle is off here.
         /// </summary>
         public void Sync()
         {

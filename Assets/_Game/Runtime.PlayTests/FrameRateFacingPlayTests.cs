@@ -192,10 +192,7 @@ namespace CriticalMass.Runtime.PlayTests
         /// </summary>
         void ForceAnimate()
         {
-            Transform m = _w.ActorModel(0);
-            if (m == null) return;
-            Animator an = m.GetComponent<Animator>();
-            if (an != null && an.cullingMode != AnimatorCullingMode.AlwaysAnimate) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            SanityWorld.AnimateAll();
         }
 
         static Vector3 Dir(float yawDeg) => Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward;

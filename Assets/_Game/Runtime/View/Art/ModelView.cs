@@ -183,7 +183,11 @@ namespace CriticalMass.Runtime.View.Art
             if (_animator == null) _animator = Root.AddComponent<Animator>();
             _animator.runtimeAnimatorController = null;
             _animator.applyRootMotion = false;
-            _animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            // The game alone decides when a body is posed (Anim.AnimLod, from AnyVisible), so the engine's own culling stays out
+            // of it. With CullCompletely a fighter on screen after a class switch kept one pose in a built game, walking and
+            // swinging, until a carried bundle was hung on him: his Evaluate calls wrote no bones. The graph runs by hand only,
+            // so a body nobody evaluates is still not posed.
+            _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             _graph = PlayableGraph.Create(name);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             // px lane F round 4: the graph dies with the model's root (scene reload, Play stopped), not only via Dispose
@@ -303,9 +307,6 @@ namespace CriticalMass.Runtime.View.Art
                 return false;
             }
         }
-
-        /// <summary>True when the animator is set to always animate (the sanity tests force this: never throttle then).</summary>
-        public bool AlwaysAnimate => _animator != null && _animator.cullingMode == AnimatorCullingMode.AlwaysAnimate;
 
         /// <summary>
         /// Turn the model to a view rotation (for actors: Euler(0, SimSpace.YawDeg(facing), 0)), adding the art's own yaw
