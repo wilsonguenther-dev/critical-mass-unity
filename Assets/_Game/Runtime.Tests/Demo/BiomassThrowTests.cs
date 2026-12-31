@@ -104,21 +104,25 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheSpeedShownDropsWithEveryUnit()
+        public void TheSpeedShownIsWholePercentAndOnlyEverDrops()
         {
             var choice = PlayModes.ToChoice(MatchMode.Sandbox, MatchSetupChoice.Default, 5);
             World w = World.CreateWorld(MatchRequest.From(choice, 7).ToWorldOptions(GameConfig.CreateDefault()));
-            string last = CarryWeightHud.SpeedText(w, 0);
-            Assert.AreEqual("100%", last);
+            Assert.AreEqual("100%", CarryWeightHud.SpeedText(w, 0));
+            int last = 100;
             for (int n = 1; n <= 300; n++)
             {
                 DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetBiomass, n, actor: 0));
                 SimStep.Step(w);
                 if (DemoHooks.CarryLoad(w, 0) != n) continue;   // knocked out on the way: nothing in the hands to compare
                 string now = CarryWeightHud.SpeedText(w, 0);
-                Assert.AreNotEqual(last, now, "unit " + n + " must show");
-                last = now;
+                StringAssert.IsMatch("^[1-9][0-9]*%$", now, "load " + n + ": whole percent, no decimals, never 0%");
+                int whole = int.Parse(now.TrimEnd('%'));
+                Assert.LessOrEqual(whole, last, "one unit more never reads faster");
+                Assert.LessOrEqual(System.Math.Abs(whole - 100 * DemoHooks.CarrySpeed(w, 0)), 1.0, "load " + n);
+                last = whole;
             }
+            Assert.Less(last, 20, "300 units is a crawl");
         }
     }
 }

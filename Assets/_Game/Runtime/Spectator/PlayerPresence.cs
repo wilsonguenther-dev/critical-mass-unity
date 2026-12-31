@@ -182,7 +182,7 @@ namespace CriticalMass.Runtime.Spectator
                 _markerUntil = now + MarkerSeconds;
                 if (!Driver.HumanAutopilot) _introUntil = now + IntroSeconds;
             }
-            bool marker = show && alive && now < _markerUntil + FadeSeconds;
+            bool marker = show && alive && !DemoHud.Active && now < _markerUntil + FadeSeconds;   // there the match screen's own YOU tag stays up
             bool intro = show && alive && !paused && now < _introUntil + FadeSeconds;
             bool notice = show && now < _noticeUntil;
             if (!banner && !marker && !intro && !notice && _canvas == null) return;

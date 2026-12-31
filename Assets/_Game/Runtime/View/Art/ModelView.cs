@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.View.Art
     /// <para>Animation cost (DG-108): Evaluate(false) sets the weights but skips the graph (the bones keep last frame's
     /// pose); the caller decides with AnyVisible and the distance stagger in Anim.AnimLod.</para>
     /// </summary>
-    public sealed class ModelView
+    public sealed partial class ModelView
     {
         /// <summary>The first bone of the upper-body layer's mask (it and every transform under it).</summary>
         public const string UpperBodyRootBone = "spine";
@@ -396,7 +396,7 @@ namespace CriticalMass.Runtime.View.Art
                 Renderer r = Renderers[i];
                 if (r == null || _roles[i] == FighterLod.Role.Shadow) continue;
                 if (_roles[i] == FighterLod.Role.Shared && Spec != null && Spec.Kind == ArtKind.Prop) continue;   // barricade states
-                bool on = FighterLod.Draws(_roles[i], _hero, _lod < 0 ? 0 : _lod, _hasLod0, _hasLod1, _hasHero) && _variantOf[i] == _variant;
+                bool on = LiveDraw(i, FighterLod.Draws(_roles[i], _hero, _lod < 0 ? 0 : _lod, _hasLod0, _hasLod1, _hasHero)) && _variantOf[i] == _variant;
                 if (r.enabled != on) r.enabled = on;
             }
         }
@@ -448,11 +448,12 @@ namespace CriticalMass.Runtime.View.Art
                 Renderer r = Renderers[k];
                 if (r == null) continue;
                 Material[] mats = _slots[k];
+                Material own = _roles[k] == FighterLod.Role.Face ? ArtMaterials.LiveFace(Spec, m) : m;
                 bool lod1 = _roles[k] == FighterLod.Role.Lod1 && !_lod1Outline;
                 bool same = true;
-                for (int i = 0; i < mats.Length; i++) same &= mats[i] == SlotMaterial(m, face, _isBody[k], i, lod1);
+                for (int i = 0; i < mats.Length; i++) same &= mats[i] == SlotMaterial(own, face, _isBody[k], i, lod1);
                 if (same) continue;
-                for (int i = 0; i < mats.Length; i++) mats[i] = SlotMaterial(m, face, _isBody[k], i, lod1);
+                for (int i = 0; i < mats.Length; i++) mats[i] = SlotMaterial(own, face, _isBody[k], i, lod1);
                 if (mats.Length == 1) r.sharedMaterial = mats[0];
                 else r.sharedMaterials = mats;
             }
@@ -546,7 +547,8 @@ namespace CriticalMass.Runtime.View.Art
                 _layers.SetInputWeight(1, us > 0f ? _upperLayerWeight : 0f);
             }
             if (!evaluateGraph) return false;
-            _graph.Evaluate(0f);
+            if (PoseDoctor.On) PoseDoctor.Evaluate(this, _graph);   // automated runs only
+            else _graph.Evaluate(0f);
             return true;
         }
 

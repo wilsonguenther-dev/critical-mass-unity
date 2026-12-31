@@ -97,6 +97,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>fix/px-view-2 (tests): the upper-body action clip and the weight drawn for it this frame.</summary>
         public float ActionWeightNow => _actClip != null ? _lastActW : 0f;
         public string ActionClipNow => _actClip;
+        /// <summary>Tests: the clip time that action was drawn at last (seconds; 0 when none is on).</summary>
+        public double ActionTimeNow => _actClip != null ? _lastActTime : 0;
         // fix round 7: a cooldown press's acknowledgement (capped, never handed over); the press's wall clock for the floor
         bool _predRefused;
         double _predFloorWall = double.NaN;
@@ -150,16 +152,12 @@ namespace CriticalMass.Runtime.View.Anim
             _whiffTwist = _whiffPitch = 0f;
             _kind = 1;
             _actClip = clip;
-            if (!_reachMeasured || _tipModel != m || _vcClip != clip) MeasureReach(m, actor, clip);
-            if (_exModel != m || _exClip != clip)
-            {
-                _exModel = m;
-                _exClip = clip;
-                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ContactOf(m, clip, m.ClipLength(clip))));
-            }
+            MeasureSwing(m, actor, clip);
             _actExtreme = _exTime;
             _swingStartFrame = Time.frameCount; _commitPending = true; _commitReady = false;
             _lastActW = 0f;
+            _lastActTime = 0;   // nothing of this swing is drawn yet: when the sim takes the press on this same frame, BeginAction
+                                // must not hold the clip at the moment the LAST swing ended on (the frozen swing after a class switch)
             _predicting = true;
             _predWall = Time.unscaledTimeAsDouble;
             _predFrame = Time.frameCount;
@@ -258,6 +256,16 @@ namespace CriticalMass.Runtime.View.Anim
             _hasYaw = false;
             _vx = _vz = _speed = _prevSpeed = _accel = 0;
             _actClip = _prevClip = null;
+            // nothing of the last body's swing or press lives on: its clip time, its weight, a wind-up begun on the press
+            _lastActW = 0f;
+            _lastActTime = _prevTime = 0;
+            if (_predicting) LastPredictionEnded = true;
+            _predicting = _feinting = _commitPending = _commitReady = false;
+            _predFloor = 0f;
+            _predFloorT = 0;
+            _predFloorWall = double.NaN;
+            _pressFrame = -1;
+            _whiffTwist = _whiffPitch = 0f;
             _cast = FeelCast.None; _castStart = _castAt = FeelDemoState.Never; _demoK = _demoFromK = _demoLastK = 0;
             _kind = 0;
             _lastAnimAction = double.PositiveInfinity;
@@ -389,6 +397,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (ended) _endT += dSim > 0 ? dSim : Time.unscaledDeltaTime;
 
             _hitAgeForPose = hasFx ? fx.HitT - (fx.Holding ? fx.HoldOffset : 0) : 1e9;
+            if (_fresh == 1 && i == LocalSeat.Actor && !corpse) MeasureAhead(m, actor, cfg);
             m.BeginPose();
             Vector3 scale = Vector3.one * (hasFx ? fx.Scale : 1f);
             float idleW = 0f;
@@ -1085,8 +1094,7 @@ namespace CriticalMass.Runtime.View.Anim
         }
 
         double _actAge;
-        // fix/hit-feel-5: the weapon tip (hand-local) and whether this fighter's contact reach has been measured.
-        bool _reachMeasured;
+        // fix/hit-feel-5: the weapon tip (hand-local) and the body it was measured on.
         Vector3 _tipLocal;
         Transform _tipHand;
         ModelView _tipModel;
@@ -1095,6 +1103,42 @@ namespace CriticalMass.Runtime.View.Anim
         string _vcClip;
         double _vcTime = -1, _vcFact = -1;
         string _endName = "a";
+
+        /// <summary>What was measured on this body, per clip (the Healer's press and her lantern swing are two clips).</summary>
+        struct SwingFacts { public Vector3 Tip, Far; public string End; public double Contact, Fact, Extreme; }
+        readonly System.Collections.Generic.Dictionary<string, SwingFacts> _facts = new System.Collections.Generic.Dictionary<string, SwingFacts>();
+
+        /// <summary>The view contact, the striking end and the wind-up extreme of a swing clip: 47 evaluations the first time on
+        /// this body, remembered after that.</summary>
+        void MeasureSwing(ModelView m, Actor actor, string clip)
+        {
+            if (_tipModel != m) _facts.Clear();
+            else if (_vcClip == clip && _exModel == m && _exClip == clip) return;
+            else if (_facts.TryGetValue(clip, out SwingFacts f))
+            {
+                _vcClip = _exClip = clip;
+                _tipLocal = f.Tip; _tipFar = f.Far; _endName = f.End;
+                _vcTime = f.Contact; _vcFact = f.Fact; _exTime = f.Extreme;
+                return;
+            }
+            MeasureReach(m, actor, clip);
+            _exModel = m;
+            _exClip = clip;
+            _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ContactOf(m, clip, m.ClipLength(clip))));
+            _facts[clip] = new SwingFacts { Tip = _tipLocal, Far = _tipFar, End = _endName, Contact = _vcTime, Fact = _vcFact, Extreme = _exTime };
+        }
+
+        /// <summary>The player's own body, on its third frame (his props are in his hand by then): measure its swing now, behind the
+        /// loading screen or as the class changes, not on the frame of his first press.</summary>
+        void MeasureAhead(ModelView m, Actor actor, GameConfig cfg)
+        {
+            if (!m.Root.activeInHierarchy) return;
+            m.ResetScale();   // full size: he may still be growing in; this frame's scale is set after the pose
+            string clip = HitFeelDemo.SwingClip(m, cfg, actor.Cls, AttackTiming.AttackClip(m, actor.Cls));
+            if (clip != null && m.HasClip(clip)) MeasureSwing(m, actor, clip);
+            // the Healer's lantern swing plays the shared one-hand clip (BeginAction); last, so the class's reach is the swing's
+            if (actor.Cls == ClassId.Healer && (LightWeapons.On(cfg) || CombatFeel.On(cfg)) && m.HasClip(ArtMapping.Attack)) MeasureSwing(m, actor, ArtMapping.Attack);
+        }
 
         /// <summary>
         /// fix/hit-feel-5/7: once per model and clip, before this frame's pose. Picks the weapon's STRIKING end (of the
@@ -1105,7 +1149,6 @@ namespace CriticalMass.Runtime.View.Anim
         /// </summary>
         void MeasureReach(ModelView m, Actor actor, string clip)
         {
-            _reachMeasured = true;
             _tipModel = m;
             float len = m.ClipLength(clip);
             _vcClip = clip;
@@ -1229,18 +1272,13 @@ namespace CriticalMass.Runtime.View.Anim
             _actClip = clip;
             // fix/hit-feel-3: measured once per clip, here, before this frame's pose is built.
             // fix/hit-feel-7: the view contact first (per model and clip), then the wind-up extreme before it (per model too).
-            if (kind == 1 && clip != null && (!_reachMeasured || _tipModel != m || _vcClip != clip)) MeasureReach(m, actor, clip);
-            if (kind == 1 && clip != null && (_exModel != m || _exClip != clip))
-            {
-                _exModel = m;
-                _exClip = clip;
-                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ContactOf(m, clip, m.ClipLength(clip))));
-            }
+            if (kind == 1 && clip != null) MeasureSwing(m, actor, clip);
             _actExtreme = kind == 1 && clip != null ? _exTime : -1;
             if (kind == 1 && clip != null) { _swingStartFrame = Time.frameCount; _commitPending = true; _commitReady = false; }
             _actStart = simTime - aa;
             if (fromPredict) { _commitPending = false; _commitReady = false; }   // the press frame already committed
             _lastActW = fromPredict ? _predFloor : 0f;
+            if (!fromPredict) _lastActTime = 0;
             _breakAt = -1;
             _idleT = 0;
         }

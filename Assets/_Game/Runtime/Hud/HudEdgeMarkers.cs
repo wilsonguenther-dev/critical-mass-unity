@@ -85,7 +85,9 @@ namespace CriticalMass.Runtime.Hud
                     for (int i = 0; i < _markN && n < MaxPanels; i++) Buf[n++] = new Rect(Marks[i].x * inv, Marks[i].y * inv, Marks[i].width * inv, Marks[i].height * inv);
                 _cacheFrame = frame; _cw = w; _ch = h; _ck = k; _cp = pxPerUnit; _cacheN = n;
             }
-            Vector2 at = Place(want, halfRef, w, h, k, inset, Buf, _cacheN);
+            // the open demo board takes the right side: its left side is the screen's edge then
+            float free = DemoHud.Active && DemoHud.PanelOpen ? FreeWidth(w, k) : w;
+            Vector2 at = Place(want, halfRef, free, h, k, inset, Buf, _cacheN);
             if (DemoHud.Active) Remember(at, halfRef, k, pxPerUnit, frame);
             return at;
         }
@@ -93,13 +95,21 @@ namespace CriticalMass.Runtime.Hud
         // The sandbox match screen: a marker placed this frame is an obstacle for the next one, so no two share a spot and none
         // is pushed onto a box afterwards. Kept in screen px, because the markers live on canvases with different units.
         const int MaxMarks = 24;
+        /// <summary>Clear space kept round a marker, on top of Margin, so neighbours do not read as one.</summary>
+        public const float MarkGap = 14f;
+
+        /// <summary>How wide the screen is up to the open demo board, in the caller's units.</summary>
+        public static float FreeWidth(float w, float k) => w - (HudLayout.RefW - DemoHudLayout.PanelBoard.x) * k;
+
+        /// <summary>What a marker placed at p takes from the next one.</summary>
+        public static Rect Taken(Vector2 p, Vector2 halfRef, float k) => Box(p, halfRef + new Vector2(MarkGap, MarkGap), k);
         static readonly Rect[] Marks = new Rect[MaxMarks];
         static int _markN, _markFrame = -1;
 
         static void Remember(Vector2 at, Vector2 halfRef, float k, float pxPerUnit, int frame)
         {
             if (_markFrame != frame) { _markFrame = frame; _markN = 0; }
-            Rect b = Box(at, halfRef, k);
+            Rect b = Taken(at, halfRef, k);
             if (_cacheN < MaxPanels) Buf[_cacheN++] = b;
             if (_markN < MaxMarks) Marks[_markN++] = new Rect(b.x * pxPerUnit, b.y * pxPerUnit, b.width * pxPerUnit, b.height * pxPerUnit);
         }

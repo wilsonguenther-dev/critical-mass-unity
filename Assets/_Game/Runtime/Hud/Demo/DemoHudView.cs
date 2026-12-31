@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.Hud
             ControlBindings.ActiveDeviceChanged -= DeviceChanged;
         }
 
-        void OnDestroy() => DemoHud.Unbind(_driver);
+        void OnDestroy() { YouRect = default; DemoHud.Unbind(_driver); }
 
         void KeysChanged() => _keysChanged = true;
         void DeviceChanged(ControlDevice d) => _keysChanged = true;
@@ -85,7 +85,7 @@ namespace CriticalMass.Runtime.Hud
             // a full-screen moment or the knock-out page has the player's eyes: the line waits, nothing is used up
             bool held = !on || HudZones.FullPanelHeld || HudZones.Blocked(HudZone.Callout, HudPriority.Autopilot);
             DemoMessages.Tick(Time.unscaledTime, held);
-            if (!on) return;
+            if (!on) { YouRect = default; return; }
             SetTier(FeedUi.Refresh(_canvas));
             Apply(w, _hud.State, DemoHud.PanelOpen, held || w.Match.Phase == MatchPhase.Ended, Time.unscaledDeltaTime);
             Follow(w);
@@ -109,6 +109,11 @@ namespace CriticalMass.Runtime.Hud
             BuildTag(Make(DemoBox.Tag));
             BuildPrompt(Make(DemoBox.Prompt));
             BuildWood(Make(DemoBox.Wood));
+            // the open demo board belongs to another canvas; this keeps markers and name tags off it
+            _panelSpace = MenuUi.Rt(_safe, "Demo Board Space");
+            Put(_panelSpace, DemoHudLayout.PanelBoard);
+            _panelSpace.gameObject.SetActive(false);
+            HudKeepOut.Add(_panelSpace);
             BuildYou();
         }
 
@@ -119,9 +124,22 @@ namespace CriticalMass.Runtime.Hud
             _box[(int)b] = rt;
             Put(rt, DemoHudLayout.Of(b, false, false));
             HudZones.RegisterPanel(rt);
-            HudKeepOut.Add(rt);
+            HudKeepOut.Add(b == DemoBox.Prompt ? PromptSpace(rt) : rt);
             return rt;
         }
+
+        /// <summary>The prompt is read as a sentence, so a marker keeps further away from its ends than from a box's.</summary>
+        static RectTransform PromptSpace(RectTransform prompt)
+        {
+            RectTransform rt = MenuUi.Rt(prompt, "Space");
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-DemoHudLayout.PromptAir, 0f);
+            rt.offsetMax = new Vector2(DemoHudLayout.PromptAir, 0f);
+            return rt;
+        }
+
+        RectTransform _panelSpace;
 
         /// <summary>Holds a reference rect to its nearest side of the screen, as HudEdgeMarkers.ToSpace does.</summary>
         static void Put(RectTransform rt, Rect r)
@@ -411,6 +429,7 @@ namespace CriticalMass.Runtime.Hud
             int card = cls * 4 + team * 2 + (low ? 1 : 0);
             if (card != _cardSeen)
             {
+                if (_cardSeen >= 0 && _cardSeen / 4 != cls) DemoMessages.DropTips();
                 _cardSeen = card;
                 Changes++;
                 WoodSprites.Set(_face, CardFace[cls]);
@@ -483,7 +502,7 @@ namespace CriticalMass.Runtime.Hud
             public GlyphSpec Key;
         }
 
-        const int Words = 4, Keys = 2;
+        const int Words = 4, Keys = 3;
         Image _promptTray;
         readonly Text[] _promptWords = new Text[Words];
         readonly DemoKey[] _promptKeys = new DemoKey[Keys];
@@ -516,6 +535,7 @@ namespace CriticalMass.Runtime.Hud
             else if (DemoPrompts.Station.Fresh)
             {
                 kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
+                if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
             else if (s.Carry != CarryKind.Corruption && SimResources.GatherNode(w, me) >= 0) { kind = 4; action = "Interact"; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
@@ -545,9 +565,10 @@ namespace CriticalMass.Runtime.Hud
                 case 3:
                     if (action != null) Key(InputGlyphs.ForAction(action));
                     Say(MenuWords.Sentence(text));
+                    if (count >= 0) ThrowWords(n, "     ");
                     break;
                 case 4: Say("Hold"); Key(InputGlyphs.ForAction(action)); Say("to pick up biomass"); break;
-                case 5: Say("Tap"); Key(ThrowKey()); Say("throw " + n + "     Hold"); Key(ThrowKey()); Say("throw all"); break;
+                case 5: ThrowWords(n, ""); break;
                 case 6:
                 case 7:
                     if (kind == 7) Say("Hold");
@@ -557,6 +578,18 @@ namespace CriticalMass.Runtime.Hud
                 case 8: Say("Nothing to throw yet"); break;
             }
             LayPrompt();
+        }
+
+        /// <summary>The longest station words that leave room for the throw keys beside them.</summary>
+        const int ShortWords = 16;
+
+        void ThrowWords(string n, string before)
+        {
+            if (before.Length > 0) _pieces[_pieceN - 1].Words += before + "Tap"; else Say("Tap");
+            Key(ThrowKey());
+            Say("throw " + n + "     Hold");
+            Key(ThrowKey());
+            Say("throw all");
         }
 
         bool _promptKeysStale;
@@ -609,6 +642,11 @@ namespace CriticalMass.Runtime.Hud
         VectorShape _youFill;
         Vector2 _youAt;
 
+        /// <summary>The height of the YOU tag over the head, and all of it with its bar this frame (canvas units, y up; no width
+        /// when it is not shown). Bars, names and numbers of others keep off it.</summary>
+        public const float YouH = 58f;
+        public static Rect YouRect { get; private set; }
+
         void BuildYou()
         {
             _you = MenuUi.Rt(_world, "You");
@@ -627,6 +665,7 @@ namespace CriticalMass.Runtime.Hud
         public void PlaceYou(bool on, Vector2 px, TeamId team, bool low)
         {
             DemoHudUi.Show(_you, on);
+            YouRect = on ? new Rect(px.x - 46f, px.y - 18f, 92f, YouH + 18f) : default;
             if (!on) return;
             if ((px - _youAt).sqrMagnitude > 0.01f) { _youAt = px; _you.anchoredPosition = px; }
             _youFill.SetFill(low ? DemoHudLook.Low : CMTokens.Team(team));
@@ -676,6 +715,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyPrompt(w, s, load, quiet);
             ApplyWood(w, s);
             DemoHudUi.Show(_box[(int)DemoBox.Tag], DemoHudLayout.Shown(DemoBox.Tag, panel));
+            DemoHudUi.Show(_panelSpace, panel);
         }
     }
 }

@@ -45,9 +45,9 @@ namespace CriticalMass.Runtime.Hud
         public const float Rim = 9.5f;
         /// <summary>Widest line of news and widest prompt (they grow with their words up to this).</summary>
         public const float LineMax = 1000f, LineMaxPanel = 780f, PromptMax = 736f;
-        public const float GoalH = 40f, MessageH = 54f, PromptH = 54f;
-        /// <summary>The demo controls board: what may never be covered while it is open.</summary>
-        public static readonly Rect PanelBoard = new Rect(Menus.DemoPanelView.X, 100f, Menus.DemoPanelView.Width, 966f);
+        public const float GoalH = 40f, MessageH = 54f, PromptH = 54f, PromptAir = 28f;
+        /// <summary>The demo controls board with the title that hangs over it: what may never be covered while it is open.</summary>
+        public static readonly Rect PanelBoard = new Rect(Menus.DemoPanelView.X - 14f, 0f, HudLayout.RefW - Menus.DemoPanelView.X + 14f, HudLayout.RefH);
 
         /// <summary>The box at its largest. hot = the last seconds before the hatch; panel = the demo controls are open.</summary>
         public static Rect Of(DemoBox b, bool hot, bool panel)
@@ -60,7 +60,8 @@ namespace CriticalMass.Runtime.Hud
                     float w = panel ? LineMaxPanel : LineMax;
                     return new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, MessageH);
                 }
-                case DemoBox.Kaiju: return panel ? new Rect(1556f, 10f, 340f, 76f) : new Rect(1556f, 14f, 340f, hot ? 138f : 122f);
+                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, 76f)   // the board's title hangs where it was
+                     : new Rect(1556f, 14f, 340f, hot ? 138f : 122f);
                 case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
                 case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
                 case DemoBox.Map: return new Rect(1656f, 808f, 240f, 248f);
@@ -82,7 +83,7 @@ namespace CriticalMass.Runtime.Hud
         public const double HotSeconds = 10;
 
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it turns on everyone";
-        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools";
+        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Knocked out";
 
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
 
@@ -95,6 +96,23 @@ namespace CriticalMass.Runtime.Hud
             bool ours = hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson);
             return ours ? "Goal: hold the hill" : mine == TeamId.Azure ? "Goal: push Crimson off the hill" : "Goal: push Azure off the hill";
         }
+
+        /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
+        /// player nothing, so only its sound plays.</summary>
+        public static string Moment(View.Moments.MomentId id, KaijuState k)
+        {
+            switch (id)
+            {
+                case View.Moments.MomentId.Hatch: return k == KaijuState.Berserk ? WildKaiju : "The kaiju has hatched";
+                case View.Moments.MomentId.Berserk: return WildKaiju;
+                case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
+                case View.Moments.MomentId.KaijuDown: return "The kaiju is knocked out";
+                case View.Moments.MomentId.MatchPoint: return "Match point";
+                default: return null;
+            }
+        }
+
+        const string WildKaiju = "The kaiju attacks everyone";
 
         /// <summary>The kaiju box's first line: the hatch, then who the kaiju fights for.</summary>
         public static string Kaiju(KaijuState k, bool hatched)

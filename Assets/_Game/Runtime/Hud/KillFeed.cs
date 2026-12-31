@@ -91,7 +91,7 @@ namespace CriticalMass.Runtime.Hud
 
         static readonly string[] ClassNameBuiltIn = { "Warrior", "Farmer", "Miner", "Demolitionist", "Builder", "Healer" };
         /// <summary>Attack-input names; empty while the class's attack waits on a rule (Demolitions DG-22, Builder DG-24).</summary>
-        static readonly string[] AttackBuiltIn = { "Cleave", "Staff Hook", "Pick-Hammer", "TNT", "Hammer", "" };
+        static readonly string[] AttackBuiltIn = { "Cleave", "Staff Hook", "Pickaxe", "TNT", "Mallet", "" };
 
         static readonly KeyValuePair<string, string>[] TipsBuiltIn =
         {

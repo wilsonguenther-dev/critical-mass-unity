@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 20;   // 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 21;   // 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -57,7 +57,9 @@ namespace CriticalMass.Editor.Art
             mi.importCameras = false;
             mi.importLights = false;
             mi.importVisibility = false;
-            mi.importBlendShapes = false;
+            // Only a moving face has shapes (its three expressions). They move points and leave the shading as it is.
+            mi.importBlendShapes = spec != null && spec.LiveFace != null;
+            if (mi.importBlendShapes) mi.importBlendShapeNormals = ModelImporterNormals.None;
             mi.importConstraints = false;
             mi.addCollider = false;
             mi.isReadable = false;
@@ -103,12 +105,17 @@ namespace CriticalMass.Editor.Art
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.BaseMap != null
                 && path.EndsWith("/Resources/" + m.BaseMap + ".png", StringComparison.Ordinal));
 
+        /// <summary>True for the picture of a moving face (LiveFaceSpec.Picture).</summary>
+        public static bool IsLiveFacePicture(string path) =>
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.LiveFace != null
+                && path.EndsWith("/Resources/" + m.LiveFace.Picture + ".png", StringComparison.Ordinal));
+
         /// <summary>Longest side of a base colour picture, in texels.</summary>
         public const int BaseMapMax = 1024;
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
-        void BaseMapSettings()
+        void BaseMapSettings(int max)
         {
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
@@ -118,20 +125,21 @@ namespace CriticalMass.Editor.Art
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.filterMode = FilterMode.Bilinear;
             ti.mipmapEnabled = true;
-            ti.maxTextureSize = BaseMapMax;
+            ti.maxTextureSize = max;
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.isReadable = false;
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
             s.format = TextureImporterFormat.DXT5;
             s.textureCompression = TextureImporterCompression.Compressed;
-            s.maxTextureSize = BaseMapMax;
+            s.maxTextureSize = max;
             ti.SetPlatformTextureSettings(s);
         }
 
         private void OnPreprocessTexture()
         {
-            if (IsBaseMap(assetPath)) { BaseMapSettings(); return; }
+            if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
+            if (IsLiveFacePicture(assetPath)) { BaseMapSettings(LiveFaceSpec.PictureMax); return; }
             if (!IsFaceTexture(assetPath)) return;
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
@@ -392,6 +400,35 @@ namespace CriticalMass.Editor.Art
             tip.OtherEnd = otherD > 0.2f ? other : Vector3.zero;
         }
 
+        /// <summary>The fighter's right and up in the axes of each eye and lid bone, from the pose the face was built in (its bind
+        /// matrices: the file itself opens in a clip's pose). Written on the model root as a FaceRig.</summary>
+        private static void MeasureFaceRig(GameObject root, ModelSpec spec)
+        {
+            SkinnedMeshRenderer face = root.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => FighterLod.RoleOf(r.name) == FighterLod.Role.Face);
+            if (face == null || face.sharedMesh == null) { Debug.LogWarning($"[ArtImport] {spec.Key} has no {FighterLod.FaceSuffix} mesh: his face stays still"); return; }
+            Vector3 ahead = Quaternion.Euler(0f, -spec.ArtYawDeg, 0f) * Vector3.forward;
+            Matrix4x4 toMesh = face.transform.worldToLocalMatrix * root.transform.localToWorldMatrix;
+            Vector3 up = toMesh.MultiplyVector(Vector3.up), right = toMesh.MultiplyVector(Vector3.Cross(Vector3.up, ahead));
+            Matrix4x4[] bind = face.sharedMesh.bindposes;
+            int n = FaceRig.Names.Length;
+            var rig = root.GetComponent<FaceRig>();
+            if (rig == null) rig = root.AddComponent<FaceRig>();
+            rig.Right = new Vector3[n];
+            rig.Up = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                int b = Array.FindIndex(face.bones, t => t != null && t.name == FaceRig.Names[i]);
+                if (b < 0 || b >= bind.Length)
+                {
+                    Debug.LogWarning($"[ArtImport] {spec.Key}: {FaceRig.Names[i]} does not move {face.name}: his face stays still");
+                    rig.Right = rig.Up = new Vector3[0];
+                    return;
+                }
+                rig.Right[i] = bind[b].MultiplyVector(right).normalized;
+                rig.Up[i] = bind[b].MultiplyVector(up).normalized;
+            }
+        }
+
         /// <summary>Two matrices put a point a weapon's length away in the same place (to a millimetre or so).</summary>
         private static bool SamePlace(Matrix4x4 a, Matrix4x4 b)
         {
@@ -426,6 +463,7 @@ namespace CriticalMass.Editor.Art
             ModelSpec spec = SpecFor(assetPath);
             if (spec != null && spec.BakesOutlineWeights) BakeOutlineWeights(root, spec);
             if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character) MeasureWeaponTip(root);
+            if (spec != null && spec.LiveFace != null) MeasureFaceRig(root, spec);
             // Smoothed hull directions in the (skinned) tangent channel: no torn hull or inner crease lines on the
             // bevelled characters and Kaiju at the gameplay camera (CM/Toon _OutlineSource 3).
             if (spec != null && spec.Rigged && spec.OutlinePx > 0f)
