@@ -30,7 +30,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             if (string.IsNullOrEmpty(name)) return null;
             Dictionary<string, Texture2D> d = Cache[Index(tier)];
             if (d.TryGetValue(name, out Texture2D t)) return t;
-            t = Resources.Load<Texture2D>(Folder + name + "@" + (tier <= 1 ? 1 : tier == 2 ? 2 : 4) + "x");
+            t = Resources.Load<Texture2D>(Menu.NewMenuPictures.Path(Folder, name + "@" + (tier <= 1 ? 1 : tier == 2 ? 2 : 4) + "x"));
             if (t != null)
             {
                 t.wrapMode = TextureWrapMode.Clamp;
@@ -39,6 +39,9 @@ namespace CriticalMass.Runtime.Hud.Ui
             d[name] = t;
             return t;
         }
+
+        /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
+        internal static void Forget() { foreach (Dictionary<string, Texture2D> d in Cache) d.Clear(); }
 
         // ---- names, built once so the per-frame HUD never concatenates strings
 
