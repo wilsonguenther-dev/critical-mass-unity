@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Game
         {
             ("hill", 56f, 40f), ("egg", 56f, 8f), ("base-doorway-azure", 17.5f, 37.5f), ("base-doorway-crimson", 94.5f, 37.5f),
             ("bridge-joint-hill", 56f, 26.8f), ("bridge-joint-south", 56f, 60.8f), ("far-island", 28f, 18f),
-            ("corruption-island", 56f, 64f), ("start-pad", 8f, 38f), ("pillar", 14f, 28f),
+            ("corruption-island", 56f, 64f), ("start-pad", 8f, 38f), ("pillar", 14f, 28f), ("trees", 50f, 28f),
         };
 
         /// <summary>The timing rows: everything off, each switch added on top of the ones before it, everything on once more, and the
@@ -166,6 +166,7 @@ namespace CriticalMass.Runtime.Game
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-before", Spots[0].x, Spots[0].z);
             yield return Shoot("egg-before", Spots[1].x, Spots[1].z);
+            yield return Shoot("trees-before", 50f, 28f);
         }
 
         IEnumerator Crowd()
