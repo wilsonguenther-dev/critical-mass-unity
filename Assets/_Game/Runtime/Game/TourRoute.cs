@@ -230,6 +230,20 @@ namespace CriticalMass.Runtime.Game
             return false;
         }
 
+        /// <summary>A place within reach where he may put a wall up now: ahead of him first, then further and further round. False: none here.</summary>
+        public static bool WallSpot(World w, int me, out double x, out double z)
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                double a = w.Actors[me].Facing + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * Math.PI / 8;
+                x = Math.Floor(w.X[me] + Math.Cos(a) * 2.3) + 0.5;
+                z = Math.Floor(w.Z[me] + Math.Sin(a) * 2.3) + 0.5;
+                if (BuilderWalls.Refusal(w, me, x, z) == 0 && !DemoHooks.OwnBodyInTheWay(w, me, (int)x, (int)z)) return true;
+            }
+            x = z = 0;
+            return false;
+        }
+
         /// <summary>Where to stand to dig a square without standing on it.</summary>
         public static List<PointXZ> DigStand(World w, int cx, int cz) => Around(w, cx + 0.5, cz + 0.5, 1.3, 1.75);
 

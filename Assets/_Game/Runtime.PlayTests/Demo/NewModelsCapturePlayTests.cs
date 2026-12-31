@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 namespace CriticalMass.Runtime.PlayTests.Demo
 {
     /// <summary>
-    /// Pictures of the four new fighters and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
+    /// Pictures of the five new fighters and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
     /// at fixed moments (sheet-*.png), and the real sandbox match (match-*.png). Needs a graphics device, so it runs in the
     /// graphics leg on GitHub, and the files come back in that leg's results under new-models/. On a Mac:
     ///   Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter NewModelsCapturePlayTests
@@ -68,6 +68,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtMapping.SetNewWarriorForTests(null);
             ArtMapping.SetNewFarmerForTests(null);
             ArtMapping.SetNewDemolitionsForTests(null);
+            ArtMapping.SetNewBuilderForTests(null);
             GroundView.ViewOverride = null;
             SanityWorld.Reset();
             _w = null;
@@ -80,7 +81,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
             {
                 if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
@@ -268,16 +269,21 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
         }
 
-        /// <summary>The new Farmer and Demolitions Expert: idle, run, attack held, attack at the hit, throw or root seeds, carry; blue, red, and the old one.
+        /// <summary>The new Farmer, Demolitions Expert and Builder: idle, run, attack held, attack at the hit, their own job (root seeds, throw, build), carry; blue, red, and the old one.
         /// A test of its own, so each stays well inside its time.</summary>
         [UnityTest, Timeout(300000)]
-        public IEnumerator TheFarmerAndTheDemolitionsExpertAtFixedMoments([Values(ClassId.Farmer, ClassId.Demolitions)] ClassId cls)
+        public IEnumerator TheLaterFightersAtFixedMoments([Values(ClassId.Farmer, ClassId.Demolitions, ClassId.Builder)] ClassId cls)
         {
             yield return Sandbox();
             Floor();
-            bool farmer = cls == ClassId.Farmer;
-            string now = farmer ? ArtMapping.FarmerNew : ArtMapping.DemolitionsNew, was = farmer ? ArtMapping.Farmer : ArtMapping.Demolitions;
-            string swing = ArtMapping.ClassClips(cls).Attack, other = farmer ? ArtMapping.Cast : ArtMapping.Throw, name = farmer ? "farmer" : "demolitions";
+            string was = null, now = null, other = null, name = cls.ToString().ToLowerInvariant();
+            switch (cls)
+            {
+                case ClassId.Farmer: (was, now, other) = (ArtMapping.Farmer, ArtMapping.FarmerNew, ArtMapping.Cast); break;
+                case ClassId.Demolitions: (was, now, other) = (ArtMapping.Demolitions, ArtMapping.DemolitionsNew, ArtMapping.Throw); break;
+                case ClassId.Builder: (was, now, other) = (ArtMapping.Builder, ArtMapping.BuilderNew, ArtMapping.UseItem); break;
+            }
+            string swing = ArtMapping.ClassClips(cls).Attack;
             FeelClip hit = FeelLook.ClipOf(ArtMapping.Spec(now).ClipSource, swing);
             var fresh = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.12f), (swing, (float)hit.HoldAt), (swing, (float)hit.HitAt), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
             var old = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.2f), (swing, 0.3f), (swing, ClipFacts.Contact(swing, 0.5f)), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
@@ -345,7 +351,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         /// <summary>The moving faces from close by: still, blink, a look aside; then the swing, the wince and the cheer.</summary>
         [UnityTest, Timeout(300000)]
-        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew)] string key)
+        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew)] string key)
         {
             yield return Sandbox();
             Floor();
@@ -404,6 +410,33 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         [UnityTest, Timeout(300000)]
         public IEnumerator TheNewDemolitionsExpertInASandboxMatch() => InTheMatch(ClassId.Demolitions, "match-demolitions", ArtMapping.DemolitionsModel(ArtMapping.NewDemolitionsInSandbox, true));
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewBuilderInASandboxMatch() => InTheMatch(ClassId.Builder, "match-builder", ArtMapping.BuilderModel(ArtMapping.NewBuilderInSandbox, true));
+
+        /// <summary>A wall, then two blocks on it: each time he plays his build action, and the wall and the tower stand in the picture.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewBuilderPutsUpAWallAndATower()
+        {
+            yield return Sandbox(ClassId.Builder);
+            World w = _w.W;
+            Assert.AreEqual(ArtMapping.BuilderModel(ArtMapping.NewBuilderInSandbox, true), _w.ActorModelKey(0), "the player's model");
+            w.X[0] = w.PrevX[0] = 13.2;   // open ground south of the base, as in BuilderStackTests
+            w.Z[0] = w.PrevZ[0] = 42.5;
+            _w.Tick(_w.Ticks(0.5));
+            SmallFirst("match-builder-wall", null);
+            const double wx = 15.5, wz = 42.5;
+            foreach (string what in new[] { "wall", "tower", "tower-higher" })
+            {
+                for (int t = 0; t < _w.Ticks(3) && BuilderWalls.Refusal(w, 0, wx, wz) != 0; t++) _w.Tick(1);
+                Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(w, 0, wx, wz), what + ": " + BuilderWalls.Word(BuilderWalls.Refusal(w, 0, wx, wz)));
+                _w.Tick(_w.Ticks(0.4));
+                Assert.AreEqual(ArtMapping.UseItem, _w.Views.AnimatorOf(0).PlaceClip, what + ": he plays his build action");
+                yield return Shot("match-builder-" + what);
+                _w.Tick(_w.Ticks(1.0));
+            }
+            Assert.AreEqual(3, w.Map.Lift[42 * w.Map.Width + 15], "three high");
+        }
 
         IEnumerator InTheMatch(ClassId cls, string pictures, string model)
         {

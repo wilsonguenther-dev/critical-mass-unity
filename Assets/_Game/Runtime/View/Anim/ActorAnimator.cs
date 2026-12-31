@@ -247,13 +247,15 @@ namespace CriticalMass.Runtime.View.Anim
         public int StrafeSide => _heading.Side;
         public byte ActionKind => _kind;
         public string ActionClip => _actClip;
+        /// <summary>The clip of a dig, a place or a wall going up while it plays, else null.</summary>
+        public string PlaceClip => _terraClip;
         public bool HasReaction => _hasReact;
         public HitReaction Reaction => _react;
 
         /// <summary>Called when the model is (re)taken from the pool: forget motion history, evaluate the first frames.</summary>
         public void Reset()
         {
-            _lastCarried = -1; _climbW = 0f;
+            _lastCarried = _lastBuilt = -1; _climbW = 0f;
             _terraClip = null;
             _hasLast = false;
             _hasYaw = false;
@@ -879,6 +881,15 @@ namespace CriticalMass.Runtime.View.Anim
                 _terraAt = simTime;
             }
             _lastCarried = carried;
+            // Sandbox matches: a wall going up, or a block on top of one, had no pose either; the Builder stood still. His count of pieces
+            // going up is the wall standing on this very tick: the same Use_Item as a place.
+            int built = HitFeelDemo.On(w) && w.Walls != null && w.Walls.Built != null && i < w.Walls.Built.Length ? w.Walls.Built[i] : -1;
+            if (_lastBuilt >= 0 && built > _lastBuilt && actor.Alive && m.HasClip(ArtMapping.UseItem))
+            {
+                _terraClip = ArtMapping.UseItem;
+                _terraAt = simTime;
+            }
+            _lastBuilt = built;
             if (_terraClip != null)
             {
                 double tt = simTime - _terraAt, tl = m.ClipLength(_terraClip);
@@ -1215,7 +1226,7 @@ namespace CriticalMass.Runtime.View.Anim
         ModelView _exModel;
         string _exClip;
         double _exTime = -1;
-        int _lastCarried = -1;
+        int _lastCarried = -1, _lastBuilt = -1;
         string _terraClip;
         double _terraAt;
 

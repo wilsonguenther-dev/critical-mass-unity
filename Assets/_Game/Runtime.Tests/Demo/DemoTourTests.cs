@@ -107,6 +107,21 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(tick, w.Tick, "it only reads");
         }
 
+        /// <summary>The Builder's film: on the open ground south of the base there is a spot for his wall, and the same spot takes the blocks.</summary>
+        [Test]
+        public void TheBuildersFilmFindsGroundForAWall()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Builder, Config = cfg });
+            w.X[0] = w.PrevX[0] = 13.2;
+            w.Z[0] = w.PrevZ[0] = 42.5;
+            Assert.IsTrue(TourRoute.WallSpot(w, 0, out double x, out double z));
+            Assert.AreEqual(0, BuilderWalls.Refusal(w, 0, x, z));
+            Assert.AreEqual(0, w.Walls.Built[0], "it only reads");
+            Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(w, 0, x, z));
+        }
+
         [Test]
         public void NothingElseStartsTheTour()
         {
