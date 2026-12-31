@@ -24,6 +24,7 @@ Shader "CM/WorldGround"
         [NoScaleOffset] _DirtTex ("Dirt paint", 2D) = "gray" {}
         [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
         _ContactAmount ("Contact shade on", Float) = 0
+        _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
     }
     SubShader
     {
@@ -35,6 +36,7 @@ Shader "CM/WorldGround"
             float4 _FieldTex_ST;
             half4 _ShadowTint;
             half _ContactAmount;
+            half _PoolAmount;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -126,6 +128,8 @@ Shader "CM/WorldGround"
         #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
 
+            #include "CMGroundMarks.hlsl"
+
             half4 Frag(V i) : SV_Target
             {
                 float2 sim = float2(i.positionWS.x, -i.positionWS.z);
@@ -198,9 +202,11 @@ Shader "CM/WorldGround"
                 col *= painted.paint;
             #endif
 
-                [branch] if (_ContactAmount > 0.0h)
+                [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {
-                    half contact = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0).r;
+                    half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);
+                    [branch] if (marks.g * _PoolAmount > 0.02h) col = CMPool(col, sim, marks.g, _Time.y);
+                    half contact = marks.r * _ContactAmount;
                     col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.47h, 0.56h), contact);   // cooler as it darkens, never black
                 }
 

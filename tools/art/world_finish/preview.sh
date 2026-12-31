@@ -10,6 +10,7 @@ root,out,work=sys.argv[1:4]; sh=root+'/Assets/_Game/Art/Shaders/'
 def cpp(s): return re.sub(r'\b(?:float|half)([23])\(',r'mk\1(',s)
 s=open(sh+'CMWorldGround.shader').read(); a=s.index('float Hash21(float2 p)'); b=s.index('// Voronoi F1 with the distance'); open(out+'/functions.hlsl','w').write(cpp(s[a:b]))
 open(out+'/paint.hlsl','w').write(cpp(open(sh+'CMWorldGroundPaint.hlsl').read().replace('#include "CMStoneCentres.hlsl"',open(sh+'CMStoneCentres.hlsl').read())))
+open(out+'/marks.hlsl','w').write(cpp(open(sh+'CMGroundMarks.hlsl').read()))
 for n in('ground_grass','ground_stone','ground_dirt','ground_stone_id'):
     i=np.asarray(Image.open(root+'/Assets/_Game/Resources/World/Finish/'+n+'.png').convert('RGBA')).astype('f')/255
     if n=='ground_dirt': i[...,3]=1

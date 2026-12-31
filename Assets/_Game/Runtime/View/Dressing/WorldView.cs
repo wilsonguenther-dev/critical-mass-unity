@@ -653,6 +653,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
                 if (p.Cat == "decor" && CriticalMass.Runtime.View.DecorationView.DrawsKitColumn) continue;   // b15 W04: DecorationView draws (and topples) it
@@ -1201,6 +1202,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>This build's ground is the painted one (decided once a build, so the plates and the ground always agree).</summary>
         private bool _groundPainted;
+        private bool PoolsPainted => _groundPainted && WorldSwitches.On(WorldSwitch.Water);
 
         /// <summary>World finish, step 1: gives the ground its path and shade map. The corner triangles ask for the ground material
         /// while the groups build, before the worker has finished the map; the material then kept an empty one for the whole match
@@ -1210,12 +1212,13 @@ namespace CriticalMass.Runtime.View.Dressing
             if (_ground != null && _field != null && WorldSwitches.On(WorldSwitch.Paths)) _ground.SetTexture("_FieldTex", _field);
             if (_ground == null || _shadeTex == null) return;
             bool shade = WorldSwitches.On(WorldSwitch.Shade);
-            if (shade) _ground.SetTexture("_ContactTex", _shadeTex);
+            if (shade || PoolsPainted) _ground.SetTexture("_ContactTex", _shadeTex);
             _ground.SetFloat("_ContactAmount", shade ? 1f : 0f);
+            _ground.SetFloat("_PoolAmount", PoolsPainted ? 1f : 0f);
         }
 
         // World finish 4: the contact shade. Worked out on a worker, again whenever a cell changes (a few milliseconds there; the main
-        // thread only uploads its 126 KB), so a dig, a placed block or a broken wall moves its seam within a few frames.
+        // thread only uploads its 504 KB, the pools with it), so a dig, a placed block or a broken wall moves its seam within a few frames.
         private readonly ContactShade _shade = new ContactShade();
         private System.Threading.Tasks.Task<byte[]> _shadeTask;
         private bool _shadeStale;
@@ -1226,7 +1229,8 @@ namespace CriticalMass.Runtime.View.Dressing
 
         private void StartShade()
         {
-            if (!WorldSwitches.On(WorldSwitch.Shade)) { _shadeStale = false; return; }
+            bool shade = WorldSwitches.On(WorldSwitch.Shade), water = PoolsPainted;
+            if (!shade && !water) { _shadeStale = false; return; }
             if (_shadeTask != null) { _shadeStale = true; return; }
             _shadeStale = false;
             WorldPlan plan = Plan;
@@ -1234,7 +1238,8 @@ namespace CriticalMass.Runtime.View.Dressing
             sbyte[] lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
             double[] height = _map.Height01;
             WorldKitCatalog cat = _catalog;
-            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Compute(plan, cells, lift, height, cat.KnownFoot));
+            int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
+            _shadeTask = System.Threading.Tasks.Task.Run(() => GroundMarks.Compute(plan, shade ? _shade.Compute(plan, cells, lift, height, cat.KnownFoot) : null, cols, rows, water));
         }
 
         /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
@@ -1249,9 +1254,9 @@ namespace CriticalMass.Runtime.View.Dressing
                 return;
             }
             int cols = _map.Width * ContactShade.TexelsPerUnit, rows = _map.Height * ContactShade.TexelsPerUnit;
-            if (done.Result.Length != cols * rows) { _shadeStale = true; return; }   // of the map before this one
+            if (done.Result.Length != cols * rows * 4) { _shadeStale = true; return; }   // of the map before this one
             if (_shadeTex != null && (_shadeTex.width != cols || _shadeTex.height != rows)) { Destroy(_shadeTex); _shadeTex = null; }
-            if (_shadeTex == null) _shadeTex = new Texture2D(cols, rows, TextureFormat.R8, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            if (_shadeTex == null) _shadeTex = new Texture2D(cols, rows, TextureFormat.RGBA32, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             _shadeTex.LoadRawTextureData(done.Result);
             _shadeTex.Apply(false, false);
             ShadeUpdates++;
@@ -1530,9 +1535,23 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
+            if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             _meshData[mesh] = d;
             return d;
+        }
+
+        /// <summary>World finish: the shrine's flat blue disc and its white ring; the pool is painted into the ground there.</summary>
+        private static void DropOldPool(MeshData d)
+        {
+            for (int s = 0; s < d.Subs.Length; s++)
+            {
+                int[] t = d.Subs[s];
+                var keep = new List<int>(t.Length);
+                for (int k = 0; k + 2 < t.Length; k += 3)
+                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]])) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                if (keep.Count < t.Length) d.Subs[s] = keep.ToArray();
+            }
         }
 
         /// <summary>perf-smooth-1: one combined mesh's inputs and outputs. Prepare (main thread) fills the inputs, Compute
