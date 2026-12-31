@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Menu;
@@ -177,8 +178,17 @@ namespace CriticalMass.Runtime.Game
             yield return WaitFor(() => D != null && !D.Loading && Driver != matchDriver && D.MainMenu != null && D.MainMenu.IsVisible, 60f);
             yield return Shoot("back-to-menu", () => D != null && D.MainMenu != null && D.MainMenu.IsVisible, "the main menu did not come back after the results");
             if (D != null && D.MainMenu != null && D.MainMenu.IsVisible) D.MainMenu.Back();
-            yield return WaitFor(() => Title() != null && GameFlow.State == FlowState.Title, 15f);
-            yield return Shoot("return-to-title", () => Title() != null && GameFlow.State == FlowState.Title, "the title did not come back");
+            if (DemoBuild.On)
+            {
+                // The demo has no title behind its menu: Back stays there and rests on QUIT.
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Shoot("back-rests-on-quit", BackRestsOnQuit, "Back on the main menu left it, or did not rest on QUIT");
+            }
+            else
+            {
+                yield return WaitFor(() => Title() != null && GameFlow.State == FlowState.Title, 15f);
+                yield return Shoot("return-to-title", () => Title() != null && GameFlow.State == FlowState.Title, "the title did not come back");
+            }
 
             // 13. Quit prompt: HOME, then QUIT once (it arms CONFIRM QUIT; the second press is never sent).
             t = Title();
@@ -238,6 +248,12 @@ namespace CriticalMass.Runtime.Game
         {
             TitleScreen t = FindAnyObjectByType<TitleScreen>();
             return t != null && t.isActiveAndEnabled ? t : null;
+        }
+
+        static bool BackRestsOnQuit()
+        {
+            MenuItem quit = D != null && D.MainMenu != null && D.MainMenu.IsVisible ? D.MainMenu.Item(OverlayRegistry.Quit) : null;
+            return quit != null && GameFlow.State == FlowState.Menu && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == quit.gameObject;
         }
 
         static bool InMatch() => W != null && GameFlow.State == FlowState.Match && W.Match.Phase != MatchPhase.Ended && W.ActorCount > 0;
