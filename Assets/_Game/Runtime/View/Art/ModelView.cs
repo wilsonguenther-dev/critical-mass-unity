@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.View.Art
     /// <para>Animation cost (DG-108): Evaluate(false) sets the weights but skips the graph (the bones keep last frame's
     /// pose); the caller decides with AnyVisible and the distance stagger in Anim.AnimLod.</para>
     /// </summary>
-    public sealed class ModelView
+    public sealed partial class ModelView
     {
         /// <summary>The first bone of the upper-body layer's mask (it and every transform under it).</summary>
         public const string UpperBodyRootBone = "spine";
@@ -546,7 +546,8 @@ namespace CriticalMass.Runtime.View.Art
                 _layers.SetInputWeight(1, us > 0f ? _upperLayerWeight : 0f);
             }
             if (!evaluateGraph) return false;
-            _graph.Evaluate(0f);
+            if (PoseDoctor.On) PoseDoctor.Evaluate(this, _graph);   // automated runs only
+            else _graph.Evaluate(0f);
             return true;
         }
 
