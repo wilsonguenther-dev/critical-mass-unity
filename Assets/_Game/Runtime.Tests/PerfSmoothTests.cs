@@ -325,5 +325,19 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsNull(FrameRecorder.CsvPathFor(null));
             Assert.IsFalse(FrameRecorder.Active, "never records in a normal run");
         }
+
+        [Test]
+        public void EveryCountedErrorHasAName()
+        {
+            var seen = new ErrorNames();
+            Assert.IsEmpty(seen.Lines());
+            seen.Add("Error", "shader X: invalid pass index 3\nat Y");
+            seen.Add("Error", "shader X: invalid pass index 3\nat Z");
+            seen.Add("Exception", null);
+            CollectionAssert.AreEqual(new[] { "2x Error: shader X: invalid pass index 3", "1x Exception: (no text)" }, seen.Lines());
+            for (int i = 0; i < 20; i++) seen.Add("Error", "e" + i);
+            Assert.AreEqual(ErrorNames.Most + 1, seen.Lines().Length);
+            Assert.AreEqual("14x other", seen.Lines()[ErrorNames.Most]);
+        }
     }
 }

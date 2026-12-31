@@ -53,6 +53,7 @@ namespace CriticalMass.Runtime.View.Reactions
             Shader sh = Resources.Load<Shader>("CMReactionStamp");
             if (sh == null) sh = Shader.Find("CM/ReactionStamp");
             if (sh != null) _mat = new Material(sh) { name = "Ground Paint", hideFlags = HideFlags.DontSave };
+            if (_mat != null && !ForceField.CanStamp(_mat)) { Destroy(_mat); _mat = null; }
             _quad = ForceField.FullScreenQuad("Ground Paint Quad");
             _cmd = new CommandBuffer { name = "CM Ground Paint" };
             _builder = new FxMeshBuilder("Ground Paint Stamps", BuilderVerts, BuilderVerts * 3);
