@@ -55,3 +55,10 @@ cut-out, this light and the size for a render on plain grey (#D2D2D2).
 ## Not final
 
 The Healer's file is still a drawing, not a render of a model. It is 700 px high; the new one should be 760.
+
+## The new set, waiting for the owners
+
+New pictures of all six fighters (both teams), the small faces, the kaiju and the egg are in `New` folders beside today's
+(`UI/Menu/New`, `UI/Icons/New`, `UI/BigMoments/New`), under the same names. They are off. A yes is one line:
+`NewMenuPictures.Default = true`. Their head places and class page positions are `BoldLook.NewHead` and `ClassRack.NewOff`.
+After a yes, delete the old files and move the new ones up a folder.

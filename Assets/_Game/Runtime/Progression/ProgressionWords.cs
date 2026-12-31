@@ -54,12 +54,12 @@ namespace CriticalMass.Runtime.Progression
             return l.Source == RewardSource.HillTime ? n + " S" : "x" + n;
         }
 
-        public static readonly string[] ClassNames = { "WARRIOR", "FARMER", "MINER", "DEMOLITIONIST", "BUILDER", "HEALER" };
+        public static readonly string[] ClassNames = CriticalMass.Runtime.Hud.KillWords.ClassUpper;
 
         public static readonly string[] RoleLines =
         {
             "Front line. Holds the hill and turns blows aside with a shield.",
-            "Harvester. Carries the most biomass and roots anyone who chases.",
+            "Carries the most biomass and roots anyone who chases.",
             "Prospector. Mines ore for the team's Blacksmith hut and dark crystals for the Kaiju.",   // b13-v
             "Blast expert. Her attack throws TNT; her ability lays mines.",
             "Walls and blocks for cover and traps, stairs over walls and bridges over gaps.",   // b13-v

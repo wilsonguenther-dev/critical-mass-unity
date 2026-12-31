@@ -665,9 +665,9 @@ namespace CriticalMass.Runtime.View.Art
                     Effort = new UnityEngine.Vector3(0.34f, 0.46f, 0.7f), Cheer = new UnityEngine.Vector3(0.08f, 0.38f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
                 HeldWeaponInMesh = true },
-            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand. Code 2 = the lantern's cream light.
+            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand, leaf wings on six bones of their own (the same green in both teams). Code 2 = the lantern's cream light.
             new ModelSpec { Key = HealerNew, AssetPath = "Assets/_Game/Art/HealerNew/HealerNew.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 64, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
+                Bones = 70, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
                 Meshes = new[] { "HealerNew_LOD0", "HealerNew_LOD1", "HealerNew_Shadow", "HealerNew_Near", "HealerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
                 BaseMap = "HealerNew/HealerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
                 LiveFace = new LiveFaceSpec { Picture = "HealerNew/HealerNew_FaceBase", UpperDeg = 77f, LowerDeg = 38f,

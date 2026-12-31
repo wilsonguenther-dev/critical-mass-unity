@@ -248,7 +248,7 @@ namespace CriticalMass.Runtime.View
                 case KaijuState.Azure: b.Style = BannerStyle.Azure; b.Icon = UiIcons.Adult[1]; b.Badge = UiIcons.Crest[0]; break;
                 case KaijuState.Crimson: b.Style = BannerStyle.Crimson; b.Icon = UiIcons.Adult[2]; b.Badge = UiIcons.Crest[1]; break;
                 case KaijuState.Berserk: b.Style = BannerStyle.Corruption; b.Icon = UiIcons.Adult[3]; b.Badge = UiIcons.Corruption; break;
-                default: b.Style = BannerStyle.Neutral; b.Icon = UiIcons.Hatchling; b.Badge = null; break;
+                default: b.Style = BannerStyle.Neutral; b.Icon = Menu.NewMenuPictures.NoSide; b.Badge = null; break;
             }
             return b;
         }
@@ -499,7 +499,7 @@ namespace CriticalMass.Runtime.View
 
         private static string KaijuIcon(KaijuState k) =>
             k == KaijuState.Azure ? UiIcons.Adult[1] : k == KaijuState.Crimson ? UiIcons.Adult[2] :
-            k == KaijuState.Berserk ? UiIcons.Adult[3] : k == KaijuState.Egg ? UiIcons.Egg : UiIcons.Hatchling;
+            k == KaijuState.Berserk ? UiIcons.Adult[3] : k == KaijuState.Egg ? UiIcons.Egg : Menu.NewMenuPictures.NoSide;
 
         // ---------------------------------------------------------------- spotlight
 

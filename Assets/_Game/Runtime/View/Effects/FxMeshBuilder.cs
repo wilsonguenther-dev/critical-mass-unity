@@ -101,6 +101,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         /// <summary>Vertex i's colour (tests: soft edges fade to alpha 0).</summary>
         public Color32 ColorAt(int i) => _v[i].Col;
+        public Vector3 PosAt(int i) => _v[i].Pos;
 
         public void Clear()
         {

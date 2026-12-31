@@ -55,6 +55,7 @@ Shader "CM/WorldGround"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             // Arena night life 1: the time-of-day grade (all globals 0 = Day).
             #include "CMTimeOfDay.hlsl"
+            #include "CMWaterLight.hlsl"
             TEXTURE2D(_FieldTex);
             SAMPLER(sampler_FieldTex);
             // World finish 4: where things meet the ground, 0..1, on the same rectangle as the field (WorldView keeps it up to date).
@@ -69,13 +70,14 @@ Shader "CM/WorldGround"
             float4 _CMPaintRect;
 
             struct A { float4 positionOS : POSITION; };
-            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half2 air : TEXCOORD1; };
 
             V Vert(A i)
             {
                 V o;
                 o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.air = CMWlAir(o.positionWS);
                 return o;
             }
 
@@ -208,10 +210,17 @@ Shader "CM/WorldGround"
                     half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
                     [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
                 }
+                half2 lamp = half2(0.0h, 0.0h);
+                half dry = 1.0h;   // water takes little of a lamp's colour, so it stays slate blue beside a brazier
                 [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {
                     half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);
-                    [branch] if (marks.g * _PoolAmount > 0.02h) col = CMPool(col, sim, marks.g, _Time.y);
+                    [branch] if (marks.g * _PoolAmount > 0.02h)
+                    {
+                        [branch] if (_CMWaterLight.x > 0.5) { col = CMWlPool(col, sim, marks.g, i.positionWS.xz); dry = 1.0h - 0.70h * smoothstep(0.48h, 0.56h, marks.g); }
+                        else col = CMPool(col, sim, marks.g, _Time.y);
+                    }
+                    lamp = marks.ba;   // light from braziers and crystals (0 unless water and light is on)
                     half contact = marks.r * _ContactAmount;
                     col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.47h, 0.56h), contact);   // cooler as it darkens, never black
                 }
@@ -219,8 +228,11 @@ Shader "CM/WorldGround"
                 // Flat; cast shadows only.
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 half atten = MainLightRealtimeShadow(shadowCoord);
+                half3 paint = col;
                 if (atten < 0.5) col = lerp(col * 0.66, _ShadowTint.rgb, 0.12);
-                return half4(CMTodGrade(col, atten < 0.5 ? 0.0h : 1.0h, 0.0h), 1.0);
+                col = CMTodGrade(col, atten < 0.5 ? 0.0h : 1.0h, 0.0h);
+                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint * dry, atten < 0.5 ? 0.0h : 1.0h, i.air, lamp, i.positionWS.xz);
+                return half4(col, 1.0);
             }
             ENDHLSL
         }

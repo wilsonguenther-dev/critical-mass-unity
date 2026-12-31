@@ -190,11 +190,12 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The row's portrait. The game's old one stays up only while a class has no picture.</summary>
-        static void ShowFace(Row row, int cls)
+        static void ShowFace(Row row, int cls, TeamId team)
         {
-            if (row.FaceOf == cls) return;
-            row.FaceOf = cls;
-            row.Face.Show(Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure((ClassId)cls)), BoldLook.HeadOf((ClassId)cls));
+            int face = cls * 2 + (int)team;
+            if (row.FaceOf == face) return;
+            row.FaceOf = face;
+            row.Face.Show(BoldLook.Load(BoldLook.Figure((ClassId)cls, team)), BoldLook.HeadOf((ClassId)cls));
             row.Badge.Rt.gameObject.SetActive(!row.Face.enabled);
         }
 
@@ -318,7 +319,7 @@ namespace CriticalMass.Runtime.Hud
                     if (o != null && o.OutlineColor != outline) { o.OutlineColor = outline; row.Cells[c].SetVerticesDirty(); }
                 }
             }
-            if (row.Face != null) ShowFace(row, cls);
+            if (row.Face != null) ShowFace(row, cls, s.Team);
             if (row.Face == null || !row.Face.enabled)
                 row.Badge.Set(UiIcons.Portrait[cls, (int)s.Team], _tier);   // b14 final look: the rebuilt portraits, as the HUD and class cards (was the class glyph)
             // Mechanics depth (U-067): named bots with their play style ("THORN  BRAWLER"); the class word without names.

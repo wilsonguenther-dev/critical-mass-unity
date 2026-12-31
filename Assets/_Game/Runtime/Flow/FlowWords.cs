@@ -162,8 +162,7 @@ namespace CriticalMass.Runtime.Flow
 
         public static string ClassName(ClassId c)
         {
-            ClassWords w = Find(c);
-            return (w != null && Clean(w.name) ? w.name : c == ClassId.Demolitions ? "Demolitionist" : c.ToString()).ToUpperInvariant();
+            return CriticalMass.Runtime.Hud.KillWords.ClassUpper[Mathf.Clamp((int)c, 0, CriticalMass.Runtime.Hud.KillWords.ClassUpper.Length - 1)];
         }
 
         public static string ClassRole(ClassId c)

@@ -289,6 +289,7 @@ namespace CriticalMass.Runtime.View.Effects
             InitGore();
             InitBoom();
             InitWorld();
+            InitLays();
         }
 
         /// <summary>Sim seconds for a wall-clock duration at the default match speed.</summary>
@@ -401,7 +402,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         // ---- worst-case vertex cost per element and layer (the draw code below stays inside these) ----
         public const int CostBurst = 270, CostDroplet = 30, CostDecal = 130, CostRingGround = 390, CostRingAir = 52, CostTrail = 160;   // px lane C: + the 2 x 30-vert reach arc (Warrior 150, Demolitions 158)
-        public const int CostChunk = 48, CostPuff = 40, CostSpark = 27, CostMark = 240, CostDrip = 14, CostGib = 144;
+        public const int CostChunk = 48, CostPuff = 40, CostSpark = 27, CostMark = 280, CostDrip = 14, CostGib = 144;
         public const int CostExplosionAir = 520, CostExplosionGround = 21, CostMote = 36, CostBubble = 74, CostLeaf = 14;
         public const int CostShield = 66, CostKaijuGround = 600, CostKaijuAir = 108;
 
@@ -415,7 +416,7 @@ namespace CriticalMass.Runtime.View.Effects
                 case 1: return MaxBursts * CostBurst + MaxDroplets * CostDroplet + MaxSparks * CostSpark + MaxPuffs * CostPuff +
                                MaxTrails * CostTrail + _cap * CostShield + CostKaijuAir + MaxExplosions * CostExplosionAir +
                                MaxMotes * CostMote + MaxBubbles * CostBubble + MaxLeaves * CostLeaf + MaxRings * CostRingAir;
-                default: return MaxChunks * CostChunk + MaxGibs * CostGib;
+                default: return MaxChunks * CostChunk + MaxGibs * CostGib + MaxLays * CostLay;
             }
         }
 
@@ -810,30 +811,6 @@ namespace CriticalMass.Runtime.View.Effects
         /// attacker (wood for barricades and pieces, stone for walls and breakables); cannot-break rock (StructureSolid,
         /// Value 0) gives a dull grit spark and a small dust puff only. The wall shake and crack step come from StructureHits.
         /// </summary>
-        /// <summary>
-        /// Lane C fix round (defect 8: the dig read as a 20 px puff, the hole not visible): a dig hits the CELL: earth chips
-        /// thrown up, a dust burst, a dark fresh-earth patch over the cell with a light rim for DigMarkSeconds; a placed block
-        /// gets a pale rim and a puff. (X, Z) = the cell centre.
-        /// </summary>
-        private void SpawnDig(ref FxEvent e, World w, double t, uint seed)
-        {
-            double h = Ground(e.X, e.Z);
-            Vector3 c = W(e.X, h + 0.05, e.Z);
-            bool own = e.A == LocalSeat.Actor;
-            if ((int)e.Value == 1)
-            {
-                for (int k = 0; k < (own ? 8 : 5); k++) AddChunk(t, c + Vector3.up * 0.2f, 0.35f, seed, (uint)k, 0, 0.55f, 1f);
-                for (int k = 0; k < 4; k++) AddPuff(t, c + Vector3.up * 0.15f, seed, (uint)(k + 40), own ? 0.55f : 0.42f, DustMid, 1);
-                AddBurst(t, c + Vector3.up * 0.3f, own ? 0.85f : 0.6f, 0, seed, Vector3.zero, S(0.2));
-                AddRing(t, c, 0.5f, 0.5f, 0.08f, S(DigMarkSeconds), DigEarth, 6);
-            }
-            else
-            {
-                for (int k = 0; k < 3; k++) AddPuff(t, c + Vector3.up * 0.4f, seed, (uint)(k + 40), 0.4f, DustLight, 1);
-                AddRing(t, c + Vector3.up * 1.0f, 0.5f, 0.5f, 0.08f, S(0.6), DigRim, 6);
-            }
-        }
-
         /// <summary>Lane C fix round: how long the fresh-earth patch stays on a dug cell (s wall), and its colours.</summary>
         public const double DigMarkSeconds = 1.1;
         public static readonly Color32 DigEarth = new Color32(46, 30, 20, 255), DigRim = new Color32(236, 214, 170, 255);
@@ -865,12 +842,13 @@ namespace CriticalMass.Runtime.View.Effects
             f.Born = t;
             f.P0 = p;
             var v = new Vector3(Mathf.Cos(a) * sp, 0.6f + R01(seed, k * 3 + 102) * 0.9f, Mathf.Sin(a) * sp);
-            if (kind == 2 && (dirX != 0 || dirZ != 0)) v = W(dirX, 0, dirZ) * (1.6f + R01(seed, k + 105) * 1.4f) + v * 0.45f; // knock-back: blown along the hit
+            if ((kind == 2 || kind == PuffFoot) && (dirX != 0 || dirZ != 0)) v = W(dirX, 0, dirZ) * (1.6f + R01(seed, k + 105) * 1.4f) + v * 0.45f; // knock-back: blown along the hit
             if (kind == 3) v *= 0.5f; // plank dust: short and low
             if (kind == PuffPop) v = new Vector3(v.x * 0.3f, 0.12f, v.z * 0.3f); // polish-5: the knock-out poof stays at the feet
+            if (kind == PuffFoot) v = new Vector3(v.x * 0.55f, v.y * 0.4f, v.z * 0.55f);   // dust at the feet stays low
             f.V = v;
             f.Size = size * (0.7f + 0.6f * R01(seed, k * 3 + 103));
-            f.Col = col;
+            f.Col = PuffColour(p, col, kind);
             f.Kind = kind;
             f.Life = PuffLife * (0.8 + 0.4 * R01(seed, k + 104)) * (kind == 5 ? 2.2 : kind == PuffPop ? PopLifeScale : 1.0);
         }
@@ -968,6 +946,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float rad = Mathf.Lerp(r.R0, r.R1, e);
                 float wd = r.Width * (1f - 0.6f * t);
                 float fade = 1f - t * t;
+                if (r.Kind == RingOnGround) { DrawDustRing(ground, r, t, lift); continue; }
                 if (r.Kind == 6)
                 {
                     // lane C fix round: a dug (or placed) cell: a flat square over the cell (dark fresh earth, or none for a
@@ -1073,10 +1052,14 @@ namespace CriticalMass.Runtime.View.Effects
                 Vector3 p = f.P0 + f.V * (drag / 4f) * 1.6f;
                 float sz = f.Size * (0.5f + 0.8f * Mathf.Sqrt(t)) * (1f - t * 0.35f);
                 float fade = 1f - t * t;
-                Color32 hi = f.Kind == 3 ? WoodLight : f.Kind == 4 ? WaterLight : f.Kind == 5 ? SmokeLight : DustLight;
-                Color32 lo = f.Kind == 3 ? WoodDark : f.Kind == 4 ? WaterMid : f.Kind == 5 ? SmokeDark : DustDark;
-                if (f.Kind == PuffPop) fade *= 0.75f;   // polish-5: soft, never a hard white disc
-                else air.Blob(p, camRight, camUp, sz + 0.05f, null, 9, 0, A(Navy, fade * 0.85f));
+                if (f.Kind != 4 && f.Kind != 5)   // dust: soft, in the ground's colour (FxScene.Dust.cs)
+                {
+                    float peak = f.Kind == PuffFoot ? FootDustAlpha : f.Kind == PuffPop ? DustAlpha * 0.75f : DustAlpha;
+                    DrawDust(air, p, camRight, camUp, sz * 1.25f, f.Col, fade * peak, (uint)i * 31u);
+                    continue;
+                }
+                Color32 hi = f.Kind == 4 ? WaterLight : SmokeLight, lo = f.Kind == 4 ? WaterMid : SmokeDark;
+                air.Blob(p, camRight, camUp, sz + 0.05f, null, 9, 0, A(Navy, fade * 0.85f));
                 air.Blob(p, camRight, camUp, sz, null, 9, 0, A(f.Col, fade));
                 air.Blob(p + (camUp - camRight) * sz * 0.25f, camRight, camUp, sz * 0.55f, null, 8, 0, A(hi, fade));
                 air.Blob(p - (camUp - camRight * 0.4f) * sz * 0.3f, camRight, camUp, sz * 0.45f, null, 8, 0, A(lo, fade * 0.8f));
@@ -1085,6 +1068,7 @@ namespace CriticalMass.Runtime.View.Effects
             BuildBoomAir(now, air, camRight, camUp);
             BuildWorldAir(now, w, air, camRight, camUp);
             BuildSolids(now, solid);
+            BuildLays(now, solid);
         }
 
         // ---- hit bursts: light star, heavy star + slash, block, gather, critical impact frame, Kaiju claws ----

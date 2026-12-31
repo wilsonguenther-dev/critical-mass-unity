@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
@@ -215,48 +216,132 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (int i = 0; i < Seconds.Length; i++) Assert.AreEqual(Seconds[i], m.ClipLength(KaijuGait.Walks[i]), 0.02, KaijuGait.Walks[i]);
         }
 
-        /// <summary>Walks every mix over the ground at its match speed: from one landing to the next lift a sole stays within 5 cm.</summary>
+        /// <summary>Walks every mix over the ground at its match speed: from one landing to the next lift a sole stays within 5 cm, and no
+        /// step goes deeper than the others.</summary>
         [Test]
         public void PlantedFeetStayWhereTheyAre()
         {
             ModelView m = Stand();
+            for (int mix = 0; mix <= 16; mix++)
+            {
+                Soles s = Walked(m, mix, null, out string name);
+                Debug.Log($"[GrownKaiju] {name}: a planted foot moves {s.Moved * 100:0.0} cm at most, {s.Planted} pictures of {s.Steps} steps, the deepest step {s.Deeper * 100:0.0} cm under the highest");
+                Assert.Greater(s.Planted, 10, name);
+                Assert.Less(s.Moved, 0.05f, name);
+                Assert.Less(s.Deeper, 0.03f, name + ": one step goes into the ground");
+            }
+        }
+
+        /// <summary>The same count on the same walks with the older bodies' foot lock on them, which dragged these feet: it has to fail.</summary>
+        [Test]
+        public void TheOldFootLockFailsTheSameCount()
+        {
+            const BindingFlags own = BindingFlags.NonPublic | BindingFlags.Instance;
+            MethodInfo hold = typeof(KaijuAnimator).GetMethod("LockFeet", own);
+            FieldInfo walks = typeof(KaijuAnimator).GetField("_lockWalkW", own);
+            Assert.IsNotNull(hold);
+            Assert.IsNotNull(walks);
+            ModelView m = Stand();
+            foreach (int mix in new[] { 0, 8, 13, 16 })
+            {
+                var old = new KaijuAnimator();
+                walks.SetValue(old, 1f);
+                Soles s = Walked(m, mix, dt => hold.Invoke(old, new object[] { m, dt }), out string name);
+                Debug.Log($"[GrownKaiju] {name}, the old foot lock: {s.Moved * 100:0.0} cm, {s.Planted} pictures of {s.Steps} steps");
+                Assert.IsFalse(s.Planted > 10 && s.Moved < 0.05f, name);
+            }
+        }
+
+        /// <summary>One loop of a mix (0 to 8 waking up, 8 to 16 corruption) over the ground; the art walks toward -Z.</summary>
+        static Soles Walked(ModelView m, int mix, Action<double> after, out string name)
+        {
+            const double speed = 2.99, dt = 1 / 60.0;
+            double awake = Math.Min(1, mix / 8.0), corruption = Math.Max(0, mix - 8) / 8.0;
+            name = $"awake {awake:0.00} corruption {corruption:0.00}";
             var g = new KaijuGait();
             for (int i = 0; i < KaijuGait.Walks.Length; i++) g.SetLength(i, m.ClipLength(KaijuGait.Walks[i]));
-            const double speed = 2.99, dt = 1 / 60.0;
-            for (int step = 0; step <= 16; step++)
+            g.Choose(awake, corruption);
+            int n = (int)(g.LoopMetres / speed / dt);
+            Vector3[] left = new Vector3[n], right = new Vector3[n];
+            for (int k = 0; k < n; k++)
             {
-                double awake = Math.Min(1, step / 8.0), corruption = Math.Max(0, step - 8) / 8.0;
-                g.Reset();
-                g.Choose(awake, corruption);
-                int n = (int)(g.LoopMetres / speed / dt);
-                var at = new Vector3[2, n];
-                for (int k = 0; k < n; k++)
+                m.Transform.localPosition = Vector3.back * (float)(k * speed * dt);
+                m.BeginPose();
+                for (int i = 0; i < KaijuGait.Walks.Length; i++) if (g.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], g.Seconds(i), (float)g.Walk[i], true);
+                Assert.IsTrue(m.Evaluate(true));
+                after?.Invoke(dt);
+                left[k] = m.Bone("Toes_L").position;
+                right[k] = m.Bone("Toes_R").position;
+                g.Step(dt, speed, 0.25, 4);
+            }
+            m.Transform.localPosition = Vector3.zero;
+            var s = new Soles();
+            s.Count(left);
+            s.Count(right);
+            return s;
+        }
+
+        /// <summary>
+        /// What the soles do while they are down. A step is every picture within Near of the foot's lowest point; in it the sole is planted
+        /// within Flat of the lowest point of THAT step, without its landing and its lift. Counted from the lowest point of the whole walk
+        /// instead, one step a centimetre deeper hid all the others: the import leaves out keys within half a degree, so steps of one walk
+        /// lie up to about a centimetre apart. How far apart they are is measured by itself (Deeper).
+        /// </summary>
+        sealed class Soles
+        {
+            const float Near = 0.04f, Flat = 0.01f;
+            const int Shortest = 6;
+            public int Planted, Steps;
+            public float Moved, Deeper;
+
+            public void Count(Vector3[] at)
+            {
+                float lowest = at.Min(p => p.y), highestStep = lowest;
+                for (int k = 0; k < at.Length; k++)
                 {
-                    m.BeginPose();
-                    for (int i = 0; i < KaijuGait.Walks.Length; i++) if (g.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], g.Seconds(i), (float)g.Walk[i], true);
-                    Assert.IsTrue(m.Evaluate(true));
-                    for (int f = 0; f < 2; f++) at[f, k] = m.Bone(f == 0 ? "Toes_L" : "Toes_R").position + Vector3.back * (float)(k * speed * dt);   // the art walks toward -Z
-                    g.Step(dt, speed, 0.25, 4);
-                }
-                float worst = 0;
-                int planted = 0;
-                for (int f = 0; f < 2; f++)
-                {
-                    float low = Enumerable.Range(0, n).Min(k => at[f, k].y);
-                    for (int k = 0, start = -1; k < n; k++)
+                    int from = k;
+                    float low = float.PositiveInfinity;
+                    for (; k < at.Length && at[k].y <= lowest + Near; k++) low = Mathf.Min(low, at[k].y);
+                    if (k - from < Shortest) continue;
+                    Steps++;
+                    highestStep = Mathf.Max(highestStep, low);
+                    for (int j = from, start = -1; j < k; j++)
                     {
-                        if (at[f, k].y > low + 0.01f) { start = -1; continue; }
-                        if (start < 0) { start = k; continue; }
-                        if (k == start + 1 || k + 1 >= n || at[f, k + 1].y > low + 0.01f) continue;   // the landing and the lift
-                        planted++;
-                        Vector3 d = at[f, k] - at[f, start + 1];
-                        worst = Mathf.Max(worst, new Vector2(d.x, d.z).magnitude);
+                        if (at[j].y > low + Flat) { start = -1; continue; }
+                        if (start < 0) { start = j; continue; }
+                        if (j == start + 1 || j + 1 >= at.Length || at[j + 1].y > low + Flat) continue;   // the landing and the lift
+                        Planted++;
+                        Vector3 d = at[j] - at[start + 1];
+                        Moved = Mathf.Max(Moved, new Vector2(d.x, d.z).magnitude);
                     }
                 }
-                Debug.Log($"[GrownKaiju] awake {awake:0.00} corruption {corruption:0.00}: a planted foot moves {worst * 100:0.0} cm at most");
-                Assert.Greater(planted, 10);
-                Assert.Less(worst, 0.05f, $"awake {awake:0.00} corruption {corruption:0.00}");
+                Deeper = Mathf.Max(Deeper, highestStep - lowest);
             }
+        }
+
+        /// <summary>The count itself, on three made-up steps: a deeper one hides nothing, a foot that slides or never rests is found, and a
+        /// step far into the ground is found.</summary>
+        [Test]
+        public void ADeeperStepHidesNoOther()
+        {
+            Vector3[] Three(float deeper, float slide)
+            {
+                var at = new Vector3[90];
+                for (int k = 0; k < at.Length; k++)
+                {
+                    int step = k / 30, i = k % 30;
+                    at[k] = new Vector3(0f, i < 20 ? (step == 1 ? 0f : deeper) : 0.3f, -step + (i < 20 ? i * slide : 0f));
+                }
+                return at;
+            }
+            Soles Of(float deeper, float slide) { var s = new Soles(); s.Count(Three(deeper, slide)); return s; }
+            Soles good = Of(0.015f, 0f), slides = Of(0.015f, 0.01f), deep = Of(0.035f, 0f);
+            Assert.AreEqual(3, good.Steps);
+            Assert.Greater(good.Planted, 45, "all three steps count");
+            Assert.AreEqual(0f, good.Moved, 1e-4f);
+            Assert.AreEqual(0.015f, good.Deeper, 1e-4f);
+            Assert.Greater(slides.Moved, 0.05f, "a sole that slides 1 cm a picture");
+            Assert.Greater(deep.Deeper, 0.03f, "a step into the ground");
         }
 
         /// <summary>A tight curve, then a stop and a turn on the spot: something of every hand and foot that is on the ground stays where it is,

@@ -39,6 +39,9 @@ namespace CriticalMass.Runtime.View.Art
         /// painted face, plus the face: at most 8,250 triangles together. Measured: Warrior 4,212 + 2,900, Miner 3,838 + 4,000 (his
         /// beard is part of the face). Four of them add about 13,000 triangles to a frame, twice that with the outline.</summary>
         public const int NearTriangles = 4250, FaceTriangles = 4000;
+        /// <summary>The Healer alone may have a little more on the two distance models: her leaf wings are kept apart from the simplified
+        /// body there (120 and 84 triangles), because from above they are what says who she is. Measured: 1,580 and 854.</summary>
+        public const int WingedLod1Triangles = 1600, WingedShadowTriangles = 860;
         /// <summary>The URP LightMode tag of CMToon's inverted-hull outline pass.</summary>
         public const string OutlinePass = "SRPDefaultUnlit";
 

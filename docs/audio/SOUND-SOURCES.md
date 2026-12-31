@@ -78,7 +78,7 @@ before b15 (qubodup, cynicmusic, Emma_MA, nene, RandomMind, Kenney "Music Jingle
 |---|---|
 | `Assets/_Game/Audio/Music/Resources/CMMusic` | `music-title.ogg`: the 16-bar title loop (menus, quietly under the results) |
 | `Assets/_Game/Audio/Music/Resources/CMScore` | 36 stems: 4 eight-bar sections x bed (minor, feed), rhythm (pulse, march, drive, heart), theme (minor, feed, corrupt) |
-| `Assets/_Game/Audio/Music/Resources/CMStings` | victory, defeat and draw stings; one hatch stinger per Kaiju type (elder, grove, brute, timber, mire) |
+| `Assets/_Game/Audio/Music/Resources/CMStings` | victory and defeat (one tune in major and in minor, 16 s, arriving at 11.25 s as the fighter on the results page has turned round; `build_game_score.py --only endings`), the draw sting; one hatch stinger per Kaiju type (elder, grove, brute, timber, mire) |
 | `Assets/_Game/Audio/Resources/CMSfxScore` | 13 short effects (19 files with their variations) in the score's key: dodge, wall and block placed, wall hit and break, hut level-up, ore hit and banked, ladder, climb step, bridge, pit dig, the behind-you tick |
 
 Tools used to make them (none ships in the game): NumPy and SciPy (BSD-3-Clause), soundfile (BSD-3-Clause), librosa
@@ -113,6 +113,8 @@ voice of the engine; it imitates no real person. The words are the game's own (w
 lists every line's id, text, voice, speed and length. The owner picks the final narrator voice by ear from the
 audition in a folder outside the repo (am_onyx, am_fenrir, bm_george);
 changing `VOICE` in tools/audio/bake_voice.py and running it again re-bakes every line.
+Lines an-11 and an-12 are put together from words of an-10 and an-11, the same voice (`bake_voice.py --cut`, no voice engine
+needed); the longer wording for them is written beside `CUTS` in that file.
 
 ## Procedural sounds (sound coverage, 2026-11-12)
 
@@ -122,6 +124,9 @@ builder pieces, pillar topple, pickups, level up, hill stings, pings, big-moment
 water and birds) is rendered at load by the game's own deterministic synthesiser (`Runtime/Audio/Sound/SoundSynth.cs`:
 oscillators, xorshift noise, filters and envelopes, recipe ids seed the noise). Nothing imitates a person or an animal.
 Every big sound keeps a body between 200 and 2,000 Hz (SoundDemoTests), because a laptop plays nothing lower.
+The kaiju's voice through his life (baby, waking, grown, corrupted), the stones that grind when he turns, the six weapon
+hits, the shield, the mend's note, the Builder's stone walls and the quiet hill, leaves and bridges are recipes of the same
+kind: no recording is in them. All of them are made before the match on every core (`SoundSynth.MakeAll`), none during it.
 `SoundTable.SynthOnly()` lists the cues to replace with recorded CC0 sounds later.
 
 ## Story intro film (story intro 3)
