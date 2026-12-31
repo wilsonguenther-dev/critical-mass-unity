@@ -5,6 +5,7 @@ using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -284,7 +285,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.YoungKaijuHatchling, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
-        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch)]
+        [TestCase(ArtMapping.KaijuEggPainted, ArtMapping.Idle, ArtMapping.Shake, EggStory.Crack1, EggStory.Crack2, EggStory.Crack3, EggStory.Burst)]
+        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.LookAround, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch,
+            ArtMapping.SlamWindup, ArtMapping.Slam, ArtMapping.Berserk, ArtMapping.KO)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         public void EveryClipTheGameAsksForIsThereAndBinds(string key, params string[] clips)
         {
@@ -739,7 +742,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(team, 30000);
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
-            else Assert.AreEqual(0, glow, "the Miner's crystals and the lime of the Farmer and the Builder are the same in both teams, and nothing on the Demolitions Expert glows");
+            else Assert.AreEqual(0, glow, "the shader turns the red Miner's crystals red (ArtMaterials.RedCrystals), the lime of the Farmer and the Builder is the same in both teams, and nothing on the Demolitions Expert glows");
         }
 
         [TestCaseSource(nameof(Keys))]

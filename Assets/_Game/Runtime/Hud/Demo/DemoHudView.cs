@@ -424,7 +424,7 @@ namespace CriticalMass.Runtime.Hud
 
         HudIcon _loadIcon;
         Text _loadNumber, _speed, _speedWord;
-        DemoBar _speedBar;
+        DemoBar _loadBar;
         int _loadSeen = -1;
         ClassId _loadClass;
 
@@ -436,7 +436,7 @@ namespace CriticalMass.Runtime.Hud
             _loadNumber = Label(rt, "Load", DemoHudLook.Letters, Size(44, 36), TextAnchor.MiddleLeft, At(160f, 154f), At(38f, 36f), 84f);
             _speedWord = Label(rt, "Speed Word", Head, Size(25, 20), TextAnchor.MiddleRight, 306f, At(35f, 33f), 70f, DemoHudWords.Speed);
             _speed = Label(rt, "Speed", Head, Size(34, 24), TextAnchor.MiddleRight, At(389f, 388f), At(36f, 33f), 80f);
-            _speedBar = new DemoBar(rt, "Speed Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
+            _loadBar = new DemoBar(rt, "Load Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
         }
 
         void ApplyLoad(World w, HudState s, int load)
@@ -453,8 +453,9 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.At(_speedWord, Head, Size(25, 20), 388f - Mathf.Min(80f, ContainedText.NaturalWidth(_speed)) - At(12f, 9f), At(35f, 33f), 70f);
             bool heavy = load >= 20;
             DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
-            _speedBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
-            _speedBar.Set((float)DemoHooks.CarrySpeed(w, LocalSeat.Actor));
+            _loadBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
+            // With the new loads it fills as the load grows (the speed is the number above it); without them it shows the speed, as before.
+            _loadBar.Set(View.Anim.CarriedLoads.On ? CarryWeightHud.LoadShare(load) : (float)DemoHooks.CarrySpeed(w, LocalSeat.Actor));
         }
 
         // ---------------------------------------------------------------- the player card

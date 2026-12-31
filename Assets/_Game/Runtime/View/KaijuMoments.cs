@@ -113,6 +113,7 @@ namespace CriticalMass.Runtime.View
             if (HatchSeen) return;
             HatchSeen = true;
             HatchState = state;
+            Demo.HatchWalk.Hatched(w, ref x, ref z);
             HatchX = x;
             HatchZ = z;
             HatchAzure = w.Match.Allegiance.Azure;
@@ -579,8 +580,8 @@ namespace CriticalMass.Runtime.View
             if (hatched)
             {
                 double a = Driver.Alpha;
-                double x = k.PrevX + (k.X - k.PrevX) * a, z = k.PrevZ + (k.Z - k.PrevZ) * a;
-                on = Project(cam, SimSpace.ToWorld(x, GroundHeight.At(w.Map, x, z) + w.Config.Render.KaijuHeight + 0.9, z), out p);
+                bool away = Demo.HatchWalk.Shown(w, a, out double x, out double z);   // over his head on his way from the egg too
+                on = Project(cam, SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + w.Config.Render.KaijuHeight + 0.9, z), out p);
             }
             if (_bar.gameObject.activeSelf != on) _bar.gameObject.SetActive(on);
             if (!hatched) { _chip = 1f; return; }

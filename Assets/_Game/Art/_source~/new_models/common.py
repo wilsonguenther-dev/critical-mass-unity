@@ -157,7 +157,7 @@ def export(path, arm, meshes, clips):
     # the writer would key every blend shape at 0 in every clip, and the clip would then fight the game for the face
     from io_scene_fbx import export_fbx_bin as fx
     if not hasattr(fx, 'cm_do'):
-        fx.cm_do = fx.fbx_animations_do; fx.fbx_animations_do = lambda data, *a, **k: fx.cm_do(data._replace(data_deformers_shape={}), *a, **k)
+        fx.cm_do = fx.fbx_animations_do; fx.fbx_animations_do = lambda data, ref, f0, f1, *a, **k: fx.cm_do(data._replace(data_deformers_shape={}, settings=data.settings._replace(bake_anim_step=.5 if f1 % 1 else 1.)), ref, f0, f1, *a, **k)   # half frames only for a clip that ends on one (the hatchling's Slam)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'}, apply_unit_scale=True,
         apply_scale_options='FBX_SCALE_ALL', global_scale=1.0, axis_forward='-Z', axis_up='Y', bake_space_transform=True,
         add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X', use_armature_deform_only=False, armature_nodetype='NULL',
@@ -229,6 +229,19 @@ def mark_glow(ob, glow, level, lined=()):
         if np.mean(lit[p.index]) > level and not any(v in own for v in p.vertices):
             n += 1
             for l in p.loop_indices: c[l].color_srgb = (1, 1, 1, 2 / 8)
+    return n
+
+def mark_crystals(ob):
+    """Blue 0 in the vertex colour of every polygon of a whole crystal or eye (worried_hatchling.py names them); mark_glow alone misses
+    the faces of a crystal that are painted dark. An eye has green 0 as well: it never takes a side's colour. Nothing else reads the colour of a body that has a picture."""
+    a = ob.data.attributes.get('crystal'); n = 0
+    if a is None: return 0
+    on = [bool(d.value) for d in a.data]; eye = [bool(d.value) for d in ob.data.attributes['eye'].data]; c = ob.data.color_attributes['Col'].data
+    for p in ob.data.polygons:
+        if on[p.index]:
+            n += 1
+            for l in p.loop_indices: r, g, _, m = c[l].color_srgb; c[l].color_srgb = (r, 0 if eye[p.index] else g, 0, m)
+    for k in ('crystal', 'eye'): ob.data.attributes.remove(ob.data.attributes[k])
     return n
 
 def save_png(path, rgb, alpha):

@@ -198,7 +198,9 @@ namespace CriticalMass.Runtime.View.Moments
                     KaijuState s = KaijuMomentTracker.StateOfCode((int)Math.Round(e.Value));
                     _hatchSeen = true;
                     _kaijuState = s;
-                    RaiseKaiju(w, MomentId.Hatch, s, 1, e.X, e.Z);
+                    double hx = e.X, hz = e.Z;
+                    Demo.HatchWalk.Hatched(w, ref hx, ref hz);
+                    RaiseKaiju(w, MomentId.Hatch, s, 1, hx, hz);
                     return;
                 }
                 case SimEventType.BerserkLocked:
