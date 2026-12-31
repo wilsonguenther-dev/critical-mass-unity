@@ -13,6 +13,8 @@ namespace CriticalMass.Runtime.Hud
     {
         // match (win condition first)
         public double ClockRemaining;
+        /// <summary>Sandbox: the demo board was opened, so the match does not end by itself (DemoHooks.FreePlay).</summary>
+        public bool FreePlay;
         public bool Ended;
         public MatchResult Winner;
         /// <summary>Score = seconds of hill held (Match.DecideWinner compares HillSeconds).</summary>
@@ -71,7 +73,7 @@ namespace CriticalMass.Runtime.Hud
 
         public void CopyFrom(HudState o)
         {
-            ClockRemaining = o.ClockRemaining; Ended = o.Ended; Winner = o.Winner;
+            ClockRemaining = o.ClockRemaining; FreePlay = o.FreePlay; Ended = o.Ended; Winner = o.Winner;
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
@@ -98,6 +100,7 @@ namespace CriticalMass.Runtime.Hud
             GameConfig c = w.Config;
             // Timers read in real seconds at any match speed (Flow.MatchSpeed.DisplayPace; 1 in tests).
             s.ClockRemaining = Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(c.MatchSeconds - m.Time));
+            s.FreePlay = DemoHooks.FreePlay(w);
             s.Ended = m.Phase == MatchPhase.Ended;
             s.Winner = m.Winner;
             s.ScoreAzure = (int)Math.Floor(m.HillSeconds.Azure);

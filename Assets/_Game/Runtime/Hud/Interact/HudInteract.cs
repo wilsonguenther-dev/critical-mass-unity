@@ -723,7 +723,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Card.Open("score", "SCORE", "HILL SECONDS DECIDE THE MATCH", new[]
             {
                 "Azure " + N(Math.Floor(m.HillSeconds.Azure)) + " s of hill, Crimson " + N(Math.Floor(m.HillSeconds.Crimson)) + " s.",
-                "Time left " + Clock(global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(w.Config.MatchSeconds - m.Time)) + ".",
+                DemoHooks.FreePlay(w) ? "Free play: this match does not end by itself." : "Time left " + Clock(global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(w.Config.MatchSeconds - m.Time)) + ".",
                 "You: " + a.Kills + " knockouts, knocked out " + a.Deaths + ", " + N(Math.Floor(a.HillSeconds)) + " s on the hill.",
             }, CardHint);
         }

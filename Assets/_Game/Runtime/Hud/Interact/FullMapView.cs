@@ -533,8 +533,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_scoreA, NumberCache.Int(s.ScoreAzure));
             HudText.Set(_scoreC, NumberCache.Int(s.ScoreCrimson));
             _hillBar.Fill01 = s.HillShareAzure;
-            HudText.Set(_clock, NumberCache.Mmss(s.ClockRemaining));
-            _clock.color = s.ClockRemaining <= 60 ? Brass : Cream;
+            HudText.Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : NumberCache.Mmss(s.ClockRemaining));
+            _clock.color = !s.FreePlay && s.ClockRemaining <= 60 ? Brass : Cream;
             float allyTotal = s.AllegianceAzure + s.AllegianceCrimson;
             _allyBar.Fill01 = allyTotal > 1e-4f ? s.AllegianceAzure / allyTotal : 0.5f;
             HudText.Set(_allyA, NumberCache.Int(Mathf.RoundToInt(s.AllegianceAzure)));

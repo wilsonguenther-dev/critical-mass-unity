@@ -241,7 +241,7 @@ namespace CriticalMass.Sim.Core
         /// </summary>
         public static double KaijuHillRate(World w, HillState next)
         {
-            if (!On(w)) return 1.0;
+            if (!On(w) && !DemoHooks.KaijuStopsHill(w)) return 1.0;   // demo-hook
             int per = w.Config.Depth.Comeback.KaijuHillPerMille;
             if (per >= 1000) return 1.0;
             Kaiju kj = w.Kaiju;

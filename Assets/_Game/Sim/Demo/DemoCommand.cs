@@ -14,6 +14,8 @@ namespace CriticalMass.Sim.Core
         // 1 to 99: Foundation (DemoHooks.cs)
         /// <summary>Hatch the egg on the next tick through the natural hatch path. Nothing after the hatch.</summary>
         HatchNow = 1,
+        /// <summary>The demo board was opened: from now on this match does not end by itself (DemoHooks.FreePlay).</summary>
+        BoardOpened = 2,
 
         // 100s: lane 1, DemoHooks.Roster.cs
         /// <summary>Actor becomes Class.</summary>

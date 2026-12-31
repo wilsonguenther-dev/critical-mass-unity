@@ -11,6 +11,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>This world is a sandbox match.</summary>
         public static bool On(World w) => w != null && w.Demo != null;
 
+        /// <summary>The demo board has been opened in this match: it does not end by itself any more. False outside a sandbox match.</summary>
+        public static bool FreePlay(World w) => w != null && w.Demo != null && w.Demo.BoardOpened;
+
         /// <summary>The demo knobs of this world.</summary>
         public static DemoConfig Cfg(World w) => w.Config.Depth.Demo;
 
@@ -73,6 +76,7 @@ namespace CriticalMass.Sim.Core
         static void FoundationApply(World w, DemoCommand c)
         {
             if (c.Kind == DemoCommandKind.HatchNow && !w.Match.Hatched) w.ForceHatch = true;
+            else if (c.Kind == DemoCommandKind.BoardOpened) w.Demo.BoardOpened = true;
         }
 
         // ================================================================== step (SimStep.cs)
@@ -104,6 +108,11 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>SimStep.Step: true = the hill score, the final whistle and the match time stand still this tick.</summary>
         public static bool HoldClock(World w) => w.Demo != null && RosterHoldsClock(w);
+
+        // ================================================================== Comeback.cs
+
+        /// <summary>Comeback.KaijuHillRate: the rule is on although the rest of the comeback rules is off.</summary>
+        public static bool KaijuStopsHill(World w) => w.Demo != null && Cfg(w).KaijuStopsHillScore;
 
         // ================================================================== bots (MatchTick.cs)
 

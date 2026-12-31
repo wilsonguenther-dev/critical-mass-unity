@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.Hud
             ControlBindings.ActiveDeviceChanged -= DeviceChanged;
         }
 
-        void OnDestroy() { YouRect = default; DemoHud.Unbind(_driver); }
+        void OnDestroy() { YouRect = default; DemoHud.Unbind(_driver); DemoGuide.Leave(); }
 
         void KeysChanged() => _keysChanged = true;
         void DeviceChanged(ControlDevice d) => _keysChanged = true;
@@ -87,6 +87,7 @@ namespace CriticalMass.Runtime.Hud
             DemoMessages.Tick(Time.unscaledTime, held);
             if (!on) { YouRect = default; return; }
             SetTier(FeedUi.Refresh(_canvas));
+            DemoGuide.Tick(_driver, w);
             Apply(w, _hud.State, DemoHud.PanelOpen, held || w.Match.Phase == MatchPhase.Ended, Time.unscaledDeltaTime);
             Follow(w);
         }
@@ -184,6 +185,7 @@ namespace CriticalMass.Runtime.Hud
         DemoBar _push;
         VectorShape _pushBack;
         int _holder = -2;
+        bool _freePlay;
 
         void BuildScore(RectTransform rt)
         {
@@ -205,7 +207,13 @@ namespace CriticalMass.Runtime.Hud
         {
             Set(_score[0], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreAzure));
             Set(_score[1], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreCrimson));
-            Set(_clock, DemoHudWords.Clock(s.ClockRemaining));
+            if (s.FreePlay != _freePlay)
+            {
+                _freePlay = s.FreePlay;
+                Changes++;
+                DemoHudUi.At(_clock, CMTokens.Chunky, _freePlay ? 26 : 38, 246f, _freePlay ? 44f : 48f, 140f);
+            }
+            Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : DemoHudWords.Clock(s.ClockRemaining));
             int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
             if (holder != _holder)
             {
@@ -705,13 +713,14 @@ namespace CriticalMass.Runtime.Hud
             {
                 _keysChanged = false;
                 _promptKeysStale = true;
+                DemoGuide.KeysChanged();
                 _attackKey.Set(InputGlyphs.ForAction("Attack"));
                 _abilityKey.Set(InputGlyphs.ForAction("Ability"));
                 _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);
                 _abilityKey.At(498f - _abilityKey.Width * 0.5f, 81f);
             }
             ApplyScore(s);
-            ApplyLine(DemoHudWords.Goal(s.Hill, s.Team, s.NoHill), panel, quiet);
+            ApplyLine(DemoHudWords.Line(DemoGuide.Step, s), panel, quiet);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);

@@ -576,13 +576,14 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- world layer
 
-        const int Pointers = 2;
+        const int Pointers = 3;   // the hill, the egg or the kaiju, and the guided first match's goal
         RectTransform _world;
         VectorShape _hillMarker;
         Text _hillMarkerWord;
         readonly RectTransform[] _ptr = new RectTransform[Pointers];
         readonly RectTransform[] _ptrArrow = new RectTransform[Pointers];
         readonly Text[] _ptrDist = new Text[Pointers];
+        HudIcon _guideIcon;
 
         void BuildWorldLayer()
         {
@@ -607,7 +608,8 @@ namespace CriticalMass.Runtime.Hud
                 Center(p, 60f, 70f);
                 Shape(p, "Icon", ShapeKind.Circle, 10f, 0f, 40f, 40f, Navy).RimColor = i == 0 ? Cream : CMTokens.EggSeam.Color;
                 if (i == 0) Icon(p.GetChild(0), "Crown", UiIcons.Crown, 4f, 4f, 32f, 32f);
-                else Icon(p.GetChild(0), "Egg", UiIcons.MapEgg, 5f, 5f, 30f, 30f);
+                else if (i == 1) Icon(p.GetChild(0), "Egg", UiIcons.MapEgg, 5f, 5f, 30f, 30f);
+                else _guideIcon = Icon(p.GetChild(0), "Goal", UiIcons.Biomass, 4f, 4f, 32f, 32f);
                 RectTransform arrowPivot = Rt(p, "Arrow Pivot");
                 Place(arrowPivot, 30f, 20f, 0f, 0f);
                 VectorShape arrow = Shape(arrowPivot, "Arrow", ShapeKind.TriangleRight, 0f, 0f, 16f, 18f, Cream);
@@ -1265,6 +1267,15 @@ namespace CriticalMass.Runtime.Hud
             Vector3 kWorld = SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z) + 2.0, w.Kaiju.Z);
             bool kOn = Project(cam, kWorld, out _);
             Pointer(1, cam, kWorld, kOn, s, w.Kaiju.X, w.Kaiju.Z, scale, sw, sh);
+            // the guided first match: the way to the pillar, the bush or the bridge, by the same kind of mark
+            if (DemoHud.Active && DemoGuide.Place(w, out double gx, out double gz))
+            {
+                string picture = DemoGuide.Picture(s.Cls, s.Team);
+                if (!ReferenceEquals(_guideIcon.Name, picture)) _guideIcon.Set(picture, _tier);
+                Vector3 goalWorld = SimSpace.ToWorld(gx, GroundHeight.At(w.Map, gx, gz) + 1.0, gz);
+                Pointer(2, cam, goalWorld, Project(cam, goalWorld, out _), s, gx, gz, scale, sw, sh);
+            }
+            else if (_ptr[2].gameObject.activeSelf) _ptr[2].gameObject.SetActive(false);
 
             // player-experience lane D: damage numbers moved to Hud/Player/DamageNumbers.cs (setting honoured, stacked,
             // sized per camera, heal / Kaiju / wall numbers)

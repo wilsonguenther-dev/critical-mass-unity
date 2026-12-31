@@ -333,6 +333,7 @@ namespace CriticalMass.Net
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
             M(ref h, o.Applied);
             H_BiomassDemoState(ref h, o.Biomass);
+            M(ref h, o.BoardOpened ? 1 : 2);
             M(ref h, o.Dropped);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);

@@ -31,6 +31,7 @@ namespace CriticalMass.Sim.Core
         {
             MatchState m = w.Match;
             if (m.Phase == MatchPhase.Ended) return;
+            if (DemoHooks.FreePlay(w)) return;   // demo-hook
             if (m.Time + dt >= w.Config.MatchSeconds)
             {
                 m.Phase = MatchPhase.Ended;
@@ -39,13 +40,14 @@ namespace CriticalMass.Sim.Core
             }
         }
 
-        /// <summary>Elapsed, remaining and time until hatch, each clamped at 0 (browser <c>matchClock</c>).</summary>
+        /// <summary>Elapsed, remaining and time until hatch, each clamped at 0 (browser <c>matchClock</c>). A match that does not end
+        /// by itself always has endless time left, so nothing announces its last minute.</summary>
         public static MatchClock GetMatchClock(World w)
         {
             double t = w.Match.Time;
             return new MatchClock(
                 t,
-                Math.Max(0, w.Config.MatchSeconds - t),
+                DemoHooks.FreePlay(w) ? double.PositiveInfinity : Math.Max(0, w.Config.MatchSeconds - t),   // demo-hook
                 Math.Max(0, w.Config.HatchSeconds - t));
         }
     }

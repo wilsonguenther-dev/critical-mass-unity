@@ -7,8 +7,9 @@ namespace CriticalMass.Sim.Core
     /// <summary>What a sandbox match switches on and off. Nothing here touches a default: normal and online matches never call it.</summary>
     public static class DemoRules
     {
-        /// <summary>The sandbox clock: long enough that the whistle never lands in the middle of a presentation.</summary>
-        public const double MatchSeconds = 1200;
+        /// <summary>The sandbox clock: a normal match's own length, so somebody wins. A presenter is never cut off: once the demo
+        /// board has been opened the match does not end by itself (DemoHooks.FreePlay).</summary>
+        public const double MatchSeconds = 480;
 
         /// <summary>Fighters a side before lane 1's spare slots.</summary>
         public const int FightersPerTeam = 5;
