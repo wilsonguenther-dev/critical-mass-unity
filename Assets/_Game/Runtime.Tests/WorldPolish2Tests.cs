@@ -63,9 +63,16 @@ namespace CriticalMass.Runtime.Tests
             {
                 GameObject model = WorldKitCatalog.Load().Find(p.Piece);
                 Assert.IsNotNull(model, p.Piece + " is in the kit");
-                Mesh mesh = model.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                MeshFilter mf = model.GetComponentInChildren<MeshFilter>(true);
+                Mesh mesh = mf.sharedMesh;
                 triangles += (int)(mesh.GetIndexCount(0) / 3);
-                if (!top.TryGetValue(p.Piece, out float h)) top[p.Piece] = h = mesh.bounds.max.y;
+                if (!top.TryGetValue(p.Piece, out float h))
+                {
+                    Matrix4x4 m = model.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;   // the importer may turn or scale the mesh
+                    h = float.MinValue;
+                    foreach (Vector3 v in mesh.vertices) h = Mathf.Max(h, m.MultiplyPoint3x4(v).y);
+                    top[p.Piece] = h;
+                }
                 Assert.IsTrue(WorldPolish2.IsFlat(p.Piece), p.Piece + " is a plant");
                 int cx = (int)Math.Floor(p.SimX), cz = (int)Math.Floor(p.SimZ);
                 if (map.Cells[cz * map.Width + cx] != Cell.Floor) continue;   // the fringe over the rim
