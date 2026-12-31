@@ -74,6 +74,12 @@ namespace CriticalMass.Runtime.View.Anim
             new Row("BuilderNew.fbx", "StrafeR", 0.8000f, 5.8752f, 0.1162f, 0.532f),
             new Row("BuilderNew.fbx", "Walk", 1.0500f, 1.2823f, 0.2698f, 0.148f),
             new Row("BuilderNew.fbx", "WalkBack", 1.0500f, 1.2799f, 0.7381f, 0.148f),
+            // The new Healer (healer_report.json), made like the Builder; her strafes: the old Warrior's times the leg ratio, 1.264.
+            new Row("HealerNew.fbx", "Run", 0.5333f, 3.9294f, 0.1875f, 0.281f),
+            new Row("HealerNew.fbx", "StrafeL", 0.8000f, 6.1673f, 0.1491f, 0.413f),
+            new Row("HealerNew.fbx", "StrafeR", 0.8000f, 6.0327f, 0.1162f, 0.535f),
+            new Row("HealerNew.fbx", "Walk", 1.0500f, 1.3158f, 0.2540f, 0.156f),
+            new Row("HealerNew.fbx", "WalkBack", 1.0500f, 1.3019f, 0.7460f, 0.155f),
             new Row("Demolitions_Clips.fbx", "Run", 0.7917f, 5.6589f, 0.1532f, 0.316f),
             new Row("Demolitions_Clips.fbx", "StrafeL", 0.7917f, 6.2511f, 0.1127f, 0.287f),
             new Row("Demolitions_Clips.fbx", "StrafeR", 0.7917f, 6.1889f, 0.1789f, 0.315f),

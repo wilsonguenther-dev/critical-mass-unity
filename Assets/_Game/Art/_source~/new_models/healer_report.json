@@ -1,0 +1,1250 @@
+{
+ "moved": {
+  "Walk": {
+   "frames": 64,
+   "lifted_mm": [
+    -26.1,
+    -26.1
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "WalkBack": {
+   "frames": 64,
+   "lifted_mm": [
+    -29.9,
+    -29.9
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "StrafeL": {
+   "frames": 49,
+   "lifted_mm": [
+    -61.1,
+    -61.1
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "StrafeR": {
+   "frames": 49,
+   "lifted_mm": [
+    -65.6,
+    -65.6
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "JumpStart": {
+   "frames": 36,
+   "lifted_mm": [
+    -73.9,
+    34.4
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "JumpAir": {
+   "frames": 64,
+   "lifted_mm": [
+    31.1,
+    35.0
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "JumpLand": {
+   "frames": 41,
+   "lifted_mm": [
+    -80.9,
+    34.4
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "KnockDown": {
+   "frames": 181,
+   "lifted_mm": [
+    -320.3,
+    -18.2
+   ],
+   "hangs": {
+    "laid_deg": 68.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "GetUp": {
+   "frames": 141,
+   "lifted_mm": [
+    -313.2,
+    -42.3
+   ],
+   "hangs": {
+    "laid_deg": 76.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "HitHeavy": {
+   "frames": 51,
+   "lifted_mm": [
+    -64.8,
+    -49.7
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "Death": {
+   "frames": 49,
+   "lifted_mm": [
+    -357.9,
+    -53.1
+   ],
+   "hangs": {
+    "laid_deg": 80.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "DeathB": {
+   "frames": 159,
+   "lifted_mm": [
+    -313.1,
+    101.4
+   ],
+   "hangs": {
+    "laid_deg": 76.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "Cheer": {
+   "frames": 101,
+   "lifted_mm": [
+    -71.0,
+    -63.4
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "UseItem": {
+   "frames": 96,
+   "lifted_mm": [
+    -67.4,
+    -63.6
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "Cast": {
+   "frames": 56,
+   "lifted_mm": [
+    -71.2,
+    -61.0
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "Throw": {
+   "frames": 81,
+   "lifted_mm": [
+    -70.7,
+    27.2
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "PickUp": {
+   "frames": 79,
+   "lifted_mm": [
+    -80.2,
+    -63.8
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "Gather": {
+   "frames": 79,
+   "lifted_mm": [
+    -71.5,
+    -63.8
+   ],
+   "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "SitDown": {
+   "frames": 61,
+   "lifted_mm": [
+    -74.2,
+    -44.4
+   ],
+   "hangs": {
+    "laid_deg": 72.0,
+    "lifted_mm": 0.0
+   }
+  },
+  "SitIdle": {
+   "frames": 241,
+   "lifted_mm": [
+    -67.3,
+    -65.6
+   ],
+   "hangs": {
+    "laid_deg": 72.0,
+    "lifted_mm": 0.0
+   }
+  }
+ },
+ "swing_deg": {
+  "Walk": {
+   "ToolRing": 50.94,
+   "ToolLantern": 0.15,
+   "Pouch.L": 3.09,
+   "Pouch.R": 3.46,
+   "ShoulderPad.L": 0.69,
+   "ShoulderPad.R": 0.69,
+   "Braid1": 5.51,
+   "Braid2": 4.48,
+   "Ribbon.L": 8.55,
+   "Ribbon.R": 8.26,
+   "TabF1": 43.45,
+   "TabF2": 21.22,
+   "SkB1": 5.49,
+   "SkB2": 18.37,
+   "SkF1.L": 81.12,
+   "SkF2.L": 34.93,
+   "SkF1.R": 76.7,
+   "SkF2.R": 29.06
+  },
+  "WalkBack": {
+   "ToolRing": 49.98,
+   "ToolLantern": 0.15,
+   "Pouch.L": 3.05,
+   "Pouch.R": 3.42,
+   "ShoulderPad.L": 0.91,
+   "ShoulderPad.R": 1.01,
+   "Braid1": 4.03,
+   "Braid2": 6.29,
+   "Ribbon.L": 9.68,
+   "Ribbon.R": 7.9,
+   "TabF1": 41.93,
+   "TabF2": 16.49,
+   "SkB1": 5.33,
+   "SkB2": 33.72,
+   "SkF1.L": 86.74,
+   "SkF2.L": 25.24,
+   "SkF1.R": 77.17,
+   "SkF2.R": 23.56
+  },
+  "StrafeL": {
+   "ToolRing": 39.24,
+   "ToolLantern": 2.63,
+   "Pouch.L": 3.12,
+   "Pouch.R": 3.23,
+   "ShoulderPad.L": 1.81,
+   "ShoulderPad.R": 1.75,
+   "Braid1": 12.96,
+   "Braid2": 2.99,
+   "Ribbon.L": 9.33,
+   "Ribbon.R": 8.08,
+   "TabF1": 40.06,
+   "TabF2": 32.11,
+   "SkB1": 12.96,
+   "SkB2": 20.89,
+   "SkF1.L": 59.37,
+   "SkF2.L": 31.82,
+   "SkF1.R": 81.26,
+   "SkF2.R": 24.13
+  },
+  "StrafeR": {
+   "ToolRing": 24.93,
+   "ToolLantern": 2.38,
+   "Pouch.L": 7.32,
+   "Pouch.R": 5.35,
+   "ShoulderPad.L": 1.65,
+   "ShoulderPad.R": 1.83,
+   "Braid1": 21.57,
+   "Braid2": 5.11,
+   "Ribbon.L": 11.2,
+   "Ribbon.R": 14.1,
+   "TabF1": 47.75,
+   "TabF2": 33.86,
+   "SkB1": 13.97,
+   "SkB2": 21.62,
+   "SkF1.L": 79.39,
+   "SkF2.L": 27.72,
+   "SkF1.R": 72.96,
+   "SkF2.R": 47.82
+  },
+  "JumpStart": {
+   "ToolRing": 54.75,
+   "ToolLantern": 0.5,
+   "Pouch.L": 7.77,
+   "Pouch.R": 8.26,
+   "ShoulderPad.L": 2.35,
+   "ShoulderPad.R": 2.35,
+   "Braid1": 18.17,
+   "Braid2": 10.4,
+   "Ribbon.L": 20.51,
+   "Ribbon.R": 20.13,
+   "TabF1": 6.12,
+   "TabF2": 27.45,
+   "SkB1": 5.4,
+   "SkB2": 9.83,
+   "SkF1.L": 32.96,
+   "SkF2.L": 30.78,
+   "SkF1.R": 41.21,
+   "SkF2.R": 38.07
+  },
+  "JumpAir": {
+   "ToolRing": 45.26,
+   "ToolLantern": 0.07,
+   "Pouch.L": 0.48,
+   "Pouch.R": 0.46,
+   "ShoulderPad.L": 0.08,
+   "ShoulderPad.R": 0.09,
+   "Braid1": 2.16,
+   "Braid2": 1.49,
+   "Ribbon.L": 3.29,
+   "Ribbon.R": 3.58,
+   "TabF1": 6.24,
+   "TabF2": 28.94,
+   "SkB1": 2.99,
+   "SkB2": 0.9,
+   "SkF1.L": 16.45,
+   "SkF2.L": 22.24,
+   "SkF1.R": 40.61,
+   "SkF2.R": 35.1
+  },
+  "JumpLand": {
+   "ToolRing": 44.31,
+   "ToolLantern": 0.17,
+   "Pouch.L": 7.21,
+   "Pouch.R": 7.74,
+   "ShoulderPad.L": 2.01,
+   "ShoulderPad.R": 2.01,
+   "Braid1": 12.06,
+   "Braid2": 7.63,
+   "Ribbon.L": 16.93,
+   "Ribbon.R": 16.65,
+   "TabF1": 5.43,
+   "TabF2": 25.0,
+   "SkB1": 7.99,
+   "SkB2": 8.85,
+   "SkF1.L": 34.75,
+   "SkF2.L": 33.55,
+   "SkF1.R": 27.28,
+   "SkF2.R": 34.13
+  },
+  "KnockDown": {
+   "ToolRing": 180.0,
+   "ToolLantern": 16.37,
+   "Pouch.L": 3.45,
+   "Pouch.R": 3.69,
+   "ShoulderPad.L": 0.36,
+   "ShoulderPad.R": 0.39,
+   "Braid1": 15.64,
+   "Braid2": 16.38,
+   "Ribbon.L": 10.16,
+   "Ribbon.R": 12.5,
+   "TabF1": 30.11,
+   "TabF2": 34.6,
+   "SkB1": 22.26,
+   "SkB2": 18.7,
+   "SkF1.L": 81.55,
+   "SkF2.L": 29.27,
+   "SkF1.R": 81.29,
+   "SkF2.R": 43.19
+  },
+  "GetUp": {
+   "ToolRing": 180.0,
+   "ToolLantern": 8.73,
+   "Pouch.L": 1.35,
+   "Pouch.R": 1.94,
+   "ShoulderPad.L": 0.27,
+   "ShoulderPad.R": 0.26,
+   "Braid1": 16.66,
+   "Braid2": 16.12,
+   "Ribbon.L": 12.33,
+   "Ribbon.R": 11.52,
+   "TabF1": 21.95,
+   "TabF2": 31.3,
+   "SkB1": 21.12,
+   "SkB2": 18.08,
+   "SkF1.L": 82.82,
+   "SkF2.L": 34.56,
+   "SkF1.R": 84.87,
+   "SkF2.R": 46.74
+  },
+  "HitHeavy": {
+   "ToolRing": 66.03,
+   "ToolLantern": 3.67,
+   "Pouch.L": 7.16,
+   "Pouch.R": 7.17,
+   "ShoulderPad.L": 1.64,
+   "ShoulderPad.R": 1.65,
+   "Braid1": 29.48,
+   "Braid2": 30.42,
+   "Ribbon.L": 20.6,
+   "Ribbon.R": 20.17,
+   "TabF1": 16.68,
+   "TabF2": 30.65,
+   "SkB1": 18.69,
+   "SkB2": 11.56,
+   "SkF1.L": 16.75,
+   "SkF2.L": 28.26,
+   "SkF1.R": 25.41,
+   "SkF2.R": 20.84
+  },
+  "Death": {
+   "ToolRing": 180.0,
+   "ToolLantern": 3.82,
+   "Pouch.L": 8.64,
+   "Pouch.R": 9.07,
+   "ShoulderPad.L": 1.99,
+   "ShoulderPad.R": 2.15,
+   "Braid1": 25.96,
+   "Braid2": 29.82,
+   "Ribbon.L": 20.58,
+   "Ribbon.R": 17.86,
+   "TabF1": 19.87,
+   "TabF2": 26.53,
+   "SkB1": 30.1,
+   "SkB2": 22.13,
+   "SkF1.L": 14.51,
+   "SkF2.L": 9.46,
+   "SkF1.R": 22.01,
+   "SkF2.R": 22.41
+  },
+  "DeathB": {
+   "ToolRing": 60.13,
+   "ToolLantern": 5.38,
+   "Pouch.L": 5.72,
+   "Pouch.R": 7.08,
+   "ShoulderPad.L": 2.71,
+   "ShoulderPad.R": 2.76,
+   "Braid1": 26.64,
+   "Braid2": 32.45,
+   "Ribbon.L": 20.87,
+   "Ribbon.R": 20.61,
+   "TabF1": 105.93,
+   "TabF2": 32.12,
+   "SkB1": 10.22,
+   "SkB2": 18.48,
+   "SkF1.L": 102.11,
+   "SkF2.L": 67.9,
+   "SkF1.R": 101.54,
+   "SkF2.R": 21.85
+  },
+  "Cheer": {
+   "ToolRing": 179.99,
+   "ToolLantern": 12.15,
+   "Pouch.L": 2.49,
+   "Pouch.R": 2.81,
+   "ShoulderPad.L": 0.57,
+   "ShoulderPad.R": 0.55,
+   "Braid1": 12.86,
+   "Braid2": 11.38,
+   "Ribbon.L": 7.6,
+   "Ribbon.R": 8.24,
+   "TabF1": 1.16,
+   "TabF2": 0.9,
+   "SkB1": 1.52,
+   "SkB2": 1.64,
+   "SkF1.L": 14.21,
+   "SkF2.L": 15.8,
+   "SkF1.R": 14.0,
+   "SkF2.R": 9.27
+  },
+  "UseItem": {
+   "ToolRing": 48.04,
+   "ToolLantern": 0.62,
+   "Pouch.L": 0.75,
+   "Pouch.R": 0.89,
+   "ShoulderPad.L": 0.27,
+   "ShoulderPad.R": 0.26,
+   "Braid1": 9.38,
+   "Braid2": 8.28,
+   "Ribbon.L": 8.27,
+   "Ribbon.R": 8.29,
+   "TabF1": 4.41,
+   "TabF2": 2.0,
+   "SkB1": 4.18,
+   "SkB2": 2.26,
+   "SkF1.L": 12.43,
+   "SkF2.L": 5.32,
+   "SkF1.R": 13.14,
+   "SkF2.R": 5.94
+  },
+  "Cast": {
+   "ToolRing": 49.89,
+   "ToolLantern": 2.22,
+   "Pouch.L": 7.56,
+   "Pouch.R": 5.79,
+   "ShoulderPad.L": 1.28,
+   "ShoulderPad.R": 1.28,
+   "Braid1": 14.6,
+   "Braid2": 12.3,
+   "Ribbon.L": 14.99,
+   "Ribbon.R": 15.11,
+   "TabF1": 8.74,
+   "TabF2": 7.94,
+   "SkB1": 12.37,
+   "SkB2": 10.16,
+   "SkF1.L": 12.49,
+   "SkF2.L": 7.6,
+   "SkF1.R": 17.55,
+   "SkF2.R": 7.91
+  },
+  "Throw": {
+   "ToolRing": 47.37,
+   "ToolLantern": 2.01,
+   "Pouch.L": 6.07,
+   "Pouch.R": 8.64,
+   "ShoulderPad.L": 1.55,
+   "ShoulderPad.R": 2.77,
+   "Braid1": 25.79,
+   "Braid2": 21.17,
+   "Ribbon.L": 17.08,
+   "Ribbon.R": 18.23,
+   "TabF1": 11.65,
+   "TabF2": 9.54,
+   "SkB1": 15.06,
+   "SkB2": 11.65,
+   "SkF1.L": 22.94,
+   "SkF2.L": 27.25,
+   "SkF1.R": 16.12,
+   "SkF2.R": 11.17
+  },
+  "PickUp": {
+   "ToolRing": 43.15,
+   "ToolLantern": 0.74,
+   "Pouch.L": 0.79,
+   "Pouch.R": 1.43,
+   "ShoulderPad.L": 0.16,
+   "ShoulderPad.R": 0.53,
+   "Braid1": 8.62,
+   "Braid2": 8.79,
+   "Ribbon.L": 15.04,
+   "Ribbon.R": 9.85,
+   "TabF1": 8.12,
+   "TabF2": 2.4,
+   "SkB1": 5.08,
+   "SkB2": 5.51,
+   "SkF1.L": 22.16,
+   "SkF2.L": 27.39,
+   "SkF1.R": 16.07,
+   "SkF2.R": 47.25
+  },
+  "Gather": {
+   "ToolRing": 43.04,
+   "ToolLantern": 0.38,
+   "Pouch.L": 0.45,
+   "Pouch.R": 0.72,
+   "ShoulderPad.L": 0.15,
+   "ShoulderPad.R": 0.16,
+   "Braid1": 17.26,
+   "Braid2": 3.84,
+   "Ribbon.L": 6.0,
+   "Ribbon.R": 6.1,
+   "TabF1": 9.34,
+   "TabF2": 2.43,
+   "SkB1": 5.47,
+   "SkB2": 4.42,
+   "SkF1.L": 12.58,
+   "SkF2.L": 3.24,
+   "SkF1.R": 11.62,
+   "SkF2.R": 4.89
+  },
+  "SitDown": {
+   "ToolRing": 50.19,
+   "ToolLantern": 1.69,
+   "Pouch.L": 5.84,
+   "Pouch.R": 6.96,
+   "ShoulderPad.L": 1.24,
+   "ShoulderPad.R": 1.02,
+   "Braid1": 5.58,
+   "Braid2": 8.82,
+   "Ribbon.L": 15.55,
+   "Ribbon.R": 13.4,
+   "TabF1": 23.07,
+   "TabF2": 20.92,
+   "SkB1": 14.82,
+   "SkB2": 12.5,
+   "SkF1.L": 80.32,
+   "SkF2.L": 30.96,
+   "SkF1.R": 79.1,
+   "SkF2.R": 53.4
+  },
+  "SitIdle": {
+   "ToolRing": 39.99,
+   "ToolLantern": 0.05,
+   "Pouch.L": 0.01,
+   "Pouch.R": 0.01,
+   "ShoulderPad.L": 0.04,
+   "ShoulderPad.R": 0.03,
+   "Braid1": 13.13,
+   "Braid2": 2.42,
+   "Ribbon.L": 4.16,
+   "Ribbon.R": 4.51,
+   "TabF1": 17.33,
+   "TabF2": 20.81,
+   "SkB1": 12.68,
+   "SkB2": 4.11,
+   "SkF1.L": 75.47,
+   "SkF2.L": 24.47,
+   "SkF1.R": 61.47,
+   "SkF2.R": 24.71
+  }
+ },
+ "triangles": {
+  "HealerNew_LOD0": 4150,
+  "HealerNew_LOD1": 1460,
+  "HealerNew_Shadow": 770,
+  "HealerNew_Near": 3908,
+  "HealerNew_Face": 3200
+ },
+ "run_shift_frames": 0,
+ "stride": {
+  "Run": {
+   "seconds": 0.5333,
+   "speed": 3.9294,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.168,
+   "dir": [
+    -0.0,
+    3.93
+   ],
+   "share": 0.281
+  },
+  "Walk": {
+   "seconds": 1.05,
+   "speed": 1.3158,
+   "left_plant": 0.254,
+   "right_plant": 0.7698,
+   "lift": 0.156,
+   "dir": [
+    0.01,
+    1.33
+   ],
+   "share": 0.365
+  },
+  "WalkBack": {
+   "seconds": 1.05,
+   "speed": 1.3019,
+   "left_plant": 0.746,
+   "right_plant": 0.254,
+   "lift": 0.155,
+   "dir": [
+    -0.01,
+    -1.32
+   ],
+   "share": 0.397
+  },
+  "StrafeL": {
+   "seconds": 0.8,
+   "speed": 1.8766,
+   "left_plant": 0.1491,
+   "right_plant": 0.6506,
+   "lift": 0.413,
+   "dir": [
+    -1.78,
+    1.16
+   ],
+   "share": 0.188
+  },
+  "StrafeR": {
+   "seconds": 0.8,
+   "speed": 1.5745,
+   "left_plant": 0.9688,
+   "right_plant": 0.6491,
+   "lift": 0.535,
+   "dir": [
+    -1.13,
+    -0.56
+   ],
+   "share": 0.167
+  }
+ },
+ "chop": {
+  "head_highest_s": 0.083,
+  "head_furthest_forward_s": 0.183,
+  "fastest_s": 0.192,
+  "head_at_hit": [
+   -0.183,
+   -0.657,
+   0.706
+  ],
+  "head_path": [
+   [
+    0.0,
+    0.41,
+    -0.34,
+    0.57
+   ],
+   [
+    0.05,
+    0.14,
+    -0.5,
+    0.74
+   ],
+   [
+    0.1,
+    -0.17,
+    -0.4,
+    0.81
+   ],
+   [
+    0.15,
+    -0.39,
+    -0.34,
+    0.72
+   ],
+   [
+    0.2,
+    0.19,
+    -0.62,
+    0.74
+   ],
+   [
+    0.25,
+    0.42,
+    -0.38,
+    0.78
+   ],
+   [
+    0.3,
+    0.51,
+    -0.4,
+    0.7
+   ],
+   [
+    0.35,
+    0.69,
+    -0.43,
+    0.6
+   ],
+   [
+    0.4,
+    0.78,
+    -0.4,
+    0.65
+   ],
+   [
+    0.45,
+    0.79,
+    -0.38,
+    0.68
+   ],
+   [
+    0.5,
+    0.72,
+    -0.36,
+    0.66
+   ],
+   [
+    0.55,
+    0.6,
+    -0.35,
+    0.61
+   ],
+   [
+    0.6,
+    0.45,
+    -0.34,
+    0.58
+   ],
+   [
+    0.65,
+    0.35,
+    -0.34,
+    0.58
+   ],
+   [
+    0.7,
+    0.35,
+    -0.34,
+    0.58
+   ],
+   [
+    0.75,
+    0.39,
+    -0.34,
+    0.57
+   ],
+   [
+    0.8,
+    0.41,
+    -0.34,
+    0.57
+   ]
+  ]
+ },
+ "lowest_mm": {
+  "Idle": {
+   "body": [
+    -0.0,
+    -0.0
+   ],
+   "tool": 520.2
+  },
+  "IdleLook": {
+   "body": [
+    -0.0,
+    -0.0
+   ],
+   "tool": 520.2
+  },
+  "Run": {
+   "body": [
+    -7.6,
+    43.0
+   ],
+   "tool": 310.6
+  },
+  "Carry": {
+   "body": [
+    -4.6,
+    0.2
+   ],
+   "tool": 735.8
+  },
+  "Hit": {
+   "body": [
+    -0.0,
+    8.4
+   ],
+   "tool": 355.5
+  },
+  "Attack": {
+   "body": [
+    -5.0,
+    -0.0
+   ],
+   "tool": 518.5
+  },
+  "Mend": {
+   "body": [
+    -2.2,
+    -0.0
+   ],
+   "tool": 520.3
+  },
+  "Walk": {
+   "body": [
+    -6.0,
+    56.9
+   ],
+   "tool": 557.3
+  },
+  "WalkBack": {
+   "body": [
+    -12.7,
+    59.7
+   ],
+   "tool": 589.9
+  },
+  "StrafeL": {
+   "body": [
+    -18.8,
+    154.1
+   ],
+   "tool": 220.4
+  },
+  "StrafeR": {
+   "body": [
+    -35.0,
+    246.9
+   ],
+   "tool": 321.5
+  },
+  "JumpStart": {
+   "body": [
+    -0.0,
+    192.7
+   ],
+   "tool": 261.1
+  },
+  "JumpAir": {
+   "body": [
+    46.5,
+    192.7
+   ],
+   "tool": 694.2
+  },
+  "JumpLand": {
+   "body": [
+    -0.0,
+    192.7
+   ],
+   "tool": 212.2
+  },
+  "KnockDown": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 12.3
+  },
+  "GetUp": {
+   "body": [
+    -7.3,
+    1.9
+   ],
+   "tool": 11.9
+  },
+  "HitHeavy": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 477.2
+  },
+  "Death": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 9.8
+  },
+  "DeathB": {
+   "body": [
+    -61.2,
+    6.6
+   ],
+   "tool": 9.5
+  },
+  "Cheer": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 471.1
+  },
+  "UseItem": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 541.9
+  },
+  "Cast": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 505.6
+  },
+  "Throw": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 487.7
+  },
+  "PickUp": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 390.5
+  },
+  "Gather": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 547.6
+  },
+  "SitDown": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 18.9
+  },
+  "SitIdle": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 5.3
+  }
+ },
+ "written_mm": 0.004,
+ "round_trip": {
+  "rig": "Rig",
+  "bones": 64,
+  "clips": {
+   "Idle": {
+    "seconds": 2.0,
+    "want": 2.0,
+    "worst_mm": 0.114
+   },
+   "IdleLook": {
+    "seconds": 10.0,
+    "want": 10.0,
+    "worst_mm": 0.261
+   },
+   "Run": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.004
+   },
+   "Carry": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.011
+   },
+   "Hit": {
+    "seconds": 0.6,
+    "want": 0.6,
+    "worst_mm": 0.018
+   },
+   "Attack": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.029
+   },
+   "Mend": {
+    "seconds": 0.8667,
+    "want": 0.8667,
+    "worst_mm": 0.142
+   },
+   "Walk": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.038
+   },
+   "WalkBack": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.004
+   },
+   "StrafeL": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.005
+   },
+   "StrafeR": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.005
+   },
+   "JumpStart": {
+    "seconds": 0.5833,
+    "want": 0.5833,
+    "worst_mm": 0.002
+   },
+   "JumpAir": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.038
+   },
+   "JumpLand": {
+    "seconds": 0.6667,
+    "want": 0.6667,
+    "worst_mm": 0.005
+   },
+   "KnockDown": {
+    "seconds": 3.0,
+    "want": 3.0,
+    "worst_mm": 0.037
+   },
+   "GetUp": {
+    "seconds": 2.3333,
+    "want": 2.3333,
+    "worst_mm": 0.009
+   },
+   "HitHeavy": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.151
+   },
+   "Death": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.05
+   },
+   "DeathB": {
+    "seconds": 2.6333,
+    "want": 2.6333,
+    "worst_mm": 0.028
+   },
+   "Cheer": {
+    "seconds": 1.6667,
+    "want": 1.6667,
+    "worst_mm": 0.053
+   },
+   "UseItem": {
+    "seconds": 1.5833,
+    "want": 1.5833,
+    "worst_mm": 0.332
+   },
+   "Cast": {
+    "seconds": 0.9167,
+    "want": 0.9167,
+    "worst_mm": 0.051
+   },
+   "Throw": {
+    "seconds": 1.3333,
+    "want": 1.3333,
+    "worst_mm": 0.041
+   },
+   "PickUp": {
+    "seconds": 1.3,
+    "want": 1.3,
+    "worst_mm": 0.024
+   },
+   "Gather": {
+    "seconds": 1.3,
+    "want": 1.3,
+    "worst_mm": 0.102
+   },
+   "SitDown": {
+    "seconds": 1.0,
+    "want": 1.0,
+    "worst_mm": 0.01
+   },
+   "SitIdle": {
+    "seconds": 4.0,
+    "want": 4.0,
+    "worst_mm": 0.137
+   }
+  },
+  "meshes": {
+   "HealerNew_LOD0": {
+    "tris": 4150,
+    "lo": [
+     -0.8296999931335449,
+     -0.2888000011444092,
+     -0.0
+    ],
+    "hi": [
+     0.8585000038146973,
+     0.3386000096797943,
+     2.0013999938964844
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "HealerNew_LOD1": {
+    "tris": 1460,
+    "lo": [
+     -0.8434000015258789,
+     -0.29510000348091125,
+     -0.014600000344216824
+    ],
+    "hi": [
+     0.8585000038146973,
+     0.3386000096797943,
+     1.9837000370025635
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "HealerNew_Shadow": {
+    "tris": 760,
+    "lo": [
+     -0.8156999945640564,
+     -0.2825999855995178,
+     -0.0
+    ],
+    "hi": [
+     0.8510000109672546,
+     0.335999995470047,
+     1.9975999593734741
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "HealerNew_Near": {
+    "tris": 3908,
+    "lo": [
+     -0.8296999931335449,
+     -0.2888000011444092,
+     -0.0
+    ],
+    "hi": [
+     0.8585000038146973,
+     0.3386000096797943,
+     2.0013999938964844
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "HealerNew_Face": {
+    "tris": 3200,
+    "lo": [
+     -0.15309999883174896,
+     -0.21770000457763672,
+     1.4378000497817993
+    ],
+    "hi": [
+     0.15309999883174896,
+     0.14900000393390656,
+     1.833400011062622
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 1
+   }
+  },
+  "joined_by_reader": [
+   "hips",
+   "Braid2",
+   "lowerarm.l",
+   "hand.l",
+   "Index2.L",
+   "Middle2.L",
+   "Thumb2.L",
+   "ToolLantern",
+   "lowerarm.r",
+   "hand.r",
+   "Index2.R",
+   "Middle2.R",
+   "Thumb2.R",
+   "lowerleg.l",
+   "foot.l",
+   "toes.l",
+   "lowerleg.r",
+   "foot.r",
+   "toes.r"
+  ],
+  "rest_joint_mm": 0.0,
+  "worst_mm": 0.332,
+  "shape_mm": 0.0
+ },
+ "bytes": 12182876
+}

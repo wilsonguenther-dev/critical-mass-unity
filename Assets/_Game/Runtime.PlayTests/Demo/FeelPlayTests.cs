@@ -275,6 +275,9 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             return most;
         }
 
+        /// <summary>How much of the body the mend has: the new Healer's own healing clip, or the pose over the old one's cast.</summary>
+        static float Mending(CriticalMass.Runtime.View.Anim.ActorAnimator a) => a.ActionClipNow == CriticalMass.Runtime.View.Art.ArtMapping.Mend ? a.ActionWeightNow : a.DemoPoseWeight;
+
         [UnityTest]
         public IEnumerator TheHealersMendIsSeen()
         {
@@ -292,7 +295,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             inp.ButtonUp(HumanInputState.HumanButton.Attack);
             Assert.AreEqual(FeelCast.Mend, w.Demo.Feel.LastCast[0], "a mend is being wound up");
             float most = 0f;
-            for (int t = 0; t < 14; t++) { _w.Tick(1); most = Mathf.Max(most, _w.Views.AnimatorOf(0).DemoPoseWeight); }
+            for (int t = 0; t < 14; t++) { _w.Tick(1); most = Mathf.Max(most, Mending(_w.Views.AnimatorOf(0))); }
             Assert.GreaterOrEqual(most, 0.9f, "her body does the mend");
             Assert.Greater(w.Actors[friend].Hp, 20);
         }

@@ -70,9 +70,10 @@ namespace CriticalMass.Runtime.View.Anim
             return !string.IsNullOrEmpty(c) && m.HasClip(c) ? c : own;
         }
 
+        /// <summary>The clip under a mend or a TNT throw being wound up. A model with a healing move of its own mends with that.</summary>
         public static string CastClip(ModelView m, byte cast)
         {
-            string c = cast == FeelCast.Throw ? ArtMapping.Throw : ArtMapping.Cast;
+            string c = cast == FeelCast.Throw ? ArtMapping.Throw : cast == FeelCast.Mend && m.HasClip(ArtMapping.Mend) ? ArtMapping.Mend : ArtMapping.Cast;
             return m.HasClip(c) ? c : m.HasClip(ArtMapping.Attack) ? ArtMapping.Attack : null;
         }
 
@@ -93,7 +94,7 @@ namespace CriticalMass.Runtime.View.Anim
             Transform ur = m.Bone("upperarm.r"), lr = m.Bone("lowerarm.r"), hr = m.Bone("hand.r");
             Aim(ur, lr, 3);
             Aim(lr, hr, 5);
-            if (hr != null && slot != null && tip.sqrMagnitude > 1e-6f) AimVector(hr, slot.TransformPoint(tip) - slot.position, 7);
+            if (hr != null && slot != null && slot.IsChildOf(hr) && tip.sqrMagnitude > 1e-6f) AimVector(hr, slot.TransformPoint(tip) - slot.position, 7);
             Transform ul = m.Bone("upperarm.l"), ll = m.Bone("lowerarm.l"), hl = m.Bone("hand.l");
             Aim(ul, ll, 9);
             Aim(ll, hl, 11);

@@ -68,6 +68,9 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The face is painted in the vertex colour (HY exports): no decal texture, every vertex lined.</summary>
         public bool VertexColourFace;
         public float StrideScale = 1f;
+        /// <summary>The bone the class's weapon hangs on when that is not the right hand's slot (the new Healer's lantern swings on two
+        /// bones of its own from her left fist), or null. Everything that follows the weapon asks Anim.WeaponProps.Hand.</summary>
+        public string WeaponBone;
         /// <summary>Resources path of the model's base colour picture (with the team mask in its alpha), or null: the colour is
         /// in the vertices. A vertex of mask code 2 on such a model glows by itself in the picture's own colours.</summary>
         public string BaseMap;
@@ -288,6 +291,23 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The new Builder or the old one, from the switch and the kind of match (pure).</summary>
         public static string BuilderModel(bool newBuilder, bool sandbox) => newBuilder && sandbox ? BuilderNew : Builder;
 
+        /// <summary>
+        /// The new Healer (lantern in her left hand on a chain of its own; braid, ribbons, tabard, skirt and bags on bones of their own), made
+        /// the same way. Scarf and ribbons are the team's; her skin and eyes, the lantern's cream light and the lime gems are the same in both teams.
+        /// </summary>
+        public const string HealerNew = "HealerNew";
+
+        /// <summary>THE SWITCH for her, the same as the Miner's. false: the old Healer is back everywhere.</summary>
+        public const bool NewHealerInSandbox = true;
+
+        static bool? _newHealerForTests;
+
+        /// <summary>Tests and captures only: force the new Healer on or off (null = the switch decides).</summary>
+        public static void SetNewHealerForTests(bool? on) => _newHealerForTests = on;
+
+        /// <summary>The new Healer or the old one, from the switch and the kind of match (pure).</summary>
+        public static string HealerModel(bool newHealer, bool sandbox) => newHealer && sandbox ? HealerNew : Healer;
+
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
@@ -356,7 +376,7 @@ namespace CriticalMass.Runtime.View.Art
             JumpAir = "JumpAir", JumpLand = "JumpLand", KnockDown = "KnockDown", GetUp = "GetUp", HitHeavy = "HitHeavy",
             Block = "Block", Blocking = "Blocking", BlockHit = "BlockHit", DeathB = "DeathB", AttackSlice = "AttackSlice",
             Attack2HChop = "Attack2HChop", Attack2HSlice = "Attack2HSlice", Cast = "Cast", UseItem = "UseItem", Throw = "Throw",
-            PickUp = "PickUp", Carry = "Carry", IdleLook = "IdleLook", SitDown = "SitDown", SitIdle = "SitIdle";
+            Mend = "Mend", PickUp = "PickUp", Carry = "Carry", IdleLook = "IdleLook", SitDown = "SitDown", SitIdle = "SitIdle";
 
         /// <summary>Kaiju clips the Kaiju art branch adds (art/kaiju-blender, DG-91); used when present, else the old poses.</summary>
         public const string Swipe = "Swipe", SwipeWindup = "SwipeWindup", Flinch = "Flinch", Hatch = "Hatch";
@@ -430,7 +450,7 @@ namespace CriticalMass.Runtime.View.Art
         /// </summary>
         public static readonly string[] UpperBodyClips =
         {
-            Attack, AttackSlice, Attack2HChop, Attack2HSlice, Block, Blocking, BlockHit, Cast, UseItem, Throw, Hit, Carry, Cheer,
+            Attack, AttackSlice, Attack2HChop, Attack2HSlice, Block, Blocking, BlockHit, Cast, UseItem, Throw, Hit, Carry, Cheer, Mend,
         };
 
         /// <summary>Per-class clip choice (DG-74): attack, ability (and its hold loop), gather and its rate. Missing clips fall back.</summary>
@@ -643,6 +663,15 @@ namespace CriticalMass.Runtime.View.Art
                     Effort = new UnityEngine.Vector3(0.34f, 0.46f, 0.7f), Cheer = new UnityEngine.Vector3(0.08f, 0.38f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
                 HeldWeaponInMesh = true },
+            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand. Code 2 = the lantern's cream light.
+            new ModelSpec { Key = HealerNew, AssetPath = "Assets/_Game/Art/HealerNew/HealerNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 64, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
+                Meshes = new[] { "HealerNew_LOD0", "HealerNew_LOD1", "HealerNew_Shadow", "HealerNew_Near", "HealerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
+                BaseMap = "HealerNew/HealerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "HealerNew/HealerNew_FaceBase", UpperDeg = 77f, LowerDeg = 38f,
+                    Effort = new UnityEngine.Vector3(0.28f, 0.42f, 0.8f), Cheer = new UnityEngine.Vector3(0.10f, 0.42f, 0f) },
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
+                HeldWeaponInMesh = true, WeaponBone = "ToolLantern" },
             new ModelSpec { Key = Farmer, AssetPath = "Assets/_Game/Art/Farmer/Farmer.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Farmer/Farmer_Clips.fbx",
                 Meshes = new[] { "Farmer_Hero", "Farmer_LOD0", "Farmer_LOD1", "Farmer_Shadow" }, MaskCodes = new[] { 0, 2, 8 },
@@ -816,7 +845,7 @@ namespace CriticalMass.Runtime.View.Art
                 case ClassId.Farmer: return _newFarmerForTests != null ? (_newFarmerForTests.Value ? FarmerNew : Farmer) : FarmerModel(NewFarmerInSandbox, _sandboxOnScreen);
                 case ClassId.Demolitions: return _newDemolitionsForTests != null ? (_newDemolitionsForTests.Value ? DemolitionsNew : Demolitions) : DemolitionsModel(NewDemolitionsInSandbox, _sandboxOnScreen);
                 case ClassId.Builder: return BuilderTexOn ? BuilderTex : _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
-                case ClassId.Healer: return Healer;
+                case ClassId.Healer: return _newHealerForTests != null ? (_newHealerForTests.Value ? HealerNew : Healer) : HealerModel(NewHealerInSandbox, _sandboxOnScreen);
                 default: return null;
             }
         }

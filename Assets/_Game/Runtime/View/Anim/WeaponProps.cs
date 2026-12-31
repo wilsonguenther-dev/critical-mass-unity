@@ -58,6 +58,14 @@ namespace CriticalMass.Runtime.View.Anim
     public sealed class WeaponProps : IPostPoseListener
     {
         public const string HandBone = "handslot.r", HandBoneFallback = "hand.r";
+
+        /// <summary>The bone this fighter's weapon is on: the model's own (ModelSpec.WeaponBone), else the right hand's slot, else the right hand.</summary>
+        public static Transform Hand(ModelView m)
+        {
+            if (m == null) return null;
+            string own = m.Spec != null ? m.Spec.WeaponBone : null;
+            return (own != null ? m.Bone(own) : null) ?? m.Bone(HandBone) ?? m.Bone(HandBoneFallback);
+        }
         /// <summary>World sizes (u): the mallet and stand-in are this long; the lantern prop is fitted to this height.</summary>
         public const float MalletLength = 0.62f, LanternHeight = 0.42f;
         /// <summary>Grip: the handle runs along the socket's +Y (the KayKit weapon convention), held this far from its end.</summary>

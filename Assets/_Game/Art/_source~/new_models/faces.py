@@ -113,10 +113,11 @@ def swing(KIT, WHO, P, R, PAR, RENAME, loop, wind, floor=None):
     return out
 
 def turn(P, R, PAR, F, names, kit, jiggle, Solver, px, m_, share):
+    hangs = {k for k, j in jiggle.C['JIGGLE'].items() if j.get('hang')}      # a pendulum hangs down on the ground too
     for b in names:                                                           # parents first: R is in skeleton order
         k = kit(b); par = PAR[b]
         for i in range(len(F)):
-            T = P[par][i] @ np.linalg.inv(R[par]); A = m_ @ jiggle.local(Solver.head[k], np.array(F[i]['jig'][k]) * share[i]) @ px; P[b][i] = T @ A @ R[b]
+            T = P[par][i] @ np.linalg.inv(R[par]); A = m_ @ jiggle.local(Solver.head[k], np.array(F[i]['jig'][k]) * (1 if k in hangs else share[i])) @ px; P[b][i] = T @ A @ R[b]
 
 def ink_off(ob, col):
     """Vertex code 3: lit and painted like the rest, no ink outline (CMToonCommon.hlsl, CMToonOutlineMask)."""

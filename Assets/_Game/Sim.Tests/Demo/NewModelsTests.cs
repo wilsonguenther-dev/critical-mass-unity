@@ -17,6 +17,8 @@ namespace CriticalMass.Sim.Tests.Demo
 
         const string BuilderFile = "Assets/_Game/Art/BuilderNew/BuilderNew.fbx", Thump = "Attack";
 
+        const string HealerFile = "Assets/_Game/Art/HealerNew/HealerNew.fbx", OldHealerFile = "Assets/_Game/Art/Healer/Healer_Clips.fbx", Flick = "Attack", Mend = "Mend";
+
         static FeelClip Named(string file, string clip = Chop) => FeelLook.ClipOf(file, clip);
 
         [TestCase(ClassId.Miner, MinerFile, Chop)]
@@ -24,6 +26,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [TestCase(ClassId.Farmer, FarmerFile, Poke)]
         [TestCase(ClassId.Demolitions, DemolitionsFile, Jab)]
         [TestCase(ClassId.Builder, BuilderFile, Thump)]
+        [TestCase(ClassId.Healer, HealerFile, Flick)]
         public void TheSwingHitsWhenTheSimHits(ClassId cls, string file, string clip)
         {
             FeelClip c = Named(file, clip);
@@ -45,6 +48,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [TestCase(ClassId.Farmer, FarmerFile, Poke, 0.29, 0.20)]
         [TestCase(ClassId.Demolitions, DemolitionsFile, Jab, 0.24, 0.20)]
         [TestCase(ClassId.Builder, BuilderFile, Thump, 0.46, 0.36)]
+        [TestCase(ClassId.Healer, HealerFile, Flick, 0.19, 0.20)]
         public void TheWeaponIsHeldBeforeItFallsAndSettlesAfter(ClassId cls, string file, string clip, double wind, double after)
         {
             FeelClip c = Named(file, clip);
@@ -56,7 +60,9 @@ namespace CriticalMass.Sim.Tests.Demo
                 Assert.LessOrEqual(at, c.DoneAt + 1e-9);
                 before = at;
             }
-            Assert.AreEqual(c.HoldAt, FeelBeat.ClipTime(wind - 0.10, wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "held back");
+            // the Healer's wind-up is the shortest: her lantern gets back just before the strike starts
+            double strike = cls == ClassId.Healer ? FeelBeat.StrikeOf(wind) : 0.10;
+            Assert.AreEqual(c.HoldAt, FeelBeat.ClipTime(wind - strike, wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "held back");
             Assert.AreEqual(0, c.PoseShare, "the clip alone: no other wind-up on top of its own");
         }
 
@@ -69,6 +75,23 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.IsNull(Named("Assets/_Game/Art/Demolitions/Demolitions_Clips.fbx", Jab), "nor for the old Demolitions Expert");
             Assert.IsNull(Named("Assets/_Game/Art/Builder/Builder_Clips.fbx", Thump), "nor for the old Builder");
             Assert.IsNull(Named("Assets/_Game/Art/Builder/Builder_Clips.fbx"), "nor for the chop he borrows");
+            Assert.IsNull(Named(OldHealerFile, Flick), "nor for the old Healer");
+            Assert.IsNull(Named(OldHealerFile, Mend), "who has no healing move of her own");
+        }
+
+        /// <summary>The lantern is up on the tick the friend is healed, and the wind-up is the one the mend already had.</summary>
+        [Test]
+        public void TheLanternIsLiftedWhenTheFriendIsHealed()
+        {
+            FeelClip c = Named(HealerFile, Mend);
+            Assert.IsNotNull(c);
+            double wind = DemoKit.Sandbox(77, ClassId.Healer).Config.Depth.Demo.Feel.MendWindupSeconds, after = FeelLook.MendFollowSeconds;
+            Assert.AreEqual(0.18, wind, 1e-9, "the mend takes as long as before");
+            Assert.AreEqual(0.28, after, 1e-9);
+            Assert.AreEqual(c.HitAt, FeelBeat.ClipTime(wind, wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "lifted on the heal");
+            Assert.AreEqual(c.HoldAt, FeelBeat.ClipTime(wind - FeelBeat.StrikeOf(wind), wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "hugged before it");
+            Assert.AreEqual(c.DoneAt, FeelBeat.ClipTime(wind + after + FeelLook.SettleSeconds, wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "and down again");
+            Assert.AreEqual(0, c.PoseShare, "her own move alone");
         }
     }
 }

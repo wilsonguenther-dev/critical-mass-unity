@@ -27,6 +27,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Bundle scale (the prop is 0.55 u tall) and stack spacing, u.</summary>
         public const float BundleScale = 0.55f, StackStep = 0.24f, ForwardOffset = 0.12f;
         /// <summary>Ore lump heap (lump art 0.5 u tall at BundleScale): side and up offsets per lump, u.</summary>
+        /// <summary>Where the load is between the left hand (0) and the right (1) when the left hand keeps its weapon: clear of the new Healer's lantern.</summary>
+        public const float FreeArmShare = 0.7f;
         static readonly float[] OreSide = { 0f, 0.11f, -0.1f }, OreUp = { 0f, 0.08f, 0.17f };
         const string OreHex = "#FFC83D";
         const float SpringOmega = 18f, SpringZeta = 0.45f, MaxBob = 0.08f;
@@ -82,7 +84,9 @@ namespace CriticalMass.Runtime.View.Anim
             Transform l = mv.Bone("handslot.l") ?? mv.Bone("hand.l"), r = mv.Bone("handslot.r") ?? mv.Bone("hand.r");
             Transform chest = mv.Bone("chest");
             Vector3 fwd = Quaternion.Euler(0f, s.Yaw, 0f) * Vector3.forward;
-            Vector3 anchor = l != null && r != null ? (l.position + r.position) * 0.5f
+            // A weapon that stays in the left hand (the new Healer's lantern) hangs where the load would be: the free arm hugs it instead.
+            float side = mv.Spec != null && mv.Spec.WeaponBone != null ? FreeArmShare : 0.5f;
+            Vector3 anchor = l != null && r != null ? Vector3.Lerp(l.position, r.position, side)
                 : (chest != null ? chest.position : mv.Transform.position + Vector3.up * 1.0f) + fwd * 0.35f;
             anchor += fwd * ForwardOffset;
             // Vertical spring: the stack lags the hands a little on steps, starts and landings.

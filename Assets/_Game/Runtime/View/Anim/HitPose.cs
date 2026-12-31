@@ -92,7 +92,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             other = Vector3.zero;
             source = "hand (no weapon measured)";
-            hand = m != null ? (m.Bone(WeaponProps.HandBone) ?? m.Bone(WeaponProps.HandBoneFallback)) : null;
+            hand = WeaponProps.Hand(m);
             if (hand == null) return Vector3.zero;
             Vector3 best = Vector3.zero;
             float bestD = -1f;
