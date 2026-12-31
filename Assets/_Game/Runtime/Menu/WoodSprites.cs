@@ -104,6 +104,21 @@ namespace CriticalMass.Runtime.Menu
             { "figure-healer", new Part(445, 478, 6, 6, 14, 20, 0, 0, 0, 0) },
             { "head-healer", new Part(62, 74, 1, 1, 3, 3, 0, 0, 0, 0) },
             { "face-healer", new Part(62, 52, 1, 1, 3, 1, 0, 0, 0, 0) },
+            // the match screen
+            { "hud-tray", new Part(240, 120, 12, 12, 12, 12, 30, 30, 30, 30) },
+            { "hud-tray-hot", new Part(240, 120, 12, 12, 12, 12, 30, 30, 30, 30) },
+            { "hud-tray-ice", new Part(240, 120, 12, 12, 12, 12, 30, 30, 30, 30) },
+            { "hud-key", new Part(40, 33, 4, 4, 4, 8, 12, 10, 12, 10) },
+            { "hud-mouse-l", new Part(28, 39, 4, 4, 4, 5, 0, 0, 0, 0) },
+            { "hud-mouse-r", new Part(28, 39, 4, 4, 4, 5, 0, 0, 0, 0) },
+            { "hud-you", new Part(76, 49, 5, 5, 6, 6, 0, 0, 0, 0) },
+            { "hud-flake", new Part(44, 44, 2, 2, 2, 2, 0, 0, 0, 0) },
+            { "card-warrior", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            { "card-farmer", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            { "card-miner", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            { "card-demolitions", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            { "card-builder", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            { "card-healer", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
         };
 
         /// <summary>The full-screen pictures behind the menus (16:9; wider and taller screens crop them).</summary>

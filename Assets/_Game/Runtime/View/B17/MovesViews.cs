@@ -534,6 +534,7 @@ namespace CriticalMass.Runtime.View.B17
 
         void ShowHintLine(string text)
         {
+            if (CriticalMass.Runtime.Hud.DemoHud.Active) { CriticalMass.Runtime.Hud.DemoMessages.Say(text, CriticalMass.Runtime.Hud.Urgency.Tip, 4f); return; }
             if (_hintCanvas == null) BuildHintLine();
             _hintNow = text;
             _hintLeft = MovesHelp.HintSeconds;

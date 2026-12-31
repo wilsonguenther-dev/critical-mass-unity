@@ -156,6 +156,7 @@ namespace CriticalMass.Runtime.Codex
 
         public static void Show(string text, float seconds = 4f)
         {
+            if (DemoHud.Active) { DemoMessages.Say(text, Urgency.Tip, seconds); return; }
             CaptionBar c = Ensure();
             for (int i = c._slot.childCount - 1; i >= 0; i--) Destroy(c._slot.GetChild(i).gameObject);
             HudText.Set(c._text, text ?? string.Empty);

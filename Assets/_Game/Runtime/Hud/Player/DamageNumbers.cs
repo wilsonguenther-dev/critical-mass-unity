@@ -29,6 +29,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>Font size of a number of kind k in the given view (pure; tests).</summary>
         public static int SizeFor(Kind k, bool thirdPerson)
         {
+            if (DemoHud.Active) return Hard(k) ? DemoHardSize : k == Kind.Heal || k == Kind.Structure ? 32 : BaseThird;
             float b = thirdPerson ? BaseThird : BaseTop;
             float s = k == Kind.Heavy ? b * HeavyScale : k == Kind.Crit ? b * CritScale : k == Kind.Critical ? b * CriticalScale : k == Kind.Heal || k == Kind.Structure ? b * HealScale : b;
             return Mathf.Max(MinSize, Mathf.RoundToInt(s));
@@ -36,6 +37,7 @@ namespace CriticalMass.Runtime.Hud.Player
 
         public static Color ColourFor(Kind k)
         {
+            if (DemoHud.Active) return Hard(k) ? DemoHudLook.Hard : k == Kind.Heal ? DemoHudLook.Heal : DemoHudLook.Cream;
             switch (k)
             {
                 case Kind.Heavy: return PxPalette.StrikeInk;
@@ -45,6 +47,34 @@ namespace CriticalMass.Runtime.Hud.Player
                 case Kind.Structure: return PxPalette.Structure;
                 default: return PxPalette.Cream;
             }
+        }
+
+        // ---- the sandbox match screen: plain hits cream, hard hits big and pink with a "!", heals green, all over the fighter
+
+        public const int DemoHardSize = 46;
+        /// <summary>Room (px) under the point the name and the health bar hang from, and the step to the side of a second number.</summary>
+        public const float DemoBarRoom = 36f, DemoSide = 34f;
+
+        public static bool Hard(Kind k) => k == Kind.Heavy || k == Kind.Crit || k == Kind.Critical;
+
+        static string Word(Kind k, int v) => k == Kind.Heal ? HealWord(v) : DemoHud.Active && Hard(k) ? DemoHudWords.HardHit(v) : NumberCache.Int(v);
+
+        /// <summary>
+        /// The middle of a number on the fighter who was hit: on the chest, rising toward the head and stopping under the health
+        /// bar; a second and third number step to his left and right. chest, head: canvas units, y up. Pure (tests).
+        /// </summary>
+        public static Vector2 OverBody(Vector2 chest, Vector2 head, float size, float rise, int stack) =>
+            new Vector2(chest.x + (stack == 1 ? DemoSide : stack == 2 ? -DemoSide : 0f), Mathf.Min(chest.y + rise, head.y - DemoBarRoom - size * 0.5f));
+
+        static void Wear(Num n)
+        {
+            Font f = CMTokens.Font(CMTokens.Chunky);
+            if (n.Text.font == f) return;
+            n.Text.font = f;
+            n.Text.alignment = TextAnchor.MiddleCenter;
+            n.Text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            TextOutline o = n.Text.GetComponent<TextOutline>();
+            if (o != null) { o.OutlineColor = DemoHudLook.Ink; o.Radius = 3.6f; }
         }
 
         sealed class Num
@@ -108,6 +138,7 @@ namespace CriticalMass.Runtime.Hud.Player
             int size = SizeFor(Kind.Critical, PxProject.ThirdPerson);
             if (n.Text.fontSize != size) { n.Text.fontSize = size; ContainedText.Of(n.Text)?.Configure(size, MinSize, 1); }
             n.Text.color = ColourFor(Kind.Critical);
+            if (DemoHud.Active) HudText.Set(n.Text, Word(n.Kind, n.Value));
             n.Life = HeavyLife + 0.15f;
             n.Punch = Punch;
             CriticalsShown++;
@@ -162,7 +193,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         if (o.Text.fontSize != sz) { o.Text.fontSize = sz; ContainedText.Of(o.Text)?.Configure(sz, MinSize, 1); }
                         o.Text.color = ColourFor(k);
                     }
-                    HudText.Set(o.Text, NumberCache.Int(o.Value));
+                    HudText.Set(o.Text, Word(o.Kind, o.Value));
                     o.Group.alpha = 1f;
                     PlayerFeedback.Report(FeedbackChannel.DamageNumber, actor, v, o.Text);
                     return true;
@@ -177,6 +208,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 if (same) stack++;
             }
             Num n = _nums[_next];
+            if (DemoHud.Active) Wear(n);
             _next = (_next + 1) % Pool;
             int size = SizeFor(kind, PxProject.ThirdPerson);
             n.Active = true;
@@ -192,7 +224,7 @@ namespace CriticalMass.Runtime.Hud.Player
             n.Value = v;
             if (n.Text.fontSize != size) { n.Text.fontSize = size; ContainedText.Of(n.Text)?.Configure(size, MinSize, 1); }
             n.Text.color = ColourFor(kind);
-            HudText.Set(n.Text, kind == Kind.Heal ? HealWord(v) : NumberCache.Int(v));
+            HudText.Set(n.Text, Word(kind, v));
             n.Group.alpha = 1f;
             if (!n.Text.gameObject.activeSelf) n.Text.gameObject.SetActive(true);
             PlayerFeedback.Report(kind == Kind.Heal ? FeedbackChannel.HealNumber : FeedbackChannel.DamageNumber, actor, v, n.Text);
@@ -270,8 +302,12 @@ namespace CriticalMass.Runtime.Hud.Player
                     { PxUi.Alpha(n.Group, 0f); continue; }
                     float tag = PxProject.ThirdPerson ? CriticalMass.Runtime.Camera.TagLens.Scale((head - cam.transform.position).magnitude) : 1f;
                     int sz = n.Text.fontSize;
+                    if (DemoHud.Active) n.Text.rectTransform.anchoredPosition = OverBody(cp / scale, hp / scale, sz, (rp.y - cp.y) / scale, n.Stack);
+                    else
+                    {
                     Rect avoid = n.Actor == HudBinder.LocalActor ? default : mine;   // a number on me stays beside me
                     n.Text.rectTransform.anchoredPosition = UnitStack.NumberLeftMid(cp / scale, hp / scale, tag, sz, (rp.y - cp.y) / scale, n.Stack, avoid, Mathf.Max(1, n.Text.text.Length));
+                    }
                 }
                 else
                 {
@@ -285,7 +321,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     float ps = 1f + (PunchScale - 1f) * (n.Punch / Punch);
                     n.Text.rectTransform.localScale = new Vector3(ps, ps, 1f);
                 }
-                if (WorldWords.MovesCap) Fan(n);   // mv-6 readability-4 item 3: numbers on different bodies never overlap
+                if (WorldWords.MovesCap || DemoHud.Active) Fan(n);   // mv-6 readability-4 item 3: numbers on different bodies never overlap
                 PxUi.Alpha(n.Group, t < 0.55f ? 1f : 1f - (t - 0.55f) / 0.45f);
             }
         }
@@ -300,6 +336,8 @@ namespace CriticalMass.Runtime.Hud.Player
             Vector2 p = rt.anchoredPosition;
             int digits = Mathf.Max(1, n.Text.text.Length);
             int size = n.Text.fontSize;
+            float side = DemoHud.Active ? UnitStack.NumberRect(Vector2.zero, size, digits).width * 0.5f : 0f;   // there p is the middle
+            p.x -= side;
             for (int pass = 0; pass < 6; pass++)
             {
                 bool moved = false;
@@ -314,6 +352,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 if (!moved) break;
             }
             if (_placedN < _placed.Length) _placed[_placedN++] = UnitStack.NumberRect(p, size, digits);
+            p.x += side;
             rt.anchoredPosition = p;
         }
     }

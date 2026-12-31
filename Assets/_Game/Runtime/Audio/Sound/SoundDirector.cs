@@ -1078,7 +1078,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         public void Show(int cue, float pan, float now, Action<string> raised)
         {
             if (cue < 0 || cue >= _words.Length || _words[cue] == null) return;
-            if (!Announcer.SubtitlesEnabled) return;
+            if (!Announcer.SubtitlesEnabled || CriticalMass.Runtime.Hud.DemoHud.Active) return;   // the sandbox screen has one line, for news
             if (YieldsToBanner(_family[cue], Announcer.OwnsHillNews)) return;
             // review fix round 2 (one message at a time, nothing over the fight): the autopilot captions drop during a fight
             // (the autopilot plate tells it)

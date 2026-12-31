@@ -11,7 +11,7 @@ namespace CriticalMass.Runtime.Hud
     /// </summary>
     public static class HudKeepOut
     {
-        public const int Max = 16;
+        public const int Max = 32;
         static readonly RectTransform[] Rts = new RectTransform[Max];
         static readonly Canvas[] Canvases = new Canvas[Max];
         static int _n;

@@ -445,6 +445,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         void Push(int serial, string line, ShapeKind shape, Color c, float realNow)
         {
+            if (DemoHud.Active) { DemoMessages.Say(line, Urgency.Note, 2.5f); return; }   // the marker on the ground stays
             if (_rt[0] == null) return;
             _live = this;
             int slot = _count % Lines;

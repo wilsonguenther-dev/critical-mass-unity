@@ -1,0 +1,222 @@
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Hud
+{
+    /// <summary>Small builders of the match screen: words by their baseline, plain shapes, painted parts.</summary>
+    public static class DemoHudUi
+    {
+        /// <summary>From the middle of a line down to its baseline, as a share of the letter size.</summary>
+        static float Drop(Typeface f) => f.Resource == CMTokens.Chunky.Resource ? 0.305f : 0.329f;
+
+        /// <summary>Words with their baseline at y. x is the left end, the middle or the right end, by the anchor.</summary>
+        public static Text Words(Transform p, string name, Typeface face, int size, Color c, TextAnchor a, float x, float y, float w, string s = "", float outline = -1f)
+        {
+            Text t = MenuUi.Label(p, name, face, size, c, a, 0f, 0f, w, size * 1.4f, s, outline >= 0f ? outline : size * (face.Resource == CMTokens.Chunky.Resource ? 0.1f : 0.11f));
+            TextOutline o = t.GetComponent<TextOutline>();
+            if (o != null) o.OutlineColor = DemoHudLook.Ink;
+            At(t, face, size, x, y, w);
+            return t;
+        }
+
+        /// <summary>Moves words to another place or size.</summary>
+        public static void At(Text t, Typeface face, int size, float x, float y, float w)
+        {
+            float h = size * 1.4f, left = t.alignment == TextAnchor.MiddleRight ? x - w : t.alignment == TextAnchor.MiddleCenter ? x - w * 0.5f : x;
+            MenuUi.Place(t.rectTransform, left, y - Drop(face) * size - h * 0.5f, w, h);
+            ContainedText.Of(t)?.Configure(size, Mathf.Min(size, Mathf.Max(12, Mathf.RoundToInt(size * 0.7f))), 1);
+        }
+
+        public static VectorShape Shape(Transform p, string name, ShapeKind kind, float x, float y, float w, float h, Color fill, float radius = -1f, float outline = 0f)
+        {
+            VectorShape s = MenuUi.Shape(p, name, kind, x, y, w, h, fill, radius);
+            s.OwnFinish = true;
+            s.OutlinePx = outline;
+            s.OutlineColor = DemoHudLook.Ink;
+            s.RimPx = 0f;
+            return s;
+        }
+
+        public static void Show(Component c, bool on)
+        {
+            if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);
+        }
+
+        public static void Colour(Text t, Color c)
+        {
+            if (t.color != c) t.color = c;
+        }
+    }
+
+    /// <summary>
+    /// A bar whose filled part keeps its shape at any length: round for friends, slanted for the other team. It is drawn again
+    /// only when the filled part grows or shrinks by a whole pixel.
+    /// </summary>
+    public sealed class DemoBar
+    {
+        public readonly RectTransform Rt;
+        public readonly VectorShape Back, Lost, Fill, Shine;
+        float _w, _h, _edge;
+        int _fillPx = -1, _lostPx = -1;
+
+        /// <summary>x, y, w, h: the bar without its dark edge.</summary>
+        public DemoBar(Transform p, string name, float x, float y, float w, float h, Color c, float edge, ShapeKind kind = ShapeKind.RoundRect, bool lost = false, bool shine = false)
+        {
+            Rt = MenuUi.Rt(p, name);
+            MenuUi.Place(Rt, x, y, w, h);
+            Back = DemoHudUi.Shape(Rt, "Back", kind, 0f, 0f, 1f, 1f, DemoHudLook.BarBack, -1f, edge);
+            if (lost) Lost = DemoHudUi.Shape(Rt, "Lost", kind, 0f, 0f, 1f, 1f, Color.white);
+            Fill = DemoHudUi.Shape(Rt, "Fill", kind, 0f, 0f, 1f, 1f, c);
+            if (shine)
+            {
+                Shine = DemoHudUi.Shape(Fill.transform, "Shine", ShapeKind.RoundRect, 0f, 0f, 1f, 1f, Color.white);
+                RectTransform r = Shine.rectTransform;
+                r.anchorMin = Vector2.zero;
+                r.anchorMax = Vector2.one;
+            }
+            Size(w, h, edge);
+        }
+
+        public void Size(float w, float h, float edge)
+        {
+            if (w == _w && h == _h && edge == _edge) return;
+            _w = w; _h = h; _edge = edge;
+            Rt.sizeDelta = new Vector2(w, h);
+            MenuUi.Place(Back.rectTransform, -edge, -edge, w + 2f * edge, h + 2f * edge);
+            Left(Fill.rectTransform);
+            if (Lost != null) Left(Lost.rectTransform);
+            if (Shine != null)
+            {
+                Shine.rectTransform.offsetMin = new Vector2(h * 0.5f, h * 0.64f);
+                Shine.rectTransform.offsetMax = new Vector2(-h * 0.5f, -h * 0.16f);
+            }
+            int f = _fillPx, l = _lostPx;
+            _fillPx = _lostPx = -1;
+            if (f >= 0) Set(f / w);
+            if (l >= 0) SetLost(l / w);
+        }
+
+        void Left(RectTransform rt)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(_w, _h);
+        }
+
+        public void Kind(ShapeKind k)
+        {
+            if (Fill.Kind == k) return;
+            Fill.Kind = Back.Kind = k;
+            Fill.SetVerticesDirty();
+            Back.SetVerticesDirty();
+            if (Lost == null) return;
+            Lost.Kind = k;
+            Lost.SetVerticesDirty();
+        }
+
+        public void Set(float v) => Length(Fill.rectTransform, v, ref _fillPx);
+
+        public void SetLost(float v)
+        {
+            if (Lost != null) Length(Lost.rectTransform, v, ref _lostPx);
+        }
+
+        void Length(RectTransform rt, float v, ref int px)
+        {
+            int n = v <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(Mathf.Clamp01(v) * _w));
+            if (n == px) return;
+            px = n;
+            if (rt.gameObject.activeSelf != n > 0) rt.gameObject.SetActive(n > 0);
+            if (n > 0) rt.sizeDelta = new Vector2(Mathf.Max(n, _h * 0.6f), _h);
+        }
+    }
+
+    /// <summary>One key or button as the match screen draws it: a paper key cap, a mouse with the button filled in, or the pad's own glyph.</summary>
+    public sealed class DemoKey
+    {
+        public readonly RectTransform Rt;
+        readonly Image _cap, _mouse;
+        readonly Text _letter;
+        readonly InputGlyphView _other;
+        readonly float _k;
+        GlyphSpec _spec;
+        bool _set;
+        /// <summary>The words of the key ("Right click"), for tests and logs.</summary>
+        public string Words => _spec.Words;
+        public float Width { get; private set; }
+
+        /// <summary>k = 1 is the prompt's size (a 33 px cap).</summary>
+        public DemoKey(Transform p, string name, float k = 1f)
+        {
+            _k = k;
+            Rt = MenuUi.Rt(p, name);
+            MenuUi.Place(Rt, 0f, 0f, 33f * k, 33f * k);
+            _cap = WoodSprites.Put(Rt, "Cap", "hud-key", 0f, 0f, 33f * k, 33f * k);
+            _mouse = WoodSprites.Put(Rt, "Mouse", "hud-mouse-l", 0f, -3f * k, 28f * k, 39f * k);
+            _letter = DemoHudUi.Words(Rt, "Letter", CMTokens.Ui, Mathf.RoundToInt(22f * k), DemoHudLook.Dark, TextAnchor.MiddleCenter, 16.5f * k, 23.5f * k, 33f * k, "", 0f);
+            _other = InputGlyphView.Make(Rt, "Glyph", 34f * k);
+        }
+
+        public void Set(GlyphSpec s)
+        {
+            if (_set && s.Equals(_spec)) return;
+            _set = true;
+            _spec = s;
+            bool mouse = s.Kind == GlyphKind.Mouse && (s.Mark == GlyphMark.Left || s.Mark == GlyphMark.Right), key = s.Kind == GlyphKind.Key && !string.IsNullOrEmpty(s.Cap);
+            DemoHudUi.Show(_cap, key);
+            DemoHudUi.Show(_letter, key);
+            DemoHudUi.Show(_mouse, mouse);
+            DemoHudUi.Show(_other, !mouse && !key && !s.IsEmpty);
+            if (mouse)
+            {
+                WoodSprites.Set(_mouse, s.Mark == GlyphMark.Left ? "hud-mouse-l" : "hud-mouse-r");
+                Width = 28f * _k;
+            }
+            else if (key)
+            {
+                Width = (33f + Mathf.Max(0, s.Cap.Length - 1) * 13.6f) * _k;
+                WoodSprites.Part p = WoodSprites.Parts["hud-key"];
+                MenuUi.Place(_cap.rectTransform, -p.L, -p.T, Width + p.L + p.R, 33f * _k + p.T + p.B);
+                DemoHudUi.At(_letter, CMTokens.Ui, Mathf.RoundToInt(22f * _k), Width * 0.5f, 23.5f * _k, Width - 4f);
+                HudText.Set(_letter, s.Cap);
+            }
+            else Width = s.IsEmpty ? 0f : _other.Set(s);
+        }
+
+        public void At(float x, float y) => MenuUi.Place(Rt, x, y, Mathf.Max(1f, Width), 33f * _k);
+    }
+
+    /// <summary>
+    /// What the game's helpers would like the one prompt to say this frame. The match screen picks one and draws it
+    /// (DemoHudView.Prompt); a helper that stops asking is forgotten on the next frame.
+    /// </summary>
+    public static class DemoPrompts
+    {
+        public struct Ask
+        {
+            public string Action, Words;
+            public bool Hold;
+            public int Count;
+            public float Progress;
+            internal int Frame;
+            public bool Fresh => Words != null && Frame >= Time.frameCount - 1;
+        }
+
+        /// <summary>At a station, a bridge, a friend to hand food to, or gathering.</summary>
+        public static Ask Station;
+        /// <summary>The ground, wall or block in front of the player that the class can work on right now.</summary>
+        public static Ask Ground;
+
+        public static void AskStation(string action, string words, float progress) =>
+            Station = new Ask { Action = action, Words = words, Count = -1, Progress = progress, Frame = Time.frameCount };
+
+        public static void AskGround(string action, string words, bool hold, int count) =>
+            Ground = new Ask { Action = action, Words = words, Hold = hold, Count = count, Progress = -1f, Frame = Time.frameCount };
+
+        public static void Clear() { Station = default; Ground = default; }
+    }
+}

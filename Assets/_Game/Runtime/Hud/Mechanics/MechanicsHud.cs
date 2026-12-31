@@ -424,7 +424,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             bool teamBank = rows == 0 && BuilderBank.TeamHasBuilder(w, a.Team);
             bool dodgeOn = CriticalMass.Sim.Core.Dodge.On(w);   // b13-v: every class has the dodge chip, so the kit shows for every class then
             // fix/hud-containment-3: an empty team bank is no box at all (it was a panel saying the bank is empty)
-            bool show = (rows > 0 || (teamBank && BuilderBank.Whole(w, a.Team) > 0) || dodgeOn) && a.Alive;
+            bool show = (rows > 0 || (teamBank && BuilderBank.Whole(w, a.Team) > 0) || dodgeOn) && a.Alive && !DemoHud.Active;   // the sandbox player card shows both skills; DemoHudView shows the Builder's wood
             if (_kit.gameObject.activeSelf != show) _kit.gameObject.SetActive(show);
             if (!show) return;
             int cls = (int)a.Cls;

@@ -279,8 +279,26 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             hi.Feed.AddLine(line, shape, c, Time.unscaledTime);
         }
 
+        bool _demoWorn;
+
+        /// <summary>The sandbox match screen: the older boxes go once, and the name tags take its letters.</summary>
+        void WearDemo()
+        {
+            _demoWorn = true;
+            foreach (RectTransform rt in new[] { _obj, _stock, _event, _coins, _power, _hut, _corrupt, _prompt })
+                if (rt != null) rt.gameObject.SetActive(false);
+            for (int i = 0; i < Tags; i++)
+            {
+                _tagText[i].color = DemoHudLook.Cream;
+                ContainedText.Of(_tagText[i])?.Configure(18, 13, 1);
+                TextOutline o = _tagText[i].GetComponent<TextOutline>();
+                if (o != null) { o.OutlineColor = DemoHudLook.Ink; o.Radius = 2.2f; }
+            }
+        }
+
         void OnPrompt(string text, float seconds)
         {
+            if (DemoHud.Active) { DemoMessages.Say(text, Urgency.Answer, seconds); return; }
             _refusal = text;
             _refusalUntil = Time.unscaledTime + seconds;
         }
@@ -486,14 +504,16 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             float real = Time.unscaledTime;
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             bool on = DepthRead.On(w);
-            TickObjective(w, me);
+            bool demo = DemoHud.Active;   // the sandbox match screen draws the goal, the news and the prompt itself
+            if (!demo) TickObjective(w, me);
             TickPrompt(w, me, real);
-            TickStock(w, me, on, real);
-            TickEvent(w, view, on);
+            if (!demo) TickStock(w, me, on, real);
+            if (!demo) TickEvent(w, view, on);
             TickGather(w, me, cam, on);
-            TickCoins(w, view, me, cam, on, real);
-            TickPower(w, me, on);
-            TickB13(w, me);
+            if (!demo) TickCoins(w, view, me, cam, on, real);
+            if (!demo) TickPower(w, me, on);
+            if (!demo) TickB13(w, me);
+            if (demo && !_demoWorn) WearDemo();
             // fix/hud-containment-3 (by eye: name tags over the knock-out recap): no world name tags under a full panel
             TickTags(w, view, me, cam, on && !HudZones.Blocked(HudZone.Callout, HudPriority.Lockout));
             TickFloats(w, view, cam);
@@ -590,6 +610,11 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 else if (f.InStation && !StationPanel.IsOpen) { words = DepthWords.OpenStation; action = "OpenStation"; }
                 float g = DepthRead.GatherProgress01(w, me);
                 if (words == null && g > 0f) { words = DepthWords.Gathering; progress = g; }
+            }
+            if (DemoHud.Active)
+            {
+                if (words != null) DemoPrompts.AskStation(action, words, progress);
+                return;
             }
             bool show = words != null;
             // b14: one stacking region for the bottom-centre prompts (PromptStack): the station prompt has the first slot,
@@ -931,7 +956,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     if (_tagActor[used] != id)
                     {
                         _tagActor[used] = id;
-                        _tagText[used].color = CMTokens.Team(a.Team);
+                        _tagText[used].color = DemoHud.Active ? DemoHudLook.Cream : CMTokens.Team(a.Team);   // there the bar carries the team
                     }
                     bool escort = DepthRead.Escorting(w, id);
                     HudText.Set(_tagText[used], escort ? DepthWords.Escort : DepthNames.OrFallback(id, KillWords.ClassUpper[Mathf.Clamp((int)a.Cls, 0, 5)]));
