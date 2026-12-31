@@ -580,6 +580,16 @@ namespace CriticalMass.Runtime.Menus
                 GameFlow.BeginMatch(PlayModes.Swapped(GameFlow.LastSetup), true);
                 return;
             }
+            if (GameFlow.LastSetup.Mode == MatchMode.Sandbox)
+            {
+                // The demo never shows the custom match setup (it would start a normal match): pick a class, play again as it.
+                FlowDirector d = Director;
+                d.HideFlowScreens();
+                GameFlow.Enter(FlowState.Setup);
+                ClassSelect.SelectedClass = GameFlow.LastSetup.Class;
+                ClassSelect.ShowSetup(GameFlow.LastSetup.Team, picked => PlayFlow.StartSandbox(picked), () => d.ReturnToResults());
+                return;
+            }
             Director.ShowSetup(true);
         }
 

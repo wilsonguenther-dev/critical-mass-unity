@@ -416,7 +416,8 @@ namespace CriticalMass.Runtime.Menus
             // intro-film-2: a build-verification run (-introCapture DIR) always plays the intro, whatever the saved setting.
             bool capture = IntroFilmCapture.Requested;
             bool autoplay = GameFlow.Autoplay && !capture;
-            bool play = ShouldPlayAtLaunch(PlayOnFirstLaunch || capture, titleOnBoot, GameFlow.State, autoplay,
+            bool first = PlayOnFirstLaunch && !Demo.DemoBuild.On;   // the demo build opens on its menu, never on the film
+            bool play = ShouldPlayAtLaunch(first || capture, titleOnBoot, GameFlow.State, autoplay,
                 GameSettings.IntroAtLaunch || capture, CmPrefs.GetInt(SeenKey, 0) != 0 && !capture);
             // b15: the one-time photosensitivity notice comes first (before the film's flashes), once per profile.
             bool notice = PhotosensitivityNotice.ShouldShow(titleOnBoot, GameFlow.State, autoplay, capture, PhotosensitivityNotice.Seen,

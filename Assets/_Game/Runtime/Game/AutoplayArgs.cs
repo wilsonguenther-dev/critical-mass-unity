@@ -42,6 +42,9 @@ namespace CriticalMass.Runtime.Game
     ///   -traceStates             record shader states for warm-up (ShaderWarmup); -exportReport, -diag: SupportReport
     ///   -kaijuKoShots [DIR]      b12-t staged run: force-hatch, knock the Kaiju out through Kaiju.DamageKaiju, stills at 0.5 s,
     ///                            2 s and after it recovers (KaijuKoShots; installed here on the match's driver), then quit
+    ///   -sandbox                 straight into a sandbox match, the way the demo build's PLAY starts one (PlayNow.GoSandbox). With
+    ///                            -autoplay it replaces dismissing the title (after -autoplayTitleSeconds) and every other
+    ///                            flag works as usual; alone, a person plays it. The match end adds "[CM.Autoplay] SANDBOX ok"
     /// b12-t match-end lines (every recorded match): "[CM.Perf] scope=CM.KaijuHill mean=.. p95=.. max=.. frames=.." per CM
     /// frame-cost scope, "[CM.Perf] clearance full=.. patches=.. regions=.. perMin=.." and "[CM.KaijuOwn] egg=..s ..."
     /// (KaijuOwnershipLog); perf.json carries the same as cm_scopes, clearance and kaiju_own.
@@ -89,7 +92,14 @@ namespace CriticalMass.Runtime.Game
             public bool StressHill;
             /// <summary>-shotTick T: stop the clock at tick T and write shot-moment.png (0 = off).</summary>
             public int ShotTick;
+            /// <summary>-sandbox: the run's matches are sandbox matches.</summary>
+            public bool Sandbox;
         }
+
+        /// <summary>-sandbox without -autoplay: start as soon as the title has been up a moment and nothing covers it (the
+        /// first-launch notice, the film), once per run. Pure (tests). With -autoplay the title timer starts it instead.</summary>
+        public static bool SandboxDue(Options o, bool started, double titleAge, bool covered) =>
+            o.Sandbox && !o.Autoplay && !started && titleAge >= 0.1 && !covered;
 
         /// <summary>A capture step holds the match clock (GroundViewShots): the -autoplaySpeed write stands aside.</summary>
         public static bool ClockHeld;
@@ -155,6 +165,7 @@ namespace CriticalMass.Runtime.Game
                         break;
                     case "-shots": o.Shots = true; break;
                     case "-stresshill": o.StressHill = true; break;
+                    case "-sandbox": o.Sandbox = true; break;
                     case "-shottick":
                         if (TryNum(next, out double st) && st > 0) { o.ShotTick = (int)st; i++; }
                         break;
@@ -580,6 +591,11 @@ namespace CriticalMass.Runtime.Game
                 _shotTitle = true;
                 ScreenCapture.CaptureScreenshot(Path.Combine(GamePaths.DataDir, "shot-title.png"));
             }
+            if (_titleSeen && SandboxDue(o, _sandboxStarted, now - _titleAt, Menus.PhotosensitivityNotice.IsShowing || Menus.StoryIntro.IsPlaying))
+            {
+                _sandboxStarted = true;
+                StartSandbox();
+            }
             if (!o.Autoplay && !o.QuitAfterMatch) return;
             if (o.Shots && !_shotStart && _recording && _driver != null && _driver.World != null && _driver.World.Match.Time > 3)
             {
@@ -663,7 +679,7 @@ namespace CriticalMass.Runtime.Game
                         string titleCsv = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(perfBase)) ?? "", "frames-title.csv");
                         Debug.Log("[CM.Frames] title " + FrameRecorder.End(titleCsv));
                     }
-                    _title.Hide();
+                    if (!o.Sandbox || !StartSandbox()) _title.Hide();
                     _title = null;
                 }
                 if (!_recording && !_ended && _title == null && !FirstRunWarm.Running)   // first-run-warm-2: warm-up frames are not match frames
@@ -722,9 +738,25 @@ namespace CriticalMass.Runtime.Game
             }
         }
 
+        bool _sandboxStarted;
+
+        /// <summary>-sandbox: the same call as the demo build's PLAY. A run that asked for the sandbox and cannot have it fails
+        /// (a logged exception is exit 3), so a smoke never passes on another match.</summary>
+        static bool StartSandbox()
+        {
+            if (Flow.PlayNow.GoSandbox()) return true;
+            Debug.LogException(new InvalidOperationException(LogTag + " -sandbox: the sandbox match did not start"));
+            return false;
+        }
+
         void Finish(string why)
         {
             World w = _driver.World;
+            if (Current.Sandbox)
+            {
+                if (DemoHooks.On(w)) Debug.Log($"{LogTag} SANDBOX ok ticks={w.Tick} actors={w.ActorCount}");
+                else Debug.LogException(new InvalidOperationException(LogTag + " -sandbox: the match that ended was not a sandbox match"));
+            }
             PerfOverlay.Report r = _recording ? PerfOverlay.EndRecording() : null;
             _recording = false;
             // b12-t: CM scope times, clearance counters and Kaiju ownership, as log lines and in perf.json

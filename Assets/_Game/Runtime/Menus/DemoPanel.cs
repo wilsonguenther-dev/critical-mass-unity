@@ -2,6 +2,7 @@ using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,7 +10,7 @@ using UnityEngine.InputSystem;
 namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
-    /// DEMO TOOLS (F1), in a sandbox match only. The match keeps running behind it: the panel never sets Paused, so a command
+    /// DEMO CONTROLS (F1, or the pause menu's line of the same name), in a sandbox match only. The match keeps running behind it: the panel never sets Paused, so a command
     /// lands on the next tick and its result shows at once. This is the plain shell: rows come from DemoPanelRows, so
     /// restyling means replacing DemoPanelGui and nothing else.
     /// </summary>
@@ -108,7 +109,7 @@ namespace CriticalMass.Runtime.Menus
             GUILayout.BeginArea(new Rect(x, Margin, Width, DesignHeight - 2f * Margin), _box);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("DEMO TOOLS", _title);
+            GUILayout.Label(PauseMenu.DemoControls, _title);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("CLOSE (F1)", _button, GUILayout.ExpandWidth(false))) Close?.Invoke();
             GUILayout.EndHorizontal();

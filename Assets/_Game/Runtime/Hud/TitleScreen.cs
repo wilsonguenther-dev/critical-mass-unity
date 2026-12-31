@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
@@ -48,7 +49,8 @@ namespace CriticalMass.Runtime.Hud
         {
             var t = host.AddComponent<TitleScreen>();
             t.Hud = hud;
-            t.Build();
+            // The demo build has one front screen, the main menu: the title draws nothing and hands over (Update).
+            if (!DemoBuild.On) t.Build();
             return t;
         }
 
@@ -203,6 +205,7 @@ namespace CriticalMass.Runtime.Hud
 
         public void UpdateScale()
         {
+            if (_canvas == null) return;   // the demo build's title has no canvas
             UnityEngine.Camera cam = _canvas.worldCamera;
             float w = cam != null ? cam.pixelWidth : Screen.width, h = cam != null ? cam.pixelHeight : Screen.height;
             if (w < 1 || h < 1) return;
@@ -219,8 +222,18 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
+        int _framesUp;
+
         void Update()
         {
+            if (_canvas == null)
+            {
+                // Demo build: on to the main menu, once the photosensitivity notice (first launch) has been read. The first
+                // frames wait, so the notice always has its chance to open. In an automated run the autoplay driver
+                // dismisses the title itself, on its own clock.
+                if (++_framesUp > 2 && !_hidden && !Flow.GameFlow.Autoplay && !Menus.PhotosensitivityNotice.IsShowing && !Menus.StoryIntro.IsPlaying) Hide();
+                return;
+            }
             UpdateScale();
             _t += Time.unscaledDeltaTime;
             Color c = _prompt.color;
@@ -336,6 +349,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (_hidden) return;
             _hidden = true;
+            // An automated run of the demo build plays what PLAY plays: the flow starts GameFlow.LastSetup.
+            if (DemoBuild.On && Flow.GameFlow.Autoplay) Flow.GameFlow.LastSetup = Flow.PlayNow.SandboxChoice();
             bool flow = Flow.FlowDirector.TitleDismissed(this);
             if (!flow && Hud != null && Hud.Canvas != null) Hud.Canvas.enabled = true;
             if (_canvas != null) Destroy(_canvas.gameObject);

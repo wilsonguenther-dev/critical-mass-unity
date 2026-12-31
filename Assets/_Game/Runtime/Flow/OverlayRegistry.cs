@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using CriticalMass.Runtime.Demo;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.Flow
@@ -120,6 +121,10 @@ namespace CriticalMass.Runtime.Flow
         public const string PlayNow = "playnow";
         /// <summary>Integration batch 2: watch a match (match setup opens on SPECTATE).</summary>
         public const string Spectate = "spectate";
+
+        /// <summary>The demo build's whole main menu, top to bottom. Everything else still exists; it is only not listed.</summary>
+        public static readonly string[] DemoMenu = { PlayNow, Controls, Settings, Credits, Quit };
+        public const string DemoPlayLabel = "PLAY";
 
         static List<Type> _types;
         /// <summary>perf-title-start: the last InstallOverlays' total and its slowest overlay (the [CM.Load] boot line).</summary>
@@ -302,6 +307,19 @@ namespace CriticalMass.Runtime.Flow
                 if (!string.IsNullOrEmpty(a.Label)) e.Label = a.Label;
             }
             list.Sort((x, y) => x.Order != y.Order ? x.Order.CompareTo(y.Order) : string.CompareOrdinal(x.Id, y.Id));
+            return DemoBuild.On ? DemoEntries(list) : list;
+        }
+
+        static List<MenuEntry> DemoEntries(List<MenuEntry> all)
+        {
+            var list = new List<MenuEntry>();
+            for (int i = 0; i < DemoMenu.Length; i++)
+            {
+                MenuEntry e = all.Find(x => x.Id == DemoMenu[i]);
+                if (e == null) continue;
+                if (e.Id == PlayNow) e.Label = DemoPlayLabel;
+                list.Add(e);
+            }
             return list;
         }
     }
