@@ -143,6 +143,11 @@ namespace CriticalMass.Runtime.PlayTests
             LogAssert.NoUnexpectedReceived();
         }
 
+        /// <summary>
+        /// Updated to the later decision (f9d1f70f, 2026-11-22: "no in-match hard keys (P panel, G guide, H tip)"): G is Ping in
+        /// a live match, so there it neither sends the guide away nor is offered on its hint line; the guide steps back by
+        /// itself during a fight. Sending it away and calling it back still works for whoever owns it.
+        /// </summary>
         [UnityTest]
         public IEnumerator MascotCanBeDismissedAndBroughtBack()
         {
@@ -155,11 +160,16 @@ namespace CriticalMass.Runtime.PlayTests
             InputSystem.QueueStateEvent(_kb, new KeyboardState(Key.G));
             yield return null;
             yield return null;
-            Assert.IsTrue(m.IsDismissed);
+            Assert.IsFalse(MascotGuide.HardKeysAllowed, "the trial is a live match");
+            Assert.IsFalse(m.IsDismissed, "G is Ping in a live match, not the guide's key");
+            Assert.IsFalse(m.Hint.Contains("HIDE ME"), "a key that does nothing is not offered: " + m.Hint);
+            Assert.IsTrue(m.Hint.Contains("SKIP STEP"), "the skip key still is: " + m.Hint);
             InputSystem.QueueStateEvent(_kb, new KeyboardState());
             yield return null;
-            InputSystem.QueueStateEvent(_kb, new KeyboardState(Key.G));
+            m.Dismiss();
             yield return null;
+            Assert.IsTrue(m.IsDismissed);
+            m.BringBack();
             yield return null;
             Assert.IsFalse(m.IsDismissed);
             LogAssert.NoUnexpectedReceived();

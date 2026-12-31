@@ -134,7 +134,8 @@ namespace CriticalMass.Runtime.Onboarding
             ControlDevice dev = ControlBindings.ActiveDevice;
             _lastDevice = (int)dev;
             _mascot.SayText(TrialText.StepLine(s, dev));
-            _mascot.SetHint(TrialText.Fill("{Skip}  SKIP STEP (HOLD: LEAVE)    {Toggle}  HIDE ME", dev));
+            // the toggle key is dead in a live match (MascotGuide.HardKeysAllowed: G is Ping there), so it is not offered then
+            _mascot.SetHint(TrialText.Fill(MascotGuide.HardKeysAllowed ? "{Skip}  SKIP STEP (HOLD: LEAVE)    {Toggle}  HIDE ME" : "{Skip}  SKIP STEP (HOLD: LEAVE)", dev));
             _mascot.React(MascotReaction.Point);
             _stepSaidAt = Time.unscaledTime;
             _idleFace = 0;

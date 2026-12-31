@@ -283,7 +283,10 @@ namespace CriticalMass.Runtime.Tests
                         Assert.Greater(AttackTiming.Envelope(holdEnd, e, 2, w), 0.7f, "mostly in for the strike");
                     }
             Assert.AreEqual(4.0 / 30 - AttackTiming.StrikeFor(4.0 / 30), HitFeel.SmearDelay(4.0 / 30), 1e-9, "the smear starts with the strike");
-            Assert.AreEqual(0, HitFeel.SmearDelay(0.01), 1e-9);
+            // The strike is at most 0.4 of the wind-up since aae75dce (2026-11-22), so even a wind-up shorter than five frames
+            // keeps a short hold and the smear waits for it; before, the whole of it was the strike and the delay was 0.
+            Assert.AreEqual(0.01 * 0.6, HitFeel.SmearDelay(0.01), 1e-9);
+            Assert.AreEqual(0, HitFeel.SmearDelay(0), 1e-9, "no wind-up, no delay");
         }
 
         [Test]

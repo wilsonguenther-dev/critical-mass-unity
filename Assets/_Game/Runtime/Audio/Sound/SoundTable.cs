@@ -443,6 +443,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             // HitBlocked by Value: spawn protect, passive, immune = clang; dodge = phew; wall = thud; ward = WardAbsorb's
             // block_heavy; shield = the Hit's own block cue.
             // + my dodge, my shield block (local Warrior), the glancing hit (BlockedGlancing 8, 2 s per target).
+            // class moves: guard = as the shield; parry = my shield block when it is mine, else the clang; air = as a dodge.
             R(SimEventType.HitBlocked, Pick.Blocked, "shield_clang", "dodge_phew", "block_wall", "my_dodge", "my_shield", "glance_tap"),
             // StructureHit by kind: barricade wood knock, built wall chip, breakable crack, piece wood, solid clonk.
             R(SimEventType.StructureHit, Pick.Structure, "barricade_hit", "sb_wall_hit", "wall_crack", "hit_wood", "structure_solid"),

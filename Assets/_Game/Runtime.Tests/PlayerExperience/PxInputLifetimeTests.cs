@@ -19,6 +19,8 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
     public class PxInputLifetimeTests
     {
         const int Cycles = 15;
+        /// <summary>The Input System's own name for "run player updates outside play mode" (InputFeatureNames, 1.20.1).</summary>
+        const string PlayerUpdatesInEditMode = "RUN_PLAYER_UPDATES_IN_EDIT_MODE";
 
         static void Call(HumanInputSource s, string method)
         {
@@ -35,6 +37,13 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             InputSystem.Update();
         }
 
+        /// <summary>
+        /// This test never could pass: outside play mode InputSystem.Update runs an EDITOR update, and actions ignore those
+        /// (InputActionState.NotifyControlStateChanged), so the key went down and no action ever saw it, whatever the game did.
+        /// Player updates are switched on for its duration, so the press takes the path a player's press takes.
+        /// The same demand in the running game, with controllers plugged in and out:
+        /// KeyboardAndControllerPlayTests.LeftShiftStillDodgesAfterFifteenControllersComeAndGo.
+        /// </summary>
         [Test]
         public void FifteenInputSourcesUpAndDownThenLeftShiftDodgesWithNothingLogged()
         {
@@ -59,6 +68,7 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             moved = asset.SaveBindingOverridesAsJson();
             ControlBindings.LoadJson(asset, saved);
 
+            InputSystem.settings.SetInternalFeatureFlag(PlayerUpdatesInEditMode, true);
             Keyboard kb = InputSystem.AddDevice<Keyboard>("PxLifetimeKeyboard");
             int dodges = 0;
             Action<InputAction.CallbackContext> onDodge = _ => dodges++;
@@ -101,6 +111,7 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             {
                 if (dodge != null) dodge.started -= onDodge;
                 InputSystem.RemoveDevice(kb);
+                InputSystem.settings.SetInternalFeatureFlag(PlayerUpdatesInEditMode, false);
                 ControlBindings.LoadJson(asset, saved);
                 if (!wasEnabled) asset.Disable();
                 ControlBindings.SetHand(hand);
