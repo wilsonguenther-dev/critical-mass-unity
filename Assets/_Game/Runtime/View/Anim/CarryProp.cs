@@ -17,7 +17,13 @@ namespace CriticalMass.Runtime.View.Anim
     /// </summary>
     public sealed class CarryProp : IPostPoseListener
     {
-        public const int MaxStack = 3;
+        public const int MaxStack = 8;
+        /// <summary>Loads up to this many bundles keep the one-on-top-of-another stack; only a sandbox match carries more.</summary>
+        public const int PlainStack = 3;
+        /// <summary>A heap's bundles (3 below, then 2, 2 and 1): side and up from the hands, in bundle sizes.</summary>
+        static readonly float[] HeapSide = { 0f, -0.52f, 0.52f, -0.26f, 0.26f, -0.24f, 0.28f, 0.02f }, HeapUp = { 0f, 0f, 0f, 0.44f, 0.44f, 0.88f, 0.88f, 1.3f };
+        /// <summary>A heap sways this many degrees each way.</summary>
+        const float SwayDegrees = 5f;
         /// <summary>Bundle scale (the prop is 0.55 u tall) and stack spacing, u.</summary>
         public const float BundleScale = 0.55f, StackStep = 0.24f, ForwardOffset = 0.12f;
         /// <summary>Ore lump heap (lump art 0.5 u tall at BundleScale): side and up offsets per lump, u.</summary>
@@ -39,6 +45,14 @@ namespace CriticalMass.Runtime.View.Anim
         readonly Dictionary<ModelView, Carrier> _carriers = new Dictionary<ModelView, Carrier>();
         readonly ArtCatalog _catalog;
 
+        /// <summary>Bundles drawn for a load (pure): 1, 2, 3, then 4 to 5, 6 to 9, 10 to 14, 15 to 24, and 25 or more.</summary>
+        public static int BundlesFor(int units) =>
+            units <= 0 ? 0 : units <= 3 ? units : units <= 5 ? 4 : units <= 9 ? 5 : units <= 14 ? 6 : units <= 24 ? 7 : MaxStack;
+
+        /// <summary>How much bigger each bundle of a load is drawn (pure): 1 up to three units, then growing slowly to 1.4 at 60.</summary>
+        public static float BundleGrowth(int units) =>
+            units <= PlainStack ? 1f : 1f + 0.4f * Mathf.Clamp01(Mathf.Log(units / 3f) / Mathf.Log(20f));
+
         public CarryProp(ArtCatalog catalog) { _catalog = catalog; }
 
         /// <summary>Bundles currently shown (tests).</summary>
@@ -49,7 +63,8 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (s.IsKaiju || mv == null) return;
             if (Time.frameCount != _shownFrame) { _shownFrame = Time.frameCount; Shown = 0; }
-            int n = s.Corpse || s.Carry == CarryKind.None ? 0 : Mathf.Clamp(s.CarryAmount, 1, MaxStack);
+            int n = s.Corpse || s.Carry == CarryKind.None ? 0
+                : s.Carry == CarryKind.Ore ? Mathf.Clamp(s.CarryAmount, 1, OreSide.Length) : BundlesFor(Mathf.Max(1, s.CarryAmount));
             if (n == 0 && !_carriers.ContainsKey(mv)) return;
             if (!_carriers.TryGetValue(mv, out Carrier c)) _carriers[mv] = c = new Carrier();
             bool ore = s.Carry == CarryKind.Ore;
@@ -95,10 +110,23 @@ namespace CriticalMass.Runtime.View.Anim
                 }
                 return;
             }
+            bool heap = n > PlainStack;
+            float grow = BundleGrowth(s.CarryAmount), size = BundleScale * 0.55f * grow;
+            Quaternion lean = heap && !Effects.FeelGate.ReduceMotion ? rot * Quaternion.Euler(0f, 0f, SwayDegrees * Mathf.Sin(Time.time * 3.1f + actor)) : rot;
             for (int k = 0; k < n; k++)
             {
                 Transform b = c.Bundles[k];
                 if (b == null) continue;
+                float scale = (c.Views[k] != null ? BundleScale : 0.6f) * grow;
+                if (Mathf.Abs(b.localScale.x - scale) > 1e-3f) b.localScale = Vector3.one * scale;
+                if (heap)
+                {
+                    // Too many groceries: a heap in both arms that sways as one.
+                    b.position = new Vector3(anchor.x, c.Y - size * 0.5f, anchor.z) + lean * new Vector3(HeapSide[k] * size * 1.9f, HeapUp[k] * size * 1.9f, 0f);
+                    b.rotation = lean * Quaternion.Euler(0f, k * 37f, 0f);
+                    Shown++;
+                    continue;
+                }
                 // The first bundle hangs between the hands (centred), the next sit on top of it.
                 b.position = new Vector3(anchor.x, c.Y - BundleScale * 0.55f * 0.5f + k * StackStep, anchor.z);
                 b.rotation = rot * Quaternion.Euler(0f, k * 37f, 0f);

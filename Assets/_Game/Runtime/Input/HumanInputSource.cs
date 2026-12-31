@@ -153,6 +153,7 @@ namespace CriticalMass.Runtime.Input
                     // belongs to the chat box: no pause menu, no scoreboard, no jump; the fighter gets neutral input meanwhile.
                     if (Online.OnlineChatHud.EatsKeys && ctx.control != null && ctx.control.device is Keyboard) return;
                     if (b == B.Pause && PauseHandler != null && PauseHandler()) return;
+                    if (b != B.Pause && BiomassThrow.Takes(ctx.control)) return;   // a sandbox match: X and B throw biomass
                     // controls-1: a keyboard attack or ability key may hand the aim to the keys; any named key sets the hand.
                     if (ctx.control != null && ctx.control.device is Keyboard)
                     {
@@ -278,6 +279,7 @@ namespace CriticalMass.Runtime.Input
             GameSettings.Changed -= ReadSettings;
             AimHelpSettings.Changed -= ReadSettings;
             _castHolding = _castRelease = false;
+            BiomassThrow.Clear();
             _assist.Reset();
             AimAssist.Clear();
             State.BindWorld(null);
@@ -306,6 +308,15 @@ namespace CriticalMass.Runtime.Input
         private void Update()
         {
             if (_map == null) return;
+            ReadDevices();
+            // Demo: the throw button, once this frame's aim is known (ReadDevices has several ways out).
+            BiomassThrow.Step(_driver != null ? _driver.World : null, LocalSeat.Actor,
+                !State.Paused && !Online.OnlineChatHud.EatsKeys && InputContext.DigSwitchOwnsWheel(InputContext.Current),
+                Aim.Current == AimResolver.Mode.Pointer || CriticalMass.Runtime.Camera.GroundView.PlayActive);
+        }
+
+        private void ReadDevices()
+        {
             var m = _move.ReadValue<Vector2>();
             bool padMove = m.sqrMagnitude > 0f && _move.activeControl != null && _move.activeControl.device is Gamepad;
             if (padMove) m = ControllerSettings.ShapeMove(m);
@@ -703,7 +714,7 @@ namespace CriticalMass.Runtime.Input
 
         private void OnApplicationFocus(bool f)
         {
-            if (!f) { State.Blur(); _castHolding = _castRelease = false; }
+            if (!f) { State.Blur(); _castHolding = _castRelease = false; BiomassThrow.Cancel(); }
         }
     }
 }

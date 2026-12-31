@@ -339,6 +339,7 @@ namespace CriticalMass.Runtime.Input
             {
                 if (bs[i].isComposite || bs[i].isPartOfComposite || !InGroup(bs[i], KeyboardGroup)) continue;
                 string path = bs[i].effectivePath ?? string.Empty;
+                if (BiomassThrow.Takes(path)) continue;   // a sandbox match: X throws, so the ability prompt names K
                 bool key = path.StartsWith("<Keyboard>", StringComparison.OrdinalIgnoreCase);
                 int score = !key ? 0 : string.Equals(bs[i].name, hand, StringComparison.Ordinal) ? 3 : string.IsNullOrEmpty(bs[i].name) ? 2 : 1;
                 if (score > bestScore)
