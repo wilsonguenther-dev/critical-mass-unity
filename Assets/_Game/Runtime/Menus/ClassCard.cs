@@ -382,13 +382,13 @@ namespace CriticalMass.Runtime.Menus
 {""input"":""ability"",""name"":""Root Seeds"",""text"":""Lob seeds up to {cfg:rootRange} m. Enemies within {cfg:rootRadius} m of the landing lose {cfg:rootSlowPct}% speed for {cfg:rootSlowSeconds} s."",""cooldown"":""{cfg:farmerCooldown}"",""needsRule"":""""},
 {""input"":""passive"",""name"":""Green Thumb"",""text"":""Gathers in {cfg:farmerGather} s and carries {cfg:farmerCarry} at once. Light on armour at {cfg:farmerHp} health."",""cooldown"":"""",""needsRule"":""""}]},
 {""id"":""Miner"",""name"":""Miner"",""role"":""Opens the roads."",""bio"":""Lamp on, pick out, and a firm belief that every wall is a door nobody has told yet."",""difficulty"":2,""abilities"":[
-{""input"":""attack"",""name"":""Pick-Hammer"",""text"":""{cfg:minerDamage} damage, and every swing knocks a wall down a stage: intact, cracked, gone."",""cooldown"":"""",""needsRule"":""""},
+{""input"":""attack"",""name"":""Pickaxe"",""text"":""{cfg:minerDamage} damage, and every swing knocks a wall down a stage: intact, cracked, gone."",""cooldown"":"""",""needsRule"":""""},
 {""input"":""ability"",""name"":""Barricade"",""text"":""Drop a timber-and-stone barricade with {cfg:barricadeHp} health. Up to {cfg:barricadeMax} at once, {cfg:barricadeLife} s each."",""cooldown"":""{cfg:minerCooldown}"",""needsRule"":""""},
 {""input"":""passive"",""name"":""Dig and Place"",""text"":""Dig ground out and put it back where it helps: a ramp, a step, a wall."",""cooldown"":"""",""needsRule"":""DG-09""}]},
-{""id"":""Demolitions"",""name"":""Demolitionist"",""role"":""Rewrites the map."",""bio"":""Singed eyebrows, steady hands, and a backpack nobody stands next to. Carries a pry bar for close calls."",""difficulty"":3,""abilities"":[
+{""id"":""Demolitions"",""name"":""Demolitionist"",""role"":""Rewrites the map."",""bio"":""Singed eyebrows, steady hands, and a backpack nobody stands next to. Carries a prybar for close calls."",""difficulty"":3,""abilities"":[
 {""input"":""attack"",""name"":""TNT"",""text"":""Your attack. Lobbed at your aim, or the nearest enemy, up to {cfg:tntRange} m. After a {cfg:tntFuse} s fuse it deals {cfg:tntDamage} and blows a hole in the ground."",""cooldown"":""{cfg:tntCooldown}"",""needsRule"":""DG-22""},
 {""input"":""ability"",""name"":""Land Mine"",""text"":""A loose-dirt mound everyone can see. It arms in {cfg:mineArm} s and hits for {cfg:mineDamage}. Up to {cfg:mineMax} at once."",""cooldown"":"""",""needsRule"":""DG-22""},
-{""input"":""attack"",""name"":""Pry Bar"",""text"":""While the TNT reloads, your attack is a short, light swing that shoves an enemy back a step."",""cooldown"":"""",""needsRule"":""DG-22""}]},
+{""input"":""attack"",""name"":""Prybar"",""text"":""While the TNT reloads, your attack is a short, light swing that shoves an enemy back a step."",""cooldown"":"""",""needsRule"":""DG-22""}]},
 {""id"":""Builder"",""name"":""Builder"",""role"":""Builds the way across."",""bio"":""Flat cap, pencil behind the ear, ladder on his back. Give the Builder biomass and a gap, and he hands you a shortcut."",""difficulty"":3,""abilities"":[
 {""input"":""ability"",""name"":""Ladder"",""text"":""Spend biomass on a ladder up one level. Anyone can pick it up and move it."",""cooldown"":"""",""needsRule"":""DG-24""},
 {""input"":""interact"",""name"":""Rope Bridge"",""text"":""Spend biomass to span a gap. Anyone can carry it off, so guard it."",""cooldown"":"""",""needsRule"":""DG-24""},
@@ -451,7 +451,7 @@ namespace CriticalMass.Runtime.Menus
                 w.Bio = MinerBio;
                 w.Abilities = new[]
                 {
-                    attack ?? new AbilityWords { Input = "attack", Name = "Pick-Hammer", Text = "A short, heavy swing.", Cooldown = "", NeedsRule = "" },
+                    attack ?? new AbilityWords { Input = "attack", Name = "Pickaxe", Text = "A short, heavy swing.", Cooldown = "", NeedsRule = "" },
                     new AbilityWords { Input = "throw", Name = "Mine", Text = MinerMine + " " + MinerBank, Cooldown = "", NeedsRule = "" },
                     new AbilityWords { Input = "ability", Name = "Haul", Text = MinerHaul, Cooldown = cd, NeedsRule = "" },
                 };

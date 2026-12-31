@@ -393,7 +393,7 @@ namespace CriticalMass.Sim.Core
     public static class LightWeapons
     {
         /// <summary>On-screen names of the three light weapons, in ONE place for the owner to rename (HUD, hit recap).</summary>
-        public const string BuilderName = "MALLET", DemolitionsName = "PRY BAR", HealerName = "LANTERN";
+        public const string BuilderName = "MALLET", DemolitionsName = "PRYBAR", HealerName = "LANTERN";
 
         /// <summary>Bots: the target body edge allowance on top of a light weapon's reach (the smallest class radius).</summary>
         public const double BotBodyAllowance = 0.4;

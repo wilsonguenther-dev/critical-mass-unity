@@ -362,8 +362,9 @@ namespace CriticalMass.Runtime.Hud.Interact
                 _worldGroup[i].alpha = a;
                 if (me >= 0 && me < w.ActorCount)
                 {
-                    double dx = p.X - w.X[me], dz = p.Z - w.Z[me];
-                    HudText.Set(_worldDist[i], Metres[Math.Min(999, (int)Math.Round(Math.Sqrt(dx * dx + dz * dz)))]);
+                    double dx = p.X - w.X[me], dz = p.Z - w.Z[me], far = Math.Sqrt(dx * dx + dz * dz);
+                    if (DemoHud.Active) DemoHudUi.AsDistance(_worldDist[i]);
+                    HudText.Set(_worldDist[i], DemoHud.Active ? DemoHudWords.Metres(far) : Metres[Math.Min(999, (int)Math.Round(far))]);
                 }
             }
         }

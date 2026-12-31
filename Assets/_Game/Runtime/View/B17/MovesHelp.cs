@@ -78,7 +78,7 @@ namespace CriticalMass.Runtime.View.B17
                 case Verb.Slide: return "SPRINTING: " + (string.IsNullOrEmpty(key) ? "DODGE" : key.ToUpperInvariant()) + " TO SLIDE";   // readability-4 item 5: plain words
                 case Verb.Glide: return "HOLD " + k + "IN THE AIR: GLIDE";
                 case Verb.JumpEvade: return k + "JUMP OVER A GROUND SWING";
-                case Verb.Tnt: return k + "THROW TNT  (ATTACK IS YOUR PRY BAR)";
+                case Verb.Tnt: return k + "THROW TNT (ATTACK SWINGS YOUR PRYBAR)";
                 default: return "";
             }
         }

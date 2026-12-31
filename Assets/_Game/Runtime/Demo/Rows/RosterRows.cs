@@ -97,6 +97,9 @@ namespace CriticalMass.Runtime.Demo.Rows
 
         SimDriverBehaviour _driver;
         HumanInputSource _input;
+        /// <summary>In the same plain letters as the rest of the screen: in the heavy title face the S read as an I at this size.</summary>
+        public const string FrozenWords = "BOTS FROZEN";
+
         Canvas _canvas;
         GameObject _badge;
 
@@ -169,7 +172,7 @@ namespace CriticalMass.Runtime.Demo.Rows
             _badge = rt.gameObject;
             WoodSprites.Put(rt, "Tray", "hud-tray-ice", 0f, 0f, z.width, z.height);
             WoodSprites.Put(rt, "Flake", "hud-flake", 18f, 15f);
-            DemoHudUi.Words(rt, "Title", CMTokens.Chunky, 28, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, 36f, 216f, "BOTS FROZEN");
+            DemoHudUi.Words(rt, "Title", CMTokens.Ui, 30, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, 37f, 216f, FrozenWords);
             DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, "F2 lets them move", 1.7f);
             HudZones.RegisterPanel(rt);
             HudKeepOut.Add(rt);

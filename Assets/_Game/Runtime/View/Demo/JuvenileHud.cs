@@ -20,6 +20,8 @@ namespace CriticalMass.Runtime.View.Demo
     {
         const float EdgePad = 70f;
         const int SpreadId = 500;
+        /// <summary>It is not the one in the egg, so its name says so.</summary>
+        public const string HeadName = "Wild young kaiju", EdgeName = "Wild kaiju";
 
         public SimDriverBehaviour Driver;
         Canvas _canvas;
@@ -34,7 +36,7 @@ namespace CriticalMass.Runtime.View.Demo
             _canvas = InteractUi.MakeHudCanvas(transform, "Young Kaiju HUD", 12, out _root, out _space);
 
             _tag = InteractUi.Centred(_space, "Young Kaiju Name", 180f, 60f);
-            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, "Young kaiju", 2.5f);
+            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, HeadName, 2.5f);
             _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 0f, 24f, 180f, 20f, "F5: back to you", 2.5f);
             VectorShape point = MenuUi.Shape(_tag, "Point", ShapeKind.TriangleDown, 82f, 44f, 16f, 14f, Gold, 2f);
             point.RimPx = 0f;
@@ -42,16 +44,17 @@ namespace CriticalMass.Runtime.View.Demo
             // as wide and as high as HudEdgeMarkers.MarkerHalf allows, so the arrow and the distance keep clear of the boxes too
             _edge = InteractUi.Centred(_space, "Young Kaiju Pointer", 88f, 120f);
             _edge.gameObject.AddComponent<Canvas>();   // it moves every frame and draws nothing again
-            VectorShape disc = DemoHudUi.Shape(_edge, "Disc", ShapeKind.Circle, 14f, 26f, 60f, 60f, CMTokens.WithAlpha(DemoHudLook.Tray, 0.85f), -1f, 4f);
+            VectorShape disc = DemoHudUi.Shape(_edge, "Disc", ShapeKind.Circle, 14f, 11f, 60f, 60f, CMTokens.WithAlpha(DemoHudLook.Tray, 0.85f), -1f, 4f);
             disc.RimPx = 3.5f;
             disc.SetRim(DemoHudLook.Bio);
             _edgeIcon = HudIcon.Make(disc.transform, "Icon", 8f, 8f, 44f, 44f);
             _arrow = MenuUi.Rt(_edge, "Arrow Pivot");
-            MenuUi.Place(_arrow, 44f, 56f, 0f, 0f);
+            MenuUi.Place(_arrow, 44f, 41f, 0f, 0f);
             VectorShape arrow = DemoHudUi.Shape(_arrow, "Arrow", ShapeKind.TriangleRight, 0f, 0f, 18f, 24f, DemoHudLook.Bio, 0f, 2.5f);
             arrow.rectTransform.anchorMin = arrow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             arrow.rectTransform.anchoredPosition = new Vector2(37f, 0f);
-            _distance = DemoHudUi.Words(_edge, "Distance", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 112f, 88f);
+            _distance = DemoHudUi.Words(_edge, "Distance", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 114f, 88f);
+            DemoHudUi.Words(_edge, "Name", CMTokens.Ui, 16, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 93f, 92f, EdgeName, 2f);
             _tag.gameObject.SetActive(false);
             _edge.gameObject.SetActive(false);
         }

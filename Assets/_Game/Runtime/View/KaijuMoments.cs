@@ -625,6 +625,9 @@ namespace CriticalMass.Runtime.View
             }
             HudText.Set(_barWord, ko ? WordDown : StateWord(k.State));
             _barWord.color = ko || k.State == KaijuState.Neutral ? CMTokens.WarmCream.Color : c;
+            if (!DemoHud.Active) return;
+            HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.Kaiju(k.State, true));   // the kaiju box's own words, and cream: purple on purple ground was not readable
+            _barWord.color = DemoHudLook.Cream;
         }
 
         public const string WordDown = "DOWN";

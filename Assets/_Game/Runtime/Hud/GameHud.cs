@@ -745,13 +745,17 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>How far the skill's picture is shaken now (px): the skill was pressed too early.</summary>
         public float DeniedShake => SnapAnimations || _denied >= DeniedSeconds ? 0f : DeniedOffset(_denied);
 
+        /// <summary>The weapon the class holds: the bomb only while the attack throws it, else her prybar. Pure (tests).</summary>
+        public static string DemoAttackIcon(int cls, int team, bool bombReady) =>
+            cls == (int)ClassId.Demolitions && !bombReady ? UiIcons.Prybar[team] : UiIcons.Attack[cls, team];
+
         /// <summary>The attack's picture and the seconds until it is ready (only the Demolitionist's bomb is slow enough to count).</summary>
         public void AttackSlot(HudState s, out string icon, out float wait)
         {
             int cls = Mathf.Clamp((int)s.Cls, 0, ClassNames.Length - 1);
             World w = Driver != null ? Driver.World : null;
             bool tnt = cls == (int)ClassId.Demolitions && s.DemoTntOnAttack && !(w != null && MovesHooks.OffenceTntOnDigOnly(w));
-            icon = UiIcons.Attack[SlotIconRow(cls, tnt && s.DemoTntReady), s.Team == TeamId.Crimson ? 1 : 0];
+            icon = DemoAttackIcon(cls, s.Team == TeamId.Crimson ? 1 : 0, tnt && s.DemoTntReady);
             wait = tnt && !s.DemoTntReady ? s.DemoTntSeconds : 0f;
         }
 
@@ -785,6 +789,7 @@ namespace CriticalMass.Runtime.Hud
                 if (word != null) word.gameObject.SetActive(false);
             }
             for (int t = 0; t < 2; t++) _mapBases[t].Rt.sizeDelta = new Vector2(30f, 34f);
+            foreach (Text far in _ptrDist) DemoHudUi.AsDistance(far);
             _mapEgg.Rt.sizeDelta = new Vector2(26f, 32f);
             for (int i = 0; i < MaxDots; i++) _dots[i].rectTransform.sizeDelta = new Vector2(9f, 9f);
             Transform you = _mapYou.Find("Marker"), arrow = _youFacing.Find("Arrow");

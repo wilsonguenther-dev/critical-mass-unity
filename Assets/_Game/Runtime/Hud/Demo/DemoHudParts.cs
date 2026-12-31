@@ -41,6 +41,21 @@ namespace CriticalMass.Runtime.Hud
             return s;
         }
 
+        /// <summary>The size of every distance on the screen's edge.</summary>
+        public const int DistancePx = 20;
+
+        /// <summary>Every distance beside a marker wears the same letters, whichever helper drew the marker.</summary>
+        public static void AsDistance(Text t)
+        {
+            Font f = CMTokens.Font(CMTokens.Ui);
+            if (t == null || t.font == f) return;
+            t.font = f;
+            t.color = DemoHudLook.Cream;
+            ContainedText.Of(t)?.Configure(DistancePx, 14, 1);
+            TextOutline o = t.GetComponent<TextOutline>();
+            if (o != null) { o.OutlineColor = DemoHudLook.Ink; o.Radius = DistancePx * 0.11f; }
+        }
+
         public static void Show(Component c, bool on)
         {
             if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);

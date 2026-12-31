@@ -876,7 +876,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         /// <summary>pass 2 item 6: 28 px steps a priority name may move down off a HUD panel.</summary>
         public const int PanelStepDown = 8;
         readonly int[] _order = new int[Tags];
-        readonly Rect[] _placed = new Rect[Tags];
+        readonly Rect[] _placed = new Rect[Tags + 1];
 
         /// <summary>fix/px-rough-spots item 9 (crowd names on top of each other): the priority names (my target, my aim, the two
         /// nearest enemies) are laid first and step up one row past any name they would sit on; any other name that would sit on
@@ -889,6 +889,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             int p = 0;
             for (int i = 0; i < n; i++) if (CriticalMass.Runtime.Hud.Player.CrowdTags.Priority(w, me, _tagActor[_order[i]])) { int t = _order[p]; _order[p] = _order[i]; _order[i] = t; p++; }
             int laid = 0;
+            Rect you = DemoHud.Active ? DemoHudView.YouRect : default;
+            if (you.width > 0f) _placed[laid++] = new Rect(you.position - _space.rect.size * 0.5f, you.size);   // no name on my own tag
             for (int k = 0; k < n; k++)
             {
                 int i = _order[k];
@@ -934,6 +936,9 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     if (!CriticalMass.Runtime.Hud.Player.CrowdTags.NameShown(w, me, id)) continue;   // mv-6 readability-4 item 2: bar only in a crowd
                     Vector3 head = CriticalMass.Runtime.Camera.GroundView.TagPoint(w, id, Head(w, id, _driver.Alpha, 2.65f), 2.65f);   // fix/px-combat-camera-2: just above his head while framed
                     if (!ToLocal(cam, head, out Vector2 at)) continue;
+                    Vector2 anchor = at;
+                    float bar = DemoHud.Active ? CriticalMass.Runtime.Hud.Player.HealthBars.DemoTop(id) : 0f;
+                    if (bar > 0f) at.y = bar + 3f + CriticalMass.Runtime.Hud.Player.UnitStack.NameHalfH - _space.rect.height * 0.5f;   // on his own bar, wherever a crowd moved it
                     // owner walk 1: a tag that would sit on a HUD panel (the Kaiju panel, the feed, the minimap) waits
                     Vector3 hp = cam.WorldToScreenPoint(head);
                     if (HudKeepOut.Contains(new Vector2(hp.x, hp.y), 40f * _canvas.scaleFactor)) continue;
@@ -950,7 +955,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                         for (int st = 1; st <= PanelStepDown && HudZones.OverPanel(rt, _canvas); st++) rt.anchoredPosition = at + new Vector2(0f, st * 28f);
                         if (HudZones.OverPanel(rt, _canvas)) rt.anchoredPosition = at;
                     }
-                    _tagOff[used] = rt.anchoredPosition - at;
+                    _tagOff[used] = rt.anchoredPosition - anchor;
                     if (HudZones.OverPanel(rt, _canvas)) { if (rt.gameObject.activeSelf) rt.gameObject.SetActive(false); _tagActor[used] = -1; continue; }
                     if (!rt.gameObject.activeSelf) rt.gameObject.SetActive(true);
                     if (_tagActor[used] != id)
@@ -975,7 +980,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             }
             for (int i = used; i < Tags; i++)
                 if (_tag[i].gameObject.activeSelf) { _tag[i].gameObject.SetActive(false); _tagActor[i] = -1; }
-            if (used > 1 && CriticalMass.Runtime.Hud.Player.CrowdTags.On) Declutter(w, me, used);
+            if (used > (DemoHud.Active ? 0 : 1) && CriticalMass.Runtime.Hud.Player.CrowdTags.On) Declutter(w, me, used);
 
             // speech marks: the newest answers (1.5 s), own team only (the feed only keeps those)
             DepthFeed f = view.Feed;

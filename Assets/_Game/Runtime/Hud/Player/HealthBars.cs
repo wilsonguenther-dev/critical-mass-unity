@@ -98,26 +98,28 @@ namespace CriticalMass.Runtime.Hud.Player
         public RectTransform Root => _root;
 
         // mv-6 readability-4 item 2: the bars placed this frame (canvas units), so a crowd's bars stack instead of overlapping
-        readonly Rect[] _placed = new Rect[MaxBars];
+        readonly Rect[] _placed = new Rect[MaxBars + 1];   // and my own YOU tag
         int _placedN;
         public const float BarGapPx = 3f;
 
         /// <summary>Moves a bar (centre c, half size) up past every bar placed before it this frame; records it.</summary>
-        Vector2 Separate(Vector2 c, Vector2 half)
+        Vector2 Separate(Vector2 c, Vector2 half, float over = 0f, float wide = 0f)
         {
+            // over, wide: room kept for the name that stands on the bar (the sandbox match screen), so no other bar crosses it
+            Vector2 low = new Vector2(Mathf.Max(half.x, wide), half.y), size = new Vector2(2f * low.x, 2f * half.y + over);
             for (int pass = 0; pass < 6; pass++)
             {
                 bool moved = false;
                 for (int i = 0; i < _placedN; i++)
                 {
-                    Rect me = new Rect(c - half, 2f * half);
+                    Rect me = new Rect(c - low, size);
                     if (!me.Overlaps(_placed[i])) continue;
                     c.y = _placed[i].yMax + half.y + BarGapPx;
                     moved = true;
                 }
                 if (!moved) break;
             }
-            if (_placedN < _placed.Length) _placed[_placedN++] = new Rect(c - half, 2f * half);
+            if (_placedN < _placed.Length) _placed[_placedN++] = new Rect(c - low, size);
             return c;
         }
 
@@ -217,7 +219,15 @@ namespace CriticalMass.Runtime.Hud.Player
         // ---- the sandbox match screen (approved picture 3): the team's own colour, round ends for friends, slanted ends for the
         // other team, one size for everybody and a bigger one for the fighter I am fighting
 
-        public const float DemoW = 58f, DemoH = 9f, DemoFocusW = 92f, DemoFocusH = 13f, DemoEdge = 3f;
+        public const float DemoW = 58f, DemoH = 9f, DemoFocusW = 92f, DemoFocusH = 13f, DemoEdge = 3f, DemoNameHalf = 36f;
+
+        /// <summary>The fighter whose bar is the bigger one, or -1.</summary>
+        public static int DemoTarget { get; private set; } = -1;
+
+        static readonly float[] Tops = new float[MaxBars];
+        /// <summary>The upper edge of a fighter's bar this frame (canvas units from the bottom), 0 when it has none. His name
+        /// sits on it and his damage numbers above that, so the three never share a spot however far a crowd pushed the bar.</summary>
+        public static float DemoTop(int actor) => actor >= 0 && actor < MaxBars ? Tops[actor] : 0f;
 
         public static ShapeKind DemoShape(bool enemy) => enemy ? ShapeKind.Slant : ShapeKind.RoundRect;
 
@@ -278,6 +288,9 @@ namespace CriticalMass.Runtime.Hud.Player
             bool crowd = CrowdTags.On;   // mv-6 readability-4 item 2
             bool demo = DemoHud.Active;
             _placedN = 0;
+            DemoTarget = demo ? _focus : -1;
+            if (demo && DemoHudView.YouRect.width > 0f) _placed[_placedN++] = DemoHudView.YouRect;   // no bar hides behind my own tag
+            System.Array.Clear(Tops, 0, MaxBars);
             for (int i = 0; i < MaxBars; i++)
             {
                 Bar b = _bars[i];
@@ -312,7 +325,9 @@ namespace CriticalMass.Runtime.Hud.Player
                 float tag = low ? TagLens.Scale(dist) : 1f;
                 Vector2 half = demo ? b.Rt.sizeDelta * 0.5f : new Vector2(BaseW * k * 0.5f + FramePx, (BaseH + 2f * FramePx) * k * 0.5f);
                 b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
-                if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half);   // mv-6
+                bool named = demo && CrowdTags.NameShown(w, me, i);
+                if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half, named ? DamageNumbers.DemoNameRoom : 0f, named ? DemoNameHalf : 0f);   // mv-6
+                if (demo) Tops[i] = b.Rt.anchoredPosition.y + half.y;
                 Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
                 b.Fill.SetFill(fill);

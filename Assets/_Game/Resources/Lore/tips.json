@@ -118,7 +118,7 @@
     },
     {
       "id": "tip-24",
-      "text": "The Demolitionist's attack throws TNT when ready; her pry bar swings while it reloads. Mines are visible to everyone.",
+      "text": "The Demolitionist's attack throws TNT when ready; the prybar swings while it reloads. Mines are visible to everyone.",
       "needsRule": "DG-22"
     },
     {

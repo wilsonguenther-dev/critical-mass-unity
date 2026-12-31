@@ -180,7 +180,7 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(DemolitionsNames.Mine, HitRecapWords.Blow(DamageCause.Explosion, ClassId.Demolitions, true, Demolitions.ExplosionMine));
             Assert.AreEqual(DemolitionsNames.Tnt, HitRecapWords.Blow(DamageCause.Explosion, ClassId.Demolitions, true, Demolitions.ExplosionTnt));
             Assert.AreEqual("KAIJU SLAM", HitRecapWords.Blow(DamageCause.KaijuSlam, ClassId.Warrior, false, 0));
-            Assert.AreEqual("SWORD", HitRecapWords.Blow(DamageCause.Melee, ClassId.Warrior, true, 0));
+            Assert.AreEqual("BLADE", HitRecapWords.Blow(DamageCause.Melee, ClassId.Warrior, true, 0));
             Assert.AreEqual("THE KAIJU", HitRecapWords.Who(DamageCause.KaijuMelee, Damage.KaijuSource, TeamId.Azure, ClassId.Warrior, HitRecapWords.ClassNames));
             Assert.AreEqual("CRIMSON " + HealerNames.ClassName, HitRecapWords.Who(DamageCause.Melee, 20, TeamId.Crimson, ClassId.Healer, HitRecapWords.ClassNames));
             var h = new MechFeed.LocalHit { Attacker = 20, Team = TeamId.Crimson, Cls = ClassId.Demolitions, Cause = DamageCause.Explosion, BlastKind = Demolitions.ExplosionTnt, Dmg = 55, Fatal = true };

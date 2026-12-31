@@ -8,6 +8,10 @@ namespace CriticalMass.Runtime.Demo.Rows
     /// docs/demo/HOOKS.md.</summary>
     public static class KaijuRows
     {
+        /// <summary>Two kaiju share the island: the big one from the egg and a small wild one that walks about from the start.</summary>
+        public static string WildOne(DemoPanelContext c) =>
+            c.World.Match.Hatched ? "Egg hatched. The small kaiju is a wild one." : "The small kaiju is wild, not from the egg.";
+
         public static void Register()
         {
             DemoPanelRows.Add(new DemoPanelRow
@@ -33,7 +37,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Section = "KAIJU",
                 Look = DemoRowLook.Aside,
                 Order = 310,
-                Text = c => "That one hatched wild. Nobody fed it.",
+                Text = WildOne,
                 Buttons = new[]
                 {
                     new DemoPanelButton(c => JuvenileFollow.On ? "STOP FOLLOWING" : "FOLLOW IT", c => JuvenileFollow.Toggle(), c => JuvenileView.Shown),
@@ -45,7 +49,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "kaiju.hatch",
                 Section = "KAIJU",
                 Look = DemoRowLook.Aside,
-                Under = c => JuvenileView.Shown ? "That one hatched wild. Nobody fed it." : c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
+                Under = c => JuvenileView.Shown ? WildOne(c) : c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Order = 390,
                 Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Buttons = new[]
