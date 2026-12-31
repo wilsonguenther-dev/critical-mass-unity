@@ -108,13 +108,30 @@ namespace CriticalMass.Runtime.Hud.Player
             PxUi.Show(_assist.transform.parent, false);
         }
 
+        /// <summary>The most one frame takes off a line's life, and the dt from which it is GameHud.SnapAnimations, not a frame.</summary>
+        public const float LongFrame = 0.25f, SnapFrame = 10f;
+
+        /// <summary>A line's age after this frame. The wall clock rules (it never outstays its seconds, also when the HUD skipped frames),
+        /// but a frame in which the whole game stood still counts as LongFrame at most: the knock-out that fell into a 1.9 s hold was gone
+        /// again before anybody could read it.</summary>
+        public static float Grow(float age, ref float shownAt, float now, float frame)
+        {
+            if (frame >= SnapFrame) return age + frame;
+            if (frame > LongFrame)
+            {
+                shownAt += frame - LongFrame;
+                frame = LongFrame;
+            }
+            return Mathf.Max(age + frame, now - shownAt);
+        }
+
         public void Tick(float dt)
         {
             bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion;
             Transform lr = _line.transform.parent;
             if (lr.gameObject.activeSelf)
             {
-                _age = Mathf.Max(_age + dt, Time.unscaledTime - _shownAt);   // wall clock: never outstays 1.2 s
+                _age = Grow(_age, ref _shownAt, Time.unscaledTime, dt);
                 if (_age >= Seconds) lr.gameObject.SetActive(false);
                 else
                 {
@@ -126,7 +143,7 @@ namespace CriticalMass.Runtime.Hud.Player
             Transform ar = _assist.transform.parent;
             if (ar.gameObject.activeSelf)
             {
-                _assistAge = Mathf.Max(_assistAge + dt, Time.unscaledTime - _assistAt);
+                _assistAge = Grow(_assistAge, ref _assistAt, Time.unscaledTime, dt);
                 if (_assistAge >= AssistSeconds) ar.gameObject.SetActive(false);
                 else PxUi.Alpha(_assistGroup, MvAside() * Mathf.Clamp01((AssistSeconds - _assistAge) / Fade));
             }
