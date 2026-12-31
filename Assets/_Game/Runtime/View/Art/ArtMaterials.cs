@@ -80,7 +80,7 @@ namespace CriticalMass.Runtime.View.Art
 
         /// <summary>Resources path of a textured pilot's base map, or null for every vertex-colour model.</summary>
         public static string BaseMapPathOf(ModelSpec spec) =>
-            spec == null ? null : spec.Key == ArtMapping.WarriorTex ? ArtMapping.WarriorTexBaseMap
+            spec == null ? null : spec.BaseMap != null ? spec.BaseMap : spec.Key == ArtMapping.WarriorTex ? ArtMapping.WarriorTexBaseMap
                 : spec.Key == ArtMapping.BuilderTex ? ArtMapping.BuilderTexBaseMap : null;
 
         static Texture2D FaceOf(ModelSpec spec) => spec.FaceTexture == null ? null : ArtCatalog.Load()?.Find(spec.Key)?.Face;
@@ -120,7 +120,7 @@ namespace CriticalMass.Runtime.View.Art
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
-                m.SetFloat("_TeamTopTint", team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint);
+                m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * spec.TeamTopShare);
             }
             return m;
         }

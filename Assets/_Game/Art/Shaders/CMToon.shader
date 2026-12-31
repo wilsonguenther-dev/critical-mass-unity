@@ -139,6 +139,7 @@ Shader "CM/Toon"
                 else albedo = lerp(_BaseColor.rgb, _TeamColor.rgb, input.color.r);
             #if defined(_CMTOON_BASEMAP)
                 CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                if (_ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) selfLit = 1.0h;   // a painted crystal: its own colours, lit by itself
             #endif
                 // b14 polish (team read from above): top-facing fixed colours (helmet / hair tops, shoulders) lean toward the
                 // team cloth so the team reads from the 55-degree camera without repainting. Characters only (ArtMaterials).

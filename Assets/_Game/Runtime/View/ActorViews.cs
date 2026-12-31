@@ -95,6 +95,8 @@ namespace CriticalMass.Runtime.View
             World w = _driver.World;
             GameConfig cfg = _driver.Config;
             _catalog = ArtCatalog.Load();
+            // The new Miner is for sandbox matches (ArtMapping.NewMinerInSandbox); a catalog without him keeps the old one.
+            ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null);
 
             int capacity = World.ActorCapacity(cfg);
             _actors = new CharSlot[capacity];
@@ -174,6 +176,7 @@ namespace CriticalMass.Runtime.View
 
         private void OnDestroy()
         {
+            ArtMapping.SetSandboxOnScreen(false);
             if (_carryProp != null) Anim.PostPoseHooks.Unregister(_carryProp);
             if (_weaponProps != null) Anim.PostPoseHooks.Unregister(_weaponProps);
             foreach (Stack<ModelView> s in _pool.Values) foreach (ModelView m in s) m.Dispose();

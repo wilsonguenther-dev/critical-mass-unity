@@ -42,6 +42,13 @@ namespace CriticalMass.Runtime.View.Anim
             new Row("Miner_Clips.fbx", "StrafeR", 0.7917f, 3.7245f, 0.2368f, 0.323f),
             new Row("Miner_Clips.fbx", "Walk", 1.0417f, 0.6977f, 0.3000f, 0.098f),
             new Row("Miner_Clips.fbx", "WalkBack", 1.0417f, 0.7157f, 0.7280f, 0.100f),
+            // The new Miner (build_miner.py, miner_report.json: the planted sole on the baked mesh). His strafes leap and touch down
+            // for two or three frames, too few to measure: the old Miner's speeds times the leg ratio, 1.59.
+            new Row("MinerNew.fbx", "Run", 0.5333f, 3.8117f, 0.1875f, 0.254f),
+            new Row("MinerNew.fbx", "StrafeL", 0.8000f, 5.5200f, 0.1679f, 0.434f),
+            new Row("MinerNew.fbx", "StrafeR", 0.8000f, 5.9220f, 0.2368f, 0.570f),
+            new Row("MinerNew.fbx", "Walk", 1.0500f, 1.2735f, 0.2591f, 0.167f),
+            new Row("MinerNew.fbx", "WalkBack", 1.0500f, 1.3172f, 0.7344f, 0.169f),
             new Row("Demolitions_Clips.fbx", "Run", 0.7917f, 5.6589f, 0.1532f, 0.316f),
             new Row("Demolitions_Clips.fbx", "StrafeL", 0.7917f, 6.2511f, 0.1127f, 0.287f),
             new Row("Demolitions_Clips.fbx", "StrafeR", 0.7917f, 6.1889f, 0.1789f, 0.315f),

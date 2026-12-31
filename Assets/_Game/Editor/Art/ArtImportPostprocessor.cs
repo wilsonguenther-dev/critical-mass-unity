@@ -98,8 +98,40 @@ namespace CriticalMass.Editor.Art
         public static bool IsFaceTexture(string path) =>
             ArtMapping.Models.Any(m => m.FaceTexture == path || (m.Expressions != null && Array.IndexOf(m.Expressions, path) >= 0));
 
+        /// <summary>True for the base colour picture of a model that names one (ModelSpec.BaseMap): Art/**/Resources/(path).png.</summary>
+        public static bool IsBaseMap(string path) =>
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.BaseMap != null
+                && path.EndsWith("/Resources/" + m.BaseMap + ".png", StringComparison.Ordinal));
+
+        /// <summary>Longest side of a base colour picture, in texels.</summary>
+        public const int BaseMapMax = 1024;
+
+        /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
+        /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
+        void BaseMapSettings()
+        {
+            var ti = (TextureImporter)assetImporter;
+            ti.textureType = TextureImporterType.Default;
+            ti.sRGBTexture = true;
+            ti.alphaSource = TextureImporterAlphaSource.FromInput;
+            ti.alphaIsTransparency = false;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.filterMode = FilterMode.Bilinear;
+            ti.mipmapEnabled = true;
+            ti.maxTextureSize = BaseMapMax;
+            ti.textureCompression = TextureImporterCompression.Compressed;
+            ti.isReadable = false;
+            TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
+            s.overridden = true;
+            s.format = TextureImporterFormat.DXT5;
+            s.textureCompression = TextureImporterCompression.Compressed;
+            s.maxTextureSize = BaseMapMax;
+            ti.SetPlatformTextureSettings(s);
+        }
+
         private void OnPreprocessTexture()
         {
+            if (IsBaseMap(assetPath)) { BaseMapSettings(); return; }
             if (!IsFaceTexture(assetPath)) return;
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
