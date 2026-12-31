@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             for (int i = 0; i < px.Length; i += 101) seen.Add((px[i].r >> 4) << 8 | (px[i].g >> 4) << 4 | px[i].b >> 4);
             Object.Destroy(tex);
             Debug.Log("[NewModels] " + path + ", " + seen.Count + " colours");
-            Assert.Greater(seen.Count, 12, name + " is an empty picture");
+            Assert.Greater(seen.Count, name.StartsWith("sheet-") ? 60 : 12, name + " is an empty picture, or its models are black");
         }
 
         // ------------------------------------------------------------------------------------------------ side by side
@@ -211,6 +211,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
             yield return null;
             Aim(Stage + Vector3.up * (0.9f * scale), moments.Length * gap * H / W * 1.04f);
+            _cam.Render();       // thrown away: the first draw with a new base map can come before the map is on the graphics card (all black)
+            yield return null;
             Shoot(name);
             foreach (ModelView m in row) m.SetActive(false);
         }
@@ -224,11 +226,11 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreEqual(ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner, _w.ActorModelKey(0), "the player's model");
             World w = _w.W;
             Actor me = w.Actors[0];
-            Shot("match-miner-idle");
+            yield return Shot("match-miner-idle");
 
             _w.HumanInput.SetMove(0.7, -0.7);
             _w.Tick(_w.Ticks(0.8));
-            Shot("match-miner-run");
+            yield return Shot("match-miner-run");
             _w.HumanInput.SetMove(0, 0);
             _w.Tick(_w.Ticks(0.5));
 
@@ -240,25 +242,28 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreNotEqual(before, me.SwingTick, "the press started a swing");
             int hit = me.SwingTick + me.SwingWindup;
             while (w.Tick < hit - Math.Max(1, me.SwingWindup / 4)) _w.Tick(1);
-            Shot("match-miner-attack-held");
+            yield return Shot("match-miner-attack-held");
             while (w.Tick < hit) _w.Tick(1);
-            Shot("match-miner-attack-hit");
+            yield return Shot("match-miner-attack-hit");
             _w.Tick(_w.Ticks(1.0));
 
             Damage.ApplyDamage(w, 0, 10, -1, w.X[0], w.Z[0]);
             _w.Tick(3);
-            Shot("match-miner-hurt");
+            yield return Shot("match-miner-hurt");
             _w.Tick(_w.Ticks(1.0));
 
             me.Carry = CarryKind.Biomass;
             me.CarryAmount = 6;
             _w.Tick(_w.Ticks(0.4));
-            Shot("match-miner-carry");
+            yield return Shot("match-miner-carry");
             yield return null;
         }
 
-        void Shot(string name)
+        /// <summary>Unity bends a skinned body to its bones once per frame. The sim clock is stopped here, so without a new frame
+        /// every picture showed the pose of the first one, however far the match had moved on.</summary>
+        IEnumerator Shot(string name)
         {
+            yield return null;
             Aim(_w.WorldPos(0) + Vector3.up * 0.9f, 8f);
             Shoot(name);
         }

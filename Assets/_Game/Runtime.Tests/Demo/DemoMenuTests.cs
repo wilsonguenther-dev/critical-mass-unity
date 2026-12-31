@@ -179,6 +179,16 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(AutoplayArgs.SandboxDue(AutoplayArgs.Parse(new string[0]), false, 9, false));
         }
 
+        [Test]
+        public void WithoutATitleTheSandboxMatchIsTheFirstOneBuilt()
+        {
+            // -batchmode has no title, so no title timer ever started the sandbox and the run played a normal match.
+            AutoplayArgs.Options smoke = AutoplayArgs.Parse(new[] { "-batchmode", "-nographics", "-sandbox", "-autoplay", "-quitAfterMatch" });
+            Assert.IsTrue(AutoplayArgs.SandboxAtBoot(smoke, false));
+            Assert.IsFalse(AutoplayArgs.SandboxAtBoot(smoke, true), "with a title its timer starts it");
+            Assert.IsFalse(AutoplayArgs.SandboxAtBoot(AutoplayArgs.Parse(new[] { "-batchmode", "-autoplay" }), false), "off unless asked for");
+        }
+
         // ---- RESTART ----
 
         [Test]

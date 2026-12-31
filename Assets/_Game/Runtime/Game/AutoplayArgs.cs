@@ -44,7 +44,9 @@ namespace CriticalMass.Runtime.Game
     ///                            2 s and after it recovers (KaijuKoShots; installed here on the match's driver), then quit
     ///   -sandbox                 straight into a sandbox match, the way the demo build's PLAY starts one (PlayNow.GoSandbox). With
     ///                            -autoplay it replaces dismissing the title (after -autoplayTitleSeconds) and every other
-    ///                            flag works as usual; alone, a person plays it. The match end adds "[CM.Autoplay] SANDBOX ok"
+    ///                            flag works as usual; alone, a person plays it. The match end adds "[CM.Autoplay] SANDBOX ok".
+    ///                            With -batchmode there is no title: the sandbox match is the first one Boot builds
+    ///   -demoTour                numbered pictures and short frame sequences of the whole sandbox match (DemoTour)
     /// b12-t match-end lines (every recorded match): "[CM.Perf] scope=CM.KaijuHill mean=.. p95=.. max=.. frames=.." per CM
     /// frame-cost scope, "[CM.Perf] clearance full=.. patches=.. regions=.. perMin=.." and "[CM.KaijuOwn] egg=..s ..."
     /// (KaijuOwnershipLog); perf.json carries the same as cm_scopes, clearance and kaiju_own.
@@ -100,6 +102,19 @@ namespace CriticalMass.Runtime.Game
         /// first-launch notice, the film), once per run. Pure (tests). With -autoplay the title timer starts it instead.</summary>
         public static bool SandboxDue(Options o, bool started, double titleAge, bool covered) =>
             o.Sandbox && !o.Autoplay && !started && titleAge >= 0.1 && !covered;
+
+        /// <summary>-sandbox where no title comes up (-batchmode): the timer that starts the sandbox lives on the title, so the match is
+        /// queued before Boot builds instead. Pure (tests).</summary>
+        public static bool SandboxAtBoot(Options o, bool titleOnBoot) => o.Sandbox && !titleOnBoot;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void QueueSandboxAtBoot()
+        {
+            if (Application.isEditor || !SandboxAtBoot(Current, TitleScreen.ShowOnBoot)) return;
+            Flow.MatchSetupChoice c = Flow.PlayNow.SandboxChoice();
+            Menus.ClassSelect.SelectedClass = c.Class;
+            Flow.GameFlow.QueueMatch(c);
+        }
 
         /// <summary>A capture step holds the match clock (GroundViewShots): the -autoplaySpeed write stands aside.</summary>
         public static bool ClockHeld;
@@ -726,6 +741,7 @@ namespace CriticalMass.Runtime.Game
                 _recording = false;
                 _reloadFrame = Time.frameCount;
                 LoadTimer.LoadIssued();   // perf/start-hitch-1
+                QueueSandboxAtBoot();     // no title in this run: the next match is a sandbox match too
                 SceneManager.LoadScene(GameBootstrap.BootScenePath);
                 return;
             }

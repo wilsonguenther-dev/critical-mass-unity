@@ -1,0 +1,54 @@
+# Plays an already built Mac demo player on a free macOS runner and brings back its pictures, short films and logs. Builds nothing
+# and needs no Unity licence. Push to demo/look to run it; which build: tools/look/build-run.txt; what it plays: tools/look/flag-sets.txt.
+name: demo-look
+on:
+  push:
+    branches: [demo/look]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: demo-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/look, lfs: false }
+      - name: Which build
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=$(grep -m1 -oE '^[0-9]+$' tools/look/build-run.txt)
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-StandaloneOSX
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Unpack, sign ad hoc if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p player
+          tar -xzf player-StandaloneOSX.tgz -C player
+          APP=$(find "$PWD/player" -maxdepth 1 -name '*.app' -type d | head -1)
+          test -n "$APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          xattr -cr "$APP" || true
+          codesign --verify "$APP" 2>/dev/null || codesign --force --deep --sign - "$APP"
+          command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ffmpeg
+      - name: Play every flag set
+        shell: bash
+        timeout-minutes: 85
+        run: bash tools/look/run-look.sh "$APP" look
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-look
+          path: look
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,6 @@
+# name | time limit (s) | class played (0 Warrior, 1 Farmer, 2 Miner, 3 Demolitions, 4 Builder, 5 Healer) | game arguments
+# @OUT@ is this set's own folder. Only flags the build in build-run.txt knows; add "demo-tour | 1500 | 0 | -demoTour" with the first build that has it.
+flow | 900 | 0 | -flowShots
+film-miner | 900 | 2 | -sandbox -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 800 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 1280x720 -matchVideoMaxSeconds 60 -quality High
+film-warrior | 900 | 0 | -sandbox -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 800 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 1280x720 -matchVideoMaxSeconds 60 -quality High
+sandbox-shots | 1200 | 2 | -sandbox -autoplay -quitAfterMatch -autoplaySpeed 6 -autoplayTimeout 1100 -shots -seed 7 -quality High

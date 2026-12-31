@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# run-look.sh APP OUT : plays a built Mac player through tools/look/flag-sets.txt, one set after another, on a throwaway
+# GitHub runner (it writes the player's saved class, so never run it on a Mac somebody plays on). Each set gets its own folder, data
+# folder, Player.log and time limit; pictures become JPEGs and frame sequences short films, so the artifact stays small. One set
+# failing never stops the next. OUT/SUMMARY.md says per set: how it ended, exceptions, pictures, and which graphics device drew them.
+set -uo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "run-look: for GitHub runners only" >&2; exit 64; }
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP="$1"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
+EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+DOMAIN="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+SUM="$OUT/SUMMARY.md"; bad=0
+{ echo "# Demo look"; echo "- runner: macOS $(sw_vers -productVersion) $(uname -m)"; } > "$SUM"
+
+while IFS='|' read -r name limit cls args; do
+  name="$(echo "$name" | xargs)"; [[ -z "$name" || "$name" == \#* ]] && continue
+  limit="$(echo "$limit" | xargs)"; cls="$(echo "$cls" | xargs)"
+  dir="$OUT/$name"; mkdir -p "$dir/data"; log="$dir/Player.log"
+  defaults write "$DOMAIN" cm.flow.setup.class -int "$cls"; defaults write "$DOMAIN" cm.class -int "$cls"
+  read -r -a argv <<< "${args//@OUT@/$dir}"
+  echo "::group::$name"
+  start=$SECONDS; ended=""
+  "$EXE" "${argv[@]}" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -dataDir "$dir/data" -logFile "$log" < /dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 2
+    if (( SECONDS - start > limit )); then ended="STOPPED after its ${limit} s limit"; kill "$pid" 2>/dev/null; sleep 5; kill -9 "$pid" 2>/dev/null; break; fi
+  done
+  wait "$pid"; code=$?
+  [[ -n "$ended" ]] && bad=1 || ended="exit $code"
+  (( code == 0 )) || bad=1
+  took=$((SECONDS - start))
+
+  # small files: PNG to JPEG, the film's frames to one mp4 and a still every 2 s
+  find "$dir" -name '*.png' | while read -r p; do sips -s format jpeg -s formatOptions 85 "$p" --out "${p%.png}.jpg" > /dev/null 2>&1 && unlink "$p"; done
+  if [[ -d "$dir/capture/frames" ]]; then
+    n=$(find "$dir/capture/frames" -name '*.jpg' | wc -l | xargs)
+    ffmpeg -v error -y -framerate 15 -pattern_type glob -i "$dir/capture/frames/*.jpg" -c:v libx264 -crf 26 -pix_fmt yuv420p "$dir/film.mp4" < /dev/null
+    mkdir -p "$dir/stills"; i=0
+    for f in "$dir"/capture/frames/*.jpg; do (( i % 30 == 0 )) && cp "$f" "$dir/stills/"; i=$((i + 1)); done
+    mv "$dir/capture" "$RUNNER_TEMP/capture-$name"   # the frames stay on the runner
+    echo "film: $n frames"
+  fi
+
+  gpu="$(grep -a -m1 -oE 'MB; [^;]*\((Metal|OpenGL[A-Za-z0-9]*|Vulkan|Null)[^;]*' "$log" | sed 's/^MB; //')"
+  [[ -n "$gpu" ]] || gpu="$(grep -a -m1 -E 'gpu="' "$log" | grep -oE 'gpu="[^"]*" api=[A-Za-z0-9]+')"
+  case "$gpu" in
+    ""|*Null*|*oftware*|*llvmpipe*|*SwiftShader*) verdict="NO USABLE GPU: do not judge these pictures as the game" ;;
+    *aravirtual*) verdict="the runner's virtual Apple GPU (Metal)" ;;
+    *) verdict="a real GPU" ;;
+  esac
+  {
+    echo; echo "## $name"
+    echo "- ended: $ended, $took s; pictures: $(find "$dir" -name '*.jpg' | wc -l | xargs)"
+    echo "- graphics device: ${gpu:-not named in the log}; $verdict"
+    echo "- exception lines: $(grep -a -cE '^[A-Za-z.]*Exception(:|$)' "$log")"
+    echo '```'
+    grep -a -E 'SANDBOX|MATCH END|TIMEOUT|QUIT exit|NOT REACHED|\[CM\.FlowShots\] done|\[CM\.DemoTour\]|\[CM\.MatchVideo\]|^[A-Za-z.]*Exception(:|$)|invalid pass|[Ss]hader.*error' "$log" | cut -c1-300 | head -150
+    echo '```'
+  } >> "$SUM"
+  echo "::endgroup::"
+done < "$HERE/flag-sets.txt"
+cat "$SUM"; cat "$SUM" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+du -sh "$OUT"
+exit $bad
