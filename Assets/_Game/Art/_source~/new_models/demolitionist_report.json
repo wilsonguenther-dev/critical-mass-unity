@@ -1,0 +1,979 @@
+{
+ "moved": {
+  "Walk": {
+   "frames": 64,
+   "lifted_mm": [
+    19.1,
+    19.1
+   ]
+  },
+  "WalkBack": {
+   "frames": 64,
+   "lifted_mm": [
+    21.3,
+    21.3
+   ]
+  },
+  "StrafeL": {
+   "frames": 49,
+   "lifted_mm": [
+    33.6,
+    33.6
+   ]
+  },
+  "StrafeR": {
+   "frames": 49,
+   "lifted_mm": [
+    56.4,
+    56.4
+   ]
+  },
+  "JumpStart": {
+   "frames": 36,
+   "lifted_mm": [
+    36.3,
+    80.5
+   ]
+  },
+  "JumpAir": {
+   "frames": 64,
+   "lifted_mm": [
+    78.5,
+    81.3
+   ]
+  },
+  "JumpLand": {
+   "frames": 41,
+   "lifted_mm": [
+    33.6,
+    80.5
+   ]
+  },
+  "KnockDown": {
+   "frames": 181,
+   "lifted_mm": [
+    5.6,
+    156.1
+   ]
+  },
+  "GetUp": {
+   "frames": 141,
+   "lifted_mm": [
+    5.7,
+    28.1
+   ]
+  },
+  "HitHeavy": {
+   "frames": 51,
+   "lifted_mm": [
+    9.1,
+    19.8
+   ]
+  },
+  "Death": {
+   "frames": 49,
+   "lifted_mm": [
+    -107.5,
+    316.9
+   ]
+  },
+  "DeathB": {
+   "frames": 159,
+   "lifted_mm": [
+    -201.3,
+    111.9
+   ]
+  },
+  "Cheer": {
+   "frames": 101,
+   "lifted_mm": [
+    5.9,
+    9.3
+   ]
+  },
+  "UseItem": {
+   "frames": 96,
+   "lifted_mm": [
+    9.1,
+    11.5
+   ]
+  },
+  "Cast": {
+   "frames": 56,
+   "lifted_mm": [
+    5.3,
+    11.4
+   ]
+  },
+  "Throw": {
+   "frames": 81,
+   "lifted_mm": [
+    -7.3,
+    64.2
+   ]
+  },
+  "PickUp": {
+   "frames": 79,
+   "lifted_mm": [
+    -0.9,
+    9.1
+   ]
+  },
+  "Gather": {
+   "frames": 79,
+   "lifted_mm": [
+    4.2,
+    9.1
+   ]
+  },
+  "SitDown": {
+   "frames": 61,
+   "lifted_mm": [
+    5.5,
+    16.1
+   ]
+  },
+  "SitIdle": {
+   "frames": 241,
+   "lifted_mm": [
+    15.3,
+    15.5
+   ]
+  }
+ },
+ "swing_deg": {
+  "Walk": {
+   "Pouch.L": 0.73,
+   "Pouch.R": 0.73,
+   "Pack": 0.32,
+   "Tail1.L": 3.82,
+   "Tail1.R": 3.82,
+   "Tail2.L": 8.61,
+   "Tail2.R": 8.58,
+   "Flap.L": 1.23,
+   "Flap.R": 1.23,
+   "Fuse": 1.24
+  },
+  "WalkBack": {
+   "Pouch.L": 0.76,
+   "Pouch.R": 0.76,
+   "Pack": 0.33,
+   "Tail1.L": 3.94,
+   "Tail1.R": 3.48,
+   "Tail2.L": 10.55,
+   "Tail2.R": 10.03,
+   "Flap.L": 1.4,
+   "Flap.R": 1.69,
+   "Fuse": 1.53
+  },
+  "StrafeL": {
+   "Pouch.L": 0.62,
+   "Pouch.R": 1.01,
+   "Pack": 0.52,
+   "Tail1.L": 5.03,
+   "Tail1.R": 4.57,
+   "Tail2.L": 7.18,
+   "Tail2.R": 5.16,
+   "Flap.L": 2.84,
+   "Flap.R": 2.97,
+   "Fuse": 3.87
+  },
+  "StrafeR": {
+   "Pouch.L": 1.23,
+   "Pouch.R": 0.77,
+   "Pack": 0.5,
+   "Tail1.L": 6.06,
+   "Tail1.R": 5.12,
+   "Tail2.L": 7.55,
+   "Tail2.R": 6.86,
+   "Flap.L": 3.03,
+   "Flap.R": 2.53,
+   "Fuse": 3.76
+  },
+  "JumpStart": {
+   "Pouch.L": 2.81,
+   "Pouch.R": 2.81,
+   "Pack": 0.77,
+   "Tail1.L": 14.36,
+   "Tail1.R": 14.36,
+   "Tail2.L": 19.82,
+   "Tail2.R": 19.82,
+   "Flap.L": 6.24,
+   "Flap.R": 6.24,
+   "Fuse": 13.91
+  },
+  "JumpAir": {
+   "Pouch.L": 0.54,
+   "Pouch.R": 0.34,
+   "Pack": 0.06,
+   "Tail1.L": 0.98,
+   "Tail1.R": 1.02,
+   "Tail2.L": 2.72,
+   "Tail2.R": 2.66,
+   "Flap.L": 1.04,
+   "Flap.R": 1.04,
+   "Fuse": 0.66
+  },
+  "JumpLand": {
+   "Pouch.L": 2.42,
+   "Pouch.R": 2.42,
+   "Pack": 0.65,
+   "Tail1.L": 7.6,
+   "Tail1.R": 7.6,
+   "Tail2.L": 13.01,
+   "Tail2.R": 13.01,
+   "Flap.L": 4.3,
+   "Flap.R": 4.3,
+   "Fuse": 6.0
+  },
+  "KnockDown": {
+   "Pouch.L": 4.04,
+   "Pouch.R": 4.23,
+   "Pack": 0.28,
+   "Tail1.L": 4.93,
+   "Tail1.R": 3.88,
+   "Tail2.L": 9.07,
+   "Tail2.R": 8.08,
+   "Flap.L": 3.41,
+   "Flap.R": 3.36,
+   "Fuse": 3.53
+  },
+  "GetUp": {
+   "Pouch.L": 1.63,
+   "Pouch.R": 1.61,
+   "Pack": 0.27,
+   "Tail1.L": 4.09,
+   "Tail1.R": 5.51,
+   "Tail2.L": 8.94,
+   "Tail2.R": 7.9,
+   "Flap.L": 3.44,
+   "Flap.R": 3.34,
+   "Fuse": 2.88
+  },
+  "HitHeavy": {
+   "Pouch.L": 8.12,
+   "Pouch.R": 7.95,
+   "Pack": 1.15,
+   "Tail1.L": 17.29,
+   "Tail1.R": 17.13,
+   "Tail2.L": 21.56,
+   "Tail2.R": 21.54,
+   "Flap.L": 6.18,
+   "Flap.R": 6.1,
+   "Fuse": 12.04
+  },
+  "Death": {
+   "Pouch.L": 8.36,
+   "Pouch.R": 8.34,
+   "Pack": 1.17,
+   "Tail1.L": 13.76,
+   "Tail1.R": 13.89,
+   "Tail2.L": 17.71,
+   "Tail2.R": 18.41,
+   "Flap.L": 6.61,
+   "Flap.R": 6.62,
+   "Fuse": 11.26
+  },
+  "DeathB": {
+   "Pouch.L": 4.71,
+   "Pouch.R": 4.58,
+   "Pack": 2.45,
+   "Tail1.L": 15.6,
+   "Tail1.R": 18.14,
+   "Tail2.L": 21.43,
+   "Tail2.R": 23.16,
+   "Flap.L": 6.8,
+   "Flap.R": 6.8,
+   "Fuse": 15.59
+  },
+  "Cheer": {
+   "Pouch.L": 0.84,
+   "Pouch.R": 0.84,
+   "Pack": 0.39,
+   "Tail1.L": 6.39,
+   "Tail1.R": 5.09,
+   "Tail2.L": 12.83,
+   "Tail2.R": 12.44,
+   "Flap.L": 2.66,
+   "Flap.R": 2.78,
+   "Fuse": 4.99
+  },
+  "UseItem": {
+   "Pouch.L": 0.88,
+   "Pouch.R": 0.91,
+   "Pack": 0.44,
+   "Tail1.L": 5.24,
+   "Tail1.R": 5.98,
+   "Tail2.L": 11.56,
+   "Tail2.R": 12.09,
+   "Flap.L": 2.88,
+   "Flap.R": 2.69,
+   "Fuse": 5.45
+  },
+  "Cast": {
+   "Pouch.L": 8.25,
+   "Pouch.R": 7.07,
+   "Pack": 0.28,
+   "Tail1.L": 6.18,
+   "Tail1.R": 12.13,
+   "Tail2.L": 13.68,
+   "Tail2.R": 19.01,
+   "Flap.L": 5.12,
+   "Flap.R": 5.54,
+   "Fuse": 7.15
+  },
+  "Throw": {
+   "Pouch.L": 6.51,
+   "Pouch.R": 9.15,
+   "Pack": 1.61,
+   "Tail1.L": 10.12,
+   "Tail1.R": 11.68,
+   "Tail2.L": 15.36,
+   "Tail2.R": 16.77,
+   "Flap.L": 6.53,
+   "Flap.R": 6.53,
+   "Fuse": 10.78
+  },
+  "PickUp": {
+   "Pouch.L": 0.43,
+   "Pouch.R": 0.59,
+   "Pack": 0.18,
+   "Tail1.L": 4.32,
+   "Tail1.R": 7.06,
+   "Tail2.L": 6.68,
+   "Tail2.R": 9.85,
+   "Flap.L": 3.86,
+   "Flap.R": 3.47,
+   "Fuse": 3.3
+  },
+  "Gather": {
+   "Pouch.L": 0.59,
+   "Pouch.R": 0.62,
+   "Pack": 0.15,
+   "Tail1.L": 2.73,
+   "Tail1.R": 1.89,
+   "Tail2.L": 4.41,
+   "Tail2.R": 4.38,
+   "Flap.L": 1.8,
+   "Flap.R": 1.64,
+   "Fuse": 2.04
+  },
+  "SitDown": {
+   "Pouch.L": 6.65,
+   "Pouch.R": 6.9,
+   "Pack": 0.57,
+   "Tail1.L": 7.34,
+   "Tail1.R": 6.86,
+   "Tail2.L": 12.74,
+   "Tail2.R": 12.79,
+   "Flap.L": 3.64,
+   "Flap.R": 3.68,
+   "Fuse": 6.07
+  },
+  "SitIdle": {
+   "Pouch.L": 0.01,
+   "Pouch.R": 0.01,
+   "Pack": 0.03,
+   "Tail1.L": 2.9,
+   "Tail1.R": 2.81,
+   "Tail2.L": 2.29,
+   "Tail2.R": 2.41,
+   "Flap.L": 0.7,
+   "Flap.R": 0.78,
+   "Fuse": 0.42
+  }
+ },
+ "triangles": {
+  "DemolitionsNew_LOD0": 3582,
+  "DemolitionsNew_LOD1": 1480,
+  "DemolitionsNew_Shadow": 780,
+  "DemolitionsNew_Near": 3324,
+  "DemolitionsNew_Face": 3200
+ },
+ "run_shift_frames": 0,
+ "stride": {
+  "Run": {
+   "seconds": 0.5333,
+   "speed": 3.8341,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.254,
+   "dir": [
+    0.0,
+    3.83
+   ],
+   "share": 0.281
+  },
+  "Walk": {
+   "seconds": 1.05,
+   "speed": 1.3739,
+   "left_plant": 0.2222,
+   "right_plant": 0.746,
+   "lift": 0.131,
+   "dir": [
+    0.01,
+    1.36
+   ],
+   "share": 0.333
+  },
+  "WalkBack": {
+   "seconds": 1.05,
+   "speed": 1.3477,
+   "left_plant": 0.8221,
+   "right_plant": 0.3016,
+   "lift": 0.175,
+   "dir": [
+    -0.03,
+    -1.35
+   ],
+   "share": 0.254
+  },
+  "StrafeL": {
+   "seconds": 0.8,
+   "speed": 4.5342,
+   "left_plant": 0.1044,
+   "right_plant": 0.6687,
+   "lift": 0.366,
+   "dir": [
+    -1.76,
+    1.28
+   ],
+   "share": 0.188
+  },
+  "StrafeR": {
+   "seconds": 0.8,
+   "speed": 6.4784,
+   "left_plant": 0.1771,
+   "right_plant": 0.6081,
+   "lift": 0.365,
+   "dir": [
+    8.23,
+    4.22
+   ],
+   "share": 0.042
+  }
+ },
+ "chop": {
+  "head_highest_s": 0.183,
+  "head_furthest_forward_s": 0.233,
+  "fastest_s": 0.192,
+  "head_at_hit": [
+   0.041,
+   -1.236,
+   0.794
+  ],
+  "head_path": [
+   [
+    0.0,
+    -0.83,
+    -0.28,
+    1.36
+   ],
+   [
+    0.05,
+    -0.76,
+    0.28,
+    1.51
+   ],
+   [
+    0.1,
+    -0.32,
+    0.92,
+    1.5
+   ],
+   [
+    0.15,
+    -0.14,
+    0.97,
+    1.51
+   ],
+   [
+    0.2,
+    -0.81,
+    -0.33,
+    1.54
+   ],
+   [
+    0.25,
+    0.19,
+    -1.21,
+    0.68
+   ],
+   [
+    0.3,
+    0.16,
+    -1.2,
+    0.76
+   ],
+   [
+    0.35,
+    -0.23,
+    -1.1,
+    1.09
+   ],
+   [
+    0.4,
+    -0.62,
+    -0.74,
+    1.27
+   ],
+   [
+    0.45,
+    -0.78,
+    -0.45,
+    1.34
+   ],
+   [
+    0.5,
+    -0.84,
+    -0.25,
+    1.36
+   ],
+   [
+    0.55,
+    -0.85,
+    -0.2,
+    1.37
+   ],
+   [
+    0.6,
+    -0.83,
+    -0.25,
+    1.37
+   ],
+   [
+    0.65,
+    -0.83,
+    -0.28,
+    1.36
+   ]
+  ]
+ },
+ "lowest_mm": {
+  "Idle": {
+   "body": [
+    0.0,
+    0.0
+   ],
+   "tool": 674.0
+  },
+  "IdleLook": {
+   "body": [
+    0.0,
+    0.0
+   ],
+   "tool": 674.0
+  },
+  "Run": {
+   "body": [
+    -7.0,
+    59.2
+   ],
+   "tool": 590.8
+  },
+  "Carry": {
+   "body": [
+    -4.2,
+    0.0
+   ],
+   "tool": 534.5
+  },
+  "Hit": {
+   "body": [
+    -0.4,
+    4.7
+   ],
+   "tool": 618.6
+  },
+  "Attack": {
+   "body": [
+    -4.5,
+    0.0
+   ],
+   "tool": 554.6
+  },
+  "Walk": {
+   "body": [
+    -1.7,
+    35.7
+   ],
+   "tool": 618.9
+  },
+  "WalkBack": {
+   "body": [
+    -1.8,
+    40.8
+   ],
+   "tool": 614.8
+  },
+  "StrafeL": {
+   "body": [
+    -8.1,
+    166.6
+   ],
+   "tool": 639.7
+  },
+  "StrafeR": {
+   "body": [
+    -35.0,
+    189.9
+   ],
+   "tool": 630.3
+  },
+  "JumpStart": {
+   "body": [
+    35.1,
+    130.4
+   ],
+   "tool": 540.4
+  },
+  "JumpAir": {
+   "body": [
+    91.2,
+    130.4
+   ],
+   "tool": 820.1
+  },
+  "JumpLand": {
+   "body": [
+    35.0,
+    130.4
+   ],
+   "tool": 495.7
+  },
+  "KnockDown": {
+   "body": [
+    -0.3,
+    0.0
+   ],
+   "tool": 311.9
+  },
+  "GetUp": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 312.4
+  },
+  "HitHeavy": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 635.1
+  },
+  "Death": {
+   "body": [
+    -1.6,
+    0.6
+   ],
+   "tool": 526.9
+  },
+  "DeathB": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 175.4
+  },
+  "Cheer": {
+   "body": [
+    0.0,
+    0.0
+   ],
+   "tool": 679.9
+  },
+  "UseItem": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 663.0
+  },
+  "Cast": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 678.9
+  },
+  "Throw": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 615.5
+  },
+  "PickUp": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 382.9
+  },
+  "Gather": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 652.6
+  },
+  "SitDown": {
+   "body": [
+    0.0,
+    0.0
+   ],
+   "tool": 142.9
+  },
+  "SitIdle": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 142.4
+  }
+ },
+ "written_mm": 0.003,
+ "round_trip": {
+  "rig": "Rig",
+  "bones": 56,
+  "clips": {
+   "Idle": {
+    "seconds": 2.0,
+    "want": 2.0,
+    "worst_mm": 0.29
+   },
+   "IdleLook": {
+    "seconds": 10.0,
+    "want": 10.0,
+    "worst_mm": 0.29
+   },
+   "Run": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.003
+   },
+   "Carry": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.044
+   },
+   "Hit": {
+    "seconds": 0.6,
+    "want": 0.6,
+    "worst_mm": 0.003
+   },
+   "Attack": {
+    "seconds": 0.65,
+    "want": 0.65,
+    "worst_mm": 0.003
+   },
+   "Walk": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.062
+   },
+   "WalkBack": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.047
+   },
+   "StrafeL": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.018
+   },
+   "StrafeR": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.003
+   },
+   "JumpStart": {
+    "seconds": 0.5833,
+    "want": 0.5833,
+    "worst_mm": 0.026
+   },
+   "JumpAir": {
+    "seconds": 1.05,
+    "want": 1.05,
+    "worst_mm": 0.059
+   },
+   "JumpLand": {
+    "seconds": 0.6667,
+    "want": 0.6667,
+    "worst_mm": 0.003
+   },
+   "KnockDown": {
+    "seconds": 3.0,
+    "want": 3.0,
+    "worst_mm": 0.051
+   },
+   "GetUp": {
+    "seconds": 2.3333,
+    "want": 2.3333,
+    "worst_mm": 0.046
+   },
+   "HitHeavy": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.001
+   },
+   "Death": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.007
+   },
+   "DeathB": {
+    "seconds": 2.6333,
+    "want": 2.6333,
+    "worst_mm": 0.09
+   },
+   "Cheer": {
+    "seconds": 1.6667,
+    "want": 1.6667,
+    "worst_mm": 0.016
+   },
+   "UseItem": {
+    "seconds": 1.5833,
+    "want": 1.5833,
+    "worst_mm": 0.056
+   },
+   "Cast": {
+    "seconds": 0.9167,
+    "want": 0.9167,
+    "worst_mm": 0.05
+   },
+   "Throw": {
+    "seconds": 1.3333,
+    "want": 1.3333,
+    "worst_mm": 0.063
+   },
+   "PickUp": {
+    "seconds": 1.3,
+    "want": 1.3,
+    "worst_mm": 0.047
+   },
+   "Gather": {
+    "seconds": 1.3,
+    "want": 1.3,
+    "worst_mm": 0.075
+   },
+   "SitDown": {
+    "seconds": 1.0,
+    "want": 1.0,
+    "worst_mm": 0.039
+   },
+   "SitIdle": {
+    "seconds": 4.0,
+    "want": 4.0,
+    "worst_mm": 0.098
+   }
+  },
+  "meshes": {
+   "DemolitionsNew_LOD0": {
+    "tris": 3582,
+    "lo": [
+     -0.7020000219345093,
+     -0.6330000162124634,
+     0.0
+    ],
+    "hi": [
+     0.7020000219345093,
+     0.7986000180244446,
+     2.018199920654297
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "DemolitionsNew_LOD1": {
+    "tris": 1480,
+    "lo": [
+     -0.7156000137329102,
+     -0.6330000162124634,
+     -9.999999747378752e-05
+    ],
+    "hi": [
+     0.7156000137329102,
+     0.8307999968528748,
+     2.018199920654297
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "DemolitionsNew_Shadow": {
+    "tris": 775,
+    "lo": [
+     -0.6970000267028809,
+     -0.6470000147819519,
+     0.0019000000320374966
+    ],
+    "hi": [
+     0.6929000020027161,
+     0.7802000045776367,
+     2.010200023651123
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "DemolitionsNew_Near": {
+    "tris": 3324,
+    "lo": [
+     -0.7020000219345093,
+     -0.6330000162124634,
+     0.0
+    ],
+    "hi": [
+     0.7020000219345093,
+     0.7986000180244446,
+     2.018199920654297
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "DemolitionsNew_Face": {
+    "tris": 3200,
+    "lo": [
+     -0.16329999268054962,
+     -0.27970001101493835,
+     1.4212000370025635
+    ],
+    "hi": [
+     0.1632000058889389,
+     0.164900004863739,
+     1.8258999586105347
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 1
+   }
+  },
+  "joined_by_reader": [
+   "hips",
+   "Tail2.L",
+   "Tail2.R",
+   "upperarm.l",
+   "lowerarm.l",
+   "Index2.L",
+   "Thumb2.L",
+   "ArmHalf.L",
+   "upperarm.r",
+   "lowerarm.r",
+   "Index2.R",
+   "Middle2.R",
+   "Thumb2.R",
+   "ArmHalf.R",
+   "lowerleg.l",
+   "toes.l",
+   "lowerleg.r",
+   "toes.r"
+  ],
+  "rest_joint_mm": 0.0,
+  "worst_mm": 0.29,
+  "shape_mm": 0.0
+ },
+ "bytes": 10280860
+}

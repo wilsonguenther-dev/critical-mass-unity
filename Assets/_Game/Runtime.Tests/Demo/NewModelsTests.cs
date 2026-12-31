@@ -15,20 +15,21 @@ using Object = UnityEngine.Object;
 namespace CriticalMass.Runtime.Tests.Demo
 {
     /// <summary>
-    /// The new Miner, the new Warrior and the two young kaiju models (Art/_source~/new_models): the switches, the clips the game asks for, feet on
+    /// The new Miner, Warrior, Farmer and Demolitions Expert and the two young kaiju models (Art/_source~/new_models): the switches, the clips the game asks for, feet on
     /// the ground, height, facing, the hit moment, the mask that keeps swinging arms off running legs, materials and budgets.
     /// EditMode. How they look needs a person: NewModelsCapturePlayTests takes the pictures.
     /// </summary>
     public sealed class NewModelsTests
     {
-        static readonly string[] NewFighters = { ArtMapping.MinerNew, ArtMapping.WarriorNew };
-        static readonly string[] Keys = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile };
+        static readonly string[] NewFighters = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew };
+        static readonly string[] Keys = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile };
 
         /// <summary>The model of every class, and the new ones.</summary>
         static IEnumerable<string> Fighters() =>
             ((ClassId[])Enum.GetValues(typeof(ClassId))).Select(c => ArtMapping.ClassModel(c)).Concat(NewFighters).Distinct();
 
-        static string SwingOf(string key) => key == ArtMapping.MinerNew ? ArtMapping.Attack2HChop : ArtMapping.AttackSlice;
+        static ClassId ClassOf(string key) => key == ArtMapping.MinerNew ? ClassId.Miner : key == ArtMapping.FarmerNew ? ClassId.Farmer : key == ArtMapping.DemolitionsNew ? ClassId.Demolitions : ClassId.Warrior;
+        static string SwingOf(string key) => ArtMapping.ClassClips(ClassOf(key)).Attack;
         static FeelClip HitOf(string key) => FeelLook.ClipOf(ArtMapping.Spec(key).ClipSource, SwingOf(key));
 
         readonly List<Object> _made = new List<Object>();
@@ -42,6 +43,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             ArtMapping.SetNewMinerForTests(null);
             ArtMapping.SetNewWarriorForTests(null);
+            ArtMapping.SetNewFarmerForTests(null);
+            ArtMapping.SetNewDemolitionsForTests(null);
             ArtMapping.SetSandboxOnScreen(false);
             foreach (ModelView m in _views) m.Dispose();
             _views.Clear();
@@ -61,7 +64,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ArtMapping.Miner, ArtMapping.ClassModel(ClassId.Miner), "menus and normal matches");
             ArtMapping.SetSandboxOnScreen(true);
             Assert.AreEqual(ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner, ArtMapping.ClassModel(ClassId.Miner));
-            Assert.AreEqual(ArtMapping.Farmer, ArtMapping.ClassModel(ClassId.Farmer), "nobody else changes");
+            Assert.AreEqual(ArtMapping.Healer, ArtMapping.ClassModel(ClassId.Healer), "nobody else changes");
             ArtMapping.SetNewMinerForTests(false);
             Assert.AreEqual(ArtMapping.Miner, ArtMapping.ClassModel(ClassId.Miner));
         }
@@ -79,6 +82,46 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ArtMapping.Warrior, ArtMapping.ClassModel(ClassId.Warrior));
             Assert.AreEqual(ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner, ArtMapping.ClassModel(ClassId.Miner), "one switch each");
         }
+
+        [Test]
+        public void TheNewFarmerAndDemolitionsExpertAreForSandboxMatchesAndTheirSwitchesBringTheOldOnesBack()
+        {
+            Assert.AreEqual(ArtMapping.Farmer, ArtMapping.FarmerModel(true, false), "a normal match");
+            Assert.AreEqual(ArtMapping.FarmerNew, ArtMapping.FarmerModel(true, true), "a sandbox match");
+            Assert.AreEqual(ArtMapping.Farmer, ArtMapping.FarmerModel(false, true), "switched off");
+            Assert.AreEqual(ArtMapping.Demolitions, ArtMapping.DemolitionsModel(true, false), "a normal match");
+            Assert.AreEqual(ArtMapping.DemolitionsNew, ArtMapping.DemolitionsModel(true, true), "a sandbox match");
+            Assert.AreEqual(ArtMapping.Demolitions, ArtMapping.DemolitionsModel(false, true), "switched off");
+            Assert.AreEqual(ArtMapping.Farmer, ArtMapping.ClassModel(ClassId.Farmer), "menus and normal matches");
+            Assert.AreEqual(ArtMapping.Demolitions, ArtMapping.ClassModel(ClassId.Demolitions), "menus and normal matches");
+            ArtMapping.SetSandboxOnScreen(true);
+            Assert.AreEqual(ArtMapping.FarmerModel(ArtMapping.NewFarmerInSandbox, true), ArtMapping.ClassModel(ClassId.Farmer));
+            Assert.AreEqual(ArtMapping.DemolitionsModel(ArtMapping.NewDemolitionsInSandbox, true), ArtMapping.ClassModel(ClassId.Demolitions));
+            ArtMapping.SetNewFarmerForTests(false);
+            Assert.AreEqual(ArtMapping.Farmer, ArtMapping.ClassModel(ClassId.Farmer));
+            Assert.AreEqual(ArtMapping.DemolitionsModel(ArtMapping.NewDemolitionsInSandbox, true), ArtMapping.ClassModel(ClassId.Demolitions), "one switch each");
+            ArtMapping.SetNewDemolitionsForTests(false);
+            Assert.AreEqual(ArtMapping.Demolitions, ArtMapping.ClassModel(ClassId.Demolitions));
+        }
+
+        [TestCase(ArtMapping.Farmer, 0.731f)]
+        [TestCase(ArtMapping.Demolitions, 1.271f)]
+        public void TheOldFarmerAndDemolitionsExpertAreExactlyAsTheyWere(string key, float stride)
+        {
+            ModelSpec s = ArtMapping.Spec(key);
+            Assert.AreEqual("Assets/_Game/Art/" + key + "/" + key + ".fbx", s.AssetPath);
+            Assert.AreEqual("Assets/_Game/Art/" + key + "/" + key + "_Clips.fbx", s.ClipSource);
+            Assert.AreEqual(stride, s.StrideScale);
+            Assert.AreEqual(1f, s.TeamTopShare);
+            Assert.IsFalse(s.MeasuredStride);
+            Assert.IsNull(s.LiveFace);
+            Assert.IsNull(ArtMaterials.BaseMapPathOf(s));
+        }
+
+        /// <summary>Her pry bar is in the model: the game must not hang a second one in her hand.</summary>
+        [Test]
+        public void TheNewDemolitionsExpertBringsHerOwnPryBar() =>
+            Assert.AreEqual(HeldWeapon.None, WeaponProps.Plan(ClassId.Demolitions, ArtMapping.Spec(ArtMapping.DemolitionsNew)));
 
         [Test]
         public void TheOldWarriorIsExactlyAsHeWas()
@@ -131,6 +174,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry, ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir,
             ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB, ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast,
             ArtMapping.SitDown, ArtMapping.SitIdle)]
+        [TestCase(ArtMapping.FarmerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+            ArtMapping.StrafeR, ArtMapping.Attack2HSlice, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
+            ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
+            ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
+        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+            ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
+            ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
+            ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.YoungKaijuHatchling, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         public void EveryClipTheGameAsksForIsThereAndBinds(string key, params string[] clips)
@@ -227,7 +278,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNotNull(hit);
             GameObject go = Stand(key);
             AnimationClip c = Entry(key).Clip(SwingOf(key));
-            Assert.That(c.length - hit.DoneAt, Is.InRange(-1.0 / 60, 0.07), "settled as the clip ends");
+            Assert.That(c.length - hit.DoneAt, Is.GreaterThan(-1.0 / 60), "inside the clip");
+            if (c.length - hit.DoneAt > 0.07)
+            {
+                // Her clip is as long as the pause between two swings, and the follow-through is over sooner: by then the weapon has to be
+                // most of the way back to guard, and the ease into the stance does the rest.
+                WeaponTip tip = go.GetComponentInChildren<WeaponTip>(true);
+                Vector3 Tip(float t) { c.SampleAnimation(go, t); return Find(go, tip.Bone).TransformPoint(tip.Local); }
+                Vector3 guard = Tip(c.length);
+                float away = Vector3.Distance(Tip((float)hit.HitAt), guard), left = Vector3.Distance(Tip((float)hit.DoneAt), guard);
+                Debug.Log($"[NewModels] {key}: at the end of the follow-through the weapon is {left:F2} of {away:F2} u from guard");
+                Assert.Less(left, away * 0.4f, "nearly back on guard");
+            }
             float Reach(float t)
             {
                 c.SampleAnimation(go, t);
@@ -281,7 +343,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             float into = Vector3.Distance(At(hit.HoldAt), struck), after = 0f;
             for (double t = hit.HitAt; t <= hit.DoneAt; t += 1.0 / 60) after = Mathf.Max(after, Vector3.Distance(At(t), struck));
             Debug.Log($"[NewModels] {key} weapon travels {into:F2} u into the hit, {after:F2} u after it");
-            Assert.Greater(into, 1.8f, "a big swing");
+            // the Farmer's is a poke: her staff goes straight out, 1.4 u, where the others come round in an arc
+            Assert.Greater(into, key == ArtMapping.FarmerNew ? 1.2f : 1.8f, "a big swing");
             Assert.Greater(after, 1f, "and he pulls it back");
         }
 
@@ -301,6 +364,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ArtMapping.WarriorNew, ArtMapping.Run, "Knot1", "Knot2", "Scarf1", "Scarf2", "Scarf3", "TabF1", "TabF2", "TabB1", "TabB2")]
         [TestCase(ArtMapping.WarriorNew, ArtMapping.AttackSlice, "Knot1", "Knot2", "Scarf1", "Scarf2", "Scarf3", "TabF1", "TabB1")]
         [TestCase(ArtMapping.WarriorNew, ArtMapping.StrafeL, "Knot1", "Scarf2", "TabF1", "TabB1")]
+        [TestCase(ArtMapping.FarmerNew, ArtMapping.Run, "Knot1", "Knot2", "Curl.L", "Curl.R", "Pack", "Sprout")]
+        [TestCase(ArtMapping.FarmerNew, ArtMapping.Attack2HSlice, "Knot1", "Knot2", "Curl.L", "Curl.R", "Pack", "Sprout")]
+        [TestCase(ArtMapping.FarmerNew, ArtMapping.StrafeL, "Knot2", "Curl.L", "Sprout")]
+        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Run, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Pack", "Fuse", "Flap.L")]
+        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Attack, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Pack", "Fuse", "Flap.L")]
+        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.StrafeL, "Tail1.L", "Tail2.R", "Fuse")]
         [TestCase(ArtMapping.MinerNew, ArtMapping.Run, "BeardTip", "BeardEnd")]
         [TestCase(ArtMapping.MinerNew, ArtMapping.Attack2HChop, "BeardTip", "BeardEnd", "BeardSide.L", "BeardSide.R")]
         public void LoosePartsMoveInTheClips(string key, string clip, params string[] bones)
@@ -332,6 +401,39 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.IsTrue(Find(go, up).IsChildOf(spine), up + " moves with the upper body");
             foreach (string down in new[] { "hips", "upperleg.l", "foot.r", "toes.l", "Pouch.L", "Pouch.R", "LegHalf.L" })
                 Assert.IsFalse(Find(go, down).IsChildOf(spine), down + " stays with the legs");
+        }
+
+        [TestCase(ArtMapping.FarmerNew, "Knot1", "Knot2", "Curl.L", "Curl.R", "Pack", "Sprout")]
+        [TestCase(ArtMapping.DemolitionsNew, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Flap.L", "Flap.R", "Pack", "Fuse")]
+        public void SwingingArmsTakeHairAndPackAndLeaveBagsAndLegs(string key, params string[] loose)
+        {
+            GameObject go = Stand(key);
+            Transform spine = Find(go, "spine");
+            foreach (string up in loose.Concat(new[] { "chest", "neck", "head", "ArmHalf.L", "ArmHalf.R", "hand.r", "handslot.r", "handslot.l", "Eye.L", "LidUp.R", "LidLow.L" }))
+                Assert.IsTrue(Find(go, up).IsChildOf(spine), up + " moves with the upper body");
+            foreach (string down in new[] { "hips", "upperleg.l", "foot.r", "toes.l", "Pouch.L", "Pouch.R", "LegHalf.L" })
+                Assert.IsFalse(Find(go, down).IsChildOf(spine), down + " stays with the legs");
+        }
+
+        /// <summary>What stays the same in both teams: the lime of the Farmer's tank and seeds, the green of the keg. No pixel of those
+        /// colours may carry the team mark.</summary>
+        [TestCase(ArtMapping.FarmerNew, 60f, 110f, 20000)]
+        [TestCase(ArtMapping.DemolitionsNew, 140f, 166f, 20000)]
+        public void LimeAndKegGreenBelongToNoTeam(string key, float hueFrom, float hueTo, int atLeast)
+        {
+            var t = new Texture2D(2, 2);
+            _made.Add(t);
+            Assert.IsTrue(t.LoadImage(System.IO.File.ReadAllBytes($"Assets/_Game/Art/{key}/Resources/{key}/{key}_Base.png")));
+            int kept = 0, marked = 0;
+            foreach (Color32 p in t.GetPixels32())
+            {
+                Color.RGBToHSV(p, out float h, out float sat, out float v);
+                if (h * 360f < hueFrom || h * 360f > hueTo || sat < 0.35f || v < 0.15f) continue;
+                if (p.a == 0) kept++; else marked++;
+            }
+            Debug.Log($"[NewModels] {key}: {kept} pixels of its own green, {marked} of them marked as the team's");
+            Assert.Greater(kept, atLeast);
+            Assert.AreEqual(0, marked);
         }
 
         [Test]
@@ -381,7 +483,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(team, 30000);
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
-            else Assert.AreEqual(0, glow, "his crystals are blue in both teams");
+            else Assert.AreEqual(0, glow, "the Miner's crystals and the Farmer's lime are the same in both teams, and nothing on the Demolitions Expert glows");
         }
 
         [TestCaseSource(nameof(Keys))]
@@ -457,6 +559,49 @@ namespace CriticalMass.Runtime.Tests.Demo
             float speed = (clip == ArtMapping.WalkBack ? -1f : 1f) * moved / frames * 60f;
             Debug.Log($"[NewModels] {key} {clip}: the planted sole runs back at {speed:F2} u/s, the row says {row.GroundSpeed:F2}");
             Assert.AreEqual(row.GroundSpeed, speed, row.GroundSpeed * 0.1f, "the foot slides");
+        }
+
+        /// <summary>The same foot in the world: the body moves at the class's speed in a sandbox match, the clip is turned by the ground covered
+        /// (Locomotion.Advance, the game's own step), and a foot that is down has to stay where it is. At today's speed and 1.15 times it.</summary>
+        [Test]
+        public void AStandingFootStaysPutAtTodaysSpeedAndFifteenPercentFaster([ValueSource(nameof(NewFighters))] string key, [Values(1.0, 1.15)] double pace)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            double speed = cfg.Class(ClassOf(key)).MoveSpeed * pace;
+            Assert.Less(speed, FootPlant.MaxSpeed, "past this the feet are let go as in a dodge");
+            Assert.IsTrue(ClassStrides.TryGet(ClassStrides.SourceOf(ArtMapping.Spec(key).ClipSource), ArtMapping.Run, out ClassStrides.Row row));
+            Assert.Less(speed / row.GroundSpeed, Locomotion.MaxRate, "the legs can turn this fast");
+            GameObject go = Stand(key);
+            AnimationClip c = Entry(key).Clip(ArtMapping.Run);
+            SkinnedMeshRenderer body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == key + "_LOD0");
+            int toes = Array.FindIndex(body.bones, b => b.name == "toes.l");
+            BoneWeight[] w = body.sharedMesh.boneWeights;
+            int[] sole = Enumerable.Range(0, w.Length).Where(i => w[i].boneIndex0 == toes && w[i].weight0 > 0.5f).ToArray();
+            const double dt = 1.0 / 120;
+            double phase = 0, walked = 0;
+            var low = new List<float>();
+            var ahead = new List<float>();
+            for (int k = 0; k < 120; k++)
+            {
+                c.SampleAnimation(go, (float)(phase * c.length));
+                Vector3[] v = Skin(go, body.name);
+                low.Add(sole.Min(i => v[i].y));
+                ahead.Add(sole.Average(i => v[i].z) - (float)walked);   // the art faces -Z, so that is the way he runs
+                walked += speed * dt;
+                phase = Locomotion.Advance(phase, speed * dt, row.GroundSpeed * row.Length, row.Length, dt);
+            }
+            float ground = low.Min() + 0.02f, most = 0f, start = 0f;
+            int steps = 0;
+            for (int k = 1; k < low.Count; k++)
+            {
+                if (low[k] >= ground) continue;
+                if (low[k - 1] >= ground) { start = ahead[k]; steps++; }
+                if (steps > 0) most = Mathf.Max(most, Mathf.Abs(ahead[k] - start));
+            }
+            Debug.Log($"[NewModels] {key} at {speed:F2} u/s: {steps} steps in a second, a standing foot moves {most * 100f:F1} cm at most");
+            Assert.Greater(steps, 1, "it ran");
+            Assert.Less(most, 0.04f, "the foot slides");   // the new Farmer and Demolitions Expert: 1.1 to 1.3 cm at both speeds
         }
 
         // --------------------------------------------------------------------------------------------- the moving face

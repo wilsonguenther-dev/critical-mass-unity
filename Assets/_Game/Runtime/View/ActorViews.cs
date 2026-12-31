@@ -96,8 +96,9 @@ namespace CriticalMass.Runtime.View
             World w = _driver.World;
             GameConfig cfg = _driver.Config;
             _catalog = ArtCatalog.Load();
-            // The new Miner and Warrior are for sandbox matches (the switches in ArtMapping); a catalog without them keeps the old ones.
-            ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null && _catalog.Find(ArtMapping.WarriorNew) != null);
+            // The new fighters are for sandbox matches (the switches in ArtMapping); a catalog without them keeps the old ones.
+            ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null && _catalog.Find(ArtMapping.WarriorNew) != null
+                && _catalog.Find(ArtMapping.FarmerNew) != null && _catalog.Find(ArtMapping.DemolitionsNew) != null);
 
             int capacity = World.ActorCapacity(cfg);
             _actors = new CharSlot[capacity];

@@ -240,6 +240,28 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The new Miner or the old one, from the switch and the kind of match (pure).</summary>
         public static string MinerModel(bool newMiner, bool sandbox) => newMiner && sandbox ? MinerNew : Miner;
 
+        /// <summary>
+        /// The new Farmer (seed staff; hair, tank, sprout and belt bags on bones of their own) and the new Demolitions Expert (pry bar;
+        /// pigtails, cap flaps, keg, fuse and bags), made the same way. Everything teal on them is the team's; the lime of the Farmer's tank
+        /// and seeds and the green of the keg are the same in both teams. The art kit calls the second one the Demolitionist.
+        /// </summary>
+        public const string FarmerNew = "FarmerNew", DemolitionsNew = "DemolitionsNew";
+
+        /// <summary>THE SWITCHES for these two, the same as the Miner's. false: the old body is back everywhere.</summary>
+        public const bool NewFarmerInSandbox = true, NewDemolitionsInSandbox = true;
+
+        static bool? _newFarmerForTests, _newDemolitionsForTests;
+
+        /// <summary>Tests and captures only: force the new body on or off (null = the switch decides).</summary>
+        public static void SetNewFarmerForTests(bool? on) => _newFarmerForTests = on;
+        /// <summary>Tests and captures only: force the new body on or off (null = the switch decides).</summary>
+        public static void SetNewDemolitionsForTests(bool? on) => _newDemolitionsForTests = on;
+
+        /// <summary>The new Farmer or the old one, from the switch and the kind of match (pure).</summary>
+        public static string FarmerModel(bool newFarmer, bool sandbox) => newFarmer && sandbox ? FarmerNew : Farmer;
+        /// <summary>The new Demolitions Expert or the old one, from the switch and the kind of match (pure).</summary>
+        public static string DemolitionsModel(bool newDemolitions, bool sandbox) => newDemolitions && sandbox ? DemolitionsNew : Demolitions;
+
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
@@ -508,6 +530,24 @@ namespace CriticalMass.Runtime.View.Art
                 LiveFace = new LiveFaceSpec { Picture = "WarriorNew/WarriorNew_FaceBase", UpperDeg = 74f, LowerDeg = 38f,
                     Effort = new UnityEngine.Vector3(0.32f, 0.46f, 0.8f), Cheer = new UnityEngine.Vector3(0.08f, 0.36f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f },
+            // The new Farmer: 2.00 m from soles to topknot, seed staff in the right hand. Code 2 = the lime seeds in the staff; the tank on her
+            // back has its light in the picture and keeps its outline.
+            new ModelSpec { Key = FarmerNew, AssetPath = "Assets/_Game/Art/FarmerNew/FarmerNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 54, ClipSource = "Assets/_Game/Art/FarmerNew/FarmerNew.fbx",
+                Meshes = new[] { "FarmerNew_LOD0", "FarmerNew_LOD1", "FarmerNew_Shadow", "FarmerNew_Near", "FarmerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
+                BaseMap = "FarmerNew/FarmerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "FarmerNew/FarmerNew_FaceBase", UpperDeg = 77f, LowerDeg = 38f,
+                    Effort = new UnityEngine.Vector3(0.28f, 0.42f, 0.8f), Cheer = new UnityEngine.Vector3(0.08f, 0.40f, 0f) },
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f },
+            // The new Demolitions Expert: 2.00 m from soles to pigtails, pry bar in the right hand, the keg on her back. Nothing on her glows.
+            new ModelSpec { Key = DemolitionsNew, AssetPath = "Assets/_Game/Art/DemolitionsNew/DemolitionsNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 56, ClipSource = "Assets/_Game/Art/DemolitionsNew/DemolitionsNew.fbx",
+                Meshes = new[] { "DemolitionsNew_LOD0", "DemolitionsNew_LOD1", "DemolitionsNew_Shadow", "DemolitionsNew_Near", "DemolitionsNew_Face" }, MaskCodes = new[] { 0, 3 },
+                BaseMap = "DemolitionsNew/DemolitionsNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "DemolitionsNew/DemolitionsNew_FaceBase", UpperDeg = 72f, LowerDeg = 38f,
+                    Effort = new UnityEngine.Vector3(0.30f, 0.44f, 0.8f), Cheer = new UnityEngine.Vector3(0.06f, 0.36f, 0f) },
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
+                HeldWeaponInMesh = true },
             new ModelSpec { Key = Farmer, AssetPath = "Assets/_Game/Art/Farmer/Farmer.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Farmer/Farmer_Clips.fbx",
                 Meshes = new[] { "Farmer_Hero", "Farmer_LOD0", "Farmer_LOD1", "Farmer_Shadow" }, MaskCodes = new[] { 0, 2, 8 },
@@ -650,8 +690,8 @@ namespace CriticalMass.Runtime.View.Art
             {
                 case ClassId.Warrior: return WarriorTexOn ? WarriorTex : _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
                 case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
-                case ClassId.Farmer: return Farmer;
-                case ClassId.Demolitions: return Demolitions;
+                case ClassId.Farmer: return _newFarmerForTests != null ? (_newFarmerForTests.Value ? FarmerNew : Farmer) : FarmerModel(NewFarmerInSandbox, _sandboxOnScreen);
+                case ClassId.Demolitions: return _newDemolitionsForTests != null ? (_newDemolitionsForTests.Value ? DemolitionsNew : Demolitions) : DemolitionsModel(NewDemolitionsInSandbox, _sandboxOnScreen);
                 case ClassId.Builder: return BuilderTexOn ? BuilderTex : Builder;
                 case ClassId.Healer: return Healer;
                 default: return null;

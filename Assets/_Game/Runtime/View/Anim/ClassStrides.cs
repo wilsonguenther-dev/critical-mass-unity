@@ -55,6 +55,19 @@ namespace CriticalMass.Runtime.View.Anim
             new Row("WarriorNew.fbx", "StrafeR", 0.8000f, 5.1880f, 0.1771f, 0.475f),
             new Row("WarriorNew.fbx", "Walk", 1.0500f, 1.1994f, 0.2698f, 0.144f),
             new Row("WarriorNew.fbx", "WalkBack", 1.0500f, 1.1887f, 0.7302f, 0.146f),
+            // The new Farmer (farmer_report.json). Her walks and strafes come from the old Warrior's file (the old Farmer's legs were half as
+            // long): his strafes times the leg ratio, 1.349.
+            new Row("FarmerNew.fbx", "Run", 0.5333f, 4.0244f, 0.1875f, 0.261f),
+            new Row("FarmerNew.fbx", "StrafeL", 0.8000f, 6.5820f, 0.1679f, 0.429f),
+            new Row("FarmerNew.fbx", "StrafeR", 0.8000f, 6.4384f, 0.0861f, 0.542f),
+            new Row("FarmerNew.fbx", "Walk", 1.0500f, 1.4133f, 0.2619f, 0.158f),
+            new Row("FarmerNew.fbx", "WalkBack", 1.0500f, 1.4007f, 0.7460f, 0.156f),
+            // The new Demolitions Expert (demolitionist_report.json); her strafes: the old ones times the leg ratio, 1.067.
+            new Row("DemolitionsNew.fbx", "Run", 0.5333f, 3.8341f, 0.1875f, 0.254f),
+            new Row("DemolitionsNew.fbx", "StrafeL", 0.8000f, 6.6699f, 0.1044f, 0.366f),
+            new Row("DemolitionsNew.fbx", "StrafeR", 0.8000f, 6.6036f, 0.1771f, 0.365f),
+            new Row("DemolitionsNew.fbx", "Walk", 1.0500f, 1.3739f, 0.2222f, 0.131f),
+            new Row("DemolitionsNew.fbx", "WalkBack", 1.0500f, 1.3477f, 0.8221f, 0.175f),
             new Row("Demolitions_Clips.fbx", "Run", 0.7917f, 5.6589f, 0.1532f, 0.316f),
             new Row("Demolitions_Clips.fbx", "StrafeL", 0.7917f, 6.2511f, 0.1127f, 0.287f),
             new Row("Demolitions_Clips.fbx", "StrafeR", 0.7917f, 6.1889f, 0.1789f, 0.315f),
