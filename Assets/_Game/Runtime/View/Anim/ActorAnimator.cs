@@ -26,7 +26,7 @@ namespace CriticalMass.Runtime.View.Anim
         // no one-frame snap). b15 world look (WORLD-AUDIT "turns snap"): omega 40 -> 50 inside the same cap, so every turn
         // settles within 2 degrees in 0.10 s at Fast pace and a 30 degree re-aim in 0.10 s at Standard; a 180 at Standard
         // is held to 0.2 s by the cap itself (180 / 1350 = 0.133 s minimum). WorldLookMotionTests prints every case.
-        public const double YawOmega = 50.0, MaxYawRate = 1350.0, BankMaxDeg = 8.0, BankGain = 0.011, PitchMaxDeg = 5.0, PitchGain = 0.2;
+        public const double YawOmega = 50.0, MaxYawRate = 1350.0, BankMaxDeg = 8.0, BankGain = 0.011, PitchMaxDeg = 5.0, PitchGain = 0.2, LoadLeanDeg = 14.0;
         public const double VelocityTau = 0.06, TeleportSpeed = 30.0;
         public const double IdleBreakMin = 4.0, IdleBreakSpread = 4.0, BreakFade = 0.2, GatherFade = 0.1, CarryFade = 0.15;
         public const double LandSeconds = 0.3, TakeoffTicks = 2.0;
@@ -463,6 +463,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 double bank = Clamp(-_yawVel * _speed * BankGain, -BankMaxDeg, BankMaxDeg);
                 double pitch = Clamp(_accel * PitchGain, -PitchMaxDeg, PitchMaxDeg);
+                if (DemoHooks.On(w)) pitch += LoadLeanDeg * (1 - DemoHooks.CarrySpeed(w, i)) * Math.Min(1, _speed / 1.5);   // demo tools: a heavy load bends him forward as he walks
                 double kk = dMotion > 0 ? 1 - Math.Exp(-dMotion / 0.08) : 0;
                 _roll += (float)((bank - _roll) * kk);
                 _pitch += (float)((pitch - _pitch) * kk);

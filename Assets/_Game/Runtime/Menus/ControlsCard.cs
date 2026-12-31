@@ -65,6 +65,15 @@ namespace CriticalMass.Runtime.Menus
         /// are found under their old names too), and a Dodge line once the Dodge binding row exists.</para>
         public static readonly string[] LineLabels = BuildLineLabels();
 
+        const string GuardLine = "Guard / parry";
+        /// <summary>The demo's match: X and B throw biomass there and nothing else, and Guard is off, so its line shows the throw.
+        /// (In the demo build PLAY always starts that match.) Settable for tests; null = ask the game.</summary>
+        public static bool? SandboxOverride;
+        public static bool Sandbox => SandboxOverride ?? (CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.PlayModes.SessionMode == CriticalMass.Runtime.Flow.MatchMode.Sandbox);
+        /// <summary>The words a line shows now.</summary>
+        public static string Words(string label) => label == GuardLine && Sandbox ? "Throw biomass" : label;
+        internal static bool Throws(string path) => Sandbox && (string.Equals(path, BiomassThrow.KeyPath, StringComparison.OrdinalIgnoreCase) || string.Equals(path, BiomassThrow.PadPath, StringComparison.OrdinalIgnoreCase));
+
         static string[] BuildLineLabels()
         {
             var l = new List<string> { "Move", "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
@@ -164,6 +173,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _lines.Count; i++)
             {
                 Line l = _lines[i];
+                if (l.Label == GuardLine) HudText.Set(l.Name, Words(l.Label).ToUpperInvariant());
                 if (Wide)
                 {
                     for (int c = 0; c < 4; c++)
@@ -205,6 +215,7 @@ namespace CriticalMass.Runtime.Menus
         static string CellText(InputActionMap map, string label, int[] rows, Col col)
         {
             if (map == null || rows.Length == 0 || rows[0] < 0) return "";
+            if (label == GuardLine && Sandbox) return ControlBindings.DisplayPath(col == Col.Pad ? BiomassThrow.PadPath : BiomassThrow.KeyPath);
             string mvRow = CriticalMass.Runtime.View.B17.MovesHelp.CardRow(label);   // mv-6: HOLD / AGAIN + the borrowed button
             if (mvRow != null) { string mt = CellText(map, mvRow, rows, col); return mt.Length > 0 ? CriticalMass.Runtime.View.B17.MovesHelp.CardPrefix(label) + mt : mt; }
             if (label == "Move")
@@ -254,7 +265,7 @@ namespace CriticalMass.Runtime.Menus
                 int idx = ControlBindings.FindBindingIndex(a, s);
                 if (idx < 0 || !string.IsNullOrEmpty(a.bindings[idx].name)) continue;
                 string path = a.bindings[idx].effectivePath ?? "";
-                if (!path.StartsWith("<Keyboard>", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!path.StartsWith("<Keyboard>", StringComparison.OrdinalIgnoreCase) || Throws(path)) continue;
                 return ControlBindings.Display(a, idx);
             }
             return "";
@@ -284,7 +295,7 @@ namespace CriticalMass.Runtime.Menus
                 if (column != SlotColumn.Auto && set[k].Column != column) continue;
                 InputAction a = map.FindAction(set[k].Action, false);
                 int idx = ControlBindings.FindBindingIndex(a, set[k]);
-                if (idx < 0) continue;
+                if (idx < 0 || Throws(a.bindings[idx].effectivePath)) continue;
                 string t = ControlBindings.Display(a, idx);
                 if (t == "-" || t.Length == 0 || s == t || s.EndsWith(" / " + t, StringComparison.Ordinal)) continue;
                 s = s.Length == 0 ? t : s + " / " + t;
@@ -304,7 +315,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < LineLabels.Length; i++)
             {
                 string t = CellText(map, LineLabels[i], RowsFor(LineLabels[i]), col);
-                result.Add(LineLabels[i] + ": " + t);
+                result.Add(Words(LineLabels[i]) + ": " + t);
             }
             return result;
         }
@@ -664,7 +675,8 @@ namespace CriticalMass.Runtime.Menus
             {
                 string path = "<Gamepad>/" + controls[c];
                 var names = new List<string>();
-                if (map != null)
+                if (ControlsCard.Throws(path)) names.Add("Throw biomass");
+                else if (map != null)
                     foreach (InputAction a in map.actions)
                         foreach (InputBinding b in a.bindings)
                             if (!b.isComposite && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));

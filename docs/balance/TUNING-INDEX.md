@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1071 fields.
+1083 fields.
 
 ## (top level)
 
@@ -1122,6 +1122,18 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Roster.EnterWaitSeconds` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds after standing up before a new enemy may attack. It may already walk. |
 | `Depth.Demo.Roster.SpawnDistance` | 5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | How far in front of the player a new enemy arrives (u). |
 | `Depth.Demo.Roster.RowSpacing` | 2.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | The gap between neighbours in the ADD ALL SIX row (u). |
+| `Depth.Demo.Biomass.SlowPerUnit` | 0.08 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Walk speed is divided by 1 + this x units carried. There is no minimum speed. |
+| `Depth.Demo.Biomass.FarmerSlowPerUnit` | 0.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | The same for the Farmer, who carries best. |
+| `Depth.Demo.Biomass.TapUnits` | 5 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Units a tap throws (fewer when the thrower holds fewer). Holding throws everything. |
+| `Depth.Demo.Biomass.ThrowRange` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | How far one unit flies, u; divided by 1 + RangeDropPerUnit x units, and never under ThrowMinRange. |
+| `Depth.Demo.Biomass.RangeDropPerUnit` | 0.02 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.ThrowMinRange` | 2.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.FlightSpeed` | 14 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Flight speed, u per second, and the shortest flight in ticks. |
+| `Depth.Demo.Biomass.FlightMinTicks` | 9 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.PickupRange` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | A pile is picked up by a fighter whose edge is this close to its middle, u. |
+| `Depth.Demo.Biomass.SettleTicks` | 6 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Ticks after landing before anybody can pick a pile up, and after a throw before the thrower can. |
+| `Depth.Demo.Biomass.OwnerWaitTicks` | 45 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.MergeRange` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Piles that come to rest closer than this become one, u. |
 | `Depth.Demo.Juvenile.On` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | The young kaiju walks the map in a sandbox match. |
 | `Depth.Demo.Juvenile.MoveSpeed` | 2.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.8 or more). |
 | `Depth.Demo.Juvenile.TurnDegPerSec` | 120 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Fastest the young kaiju turns, degrees per second; it eases in and out of every turn. |

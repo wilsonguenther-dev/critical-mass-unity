@@ -120,6 +120,71 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(JuvenileMode.Pause, j.Mode);
         }
 
+        [Test]
+        public void AFrozenBotPicksNothingUp()
+        {
+            World w = DemoKit.Sandbox(9);
+            DemoKit.Run(w, 60, DemoKit.Still());
+            int mate = -1;
+            for (int i = 1; i < w.ActorCount && mate < 0; i++)
+                if (w.Actors[i].Alive && w.Actors[i].Team == w.Actors[0].Team && w.Actors[i].Carry == CarryKind.None && Roles.MayFeed(w, w.Actors[i].Cls)) mate = i;
+            Assert.GreaterOrEqual(mate, 0);
+            Do(w, DemoCommandKind.FreezeBots, 1);
+            Do(w, DemoCommandKind.SetBiomass, 40);
+            Put(w, 0, w.X[mate] - 3, w.Z[mate]);
+            Do(w, DemoCommandKind.ThrowBiomass, 10, x: w.X[mate], z: w.Z[mate]);
+            for (int t = 0; t < 90; t++)
+            {
+                DemoKit.Run(w, 1, DemoKit.Still());
+                Assert.AreEqual(0, w.Actors[mate].CarryAmount, "frozen, he takes nothing, tick " + t);
+            }
+            Do(w, DemoCommandKind.FreezeBots, 0);
+            Assert.Greater(w.Actors[mate].CarryAmount, 0, "awake again, he takes what lies at his feet (else this proves nothing)");
+        }
+
+        // ================================================================== who leaves drops his biomass
+
+        static int Total(World w)
+        {
+            int n = 0;
+            for (int i = 0; i < w.ActorCount; i++) if (w.Actors[i].Carry == CarryKind.Biomass) n += w.Actors[i].CarryAmount;
+            foreach (int u in w.Demo.Biomass.PileUnits) n += u;
+            return n;
+        }
+
+        [Test]
+        public void ARemovedEnemysLoadStaysOnTheGroundAndHeComesBackWithEmptyHands()
+        {
+            for (int same = 0; same < 2; same++)   // 1 = out and in again on one tick
+            {
+                World w = Alone(12);
+                Do(w, DemoCommandKind.SpawnEnemy, cls: ClassId.Miner);
+                int id = DemoHooks.EnemySlot(w, ClassId.Miner);
+                Do(w, DemoCommandKind.FreezeBots, 1);
+                Do(w, DemoCommandKind.SetBiomass, 25, actor: id);
+                int before = Total(w);
+                Assert.GreaterOrEqual(before, 25);
+                DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.RemoveEnemy, 0, ClassId.Miner));
+                if (same == 0) { DemoKit.Run(w, 1, DemoKit.Still()); Assert.AreEqual(before, Total(w), "nothing lost when he goes"); }
+                Do(w, DemoCommandKind.SpawnEnemy, cls: ClassId.Miner);
+                Assert.IsTrue(w.Actors[id].Alive);
+                Assert.AreEqual(0, w.Actors[id].CarryAmount, "and nothing from nowhere when he comes back");
+                Assert.AreEqual(before, Total(w));
+            }
+        }
+
+        [Test]
+        public void AClassPickOnTheTickHeFallsKeepsHisBiomassInTheMatch()
+        {
+            World w = Alone(13);
+            Do(w, DemoCommandKind.SetBiomass, 30);
+            Damage.ApplyDamage(w, 0, 100000, -1, w.X[0], w.Z[0], DamageCause.Fall);
+            Assert.IsFalse(w.Actors[0].Alive);
+            Do(w, DemoCommandKind.SwitchClass, cls: ClassId.Farmer);
+            Assert.IsTrue(w.Actors[0].Alive, "he is back at once");
+            Assert.AreEqual(30, Total(w));
+        }
+
         // ================================================================== class switch
 
         [Test]

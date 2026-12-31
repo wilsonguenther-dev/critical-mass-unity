@@ -166,3 +166,7 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **The press whoosh and the ground fan** are turned down in a sandbox match only (`FeelLook.PressGainShare`, `FanFillShare`,
   `FanEdgeShare`). A fan about to hit the player keeps its full outline.
 - **Restart** builds or resets the whole world; lane state must be cleared in its own `Reset`.
+- **Biomass is never lost.** A fighter who leaves the field (removed, cleared) or is stood up again by a class pick drops his load
+  first: call `DemoHooks.LeaveLoad` before emptying his arms. `BiomassTests.BiomassIsNeverLostWhileFightersComeAndGo` keeps the books.
+- **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
+  controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.

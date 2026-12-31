@@ -325,6 +325,20 @@ namespace CriticalMass.Sim.Core
             s.PileOwnerTick[k] = w.Tick + Durations.T30(w.Config, b.OwnerWaitTicks);
         }
 
+        /// <summary>Lane 1 (bench, class pick while knocked out): fighter id is about to leave the field or stand up again, so his
+        /// biomass falls now. The end of the tick would miss it: by then he may already be standing with empty hands.</summary>
+        internal static void LeaveLoad(World w, int id)
+        {
+            BiomassDemoState s = w.Demo.Biomass;
+            Actor a = w.Actors[id];
+            int units = a.CarryMeat + (a.Carry == CarryKind.Biomass ? a.CarryAmount : 0);
+            if (!a.Alive && s.WasAlive[id] != 0 && a.LostCargo.Kind == CarryKind.Biomass) units += a.LostCargo.Amount;   // knocked out this very tick
+            s.WasAlive[id] = 0;
+            a.CarryMeat = 0;
+            if (a.Carry == CarryKind.Biomass) SetLoad(a, CarryKind.None, 0);
+            if (units > 0) Drop(w, id, units);
+        }
+
         /// <summary>A load falls where fighter id is, or on the nearest ground when that is a hole.</summary>
         static void Drop(World w, int id, int units)
         {
@@ -408,7 +422,7 @@ namespace CriticalMass.Sim.Core
                 if (!a.Alive || a.StandUp > 0 || (a.CarryAmount > 0 && a.Carry != CarryKind.Biomass)) continue;
                 if (i == owner && (air || w.Tick < s.PileOwnerTick[k])) continue;
                 if (air && (owner < 0 || w.Actors[owner].Team != a.Team)) continue;
-                if (!a.IsHuman && (w.Match.Hatched || !Roles.MayFeed(w, a.Cls))) continue;
+                if (!a.IsHuman && (BotsFrozen(w) || w.Match.Hatched || !Roles.MayFeed(w, a.Cls))) continue;
                 double reach = Cfg(w).Biomass.PickupRange + Collide.ActorRadius(w, i), dx = w.X[i] - x, dz = w.Z[i] - z, d2 = dx * dx + dz * dz;
                 if (d2 > reach * reach || d2 >= bestD2) continue;
                 double room = BiomassCarryCap(w, i, w.Config.Class(a.Cls).CarryCapacity) - a.CarryAmount;

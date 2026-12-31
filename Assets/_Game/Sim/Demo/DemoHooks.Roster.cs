@@ -235,6 +235,7 @@ namespace CriticalMass.Sim.Core
             if (!a.Alive)
             {
                 // Knocked out: back now, as that class, through the game's own respawn at the end of this tick.
+                LeaveLoad(w, id);
                 ForgetOldClass(w, id);
                 a.PendingClass = cls;
                 a.RespawnIn = 0;
@@ -392,10 +393,11 @@ namespace CriticalMass.Sim.Core
             }
         }
 
-        /// <summary>Takes fighter id out of the match: no body, no swing, no load, no bombs or mines, no thought of it left.</summary>
+        /// <summary>Takes fighter id out of the match: no body, no swing, no load (his biomass stays behind as a pile), no bombs or mines, no thought of it left.</summary>
         static void Bench(World w, int id)
         {
             Actor a = w.Actors[id];
+            LeaveLoad(w, id);
             ForgetOldClass(w, id);
             w.Demo.Roster.Benched[id] = 1;
             w.Demo.Roster.EnterTick[id] = World.NeverTick;

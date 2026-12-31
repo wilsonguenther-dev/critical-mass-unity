@@ -110,10 +110,14 @@ namespace CriticalMass.Runtime.Demo.Rows
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
             if (kb.f2Key.wasPressedThisFrame) RosterRows.Freeze(w, !DemoHooks.BotsFrozen(w));
-            if (InputContext.Current == InputContextKind.Spectating) return;   // there the number keys move the camera
+            if (!NumbersAreFree(InputContext.Current, CriticalMass.Runtime.Hud.Mechanics.StationPanel.IsOpen)) return;
             int pick = Picked(kb);
             if (pick >= 0) RosterRows.Play(w, LocalSeat.Actor, ClassIds.All[pick]);
         }
+
+        /// <summary>1 to 6 change class, except where they already do something else: watching (camera spots) and the open base
+        /// station (buy).</summary>
+        public static bool NumbersAreFree(InputContextKind at, bool stationOpen) => at != InputContextKind.Spectating && !stationOpen;
 
         static int Picked(Keyboard kb)
         {

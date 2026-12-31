@@ -818,7 +818,7 @@ namespace CriticalMass.Runtime.View.Affordance
             GameConfig c = w.Config;
             double ox = w.X[id], oz = w.Z[id];
             double reach = c.Resources.NodeInteractRange + Collide.ActorRadius(w, id);
-            bool room = a.CarryAmount < c.Class(a.Cls).CarryCapacity;
+            bool room = a.CarryAmount < DemoHooks.CarryCap(w, id, c.Class(a.Cls).CarryCapacity);   // demo-hook
             bool egg = w.Kaiju.State == KaijuState.Egg && !w.Match.Hatched;
             bool loaded = a.CarryAmount > 0 || a.CarryMeat > 0;
             double rr = (r + reach) * (r + reach);

@@ -435,7 +435,7 @@ namespace CriticalMass.Sim.Tests.Demo
         /// tick the books must balance: what is carried plus what lies in piles changes only by a unit gathered, a unit handed
         /// in at the egg, meat taken from the ground, or a panel button that sets the load.
         /// </summary>
-        static string Books(int seed, int seconds, out ulong hash)
+        static string Books(int seed, int seconds, out ulong hash, bool roster = false)
         {
             World w = DemoKit.Sandbox(seed, (ClassId)(seed % 6));
             var rng = new Random(seed * 7919);
@@ -465,6 +465,19 @@ namespace CriticalMass.Sim.Tests.Demo
                     int who = rng.Next(w.ActorCount);
                     if (w.Actors[who].Alive) Damage.ApplyDamage(w, who, 100000, -1, w.X[who], w.Z[who], DamageCause.Fall);
                     if (!w.Actors[who].Alive && w.Actors[who].LostCargo.Amount > 0) falls++;
+                }
+                // Lane 1's buttons: enemies come and go, everybody else leaves and comes back, the player changes class.
+                if (roster && rng.Next(60) == 0)
+                    for (int n = rng.Next(1, 4); n > 0; n--)   // several on one tick: out and in again, a pick just as he falls
+                    {
+                        DemoCommandKind[] k = { DemoCommandKind.SpawnEnemy, DemoCommandKind.RemoveEnemy, DemoCommandKind.SpawnAllEnemies, DemoCommandKind.RemoveAllEnemies, DemoCommandKind.ClearOtherBots, DemoCommandKind.SwitchClass };
+                        // (The match's own bots are cleared seldom and come back soon: somebody has to feed the egg.)
+                        DemoHooks.Queue(w, new DemoCommand(k[rng.Next(k.Length)], rng.Next(5) == 0 ? 0 : DemoHooks.BringBotsBack, (ClassId)rng.Next(6)));
+                    }
+                if (roster && rng.Next(40) == 0)   // a loaded enemy, else there is nothing to lose
+                {
+                    DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.AddBiomass, rng.Next(1, 30), ClassId.Warrior, DemoHooks.EnemySlot(w, (ClassId)rng.Next(6))));
+                    DemoHooks.BeginTick(w);
                 }
                 int inHand = 0;   // killed above: the load waits in LostCargo until this tick ends
                 for (int i = 0; i < w.ActorCount; i++)
@@ -511,6 +524,12 @@ namespace CriticalMass.Sim.Tests.Demo
         public void BiomassIsNeverLostOverRandomPlay()
         {
             for (int seed = 1; seed <= 6; seed++) Console.WriteLine(Books(seed, 300, out _));   // past the hatch at 240 s
+        }
+
+        [Test]
+        public void BiomassIsNeverLostWhileFightersComeAndGo()
+        {
+            for (int seed = 21; seed <= 26; seed++) Console.WriteLine(Books(seed, 300, out _, true));
         }
 
         [Test]

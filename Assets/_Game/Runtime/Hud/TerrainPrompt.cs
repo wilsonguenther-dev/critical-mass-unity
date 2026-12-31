@@ -45,7 +45,7 @@ namespace CriticalMass.Runtime.Hud
         Text _label;
         string _text = string.Empty;
         bool _shown;
-        int _key = int.MinValue;
+        int _key = int.MinValue, _carried;
 
         void OnEnable() => Instance = this;
 
@@ -128,8 +128,10 @@ namespace CriticalMass.Runtime.Hud
             UpdateScale();
             World w = _driver != null ? _driver.World : null;
             int key = w != null ? StateKey(w) : -1;
-            if (key != _key)
+            int carried = key >= 0 && (key & (7 << 16)) == (1 << 17) ? CarriedNow(w) : 0;
+            if (key != _key || carried != _carried)
             {
+                _carried = carried;
                 _key = key;
                 _text = key < 0 ? string.Empty : Compose(w, key);
                 _shown = _text.Length > 0;
@@ -178,7 +180,7 @@ namespace CriticalMass.Runtime.Hud
                         return (3 << 16) | next | ((int)tool << 19) | (tier << 22) | (n << 24) | (bcap << 28) | (dev << 15);
                     }
                     case ClassId.Farmer:
-                        return (1 << 17) | (Math.Min(63, a.CarryAmount + a.CarryMeat) << 19) | (Math.Min(63, (int)w.Config.Class(a.Cls).CarryCapacity) << 25) | (dev << 15);
+                        return (1 << 17) | (dev << 15);   // the numbers are read when the words are made (CarriedNow)
                     case ClassId.Demolitions:
                         // b12 r3: merged into the prompt pill while it is up (it says the same thing on one line there).
                         if (CriticalMass.Runtime.View.Affordance.TerrainAffordanceView.PromptPillShown) return -1;
@@ -252,15 +254,20 @@ namespace CriticalMass.Runtime.Hud
             return line;
         }
 
+        static int CarriedNow(World w) => w.Actors[LocalSeat.Actor].CarryAmount + w.Actors[LocalSeat.Actor].CarryMeat;
+
+        /// <summary>The Farmer's load. In a sandbox match the player has no limit, so there is none to show.</summary>
+        public static string CarryLine(int carried, double cap) => cap >= int.MaxValue ? "CARRYING " + carried : "CARRYING " + carried + "/" + (int)cap;
+
         static string Compose(World w, int key)
         {
             ControlDevice device = ControlBindings.ActiveDevice;
             if ((key & (7 << 16)) == (3 << 16)) return BuilderLine(key, device, !DemoHooks.On(w));   // demo tools: there the numbers change class
             if ((key & (7 << 16)) != 0)
             {
-                int v = (key >> 19) & 63, v12 = (key >> 19) & 4095;
+                int v12 = (key >> 19) & 4095;
                 if ((key & (1 << 16)) != 0) return CriticalMass.Runtime.View.Mechanics.BuilderBank.WoodWord + " " + v12 + "   ·   " + TrialText.Fill("{Ability}", device) + ": BUILD";
-                if ((key & (1 << 17)) != 0) return "CARRYING " + v + "/" + ((key >> 25) & 63);   // review fix (defect 11): the world prompt says HOLD E GATHER
+                if ((key & (1 << 17)) != 0) return CarryLine(CarriedNow(w), DemoHooks.CarryCap(w, LocalSeat.Actor, w.Config.Class(w.Actors[LocalSeat.Actor].Cls).CarryCapacity));   // review fix (defect 11): the world prompt says HOLD E GATHER
                 return DemolitionsLine(CriticalMass.Runtime.View.Affordance.GrenadeTuning.AttackThrows(w.Config), v12, device);
             }
             int pillar = key & 3;
