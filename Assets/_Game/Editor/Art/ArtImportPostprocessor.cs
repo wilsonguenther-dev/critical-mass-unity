@@ -58,7 +58,7 @@ namespace CriticalMass.Editor.Art
             mi.importCameras = false;
             mi.importLights = false;
             mi.importVisibility = false;
-            // Only a moving face has shapes (its three expressions, or the grown kaiju's one worried look). They move points and leave the shading as it is.
+            // Only a moving face has shapes (its three expressions, or the one worried look of the juvenile and the grown kaiju). They move points and leave the shading as it is.
             mi.importBlendShapes = spec != null && (spec.LiveFace != null || spec.WorriedShape != null);
             if (mi.importBlendShapes) mi.importBlendShapeNormals = ModelImporterNormals.None;
             mi.importConstraints = false;

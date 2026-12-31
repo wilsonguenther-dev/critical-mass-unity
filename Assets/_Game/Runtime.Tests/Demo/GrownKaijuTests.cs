@@ -168,9 +168,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
-        ModelView Stand()
+        ModelView Stand() => Stand(Spec);
+
+        ModelView Stand(ModelSpec spec)
         {
-            ModelSpec spec = Spec;
             ArtCatalogBuilder.Build();
             var m = new ModelView(AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath).Find(spec.Key), null, "grown kaiju");
             _views.Add(m);
@@ -263,16 +264,44 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheWorriedFaceFollowsTheCorruption()
+        public void HalfCorruptedAlreadyLooksWorried()
         {
-            Assert.AreEqual(0f, KaijuAnimator.Worry(0));
-            Assert.AreEqual(0.75f, KaijuAnimator.Worry(0.5), 1e-6f, "half corrupted already looks worried");
-            Assert.AreEqual(1f, KaijuAnimator.Worry(0.7));
-            ModelView m = Stand();
-            Mesh near = m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Kaiju_Grown_LOD0").sharedMesh;
-            if (near.blendShapeCount == 0) Assert.Ignore("this file has no worried face yet: rebuild it from the newer source (build_kaiju_adult.py)");
-            Assert.AreEqual(0, near.GetBlendShapeIndex(m.Spec.WorriedShape));
+            Assert.AreEqual(0f, WorriedFace.Worry(0));
+            Assert.AreEqual(0.75f, WorriedFace.Worry(0.5), 1e-6f);
+            Assert.AreEqual(1f, WorriedFace.Worry(0.67), 1e-6f);
+            Assert.AreEqual(1f, WorriedFace.Worry(1));
         }
+
+        [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuAdult)]
+        public void TheWorriedFaceIsThereAndFollowsTheCorruption(string key)
+        {
+            if (key == ArtMapping.KaijuAdult && !ArtMapping.NewKaijuAdult) Assert.Ignore("the old body is switched on");
+            ModelView m = Stand(ArtMapping.Spec(key));
+            SkinnedMeshRenderer near = m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == m.Spec.Meshes[0]);
+            Assert.AreEqual(1, near.sharedMesh.blendShapeCount, "one shape on the near body");
+            int shape = near.sharedMesh.GetBlendShapeIndex("Troubled");
+            Assert.AreEqual(0, shape);
+            var moved = new Vector3[near.sharedMesh.vertexCount];
+            near.sharedMesh.GetBlendShapeFrameVertices(shape, 0, moved, null, null);
+            Assert.Greater(moved.Count(v => v.sqrMagnitude > 1e-10f), 100, "the shape moves the face");
+            foreach (AnimationClip c in m.Entry.Clips)
+                Assert.IsFalse(AnimationUtility.GetCurveBindings(c).Any(b => b.propertyName.StartsWith("blendShape")), c.name + " would fight the corruption for the face");
+            var face = new WorriedFace();
+            face.Bind(m);
+            Assert.IsTrue(face.Has);
+            foreach ((double corruption, float weight) in new[] { (0.0, 0f), (0.5, 75f), (0.67, 100f), (1.0, 100f), (0.2, 30f), (0.0, 0f) })
+            {
+                face.Show(corruption);
+                Assert.AreEqual(weight, near.GetBlendShapeWeight(shape), 0.51f, "corruption " + corruption);
+            }
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1000; i++) face.Show(i % 100 / 100.0);
+            Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "no garbage");
+        }
+
+        [Test]
+        public void TheHatchlingStaysCheerful() => Assert.IsNull(ArtMapping.Spec(ArtMapping.YoungKaijuHatchling).WorriedShape);
 
         // ------------------------------------------------------------------------------------------- colours and cost
 

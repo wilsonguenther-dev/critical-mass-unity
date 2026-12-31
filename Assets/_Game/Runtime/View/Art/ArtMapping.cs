@@ -650,7 +650,7 @@ namespace CriticalMass.Runtime.View.Art
                 MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 2.235f, FaceTexture = KaijuFace,
                 Expressions = KaijuExpressionTextures, ArtYawDeg = 180f },
             YoungKaiju(YoungKaijuHatchling, 2.266f),
-            YoungKaiju(YoungKaijuJuvenile, 3.648f),
+            YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
             // Head, Jaw, Tail1.., Arm/Forearm/Fist, Thigh/Shin/Foot, plus Spine2/3, Shoulder, 3 knuckles a fist, Toes, Tail4..7
@@ -703,12 +703,12 @@ namespace CriticalMass.Runtime.View.Art
                         VertexColourFace = true, ArtYawDeg = 180f, Variants = KaijuAdultVariants };
 
         /// <summary>A young kaiju model. Code 2 = the crystals and eyes, lit by themselves in their own painted colours.</summary>
-        static ModelSpec YoungKaiju(string key, float height) => new ModelSpec
+        static ModelSpec YoungKaiju(string key, float height, string worried = null) => new ModelSpec
         {
             Key = key, AssetPath = "Assets/_Game/Art/YoungKaiju/" + key + ".fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 36,
             OwnClips = new[] { Idle, Walk, TurnLeft, TurnRight, LookAround, Roar }, Meshes = new[] { key + "_LOD0", key + "_LOD1", key + "_Shadow" },
             MaskCodes = new[] { 0, 2 }, BaseMap = "YoungKaiju/" + key + "_Base", OutlinePx = CharacterHullPx, Rim = KaijuRim,
-            Authored = KaijuDefault(GlowNeutral), Height = height, ArtYawDeg = 180f,
+            Authored = KaijuDefault(GlowNeutral), Height = height, ArtYawDeg = 180f, WorriedShape = worried,
         };
 
         static Dictionary<string, ModelSpec> _byKey;

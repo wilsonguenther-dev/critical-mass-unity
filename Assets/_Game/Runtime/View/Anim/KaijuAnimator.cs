@@ -430,13 +430,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 _gaitModel = m;
                 for (int i = 0; i < KaijuGait.Walks.Length; i++) _gait.SetLength(i, m.ClipLength(KaijuGait.Walks[i]));
-                _worried = -1;
-                foreach (Renderer r in m.Renderers)
-                    if (_worried < 0 && m.Spec.WorriedShape != null && r is SkinnedMeshRenderer skin && skin.sharedMesh != null)
-                    {
-                        _worried = skin.sharedMesh.GetBlendShapeIndex(m.Spec.WorriedShape);
-                        if (_worried >= 0) _face = skin;
-                    }
+                Worried.Bind(m);
             }
             double number = DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax;
             if (double.IsNaN(_adultSeenAt))
@@ -476,13 +470,8 @@ namespace CriticalMass.Runtime.View.Anim
         // The new grown kaiju's colours: one block, written when its side, type or corruption changes.
         MaterialPropertyBlock _paint;
         int _paintKey = -1, _paintPurple = -1;
-        SkinnedMeshRenderer _face;
-        int _worried = -1;
-
-        /// <summary>How worried the face is, 0 to 1: fully at two thirds of the corruption, so half of it already shows (the artist's rule).</summary>
-        public static float Worry(double corruption) => Mathf.Clamp01((float)corruption * 1.5f);
-        /// <summary>The model's file has the worried face.</summary>
-        public bool HasWorriedFace => _worried >= 0;
+        /// <summary>The grown kaiju's worried look, driven by the same number as the purple.</summary>
+        public readonly WorriedFace Worried = new WorriedFace();
 
         void ApplyPainted(ModelView m, KaijuType type, KaijuState state)
         {
@@ -504,7 +493,7 @@ namespace CriticalMass.Runtime.View.Anim
             _paintPurple = purple;
             Renderer[] rs = m.Renderers;
             for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].SetPropertyBlock(_paint);
-            if (_worried >= 0 && _face != null) _face.SetBlendShapeWeight(_worried, Worry(purple / 200.0) * 100f);
+            Worried.Show(purple / 200.0);
         }
 
         // b12-r: the type look (one property block, reused; written only when the type or the neutral flag changes).

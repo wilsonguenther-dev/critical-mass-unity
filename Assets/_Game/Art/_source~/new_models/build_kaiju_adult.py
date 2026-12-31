@@ -8,6 +8,7 @@ Out: Art/Kaiju/Grown/Kaiju_Grown.fbx, a report, and three pictures in Art/Kaiju/
 The mask rides in the two alphas, so the game loads three pictures and not four. The clips are the artist's own, untouched."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+from faces import shape_points, shape_check
 SRC, MASK, CORRUPT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:5]; NAME = 'Kaiju_Grown'
 bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.fps
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
@@ -41,12 +42,7 @@ RES = f'{GAME}/Art/Kaiju/Grown/Resources/KaijuGrown/{NAME}'
 save_png(RES + '_Base.png', base, number(mask[..., 0])); save_png(RES + '_Glow.png', glow, number(mask[..., 1])); save_png(RES + '_Corrupt.png', corrupt, np.full((1024, 1024), 255.))
 for m in list(body.modifiers):
     if m.type != 'ARMATURE': log('dropping preview step', m.name, m.type); body.modifiers.remove(m)
-# The worried face (blend shape Troubled) stays on the near body only: a mesh with shapes cannot be simplified, and far away it does not read.
-shapes = [k.name for k in body.data.shape_keys.key_blocks][1:] if body.data.shape_keys else []; log('blend shapes', shapes)
-lod0 = copy_mesh(body, NAME + '_LOD0')
-if shapes:
-    for k in lod0.data.shape_keys.key_blocks: k.value = 0
-    lod0.data.shape_keys.animation_data_clear(); body.shape_key_clear()
+lod0, shapes = near_body(body, NAME + '_LOD0')
 lod1, shadow = copy_mesh(body, NAME + '_LOD1', 1480), shell(body, NAME + '_Shadow', 1430, .1)
 finish_mesh(lod0, arm); finish_mesh(lod1, arm, 50); finish_mesh(shadow, arm, 60)
 for o in (lod0, lod1, shadow): o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NAME) or bpy.data.materials.new(NAME))
@@ -58,9 +54,9 @@ rep['lowest_mm'] = {c: [round(1000 * f(low(P, k) for k in range(0, len(P['Hips']
 clips = {c: write_action(arm, c, P) for c, P in poses.items()}
 rep['written_mm'] = written(arm, clips, poses, W, R); assert rep['written_mm'] < .5, rep
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}_game.blend', compress=True)
-path = f'{GAME}/Art/Kaiju/Grown/{NAME}.fbx'; export(path, arm, [lod0, lod1, shadow], clips)
-rep['round_trip'] = round_trip(path, FPS, poses, W, R, [NAME + s for s in ('_LOD0', '_LOD1', '_Shadow')]); rep['bytes'] = os.path.getsize(path); keys = bpy.data.objects[NAME + '_LOD0'].data.shape_keys
-rep['shapes'] = [k.name for k in keys.key_blocks][1:] if keys else []; assert rep['shapes'] == shapes, (rep['shapes'], shapes)
+path = f'{GAME}/Art/Kaiju/Grown/{NAME}.fbx'; face = shape_points(lod0) if shapes else None; export(path, arm, [lod0, lod1, shadow], clips)
+rep['round_trip'] = round_trip(path, FPS, poses, W, R, [NAME + s for s in ('_LOD0', '_LOD1', '_Shadow')]); rep['bytes'] = os.path.getsize(path)
+rep['shapes'] = shapes; rep['shape_mm'] = shape_check(NAME + '_LOD0', face) if shapes else 0; assert rep['shape_mm'] < 1, 'the worried face came back different'
 json.dump(rep, open(f'{os.path.dirname(os.path.abspath(__file__))}/{NAME}_report.json', 'w'), indent=1, default=float); log(json.dumps(rep, default=float))
 assert rep['round_trip']['worst_mm'] < 3, 'round trip'
 log('DONE')

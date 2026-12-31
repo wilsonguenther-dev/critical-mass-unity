@@ -340,7 +340,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
                 {
                     r.SetPropertyBlock(paint);
                     int worried = r is SkinnedMeshRenderer s ? s.sharedMesh.GetBlendShapeIndex(m.Spec.WorriedShape) : -1;
-                    if (worried >= 0) ((SkinnedMeshRenderer)r).SetBlendShapeWeight(worried, KaijuAnimator.Worry(corruption) * 100f);
+                    if (worried >= 0) ((SkinnedMeshRenderer)r).SetBlendShapeWeight(worried, WorriedFace.Worry(corruption) * 100f);
                 }
                 m.SetActive(true);
                 m.Transform.position = Stage + right * ((i - (count - 1) * 0.5f) * Gap);
