@@ -165,6 +165,7 @@ namespace CriticalMass.Runtime.Camera
             if (CriticalMass.Runtime.Game.AutoplayArgs.Current.Autoplay && CriticalMass.Runtime.Game.AutoplayArgs.Current.StressHill && !_override)
                 SetOverride(map.Hill.X, map.Hill.Z);
 
+            _follow.Pace = DemoHooks.WalkPace(w);
             var f = new CameraFollowInput
             {
                 Dt = Driver.FrameDt,
