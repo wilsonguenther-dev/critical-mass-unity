@@ -45,6 +45,7 @@ namespace CriticalMass.Runtime.PlayTests
         [TearDown]
         public void TearDown()
         {
+            Time.captureDeltaTime = 0f;
             if (SpectatorMode.IsSpectating) SpectatorMode.Rejoin();
             if (GroundView.Current != null) GroundView.Current.WatchGround = false;
             SimDriverBehaviour.CaptureMode = false;
@@ -86,6 +87,10 @@ namespace CriticalMass.Runtime.PlayTests
             int ticks = 20 * hz;
             int frames = 0, overHead = 0;
             int ticksPerFrame = Mathf.Max(1, hz / 30);
+            // The match is the same every run (fixed seed), but the camera and its director run on the frame clock: on a computer's
+            // own, each run cut to other fighters and eased by other steps (steepest 12 degrees most runs, 42.8 in 1 of 60 worked
+            // out with uneven frames; run 52965902716 had 41.2). One frame here is as long as the match time it steps.
+            Time.captureDeltaTime = ticksPerFrame / (float)hz;
             for (int t = 0; t < ticks; t += ticksPerFrame)
             {
                 _driver.StepTicks(ticksPerFrame);
