@@ -77,7 +77,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.DoesNotContain("berserk", all.ToLowerInvariant());
             }
             foreach (CriticalMass.Runtime.Audio.AnnouncerLine l in CriticalMass.Runtime.Audio.AnnouncerLines.Table)
-                StringAssert.DoesNotContain("berserk", DemoHudWords.Spoken(l.Trigger, l.Text).ToLowerInvariant());
+                StringAssert.DoesNotContain("berserk", (DemoHudWords.Spoken(l.Trigger, l.Text) ?? "").ToLowerInvariant());
         }
 
         /// <summary>Film of build seven: "+25 allegiance" over the egg. No player knows the word; the egg box says who fed it.</summary>

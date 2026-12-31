@@ -76,8 +76,65 @@ namespace CriticalMass.Runtime.Tests.Demo
             DemoMessages.Say("Two", Urgency.News, 3f);
             Wait(1f);
             Assert.AreEqual("One", DemoMessages.Text, "a line can be read before the next one comes");
-            Wait(0.7f);
+            Wait(DemoMessages.BannerGap - 1.5f);
+            Assert.AreNotEqual("Two", DemoMessages.Text, "one banner in eight seconds");
+            Wait(0.8f);
             Assert.AreEqual("Two", DemoMessages.Text);
+        }
+
+        [Test]
+        public void TheSameNewsIsNotSaidTwiceAndAnAnswerDoesNotCostABannerItsPlace()
+        {
+            DemoMessages.Say(DemoHudWords.KaijuDown, Urgency.Alarm, 4f);
+            Wait(1f);
+            Assert.AreEqual("The kaiju is down", DemoMessages.Text);
+            Wait(5f);
+            DemoMessages.Say("The kaiju is down", Urgency.News, 3f);   // the voice, six seconds later
+            Assert.AreEqual(0, DemoMessages.WaitingCount);
+            Wait(5f);
+            Assert.IsNull(DemoMessages.Text);
+            DemoMessages.Say("The kaiju chose Azure", Urgency.News, 5f);
+            Wait(1f);
+            DemoMessages.Say("Too far", Urgency.Answer, 1.8f);
+            Assert.AreEqual("Too far", DemoMessages.Text, "an answer comes at once");
+            Wait(2f);
+            Assert.AreEqual("The kaiju chose Azure", DemoMessages.Text, "and the news comes back");
+        }
+
+        [Test]
+        public void BannersNeverComeCloserThanEightSeconds()
+        {
+            int seen = DemoMessages.Version;
+            float last = float.NegativeInfinity;
+            for (int i = 0; i < 600; i++)
+            {
+                if (i % 7 == 0) DemoMessages.Say("News " + i, i % 14 == 0 ? Urgency.Alarm : Urgency.News, 2f);
+                Wait(0.1f);
+                if (DemoMessages.Version == seen) continue;
+                seen = DemoMessages.Version;
+                if (DemoMessages.Text == null) continue;
+                Assert.GreaterOrEqual(_now - last, DemoMessages.BannerGap - 0.11f);
+                last = _now;
+            }
+            Assert.Greater(last, 0f);
+        }
+
+        [Test]
+        public void TheEggsLastTenSecondsHaveTheLineToThemselves()
+        {
+            Assert.IsFalse(DemoGuide.WarnNow(true, 10.1));
+            Assert.IsTrue(DemoGuide.WarnNow(true, 10));
+            Assert.IsFalse(DemoGuide.WarnNow(true, 7.9), "the box says 8: ten is not true any more");
+            Assert.IsFalse(DemoGuide.WarnNow(false, 10));
+            DemoMessages.KeepFree = true;
+            DemoMessages.Say("Fern got the first knock-out", Urgency.News, 3f);
+            Wait(1f);
+            Assert.IsNull(DemoMessages.Text, "it waits");
+            DemoMessages.KeepFree = false;
+            DemoMessages.Say(DemoGuide.EggWarning, Urgency.Alarm, DemoGuide.EggWarningSeconds);
+            Assert.AreEqual(DemoGuide.EggWarning, DemoMessages.Text);
+            DemoMessages.Drop(DemoGuide.EggWarning);
+            Assert.IsNull(DemoMessages.Text);
         }
 
         [Test]

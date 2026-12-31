@@ -117,7 +117,7 @@ namespace CriticalMass.Runtime.Hud
                     float w = panel ? LineMaxPanel : LineMax;
                     return new Rect((HudLayout.RefW - w) * 0.5f, LineY, w, MessageH);
                 }
-                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, 100f)   // the board's title hangs where it was
+                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, MatchScreenTwo.On ? 118f : 100f)   // the board's title hangs where it was
                      : new Rect(1556f, 14f, 340f, hot ? 162f : 146f);
                 case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
                 case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
@@ -140,7 +140,9 @@ namespace CriticalMass.Runtime.Hud
         public const double HotSeconds = 10;
 
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
-        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Knocked out";
+        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
+        public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again";
 
         /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
         public const string Stunned = "Stunned", JumpNow = "Jump now: ";
@@ -211,13 +213,13 @@ namespace CriticalMass.Runtime.Hud
                 case View.Moments.MomentId.Hatch: return News(k);
                 case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
-                case View.Moments.MomentId.KaijuDown: return "The kaiju is knocked out";
+                case View.Moments.MomentId.KaijuDown: return KaijuDown;
                 case View.Moments.MomentId.MatchPoint: return "Match point";
                 default: return null;
             }
         }
 
-        const string WildEgg = "The egg will hatch wild";
+        public const string WildEgg = "The egg will hatch wild";
 
         /// <summary>The hatch in one sentence, the same wherever it is said.</summary>
         public static string Chose(KaijuState k)
@@ -279,7 +281,9 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The word over its health bar.</summary>
         public static string OverHead(KaijuState k) => k == KaijuState.Berserk ? "Wild" : Kaiju(k, true);
 
-        /// <summary>What the voice says, in the screen's own words where they differ: a corrupted kaiju is wild, nothing else.</summary>
+        /// <summary>What the voice says, in the screen's own words where they differ: a corrupted kaiju is wild, nothing else. Null: only
+        /// the voice says it. A banner is for news that comes once a match: who has the hill is on the goal line (and under the
+        /// score), the start and the last seconds have their own words.</summary>
         public static string Spoken(Audio.AnnouncerTrigger t, string said)
         {
             switch (t)
@@ -289,9 +293,33 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
                 case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
                 case Audio.AnnouncerTrigger.BerserkHatch: return News(KaijuState.Berserk);
+                case Audio.AnnouncerTrigger.KaijuKnockedOut: return KaijuDown;
+                case Audio.AnnouncerTrigger.KaijuRecovers: return KaijuUp;
+                case Audio.AnnouncerTrigger.MatchStart:
+                case Audio.AnnouncerTrigger.HillTaken:
+                case Audio.AnnouncerTrigger.HillTakenByEnemy:
+                case Audio.AnnouncerTrigger.HillLost:
+                case Audio.AnnouncerTrigger.HillContested:
+                case Audio.AnnouncerTrigger.KaijuHill:
+                case Audio.AnnouncerTrigger.EggSoon:
+                case Audio.AnnouncerTrigger.MultiKo2:
+                case Audio.AnnouncerTrigger.MultiKo3:
+                case Audio.AnnouncerTrigger.MultiKo4:
+                case Audio.AnnouncerTrigger.Victory:
+                case Audio.AnnouncerTrigger.Defeat:
+                case Audio.AnnouncerTrigger.Draw: return null;
                 default: return said;
             }
         }
+
+        /// <summary>The first knock-out of the match, with the name of who did it; by nobody (a fall, the kaiju): who is out.</summary>
+        public static string FirstKnockOut(World w, int by, int who, int me)
+        {
+            if (by >= 0 && by < w.ActorCount && by != who) return (by == me ? "You" : NameOf(w, by)) + " got the first knock-out";
+            return who < 0 || who >= w.ActorCount ? null : who == me ? "You are the first one out" : NameOf(w, who) + " is the first one out";
+        }
+
+        static string NameOf(World w, int id) => View.Mechanics.DepthNames.OrFallback(id, TeamName(w.Actors[id].Team) + " " + KillWords.ClassName(w.Actors[id].Cls));
 
         /// <summary>The line under the corruption bar.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)

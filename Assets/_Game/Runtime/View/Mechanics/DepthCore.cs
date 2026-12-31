@@ -38,7 +38,7 @@ namespace CriticalMass.Runtime.View.Mechanics
         public static string RefusedNotFeeder = "Pass it to a Farmer, or bank it at your base.";
         public static string RefusedNotRaider = "This class leaves corruption alone.";
         public static string Escort = "ESCORT";
-        public static string PassToFarmer = "Pass to Farmer (bonus)";
+        public static string PassToFarmer = "Pass to the Farmer";
         public static string HandedTo = " handed ";
         public static string HandedToWord = " to ";
 

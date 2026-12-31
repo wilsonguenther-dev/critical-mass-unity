@@ -66,9 +66,10 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The egg box's two lines.</summary>
-        public static string EggLine(KaijuState k, bool hatched)
+        public static string EggLine(KaijuState k, bool hatched, bool down = false)
         {
             if (!hatched || k == KaijuState.Egg) return DemoHudWords.HatchesIn;
+            if (down) return DemoHudWords.DownFor;
             switch (k)
             {
                 case KaijuState.Azure: return "It fights for Azure";

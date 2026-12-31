@@ -459,8 +459,8 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], shows);
             if (!shows) return;
             MatchScreenTwo.Fade(_box[(int)DemoBox.Kaiju], panel ? 1f : _eggShows);
-            bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg, hot = egg && s.UntilHatch <= DemoHudWords.HotSeconds, wild = s.Kaiju == KaijuState.Berserk;
-            int mode = (panel ? 1 : 0) | (hot ? 2 : 0) | (egg ? 4 : 0) | (wild ? 8 : 0);
+            bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg, hot = egg && s.UntilHatch <= DemoHudWords.HotSeconds, wild = s.Kaiju == KaijuState.Berserk, down = !egg && s.KaijuDownFor > 0, clock = egg || down;
+            int mode = (panel ? 1 : 0) | (hot ? 2 : 0) | (egg ? 4 : 0) | (wild ? 8 : 0) | (down ? 16 : 0);
             if (mode != _kaijuMode)
             {
                 _kaijuMode = mode;
@@ -475,7 +475,7 @@ namespace CriticalMass.Runtime.Hud
                 float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 59f : hot ? 82f : 70f;
                 MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 17f : hot ? 32f : 25f, panel ? 58f : 84f, panel ? 66f : 96f);
                 DemoHudUi.At(_fed, CMTokens.Ui, 18, 100f, line + (hot && !panel ? 30f : 25f), 230f);
-                DemoHudUi.At(_kaijuWords, Head, big ? Size(28, 22) : Size(26, 20), 100f, line + At(1f, 0f), egg ? 130f : 224f);
+                DemoHudUi.At(_kaijuWords, Head, big ? Size(28, 22) : Size(26, 20), 100f, line + At(1f, 0f), clock ? 130f : 224f);
                 _kaijuTime.font = CMTokens.Font(time);
                 DemoHudUi.At(_kaijuTime, time, big ? Size(44, 36) : Size(32, 24), right, big ? At(42f, 40f) : line + At(2f, 0f), 120f);
                 DemoHudUi.At(_corruptWord, Head, panel ? Size(24, 20) : Size(27, 22), 100f, by + (panel ? At(19f, 17f) : At(21f, 20f)), 136f);
@@ -486,37 +486,38 @@ namespace CriticalMass.Runtime.Hud
                 for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 222f * (k + 1) / 10f - 1f, 0f, 2f, bh);
                 DemoHudUi.At(_kaijuNote, CMTokens.Ui, 18, right, by + 66f, 240f);
                 DemoHudUi.Show(_kaijuNote, !panel);
-                DemoHudUi.Show(_kaijuTime, egg);
+                DemoHudUi.Show(_kaijuTime, clock);
                 DemoHudUi.Colour(_kaijuWords, hot ? DemoHudLook.Low : DemoHudLook.Cream);
                 DemoHudUi.Colour(_kaijuTime, hot ? DemoHudLook.Low : DemoHudLook.Cream);
                 DemoHudUi.Colour(_corruptWord, alarm ? DemoHudLook.CorruptWord : DemoHudLook.Cream);
                 DemoHudUi.Colour(_corruptNumber, alarm ? DemoHudLook.CorruptNumber : DemoHudLook.Cream);
                 _corruptBar.Fill.SetFill(alarm ? DemoHudLook.CorruptHot : DemoHudLook.Corrupt);
-                if (MatchScreenTwo.On && !panel) TwoLines(egg, hot);
+                if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
                 else { DemoHudUi.Show(_fed, true); DemoHudUi.Show(_corruptWord, true); }
             }
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
-            Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched) : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
+            Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
+            else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
             Set(_fed, MatchScreenTwo.On ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
-            Set(_kaijuNote, DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            Set(_kaijuNote, down ? DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
         }
 
         float _eggShows = 1f, _tagShows = 1f;
 
         /// <summary>MatchScreenTwo: a picture, two lines and one bar. The egg: when it hatches and who fed it more; the kaiju: whom
         /// it fights for and its corruption. The number stands at the end of its bar.</summary>
-        void TwoLines(bool egg, bool hot)
+        void TwoLines(bool egg, bool clock, bool panel)
         {
             const float h = 118f;
-            Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, false, false);
+            Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, false, panel);
             r.height = h;
-            Place(DemoBox.Kaiju, r, false);
+            Place(DemoBox.Kaiju, r, panel);
             _kaijuTray.Fit(r.width, h, 18f);
             MenuUi.Place(_kaijuIcon.Rt, 8f, 11f, 84f, 96f);
-            DemoHudUi.At(_kaijuWords, Head, egg ? Size(30, 23) : Size(29, 21), 100f, 38f, egg ? 134f : 224f);
+            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, 38f, clock ? 134f : 224f);
             DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(38, 30), At(322f, 324f), 41f, 96f);
             DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 70f, 226f);
             DemoHudUi.At(_corruptWord, CMTokens.Ui, 22, 100f, 70f, 160f);
@@ -808,7 +809,7 @@ namespace CriticalMass.Runtime.Hud
                 case 7:
                     if (kind == 7) Say("Hold");
                     Key(InputGlyphs.ForAction(action));
-                    Say(MenuWords.Sentence(text) + (n != null ? " (" + n + ")" : string.Empty));
+                    Say(MenuWords.Sentence(text) + (n != null ? ": " + n : string.Empty));
                     break;
                 case 8: Say("Nothing to throw yet"); break;
                 case 9:
@@ -1012,6 +1013,7 @@ namespace CriticalMass.Runtime.Hud
                 _keysChanged = false;
                 _promptKeysStale = true;
                 DemoGuide.KeysChanged();
+                DemoMessages.DropTips();   // a tip names the keys that were in use when it was said
                 TagKey();
                 _attackKey.Set(InputGlyphs.ForAction("Attack"));
                 _abilityKey.Set(InputGlyphs.ForAction("Ability"));

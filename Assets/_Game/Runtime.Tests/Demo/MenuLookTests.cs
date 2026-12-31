@@ -482,17 +482,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             RectTransform Part(string name) => (RectTransform)page.Find(name);
             for (int a = 0; a <= 100; a++)
             {
-                r.Board.Bind(a > 50 ? MatchResult.Azure : a < 50 ? MatchResult.Crimson : MatchResult.Draw, a * 4, (100 - a) * 4, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
+                r.Board.Bind(a > 50 ? MatchResult.Azure : a < 50 ? MatchResult.Crimson : MatchResult.Draw, a * 4.66, (100 - a) * 4.66, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
                 Rect bar = Of(Part("Hill Bar"));
                 Rect line = Of(Part("Hill Bar Cut"));
-                float cut = a == 0 ? bar.xMin : a == 100 ? bar.xMax : line.center.x;
-                Assert.AreEqual(bar.width * a / 100f, cut - bar.xMin, 75f, a + ": the cut is where the seconds say, or as near as a number allows");
+                float cut = line.center.x, share = bar.width * a / 100f;
+                if (a >= 45 && a <= 55) Assert.AreEqual(share, cut - bar.xMin, 6f, a + ": the cut is where the seconds say while the words allow it");
+                if (a != 50) Assert.AreEqual(a > 50, cut > bar.center.x, a + ": the longer part is the winner's");
                 foreach (bool azure in new[] { true, false })
                 {
                     Text t = azure ? r.Board.AzureSeconds : r.Board.CrimsonSeconds;
-                    if ((azure ? a : 100 - a) == 0) { Assert.AreEqual("", t.text, "nothing to say"); continue; }
+                    StringAssert.IsMatch(azure ? "^Azure [0-9]+ seconds?$" : "^Crimson [0-9]+ seconds?$", t.text);
                     Rect words = Words(t, azure), home = azure ? Rect.MinMaxRect(bar.xMin, bar.yMin, cut, bar.yMax) : Rect.MinMaxRect(cut, bar.yMin, bar.xMax, bar.yMax);
-                    float clear = (t.text.Contains(" ") ? ResultsBoard.Clear : ResultsBoard.ClearNumber) - 1f;
+                    const float clear = ResultsBoard.Clear - 1f;
                     Assert.GreaterOrEqual(words.xMin - home.xMin, clear, a + " left");
                     Assert.GreaterOrEqual(home.xMax - words.xMax, clear, a + " right");
                 }
@@ -505,10 +506,11 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual((a, c), (r.Board.AzureSeconds.text, r.Board.CrimsonSeconds.text));
             }
             Says(210, 190, "Azure 210 seconds", "Crimson 190 seconds");
-            Says(267, 137, "Azure 267", "Crimson 137");
-            Says(300, 60, "Azure 300", "60");
-            Says(300, 3, "Azure 300", "3");
-            Says(300, 0, "Azure 300 seconds", "");
+            Says(267, 137, "Azure 267 seconds", "Crimson 137 seconds");
+            Says(114, 321, "Azure 114 seconds", "Crimson 321 seconds");
+            Says(466, 0, "Azure 466 seconds", "Crimson 0 seconds");
+            Says(0, 0, "Azure 0 seconds", "Crimson 0 seconds");
+            Says(300, 1, "Azure 300 seconds", "Crimson 1 second");
         }
 
         static Rect Of(RectTransform t) => new Rect(t.anchoredPosition.x - t.sizeDelta.x * t.pivot.x, t.anchoredPosition.y - t.sizeDelta.y * t.pivot.y, t.sizeDelta.x, t.sizeDelta.y);

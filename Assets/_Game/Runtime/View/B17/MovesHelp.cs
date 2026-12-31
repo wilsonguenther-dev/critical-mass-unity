@@ -66,6 +66,23 @@ namespace CriticalMass.Runtime.View.B17
             }
         }
 
+        /// <summary>The same for the sandbox screen: a sentence that starts with what to do; without a button's name there is no tip.</summary>
+        public static string PlainHint(Verb v, string key)
+        {
+            if (string.IsNullOrEmpty(key) || key == "-") return "";
+            switch (v)
+            {
+                case Verb.Guard: return "Hold " + key + " to guard. Tap it as they swing to parry";
+                case Verb.Heavy: return "Hold " + key + " for a heavy hit";
+                case Verb.Combo: return "Press " + key + " again as the hit lands";
+                case Verb.Slide: return "Press " + key + " while you run to slide";
+                case Verb.Glide: return "Hold " + key + " in the air to glide";
+                case Verb.JumpEvade: return "Press " + key + " to jump over a low swing";
+                case Verb.Tnt: return "Throw TNT with " + key;
+                default: return "";
+            }
+        }
+
         /// <summary>The hint words for a verb, with the button's words (key or pad button) in front.</summary>
         public static string HintText(Verb v, string key)
         {

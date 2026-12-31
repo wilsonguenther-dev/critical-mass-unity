@@ -17,8 +17,10 @@ namespace CriticalMass.Runtime.Hud
     public static class DemoGuide
     {
         static GuidedMatch _guide;
-        static bool _firstOver;
-        static int _warned;
+        static bool _firstOver, _egg;
+        /// <summary>How long the banner for the last ten seconds of the egg stays.</summary>
+        public const float EggWarningSeconds = 2f;
+        static bool _told;
         static readonly string[] Lines = new string[(int)GuideStep.BoardHatch + 1];
 
         /// <summary>What the goal line should talk about; None = the ordinary goal.</summary>
@@ -45,21 +47,31 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>One look at the match, once a frame while the match screen is on.</summary>
         internal static void Tick(SimDriverBehaviour d, World w)
         {
+            DemoMessages.KeepFree = false;
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
             _guide ??= new GuidedMatch();
             bool fresh = _guide.IsNew(w);
             if (fresh)
             {
                 _guide.Begin(w, _firstOver);
-                _warned = _guide.Warnings;
+                _told = false;
             }
             _guide.Tick(w, LocalSeat.Actor);
             Age(w, fresh);
             _firstOver |= _guide.Over;
-            if (_guide.Warnings == _warned) return;
-            _warned = _guide.Warnings;
-            DemoMessages.Say(EggWarning, Urgency.Alarm, 4f, Ui.UiIcons.EggCracking);
+            double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
+            bool egg = !w.Match.Hatched;
+            DemoMessages.KeepFree = egg && until > GuidedMatch.EggWarning && until <= GuidedMatch.EggWarning + DemoMessages.BannerGap;
+            if (!egg || until < GuidedMatch.EggWarning - EggWarningSeconds) DemoMessages.Drop(EggWarning);   // the box counts on; "in 10" is only true now
+            if (_egg && !egg) DemoMessages.DropTips();   // how to feed it is of no use any more
+            _egg = egg;
+            if (_told || !WarnNow(egg, until)) return;
+            _told = true;
+            DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggCracking);
         }
+
+        /// <summary>The banner for the egg's last ten seconds comes with the box's own 10, from the same timer, or not at all. Pure.</summary>
+        public static bool WarnNow(bool egg, double until) => egg && until <= GuidedMatch.EggWarning && until > GuidedMatch.EggWarning - EggWarningSeconds;
 
         /// <summary>Where the step is to be done, for the mark at the screen's edge. False: nowhere, or it has its own mark.</summary>
         public static bool Place(World w, out double x, out double z)
@@ -76,13 +88,13 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The match is gone: nothing is left on the line.</summary>
-        internal static void Leave() => _guide = null;
+        internal static void Leave() { _guide = null; _egg = DemoMessages.KeepFree = false; }
 
         /// <summary>The keys were changed or another device is in use.</summary>
         internal static void KeysChanged() => System.Array.Clear(Lines, 0, Lines.Length);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { _guide = null; _firstOver = false; _warned = _stepTick = 0; _stepSeconds = 0; KeysChanged(); }
+        static void ResetStatics() { _guide = null; _firstOver = _egg = false; _told = false; _stepTick = 0; _stepSeconds = 0; KeysChanged(); }
 
         // ---------------------------------------------------------------- the words
 

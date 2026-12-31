@@ -144,16 +144,12 @@ namespace CriticalMass.Runtime.Menus
         // the shadow under the fighter, and the last panel (a live fighter is drawn right after it)
         readonly BoldShape _ground;
         readonly RectTransform _panels;
-        /// <summary>The least clear bar at each end of a team's words; a number that stands alone needs less.</summary>
-        public const float Clear = 20f, ClearNumber = 9f;
+        /// <summary>The least clear bar at each end of a team's words.</summary>
+        public const float Clear = 20f;
 
-        /// <summary>A part of the bar this wide holds words this wide with clear room at both ends (pure).</summary>
-        public static bool Holds(float part, float words, float clear = Clear) => part >= words + 2f * clear;
-
-        /// <summary>Azure's part of a bar this wide: its share, but a team that held the hill at all has room for its own number (pure).</summary>
-        public static float Part(float share, float bar, float azureNumber, float crimsonNumber) =>
-            share <= 0f || share >= 1f ? bar * Mathf.Clamp01(share)
-                : Mathf.Clamp(bar * share, azureNumber + 2f * ClearNumber, bar - crimsonNumber - 2f * ClearNumber);
+        /// <summary>Azure's part of a bar this wide: its share, but each side always has room for its own words, also at 466 to 0 (pure).</summary>
+        public static float Part(float share, float bar, float azureWords, float crimsonWords) =>
+            Mathf.Clamp(bar * share, azureWords + 2f * Clear, bar - crimsonWords - 2f * Clear);
 
         /// <summary>Azure's part of the bar, from the whole numbers that are shown (pure).</summary>
         public static float Share(double azure, double crimson)
@@ -163,32 +159,14 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>A team's words inside its own part of the bar.</summary>
-        void Place(Text t, string said, bool left, float part, Rect bar)
+        void Place(Text t, string said, bool left, Rect bar)
         {
-            float words = Width(t, said), clear = Holds(part, words) ? Clear : Mathf.Max(ClearNumber, (part - words) * 0.5f);
-            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, left ? bar.x + clear : bar.xMax - clear, bar.y + (_bold ? 36f : 35f), words + 8f);
+            float words = Width(t, said);
+            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, left ? bar.x + Clear : bar.xMax - Clear, bar.y + (_bold ? 36f : 35f), words + 8f);
             HudText.Set(t, said);   // after its box: words are cut to the box they are set in
         }
 
         float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
-
-        /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137".
-        /// When the smaller part holds neither, only the number, in its colour.</summary>
-        void Words(double azure, double crimson, float azurePart, float crimsonPart, out string a, out string c)
-        {
-            // a team that never held the hill has no part and no words
-            a = azurePart > 0f ? "Azure " + Said(azure) : "";
-            c = crimsonPart > 0f ? "Crimson " + Said(crimson) : "";
-            if ((a == "" || Holds(azurePart, Width(AzureSeconds, a))) && (c == "" || Holds(crimsonPart, Width(CrimsonSeconds, c)))) return;
-            a = Shorter(AzureSeconds, "Azure ", azure, azurePart);
-            c = Shorter(CrimsonSeconds, "Crimson ", crimson, crimsonPart);
-        }
-
-        string Shorter(Text t, string team, double seconds, float part)
-        {
-            string brief = Number(seconds);
-            return part <= 0f ? "" : Holds(part, Width(t, team + brief)) ? team + brief : brief;
-        }
 
         bool _close;
         string Number(double seconds) => ResultsWords.Number(seconds, _close);
@@ -311,14 +289,12 @@ namespace CriticalMass.Runtime.Menus
             else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
             Rect bar = _bold ? BoldBar : Bar;
-            float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, Number(azure)), Width(CrimsonSeconds, Number(crimson))), crimsonPart = bar.width - azurePart;
-            Words(azure, crimson, azurePart, crimsonPart, out string azureWords, out string crimsonWords);
-            Place(AzureSeconds, azureWords, true, azurePart, bar);
-            Place(CrimsonSeconds, crimsonWords, false, crimsonPart, bar);
+            string azureWords = "Azure " + Said(azure), crimsonWords = "Crimson " + Said(crimson);
+            float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, azureWords), Width(CrimsonSeconds, crimsonWords));
+            Place(AzureSeconds, azureWords, true, bar);
+            Place(CrimsonSeconds, crimsonWords, false, bar);
             if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, azurePart), bar.height);
             else _bar.Fill01 = azurePart / bar.width;
-            bool cut = azurePart > 0f && crimsonPart > 0f;
-            if (_cut.gameObject.activeSelf != cut) _cut.gameObject.SetActive(cut);
             MenuUi.Place(_cut, bar.x + azurePart - 3f, bar.y, _bold ? 6f : 7f, bar.height);
             HudText.Set(YouLine, you ?? ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
