@@ -335,7 +335,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
             MenuUi.Label(_space, "Kaiju Head", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, x, ViewY + 156f, 200f, 24f, "KAIJU", 2f);
             _kaijuState = MenuUi.Label(_space, "Kaiju State", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, x + 160f, ViewY + 154f, w - 160f, 28f, "EGG", 2f);
-            MenuUi.Fit(MenuUi.Label(_space, "Allegiance Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 186f, 200f, 22f, "ALLEGIANCE", 2f), 15);
+            MenuUi.Fit(MenuUi.Label(_space, "Allegiance Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 186f, 200f, 22f, Demo.DemoBuild.On ? DemoHudWords.FedBy : "ALLEGIANCE", 2f), 15);
             _allyA = MenuUi.Label(_space, "Allegiance Azure", CMTokens.Mono, UiScale.TypeSmall, CMTokens.Azure.Color, TextAnchor.MiddleLeft, x + 150f, ViewY + 186f, 90f, 22f, "0", 2f);
             _allyC = MenuUi.Label(_space, "Allegiance Crimson", CMTokens.Mono, UiScale.TypeSmall, CMTokens.CrimsonInk.Color, TextAnchor.MiddleRight, x + w - 90f, ViewY + 186f, 90f, 22f, "0", 2f);
             _allyBar = MenuUi.Shape(_space, "Allegiance Bar", ShapeKind.RoundRect, x, ViewY + 214f, w, 18f, CMTokens.Azure.Color, -1f);
@@ -363,7 +363,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.MapCrown, "The hill: owner and capture share"); ly += 32f;
             LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += 32f;
             LegendIcon(x, ly, UiIcons.Banner[0], "Base: spawn and safe ground"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Biomass.Color, "Biomass source (feeds allegiance)"); ly += 32f;
+            LegendDisc(x, ly, CMTokens.Biomass.Color, Demo.DemoBuild.On ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += 32f;
             LegendDisc(x, ly, CMTokens.Corruption.Color, Demo.DemoBuild.On ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += 32f;
             if (!Demo.DemoBuild.On)
             {
@@ -833,7 +833,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
                     if (egg)
-                        SetTip("KAIJU EGG", "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", NumberCache.Mmss(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
+                        SetTip("KAIJU EGG", Demo.DemoBuild.On ? DemoHudWords.FeedToWin : "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", NumberCache.Mmss(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
                     else
                         SetTip("THE KAIJU", KaijuWord(s, false), "HEALTH", NumberCache.Int(Mathf.CeilToInt((float)Math.Max(0, w.Kaiju.Hp))), "/",
                             NumberCache.Int(Mathf.CeilToInt((float)w.Kaiju.MaxHp)), "DISTANCE", Distance(_kaijuX, _kaijuZ));
@@ -853,7 +853,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     ResourceNode n = w.Nodes[i];
                     bool corrupt = n.Kind == NodeKind.Corruption;
-                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE KAIJU WILD" : "RAISES THE KAIJU'S RAGE") : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
+                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE KAIJU WILD" : "RAISES THE KAIJU'S RAGE") : Demo.DemoBuild.On ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
                         NumberCache.Int(Math.Max(0, n.Charges)), "/", NumberCache.Int(Math.Max(0, n.MaxCharges)), "DISTANCE", Distance(n.X, n.Z));
                     break;
                 }

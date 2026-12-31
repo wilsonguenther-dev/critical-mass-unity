@@ -122,7 +122,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         float now = Allegiance(w, w.Actors[me].Team);
                         int gain = Mathf.RoundToInt(now - _allegiancePrev);
                         _allegiancePrev = now;
-                        Objective(w, gain > 0 ? "+" + gain + " ALLEGIANCE" : "+" + Mathf.RoundToInt((float)e.Value) + " FED", 1, e.X, e.Z, me, gain);
+                        Objective(w, gain > 0 ? (DemoHud.Active ? DemoHudWords.FedPop(w.Actors[me].Team, gain) : "+" + gain + " ALLEGIANCE") : "+" + Mathf.RoundToInt((float)e.Value) + " FED", 1, e.X, e.Z, me, gain);
                     }
                     return;
                 case SimEventType.DeliverCorruption:

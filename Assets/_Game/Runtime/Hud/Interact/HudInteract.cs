@@ -544,7 +544,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Rect bounds = _root.rect;
             // below the element when it sits in the upper half, above it otherwise
             float y = r.center.y > 0f ? r.yMin - 10f : r.yMax + 10f + Tip.Height;
-            Tip.Show(d, d.Name, d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
+            Tip.Show(d, d.Name, DemoHud.Active && d.Id == "ability-carry" ? DemoHudWords.CarryMeaning : d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
         }
 
         /// <summary>Runs a HUD element's click (tests and the controller call this directly).</summary>
@@ -614,6 +614,12 @@ namespace CriticalMass.Runtime.Hud.Interact
                 : w.Kaiju.State == KaijuState.Azure ? "AZURE · FIGHTS FOR AZURE"
                 : w.Kaiju.State == KaijuState.Crimson ? "CRIMSON · FIGHTS FOR CRIMSON"
                 : w.Kaiju.State == KaijuState.Berserk ? "BERSERK · FIGHTS EVERYONE" : "WILD · FIGHTS WHOEVER HITS IT";
+            if (DemoHud.Active)
+            {
+                Card.Open("kaiju", egg ? "THE KAIJU EGG" : "THE KAIJU", egg ? sub : DemoHudWords.CardSub(w.Kaiju.State),
+                    DemoHudWords.CardLines(w.Kaiju.State, m.Hatched, m.Allegiance.Azure, m.Allegiance.Crimson, DemoHooks.CorruptionNumber(w)), CardHint);
+                return;
+            }
             var f = c.KaijuFeed;
             string[] lines =
             {
@@ -645,7 +651,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     carrying,
                     "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
-                    LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption raises its rage toward berserk.",
+                    DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption raises its rage toward berserk.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);
                 return;

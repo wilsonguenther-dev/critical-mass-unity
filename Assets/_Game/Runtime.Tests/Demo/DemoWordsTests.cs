@@ -79,5 +79,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (CriticalMass.Runtime.Audio.AnnouncerLine l in CriticalMass.Runtime.Audio.AnnouncerLines.Table)
                 StringAssert.DoesNotContain("berserk", DemoHudWords.Spoken(l.Trigger, l.Text).ToLowerInvariant());
         }
+
+        /// <summary>Film of build seven: "+25 allegiance" over the egg. No player knows the word; the egg box says who fed it.</summary>
+        [Test]
+        public void FeedingTheEggIsSaidInTheEggBoxsWords()
+        {
+            Assert.AreEqual("AZURE FED IT +25", DemoHudWords.FedPop(TeamId.Azure, 25));
+            Assert.AreEqual("CRIMSON FED IT +5", DemoHudWords.FedPop(TeamId.Crimson, 5));
+            Assert.AreEqual("Azure has fed it more. Azure 50, Crimson 25.", DemoHudWords.CardLines(KaijuState.Egg, false, 50, 25, 3)[0]);
+            string all = string.Join("|", DemoHudWords.CardLines(KaijuState.Neutral, true, 0, 0, 100)) + "|" + DemoHudWords.CardSub(KaijuState.Berserk) + "|" +
+                         DemoHudWords.FedBy + "|" + DemoHudWords.FeedSource + "|" + DemoHudWords.FeedToWin + "|" + DemoHudWords.FeedsEgg + "|" +
+                         DemoHudWords.CarryMeaning + "|" + DemoHudWords.CarryCard;
+            foreach (string odd in new[] { "allegiance", "berserk", "instability", "rage" }) StringAssert.DoesNotContain(odd, all.ToLowerInvariant());
+        }
     }
 }

@@ -163,6 +163,24 @@ namespace CriticalMass.Runtime.Hud
             return azure > 0 ? "Both have fed it the same" : "Nobody has fed it yet";
         }
 
+        /// <summary>Over the egg when you feed it, in the box's own words (WorldWords writes it as "Azure fed it +25").</summary>
+        public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "AZURE" : "CRIMSON") + " FED IT +" + gain;
+
+        /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
+        public const string FedBy = "FED BY", FeedSource = "Biomass source (feed it to the egg)", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
+        public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; corruption can turn it wild.";
+        public const string CarryCard = "Biomass wins the egg for your team. Corruption can turn it wild.";
+
+        /// <summary>The kaiju card's sub line and lines.</summary>
+        public static string CardSub(KaijuState k) => Kaiju(k, true).ToUpperInvariant();
+        public static string[] CardLines(KaijuState k, bool hatched, double azure, double crimson, int corruption) => new[]
+        {
+            Fed(k, hatched, azure, crimson) + ". Azure " + (int)System.Math.Round(azure) + ", Crimson " + (int)System.Math.Round(crimson) + ".",
+            "It fights for the team that fed it more before it hatched.",
+            Corruption + " " + corruption + ". " + AtFull + ".",
+            "A wild kaiju attacks both teams.",
+        };
+
         /// <summary>The kaiju box's first line: the hatch, then who the kaiju fights for.</summary>
         public static string Kaiju(KaijuState k, bool hatched)
         {
