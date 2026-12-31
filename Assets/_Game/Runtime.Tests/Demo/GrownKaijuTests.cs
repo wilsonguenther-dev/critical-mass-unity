@@ -323,19 +323,28 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             ModelView m = Stand();
             var limit = new Dictionary<string, int> { { "Kaiju_Grown_LOD0", FighterLod.KaijuLod0Triangles }, { "Kaiju_Grown_LOD1", FighterLod.Lod1Triangles }, { "Kaiju_Grown_Shadow", FighterLod.KaijuShadowTriangles } };
-            long bytes = 0;
             foreach (SkinnedMeshRenderer r in m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 Assert.LessOrEqual(r.sharedMesh.GetIndexCount(0) / 3, limit[r.name], r.name);
                 Assert.AreEqual(1, r.sharedMesh.subMeshCount, r.name + " is one draw");
+            }
+            long meshes = MeshBytes(m.Entry.Model), old = MeshBytes(AssetDatabase.LoadAssetAtPath<GameObject>(ArtMapping.KaijuAdultSpec(false).AssetPath));
+            long clips = m.Entry.Clips.Sum(c => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(c));
+            long pictures = 3L * 1024 * 1024 * 4 / 3;   // 1 byte a texel and its small copies, in a player
+            Debug.Log($"[GrownKaiju] meshes {meshes / 1e6:0.00} MB (the old body {old / 1e6:0.00}), clips {clips / 1e6:0.00} MB as the editor counts them, pictures {pictures / 1e6:0.00} MB");
+            Assert.Less(meshes + pictures, old + 6_000_000, "the old body is not loaded any more; the new one may cost 6 MB more than it did");
+        }
+
+        static long MeshBytes(GameObject model)
+        {
+            long bytes = 0;
+            foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
                 Mesh s = r.sharedMesh;
                 for (int k = 0; k < s.vertexBufferCount; k++) bytes += (long)s.vertexCount * s.GetVertexBufferStride(k);
                 bytes += s.GetIndexCount(0) * (s.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16 ? 2 : 4);
             }
-            long meshes = bytes, clips = m.Entry.Clips.Sum(c => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(c));
-            long pictures = 3L * 1024 * 1024 * 4 / 3;   // 1 byte a texel and its small copies, in a player
-            Debug.Log($"[GrownKaiju] meshes {meshes / 1e6:0.00} MB, clips {clips / 1e6:0.00} MB as the editor counts them, pictures {pictures / 1e6:0.00} MB");
-            Assert.Less(meshes + pictures, 6.0 * 1024 * 1024, "without counting that the old body is no longer loaded");
+            return bytes;
         }
     }
 }
