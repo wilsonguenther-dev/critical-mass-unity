@@ -455,7 +455,7 @@ namespace CriticalMass.Sim.Tests.Demo
 
         /// <summary>The slower, readable swings cost the player influence (measured over 36 matches: 0.20 of the team's kills before,
         /// 0.15 with the new times alone, 0.22 with PlayerHitPower 1.5). This keeps the number from slipping back.</summary>
-        [Test]
+        [Test, Timeout(900000)]   // 216 bot matches: over three minutes on a build machine
         public void ThePlayersBlowsCountForMoreThanABots()
         {
             // 12 matches were too few: blocks of 12 give 0.00 to 0.10 more damage with the hit power, 0.055 over all 72 (and more

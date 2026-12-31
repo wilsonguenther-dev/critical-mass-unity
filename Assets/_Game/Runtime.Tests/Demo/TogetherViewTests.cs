@@ -51,7 +51,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheFainterFanKeepsItsOutlineEasierToSeeThanItsFilling()
         {
-            SwingTelegraph full = SwingTelegraph.For(false, false), faint = full.Fainter(0.45f, 0.75f);
+            SwingTelegraph full = SwingTelegraph.For(false, false), faint = full.Fainter((float)CriticalMass.Sim.Core.FeelLook.FanFillShare, (float)CriticalMass.Sim.Core.FeelLook.FanEdgeShare);
             Assert.Less(faint.GrowOut, full.GrowOut);
             Assert.Greater(faint.EdgeA, faint.GrowOut);
             Assert.Greater(faint.LeadA, 0.6f);
