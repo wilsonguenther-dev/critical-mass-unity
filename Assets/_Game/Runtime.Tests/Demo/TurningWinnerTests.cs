@@ -259,8 +259,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         static IEnumerable<string> Turning() => ArtMapping.Models.Where(m => ArtMapping.ResultClips(m) != null && File.Exists(ArtMapping.ResultClips(m))).Select(m => m.Key);
 
         [Test]
-        public void TheseFiveAreThere() =>
-            CollectionAssert.IsSubsetOf(new[] { ArtMapping.WarriorNew, ArtMapping.MinerNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew }, Turning());
+        public void AllSixAreThere() =>
+            CollectionAssert.IsSubsetOf(new[] { ArtMapping.WarriorNew, ArtMapping.MinerNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.HealerNew }, Turning());
 
         /// <summary>The room build_victory.py measured, at every angle of the turn: a staff or a thrown bar never meets the picture's edge.</summary>
         [Test]
@@ -332,6 +332,27 @@ namespace CriticalMass.Runtime.Tests.Demo
                         Assert.IsTrue(at.xMin < 1.5f || spot.Picture.xMin <= ResultStage.SpotFor(won, cls, 900f).Picture.xMin + 0.01f, cls + ": what is left out lies past the edge of the page");
                     }
                 }
+        }
+
+        [Test]
+        public void TheLanternBrightensAsTheArtistSaid()
+        {
+            string json = File.ReadAllText(Source + "healer_lantern_glow.json");
+            foreach (string clip in new[] { ResultStage.Victory, ResultStage.VictoryLoop })
+            {
+                int from = json.IndexOf("\"" + clip + "\": [[", StringComparison.Ordinal);
+                Assert.Greater(from, 0, clip);
+                string part = json.Substring(from, json.IndexOf("]]", from, StringComparison.Ordinal) + 1 - from);
+                var keys = System.Text.RegularExpressions.Regex.Matches(part, @"\[([0-9.]+), ([0-9.]+)\]");
+                Assert.Greater(keys.Count, 10);
+                foreach (System.Text.RegularExpressions.Match k in keys)
+                    Assert.AreEqual(double.Parse(k.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        ResultFigureLook.LampAt(clip, double.Parse(k.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)), 0.002, clip + " at " + k.Groups[1].Value);
+            }
+            Assert.AreEqual(ResultFigureLook.LampAt(ResultStage.Victory, 9), ResultFigureLook.LampAt(ResultStage.VictoryLoop, 0), 0.02f, "no jump into the loop");
+            Assert.AreEqual(ResultFigureLook.LampAt(ResultStage.VictoryLoop, 1.45), ResultFigureLook.LampAt(ResultStage.VictoryLoop, 1.45 + 3.2), 1e-3f, "it goes round");
+            Assert.AreEqual(-0.35f, ResultFigureLook.LampAt(ResultStage.Defeat, 1), "beaten");
+            Assert.AreEqual(-0.35f, ResultFigureLook.LampAt(ResultStage.DefeatLoop, 1), "beaten");
         }
 
         [Serializable] sealed class Report { public Page page; public Stands stand; }

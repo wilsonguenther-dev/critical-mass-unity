@@ -30,6 +30,12 @@ if CFG.get('navy'):
 else:
     hi, lo = base.max(2), base.min(2); d = np.maximum(hi - lo, 1e-6); hue = np.where(hi == base[..., 2], 240 + 60 * (base[..., 0] - base[..., 1]) / d, np.where(hi == base[..., 1], 120 + 60 * (base[..., 2] - base[..., 0]) / d, 0))
     teal = (hue > 172) & (hue < 204) & ((hi - lo) / np.maximum(hi, 1e-6) > .33); alpha[teal] = 128; alpha[teal & (glow.max(2) > .12)] = 0 if CFG.get('own_glow') else 255
+if CFG.get('lamp'):                                                         # only the tool is drawn with this meaning of the alpha (ResultFigureLook)
+    shine, was = np.zeros(alpha.shape, bool), alpha.copy()
+    for _, vs, y, x in tri_pixels(tool, SIZE, 2):
+        alpha[y, x] = np.round(255 * np.clip(glow[y, x].max(-1) / .09, 0, 1)); shine[y, x] = True      # the glass is painted with a light of .08 to .11
+    for _, vs, y, x in tri_pixels(body, SIZE, 0): assert not (shine[y, x] & (was[y, x] != alpha[y, x])).any(), 'the body uses a part of the picture that is the lamp\'s'
+    log('lamp: share of its picture that shines', round(float((alpha[shine] > 64).mean()), 3))
 # the kit's own teal: CFG['cloth'] makes up for the match's light, and this page has the kit's
 save_png(f'{DIR}/{NEW}_HeroBase.png', glow_added(base, glow), alpha)
 fp = glow_added(pic['face_base'], pic['face_emit']); save_png(f'{DIR}/{NEW}_HeroFace.png', fp, np.zeros(fp.shape[:2]))

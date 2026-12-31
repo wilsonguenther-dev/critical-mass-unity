@@ -53,7 +53,7 @@ for c, P in poses.items():
     n = len(P['hips']); fr = got[c].frame_range; assert abs(fr[1] - fr[0] - (n - 1)) < .51
     S = sample(rig, got[c], [fr[0] + k for k in range(n)]); pts[c] = [whole(S, RM, k) for k in range(n)]
     worst = max(worst, max(float(np.abs(pts[c][k] - whole(P, R, k)).max()) for k in range(0, n, 7)))
-HAND, SLOT = 'hand.r', 'handslot.r'                                         # how far a tool leaves the hand: only its own position track can say it
+HAND, SLOT = CFG.get('holds', ('hand.r', 'handslot.r'))                                         # how far a tool leaves the hand: only its own position track can say it
 rep['tool_leaves_hand_m'] = {c: round(max(float(np.linalg.norm((np.linalg.inv(P[HAND][k]) @ P[SLOT][k])[:3, 3] - (np.linalg.inv(R[HAND]) @ R[SLOT])[:3, 3])) for k in range(len(P[HAND]))), 3) for c, P in poses.items()}
 rep['worst_mm'] = round(1000 * worst, 3); log('the new clips on the detailed model, worst point off by mm', rep['worst_mm']); assert worst < .003
 

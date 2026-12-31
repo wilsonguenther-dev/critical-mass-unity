@@ -1,0 +1,61 @@
+{
+ "model": "HealerNew",
+ "bytes": 1930108,
+ "seconds": {
+  "Victory": 1.7333,
+  "VictoryLoop": 3.2,
+  "Defeat": 1.8667,
+  "DefeatLoop": 3.2
+ },
+ "rest_joint_mm": 0.0,
+ "rest_turn_deg": 0.001,
+ "tool_leaves_hand_m": {
+  "Victory": 0.131,
+  "VictoryLoop": 0.113,
+  "Defeat": 0.133,
+  "DefeatLoop": 0.072
+ },
+ "worst_mm": 0.235,
+ "page": {
+  "win_in": [
+   -218,
+   275,
+   -8,
+   748
+  ],
+  "win_turn": [
+   -303,
+   303,
+   -11,
+   771
+  ],
+  "loss": [
+   -208,
+   244,
+   -7,
+   724
+  ]
+ },
+ "stand": {
+  "win": {
+   "metre": 368,
+   "axis": 326,
+   "aside": -0.0,
+   "away": -0.0,
+   "small": 1.0,
+   "start": 326,
+   "hold": 0.0,
+   "until": 0.1
+  },
+  "loss": {
+   "metre": 350,
+   "axis": 375,
+   "aside": 0.0,
+   "away": 0.0,
+   "small": 1.0,
+   "start": 375,
+   "hold": 0.0,
+   "until": 0.1
+  }
+ }
+}

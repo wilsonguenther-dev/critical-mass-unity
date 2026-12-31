@@ -241,6 +241,7 @@ namespace CriticalMass.Runtime.Menus
                 case ClassId.Farmer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 351f, 0f, 0.6f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
                 case ClassId.Demolitions: return won ? new Stand(368f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
                 case ClassId.Builder: return won ? new Stand(320f, 328f, 0.1f, 0.05f, 0.9f, 450f, 0.6f, 1.2f) : new Stand(320f, 375f, 0f, 0f, 0.92f, 449f, 0.3f, 0.9f);
+                case ClassId.Healer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 326f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
                 // nobody's numbers yet: small enough for any swing so far
                 default: return won ? new Stand(280f, 340f, 0f, 0f, 0.85f, 380f, 0.6f, 1.2f) : new Stand(280f, 400f, 0f, 0f, 1f, 400f, 0f, 0.1f);
             }
@@ -434,12 +435,15 @@ namespace CriticalMass.Runtime.Menus
             FitPicture(scale);
             _cam.enabled = true;
             State = Showing.Live;
+            Debug.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
+                ", " + StandOf(_won, _cls).Metre.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px a metre, picture " + _rt.width + " x " + _rt.height);
         }
 
         void GiveUp()
         {
             Release();
             State = Showing.Still;
+            Debug.Log("[CM.Results] on the page: the still picture of the " + _cls + ", team " + _team);
         }
 
         bool MakePaint(ArtEntry e)
@@ -545,6 +549,7 @@ namespace CriticalMass.Runtime.Menus
             _fighter.BeginPose();
             _fighter.Pose(_clip, loop < 0 ? _seconds : loop, 1f, loop >= 0);
             _fighter.Evaluate();
+            _look.Shine(_clip, loop < 0 ? _seconds : loop);
             if (!_fighter.HasLiveFace) return;
             _mood.Cheer = Mathf.MoveTowards(_mood.Cheer, _won ? 1f : 0f, dt / LiveFaces.OutSeconds);
             FacePose face = LiveFaces.Pose(_fighter.Spec.LiveFace, LocalSeat.Actor, _seconds, in _mood);
