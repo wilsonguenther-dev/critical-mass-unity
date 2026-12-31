@@ -232,7 +232,7 @@ def check(shards, fx):
 
 def check_matrix(text, n):
     """The workflow's EditMode legs must be exactly shards 1 to n, once each."""
-    legs = re.findall(r"(?m)^\s+- \{ mode: EditMode, shard: '(\w+)', n: (\d+) \}", text)
+    legs = re.findall(r"(?m)^\s+- \{ mode: EditMode, shard: '(\w+)', n: (\d+)(?:, wait: \d+)? \}", text)
     want = [(f"{i}of{n}", str(i)) for i in range(1, n + 1)]
     return [] if sorted(legs) == sorted(want) else [f"the workflow's EditMode legs are {legs}, not shards 1 to {n} once each"]
 

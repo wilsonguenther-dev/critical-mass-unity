@@ -144,20 +144,21 @@ jobs:
         # 2 = GameFlow + GameplaySanity + AnimationPass + TechHardening (452 s), 3 = every other fixture (446 s). Shard 3
         # is "not 1 and not 2", so a new fixture always runs somewhere. -testFilter values are regexes on the full name.
         include:
-          - { mode: EditMode, shard: '1of8', n: 1 }
-          - { mode: EditMode, shard: '2of8', n: 2 }
-          - { mode: EditMode, shard: '3of8', n: 3 }
-          - { mode: EditMode, shard: '4of8', n: 4 }
-          - { mode: EditMode, shard: '5of8', n: 5 }
-          - { mode: EditMode, shard: '6of8', n: 6 }
-          - { mode: EditMode, shard: '7of8', n: 7 }
-          - { mode: EditMode, shard: '8of8', n: 8 }
+          - { mode: EditMode, shard: '1of8', n: 1, wait: 0 }
+          - { mode: EditMode, shard: '2of8', n: 2, wait: 75 }
+          - { mode: EditMode, shard: '3of8', n: 3, wait: 75 }
+          - { mode: EditMode, shard: '4of8', n: 4, wait: 75 }
+          - { mode: EditMode, shard: '5of8', n: 5, wait: 75 }
+          - { mode: EditMode, shard: '6of8', n: 6, wait: 150 }
+          - { mode: EditMode, shard: '7of8', n: 7, wait: 150 }
+          - { mode: EditMode, shard: '8of8', n: 8, wait: 150 }
           # The tests that need a graphics device (RequiresGpu, left out of every other leg), under the runner's llvmpipe
           # OpenGL. B16FinishCapture writes stills for a person and is run by name on a Mac.
           - mode: PlayMode
             shard: 'graphics'
             category: 'RequiresGpu'
             graphics: software
+            wait: 150
             filter: '!^CriticalMass.Runtime.PlayTests.B16FinishCapturePlayTests.'
           - mode: PlayMode
             shard: '1of3'
@@ -179,6 +180,12 @@ jobs:
           [ "${{ matrix.mode }}" = EditMode ] && [ "${{ needs.plan.outputs.editmode }}" = true ] && w=true
           [ "${{ matrix.mode }}" = PlayMode ] && [ "${{ needs.plan.outputs.playmode }}" = true ] && w=true
           echo "run=$w" >> "$GITHUB_OUTPUT"
+      # Every leg signs in to the same Unity account. 12 at once was too many: Unity refused the last 4 with "User reaches
+      # maximum same user attempt retry count" (run 52889226245, 8 went through; up to 6 at once always worked). So the legs
+      # take turns, 4 at a time, the longest first. Two test runs started in the same minute can still hit the limit.
+      - name: Take turns signing in to Unity
+        if: steps.want.outputs.run == 'true' && matrix.wait > 0
+        run: sleep ${{ matrix.wait }}
       - name: Free disk only when short (the editor image is ~5.3 GB, Library ~3.6 GB; the rm took 1.4 to 4.5 min)
         if: steps.want.outputs.run == 'true'
         run: |
