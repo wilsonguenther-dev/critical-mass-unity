@@ -303,7 +303,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 float a = WorldBeyondLayout.R(ref s) * Mathf.PI * 2f;
                 float rr = r * (0.55f + 0.3f * WorldBeyondLayout.R(ref s));
                 Vector3 at = top + new Vector3(Mathf.Cos(a) * rr, -depth * (0.3f + 0.25f * WorldBeyondLayout.R(ref s)), Mathf.Sin(a) * rr * squash);
-                Root(at, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), 1.4f + 2.4f * WorldBeyondLayout.R(ref s), 0.09f + 0.05f * WorldBeyondLayout.R(ref s), s);
+                RimRoot(at, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), 0.9f + 1.1f * WorldBeyondLayout.R(ref s), 0.11f + 0.05f * WorldBeyondLayout.R(ref s), s);
             }
             if (underCrystals)
                 for (int k = 0; k < 2; k++)
@@ -312,23 +312,6 @@ namespace CriticalMass.Runtime.View.Atmosphere
                     Vector3 at = top + new Vector3(Mathf.Cos(a) * r * 0.4f, -depth * 0.6f, Mathf.Sin(a) * r * 0.4f * squash);
                     Spike(at, new Vector3(Mathf.Cos(a) * 0.5f, -1f, Mathf.Sin(a) * 0.5f), 0.9f + 0.6f * WorldBeyondLayout.R(ref s), 0.16f, SkyGlass);
                 }
-        }
-
-        /// <summary>A hanging root: three-sided, four segments, curling out then down; the tip sways (flag 2).</summary>
-        public Vector3 Root(Vector3 at, Vector3 outward, float length, float radius, uint seed)
-        {
-            uint s = seed | 1u;
-            var path = new List<Vector3>(5);
-            Vector3 o = outward.normalized;
-            float curl = 0.25f + 0.35f * WorldBeyondLayout.R(ref s);
-            for (int i = 0; i <= 4; i++)
-            {
-                float t = i / 4f;
-                path.Add(at + o * (Mathf.Sin(t * 1.6f) * curl * length * 0.3f) + Vector3.down * (t * length) +
-                         new Vector3(WorldBeyondLayout.R(ref s) - 0.5f, 0f, WorldBeyondLayout.R(ref s) - 0.5f) * 0.12f * t);
-            }
-            Tube(path, radius, radius * 0.25f, WorldBeyondLayout.R(ref s) < 0.5f ? Wood : WoodDark, 3, 2f, 0f, 1f);
-            return path[4];
         }
 
         /// <summary>World finish: a root of the play island. It leaves the rock just under the grass as a thick knuckle, bends out over the

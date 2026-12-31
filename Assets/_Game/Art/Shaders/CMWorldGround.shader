@@ -128,6 +128,7 @@ Shader "CM/WorldGround"
         #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
 
+            #include "CMCorrupt.hlsl"
             #include "CMGroundMarks.hlsl"
 
             half4 Frag(V i) : SV_Target
@@ -202,6 +203,11 @@ Shader "CM/WorldGround"
                 col *= painted.paint;
             #endif
 
+                [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
+                {
+                    half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
+                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
+                }
                 [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {
                     half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);

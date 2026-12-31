@@ -168,6 +168,13 @@ Shader "CM/Toon"
                 [branch] if (_Finish.y > 0.0h) albedo = lerp(albedo, CMCliff(albedo, input.grainWS, normalWS, dpx, dpy, input.uv0.y), _Finish.y);
                 [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h) albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);
 
+                // The corruption island and the stain round the egg (CMCorrupt.hlsl): scenery only, team colours and glows keep theirs.
+                [branch] if (_CMSpoilt.w + _CMStain.w > 0.0 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && selfLit < 0.5h && CMToonMaskCode(input.color.a) == 0)
+                {
+                    albedo = CMSpoiltScenery(albedo, CMSpoiltShare(input.positionWS.xz));
+                    albedo = CMStainedStone(albedo, CMStainShare(input.positionWS.xz) * smoothstep(0.55h, 0.8h, (half)normalWS.y) * (half)step(input.positionWS.y, 2.2));
+                }
+
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).
                 float ndl = dot(normalWS, mainLight.direction);

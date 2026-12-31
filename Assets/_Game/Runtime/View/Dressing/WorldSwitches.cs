@@ -36,12 +36,14 @@ namespace CriticalMass.Runtime.View.Dressing
         Life = 4096,
         /// <summary>Nothing tall hides a fighter: small stones on the hill, the arch round the egg, low crystals, the fade.</summary>
         Clear = 8192,
-        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns | Edges | Cliff | Water | Clouds | Lines | Life | Clear,
+        /// <summary>The corruption island looks corrupted, and a purple stain round the egg grows with the corruption number.</summary>
+        Corrupt = 16384,
+        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns | Edges | Cliff | Water | Clouds | Lines | Life | Clear | Corrupt,
     }
 
     /// <summary>
     /// World finish: every step is ON by default and can be turned off alone, so a before / after picture or timing run can say
-    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns,edges,cliff,water,clouds,lines,life,clear</c> (any comma list, or
+    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns,edges,cliff,water,clouds,lines,life,clear,corrupt</c> (any comma list, or
     /// <c>all</c>; a bare <c>-worldOff</c> = all). View only: nothing here reaches the simulation or a checksum.
     /// </summary>
     public static class WorldSwitches

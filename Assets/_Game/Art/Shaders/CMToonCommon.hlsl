@@ -94,6 +94,7 @@ TEXTURE2D(_CMGrainTex);
 SAMPLER(sampler_CMGrainTex);
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
+#include "CMCorrupt.hlsl"
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);
