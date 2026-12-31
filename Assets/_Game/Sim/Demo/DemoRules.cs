@@ -34,7 +34,7 @@ namespace CriticalMass.Sim.Core
             // HatchSeconds is left at the config's own value: the egg still hatches on the clock.
 
             // OFF. The hut must stay off: with it on, digging and placing belong to the Builder and the Miner can only dig
-            // (Terraform.WorkerClass), and "dig the bridge, put it back" is the Miner's whole demonstration.
+            // (Terraform.OwnerClass), and "dig the bridge, put it back" is the Miner's whole demonstration.
             d.Hut.On = false;
             d.HutChoices.Enabled = false;
             d.Stations.Enabled = false;

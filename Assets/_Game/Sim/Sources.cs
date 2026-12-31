@@ -208,7 +208,7 @@ namespace CriticalMass.Sim.Core
         public static int SourceInReach(World w, int id)
         {
             Actor a = w.Actors[id];
-            if (a.CarryAmount >= DemoHooks.CarryCap(w, id, w.Config.Class(a.Cls).CarryCapacity)) return -1;
+            if (a.CarryAmount >= DemoHooks.CarryCap(w, id, w.Config.Class(a.Cls).CarryCapacity)) return -1;   // demo-hook
             double reach = w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, id);
             double r2 = reach * reach;
             SourceNode[] list = w.Depth.Sources;
