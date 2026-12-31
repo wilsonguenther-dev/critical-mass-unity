@@ -813,7 +813,7 @@ namespace CriticalMass.Runtime.Hud
                 a.SetVerticesDirty();
             }
             _hillMark = new DemoHillMark(_ptr[0], (RectTransform)_hillMarker.transform.parent);
-            PaintMap();
+            if (MatchScreenTwo.On) PaintMap();
         }
 
         DemoHillMark _hillMark;

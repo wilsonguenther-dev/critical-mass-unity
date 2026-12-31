@@ -24,18 +24,24 @@ namespace CriticalMass.Runtime.Hud
 
         static readonly string[] Headings = { "CLASS", "KO", "DEATHS", "HILL S", "BIOMASS", "CORRUPTION", "DMG", "HEAL", "AST" };
         /// <summary>The same columns in the demo build, in plain words.</summary>
-        static readonly string[] PlainHeadings = { "Fighter", "Knock-outs", "Deaths", "Hill seconds", "Fed the egg", "Corruption", "Damage", "Healing", "Assists" };
+        static readonly string[] PlainHeadings = { "Fighter", "KO", "Deaths", "Hill sec", "Biomass", "Corruption", "Damage", "Healing", "Assists" };
         /// <summary>Column x (from the table's left) and width.</summary>
         // owner walk 1: CORRUPTION gets 128 px (it spilled out of 100 px even at the 11 px floor); the number columns give it room
         static readonly float[] ColX = { 52f, 246f, 362f, 590f, 668f, 756f, 444f, 520f, 302f };   // on screen: CLASS KO AST DEATHS DMG HEAL HILL BIOMASS CORRUPTION
         static readonly float[] ColW = { 190f, 56f, 82f, 78f, 88f, 100f, 76f, 70f, 60f };
 
-        /// <summary>The demo's board: who it is and the three numbers that matter (a width of 0 leaves a column out).
-        /// On screen: FIGHTER, HILL SECONDS, KNOCK-OUTS, FED THE EGG.</summary>
-        static readonly float[] PlainX = { 62f, 546f, 0f, 388f, 696f, 0f, 0f, 0f, 0f };
-        static readonly float[] PlainW = { 316f, 140f, 0f, 148f, 148f, 0f, 0f, 0f, 0f };
+        /// <summary>The demo's board: no damage and no healing (a width of 0 leaves a column out), so the rest has the size of the
+        /// match boxes' letters. On screen: FIGHTER KO ASSISTS DEATHS HILL BIOMASS CORRUPTION.</summary>
+        static readonly float[] PlainX = { 62f, 326f, 464f, 548f, 640f, 736f, 0f, 0f, 380f };
+        static readonly float[] PlainW = { 262f, 52f, 84f, 92f, 96f, 120f, 0f, 0f, 84f };
+
+        /// <summary>MatchScreenTwo: who it is and the three numbers that matter. On screen: FIGHTER, HILL SECONDS, KNOCK-OUTS,
+        /// FED THE EGG.</summary>
+        static readonly string[] ShortHeadings = { "Fighter", "Knock-outs", "", "Hill seconds", "Fed the egg", "", "", "", "" };
+        static readonly float[] ShortX = { 62f, 546f, 0f, 388f, 696f, 0f, 0f, 0f, 0f };
+        static readonly float[] ShortW = { 316f, 140f, 0f, 148f, 148f, 0f, 0f, 0f, 0f };
         const float PlainRowH = 48f, PlainPitch = 52f;
-        bool _plain;
+        bool _plain, _short;
         float Pitched => _plain ? PlainPitch : Pitch;
         float High => _plain ? PlainRowH : RowH;
         int HeadPx => _plain ? 22 : UiScale.TypeMin;
@@ -101,6 +107,7 @@ namespace CriticalMass.Runtime.Hud
             if (Canvas != null) return;
             using MenuLook.Scope look = MenuLook.Begin();
             _plain = Demo.DemoBuild.On;
+            _short = _plain && MatchScreenTwo.On;
             Canvas = FeedUi.MakeCanvas(transform, "Scoreboard Canvas", 20);
             float w = TableW * 2f + Gap + 48f;
             _board = FeedUi.Anchored(Canvas.transform, "Scoreboard", new Vector2(0.5f, 0.5f), 0f, 0f, w, Height(MaxRows));
@@ -133,10 +140,10 @@ namespace CriticalMass.Runtime.Hud
             tb.Total = MenuUi.Label(tb.Rt, "Total", CMTokens.Mono, UiScale.TypeHeading, tc, TextAnchor.MiddleRight, 670f, 18f, 100f, 44f, "", 3f);
             tb.Name.color = tb.Total.color = tc;   // the wood look makes new letters cream
             tb.Picks = MenuUi.Fit(MenuUi.Label(tb.Rt, "Hut Picks", CMTokens.Ui, UiScale.TypeMin, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 62f, 61f, 708f, 22f, "", 2f), 11);   // b15-hook
-            float[] colX = _plain ? PlainX : ColX, colW = _plain ? PlainW : ColW;
+            float[] colX = _short ? ShortX : _plain ? PlainX : ColX, colW = _short ? ShortW : _plain ? PlainW : ColW;
             for (int c = 0; c < Columns; c++)
                 if (colW[c] > 0f) HudText.SetOneLine(MenuUi.Label(tb.Rt, "Heading " + c, CMTokens.Ui, HeadPx, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f),
-                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 82f, colW[c], 32f, "", 2f), (MenuLook.Building ? PlainHeadings : Headings)[c], HeadPx, _plain ? 16 : 11);
+                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 82f, colW[c], 32f, "", 2f), (_short ? ShortHeadings : MenuLook.Building ? PlainHeadings : Headings)[c], HeadPx, _plain ? 16 : 11);
             for (int r = 0; r < MaxRows; r++)
             {
                 var row = new Row { Index = r };

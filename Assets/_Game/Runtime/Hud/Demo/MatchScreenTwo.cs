@@ -6,17 +6,21 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
-    /// The one switch for changes to the size, the place or the look of the approved match screen. OFF by default: the owners
-    /// see before and after pictures first. A run started with -matchScreenTwo has it on. On:
+    /// The one switch for changes to the size, the place or the look of the approved match screen. They wait for the owners'
+    /// yes. A yes is one line: <see cref="Default"/> = true. A run started with -matchScreenTwo has it on for a film. On:
     /// a quiet first ten seconds, who scores under the score, a gold clock at the end, two lines in the egg box, a gold bar for
-    /// the player, no names over the others until they are asked for, and three lines of knock-outs that are about the player.
+    /// the player, no names over the others until they are asked for, three lines of knock-outs that are about the player, the
+    /// painted picture under the corner map, and a scoreboard with four columns.
     /// </summary>
     public static class MatchScreenTwo
     {
+        /// <summary>The owners' yes.</summary>
+        public const bool Default = false;
+
         public const string Flag = "-matchScreenTwo";
         /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
         public static bool? Override;
-        static bool _asked;
+        static bool _asked = Default;
         public static bool On => Override ?? _asked;
 
         /// <summary>The map, the egg box and the demo tools tag wait this long; the tag goes again a little later.</summary>
@@ -81,7 +85,7 @@ namespace CriticalMass.Runtime.Hud
         static void ResetStatics()
         {
             Override = null;
-            _asked = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), Flag) >= 0;
+            _asked = Default || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), Flag) >= 0;
         }
     }
 }

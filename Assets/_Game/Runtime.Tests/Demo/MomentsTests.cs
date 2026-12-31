@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Game;
@@ -132,6 +133,33 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(v.WordShown);
             Assert.AreEqual(0, v.Shown);
             Assert.AreEqual(made, _root.GetComponentsInChildren<Transform>(true).Length, "nothing is built in the match");
+        }
+
+        [Test]
+        public void TheEndHasItsOwnSoundsNoLouderThanTheRestOfTheScreen()
+        {
+            Assert.AreEqual("match-count", MatchEnding.TickOf(10));
+            Assert.AreEqual("match-count-last", MatchEnding.TickOf(1));
+            foreach (string name in new[] { "match-count", "match-count-last", "match-time" })
+            {
+                CueDef c = SoundTable.Cue(SoundTable.NamedCue(name));
+                Assert.AreEqual(SoundBus.Ui, c.Bus, name);
+                Assert.AreEqual(0, c.Files.Length, name + " is a recipe");
+                Assert.LessOrEqual(c.Gain, SoundTable.Cue(SoundTable.IndexOf("hill_lost")).Gain, name);
+                Assert.Less(SynthRecipes.Find(c.Synth[0]).Length, 1f, name);
+            }
+            SynthRecipe tick = SynthRecipes.Find("match_tick"), last = SynthRecipes.Find("match_tick_last");
+            Assert.That(last.Layers[1].F0 / tick.Layers[1].F0, Is.InRange(1.1f, 1.4f), "a little higher");
+        }
+
+        [Test]
+        public void TheCornerMapIsPaintedOnlyWithTheSwitch([Values] bool two)
+        {
+            MatchScreenTwo.Override = two;
+            var hud = new GameObject("Hud").AddComponent<GameHud>();
+            hud.transform.SetParent(_root.transform, false);
+            hud.Build();
+            Assert.AreEqual(two, hud.MapPainted);
         }
 
         // ---- the goal line knows where I am
@@ -313,6 +341,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TheSecondMatchScreenIsOffUntilTheOwnersSayYes()
         {
             MatchScreenTwo.Override = null;
+            Assert.IsFalse(MatchScreenTwo.Default, "the owners' yes is this one line");
             Assert.IsFalse(MatchScreenTwo.On);
             Assert.AreEqual(106f, DemoHudLayout.LineY);
         }

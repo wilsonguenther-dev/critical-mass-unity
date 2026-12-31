@@ -295,6 +295,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("ping_help", null, S("ping_help"), 0.55f, 1f, 0f, 2, 0.1f, 60, Ui, SoundBus.Ui, variants: 1),
             C("map_open", null, S("map_open"), 0.4f, 1f, 0f, 1, 0.1f, 50, Ui, SoundBus.Ui, variants: 1),
             C("map_close", null, S("map_close"), 0.4f, 1f, 0f, 1, 0.1f, 50, Ui, SoundBus.Ui, variants: 1),
+            C("match_tick", null, S("match_tick"), 0.34f, 1f, 0f, 1, 0.3f, 80, Ui, SoundBus.Ui, variants: 1),
+            C("match_tick_last", null, S("match_tick_last"), 0.36f, 1f, 0f, 1, 0.3f, 80, Ui, SoundBus.Ui, variants: 1),
+            C("match_time", null, S("match_time"), 0.5f, 1f, 0f, 1, 1f, 90, Ui, SoundBus.Ui, caption: "Time!", variants: 1),
             C("ui_click", F("click_001", "click3"), null, 0.35f, 1f, 0.04f, 2, 0.03f, 50, Ui, SoundBus.Ui),
 
             // ---- big-moment stingers (draft PR #40's IBigMomentsAudio)
@@ -600,6 +603,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             ("ping-refused", "refused"), ("map-open", "map_open"), ("map-close", "map_close"), ("ui-click", "ui_click"), ("ui_click", "ui_click"),
             ("ability_denied", "ability_denied"), ("barricade_invalid", "refused"), ("hill_capture", "hill_captured"), ("hill_enter", "hill_enter"),
             ("berserk_lock", "berserk_lock"), ("level_up", "level_up"), ("coins", "coins"),
+            ("match-count", "match_tick"), ("match-count-last", "match_tick_last"), ("match-time", "match_time"),
             // integration batch 4: the depth HUD's named hooks (PR #59, ItemHooks.Sound -> UiSound.Play -> PlayNamed)
             ("depth-ack", "ping_onmyway"), ("depth-bank", "gather_done"), ("depth-withdraw", "gather_done"), ("depth-chop", "hit_wood"),
             ("depth-splash", "splash"), ("depth-coin", "coins"), ("depth-handoff", "piece_pickup"), ("depth-no", "refused"),

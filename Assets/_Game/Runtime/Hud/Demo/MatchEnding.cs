@@ -58,6 +58,9 @@ namespace CriticalMass.Runtime.Hud
             return (int)System.Math.Ceiling(remaining - 1e-6);
         }
 
+        /// <summary>The sound of a second: a stone tick, and a little higher for the last one.</summary>
+        public static string TickOf(int n) => n == 1 ? "match-count-last" : "match-count";
+
         /// <summary>How large the words are t seconds after they came: they drop onto the screen. Pure.</summary>
         public static float SizeAt(float t, float from, float seconds, bool calm)
         {
@@ -190,7 +193,7 @@ namespace CriticalMass.Runtime.Hud
                     HudText.Set(_digits, NumberCache.Int(n));
                     DemoHudUi.Colour(_digits, n <= MatchEnding.GoldFrom ? BoldLook.Heading : DemoHudLook.Cream);
                 }
-                if (tick && Application.isPlaying) Sound("match-count", UiCue.Step);
+                if (tick && Application.isPlaying) Sound(MatchEnding.TickOf(n), UiCue.Step);
             }
             else _since += dt;
             if (n > 0) Scale(_number, MatchEnding.SizeAt(_since, 1.3f, NumberDrop, calm));
