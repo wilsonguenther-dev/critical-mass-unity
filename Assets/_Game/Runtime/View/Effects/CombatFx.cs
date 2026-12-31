@@ -144,6 +144,7 @@ namespace CriticalMass.Runtime.View.Effects
         private void Awake()
         {
             _driver = GetComponent<SimDriverBehaviour>();
+            if (GetComponent<HitFeelSteering>() == null) gameObject.AddComponent<HitFeelSteering>();   // idle outside a sandbox match
         }
 
         // perf/start-hitch-1: timed for the scene-start report (LoadTimer).
@@ -269,6 +270,7 @@ namespace CriticalMass.Runtime.View.Effects
             if (w.Tick < _seenTick || w.EventHead < _seenHead) ResetForNewWorld();
             _seenTick = w.Tick;
             _seenHead = w.EventHead;
+            HitFeelDemo.OnTick(w);   // demo tools, lane 5: the sandbox switch and the swish on the strike
             _feed.OnTick(w, _scene, _audio, this);
             CriticalMass.Runtime.Camera.FightState.Evaluate(w, Time.unscaledTimeAsDouble);   // px lane C
             _scene.OnTickState(w);

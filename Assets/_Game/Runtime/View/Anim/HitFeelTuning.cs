@@ -150,11 +150,13 @@ namespace CriticalMass.Runtime.View.Anim
         public static float BurstSize(byte tier, bool own, double damage)
         {
             float d = Mathf.Clamp01((float)(damage / 45.0));
-            if (own) return tier == 0 ? BurstOwnLight + 0.15f * d : tier == 1 ? BurstOwnHeavy + 0.1f * d : BurstOwnCritical;
-            return tier == 0 ? BurstOtherLight + 0.2f * d : tier == 1 ? BurstOtherHeavy + 0.2f * d : BurstOtherCritical;
+            float k = HitFeelDemo.BurstSizeScale;   // a sandbox match: smaller, so the fighters stay visible (1 otherwise)
+            if (own) return k * (tier == 0 ? BurstOwnLight + 0.15f * d : tier == 1 ? BurstOwnHeavy + 0.1f * d : BurstOwnCritical);
+            return k * (tier == 0 ? BurstOtherLight + 0.2f * d : tier == 1 ? BurstOtherHeavy + 0.2f * d : BurstOtherCritical);
         }
 
-        public static double BurstLife(byte tier, bool own) => own ? (tier >= 2 ? BurstLifeOwnCritical : BurstLifeOwn) : BurstLifeOther;
+        public static double BurstLife(byte tier, bool own) =>
+            HitFeelDemo.BurstLifeScale * (own ? (tier >= 2 ? BurstLifeOwnCritical : BurstLifeOwn) : BurstLifeOther);
 
         // ------------------------------------------------------------------ 1e. stagger pose
         /// <summary>Hit reaction clip weight on own hits (was 0.85; back hits 0.6).</summary>
