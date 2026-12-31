@@ -25,7 +25,9 @@ Starting code: commit `078b7648`. Unity results come from GitHub's Linux runners
 
 Could not measure: `HatchFramePlayTests.TheHatchFramesStayInsideTheAllocationBudget` (no allocation counter on the runner).
 
-@@GPU@@
+The last two need a graphics device: they draw the camera into a texture, and with none Unity cannot build the render pipeline.
+With the runner's software OpenGL (llvmpipe) both pass and the error is gone (run 52889226245). They are in the `RequiresGpu` group
+now, and `unity-ci.yml` runs that group in its own leg, "PlayMode graphics".
 
 `PlayerSeatFeedbackTests.F07_Mouse_StrafingEnemy_AssistLands` was green on the starting code and proved nothing: it placed the
 cursor without any mouse movement, so the keys aimed. @@F07@@
