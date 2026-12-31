@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1084 fields.
+1089 fields.
 
 ## (top level)
 
@@ -1125,6 +1125,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Roster.SpawnDistance` | 5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | How far in front of the player a new enemy arrives (u). |
 | `Depth.Demo.Roster.RowSpacing` | 2.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | The gap between neighbours in the ADD ALL SIX row (u). |
 | `Depth.Demo.Roster.ReleaseSeconds` | 2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds an enemy that was brought in to stand still goes on standing after ReleaseEnemies (the panel closing). |
+| `Depth.Demo.Roster.ChaseRange` | 16 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | An added enemy goes for the player while he is this near with open ground between them (u). Further away it plays the match like any other bot. 0 = it always plays the match. |
+| `Depth.Demo.Roster.OpenSeconds` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | For this long after they are let go, the added enemies do not hesitate over the first swing of the fight (s). An Easy bot lets most chances pass, and one alone could circle the player for a quarter of a minute first. |
 | `Depth.Demo.Biomass.SlowPerUnit` | 0.08 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Walk speed is divided by 1 + this x units carried. There is no minimum speed. |
 | `Depth.Demo.Biomass.FarmerSlowPerUnit` | 0.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | The same for the Farmer, who carries best. |
 | `Depth.Demo.Biomass.TapUnits` | 5 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Units a tap throws (fewer when the thrower holds fewer). Holding throws everything. |
@@ -1136,9 +1138,10 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Biomass.PickupRange` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | A pile is picked up by a fighter whose edge is this close to its middle, u. |
 | `Depth.Demo.Biomass.SettleTicks` | 6 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Ticks after landing before anybody can pick a pile up, and after a throw before the thrower can. |
 | `Depth.Demo.Biomass.OwnerWaitTicks` | 45 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.OwnerStepAway` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | And the thrower must have moved this far from where he threw, u: a pile that fell at his feet (a throw at a cliff or a wall is short) does not jump back into the hands that threw it. |
 | `Depth.Demo.Biomass.MergeRange` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Piles that come to rest closer than this become one, u. |
 | `Depth.Demo.Juvenile.On` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | The young kaiju walks the map in a sandbox match. |
-| `Depth.Demo.Juvenile.MoveSpeed` | 2.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.8 or more). |
+| `Depth.Demo.Juvenile.MoveSpeed` | 2.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.61 or more, times DemoRules.WalkPace). |
 | `Depth.Demo.Juvenile.TurnDegPerSec` | 120 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Fastest the young kaiju turns, degrees per second; it eases in and out of every turn. |
 | `Depth.Demo.Juvenile.PauseMinSeconds` | 1.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Shortest stop between two walks, seconds. |
 | `Depth.Demo.Juvenile.PauseMaxSeconds` | 2.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Longest stop between two walks, seconds. Turning to the next spot comes on top; together they stay under 6. |
