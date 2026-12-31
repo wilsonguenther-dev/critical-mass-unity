@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Demo.Rows;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menus;

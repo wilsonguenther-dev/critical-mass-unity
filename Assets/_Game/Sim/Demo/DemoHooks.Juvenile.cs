@@ -584,7 +584,7 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>Somebody's swing reached it. Nothing is lost and nothing is blocked; it stops, grumbles and looks at them.</summary>
-        internal static void FeelSwings(World w, JuvenileDemoState s)
+        public static void FeelSwings(World w, JuvenileDemoState s)
         {
             if (w.Tick - s.GrumbleTick < Ticks(w, GrumbleEvery)) return;
             // Only just off again: it keeps going, else two stops run together. The next swing gets the grumble.
