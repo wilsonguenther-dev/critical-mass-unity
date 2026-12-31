@@ -25,6 +25,9 @@ namespace CriticalMass.Runtime.Flow
         Duel = 7,
         /// <summary>px lane F: the practice range: one dummy (stands, moves, or fights back), no clock pressure, no idle autopilot.</summary>
         Range = 8,
+        /// <summary>The demo build's match: five a side with the demo tools (F1), the rules in Sim/Demo/DemoRules.cs, no idle
+        /// take-over, never recorded. (Demo above is the older 80-second guided minute.)</summary>
+        Sandbox = 9,
     }
 
     /// <summary>px lane F: what the practice range's dummy does (closest existing bot behaviour; see PlayModes.RangeRules).</summary>
@@ -58,11 +61,13 @@ namespace CriticalMass.Runtime.Flow
         /// <summary>px lane F pass 2: the hill scores nothing (range): Hill.Radius 0, and Hill.HillSystem counts bodies
         /// strictly inside the radius, so nobody is ever on it: no hill points, no hill owner, no hill time.</summary>
         public bool NoHill;
+        /// <summary>Demo tools: the sandbox match's rules (DemoRules.ApplySandbox), written last.</summary>
+        public bool Sandbox;
 
         /// <summary>How far past the final whistle a NoKaiju match puts the hatch.</summary>
         public const double NoKaijuMargin = 3600;
 
-        public bool IsDefault => MatchSeconds <= 0 && HatchSeconds <= 0 && PassiveBotSeconds <= 0 && OnlyClassPlusOne <= 0 && !NoKaiju && !NoHill;
+        public bool IsDefault => MatchSeconds <= 0 && HatchSeconds <= 0 && PassiveBotSeconds <= 0 && OnlyClassPlusOne <= 0 && !NoKaiju && !NoHill && !Sandbox;
 
         /// <summary>Writes the non-zero fields into cfg (the hatch never lands after the final whistle).</summary>
         public void ApplyTo(GameConfig cfg)
@@ -74,6 +79,7 @@ namespace CriticalMass.Runtime.Flow
             if (OnlyClassPlusOne > 0) OnlyClass(cfg, (ClassId)(OnlyClassPlusOne - 1));
             if (NoKaiju) cfg.HatchSeconds = cfg.MatchSeconds + NoKaijuMargin;
             if (NoHill && cfg.Hill != null) cfg.Hill.Radius = 0;
+            if (Sandbox) CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
         }
 
         /// <summary>px lane F: every bot-filled roster slot takes class c (all three class-mix tables the sim reads, one-hot).
@@ -141,6 +147,9 @@ namespace CriticalMass.Runtime.Flow
         /// held back for all of it; Standing and Moving dummies are passive for the whole hour.</summary>
         public const double RangeMatchSeconds = 3600;
 
+        /// <summary>Players per team of a sandbox match: its fighters plus lane 1's spare slots.</summary>
+        public static int SandboxSize => CriticalMass.Sim.Core.DemoRules.TeamSize(GameConfig.CreateDefault());
+
         /// <summary>Quick match: 4:00 at Standard, the egg at 2:00 (half of the full clock, so the match keeps its shape).</summary>
         public const double QuickMatchSeconds = 240, QuickHatchSeconds = 120;
         /// <summary>Practice: a 20-minute clock and bots that never target or damage the player for all of it.</summary>
@@ -196,6 +205,8 @@ namespace CriticalMass.Runtime.Flow
                     return new ModeInfo { Mode = m, Title = "DUEL", Line = "One on one against a bot. Pick both classes and how hard it fights.", Difficulty = 2, SkipsClassSelect = true };
                 case MatchMode.Range:
                     return new ModeInfo { Mode = m, Title = "PRACTICE RANGE", Line = "A dummy that never hits back (unless you ask). Switch class any time.", Difficulty = 1, SkipsClassSelect = true };
+                case MatchMode.Sandbox:
+                    return new ModeInfo { Mode = m, Title = "DEMO MATCH", Line = "Five a side. Press F1 any time for the demo tools.", Difficulty = 1, SkipsClassSelect = true };
                 default:
                     return new ModeInfo { Mode = MatchMode.Custom, Title = "CUSTOM", Line = "Your rules: team, size, speed, enemy bots and class.", Difficulty = 2, SkipsClassSelect = true };
             }
@@ -219,6 +230,7 @@ namespace CriticalMass.Runtime.Flow
                 case MatchMode.Demo: return DemoSize;
                 case MatchMode.Duel: return DuelSize;
                 case MatchMode.Range: return RangeSize;
+                case MatchMode.Sandbox: return SandboxSize;
                 default: return basis.TeamSize <= 5 ? 5 : 16;
             }
         }
@@ -236,6 +248,7 @@ namespace CriticalMass.Runtime.Flow
                     return new MatchRules { MatchSeconds = DemoMatchSeconds, HatchSeconds = DemoHatchSeconds, PassiveBotSeconds = DemoPassiveSeconds };
                 case MatchMode.Duel: return new MatchRules { MatchSeconds = DuelMatchSeconds, HatchSeconds = DuelMatchSeconds, NoKaiju = true };
                 case MatchMode.Range: return new MatchRules { MatchSeconds = RangeMatchSeconds, HatchSeconds = RangeMatchSeconds, NoKaiju = true, NoHill = true };
+                case MatchMode.Sandbox: return new MatchRules { MatchSeconds = CriticalMass.Sim.Core.DemoRules.MatchSeconds, Sandbox = true };
                 default: return default;
             }
         }
@@ -261,6 +274,7 @@ namespace CriticalMass.Runtime.Flow
         /// </summary>
         public static MatchSetupChoice Normalize(MatchSetupChoice c)
         {
+            if (c.Mode == MatchMode.Sandbox) c.TeamSize = SandboxSize;   // whoever built the choice, the spare slots are there
             if (c.Mode != MatchMode.Duel && c.Mode != MatchMode.Range) return c;
             c.TeamSize = c.Mode == MatchMode.Duel ? DuelSize : RangeSize;
             if (!MatchSetup.Playable.Contains(c.EnemyClass)) c.EnemyClass = ClassId.Warrior;
@@ -322,7 +336,7 @@ namespace CriticalMass.Runtime.Flow
                     c.Pace = MatchSpeed.StandardPace;
                     break;
             }
-            if (m == MatchMode.Demo) c.BotDifficulty = CriticalMass.Sim.Core.BotDifficulty.Easy;
+            if (m == MatchMode.Demo || m == MatchMode.Sandbox) c.BotDifficulty = CriticalMass.Sim.Core.BotDifficulty.Easy;
             if ((m == MatchMode.Duel || m == MatchMode.Range) && !MatchSetup.Playable.Contains(c.EnemyClass)) c.EnemyClass = ClassId.Warrior;
             if (m == MatchMode.Spectate) c.Team = TeamId.Azure;
             if (!MatchSetup.Playable.Contains(c.Class)) c.Class = ClassId.Warrior;
@@ -354,7 +368,7 @@ namespace CriticalMass.Runtime.Flow
             double real = MatchSeconds(m) / (pace > 0 ? pace : 1);
             if (real < 120) return Mathf.RoundToInt((float)real) + " SECONDS";
             int min = Mathf.Max(1, Mathf.RoundToInt((float)(real / 60.0)));
-            return (m == MatchMode.Practice ? "UP TO " : "ABOUT ") + min + " MIN";
+            return (m == MatchMode.Practice || m == MatchMode.Sandbox ? "UP TO " : "ABOUT ") + min + " MIN";
         }
 
         // ---- flags: the human is in control in every mode but Spectate ----
@@ -376,22 +390,22 @@ namespace CriticalMass.Runtime.Flow
             _sessionLast = s;
             _sessionMode = mode;
             _hasAbandoned = false;
-            SuppressIdleAutopilot(mode == MatchMode.Range);
+            SuppressIdleAutopilot(mode == MatchMode.Range || mode == MatchMode.Sandbox);
         }
 
         static bool _idleSuppressed, _idleSaved = true;
 
         /// <summary>px lane F: the idle autopilot never takes the player's fighter on the practice range (standing still to
-        /// read a tooltip there is the point); every other mode gets back whatever it was before.</summary>
-        static void SuppressIdleAutopilot(bool range)
+        /// read a tooltip there is the point) or in a sandbox match (a presenter stops to talk); every other mode gets back whatever it was before.</summary>
+        static void SuppressIdleAutopilot(bool off)
         {
-            if (range && !_idleSuppressed)
+            if (off && !_idleSuppressed)
             {
                 _idleSaved = CriticalMass.Runtime.Game.HumanControlGuard.IdleAutopilotEnabled;
                 CriticalMass.Runtime.Game.HumanControlGuard.IdleAutopilotEnabled = false;
                 _idleSuppressed = true;
             }
-            else if (!range && _idleSuppressed)
+            else if (!off && _idleSuppressed)
             {
                 CriticalMass.Runtime.Game.HumanControlGuard.IdleAutopilotEnabled = _idleSaved;
                 _idleSuppressed = false;
@@ -404,7 +418,7 @@ namespace CriticalMass.Runtime.Flow
         /// <summary>The player left a match through pause (Quit to title) before the end. Demo and Training are not offered back.</summary>
         public static void NoteAbandoned(MatchSetupChoice s, int seed)
         {
-            if (_sessionMode == MatchMode.Demo || _sessionMode == MatchMode.Training || seed == 0) return;
+            if (_sessionMode == MatchMode.Demo || _sessionMode == MatchMode.Sandbox || _sessionMode == MatchMode.Training || seed == 0) return;
             _hasAbandoned = true;
             _abandoned = s;
             _abandonedSeed = seed;
@@ -665,6 +679,19 @@ namespace CriticalMass.Runtime.Flow
             }
             if (l.Rematch) PlayModes.ClearAbandoned();
             GameFlow.BeginMatchWithSeed(c, l.Seed, true);
+        }
+
+        /// <summary>The demo build's PLAY: straight into a sandbox match as cls, no screens in between.</summary>
+        public static bool StartSandbox(ClassId cls)
+        {
+            if (!GameFlow.Enabled) return false;
+            InModeFlow = false;
+            MatchSetupChoice basis = SetupPrefs.EnsureLoaded();
+            basis.Class = cls;
+            MatchSetupChoice c = PlayModes.ToChoice(MatchMode.Sandbox, basis, QuickSize);
+            ClassSelect.SelectedClass = c.Class;
+            GameFlow.BeginMatchWithSeed(c, 0, true);
+            return true;
         }
 
         /// <summary>QUICK DEMO (title and home): straight into the guided minute, no screens in between.</summary>

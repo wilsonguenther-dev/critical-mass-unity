@@ -18,7 +18,7 @@ namespace CriticalMass.Editor
     /// DG-05: every player carries a version stamp (BuildInfo: bundleVersion.commitCount, short commit, dirty flag, UTC
     /// time), written to Assets/_Game/Resources/BuildInfo.txt for the length of the build and deleted after it, so the
     /// tree stays clean. Command-line options after -executeMethod: -buildOutput PATH (relative to the project; default
-    /// below) and -development (a development player: profiler markers for the F3 overlay and the autoplay report).
+    /// below), -demoBuild (the paid demo's short menus) and -development (a development player: profiler markers for the F3 overlay and the autoplay report).
     /// </summary>
     public static class Build
     {
@@ -138,6 +138,13 @@ namespace CriticalMass.Editor
                     targetGroup = group,
                     options = development ? BuildOptions.Development : BuildOptions.None,
                 };
+
+                // -demoBuild adds CM_DEMO_BUILD (Runtime/Demo/DemoBuild.cs) for this player only; ProjectSettings stay untouched.
+                if (Flag("-demoBuild"))
+                {
+                    options.extraScriptingDefines = new[] { "CM_DEMO_BUILD" };
+                    Debug.Log("[CriticalMass.Build] -demoBuild: extra scripting define CM_DEMO_BUILD for this build");
+                }
 
                 WriteStamp(target, development);
                 BuildReport report;

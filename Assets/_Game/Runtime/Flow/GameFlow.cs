@@ -81,10 +81,10 @@ namespace CriticalMass.Runtime.Flow
         /// </summary>
         public WorldOptions ToWorldOptions(GameConfig cfg)
         {
-            if (!Backdrop) Rules.ApplyTo(cfg);
 #if CM_MOVES_ON
             MovesConfig.PlayBuildAllOn(cfg.Depth.Moves);   // mv-hook: the owner's play build turns every class-moves switch on
 #endif
+            if (!Backdrop) Rules.ApplyTo(cfg);   // after the moves, so a sandbox match can turn them off again
             return BuildOptions(cfg);
         }
 

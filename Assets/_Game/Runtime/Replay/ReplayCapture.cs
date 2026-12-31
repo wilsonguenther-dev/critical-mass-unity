@@ -85,6 +85,7 @@ namespace CriticalMass.Runtime.Replay
         static bool Decide(World w)
         {
             _rejected = w;
+            if (w.Demo != null) return false;   // a sandbox match: the format has no room for demo commands, a replay would play back wrong
             try
             {
                 LockstepSession online = Online.OnlineMatch.Session;

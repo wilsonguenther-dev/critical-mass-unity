@@ -329,6 +329,7 @@ namespace CriticalMass.Runtime.Game
                 _humanFrame.AimX = double.NaN;
                 _humanFrame.AimZ = double.NaN;
             }
+            Menus.DemoPanel.KeepMouseOffTheFight(_humanFrame);
             // feat/skill-effects-1: the -skillShots director (View/Skills/SkillCapture.cs) presses skills through the real input
             // path. Null in normal play.
             if (ScriptedHumanFrame != null) _humanFrame.CopyFrom(ScriptedHumanFrame);

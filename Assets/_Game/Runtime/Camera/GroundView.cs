@@ -995,7 +995,7 @@ namespace CriticalMass.Runtime.Camera
 
         void UpdateCursor(bool paused)
         {
-            bool want = Mode == GroundViewMode.Play && !paused && Application.isFocused && !SimDriverBehaviour.CaptureMode;
+            bool want = Mode == GroundViewMode.Play && !paused && !Menus.DemoPanel.IsOpen && Application.isFocused && !SimDriverBehaviour.CaptureMode;
             if (want == _cursorLocked) return;
             _cursorLocked = want;
             Cursor.lockState = want ? CursorLockMode.Locked : CursorLockMode.None;

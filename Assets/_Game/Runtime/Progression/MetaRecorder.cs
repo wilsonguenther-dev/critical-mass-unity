@@ -119,8 +119,8 @@ namespace CriticalMass.Runtime.Progression
 
         static int Whole(double s) => double.IsFinite(s) && s > 0 ? (int)Math.Round(s) : 0;
 
-        /// <summary>Practice modes give no mastery (Training, Practice, Spectate, the demo).</summary>
-        public static bool IsPractice(MatchMode m) => m == MatchMode.Training || m == MatchMode.Practice || m == MatchMode.Spectate || m == MatchMode.Demo;
+        /// <summary>Practice modes give no mastery (Training, Practice, Spectate, the demo, the sandbox: so a restart there is no loss either).</summary>
+        public static bool IsPractice(MatchMode m) => m == MatchMode.Sandbox || m == MatchMode.Training || m == MatchMode.Practice || m == MatchMode.Spectate || m == MatchMode.Demo;
 
         static RoleStats StatsFor(World w, int local, in MatchStatsInput fallback)
         {
