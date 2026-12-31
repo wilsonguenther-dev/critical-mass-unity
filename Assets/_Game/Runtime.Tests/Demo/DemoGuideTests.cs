@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("It chose Azure. Take the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
             Assert.AreEqual("It chose Crimson. Keep away from it", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
             Assert.AreEqual("It chose nobody", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
-            Assert.AreEqual("It went wild. Run!", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
+            Assert.AreEqual("Keep out of its reach", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
             Assert.AreEqual("It chose Azure. Keep away from it", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
         }
 

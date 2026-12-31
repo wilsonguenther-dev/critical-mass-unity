@@ -20,6 +20,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>Does fighter id show his name for me?</summary>
         public static bool NameShown(World w, int me, int id)
         {
+            if (MatchScreenTwo.On && CriticalMass.Runtime.Menu.SettingsExtras.HideNames) return false;
             if (!On) return true;
             if (me < 0 || me >= w.ActorCount || id < 0 || id >= w.ActorCount) return true;
             int focus = Target, aim = CriticalMass.Runtime.Input.AimAssist.LockTarget;

@@ -136,7 +136,7 @@ namespace CriticalMass.Runtime.Hud
                 // draws white) and ask again next frame; never blocks the main thread.
                 Texture2D tex = MapTexture(mapTier);
                 if (tex != null || _mapImage.texture == null) _mapImage.texture = tex;
-                bool show = _mapImage.texture != null;
+                bool show = _mapImage.texture != null && !_painted;
                 if (_mapImage.enabled != show) _mapImage.enabled = show;
             }
         }
@@ -771,9 +771,12 @@ namespace CriticalMass.Runtime.Hud
         {
             if (on)
             {
-                bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen);
+                World w = Driver != null ? Driver.World : null;
+                float shows = MatchScreenTwo.On && w != null ? MatchScreenTwo.Shows(DemoBox.Map, w.Match.Time, DemoHooks.FreePlay(w)) : 1f;
+                bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen) && (shows > 0f || !_demoWorn);
                 GameObject m = Clusters[(int)HudCluster.Minimap].gameObject;
                 if (m.activeSelf != map) m.SetActive(map);
+                if (map) MatchScreenTwo.Fade(Clusters[(int)HudCluster.Minimap], shows);
             }
             if (on == _demoWorn) return;
             _demoWorn = on;
@@ -795,7 +798,7 @@ namespace CriticalMass.Runtime.Hud
                 if (word != null) word.gameObject.SetActive(false);
             }
             for (int t = 0; t < 2; t++) _mapBases[t].Rt.sizeDelta = new Vector2(30f, 34f);
-            foreach (Text far in _ptrDist) DemoHudUi.AsDistance(far);
+            for (int i = 1; i < Pointers; i++) _marks[i] = new DemoMark(_ptr[i]);
             _mapEgg.Rt.sizeDelta = new Vector2(26f, 32f);
             for (int i = 0; i < MaxDots; i++) _dots[i].rectTransform.sizeDelta = new Vector2(9f, 9f);
             Transform you = _mapYou.Find("Marker"), arrow = _youFacing.Find("Arrow");
@@ -810,9 +813,42 @@ namespace CriticalMass.Runtime.Hud
                 a.SetVerticesDirty();
             }
             _hillMark = new DemoHillMark(_ptr[0], (RectTransform)_hillMarker.transform.parent);
+            PaintMap();
         }
 
         DemoHillMark _hillMark;
+        readonly DemoMark[] _marks = new DemoMark[Pointers];
+
+        /// <summary>The painted picture of the full map under the corner map's marks, turned the way the camera looks now.</summary>
+        void PaintMap()
+        {
+            var tex = Resources.Load<Texture2D>("UI/Minimap/minimap@2x");
+            if (tex == null) return;
+            RectTransform hold = Rt(_mapArea, "Painted Map");
+            hold.anchorMin = Vector2.zero;
+            hold.anchorMax = Vector2.one;
+            hold.sizeDelta = Vector2.zero;
+            hold.SetAsFirstSibling();
+            hold.gameObject.AddComponent<RectMask2D>();
+            RectTransform picture = Rt(hold, "Picture");
+            picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0f, 1f);
+            picture.sizeDelta = new Vector2(MinimapGeometry.Shipped.Width, MinimapGeometry.Shipped.Height);
+            MinimapGeometry.Lay(MinimapGeometry.Shipped, _proj, out Vector2 corner, out float turn);
+            picture.anchoredPosition = new Vector2(corner.x, -corner.y);
+            picture.localEulerAngles = new Vector3(0f, 0f, turn);
+            RawImage i = picture.gameObject.AddComponent<RawImage>();
+            i.raycastTarget = false;
+            i.texture = tex;
+            _painted = true;
+            _mapImage.enabled = false;
+        }
+
+        bool _painted;
+        /// <summary>The corner map wears the full map's painted picture (tests).</summary>
+        public bool MapPainted => _painted;
+
+        /// <summary>The mark that stands over the hill while it is in view, in screen px (no width when it is not shown).</summary>
+        public static Rect HillTag { get; private set; }
 
         static readonly string[] OnHillA = { "0 ON HILL", "1 ON HILL", "2 ON HILL", "3 ON HILL", "4 ON HILL", "5+ ON HILL" };
 
@@ -1267,14 +1303,21 @@ namespace CriticalMass.Runtime.Hud
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
+            HillTag = hillOn && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
             Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
             Vector3 kWorld = SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z) + 2.0, w.Kaiju.Z);
             bool kOn = Project(cam, kWorld, out _);
+            if (_marks[1] != null && DemoHud.Active)
+            {
+                kOn |= !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((w.Kaiju.X - s.PlayerX) * (w.Kaiju.X - s.PlayerX) + (w.Kaiju.Z - s.PlayerZ) * (w.Kaiju.Z - s.PlayerZ)));
+                _marks[1].Call(DemoMarks.KaijuName(s));
+            }
             Pointer(1, cam, kWorld, kOn, s, w.Kaiju.X, w.Kaiju.Z, scale, sw, sh);
             // the guided first match: the way to the pillar, the bush or the bridge, by the same kind of mark
             if (DemoHud.Active && DemoGuide.Place(w, out double gx, out double gz))
             {
                 string picture = DemoGuide.Picture(s.Cls, s.Team);
+                _marks[2]?.Call(DemoMarks.GoalName(DemoGuide.Step));
                 if (!ReferenceEquals(_guideIcon.Name, picture)) _guideIcon.Set(picture, _tier);
                 Vector3 goalWorld = SimSpace.ToWorld(gx, GroundHeight.At(w.Map, gx, gz) + 1.0, gz);
                 Pointer(2, cam, goalWorld, Project(cam, goalWorld, out _), s, gx, gz, scale, sw, sh);
@@ -1316,6 +1359,7 @@ namespace CriticalMass.Runtime.Hud
             // fix/hud-edge-markers-1: the whole marker (badge and distance label) slides along the free edge clear of every
             // HUD panel (was: only its centre point pushed up or down, so the label could still sit on a panel).
             pos = HudEdgeMarkers.PlaceLive(pos, HudEdgeMarkers.MarkerHalf * size, sw, sh, scale, 1f, pad);
+            if (DemoHud.Active && !HudEdgeMarkers.Fitted) { p.gameObject.SetActive(false); return; }
             double dx = tx - s.PlayerX, dz = tz - s.PlayerZ;
             // mv-6 readability-4 item 1: spread along the edge from the other markers (class moves only)
             pos = EdgeSpread.Spread(100 + i, pos, HudEdgeMarkers.MarkerHalf * (size * scale), sw, sh, (float)Math.Sqrt(dx * dx + dz * dz), out bool spreadShown);

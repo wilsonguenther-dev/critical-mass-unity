@@ -159,8 +159,8 @@ namespace CriticalMass.Runtime.Input
             new ControlRow("Pause menu", new[] { new RebindSlot("Pause", K) }, new[] { new RebindSlot("Pause", G) }),
         };
 
-        /// <summary>Rows whose button does nothing in the demo's match. (Guard is off there; its line on the controls card shows the throw.)</summary>
-        static readonly string[] NotInDemo = { "Guard / parry", "Cancel attack (feint)", "Ping wheel", "Base station", "Station: confirm", "Emote wheel" };
+        /// <summary>Rows whose button does nothing in the demo's match, or that a first player does not need. (Guard is off there; its line on the controls card shows the throw.)</summary>
+        static readonly string[] NotInDemo = { "Guard / parry", "Cancel attack (feint)", "Ping wheel", "Base station", "Station: confirm", "Emote wheel", "Walk to pointer", "HUD cursor" };
 
         /// <summary>The demo build leaves this row off every page. The button itself still exists.</summary>
         public static bool LeftOut(string label) => Demo.DemoBuild.On && Array.IndexOf(NotInDemo, label) >= 0;

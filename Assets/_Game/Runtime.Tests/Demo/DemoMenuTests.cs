@@ -131,7 +131,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void SettingsHaveNoLineThatDoesNothingInTheDemo()
         {
-            string[] dead = { "feint", "base station", "station:", "ping wheel", "emote", "gore", "guard", "intro", "problem report", "world", "movement assist" };
+            string[] dead = { "feint", "base station", "station:", "ping wheel", "emote", "gore", "guard", "intro", "problem report", "world", "movement assist", "fog of war", "walk to pointer", "hud cursor", "big moments" };
             var before = new System.Collections.Generic.List<PauseMenu.ExtraTab>(PauseMenu.ExtraTabs);
             PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = "ACCESS", Build = SettingsExtras.BuildTab });
             PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = "WORLD", Build = WorldFeedbackSettings.BuildTab, Order = 10, NotInDemo = true });
@@ -143,6 +143,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 foreach (string w in words) Assert.IsFalse(w.Contains(d), "'" + w + "' is still there");
             Assert.IsTrue(words.Any(w => w.Contains("damage numbers")));
             Assert.IsTrue(words.Any(w => w.Contains("camera shake")));
+            Assert.IsTrue(words.Any(w => w.Contains("time of day")), "it stays");
         }
 
         [Test]

@@ -5,6 +5,7 @@ using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.View.Mechanics;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Demo
@@ -77,6 +78,45 @@ namespace CriticalMass.Runtime.View.Demo
     }
 
     /// <summary>
+    /// Where the camera of the wait looks so that there is always ground in the open part of the picture (over the board): a
+    /// fighter on a bridge or at the edge of the island has mostly empty sky round them. It then looks a little more toward the
+    /// hill, the least that is enough. Pure: it reads the map.
+    /// </summary>
+    public static class WatchView
+    {
+        /// <summary>This share of the open picture must be ground.</summary>
+        public const double Enough = 0.5;
+        const double Step = 2;
+        static readonly double[] Across = { -10, -5, 0, 5, 10 }, Up = { -2, 1, 4, 7 };
+
+        /// <summary>The share of the open picture that is ground when the camera follows (x, z); (ux, uz) is up on the screen.</summary>
+        public static double Ground(MapDef m, double x, double z, double ux, double uz)
+        {
+            int n = 0;
+            for (int a = 0; a < Across.Length; a++)
+                for (int b = 0; b < Up.Length; b++)
+                {
+                    int cx = (int)System.Math.Floor(x + ux * Up[b] - uz * Across[a]), cz = (int)System.Math.Floor(z + uz * Up[b] + ux * Across[a]);
+                    if (cx >= 0 && cz >= 0 && cx < m.Width && cz < m.Height && m.Cells[cz * m.Width + cx] != Cell.Void) n++;
+                }
+            return n / (double)(Across.Length * Up.Length);
+        }
+
+        public static void Steady(MapDef m, double x, double z, double ux, double uz, out double sx, out double sz)
+        {
+            double dx = m.Hill.X - x, dz = m.Hill.Z - z, far = System.Math.Sqrt(dx * dx + dz * dz), best = -1;
+            sx = x;
+            sz = z;
+            for (double d = 0; ; d += Step)
+            {
+                double k = far < 1e-6 ? 1 : System.Math.Min(1, d / far), px = x + dx * k, pz = z + dz * k, g = Ground(m, px, pz, ux, uz);
+                if (g > best) { best = g; sx = px; sz = pz; }
+                if (g >= Enough || k >= 1) return;
+            }
+        }
+    }
+
+    /// <summary>
     /// While the player waits to come back, the match camera glides to the one who knocked them out and follows. Its angle and
     /// height stay the match's own and it never turns; it only moves over the ground. When the wait ends it is back over the
     /// player at once. Demo build, sandbox matches only; it never writes the World.
@@ -95,6 +135,8 @@ namespace CriticalMass.Runtime.View.Demo
         SimDriverBehaviour _driver;
         CameraFollowTarget _camera;
         int _epoch, _lastTick;
+        double _x, _z;
+        bool _fresh;
 
         /// <summary>The player of w is waiting to come back (pure).</summary>
         public static bool Waiting(World w, int me) =>
@@ -112,7 +154,7 @@ namespace CriticalMass.Runtime.View.Demo
             {
                 if (_camera == null) _camera = FindAnyObjectByType<CameraFollowTarget>();
                 if (_camera == null) return;
-                On = true;
+                On = _fresh = true;
                 _epoch = w.Epoch;
                 _target.Begin(w, LocalSeat.Actor);
                 DepthNames.Bind(w);
@@ -120,8 +162,14 @@ namespace CriticalMass.Runtime.View.Demo
                 GroundView.KeepHigh = true;
             }
             _target.Step(w, _driver.Alpha);
-            At = SimSpace.ToWorld(_target.X, 0, _target.Z);
-            _camera.Watch(_target.X, _target.Z);
+            if (_target.Held) Line = string.Empty;   // they are gone: nobody to name
+            WatchView.Steady(w.Map, _target.X, _target.Z, _camera.UpX, _camera.UpZ, out double x, out double z);
+            double near = _fresh ? 1 : 1 - System.Math.Exp(-4 * Time.unscaledDeltaTime);   // it slides there, it never jumps
+            _fresh = false;
+            _x += (x - _x) * near;
+            _z += (z - _z) * near;
+            At = SimSpace.ToWorld(_x, 0, _z);
+            _camera.Watch(_x, _z);
         }
 
         void End()

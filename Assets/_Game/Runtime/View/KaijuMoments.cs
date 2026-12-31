@@ -242,7 +242,7 @@ namespace CriticalMass.Runtime.View
         public static BannerSpec HatchBanner(KaijuState s, double azure, double crimson, KaijuType type, int level)
         {
             BannerParts(s, azure, crimson, type, level, out string h, out string r);
-            var b = new BannerSpec { Headline = DemoHud.Active ? DemoHudWords.Chose(s) : h, Reason = r, Priority = 3 };
+            var b = new BannerSpec { Headline = DemoHud.Active ? DemoHudWords.News(s) : h, Reason = r, Priority = 3 };
             switch (s)
             {
                 case KaijuState.Azure: b.Style = BannerStyle.Azure; b.Icon = UiIcons.Adult[1]; b.Badge = UiIcons.Crest[0]; break;

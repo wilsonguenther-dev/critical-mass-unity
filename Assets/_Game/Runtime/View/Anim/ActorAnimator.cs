@@ -400,17 +400,19 @@ namespace CriticalMass.Runtime.View.Anim
             }
             if (newTick) _wasAir = air;
 
-            bool ended = w.Match != null && w.Match.Phase == MatchPhase.Ended;
+            bool over = w.Match != null && w.Match.Phase == MatchPhase.Ended;
+            // the demo's "Time!": for a breath everyone stands as the whistle found him, then the poses below blend in
+            bool ended = over && !CriticalMass.Runtime.Hud.MatchEnding.Holding;
             if (ended && !_wasEnded) _endT = 0;
             _wasEnded = ended;
-            if (ended) _endT += dSim > 0 ? dSim : Time.unscaledDeltaTime;
+            if (ended) _endT += dSim > 0 ? dSim : Time.unscaledDeltaTime * CriticalMass.Runtime.Hud.MatchEnding.Pace;
 
             _hitAgeForPose = hasFx ? fx.HitT - (fx.Holding ? fx.HoldOffset : 0) : 1e9;
             if (_fresh == 1 && i == LocalSeat.Actor && !corpse) MeasureAhead(m, actor, cfg);
             m.BeginPose();
             Vector3 scale = Vector3.one * (hasFx ? fx.Scale : 1f);
             float idleW = 0f;
-            float twist = 0f;
+            float twist = 0f, endK = 1f;
             bool upperAllowed = !corpse;
             _warp = 0;
             _legYaw = 0f;
@@ -425,17 +427,21 @@ namespace CriticalMass.Runtime.View.Anim
             }
             else if (ended)
             {
-                upperAllowed = false;
+                // from the held pose of the whistle into the cheer: the old pose underneath, the new one growing over it
+                endK = CriticalMass.Runtime.Hud.MatchEnding.On ? Mathf.Clamp01((float)(_endT / 0.25)) : 1f;
+                upperAllowed = endK < 1f;
+                if (endK < 1f) idleW = PoseGround(m, w, i, actor, cfg, simTime, 0, 0, false, ref scale);
+                float endW = endK < 1f ? endK / (1f - endK) : 1f;
                 bool won = w.Match.Winner == (actor.Team == TeamId.Azure ? MatchResult.Azure : MatchResult.Crimson);
                 bool lost = w.Match.Winner != MatchResult.Draw && w.Match.Winner != MatchResult.None && !won;
-                if (won && m.Pose(ArtMapping.Cheer, _endT + (_id % 7) * 0.21, 1f, true)) { }
+                if (won && m.Pose(ArtMapping.Cheer, _endT + (_id % 7) * 0.21, endW, true)) { }
                 else if (lost && m.HasClip(ArtMapping.SitDown))
                 {
                     float sitLen = m.ClipLength(ArtMapping.SitDown);
-                    if (_endT < sitLen || !m.HasClip(ArtMapping.SitIdle)) m.Pose(ArtMapping.SitDown, _endT, 1f, false);
-                    else m.Pose(ArtMapping.SitIdle, _endT - sitLen, 1f, true);
+                    if (_endT < sitLen || !m.HasClip(ArtMapping.SitIdle)) m.Pose(ArtMapping.SitDown, _endT, endW, false);
+                    else m.Pose(ArtMapping.SitIdle, _endT - sitLen, endW, true);
                 }
-                else m.Pose(ArtMapping.Idle, _endT + _id * 0.37, 1f, true);
+                else m.Pose(ArtMapping.Idle, _endT + _id * 0.37, endW, true);
             }
             else if (actor.StandUp > 0 && m.HasClip(ArtMapping.GetUp))
             {
@@ -474,7 +480,7 @@ namespace CriticalMass.Runtime.View.Anim
             float upperSum = 0f;
             if (_actClip == null || _kind != 1 || !upperAllowed) _whiffTwist = _whiffPitch = 0f;   // px lane C
             if (upperAllowed) upperSum = PoseUpper(m, w, actor, cfg, i, alpha, simTime, dSim, combat, hasFx, fx, ref twist);
-            m.UpperWeight = Mathf.Clamp01(upperSum);
+            m.UpperWeight = Mathf.Clamp01(upperSum) * (ended && !corpse ? 1f - endK : 1f);
 
             // ---- rotation and scale
             if (!corpse)

@@ -31,7 +31,21 @@ namespace CriticalMass.Runtime.Hud.Player
             public Vector3 Point;
             public float Age = Life, Strength;
             public bool Reported, Crit;
+            /// <summary>The sandbox match screen: the arrow on the screen's edge toward an attacker who is out of the picture.</summary>
+            public RectTransform Edge;
+            public CanvasGroup EdgeGroup;
+            public float EdgeAge = EdgeSeconds;
         }
+
+        /// <summary>How long the edge arrow stays after a hit, how large it is, and how many there are at most.</summary>
+        public const float EdgeSeconds = 1.5f, EdgePx = 64f;
+        public const int EdgeMost = 2;
+
+        /// <summary>How strong the edge arrow is t seconds after the hit: there at once, gone softly. Pure.</summary>
+        public static float EdgeAlpha(float t) => t < 0f || t >= EdgeSeconds ? 0f : Mathf.Clamp01((EdgeSeconds - t) / 0.4f);
+
+        /// <summary>Is a point of the screen (px, z under 0 = behind the camera) out of the picture? Pure.</summary>
+        public static bool OutOfPicture(Vector3 sp, float w, float h) => sp.z <= 0f || sp.x < 0f || sp.y < 0f || sp.x > w || sp.y > h;
 
         readonly Arc[] _arcs = new Arc[Arcs];
         float _radius = -1f;
@@ -55,6 +69,11 @@ namespace CriticalMass.Runtime.Hud.Player
                 a.G.SpanDeg = SpanDeg;
                 a.G.RadiusPx = RadiusThird;
                 rt.gameObject.SetActive(false);
+                a.Edge = PxUi.Centred(world, "Attacker Edge " + i, EdgePx, EdgePx);
+                a.EdgeGroup = PxUi.Group(a.Edge);
+                CriticalMass.Runtime.Hud.Ui.VectorShape arrow = CriticalMass.Runtime.Menu.MenuUi.Shape(a.Edge, "Arrow", CriticalMass.Runtime.Hud.Ui.ShapeKind.TriangleRight, 4f, 0f, 56f, 64f, PxPalette.Hurt, 5f);
+                arrow.OutlinePx = 4f;
+                a.Edge.gameObject.SetActive(false);
                 _arcs[i] = a;
             }
         }
@@ -74,7 +93,7 @@ namespace CriticalMass.Runtime.Hud.Player
             if (slot.Age < Life && slot.Source == source) st = Mathf.Max(st, slot.Strength * (1f - slot.Age / Life));
             slot.Source = source;
             slot.Point = point;
-            slot.Age = 0f;
+            slot.Age = slot.EdgeAge = 0f;
             slot.Strength = st;
             slot.Reported = false;
             float thick = slot.Crit ? CritThick : Mathf.Lerp(MinThick, MaxThick, (st - 0.45f) / 0.55f);
@@ -97,7 +116,7 @@ namespace CriticalMass.Runtime.Hud.Player
 
         public void Clear()
         {
-            for (int i = 0; i < Arcs; i++) { _arcs[i].Age = Life; PxUi.Show(_arcs[i].G, false); }
+            for (int i = 0; i < Arcs; i++) { _arcs[i].Age = Life; _arcs[i].EdgeAge = EdgeSeconds; PxUi.Show(_arcs[i].G, false); _arcs[i].Edge.gameObject.SetActive(false); }
         }
 
         /// <summary>
@@ -120,6 +139,47 @@ namespace CriticalMass.Runtime.Hud.Player
             return PxBearing.FromBasis(src.x - mePos.x, src.z - mePos.z, fwd.x, fwd.z, right.x, right.z);
         }
 
+        /// <summary>Whoever hits me from out of the picture has an arrow on the screen's edge, clear of the boxes and the marks.</summary>
+        void TickEdges(World w, bool haveMe, Vector3 mePos, double alpha, UnityEngine.Camera cam, float scale, float dt)
+        {
+            int shown = 0;
+            float sw = cam.pixelWidth, sh = cam.pixelHeight;
+            for (int i = 0; i < Arcs; i++)
+            {
+                Arc a = _arcs[i];
+                bool on = false;
+                if (a.EdgeAge < EdgeSeconds)
+                {
+                    a.EdgeAge += dt;
+                    Vector3 src = Where(a, w, alpha), sp = cam.WorldToScreenPoint(src);
+                    if (haveMe && a.EdgeAge < EdgeSeconds && shown < EdgeMost && OutOfPicture(sp, sw, sh))
+                    {
+                        float bearing = PxProject.Bearing(cam, mePos, src.x - mePos.x, src.z - mePos.z) * Mathf.Deg2Rad;
+                        var d = new Vector2(Mathf.Sin(bearing), Mathf.Cos(bearing));
+                        Vector2 mid = new Vector2(sw, sh) * 0.5f;
+                        float pad = 48f * scale;
+                        float k = Mathf.Min(Mathf.Abs(d.x) > 1e-4f ? (mid.x - pad) / Mathf.Abs(d.x) : float.MaxValue, Mathf.Abs(d.y) > 1e-4f ? (mid.y - pad) / Mathf.Abs(d.y) : float.MaxValue);
+                        Vector2 at = HudEdgeMarkers.PlaceLive(mid + d * k, new Vector2(EdgePx, EdgePx) * 0.5f, sw, sh, scale, 1f, pad);
+                        if (HudEdgeMarkers.Fitted)
+                        {
+                            on = true;
+                            shown++;
+                            a.Edge.anchoredPosition = at / scale;
+                            a.Edge.localRotation = Quaternion.Euler(0f, 0f, 90f - bearing * Mathf.Rad2Deg);
+                            PxUi.Alpha(a.EdgeGroup, EdgeAlpha(a.EdgeAge));
+                        }
+                    }
+                }
+                if (a.Edge.gameObject.activeSelf != on) a.Edge.gameObject.SetActive(on);
+            }
+        }
+
+        static Vector3 Where(Arc a, World w, double alpha)
+        {
+            if (a.Source >= 0 && a.Source < w.ActorCount && w.Actors[a.Source].Alive) return PxProject.Actor(w, a.Source, alpha, 1.0f);
+            return a.Source == SourceKaiju ? PxProject.Point(w, w.Kaiju.X, w.Kaiju.Z, 1.0f) : a.Point;
+        }
+
         public void Tick(World w, int me, double alpha, UnityEngine.Camera cam, float scale, float dt)
         {
             bool third = PxProject.ThirdPerson;
@@ -132,6 +192,7 @@ namespace CriticalMass.Runtime.Hud.Player
             // fix/px-rough-spots (item 7): third person, the ring goes round the drawn reticle, wherever the framing put it
             if (third) centre = HitMarker.ReticleAt(w, cam, scale, centre);
             if (!third && haveMe && PxProject.Screen(cam, mePos, 400f, out Vector2 mp)) centre = mp / scale;
+            if (DemoHud.Active) TickEdges(w, haveMe, mePos, alpha, cam, scale, dt);
             for (int i = 0; i < Arcs; i++)
             {
                 Arc a = _arcs[i];
@@ -139,9 +200,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 a.Age += dt;
                 if (a.Age >= Life || !haveMe) { a.Age = Life; PxUi.Show(a.G, false); continue; }
                 if (resize) { a.G.RadiusPx = radius; a.G.SetVerticesDirty(); }
-                Vector3 src = a.Point;
-                if (a.Source >= 0 && a.Source < w.ActorCount && w.Actors[a.Source].Alive) src = PxProject.Actor(w, a.Source, alpha, 1.0f);
-                else if (a.Source == SourceKaiju) src = PxProject.Point(w, w.Kaiju.X, w.Kaiju.Z, 1.0f);
+                Vector3 src = Where(a, w, alpha);
                 float bearing = third ? ThirdPersonBearing(cam, centre * scale, mePos, src) : PxProject.Bearing(cam, mePos, src.x - mePos.x, src.z - mePos.z);
                 RectTransform rt = a.G.rectTransform;
                 rt.anchoredPosition = centre;

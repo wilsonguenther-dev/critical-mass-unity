@@ -126,7 +126,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     }
                     return;
                 case SimEventType.DeliverCorruption:
-                    if (e.A == me) Objective(w, "CORRUPTED +" + Mathf.RoundToInt((float)e.Value), 2, e.X, e.Z, me, (float)e.Value);
+                    if (e.A == me) Objective(w, (DemoHud.Active ? "CORRUPTION +" : "CORRUPTED +") + Mathf.RoundToInt((float)e.Value), 2, e.X, e.Z, me, (float)e.Value);
                     return;
                 case SimEventType.OreMined:
                     if (e.A != me || e.Value < 0) return;

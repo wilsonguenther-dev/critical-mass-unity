@@ -282,7 +282,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             board.Build();
             Text[] words = host.GetComponentsInChildren<Text>(true);
             string[] heads = words.Where(t => t.name.StartsWith("Heading ") && t.transform.parent.name == "Azure Table").Select(t => t.text).ToArray();
-            CollectionAssert.AreEquivalent(new[] { "Fighter", "KO", "Assists", "Deaths", "Hill sec", "Biomass", "Corruption" }, heads);
+            CollectionAssert.AreEquivalent(new[] { "Fighter", "Hill seconds", "Knock-outs", "Fed the egg" }, heads);
             foreach (Text t in words)
             {
                 if (t.name.StartsWith("Heading ")) Assert.GreaterOrEqual(Size(t), 22, t.text);

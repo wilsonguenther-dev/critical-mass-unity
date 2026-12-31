@@ -902,8 +902,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 // pass 2 item 6 (target + two nearest named and clear in 47% of fight frames): a priority name tries up to
                 // DeclutterSteps rows above, then the same rows nudged half a name left and right, before it gives way
                 float x0 = r.x;
-                // a teammate who stands behind my own tag loses his name for the moment, not only when the two names touch
-                if (you.width > 0f && w.Actors[_tagActor[i]].Team == w.Actors[me].Team && DemoHudView.HidesName(_placed[0], r, at - _tagOff[i]))
+                // anybody who stands behind my own tag loses the name for the moment, not only when the two names touch
+                if (you.width > 0f && DemoHudView.HidesName(_placed[0], r, at - _tagOff[i]))
                 {
                     rt.gameObject.SetActive(false);
                     _tagActor[i] = -1;
@@ -943,6 +943,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     if (!CriticalMass.Runtime.Hud.Player.CrowdTags.NameShown(w, me, id)) continue;   // mv-6 readability-4 item 2: bar only in a crowd
                     Vector3 head = CriticalMass.Runtime.Camera.GroundView.TagPoint(w, id, Head(w, id, _driver.Alpha, 2.65f), 2.65f);   // fix/px-combat-camera-2: just above his head while framed
                     if (!ToLocal(cam, head, out Vector2 at)) continue;
+                    if (DemoHud.Active && KaijuCover.Hides(w, cam, head)) continue;   // no name written across the kaiju
                     Vector2 anchor = at;
                     float bar = DemoHud.Active ? CriticalMass.Runtime.Hud.Player.HealthBars.DemoTop(id) : 0f;
                     if (bar > 0f) at.y = bar + 3f + CriticalMass.Runtime.Hud.Player.UnitStack.NameHalfH - _space.rect.height * 0.5f;   // on his own bar, wherever a crowd moved it

@@ -83,7 +83,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. Take the hill" : "It chose Azure. Keep away from it";
                 case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. Take the hill" : "It chose Crimson. Keep away from it";
-                case KaijuState.Berserk: return "It went wild. Run!";
+                case KaijuState.Berserk: return DemoHudWords.KeepOut;
                 default: return "It chose nobody";
             }
         }

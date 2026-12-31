@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
@@ -17,8 +18,15 @@ namespace CriticalMass.Runtime.Menus
 
         internal static int Whole(double seconds) => Mathf.RoundToInt((float)Math.Max(0, seconds));
 
-        /// <summary>The same, short, for a narrow part of the hill bar.</summary>
-        public static string Short(double s) => NumberCache.Int(Whole(s)) + " sec";
+        static int Tenths(double seconds) => Mathf.RoundToInt((float)(Math.Max(0, seconds) * 10));
+        static string Dot(int tenths) => (tenths / 10).ToString(System.Globalization.CultureInfo.InvariantCulture) + "." + (tenths % 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>One team won, but both whole numbers are the same: the page counts in tenths, or it would seem to be wrong.</summary>
+        public static bool Close(MatchResult r, double azure, double crimson) =>
+            (r == MatchResult.Azure || r == MatchResult.Crimson) && Whole(azure) == Whole(crimson) && Tenths(azure) != Tenths(crimson);
+
+        /// <summary>A team's seconds without the word: "190", or "190.4" where only the tenths tell the two apart.</summary>
+        public static string Number(double s, bool close) => close ? Dot(Tenths(s)) : Whole(s).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         public static string Seconds(double s) => Whole(s) == 1 ? "1 second" : NumberCache.Int(Whole(s)) + " seconds";
 
@@ -32,11 +40,28 @@ namespace CriticalMass.Runtime.Menus
             if (r != MatchResult.Azure && r != MatchResult.Crimson) return a == c ? "Both teams held it just as long." : "Too close to call.";
             string team = r == MatchResult.Azure ? "Azure" : "Crimson";
             int more = r == MatchResult.Azure ? a - c : c - a;
-            return more > 0 ? team + " held it " + Seconds(more) + " longer." : more == 0 ? team + " held it a moment longer." : team + " won the match.";
+            return more > 0 ? team + " held it " + Seconds(more) + " longer." : Close(r, azure, crimson) ? team + " held it " + Dot(Mathf.Abs(Tenths(azure) - Tenths(crimson))) + " seconds longer." : more == 0 ? team + " held it a tiny bit longer." : team + " won the match.";
         }
 
         public static string YouLine(double hillSeconds) =>
             Whole(hillSeconds) > 0 ? "You held the hill for " + Seconds(hillSeconds) + "." : "You did not hold the hill this time.";
+
+        /// <summary>What this fighter did best at its own job, in one sentence; the hill when the job came to nothing.</summary>
+        public static string YouLine(ActorStats me)
+        {
+            if (me == null) return YouLine(0);
+            string deed = null;
+            switch (me.Cls)
+            {
+                case ClassId.Healer: if (Whole(me.HealingDone) > 0) deed = "You healed " + NumberCache.Int(Whole(me.HealingDone)) + " health."; break;
+                case ClassId.Farmer: if (me.Biomass > 0) deed = "You fed the egg " + NumberCache.Int(me.Biomass) + " biomass."; break;
+                case ClassId.Builder: if (me.StructuresBuilt > 0) deed = me.StructuresBuilt == 1 ? "You built 1 thing." : "You built " + NumberCache.Int(me.StructuresBuilt) + " things."; break;
+                case ClassId.Demolitions: if (me.StructuresBlown > 0) deed = me.StructuresBlown == 1 ? "You blew up 1 thing." : "You blew up " + NumberCache.Int(me.StructuresBlown) + " things."; break;
+            }
+            if (deed != null || Whole(me.HillSeconds) > 0) return deed ?? YouLine(me.HillSeconds);
+            if (me.Kills > 0) return me.Kills == 1 ? "You knocked out 1 fighter." : "You knocked out " + NumberCache.Int(me.Kills) + " fighters.";
+            return YouLine(0);
+        }
 
         public static string KaijuLine(KaijuState k) => k == KaijuState.Egg ? "The egg did not hatch." : DemoHudWords.Chose(k) + ".";
     }
@@ -147,13 +172,13 @@ namespace CriticalMass.Runtime.Menus
 
         float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
 
-        /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137 sec".
-        /// When the smaller part holds neither, it says "60 sec" in its colour, and when even that is too wide, only the number.</summary>
+        /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137".
+        /// When the smaller part holds neither, only the number, in its colour.</summary>
         void Words(double azure, double crimson, float azurePart, float crimsonPart, out string a, out string c)
         {
             // a team that never held the hill has no part and no words
-            a = azurePart > 0f ? "Azure " + ResultsWords.Seconds(azure) : "";
-            c = crimsonPart > 0f ? "Crimson " + ResultsWords.Seconds(crimson) : "";
+            a = azurePart > 0f ? "Azure " + Said(azure) : "";
+            c = crimsonPart > 0f ? "Crimson " + Said(crimson) : "";
             if ((a == "" || Holds(azurePart, Width(AzureSeconds, a))) && (c == "" || Holds(crimsonPart, Width(CrimsonSeconds, c)))) return;
             a = Shorter(AzureSeconds, "Azure ", azure, azurePart);
             c = Shorter(CrimsonSeconds, "Crimson ", crimson, crimsonPart);
@@ -161,11 +186,13 @@ namespace CriticalMass.Runtime.Menus
 
         string Shorter(Text t, string team, double seconds, float part)
         {
-            string brief = ResultsWords.Short(seconds);
-            return Holds(part, Width(t, team + brief)) ? team + brief : Holds(part, Width(t, brief)) ? brief : part > 0f ? Number(seconds) : "";
+            string brief = Number(seconds);
+            return part <= 0f ? "" : Holds(part, Width(t, team + brief)) ? team + brief : brief;
         }
 
-        static string Number(double seconds) => ResultsWords.Whole(seconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        bool _close;
+        string Number(double seconds) => ResultsWords.Number(seconds, _close);
+        string Said(double seconds) => _close ? Number(seconds) + " seconds" : ResultsWords.Seconds(seconds);
 
         public ResultsBoard(RectTransform p)
         {
@@ -267,8 +294,9 @@ namespace CriticalMass.Runtime.Menus
             foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
         }
 
-        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds)
+        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null)
         {
+            _close = ResultsWords.Close(winner, azure, crimson);
             bool draw = winner != MatchResult.Azure && winner != MatchResult.Crimson;
             int won = winner == MatchResult.Crimson ? 1 : 0;
             HudText.Set(Title, ResultsWords.Title(winner));
@@ -292,7 +320,7 @@ namespace CriticalMass.Runtime.Menus
             bool cut = azurePart > 0f && crimsonPart > 0f;
             if (_cut.gameObject.activeSelf != cut) _cut.gameObject.SetActive(cut);
             MenuUi.Place(_cut, bar.x + azurePart - 3f, bar.y, _bold ? 6f : 7f, bar.height);
-            HudText.Set(YouLine, ResultsWords.YouLine(myHillSeconds));
+            HudText.Set(YouLine, you ?? ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");
             if (_bold) YouPicture.ShowHead(team, cls);

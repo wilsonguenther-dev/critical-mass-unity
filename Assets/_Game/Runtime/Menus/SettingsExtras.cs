@@ -53,7 +53,7 @@ namespace CriticalMass.Runtime.Menu
         public static event Action Changed;
 
         /// <summary>Hide player and bot names wherever the game shows them (default off).</summary>
-        public static bool HideNames { get => GetB(HideNamesKey, false); set => SetB(HideNamesKey, value); }
+        public static bool HideNames { get => GetB(HideNamesKey, Hud.MatchScreenTwo.On); set => SetB(HideNamesKey, value); }
         /// <summary>Hide the match HUD for clean footage (default off; this settings row only, no key in a match).</summary>
         public static bool CleanHud { get => GetB(CleanHudKey, false); set => SetB(CleanHudKey, value); }
         /// <summary>Show subtitles for spoken lines (default on).</summary>
@@ -167,12 +167,12 @@ namespace CriticalMass.Runtime.Menu
             items.Add(menu.Stepper(tab, row++, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion));
             items.Add(menu.Slider(tab, row++, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)));
             // Big moments (screen takeovers): full, reduced (corner callouts only), off.
-            items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
+            if (!demo) items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
                 d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
             // Owner, 2026-11-14: GORE intensity (the Game tab's row, same setting): FULL, REDUCED, OFF (b15: OFF default).
             if (!demo) items.Add(menu.Stepper(tab, row++, "GORE", () => global::CriticalMass.Runtime.View.Effects.GoreGate.Label(GameSettings.Gore), d => GameSettings.Gore = global::CriticalMass.Runtime.View.Effects.GoreGate.Step(GameSettings.Gore, d)));
             // Batch 12 item P: fog of war, ON default (Full profile only; Classic never shows it).
-            items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
+            if (!demo) items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
             // Lane I (master plan call 8): aim help per device class. Mouse LOW, controller and keys HIGH by default.
             items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
             items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));

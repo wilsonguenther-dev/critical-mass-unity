@@ -430,7 +430,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     Text t = azure ? r.Board.AzureSeconds : r.Board.CrimsonSeconds;
                     if ((azure ? a : 100 - a) == 0) { Assert.AreEqual("", t.text, "nothing to say"); continue; }
                     Rect words = Words(t, azure), home = azure ? Rect.MinMaxRect(bar.xMin, bar.yMin, cut, bar.yMax) : Rect.MinMaxRect(cut, bar.yMin, bar.xMax, bar.yMax);
-                    float clear = (t.text.Contains("sec") ? ResultsBoard.Clear : ResultsBoard.ClearNumber) - 1f;
+                    float clear = (t.text.Contains(" ") ? ResultsBoard.Clear : ResultsBoard.ClearNumber) - 1f;
                     Assert.GreaterOrEqual(words.xMin - home.xMin, clear, a + " left");
                     Assert.GreaterOrEqual(home.xMax - words.xMax, clear, a + " right");
                 }
@@ -443,9 +443,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual((a, c), (r.Board.AzureSeconds.text, r.Board.CrimsonSeconds.text));
             }
             Says(210, 190, "Azure 210 seconds", "Crimson 190 seconds");
-            Says(267, 137, "Azure 267 sec", "Crimson 137 sec");
-            Says(300, 60, "Azure 300 sec", "60 sec");
-            Says(300, 3, "Azure 300 sec", "3");
+            Says(267, 137, "Azure 267", "Crimson 137");
+            Says(300, 60, "Azure 300", "60");
+            Says(300, 3, "Azure 300", "3");
             Says(300, 0, "Azure 300 seconds", "");
         }
 

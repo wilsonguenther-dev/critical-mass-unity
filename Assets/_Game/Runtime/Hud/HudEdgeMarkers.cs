@@ -88,9 +88,15 @@ namespace CriticalMass.Runtime.Hud
             // the open demo board takes the right side: its left side is the screen's edge then
             float free = DemoHud.Active && DemoHud.PanelOpen ? FreeWidth(w, k) : w;
             Vector2 at = Place(want, halfRef, free, h, k, inset, Buf, _cacheN);
-            if (DemoHud.Active) Remember(at, halfRef, k, pxPerUnit, frame);
+            if (DemoHud.Active && Fitted) Remember(at, halfRef, k, pxPerUnit, frame);
             return at;
         }
+
+        /// <summary>The last marker found a free place. Without one it is not shown on the sandbox match screen: no marker lies on a
+        /// box or on another marker.</summary>
+        public static bool Fitted { get; private set; }
+        /// <summary>Markers placed so far this frame on the sandbox match screen.</summary>
+        public static int PlacedNow => _markFrame == Time.frameCount ? _markN : 0;
 
         // The sandbox match screen: a marker placed this frame is an obstacle for the next one, so no two share a spot and none
         // is pushed onto a box afterwards. Kept in screen px, because the markers live on canvases with different units.
@@ -123,6 +129,7 @@ namespace CriticalMass.Runtime.Hud
             float hx = halfRef.x * k, hy = halfRef.y * k, m = Margin * k, step = Mathf.Max(1f, Step * k);
             float baseIns = Mathf.Max(inset, Mathf.Max(hx, hy) + 2f * k);
             Vector2 first = want;
+            Fitted = true;
             for (int ring = 0; ring < Rings; ring++)
             {
                 float ins = baseIns + ring * RingStep * k;
@@ -141,6 +148,7 @@ namespace CriticalMass.Runtime.Hud
                     if (Free(b, hx, hy, m, w, h, panels, n)) return b;
                 }
             }
+            Fitted = false;
             return first;
         }
 
