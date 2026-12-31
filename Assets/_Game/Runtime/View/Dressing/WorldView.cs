@@ -1263,19 +1263,22 @@ namespace CriticalMass.Runtime.View.Dressing
         private Material Resolve(Material src, WorldTeam team)
         {
             Material m = ResolveTeam(src, team);
-            if (m == null || m == _ground || !WorldSwitches.On(WorldSwitch.Grain)) return m;
+            if (m == null || m == _ground) return m;
             if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return m;
-            float amount = WorldFinish.GrainOf(look);
-            if (amount <= 0f) return m;
+            float amount = WorldSwitches.On(WorldSwitch.Grain) ? WorldFinish.GrainOf(look) : 0f;
+            Vector4 finish = WorldFinish.FinishOf(look);
+            if (amount <= 0f && finish == Vector4.zero) return m;
             if (m != src)
             {
                 WorldFinish.AddGrain(m, amount);   // a team copy: ours already
+                WorldFinish.AddFinish(m, finish);
                 return m;
             }
             string key = src.name + "|grain";
             if (_mats.TryGetValue(key, out Material own) && own != null) return own;
             own = new Material(src) { name = src.name + " (grain)" };
-            if (!WorldFinish.AddGrain(own, amount))
+            bool grained = WorldFinish.AddGrain(own, amount), finished = WorldFinish.AddFinish(own, finish);
+            if (!grained && !finished)
             {
                 Destroy(own);
                 return m;
@@ -1351,11 +1354,13 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             Material blocks = CriticalMass.Runtime.View.TerrainEditMesh.Material();
             WorldFinish.AddGrain(blocks, WorldFinish.BlockGrain);
-            if (!WorldSwitches.On(WorldSwitch.Grain)) return blocks;
+            WorldFinish.AddFinish(blocks, WorldFinish.RockFinish(false));
+            if (!WorldSwitches.On(WorldSwitch.Grain) && !WorldSwitches.On(WorldSwitch.Cliff)) return blocks;
             const string key = "cliff|grain";
             if (_mats.TryGetValue(key, out Material own) && own != null) return own;
             own = new Material(blocks) { name = "Cliff (grain)" };
             WorldFinish.AddGrain(own, WorldFinish.CliffGrain);
+            WorldFinish.AddFinish(own, WorldFinish.RockFinish(true));
             _mats[key] = own;
             return own;
         }
@@ -1447,10 +1452,23 @@ namespace CriticalMass.Runtime.View.Dressing
                     return Mathf.Sin(Mathf.PI * Mathf.Lerp(sw.SpanA, sw.SpanB, a));
                 }
                 case 7:
-                    return 1f;
+                    return Mathf.Clamp01((v.y - d.Min.y) / Mathf.Max(1e-3f, d.Max.y - d.Min.y));   // no motion: the foam reads the height
                 default:
                     return 0f;
             }
+        }
+
+        /// <summary>World finish 6: the bevels' corners marked in UV0 (WornEdges); only materials with worn edges read it.</summary>
+        private static void MarkWorn(MeshData d)
+        {
+            if (!WornEdges.Find(d.V, d.Subs, out List<int> from, out List<bool> marked)) return;
+            int n = d.V.Length;
+            var uv = new Vector2[from.Count];
+            for (int i = 0; i < uv.Length; i++) uv[i] = marked[i] ? new Vector2(WornEdges.Mark, 0f) : d.UV.Length > from[i] ? d.UV[from[i]] : Vector2.zero;
+            T[] Copy<T>(T[] a) { if (a.Length != n) return a; var b = new T[from.Count]; for (int i = 0; i < b.Length; i++) b[i] = a[from[i]]; return b; }
+            d.V = Copy(d.V); d.N = Copy(d.N); d.C = Copy(d.C); d.UV = uv;
+            if (d.UV2.Count == n) for (int i = n; i < from.Count; i++) d.UV2.Add(d.UV2[from[i]]);
+            if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
         }
 
         private readonly Dictionary<(Mesh, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int), MeshData>();
@@ -1480,6 +1498,7 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
+            if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             _meshData[mesh] = d;
             return d;
         }

@@ -307,6 +307,60 @@ namespace CriticalMass.Runtime.Tests
             finally { WorldSwitches.Set(WorldSwitch.None); }
         }
 
+        // ------------------------------------------------------------------------------------------- step 6: edges, cliff, water, clouds, lines
+        [Test]
+        public void ABevelIsMarkedWithoutBleedingOverTheWallBesideIt()
+        {
+            // A wall (0 1 2), and a thin slanted strip (1 2 3 and 2 4 3) along its top that shares two corners with it.
+            var v = new[] { new Vector3(0, 0, 0), new Vector3(0, 1, 0), new Vector3(1, 1, 0), new Vector3(0, 1.04f, 0.04f), new Vector3(1, 1.04f, 0.04f) };
+            var subs = new[] { new[] { 0, 1, 2, 1, 3, 2, 2, 3, 4 } };
+            Assert.IsFalse(WornEdges.IsBevel(v[0], v[1], v[2]), "the wall");
+            Assert.IsTrue(WornEdges.IsBevel(v[1], v[3], v[2]), "the strip");
+            Assert.IsTrue(WornEdges.Find(v, subs, out List<int> from, out List<bool> marked));
+            Assert.AreEqual(7, from.Count, "the two shared corners are doubled");
+            for (int k = 0; k < 3; k++) Assert.IsFalse(marked[subs[0][k]], "the wall keeps clean corners");
+            for (int k = 3; k < 9; k++) Assert.IsTrue(marked[subs[0][k]], "the strip is marked all over");
+            Vector3 At(int k) => v[from[subs[0][k]]];
+            Assert.AreEqual(v[1], At(3)); Assert.AreEqual(v[3], At(4)); Assert.AreEqual(v[2], At(5)); Assert.AreEqual(v[4], At(8));
+            var flat = new[] { new[] { 0, 1, 2 } };
+            Assert.IsFalse(WornEdges.Find(v, flat, out _, out _), "no bevel, nothing to do");
+        }
+
+        [Test]
+        public void EachPartOfTheFinishHasItsOwnSwitchAndCharactersTakeNone()
+        {
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.AreEqual(new Vector4(1, 0, 0, 1), WorldFinish.FinishOf(WorldLook.Structure));
+                Assert.AreEqual(new Vector4(0, 0, 0, 1), WorldFinish.FinishOf(WorldLook.Foliage));
+                Assert.AreEqual(2f, WorldFinish.FinishOf(WorldLook.Flat).z, "clouds");
+                Assert.AreEqual(Vector4.zero, WorldFinish.FinishOf(WorldLook.Crystal), "crystals keep the strong line");
+                Assert.AreEqual(1f, WorldFinish.FinishOf(WorldLook.Water).z);
+                Assert.AreEqual(1f, WorldFinish.RockFinish(true).y);
+                Assert.AreEqual(0f, WorldFinish.RockFinish(false).y, "blocks are not cliffs");
+                WorldSwitches.Set(WorldSwitch.Edges | WorldSwitch.Cliff | WorldSwitch.Water | WorldSwitch.Clouds | WorldSwitch.Lines);
+                foreach (WorldLook look in WorldKit.AllLooks) Assert.AreEqual(Vector4.zero, WorldFinish.FinishOf(look), look.ToString());
+                Assert.AreEqual(Vector4.zero, WorldFinish.RockFinish(true));
+                var m = new Material(Shader.Find("CM/Toon"));
+                Assert.AreEqual(Vector4.zero, m.GetVector("_Finish"), "off on every other CM/Toon material");
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+            finally { WorldSwitches.Set(WorldSwitch.None); }
+        }
+
+        [Test]
+        public void TheIslandsSidesKnowHowDeepTheyAre()
+        {
+            var skirt = new IslandSkirt();
+            skirt.Build(WorldDresser.Plan(Map(), BasesFile.Load()));
+            Assert.Greater(skirt.Parts.Count, 0);
+            float deepest = 0f;
+            foreach (IslandSkirt.Part p in skirt.Parts.Values)
+                foreach (Vector2 w in p.W) { Assert.GreaterOrEqual(w.y, -0.01f); deepest = Mathf.Max(deepest, w.y); }
+            Assert.Greater(deepest, 4f);
+        }
+
         // ------------------------------------------------------------------------------------------- step 4: contact shade
         [Test]
         public void AStandingBlockGetsASeamAndLosesItWhenItIsGone()

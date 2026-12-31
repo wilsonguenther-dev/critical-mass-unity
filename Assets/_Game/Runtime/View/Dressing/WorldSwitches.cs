@@ -22,12 +22,22 @@ namespace CriticalMass.Runtime.View.Dressing
         Shade = 32,
         /// <summary>Step 5: fuller tree and bush crowns (Medium and High).</summary>
         Crowns = 64,
-        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns,
+        /// <summary>Step 6: paler, scuffed bevels on stone and wood.</summary>
+        Edges = 128,
+        /// <summary>Step 6: grass over the cliff lip, rock layers, paler with depth.</summary>
+        Cliff = 256,
+        /// <summary>Step 6: streaks and foam on the waterfalls.</summary>
+        Water = 512,
+        /// <summary>Step 6: soft patches in the sea of cloud.</summary>
+        Clouds = 1024,
+        /// <summary>Step 6: scenery lines in a dark version of their own colour.</summary>
+        Lines = 2048,
+        All = Turn | Paths | Leaves | Ground | Grain | Shade | Crowns | Edges | Cliff | Water | Clouds | Lines,
     }
 
     /// <summary>
     /// World finish: every step is ON by default and can be turned off alone, so a before / after picture or timing run can say
-    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns</c> (any comma list, or
+    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade,crowns,edges,cliff,water,clouds,lines</c> (any comma list, or
     /// <c>all</c>; a bare <c>-worldOff</c> = all). View only: nothing here reaches the simulation or a checksum.
     /// </summary>
     public static class WorldSwitches

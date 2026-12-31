@@ -64,6 +64,34 @@ namespace CriticalMass.Runtime.View.Dressing
             }
         }
 
+        static readonly int FinishId = Shader.PropertyToID("_Finish");
+
+        /// <summary>World finish 6: what a scenery look takes besides grain (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds,
+        /// w lines in its own colour. Crystals keep the full navy line: they are part of the game, not of the scenery.</summary>
+        public static Vector4 FinishOf(WorldLook look)
+        {
+            var f = Vector4.zero;
+            bool stone = look == WorldLook.Structure || look == WorldLook.Base || look == WorldLook.Prop;
+            if (stone && WorldSwitches.On(WorldSwitch.Edges)) f.x = 1f;
+            if (look == WorldLook.Water && WorldSwitches.On(WorldSwitch.Water) && Tile(GrainTile) != null) f.z = 1f;
+            if (look == WorldLook.Flat && WorldSwitches.On(WorldSwitch.Clouds)) f.z = 2f;
+            if ((stone || look == WorldLook.Foliage || look == WorldLook.Fringe || look == WorldLook.Sky) && WorldSwitches.On(WorldSwitch.Lines)) f.w = 1f;
+            return f;
+        }
+
+        /// <summary>The island's sides and the blocks: cliff paint (sides only) and the softer line.</summary>
+        public static Vector4 RockFinish(bool cliff) =>
+            new Vector4(0f, cliff && WorldSwitches.On(WorldSwitch.Cliff) && Tile(GrainTile) != null ? 1f : 0f, 0f, WorldSwitches.On(WorldSwitch.Lines) ? 1f : 0f);
+
+        /// <summary>Sets _Finish on a material of our own. False: nothing to do for it.</summary>
+        public static bool AddFinish(Material m, Vector4 f)
+        {
+            if (m == null || !m.HasProperty(FinishId)) return false;
+            if (f.y > 0f || f.z == 1f) Shader.SetGlobalTexture(GrainTexId, Tile(GrainTile));   // these read the sheet too, grain on or off
+            m.SetVector(FinishId, f);
+            return f != Vector4.zero;
+        }
+
         /// <summary>Gives a material of our own (never an asset) its grain. False: switched off, no sheet, or not a CM/Toon one.</summary>
         public static bool AddGrain(Material m, float amount)
         {

@@ -85,12 +85,15 @@ CBUFFER_START(UnityPerMaterial)
     // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
     // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
     half _GrainAmount;
+    // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
+    half4 _Finish;
 CBUFFER_END
 
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
 TEXTURE2D(_CMGrainTex);
 SAMPLER(sampler_CMGrainTex);
 #include "CMGrain.hlsl"
+#include "CMFinish.hlsl"
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);
@@ -411,7 +414,7 @@ half3 CMToonWater(half3 color, float3 positionWS, float3 normalWS)
                               : dot(positionWS.xz, float2(0.7071, 0.7071)) * 1.2 - t * 0.35 * _WaterFlow;
     float stripe = step(0.82, frac(coord + 0.15 * sin(positionWS.x * 1.3 + positionWS.z * 0.9)));
     half3 light = saturate(color * 1.18h + 0.04h);
-    color = lerp(color, light, stripe * 0.85h);
+    if (_Finish.z < 0.5h) color = lerp(color, light, stripe * 0.85h);   // world finish 6 paints its own streaks (CMFallingWater)
     float p = saturate(CMForceAt(positionWS.xz).z);
     float ring = step(0.7, frac(p * 3.0 - t * 2.0)) * step(0.05, p);
     return lerp(color, light, ring * 0.6 * (1.0 - steep));

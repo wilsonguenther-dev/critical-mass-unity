@@ -71,6 +71,7 @@ Shader "CM/Toon"
         _KaijuPattern ("Kaiju Glow Pattern (0 none, 1 crest, 2 plates, 3 bands, 4 spots, 5 spine)", Range(0, 5)) = 0
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
+        _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
 
@@ -121,7 +122,9 @@ Shader "CM/Toon"
             #if defined(_CMTOON_BASEMAP)
                 output.uv0 = input.uv0;
             #else
-                output.uv0 = _DecalOn > 0.5 ? input.uv0 : float2(0, 0);
+                output.uv0 = _DecalOn > 0.5 || _Finish.x > 0.0h ? input.uv0 : float2(0, 0);
+                if (_Finish.y > 0.0h) output.uv0 = float2(0, input.outlineW.y);                              // depth below the island's edge
+                else if (_Finish.z > 0.5h && _Finish.z < 1.5h) output.uv0 = float2(0, input.sway.z);          // height in the waterfall
             #endif
                 return output;
             }
@@ -153,11 +156,17 @@ Shader "CM/Toon"
                 half kaijuW = CMToonKaijuW();
                 // World finish 3: brush strokes and cracks on stone, wood and cliff. Team colours (mask codes) take half, glows none.
                 float3 dpx = ddx(input.grainWS), dpy = ddy(input.grainWS);
+                half grain = 1.0h;
                 [branch] if (_GrainAmount > 0.0h)
                 {
                     half share = selfLit > 0.5h ? 0.0h : (CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.5h);
-                    albedo *= CMGrain(input.grainWS, normalWS, dpx, dpy, _GrainAmount * share);
+                    grain = CMGrain(input.grainWS, normalWS, dpx, dpy, _GrainAmount * share);
+                    albedo *= grain;
                 }
+                // World finish 6: worn edges, the island's sides, falling water (CMFinish.hlsl); still before the light bands.
+                [branch] if (_Finish.x > 0.0h && selfLit < 0.5h) albedo = CMWornEdge(albedo, input.uv0, grain, _Finish.x);
+                [branch] if (_Finish.y > 0.0h) albedo = lerp(albedo, CMCliff(albedo, input.grainWS, normalWS, dpx, dpy, input.uv0.y), _Finish.y);
+                [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h) albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);
 
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).
@@ -189,7 +198,9 @@ Shader "CM/Toon"
                 color = selfLit > 0.5h ? albedo : color;
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
-                return half4(CMToonFog(color, input.positionWS), 1.0);
+                color = CMToonFog(color, input.positionWS);
+                [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0) color = CMQuietClouds(color, input.positionWS);
+                return half4(color, 1.0);
             }
             ENDHLSL
         }
@@ -213,6 +224,7 @@ Shader "CM/Toon"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                half3  ink        : TEXCOORD1;
             };
 
             CMToonOutlineVaryings CMToonOutlineVertex(CMToonAttributes input)
@@ -220,12 +232,21 @@ Shader "CM/Toon"
                 CMToonOutlineVaryings output;
                 output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
+                output.ink = _OutlineColor.rgb;
+                if (_Finish.w > 0.0h && _ColorMode > 0.5)   // world finish 6: scenery lines in a dark version of their own colour
+                {
+                    half3 albedo;
+                    half selfLit;
+                    CMToonVertexColour(input.color, albedo, selfLit);
+                    output.ink = CMOwnLine(_OutlineColor.rgb, albedo, _Finish.w);
+                }
                 return output;
             }
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
                 CMToonFadeClip(input.positionWS, input.positionCS);
+                if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 return _OutlineColor;
             }
             ENDHLSL
