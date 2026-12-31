@@ -82,7 +82,15 @@ CBUFFER_START(UnityPerMaterial)
     // CombatFx flash copies). Applied UNSHADED after the bands, time of day, rim and base map in the main pass, so the
     // whole body reads as one flat bright silhouette on the impact frame whatever its texture or the light.
     half4 _HitFlash;
+    // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
+    // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
+    half _GrainAmount;
 CBUFFER_END
+
+// World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
+TEXTURE2D(_CMGrainTex);
+SAMPLER(sampler_CMGrainTex);
+#include "CMGrain.hlsl"
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);

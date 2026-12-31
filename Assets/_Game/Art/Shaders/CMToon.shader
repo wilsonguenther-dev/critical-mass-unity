@@ -70,6 +70,7 @@ Shader "CM/Toon"
         _HitFlash ("Hit Flash (rgb colour, a share; CombatFx flash copies only)", Vector) = (1, 1, 1, 0)
         _KaijuPattern ("Kaiju Glow Pattern (0 none, 1 crest, 2 plates, 3 bands, 4 spots, 5 spine)", Range(0, 5)) = 0
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
+        _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
 
@@ -105,6 +106,7 @@ Shader "CM/Toon"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS   : TEXCOORD1;
                 float2 uv0        : TEXCOORD2;
+                float3 grainWS    : TEXCOORD3;   // world finish 3: before sway, so the paint stays on a bending surface
                 half4  color      : COLOR;
             };
 
@@ -113,6 +115,7 @@ Shader "CM/Toon"
                 CMToonForwardVaryings output;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
+                output.grainWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.normalWS = TransformObjectToWorldNormal(CMToonSmoothNormalOS(input));
                 output.color = input.color;
             #if defined(_CMTOON_BASEMAP)
@@ -148,6 +151,13 @@ Shader "CM/Toon"
                 // b15 view polish r2: the Kaiju's saturated identity colour at a mid value, never clipping (CMToonKaijuTone)
                 albedo = CMToonKaijuTone(albedo, input.color);
                 half kaijuW = CMToonKaijuW();
+                // World finish 3: brush strokes and cracks on stone, wood and cliff. Team colours (mask codes) take half, glows none.
+                float3 dpx = ddx(input.grainWS), dpy = ddy(input.grainWS);
+                [branch] if (_GrainAmount > 0.0h)
+                {
+                    half share = selfLit > 0.5h ? 0.0h : (CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.5h);
+                    albedo *= CMGrain(input.grainWS, normalWS, dpx, dpy, _GrainAmount * share);
+                }
 
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).

@@ -126,6 +126,11 @@ namespace CriticalMass.Runtime.View.Dressing
             m = new Material(src) { name = src.name + " (sway)" };
             m.SetFloat("_SwayOn", 1f);
             if (kind == 7 && m.HasProperty("_WaterFlow")) m.SetFloat("_WaterFlow", 1f);
+            if (!WorldSwitches.On(WorldSwitch.Leaves) && src.name.StartsWith("WorldFoliage", StringComparison.Ordinal))
+            {
+                m.SetColor("_MidRatio", WorldKit.LeafRatioOld(1));
+                m.SetColor("_ShadowRatio", WorldKit.LeafRatioOld(2));
+            }
             _swayMats[src] = m;
             return m;
         }
@@ -636,6 +641,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
                 if (p.Cat == "decor" && CriticalMass.Runtime.View.DecorationView.DrawsKitColumn) continue;   // b15 W04: DecorationView draws (and topples) it
                 if (_catalog.Find(p.Piece) == null) continue;
@@ -845,6 +851,9 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Material m in _mats.Values)
                 if (m != null) Destroy(m);
             _mats.Clear();
+            foreach (Material m in _swayMats.Values)
+                if (m != null) Destroy(m);
+            _swayMats.Clear();   // world finish 3: made from this build's copies, so they go with them
             _hillMats.Clear();
             _sceneryMats.Clear();
             if (_ground != null) Destroy(_ground);
@@ -965,10 +974,17 @@ namespace CriticalMass.Runtime.View.Dressing
             _field = null;
             // perf-smooth-1: the field texture's pixels (about 0.5 s of pure math) are computed on a worker thread while
             // the groups build; the texture is made on the main thread before the ground needs it.
+            // World finish 2: the painted ground takes the layout's flat plates into the map too. Only High's plan lists them; every
+            // level gets them painted, because painted they cost nothing (the extra plan is made on the worker as well).
             WorldPlan fieldPlan = Plan;
+            _groundPainted = WorldFinish.GroundPainted;
+            bool paint = _groundPainted, listed = _clutterOn;
+            MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
+            BasesFile paintBases = _bases;
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
+                if (paint) WorldField.Paint(fpx, fc, fr, (listed ? fieldPlan : WorldDresser.Plan(paintMap, paintBases, null, null, true)).Placements);
                 return (fpx, fc, fr);
             });
             double tField = st.Elapsed.TotalMilliseconds;
@@ -987,6 +1003,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
+                BindField();
             }
             double tFieldWait = st.Elapsed.TotalMilliseconds - tGroups;
             yield return null;
@@ -1144,13 +1161,55 @@ namespace CriticalMass.Runtime.View.Dressing
             var baseMat = Resources.Load<Material>(WorldKit.ResourcePath(WorldLook.Ground));
             if (baseMat == null) return null;
             _ground = new Material(baseMat) { name = "WorldGround (field)" };
-            _ground.SetTexture("_FieldTex", _field);
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
+            BindField();
+            if (_groundPainted) WorldFinish.BindGround(_ground);
             return _ground;
         }
 
-        /// <summary>The material for a kit slot and team: the look material, a team clone where the look swaps team.</summary>
+        /// <summary>This build's ground is the painted one (decided once a build, so the plates and the ground always agree).</summary>
+        private bool _groundPainted;
+
+        /// <summary>World finish, step 1: gives the ground its path and shade map. The corner triangles ask for the ground material
+        /// while the groups build, before the worker has finished the map; the material then kept an empty one for the whole match
+        /// (no roads, no worn edges), so the map is bound again when it arrives.</summary>
+        private void BindField()
+        {
+            if (_ground != null && _field != null && WorldSwitches.On(WorldSwitch.Paths)) _ground.SetTexture("_FieldTex", _field);
+        }
+
+        /// <summary>The ground material and its path map of the running view (tests).</summary>
+        public Material GroundShown => _ground;
+        public Texture2D FieldShown => _field;
+
+        /// <summary>The material for a kit slot and team, with the paint grain of its look (world finish 3). A look material is an
+        /// asset, so it is copied once a build; the copy is drawn instead of it, never as well, so no material is added.</summary>
         private Material Resolve(Material src, WorldTeam team)
+        {
+            Material m = ResolveTeam(src, team);
+            if (m == null || m == _ground || !WorldSwitches.On(WorldSwitch.Grain)) return m;
+            if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return m;
+            float amount = WorldFinish.GrainOf(look);
+            if (amount <= 0f) return m;
+            if (m != src)
+            {
+                WorldFinish.AddGrain(m, amount);   // a team copy: ours already
+                return m;
+            }
+            string key = src.name + "|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(src) { name = src.name + " (grain)" };
+            if (!WorldFinish.AddGrain(own, amount))
+            {
+                Destroy(own);
+                return m;
+            }
+            _mats[key] = own;
+            return own;
+        }
+
+        /// <summary>The look material, a team clone where the look swaps team.</summary>
+        private Material ResolveTeam(Material src, WorldTeam team)
         {
             if (src == null) return null;
             if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return src;
@@ -1211,6 +1270,20 @@ namespace CriticalMass.Runtime.View.Dressing
             IslandSkirt.On && (piece.StartsWith("env_cliff_", StringComparison.Ordinal) || piece.StartsWith("env_lip_rim_", StringComparison.Ordinal));
 
         /// <summary>Builds the continuous island skirt from the plan's rim, one renderer per ground chunk it touches.</summary>
+        /// <summary>The rock of the island sides: the terrain-edit material (dug and placed blocks), with more grain on its big faces.</summary>
+        private Material SkirtMaterial()
+        {
+            Material blocks = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            WorldFinish.AddGrain(blocks, WorldFinish.BlockGrain);
+            if (!WorldSwitches.On(WorldSwitch.Grain)) return blocks;
+            const string key = "cliff|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(blocks) { name = "Cliff (grain)" };
+            WorldFinish.AddGrain(own, WorldFinish.CliffGrain);
+            _mats[key] = own;
+            return own;
+        }
+
         private void BuildSkirt()
         {
             DestroySkirt();
@@ -1218,7 +1291,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var sw = System.Diagnostics.Stopwatch.StartNew();
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
-            Material mat = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            Material mat = SkirtMaterial();
             ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             foreach (var kv in _skirt.Parts)
             {
@@ -1294,6 +1367,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     if (sw.SpanB <= sw.SpanA) return 1f; // a deck cell not under a span: the local pressure alone shapes the dip
                     float a = Mathf.Clamp01((v.z - d.Min.z) / Mathf.Max(1e-3f, d.Max.z - d.Min.z));
+                    if (WorldDresser.FacesLayout) a = 1f - a;   // the tile's own +z now looks back along the deck
                     return Mathf.Sin(Mathf.PI * Mathf.Lerp(sw.SpanA, sw.SpanB, a));
                 }
                 case 7:

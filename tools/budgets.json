@@ -60,5 +60,25 @@
     "player_log_mb": 5,
     "exceptions": 0
   },
-  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0)."
+  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0).",
+  "_world_finish": {
+    "_note": "World finish (branch demo/world-look), view only. Every step has an off switch for timing: -worldOff turn,paths,leaves,... (a bare -worldOff turns all of it off). Costs are counted from the files and shaders; milliseconds must come from the real game on the floor machine.",
+    "step_1_mistakes": {
+      "switches": "turn, paths, leaves",
+      "cost": "0 triangles, 0 draw calls, 0 textures, 0 shader work: the same models turned, a map that was already made now read, two numbers in one material",
+      "low": "all three", "medium": "all three", "high": "all three"
+    },
+    "step_2_painted_ground": {
+      "switches": "ground",
+      "gfx_mb": 4.3,
+      "cost": "4.3 MB (three 1024 BC7 tiles with mipmaps, one 512 byte tile); per ground pixel 5 tile reads, 2 map reads and 3 noises in place of up to 3 cell patterns (34 hashed cells each), 8 noises and 3 to 4 map reads; one extra shader variant; the layout's 132 flat plates are no longer drawn; one more layout plan on the loading worker below High",
+      "low": "same as High (Low never had the plates; painted in they cost nothing)", "medium": "same", "high": "same, minus 132 plates"
+    },
+    "step_3_grain": {
+      "switches": "grain",
+      "gfx_mb": 1.4,
+      "cost": "1.4 MB (one 1024 BC7 sheet with mipmaps, shared by all scenery; its other two channels are for steps 5 and 6); one texture read per scenery and cliff pixel; no draw call, no shader variant; characters skip it",
+      "low": "on, one read a pixel; the first thing to switch off if the floor machine needs time", "medium": "on", "high": "on"
+    }
+  }
 }

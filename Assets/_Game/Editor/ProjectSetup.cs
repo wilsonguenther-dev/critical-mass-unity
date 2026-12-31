@@ -450,9 +450,10 @@ namespace CriticalMass.Editor
             d |= SetF(m, "_ExtrudePx", look == WorldLook.Water ? 11f : 0f);
             bool foliage = look == WorldLook.Foliage, crystal = look == WorldLook.Crystal;
             // Foliage (kit README v3): bands exactly #86BD4E / #5E9A45 / #3F6E36 on the leaf colour, N.L only, cuts 0.30 / 0.02.
-            Color leaf = Hex("#86BD4E").linear, mid = Hex("#5E9A45").linear, low = Hex("#3F6E36").linear;
-            d |= SetCRaw(m, "_MidRatio", foliage ? new Color(mid.r / leaf.r, mid.g / leaf.g, mid.b / leaf.b, 1f) : Color.white);
-            d |= SetCRaw(m, "_ShadowRatio", foliage ? new Color(low.r / leaf.r, low.g / leaf.g, low.b / leaf.b, 1f) : Color.white);
+            // World finish, step 1: they are colour properties, so the engine turns them from screen to linear light once more; the
+            // ratio is therefore stored in screen values (WorldKit.LeafRatio). Before, 0.31 arrived in the shader as 0.08.
+            d |= SetCRaw(m, "_MidRatio", foliage ? WorldKit.LeafRatio(1) : Color.white);
+            d |= SetCRaw(m, "_ShadowRatio", foliage ? WorldKit.LeafRatio(2) : Color.white);
             d |= SetF(m, "_MidMultiplier", foliage || crystal ? 1f : 0.84f);
             d |= SetF(m, "_ShadowMultiplier", foliage ? 1f : crystal ? 0.46f : 0.66f);
             d |= SetF(m, "_ShadowTintAmount", foliage ? 0f : crystal ? 0.25f : 0.12f);
