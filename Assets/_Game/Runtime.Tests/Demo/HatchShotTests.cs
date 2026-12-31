@@ -271,6 +271,22 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void TheFirstPictureIsForTheDemoPlayerOnlyAndAlwaysGoes()
+        {
+            Assert.IsTrue(BootCurtain.Wanted(true, false, false, true));
+            Assert.IsFalse(BootCurtain.Wanted(false, false, false, true), "a normal build starts as before");
+            Assert.IsFalse(BootCurtain.Wanted(true, true, false, true), "never in the editor");
+            Assert.IsFalse(BootCurtain.Wanted(true, false, true, true));
+            Assert.IsFalse(BootCurtain.Wanted(true, false, false, false), "no screen");
+            Assert.IsFalse(BootCurtain.MayGo(1f, false, false, false), "the menu is not there yet");
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, true, false, false));
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, false, true, false));
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, false, false, true));
+            Assert.IsTrue(BootCurtain.MayGo(BootCurtain.CapSeconds + 0.1f, false, false, false), "whatever happens it goes");
+            Assert.IsFalse(BootCurtain.MayGo(-1f, true, true, true), "nothing is built yet");
+        }
+
+        [Test]
         public void TheDemoLoadingScreenIsThePaintingTheStoryThreeKeysAndTheBar()
         {
             DemoBuild.On = true;
