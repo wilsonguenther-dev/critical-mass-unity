@@ -255,6 +255,45 @@ namespace CriticalMass.Runtime.Tests
                 StringAssert.DoesNotContain("_GrainAmount", File.ReadAllText(f), "no character material asks for grain: " + Path.GetFileName(f));
         }
 
+        // ------------------------------------------------------------------------------------------- step 4: contact shade
+        [Test]
+        public void AStandingBlockGetsASeamAndLosesItWhenItIsGone()
+        {
+            MapDef map = Map();
+            var plan = new WorldPlan { Width = map.Width, Height = map.Height };   // no models, no ledges: only the grid's own blocks
+            int cx = (int)map.Hill.X + 6, cz = (int)map.Hill.Z, i = cz * map.Width + cx;
+            byte[] cells = map.Cells.Select(c => c == Cell.Void ? Cell.Void : Cell.Floor).ToArray();
+            var lift = new sbyte[cells.Length];
+            var shade = new ContactShade();
+            byte At(byte[] px, double x, double z) => px[(int)(z * ContactShade.TexelsPerUnit) * map.Width * ContactShade.TexelsPerUnit + (int)(x * ContactShade.TexelsPerUnit)];
+            byte[] before = shade.Compute(plan, cells, lift, map.Height01, _ => null);
+            Assert.IsTrue(before.All(b => b == 0), "bare floor has no seam");
+            lift[i] = 1;   // a stacked block
+            byte[] with = shade.Compute(plan, cells, lift, map.Height01, _ => null);
+            Assert.Greater(At(with, cx - 0.1, cz + 0.5), 60, "dark right at its foot");
+            Assert.Less(At(with, cx - 0.4, cz + 0.5), At(with, cx - 0.1, cz + 0.5), "fading out");
+            Assert.AreEqual(0, At(with, cx - 1.5, cz + 0.5), "gone a unit and a half away");
+            Assert.LessOrEqual(with.Max(), (byte)(ContactShade.Strongest * 255 + 1), "never black");
+            lift[i] = 0;
+            CollectionAssert.AreEqual(before, shade.Compute(plan, cells, lift, map.Height01, _ => null), "dug away again");
+            cells[i] = Cell.Barricade;
+            Assert.Greater(At(shade.Compute(plan, cells, lift, map.Height01, _ => null), cx - 0.1, cz + 0.5), 60, "a barricade too");
+            lift[i] = -1; cells[i] = Cell.Floor;
+            CollectionAssert.AreEqual(before, shade.Compute(plan, cells, lift, map.Height01, _ => null), "a pit is not a block");
+        }
+
+        [Test]
+        public void AModelsFootIsItsOutlineJustOverTheGround()
+        {
+            var pts = new List<Vector3>();
+            ContactShade.Cut(new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0.1f, 1), pts);
+            Assert.AreEqual(0, pts.Count, "flat pieces leave none");
+            ContactShade.Cut(new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0), pts);
+            Assert.Greater(pts.Count, 5, "a wall leaves a line");
+            Assert.IsTrue(pts.All(v => Mathf.Abs(v.y - ContactShade.CutHeight) < 1e-4f), "in the plane");
+            Assert.AreEqual(0.8f, pts.Max(v => v.x) - pts.Min(v => v.x), 0.01f, "as long as the wall is there");
+        }
+
         [Test]
         public void SwitchesParse()
         {

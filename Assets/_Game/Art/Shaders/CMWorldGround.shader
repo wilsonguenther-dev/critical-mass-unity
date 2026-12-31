@@ -22,6 +22,8 @@ Shader "CM/WorldGround"
         [NoScaleOffset] _StoneTex ("Paving paint (a joint distance)", 2D) = "gray" {}
         [NoScaleOffset] _StoneIdTex ("Paving stones (which of the 64)", 2D) = "gray" {}
         [NoScaleOffset] _DirtTex ("Dirt paint", 2D) = "gray" {}
+        [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
+        _ContactAmount ("Contact shade on", Float) = 0
     }
     SubShader
     {
@@ -32,6 +34,7 @@ Shader "CM/WorldGround"
             float4 _FieldRect;
             float4 _FieldTex_ST;
             half4 _ShadowTint;
+            half _ContactAmount;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -52,6 +55,9 @@ Shader "CM/WorldGround"
             #include "CMTimeOfDay.hlsl"
             TEXTURE2D(_FieldTex);
             SAMPLER(sampler_FieldTex);
+            // World finish 4: where things meet the ground, 0..1, on the same rectangle as the field (WorldView keeps it up to date).
+            TEXTURE2D(_ContactTex);
+            SAMPLER(sampler_ContactTex);
             // Ground paint (world reactions, GroundPaint.cs): blood, scorch, cracks and footprints stamped once into a
             // linear RGBA8 texture over the map. RGB colour, A remaining life (1 at the stamp, falling linearly to 0);
             // the mark is fully shown until 30% of its life is left, then fades. _CMPaintRect = (sim x0, z0, 1/w, 1/h),
@@ -191,6 +197,12 @@ Shader "CM/WorldGround"
             #if defined(_PAINTED)
                 col *= painted.paint;
             #endif
+
+                [branch] if (_ContactAmount > 0.0h)
+                {
+                    half contact = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0).r;
+                    col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.47h, 0.56h), contact);   // cooler as it darkens, never black
+                }
 
                 // Flat; cast shadows only.
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);

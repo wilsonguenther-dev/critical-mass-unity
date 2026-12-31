@@ -18,12 +18,14 @@ namespace CriticalMass.Runtime.View.Dressing
         Ground = 8,
         /// <summary>Step 3: brush strokes and cracks on stone, wood and cliff.</summary>
         Grain = 16,
-        All = Turn | Paths | Leaves | Ground | Grain,
+        /// <summary>Step 4: the soft dark seam where things meet the ground.</summary>
+        Shade = 32,
+        All = Turn | Paths | Leaves | Ground | Grain | Shade,
     }
 
     /// <summary>
     /// World finish: every step is ON by default and can be turned off alone, so a before / after picture or timing run can say
-    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain</c> (any comma list, or
+    /// what each one does and costs. Read once from the command line: <c>-worldOff turn,paths,leaves,ground,grain,shade</c> (any comma list, or
     /// <c>all</c>; a bare <c>-worldOff</c> = all). View only: nothing here reaches the simulation or a checksum.
     /// </summary>
     public static class WorldSwitches

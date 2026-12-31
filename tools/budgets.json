@@ -79,6 +79,14 @@
       "gfx_mb": 1.4,
       "cost": "1.4 MB (one 1024 BC7 sheet with mipmaps, shared by all scenery; its other two channels are for steps 5 and 6); one texture read per scenery and cliff pixel; no draw call, no shader variant; characters skip it",
       "low": "on, one read a pixel; the first thing to switch off if the floor machine needs time", "medium": "on", "high": "on"
+    },
+    "step_4_contact_shade": {
+      "switches": "shade",
+      "gfx_mb": 0.13,
+      "cost": "0.13 MB (one byte a texel, 448x288); one texture read per ground pixel; no draw call, no shader variant. Worked out on a worker thread at load and again when a cell changes; the main thread only copies 126 KB",
+      "low": "on: it is Low's only ground shade, Low has no cast shadows",
+      "medium": "on",
+      "high": "on"
     }
   }
 }

@@ -363,6 +363,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
             }
             if (_replanPending && Time.frameCount - _lastReplanFrame >= ReplanEveryFrames) RequestReplan();
+            if (_shadeTask != null) TakeShade();
+            else if (_shadeStale) StartShade();
             TerrainEdits.Sync(w);   // b14: pits, fills and placed cells (planning cells, ground chunk holes)
             if (w.GridVersion == _seenGridVersion) return;
             _seenGridVersion = w.GridVersion;
@@ -393,6 +395,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
             }
             foreach (int c in dirtyChunks) BuildGroundChunk(c);
+            if (breakables || dirtyChunks.Count > 0) _shadeStale = true;   // world finish 4: a block was dug, placed, built or broken
             if (dirtyChunks.Count > 0)
             {
                 if (Time.frameCount - _lastReplanFrame >= ReplanEveryFrames) RequestReplan();
@@ -448,10 +451,12 @@ namespace CriticalMass.Runtime.View.Dressing
             bool clutter = _clutterOn;
             BasesFile bases = _bases;
             WorldKitCatalog cat = _catalog;
+            double yaw = MatchYaw();
             var task = System.Threading.Tasks.Task.Run(() =>
             {
                 WorldPlan p = WorldDresser.Plan(snap, bases, cat.Centroid, cat.Body, clutter);
                 TerrainEdits.FilterPlan(p, edited, now);
+                WorldDresser.FaceCrown(p, yaw);
                 return (p, ChangedGroups(old, p));
             });
             while (!task.IsCompleted) yield return null;
@@ -462,6 +467,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 Debug.LogWarning("[CM.World] re-plan on a worker failed, planning on the main thread: " + task.Exception?.GetBaseException().Message);
                 next = WorldDresser.Plan(snap, bases, cat.Centroid, cat.Body, clutter);
                 TerrainEdits.FilterPlan(next, edited, now);
+                WorldDresser.FaceCrown(next, yaw);
                 changed = ChangedGroups(old, next);
             }
             else (next, changed) = task.Result;
@@ -479,6 +485,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (IslandSkirt.Signature(Plan.Rim) != _skirtSig) BuildSkirt();
             _dressed = Plan.Dressed;
             _dressedTypes = Plan.CellsAtPlan;
+            _shadeStale = true;
             DressVersion++;
             UpdateLods();
         }
@@ -498,6 +505,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (IslandSkirt.Signature(Plan.Rim) != _skirtSig) BuildSkirt();
             _dressed = Plan.Dressed;
             _dressedTypes = Plan.CellsAtPlan;
+            _shadeStale = true;
             DressVersion++;
         }
 
@@ -507,9 +515,12 @@ namespace CriticalMass.Runtime.View.Dressing
             MapDef planMap = _map.WithCells(TerrainEdits.PlanningCells(_map, out bool[] edited));
             WorldPlan p = WorldDresser.Plan(planMap, _bases, _catalog.Centroid, _catalog.Body, _clutterOn);
             TerrainEdits.FilterPlan(p, edited, _map.Cells);
-            if (_driver != null && _driver.Config != null) WorldDresser.FaceCrown(p, CriticalMass.Runtime.Camera.CameraHeading.UnityYaw(_driver.Config.Render.CameraYawDeg));
+            WorldDresser.FaceCrown(p, MatchYaw());
             return p;
         }
+
+        private double MatchYaw() => _driver != null && _driver.Config != null
+            ? CriticalMass.Runtime.Camera.CameraHeading.UnityYaw(_driver.Config.Render.CameraYawDeg) : WorldDresser.MatchCameraYaw;
 
         /// <summary>The combined-group key of a sim position (sky placements: -1, one group for the whole sky).</summary>
         public static int GroupOf(double simX, double simZ)
@@ -832,6 +843,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Clear();
             if (_field != null) Destroy(_field);
             _field = null;
+            if (_shadeTex != null) Destroy(_shadeTex);
+            _shadeTex = null;
         }
 
         /// <summary>
@@ -962,6 +975,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (string.IsNullOrEmpty(piece)) continue;
                 _catalog.Centroid(piece);
                 _catalog.Body(piece);
+                if (WorldSwitches.On(WorldSwitch.Shade)) _catalog.Foot(piece);
                 _buildDone++;
                 yield return null;
             }
@@ -989,6 +1003,7 @@ namespace CriticalMass.Runtime.View.Dressing
             bool paint = _groundPainted, listed = _clutterOn;
             MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
             BasesFile paintBases = _bases;
+            StartShade();
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
@@ -1006,12 +1021,13 @@ namespace CriticalMass.Runtime.View.Dressing
             while (groupSteps.MoveNext()) yield return null;
             double tGroups = st.Elapsed.TotalMilliseconds;
             _stage = "field wait";
-            while (!fieldTask.IsCompleted) yield return null;
+            while (!fieldTask.IsCompleted || (_shadeTask != null && !_shadeTask.IsCompleted)) yield return null;
             _stage = "field apply";
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
                 BindField();
+                TakeShade();
             }
             double tFieldWait = st.Elapsed.TotalMilliseconds - tGroups;
             yield return null;
@@ -1184,6 +1200,54 @@ namespace CriticalMass.Runtime.View.Dressing
         private void BindField()
         {
             if (_ground != null && _field != null && WorldSwitches.On(WorldSwitch.Paths)) _ground.SetTexture("_FieldTex", _field);
+            if (_ground == null || _shadeTex == null) return;
+            bool shade = WorldSwitches.On(WorldSwitch.Shade);
+            if (shade) _ground.SetTexture("_ContactTex", _shadeTex);
+            _ground.SetFloat("_ContactAmount", shade ? 1f : 0f);
+        }
+
+        // World finish 4: the contact shade. Worked out on a worker, again whenever a cell changes (a few milliseconds there; the main
+        // thread only uploads its 126 KB), so a dig, a placed block or a broken wall moves its seam within a few frames.
+        private readonly ContactShade _shade = new ContactShade();
+        private System.Threading.Tasks.Task<byte[]> _shadeTask;
+        private bool _shadeStale;
+        private Texture2D _shadeTex;
+        /// <summary>Seams worked out since the view was made (tests).</summary>
+        public int ShadeUpdates { get; private set; }
+        public Texture2D ShadeShown => _shadeTex;
+
+        private void StartShade()
+        {
+            if (!WorldSwitches.On(WorldSwitch.Shade)) { _shadeStale = false; return; }
+            if (_shadeTask != null) { _shadeStale = true; return; }
+            _shadeStale = false;
+            WorldPlan plan = Plan;
+            byte[] cells = (byte[])_map.Cells.Clone();
+            sbyte[] lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
+            double[] height = _map.Height01;
+            WorldKitCatalog cat = _catalog;
+            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Compute(plan, cells, lift, height, cat.KnownFoot));
+        }
+
+        /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
+        private void TakeShade()
+        {
+            if (_shadeTask == null || !_shadeTask.IsCompleted) return;
+            System.Threading.Tasks.Task<byte[]> done = _shadeTask;
+            _shadeTask = null;
+            if (done.IsFaulted)
+            {
+                Debug.LogWarning("[CM.World] contact shade failed: " + done.Exception?.GetBaseException().Message);
+                return;
+            }
+            int cols = _map.Width * ContactShade.TexelsPerUnit, rows = _map.Height * ContactShade.TexelsPerUnit;
+            if (done.Result.Length != cols * rows) { _shadeStale = true; return; }   // of the map before this one
+            if (_shadeTex != null && (_shadeTex.width != cols || _shadeTex.height != rows)) { Destroy(_shadeTex); _shadeTex = null; }
+            if (_shadeTex == null) _shadeTex = new Texture2D(cols, rows, TextureFormat.R8, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            _shadeTex.LoadRawTextureData(done.Result);
+            _shadeTex.Apply(false, false);
+            ShadeUpdates++;
+            BindField();
         }
 
         /// <summary>The ground material and its path map of the running view (tests).</summary>
