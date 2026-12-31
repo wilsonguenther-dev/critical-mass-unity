@@ -5,8 +5,10 @@
 # it prints PASS or FAIL per pass and leaves CriticalMass-windows-test-<time>.zip on your Desktop: send that zip back.
 # Exit code: 0 when both passes pass. Optional: -Quick (Pass B only, 4x speed), -SkipB (Pass A only, the CI logic run),
 # -Trace (Pass B also records the Direct3D 11 shader warm-up states to test-<time>\data-b\traces, ShaderWarmup / DG-59),
+# A pass also FAILS when the game froze: any frame over 250 ms after its first 10 seconds (loading left out).
+# -PlantFreeze (test of that check only: the game sleeps 1 second once in pass B, so pass B must FAIL),
 # -Demo (the demo player: every log must say the demo build is on, and Pass S plays one sandbox match, no window).
-param([switch]$Quick, [switch]$SkipB, [switch]$Trace, [switch]$Demo, [string]$Exe = ".\CriticalMass.exe")
+param([switch]$Quick, [switch]$SkipB, [switch]$Trace, [switch]$Demo, [switch]$PlantFreeze, [string]$Exe = ".\CriticalMass.exe")
 $ErrorActionPreference = "Stop"
 if (-not (Test-Path $Exe)) { Write-Host "CriticalMass.exe is not in this folder. Run this from the unzipped game folder."; exit 66 }
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmss")
@@ -24,6 +26,48 @@ function Check-Log($log, $needDevice) {
   if ($Demo -and $t -notmatch "\[CriticalMass\] demo build: on") { $why += "not a demo build" }
   if ($why.Count -eq 0) { return "ok" } else { return ($why -join ", ") }
 }
+# Every frame of the match is a row of frames-X.csv. "" = no freeze; else the worst frame, when it was, and the part of the game that took longest.
+function Check-Freezes($csv, $log) {
+  $limitMs = 250; $skipSeconds = 10
+  if (-not (Test-Path $csv)) { return "no frame times" }
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $names = $null; $at = 0.0; $played = 0; $slow = 0; $worst = 0.0; $where = ""
+  foreach ($line in [IO.File]::ReadAllLines((Resolve-Path $csv).ProviderPath)) {
+    if ($line.Length -eq 0 -or $line[0] -eq '#') { continue }
+    $c = $line.Split(',')
+    if ($null -eq $names) {
+      $names = $c
+      $iMs = [Array]::IndexOf($names, 'frame_ms'); $iLoad = [Array]::IndexOf($names, 'loading')
+      if ($iMs -lt 0 -or $iLoad -lt 0) { return "frame times without frame_ms or loading" }
+      continue
+    }
+    $ms = [double]::Parse($c[$iMs], $inv)
+    $at += $ms / 1000
+    if ($c[$iLoad] -ne '0' -or $at -lt $skipSeconds) { continue }
+    $played++
+    if ($ms -le $limitMs) { continue }
+    $slow++
+    if ($ms -le $worst) { continue }
+    $worst = $ms; $part = ""; $partMs = -1.0
+    for ($i = 0; $i -lt $names.Length -and $i -lt $c.Length; $i++) {
+      if (-not $names[$i].StartsWith('slot_')) { continue }
+      $v = [double]::Parse($c[$i], $inv)
+      if ($v -gt $partMs) { $partMs = $v; $part = $names[$i] }
+    }
+    $where = [string]::Format($inv, "{0:0} ms in frame {1}, {2:0.0} s in, longest part {3} {4:0} ms", $ms, $c[0], $at, $part, $partMs)
+  }
+  if ($played -eq 0) { return "no frame times after the first $skipSeconds s" }
+  if (Test-Path $log) { Select-String -Path $log -SimpleMatch "[CM.Freeze]" | ForEach-Object { Write-Host ("  " + $_.Line) } }
+  if ($slow -eq 0) { return "" }
+  if ($env:GITHUB_ACTIONS -eq "true") { Write-Host "::error::The game froze: $where" }
+  return "$slow freezes over $limitMs ms (worst: $where)"
+}
+function Add-Freezes($result, $csv, $log) {
+  $f = Check-Freezes $csv $log
+  if ($f -eq "") { return $result }
+  if ($result -eq "ok") { return $f }
+  return "$result, $f"
+}
 $results = @{}
 $codes = @{}
 if (-not $Quick) {
@@ -31,6 +75,7 @@ if (-not $Quick) {
   $a = Start-Process $Exe -ArgumentList '-batchmode','-nographics','-autoplay','-quitAfterMatch','-autoplaySpeed','8','-dataDir',"$out\data-a",'-logFile',"$out\Player-A.log",'-perfLog',"$out\perf-A.json" -Wait -PassThru
   $codes.A = $a.ExitCode
   $results.A = Check-Log "$out\Player-A.log" $false
+  $results.A = Add-Freezes $results.A "$out\frames-A.csv" "$out\Player-A.log"
   Write-Host ("Pass A: exit {0}, {1}" -f $a.ExitCode, $results.A)
 }
 if ($Demo -and -not $Quick) {
@@ -43,6 +88,7 @@ if ($Demo -and -not $Quick) {
   if (-not (Test-Path "$out\Player-S.log") -or -not (Select-String -Path "$out\Player-S.log" -SimpleMatch "[CM.Autoplay] SANDBOX ok" -Quiet)) {
     $results.S = "no SANDBOX ok line; " + $results.S
   }
+  $results.S = Add-Freezes $results.S "$out\frames-S.csv" "$out\Player-S.log"
   Write-Host ("Pass S: exit {0}, {1}" -f $s.ExitCode, $results.S)
 }
 if (-not $SkipB) {
@@ -50,9 +96,11 @@ if (-not $SkipB) {
   Write-Host "Pass B: a real game window for one match (leave it alone; about 4 to 8 minutes)..."
   $argsB = @('-force-d3d11','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-autoplay','-quitAfterMatch','-autoplaySpeed',$speed,'-shots','-dataDir',"$out\data-b",'-logFile',"$out\Player-B.log",'-perfLog',"$out\perf-B.json")
   if ($Trace) { $argsB += '-traceStates' }
+  if ($PlantFreeze) { $argsB += '-debugHangSeconds','1','-debugHangAfter','25' }
   $b = Start-Process $Exe -ArgumentList $argsB -Wait -PassThru
   $codes.B = $b.ExitCode
   $results.B = Check-Log "$out\Player-B.log" $true
+  $results.B = Add-Freezes $results.B "$out\frames-B.csv" "$out\Player-B.log"
   foreach ($s in 'shot-title.png','shot-mid.png') { if (-not (Test-Path "$out\data-b\$s")) { $results.B += ", missing $s" } }
   Write-Host ("Pass B: exit {0}, {1}" -f $b.ExitCode, $results.B)
 }

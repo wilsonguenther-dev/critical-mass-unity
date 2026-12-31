@@ -1,4 +1,6 @@
 using CriticalMass.Runtime.Game;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
 using NUnit.Framework;
 
 namespace CriticalMass.Runtime.Tests.Demo
@@ -39,6 +41,70 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("NO HIT SEEN", Judge(0.6, 0, false));
             StringAssert.StartsWith("FROZEN", CriticalMass.Runtime.View.Art.PoseDoctor.Judge(30, 30, 9f, false, false, 0, 0), "a standing body whose clip stands still");
             Assert.AreEqual("moves", CriticalMass.Runtime.View.Art.PoseDoctor.Judge(30, 30, 9f, false, false, 1, 0));
+        }
+
+        [Test]
+        public void TheTourSizeIsReadOrRefused()
+        {
+            Assert.IsTrue(DemoTour.ParseSize("1280x720", out int w, out int h));
+            Assert.AreEqual((1280, 720), (w, h));
+            Assert.IsTrue(DemoTour.ParseSize("1920X1080", out w, out h));
+            Assert.AreEqual((1920, 1080), (w, h));
+            foreach (string bad in new[] { null, "", "1280", "1280x", "x720", "-1280x720", "1280x720x2", "12x7", "wide" })
+                Assert.IsFalse(DemoTour.ParseSize(bad, out _, out _), bad ?? "nothing");
+        }
+
+        [Test]
+        public void TheWholeMatchNamesEveryMomentOnce()
+        {
+            CollectionAssert.AllItemsAreUnique(DemoTour.Moments);
+            Assert.AreEqual("play-again", DemoTour.Moments[DemoTour.Moments.Length - 1]);
+            Assert.AreEqual(DemoTour.WholeFlag, DemoTour.WholeFlag.ToLowerInvariant(), "flags are matched lower case");
+            Assert.IsTrue(AutomationWindow.ShouldHide(new[] { "Game", "-demoTour", "-wholeMatch", "-soundVolume", "1" }), "it stays hidden with its sound on");
+        }
+
+        [Test]
+        public void ASoundFileSaysItsOwnLength()
+        {
+            byte[] h = DemoTour.WavHeader(48000, 2, 192000);   // one second of 16-bit stereo
+            Assert.AreEqual(44, h.Length);
+            Assert.AreEqual("RIFF", System.Text.Encoding.ASCII.GetString(h, 0, 4));
+            Assert.AreEqual("WAVEfmt ", System.Text.Encoding.ASCII.GetString(h, 8, 8));
+            Assert.AreEqual(192036, System.BitConverter.ToInt32(h, 4));
+            Assert.AreEqual(48000, System.BitConverter.ToInt32(h, 24));
+            Assert.AreEqual(192000, System.BitConverter.ToInt32(h, 28), "bytes a second");
+            Assert.AreEqual(192000, System.BitConverter.ToInt32(h, 40));
+        }
+
+        [Test]
+        public void ThePlantedFreezeCanWaitUntilTheMatchIsRunning()
+        {
+            AutoplayArgs.Options o = AutoplayArgs.Parse(new[] { "-autoplay", "-debugHangSeconds", "1", "-debugHangAfter", "25" });
+            Assert.AreEqual(1.0, o.DebugHangSeconds);
+            Assert.AreEqual(25.0, o.DebugHangAfter);
+            Assert.AreEqual(0.0, AutoplayArgs.Parse(new[] { "-debugHangSeconds", "1" }).DebugHangAfter, "3 seconds, as before");
+        }
+
+        [Test]
+        public void TheRouteWalksFromTheBaseToTheEggAndPicksItsPlaces()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            int tick = w.Tick;
+            int k = TourRoute.Pillar(w, 0);
+            Assert.GreaterOrEqual(k, 0, "a pillar stands");
+            Assert.IsNotEmpty(TourRoute.PillarStand(w, k, Topple.Ramp));
+            Assert.IsNotEmpty(TourRoute.PillarStand(w, k, Topple.Block));
+            Assert.IsTrue(TourRoute.BridgeSquare(w, 0, out _, out _), "a bridge he may dig");
+            var route = new TourRoute();
+            route.Start(w, 0, TourRoute.Around(w, w.Map.Shrine.X, w.Map.Shrine.Z, 1.9, 2.7));
+            Assert.IsTrue(route.Possible);
+            Assert.IsFalse(route.Step(w, 0, out double dx, out double dz, out _));
+            Assert.Greater(dx * dx + dz * dz, 0.0);
+            route.Start(w, 0, new System.Collections.Generic.List<Sim.Grid.PointXZ>());
+            Assert.IsFalse(route.Possible, "nowhere to go");
+            Assert.AreEqual(tick, w.Tick, "it only reads");
         }
 
         [Test]

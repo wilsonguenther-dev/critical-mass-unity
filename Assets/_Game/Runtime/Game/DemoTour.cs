@@ -25,9 +25,11 @@ namespace CriticalMass.Runtime.Game
     /// F1, F2, X, the move keys, the left mouse button, Escape) and the demo panel's own buttons are pressed through its rows. The
     /// Mac's own devices are switched off for the run, so nobody's typing leaks in.
     /// <list type="bullet">
-    /// <item>tour-NN-step.png: 1920x1080 stills.</item>
+    /// <item>tour-NN-step.png: 1920x1080 stills (or -tourSize).</item>
     /// <item>tour-NN-step/fNNN.jpg: 960x540 frame sequences, on a fixed clock of 30 frames per second of play.</item>
     /// </list>
+    /// <c>-tourSize 1280x720</c> does the same tour in a window of that size. <c>-wholeMatch</c> plays one whole match instead
+    /// (DemoTour.WholeMatch).
     /// Each step logs "[CM.DemoTour] NN step REACHED ..." or "NOT REACHED: why", with the numbers behind the picture (tick, class,
     /// load, speed, health, weapon tip), then the run quits: 0, or 3 when an exception was logged. Do not pass -autoplay.
     /// The camera looks at the egg through CameraFollowTarget.SetOverride; nothing here writes the World.
@@ -36,7 +38,11 @@ namespace CriticalMass.Runtime.Game
     {
         public const string Flag = "-demotour";
         public const string LogTag = "[CM.DemoTour]";
-        public const int W = 1920, H = 1080, FilmW = 960, FilmH = 540, FilmFps = 30;
+        public const string SizeFlag = "-toursize";
+        public const int FilmFps = 30, FilmW = 960;
+        public static int W { get; private set; } = 1920;
+        public static int H { get; private set; } = 1080;
+        static int FilmH => FilmW * H / W / 2 * 2;
         /// <summary>The whole run stops here, whatever it is waiting for (wall seconds).</summary>
         public const float RunLimit = 1200f;
 
@@ -49,36 +55,59 @@ namespace CriticalMass.Runtime.Game
             StoryIntro.PlayOnFirstLaunch = false;
             ControlsCardScreen.AutoFirstTime = false;   // it would cover the first pictures on a fresh profile
             Application.runInBackground = true;
+            if (ParseSize(Word(SizeFlag), out int w, out int h)) (W, H) = (w, h);
+            else if (Word(SizeFlag) != null) Debug.LogWarning($"{LogTag} {SizeFlag} {Word(SizeFlag)} is not a size like 1280x720; using {W}x{H}");
             var go = new GameObject("CriticalMass DemoTour");
             DontDestroyOnLoad(go);
             go.AddComponent<DemoTour>();
             Debug.Log($"{LogTag} on: pictures into {GamePaths.DataDir}");
         }
 
+        /// <summary>The word after a flag on the command line, or null.</summary>
+        static string Word(string flag)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++) if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
+            return null;
+        }
+
+        /// <summary>"1280x720" as a window size (pure; tests).</summary>
+        public static bool ParseSize(string s, out int w, out int h)
+        {
+            w = h = 0;
+            string[] p = (s ?? "").ToLowerInvariant().Split('x');
+            return p.Length == 2 && int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out w)
+                && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out h) && w >= 640 && w <= 7680 && h >= 360 && h <= 4320;
+        }
+
         int _step, _reached, _missed;
+        bool _whole;
         float _startedAt;
         bool _quitting;
 
         IEnumerator Start()
         {
             _startedAt = Time.realtimeSinceStartup;
+            _whole = AutoplayArgs.HasAutomationFlag(WholeFlag);
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
             yield return Menus();
-            if (AutoplayArgs.HasAutomationFlag(DoctorFlag)) yield return Doctor();
+            if (_whole) { StartRecorder(); yield return WholeMatch(); }
+            else if (AutoplayArgs.HasAutomationFlag(DoctorFlag)) yield return Doctor();
             else yield return Match();
             Finish("done");
         }
 
         void Update()
         {
-            if (Time.realtimeSinceStartup - _startedAt > RunLimit) Finish("STOPPED at the run limit");
+            if (Time.realtimeSinceStartup - _startedAt > (_whole ? WholeRunLimit : RunLimit)) Finish("STOPPED at the run limit");
         }
 
         void Finish(string why)
         {
             if (_quitting) return;
             _quitting = true;
+            if (_whole) CloseWholeMatch();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
@@ -189,9 +218,13 @@ namespace CriticalMass.Runtime.Game
             yield return Press("roster.enemies", "ADD ALL");
             yield return Seconds(1.6f);
             yield return Shoot("all-six-enemies", () => CountEnemies() == ClassIds.All.Count, "not all six came in");
+            yield return SixEnemies("six-enemies-board-closed", false);
+            yield return Alive();
+            yield return Press("roster.health", "REFILL");
             yield return Tap(Key.F1);
             yield return Seconds(0.4f);
             yield return Shoot("panel-with-six-enemies", () => DemoPanel.IsOpen, "the panel did not open");
+            yield return SixEnemies("six-enemies-board-open", true);
             yield return Tap(Key.F1);
 
             // They hurt the player for real; then REFILL HEALTH.
@@ -204,6 +237,18 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot("health-refilled", () => Me.Alive && Me.Hp >= Me.MaxHp, "the health did not refill");
         }
 
+        /// <summary>Four seconds of the fight with all six in, the demo board closed or open, and what they did to the player.</summary>
+        IEnumerator SixEnemies(string name, bool open)
+        {
+            double hp = Me.Hp;
+            int tick = World.Tick;
+            yield return Film(name, 4f, 2);
+            string did = $"health {F(hp)} -> {F(Me.Hp)}{(Me.Alive ? "" : ", knocked out")} in {World.Tick - tick} ticks";
+            Debug.Log($"{LogTag} {name}: {did}");
+            yield return Shoot(name + "-after", () => CountEnemies() == ClassIds.All.Count && DemoPanel.IsOpen == open && World.Tick > tick,
+                $"{CountEnemies()} enemies, board {(DemoPanel.IsOpen ? "open" : "closed")}, {did}");
+        }
+
         static int CountEnemies()
         {
             int n = 0;
@@ -211,7 +256,7 @@ namespace CriticalMass.Runtime.Game
             return n;
         }
 
-        /// <summary>One swing at a standing enemy: the held wind-up, the hit, the follow-through, and the whole swing as frames.</summary>
+        /// <summary>Two swings in a row at a standing enemy: of each the held wind-up, the hit and the follow-through, and both as one film.</summary>
         IEnumerator Attack(ClassId cls)
         {
             string name = "attack-" + Name(cls);
@@ -233,40 +278,52 @@ namespace CriticalMass.Runtime.Game
             _step++;
             string id = Id(name), dir = FilmDir(id);
             double hpBefore = World.Actors[foe].Hp;
-            int before = Me.SwingTick, frames = 0;
+            int before = Me.SwingTick, frames = 0, swing = 0, since = 0;
             bool wind = false, struck = false, after = false;
+            var good = new bool[2];
+            var travel = new float[2];
             Vector3 heldTip = Vector3.zero;
-            float travel = 0f;
+            string why = "";
             Time.captureFramerate = FilmFps;
             MouseAt(World.X[foe], World.Z[foe]);
             yield return null;
             SwingBegins(cls);
             Mouse(true);
-            for (int f = 0; f < 60 && !after; f++)
+            for (int f = 0; f < 150 && swing < 2; f++)
             {
                 yield return new WaitForEndOfFrame();
                 MouseAt(World.X[foe], World.Z[foe]);
-                if (f == 3) Mouse(false);
+                bool began = Me.SwingTick != before;
+                since = began ? 0 : since + 1;
+                bool press = !began && since % 6 < 3;   // click, click, click until the swing starts
+                if (press != _left) Mouse(press);
                 string still = null;
-                if (Me.SwingTick != before)
+                if (began)
                 {
                     int hit = Me.SwingTick + Me.SwingWindup, t = World.Tick;
                     if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; heldTip = Tip(); }
                     else if (!struck && t >= hit) { struck = true; still = "hit"; CriticalMass.Runtime.View.Art.PoseDoctor.Hit(); }
                     else if (struck && !after && t >= hit + Math.Max(2, Me.SwingRecovery / 2)) { after = true; still = "follow-through"; }
                 }
-                if (wind) travel = Mathf.Max(travel, Vector3.Distance(heldTip, Tip()));
+                if (wind) travel[swing] = Mathf.Max(travel[swing], Vector3.Distance(heldTip, Tip()));
+                if (still != null && swing == 1) still += "-second";
                 Grab(still != null ? Path.Combine(GamePaths.DataDir, "tour-" + id + "-" + still + ".png") : null, Path.Combine(dir, "f" + f.ToString("000") + ".jpg"));
                 frames++;
                 if (still != null) Debug.Log($"{LogTag} {id} {still}: tick {World.Tick}, {Numbers()}");
+                if (!after) continue;
+                good[swing] = wind && struck && travel[swing] >= 0.3f;   // a body stuck in one pose reads under 0.05 u
+                if (!good[swing]) why += $"swing {swing + 1}: wind-up {wind}, the weapon moved {F(travel[swing])} u; ";
+                SwingEnds();
+                swing++;
+                before = Me.SwingTick;
+                wind = struck = after = false;
+                if (swing < 2) SwingBegins(cls);
             }
             Mouse(false);
             Time.captureFramerate = 0;
-            SwingEnds();
-            bool swung = Me.SwingTick != before;
-            bool moved = travel >= 0.3f;   // a body stuck in one pose reads under 0.05 u
-            Note(id, swung && wind && struck && after && moved, swung ? $"wind-up {wind}, hit {struck}, follow-through {after}, the weapon moved {F(travel)} u" : "the mouse button started no swing",
-                $"weapon travel {F(travel)} u, {frames} frames, enemy health {F(hpBefore)} -> {F(World.Actors[foe].Hp)}, {F(Distance(foe))} u away, wind-up {Me.SwingWindup} and recovery {Me.SwingRecovery} ticks");
+            if (swing < 2) { SwingEnds(); why += swing == 0 ? "the mouse button gave no whole swing" : "no whole second swing followed"; }
+            Note(id, good[0] && good[1], why,
+                $"two swings, weapon travel {F(travel[0])} and {F(travel[1])} u, {frames} frames, enemy health {F(hpBefore)} -> {F(World.Actors[foe].Hp)}, {F(Distance(foe))} u away, wind-up {Me.SwingWindup} and recovery {Me.SwingRecovery} ticks");
             yield return Seconds(0.8f);
         }
 
@@ -356,7 +413,7 @@ namespace CriticalMass.Runtime.Game
 
         Keyboard _keyboard;
         Mouse _pointer;
-        Vector2 _cursor = new Vector2(W * 0.5f, H * 0.6f);
+        Vector2 _cursor = new Vector2(W * 0.5f, H * 0.6f);   // W and H are set in Boot, before this object exists
         bool _left;
         readonly HashSet<Key> _down = new HashSet<Key>();
 
@@ -508,7 +565,7 @@ namespace CriticalMass.Runtime.Game
             Debug.Log($"{LogTag} {Id(name)} film: {kept} frames");
         }
 
-        /// <summary>The saved display settings may size the window again after boot: pictures are always 1920x1080.</summary>
+        /// <summary>The saved display settings may size the window again after boot: pictures are always W x H.</summary>
         static IEnumerator FullSize()
         {
             if (Screen.width == W && Screen.height == H) yield break;
