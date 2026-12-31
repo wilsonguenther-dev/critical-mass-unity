@@ -339,18 +339,17 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Vector3 o = outward.normalized, along = new Vector3(-o.z, 0f, o.x) * (WorldBeyondLayout.R(ref s) < 0.5f ? 1f : -1f);
             Color bark = WorldBeyondLayout.R(ref s) < 0.5f ? Wood : WoodDark;
             float lean = 0.15f + 0.25f * WorldBeyondLayout.R(ref s);
-            var path = new List<Vector3>(5)
+            var path = new List<Vector3>(4)
             {
                 edge - o * 0.18f + Vector3.down * 0.18f,
                 edge + o * 0.14f + Vector3.down * 0.26f + along * lean * 0.2f,
-                edge + o * 0.20f + Vector3.down * (0.26f + length * 0.3f) + along * lean * 0.6f,
-                edge + o * 0.10f + Vector3.down * (0.26f + length * 0.65f) + along * lean * 0.7f,
+                edge + o * 0.17f + Vector3.down * (0.26f + length * 0.45f) + along * lean * 0.7f,
                 edge + o * 0.16f + Vector3.down * (0.26f + length) + along * lean * 1.3f,
             };
             Tube(path, radius, radius * 0.22f, bark, 3, 2f, 0f, 1f);
             var fork = new List<Vector3>(3) { path[2], path[2] + Vector3.down * length * 0.22f - along * lean * 0.9f + o * 0.04f, path[2] + Vector3.down * length * 0.45f - along * lean * 1.2f };
             Tube(fork, radius * 0.6f, radius * 0.15f, bark, 3, 2f, 0.3f, 1f);
-            return path[4];
+            return path[3];
         }
 
         /// <summary>World finish: a buttress of the cliff under a rim edge: as wide as the edge where it leaves the rock, tapering down and

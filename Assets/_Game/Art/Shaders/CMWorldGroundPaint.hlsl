@@ -16,6 +16,7 @@
 #define CM_TILE_U 8.0          // one tile covers 8 x 8 u
 #define CM_TILE_TURN 0.70710678 // tiles lie turned on the diagonal, so grass grows up the screen of the match camera (Unity yaw 225)
 #include "CMStoneCentres.hlsl"
+#define CM_CALM 0.28          // how much quieter the paving's own edges are where it is laid solid: the hill, the base yards, the bridge ends
 
 struct CMGroundPaint
 {
@@ -64,8 +65,13 @@ CMGroundPaint CMPaintGround(float2 sim)
     half stone = (half)(laid * max(joint, step(path, width - 0.75)));   // grass closes the joints only at the edge of the path
     float pick = frac(h * 7.31);
     half3 slab = pick < 0.33 ? Hex(0xE0, 0xC2, 0x98) : (pick < 0.67 ? Hex(0xD5, 0xBA, 0x92) : Hex(0xDE, 0xCB, 0xA8));
+    // Where it is laid solid people fight on it: its joints, light rims and odd stones step back, so the fighters stand out.
+    half calm = (half)(CM_CALM * laid * (1.0 - smoothstep(width - 0.4, width + 0.4, path)));
+    slab = lerp(slab, Hex(0xD9, 0xC2, 0x9A), calm * 1.6h);
+    stone = max(stone, calm * 1.3h);
     col = lerp(col, slab, stone);
-    paint = lerp(paint, stoneT.rgb, stone);
+    half3 stonePaint = lerp(stoneT.rgb, half3(0.47h, 0.47h, 0.47h), calm);
+    paint = lerp(paint, stonePaint, stone);
 
     CMGroundPaint o;
     o.flatColor = col;
