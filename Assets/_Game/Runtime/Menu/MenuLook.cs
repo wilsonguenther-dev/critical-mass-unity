@@ -326,12 +326,12 @@ namespace CriticalMass.Runtime.Menu
         readonly List<Vector2> _homes = new List<Vector2>();
         protected bool _on, _down, _off;
 
-        /// <summary>The choice that is on now: gold, or on a tab a gold line under it.</summary>
+        /// <summary>The choice that is on now: gold (BoldFocus on: a tab has a gold line under it).</summary>
         public bool Chosen { get; private set; }
-        /// <summary>One of a row of tabs: the open one is underlined, because gold all over means the main button.</summary>
+        /// <summary>One of a row of tabs. BoldFocus on: the open one is underlined, because gold all over means the main button.</summary>
         public bool Tab;
 
-        /// <summary>The chosen item stands out by this much, and a pressed one gives way; in this many seconds.</summary>
+        /// <summary>BoldFocus on: the chosen item stands out by this much, and a pressed one gives way; in this many seconds.</summary>
         public const float Grown = 1.04f, Pushed = 0.97f, GrowSeconds = 0.08f;
         const float GrowMostPx = 16f;   // a side: a row as wide as the page stays on its panel
         float _size = 1f, _want = 1f;

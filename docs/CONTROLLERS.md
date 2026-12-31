@@ -209,8 +209,9 @@ counts in the demo; where the table at the top differs, this one is right.
 | Next or previous tab | RB / LB |
 | Knocked out: choose the class you come back as | D-pad or left stick, then A |
 
-- The chosen item has one cream outline between two dark lines, with any device. Gold never marks it. An open tab has a
-  gold line under it.
+- A controller player always sees which item is chosen: it has a cream ring, on the demo controls and the knocked-out board
+  too, also while the button is held down there. The look of it has a switch in the code, `BoldFocus.Default` (off until the
+  owners say yes). On: one 6 px cream outline for every device, the chosen item 4 % larger, open tabs underlined, not gold.
 - Lists stop at their ends.
 - The prompts follow the device used last. While a controller is in use, the keyboard and mouse take over on a click, on
   a mouse move of more than 12 px in a tenth of a second, or on a key the game uses. A stick takes over past a quarter of
@@ -226,6 +227,6 @@ One switch for playing from a sofa. Off, nothing changes. On:
 - the knocked-out board stands in the lower third, away from the fight;
 - the settings are sorted into COMFORT, CONTROLS, SOUND and PICTURE, from the next time the menu is built.
 
-Code: `Runtime/Hud/Style/TvSize.cs`, `Runtime/Hud/DemoHudLayout.cs`. Tests: `Runtime.Tests/Demo/TvSizeTests.cs`,
+Code: `Runtime/Hud/Style/TvSize.cs`, `Runtime/Hud/Demo/DemoHud.cs`. Tests: `Runtime.Tests/Demo/TvSizeTests.cs`,
 `Runtime.Tests/Demo/ControllerTests.cs`, and the walk through the demo on a virtual controller in
 `Runtime.PlayTests/Demo/ControllerWalkPlayTests.cs`.

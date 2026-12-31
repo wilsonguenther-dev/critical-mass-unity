@@ -35,7 +35,6 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The demo build's plate or plank; null = the sticker above.</summary>
         public ButtonSkin Skin;
 
-        /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
         /// <summary>This item is one of a row of tabs.</summary>
         public MenuItem AsTab()
         {
@@ -43,6 +42,7 @@ namespace CriticalMass.Runtime.Menu
             return this;
         }
 
+        /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
         public void SetChosen(bool on)
         {
             if (Skin == null) return;

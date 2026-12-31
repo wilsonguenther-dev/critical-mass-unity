@@ -11,6 +11,7 @@ using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CriticalMass.Runtime.Tests.Demo
@@ -21,11 +22,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         readonly List<GameObject> _made = new List<GameObject>();
         bool _demo;
         ControlDevice _device;
+        bool _pointer;
 
         [SetUp]
         public void SetUp()
         {
             _demo = DemoBuild.On;
+            _pointer = MenuItem.PointerNavigated;
             _device = ControlBindings.ActiveDevice;
             DemoBuild.On = true;
         }
@@ -34,6 +37,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TearDown()
         {
             TvSize.Override = null;
+            BoldFocus.On = BoldFocus.Default;
+            MenuItem.PointerNavigated = _pointer;
             ControlBindings.SetActiveDevice(_device);
             DemoBuild.On = _demo;
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
@@ -121,6 +126,107 @@ namespace CriticalMass.Runtime.Tests.Demo
             now += 1f;
         }
 
+        // ---- the chosen item is seen, with either look
+
+        /// <summary>The plates of a page with a ring that is seen as cream.</summary>
+        static int Rings(GameObject page) => page.GetComponentsInChildren<BoldShape>(false).Count(s => s.CreamPx >= 2.5f);
+
+        [Test]
+        public void OnEveryPageTheOneItemAControllerIsOnIsSeen([Values] bool look)
+        {
+            BoldFocus.On = look;
+            var bad = new List<string>();
+            int seen = 0;
+            ScreenContainmentTests.EachDemoPage((page, host) =>
+            {
+                ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+                MenuItem.PointerNavigated = true;   // the mouse was used last, and lies somewhere, hidden
+                ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
+                Selectable[] all = host.GetComponentsInChildren<Selectable>(false).Where(s => s.IsInteractable()).ToArray();
+                var none = new BaseEventData(null);
+                foreach (Selectable s in all) s.OnDeselect(none);
+                if (Rings(host) != 0) bad.Add(page + ": a ring on an item that is not chosen");
+                foreach (Selectable s in all)
+                {
+                    s.OnSelect(none);
+                    seen++;
+                    bool plain = s is MenuItem m && m.Skin == null && m.Body != null && m.Body.RimPx >= MenuItem.FocusRingPx;
+                    if (!plain && Rings(host) != 1) bad.Add(page + ": " + s.name + " shows " + Rings(host) + " rings");
+                    s.OnDeselect(none);
+                }
+            });
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+            Assert.Greater(seen, 60, "the pages have their items");
+        }
+
+        [Test]
+        public void TheDemoControlsShowTheButtonAControllerIsOnAlsoWhileItIsHeld([Values] bool look)
+        {
+            BoldFocus.On = look;
+            MenuItem.PointerNavigated = true;
+            ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
+            DemoPanelRows.Build();
+            GameObject host = Host();
+            DemoPanelView v = host.AddComponent<DemoPanelView>();
+            v.Build(new DemoPanelContext { World = MenuLookTests.Sandbox() }, null);
+            v.Show(true);
+            Canvas.ForceUpdateCanvases();
+            Assert.AreEqual(0, Rings(host));
+            v.Walk(0, 0, 10f);
+            Assert.IsTrue(v.At.Skin.Gold, "it starts on the class you play, which is gold");
+            Assert.AreEqual(1, Rings(host));
+            v.Walk(1, 0, 11f);
+            Assert.IsFalse(v.At.Skin.Gold);
+            Assert.AreEqual(1, Rings(host));
+            v.At.PadDown(11f);
+            Assert.AreEqual(1, Rings(host), "held down");
+            v.At.PadUp(true);
+            Assert.AreEqual(1, Rings(host));
+            v.LeavePad();
+            Assert.AreEqual(0, Rings(host));
+        }
+
+        [Test]
+        public void TheKnockedOutBoardShowsTheClassAControllerIsOnGoldOrNot([Values] bool look, [Values] bool tv)
+        {
+            BoldFocus.On = look;
+            TvSize.Override = tv;
+            MenuItem.PointerNavigated = true;
+            ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject page = MenuLookTests.RespawnPage(c);
+            page.SetActive(true);
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            c.Board.Tick(4, ClassId.Miner, "Watching Fern", false);
+            var none = new BaseEventData(null);
+            foreach (Selectable t in c.Board.Tiles) t.OnDeselect(none);
+            foreach (Selectable t in c.Board.Tiles)
+            {
+                t.OnSelect(none);
+                Assert.AreEqual(1, Rings(page), t.name);
+                t.OnDeselect(none);
+            }
+            c.Board.Close();
+        }
+
+        [Test]
+        public void AClassUnderTheMouseGetsItsRingWhenAControllerIsPickedUp()
+        {
+            ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+            MenuItem.PointerNavigated = true;
+            GameObject host = Host();
+            host.AddComponent<ClassSelect>().Build();
+            ClassSelect.ShowSetup(TeamId.Azure);
+            Selectable tile = host.GetComponentsInChildren<ClassTile>(false).First();
+            var none = new BaseEventData(null);
+            foreach (Selectable s in host.GetComponentsInChildren<Selectable>(false)) s.OnDeselect(none);
+            tile.OnSelect(none);
+            Assert.AreEqual(0, Rings(host), "the mouse shows where it is by itself");
+            ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
+            Assert.AreEqual(1, Rings(host));
+        }
+
         // ---- one job per button
 
         [Test]
@@ -178,8 +284,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- knocked out
 
         [Test]
-        public void TheKnockedOutBoardShowsTheCrossAndOneRingWithAController([Values] bool tv)
+        public void TheKnockedOutBoardShowsTheCrossAndOneRingWithAController([Values] bool tv, [Values] bool look)
         {
+            BoldFocus.On = look;
             TvSize.Override = tv;
             ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
             ClassSelect c = Host().AddComponent<ClassSelect>();
@@ -196,7 +303,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(Shown(page, "Keys"));
             Assert.IsTrue(Shown(page, "Pad Keys"));
             Assert.LessOrEqual(page.GetComponentsInChildren<MatchSkin>().Count(s => s.Plate.RingPx > 0f), 1);
-            Assert.AreEqual(tv ? 0 : 1, c.Board.Tiles.Count(t => t.GetComponent<ButtonSkin>().Gold), "at TV size gold is not a choice");
+            Assert.AreEqual(tv && look ? 0 : 1, c.Board.Tiles.Count(t => t.GetComponent<ButtonSkin>().Gold), "at TV size with the new outline gold is not a choice");
             Assert.AreEqual(tv ? "Back as: Miner" : KnockedOutWords.Pick, Find(page, "Pick").GetComponent<Text>().text);
             Assert.AreEqual(tv ? 1 : 0, page.GetComponentsInChildren<Text>().Count(t => t.name == "Now" && t.enabled));
             c.Board.Close();

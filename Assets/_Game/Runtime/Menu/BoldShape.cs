@@ -59,10 +59,17 @@ namespace CriticalMass.Runtime.Menu
         public float EdgePx;
         /// <summary>The edge colour runs round the whole face, this many px thick, in place of the top edge; 0 = no.</summary>
         public float Frame;
+        /// <summary>A gold bar at the left end: the navy button that is pointed at (BoldFocus off).</summary>
+        public bool Marked;
         /// <summary>The piece that broke off the corner floats beside it (Play).</summary>
         public bool Shard;
-        /// <summary>The chosen item: how thick its cream outline is, px (0 = not chosen). A dark rim of RingRim runs outside it.</summary>
+        /// <summary>The chosen item, px; 0 = no ring. How far the ring stands out, dark rims and all; with Thin, how thick its
+        /// cream is.</summary>
         public float RingPx;
+        /// <summary>BoldFocus: the ring is a cream outline close round the ink, with a dark rim of RingRim outside it.</summary>
+        public bool Thin;
+        /// <summary>How much of the ring is seen as cream, px (tests).</summary>
+        public float CreamPx => RingPx <= 0f ? 0f : Thin ? RingPx : RingPx * 0.75f - Mathf.Max(Ink, RingPx * 0.4f);
         /// <summary>The outline is the same on every page and for every device: this thick, with this dark rim.</summary>
         public const float RingWide = 6f, RingRim = 2f;
         /// <summary>A gold line along the lower edge, px: the tab that is open. 0 = none.</summary>
@@ -97,7 +104,13 @@ namespace CriticalMass.Runtime.Menu
 
             Sweep(Body, Side, Hull);
             Color ink = BoldLook.Ink;
-            if (RingPx > 0f)
+            if (RingPx > 0f && !Thin)
+            {
+                Plate(vh, Hull, RingPx, ink, px);
+                Plate(vh, Hull, RingPx * 0.75f, BoldLook.Cream, px);
+                Plate(vh, Hull, RingPx * 0.4f, ink, px);
+            }
+            else if (RingPx > 0f)
             {
                 Plate(vh, Hull, Ink + RingPx + RingRim, ink, px);
                 Plate(vh, Hull, Ink + RingPx, BoldLook.Cream, px);
@@ -124,6 +137,10 @@ namespace CriticalMass.Runtime.Menu
                 for (int i = 1; i < last; i++) Bit.Add(Body[i]);
                 Bit.Add(new Vector2(Body[last - 1].x - r.height * 0.3f, top));
                 Plate(vh, Bit, 0f, Paint.Facet, 0f);
+            }
+            if (Marked)
+            {
+                Quad(vh, Body[0], Body[0] + new Vector2(14f, 0f), Body[last] + new Vector2(14f, 0f), Body[last], BoldLook.Gold.Face);
             }
             if (Under > 0f)
             {

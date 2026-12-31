@@ -150,7 +150,7 @@ namespace CriticalMass.Runtime.Menus
         bool _tv;
         int _was = -1;
 
-        /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it, and gold is not a choice.</summary>
+        /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it (BoldFocus on: and gold is not a choice).</summary>
         void Lay(bool on)
         {
             if (_tv == on) return;
@@ -167,7 +167,7 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(_pick, on && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
             for (int i = 0; i < _skins.Count; i++)
             {
-                _skins[i].Use(i == _chosen && !on ? "tile-gold" : "tile-stone");
+                _skins[i].Use(i == _chosen && !(on && BoldFocus.On) ? "tile-gold" : "tile-stone");
                 Paint(i, _tiles[i].HasFocus);
             }
             Now();
@@ -199,8 +199,8 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>With the keys the gold one says enough by itself; with a controller the item it is on always has the ring. At TV
-        /// size nothing is gold, so with the keys the ring is on the class you come back as.</summary>
-        void Paint(int i, bool on) => _skins[i].Paint(_tv && !Pad ? i == _chosen : on && (Pad || i != _chosen), false, false);
+        /// size with BoldFocus nothing is gold, so with the keys the ring is on the class you come back as.</summary>
+        void Paint(int i, bool on) => _skins[i].Paint(_tv && BoldFocus.On && !Pad ? i == _chosen : on && (Pad || i != _chosen), false, false);
 
         RectTransform Box(string name, float x, float y, float w, float h, string part)
         {
@@ -290,7 +290,7 @@ namespace CriticalMass.Runtime.Menus
             _chosen = (int)cls;
             for (int i = 0; i < _skins.Count; i++)
             {
-                _skins[i].Use(i == _chosen && !_tv ? "tile-gold" : "tile-stone");
+                _skins[i].Use(i == _chosen && !(_tv && BoldFocus.On) ? "tile-gold" : "tile-stone");
                 Paint(i, _tiles[i].HasFocus);
             }
             if (_tv) HudText.Set(_pick, BackAs());

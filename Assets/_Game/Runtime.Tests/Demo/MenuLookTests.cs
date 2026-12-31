@@ -36,6 +36,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TearDown()
         {
             DemoBuild.On = false;
+            BoldFocus.On = BoldFocus.Default;
             MenuLook.WoodMenus = MenuLook.WoodMatch = false;
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
@@ -338,9 +339,53 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ABoldButtonShowsARingForTheKeysAndNoneForTheMouse()
+        {
+            Assert.IsFalse(BoldFocus.Default, "the new outline waits for the owners' yes");
+            bool was = MenuItem.PointerNavigated;
+            ControlDevice device = ControlBindings.ActiveDevice;
+            try
+            {
+                ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+                PauseMenu p = Host().AddComponent<PauseMenu>();
+                p.Build();
+                BoldSkin s = p.RootItems[1].GetComponent<BoldSkin>();
+                s.Paint(false, false, false);
+                Assert.AreEqual(0f, s.Plate.RingPx);
+                Assert.IsFalse(s.Plate.Marked);
+                MenuItem.PointerNavigated = false;
+                s.Paint(true, false, false);
+                Assert.AreEqual(20f, s.Plate.RingPx, "keys and controller");
+                Assert.IsFalse(s.Plate.Thin);
+                Assert.IsTrue(s.Plate.Marked);
+                MenuItem.PointerNavigated = true;
+                s.Paint(true, false, false);
+                Assert.AreEqual(0f, s.Plate.RingPx, "the mouse shows where it is by itself");
+                Assert.IsTrue(s.Plate.Marked);
+                s.Paint(true, true, false);
+                Assert.IsTrue(s.Plate.Marked);
+                Assert.AreEqual(Vector3.one, s.transform.localScale, "nothing grows or shrinks");
+                s.Paint(true, false, true);
+                Assert.AreEqual(0f, s.Shift, "a resting button does not move");
+                Assert.IsFalse(s.Plate.Marked);
+                MenuItem.PointerNavigated = false;
+                p.ShowSettings(PauseMenu.Tab.Audio);
+                BoldSkin tab = p.Canvas.GetComponentsInChildren<BoldSkin>(true).First(t => t.Tab);
+                tab.Paint(true, false, false);
+                Assert.AreEqual(11f, tab.Plate.RingPx, "a small button has a small ring");
+            }
+            finally
+            {
+                MenuItem.PointerNavigated = was;
+                ControlBindings.SetActiveDevice(device);
+            }
+        }
+
+        [Test]
         public void OneCreamOutlineMarksTheChosenItemWithEveryDeviceAndGoldNeverDoes([Values] bool pointer)
         {
             bool was = MenuItem.PointerNavigated;
+            BoldFocus.On = true;
             try
             {
                 PauseMenu p = Host().AddComponent<PauseMenu>();
@@ -353,6 +398,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 s.Paint(true, false, false);
                 Assert.AreEqual(BoldShape.RingWide, s.Plate.RingPx);
                 Assert.IsFalse(s.Gold);
+                Assert.IsFalse(s.Plate.Marked);
                 float grown = s.transform.localScale.x;
                 Assert.Greater(grown, 1f);
                 Assert.LessOrEqual(grown, ButtonSkin.Grown);
@@ -366,15 +412,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void AnOpenTabIsUnderlinedAndNotGold()
+        public void AnOpenTabIsGoldOrWithTheNewLookUnderlined([Values] bool look)
         {
+            BoldFocus.On = look;
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
             p.ShowSettings(PauseMenu.Tab.Audio);
             BoldSkin[] tabs = p.Canvas.GetComponentsInChildren<BoldSkin>(true).Where(s => s.Tab).ToArray();
             Assert.GreaterOrEqual(tabs.Length, 4);
-            Assert.AreEqual(1, tabs.Count(s => s.Plate.Under > 0f));
-            Assert.AreEqual(0, tabs.Count(s => s.Gold));
+            Assert.AreEqual(look ? 1 : 0, tabs.Count(s => s.Plate.Under > 0f));
+            Assert.AreEqual(look ? 0 : 1, tabs.Count(s => s.Gold));
         }
 
         [Test]

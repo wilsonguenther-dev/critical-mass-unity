@@ -593,6 +593,21 @@ namespace CriticalMass.Runtime.Menus
             if (MenuItem.PointerCounts() && IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
         }
 
+        /// <summary>A controller is in use, or no longer: the one that is chosen is drawn again, with or without its ring.</summary>
+        void DeviceChanged(ControlDevice d) { if (_focus) Painted?.Invoke(true); }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            ControlBindings.ActiveDeviceChanged += DeviceChanged;
+        }
+
+        protected override void OnDisable()
+        {
+            ControlBindings.ActiveDeviceChanged -= DeviceChanged;
+            base.OnDisable();
+        }
+
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             _focus = state == SelectionState.Selected || state == SelectionState.Pressed;   // integrator b15: hover alone never lights a second card (OnPointerEnter selects the tile, so hover still lights it)
