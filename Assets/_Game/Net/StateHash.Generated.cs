@@ -1099,6 +1099,12 @@ namespace CriticalMass.Net
         private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.CastAt);
+            A(ref h, o.CastKind);
+            A(ref h, o.CastStart);
+            A(ref h, o.HoldAnim);
+            A(ref h, o.HoldCd);
+            A(ref h, o.LastCast);
         }
 
         private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)

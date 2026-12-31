@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1033 fields.
+1061 fields.
 
 ## (top level)
 
@@ -1118,3 +1118,31 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
 | `Depth.Demo.Roster.SpareSlotsPerTeam` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies (6 = one per class). 0 until lane 1 can bench them, or they would just be six more bots. Both sides get the same number because the sim needs equal teams. |
+| `Depth.Demo.Feel.Swings[0].WindupSeconds` | 0.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[0].RecoverySeconds` | 0.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[0].PlayerWindupWalk` | 0.45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[0].PlayerRecoveryWalk` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.Swings[1].WindupSeconds` | 0.29 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[1].RecoverySeconds` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[1].PlayerWindupWalk` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[1].PlayerRecoveryWalk` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.Swings[2].WindupSeconds` | 0.35 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[2].RecoverySeconds` | 0.25 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[2].PlayerWindupWalk` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[2].PlayerRecoveryWalk` | 0.75 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.Swings[3].WindupSeconds` | 0.24 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[3].RecoverySeconds` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[3].PlayerWindupWalk` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[3].PlayerRecoveryWalk` | 0.85 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.Swings[4].WindupSeconds` | 0.46 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[4].RecoverySeconds` | 0.36 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[4].PlayerWindupWalk` | 0.45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[4].PlayerRecoveryWalk` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.Swings[5].WindupSeconds` | 0.19 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Wind-up: from the press to the hit (real seconds). Longer = easier to see coming. |
+| `Depth.Demo.Feel.Swings[5].RecoverySeconds` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Follow-through: from the hit until this fighter can swing again (real seconds). Longer = a bigger opening to hit back. |
+| `Depth.Demo.Feel.Swings[5].PlayerWindupWalk` | 0.75 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the PLAYER walks during the wind-up, as a share of normal (1 = no slowing, 0 = rooted). Bots are never slowed. |
+| `Depth.Demo.Feel.Swings[5].PlayerRecoveryWalk` | 0.9 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The same share during the follow-through. |
+| `Depth.Demo.Feel.MendWindupSeconds` | 0.18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Healer's mend: from the press to the moment the friend is healed (real seconds). 0 = heals at once, as the normal game does. |
+| `Depth.Demo.Feel.ThrowWindupSeconds` | 0.3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | Demolitions' TNT: from the player's press to the moment it leaves her hand (real seconds). 0 = at once. Bots throw at once. |
+| `Depth.Demo.Feel.PlayerThrowWalk` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the player walks while drawing the arm back for a TNT throw, as a share of normal. |
+| `Depth.Demo.Feel.MovementAssist` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The steering help that bends a player's walk toward things nearby. Off in a sandbox match: your keys do exactly what you press. |
