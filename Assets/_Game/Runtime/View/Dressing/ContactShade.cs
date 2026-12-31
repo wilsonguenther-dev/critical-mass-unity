@@ -12,7 +12,8 @@ namespace CriticalMass.Runtime.View.Dressing
     /// as the path map; the ground shader multiplies it in.
     /// <para>Drawn from: the outline each model cuts through a plane just over its foot (WorldKitCatalog.Foot), the island's own
     /// ledges, and the grid's standing cells (stacked blocks, barricades, low walls, unbroken breakables), so a dig, a place or a
-    /// broken wall only needs Compute again. Pure apart from its own buffers; one instance is used by one thread at a time.</para>
+    /// broken wall only needs Refresh again: it softens only where the outlines differ from the last time, and says where that was
+    /// (nowhere, for most digs: a pit has no seam). Pure apart from its own buffers; one instance is used by one thread at a time.</para>
     /// </summary>
     public sealed class ContactShade
     {
@@ -25,8 +26,10 @@ namespace CriticalMass.Runtime.View.Dressing
         public const float Strongest = 0.72f;
 
         static readonly float[] Kernel = MakeKernel();
+        byte[] _now = Array.Empty<byte>(), _was = Array.Empty<byte>(), _out = Array.Empty<byte>();   // the outlines, those of the last time, the texture
         float[] _a = Array.Empty<float>(), _b = Array.Empty<float>();
         int _w, _h;
+        bool _known;   // _was and _out hold a finished map
 
         static float[] MakeKernel()
         {
@@ -51,14 +54,35 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static readonly string[] Light = { "env_grass_tuft", "env_flower", "env_pebbles", "env_cloud", "env_sky", "env_waterfall", "env_bridge", "env_lip", "env_cliff", "cm_light_pool" };
 
-        /// <summary>The texture's bytes (0 none .. 255 darkest), rows from the sim's z0 side. foot: a piece's outline points in its own
-        /// frame (null = none known).</summary>
+        /// <summary>The texture's bytes (0 none .. 255 darkest), rows from the sim's z0 side; a copy, all worked out anew.</summary>
         public byte[] Compute(WorldPlan plan, byte[] cells, sbyte[] lift, double[] height, Func<string, Vector3[]> foot)
+        {
+            Forget();
+            Refresh(plan, cells, lift, height, foot, out _);
+            return (byte[])_out.Clone();
+        }
+
+        /// <summary>The texture as Refresh left it (its own buffer: read it before the next Refresh).</summary>
+        public byte[] Texels => _out;
+        /// <summary>The next Refresh works everything out.</summary>
+        public void Forget() => _known = false;
+
+        /// <summary>Brings Texels up to date; false when nothing changed. changed: the texels that may differ. foot: a piece's outline
+        /// points in its own frame (null = none known).</summary>
+        public bool Refresh(WorldPlan plan, byte[] cells, sbyte[] lift, double[] height, Func<string, Vector3[]> foot, out RectInt changed)
         {
             _w = plan.Width * PerUnit;
             _h = plan.Height * PerUnit;
-            if (_a.Length != _w * _h) { _a = new float[_w * _h]; _b = new float[_w * _h]; }
-            else Array.Clear(_a, 0, _a.Length);
+            if (_now.Length != _w * _h)
+            {
+                _now = new byte[_w * _h];
+                _was = new byte[_w * _h];
+                _a = new float[_w * _h];
+                _b = new float[_w * _h];
+                _out = new byte[plan.Width * TexelsPerUnit * plan.Height * TexelsPerUnit];
+                _known = false;
+            }
+            else Array.Clear(_now, 0, _now.Length);
 
             foreach (WorldPlacement p in plan.Placements)
             {
@@ -82,20 +106,45 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (!Stands(cells[i], lift != null ? lift[i] : 0)) continue;
                 int x0 = i % plan.Width * PerUnit, z0 = i / plan.Width * PerUnit;
-                for (int z = z0; z < z0 + PerUnit; z++) for (int x = x0; x < x0 + PerUnit; x++) _a[z * _w + x] = 1f;
+                for (int z = z0; z < z0 + PerUnit; z++) for (int x = x0; x < x0 + PerUnit; x++) _now[z * _w + x] = 1;
             }
 
-            Soften();
-            int cols = plan.Width * TexelsPerUnit, rows = plan.Height * TexelsPerUnit;
-            var o = new byte[cols * rows];
-            for (int z = 0; z < rows; z++)
-            for (int x = 0; x < cols; x++)
+            // Where the outlines differ from the last time.
+            int left = 0, right = _w - 1, first = 0, last = _h - 1;
+            if (_known)
+            {
+                left = _w; right = -1; first = _h; last = -1;
+                for (int z = 0; z < _h; z++)
+                {
+                    int row = z * _w;
+                    if (_now.AsSpan(row, _w).SequenceEqual(_was.AsSpan(row, _w))) continue;
+                    first = Math.Min(first, z);
+                    last = z;
+                    for (int x = 0; x < left; x++) if (_now[row + x] != _was[row + x]) { left = x; break; }
+                    for (int x = _w - 1; x > right; x--) if (_now[row + x] != _was[row + x]) { right = x; break; }
+                }
+            }
+            (_now, _was) = (_was, _now);
+            _known = true;
+            changed = default;
+            if (last < 0) return false;
+
+            // The softening carries a change Reach texels out; whole texels of the texture.
+            left = Math.Max(0, left - Reach) / Fine * Fine;
+            first = Math.Max(0, first - Reach) / Fine * Fine;
+            right = Math.Min(_w, (right + Reach + Fine) / Fine * Fine);
+            last = Math.Min(_h, (last + Reach + Fine) / Fine * Fine);
+            Soften(_was, left, first, right, last);
+            int cols = plan.Width * TexelsPerUnit;
+            for (int z = first / Fine; z < last / Fine; z++)
+            for (int x = left / Fine; x < right / Fine; x++)
             {
                 int k = z * Fine * _w + x * Fine;
                 float v = (_a[k] + _a[k + 1] + _a[k + _w] + _a[k + _w + 1]) * 0.25f;
-                o[z * cols + x] = (byte)(Math.Min(1f, v * 1.35f) * Strongest * 255f + 0.5f);
+                _out[z * cols + x] = (byte)(Math.Min(1f, v * 1.35f) * Strongest * 255f + 0.5f);
             }
-            return o;
+            changed = new RectInt(left / Fine, first / Fine, (right - left) / Fine, (last - first) / Fine);
+            return true;
         }
 
         /// <summary>One outline point, three fine texels wide.</summary>
@@ -103,20 +152,21 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             int x = (int)Math.Floor(simX * PerUnit), z = (int)Math.Floor(simZ * PerUnit);
             for (int j = Math.Max(0, z - 1); j <= Math.Min(_h - 1, z + 1); j++)
-            for (int i = Math.Max(0, x - 1); i <= Math.Min(_w - 1, x + 1); i++) _a[j * _w + i] = 1f;
+            for (int i = Math.Max(0, x - 1); i <= Math.Min(_w - 1, x + 1); i++) _now[j * _w + i] = 1;
         }
 
-        void Soften()
+        /// <summary>The outlines softened, into _a, for x0 to x1 and z0 to z1 (ends not included).</summary>
+        void Soften(byte[] from, int x0, int z0, int x1, int z1)
         {
-            for (int z = 0; z < _h; z++)
-            for (int x = 0; x < _w; x++)
+            for (int z = Math.Max(0, z0 - Reach); z < Math.Min(_h, z1 + Reach); z++)
+            for (int x = x0; x < x1; x++)
             {
                 float s = 0;
-                for (int k = -Reach; k <= Reach; k++) { int i = x + k; if (i >= 0 && i < _w) s += _a[z * _w + i] * Kernel[k + Reach]; }
+                for (int k = -Reach; k <= Reach; k++) { int i = x + k; if (i >= 0 && i < _w && from[z * _w + i] != 0) s += Kernel[k + Reach]; }
                 _b[z * _w + x] = s;
             }
-            for (int z = 0; z < _h; z++)
-            for (int x = 0; x < _w; x++)
+            for (int z = z0; z < z1; z++)
+            for (int x = x0; x < x1; x++)
             {
                 float s = 0;
                 for (int k = -Reach; k <= Reach; k++) { int j = z + k; if (j >= 0 && j < _h) s += _b[j * _w + x] * Kernel[k + Reach]; }

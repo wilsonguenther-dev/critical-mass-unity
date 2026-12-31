@@ -83,7 +83,7 @@
     "step_4_contact_shade": {
       "switches": "shade",
       "gfx_mb": 0.5,
-      "cost": "0.5 MB (four bytes a texel, 448x288: the seam in one, the pools' waterline in another); one texture read per ground pixel; no draw call, no shader variant. Worked out on a worker thread at load and again when a cell changes; the main thread only copies 504 KB",
+      "cost": "0.5 MB (four bytes a texel, 448x288: the seam in one, the pools' waterline in another); one texture read per ground pixel; no draw call, no shader variant. Worked out on a worker thread at load; when a cell changes only the part that differs is worked out again there (1.5 ms on the build Mac, was 15.4), without new buffers. The main thread copies 504 KB only when something changed: never for a dug pit",
       "low": "on: it is Low's only ground shade, Low has no cast shadows",
       "medium": "on",
       "high": "on"

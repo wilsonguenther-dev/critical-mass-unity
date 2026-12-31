@@ -1218,14 +1218,19 @@ namespace CriticalMass.Runtime.View.Dressing
             _ground.SetFloat("_PoolAmount", PoolsPainted ? 1f : 0f);
         }
 
-        // World finish 4: the contact shade. Worked out on a worker, again whenever a cell changes (a few milliseconds there; the main
-        // thread only uploads its 504 KB, the pools with it), so a dig, a placed block or a broken wall moves its seam within a few frames.
-        private readonly ContactShade _shade = new ContactShade();
-        private System.Threading.Tasks.Task<byte[]> _shadeTask;
+        // World finish 4: the contact shade. Brought up to date on a worker whenever a cell changes, only where it changed and without
+        // new buffers; the main thread uploads its 504 KB (the pools with it) only when something did, so a dug pit uploads nothing and a
+        // placed block or a broken wall moves its seam within a few frames.
+        private readonly GroundMap _shade = new GroundMap();
+        private byte[] _shadeCells = Array.Empty<byte>();
+        private sbyte[] _shadeLift;
+        private System.Threading.Tasks.Task<bool> _shadeTask;
         private bool _shadeStale;
         private Texture2D _shadeTex;
         /// <summary>Seams worked out since the view was made (tests).</summary>
         public int ShadeUpdates { get; private set; }
+        /// <summary>How many of them changed anything and went to the graphics card.</summary>
+        public int ShadeUploads { get; private set; }
         public Texture2D ShadeShown => _shadeTex;
 
         private void StartShade()
@@ -1235,32 +1240,44 @@ namespace CriticalMass.Runtime.View.Dressing
             if (_shadeTask != null) { _shadeStale = true; return; }
             _shadeStale = false;
             WorldPlan plan = Plan;
-            byte[] cells = (byte[])_map.Cells.Clone();
-            sbyte[] lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
+            // The worker reads copies of the grid (kept; nothing else touches them while a task runs).
+            if (_shadeCells.Length != _map.Cells.Length) _shadeCells = new byte[_map.Cells.Length];
+            Array.Copy(_map.Cells, _shadeCells, _shadeCells.Length);
+            if (_map.Lift == null) _shadeLift = null;
+            else
+            {
+                if (_shadeLift == null || _shadeLift.Length != _map.Lift.Length) _shadeLift = new sbyte[_map.Lift.Length];
+                Array.Copy(_map.Lift, _shadeLift, _shadeLift.Length);
+            }
+            byte[] cells = _shadeCells;
+            sbyte[] lift = _shadeLift;
             double[] height = _map.Height01;
             WorldKitCatalog cat = _catalog;
-            int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
-            _shadeTask = System.Threading.Tasks.Task.Run(() => GroundMarks.Compute(plan, shade ? _shade.Compute(plan, cells, lift, height, cat.KnownFoot) : null, cols, rows, water));
+            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Update(plan, cells, lift, height, cat.KnownFoot, shade, water));
         }
 
         /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
         private void TakeShade()
         {
             if (_shadeTask == null || !_shadeTask.IsCompleted) return;
-            System.Threading.Tasks.Task<byte[]> done = _shadeTask;
+            System.Threading.Tasks.Task<bool> done = _shadeTask;
             _shadeTask = null;
             if (done.IsFaulted)
             {
                 Debug.LogWarning("[CM.World] contact shade failed: " + done.Exception?.GetBaseException().Message);
+                _shade.Forget();
                 return;
             }
             int cols = _map.Width * ContactShade.TexelsPerUnit, rows = _map.Height * ContactShade.TexelsPerUnit;
-            if (done.Result.Length != cols * rows * 4) { _shadeStale = true; return; }   // of the map before this one
+            if (_shade.Pixels.Length != cols * rows * 4) { _shadeStale = true; return; }   // of the map before this one
             if (_shadeTex != null && (_shadeTex.width != cols || _shadeTex.height != rows)) { Destroy(_shadeTex); _shadeTex = null; }
-            if (_shadeTex == null) _shadeTex = new Texture2D(cols, rows, TextureFormat.RGBA32, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            _shadeTex.LoadRawTextureData(done.Result);
-            _shadeTex.Apply(false, false);
+            bool fresh = _shadeTex == null;
+            if (fresh) _shadeTex = new Texture2D(cols, rows, TextureFormat.RGBA32, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             ShadeUpdates++;
+            if (!done.Result && !fresh) return;   // the same as before: nothing to upload
+            _shadeTex.LoadRawTextureData(_shade.Pixels);
+            _shadeTex.Apply(false, false);
+            ShadeUploads++;
             BindField();
         }
 
