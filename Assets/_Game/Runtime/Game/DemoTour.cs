@@ -310,20 +310,19 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator KaijuPart()
         {
-            var cam = FindAnyObjectByType<Camera.CameraFollowTarget>();
+            HatchShot.Watch(true);   // the picture HATCH NOW gives, held for the corruption stills too
             foreach (int want in new[] { 0, 50, 100 })
             {
                 for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) < want; guard++) yield return Press("kaiju.corruption", "+10");
                 for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) > want; guard++) yield return Press("kaiju.corruption", "-10");
-                if (cam != null) cam.SetOverride(World.Kaiju.X, World.Kaiju.Z);
                 yield return Seconds(1.2f);
                 yield return Shoot("corruption-" + want + (want == 0 ? "-egg" : ""), () => DemoHooks.CorruptionNumber(World) == want,
                     "corruption is " + DemoHooks.CorruptionNumber(World) + (World.Match.Hatched ? ", already hatched" : ""));
             }
             if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
-            yield return Film("hatch", 4f, 2);
+            yield return Film("hatch", 5.5f, 2);
             yield return Shoot("hatched", () => World.Match.Hatched, "HATCH NOW did not hatch the egg");
-            if (cam != null) cam.ClearOverride();
+            HatchShot.Watch(false);
 
             yield return WaitFor(() => JuvenileView.Shown, 30f);
             yield return Press("kaiju.young", "FOLLOW IT");
@@ -526,7 +525,8 @@ namespace CriticalMass.Runtime.Game
             {
                 if (png != null) File.WriteAllBytes(png, full.EncodeToPNG());
                 if (jpg == null) return;
-                rt = RenderTexture.GetTemporary(FilmW, FilmH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                // The screenshot already holds screen colours but is not marked sRGB: an sRGB target brightened it a second time.
+                rt = RenderTexture.GetTemporary(FilmW, FilmH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
                 Graphics.Blit(full, rt);
                 RenderTexture.active = rt;
                 small = new Texture2D(FilmW, FilmH, TextureFormat.RGB24, false);
