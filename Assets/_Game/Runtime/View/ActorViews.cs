@@ -203,6 +203,7 @@ namespace CriticalMass.Runtime.View
             ArtEntry e = _catalog != null ? _catalog.Find(key) : null;
             if (e == null || ArtMapping.Spec(key) == null) return null;
             var m = new ModelView(e, parent != null ? parent : transform, objectName);
+            _carryProp?.Warm(m);
             m.SetActive(false);
             return m;
         }

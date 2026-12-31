@@ -151,6 +151,7 @@ namespace CriticalMass.Runtime.View.Art
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
+                m.SetFloat(CrystalRed, RedCrystals(spec, team) ? 1f : 0f);
                 bool two = spec.Rigged && spec.OutlinePx > 0f && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Fighters);
                 m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare));
                 if (two)
@@ -163,6 +164,10 @@ namespace CriticalMass.Runtime.View.Art
             }
             return m;
         }
+
+        /// <summary>The new Miner's crystals are painted blue on his picture; on the red team the shader turns them red.</summary>
+        public const string CrystalRed = "_CrystalRed";
+        public static bool RedCrystals(ModelSpec spec, TeamId team) => team == TeamId.Crimson && spec.Key == ArtMapping.MinerNew;
 
         /// <summary>b14 polish: share of team cloth over a character's top-facing fixed colours (CMToonTeamTop).</summary>
         public const float TeamTopTint = 0.45f;

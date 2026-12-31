@@ -341,6 +341,8 @@ namespace CriticalMass.Runtime.View.Art
         public const string CorruptionL = "prop_corruption_growth_l";
         /// <summary>The carried cargo prop (DG-71, CarryProp): props_art p14, 0.55 u tall.</summary>
         public const string CarriedBundle = "prop_carried_bundle";
+        /// <summary>The heavy loads, put together from the props (Anim.CarriedLoads; Art/Loads/_source~).</summary>
+        public const string CarriedLoads = "CarriedLoads";
 
         /// <summary>
         /// CM b13 r3 ART: the Blacksmith hut, ore vein, carried ore lump and level-up effect pieces, built by script on the props
@@ -760,6 +762,8 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Kaiju_TelegraphSpikes" }, OutlinePx = 0f, Authored = KaijuDefault(GlowAzure) },
             Prop(BiomassS, 0.5f), Prop(BiomassM, 0.8f), Prop(BiomassL, 1.2f), Prop(BiomassSprout, 0.25f),
             Prop(CorruptionS, 0.6f), Prop(CorruptionL, 1.2f), Prop(CarriedBundle, 0.55f),
+            new ModelSpec { Key = CarriedLoads, AssetPath = "Assets/_Game/Art/Loads/CarriedLoads.fbx", Kind = ArtKind.Prop, Meshes = Anim.CarriedLoads.Names,
+                MaskCodes = new[] { 0, 1, 2 }, OutlinePx = 2f, Authored = PropAzure, Crimson = PropCrimson },
             // CM b13 r3 ART (heights: Art/Blacksmith/_source~/manifest.json; triangles all six hut stages 4136, L0 2084).
             new ModelSpec { Key = BlacksmithHut, AssetPath = "Assets/_Game/Art/Blacksmith/BlacksmithHut.fbx", Kind = ArtKind.Prop,
                 Meshes = BlacksmithHutStages, MaskCodes = new[] { 0, 2, 4, 5, 8 }, OutlinePx = 2f,

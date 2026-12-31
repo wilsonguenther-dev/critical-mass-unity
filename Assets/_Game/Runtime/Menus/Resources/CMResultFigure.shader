@@ -16,6 +16,7 @@ Shader "CM/ResultFigure"
         _InkColor ("Line", Color) = (0.113725, 0.078431, 0.086275, 1)
         _InkMetres ("Line Width (metres)", Range(0, 0.02)) = 0.0055
         _Swap ("Repaint In The Team Colours", Range(0, 1)) = 0
+        _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
         _Lamp ("The Alpha Says How Much Each Point Shines", Range(0, 1)) = 0
         _Shine ("How Much Light The Lamp Gives Now", Range(-0.3, 1)) = 0
     }
@@ -36,6 +37,7 @@ Shader "CM/ResultFigure"
             half4 _InkColor;
             float _InkMetres;
             half _Swap;
+            half _CrystalRed;
             half _Lamp;
             half _Shine;
         CBUFFER_END
@@ -110,6 +112,13 @@ Shader "CM/ResultFigure"
                 return saturate(target * k);
             }
 
+            // The same rule as CMToonCrystalRed (CMToonCommon.hlsl).
+            half3 CMCrystalRed(half3 srgb)
+            {
+                if (srgb.b < srgb.r + 0.18h || srgb.b < srgb.g * 0.98h || srgb.b < 0.5h) return srgb;
+                return half3(srgb.b, lerp(srgb.r, srgb.g, 0.15h), lerp(srgb.r, srgb.g, 0.19h));
+            }
+
             // How much of light i reaches this point: 16 samples with a soft edge of about three pixels of the picture.
             float CMLit(float3 positionWS, float3 normalWS, float facing, int i)
             {
@@ -141,6 +150,7 @@ Shader "CM/ResultFigure"
                 half cloth = saturate(paint.a * 2.0h), glow = saturate(paint.a * 2.0h - 1.0h) * (1.0h - _Lamp);
                 half3 c = lerp(srgb, CMSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth * _Swap);
                 c = lerp(c, CMSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow * _Swap);
+                if (_CrystalRed > 0.5h && cloth < 0.4h) c = CMCrystalRed(srgb);
                 float3 albedo = SRGBToLinear(c);
 
                 float3 n = normalize(input.normalWS);
