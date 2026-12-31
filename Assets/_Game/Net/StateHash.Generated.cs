@@ -1109,6 +1109,11 @@ namespace CriticalMass.Net
         private static void H_RosterDemoState(ref ulong h, global::CriticalMass.Sim.Core.RosterDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.Benched);
+            A(ref h, o.EnterTick);
+            M(ref h, o.Fighters);
+            M(ref h, o.Frozen ? 1 : 2);
+            A(ref h, o.Settle);
         }
 
         private static void H_Bomb(ref ulong h, global::CriticalMass.Sim.Core.Bomb o)

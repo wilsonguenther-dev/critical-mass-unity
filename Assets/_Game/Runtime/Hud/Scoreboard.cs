@@ -187,6 +187,7 @@ namespace CriticalMass.Runtime.Hud
             _tables[1].Count = 0;
             for (int id = 0; id < n; id++)
             {
+                if (DemoHooks.Benched(w, id)) continue;   // demo tools: a fighter who is not on the field has no row
                 Table tb = _tables[(int)w.Actors[id].Team];
                 if (tb.Count >= MaxRows) continue;
                 // insertion sort: knock-outs desc, then hill seconds desc, then id

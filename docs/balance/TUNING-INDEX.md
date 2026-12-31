@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1033 fields.
+1037 fields.
 
 ## (top level)
 
@@ -1117,4 +1117,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.BotChargeChance` | [0.1, 0, 0.2] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` | T2-2 / T2-3 bot use (lane 5's constants, now knobs; Normal, Easy, Hard): the chance a bot charges a heavy at a human in heavy reach once per swing cycle, and the chance it chains a LANDED light hit on a human. |
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
-| `Depth.Demo.Roster.SpareSlotsPerTeam` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies (6 = one per class). 0 until lane 1 can bench them, or they would just be six more bots. Both sides get the same number because the sim needs equal teams. |
+| `Depth.Demo.Roster.SpareSlotsPerTeam` | 6 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies: 6 = one per class. They start benched (out of the match) on both sides, and only the enemy side's can be brought in. |
+| `Depth.Demo.Roster.EnterSeconds` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds a new enemy takes to stand up: it cannot act yet, and it cannot be pushed. |
+| `Depth.Demo.Roster.EnterWaitSeconds` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds after standing up before a new enemy may attack. It may already walk. |
+| `Depth.Demo.Roster.SpawnDistance` | 5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | How far in front of the player a new enemy arrives (u). |
+| `Depth.Demo.Roster.RowSpacing` | 2.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | The gap between neighbours in the ADD ALL SIX row (u). |

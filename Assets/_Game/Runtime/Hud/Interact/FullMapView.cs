@@ -580,7 +580,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             {
                 ActorMarker m = _actors[i];
                 bool on = false;
-                if (i < count && i != me)
+                if (i < count && i != me && !DemoHooks.Benched(w, i))   // demo tools: nobody waits at the base who is not on the field
                 {
                     Actor a = w.Actors[i];
                     bool ally = a.Team == mine;
