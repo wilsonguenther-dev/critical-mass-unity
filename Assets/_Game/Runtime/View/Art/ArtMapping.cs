@@ -765,7 +765,7 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
             KaijuHatchlingSpec(NewKaijuHatchling),
-            YoungKaiju(YoungKaijuHatchling, 2.266f),
+            YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled"),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
@@ -837,9 +837,9 @@ namespace CriticalMass.Runtime.View.Art
                     Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
                     MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = HatchlingHeight, FaceTexture = KaijuFace,
                     Expressions = KaijuExpressionTextures, ArtYawDeg = 180f };
-            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f);
+            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled");
             s.Key = KaijuHatchling;
-            s.OwnClips = new[] { Idle, Walk, Run, Roar, Hatch, Swipe, Flinch };
+            s.OwnClips = new[] { Idle, Walk, Run, LookAround, Roar, Hatch, Swipe, Flinch };
             s.RoarMouthAt = 1.4;
             return s;
         }

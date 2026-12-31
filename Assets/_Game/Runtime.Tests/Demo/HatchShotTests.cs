@@ -184,47 +184,73 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheShotStaysOnTheEggAsItBreaksThenGoesToTheKaiju()
+        public void TheShotIsOverSixSecondsAfterTheHatch()
         {
-            Assert.AreEqual(0.0, HatchShot.Lean(0));
-            Assert.AreEqual(0.0, HatchShot.Lean(0.3));
-            Assert.That(HatchShot.Lean(0.9), Is.InRange(0.1, 0.9));
-            Assert.AreEqual(1.0, HatchShot.Lean(2), 1e-9);
             Assert.IsFalse(HatchShot.Over(double.NaN), "no hatch yet");
             Assert.IsFalse(HatchShot.Over(3));
             Assert.IsTrue(HatchShot.Over(HatchShot.AfterSeconds + 0.1));
+            Assert.Greater(HatchShot.AfterSeconds, HatchWalk.ArrivesAt + 1, "it still sees him look about where the rules have him");
+        }
+
+        const double Never = double.PositiveInfinity;
+        static readonly Vector3 Egg = new Vector3(56, 3, -8), Place = new Vector3(56.5f, 1, -14.5f), Gate = new Vector3(56, 1, -13.5f);
+
+        [Test]
+        public void TheBabyComesOutWhereTheEggStoodAndStandsThere()
+        {
+            foreach (double t in new[] { 0, 0.1, 0.3, HatchWalk.OutSeconds, 1.0, HatchWalk.LeavesAt })
+                Assert.AreEqual(Egg, HatchWalk.Along(Egg, Gate, Place, (float)HatchWalk.Way(t, Never)), "at " + t + " s");
+            Assert.Greater(HatchWalk.Lift(0.08, Never), 0.92f * 0.7f, "it is up out of the shell at once");
+            Assert.Greater(HatchWalk.Lift(0.25, Never), 1.3f);
+            Assert.AreEqual(0f, HatchWalk.Lift(HatchWalk.OutSeconds, Never), 1e-4f, "down on the pedestal");
+            Assert.AreEqual(0f, HatchWalk.Lift(1.0, Never), 1e-6f, "standing on it");
+            Assert.GreaterOrEqual(HatchWalk.LeavesAt - HatchWalk.OutSeconds, 0.5, "long enough to be seen");
         }
 
         [Test]
-        public void TheKaijuJumpsFromThePedestalToHisPlace()
+        public void ThenItBoundsBetweenTheTowersToTheRulesPlace()
         {
-            Vector3 from = new Vector3(56, 3, -8), to = new Vector3(56.5f, 1, -14.5f);
-            Assert.AreEqual(from, HatchLeap.At(0, from, to));
-            Assert.Greater(HatchLeap.At(HatchLeap.Seconds * 0.4, from, to).y, from.y);
-            Assert.AreEqual(to, HatchLeap.At(HatchLeap.Seconds, from, to));
-            Assert.AreEqual(to, HatchLeap.At(double.PositiveInfinity, from, to), "never hatched in view");
+            Assert.AreEqual(1, HatchWalk.Way(HatchWalk.ArrivesAt, Never), 1e-9);
+            Assert.AreEqual(Place, HatchWalk.Along(Egg, Gate, Place, 1f));
+            float last = 0;
+            Vector3 was = Egg;
+            for (double t = HatchWalk.LeavesAt; t <= HatchWalk.ArrivesAt; t += 1 / 60.0)
+            {
+                float way = (float)HatchWalk.Way(t, Never);
+                Assert.GreaterOrEqual(way, last);
+                Vector3 p = HatchWalk.Along(Egg, Gate, Place, way);
+                Assert.Less(Vector3.Distance(new Vector3(p.x, 0, p.z), new Vector3(was.x, 0, was.z)), 0.25f, "no jump at " + t);
+                if (p.z < -11f && p.z > -13f) Assert.AreEqual(56f, p.x, 0.01f, "in the middle of the gap between the towers");
+                Assert.GreaterOrEqual(HatchWalk.Lift(t, Never), 0f);
+                last = way;
+                was = p;
+            }
+            Assert.AreEqual(1, HatchWalk.Way(double.PositiveInfinity, Never), "never hatched in view: where the rules have him");
         }
 
         [Test]
-        public void TheBabyIsClearOfTheShellBeforeItGoesForward()
+        public void ABlowNeverComesFromWhereHeIsNot([Values(0.0, 0.3, 0.65, 1.0, 1.8, 2.5)] double strikes)
         {
-            Vector3 from = new Vector3(56, 3, -8), to = new Vector3(56.5f, 1, -14.5f);
-            Vector3 p = HatchLeap.At(HatchLeap.Seconds * 0.1, from, to);
-            Assert.Greater(p.y, from.y + 0.92f, "its feet are over the rim of the broken shell (0.92 u)");
-            Assert.Less(Vector3.Distance(new Vector3(p.x, 0, p.z), new Vector3(from.x, 0, from.z)), 0.2f, "still over the pedestal");
+            double there = HatchWalk.Arrival(strikes);
+            Assert.LessOrEqual(there, Math.Max(HatchWalk.OutSeconds, strikes + HatchWalk.HurrySeconds) + 1e-9);
+            Assert.LessOrEqual(there, HatchWalk.ArrivesAt);
+            Assert.AreEqual(1, HatchWalk.Way(there, strikes), 1e-9);
+            Assert.AreEqual(0f, HatchWalk.Lift(there, strikes));
+            Assert.AreEqual(HatchWalk.Way(strikes, Never), HatchWalk.Way(strikes, strikes), 1e-9, "he goes on from where he is");
+            Assert.AreEqual(HatchWalk.Lift(strikes, Never), HatchWalk.Lift(strikes + 1e-6, strikes), 1e-3f);
         }
 
         [Test]
-        public void TheClimbLandsWhenTheJumpDoesAndAtFullSize()
+        public void TheClimbLandsWhenHeDoesAndAtFullSize()
         {
-            double lands = KaijuAnimator.HatchClipTime(HatchLeap.Seconds);
+            double lands = KaijuAnimator.HatchClipTime(HatchWalk.OutSeconds);
             Assert.AreEqual(KaijuAnimator.HatchClipLands, lands, 1e-9);
             Assert.AreEqual(KaijuAnimator.HatchClipFrom, KaijuAnimator.HatchClipTime(0), 1e-9);
             Assert.AreEqual(KaijuAnimator.HatchClipFrom, KaijuAnimator.HatchClipTime(double.NaN), 1e-9);
-            Assert.AreEqual(lands + 1, KaijuAnimator.HatchClipTime(HatchLeap.Seconds + 1), 1e-9, "then at its own pace");
+            Assert.AreEqual(lands + 1, KaijuAnimator.HatchClipTime(HatchWalk.OutSeconds + 1), 1e-9, "then at its own pace");
             Assert.AreEqual(1f, KaijuAnimator.HatchGrowth(lands), 1e-6f);
             float last = 0;
-            for (double t = 0; t < HatchLeap.Seconds; t += 0.01)
+            for (double t = 0; t < HatchWalk.OutSeconds; t += 0.01)
             {
                 float size = KaijuAnimator.HatchGrowth(KaijuAnimator.HatchClipTime(t));
                 Assert.GreaterOrEqual(size, last);
@@ -233,6 +259,24 @@ namespace CriticalMass.Runtime.Tests.Demo
             // the artist's numbers at frames 16, 24, 32 and 40 (YoungKaijuHatchling_report.json)
             foreach ((int frame, float size) in new[] { (16, 0.5176f), (24, 0.6731f), (32, 0.8362f), (40, 0.9817f) })
                 Assert.AreEqual(size, KaijuAnimator.HatchGrowth(frame / 30.0), 0.015f, "frame " + frame);
+        }
+
+        [Test]
+        public void ABabyWithNothingToDoIsNeverAStillPicture()
+        {
+            const double look = 5.0, shake = 1.6;
+            double still = 0;
+            var seen = new System.Collections.Generic.HashSet<int>();
+            for (double t = 0; t < 20; t += 1 / 60.0)
+            {
+                int what = KaijuAnimator.Standing(t, look, shake, out double at, out float weight);
+                seen.Add(what);
+                Assert.That(weight, Is.InRange(0f, 1f));
+                Assert.That(at, Is.InRange(0.0, look));
+                still = weight > 0.1f ? 0 : still + 1 / 60.0;
+                Assert.Less(still, 0.8, "at " + t + " s");
+            }
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, seen, "it looks about, shakes itself, breathes");
         }
 
         // ---- the camera ----

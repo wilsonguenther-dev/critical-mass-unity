@@ -341,6 +341,12 @@ namespace CriticalMass.Runtime.View.Effects
             _scene.OnFx(ref e, w);
         }
 
+        /// <summary>The baby shakes itself: dust off its back, no ring and no sound.</summary>
+        internal void ShakeDust(double x, double z)
+        {
+            if (_scene != null && enabled) _scene.ShakeDust(x, z, _driver.World);
+        }
+
         internal bool InjectLand(int actor)
         {
             World w = _driver != null ? _driver.World : null;

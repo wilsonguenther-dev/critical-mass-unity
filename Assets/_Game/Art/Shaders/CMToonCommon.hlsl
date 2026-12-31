@@ -335,6 +335,24 @@ half3 CMToonKaijuCrystals(half3 albedo)
 #endif
 }
 
+// The same purple as the grown one's corruption (#8F3DF2), as bright as the painted colour was: dark pupils stay dark.
+half3 CMToonKaijuFear(half3 albedo)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    half3 c = albedo;
+#else
+    half3 c = LinearToSRGB(albedo);
+#endif
+    half l = saturate(dot(c, half3(0.3h, 0.59h, 0.11h)));
+    half3 purple = saturate(half3(0.561h, 0.239h, 0.949h) * (0.35h + 1.0h * l));
+    c = lerp(c, purple, saturate(_KaijuLook.y) * smoothstep(0.10h, 0.25h, l));
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    return SRGBToLinear(c);
+#endif
+}
+
 void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
 {
     half4 b = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);

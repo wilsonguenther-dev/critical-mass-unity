@@ -46,6 +46,21 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Tests and captures only (null = the switch decides).</summary>
         public static void SetLimeForTests(bool? on) => _limeForTests = on;
 
+        /// <summary>THE SWITCH for the baby of a corrupted egg. true: a worried face, purple crystals and eyes, and its own small picture for a
+        /// wild one. false: the same happy lime baby whatever the corruption.</summary>
+        public const bool FrightenedBaby = false;
+
+        static bool? _fearForTests;
+        public static bool Fear => _fearForTests ?? FrightenedBaby;
+        /// <summary>Tests and captures only (null = the switch decides).</summary>
+        public static void SetFearForTests(bool? on) => _fearForTests = on;
+
+        /// <summary>How purple the baby's crystals are for a corruption of 0 to 1: none up to a half, all at two thirds, as its face (pure).</summary>
+        public static float Purple(double corruption) => Mathf.Clamp01((float)((corruption - 0.5) * 6.0));
+
+        /// <summary>Only the purple of the baby, in a block that holds its other colours: it is not the painted body (x stays 0).</summary>
+        public static void SetFear(MaterialPropertyBlock b, float purple) => b.SetVector(OnId, new Vector4(0f, Mathf.Clamp01(purple), 0f, 0f));
+
         /// <summary>Nobody's crystals: the lime of its own crown and eyes, with pale light in them.</summary>
         public const string NobodysGlow = ArtMapping.GlowNeutral, NobodysLight = "#F4FF9E";
         public static readonly KaijuLook Nobodys = new KaijuLook(NobodysGlow, NobodysLight);

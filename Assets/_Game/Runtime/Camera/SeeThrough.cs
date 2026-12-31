@@ -153,8 +153,8 @@ namespace CriticalMass.Runtime.Camera
             if (w.Match.Hatched && k.State != KaijuState.Egg)
             {
                 double a = Driver.Alpha;
-                double kx = k.PrevX + (k.X - k.PrevX) * a, kz = k.PrevZ + (k.Z - k.PrevZ) * a;
-                double ky = GroundHeight.At(w.Map, kx, kz);
+                bool away = View.Demo.HatchWalk.Shown(w, a, out double kx, out double kz);
+                double ky = away ? View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, kx, kz);
                 _cyl[n++] = new SeeThroughCylinder { X = kx, Z = kz, R = w.Config.Kaiju.Radius, Y0 = ky, Y1 = ky + w.Config.Render.KaijuHeight };
             }
             return n;

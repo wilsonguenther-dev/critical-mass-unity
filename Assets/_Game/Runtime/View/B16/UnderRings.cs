@@ -237,7 +237,8 @@ namespace CriticalMass.Runtime.View.B16
             bool kaijuOut = w.Match.Hatched && k.State != KaijuState.Egg && k.Hp > 0;
             if (kaijuOut)
             {
-                double kx = k.PrevX + (k.X - k.PrevX) * alpha, kz = k.PrevZ + (k.Z - k.PrevZ) * alpha;
+                // No ring at the rules' place while he is still on his way there from the egg.
+                bool away = CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, alpha, out double kx, out double kz);
                 string stage = _views != null ? _views.KaijuStage : null;
                 bool painted = Painted(DemoHooks.On(w), stage, ArtMapping.NewKaijuAdult, ArtMapping.NewKaijuHatchling);
                 // (1) the true footprint: a dashed ring of the body radius (shader radius 0.55 u, so the quad scales by body / 0.55)
@@ -256,10 +257,11 @@ namespace CriticalMass.Runtime.View.B16
                     if (_noSide != hex && _material != null && ColorUtility.TryParseHtmlString(hex, out Color c)) { _material.SetColor("_KaijuColor", c); _noSide = hex; }
                 }
                 // An alpha of 0 means 1 to the shader, so a ring that has faded out is not drawn at all.
-                if (shown > 0f) Quad(0, kx, kz, (float)(w.Config.Physics.KaijuBodyRadius / UnitRings.Radius), 2f, side, 0f, FootprintAlpha * shown);
+                if (shown > 0f && !away) Quad(0, kx, kz, (float)(w.Config.Physics.KaijuBodyRadius / UnitRings.Radius), 2f, side, 0f, FootprintAlpha * shown);
                 Vector4[] body = stage == ArtMapping.KaijuHatchling ? HatchlingBody : GrownBody;
                 float size = _views != null && _views.KaijuAnimator != null ? _views.KaijuAnimator.Scale : 1f, yaw = SimSpace.YawDeg(k.Facing);
-                Vector3 feet = SimSpace.ToWorld(kx, w.Map != null ? GroundHeight.At(w.Map, kx, kz) : 0, kz);
+                Vector3 feet = SimSpace.ToWorld(kx, away ? CriticalMass.Runtime.View.Demo.HatchWalk.ShownHeight : w.Map != null ? GroundHeight.At(w.Map, kx, kz) : 0, kz);
+                if (away && _views != null && _views.KaijuAnimator != null) yaw = _views.KaijuAnimator.DrawnYaw;
                 // (2) fighters under the canopy: their own ring, drawn over the Kaiju
                 TeamId selfTeam = w.ActorCount > UnitRings.SelfId ? w.Actors[UnitRings.SelfId].Team : TeamId.Azure;
                 for (int i = 0; i < w.ActorCount && i + 1 < slots - 1; i++)

@@ -298,7 +298,7 @@ namespace CriticalMass.Runtime.Menus
             if (_bold) YouPicture.ShowHead(team, cls);
             else YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
-                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.Hatchling : PictureSlot.ForKaiju(kaiju));
+                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.HatchlingFor(kaiju) : PictureSlot.ForKaiju(kaiju));
         }
     }
 }

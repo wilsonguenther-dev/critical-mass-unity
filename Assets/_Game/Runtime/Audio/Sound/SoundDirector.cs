@@ -555,10 +555,10 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             _nextKnock = double.NegativeInfinity;
             if (t >= 0 && !(was >= 0)) CameraResponse.Pulse(0.8f, 0.6f, 180f);
-            // The sandbox's leap ends here (HatchLeap); a full match's hatchling stays where it broke out.
+            // In the sandbox it lands on the pedestal here (HatchWalk); a full match's hatchling stays where it broke out.
             if (DemoHooks.On(w) && t >= HatchMix.Land && was < HatchMix.Land)
             {
-                PlayCue(SoundTable.IndexOf("hatch_land"), w.Kaiju.X, w.Kaiju.Z, false, false, 1f, 1f, w.Tick);
+                PlayCue(SoundTable.IndexOf("hatch_land"), ex, ez, false, false, 1f, 1f, w.Tick);
                 CameraResponse.Pulse(1f, 0.4f, 140f);
             }
         }

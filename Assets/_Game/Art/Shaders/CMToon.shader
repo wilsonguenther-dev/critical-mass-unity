@@ -159,6 +159,8 @@ Shader "CM/Toon"
                     CMToonBaseMapColour(input.uv0, albedo, selfLit);
                     // The young kaiju's crystals (code 2) in the colour of whoever it belongs to (KaijuLook.ApplyCrystals); a 0 = as painted.
                     [branch] if (_KaijuLookGlow.a > 0.5h && _ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) albedo = CMToonKaijuCrystals(albedo);
+                    // The frightened baby's crystals and eyes go purple (KaijuLook.SetFear).
+                    [branch] if (_KaijuLook.y > 0.0h && _ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) albedo = CMToonKaijuFear(albedo);
                 }
                 if (_ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) selfLit = 1.0h;   // a painted crystal: its own colours, lit by itself
             #endif

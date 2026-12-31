@@ -857,6 +857,18 @@ namespace CriticalMass.Runtime.View.Effects
             if (own) AddBurst(t, face, 0.6f, 0, seed, Vector3.down, S(0.16));
         }
 
+        /// <summary>Dust off the back of the baby as it shakes itself (CombatFx.ShakeDust).</summary>
+        public void ShakeDust(double x, double z, World w)
+        {
+            double t = T(w.Tick);
+            Vector3 c = W(x, Ground(x, z) + 1.5, z);
+            for (int k = 0; k < 9; k++)
+            {
+                float a = k * Mathf.PI * 2f / 9f;
+                AddPuff(t + S(0.05 * k), c + new Vector3(Mathf.Cos(a) * 0.9f, 0f, Mathf.Sin(a) * 0.9f), Hash((uint)w.Tick, 91u, 17u), (uint)k, 0.32f, DustLight, 0);
+            }
+        }
+
         private void AddPuff(double t, Vector3 p, uint seed, uint k, float size, Color32 col, byte kind, double dirX = 0, double dirZ = 0)
         {
             ref Puff f = ref _puffs[_np++ % MaxPuffs];
@@ -1378,8 +1390,9 @@ namespace CriticalMass.Runtime.View.Effects
             else DrawPreWarnings(w, ground);
             if (k.State == KaijuState.Berserk)
             {
-                double h = Ground(k.X, k.Z);
-                Vector3 c = W(k.X, h + 0.05, k.Z);
+                Demo.HatchWalk.Shown(w, 1, out double bx, out double bz);
+                double h = Ground(bx, bz);
+                Vector3 c = W(bx, h + 0.05, bz);
                 float R = (float)_cfg.Kaiju.Radius * 1.7f;
                 float pulse = FeelGate.Pulse(now, PaceNow, BerserkPulseHz);
                 if (FeelGate.ReduceFlashing) pulse = 0.5f + 0.2f * (pulse - 0.5f);
@@ -1597,7 +1610,7 @@ namespace CriticalMass.Runtime.View.Effects
             Kaiju k = w.Kaiju;
             if (k.State != KaijuState.Egg)
             {
-                double x = k.PrevX + (k.X - k.PrevX) * Alpha, z = k.PrevZ + (k.Z - k.PrevZ) * Alpha;
+                Demo.HatchWalk.Shown(w, Alpha, out double x, out double z);
                 ground.Blob(W(x, Ground(x, z) + 0.02, z), gr, gu, (float)_cfg.Kaiju.Radius * 1.1f, null, 20, 0, col);
             }
         }
