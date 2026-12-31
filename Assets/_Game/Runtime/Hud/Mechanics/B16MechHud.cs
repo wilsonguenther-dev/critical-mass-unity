@@ -220,6 +220,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     _tipOpen = false;
                 }
             }
+            if (DemoHud.Active) return;   // the sandbox screen has no room for long tips
             Actor a = w.Actors[me];
             bool died = _wasAlive && !a.Alive;
             _wasAlive = a.Alive;

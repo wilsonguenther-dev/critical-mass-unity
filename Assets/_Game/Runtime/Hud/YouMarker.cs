@@ -220,7 +220,9 @@ namespace CriticalMass.Runtime.Hud
             if (FirstMinutes.Respawned(_wasAlive, a.Alive)) { _since = w.Match.Time; _lastTick = -1; }
             _wasAlive = a.Alive;
 
-            float k = a.Alive ? FirstMinutes.MarkerScale((float)(w.Match.Time - _since)) : 0f;
+            bool demo = DemoHud.Active;   // the sandbox match keeps the ring all match; the YOU tag stands in for the arrow
+            float k = !a.Alive ? 0f : demo ? 1f : FirstMinutes.MarkerScale((float)(w.Match.Time - _since));
+            if (_arrow.gameObject.activeSelf == demo) _arrow.gameObject.SetActive(!demo);
             Scale = k;
             if (k <= 0f)
             {

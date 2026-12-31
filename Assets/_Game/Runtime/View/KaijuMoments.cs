@@ -637,6 +637,8 @@ namespace CriticalMass.Runtime.View
         /// <summary>Centre of the callout pill from the top (polish pass 1: inside the centre lane, under the top band).</summary>
         public const float CalloutCentre = HudZones.AlertTop + 41f;   // 27 half-height + the 14 px drop-in
 
+        private double _calloutSaid = -1;
+
         private void ApplyCallout(World w, double simNow)
         {
             double age = simNow - _calloutAt;
@@ -644,6 +646,15 @@ namespace CriticalMass.Runtime.View
             // HUD zones: the callout waits while an event banner or the autopilot banner holds the centre lane.
             if (on && HudZones.Blocked(HudZone.Callout, HudPriority.KaijuCallout)) on = false;
             if (on) HudZones.Hold(HudZone.Callout, HudPriority.KaijuCallout);
+            if (CriticalMass.Runtime.Hud.DemoHud.Active)   // the kaiju box counts the hatch; the words go on the one line
+            {
+                if (on && _calloutAt != _calloutSaid && _calloutKind != KaijuMomentKind.HatchSoon)
+                {
+                    _calloutSaid = _calloutAt;
+                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? KaijuMomentTracker.WordKaijuDown : KaijuMomentTracker.WordKaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State));
+                }
+                on = false;
+            }
             if (_callout.gameObject.activeSelf != on) _callout.gameObject.SetActive(on);
             if (!on) return;
             bool corrupt = Tracker.BerserkLocked || w.Kaiju.State == KaijuState.Berserk;

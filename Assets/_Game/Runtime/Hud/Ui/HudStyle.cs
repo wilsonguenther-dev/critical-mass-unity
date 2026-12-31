@@ -31,7 +31,7 @@ namespace CriticalMass.Runtime.Hud.Ui
         /// <summary>True when the tokens restyle this shape (a round rect plate, chip or pill; not a bar or a meter).</summary>
         public static bool Styles(VectorShape s)
         {
-            if (s == null || s.Kind != ShapeKind.RoundRect || s.EmptyColor.a > 0f) return false;
+            if (s == null || s.OwnFinish || s.Kind != ShapeKind.RoundRect || s.EmptyColor.a > 0f) return false;
             Rect r = s.rectTransform.rect;
             return r.height >= MinH && r.width >= MinH;
         }

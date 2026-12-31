@@ -21,7 +21,9 @@ namespace CriticalMass.Runtime.Hud
         static readonly Entry[] _prev = new Entry[Max], _cur = new Entry[Max];
         static int _prevN, _curN, _frame = -1;
 
-        public static bool On => CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap;
+        /// <summary>Off on the sandbox match screen: HudEdgeMarkers.PlaceLive already keeps its markers off each other and off every
+        /// box, and moving them again here put one back onto a box.</summary>
+        public static bool On => !DemoHud.Active && CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap;
 
         /// <summary>The spot for marker id (centre p, half size half, both in a w x h space, y up) at distance dist; shown
         /// false when it is not among the Cap nearest. Off (switches off): p unchanged, shown true.</summary>

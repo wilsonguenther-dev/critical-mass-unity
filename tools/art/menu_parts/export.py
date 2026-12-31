@@ -71,6 +71,35 @@ for k in CL:
     part("figure-"+k,w,478,(6,6,14,20),(0,0,0,0),lambda x,y,k=k,w=w: f'<image href="{uri(k+"_stand.png")}" x="{x}" y="{y}" width="{w}" height="478" filter="url(#drop)"/>')
     part("head-"+k,62,74,(1,1,1,1),(0,0,0,0),lambda x,y,k=k: f'<svg x="{x}" y="{y}" width="62" height="74" viewBox="20 0 160 185" preserveAspectRatio="xMidYMid slice"><image href="{uri("head_"+k+".png")}" width="200" height="200"/></svg>')
     part("face-"+k,62,52,(1,1,1,1),(0,0,0,0),lambda x,y,k=k: f'<svg x="{x}" y="{y}" width="62" height="52" viewBox="10 0 180 150" preserveAspectRatio="xMidYMid slice"><image href="{uri("head_"+k+".png")}" width="200" height="200"/></svg>')
+# ---- the match screen: dark, slightly see-through trays with a thin wooden rim, so the fight stays the bright part
+TRAY="#2A1A1C"
+def tray(x,y,w,h,seed,wood="#8A5532",light="#B87C48",rim=6,a=.84,cut=11):
+    r=random.Random(seed); p=hewn(x,y,w,h,r,cut,2,120); P=pts(p); i,c=clip(p)
+    return (c+f'<polygon points="{P}" fill="{TRAY}" fill-opacity="{a}" stroke="{INK}" stroke-width="{rim*2+5}" stroke-linejoin="round" paint-order="stroke"/>'
+        f'<polygon points="{P}" fill="none" stroke="{wood}" stroke-width="{rim*2-3}" stroke-linejoin="round"/>'
+        f'<polygon points="{P}" fill="none" stroke="{light}" stroke-width="2.6" stroke-linejoin="round" transform="translate(-1.5 -{rim*.62:.1f})" opacity=".85"/>'
+        f'<g clip-path="url(#{i})"><polygon points="{P}" fill="{TRAY}" fill-opacity="{a}" stroke="{INK}" stroke-width="5"/></g>')
+for n,k in (("",{}),("-hot",dict(wood="#D9622A",light="#FFC08A")),("-ice",dict(wood="#6FB6D3",light="#E9FBFF"))):
+    part("hud-tray"+n,240,120,(12,12,12,12),(30,30,30,30),lambda x,y,k=k: tray(x,y,240,120,31,**k))
+def keycap(x,y):
+    p=hewn(x,y,40,33,random.Random(7),5,1,60); return poly(off(p,0,4),INK,INK,5)+poly(p,CREAM,INK,4)
+part("hud-key",40,33,(4,4,4,8),(12,10,12,10),keycap)
+def mouse(x,y,side):
+    cx,cy=x+14,y+19; f=lambda on: "#3A2010" if on else CREAM
+    l=f'M{cx-13},{cy-1} V{cy-6} Q{cx-13},{cy-18} {cx-1.5},{cy-18} V{cy-1}Z'; r=f'M{cx+13},{cy-1} V{cy-6} Q{cx+13},{cy-18} {cx+1.5},{cy-18} V{cy-1}Z'
+    return (f'<rect x="{x}" y="{y}" width="28" height="39" rx="13" fill="{CREAM}" stroke="{INK}" stroke-width="7" paint-order="stroke"/>'
+        f'<path d="{l}" fill="{f(side=="l")}" stroke="#3A2010" stroke-width="1.8"/><path d="{r}" fill="{f(side=="r")}" stroke="#3A2010" stroke-width="1.8"/>')
+for k in "lr": part("hud-mouse-"+k,28,39,(4,4,4,4),(0,0,0,0),lambda x,y,k=k: mouse(x,y,k))
+part("hud-you",76,49,(5,5,5,5),(0,0,0,0),lambda x,y: f'<polygon points="{x},{y} {x+76},{y} {x+76},{y+32} {x+51},{y+32} {x+38},{y+49} {x+25},{y+32} {x},{y+32}" fill="#FFE08A" stroke="{INK}" stroke-width="8" stroke-linejoin="round" paint-order="stroke"/>')
+def flake(x,y):
+    o=""; cx,cy=x+22,y+22
+    for k in range(6):
+        a=math.radians(k*60); ux,uy=math.cos(a),math.sin(a)
+        o+=f'<path d="M{cx},{cy} L{cx+ux*20:.1f},{cy+uy*20:.1f} M{cx+ux*18-uy*7:.1f},{cy+uy*18+ux*7:.1f} L{cx+ux*12:.1f},{cy+uy*12:.1f} L{cx+ux*18+uy*7:.1f},{cy+uy*18-ux*7:.1f}" stroke="#BFEFFF" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    return o
+part("hud-flake",44,44,(2,2,2,2),(0,0,0,0),flake)
+for k in CL:
+    part("card-"+k,102,102,(1,1,1,1),(0,0,0,0),lambda x,y,k=k: f'<svg x="{x}" y="{y}" width="102" height="102" viewBox="10 0 180 180" preserveAspectRatio="xMidYMid slice"><image href="{uri("head_"+k+".png")}" width="200"/></svg>')
 def pic(n,x,y,w=None,h=None,extra=""):
     s=(f' width="{w}"' if w else "")+(f' height="{h}"' if h else "")
     return f'<image href="{uri(n)}" x="{x}" y="{y}"{s} {extra}/>'
@@ -114,7 +143,7 @@ def main():
             tmp.write_text(html(W,H,svg)); pg.goto(tmp.as_uri()); pg.wait_for_timeout(60)
             im=Image.open(io.BytesIO(pg.screenshot(omit_background=True,clip=dict(x=0,y=0,width=W,height=H)))).convert("RGBA")
             assert im.size==(W*4//3,H*4//3),(name,im.size,W,H)
-            if name.startswith(("figure","head","face")): im=im.quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+            if name.startswith(("figure","head","face","card")): im=im.quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
             im.save(OUT/(name+".png"),optimize=True)
         for name,f in BACK:
             if only and name not in only: continue

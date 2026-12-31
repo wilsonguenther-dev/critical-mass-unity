@@ -72,7 +72,7 @@ namespace CriticalMass.Runtime.Hud.Player
             public Text Word;
             public float Shown = -1f, Ghost, Hold, Glow, Scale = -1f;
             public bool Enemy, Focus, Visible;
-            public int Team = -1;
+            public int Team = -1, Look = -1, FillPx = -1, LostPx = -1;
         }
 
         readonly Bar[] _bars = new Bar[MaxBars];
@@ -214,6 +214,53 @@ namespace CriticalMass.Runtime.Hud.Player
             _focus = -1;
         }
 
+        // ---- the sandbox match screen (approved picture 3): the team's own colour, round ends for friends, slanted ends for the
+        // other team, one size for everybody and a bigger one for the fighter I am fighting
+
+        public const float DemoW = 58f, DemoH = 9f, DemoFocusW = 92f, DemoFocusH = 13f, DemoEdge = 3f;
+
+        public static ShapeKind DemoShape(bool enemy) => enemy ? ShapeKind.Slant : ShapeKind.RoundRect;
+
+        static void DemoLook(Bar b, bool enemy, bool focus)
+        {
+            int look = (enemy ? 1 : 0) + (focus ? 2 : 0);
+            if (look == b.Look) return;
+            b.Look = look;
+            b.FillPx = b.LostPx = -1;
+            b.Scale = 1f;
+            b.Rt.localScale = Vector3.one;
+            float w = focus ? DemoFocusW : DemoW, h = focus ? DemoFocusH : DemoH;
+            b.Rt.sizeDelta = new Vector2(w + 2f * DemoEdge, h + 2f * DemoEdge);
+            CriticalMass.Runtime.Menu.MenuUi.Place(b.Frame.rectTransform, 0f, 0f, w + 2f * DemoEdge, h + 2f * DemoEdge);
+            foreach (VectorShape s in new[] { b.Frame, b.Chunk, b.Fill })
+            {
+                s.OwnFinish = true;
+                s.Kind = DemoShape(enemy);
+                s.Radius = -1f;
+                s.Fill01 = 1f;
+                s.SetVerticesDirty();
+                if (s == b.Frame) continue;
+                RectTransform rt = s.rectTransform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(DemoEdge, 0f);
+            }
+            b.Frame.OutlinePx = DemoEdge;
+            b.Frame.OutlineColor = DemoHudLook.Ink;
+            b.Frame.SetFill(DemoHudLook.BarBack);
+        }
+
+        /// <summary>The filled part keeps its ends at any length; drawn again only when it changes by a whole pixel.</summary>
+        static void DemoLength(VectorShape s, float v, bool focus, ref int px)
+        {
+            float w = focus ? DemoFocusW : DemoW, h = focus ? DemoFocusH : DemoH;
+            int n = v <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(Mathf.Clamp01(v) * w));
+            if (n == px) return;
+            px = n;
+            PxUi.Show(s, n > 0);
+            if (n > 0) s.rectTransform.sizeDelta = new Vector2(Mathf.Max(n, h * 0.6f), h);
+        }
+
         static void Hide(Bar b)
         {
             b.Visible = false;
@@ -229,6 +276,7 @@ namespace CriticalMass.Runtime.Hud.Player
             _focus = lockT >= 0 ? lockT : (_lastHitByMe >= 0 && w.Match.Time - _lastHitByMeAt <= FocusSeconds ? _lastHitByMe : -1);
             int n = Mathf.Min(w.ActorCount, MaxBars), shown = 0;
             bool crowd = CrowdTags.On;   // mv-6 readability-4 item 2
+            bool demo = DemoHud.Active;
             _placedN = 0;
             for (int i = 0; i < MaxBars; i++)
             {
@@ -249,7 +297,8 @@ namespace CriticalMass.Runtime.Hud.Player
 
                 bool enemy = a.Team != mine;
                 bool focus = enemy && i == _focus;
-                if (enemy != b.Enemy)
+                if (demo) { b.Enemy = enemy; DemoLook(b, enemy, focus); }
+                else if (enemy != b.Enemy)
                 {
                     b.Enemy = enemy;
                     b.Frame.Kind = enemy ? ShapeKind.Chamfer : ShapeKind.RoundRect;
@@ -258,17 +307,26 @@ namespace CriticalMass.Runtime.Hud.Player
                 if (!b.Rt.gameObject.activeSelf) b.Rt.gameObject.SetActive(true);
                 b.Visible = true;
                 shown++;
-                float k = WidthFor(dist) * (focus ? FocusScale : 1f) / BaseW;
+                float k = demo ? 1f : WidthFor(dist) * (focus ? FocusScale : 1f) / BaseW;
                 if (Mathf.Abs(b.Scale - k) > 0.01f) { b.Scale = k; b.Rt.localScale = new Vector3(k, k, 1f); }
                 float tag = low ? TagLens.Scale(dist) : 1f;
-                b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, (BaseH + 2f * FramePx) * k);   // review fix: one layout owner
-                if (crowd) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, new Vector2(BaseW * k * 0.5f + FramePx, (BaseH + 2f * FramePx) * k * 0.5f));   // mv-6
-                Color fill = enemy ? PxPalette.Strike : CMTokens.Team(a.Team);
+                Vector2 half = demo ? b.Rt.sizeDelta * 0.5f : new Vector2(BaseW * k * 0.5f + FramePx, (BaseH + 2f * FramePx) * k * 0.5f);
+                b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
+                if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half);   // mv-6
+                Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
                 b.Fill.SetFill(fill);
-                b.Fill.Fill01 = b.Shown;
-                b.Chunk.Fill01 = b.Ghost;
-                PxUi.Alpha(b.Group, focus ? 1f : enemy ? 0.95f : 0.85f);
+                if (demo)
+                {
+                    DemoLength(b.Fill, b.Shown, focus, ref b.FillPx);
+                    DemoLength(b.Chunk, b.Ghost, focus, ref b.LostPx);
+                }
+                else
+                {
+                    b.Fill.Fill01 = b.Shown;
+                    b.Chunk.Fill01 = b.Ghost;
+                }
+                PxUi.Alpha(b.Group, focus || demo ? 1f : enemy ? 0.95f : 0.85f);
                 if (focus != b.Focus)
                 {
                     b.Focus = focus;

@@ -1,0 +1,676 @@
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Hud.Mechanics;
+using CriticalMass.Runtime.Hud.Player;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.View.Mechanics;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Hud
+{
+    /// <summary>
+    /// The sandbox match screen (approved pictures 1 to 3): score and clock, one line of news over the goal, the kaiju box, the
+    /// load, the player card, the YOU tag over the player's own head, and one prompt. The map is GameHud's own, dressed to match.
+    /// Every box is its own small canvas, so a change draws one box again and not the screen. Words, bars and pictures are set
+    /// only when what they show has changed; with nothing changing a frame builds no text and allocates nothing.
+    /// It reads the World and never writes it. A normal match never builds it.
+    /// </summary>
+    [GameOverlay(Order = 62, Scope = OverlayScope.MatchOnly)]
+    [DefaultExecutionOrder(205)]   // after GameHud (the numbers) and the helpers that ask for the prompt
+    public sealed class DemoHudView : MonoBehaviour
+    {
+        public const int SortingOrder = 12;
+        static readonly string[] CardFace = { "card-warrior", "card-farmer", "card-miner", "card-demolitions", "card-builder", "card-healer" };
+
+        SimDriverBehaviour _driver;
+        GameHud _hud;
+        Canvas _canvas;
+        RectTransform _safe;
+        readonly RectTransform[] _box = new RectTransform[DemoHudLayout.Boxes];
+        int _tier = -1;
+        bool _keysChanged = true;
+
+        /// <summary>How often a box's words or pictures were set again (tests, and the count reported per frame).</summary>
+        public int Changes { get; private set; }
+        public Canvas Canvas => _canvas;
+        public RectTransform Box(DemoBox b) => _box[(int)b];
+
+        // ---------------------------------------------------------------- life
+
+        void Awake()
+        {
+            _driver = GetComponent<SimDriverBehaviour>();
+            _hud = GetComponent<GameHud>();
+            DemoHud.Bind(_driver);
+        }
+
+        void Start()
+        {
+            if (!DemoHud.Active) { enabled = false; return; }
+            DemoMessages.Clear();
+            DemoPrompts.Clear();
+            Build(transform);
+        }
+
+        void OnEnable()
+        {
+            ControlBindings.BindingsChanged += KeysChanged;
+            ControlBindings.ActiveDeviceChanged += DeviceChanged;
+        }
+
+        void OnDisable()
+        {
+            ControlBindings.BindingsChanged -= KeysChanged;
+            ControlBindings.ActiveDeviceChanged -= DeviceChanged;
+        }
+
+        void OnDestroy() => DemoHud.Unbind(_driver);
+
+        void KeysChanged() => _keysChanged = true;
+        void DeviceChanged(ControlDevice d) => _keysChanged = true;
+
+        void LateUpdate()
+        {
+            if (_canvas == null || _hud == null || _driver == null || _driver.World == null) return;
+            World w = _driver.World;
+            bool on = _hud.Canvas != null && _hud.Canvas.enabled && DemoHud.Active;
+            if (_canvas.enabled != on) _canvas.enabled = on;
+            // a full-screen moment or the knock-out page has the player's eyes: the line waits, nothing is used up
+            bool held = !on || HudZones.FullPanelHeld || HudZones.Blocked(HudZone.Callout, HudPriority.Autopilot);
+            DemoMessages.Tick(Time.unscaledTime, held);
+            if (!on) return;
+            SetTier(FeedUi.Refresh(_canvas));
+            Apply(w, _hud.State, DemoHud.PanelOpen, held || w.Match.Phase == MatchPhase.Ended, Time.unscaledDeltaTime);
+            Follow(w);
+        }
+
+        // ---------------------------------------------------------------- build
+
+        /// <summary>Builds every box under parent (tests and the picture tool call it without a match).</summary>
+        public void Build(Transform parent)
+        {
+            if (_canvas != null) return;
+            _canvas = FeedUi.MakeCanvas(parent, "Match Screen", SortingOrder);
+            _world = MenuUi.Rt(_canvas.transform, "Over The Player");
+            MenuUi.Stretch(_world);
+            _safe = FeedUi.SafeRoot(_canvas.transform);
+            BuildScore(Make(DemoBox.Score));
+            BuildLine(Make(DemoBox.Line));
+            BuildKaiju(Make(DemoBox.Kaiju));
+            BuildLoad(Make(DemoBox.Load));
+            BuildPlayer(Make(DemoBox.Player));
+            BuildTag(Make(DemoBox.Tag));
+            BuildPrompt(Make(DemoBox.Prompt));
+            BuildWood(Make(DemoBox.Wood));
+            BuildYou();
+        }
+
+        RectTransform Make(DemoBox b)
+        {
+            RectTransform rt = MenuUi.Rt(_safe, b + " Box");
+            rt.gameObject.AddComponent<Canvas>();   // its own batch
+            _box[(int)b] = rt;
+            Put(rt, DemoHudLayout.Of(b, false, false));
+            HudZones.RegisterPanel(rt);
+            HudKeepOut.Add(rt);
+            return rt;
+        }
+
+        /// <summary>Holds a reference rect to its nearest side of the screen, as HudEdgeMarkers.ToSpace does.</summary>
+        static void Put(RectTransform rt, Rect r)
+        {
+            const float cx = HudLayout.RefW * 0.5f, cy = HudLayout.RefH * 0.5f;
+            float ax = r.xMin < cx && r.xMax > cx ? 0.5f : r.center.x < cx ? 0f : 1f, ay = r.center.y < cy ? 1f : 0f;
+            rt.anchorMin = rt.anchorMax = new Vector2(ax, ay);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = r.size;
+            rt.anchoredPosition = new Vector2(r.x - ax * HudLayout.RefW, (1f - ay) * HudLayout.RefH - r.y);
+        }
+
+        static Image Tray(RectTransform rt, float w, float h, string part = "hud-tray") => WoodSprites.Put(rt, "Tray", part, 0f, 0f, w, h);
+
+        void SetTier(int tier)
+        {
+            if (tier == _tier) return;
+            _tier = tier;
+            foreach (HudIcon i in new[] { _crest[0], _crest[1], _crown, _messageIcon, _kaijuIcon, _loadIcon, _heart, _attack, _ability, _woodIcon }) i?.SetTier(tier);
+        }
+
+        void Icon(HudIcon i, string name)
+        {
+            if (ReferenceEquals(i.Name, name)) return;
+            i.Set(name, _tier < 0 ? 2 : _tier);
+            Changes++;
+        }
+
+        void Set(Text t, string s)
+        {
+            if (ReferenceEquals(ContainedText.Of(t)?.Source ?? t.text, s)) return;
+            HudText.Set(t, s);
+            Changes++;
+        }
+
+        // ---------------------------------------------------------------- score and clock
+
+        readonly HudIcon[] _crest = new HudIcon[2];
+        readonly Text[] _score = new Text[2];
+        HudIcon _crown;
+        Text _clock;
+        DemoBar _push;
+        VectorShape _pushBack;
+        int _holder = -2;
+
+        void BuildScore(RectTransform rt)
+        {
+            Tray(rt, 492f, 80f);
+            for (int t = 0; t < 2; t++)
+            {
+                float px = t == 0 ? 10f : 324f;
+                DemoHudUi.Shape(rt, "Team " + t, ShapeKind.Chamfer, px, 9f, 158f, 62f, CMTokens.WithAlpha(CMTokens.Team((TeamId)t), 0.34f), 7f);
+                _crest[t] = HudIcon.Make(rt, "Crest " + t, 0f, 0f, 48f, 54f);
+                _score[t] = DemoHudUi.Words(rt, "Score " + t, CMTokens.Chunky, 46, DemoHudLook.Cream, TextAnchor.MiddleCenter, px + (t == 0 ? 103f : 55f), 55f, 100f);
+            }
+            _crown = HudIcon.Make(rt, "Crown", 0f, 0f, 50f, 38f);
+            _clock = DemoHudUi.Words(rt, "Clock", CMTokens.Chunky, 38, DemoHudLook.Cream, TextAnchor.MiddleCenter, 246f, 48f, 140f);
+            _push = new DemoBar(rt, "Push", 186f, 58f, 120f, 10f, CMTokens.Azure.Color, 3f);
+            _pushBack = _push.Back;
+        }
+
+        void ApplyScore(HudState s)
+        {
+            Set(_score[0], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreAzure));
+            Set(_score[1], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreCrimson));
+            Set(_clock, NumberCache.Mmss(s.ClockRemaining));
+            int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
+            if (holder != _holder)
+            {
+                _holder = holder;
+                Changes++;
+                for (int t = 0; t < 2; t++)
+                {
+                    float cx = t == 0 ? 40f : 452f;
+                    if (t == holder) MenuUi.Place(_crest[t].Rt, cx - 20f, 28f, 40f, 46f);
+                    else MenuUi.Place(_crest[t].Rt, cx - 24f, 14f, 48f, 54f);
+                    if (t == holder) MenuUi.Place(_crown.Rt, cx - 25f, 5f, 50f, 38f);
+                }
+                DemoHudUi.Show(_crown.Image, holder >= 0);
+            }
+            Icon(_crest[0], UiIcons.Crest[0]);
+            Icon(_crest[1], UiIcons.Crest[1]);
+            Icon(_crown, UiIcons.Crown);
+            bool held = s.ScoreAzure + s.ScoreCrimson > 0;
+            _pushBack.SetFill(held ? CMTokens.Crimson.Color : DemoHudLook.BarBack);
+            _push.Set(held ? s.HillShareAzure : 0f);
+            DemoHudUi.Show(_push.Rt, !s.NoHill);
+        }
+
+        // ---------------------------------------------------------------- the one line: the goal, or a message over it
+
+        VectorShape _ribbon;
+        Image _paper;
+        Text _goal, _message;
+        HudIcon _messageIcon;
+        int _messageSeen = -1;
+        string _goalSeen;
+        bool _linePanel;
+
+        /// <summary>The words on the line now ("" = none), for tests.</summary>
+        public string LineWords { get; private set; } = string.Empty;
+
+        void BuildLine(RectTransform rt)
+        {
+            _ribbon = DemoHudUi.Shape(rt, "Ribbon", ShapeKind.Chamfer, 0f, 0f, 100f, DemoHudLayout.GoalH, CMTokens.WithAlpha(DemoHudLook.Tray, 0.72f), 9f);
+            _goal = DemoHudUi.Words(rt, "Goal", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
+            _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
+            _messageIcon = HudIcon.Make(rt, "Picture", 16f, 5f, 40f, 44f);
+            _message = DemoHudUi.Words(rt, "Message", CMTokens.Ui, 28, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, 36f, 700f, "", 0f);
+        }
+
+        void ApplyLine(string goal, bool panel, bool hidden)
+        {
+            DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || DemoMessages.Text != null));
+            if (hidden || (DemoMessages.Version == _messageSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel)) return;
+            _messageSeen = DemoMessages.Version;
+            _goalSeen = goal;
+            _linePanel = panel;
+            Changes++;
+            string m = DemoMessages.Text;
+            bool news = m != null;
+            DemoHudUi.Show(_ribbon, !news && goal.Length > 0);
+            DemoHudUi.Show(_goal, !news && goal.Length > 0);
+            DemoHudUi.Show(_paper, news);
+            DemoHudUi.Show(_message, news);
+            string icon = DemoMessages.Icon;
+            DemoHudUi.Show(_messageIcon.Image, news && icon != null);
+            LineWords = m ?? goal;
+            if (LineWords.Length == 0) return;
+            Text t = news ? _message : _goal;
+            HudText.Set(t, LineWords);
+            float max = panel ? DemoHudLayout.LineMaxPanel : DemoHudLayout.LineMax, room = !news ? 56f : icon != null ? 94f : 48f;
+            float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
+            Put(_box[(int)DemoBox.Line], new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH));
+            if (!news)
+            {
+                MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
+                DemoHudUi.At(_goal, CMTokens.Ui, 24, w * 0.5f, 28f, words);
+                return;
+            }
+            WoodSprites.Part p = WoodSprites.Parts["paper"];
+            MenuUi.Place(_paper.rectTransform, -p.L, -p.T, w + p.L + p.R, DemoHudLayout.MessageH + p.T + p.B);
+            DemoHudUi.At(_message, CMTokens.Ui, 28, (icon != null ? 70f : 24f) + words * 0.5f, 36f, words);
+            if (icon != null) Icon(_messageIcon, icon);
+        }
+
+        // ---------------------------------------------------------------- the kaiju
+
+        Image _kaijuTray;
+        HudIcon _kaijuIcon;
+        Text _kaijuWords, _kaijuTime, _corruptWord, _corruptNumber, _kaijuNote;
+        DemoBar _corruptBar;
+        readonly VectorShape[] _notch = new VectorShape[9];
+        int _kaijuMode = -1;
+
+        void BuildKaiju(RectTransform rt)
+        {
+            _kaijuTray = Tray(rt, 340f, 122f);
+            _kaijuIcon = HudIcon.Make(rt, "Kaiju", 8f, 13f, 84f, 96f);
+            _kaijuWords = DemoHudUi.Words(rt, "When", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 31f, 220f);
+            _kaijuTime = DemoHudUi.Words(rt, "Time", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 31f, 110f);
+            _corruptWord = DemoHudUi.Words(rt, "Corruption", CMTokens.Ui, 22, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 66f, 130f, DemoHudWords.Corruption);
+            _corruptNumber = DemoHudUi.Words(rt, "Number", CMTokens.Chunky, 34, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 68f, 90f);
+            _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
+            _corruptBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex("#E3B8FF"), 0.7f));
+            for (int k = 0; k < _notch.Length; k++) _notch[k] = DemoHudUi.Shape(_corruptBar.Rt, "Notch " + k, ShapeKind.Chamfer, 222f * (k + 1) / 10f - 1f, 0f, 2f, 14f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.75f), 0f);
+            _kaijuNote = DemoHudUi.Words(rt, "Note", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
+        }
+
+        void ApplyKaiju(HudState s, int corruption, bool panel)
+        {
+            DemoHudUi.Show(_box[(int)DemoBox.Kaiju], !s.NoKaiju);
+            if (s.NoKaiju) return;
+            bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg, hot = egg && s.UntilHatch <= DemoHudWords.HotSeconds, wild = s.Kaiju == KaijuState.Berserk;
+            int mode = (panel ? 1 : 0) | (hot ? 2 : 0) | (egg ? 4 : 0) | (wild ? 8 : 0);
+            if (mode != _kaijuMode)
+            {
+                _kaijuMode = mode;
+                Changes++;
+                Rect r = DemoHudLayout.Of(DemoBox.Kaiju, hot, panel);
+                Put(_box[(int)DemoBox.Kaiju], r);
+                WoodSprites.Part p = WoodSprites.Parts["hud-tray"];
+                MenuUi.Place(_kaijuTray.rectTransform, -p.L, -p.T, r.width + p.L + p.R, r.height + p.T + p.B);
+                bool alarm = hot || wild, big = hot && !panel;
+                WoodSprites.Set(_kaijuTray, alarm ? "hud-tray-hot" : "hud-tray");
+                float line = panel ? 28f : hot ? 36f : 31f, by = panel ? 34f : hot ? 58f : 46f;
+                MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 5f : hot ? 20f : 13f, panel ? 58f : 84f, panel ? 66f : 96f);
+                DemoHudUi.At(_kaijuWords, CMTokens.Ui, big ? 22 : 20, 100f, line, egg ? 130f : 224f);
+                _kaijuTime.font = CMTokens.Font(big ? CMTokens.Chunky : CMTokens.Ui);
+                DemoHudUi.At(_kaijuTime, big ? CMTokens.Chunky : CMTokens.Ui, big ? 36 : 24, 324f, big ? 40f : line, 120f);
+                DemoHudUi.At(_corruptWord, CMTokens.Ui, panel ? 20 : 22, 100f, by + (panel ? 17f : 20f), 130f);
+                DemoHudUi.At(_corruptNumber, CMTokens.Chunky, panel ? 28 : hot ? 40 : 34, 324f, by + (panel ? 19f : 22f), 90f);
+                float bh = panel ? 10f : 14f;
+                MenuUi.Place(_corruptBar.Rt, 100f, by + (panel ? 25f : 30f), 222f, bh);
+                _corruptBar.Size(222f, bh, 3f);
+                for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 222f * (k + 1) / 10f - 1f, 0f, 2f, bh);
+                DemoHudUi.At(_kaijuNote, CMTokens.Ui, 18, 324f, by + 66f, 240f);
+                DemoHudUi.Show(_kaijuNote, !panel);
+                DemoHudUi.Show(_kaijuTime, egg);
+                DemoHudUi.Colour(_kaijuWords, hot ? DemoHudLook.Low : DemoHudLook.Cream);
+                DemoHudUi.Colour(_kaijuTime, hot ? DemoHudLook.Low : DemoHudLook.Cream);
+                DemoHudUi.Colour(_corruptWord, alarm ? DemoHudLook.CorruptWord : DemoHudLook.Cream);
+                DemoHudUi.Colour(_corruptNumber, alarm ? DemoHudLook.CorruptNumber : DemoHudLook.Cream);
+                _corruptBar.Fill.SetFill(alarm ? DemoHudLook.CorruptHot : DemoHudLook.Corrupt);
+            }
+            Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
+            Set(_kaijuWords, DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
+            if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : NumberCache.Mmss(s.UntilHatch));
+            Set(_corruptNumber, NumberCache.Int(corruption));
+            _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
+            Set(_kaijuNote, DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+        }
+
+        // ---------------------------------------------------------------- the load
+
+        HudIcon _loadIcon;
+        Text _loadNumber, _speed;
+        DemoBar _speedBar;
+        int _loadSeen = -1;
+        ClassId _loadClass;
+
+        void BuildLoad(RectTransform rt)
+        {
+            Tray(rt, 404f, 64f);
+            _loadIcon = HudIcon.Make(rt, "Biomass", 10f, 7f, 44f, 50f);
+            DemoHudUi.Words(rt, "Carrying", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 62f, 33f, 90f, DemoHudWords.Carrying);
+            _loadNumber = DemoHudUi.Words(rt, "Load", CMTokens.Chunky, 36, DemoHudLook.Cream, TextAnchor.MiddleLeft, 154f, 36f, 84f);
+            DemoHudUi.Words(rt, "Speed Word", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleRight, 306f, 33f, 70f, DemoHudWords.Speed);
+            _speed = DemoHudUi.Words(rt, "Speed", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 388f, 33f, 80f);
+            _speedBar = new DemoBar(rt, "Speed Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
+        }
+
+        void ApplyLoad(World w, HudState s, int load)
+        {
+            DemoHudUi.Show(_box[(int)DemoBox.Load], load > 0);
+            if (load <= 0 || (load == _loadSeen && s.Cls == _loadClass)) return;
+            _loadSeen = load;
+            _loadClass = s.Cls;
+            Changes++;
+            Icon(_loadIcon, UiIcons.Biomass);
+            HudText.Set(_loadNumber, NumberCache.Int(load));
+            HudText.Set(_speed, CarryWeightHud.SpeedText(w, LocalSeat.Actor));
+            bool heavy = load >= 20;
+            DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
+            _speedBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
+            _speedBar.Set((float)DemoHooks.CarrySpeed(w, LocalSeat.Actor));
+        }
+
+        // ---------------------------------------------------------------- the player card
+
+        Image _face;
+        HudIcon _heart, _attack, _ability;
+        Text _hp, _lowWord, _attackWait, _abilityWait;
+        VectorShape _attackShade, _abilityShade;
+        DemoBar _hpBar;
+        DemoKey _attackKey, _abilityKey;
+        float _hpShown = -1f, _hpLost, _hpHold;
+        int _cardSeen = -1;
+        float _shakeX;
+
+        void BuildPlayer(RectTransform rt)
+        {
+            Tray(rt, 548f, 124f);
+            _face = WoodSprites.Put(rt, "Face", CardFace[0], 10f, 11f);
+            _heart = HudIcon.Make(rt, "Heart", 122f, 14f, 46f, 42f);
+            _hp = DemoHudUi.Words(rt, "Health", CMTokens.Chunky, 46, DemoHudLook.Cream, TextAnchor.MiddleLeft, 176f, 53f, 110f);
+            _lowWord = DemoHudUi.Words(rt, "Low", CMTokens.Ui, 26, DemoHudLook.Low, TextAnchor.MiddleRight, 352f, 48f, 70f, DemoHudWords.Low);
+            _hpBar = new DemoBar(rt, "Health Bar", 126f, 72f, 226f, 30f, CMTokens.Azure.Color, 4f, ShapeKind.RoundRect, true, true);
+            _attack = HudIcon.Make(rt, "Attack", 372f, 10f, 80f, 80f);
+            _ability = HudIcon.Make(rt, "Skill", 458f, 10f, 80f, 80f);
+            _attackShade = DemoHudUi.Shape(rt, "Attack Wait", ShapeKind.Circle, 377f, 15f, 70f, 70f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.72f));
+            _abilityShade = DemoHudUi.Shape(rt, "Skill Wait", ShapeKind.Circle, 463f, 15f, 70f, 70f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.72f));
+            _attackWait = DemoHudUi.Words(rt, "Attack Seconds", CMTokens.Chunky, 42, DemoHudLook.Cream, TextAnchor.MiddleCenter, 412f, 65f, 76f);
+            _abilityWait = DemoHudUi.Words(rt, "Skill Seconds", CMTokens.Chunky, 42, DemoHudLook.Cream, TextAnchor.MiddleCenter, 498f, 65f, 76f);
+            _attackKey = new DemoKey(rt, "Attack Key", 0.86f);
+            _abilityKey = new DemoKey(rt, "Skill Key", 0.86f);
+        }
+
+        void ApplyPlayer(HudState s, bool low, string attackIcon, float attackWait, float shake, float dt)
+        {
+            if (!s.HasPlayer) return;
+            int team = s.Team == TeamId.Crimson ? 1 : 0, cls = Mathf.Clamp((int)s.Cls, 0, CardFace.Length - 1);
+            int card = cls * 4 + team * 2 + (low ? 1 : 0);
+            if (card != _cardSeen)
+            {
+                _cardSeen = card;
+                Changes++;
+                WoodSprites.Set(_face, CardFace[cls]);
+                Icon(_heart, UiIcons.Heart[team]);
+                Icon(_ability, UiIcons.Ability[cls, team]);
+                DemoHudUi.Show(_lowWord, low);
+                DemoHudUi.Colour(_hp, low ? DemoHudLook.Low : DemoHudLook.Cream);
+                _hpBar.Fill.SetFill(low ? DemoHudLook.Low : CMTokens.Team(s.Team));
+                _hpBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex(low ? "#FFD3A8" : team == 0 ? "#C9F8FF" : "#FFD0CC"), 0.7f));
+            }
+            Icon(_attack, attackIcon);
+            float hp = s.Alive ? s.Hp01 : 0f;
+            if (_hpShown < 0f) _hpShown = _hpLost = hp;
+            HealthBars.Step(ref _hpShown, ref _hpLost, ref _hpHold, hp, dt);
+            _hpBar.Set(_hpShown);
+            _hpBar.SetLost(_hpLost);
+            Set(_hp, NumberCache.Int(Mathf.CeilToInt(s.Alive ? s.Hp : 0f)));
+            Wait(_attackShade, _attackWait, attackWait);
+            Wait(_abilityShade, _abilityWait, s.AbilityCd01 > 0f ? s.AbilityCdSeconds : 0f);
+            if (shake != _shakeX)   // the skill pressed too early shakes its picture
+            {
+                _shakeX = shake;
+                MenuUi.Place(_ability.Rt, 458f + shake, 10f, 80f, 80f);
+            }
+        }
+
+        void Wait(VectorShape shade, Text seconds, float left)
+        {
+            bool on = left > 0.05f;
+            DemoHudUi.Show(shade, on);
+            DemoHudUi.Show(seconds, on);
+            if (on) Set(seconds, NumberCache.Int(Mathf.CeilToInt(left)));
+        }
+
+        // ---------------------------------------------------------------- the demo tools tag and the Builder's wood
+
+        void BuildTag(RectTransform rt)
+        {
+            DemoHudUi.Shape(rt, "Plate", ShapeKind.Chamfer, -2f, -2f, 188f, 38f, CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f), 7f, 2f);
+            DemoHudUi.Words(rt, "Key", CMTokens.Ui, 18, DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
+            DemoHudUi.Words(rt, "Words", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 48f, 24f, 130f, DemoHudWords.DemoTools, 1.5f);
+        }
+
+        HudIcon _woodIcon;
+        Text _wood;
+
+        void BuildWood(RectTransform rt)
+        {
+            Tray(rt, 236f, 48f);
+            _woodIcon = HudIcon.Make(rt, "Wood", 12f, 6f, 36f, 36f);
+            DemoHudUi.Words(rt, "Words", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 58f, 31f, 120f, "Team wood");
+            _wood = DemoHudUi.Words(rt, "Count", CMTokens.Chunky, 30, DemoHudLook.Cream, TextAnchor.MiddleRight, 220f, 34f, 50f);
+        }
+
+        void ApplyWood(World w, HudState s)
+        {
+            bool on = s.HasPlayer && s.Alive && s.Cls == ClassId.Builder;
+            DemoHudUi.Show(_box[(int)DemoBox.Wood], on);
+            if (!on) return;
+            Icon(_woodIcon, UiIcons.Wood);
+            Set(_wood, NumberCache.Int(BuilderBank.Whole(w, s.Team)));
+        }
+
+        // ---------------------------------------------------------------- the one prompt
+
+        struct Piece
+        {
+            public string Words;
+            public GlyphSpec Key;
+        }
+
+        const int Words = 4, Keys = 2;
+        Image _promptTray;
+        readonly Text[] _promptWords = new Text[Words];
+        readonly DemoKey[] _promptKeys = new DemoKey[Keys];
+        readonly Piece[] _pieces = new Piece[Words + Keys];
+        int _pieceN;
+        DemoBar _progress;
+        int _promptKind = -1, _promptCount = -1;
+        string _promptText, _promptAction;
+
+        /// <summary>The prompt as one line ("Hold E pick up biomass"), "" when there is none (tests).</summary>
+        public string PromptLine { get; private set; } = string.Empty;
+
+        void BuildPrompt(RectTransform rt)
+        {
+            _promptTray = Tray(rt, DemoHudLayout.PromptMax, DemoHudLayout.PromptH);
+            for (int i = 0; i < Words; i++) _promptWords[i] = DemoHudUi.Words(rt, "Words " + i, CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleLeft, 0f, 36f, 300f, "", 2f);
+            for (int i = 0; i < Keys; i++) _promptKeys[i] = new DemoKey(rt, "Key " + i);
+            _progress = new DemoBar(rt, "Progress", 22f, 45f, 100f, 5f, DemoHudLook.Bio, 2f);
+        }
+
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, a station, a bush, the load, the ground.</summary>
+        void ApplyPrompt(World w, HudState s, int load, bool hidden)
+        {
+            int kind = 0, count = -1;
+            string text = null, action = null;
+            float progress = -1f;
+            int me = LocalSeat.Actor;
+            if (hidden || !s.HasPlayer || !s.Alive) kind = 0;
+            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }
+            else if (DemoPrompts.Station.Fresh)
+            {
+                kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
+            }
+            else if (s.Carry != CarryKind.Corruption && SimResources.GatherNode(w, me) >= 0) { kind = 4; action = "Interact"; }
+            else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
+            else if (DemoPrompts.Ground.Fresh)
+            {
+                kind = DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
+            }
+            else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) kind = 8;
+            SetPrompt(kind, text, action, count, progress);
+        }
+
+        /// <summary>Draws the prompt again when it says something else (or the keys were changed).</summary>
+        public void SetPrompt(int kind, string text, string action, int count, float progress)
+        {
+            DemoHudUi.Show(_box[(int)DemoBox.Prompt], kind != 0);
+            if (kind != 0) _progress.Set(progress);
+            DemoHudUi.Show(_progress.Rt, progress >= 0f);
+            if (kind == _promptKind && count == _promptCount && !_promptKeysStale && ReferenceEquals(text, _promptText) && ReferenceEquals(action, _promptAction)) return;
+            _promptKind = kind; _promptCount = count; _promptText = text; _promptAction = action; _promptKeysStale = false;
+            Changes++;
+            _pieceN = 0;
+            string n = count >= 0 ? NumberCache.Int(count) : null;
+            switch (kind)
+            {
+                case 1: Say("Let go to throw all " + n); break;
+                case 2: Say("Let go to throw " + n); break;
+                case 3:
+                    if (action != null) Key(InputGlyphs.ForAction(action));
+                    Say(MenuWords.Sentence(text));
+                    break;
+                case 4: Say("Hold"); Key(InputGlyphs.ForAction(action)); Say("to pick up biomass"); break;
+                case 5: Say("Tap"); Key(ThrowKey()); Say("throw " + n + "     Hold"); Key(ThrowKey()); Say("throw all"); break;
+                case 6:
+                case 7:
+                    if (kind == 7) Say("Hold");
+                    Key(InputGlyphs.ForAction(action));
+                    Say(MenuWords.Sentence(text) + (n != null ? " (" + n + ")" : string.Empty));
+                    break;
+                case 8: Say("Nothing to throw yet"); break;
+            }
+            LayPrompt();
+        }
+
+        bool _promptKeysStale;
+
+        static GlyphSpec ThrowKey() => InputGlyphs.ForPath(ControlBindings.ActiveDevice == ControlDevice.Gamepad ? BiomassThrow.PadPath : BiomassThrow.KeyPath);
+
+        void Say(string s) => _pieces[_pieceN++] = new Piece { Words = s };
+        void Key(GlyphSpec k) => _pieces[_pieceN++] = new Piece { Key = k };
+
+        void LayPrompt()
+        {
+            const float Gap = 10f, Pad = 22f;
+            int t = 0, k = 0;
+            float x = Pad;
+            PromptLine = string.Empty;
+            for (int i = 0; i < _pieceN; i++)
+            {
+                if (_pieces[i].Words != null)
+                {
+                    Text label = _promptWords[t++];
+                    DemoHudUi.Show(label, true);
+                    HudText.Set(label, _pieces[i].Words);
+                    float wide = Mathf.Min(ContainedText.NaturalWidth(label) + 2f, DemoHudLayout.PromptMax - Pad - x);
+                    DemoHudUi.At(label, CMTokens.Ui, 24, x, 36f, wide);
+                    x += wide + Gap;
+                    PromptLine += (i > 0 ? " " : "") + _pieces[i].Words;
+                    continue;
+                }
+                DemoKey key = _promptKeys[k++];
+                key.Set(_pieces[i].Key);
+                DemoHudUi.Show(key.Rt, key.Width > 0f);
+                key.At(x, 10f);
+                if (key.Width > 0f) x += key.Width + Gap;
+                PromptLine += (i > 0 ? " " : "") + _pieces[i].Key.Words;
+            }
+            for (; t < Words; t++) DemoHudUi.Show(_promptWords[t], false);
+            for (; k < Keys; k++) DemoHudUi.Show(_promptKeys[k].Rt, false);
+            float w = Mathf.Min(DemoHudLayout.PromptMax, x - Gap + Pad);
+            Put(_box[(int)DemoBox.Prompt], new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH));
+            WoodSprites.Part p = WoodSprites.Parts["hud-tray"];
+            MenuUi.Place(_promptTray.rectTransform, -p.L, -p.T, w + p.L + p.R, DemoHudLayout.PromptH + p.T + p.B);
+            MenuUi.Place(_progress.Rt, Pad, 45f, Mathf.Max(10f, w - 2f * Pad), 5f);
+            _progress.Size(Mathf.Max(10f, w - 2f * Pad), 5f, 2f);
+        }
+
+        // ---------------------------------------------------------------- YOU, over the player's own head for the whole match
+
+        RectTransform _world, _you;
+        DemoBar _youBar;
+        VectorShape _youFill;
+        Vector2 _youAt;
+
+        void BuildYou()
+        {
+            _you = MenuUi.Rt(_world, "You");
+            _you.anchorMin = _you.anchorMax = Vector2.zero;
+            _you.pivot = new Vector2(0f, 1f);
+            _you.sizeDelta = Vector2.zero;
+            _you.gameObject.AddComponent<Canvas>();   // it follows the player every frame: moving it draws nothing again
+            WoodSprites.Put(_you, "Tag", "hud-you", -38f, -54f);
+            DemoHudUi.Words(_you, "Word", CMTokens.Chunky, 27, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, -29f, 74f, DemoHudWords.You, 0f);
+            _youBar = new DemoBar(_you, "Bar", -46f, 2f, 92f, 13f, CMTokens.Azure.Color, 3f, ShapeKind.RoundRect, true);
+            _youFill = _youBar.Fill;
+            _you.gameObject.SetActive(false);
+        }
+
+        /// <summary>The tag's tip sits just over the head. px: canvas units from the bottom left.</summary>
+        public void PlaceYou(bool on, Vector2 px, TeamId team, bool low)
+        {
+            DemoHudUi.Show(_you, on);
+            if (!on) return;
+            if ((px - _youAt).sqrMagnitude > 0.01f) { _youAt = px; _you.anchoredPosition = px; }
+            _youFill.SetFill(low ? DemoHudLook.Low : CMTokens.Team(team));
+            _youBar.Set(_hpShown);
+            _youBar.SetLost(_hpLost);
+        }
+
+        void Follow(World w)
+        {
+            int me = LocalSeat.Actor;
+            UnityEngine.Camera cam = _canvas.worldCamera;
+            Vector2 px = default;
+            bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing &&
+                      PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
+            PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low);
+        }
+
+        // ---------------------------------------------------------------- one frame
+
+        /// <summary>Everything the boxes show. quiet = no line and no prompt (a full-screen moment, or the match is over).</summary>
+        public void Apply(World w, HudState s, bool panel, bool quiet, float dt)
+        {
+            int load = DemoHooks.CarryLoad(w, LocalSeat.Actor);
+            string attack = UiIcons.Attack[Mathf.Clamp((int)s.Cls, 0, 5), s.Team == TeamId.Crimson ? 1 : 0];
+            float wait = 0f, shake = 0f;
+            bool low = s.Alive && s.HasPlayer && s.Hp01 < HurtEdge.LowEnter;
+            if (_hud != null)
+            {
+                _hud.AttackSlot(s, out attack, out wait);
+                shake = _hud.DeniedShake;
+                if (_hud.PlayerHud != null) low = _hud.PlayerHud.Hurt.Low;
+            }
+            if (_keysChanged)
+            {
+                _keysChanged = false;
+                _promptKeysStale = true;
+                _attackKey.Set(InputGlyphs.ForAction("Attack"));
+                _abilityKey.Set(InputGlyphs.ForAction("Ability"));
+                _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);
+                _abilityKey.At(498f - _abilityKey.Width * 0.5f, 81f);
+            }
+            ApplyScore(s);
+            ApplyLine(DemoHudWords.Goal(s.Hill, s.Team, s.NoHill), panel, quiet);
+            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), panel);
+            ApplyLoad(w, s, load);
+            ApplyPlayer(s, low, attack, wait, shake, dt);
+            ApplyPrompt(w, s, load, quiet);
+            ApplyWood(w, s);
+            DemoHudUi.Show(_box[(int)DemoBox.Tag], DemoHudLayout.Shown(DemoBox.Tag, panel));
+        }
+    }
+}
