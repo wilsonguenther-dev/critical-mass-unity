@@ -89,17 +89,17 @@ namespace CriticalMass.Runtime.View.Dressing
     {
         readonly ContactShade _seam = new ContactShade();
         List<GroundMarks.Pool> _pools;
-        bool _shade, _water;
+        bool _shade, _water, _lamps;
         public byte[] Pixels { get; private set; } = Array.Empty<byte>();
 
         /// <summary>The next Update makes the whole map anew (after one that failed half way).</summary>
         public void Forget() => Pixels = Array.Empty<byte>();
 
         /// <summary>Brings Pixels up to date with the plan and the grid; false when they are the same as before.</summary>
-        public bool Update(WorldPlan plan, byte[] cells, sbyte[] lift, double[] height, Func<string, Vector3[]> foot, bool shade, bool water)
+        public bool Update(WorldPlan plan, byte[] cells, sbyte[] lift, double[] height, Func<string, Vector3[]> foot, bool shade, bool water, bool lamps = false)
         {
             int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
-            bool all = Pixels.Length != cols * rows * 4 || shade != _shade || water != _water;
+            bool all = Pixels.Length != cols * rows * 4 || shade != _shade || water != _water || lamps != _lamps;
             if (all)
             {
                 Pixels = new byte[cols * rows * 4];
@@ -107,6 +107,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 _pools = null;
                 _shade = shade;
                 _water = water;
+                _lamps = lamps;
+                if (lamps) WaterLight.PaintLamps(Pixels, WaterLight.Lamps(plan), cols, rows);   // blue and alpha: they stay for the whole match
             }
             bool changed = all;
             if (shade && _seam.Refresh(plan, cells, lift, height, foot, out RectInt r))

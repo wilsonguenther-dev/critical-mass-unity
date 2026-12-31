@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>tour-NN-step/fNNN.jpg: 960x540 frame sequences, on a fixed clock of 30 frames per second of play.</item>
     /// </list>
     /// <c>-tourSize 1280x720</c> does the same tour in a window of that size. <c>-wholeMatch</c> plays one whole match instead
-    /// (DemoTour.WholeMatch).
+    /// (DemoTour.WholeMatch). <c>-tourPart dig,loads</c> films only those camera stops (DemoTour.Cameras).
     /// Each step logs "[CM.DemoTour] NN step REACHED ..." or "NOT REACHED: why", with the numbers behind the picture (tick, class,
     /// load, speed, health, weapon tip), then the run quits: 0, or 3 when an exception was logged. Do not pass -autoplay.
     /// The camera looks at the egg through CameraFollowTarget.SetOverride; nothing here writes the World.
@@ -97,6 +97,7 @@ namespace CriticalMass.Runtime.Game
             _whole = AutoplayArgs.HasAutomationFlag(WholeFlag);
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
+            if (Word(PartFlag) != null) { yield return Parts(Word(PartFlag)); Finish("done"); yield break; }
             yield return Menus();
             if (_whole) { StartRecorder(); yield return WholeMatch(); }
             else if (AutoplayArgs.HasAutomationFlag(DoctorFlag)) yield return Doctor();
@@ -113,7 +114,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (_quitting) return;
             _quitting = true;
-            if (_whole) CloseWholeMatch();
+            if (_whole) CloseWholeMatch(); else StopRecorder();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
