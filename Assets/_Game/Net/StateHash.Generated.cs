@@ -1157,6 +1157,7 @@ namespace CriticalMass.Net
             M(ref h, o.Fighters);
             M(ref h, o.Frozen ? 1 : 2);
             A(ref h, o.Settle);
+            A(ref h, o.StillUntil);
         }
 
         private static void H_Bomb(ref ulong h, global::CriticalMass.Sim.Core.Bomb o)
