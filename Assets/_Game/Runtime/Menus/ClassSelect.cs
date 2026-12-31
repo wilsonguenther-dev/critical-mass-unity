@@ -258,7 +258,7 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Stretch(_setupPage);
             if (MenuLook.On)
             {
-                using (MenuLook.Begin()) BuildRack();
+                using (MenuLook.BeginMenu()) BuildRack();
             }
             else BuildSetup();
             WireSetupNavigation();
@@ -302,7 +302,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The demo build's setup page: the rack of six, PLAY AS and BACK.</summary>
         void BuildRack()
         {
-            _backdrop = WoodSprites.Backdrop(Canvas.transform, "bg-classes");
+            _backdrop = MenuLook.Backdrop(Canvas.transform, "bg-classes");
             _backdrop.transform.SetSiblingIndex(1);   // over the wash, under the page
             _rack = new ClassRack(_setupPage);
             for (int i = 0; i < _rack.Tiles.Count; i++)
@@ -313,9 +313,10 @@ namespace CriticalMass.Runtime.Menus
                 _setupNav.Add(_rack.Tiles[i]);
             }
             _setupTitle = MenuLook.Title(_setupPage, "CHOOSE YOUR CLASS", 560f, 22f, 800f, 104f, 74);
-            _confirm = MenuUi.Item(_setupPage, "Confirm", 600f, 962f, 560f, 92f, "PLAY AS WARRIOR", MenuItem.Kind.Button, 60, true, CMTokens.Display, "gold-m");
+            bool bold = MenuLook.Bold;
+            _confirm = MenuUi.Item(_setupPage, "Confirm", 600f, bold ? 950f : 962f, 560f, bold ? 96f : 92f, "PLAY AS WARRIOR", MenuItem.Kind.Button, bold ? 66 : 60, true, CMTokens.Display, "gold-m");
             _confirm.Submitted = () => ConfirmSetup(Focused);
-            _back = MenuUi.Item(_setupPage, "Back", 1200f, 968f, 230f, 80f, "BACK", MenuItem.Kind.Button, 50, true, CMTokens.Display);
+            _back = MenuUi.Item(_setupPage, "Back", bold ? 1204f : 1200f, bold ? 960f : 968f, bold ? 240f : 230f, 80f, "BACK", MenuItem.Kind.Button, bold ? 54 : 50, true, CMTokens.Display);
             _back.Submitted = GoBack;
         }
 
