@@ -1,6 +1,7 @@
 """The young kaiju for the game: blender -b --factory-startup -P build_young_kaiju.py -- KIT_BLEND NAME SCRATCH_DIR ASSETS_GAME_DIR
 NAME is YoungKaijuHatchling or YoungKaijuJuvenile. Out: Art/YoungKaiju/NAME.fbx, its texture and a report.
-Bones get the names the game's kaiju use (Foot.L becomes Foot_L); the clips are the kit's own, untouched."""
+Bones get the names the game's kaiju use (Foot.L becomes Foot_L); the clips are the kit's own, untouched. The hatchling
+also carries the hatch's clips, two of them under the names the game's kaiju use: Attack is Swipe and Hit is Flinch."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import shape_points, shape_check
@@ -8,10 +9,20 @@ SRC, NAME, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.fps
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
 assert arm.matrix_world == Matrix.Identity(4)
-CLIPS = ['Idle', 'Walk', 'TurnLeft', 'TurnRight', 'LookAround', 'Roar']; ren = lambda n: n.replace('.L', '_L').replace('.R', '_R'); poses = {}
-for c in CLIPS:
-    a = bpy.data.actions[c]; fr = a.frame_range
+CLIPS = {c: c for c in ('Idle', 'Walk', 'TurnLeft', 'TurnRight', 'LookAround', 'Roar')}   # the game's name: the kit's
+if NAME == 'YoungKaijuHatchling': CLIPS.update(Hatch='Hatch', Run='Run', Swipe='Attack', Flinch='Hit')
+ren = lambda n: n.replace('.L', '_L').replace('.R', '_R'); poses, grows = {}, {}
+for c, kit in CLIPS.items():
+    a = bpy.data.actions[kit]; fr = a.frame_range
     poses[c] = {ren(n): M for n, M in sample(arm, a, list(range(int(fr[0]), int(fr[1]) + 1))).items()}
+    # A clip that grows the whole body from its feet: written at full size, because the game's clips carry no size. The game grows
+    # the model itself (KaijuAnimator.HatchGrowth); the numbers are in the report.
+    size = []
+    for f in range(int(fr[0]), int(fr[1]) + 1): sc.frame_set(f); size.append(arm.pose.bones['Root'].matrix.to_scale().x)
+    if max(size) - min(size) > .01:
+        assert np.abs(poses[c]['Root'][:, :3, 3]).max() < 1e-4, (c, 'grows away from its feet')
+        for M in poses[c].values(): M[:, :3, 3] /= np.array(size)[:, None]
+        grows[c] = [round(x, 4) for x in size]
 arm.animation_data.action = None
 for t in list(arm.animation_data.nla_tracks): arm.animation_data.nla_tracks.remove(t)
 bpy.ops.object.select_all(action='DESELECT'); arm.hide_set(False); arm.select_set(True); bpy.context.view_layer.objects.active = arm
@@ -36,6 +47,7 @@ W = weights(lod0); rep = {}
 def low(P, k): return skin(W, P, R, k)[:, 2].min()
 rep['lowest_mm'] = {c: [round(1000 * f(low(P, k) for k in range(0, len(P['Root']), 6)), 1) for f in (min, max)] for c, P in poses.items()}
 clips = {c: write_action(arm, c, P) for c, P in poses.items()}
+rep['grows'] = grows
 rep['written_mm'] = written(arm, clips, poses, W, R); assert rep['written_mm'] < .5, rep
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}_game.blend', compress=True)
 path = f'{GAME}/Art/YoungKaiju/{NAME}.fbx'; face = shape_points(lod0) if shapes else None; export(path, arm, [lod0, lod1, shadow], clips)
