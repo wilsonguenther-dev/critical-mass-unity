@@ -122,7 +122,7 @@ namespace CriticalMass.Runtime.View.Demo
             Vector2 screen = new Vector2(sp.x, sp.y);
             bool behind = sp.z < 0f;
             if (behind) screen = new Vector2(cam.pixelWidth, cam.pixelHeight) - screen;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_space, screen, cam, out Vector2 local);
+            Vector2 local = InteractUi.PixelToCanvas(screen, cam.pixelRect, _canvas.scaleFactor);
             bool inside = !behind && r.Contains(local) && local.y < r.yMax - 60f;
             Show(_tag, inside);
             Show(_edge, !inside);

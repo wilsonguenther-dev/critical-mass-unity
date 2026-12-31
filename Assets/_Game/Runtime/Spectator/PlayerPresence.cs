@@ -398,9 +398,7 @@ namespace CriticalMass.Runtime.Spectator
                 _markerGroup.alpha = 0f;
                 return;
             }
-            var root = (RectTransform)_canvas.transform;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, sp, _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : cam,
-                    out Vector2 local)) return;
+            Vector2 local = CriticalMass.Runtime.Hud.Interact.InteractUi.PixelToCanvas(sp, cam.pixelRect, _canvas.scaleFactor);
             float bob = Mathf.Sin(now * 6f) * 4f;
             _marker.anchoredPosition = local + new Vector2(0f, 10f + bob);
             _markerGroup.alpha = Fade(now, _markerUntil);

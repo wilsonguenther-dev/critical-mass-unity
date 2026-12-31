@@ -236,5 +236,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.Waits(true, false, true), "the top band is free of the intro line");
             Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.Waits(false, false, false));
         }
+
+        [Test]
+        public void ANameTagSitsWhereItsPixelIsWhateverTheCameraDoes()
+        {
+            var full = new Rect(0f, 0f, 1920f, 1080f);
+            Assert.AreEqual(Vector2.zero, CriticalMass.Runtime.Hud.Interact.InteractUi.PixelToCanvas(new Vector2(960f, 540f), full, 1f));
+            Assert.AreEqual(new Vector2(480f, 270f), CriticalMass.Runtime.Hud.Interact.InteractUi.PixelToCanvas(new Vector2(1920f, 1080f), full, 2f));
+        }
     }
 }

@@ -51,6 +51,14 @@ namespace CriticalMass.Runtime.Hud.Interact
             return c;
         }
 
+        /// <summary>
+        /// A screen pixel as a point on a full-screen, centre-pivot canvas rect. Not RectTransformUtility: a HUD canvas hangs
+        /// 0.42 u in front of the camera and follows it only when the canvases sync, after LateUpdate, so a ray against it while
+        /// the camera moves lands far off (first real build: the young kaiju's name jumped across the screen; DepthHud had the same).
+        /// </summary>
+        public static Vector2 PixelToCanvas(Vector2 pixel, Rect cameraPixels, float scaleFactor) =>
+            (pixel - cameraPixels.center) / (scaleFactor > 0f ? scaleFactor : 1f);
+
         /// <summary>Canvas scale for the camera's pixel size (same rule as the HUD and pause menu).</summary>
         public static void UpdateScale(Canvas c)
         {

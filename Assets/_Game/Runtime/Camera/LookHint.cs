@@ -27,6 +27,9 @@ namespace CriticalMass.Runtime.Camera
 
         /// <summary>True while the hint is on screen.</summary>
         public bool IsOpen => _shown && _alpha > 0f;
+        static int _upFrame = int.MinValue;
+        /// <summary>The hint is on the prompt row this frame or the last: the tool strip waits (they lay on each other in the first build).</summary>
+        public static bool OnPromptRow => _upFrame >= Time.frameCount - 1;
 
         private Canvas _canvas;
         private CanvasGroup _group;
@@ -143,6 +146,7 @@ namespace CriticalMass.Runtime.Camera
             HudText.Set(_key, pad ? KeyPad : KeyMouse);
             _alpha = Mathf.MoveTowards(_alpha, on ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
             _group.alpha = _alpha;
+            if (_alpha > 0f) _upFrame = Time.frameCount;
             if (!on && _alpha <= 0f)
             {
                 _shown = false;
