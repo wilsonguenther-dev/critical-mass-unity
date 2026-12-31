@@ -1,4 +1,4 @@
-"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
+"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior|farmer|demolitionist KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
 In (KIT_DIR = the character kit, only read): the hero .blend (skeleton, clips, the moving face) and the match .glb.
 Out: Art/<Name>New/<Name>New.fbx with five meshes on one skeleton, two pictures, and a report.
   _LOD0    the match body with its painted face          _LOD1, _Shadow   the same body, simpler
@@ -14,8 +14,18 @@ CFG = {
  'miner': dict(name='Miner', version='v5', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
                lod=dict(body1=1330, tool1=150, body2=690, tool2=90, voxel=.03), repaint='#3E78C6'),
  'warrior': dict(name='Warrior', version='v2', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
-               block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None)}[WHO]
-NAME, NEW, SRC = CFG['name'], CFG['name'] + 'New', f'{KIT}/characters/{WHO}/out'
+               block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None),
+ # The old Farmer's legs were half as long: her walk hopped 16 cm on these. The old fighters all play one set of clips, so hers come from the
+ # Warrior's file, whose legs are the right length. staff: clips in which the staff arm stays in her stance and the other one works.
+ # her tank is lime on both teams and keeps its ink line: it is half her back, and the line is what says whose she is from above
+ 'farmer': dict(name='Farmer', version='v1', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
+               block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2,
+               staff=['PickUp', 'Gather', 'UseItem']),
+ # the kit calls her the Demolitionist, the game's class is Demolitions
+ 'demolitionist': dict(name='Demolitionist', game='Demolitions', version='v1', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
+               block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4)}[WHO]
+LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
+NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
 FPS = 60
 SIDE = {'.L': '.l', '.R': '.r'}
 RENAME = {'Hips': 'hips', 'Spine': 'spine', 'Chest': 'chest', 'Neck': 'neck', 'Head': 'head'}
@@ -105,6 +115,8 @@ if CFG['repaint']:                                                          # th
 else:                                                                       # the Warrior: everything teal is the team's (scarf, tabard, stones); what glows is its light
     hi, lo = base.max(2), base.min(2); d_ = np.maximum(hi - lo, 1e-6); hue = np.where(hi == base[..., 2], 240 + 60 * (base[..., 0] - base[..., 1]) / d_, np.where(hi == base[..., 1], 120 + 60 * (base[..., 2] - base[..., 0]) / d_, 0))
     teal = (hue > 172) & (hue < 204) & ((hi - lo) / np.maximum(hi, 1e-6) > .33); alpha[teal] = 128; alpha[teal & (glow.max(2) > .12)] = 255
+# cloth: how much brighter the team's cloth is painted, so its middle is as bright as the Warrior's and red reads as red
+if CFG.get('cloth'): base = np.where(alpha[..., None] == 128, np.clip(base * CFG['cloth'], 0, 1), base)
 save_png(f'{GAME}/Art/{NEW}/Resources/{NEW}/{NEW}_Base.png', glow_added(base, glow), alpha)
 half = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 3).mean((1, 3))
 face_img = glow_added(*face_imgs)
@@ -113,7 +125,7 @@ save_png(f'{GAME}/Art/{NEW}/Resources/{NEW}/{NEW}_FaceBase.png', face_img, np.ze
 for v_ in (128, 255):
     c_ = base[alpha == v_]
     if len(c_): log('team pixels, code', v_, len(c_), 'colour 50 and 95 percent', (np.percentile(c_, 50, 0) * 255).round(), (np.percentile(c_, 95, 0) * 255).round())
-log('glowing polygons', [mark_glow(o, glow, .25) for o in (lod0, lod1, shadow, near)])
+log('glowing polygons', [mark_glow(o, glow, .25, CFG.get('lined')) for o in (lod0, lod1, shadow, near)])
 for o in MESHES:
     o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NEW) or bpy.data.materials.new(NEW))
 W = weights(lod0); V = W[2]
@@ -121,7 +133,7 @@ boots = np.array([sum(W[1][i, j] for j, n in enumerate(W[0]) if n[:4] in ('foot'
 rightv, leftv = [np.array([W[1][i, W[0].index('handslot' + s)] > .9 for i in range(len(V))]) for s in ('.r', '.l')]; toolv = rightv | leftv
 log('mesh', {o.name: tris(o) for o in MESHES}, 'boot points', int(boots.sum()), 'tool points', int(toolv.sum()))
 
-# ---- the old Miner's clips on the new skeleton
+# ---- the old fighter's clips on the new skeleton
 had = set(bpy.data.objects); oa = set(bpy.data.actions)
 bpy.ops.import_scene.fbx(filepath=GAME + '/' + CFG['old'], use_anim=False); old = [o for o in bpy.data.objects if o not in had and o.type == 'ARMATURE'][0]
 had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=GAME + '/' + CFG['old_clips'], use_anim=True)
@@ -157,7 +169,7 @@ own['Run'] = {b: M[(np.arange(n + 1) + shift) % n] for b, M in own['Run'].items(
 # ---- arms that hold things: the old fighter carried no shield on his forearm and no two-hand pick
 UNDER = ('Shoulder', 'ArmHalf', 'upperarm', 'lowerarm', 'hand', 'Index', 'Middle', 'Thumb')   # ShoulderPad starts with Shoulder
 ARMS = {s: [b for b in ORDER if b.startswith(UNDER) and b.lower().endswith(s)] for s in ('.l', '.r')}
-PLANT_OF = {'Walk': .259, 'WalkBack': .734, 'StrafeL': .168, 'StrafeR': .237}     # where these clips have the left foot planted (the report's left_plant)
+PLANT_OF = {'Walk': .259, 'WalkBack': .734, 'StrafeL': .168, 'StrafeR': .237} if WHO in ('miner', 'warrior') else {}     # where these clips have the left foot planted (the report's left_plant); the others are measured as they are moved
 def local_of(P, b, u, loop):
     """Bone b against its parent at frame u (a fraction) of clip P: (turn, place)."""
     n = len(P['hips']) - 1; u = u % n if loop else min(max(u, 0), n); i = int(u); f = u - i; q = []
@@ -186,14 +198,30 @@ IDLE_ARMS = AIR + ['HitHeavy']                                              # bo
 SHIELD_ARM = ['Gather', 'PickUp', 'UseItem', 'Cast', 'Throw'] if CFG['block'] else []          # the shield stays at his side, the other arm works
 def half(a, b): return a[0].slerp(b[0], .5), (a[1] + b[1]) / 2                # a walk swings half as far as the run
 def arms(name, out, n):
+    if name in LOCO: plant = PLANT_OF.get(name) or stride(out)['.l']['plant']
     for k in range(n):
         if name in LOCO:                                                    # between his stance and his own run, at the same moment of the stride
-            u = (k / (n - 1) + RUN_PLANT - PLANT_OF[name]) * (len(own['Run']['hips']) - 1); pose_arms(out, k, ('.l', '.r'), lambda b: half(local_of(own['Idle'], b, 0, False), local_of(own['Run'], b, u, True)))
+            u = (k / (n - 1) + RUN_PLANT - plant) * (len(own['Run']['hips']) - 1); pose_arms(out, k, ('.l', '.r'), lambda b: half(local_of(own['Idle'], b, 0, False), local_of(own['Run'], b, u, True)))
         elif name in IDLE_ARMS + SHIELD_ARM: pose_arms(out, k, ('.l', '.r') if name in IDLE_ARMS else ('.l',), lambda b: local_of(own['Idle'], b, 0, False))
         elif name in CFG['block']:
             t = min(1, k / 9) if name == 'Block' else 1; t = t * t * (3 - 2 * t)
             def get(b): q, v = local_of(own['Idle'], b, 0, False); q2, v2 = SHIELD[b]; return q.slerp(q2, t), v * (1 - t) + v2 * t
             pose_arms(out, k, ('.l',), get); pose_arms(out, k, ('.r',), lambda b: local_of(own['Idle'], b, 0, False))
+    if LATER and name not in LOCO + IDLE_ARMS: from_stance(name, out, n)
+FROM, TO = ['Throw', 'Cast', 'Cheer', 'KnockDown', 'Death', 'DeathB', 'PickUp', 'Gather', 'UseItem'], ['Throw', 'Cast', 'Cheer', 'GetUp', 'PickUp', 'Gather', 'UseItem']
+def from_stance(name, out, n, ramp=12):
+    """The arms leave her own stance and come back to it: the old clips start with the arms hanging, and what she holds would flip over.
+    The staff arm of CFG['staff'] clips stays in the stance all through, upright however far she bends down."""
+    I = own['Idle']; ease = lambda k: (lambda t: t * t * (3 - 2 * t))(min(1, k / ramp))
+    for k in range(n):
+        w = min(ease(k) if name in FROM else 1, ease(n - 1 - k) if name in TO else 1); staff = name in CFG.get('staff', [])
+        was = {b: local_of(out, b, k, False) for s in ('.l', '.r') for b in ARMS[s]}; mix = lambda b: (lambda a, c: (a[0].slerp(c[0], w), a[1] * (1 - w) + c[1] * w))(local_of(I, b, 0, False), was[b])
+        pose_arms(out, k, ('.l', '.r'), mix)
+        if staff:
+            pose_arms(out, k, ('.r',), lambda b: local_of(I, b, 0, False)); lean = rot(out['chest'][k]) @ rot(I['chest'][0]).inverted(); q = Quaternion().slerp(lean.inverted(), .85)
+            c = out['upperarm.r'][k][:3, 3].copy(); T = np.eye(4); T[:3, :3] = np.array(q.to_matrix()); T[:3, 3] = c - T[:3, :3] @ c
+            for b in ARMS['.r']:
+                if b.startswith(('upperarm', 'lowerarm', 'hand', 'Index', 'Middle', 'Thumb')): out[b][k] = T @ out[b][k]
 def toes_up(S, k): return min(S[t][k][2, 3] - RO[t][2, 3] for t in ('toes.l', 'toes.r', 'foot.l', 'foot.r'))
 STAND = toes_up(sample(clipa, old_acts['Idle'], [old_acts['Idle'].frame_range[0]]), 0)     # the old fighter's rest pose is not his standing height
 def off_floor(out, n):
@@ -235,8 +263,8 @@ def moved(name):
                 elif b.startswith('ShoulderPad'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .7)
                 elif b.startswith('ArmHalf'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .5)
                 elif b.startswith('LegHalf'): q = D['hips'].slerp(D['upperleg' + b[-2:].lower()], .5)
-                elif b.startswith(('Shoulder', 'Scarf')) or b == 'Pack': q = D['chest']
-                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Eye', 'Lid')): q = D['head']
+                elif b.startswith(('Shoulder', 'Scarf')) or b in ('Pack', 'Sprout', 'Fuse'): q = D['chest']
+                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Curl', 'Tail', 'Flap', 'Eye', 'Lid')): q = D['head']
                 else: q = D['hips']                                        # pouches, tabard
                 q = q.copy(); D.setdefault(b, q)
                 M = np.eye(4); M[:3, :3] = np.array((q @ rot(R[b])).to_matrix())
@@ -251,6 +279,7 @@ def moved(name):
         z = low[k][boots, 2].min() if name in LOCO + AIR else low[k][~toolv, 2].min()
         up[k] = want - z
     if name in LOCO: up[:] = -np.sort(low[:, boots, 2].min(1))[max(1, n // 10)]          # one height for a stride: no bobbing added
+    if name in LOCO and LATER: up[:] = np.maximum(up, -.035 - low[:, :, 2].min(1).min())                     # and no toe more than 3.5 cm under the ground
     for b in ORDER:
         if b != 'root': out[b][:, 2, 3] += up
     off_floor(out, n)
@@ -272,7 +301,7 @@ rest_tool = V[rightv]; hand = R['handslot.r'][:3, 3]; far = np.linalg.norm(rest_
 for k in range(len(P['hips'])): tip.append(skin((W[0], W[1][headv], V[headv]), P, R, k).mean(0))
 tip = np.array(tip); sp = np.linalg.norm(np.diff(tip, axis=0), axis=1) * FPS
 rep['chop'] = dict(head_highest_s=round(float(tip[:, 2].argmax() / FPS), 3), head_furthest_forward_s=round(float((-tip[:, 1]).argmax() / FPS), 3), fastest_s=round(float((sp.argmax() + .5) / FPS), 3),
-                   head_at_hit=tip[int(round({'miner': .35, 'warrior': .40}[WHO] * FPS))].round(3).tolist(), head_path=[[round(k / FPS, 3)] + tip[k].round(2).tolist() for k in range(0, len(tip), 3)])
+                   head_at_hit=tip[int(round(CFG.get('hit', {'miner': .35, 'warrior': .40}.get(WHO)) * FPS))].round(3).tolist(), head_path=[[round(k / FPS, 3)] + tip[k].round(2).tolist() for k in range(0, len(tip), 3)])
 rep['lowest_mm'] = {}
 for c, P in poses.items():
     z = [skin(W, P, R, k) for k in range(0, len(P['hips']), 3)]
