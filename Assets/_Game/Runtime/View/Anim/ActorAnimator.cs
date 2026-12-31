@@ -155,7 +155,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 _exModel = m;
                 _exClip = clip;
-                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ClipFacts.Contact(clip, m.ClipLength(clip) * 0.5f)));
+                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ContactOf(m, clip, m.ClipLength(clip))));
             }
             _actExtreme = _exTime;
             _swingStartFrame = Time.frameCount; _commitPending = true; _commitReady = false;
@@ -580,7 +580,7 @@ namespace CriticalMass.Runtime.View.Anim
             // b15 world look: a class on its own measured clips uses their real ground speed (ClassStrides); the Knight
             // facts times StrideScale stay the fallback for any model without a measured row.
             string own = ClassStrides.SourceOf(m.Spec != null ? m.Spec.ClipSource : null);
-            bool measured = ClassStrides.UseInAnimator && ClassStrides.Covers(own);
+            bool measured = (ClassStrides.UseInAnimator || (m.Spec != null && m.Spec.MeasuredStride)) && ClassStrides.Covers(own);
             for (int e = 0; e < _eCount; e++)
             {
                 double l = m.ClipLength(_eClip[e]);
@@ -686,6 +686,14 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>b15: planted-toe ground speed of a clip for this class (u/s): its measured row, else the Knight's.</summary>
         public static double StrideSpeed(string source, bool measured, string clip) =>
             measured && ClassStrides.TryGet(source, clip, out ClassStrides.Row r) ? r.GroundSpeed : ClipFacts.GroundSpeed(clip, IsRunClip(clip) ? 4.57f : 0.86f);
+
+        /// <summary>The hit moment of a clip on this model, in clip seconds: the one named for its file (FeelLook.Clips), else the
+        /// one measured on the shared clips.</summary>
+        static float ContactOf(ModelView m, string clip, double len)
+        {
+            FeelClip named = FeelLook.ClipOf(m.Spec != null ? m.Spec.ClipSource : null, clip);
+            return named != null ? (float)named.HitAt : ClipFacts.Contact(clip, (float)(len * 0.5));
+        }
 
         /// <summary>Left mid-stance phase of a clip (the sync marker blends line up on). b15: the Knight's markers stay in
         /// force for every class: the class clips are baked from the Knight's timing, and their stance-centre measure
@@ -923,7 +931,7 @@ namespace CriticalMass.Runtime.View.Anim
                 double cfgWindup = (double)w.Dur.AttackWindup[(int)actor.Cls] / hz;
                 if (actor.SwingTick == _predSwingTick && HitFeelTuning.PredictedSwing(Time.unscaledTimeAsDouble - _predWall, cfgWindup, out double pAge, out float pW))
                 {
-                    t = AttackTiming.ClipTime(pAge, ViewContact(_actClip, ClipFacts.Contact(_actClip, (float)(len * 0.5))), len, cfgWindup, _actExtreme);
+                    t = AttackTiming.ClipTime(pAge, ViewContact(_actClip, ContactOf(m, _actClip, len)), len, cfgWindup, _actExtreme);
                     pW = Math.Max(pW, HitFeelTuning.CommitWeight(HitFeelTuning.RiseAge(0, Time.frameCount - _predFrame) + 1.0 / 60.0, true));   // fix/px-view-2
                     actW = _predRefused ? Math.Min(pW, HitFeelTuning.RefusedPressWeight) : pW;
                     return true;
@@ -949,7 +957,7 @@ namespace CriticalMass.Runtime.View.Anim
                 whiff = true;
             double contactAge = age;
             if (whiff && age > windup) contactAge = windup + (age - windup) * HitFeelTuning.WhiffRate;   // swing through
-            t = AttackTiming.ClipTime(contactAge, ViewContact(_actClip, ClipFacts.Contact(_actClip, (float)(len * 0.5))), len, windup, _actExtreme);
+            t = AttackTiming.ClipTime(contactAge, ViewContact(_actClip, ContactOf(m, _actClip, len)), len, windup, _actExtreme);
             actW = AttackTiming.Envelope(age, t, len, windup, i == LocalSeat.Actor);
             if (demo) SampleDemo(m, w, actor, i, simTime, rawAge, age, windup, len, commit, ref t, ref actW);
             if (_predFloor > 0f)
@@ -1043,7 +1051,7 @@ namespace CriticalMass.Runtime.View.Anim
 
             // which clip moment is the hit: the one named in FeelLook.Clips, else the one measured on this model
             FeelClip named = FeelLook.ClipOf(m.Spec != null ? m.Spec.ClipSource : null, _actClip);
-            double hit = named != null ? named.HitAt : ViewContact(_actClip, ClipFacts.Contact(_actClip, (float)(len * 0.5)));
+            double hit = named != null ? named.HitAt : ViewContact(_actClip, ContactOf(m, _actClip, len));
             double hold = named != null ? named.HoldAt : _actExtreme >= 0 && _actExtreme <= hit ? _actExtreme : AttackTiming.Extreme(hit);
             double done = named != null && named.DoneAt >= 0 ? Math.Min(len, named.DoneAt) : len;
             t = FeelBeat.ClipTime(now, wind, recovery, hold, hit, done);
@@ -1100,7 +1108,7 @@ namespace CriticalMass.Runtime.View.Anim
             _tipModel = m;
             float len = m.ClipLength(clip);
             _vcClip = clip;
-            _vcFact = ClipFacts.Contact(clip, len * 0.5f);
+            _vcFact = ContactOf(m, clip, len);
             _vcTime = _vcFact;
             Vector3 endA = HitPose.Ends(m, out _tipHand, out Vector3 endB, out _);
             _tipLocal = endA;
@@ -1225,7 +1233,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 _exModel = m;
                 _exClip = clip;
-                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ClipFacts.Contact(clip, m.ClipLength(clip) * 0.5f)));
+                _exTime = AttackTiming.ExtremeNow(m, clip, ViewContact(clip, ContactOf(m, clip, m.ClipLength(clip))));
             }
             _actExtreme = kind == 1 && clip != null ? _exTime : -1;
             if (kind == 1 && clip != null) { _swingStartFrame = Time.frameCount; _commitPending = true; _commitReady = false; }

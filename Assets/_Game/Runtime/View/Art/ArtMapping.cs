@@ -68,6 +68,15 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The face is painted in the vertex colour (HY exports): no decal texture, every vertex lined.</summary>
         public bool VertexColourFace;
         public float StrideScale = 1f;
+        /// <summary>Resources path of the model's base colour picture (with the team mask in its alpha), or null: the colour is
+        /// in the vertices. A vertex of mask code 2 on such a model glows by itself in the picture's own colours.</summary>
+        public string BaseMap;
+        /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
+        /// Lower for a painted model whose shirt already shows the team.</summary>
+        public float TeamTopShare = 1f;
+        /// <summary>True: the walk and run speeds come from this file's own rows in Anim.ClassStrides (clips that were not made
+        /// from the shared set, so StrideScale cannot describe them).</summary>
+        public bool MeasuredStride;
         /// <summary>Painted face decal (PNG next to the FBX, UV0 of Meshes[0]), or null.</summary>
         public string FaceTexture;
         /// <summary>-1: the decal is mixed over the main material (every face that shows no face maps to a transparent
@@ -190,6 +199,31 @@ namespace CriticalMass.Runtime.View.Art
         public const string HealerGauntlet = "Healer_BloomGauntlet_Prop", HealerLantern = "Healer_Lantern_Prop";
         public const string KaykitClips = "KayKit_Clips";
         public const string MinerBarricade = "MinerBarricade";
+        /// <summary>
+        /// The new Miner (Art/_source~/new_models/build_miner.py): one painted 1024 picture, his own rig with extra bones for the
+        /// beard, helmet, pack, shoulder pad and belt bags, his own idle, look about, run, chop, hit and carry, and the old
+        /// Miner's other clips moved onto his skeleton.
+        /// </summary>
+        public const string MinerNew = "MinerNew";
+
+        /// <summary>THE SWITCH for the new Miner. true: he plays in sandbox matches. false: the old Miner is back everywhere.</summary>
+        public const bool NewMinerInSandbox = true;
+
+        static bool _sandboxOnScreen;
+        static bool? _newMinerForTests;
+
+        /// <summary>ActorViews says here whether the match on screen is a sandbox match, and clears it when the match goes.</summary>
+        public static void SetSandboxOnScreen(bool on) => _sandboxOnScreen = on;
+
+        /// <summary>Tests and captures only: force the new Miner on or off (null = the switch decides).</summary>
+        public static void SetNewMinerForTests(bool? on) => _newMinerForTests = on;
+
+        /// <summary>The new Miner or the old one, from the switch and the kind of match (pure).</summary>
+        public static string MinerModel(bool newMiner, bool sandbox) => newMiner && sandbox ? MinerNew : Miner;
+
+        /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
+        public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
+
         public const string KaijuEgg = "Kaiju_Egg";
         public const string KaijuHatchling = "Kaiju_Hatchling";
         public const string KaijuAdult = "Kaiju_Adult";
@@ -240,6 +274,8 @@ namespace CriticalMass.Runtime.View.Art
         public const string BarricadeDamaged = "Miner_Barricade_Damaged";
 
         /// <summary>Clip names after import (ArtImportPostprocessor strips the FBX take prefix "Rig|").</summary>
+        /// <summary>The young kaiju's own clips (Demo.JuvenileModel).</summary>
+        public const string TurnLeft = "TurnLeft", TurnRight = "TurnRight", LookAround = "LookAround";
         public const string Idle = "Idle", Walk = "Walk", Run = "Run", Attack = "Attack", Gather = "Gather", Hit = "Hit",
             Death = "Death", Cheer = "Cheer", Shake = "Shake", Roar = "Roar", SlamWindup = "SlamWindup", Slam = "Slam",
             Berserk = "Berserk", KO = "KO";
@@ -273,6 +309,7 @@ namespace CriticalMass.Runtime.View.Art
         public static readonly string[] LoopingClips =
         {
             Idle, Walk, Run, Gather, Shake, Berserk, WalkSqueeze, StrafeL, StrafeR, WalkBack, JumpAir, Blocking, Carry, IdleLook, SitIdle,
+            TurnLeft, TurnRight,
         };
 
         /// <summary>
@@ -435,6 +472,12 @@ namespace CriticalMass.Runtime.View.Art
                 // is 2.0 m; the crest tops out at 2.07.
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.13f,
                 VertexColourFace = true, StrideScale = 0.796f, ArtYawDeg = 180f },   // rig-miner-3: scaled 0.9831, re-baked, hip-height ratio 0.796. rig-miner-1: HY Miner (art/characters-hy-rig), whole rig lifted 0.10 m (lift_rig_fbx.py), own clips baked with foot IK (Miner_Clips.fbx, bake_clips.py, leg ratio 0.809); pre-HY: FaceTexture MinerFace.png, FaceSlot 1, KayKit_Clips.fbx (Miner/_fallback~)
+            // The new Miner: 2.00 m from soles to lamp in his rest pose, pick in the right hand. Code 2 = the blue crystals.
+            new ModelSpec { Key = MinerNew, AssetPath = "Assets/_Game/Art/MinerNew/MinerNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 46, ClipSource = "Assets/_Game/Art/MinerNew/MinerNew.fbx",
+                Meshes = new[] { "MinerNew_LOD0", "MinerNew_LOD1", "MinerNew_Shadow" }, MaskCodes = new[] { 0, 2 },
+                BaseMap = "MinerNew/MinerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.0f, ArtYawDeg = 180f },
             new ModelSpec { Key = Farmer, AssetPath = "Assets/_Game/Art/Farmer/Farmer.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Farmer/Farmer_Clips.fbx",
                 Meshes = new[] { "Farmer_Hero", "Farmer_LOD0", "Farmer_LOD1", "Farmer_Shadow" }, MaskCodes = new[] { 0, 2, 8 },
@@ -507,6 +550,8 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
                 MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 2.235f, FaceTexture = KaijuFace,
                 Expressions = KaijuExpressionTextures, ArtYawDeg = 180f },
+            YoungKaiju(YoungKaijuHatchling, 2.266f),
+            YoungKaiju(YoungKaijuJuvenile, 3.648f),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
             // Head, Jaw, Tail1.., Arm/Forearm/Fist, Thigh/Shin/Foot, plus Spine2/3, Shoulder, 3 knuckles a fist, Toes, Tail4..7
@@ -546,6 +591,15 @@ namespace CriticalMass.Runtime.View.Art
             OutlinePx = 2.5f, Authored = PropAzure, Crimson = PropCrimson, Height = height,
         };
 
+        /// <summary>A young kaiju model. Code 2 = the crystals and eyes, lit by themselves in their own painted colours.</summary>
+        static ModelSpec YoungKaiju(string key, float height) => new ModelSpec
+        {
+            Key = key, AssetPath = "Assets/_Game/Art/YoungKaiju/" + key + ".fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 36,
+            OwnClips = new[] { Idle, Walk, TurnLeft, TurnRight, LookAround, Roar }, Meshes = new[] { key + "_LOD0", key + "_LOD1", key + "_Shadow" },
+            MaskCodes = new[] { 0, 2 }, BaseMap = "YoungKaiju/" + key + "_Base", OutlinePx = CharacterHullPx, Rim = KaijuRim,
+            Authored = KaijuDefault(GlowNeutral), Height = height, ArtYawDeg = 180f,
+        };
+
         static Dictionary<string, ModelSpec> _byKey;
 
         public static ModelSpec Spec(string key)
@@ -565,7 +619,7 @@ namespace CriticalMass.Runtime.View.Art
             switch (cls)
             {
                 case ClassId.Warrior: return WarriorTexOn ? WarriorTex : Warrior;
-                case ClassId.Miner: return Miner;
+                case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
                 case ClassId.Farmer: return Farmer;
                 case ClassId.Demolitions: return Demolitions;
                 case ClassId.Builder: return BuilderTexOn ? BuilderTex : Builder;
