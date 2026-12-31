@@ -141,6 +141,44 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(PlayNow.OfferFirst);
         }
 
+        // ---- -sandbox ----
+
+        [Test]
+        public void TheSandboxArgumentIsReadBesideTheOthersAndChangesNoneOfThem()
+        {
+            string[] smoke = { "CriticalMass.exe", "-batchmode", "-nographics", "-autoplay", "-quitAfterMatch", "-autoplaySpeed", "8",
+                "-autoplayTimeout", "1500", "-autoplayMatches", "2", "-seed", "7", "-shots", "-perfLog", "p.json" };
+            AutoplayArgs.Options without = AutoplayArgs.Parse(smoke);
+            Assert.IsFalse(without.Sandbox, "off unless asked for");
+            foreach (string flag in new[] { "-sandbox", "-SANDBOX" })
+            {
+                for (int at = 1; at <= smoke.Length; at++)
+                {
+                    if (at > 1 && !smoke[at - 1].StartsWith("-") || at == 1 || at == smoke.Length || smoke[at].StartsWith("-"))
+                    {
+                        List<string> args = smoke.ToList();
+                        args.Insert(at, flag);
+                        AutoplayArgs.Options with = AutoplayArgs.Parse(args.ToArray());
+                        Assert.IsTrue(with.Sandbox);
+                        with.Sandbox = false;
+                        Assert.AreEqual(without, with, "at " + at);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheSandboxArgumentAloneStartsOnceWhenNothingCoversTheTitle()
+        {
+            AutoplayArgs.Options alone = AutoplayArgs.Parse(new[] { "-sandbox" });
+            Assert.IsTrue(AutoplayArgs.SandboxDue(alone, false, 0.2, false));
+            Assert.IsFalse(AutoplayArgs.SandboxDue(alone, false, 0.2, true), "the first-launch notice is read first");
+            Assert.IsFalse(AutoplayArgs.SandboxDue(alone, true, 9, false), "once: QUIT goes back to the menu and stays there");
+            Assert.IsFalse(AutoplayArgs.SandboxDue(alone, false, 0, false));
+            Assert.IsFalse(AutoplayArgs.SandboxDue(AutoplayArgs.Parse(new[] { "-sandbox", "-autoplay" }), false, 9, false), "autoplay's title timer starts it");
+            Assert.IsFalse(AutoplayArgs.SandboxDue(AutoplayArgs.Parse(new string[0]), false, 9, false));
+        }
+
         // ---- RESTART ----
 
         [Test]
