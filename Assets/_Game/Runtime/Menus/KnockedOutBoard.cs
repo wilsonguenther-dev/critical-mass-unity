@@ -86,7 +86,7 @@ namespace CriticalMass.Runtime.Menus
 
             RectTransform top = Box("Board", X, Y, W, 250f, "board-a");
             bool bold = MenuLook.Bold;
-            if (bold) BoldLook.Flat(_root, "Title Plank", BoldLook.Navy, X + 198f, Y - 82f, 684f, 112f, 30f, 6f, 5f, BoldShape.Lean).Facet = true;
+            if (bold) BoldLook.Flat(_root, "Title Plank", BoldLook.Navy, X + 198f, Y - 82f, 684f, 112f, 30f, 6f, 5f, BoldShape.Lean);
             else
             {
                 WoodSprites.Put(_root, "Title Plank", "wood-l", X + 190f, Y - 88f, 700f, 116f);
@@ -103,9 +103,9 @@ namespace CriticalMass.Runtime.Menus
 
             if (bold)
             {
-                BoldLook.Flat(top, "Paper", BoldLook.Gold, W - 250f, 46f, 200f, 182f, 26f, 5f, 5f).Facet = true;
+                BoldLook.Flat(top, "Paper", BoldLook.Gold, W - 250f, 46f, 200f, 182f, 26f, 5f, 5f);
                 Paper(top, "Back In", 24, W - 149f, 86f, KnockedOutWords.BackIn);
-                _seconds = DemoHudUi.Words(top, "Seconds", CMTokens.Lean, 122, BoldLook.OnGold, TextAnchor.MiddleCenter, W - 153f, 182f, 176f, "", 0f);
+                _seconds = DemoHudUi.Words(top, "Seconds", CMTokens.Lean, 122, MenuLook.Dark, TextAnchor.MiddleCenter, W - 153f, 182f, 176f, "", 0f);
                 _unit = Paper(top, "Unit", 24, W - 153f, 215f, KnockedOutWords.Unit(2));
             }
             else
@@ -135,10 +135,10 @@ namespace CriticalMass.Runtime.Menus
         }
 
         static Text Body(Transform p, string name, int size, TextAnchor a, float x, float y, float w, string s = "") =>
-            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Bold ? BoldLook.Cream : MenuLook.Cream, a, x, y, w, s, MenuLook.Bold ? 0f : -1f);
+            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Cream, a, x, y, w, s, MenuLook.Bold ? 0f : -1f);
 
         static Text Paper(Transform p, string name, int size, float x, float y, string s) =>
-            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Bold ? BoldLook.OnGold : MenuLook.Dark, TextAnchor.MiddleCenter, x, y, MenuLook.Bold ? 184f : 204f, s, 0f);
+            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Dark, TextAnchor.MiddleCenter, x, y, MenuLook.Bold ? 184f : 204f, s, 0f);
 
         void Tile(RectTransform row, int i, float x, float y, float w, float h, Action<ClassId> pick)
         {
@@ -149,7 +149,8 @@ namespace CriticalMass.Runtime.Menus
             ButtonSkin skin = bold ? (ButtonSkin)MatchSkin.DressTile(hit.rectTransform, "tile-stone", 4f, 2f, 2f, 5f, BoldLook.MatchLean, true) : WoodSkin.Dress(hit.rectTransform, "tile-stone");
             Image head = bold ? WoodSprites.Put(hit.transform, "Head", "card-" + UiIcons.Classes[i], 36f, 0f, 110f, 110f)
                 : WoodSprites.Put(hit.transform, "Head", ClassRack.Head(cls), w * 0.5f - 38f, 9f, 80f, 95f);
-            Text number = DemoHudUi.Words(hit.transform, "Number", MenuLook.Letters, bold ? 54 : 44, MenuLook.Cream, TextAnchor.MiddleCenter, bold ? 26f : 24f, bold ? 101f : 98f, 48f, (i + 1).ToString(), bold ? 4.5f : -1f);
+            Text number = DemoHudUi.Words(hit.transform, "Number", MenuLook.Letters, bold ? 54 : 44, MenuLook.Cream, TextAnchor.MiddleCenter, bold ? 26f : 24f, bold ? 101f : 98f, 48f, (i + 1).ToString());
+            if (bold) BoldLook.OnPicture(number, 4.5f);
             skin.Carry(head.rectTransform);
             skin.Carry(number.rectTransform);
             ClassTile t = hit.gameObject.AddComponent<ClassTile>();

@@ -67,7 +67,7 @@ namespace CriticalMass.Runtime.Menu
         {
             BoldShape s = Plate(parent, name, paint, x, y, w, h, 0f, chip, ink);
             s.Slope = lean;
-            s.Shadow = false;
+            s.Shadow = s.Facet = false;
             s.Edge = edge > 0f;
             s.EdgePx = edge;
             return s;

@@ -36,7 +36,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TearDown()
         {
             DemoBuild.On = false;
-            MenuLook.WoodMenus = false;
+            MenuLook.WoodMenus = MenuLook.WoodMatch = false;
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
             ClassSelect.SelectedClass = _class;
@@ -210,8 +210,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- the screens around a fight ----
 
         [Test]
-        public void TheKnockedOutBoardIsPaintedAndLeavesTheFightInView()
+        public void TheKnockedOutBoardLeavesTheFightInView([Values] bool wood)
         {
+            MenuLook.WoodMatch = wood;
             ClassSelect c = Host().AddComponent<ClassSelect>();
             c.Build();
             GameObject page = RespawnPage(c);
@@ -219,25 +220,26 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsEmpty(page.GetComponentsInChildren<Image>(true).Where(i => i.sprite == null), "no wash");
             var corners = new Vector3[4];
             var top = (RectTransform)page.transform;
-            foreach (Image part in page.GetComponentsInChildren<Image>(true))
+            foreach (Graphic part in page.GetComponentsInChildren<Graphic>(true).Where(g => g is Image || g is BoldShape))
             {
                 part.rectTransform.GetWorldCorners(corners);
                 float y = top.rect.yMax - top.InverseTransformPoint(corners[1]).y;
                 Assert.Greater(y, 455f, part.name + " stays in the lower part of the screen");
             }
-            // The six classes, each a plank of its own (WoodSkin draws the focus ring, not the old card's ClassTile.Ring) with its
+            // The six classes, each a tile of its own (its skin draws the focus ring, not the old card's ClassTile.Ring) with its
             // face and its key's number, and no ring before anybody points at one.
             ClassTile[] tiles = page.GetComponentsInChildren<ClassTile>(true);
             CollectionAssert.AreEqual(ClassIds.All, tiles.Select(t => t.Class));
             for (int i = 0; i < tiles.Length; i++)
             {
                 ClassTile t = tiles[i];
-                var skin = t.GetComponent<WoodSkin>();
+                var skin = t.GetComponent<ButtonSkin>();
                 Assert.IsNotNull(skin, t.name);
                 Assert.IsNotNull(t.Painted, t.name + " shows the focus");
                 Assert.IsNotNull(t.Submitted, t.name + " can be picked");
                 Assert.IsFalse(skin.Pointed, t.name);
-                Assert.IsFalse(t.transform.Find("Ring").gameObject.activeSelf, t.name);
+                if (wood) Assert.IsFalse(t.transform.Find("Ring").gameObject.activeSelf, t.name);
+                else Assert.AreEqual(0f, ((MatchSkin)skin).Plate.RingPx, t.name);
                 Assert.IsNotNull(t.transform.Find("Head").GetComponent<Image>().sprite, t.name);
                 Assert.AreEqual((i + 1).ToString(), t.transform.Find("Number").GetComponent<Text>().text);
             }
@@ -316,17 +318,22 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void EverythingShownDuringAMatchKeepsItsWood()
+        public void EverythingShownDuringAMatchFollowsItsOwnSwitch([Values] bool wood)
         {
+            MenuLook.WoodMatch = wood;
+            MenuLook.WoodMenus = !wood;   // the menus' switch says the opposite and changes nothing here
             ClassSelect c = Host().AddComponent<ClassSelect>();
             c.Build();
             GameObject board = Host();
             board.AddComponent<Hud.Scoreboard>().Build();
             foreach (GameObject go in new[] { RespawnPage(c), Panel(Sandbox()).gameObject, board })
             {
-                Assert.IsEmpty(go.GetComponentsInChildren<BoldShape>(true), go.name);
-                Assert.IsFalse(go.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Lean)), go.name);
-                Assert.IsTrue(go.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null), go.name + " is painted");
+                Text[] words = go.GetComponentsInChildren<Text>(true);
+                Assert.AreEqual(wood, go.GetComponentsInChildren<BoldShape>(true).Length == 0, go.name);
+                Assert.AreEqual(wood, !words.Any(t => t.font == CMTokens.Font(CMTokens.Lean)), go.name);
+                Assert.AreEqual(wood, words.Any(t => t.font == CMTokens.Font(CMTokens.Chunky)), go.name);
+                string[] timber = { "wood-", "gold-", "red-", "board-", "tile-", "paper", "nail", "panel", "hud-tray" };
+                Assert.AreEqual(wood, go.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null && timber.Any(p => i.sprite.name.StartsWith(p))), go.name + " painted parts");
             }
         }
 
@@ -364,6 +371,11 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.GreaterOrEqual(Contrast(BoldLook.OnGold, p.Facet), 4.5f);
             Assert.GreaterOrEqual(Contrast(BoldLook.Resting, BoldLook.NotReady.Face), 4.5f);
             Assert.GreaterOrEqual(Contrast(BoldLook.Heading, BoldLook.Navy.Face), 4.5f);
+            // the match: its buttons, its boards and the quiet, icy and orange words
+            Assert.GreaterOrEqual(Contrast(BoldLook.Cream, MatchSkin.ButtonPaint.Face), 4.5f);
+            Assert.GreaterOrEqual(Contrast(MatchSkin.RestLetters, MatchSkin.RestPaint.Face), 4.5f);
+            foreach (Color c in new[] { BoldLook.Cream, BoldLook.Soft, BoldLook.Danger, Hud.DemoHudLook.Ice, Hud.DemoHudLook.Low })
+                Assert.GreaterOrEqual(Contrast(c, BoldLook.Navy.Face), 4.5f, c.ToString());
         }
 
         static float Contrast(Color a, Color b)

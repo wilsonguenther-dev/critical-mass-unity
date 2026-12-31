@@ -4,11 +4,13 @@ using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.View.Affordance;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace CriticalMass.Runtime.Tests.Demo
 {
@@ -32,6 +34,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoMessages.Clear();
             DemoHud.Override = null;
+            MenuLook.WoodMatch = false;
         }
 
         void Wait(float seconds, bool held = false)
@@ -559,6 +562,74 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
                 Assert.IsFalse(v.Box(DemoBox.Prompt).gameObject.activeSelf);
             });
+        }
+
+        // ---- the two looks of the match
+
+        [Test]
+        public void OneSwitchTurnsTheMatchBoxesToWoodAndBack([Values] bool wood)
+        {
+            MenuLook.WoodMatch = wood;
+            WithView((v, w) =>
+            {
+                Transform all = v.Box(DemoBox.Score).parent;
+                int plates = all.GetComponentsInChildren<BoldShape>(true).Length, painted = 0;
+                foreach (Image i in all.GetComponentsInChildren<Image>(true))
+                    if (i.sprite != null && i.sprite.name.StartsWith("hud-tray", System.StringComparison.Ordinal)) painted++;
+                if (wood) { Assert.AreEqual(0, plates); Assert.Greater(painted, 4); }
+                else { Assert.AreEqual(0, painted); Assert.Greater(plates, 7); }
+                foreach (BoldShape s in all.GetComponentsInChildren<BoldShape>(true)) Assert.Less(s.Slope, BoldShape.Lean, s.name + " leans less than a menu");
+            });
+        }
+
+        [Test]
+        public void TheYouSignIsTheSameInBothLooks()
+        {
+            Color bold = DemoHudLook.Dark, sign = DemoHudLook.You;
+            MenuLook.WoodMatch = true;
+            Assert.AreEqual(bold, DemoHudLook.Dark);
+            Assert.AreEqual(sign, DemoHudLook.You);
+        }
+
+        [Test]
+        public void DangerIsAnOrangeRingRoundABoxAndNewsIsGold()
+        {
+            var root = new GameObject("Root", typeof(RectTransform));
+            try
+            {
+                var t = new DemoTray(root.transform, 340f, 146f, 18f);
+                Color calm = t.Plate.Paint.Edge;
+                t.Alarm(true);
+                Assert.Greater(t.Plate.Frame, 0f);
+                Assert.AreEqual(BoldLook.Danger, t.Plate.Paint.Edge);
+                t.Alarm(false);
+                Assert.AreEqual(0f, t.Plate.Frame);
+                Assert.AreEqual(calm, t.Plate.Paint.Edge);
+            }
+            finally { Object.DestroyImmediate(root); }
+            foreach (Urgency level in new[] { Urgency.News, Urgency.Alarm })
+            {
+                DemoMessages.Clear();
+                DemoMessages.Say("LOOK HERE", level, 3f);
+                WithView((v, w) =>
+                {
+                    v.Apply(w, State(KaijuState.Egg, true), false, false, 0.016f);
+                    BoldShape paper = null;
+                    foreach (BoldShape s in v.Box(DemoBox.Score).parent.GetComponentsInChildren<BoldShape>(true)) if (s.name == "Paper") paper = s;
+                    Assert.AreEqual(level == Urgency.Alarm, paper.Frame > 0f, level.ToString());
+                    Assert.AreEqual(level == Urgency.Alarm ? BoldLook.Danger : BoldLook.Gold.Edge, paper.Paint.Edge, level.ToString());
+                });
+            }
+        }
+
+        [Test]
+        public void ABoxKeepsItsPlaceWhateverItsLean([Values(0f, BoldLook.MatchLean, BoldShape.Lean)] float lean)
+        {
+            var into = new List<Vector2>();
+            BoldShape.Outline(new Rect(0f, 0f, 200f, 100f), 0f, into, lean);
+            float d = BoldShape.Out(100f, lean);
+            Assert.AreEqual(4, into.Count);
+            CollectionAssert.AreEquivalent(new[] { new Vector2(-d, 0f), new Vector2(200f - d, 0f), new Vector2(200f + d, 100f), new Vector2(d, 100f) }, into);
         }
 
         static void WithView(System.Action<DemoHudView, World> look)

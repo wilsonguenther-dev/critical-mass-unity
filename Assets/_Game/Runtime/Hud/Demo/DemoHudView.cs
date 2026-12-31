@@ -340,7 +340,7 @@ namespace CriticalMass.Runtime.Hud
             _kaijuWords = Label(rt, "When", Head, 20, TextAnchor.MiddleLeft, 100f, 31f, 220f);
             _kaijuTime = Label(rt, "Time", Head, 24, TextAnchor.MiddleRight, 324f, 31f, 110f);
             _fed = Label(rt, "Fed", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
-            _corruptWord = Label(rt, "Corruption", Head, 22, TextAnchor.MiddleLeft, 100f, 66f, 130f, DemoHudWords.Corruption);
+            _corruptWord = Label(rt, "Corruption", Head, Size(27, 22), TextAnchor.MiddleLeft, 100f, 66f, 136f, DemoHudWords.Corruption);
             _corruptNumber = Label(rt, "Number", DemoHudLook.Letters, 34, TextAnchor.MiddleRight, 324f, 68f, 90f);
             _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
             _corruptBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex("#E3B8FF"), 0.7f));
@@ -552,7 +552,7 @@ namespace CriticalMass.Runtime.Hud
         {
             _ = new DemoTray(rt, 236f, 48f, 12f);
             _woodIcon = HudIcon.Make(rt, "Wood", 12f, 6f, 36f, 36f);
-            Label(rt, "Words", Head, Size(25, 20), TextAnchor.MiddleLeft, 58f, At(33f, 31f), 120f, "Team wood");
+            Label(rt, "Words", Head, Size(23, 20), TextAnchor.MiddleLeft, 58f, At(32f, 31f), 120f, "Team wood");
             _wood = Label(rt, "Count", DemoHudLook.Letters, Size(38, 30), TextAnchor.MiddleRight, At(218f, 220f), At(37f, 34f), 50f);
         }
 

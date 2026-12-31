@@ -317,7 +317,7 @@ namespace CriticalMass.Runtime.Menus
                 DemoPanelButton b = buttons[i];
                 DemoPanelKey k = Make(page, "Class " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-stone");
                 Picture(k, ClassRack.Head(b.Class), 8f, 4f, 58f, 69f);
-                Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, MenuLook.Bold ? 38 : 32, MenuLook.Cream, TextAnchor.MiddleLeft, MenuLook.Bold ? 12f : 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
+                Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, MenuLook.Bold ? 38 : 32, MenuLook.Cream, TextAnchor.MiddleLeft, 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
                 if (MenuLook.Bold) BoldLook.OnPicture(number, 3.5f);
                 k.Skin.Carry(number.rectTransform);   // cream on gold too, so all six read the same
                 Bind(k, b, true, on => k.Skin.Use(on ? "tile-gold" : "tile-stone"));
@@ -401,7 +401,7 @@ namespace CriticalMass.Runtime.Menus
         {
             DemoPanelKey k = Make(page, "Button", x, y, w, h, "wood-s");
             bool bold = MenuLook.Bold;
-            float side = bold ? 13f : 6f;   // the ends of a leaning button take some of the room
+            float side = bold ? Mathf.Min(13f, w * 0.1f) : 6f;   // the ends of a leaning button take some of the room
             k.Label = MenuUi.Fit(MenuUi.Label(k.transform, "Label", CMTokens.Display, bold ? size + 4 : size, MenuLook.Cream, TextAnchor.MiddleCenter, side, 0f, w - 2f * side, bold ? h - 4f : h, " "), 18);
             Bind(k, b, false, on => k.Skin.Use(on ? "gold-s" : "wood-s"));
         }
