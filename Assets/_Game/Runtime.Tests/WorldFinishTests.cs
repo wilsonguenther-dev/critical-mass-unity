@@ -259,6 +259,18 @@ namespace CriticalMass.Runtime.Tests
                 StringAssert.DoesNotContain("_GrainAmount", File.ReadAllText(f), "no character material asks for grain: " + Path.GetFileName(f));
         }
 
+        [Test]
+        public void TheHillsStoneFloorIsCalmerThanOtherStone()
+        {
+            Vector4 floor = WorldFinish.HillFloor;
+            Assert.AreEqual(WorldField.HillX, floor.x, 1e-4);
+            Assert.AreEqual(-WorldField.HillZ, floor.y, 1e-4, "Unity z is the sim's, turned round");
+            Assert.AreEqual(WorldField.RingEdge, Mathf.Sqrt(floor.z), 1e-3);
+            Assert.That(floor.w, Is.InRange(0.2f, 0.5f), "a third of the strokes stays: calm, not bare");
+            string shader = File.ReadAllText(Path.Combine(Application.dataPath, "_Game/Art/Shaders/CMToon.shader"));
+            StringAssert.Contains("_CMHillFloor.w", shader);
+        }
+
         // ------------------------------------------------------------------------------------------- step 5: crowns
         [Test]
         public void ACrownFillsTheSameBoxAndIsAlwaysTheSame()

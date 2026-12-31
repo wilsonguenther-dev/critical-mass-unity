@@ -160,6 +160,9 @@ Shader "CM/Toon"
                 [branch] if (_GrainAmount > 0.0h)
                 {
                     half share = selfLit > 0.5h ? 0.0h : (CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.5h);
+                    // The stone floor of the hill is where fighters stand and are read: it keeps only a third of its strokes and cracks.
+                    float2 fromHill = input.grainWS.xz - _CMHillFloor.xy;
+                    if (normalWS.y > 0.7 && dot(fromHill, fromHill) < _CMHillFloor.z) share *= _CMHillFloor.w;
                     grain = CMGrain(input.grainWS, normalWS, dpx, dpy, _GrainAmount * share);
                     albedo *= grain;
                 }

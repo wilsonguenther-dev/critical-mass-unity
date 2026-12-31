@@ -92,6 +92,7 @@ CBUFFER_END
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
 TEXTURE2D(_CMGrainTex);
 SAMPLER(sampler_CMGrainTex);
+float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of the grain its flat faces keep (never set: no effect)
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"

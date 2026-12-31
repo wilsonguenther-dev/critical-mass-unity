@@ -46,7 +46,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The cut rock of dug and placed blocks.</summary>
         public const float BlockGrain = 0.34f;
 
-        static readonly int GrainTexId = Shader.PropertyToID("_CMGrainTex"), GrainAmountId = Shader.PropertyToID("_GrainAmount");
+        static readonly int GrainTexId = Shader.PropertyToID("_CMGrainTex"), GrainAmountId = Shader.PropertyToID("_GrainAmount"), HillFloorId = Shader.PropertyToID("_CMHillFloor");
+        /// <summary>The hill's stone floor: Unity x, z, reach squared, and the share of the grain its flat faces keep.</summary>
+        public static Vector4 HillFloor => new Vector4((float)WorldField.HillX, -(float)WorldField.HillZ, (float)(WorldField.RingEdge * WorldField.RingEdge), 0.33f);
 
         /// <summary>How strongly each look takes the grain (0: not at all: leaves, water, crystals, decals, the ground).</summary>
         public static float GrainOf(WorldLook look)
@@ -102,7 +104,11 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             if (m == null || !m.HasProperty(GrainAmountId)) return false;
             Texture2D sheet = amount > 0f && WorldSwitches.On(WorldSwitch.Grain) ? Tile(GrainTile) : null;
-            if (sheet != null) Shader.SetGlobalTexture(GrainTexId, sheet);
+            if (sheet != null)
+            {
+                Shader.SetGlobalTexture(GrainTexId, sheet);
+                Shader.SetGlobalVector(HillFloorId, HillFloor);
+            }
             m.SetFloat(GrainAmountId, sheet != null ? amount : 0f);
             return sheet != null;
         }
