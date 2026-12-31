@@ -161,12 +161,15 @@ namespace CriticalMass.Runtime.Camera
         const int MaxFades = 16, ShaderFades = 8;
         readonly SeeThroughCylinder[] _fadeCyl = new SeeThroughCylinder[MaxFades];
         readonly float[] _fadeAmt = new float[MaxFades], _fadeWant = new float[MaxFades];
+        // whom each piece hides (bit 0: the body followed, bit 1: the enemy of the framed fight), and the windows opened for these two
+        readonly int[] _fadeFor = new int[MaxFades];
+        readonly FadeWindow[] _windows = new FadeWindow[2];
         int _fadeCount;
         bool _volSet;
         readonly Vector4[] _volA = new Vector4[ShaderFades], _volB = new Vector4[ShaderFades];
         static readonly int VolId = Shader.PropertyToID("_CMFadeVol"), VolYId = Shader.PropertyToID("_CMFadeVolY"),
             VolCountId = Shader.PropertyToID("_CMFadeVolCount"), LensId = Shader.PropertyToID("_CMFadeLens"), SelfId = Shader.PropertyToID("_CMFadeSelf");
-        /// <summary>fix/px-camera-in-editor: how much a crown or prop in the way is faded (0.75 = a quarter of it drawn), the
+        /// <summary>How far a window opens for a crown or prop in the way (FadeInWay = fully; above it the whole piece goes, the lens is in it), the
         /// lens sphere radius (nothing closer is drawn) and the local fighter's keep radius.</summary>
         public const float FadeInWay = 0.75f, LensClearU = 0.8f, SelfKeepU = 0.75f, FadeRate = 5f;
         // fix/px-combat-camera-3: the let-go assist (shoulder to the enemy's side, a little more pitch) and its side
@@ -1198,6 +1201,7 @@ namespace CriticalMass.Runtime.Camera
         void UpdateFades(World w, int target, double px, double py, double pz, double dt)
         {
             for (int k = 0; k < _fadeCount; k++) _fadeWant[k] = 0f;
+            _windows[0] = FadeWindow.Fighter(px, py, pz);
             if (target >= 0 && w != null)
             {
                 double lx = _follow.CamX, ly = _follow.CamY, lz = _follow.CamZ;
@@ -1209,6 +1213,7 @@ namespace CriticalMass.Runtime.Camera
                     ex = w.PrevX[_duelTarget] + (w.X[_duelTarget] - w.PrevX[_duelTarget]) * a;
                     ez = w.PrevZ[_duelTarget] + (w.Z[_duelTarget] - w.PrevZ[_duelTarget]) * a;
                     ey = GroundHeight.At(w.Map, ex, ez) + 1.1;
+                    _windows[1] = FadeWindow.Fighter(ex, ey - 1.1, ez);
                 }
                 for (int i = 0; i < _folCount; i++)
                 {
@@ -1219,9 +1224,9 @@ namespace CriticalMass.Runtime.Camera
                     bool meIn = dpx * dpx + dpz * dpz < (c.R + 0.2) * (c.R + 0.2) && c.Y1 > py + 1.0 && c.Y0 < py + 2.6;
                     bool way = meIn
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.0, pz, 0.0, c)
-                               || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c)
-                               || (duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c));
-                    WantFade(c, lensIn ? 1f : way ? FadeInWay : 0f);
+                               || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c);
+                    bool foe = duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c);
+                    WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
             EaseFades(dt, target >= 0);
@@ -1229,7 +1234,7 @@ namespace CriticalMass.Runtime.Camera
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
         }
 
-        void WantFade(in SeeThroughCylinder c, float want)
+        void WantFade(in SeeThroughCylinder c, float want, int hides)
         {
             if (want <= 0f) return;
             int slot = -1;
@@ -1240,7 +1245,9 @@ namespace CriticalMass.Runtime.Camera
                 slot = _fadeCount++;
                 _fadeAmt[slot] = 0f;
                 _fadeWant[slot] = 0f;
+                _fadeFor[slot] = 0;
             }
+            if (hides != 0) _fadeFor[slot] = hides;   // kept while it closes again
             _fadeCyl[slot] = c;
             _fadeWant[slot] = Mathf.Max(_fadeWant[slot], want);
         }
@@ -1261,8 +1268,9 @@ namespace CriticalMass.Runtime.Camera
             double y = GroundHeight.At(w.Map, x, z);
             int n = GatherScenery(w, x, z, ClearViewReach, _clearView, GroundDirector.KaijuTarget);
             for (int k = 0; k < _fadeCount; k++) _fadeWant[k] = 0f;
+            _windows[0] = FadeWindow.Big(x, y, z, radius, height);
             for (int i = 0; i < n; i++)
-                if (_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) WantFade(_clearView[i], FadeInWay);
+                if (_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) WantFade(_clearView[i], FadeInWay, 1);
             EaseFades(Time.unscaledDeltaTime, true);
             SendFades(Vector3.zero, 0f, Vector3.zero, 0f);
         }
@@ -1307,7 +1315,7 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>Every fade eases toward what was asked for this frame; finished ones leave the list.</summary>
         void EaseFades(double dt, bool on)
         {
-            float step = dt > 0 ? (float)dt * FadeRate : 0f;
+            float step = dt > 0 ? (CriticalMass.Runtime.View.Effects.FeelGate.ReduceMotion ? 1f : (float)dt * FadeRate) : 0f;
             int m = 0;
             for (int k = 0; k < _fadeCount; k++)
             {
@@ -1316,6 +1324,7 @@ namespace CriticalMass.Runtime.Camera
                 _fadeCyl[m] = _fadeCyl[k];
                 _fadeAmt[m] = amt;
                 _fadeWant[m] = _fadeWant[k];
+                _fadeFor[m] = _fadeFor[k];
                 m++;
             }
             _fadeCount = m;
@@ -1323,18 +1332,16 @@ namespace CriticalMass.Runtime.Camera
 
         void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius)
         {
-            // the strongest eight go to the shaders
+            // one window for each body something hides, then the pieces the lens itself stands in (they go as a whole)
             int sent = 0;
-            for (int pass = 0; pass < 2 && sent < ShaderFades; pass++)
-                for (int k = 0; k < _fadeCount && sent < ShaderFades; k++)
-                {
-                    bool strong = _fadeAmt[k] >= 0.5f;
-                    if ((pass == 0) != strong || _fadeAmt[k] <= 0f) continue;
-                    SeeThroughCylinder c = _fadeCyl[k];
-                    _volA[sent] = new Vector4((float)c.X, (float)-c.Z, (float)c.R, _fadeAmt[k]);
-                    _volB[sent] = new Vector4((float)c.Y0, (float)c.Y1, 0f, 0f);
-                    sent++;
-                }
+            for (int who = 0; who < _windows.Length; who++)
+            {
+                float open = 0f;
+                for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0) open = Mathf.Max(open, _fadeAmt[k]);
+                if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++);
+            }
+            for (int k = 0; k < _fadeCount && sent < ShaderFades; k++)
+                if (_fadeAmt[k] > FadeInWay) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
             for (int k = sent; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);
             Shader.SetGlobalVectorArray(VolYId, _volB);

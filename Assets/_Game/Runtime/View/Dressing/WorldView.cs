@@ -1052,6 +1052,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
+                GroundKinds.Remember(fpx, fc, fr);   // what dust and pieces are made of
                 BindField();
                 TakeShade();
             }

@@ -204,35 +204,6 @@ namespace CriticalMass.Runtime.View
             }
         }
 
-        // ------------------------------------------------------------------------------------------------ the planks
-
-        /// <summary>A bridge square put back: boards laid across the bridge on two bearers, level with the deck.</summary>
-        void Planks(int cx, int cz)
-        {
-            PatchCells++;
-            double top = H(cx, cz) - 0.03;   // a hair under the kit's own boards, which may still run over this square
-            bool x = AlongX(cx, cz, 2);
-            for (int k = 0; k < 4; k++)
-            {
-                double a0 = k * 0.25 + 0.012, a1 = (k + 1) * 0.25 - 0.012, y = top - 0.02 * Hash01(cx, cz, 1041 + k);
-                Plank(cx, cz, x, a0, a1, 0.0, 1.0, y, y - 0.09, Jit(Board, cx, cz, 1045 + k));
-            }
-            Plank(cx, cz, x, 0, 1, 0.16, 0.28, top - 0.10, top - 0.24, BoardDark);
-            Plank(cx, cz, x, 0, 1, 0.72, 0.84, top - 0.10, top - 0.24, BoardDark);
-        }
-
-        void Plank(int cx, int cz, bool x, double a0, double a1, double b0, double b1, double y1, double y0, Color32 col)
-        {
-            double x0 = cx + (x ? a0 : b0), x1 = cx + (x ? a1 : b1), z0 = cz + (x ? b0 : a0), z1 = cz + (x ? b1 : a1);
-            Vector3 c = SimSpace.ToWorld((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-            Color32 side = BoardDark;
-            QuadSim(x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, 0, 1, 0, col, 1f, c);
-            QuadSim(x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1, -1, 0, 0, side, 1f, c);
-            QuadSim(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0, side, 1f, c);
-            QuadSim(x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, 0, 0, -1, side, 1f, c);
-            QuadSim(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, side, 1f, c);
-        }
-
         /// <summary>Earth put back into the ground: the painted ground is back on top, a few crumbs of it lie about.</summary>
         void Crumbs(int cx, int cz)
         {

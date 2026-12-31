@@ -36,6 +36,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static void Clear()
         {
+            GroundKinds.Island = GroundKinds.Stain = Vector4.zero;
             Shader.SetGlobalVector(SpoiltId, Vector4.zero);
             Shader.SetGlobalVector(StainId, Vector4.zero);
         }
@@ -50,10 +51,10 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 _world = w;
                 _shown = number;
-                Shader.SetGlobalVector(SpoiltId, Island(w.Map));
+                Shader.SetGlobalVector(SpoiltId, GroundKinds.Island = Island(w.Map));
             }
             _shown = Preview >= 0f ? Preview : Mathf.MoveTowards(_shown, number, Rate * Time.deltaTime);
-            Shader.SetGlobalVector(StainId, Stain(w.Map, _shown));
+            Shader.SetGlobalVector(StainId, GroundKinds.Stain = Stain(w.Map, _shown));
         }
 
         /// <summary>The corruption island: middle (world x, z), reach, strength; zero on a map without one.</summary>
