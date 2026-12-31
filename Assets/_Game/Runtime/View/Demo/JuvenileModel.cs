@@ -9,7 +9,7 @@ namespace CriticalMass.Runtime.View.Demo
         Current,
         /// <summary>The new hatchling.</summary>
         Hatchling,
-        /// <summary>The new juvenile: a draft until its design is approved.</summary>
+        /// <summary>The new juvenile, the one in the demo.</summary>
         Juvenile,
     }
 
@@ -21,7 +21,7 @@ namespace CriticalMass.Runtime.View.Demo
     public static class JuvenileModel
     {
         /// <summary>THE SWITCH: which body it wears. Change this one word to Hatchling or Juvenile.</summary>
-        public const YoungKaijuBody Setting = YoungKaijuBody.Current;
+        public const YoungKaijuBody Setting = YoungKaijuBody.Juvenile;
 
         static YoungKaijuBody? _forTests;
 
