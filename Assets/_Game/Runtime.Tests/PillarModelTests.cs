@@ -36,8 +36,11 @@ namespace CriticalMass.Runtime.Tests
         public void TheNeckIsCutThin()
         {
             float neck = 0f, drum = 0f;
-            foreach (Vector3 p in PillarModel.Build().V)
+            CrownMesh.Shape s = PillarModel.Build();
+            for (int i = 0; i < s.V.Length; i++)
             {
+                if (s.C[i].r - s.C[i].b > 60) continue;   // the wedges are wood
+                Vector3 p = s.V[i];
                 float r = new Vector2(p.x, p.z).magnitude;
                 if (p.y > 0.7f && p.y < 0.9f) neck = Mathf.Max(neck, r);
                 if (p.y > 1.5f && p.y < 3f) drum = Mathf.Max(drum, r);
