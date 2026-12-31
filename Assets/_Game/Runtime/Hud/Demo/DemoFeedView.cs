@@ -54,10 +54,11 @@ namespace CriticalMass.Runtime.Hud
     [DefaultExecutionOrder(207)]
     public sealed class DemoFeedView : MonoBehaviour
     {
-        const float W = 460f, H = 36f, Pitch = 40f;
+        const float W = 600f, H = 36f, Pitch = 40f;
         readonly RectTransform[] _row = new RectTransform[DemoFeed.Lines];
         readonly CanvasGroup[] _fade = new CanvasGroup[DemoFeed.Lines];
         readonly Text[] _words = new Text[DemoFeed.Lines];
+        readonly MaskableGraphic[] _plate = new MaskableGraphic[DemoFeed.Lines];
         readonly string[] _line = new string[DemoFeed.Lines];
         readonly float[] _age = new float[DemoFeed.Lines];
         Canvas _canvas;
@@ -85,7 +86,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 RectTransform rt = _row[i] = FeedUi.Anchored(root, "Line " + i, new Vector2(1f, 1f), -(HudLayout.RefW - box.xMax), -(box.y + 128f + i * Pitch), W, H);
                 _fade[i] = rt.gameObject.AddComponent<CanvasGroup>();
-                DemoHudUi.Plate(rt, "Plate", 0f, 0f, W, H, 0.85f, 7f, 2f);
+                _plate[i] = DemoHudUi.Plate(rt, "Plate", 0f, 0f, W, H, 0.85f, 7f, 2f);
                 _words[i] = DemoHudUi.Words(rt, "Words", CMTokens.Ui, 26, DemoHudLook.Cream, TextAnchor.MiddleRight, W - 14f, 27f, W - 28f, "", 0f);
                 rt.gameObject.SetActive(false);
             }
@@ -105,7 +106,13 @@ namespace CriticalMass.Runtime.Hud
             for (int i = DemoFeed.Lines - 1; i > 0; i--) { _line[i] = _line[i - 1]; _age[i] = _age[i - 1]; }
             _line[0] = line;
             _age[0] = 0f;
-            for (int i = 0; i < DemoFeed.Lines; i++) if (_words[i] != null && _line[i] != null) HudText.Set(_words[i], _line[i]);
+            for (int i = 0; i < DemoFeed.Lines; i++) 
+            {
+                if (_words[i] == null || _line[i] == null) continue;
+                HudText.Set(_words[i], _line[i]);
+                float w = Mathf.Min(W, ContainedText.NaturalWidth(_words[i]) + 30f);   // the plate ends where the words do
+                MenuUi.Place(_plate[i].rectTransform, W - w, 0f, w, H);
+            }
         }
 
         void Update()

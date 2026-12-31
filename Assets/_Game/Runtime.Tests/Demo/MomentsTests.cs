@@ -273,7 +273,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             DemoRules.ApplySandbox(cfg);
             World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2 });
             double ux = HumanInputState.ScreenUpX, uz = HumanInputState.ScreenUpZ;
-            double floor = System.Math.Min(WatchView.Enough, WatchView.Ground(w.Map, w.Map.Hill.X, w.Map.Hill.Z, ux, uz));
+            double floor = System.Math.Min(WatchView.Fair, WatchView.Ground(w.Map, w.Map.Hill.X, w.Map.Hill.Z, ux, uz));
             Assert.Greater(floor, 0.3, "the hill itself is ground");
             for (int z = 0; z < w.Map.Height; z += 5)
                 for (int x = 0; x < w.Map.Width; x += 5)

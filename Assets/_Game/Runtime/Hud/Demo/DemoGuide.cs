@@ -22,19 +22,39 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[] Lines = new string[(int)GuideStep.BoardHatch + 1];
 
         /// <summary>What the goal line should talk about; None = the ordinary goal.</summary>
-        public static GuideStep Step => _guide != null ? _guide.Step : GuideStep.None;
+        public static GuideStep Step => _guide == null || Ignored(_guide.Step, _stepSeconds) ? GuideStep.None : _guide.Step;
+
+        /// <summary>The demo controls are an offer, not the goal: after this long without a try the line is the hill's again.</summary>
+        public const double OfferSeconds = 20;
+        static double _stepSeconds;
+        static int _stepTick;
+        static GuideStep _stepSeen;
+
+        /// <summary>Has the player let the offer pass? The steps of the guided match itself stay until they are done. Pure.</summary>
+        public static bool Ignored(GuideStep s, double seconds) => (s == GuideStep.Board || s == GuideStep.BoardHatch) && seconds >= OfferSeconds;
+
+        /// <summary>How long the step has stood, in match seconds (a pause does not count); a new step starts again.</summary>
+        static void Age(World w, bool fresh)
+        {
+            if (fresh || _guide.Step != _stepSeen || w.Tick < _stepTick) _stepSeconds = 0;
+            else _stepSeconds += (w.Tick - _stepTick) / (double)w.Config.SimHz;
+            _stepSeen = _guide.Step;
+            _stepTick = w.Tick;
+        }
 
         /// <summary>One look at the match, once a frame while the match screen is on.</summary>
         internal static void Tick(SimDriverBehaviour d, World w)
         {
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
             _guide ??= new GuidedMatch();
-            if (_guide.IsNew(w))
+            bool fresh = _guide.IsNew(w);
+            if (fresh)
             {
                 _guide.Begin(w, _firstOver);
                 _warned = _guide.Warnings;
             }
             _guide.Tick(w, LocalSeat.Actor);
+            Age(w, fresh);
             _firstOver |= _guide.Over;
             if (_guide.Warnings == _warned) return;
             _warned = _guide.Warnings;
@@ -62,11 +82,13 @@ namespace CriticalMass.Runtime.Hud
         internal static void KeysChanged() => System.Array.Clear(Lines, 0, Lines.Length);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { _guide = null; _firstOver = false; _warned = 0; KeysChanged(); }
+        static void ResetStatics() { _guide = null; _firstOver = false; _warned = _stepTick = 0; _stepSeconds = 0; KeysChanged(); }
 
         // ---------------------------------------------------------------- the words
 
         public const string EggWarning = "The egg hatches in 10";
+        /// <summary>The offer to try the demo controls, after the name of the button that opens them.</summary>
+        public const string TryCorruption = ": raise corruption to 100 and the kaiju goes wild", TryHatch = ": hatch the egg now. The kaiju will be wild";
 
         /// <summary>The goal line for a step, or null when the ordinary goal line should show. Each is built once per set of keys.</summary>
         public static string Line(GuideStep s, KaijuState kaiju, TeamId mine)
@@ -103,8 +125,8 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Dig: return TrialText.Fill(device == ControlDevice.Gamepad ? "Pause and pick the Miner, then {DigPlace}: dig the bridge away" : "Press 3, then {DigPlace}: dig the bridge away", device);
                 case GuideStep.DigNow: return TrialText.Fill("Press {DigPlace}: dig the bridge away", device);
                 case GuideStep.HoldToTheEnd: return "Hold the hill to the end";
-                case GuideStep.Board: return "F1: corruption to 100, then Hatch now";
-                case GuideStep.BoardHatch: return "F1: Hatch now";
+                case GuideStep.Board: return "F1" + TryCorruption;
+                case GuideStep.BoardHatch: return "F1" + TryHatch;
                 default: return null;
             }
         }

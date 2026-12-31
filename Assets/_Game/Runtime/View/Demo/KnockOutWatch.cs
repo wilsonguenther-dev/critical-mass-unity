@@ -86,7 +86,9 @@ namespace CriticalMass.Runtime.View.Demo
     {
         /// <summary>This share of the open picture must be ground.</summary>
         public const double Enough = 0.5;
-        const double Step = 2;
+        /// <summary>With this share it stays near by, so the followed fighter is still in the picture.</summary>
+        public const double Fair = 0.4, Near = 9;
+        const double Step = 1.5;
         static readonly double[] Across = { -10, -5, 0, 5, 10 }, Up = { -2, 1, 4, 7 };
 
         /// <summary>The share of the open picture that is ground when the camera follows (x, z); (ux, uz) is up on the screen.</summary>
@@ -110,6 +112,7 @@ namespace CriticalMass.Runtime.View.Demo
             for (double d = 0; ; d += Step)
             {
                 double k = far < 1e-6 ? 1 : System.Math.Min(1, d / far), px = x + dx * k, pz = z + dz * k, g = Ground(m, px, pz, ux, uz);
+                if (d > Near && best >= Fair) return;
                 if (g > best) { best = g; sx = px; sz = pz; }
                 if (g >= Enough || k >= 1) return;
             }
