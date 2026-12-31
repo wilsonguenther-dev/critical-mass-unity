@@ -81,24 +81,26 @@ namespace CriticalMass.Runtime.Flow
             _camera.transform.SetParent(transform, false);
             UnityEngine.Camera cam = _camera.AddComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = MenuLook.Ink;
+            cam.backgroundColor = MenuLook.BoldMenus ? BoldLook.Ink : MenuLook.Ink;
             cam.cullingMask = 0;
             cam.depth = -100f;
 
-            using MenuLook.Scope look = MenuLook.Begin();
+            using MenuLook.Scope look = MenuLook.BeginMenu();
             _canvas = MenuCanvas.Make(transform, "Boot Canvas", 32000, out RectTransform space);
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;   // over the game's camera canvases while they are built
             var root = (RectTransform)_canvas.transform;
-            RawImage back = WoodSprites.Backdrop(root, "bg-main");
+            RawImage back = MenuLook.Backdrop(root, "bg-main");
             back.raycastTarget = false;
             back.transform.SetAsFirstSibling();
+            if (MenuLook.Bold) BoldLook.Heroes(space);
             RawImage logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
             logo.texture = Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x");
             logo.enabled = logo.texture != null;
             logo.raycastTarget = false;
             MenuUi.Place(logo.rectTransform, 80f, 10f, 590f, 460f);   // where the menu has it
-            WoodSprites.Put(space, "Line Paper", "paper", 84f, 770f, 760f, 104f);
-            MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 770f, 712f, 100f, Line);
+            float x = 84f + MenuLook.Slide(770f, 498f);
+            MenuLook.Put(space, "Line Paper", "paper", x, 770f, 760f, 104f);
+            MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.OnPaper, TextAnchor.MiddleCenter, x + 24f, 770f, 712f, 100f, Line);
             Scale();
         }
 

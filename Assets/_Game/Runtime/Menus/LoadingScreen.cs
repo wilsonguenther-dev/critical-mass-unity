@@ -377,20 +377,22 @@ namespace CriticalMass.Runtime.Menus
             shade.raycastTarget = false;
             shade.transform.SetSiblingIndex(3);
 
-            using MenuLook.Scope look = MenuLook.Begin();
+            using MenuLook.Scope look = MenuLook.BeginMenu();
             bool wood = MenuLook.Building;
             if (wood)
             {
-                _backdrop = WoodSprites.Backdrop(root, "bg-main");
+                _backdrop = MenuLook.Backdrop(root, "bg-main");
                 _backdrop.raycastTarget = false;
                 _backdrop.transform.SetSiblingIndex(2);   // over the plain sky, under any key art
                 shade.enabled = false;                    // the words sit on paper and wood instead
-                WoodSprites.Put(space, "Story Paper", "paper", 84f, 498f, 760f, 104f);
-                MenuUi.Label(space, "Story", CMTokens.Display, 44, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 498f, 712f, 100f, DemoStory);
+                if (MenuLook.Bold) BoldLook.Heroes(space);
+                MenuLook.Put(space, "Story Paper", "paper", 84f, 498f, 760f, 104f);
+                MenuUi.Label(space, "Story", CMTokens.Display, 44, MenuLook.OnPaper, TextAnchor.MiddleCenter, 108f, 498f, 712f, 100f, DemoStory);
                 BuildKeys(space);
-                WoodSprites.Put(space, "Line Paper", "paper", 84f, 770f, 760f, 104f);
-                MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 770f, 712f, 100f, DemoLine);
-                WoodSprites.Put(space, "Progress Board", "board-a", 74f, 912f, 1772f, 116f);
+                float x = 84f + MenuLook.Slide(770f, 498f);
+                MenuLook.Put(space, "Line Paper", "paper", x, 770f, 760f, 104f);
+                MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.OnPaper, TextAnchor.MiddleCenter, x + 24f, 770f, 712f, 100f, DemoLine);
+                MenuLook.Put(space, "Progress Board", "board-a", 74f, 912f, 1772f, 116f);
             }
             Color cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color;
             _logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
@@ -412,7 +414,7 @@ namespace CriticalMass.Runtime.Menus
             _pct = MenuUi.Label(space, "Percent", CMTokens.Mono, UiScale.TypeBody, cream, TextAnchor.MiddleRight, 1510f, 930f, 300f, 34f, "0%", 2f);
             // The match speed (Play Now / setup), between the step line and the percent, in brass so it reads as a setting.
             _speed = MenuUi.Label(space, "Speed", CMTokens.Display, UiScale.TypeBody, brass, TextAnchor.MiddleCenter, 760f, 930f, 600f, 34f, "", 2f);
-            _bar = MenuUi.Shape(space, "Bar", ShapeKind.RoundRect, 110f, 972f, 1700f, 30f, CMTokens.Biomass.Color, -1f);
+            _bar = MenuUi.Shape(space, "Bar", ShapeKind.RoundRect, 110f, 972f, 1700f, 30f, MenuLook.Bold ? BoldLook.Gold.Face : CMTokens.Biomass.Color, -1f);
             _bar.EmptyColor = MenuLook.Trough;
             _bar.OutlinePx = 3f;
             _bar.RimPx = 2f;
@@ -424,7 +426,7 @@ namespace CriticalMass.Runtime.Menus
                 MenuUi.Place(_bar.rectTransform, 110f, 955f, 1590f, 30f);
                 // Three dots that take turns after the bar: it still works when the bar stands still for a moment.
                 for (int i = 0; i < _dots.Length; i++)
-                    _dots[i] = Hud.DemoHudUi.Shape(space, "Dot " + i, ShapeKind.Circle, 1728f + i * 32f, 960f, 20f, 20f, MenuLook.Cream);
+                    _dots[i] = Hud.DemoHudUi.Shape(space, "Dot " + i, MenuLook.Bold ? ShapeKind.RoundRect : ShapeKind.Circle, 1728f + i * 32f, 960f, 20f, 20f, MenuLook.Cream);
             }
             Canvas.enabled = false;
         }
@@ -434,18 +436,20 @@ namespace CriticalMass.Runtime.Menus
         const float KeysLeft = 84f, KeysTop = 634f, KeysW = 760f, KeysH = 104f, KeyGap = 14f, KeyGroupGap = 44f, KeyScale = 1.5f;
         const int KeyWordSize = 34;
         Hud.DemoKey[] _keys;
+        float _keysLeft = KeysLeft;
         Text[] _keyWords;
         readonly VectorShape[] _dots = new VectorShape[3];
 
         void BuildKeys(RectTransform space)
         {
-            WoodSprites.Put(space, "Keys Paper", "paper", KeysLeft, KeysTop, KeysW, KeysH);
+            _keysLeft = KeysLeft + MenuLook.Slide(KeysTop, 498f);
+            MenuLook.Put(space, "Keys Paper", "paper", _keysLeft, KeysTop, KeysW, KeysH);
             _keys = new Hud.DemoKey[DemoKeys.Length];
             _keyWords = new Text[DemoKeys.Length];
             for (int i = 0; i < DemoKeys.Length; i++)
             {
                 _keys[i] = new Hud.DemoKey(space, "Key " + DemoKeys[i].action, KeyScale);
-                _keyWords[i] = MenuUi.Label(space, "Key Word " + DemoKeys[i].action, CMTokens.Ui, KeyWordSize, MenuLook.Dark, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, DemoKeys[i].word);
+                _keyWords[i] = MenuUi.Label(space, "Key Word " + DemoKeys[i].action, CMTokens.Ui, KeyWordSize, MenuLook.OnPaper, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, DemoKeys[i].word);
             }
             PlaceKeys();
         }
@@ -460,7 +464,7 @@ namespace CriticalMass.Runtime.Menus
                 _keys[i].Set(InputGlyphs.ForAction(DemoKeys[i].action));
                 total += _keys[i].Width + KeyGap + Mathf.Ceil(_keyWords[i].preferredWidth);
             }
-            float x = KeysLeft + (KeysW - total) * 0.5f, mid = KeysTop + KeysH * 0.48f;
+            float x = _keysLeft + (KeysW - total) * 0.5f, mid = KeysTop + KeysH * 0.48f;
             for (int i = 0; i < _keys.Length; i++)
             {
                 float w = Mathf.Ceil(_keyWords[i].preferredWidth);

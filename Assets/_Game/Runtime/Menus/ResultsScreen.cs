@@ -103,7 +103,7 @@ namespace CriticalMass.Runtime.Menus
         protected override string HintKeys => "ENTER SELECT   ·   ESC BACK";
         protected override string HintPad => "A SELECT   ·   B BACK";
         protected override float WashAlpha => 0.78f;
-        protected override string Backdrop => "bg-wall";
+        protected override string Backdrop => "bg-results";
 
         // ---- the demo build: one page (ResultsBoard) and the fighter's stage in place of the tabs
         ResultsBoard _board;
@@ -116,9 +116,12 @@ namespace CriticalMass.Runtime.Menus
         {
             _board = new ResultsBoard(space);
             _title = _board.Title;
-            _again = MenuUi.Item(space, "Play Again", 680f, 926f, 500f, 104f, ResultsWords.Again, MenuItem.Kind.Button, 70, true, CMTokens.Display, "gold-l");
-            _change = MenuUi.Item(space, "Change Class", 1210f, 932f, 370f, 92f, ResultsWords.Change, MenuItem.Kind.Button, 48, true, CMTokens.Display);
-            _menu = MenuUi.Item(space, "Home", 1610f, 932f, 260f, 92f, ResultsWords.Home, MenuItem.Kind.Button, 50, true, CMTokens.Display);
+            bool bold = MenuLook.Bold;
+            Rect a = bold ? new Rect(659f, 900f, 480f, 108f) : new Rect(680f, 926f, 500f, 104f), c = bold ? new Rect(1183f, 908f, 360f, 92f) : new Rect(1210f, 932f, 370f, 92f),
+                h = bold ? new Rect(1569f, 908f, 240f, 92f) : new Rect(1610f, 932f, 260f, 92f);
+            _again = MenuUi.Item(space, "Play Again", a.x, a.y, a.width, a.height, ResultsWords.Again, MenuItem.Kind.Button, bold ? 76 : 70, true, CMTokens.Display, "gold-l");
+            _change = MenuUi.Item(space, "Change Class", c.x, c.y, c.width, c.height, ResultsWords.Change, MenuItem.Kind.Button, bold ? 52 : 48, true, CMTokens.Display);
+            _menu = MenuUi.Item(space, "Home", h.x, h.y, h.width, h.height, ResultsWords.Home, MenuItem.Kind.Button, bold ? 52 : 50, true, CMTokens.Display);
             _again.Submitted = () => Director.PlayAgain();
             _change.Submitted = PressChange;
             _menu.Submitted = () => Director.ToMainMenu();
@@ -144,6 +147,7 @@ namespace CriticalMass.Runtime.Menus
         void OpenStage()
         {
             if (_board == null || _sum == null || _stats == null || _stats.ActorCount <= LocalSeat.Actor) return;
+            if (_board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls)) return;
             bool on = _stage.Show(_stats.Actors[LocalSeat.Actor].Cls, _sum.PlayerTeam, _sum.Winner, ResultsBoard.Stage.width, ResultsBoard.Stage.height);
             _board.StageImage.texture = _stage.Texture;
             _board.StageImage.enabled = on;

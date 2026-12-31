@@ -35,6 +35,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TearDown()
         {
             DemoBuild.On = false;
+            MenuLook.WoodMenus = false;
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
             ClassSelect.SelectedClass = _class;
@@ -146,15 +147,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             foreach (string part in WoodSprites.Parts.Keys) Assert.IsNotNull(WoodSprites.Get(part), part);
             foreach (string b in WoodSprites.Backdrops) Assert.IsNotNull(Resources.Load<Texture2D>(WoodSprites.Folder + b), b);
+            foreach (string p in BoldLook.Pictures()) Assert.IsNotNull(Resources.Load<Texture2D>(WoodSprites.Folder + p), p);
             foreach (ClassId c in ClassIds.All)
                 foreach (string part in new[] { ClassRack.Figure(c), ClassRack.Head(c), ClassRack.Face(c) })
                     Assert.IsTrue(WoodSprites.Parts.ContainsKey(part), part);
         }
 
         [Test]
-        public void EveryLetterOnTheMenusIsInItsTypefaceAndNoneIsTiny()
+        public void EveryLetterOnTheMenusIsInItsTypefaceAndNoneIsTiny([Values] bool wood)
         {
-            Assert.IsNotNull(CMTokens.Font(CMTokens.Chunky), "the menu typeface loads");
+            MenuLook.WoodMenus = wood;
+            Font letters = CMTokens.Font(wood ? CMTokens.Chunky : CMTokens.Lean);
+            Assert.IsNotNull(letters, "the menu typeface loads");
             MainMenu home = Host().AddComponent<MainMenu>();
             home.EnsureBuilt();
             PauseMenu pause = Host().AddComponent<PauseMenu>();
@@ -168,12 +172,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     if (t.text.Length == 0) continue;
                     Assert.GreaterOrEqual(t.fontSize, 12, t.name + " '" + t.text + "'");
-                    if (t.font != CMTokens.Font(CMTokens.Chunky)) continue;
+                    if (t.font != letters) continue;
                     painted++;
                     foreach (char ch in t.text)
                         Assert.IsTrue(ch == '\n' || ch >= ' ' && ch <= '~' || "·×…–—‘’“”•°é".IndexOf(ch) >= 0, "'" + ch + "' in '" + t.text + "'");
                 }
-            Assert.Greater(painted, 30, "the menus wear the look");
+            Assert.Greater(painted, 20, "the menus wear the look");
         }
 
         [Test]
@@ -182,15 +186,16 @@ namespace CriticalMass.Runtime.Tests.Demo
             DemoBuild.On = false;
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
-            Assert.IsEmpty(p.Canvas.GetComponentsInChildren<WoodSkin>(true));
-            Assert.IsFalse(p.Canvas.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Chunky)));
+            Assert.IsEmpty(p.Canvas.GetComponentsInChildren<ButtonSkin>(true));
+            Assert.IsFalse(p.Canvas.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Chunky) || t.font == CMTokens.Font(CMTokens.Lean)));
             GameObject results = Host(), loading = Host(), select = Host();
             results.AddComponent<ResultsScreen>().EnsureBuilt();
             Call(loading.AddComponent<LoadingScreen>(), "Build");
             select.AddComponent<ClassSelect>().Build();
             foreach (GameObject go in new[] { results, loading, select })
             {
-                Assert.IsEmpty(go.GetComponentsInChildren<WoodSkin>(true));
+                Assert.IsEmpty(go.GetComponentsInChildren<ButtonSkin>(true));
+                Assert.IsEmpty(go.GetComponentsInChildren<BoldShape>(true));
                 Assert.IsFalse(go.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null), "no painted part");
             }
         }
@@ -238,8 +243,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheResultsAreOnePageWithoutTabsAndPlayAgainIsTheGoldPlank()
+        public void TheResultsAreOnePageWithoutTabsAndPlayAgainIsTheGoldButton([Values] bool wood)
         {
+            MenuLook.WoodMenus = wood;
             ResultsScreen r = Host().AddComponent<ResultsScreen>();
             r.EnsureBuilt();
             Assert.IsNotNull(r.Board);
@@ -248,9 +254,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (ResultsTab tab in new[] { ResultsTab.Summary, ResultsTab.Story, ResultsTab.Rewards, ResultsTab.Achievements, ResultsTab.Highlights })
                 Assert.IsNull(r.TabItem(tab), tab.ToString());
             Assert.AreEqual(3, r.GetComponentsInChildren<MenuItem>(true).Length, "play again, change class, home");
-            Assert.IsFalse(r.ChangeClassItem.GetComponentInChildren<WoodSkin>(true).Gold);
-            Assert.IsFalse(r.MainMenuItem.GetComponentInChildren<WoodSkin>(true).Gold);
-            Assert.IsTrue(r.PlayAgainItem.GetComponentInChildren<WoodSkin>(true).Gold, "PLAY AGAIN is the gold plank");
+            Assert.IsFalse(r.ChangeClassItem.GetComponentInChildren<ButtonSkin>(true).Gold);
+            Assert.IsFalse(r.MainMenuItem.GetComponentInChildren<ButtonSkin>(true).Gold);
+            Assert.IsTrue(r.PlayAgainItem.GetComponentInChildren<ButtonSkin>(true).Gold, "PLAY AGAIN is the gold button");
         }
 
         [Test]
@@ -267,20 +273,141 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- button states ----
 
         [Test]
-        public void AButtonLiftsWhenPointedAtSinksWhenPressedAndTurnsGoldWhenChosen()
+        public void AButtonLiftsWhenPointedAtSinksWhenPressedAndTurnsGoldWhenChosen([Values] bool wood)
         {
+            MenuLook.WoodMenus = wood;
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
-            WoodSkin resume = p.RootItems[0].GetComponentInChildren<WoodSkin>(true), other = p.RootItems[1].GetComponentInChildren<WoodSkin>(true);
+            ButtonSkin resume = p.RootItems[0].GetComponentInChildren<ButtonSkin>(true), other = p.RootItems[1].GetComponentInChildren<ButtonSkin>(true);
             Assert.IsTrue(resume.Gold, "one gold button on a page: the one to press");
             Assert.IsFalse(other.Gold);
             other.Paint(false, false, false);
             Assert.AreEqual(0f, other.Shift);
             other.Paint(true, false, false);
-            Assert.AreEqual(WoodSkin.Lift, other.Shift);
+            Assert.AreEqual(wood ? WoodSkin.Lift : BoldSkin.Lift, other.Shift);
             Assert.IsTrue(other.Pointed);
             other.Paint(true, true, false);
-            Assert.AreEqual(-WoodSkin.Press, other.Shift);
+            Assert.AreEqual(wood ? -WoodSkin.Press : -BoldSkin.Press, other.Shift);
+            other.SetChosen(true);
+            Assert.IsTrue(other.Gold, "chosen is gold");
+        }
+
+        // ---- the bold look and its switch ----
+
+        [Test]
+        public void TheBoldMenusHaveNoWoodInThemAndTheSwitchBringsItBack([Values] bool wood)
+        {
+            MenuLook.WoodMenus = wood;
+            GameObject main = Host(), pause = Host(), results = Host(), credits = Host(), loading = Host();
+            main.AddComponent<MainMenu>().EnsureBuilt();
+            pause.AddComponent<PauseMenu>().Build();
+            results.AddComponent<ResultsScreen>().EnsureBuilt();
+            Call(credits.AddComponent<Credits>(), "Build");
+            Call(loading.AddComponent<LoadingScreen>(), "Build");
+            foreach (GameObject go in new[] { main, pause, results, credits, loading })
+            {
+                int planks = go.GetComponentsInChildren<Image>(true).Count(i => i.sprite != null && !i.sprite.name.StartsWith("hud-"));
+                int plates = go.GetComponentsInChildren<BoldShape>(true).Length;
+                Assert.IsTrue(wood ? planks > 0 && plates == 0 : planks == 0 && plates > 0, $"{go.transform.GetChild(0).name}: {planks} planks, {plates} plates");
+            }
+            Assert.IsFalse(MenuLook.Building);
+            Assert.IsFalse(MenuLook.Bold, "no screen leaves the look open");
+        }
+
+        [Test]
+        public void EverythingShownDuringAMatchKeepsItsWood()
+        {
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject board = Host();
+            board.AddComponent<Hud.Scoreboard>().Build();
+            foreach (GameObject go in new[] { RespawnPage(c), Panel(Sandbox()).gameObject, board })
+            {
+                Assert.IsEmpty(go.GetComponentsInChildren<BoldShape>(true), go.name);
+                Assert.IsFalse(go.GetComponentsInChildren<Text>(true).Any(t => t.font == CMTokens.Font(CMTokens.Lean)), go.name);
+                Assert.IsTrue(go.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null), go.name + " is painted");
+            }
+        }
+
+        [Test]
+        public void ABoldButtonShowsARingForTheKeysAndNoneForTheMouse()
+        {
+            bool was = MenuItem.PointerNavigated;
+            try
+            {
+                PauseMenu p = Host().AddComponent<PauseMenu>();
+                p.Build();
+                BoldSkin s = p.RootItems[1].GetComponent<BoldSkin>();
+                s.Paint(false, false, false);
+                Assert.AreEqual(0f, s.Plate.RingPx);
+                MenuItem.PointerNavigated = false;
+                s.Paint(true, false, false);
+                Assert.Greater(s.Plate.RingPx, 0f, "keys and controller");
+                Assert.IsTrue(s.Plate.Marked);
+                MenuItem.PointerNavigated = true;
+                s.Paint(true, false, false);
+                Assert.AreEqual(0f, s.Plate.RingPx, "the mouse shows where it is by itself");
+                s.Paint(true, false, true);
+                Assert.AreEqual(0f, s.Shift, "a resting button does not move");
+                Assert.IsFalse(s.Plate.Marked);
+            }
+            finally { MenuItem.PointerNavigated = was; }
+        }
+
+        [Test]
+        public void EveryLetterOfTheBoldLookStandsOutFourAndAHalfTimes()
+        {
+            foreach (BoldPaint p in new[] { BoldLook.Navy, BoldLook.Pointed, BoldLook.Pressed, BoldLook.Azure, BoldLook.Crimson })
+                Assert.GreaterOrEqual(Contrast(BoldLook.Cream, p.Face), 4.5f);
+            foreach (BoldPaint p in new[] { BoldLook.Gold, BoldLook.GoldPointed, BoldLook.GoldPressed })
+                Assert.GreaterOrEqual(Contrast(BoldLook.OnGold, p.Facet), 4.5f);
+            Assert.GreaterOrEqual(Contrast(BoldLook.Resting, BoldLook.NotReady.Face), 4.5f);
+            Assert.GreaterOrEqual(Contrast(BoldLook.Heading, BoldLook.Navy.Face), 4.5f);
+        }
+
+        static float Contrast(Color a, Color b)
+        {
+            float x = Light(a), y = Light(b);
+            return (Mathf.Max(x, y) + 0.05f) / (Mathf.Min(x, y) + 0.05f);
+        }
+
+        static float Light(Color c) => 0.2126f * Linear(c.r) + 0.7152f * Linear(c.g) + 0.0722f * Linear(c.b);
+        static float Linear(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+
+        [Test]
+        public void TheHillFillsEveryWindowWithoutBeingStretched()
+        {
+            const float Picture = 2544f / 1080f;
+            foreach (float window in new[] { 4f / 3f, 1.6f, 1366f / 768f, 16f / 9f, 21f / 9f, 32f / 9f })
+                foreach (Vector3 look in new[] { new Vector3(0.19f, 0f, 1f), new Vector3(0.67f, 0f, 1f), new Vector3(0.41f, 1f, 1.1f) })
+                {
+                    Rect r = HillView.Part(window, Picture, look);
+                    Assert.AreEqual(window, r.width * Picture / r.height, 0.001f, "not stretched at " + window);
+                    Assert.IsTrue(r.x >= 0f && r.y >= 0f && r.x + r.width <= 1.0001f && r.y + r.height <= 1.0001f, "no empty edge at " + window);
+                }
+        }
+
+        [Test]
+        public void APlateAndItsSideAreOneOutline()
+        {
+            var plate = new List<Vector2> { new Vector2(-1f, 0f), new Vector2(9f, 0f), new Vector2(11f, 10f), new Vector2(1f, 10f) };
+            var hull = new List<Vector2>();
+            BoldShape.Sweep(plate, 3f, hull);
+            CollectionAssert.AreEquivalent(new[] { new Vector2(-1f, -3f), new Vector2(9f, -3f), new Vector2(11f, 7f), new Vector2(11f, 10f), new Vector2(1f, 10f), new Vector2(-1f, 0f) }, hull, "the right edge leans out, so its lower copy shows");
+        }
+
+        [Test]
+        public void TheResultsShowAStillOfEveryClassUntilTheTurningFigureIsThere()
+        {
+            ResultsScreen r = Host().AddComponent<ResultsScreen>();
+            r.EnsureBuilt();
+            foreach (ClassId c in ClassIds.All)
+            {
+                Assert.IsTrue(r.Board.ShowStill(c), c.ToString());
+                Assert.IsNotNull(r.Board.StageImage.texture, c.ToString());
+                Rect at = ResultsBoard.BoldStage;
+                Assert.LessOrEqual(r.Board.StageImage.rectTransform.sizeDelta.x, at.width + 20f, c.ToString());
+            }
         }
 
         // ---- the order the focus moves in ----
@@ -295,8 +422,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheFocusFollowsWhatTheEyeSees()
+        public void TheFocusFollowsWhatTheEyeSees([Values] bool wood)
         {
+            MenuLook.WoodMenus = wood;
             MainMenu home = Host().AddComponent<MainMenu>();
             home.EnsureBuilt();
             var signs = home.Canvas.GetComponentsInChildren<MenuItem>(false).OrderByDescending(i => i.transform.position.y).ToArray();

@@ -60,8 +60,8 @@ namespace CriticalMass.Editor.Art
             if (path.Contains("/UI/Mascot/")) return R("mascot", 512, true, false, TextureImporterNPOTScale.ToNearest);
             if (path.Contains("/UI/Icons/")) return R("icon", 512, true, false, TextureImporterNPOTScale.ToNearest);
             if (path.Contains("/UI/BigMoments/")) return R("big moment", 1024, false, false);
-            // The demo build's menu parts, drawn at 4/3 of their 1080p size; the four backdrops fill the screen.
-            if (path.Contains("/UI/Menu/")) return name.StartsWith("bg-") ? R("menu backdrop", 2048, false, false) : R("menu part", 1024, false, false);
+            // The demo build's menu parts, drawn at 4/3 of their 1080p size; the backdrops fill the screen (the hill is wider than one).
+            if (path.Contains("/UI/Menu/")) return name == "bg-hill" ? R("menu hill", 4096, false, false) : name.StartsWith("bg-") ? R("menu backdrop", 2048, false, false) : R("menu part", 1024, false, false);
             return R("ui", 1024, false, false);                                          // minimap and the rest
         }
 
