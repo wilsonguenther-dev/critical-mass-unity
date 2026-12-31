@@ -125,6 +125,9 @@ namespace CriticalMass.Runtime.Menus
             _instance._stepStart = Time.unscaledTime;
         }
 
+        /// <summary>The demo build's one line.</summary>
+        public const string DemoLine = "Getting the island ready";
+
         /// <summary>Key art for the slot; null = Resources "UI/KeyArt/loading", then the gradient and logo.</summary>
         public static Texture KeyArt;
 
@@ -375,16 +378,18 @@ namespace CriticalMass.Runtime.Menus
             bool wood = MenuLook.Building;
             if (wood)
             {
-                _backdrop = WoodSprites.Backdrop(root, "bg-classes");
+                _backdrop = WoodSprites.Backdrop(root, "bg-main");
                 _backdrop.raycastTarget = false;
                 _backdrop.transform.SetSiblingIndex(2);   // over the plain sky, under any key art
                 shade.enabled = false;                    // the words sit on paper and wood instead
-                WoodSprites.Put(space, "Lore Paper", "paper", 84f, 552f, 1062f, 166f);
+                WoodSprites.Put(space, "Line Paper", "paper", 84f, 770f, 760f, 104f);
+                MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 770f, 712f, 100f, DemoLine);
                 WoodSprites.Put(space, "Progress Board", "board-a", 74f, 912f, 1772f, 116f);
             }
             Color cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color;
             _logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
-            MenuUi.Place(_logo.rectTransform, 110f, 80f, 560f, 560f * 470f / 600f);
+            if (wood) MenuUi.Place(_logo.rectTransform, 80f, 10f, 590f, 460f);   // where the main menu has it
+            else MenuUi.Place(_logo.rectTransform, 110f, 80f, 560f, 560f * 470f / 600f);
             _logo.raycastTarget = false;
 
             _lore = MenuUi.Fit(MenuUi.Label(space, "Lore", CMTokens.Ui, UiScale.TypeLead, wood ? MenuLook.Dark : cream,
@@ -406,6 +411,12 @@ namespace CriticalMass.Runtime.Menus
             _bar.OutlinePx = 3f;
             _bar.RimPx = 2f;
             _bar.Fill01 = 0f;
+            if (wood)
+            {
+                // The demo's screen is the title painting, one line and the bar.
+                foreach (Component c in new Component[] { _lore, tipPanel, Controls.Root, _step, _pct, _speed }) c.gameObject.SetActive(false);
+                MenuUi.Place(_bar.rectTransform, 110f, 955f, 1700f, 30f);
+            }
             Canvas.enabled = false;
         }
 
@@ -418,7 +429,7 @@ namespace CriticalMass.Runtime.Menus
             if (art == null)
             {
                 float h = Canvas.worldCamera != null ? Canvas.worldCamera.pixelHeight : Screen.height;
-                _logo.texture = Resources.Load<Texture2D>(h > 1440 ? "UI/Logo/critical-mass-logo@4x" : "UI/Logo/critical-mass-logo@2x");
+                _logo.texture = _backdrop != null ? Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x") : Resources.Load<Texture2D>(h > 1440 ? "UI/Logo/critical-mass-logo@4x" : "UI/Logo/critical-mass-logo@2x");
                 _logo.enabled = _logo.texture != null;
                 return;
             }
