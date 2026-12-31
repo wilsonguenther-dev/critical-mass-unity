@@ -137,6 +137,11 @@ namespace CriticalMass.Runtime.View.Anim
         public const double MaxSpeed = 6.5;
         /// <summary>The leg never straightens past this share of its length, nor the foot past this share of its own.</summary>
         public const float LegReach = 0.995f, FootReach = 0.97f;
+        /// <summary>A held foot may tip up on its toes but not swing round over them: its toe direction moves sideways by at
+        /// most this share of the foot's length (about 15 degrees of heading), and it never tips over past upright (the toes
+        /// keep ToesAhead of the length in front) unless the clip does. In a quick turn the stretched leg used to swing the
+        /// foot by up to 150 degrees for a few frames; past the limit the foot lets go and follows.</summary>
+        public const float SideTwist = 0.2f, ToesAhead = 0.1f;
 
         struct Foot { public bool Down, HasFloor; public float Floor, Lift; public Vector2 At, Off; }
 
@@ -205,6 +210,31 @@ namespace CriticalMass.Runtime.View.Anim
         /// knee keeps its bending side. False when the leg has no length.
         /// </summary>
         public static bool Solve(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Vector3 move, out Vector3 newKnee, out Vector3 newAnkle, out Vector3 newToe)
+        {
+            if (!Reach(hip, knee, ankle, toe, move, out newKnee, out newAnkle, out newToe)) return false;
+            Vector3 was = toe - ankle;
+            if (Straight(was, newToe - newAnkle)) return true;
+            float lo = 0f, hi = 1f;
+            for (int i = 0; i < 12; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                Reach(hip, knee, ankle, toe, move * mid, out newKnee, out newAnkle, out newToe);
+                if (Straight(was, newToe - newAnkle)) lo = mid; else hi = mid;
+            }
+            return Reach(hip, knee, ankle, toe, move * lo, out newKnee, out newAnkle, out newToe);
+        }
+
+        /// <summary>The foot now (ankle to toes) still points the way it did (pure; see SideTwist).</summary>
+        public static bool Straight(Vector3 was, Vector3 now)
+        {
+            float f = was.magnitude, flat = Mathf.Sqrt(was.x * was.x + was.z * was.z);
+            if (f < 1e-4f || flat < 1e-4f) return true;
+            float ux = was.x / flat, uz = was.z / flat;
+            return Mathf.Abs(now.x * uz - now.z * ux) <= SideTwist * f + 1e-5f
+                && now.x * ux + now.z * uz >= Mathf.Min(flat, ToesAhead * f) - 1e-5f;
+        }
+
+        static bool Reach(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Vector3 move, out Vector3 newKnee, out Vector3 newAnkle, out Vector3 newToe)
         {
             newKnee = knee; newAnkle = ankle; newToe = toe;
             float a = (knee - hip).magnitude, b = (ankle - knee).magnitude, f = (toe - ankle).magnitude;
