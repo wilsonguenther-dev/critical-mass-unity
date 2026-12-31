@@ -103,9 +103,11 @@ namespace CriticalMass.Runtime.Tests
             CollectionAssert.AreEqual(off.Dressed, on.Dressed, "covered cells");
             WorldPlacement a = on.Placements.Single(p => p.Piece == "cm_hill_dais"), b = off.Placements.Single(p => p.Piece == "cm_hill_dais");
             Assert.AreEqual(b.Matrix, a.Matrix, "the crown");
-            for (int i = 0; i < on.Placements.Count; i++)
-                if (on.Placements[i].Cat != "base")
-                    Assert.AreEqual(off.Placements[i].Matrix.GetColumn(3), on.Placements[i].Matrix.GetColumn(3), "pivot of " + on.Placements[i].Piece);
+            // By place, not by order: the ring's pieces are listed round the hill and swap names when turned.
+            string Where(WorldPlacement p) => p.Piece + " " + Mathf.RoundToInt(p.Matrix.m03 * 50f) + " " + Mathf.RoundToInt(p.Matrix.m13 * 50f) + " " + Mathf.RoundToInt(p.Matrix.m23 * 50f);
+            // The shrine's six floor glows are the one exception: they lay across the yard from their braziers, now beside them.
+            string[] Places(WorldPlan p) => p.Placements.Where(q => q.Piece != "cm_light_pool").Select(Where).ToArray();
+            CollectionAssert.AreEquivalent(Places(off), Places(on), "every piece stands where it stood");
         }
 
         /// <summary>Fails before the fix: the shader read the shade tone at about a third of the authored strength.</summary>
@@ -201,6 +203,41 @@ namespace CriticalMass.Runtime.Tests
             {
                 UnityEngine.Object.DestroyImmediate(m);
             }
+        }
+
+        // ------------------------------------------------------------------------------------------- step 3: the grain
+        [Test]
+        public void TheGrainSheetIsBalanced()
+        {
+            float mean = Pixels(WorldFinish.GrainTile, out int w).Average(c => c.r);
+            Assert.AreEqual(1024, w);
+            Assert.AreEqual(0.5f, mean, 0.01f, "average 0.5 = unchanged, so stone and wood keep their brightness");
+        }
+
+        [Test]
+        public void OnlySceneryMadeOfStoneWoodAndClothTakesGrain()
+        {
+            foreach (WorldLook look in new[] { WorldLook.Ground, WorldLook.Foliage, WorldLook.Water, WorldLook.Crystal, WorldLook.GlowDecal, WorldLook.ShadowDecal, WorldLook.Pool })
+                Assert.AreEqual(0f, WorldFinish.GrainOf(look), look.ToString());
+            Assert.Greater(WorldFinish.GrainOf(WorldLook.Structure), 0f);
+            // Characters and the shader's own default: none.
+            var m = new Material(Shader.Find("CM/Toon"));
+            try
+            {
+                Assert.AreEqual(0f, m.GetFloat("_GrainAmount"), "CM/Toon default");
+                WorldSwitches.Set(WorldSwitch.Grain);
+                Assert.IsFalse(WorldFinish.AddGrain(m, 0.34f), "switched off");
+                Assert.AreEqual(0f, m.GetFloat("_GrainAmount"));
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.IsTrue(WorldFinish.AddGrain(m, 0.34f), "Resources/" + WorldFinish.Dir + WorldFinish.GrainTile);
+                Assert.AreEqual(0.34f, m.GetFloat("_GrainAmount"), 1e-4f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+            foreach (string f in Directory.GetFiles(Path.Combine(Application.dataPath, "_Game/Resources/Toon"), "*.mat"))
+                StringAssert.DoesNotContain("_GrainAmount", File.ReadAllText(f), "no character material asks for grain: " + Path.GetFileName(f));
         }
 
         [Test]

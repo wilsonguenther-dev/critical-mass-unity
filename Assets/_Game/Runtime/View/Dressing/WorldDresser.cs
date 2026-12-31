@@ -1425,6 +1425,13 @@ namespace CriticalMass.Runtime.View.Dressing
                             plan.DroppedBases.Add($"{name}:{it.piece} at {p.x:0.0},{-p.z:0.0}");
                             continue;
                         }
+                        if (how.Length == 0 && FacesLayout && it.piece == "cm_brazier" && name == "shrine")
+                        {
+                            // Two of the yard wall's braziers stand over a Sim floor cell beside their wall cell: on the ground, as they
+                            // always stood in the game (the wall's thickness hides the foot).
+                            int bx = (int)Math.Floor(p.x), bz = (int)Math.Floor(-p.z);
+                            if (bx >= 0 && bz >= 0 && bx < g.W && bz < g.H && MapGrid.IsWalkableType(g.T(bx, bz))) p.y = (float)g.Hh(bx, bz);
+                        }
                         if (how.Length > 0)
                         {
                             // A raised piece (a brazier on a yard wall) that had to move and now stands over open floor goes

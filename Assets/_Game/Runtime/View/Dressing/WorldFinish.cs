@@ -38,5 +38,40 @@ namespace CriticalMass.Runtime.View.Dressing
             m.EnableKeyword(PaintedKeyword);
             return true;
         }
+
+        // ------------------------------------------------------------------------------------------- step 3: the grain
+        public const string GrainTile = "grain";
+        /// <summary>The island's rock sides: big plain faces, so they take the most.</summary>
+        public const float CliffGrain = 0.85f;
+        /// <summary>The cut rock of dug and placed blocks.</summary>
+        public const float BlockGrain = 0.34f;
+
+        static readonly int GrainTexId = Shader.PropertyToID("_CMGrainTex"), GrainAmountId = Shader.PropertyToID("_GrainAmount");
+
+        /// <summary>How strongly each look takes the grain (0: not at all: leaves, water, crystals, decals, the ground).</summary>
+        public static float GrainOf(WorldLook look)
+        {
+            switch (look)
+            {
+                case WorldLook.Structure:
+                case WorldLook.Base: return 0.34f;
+                case WorldLook.Sky: return 0.4f;
+                case WorldLook.Prop: return 0.26f;
+                case WorldLook.BaseFlat: return 0.2f;
+                case WorldLook.Flat: return 0.16f;
+                case WorldLook.Fringe: return 0.1f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>Gives a material of our own (never an asset) its grain. False: switched off, no sheet, or not a CM/Toon one.</summary>
+        public static bool AddGrain(Material m, float amount)
+        {
+            if (m == null || !m.HasProperty(GrainAmountId)) return false;
+            Texture2D sheet = amount > 0f && WorldSwitches.On(WorldSwitch.Grain) ? Tile(GrainTile) : null;
+            if (sheet != null) Shader.SetGlobalTexture(GrainTexId, sheet);
+            m.SetFloat(GrainAmountId, sheet != null ? amount : 0f);
+            return sheet != null;
+        }
     }
 }

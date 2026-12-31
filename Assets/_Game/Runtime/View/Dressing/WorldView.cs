@@ -850,6 +850,9 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Material m in _mats.Values)
                 if (m != null) Destroy(m);
             _mats.Clear();
+            foreach (Material m in _swayMats.Values)
+                if (m != null) Destroy(m);
+            _swayMats.Clear();   // world finish 3: made from this build's copies, so they go with them
             _hillMats.Clear();
             _sceneryMats.Clear();
             if (_ground != null) Destroy(_ground);
@@ -1176,8 +1179,34 @@ namespace CriticalMass.Runtime.View.Dressing
         public Material GroundShown => _ground;
         public Texture2D FieldShown => _field;
 
-        /// <summary>The material for a kit slot and team: the look material, a team clone where the look swaps team.</summary>
+        /// <summary>The material for a kit slot and team, with the paint grain of its look (world finish 3). A look material is an
+        /// asset, so it is copied once a build; the copy is drawn instead of it, never as well, so no material is added.</summary>
         private Material Resolve(Material src, WorldTeam team)
+        {
+            Material m = ResolveTeam(src, team);
+            if (m == null || m == _ground || !WorldSwitches.On(WorldSwitch.Grain)) return m;
+            if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return m;
+            float amount = WorldFinish.GrainOf(look);
+            if (amount <= 0f) return m;
+            if (m != src)
+            {
+                WorldFinish.AddGrain(m, amount);   // a team copy: ours already
+                return m;
+            }
+            string key = src.name + "|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(src) { name = src.name + " (grain)" };
+            if (!WorldFinish.AddGrain(own, amount))
+            {
+                Destroy(own);
+                return m;
+            }
+            _mats[key] = own;
+            return own;
+        }
+
+        /// <summary>The look material, a team clone where the look swaps team.</summary>
+        private Material ResolveTeam(Material src, WorldTeam team)
         {
             if (src == null) return null;
             if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return src;
@@ -1238,6 +1267,20 @@ namespace CriticalMass.Runtime.View.Dressing
             IslandSkirt.On && (piece.StartsWith("env_cliff_", StringComparison.Ordinal) || piece.StartsWith("env_lip_rim_", StringComparison.Ordinal));
 
         /// <summary>Builds the continuous island skirt from the plan's rim, one renderer per ground chunk it touches.</summary>
+        /// <summary>The rock of the island sides: the terrain-edit material (dug and placed blocks), with more grain on its big faces.</summary>
+        private Material SkirtMaterial()
+        {
+            Material blocks = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            WorldFinish.AddGrain(blocks, WorldFinish.BlockGrain);
+            if (!WorldSwitches.On(WorldSwitch.Grain)) return blocks;
+            const string key = "cliff|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(blocks) { name = "Cliff (grain)" };
+            WorldFinish.AddGrain(own, WorldFinish.CliffGrain);
+            _mats[key] = own;
+            return own;
+        }
+
         private void BuildSkirt()
         {
             DestroySkirt();
@@ -1245,7 +1288,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var sw = System.Diagnostics.Stopwatch.StartNew();
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
-            Material mat = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            Material mat = SkirtMaterial();
             ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             foreach (var kv in _skirt.Parts)
             {
