@@ -53,25 +53,82 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             var o = new byte[cols * rows * 4];
             if (seam != null && seam.Length == cols * rows) for (int i = 0; i < seam.Length; i++) o[i * 4] = seam[i];
-            const int T = ContactShade.TexelsPerUnit;
-            if (water)
-                foreach (Pool p in Pools(plan))
-                {
-                    float reach = Mathf.Max(p.HalfLong, p.HalfShort) + Shore + 0.3f;
-                    for (int j = Math.Max(0, (int)((p.Z - reach) * T)); j <= Math.Min(rows - 1, (int)((p.Z + reach) * T)); j++)
-                    for (int i = Math.Max(0, (int)((p.X - reach) * T)); i <= Math.Min(cols - 1, (int)((p.X + reach) * T)); i++)
-                    {
-                        float v = Mathf.Clamp01(0.5f + 0.5f * Inside(p, (i + 0.5f) / T, (j + 0.5f) / T) / Shore);
-                        int k = (j * cols + i) * 4 + 1;
-                        o[k] = (byte)Math.Max(o[k], (int)(v * 255f + 0.5f));
-                    }
-                }
+            if (water) PaintWater(o, Pools(plan), cols, rows);
             return o;
+        }
+
+        /// <summary>The pools into the green bytes of an RGBA map (whose green was empty).</summary>
+        internal static void PaintWater(byte[] o, List<Pool> pools, int cols, int rows)
+        {
+            const int T = ContactShade.TexelsPerUnit;
+            foreach (Pool p in pools)
+            {
+                float reach = Mathf.Max(p.HalfLong, p.HalfShort) + Shore + 0.3f;
+                for (int j = Math.Max(0, (int)((p.Z - reach) * T)); j <= Math.Min(rows - 1, (int)((p.Z + reach) * T)); j++)
+                for (int i = Math.Max(0, (int)((p.X - reach) * T)); i <= Math.Min(cols - 1, (int)((p.X + reach) * T)); i++)
+                {
+                    float v = Mathf.Clamp01(0.5f + 0.5f * Inside(p, (i + 0.5f) / T, (j + 0.5f) / T) / Shore);
+                    int k = (j * cols + i) * 4 + 1;
+                    o[k] = (byte)Math.Max(o[k], (int)(v * 255f + 0.5f));
+                }
+            }
         }
 
         /// <summary>The triangles of the shrine model that are its old flat pool and white ring.</summary>
         public static bool IsOldPool(Vector3 a, Vector3 b, Vector3 c) => OnPool(a) && OnPool(b) && OnPool(c);
 
         static bool OnPool(Vector3 v) => v.y < 0.1f && v.x * v.x + (v.z - ShrinePoolZ) * (v.z - ShrinePoolZ) < 0.98f * 0.98f;
+    }
+
+    /// <summary>
+    /// The ground's marks map (red = seam, green = water) kept through a match. A dig, a placed block or a new plan changes a small
+    /// part of it or nothing: Update works out only that part, in its own buffers, and says whether there is anything to upload.
+    /// Used by one thread at a time (a worker; the main thread reads Pixels once it is done).
+    /// </summary>
+    public sealed class GroundMap
+    {
+        readonly ContactShade _seam = new ContactShade();
+        List<GroundMarks.Pool> _pools;
+        bool _shade, _water;
+        public byte[] Pixels { get; private set; } = Array.Empty<byte>();
+
+        /// <summary>The next Update makes the whole map anew (after one that failed half way).</summary>
+        public void Forget() => Pixels = Array.Empty<byte>();
+
+        /// <summary>Brings Pixels up to date with the plan and the grid; false when they are the same as before.</summary>
+        public bool Update(WorldPlan plan, byte[] cells, sbyte[] lift, double[] height, Func<string, Vector3[]> foot, bool shade, bool water)
+        {
+            int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
+            bool all = Pixels.Length != cols * rows * 4 || shade != _shade || water != _water;
+            if (all)
+            {
+                Pixels = new byte[cols * rows * 4];
+                _seam.Forget();
+                _pools = null;
+                _shade = shade;
+                _water = water;
+            }
+            bool changed = all;
+            if (shade && _seam.Refresh(plan, cells, lift, height, foot, out RectInt r))
+            {
+                changed = true;
+                for (int z = r.yMin; z < r.yMax; z++) for (int x = r.xMin; x < r.xMax; x++) Pixels[(z * cols + x) * 4] = _seam.Texels[z * cols + x];
+            }
+            if (!water) return changed;
+            List<GroundMarks.Pool> pools = GroundMarks.Pools(plan);
+            if (Same(pools, _pools)) return changed;
+            for (int i = 1; i < Pixels.Length; i += 4) Pixels[i] = 0;
+            GroundMarks.PaintWater(Pixels, pools, cols, rows);
+            _pools = pools;
+            return true;
+        }
+
+        static bool Same(List<GroundMarks.Pool> a, List<GroundMarks.Pool> b)
+        {
+            if (b == null || a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].X != b[i].X || a[i].Z != b[i].Z || a[i].AlongX != b[i].AlongX || a[i].AlongZ != b[i].AlongZ || a[i].HalfLong != b[i].HalfLong || a[i].HalfShort != b[i].HalfShort) return false;
+            return true;
+        }
     }
 }
