@@ -94,6 +94,32 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(Math.Abs(j.X - x) + Math.Abs(j.Z - z), 1, "and it strolls on");
         }
 
+        [Test]
+        public void ASwingJustAsTheYoungKaijuSetsOffDoesNotMakeOneLongStopOfTwo()
+        {
+            World w = DemoKit.Sandbox(5);
+            JuvenileDemoState j = w.Demo.Juvenile;
+            for (int t = 0; t < 40 * Hz && j.Mode != JuvenileMode.Walk; t++) DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.AreEqual(JuvenileMode.Walk, j.Mode);
+            Actor me = w.Actors[0];
+            bool Swing()
+            {
+                Put(w, 0, j.X - 1, j.Z);
+                me.SwingFacing = 0;
+                me.SwingWindup = 6;
+                me.SwingTick = w.Tick - 6;
+                int before = j.GrumbleTick;
+                JuvenileWalk.FeelSwings(w, j);
+                return j.GrumbleTick != before;
+            }
+            Assert.IsFalse(Swing(), "it has only just set off: it keeps going");
+            Assert.AreEqual(JuvenileMode.Walk, j.Mode);
+            DemoKit.Run(w, Hz + 2, DemoKit.Still());
+            Assert.AreEqual(JuvenileMode.Walk, j.Mode, "still on that walk");
+            Assert.IsTrue(Swing(), "a second later a swing stops it and it grumbles");
+            Assert.AreEqual(JuvenileMode.Pause, j.Mode);
+        }
+
         // ================================================================== class switch
 
         [Test]

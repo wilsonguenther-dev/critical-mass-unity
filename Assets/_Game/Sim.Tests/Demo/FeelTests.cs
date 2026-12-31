@@ -458,7 +458,9 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void ThePlayersBlowsCountForMoreThanABots()
         {
-            const int seeds = 12, ticks = 5400;
+            // 12 matches were too few: blocks of 12 give 0.00 to 0.10 more damage with the hit power, 0.055 over all 72 (and more
+            // kills in every block), so which seats the match has could decide this test.
+            const int seeds = 72, ticks = 5400;
             Impact with = Play5v5(true, seeds, ticks, null), without = Play5v5(true, seeds, ticks, c => c.Depth.Demo.Feel.PlayerHitPower = 1), before = Play5v5(true, seeds, ticks, AsBefore);
             foreach (var (name, r) in new[] { ("before this lane", before), ("new times only", without), ("with hit power", with) })
                 Console.WriteLine("[impact] " + name + ": player's share of kills " + r.Kills.ToString("0.00") + ", of damage " + r.Damage.ToString("0.00") + ", team kill lead " + r.Lead.ToString("0.0"));

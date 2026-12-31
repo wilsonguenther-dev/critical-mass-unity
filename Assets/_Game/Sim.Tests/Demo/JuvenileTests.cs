@@ -230,6 +230,7 @@ namespace CriticalMass.Sim.Tests.Demo
             World w = DemoKit.Sandbox();
             JuvenileDemoState s = DemoHooks.YoungKaiju(w);
             for (int t = 0; t < 60 * Hz && s.Mode != JuvenileMode.Walk; t++) DemoKit.Run(w, 1, DemoKit.Still());
+            DemoKit.Run(w, Hz + 2, DemoKit.Still());   // properly under way: a walk only just begun is left alone
             Assert.AreEqual(JuvenileMode.Walk, s.Mode);
             Actor a = w.Actors[0];
             w.X[0] = s.X - 1;

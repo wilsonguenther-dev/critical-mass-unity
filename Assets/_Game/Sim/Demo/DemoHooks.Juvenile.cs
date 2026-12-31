@@ -126,7 +126,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>No progress for this long and it goes somewhere else.</summary>
         public const double StuckSeconds = 2.0;
         /// <summary>A swing makes it stop and grumble at most this often, so it can never be pinned.</summary>
-        public const double GrumbleSeconds = 1.2, GrumbleEvery = 8.0;
+        public const double GrumbleSeconds = 1.2, GrumbleEvery = 8.0, GrumbleWalkFirst = 1.0;
 
         const int LookAheadCells = 7;
         const double ArriveR = 0.35, WalkFacing = 0.35, SharpTurn = 0.7;
@@ -587,6 +587,8 @@ namespace CriticalMass.Sim.Core
         internal static void FeelSwings(World w, JuvenileDemoState s)
         {
             if (w.Tick - s.GrumbleTick < Ticks(w, GrumbleEvery)) return;
+            // Only just off again: it keeps going, else two stops run together. The next swing gets the grumble.
+            if (s.Mode == JuvenileMode.Walk && s.ModeTicks < Ticks(w, GrumbleWalkFirst)) return;
             for (int id = 0; id < w.ActorCount; id++)
             {
                 Actor a = w.Actors[id];

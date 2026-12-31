@@ -151,3 +151,18 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
 events, comeback, kaiju types, full corruption, pings, hit-cancel, critical hits, class moves (except TNT on its own key),
 and both idle take-overs. The hut must stay off: with it on, the Miner can no longer place ground. Falling pillars have no
 switch and stay on. The clock is 20 minutes, five a side, and each team starts with 999 wall wood because gathering is off.
+
+## Where the lanes meet
+
+Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
+
+- **Number keys 1 to 6 and F2** belong to the class switch in a sandbox match (`RosterKeys`). The Builder picks his tools with the
+  mouse wheel there; in a normal match his number keys work as before.
+- **A mend or a throw being wound up** lives in lane 5's state, not in `Actor.SwingPending`. Anything that stops a fighter from
+  outside (freeze, class switch, bench) must call `DemoHooks.DropCast`.
+- **Freeze** holds the bots, the kaiju and the young kaiju. Ask `DemoHooks.BotsFrozen(w)` for anything new that acts on its own;
+  `HoldKaiju` lets go for one tick when a frozen egg is hatched by hand.
+- **Walking speed** has one product, `DemoHooks.SpeedScale` (load times attack). Do not multiply speed anywhere else.
+- **The press whoosh and the ground fan** are turned down in a sandbox match only (`FeelLook.PressGainShare`, `FanFillShare`,
+  `FanEdgeShare`). A fan about to hit the player keeps its full outline.
+- **Restart** builds or resets the whole world; lane state must be cleared in its own `Reset`.
