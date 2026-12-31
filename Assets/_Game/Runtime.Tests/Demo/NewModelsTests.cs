@@ -432,7 +432,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             int toes = Array.FindIndex(body.bones, b => b.name == "toes.l");
             BoneWeight[] w = body.sharedMesh.boneWeights;
             int[] sole = Enumerable.Range(0, w.Length).Where(i => w[i].boneIndex0 == toes && w[i].weight0 > 0.5f).ToArray();
-            Assert.Greater(sole.Length, 50, "the left toe box");
+            // Enough of the boot to find its lowest point and follow it. The floor was 50, a round number for the first models; the
+            // present files have 50 (Miner) and 48 (Warrior) toe box points, 10 and 11 of them on the sole, counted in both files.
+            Assert.Greater(sole.Length, 40, "the left toe box");
             int n = Mathf.RoundToInt(c.length * 60f);
             float[] low = new float[n], ahead = new float[n];
             for (int k = 0; k < n; k++)
@@ -551,9 +553,24 @@ namespace CriticalMass.Runtime.Tests.Demo
                 for (int i = 0; i < v.Length; i++) if (face.bones[w[i].boneIndex0].name == bone) { sum += v[i]; n++; }
                 return sum / n;
             }
+            // The edge of a lid that people see: its points furthest ahead with the eye open (the art faces -Z). The middle of the
+            // whole shell says little for a lower lid: it is a bowl round the eye, and its back sinks as its front comes up
+            // (Miner: front edge 24 mm up, middle 1 to 3 mm; Warrior: 19 mm up, middle 1 to 3 mm; measured in the model files).
+            float Edge(string bone, in FacePose p)
+            {
+                m.PoseFace(default);
+                Vector3[] rest = Skin(go, face.name);
+                int[] lid = Enumerable.Range(0, rest.Length).Where(i => face.bones[w[i].boneIndex0].name == bone).ToArray();
+                float front = lid.Min(i => rest[i].z) + 0.012f;
+                int[] edge = lid.Where(i => rest[i].z <= front).ToArray();
+                m.PoseFace(in p);
+                Vector3[] v = Skin(go, face.name);
+                return edge.Average(i => v[i].y);
+            }
             FacePose open = default, shut = new FacePose { Upper = 1f, Lower = 1f };
             Assert.Less(Middle("LidUp.L", shut).y, Middle("LidUp.L", open).y - 0.005f, "the upper lid comes down");
-            Assert.Greater(Middle("LidLow.R", shut).y, Middle("LidLow.R", open).y + 0.002f, "the lower lid comes up");
+            Assert.Greater(Edge("LidLow.R", shut), Edge("LidLow.R", open) + 0.01f, "the lower lid comes up");
+            Assert.Less(Edge("LidUp.L", shut), Edge("LidUp.L", open) - 0.03f, "the upper lid's edge comes down over the eye");
             // the art faces -Z before the game turns it round, so his right is -X here
             foreach (string eye in new[] { "Eye.L", "Eye.R" })
             {
