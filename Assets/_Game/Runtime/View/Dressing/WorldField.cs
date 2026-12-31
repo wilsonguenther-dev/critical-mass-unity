@@ -102,6 +102,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public static int Paint(Color[] px, int cols, int rows, IEnumerable<WorldPlacement> plates)
         {
             for (int i = 0; i < px.Length; i++) px[i].g = 0f;
+            Collar(px, cols, rows);
             int n = 0;
             foreach (WorldPlacement p in plates)
                 foreach (var (piece, radius, tone) in Plates)
@@ -124,6 +125,25 @@ namespace CriticalMass.Runtime.View.Dressing
                     }
                 }
             return n;
+        }
+
+        /// <summary>The hill's ring: its middle, where its stone rim ends, and how wide the grass round it is (u).</summary>
+        public const double HillX = 56, HillZ = 40, RingEdge = 5.9, CollarWidth = 2.0;
+
+        /// <summary>No paving within two units of the ring, and darker grass there: the ring stands clear of the yard's own stones, so the
+        /// hill is the plainest shape in the picture. (A stone is laid as a whole, by its centre: the extra 0.4 u is half a stone.)</summary>
+        static void Collar(Color[] px, int cols, int rows)
+        {
+            const double reach = RingEdge + CollarWidth + 1.2;
+            for (int j = Math.Max(0, (int)((HillZ - reach) * TexelsPerUnit)); j <= Math.Min(rows - 1, (int)((HillZ + reach) * TexelsPerUnit)); j++)
+            for (int i = Math.Max(0, (int)((HillX - reach) * TexelsPerUnit)); i <= Math.Min(cols - 1, (int)((HillX + reach) * TexelsPerUnit)); i++)
+            {
+                double x = (i + 0.5) / TexelsPerUnit - HillX, z = (j + 0.5) / TexelsPerUnit - HillZ, r = Math.Sqrt(x * x + z * z);
+                int k = j * cols + i;
+                if (r <= RingEdge + CollarWidth + 0.4) px[k].r = 9f;
+                double t = Math.Max(0, Math.Min(1, (r - RingEdge - CollarWidth * 0.5) / (CollarWidth * 0.7)));
+                px[k].g = (float)Math.Min(px[k].g, -0.9 * (1 - t * t * (3 - 2 * t)));
+            }
         }
 
         /// <summary>Smooth value noise 0..1 on whole numbers (WorldDresser.H32).</summary>

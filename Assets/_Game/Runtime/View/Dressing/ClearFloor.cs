@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>A crystal is never cut below this share of its size.</summary>
         public const double SmallestCrystal = 0.45;
 
-        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r", Arch = "cm_shrine_core";
+        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r", Arch = "cm_shrine_core", HillBanner = "cm_gate_post_ring";
         // The middle of each stone's foot in its own model (they stand on top of the hill's wall).
         static readonly Vector3 FootLeft = new Vector3(5.93f, 2.25f, -8.71f), FootRight = new Vector3(-5.93f, 2.25f, -8.71f);
 
@@ -40,6 +40,11 @@ namespace CriticalMass.Runtime.View.Dressing
                     p.Matrix *= About(p.Piece == StoneLeft ? FootLeft : FootRight, StoneSize);
                 }
                 else if (p.Piece == Arch) p.Matrix = QuarterTurn(p.Matrix);
+                else if (p.Piece == HillBanner)
+                {
+                    if (CrestFacesCamera(p.Matrix)) continue;
+                    p.Matrix *= Matrix4x4.Scale(new Vector3(-1f, 1f, -1f));   // half a turn about its own post
+                }
                 else if (p.Cat == "crystal" && SceneryLodTable.Rows.TryGetValue(p.Piece, out SceneryLodRow row))
                 {
                     float s = (float)CrystalSize(map, p.SimX, p.SimZ, p.Y, row.Height);
@@ -49,6 +54,14 @@ namespace CriticalMass.Runtime.View.Dressing
                 else continue;
                 plan.Placements[i] = p;
             }
+        }
+
+        /// <summary>True when the crest of a banner of the hill or the shrine (it hangs on the -z side of its post) looks towards the match camera. The half
+        /// turn of the kit had left them all looking away.</summary>
+        public static bool CrestFacesCamera(Matrix4x4 m)
+        {
+            double yaw = WorldDresser.MatchCameraYaw * Math.PI / 180.0;
+            return m.m02 * Math.Sin(yaw) + m.m22 * Math.Cos(yaw) > 0.0;
         }
 
         /// <summary>Scaled about a point of the model.</summary>

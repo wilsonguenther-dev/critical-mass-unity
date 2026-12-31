@@ -140,6 +140,19 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(cut, all, "the ones with nothing behind them keep their size");
         }
 
+        /// <summary>Every banner of the hill and the shrine shows their crest to the match camera.</summary>
+        [Test]
+        public void EveryBannerOfTheHillAndTheShrineFacesTheMatchCamera()
+        {
+            WorldPlacement[] posts = PlanNow().Placements.Where(p => p.Piece == ClearFloor.HillBanner).ToArray();
+            Assert.AreEqual(10, posts.Length, "eight at the hill, two at the shrine");
+            foreach (WorldPlacement p in posts)
+            {
+                Assert.IsTrue(ClearFloor.CrestFacesCamera(p.Matrix), p.SimX + "," + p.SimZ);
+                Assert.Greater(p.Matrix.determinant, 0f, "turned, not mirrored");
+            }
+        }
+
         [Test]
         public void ASightLineMeetsAColumnOnlyWhereItStands()
         {

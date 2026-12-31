@@ -196,7 +196,10 @@ namespace CriticalMass.Runtime.Tests
             }
             for (int i = 0; i < before.Length; i++)
             {
-                Assert.AreEqual(before[i].r, after[i].r, "path distance");
+                double x = (i % cols + 0.5) / WorldField.TexelsPerUnit - WorldField.HillX, z = (i / cols + 0.5) / WorldField.TexelsPerUnit - WorldField.HillZ;
+                double r = System.Math.Sqrt(x * x + z * z);
+                if (r > WorldField.RingEdge + WorldField.CollarWidth + 0.5) Assert.AreEqual(before[i].r, after[i].r, "path distance");
+                else Assert.GreaterOrEqual(after[i].r, 5f, "no paving in the ring's collar");
                 Assert.AreEqual(before[i].a, after[i].a, "shade");
                 Assert.GreaterOrEqual(after[i].b, before[i].b, "dirt is only added");
             }
