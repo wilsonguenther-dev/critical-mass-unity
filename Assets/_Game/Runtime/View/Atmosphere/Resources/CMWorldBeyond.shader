@@ -117,6 +117,11 @@ Shader "CM/WorldBeyond"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            TEXTURE2D(_CMGrainTex);
+            SAMPLER(sampler_CMGrainTex);
+            float4 _CMHillFloor;   // set with the paint sheet: w above 0 = the sheet is there
+            #include "Assets/_Game/Art/Shaders/CMGrain.hlsl"
+            #include "Assets/_Game/Art/Shaders/CMFinish.hlsl"
 
             struct V
             {
@@ -160,6 +165,15 @@ Shader "CM/WorldBeyond"
                 }
                 else
                 {
+                    // World polish 1: the stone of the far islands and towers in the walls' painted stone (one read, no draw).
+                    half most = max(albedo.r, max(albedo.g, albedo.b)), least = min(albedo.r, min(albedo.g, albedo.b));
+                    float3 dpx = ddx(i.positionWS), dpy = ddy(i.positionWS);
+                    [branch] if (_CMHillFloor.w > 0.0 && glow < 0.5h && least > most * 0.42h && albedo.g < albedo.r * 1.12h && band < 0.9h)
+                    {
+                        half g = CMGrain(i.positionWS, n, dpx, dpy, 0.5h);
+                        if (abs(n.y) < 0.75) albedo = CMRockBlocks(albedo, i.positionWS, n, length(dpx) + length(dpy), 40.0 - i.positionWS.y + (g - 1.0) * 0.25, 0.92);
+                        albedo *= g;
+                    }
                     half ndl = dot(n, L.direction);
                     half bandL = step(-0.05h, ndl) + step(0.35h, ndl);   // 0 shadow, 1 mid, 2 lit (bible thresholds)
                     half3 shadowTone = lerp(albedo * 0.66h, SRGBToLinear(half3(0.094, 0.137, 0.231)), 0.12h);

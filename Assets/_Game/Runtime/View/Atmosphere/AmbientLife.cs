@@ -35,8 +35,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
         public static AmbientBudget For(int level)
         {
             if (level <= FramePolicy.LevelLow) return new AmbientBudget(0, 0, 0, 0, 8, 0, 0, 0, 2, 0, 4, 0, 0, 0);
-            if (level == FramePolicy.LevelMedium) return new AmbientBudget(3, 1, 2, 7, 16, 96, 3, 10, 1, 5, 6, 8, 3, 12);
-            return new AmbientBudget(5, 2, 4, 7, 26, 192, 5, 14, 1, 10, 10, 14, 5, 24);
+            if (level == FramePolicy.LevelMedium) return new AmbientBudget(2, 1, 2, 7, 16, 96, 3, 10, 1, 5, 6, 8, 3, 12);
+            return new AmbientBudget(3, 2, 4, 7, 26, 192, 5, 14, 1, 10, 10, 14, 5, 24);
         }
 
         /// <summary>The same budget without the world-around-arena extras (before / after captures).</summary>
@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
     }
 
     /// <summary>
-    /// The creature meshes, built by code (original designs, simple toon shapes): the SKYRAY, a broad diamond glider with
+    /// The creature meshes, built by code (original designs, simple toon shapes): the SKYRAY, a painted cloud manta with
     /// a whip tail, two short head horns and a row of glow spots down its spine; the CLOUD-LOAFER, a long, slow, round
     /// grazer with four paddle fins, a fan tail and glow spots along its flanks; and a two-wing BIRD chevron. Authored in
     /// the creature's frame (+z forward, +x right, y up, 1 unit = 1 m before scale) with smooth normals (the ink hull
@@ -68,7 +68,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
     /// </summary>
     public static class AmbientMeshes
     {
-        public const int SkyrayTris = 55, LoaferTris = 120, BirdTris = 4, GliderTris = 12;
+        public const int SkyrayTris = 175, LoaferTris = 120, BirdTris = 4, GliderTris = 12;
 
         public sealed class Part
         {
@@ -94,65 +94,73 @@ namespace CriticalMass.Runtime.View.Atmosphere
             return c;
         }
 
-        /// <summary>Skyray: wingspan 3.6, length 2.2 plus a 1.6 tail. Slate-teal back, cream belly, gold glow spots.</summary>
+        /// <summary>Skyray: a manta of the clouds, wingspan 3.7, painted to be known from above at the match camera: round body, wings that
+        /// curve forward and sweep back to soft tips, a dark front edge, a pale hem, two pale marks on the shoulders (the glow spots).</summary>
         public static Part Skyray()
         {
             var p = new Part();
-            Color back = Hex("#4F6F86"), edge = Hex("#3C566C"), belly = Hex("#D9DCCB"), spot = Hex("#F2E6B8", 1f);
-            // Outline of the wing (right half, z forward), mirrored: nose, horn base, shoulder, tip, trailing, tail root.
-            Vector2[] rim = { new Vector2(0f, 1.15f), new Vector2(0.38f, 0.85f), new Vector2(1.05f, 0.35f), new Vector2(1.8f, -0.15f),
-                              new Vector2(1.05f, -0.55f), new Vector2(0.32f, -0.95f) };
-            // Top surface: a fan from the raised spine centre (0, 0.16, 0) and a spine point at the rear.
-            int cTop = p.Add(new Vector3(0f, 0.16f, 0.05f), Vector3.up, back);
-            int cBot = p.Add(new Vector3(0f, -0.10f, 0.05f), Vector3.down, belly);
-            var topR = new int[rim.Length]; var topL = new int[rim.Length]; var botR = new int[rim.Length]; var botL = new int[rim.Length];
-            for (int i = 0; i < rim.Length; i++)
+            Color body = Hex("#2C5A83"), front = Hex("#23486C"), wing = Hex("#3A7DA6"), wingLight = Hex("#58A3BF"), hem = Hex("#CDEBE8"), belly = Hex("#D9DCCB"), mark = Hex("#F2E6B8", 1f);
+            // Across the wing (x, front z, back z, half thickness, height), then the strips from the front edge to the hem.
+            float[][] ribs =
             {
-                Vector2 q = rim[i];
-                float y = -0.02f * q.x * q.x;
-                Color tc = i == 3 ? edge : back;
-                topR[i] = p.Add(new Vector3(q.x, y + 0.03f, q.y), new Vector3(q.x * 0.3f, 1f, q.y * 0.2f), tc);
-                topL[i] = i == 0 ? topR[0] : p.Add(new Vector3(-q.x, y + 0.03f, q.y), new Vector3(-q.x * 0.3f, 1f, q.y * 0.2f), tc);
-                botR[i] = p.Add(new Vector3(q.x, y - 0.03f, q.y), new Vector3(q.x * 0.3f, -1f, q.y * 0.2f), belly);
-                botL[i] = i == 0 ? botR[0] : p.Add(new Vector3(-q.x, y - 0.03f, q.y), new Vector3(-q.x * 0.3f, -1f, q.y * 0.2f), belly);
-            }
-            for (int i = 0; i < rim.Length - 1; i++)
-            {
-                p.Tri(cTop, topR[i], topR[i + 1]); p.Tri(cTop, topL[i + 1], topL[i]);
-                p.Tri(cBot, botR[i + 1], botR[i]); p.Tri(cBot, botL[i], botL[i + 1]);
-            }
-            // Close the rear between the two tail roots (top and bottom).
-            p.Tri(cTop, topR[rim.Length - 1], topL[rim.Length - 1]);
-            p.Tri(cBot, botL[rim.Length - 1], botR[rim.Length - 1]);
-            // Rim strip joining top and bottom (so the hull has a closed edge).
-            for (int i = 0; i < rim.Length - 1; i++)
-            {
-                p.Tri(topR[i], botR[i], botR[i + 1]); p.Tri(topR[i], botR[i + 1], topR[i + 1]);
-                p.Tri(topL[i], botL[i + 1], botL[i]); p.Tri(topL[i], topL[i + 1], botL[i + 1]);
-            }
-            // Whip tail: a thin pyramid from the rear.
-            int t0 = p.Add(new Vector3(0.08f, 0.02f, -0.95f), new Vector3(1f, 0.2f, 0f), edge);
-            int t1 = p.Add(new Vector3(-0.08f, 0.02f, -0.95f), new Vector3(-1f, 0.2f, 0f), edge);
-            int t2 = p.Add(new Vector3(0f, 0.10f, -0.95f), Vector3.up, edge);
-            int tip = p.Add(new Vector3(0f, 0.04f, -2.55f), Vector3.back, edge);
-            p.Tri(t0, tip, t2); p.Tri(t2, tip, t1); p.Tri(t1, tip, t0);
-            // Head horns: two small spikes forward.
+                new[] { 0f, 1.08f, -1.02f, 0.20f, 0.03f }, new[] { 0.28f, 0.98f, -0.78f, 0.16f, 0.02f }, new[] { 0.62f, 0.86f, -0.60f, 0.10f, 0f }, new[] { 1.02f, 0.62f, -0.36f, 0.06f, 0f },
+                new[] { 1.42f, 0.22f, -0.32f, 0.04f, 0f }, new[] { 1.70f, -0.24f, -0.50f, 0.025f, 0f }, new[] { 1.85f, -0.74f, -0.76f, 0.01f, 0f },
+            };
+            float[] cut = { 0f, 0.15f, 0.48f, 0.82f, 1f }, swell = { 0f, 0.80f, 1f, 0.55f, 0f };
+            Vector3 At(int r, int k, float sx, float up) =>
+                new Vector3(ribs[r][0] * sx, ribs[r][4] + up * ribs[r][3] * swell[k], Mathf.Lerp(ribs[r][1], ribs[r][2], cut[k]));
+            Vector3 Out(int r, int k, float sx, float up) => new Vector3(ribs[r][0] * sx * 0.25f, up, (0.5f - cut[k]) * 0.5f).normalized;
+            foreach (float sx in new[] { 1f, -1f })
+                for (int r = 0; r + 1 < ribs.Length; r++)
+                {
+                    for (int k = 0; k + 1 < cut.Length; k++)
+                    {
+                        Color c = r == 0 ? (k == 3 ? wing : body) : k == 0 ? front : k == 1 ? wing : k == 2 ? wingLight : hem;
+                        Patch(p, At(r, k, sx, 1f), At(r, k + 1, sx, 1f), At(r + 1, k + 1, sx, 1f), At(r + 1, k, sx, 1f),
+                              Out(r, k, sx, 1f), Out(r, k + 1, sx, 1f), Out(r + 1, k + 1, sx, 1f), Out(r + 1, k, sx, 1f), c, sx > 0f);
+                    }
+                    foreach (int k in new[] { 0, 2 })
+                        Patch(p, At(r, k, sx, -1f), At(r, k + 2, sx, -1f), At(r + 1, k + 2, sx, -1f), At(r + 1, k, sx, -1f),
+                              Out(r, k, sx, -1f), Out(r, k + 2, sx, -1f), Out(r + 1, k + 2, sx, -1f), Out(r + 1, k, sx, -1f), belly, sx < 0f);
+                }
             foreach (float sx in new[] { 1f, -1f })
             {
-                int h0 = p.Add(new Vector3(0.30f * sx, 0.06f, 0.88f), new Vector3(sx, 0.4f, 0.2f), edge);
-                int h1 = p.Add(new Vector3(0.18f * sx, 0.06f, 0.98f), new Vector3(sx * 0.2f, 0.4f, 1f), edge);
-                int h2 = p.Add(new Vector3(0.36f * sx, 0.04f, 1.32f), Vector3.forward, edge);
-                if (sx > 0) p.Tri(h0, h1, h2); else p.Tri(h1, h0, h2);
+                // The two soft fins at its mouth, curled in; and the shoulder marks.
+                Tube(p, front, 0.075f, new Vector3(0.24f * sx, 0.04f, 0.96f), new Vector3(0.31f * sx, 0.03f, 1.20f), new Vector3(0.17f * sx, 0.01f, 1.40f));
+                Vector3 up = Vector3.up;
+                Patch(p, new Vector3(0.34f * sx, 0.185f, 0.62f), new Vector3(0.30f * sx, 0.20f, 0.30f), new Vector3(0.44f * sx, 0.165f, 0.16f), new Vector3(0.74f * sx, 0.115f, 0.44f), up, up, up, up, mark, sx > 0f);
             }
-            // Spine glow spots: four small diamonds lifted off the back.
-            for (int k = 0; k < 4; k++)
-            {
-                float z = 0.55f - k * 0.38f, s = 0.09f - k * 0.012f, y = 0.175f - k * 0.01f;
-                int a = p.Add(new Vector3(0f, y, z + s), Vector3.up, spot), b = p.Add(new Vector3(s, y, z), Vector3.up, spot);
-                int c = p.Add(new Vector3(0f, y, z - s), Vector3.up, spot), d = p.Add(new Vector3(-s, y, z), Vector3.up, spot);
-                p.Tri(a, b, c); p.Tri(a, c, d);
-            }
+            Tube(p, front, 0.05f, new Vector3(0f, 0.05f, -0.86f), new Vector3(0f, 0.05f, -1.55f), new Vector3(0f, 0.03f, -2.30f));
             return p;
+        }
+
+        /// <summary>A flat patch of one colour, its corners in order round it; right: the side of the body its winding is written for.</summary>
+        static void Patch(Part p, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color col, bool right)
+        {
+            int i = p.Add(a, na, col), j = p.Add(b, nb, col), k = p.Add(c, nc, col), l = p.Add(d, nd, col);
+            if (right) { p.Tri(i, k, j); p.Tri(i, l, k); }
+            else { p.Tri(i, j, k); p.Tri(i, k, l); }
+        }
+
+        /// <summary>A soft three-sided fin through three points, thinning to nothing at the last.</summary>
+        static void Tube(Part p, Color col, float r, Vector3 a, Vector3 b, Vector3 tip)
+        {
+            var ring = new int[6];
+            for (int i = 0; i < 3; i++)
+            {
+                float t = i * Mathf.PI * 2f / 3f + Mathf.PI * 0.5f;
+                var n = new Vector3(Mathf.Cos(t), Mathf.Sin(t), 0f);
+                ring[i] = p.Add(a + n * r, n, col);
+                ring[i + 3] = p.Add(b + n * r * 0.7f, n, col);
+            }
+            int e = p.Add(tip, (tip - b).normalized, col);
+            bool ahead = tip.z > a.z;
+            for (int i = 0; i < 3; i++)
+            {
+                int j = (i + 1) % 3;
+                if (ahead) { p.Tri(ring[i], ring[j], ring[j + 3]); p.Tri(ring[i], ring[j + 3], ring[i + 3]); p.Tri(ring[i + 3], ring[j + 3], e); }
+                else { p.Tri(ring[i], ring[j + 3], ring[j]); p.Tri(ring[i], ring[i + 3], ring[j + 3]); p.Tri(ring[i + 3], e, ring[j + 3]); }
+            }
         }
 
         /// <summary>Cloud-loafer: length 9, body radius 1.1. Dusty lavender back, pale belly, gold glow spots on the flanks.</summary>
@@ -265,7 +273,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
     /// <summary>
     /// Where everything goes (pure; deterministic from the map size, the plan's anchors and our OWN seed, never the Sim's
-    /// random stream). Creatures circle far below and around the islands (skyrays 6.5 to 8.5 u down, loafers 10 u down,
+    /// random stream). Creatures circle far below and around the islands (skyrays 8.5 to 10 u down, loafers 10 u down,
     /// birds 2 to 3.5 u down outside the island ring), so they show only in the void between and around the islands and
     /// never over the play surface; clouds drift 5 to 7.5 u down. Fireflies sit around edge trees, mist under waterfall
     /// lips, halos and pools at lanterns and torches.
@@ -301,8 +309,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 o.Add(new AmbientCreature
                 {
                     Kind = 0, Seed = R(ref s), CentreX = cx + (R(ref s) - 0.5f) * 10f, CentreZ = cz + (R(ref s) - 0.5f) * 8f, RadiusX = rx, RadiusZ = rz,
-                    Height = -6.5f - 2f * R(ref s), Speed = (k % 2 == 0 ? 1f : -1f) * lin / ((rx + rz) * 0.5f), Phase = R(ref s) * 6.2832f,
-                    Scale = 0.9f + 0.4f * R(ref s),
+                    Height = -8.5f - 1.5f * R(ref s), Speed = (k % 2 == 0 ? 1f : -1f) * lin / ((rx + rz) * 0.5f), Phase = R(ref s) * 6.2832f,
+                    Scale = 0.75f + 0.25f * R(ref s),
                 });
             }
             for (int k = 0; k < b.Loafers; k++)

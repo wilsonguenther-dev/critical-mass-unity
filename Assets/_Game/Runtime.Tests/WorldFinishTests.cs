@@ -377,6 +377,32 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsFalse(WornEdges.Find(v, flat, out _, out _), "no bevel, nothing to do");
         }
 
+        /// <summary>World polish 1: no flat green lump is left on the hill's and the pads' stones, the hill's grass ring has the ground's
+        /// calm green, some stone edges carry moss, and it never adds a triangle.</summary>
+        [TestCase("cm_hill_dais")]
+        [TestCase("cm_respawn_pad")]
+        public void MossBelongsToTheStoneEdges(string piece)
+        {
+            Assert.IsTrue(StoneMoss.Wanted(piece));
+            Mesh mesh = WorldKitCatalog.Load().Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+            var subs = new int[mesh.subMeshCount][];
+            for (int s = 0; s < subs.Length; s++) subs[s] = mesh.GetTriangles(s);
+            Assert.IsTrue(WornEdges.Find(mesh.vertices, subs, out List<int> from, out List<bool> marked));
+            Vector3[] v0 = mesh.vertices;
+            Color32[] c0 = mesh.colors32;
+            var v = new Vector3[from.Count];
+            var c = new Color32[from.Count];
+            var uv = new Vector2[from.Count];
+            for (int i = 0; i < v.Length; i++) { v[i] = v0[from[i]]; c[i] = c0[from[i]]; uv[i] = marked[i] ? new Vector2(WornEdges.Mark, 0f) : Vector2.zero; }
+            int before = 0, after = 0, moss = 0;
+            foreach (int[] s in subs) before += s.Length;
+            Assert.Greater(StoneMoss.Settle(v, c, uv, subs), 4, "lumps taken off");
+            foreach (int[] s in subs) after += s.Length;
+            Assert.Less(after, before);
+            foreach (Color32 k in c) if (k.r == StoneMoss.Moss.r && k.g == StoneMoss.Moss.g && k.b == StoneMoss.Moss.b) moss++;
+            Assert.Greater(moss, 0, "moss on a stone's edge");
+        }
+
         [Test]
         public void EachPartOfTheFinishHasItsOwnSwitchAndCharactersTakeNone()
         {

@@ -87,6 +87,11 @@ CBUFFER_START(UnityPerMaterial)
     half _GrainAmount;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
     half4 _Finish;
+    // World polish 1: a fighter's lines (ArtMaterials.ForTeam). rgb the dark line inside the body, a 1 = on; _OutlineColor is then
+    // the outer line only. _LineBody: x the feet and y the middle over the model's root (u), z how far the outer line is laid behind
+    // the body (u), w how much wider it is (px at 1080p).
+    half4 _LineInside;
+    float4 _LineBody;
 CBUFFER_END
 
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
@@ -616,6 +621,36 @@ float4 CMToonOutlinePositionCS(CMToonAttributes input)
         offset.x *= _ScreenParams.y / _ScreenParams.x;
         positionCS.xy += offset * positionCS.w;
     }
+    return positionCS;
+}
+
+// World polish 1: one hull, two lines. A corner whose line points away from the middle of the body (seen on the screen) belongs to the
+// silhouette: it takes the team's colour (outer 1), a little wider, and is laid behind the body, so where the body goes on behind it (an
+// arm before the chest, the chin, a belt) it is hidden. A corner that points inwards keeps the thin dark line (outer 0). Never pushed
+// below the fighter's own height over the ground, or the ground would hide the line round the feet. No pass and no draw of its own.
+float4 CMToonFighterLineCS(CMToonAttributes input, out half outer)
+{
+    float3 positionWS = CMToonWorldPos(input), dirWS = TransformObjectToWorldDir(input.tangentOS.xyz, true);
+    float4x4 toWorld = GetObjectToWorldMatrix();
+    float3 rel = positionWS - float3(toWorld._m03, toWorld._m13, toWorld._m23), right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
+    float2 from = float2(dot(rel, right) / 0.55, dot(rel - float3(0.0, _LineBody.y, 0.0), up) / 0.75), dir = float2(dot(dirWS, right), dot(dirWS, up));
+    float far = max(length(from), 1e-4);
+    dir /= max(length(dir), 1e-4);
+    outer = (half)smoothstep(-0.6, -0.1, dot(dir, from) / far * min(1.0, 2.0 * far));
+
+    float4 positionCS = TransformWorldToHClip(positionWS);
+    float2 dirCS = mul((float3x3)GetWorldToHClipMatrix(), dirWS).xy;
+    float len = length(dirCS);
+    if (len > 1e-6)
+    {
+        half w = _OutlineWeightUV4 > 0.5 ? saturate(input.outlineW.x) : 1.0h;
+        float2 offset = dirCS / len * ((_OutlinePx + _LineBody.w * outer) * CMToonOutlineMask(input.color) * w * 2.0 / 1080.0);
+        offset.x *= _ScreenParams.y / _ScreenParams.x;
+        positionCS.xy += offset * positionCS.w;
+    }
+    float behind = min(_LineBody.z, 0.9 * max(0.0, rel.y - _LineBody.x - 0.04)) * outer;
+    float4 backCS = TransformWorldToHClip(positionWS + normalize(positionWS - GetCameraPositionWS()) * behind);
+    positionCS.z = backCS.z / backCS.w * positionCS.w;
     return positionCS;
 }
 

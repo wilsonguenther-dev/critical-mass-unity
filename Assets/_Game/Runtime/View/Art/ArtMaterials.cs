@@ -136,7 +136,15 @@ namespace CriticalMass.Runtime.View.Art
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
-                m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * spec.TeamTopShare);
+                bool two = spec.Rigged && spec.OutlinePx > 0f && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Fighters);
+                m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare));
+                if (two)
+                {
+                    float feet = FeetUnderRoot(spec);
+                    m.SetColor("_OutlineColor", Hex(TeamOuter(team)));
+                    m.SetColor("_LineInside", Hex(InkInside));
+                    m.SetVector("_LineBody", new Vector4(feet, feet + 1f, 0.8f, 1.4f));
+                }
             }
             return m;
         }
@@ -147,6 +155,21 @@ namespace CriticalMass.Runtime.View.Art
         public const float TeamTopTintAzure = 0.65f;
         /// <summary>b14 polish: a character's outline ink per team (dark, saturated, near-equal luma; the self rim still wins).</summary>
         public const string InkAzure = "#0E6178", InkCrimson = "#8A1F2B";
+        /// <summary>World polish 1: the line inside a fighter's body (navy brown, both teams), and the line round its outside: the team's
+        /// own hue, brighter than the old ink because it now does the team's work alone. With them every fighter takes at least this share of
+        /// the team tint from above: measured in a crowd of 22, the teams stay as far apart as with team lines everywhere.</summary>
+        public const string InkInside = "#2B2533", OuterAzure = "#0A86AB", OuterCrimson = "#CC2438";
+        public const float TwoLinesTopShare = 0.8f;
+        public static string TeamOuter(TeamId team) => team == TeamId.Azure ? OuterAzure : OuterCrimson;
+
+        /// <summary>Height of a model's feet over the bone its skin hangs on (0, or below 0 when that is the hips): the shader measures from it.</summary>
+        static float FeetUnderRoot(ModelSpec spec)
+        {
+            GameObject model = ArtCatalog.Load()?.Find(spec.Key)?.Model;
+            SkinnedMeshRenderer skin = model == null ? null : model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            return skin == null || skin.rootBone == null ? 0f : model.transform.position.y - skin.rootBone.position.y;
+        }
+
         public static string TeamInk(TeamId team) => team == TeamId.Azure ? InkAzure : InkCrimson;
 
         public const string MarkerAzure = "#27F8F8", MarkerDarkAzure = "#43C2C5", MarkerCrimson = "#E6A595", MarkerDarkCrimson = "#D6594F";
