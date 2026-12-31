@@ -188,10 +188,16 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        [TearDown]
+        public void PutTheSwitchBack() => CarriedLoads.On = CarriedLoads.Default;
+
         [Test]
         public void TheLoadsGrowAreCheapAndNeverHideTheHead()
         {
             ArtCatalog catalog = ArtCatalogBuilder.Build();
+            CarriedLoads.On = false;
+            Assert.IsFalse(CarriedLoads.Load(catalog), "switched off, the old bundles are drawn");
+            CarriedLoads.On = true;
             Assert.IsTrue(CarriedLoads.Load(catalog), "every piece is in the file");
             Dictionary<string, MeshFilter> piece = catalog.Find(ArtMapping.CarriedLoads).Model.GetComponentsInChildren<MeshFilter>(true).ToDictionary(f => f.name);
             CollectionAssert.AreEquivalent(CarriedLoads.Names, piece.Keys);

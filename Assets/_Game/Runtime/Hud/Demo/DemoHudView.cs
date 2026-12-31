@@ -454,7 +454,8 @@ namespace CriticalMass.Runtime.Hud
             bool heavy = load >= 20;
             DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
             _loadBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
-            _loadBar.Set(CarryWeightHud.LoadShare(load));   // it fills as the load grows; the speed is the number above it
+            // With the new loads it fills as the load grows (the speed is the number above it); without them it shows the speed, as before.
+            _loadBar.Set(View.Anim.CarriedLoads.On ? CarryWeightHud.LoadShare(load) : (float)DemoHooks.CarrySpeed(w, LocalSeat.Actor));
         }
 
         // ---------------------------------------------------------------- the player card

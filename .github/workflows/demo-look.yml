@@ -24,7 +24,7 @@ jobs:
           - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-polish2|world-cams-water|world-cams-lime' }
           - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
           - { part: moments, sets: 'cams-ground|cams-kaiju' }
-          - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks' }
+          - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

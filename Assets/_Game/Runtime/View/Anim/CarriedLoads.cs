@@ -14,8 +14,12 @@ namespace CriticalMass.Runtime.View.Anim
     /// </summary>
     public static class CarriedLoads
     {
-        /// <summary>THE SWITCH. false: the old heap of bundles in his arms is back at every size.</summary>
-        public const bool NewLoads = true;
+        /// <summary>THE SWITCH, waiting for the owners' yes. false: the old heap of bundles in his arms at every size, and the bar under the
+        /// load shows his speed as before.</summary>
+        public const bool Default = false;
+
+        /// <summary>The new loads are in use. Changed by tests, and by a film's command line (FilmLooks), before the world is built.</summary>
+        public static bool On { get; set; } = Default;
 
         /// <summary>The kinds in the file, and the size each step was built for. A load of one to three plants stays the bundles it was.</summary>
         static readonly CarryKind[] Kinds = { CarryKind.Biomass, CarryKind.Corruption, CarryKind.Wood, CarryKind.Water };
@@ -70,12 +74,12 @@ namespace CriticalMass.Runtime.View.Anim
         static float _size = 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget() { _from = null; _material = null; }
+        static void Forget() { _from = null; _material = null; On = Default || Game.FilmLooks.Asked(Game.FilmLooks.Loads); }
 
         /// <summary>Finds the meshes, once a catalog. False: the file is not in the game, and the bundles are drawn.</summary>
         public static bool Load(ArtCatalog catalog)
         {
-            if (!NewLoads || catalog == null) return false;
+            if (!On || catalog == null) return false;
             if (ReferenceEquals(_from, catalog)) return _material != null;
             _from = catalog;
             _material = null;

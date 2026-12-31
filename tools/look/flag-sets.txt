@@ -19,6 +19,7 @@ cams-kaiju | 1200 | 0 | -demoTour -tourPart slam,hatch -soundVolume 1 -noDynamic
 # The looks that wait for a yes, on the hatch part only: the painted egg, nobody's crystals in lime, the frightened baby of a corrupted egg. Same names as cams-kaiju.
 cams-kaiju-new-egg | 700 | 0 | -demoTour -tourPart hatch -newEgg -soundVolume 1 -noDynamicScale -quality High
 cams-kaiju-new-looks | 700 | 0 | -demoTour -tourPart hatch -newEgg -limeCrystals -frightenedBaby -soundVolume 1 -noDynamicScale -quality High
+cams-loads-heavy | 600 | 2 | -demoTour -tourPart loads -heavyLoads -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 # Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same
 # names each time: compare-films.py world-cams world-cams-water. A build without that look says SKIPPED and ends at once.

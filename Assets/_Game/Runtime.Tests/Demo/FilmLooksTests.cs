@@ -7,7 +7,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// <summary>The looks that wait for a yes: off for every player, on for one film by its command line.</summary>
     public sealed class FilmLooksTests
     {
-        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear };
+        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear, FilmLooks.Loads };
 
         [Test]
         public void AFilmTurnsALookOn()
@@ -39,6 +39,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(NewKaijuEgg.Default);
             Assert.IsFalse(KaijuLook.LimeWhenNobodys);
             Assert.IsFalse(KaijuLook.FrightenedBaby);
+            Assert.IsFalse(View.Anim.CarriedLoads.Default);
         }
     }
 }
