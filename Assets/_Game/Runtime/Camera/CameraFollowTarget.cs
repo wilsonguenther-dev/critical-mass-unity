@@ -68,7 +68,37 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>Back to following the human; the spring flies home.</summary>
-        public void ClearOverride() => _override = false;
+        public void ClearOverride()
+        {
+            _override = _cutHome = false;
+            ShotYaw = null;
+        }
+
+        /// <summary>A presenter's shot (the hatch, the followed young kaiju): frames (x, z) and may look from another side, as a
+        /// cut. Never used in a fight: the match camera itself does not turn. null = the match's own side.</summary>
+        public void SetShot(double simX, double simZ, float? unityYaw)
+        {
+            SetOverride(simX, simZ);
+            _cutHome = false;
+            ShotYaw = unityYaw;
+        }
+
+        /// <summary>The Unity yaw of the shot on screen, null in play.</summary>
+        public float? ShotYaw { get; private set; }
+
+        /// <summary>Ends a shot with a cut to the player (ClearOverride flies back across the map instead).</summary>
+        public void CutHome()
+        {
+            _cutHome = true;
+            ShotYaw = null;
+        }
+
+        bool _cutHome;
+        float? _drawnYaw;
+
+        /// <summary>The rig's rotation: the match's, or the shot's at the same pitch (pure).</summary>
+        public static Quaternion RigRotation(CriticalMass.Sim.Config.GameConfig c, float? shotYaw) =>
+            shotYaw.HasValue ? Quaternion.Euler((float)GameplayCamera.PitchDeg, shotYaw.Value, 0f) : GameplayCamera.Rotation(c);
 
         private void LateUpdate() { var cost = CriticalMass.Runtime.Game.FrameCost.Enter(); LateUpdateCost(); CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Camera, cost); }
 
@@ -122,6 +152,13 @@ namespace CriticalMass.Runtime.Camera
                 f.AimX = raw ? CriticalMass.Runtime.Input.AimAssist.RawAimX : _input.State.AimX;
                 f.AimZ = raw ? CriticalMass.Runtime.Input.AimAssist.RawAimZ : _input.State.AimZ;
             }
+            if (_cutHome)
+            {
+                // One frame framed on the player's own play position, so the spring starts there.
+                _cutHome = false;
+                f.Override = _override = false;
+                _follow.CutTo(f);
+            }
             if (_override)
             {
                 f.OverrideX = _ox;
@@ -170,7 +207,14 @@ namespace CriticalMass.Runtime.Camera
             transform.position = SimSpace.ToWorld(_follow.SX.X, _follow.SY.X, _follow.SZ.X);
             // M11: reduce motion keeps the distance fixed (no combat or hatch zoom pumping).
             float zoom = CriticalMass.Runtime.View.Effects.FeelGate.Allowed(CriticalMass.Runtime.View.Effects.FeelEffect.CombatZoom) ? (float)_director.Zoom : 1f;
-            if (Rig != null) Rig.FollowOffset = BaseOffset * zoom;
+            if (Rig == null) return;
+            if (_drawnYaw != ShotYaw)
+            {
+                _drawnYaw = ShotYaw;
+                Rig.transform.rotation = RigRotation(Driver.Config, ShotYaw);
+            }
+            Vector3 back = ShotYaw.HasValue ? RigRotation(Driver.Config, ShotYaw) * Vector3.back * (float)GameplayCamera.Distance : BaseOffset;
+            Rig.FollowOffset = back * zoom;
         }
 
         /// <summary>Living actors of the other team within CameraDirector.CombatRadius of the human (actor 0).</summary>

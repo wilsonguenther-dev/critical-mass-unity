@@ -635,6 +635,7 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (WorldPlacement p in Plan.Placements)
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
+                if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
                 if (p.Cat == "decor" && CriticalMass.Runtime.View.DecorationView.DrawsKitColumn) continue;   // b15 W04: DecorationView draws (and topples) it
                 if (_catalog.Find(p.Piece) == null) continue;
@@ -1002,6 +1003,8 @@ namespace CriticalMass.Runtime.View.Dressing
             yield return null;
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
+            foreach (WorldPlacement p in Plan.Placements)
+                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver);
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);

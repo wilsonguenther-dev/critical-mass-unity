@@ -50,7 +50,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Buttons = new[]
                 {
-                    new DemoPanelButton("HATCH NOW", c => c.Send(new DemoCommand(DemoCommandKind.HatchNow)), c => !c.World.Match.Hatched),
+                    new DemoPanelButton("HATCH NOW", c => HatchShot.Press(() => c.Send(new DemoCommand(DemoCommandKind.HatchNow))), c => !c.World.Match.Hatched),
                 },
             });
         }

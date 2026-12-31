@@ -777,6 +777,8 @@ namespace CriticalMass.Runtime.View
                 // The egg rests on the shrine's raised centre cell (a 1.5 u wall block in the grid view), not inside it.
                 double baseY = m == _egg ? h + RaisedTop(map, x, z) : h;
                 m.Transform.localPosition = SimSpace.ToWorld(x, baseY, z);
+                if (m != _egg && DemoHooks.On(w) && simTime - _hatchTime < Demo.HatchLeap.Seconds)
+                    m.Transform.localPosition = Demo.HatchLeap.At(simTime - _hatchTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z), m.Transform.localPosition);
                 m.SetFacing(facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
                 // up or strikes, sleepy just after the hatch, happy when allied, else neutral with a blink. View only.

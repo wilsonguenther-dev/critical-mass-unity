@@ -1217,25 +1217,93 @@ namespace CriticalMass.Runtime.Camera
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.0, pz, 0.0, c)
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c)
                                || (duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c));
-                    float want = lensIn ? 1f : way ? FadeInWay : 0f;
-                    if (want <= 0f) continue;
-                    int slot = -1;
-                    for (int k = 0; k < _fadeCount; k++) if (_fadeCyl[k].Id == c.Id) { slot = k; break; }
-                    if (slot < 0)
-                    {
-                        if (_fadeCount >= MaxFades) continue;
-                        slot = _fadeCount++;
-                        _fadeAmt[slot] = 0f;
-                    }
-                    _fadeCyl[slot] = c;
-                    _fadeWant[slot] = Mathf.Max(_fadeWant[slot], want);
+                    WantFade(c, lensIn ? 1f : way ? FadeInWay : 0f);
                 }
             }
+            EaseFades(dt, target >= 0);
+            if (target < 0) { ClearVolumes(); return; }
+            SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
+        }
+
+        void WantFade(in SeeThroughCylinder c, float want)
+        {
+            if (want <= 0f) return;
+            int slot = -1;
+            for (int k = 0; k < _fadeCount; k++) if (_fadeCyl[k].Id == c.Id) { slot = k; break; }
+            if (slot < 0)
+            {
+                if (_fadeCount >= MaxFades) return;
+                slot = _fadeCount++;
+                _fadeAmt[slot] = 0f;
+                _fadeWant[slot] = 0f;
+            }
+            _fadeCyl[slot] = c;
+            _fadeWant[slot] = Mathf.Max(_fadeWant[slot], want);
+        }
+
+        /// <summary>
+        /// The high camera's presenter shots (the followed young kaiju, the hatch): trees, groves and thin props standing
+        /// between the lens and this body are faded, the same way as in third person. Buildings and rocks stay. Call it every
+        /// frame of the shot, then <see cref="EndClearView"/>. Does nothing while a low view drives the camera.
+        /// </summary>
+        public void ClearView(double x, double z, double radius, double height)
+        {
+            if (Mode != GroundViewMode.Off || Driver == null || Driver.World == null) return;
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
+            if (cam == null) return;
+            World w = Driver.World;
+            Vector3 lens = cam.transform.position;
+            SimSpace.ToSim(lens, out double lx, out double lz);
+            double y = GroundHeight.At(w.Map, x, z);
+            int n = GatherScenery(w, x, z, ClearViewReach, _clearView, GroundDirector.KaijuTarget);
+            for (int k = 0; k < _fadeCount; k++) _fadeWant[k] = 0f;
+            for (int i = 0; i < n; i++)
+                if (_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) WantFade(_clearView[i], FadeInWay);
+            EaseFades(Time.unscaledDeltaTime, true);
+            SendFades(Vector3.zero, 0f, Vector3.zero, 0f);
+        }
+
+        /// <summary>How many buildings, rocks and landmarks (they never fade) stand between a lens and this body.</summary>
+        public int HardInWay(Vector3 lens, double x, double z, double radius, double height)
+        {
+            World w = Driver != null ? Driver.World : null;
+            if (w == null) return 0;
+            SimSpace.ToSim(lens, out double lx, out double lz);
+            double y = GroundHeight.At(w.Map, x, z);
+            int n = GatherScenery(w, x, z, ClearViewReach, _clearView, GroundDirector.KaijuTarget), hard = 0;
+            for (int i = 0; i < n; i++) if (!_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) hard++;
+            return hard;
+        }
+
+        public void EndClearView()
+        {
+            if (Mode == GroundViewMode.Off) ClearVolumes();
+        }
+
+        /// <summary>From the high camera a tree hides something at most about this much further away than it reaches in third person.</summary>
+        const double ClearViewReach = 4.0;
+        readonly SeeThroughCylinder[] _clearView = new SeeThroughCylinder[MaxNearScenery];
+
+        /// <summary>A cylinder crosses a line from the lens to the body: its feet, middle and head, and both flanks (pure).</summary>
+        public static bool Covers(double lx, double ly, double lz, double x, double y, double z, double radius, double height, in SeeThroughCylinder c)
+        {
+            double dx = x - lx, dz = z - lz, d = Math.Sqrt(dx * dx + dz * dz);
+            double sx = d > 1e-6 ? -dz / d * radius : radius, sz = d > 1e-6 ? dx / d * radius : 0;
+            return GroundCollision.Crosses(lx, ly, lz, x, y + 0.2 * height, z, 0.0, c)
+                   || GroundCollision.Crosses(lx, ly, lz, x, y + 0.55 * height, z, 0.0, c)
+                   || GroundCollision.Crosses(lx, ly, lz, x, y + 0.95 * height, z, 0.0, c)
+                   || GroundCollision.Crosses(lx, ly, lz, x + sx, y + 0.5 * height, z + sz, 0.0, c)
+                   || GroundCollision.Crosses(lx, ly, lz, x - sx, y + 0.5 * height, z - sz, 0.0, c);
+        }
+
+        /// <summary>Every fade eases toward what was asked for this frame; finished ones leave the list.</summary>
+        void EaseFades(double dt, bool on)
+        {
             float step = dt > 0 ? (float)dt * FadeRate : 0f;
             int m = 0;
             for (int k = 0; k < _fadeCount; k++)
             {
-                float amt = step > 0f ? Mathf.MoveTowards(_fadeAmt[k], _fadeWant[k], step) : (target >= 0 ? _fadeAmt[k] : 0f);
+                float amt = step > 0f ? Mathf.MoveTowards(_fadeAmt[k], _fadeWant[k], step) : (on ? _fadeAmt[k] : 0f);
                 if (amt <= 0f && _fadeWant[k] <= 0f) continue;
                 _fadeCyl[m] = _fadeCyl[k];
                 _fadeAmt[m] = amt;
@@ -1243,7 +1311,10 @@ namespace CriticalMass.Runtime.Camera
                 m++;
             }
             _fadeCount = m;
-            if (target < 0) { ClearVolumes(); return; }
+        }
+
+        void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius)
+        {
             // the strongest eight go to the shaders
             int sent = 0;
             for (int pass = 0; pass < 2 && sent < ShaderFades; pass++)
@@ -1260,10 +1331,8 @@ namespace CriticalMass.Runtime.Camera
             Shader.SetGlobalVectorArray(VolId, _volA);
             Shader.SetGlobalVectorArray(VolYId, _volB);
             Shader.SetGlobalFloat(VolCountId, sent);
-            Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
-            Shader.SetGlobalVector(LensId, new Vector4(lens.x, lens.y, lens.z, LensClearU));
-            Vector3 feet = SimSpace.ToWorld(px, py, pz);
-            Shader.SetGlobalVector(SelfId, new Vector4(feet.x, feet.y, feet.z, SelfKeepU));
+            Shader.SetGlobalVector(LensId, new Vector4(lens.x, lens.y, lens.z, lensRadius));
+            Shader.SetGlobalVector(SelfId, new Vector4(feet.x, feet.y, feet.z, keepRadius));
             _volSet = true;
         }
 

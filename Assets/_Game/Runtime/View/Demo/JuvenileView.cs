@@ -68,6 +68,7 @@ namespace CriticalMass.Runtime.View.Demo
                 _model.SetActive(false);
             }
             gameObject.AddComponent<JuvenileFollow>().Driver = _driver;
+            gameObject.AddComponent<HatchShot>().Driver = _driver;
             gameObject.AddComponent<JuvenileHud>().Driver = _driver;
         }
 

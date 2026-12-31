@@ -76,6 +76,14 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>The next Step with Override set frames its target at once, even if an override was already on.</summary>
         public void SnapToNextOverride() => _wasOverride = false;
 
+        /// <summary>A cut: the view stands over the human now instead of flying there.</summary>
+        public void CutTo(in CameraFollowInput f)
+        {
+            Snap(Clamp(f.HumanX + _upX * GameplayCamera.ScreenUpOffset, f.MinX, f.MaxX), f.HumanY,
+                Clamp(f.HumanZ + _upZ * GameplayCamera.ScreenUpOffset, f.MinZ, f.MaxZ));
+            _wasOverride = false;
+        }
+
         /// <summary>Advance one rendered frame; the look target is (SX.X, SY.X, SZ.X) afterwards.</summary>
         public void Step(in CameraFollowInput f)
         {
