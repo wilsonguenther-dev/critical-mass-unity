@@ -211,12 +211,13 @@ Shader "CM/WorldGround"
                     [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
                 }
                 half2 lamp = half2(0.0h, 0.0h);
+                half dry = 1.0h;   // water takes little of a lamp's colour, so it stays slate blue beside a brazier
                 [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {
                     half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);
                     [branch] if (marks.g * _PoolAmount > 0.02h)
                     {
-                        [branch] if (_CMWaterLight.x > 0.5) col = CMWlPool(col, sim, marks.g, i.positionWS.xz);
+                        [branch] if (_CMWaterLight.x > 0.5) { col = CMWlPool(col, sim, marks.g, i.positionWS.xz); dry = 1.0h - 0.70h * smoothstep(0.48h, 0.56h, marks.g); }
                         else col = CMPool(col, sim, marks.g, _Time.y);
                     }
                     lamp = marks.ba;   // light from braziers and crystals (0 unless water and light is on)
@@ -230,7 +231,7 @@ Shader "CM/WorldGround"
                 half3 paint = col;
                 if (atten < 0.5) col = lerp(col * 0.66, _ShadowTint.rgb, 0.12);
                 col = CMTodGrade(col, atten < 0.5 ? 0.0h : 1.0h, 0.0h);
-                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint, atten < 0.5 ? 0.0h : 1.0h, i.air, lamp, i.positionWS.xz);
+                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint * dry, atten < 0.5 ? 0.0h : 1.0h, i.air, lamp, i.positionWS.xz);
                 return half4(col, 1.0);
             }
             ENDHLSL

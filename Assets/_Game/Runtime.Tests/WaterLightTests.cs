@@ -21,6 +21,68 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void WithoutTheFlagItFollowsTheDefault()
+        {
+            WaterLight.ResetForTests();
+            Assert.AreEqual(WaterLight.Default || WaterLight.Parse(System.Environment.GetCommandLineArgs()), WaterLight.On);
+            WaterLight.Set(!WaterLight.Default);
+            Assert.AreEqual(!WaterLight.Default, WaterLight.On);
+            WaterLight.ResetForTests();
+        }
+
+        static WorldPlacement At(string piece, string cat, float x, float z)
+        {
+            Matrix4x4 m = Matrix4x4.identity;
+            m.m03 = x;
+            m.m23 = -z;
+            return new WorldPlacement { Piece = piece, Cat = cat, Matrix = m };
+        }
+
+        /// <summary>A level field of ground, a puddle in its middle.</summary>
+        static WorldPlan Field(int size)
+        {
+            var plan = new WorldPlan { Width = 20, Height = 20 };
+            for (int z = 0; z < size; z++) for (int x = 0; x < size; x++) plan.Placements.Add(At("env_ground_cell", "ground", 10 - size / 2 + x + 0.5f, 10 - size / 2 + z + 0.5f));
+            plan.Placements.Add(At(GroundMarks.Puddle, "ground_decal", 10f, 10f));
+            return plan;
+        }
+
+        [Test]
+        public void APoolIsLargeAndUnevenWithTheSwitchOnAndAsBeforeWithout()
+        {
+            WorldPlan plan = Field(12);
+            GroundMarks.Pool small = GroundMarks.Pools(plan)[0], wide = GroundMarks.WidePools(plan)[0];
+            Assert.AreEqual(GroundMarks.PuddleX, small.HalfLong, 1e-5f);
+            Assert.AreEqual(0f, small.Uneven);
+            Assert.GreaterOrEqual(wide.HalfShort * 2f * 73f * 0.82f, 60f, "pixels high at the match camera");
+            float least = 9f, most = 0f;
+            for (int i = 0; i < 36; i++)
+            {
+                float a = i * Mathf.PI / 18f, r = 0f;
+                float dx = Mathf.Cos(a) * wide.HalfLong, dz = Mathf.Sin(a) * wide.HalfShort;
+                while (r < 2f && GroundMarks.Inside(wide, wide.X + r * (dx * wide.AlongX - dz * wide.AlongZ), wide.Z + r * (dx * wide.AlongZ + dz * wide.AlongX)) > 0f) r += 0.01f;
+                least = Mathf.Min(least, r);
+                most = Mathf.Max(most, r);
+            }
+            Assert.Greater(most - least, 0.12f, "not an oval");
+            Assert.That(most, Is.LessThan(1.25f));
+            Assert.That(least, Is.GreaterThan(0.75f));
+        }
+
+        [Test]
+        public void APoolKeepsToLevelGroundClearOfTreesOrIsLeftOut()
+        {
+            Assert.AreEqual(0, GroundMarks.WidePools(Field(2)).Count, "no room at all");
+            WorldPlan plan = Field(12);
+            plan.Placements.Add(At("env_tree_tall_s", "tree", 10.5f, 10.2f));
+            List<GroundMarks.Pool> pools = GroundMarks.WidePools(plan);
+            Assert.AreEqual(1, pools.Count);
+            Assert.Less(GroundMarks.Inside(pools[0], 10.5f, 10.2f), -0.5f, "beside the tree, not under it");
+            for (int z = 0; z < 80; z++) for (int x = 0; x < 80; x++)
+                if (GroundMarks.Inside(pools[0], x * 0.25f, z * 0.25f) > 0f) Assert.IsTrue(x >= 16 && x < 64 && z >= 16 && z < 64, "water past the edge of the ground");
+        }
+
+        [Test]
         public void LowerLevelsGetLess()
         {
             WaterLight.Tier low = WaterLight.For(FramePolicy.LevelLow), mid = WaterLight.For(FramePolicy.LevelMedium), high = WaterLight.For(High);
