@@ -290,9 +290,10 @@ namespace CriticalMass.Runtime.View.B13
             KaijuType type = KaijuTypes.Type(w);
             int ti = Mathf.Clamp((int)type, 0, _halo.Length - 1);
             if (ti != _haloType) { _haloType = ti; _haloFilter.sharedMesh = _halo[ti]; }
-            float h = (float)GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z);
+            Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
+            float h = (float)GroundHeight.At(w.Map, kx, kz);
             float rad = HaloRadius * KaijuTypeLook.Scale(type);
-            _haloGo.transform.localPosition = SimSpace.ToWorld(w.Kaiju.X, h + 0.03, w.Kaiju.Z);
+            _haloGo.transform.localPosition = SimSpace.ToWorld(kx, h + 0.03, kz);
             _haloGo.transform.localScale = new Vector3(rad, 1f, rad);
             _haloGo.transform.localRotation = Quaternion.Euler(0, Time.time * 9f % 360f, 0);
             if (!_haloGo.activeSelf) _haloGo.SetActive(true);

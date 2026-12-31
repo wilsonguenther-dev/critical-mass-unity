@@ -5,6 +5,7 @@ using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -284,7 +285,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.YoungKaijuHatchling, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
-        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch)]
+        [TestCase(ArtMapping.KaijuEggPainted, ArtMapping.Idle, ArtMapping.Shake, EggStory.Crack1, EggStory.Crack2, EggStory.Crack3, EggStory.Burst)]
+        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.LookAround, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch,
+            ArtMapping.SlamWindup, ArtMapping.Slam, ArtMapping.Berserk, ArtMapping.KO)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         public void EveryClipTheGameAsksForIsThereAndBinds(string key, params string[] clips)
         {

@@ -196,7 +196,8 @@ namespace CriticalMass.Runtime.View.Art
             // Kaiju v3: the berserk glow also darkens the fixed plates of the creature stages (rigged; not shards or spikes) (_Berserk, CMToonCommon.hlsl). The cache key holds
             // the glow, so the berserk material is its own shared instance.
             m.SetFloat("_Berserk", spec.Kind == ArtKind.Kaiju && spec.Rigged && spec.GlowMap == null && glowHex == ArtMapping.GlowBerserk ? 1f : 0f);
-            if (spec.GlowMap != null) KaijuLook.OfGlow(glowHex).Apply(m);
+            if (spec.GlowMap != null) (spec.Key == ArtMapping.KaijuEggPainted ? KaijuLook.Painted : KaijuLook.OfGlow(glowHex)).Apply(m);
+            else if (spec.Kind == ArtKind.Kaiju && spec.BaseMap != null) (KaijuLook.Lime ? KaijuLook.OfGlow(glowHex) : KaijuLook.Painted).ApplyCrystals(m);
             return m;
         }
 

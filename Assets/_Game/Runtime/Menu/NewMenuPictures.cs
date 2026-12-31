@@ -81,9 +81,9 @@ namespace CriticalMass.Runtime.Menu
         public static string NoSide => _on ? UiIcons.Adult[0] : UiIcons.Hatchling;
 
         /// <summary>The small picture of a kaiju moment: the new set shows the kaiju as it is, so a wild one never smiles.</summary>
-        public static string Moment(KaijuState k) => !_on || k == KaijuState.Egg ? UiIcons.Hatchling : PictureSlot.KaijuIcon(k);
+        public static string Moment(KaijuState k) => !_on || k == KaijuState.Egg ? UiIcons.HatchlingFor(k) : PictureSlot.KaijuIcon(k);
 
         /// <summary>The kaiju on the results page: the friendly face, but in the new set a wild one looks wild.</summary>
-        public static string Result(KaijuState k) => _on && k == KaijuState.Berserk ? PictureSlot.ForKaiju(k) : BoldLook.Hatchling;
+        public static string Result(KaijuState k) => _on && k == KaijuState.Berserk ? PictureSlot.ForKaiju(k) : BoldLook.HatchlingFor(k);
     }
 }
