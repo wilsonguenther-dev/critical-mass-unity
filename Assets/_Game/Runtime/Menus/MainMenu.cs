@@ -102,6 +102,7 @@ namespace CriticalMass.Runtime.Menus
         protected override string HintKeys => _demo ? "ENTER SELECT" : "ENTER SELECT   ·   C CUSTOMISE   ·   TAB CHANGE MODE   ·   ESC TITLE";
         protected override string HintPad => _demo ? "A SELECT" : "A SELECT   ·   X CUSTOMISE   ·   Y CHANGE MODE   ·   B TITLE";
         protected override float WashAlpha => 0.4f;
+        protected override string Backdrop => "bg-main";
 
         protected override void BuildContent(RectTransform space)
         {
@@ -112,6 +113,8 @@ namespace CriticalMass.Runtime.Menus
                 _extras = MenuUi.Rt(space, "Not In The Demo");
                 MenuUi.Stretch(_extras);
                 _extras.gameObject.SetActive(false);
+                BuildSignpost(space);
+                space = _extras;   // everything below is built as before, out of sight: only the signpost above is shown
             }
             VectorShape band = MenuUi.Shape(space, "Column Band", ShapeKind.RoundRect, ColX - 32f, 140f, ColW + 64f, 870f,
                 CMTokens.WithAlpha(Navy, 0.6f), 22f);
@@ -119,16 +122,13 @@ namespace CriticalMass.Runtime.Menus
             band.RimPx = 0f;
             MenuUi.Fit(MenuUi.Label(space, "Wordmark", CMTokens.Display, UiScale.TypeDisplay, Cream, TextAnchor.MiddleLeft, ColX, 40f, 760f, 64f, "CRITICAL MASS", 4f), 46);
             MenuUi.Label(space, "Tagline", CMTokens.Ui, UiScale.TypeBody, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft, ColX, 100f, 760f, 32f,
-                _demo ? DemoTagline : "16 v 16. Hold the hill. Turn the Kaiju.", 2f);
+                "16 v 16. Hold the hill. Turn the Kaiju.", 2f);
 
             // Rail: the registry's lines that lead somewhere (the play lines live on the mode cards).
-            _entries = new List<MenuEntry>();
-            List<MenuEntry> all = OverlayRegistry.MenuEntries();
-            for (int i = 0; i < all.Count; i++)
-                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id)) _entries.Add(all[i]);
+            FindEntries();
             // Creator acceptance: an eighth line (CREATOR'S TOUR) tightens the step so the rail still ends above REMATCH.
             float railStep = Mathf.Min(RailStep, (RematchY - 12f - RailY - RailH) / Mathf.Max(1, _entries.Count - 1));
-            for (int i = 0; i < _entries.Count; i++)
+            for (int i = 0; !_demo && i < _entries.Count; i++)
             {
                 MenuEntry entry = _entries[i];
                 MenuItem it = MenuUi.Item(space, "Entry " + entry.Id, ColX, RailY + i * railStep, ColW * 0.78f, RailH, entry.Label,
@@ -152,6 +152,27 @@ namespace CriticalMass.Runtime.Menus
             _change.Submitted = OpenModes;
             _changeGlyph = Glyphs(_change.transform, ColW - 150f, 60f, 18);
 
+            if (!_demo) BuildPrimary(space);
+
+            BuildStage(space);
+            BuildCard(_extras);
+            BuildTip(_extras);
+            _land = MenuUi.Label(_extras, "Rewards Landing", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, 960f, 520f, 700f, 50f, "", 3f);
+            _land.enabled = false;
+            Wire();
+            DefaultFocus = _primary;
+        }
+
+        void FindEntries()
+        {
+            _entries = new List<MenuEntry>();
+            List<MenuEntry> all = OverlayRegistry.MenuEntries();
+            for (int i = 0; i < all.Count; i++)
+                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id)) _entries.Add(all[i]);
+        }
+
+        void BuildPrimary(RectTransform space)
+        {
             _primary = MenuUi.Item(space, "Play", ColX, PrimaryY, ColW, PrimaryH, "PLAY", MenuItem.Kind.Button, UiScale.TypeTitle, false, CMTokens.Display);
             _primary.Body.Radius = 22f;
             _primary.Body.RimPx = 5f;
@@ -162,14 +183,52 @@ namespace CriticalMass.Runtime.Menus
             _primary.Value = _primarySub;   // recoloured with the focus like the label
             _primary.Submitted = PressPrimary;
             _primaryGlyph = Glyphs(_primary.transform, ColW - 170f, 80f, 20);
+        }
 
-            BuildStage(space);
-            BuildCard(_extras);
-            BuildTip(_extras);
-            _land = MenuUi.Label(_extras, "Rewards Landing", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, 960f, 520f, 700f, 50f, "", 3f);
-            _land.enabled = false;
-            Wire();
-            DefaultFocus = _primary;
+        /// <summary>The demo build's menu: the logo over a signpost with PLAY and one sign for each line, and the tagline on paper.</summary>
+        void BuildSignpost(RectTransform space)
+        {
+            WoodSprites.Put(space, "Post", "post", 330f, 430f, 74f, 700f);
+            var logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
+            logo.texture = Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x");
+            logo.enabled = logo.texture != null;
+            logo.raycastTarget = false;
+            MenuUi.Place(logo.rectTransform, 80f, 10f, 590f, 460f);
+            var shade = logo.gameObject.AddComponent<Shadow>();
+            shade.effectDistance = new Vector2(6f, -12f);
+            shade.effectColor = CMTokens.WithAlpha(MenuLook.Ink, 0.35f);
+            WoodSprites.Put(space, "Lashing", "knot-wide", 321f, 459f);
+
+            _primary = Sign(space, "Play", "sign-play", 90f, 490f, 560f, 136f, 1f, 110f, 384f, 122, OverlayRegistry.DemoPlayLabel);
+            _primary.Submitted = PressPrimary;
+
+            FindEntries();
+            float[] turn = { 1f, -0.8f, 0.6f, -1f };
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                MenuEntry entry = _entries[i];
+                bool odd = i % 2 == 1;
+                MenuItem it = Sign(space, "Entry " + entry.Id, odd ? "sign-b" : "sign-a", odd ? 156f : 130f, 662f + i * 99f, 450f, 78f,
+                    turn[i % turn.Length], 40f, 356f, 50, entry.Label);
+                it.Submitted = () => Choose(entry);
+                _items[entry.Id] = it;
+                _order.Add(it);
+            }
+
+            RectTransform paper = MenuUi.Rt(space, "Tagline Paper");
+            MenuUi.Place(paper, 1080f, 974f, 760f, 86f);
+            paper.localRotation = Quaternion.Euler(0f, 0f, 0.6f);
+            WoodSprites.Put(paper, "Paper", "paper", 0f, 0f, 760f, 86f);
+            MenuUi.Label(paper, "Tagline", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 24f, 0f, 712f, 82f, DemoTagline);
+        }
+
+        static MenuItem Sign(RectTransform space, string name, string part, float x, float y, float w, float h, float turn, float textX, float textW,
+            int size, string words)
+        {
+            MenuItem it = MenuUi.Item(space, name, x, y, w, h, words, MenuItem.Kind.Button, size, true, CMTokens.Display, part);
+            MenuUi.Place(it.Label.rectTransform, textX, 0f, textW, h);
+            it.transform.localRotation = Quaternion.Euler(0f, 0f, turn);
+            return it;
         }
 
         static PromptStrip Glyphs(Transform parent, float x, float h, int size)
@@ -348,8 +407,7 @@ namespace CriticalMass.Runtime.Menus
             string sub = mode + "   ·   " + PlayModes.SizeLabel(shown.TeamSize) +
                          (shown.Mode == MatchMode.Spectate ? "   ·   WATCHING" : "   ·   " + FlowWords.ClassName(shown.Class));
             if (_offer.NextStep) sub = "NEXT: " + sub;
-            if (_demo) sub = "Play as the " + CriticalMass.Runtime.Hud.KillWords.ClassName(shown.Class);
-            HudText.Set(_primarySub, sub);
+            if (_primarySub != null) HudText.Set(_primarySub, sub);
 
             bool rematch = _offer.Rematch;
             _rematch.gameObject.SetActive(rematch);
@@ -359,7 +417,7 @@ namespace CriticalMass.Runtime.Menus
             // Diorama: the class this button plays (the egg always), or the class portrait while that class has no model.
             ClassId cls = shown.Mode == MatchMode.Spectate ? basis.Class : shown.Class;
             TeamId team = shown.Team;
-            bool model = _stage.Show(cls, team);
+            bool model = !_demo && _stage.Show(cls, team);   // the demo menu is a painting: no 3D stage behind it
             _stageImage.texture = _stage.Texture;
             _stageImage.enabled = _stage.Built && _stage.Texture != null;
             _portrait.Set(UiIcons.Portrait[(int)cls, (int)team], _tier);
@@ -463,20 +521,24 @@ namespace CriticalMass.Runtime.Menus
             float dt = Time.unscaledDeltaTime;
             DisarmQuitIfDue();
             bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+            if (_demo)
+            {
+                SilenceGuidedOffer();
+                return;   // nothing below is on the demo menu
+            }
             _primaryGlyph.SetHint(pad ? "A PLAY" : "ENTER PLAY", pad ? ControlDevice.Gamepad : ControlDevice.KeyboardMouse);
             _changeGlyph.SetHint(pad ? "Y MODES" : "TAB MODES", pad ? ControlDevice.Gamepad : ControlDevice.KeyboardMouse);
 
             Keyboard k = Keyboard.current;
             Gamepad g = Gamepad.current;
-            if (_demo) SilenceGuidedOffer();
-            if (!_demo && Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
+            if (Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
                 ((k != null && k.tabKey.wasPressedThisFrame) || (g != null && g.buttonNorth.wasPressedThisFrame)))
             {
                 OpenModes();
                 return;
             }
             // Owner walk 1: C (or X on a controller) opens the Barracks for the fighter on show, from anywhere on Home.
-            if (!_demo && Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
+            if (Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
                 ((k != null && k.cKey.wasPressedThisFrame) || (g != null && g.buttonWest.wasPressedThisFrame)))
             {
                 OpenBarracks(_shownClass);

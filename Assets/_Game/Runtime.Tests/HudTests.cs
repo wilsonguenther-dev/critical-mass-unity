@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.AreEqual("SIL Open Font License 1.1", t.Licence);
             }
             string dir = Path.Combine(Application.dataPath, "_Game/Resources/UI/Fonts");
-            foreach (string f in new[] { "Bungee-OFL.txt", "NunitoSans-OFL.txt", "JetBrainsMono-OFL.txt" })
+            foreach (string f in new[] { "Bungee-OFL.txt", "NunitoSans-OFL.txt", "JetBrainsMono-OFL.txt", "Skranji-Bold-OFL.txt" })
             {
                 string p = Path.Combine(dir, f);
                 Assert.IsTrue(File.Exists(p), p);

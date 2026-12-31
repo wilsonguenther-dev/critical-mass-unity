@@ -187,7 +187,7 @@ namespace CriticalMass.Runtime.Menu
                 menu.SetStatus("Streamer and accessibility options are back to their defaults.", false);
             };
             items.Add(reset);
-            menu.Note(tab, items.Count, "CLEAN HUD hides the match HUD until you turn it off here. AIM HELP turns your swing toward the enemy in front of you; it never moves the camera. Intense flashing can affect people with photosensitive epilepsy. GORE is also on the Game tab.");
+            menu.Note(tab, items.Count, "CLEAN HUD hides the match HUD until you turn it off here. AIM HELP turns your swing toward the enemy in front of you; it never moves the camera. Intense flashing can affect people with photosensitive epilepsy. GORE is also on the Game tab.", PauseMenu.LineW - 16f, 108f);
             return items;
         }
 

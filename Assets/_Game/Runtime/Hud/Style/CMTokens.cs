@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Hud.Style
     /// <summary>
     /// Colour and type tokens from the Visual Asset Bible p05, used by the HUD, the title screen and (as shader globals,
     /// PushShaderGlobals) by shaders. The eight bible hexes are the same strings as Sim/Config/Palette.cs (EditMode test
-    /// CMTokensTests holds both to the bible). Fonts are the bible's own faces; all three are SIL Open Font License 1.1,
+    /// CMTokensTests holds both to the bible). Fonts are the bible's own faces and the demo menus' own; all four are SIL Open Font License 1.1,
     /// which allows bundling in a sold game (the licence text ships next to each TTF in Resources/UI/Fonts).
     /// </summary>
     public static class CMTokens
@@ -104,7 +104,10 @@ namespace CriticalMass.Runtime.Hud.Style
         public static readonly Typeface Display = new Typeface("display", "Bungee", "UI/Fonts/Bungee-Regular", OflLicence);
         public static readonly Typeface Ui = new Typeface("ui", "Nunito Sans ExtraBold", "UI/Fonts/NunitoSans-ExtraBold", OflLicence);
         public static readonly Typeface Mono = new Typeface("mono", "JetBrains Mono ExtraBold", "UI/Fonts/JetBrainsMono-ExtraBold", OflLicence);
-        public static readonly Typeface[] Typefaces = { Display, Ui, Mono };
+        /// <summary>The demo build's menus (Runtime/Menu/MenuLook.cs). It has every printable ASCII character and the · … ' the menus use;
+        /// arrows and anything else it lacks come from Ui.</summary>
+        public static readonly Typeface Chunky = new Typeface("menu", "Skranji Bold", "UI/Fonts/Skranji-Bold", OflLicence);
+        public static readonly Typeface[] Typefaces = { Display, Ui, Mono, Chunky };
 
         // ---- HUD craft (art direction 6.5) ----
         /// <summary>Outer Void Navy outline in px at 1080p.</summary>

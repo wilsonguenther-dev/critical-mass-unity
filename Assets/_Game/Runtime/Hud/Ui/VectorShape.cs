@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.Hud.Ui
         public bool RoundPie;
         /// <summary>fix/hud-containment-5: drop shadow under the shape (HudStyle.ShadowY px down, HudStyle.ShadowColor); 0 = none.</summary>
         public float ShadowPx;
+        /// <summary>Draws nothing and still catches the mouse (a painted plank covers it: Menu.WoodSkin).</summary>
+        public bool Hidden;
         static readonly List<Vector2> Shadow = new List<Vector2>(256);
         public Color OutlineColor = CMTokens.VoidNavy.Color;
         public Color RimColor = CMTokens.WarmCream.Color;
@@ -80,6 +82,7 @@ namespace CriticalMass.Runtime.Hud.Ui
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            if (Hidden) return;
             Rect r = rectTransform.rect;
             if (r.width <= 0.01f || r.height <= 0.01f) return;
             float devicePx = canvas != null && canvas.scaleFactor > 0 ? 1f / canvas.scaleFactor : 1f;

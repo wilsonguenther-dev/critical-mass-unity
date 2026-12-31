@@ -178,7 +178,7 @@ namespace CriticalMass.Runtime.Menu
             b._caption = MenuUi.Label(b.Root, "Caption", CMTokens.Display, UiScale.TypeSmall, CMTokens.WarmCream.Color, TextAnchor.MiddleLeft,
                 92f, 0f, w - 92f, 30f, ProgressionWords.Level + " 1", 2f);
             b._bar = MenuUi.Shape(b.Root, "Bar", ShapeKind.RoundRect, 92f, 36f, w - 92f, 30f, CMTokens.ToolBrass.Color, -1f);
-            b._bar.SetEmpty(CMTokens.MeterEmpty.Color);
+            b._bar.SetEmpty(MenuLook.Trough);
             b._bar.OutlinePx = 3f;
             b._bar.RimPx = 2f;
             b._sp = MenuUi.Label(b.Root, "Skill Points", CMTokens.Mono, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleRight,

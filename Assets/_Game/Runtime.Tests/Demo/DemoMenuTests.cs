@@ -90,7 +90,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             m.EnsureBuilt();
             Assert.IsTrue(m.IsDemoMenu);
             MenuItem[] shown = m.Canvas.GetComponentsInChildren<MenuItem>(false);
-            CollectionAssert.AreEquivalent(new[] { "PLAY", "CONTROLS", "SETTINGS", "CREDITS", "QUIT" }, shown.Select(i => i.Label.text).ToArray());
+            CollectionAssert.AreEquivalent(new[] { "Play", "Controls", "Settings", "Credits", "Quit" }, shown.Select(i => i.Label.text).ToArray());
             foreach (MenuItem i in shown)
             {
                 Navigation n = i.navigation;
@@ -106,7 +106,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
-            CollectionAssert.AreEqual(new[] { "RESUME", "CHANGE CLASS", "DEMO CONTROLS", "SETTINGS", "RESTART", "QUIT" },
+            CollectionAssert.AreEqual(new[] { "Resume", "Change class", "Demo controls", "Settings", "Restart", "Quit" },
                 p.RootItems.Select(i => i.Label.text).ToArray());
             Assert.IsNull(p.SpectateItem);
             Assert.IsNull(p.SwitchTeamItem);

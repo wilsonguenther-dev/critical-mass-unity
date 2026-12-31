@@ -10,6 +10,8 @@ namespace CriticalMass.Runtime.Demo.Rows
             DemoPanelRows.Add(new DemoPanelRow
             {
                 Id = "feel.steering", Section = "FEEL", Order = 500,
+                Look = DemoRowLook.Aside,
+                Note = _ => HitFeelDemo.SteeringHelp ? "Steering help is on" : "Steering help is off",
                 Text = _ => HitFeelDemo.SteeringHelp ? "Steering help: ON" : "Steering help: OFF",
                 Buttons = new[] { new DemoPanelButton(_ => HitFeelDemo.SteeringHelp ? "Turn off" : "Turn on", _ => HitFeelDemo.SteeringHelp = !HitFeelDemo.SteeringHelp) },
             });

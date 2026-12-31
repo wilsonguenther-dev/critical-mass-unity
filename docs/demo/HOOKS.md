@@ -61,7 +61,9 @@ lane. Add new ones at the end of your own hundred and never renumber: the values
 
 ## Add a panel row
 
-Call `DemoPanelRows.Add` in your own `Rows/*.cs` file, in `Register()`. A row is data: text, buttons, no styling. Rows
+Call `DemoPanelRows.Add` in your own `Rows/*.cs` file, in `Register()`. A row is data: text, buttons, and a `Look`
+that says which kind of part it uses (none = a line of buttons under the heading), never colours or sizes. `On` marks the
+choice that is on now, `Note` puts a few words beside the heading, `Under` a line below. Rows
 with the same `Section` need neighbouring `Order` values to share one heading.
 
 ## Worked example: HATCH NOW
@@ -77,8 +79,8 @@ The panel side (`Runtime/Demo/Rows/KaijuRows.cs`):
 ```csharp
 DemoPanelRows.Add(new DemoPanelRow
 {
-    Id = "kaiju.hatch", Section = "KAIJU EGG", Order = 390,
-    Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
+    Id = "kaiju.hatch", Section = "KAIJU", Order = 390, Look = DemoRowLook.Aside,
+    Under = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
     Buttons = new[]
     {
         new DemoPanelButton("HATCH NOW", c => c.Send(new DemoCommand(DemoCommandKind.HatchNow)), c => !c.World.Match.Hatched),
@@ -127,7 +129,8 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
   normal game does this too. The full corruption system is off. The number on screen is `Match.Instability`. The egg still hatches at
   the normal time.
 - **Lane 4.** Start a match with `PlayFlow.StartSandbox(classId)`. `DemoBuild.On` says whether this is the demo build.
-  To restyle the panel, replace `DemoPanelGui` only. Keep `DemoPanel.IsOpen`, `OwnsF1` and `KeepMouseOffTheFight`,
+  `DemoPanelView` draws the panel from the rows; the look itself is `Menu/MenuLook.cs` and `Menu/WoodSprites.cs`, only in
+  the demo build, and its pictures come from `tools/art/menu_parts/export.py`. To restyle the panel, replace the view only. Keep `DemoPanel.IsOpen`, `OwnsF1` and `KeepMouseOffTheFight`,
   which the camera, the debug box and the driver read, and never set Paused from the panel.
 - **Lane 5.** Fighters already have combat feel and physics feel on; critical hits and hit-cancels are off.
 - **Lane 6.** `Build.cs` takes `-demoBuild`. In `.github/workflows/unity-ci.yml` add an input and extend the player

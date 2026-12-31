@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CriticalMass.Runtime.Game;
+using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 
 namespace CriticalMass.Runtime.Demo
@@ -26,6 +27,15 @@ namespace CriticalMass.Runtime.Demo
         public Action<DemoPanelContext> Press;
         /// <summary>Null = always usable.</summary>
         public Func<DemoPanelContext, bool> Enabled;
+        /// <summary>The choice that is on now: a gold button, or a red enemy tile. Null = never.</summary>
+        public Func<DemoPanelContext, bool> On;
+        /// <summary>The fighter on a class or enemy tile.</summary>
+        public ClassId Class;
+        /// <summary>A number to read, not to press: it sits on paper over a line of this colour.</summary>
+        public bool Reading;
+        public UnityEngine.Color Colour = UnityEngine.Color.white;
+        /// <summary>Its share of the line's width beside its neighbours; 0 = an equal share.</summary>
+        public float Weight;
 
         public DemoPanelButton(string label, Action<DemoPanelContext> press, Func<DemoPanelContext, bool> enabled = null)
             : this(_ => label, press, enabled) { }
@@ -38,8 +48,23 @@ namespace CriticalMass.Runtime.Demo
         }
     }
 
-    /// <summary>One row: an optional line of text and any number of buttons. It says what to show, never how it looks, so the
-    /// panel can be restyled without touching a lane's rows.</summary>
+    /// <summary>Which parts of the panel a row uses. A row that says nothing is a line of equal buttons under its heading.</summary>
+    public enum DemoRowLook
+    {
+        /// <summary>A line of buttons under the heading.</summary>
+        Line,
+        /// <summary>Beside the heading, on its line.</summary>
+        Aside,
+        /// <summary>A stone tile per button with that class's face, six across.</summary>
+        ClassTiles,
+        /// <summary>A tile per button with the class's face and + or -, three across.</summary>
+        EnemyTiles,
+        /// <summary>The one wide button at the very bottom.</summary>
+        Footer,
+    }
+
+    /// <summary>One row: an optional line of text and any number of buttons. It says what to show and which kind of
+    /// part to use (Look), never colours or sizes, so the panel can be restyled without touching a lane's rows.</summary>
     public sealed class DemoPanelRow
     {
         /// <summary>Unique; registering the same id again replaces the row.</summary>
@@ -50,6 +75,11 @@ namespace CriticalMass.Runtime.Demo
         public int Order;
         /// <summary>Null = no text.</summary>
         public Func<DemoPanelContext, string> Text;
+        public DemoRowLook Look;
+        /// <summary>A few words beside the heading (a Line row without them shows Text there).</summary>
+        public Func<DemoPanelContext, string> Note;
+        /// <summary>A line of words under the row.</summary>
+        public Func<DemoPanelContext, string> Under;
         public DemoPanelButton[] Buttons = Array.Empty<DemoPanelButton>();
     }
 

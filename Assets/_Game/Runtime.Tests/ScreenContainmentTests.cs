@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Interact;
@@ -9,6 +10,8 @@ using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View.Affordance;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,6 +34,7 @@ namespace CriticalMass.Runtime.Tests
         {
             new Vector2(3024, 1964), new Vector2(1512, 982), new Vector2(1920, 1080), new Vector2(2560, 1080), new Vector2(1280, 800),
             new Vector2(1920, 1200), new Vector2(1024, 768), new Vector2(1280, 720), new Vector2(640, 360),
+            new Vector2(2560, 1440),
         };
 
         const float Tol = 2f;
@@ -74,6 +78,14 @@ namespace CriticalMass.Runtime.Tests
             int row = a / 3;   // 0 upper, 1 middle, 2 lower
             float x = box.x + (box.width - pw) * hx;
             float y = row == 0 ? box.yMax - ph : row == 1 ? box.center.y - ph * 0.5f : box.y;
+            // The demo menus' letters are lower than their line height says: 0.2 em over the capitals is always
+            // empty, and only the tail of a g or y goes lower than 0.15 em under the line (it may rest on a plank's lip).
+            if (t.font != null && t.font == CMTokens.Font(CMTokens.Chunky))
+            {
+                float em = t.fontSize * sy;
+                y += 0.22f * em;
+                ph -= 0.42f * em;
+            }
             return new Rect(x, y, pw, ph);
         }
 
@@ -233,6 +245,108 @@ namespace CriticalMass.Runtime.Tests
                     check("settings " + tab);
                 }
             });
+            Report(bad, "lines out of their box or into another line");
+        }
+
+        static void Invoke(object on, string method)
+        {
+            MethodInfo m = on.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
+            Assert.IsNotNull(m, on.GetType().Name + "." + method);
+            m.Invoke(on, null);
+        }
+
+        /// <summary>The demo build's painted menus hold to the same rule: main menu, class select with every class chosen, pause
+        /// and all its pages, credits, controls and the demo panel.</summary>
+        [Test]
+        public void TheDemoMenusKeepTheirWordsOnTheirPlanksAndOffEachOtherAtEveryShape()
+        {
+            var bad = new List<string>();
+            ClassId was = ClassSelect.SelectedClass;
+            DemoBuild.On = true;
+            try
+            {
+                Build("Demo home", go => go.AddComponent<MainMenu>().EnsureBuilt(), bad);
+                Build("Demo class select", go =>
+                {
+                    go.AddComponent<ClassSelect>().Build();
+                    ClassSelect.ShowSetup(TeamId.Azure);
+                }, bad, (go, check) =>
+                {
+                    foreach (ClassId c in ClassIds.All)
+                    {
+                        go.GetComponent<ClassSelect>().FocusClass(c);
+                        check(c.ToString());
+                    }
+                });
+                Build("Demo pause", go => go.AddComponent<PauseMenu>().Build(), bad, (go, check) =>
+                {
+                    PauseMenu m = go.GetComponent<PauseMenu>();
+                    m.ShowRoot();
+                    check("menu");
+                    foreach (PauseMenu.Tab tab in (PauseMenu.Tab[])Enum.GetValues(typeof(PauseMenu.Tab)))
+                    {
+                        m.ShowSettings(tab);
+                        check("settings " + tab);
+                    }
+                    for (int i = 0; i < PauseMenu.ExtraTabs.Count; i++)
+                    {
+                        m.ShowSettings((PauseMenu.Tab)(4 + i));   // the added tabs follow the four built-in ones
+                        check("settings " + PauseMenu.ExtraTabs[i].Name);
+                    }
+                    m.ShowClassPage();
+                    check("change class");
+                });
+                Build("Demo credits", go =>
+                {
+                    Credits c = go.AddComponent<Credits>();
+                    Invoke(c, "Build");
+                    Invoke(c, "RefreshSound");
+                }, bad);
+                Build("Demo controls", go => Invoke(go.AddComponent<ControlsCardScreen>(), "Build"), bad, (go, check) =>
+                {
+                    ControlsCardScreen s = go.GetComponent<ControlsCardScreen>();
+                    s.SetPage(false);
+                    check("all controls");
+                    s.SetPage(true);
+                    check("controller");
+                });
+                Build("Demo results", go =>
+                {
+                    World w = Demo.MenuLookTests.Sandbox();
+                    MatchStats s = MatchStats.Begin(w);
+                    s.Finish(w);
+                    ResultsScreen r = go.AddComponent<ResultsScreen>();
+                    r.EnsureBuilt();
+                    r.Bind(w, s, s.Summarize(w));
+                }, bad, (go, check) =>
+                {
+                    foreach (ResultsTab tab in (ResultsTab[])Enum.GetValues(typeof(ResultsTab)))
+                    {
+                        go.GetComponent<ResultsScreen>().ShowTab(tab);
+                        check(tab.ToString());
+                    }
+                });
+                Build("Demo loading", go => Invoke(go.AddComponent<LoadingScreen>(), "Build"), bad);
+                Build("Demo respawn", go =>
+                {
+                    ClassSelect c = go.AddComponent<ClassSelect>();
+                    c.Build();
+                    Demo.MenuLookTests.RespawnPage(c).SetActive(true);
+                }, bad);
+                DemoPanelRows.Build();
+                var context = new DemoPanelContext { World = Demo.MenuLookTests.Sandbox() };
+                Build("Demo panel", go =>
+                {
+                    DemoPanelView v = go.AddComponent<DemoPanelView>();
+                    v.Build(context, null);
+                    v.Show(true);
+                }, bad);
+            }
+            finally
+            {
+                DemoBuild.On = false;
+                ClassSelect.SelectedClass = was;
+            }
             Report(bad, "lines out of their box or into another line");
         }
 

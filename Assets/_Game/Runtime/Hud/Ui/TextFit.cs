@@ -312,6 +312,20 @@ namespace CriticalMass.Runtime.Hud.Ui
         public int MaxSize = 22, MinSize = TextFit.HudFloor, MaxLines = 1;
         /// <summary>The words the game set, before any cut (what the label says in full).</summary>
         public string Source { get; private set; } = string.Empty;
+        /// <summary>Capital lines are shown as sentences (the demo build's menus); Source keeps the words the game set.</summary>
+        public bool Sentences
+        {
+            get => _sentences;
+            set
+            {
+                if (_sentences == value) return;
+                _sentences = value;
+                Reapply();
+            }
+        }
+
+        bool _sentences;
+        string Words => _sentences ? CriticalMass.Runtime.Menu.MenuWords.Sentence(Source) : Source;
         string _shown;
         int _size;
         Text _text;
@@ -437,6 +451,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             ContainedText c = Of(t);
             if (c == null) return TextFit.WidthOf(t, t.text, t.fontSize);
             string full = c._shown != null && t.text == c._shown ? c.Source : t.text;
+            if (c._sentences) full = CriticalMass.Runtime.Menu.MenuWords.Sentence(full);
             c.Paused = true;
             HorizontalWrapMode mode = t.horizontalOverflow;
             try
@@ -514,11 +529,11 @@ namespace CriticalMass.Runtime.Hud.Ui
             // the game set a new size itself (a story caption, a scaled overlay): that size becomes the rule's top
             if (_size > 0 && _text.fontSize != _size) { MaxSize = _text.fontSize; if (MinSize > MaxSize) MinSize = MaxSize; }
             if (_shown != null && now != _shown) Source = now;
-            else if (_shown == null && now != Source && !(Source.Length > 0 && now.Length > 0 && IsCutOf(now, Source))) Source = now;
+            else if (_shown == null && now != Source && now != Words && !(Source.Length > 0 && now.Length > 0 && (IsCutOf(now, Source) || IsCutOf(now, Words)))) Source = now;
             _applying = true;
             try
             {
-                _shown = TextFit.Apply(_text, Source, MaxSize, MinSize, MaxLines);
+                _shown = TextFit.Apply(_text, Words, MaxSize, MinSize, MaxLines);
                 _size = _text.fontSize;
                 _ppu = TextFit.PixelsPerUnit(_text);
                 Rect fr = _text.rectTransform.rect;

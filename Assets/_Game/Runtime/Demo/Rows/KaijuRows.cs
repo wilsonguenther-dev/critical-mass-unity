@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Core;
 
@@ -20,7 +21,8 @@ namespace CriticalMass.Runtime.Demo.Rows
                     new DemoPanelButton("-10", c => c.Send(new DemoCommand(DemoCommandKind.AddCorruption, amount: -10)),
                         c => DemoHooks.CorruptionOpen(c.World) && DemoHooks.CorruptionNumber(c.World) > 0),
                     // The number itself sits between the two buttons; there is nothing to press on it.
-                    new DemoPanelButton(c => DemoHooks.CorruptionNumber(c.World).ToString(), c => { }, c => DemoHooks.CorruptionOpen(c.World)),
+                    new DemoPanelButton(c => DemoHooks.CorruptionNumber(c.World).ToString(), c => { }, c => DemoHooks.CorruptionOpen(c.World))
+                        { Reading = true, Colour = CMTokens.Corruption.Color, Weight = 0.65f },
                     new DemoPanelButton("+10", c => c.Send(new DemoCommand(DemoCommandKind.AddCorruption, amount: 10)),
                         c => DemoHooks.CorruptionOpen(c.World) && DemoHooks.CorruptionNumber(c.World) < DemoHooks.CorruptionMax),
                 },
@@ -28,7 +30,8 @@ namespace CriticalMass.Runtime.Demo.Rows
             DemoPanelRows.Add(new DemoPanelRow
             {
                 Id = "kaiju.young",
-                Section = "YOUNG KAIJU",
+                Section = "KAIJU",
+                Look = DemoRowLook.Aside,
                 Order = 310,
                 Text = c => "That one hatched wild. Nobody fed it.",
                 Buttons = new[]
@@ -40,7 +43,9 @@ namespace CriticalMass.Runtime.Demo.Rows
             DemoPanelRows.Add(new DemoPanelRow
             {
                 Id = "kaiju.hatch",
-                Section = "KAIJU EGG",
+                Section = "KAIJU",
+                Look = DemoRowLook.Aside,
+                Under = c => JuvenileView.Shown ? "That one hatched wild. Nobody fed it." : c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Order = 390,
                 Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Buttons = new[]
