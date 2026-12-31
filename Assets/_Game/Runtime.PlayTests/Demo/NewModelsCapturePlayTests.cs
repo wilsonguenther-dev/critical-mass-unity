@@ -163,7 +163,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam.backgroundColor = Back;
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator EveryModelAtFixedMoments()
         {
             yield return Sandbox();
@@ -253,7 +253,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         }
 
         /// <summary>The moving faces from close by: still, blink, a look aside; then the swing, the wince and the cheer.</summary>
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew)] string key)
         {
             yield return Sandbox();
@@ -301,10 +301,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         // -------------------------------------------------------------------------------------------------- in the match
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator TheNewMinerInASandboxMatch() => InTheMatch(ClassId.Miner, "match-miner", ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner);
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator TheNewWarriorInASandboxMatch() => InTheMatch(ClassId.Warrior, "match-warrior", ArtMapping.NewWarriorInSandbox ? ArtMapping.WarriorNew : ArtMapping.Warrior);
 
         IEnumerator InTheMatch(ClassId cls, string pictures, string model)
@@ -370,7 +370,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _shot = Shoot(name);
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator TheYoungKaijuInASandboxMatch([Values(YoungKaijuBody.Current, YoungKaijuBody.Hatchling, YoungKaijuBody.Juvenile)] YoungKaijuBody body)
         {
             JuvenileModel.SetForTests(body);
