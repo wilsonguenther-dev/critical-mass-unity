@@ -121,9 +121,10 @@ namespace CriticalMass.Runtime.View.B13
             float top = fill ? 0.05f : tall ? TallTop : ShortTop;
             // b15 terrain height: a BLOCK on a lift cell is one more level: the ghost is that course, from today's top
             // (GroundHeight.At includes the lift) up one step, so it shows the height the stack will have.
-            bool stack = !fill && w.Walls.Piece[me] == (byte)BuildPiece.Block && Terraform.LiftDig(w, cx, cz);
-            if (stack) top = (float)w.Map.LiftStepU;
-            StackGhostLevel = stack ? w.Map.Lift[cz * w.Map.Width + cx] + 1 : 0;
+            bool stack = BuilderWalls.GhostStack(w, me, out int level);
+            StackGhostLevel = level;
+            // a short wall under it (a sandbox match) is lift 0 and the block on it reaches level 2: the ghost covers both
+            if (stack) top = (float)(w.Map.LiftStepU * Mathf.Max(1, level - w.Map.Lift[cz * w.Map.Width + cx]));
             int half = len / 2;
             for (int k = -half; k < len - half; k++)
             {

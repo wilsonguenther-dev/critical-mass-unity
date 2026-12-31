@@ -115,6 +115,8 @@ namespace CriticalMass.Runtime.View.Affordance
         public const string NoRockNear = "rock walls: on the hill", NoGapNear = "no gap near";
         /// <summary>b14 ladder fix: the ladder would only skip a short walk round the wall's end.</summary>
         public const string NoShortcut = "no shortcut here";
+        /// <summary>The Builder's own body is on the spot he aims at; a ladder or bridge lies where the block would go.</summary>
+        public const string StepBack = "step back", LadderThere = "a ladder or bridge is there";
         /// <summary>b15 terrain height: where a ladder goes once height is in (a rock wall, a pit wall, a stack or tower side).</summary>
         public const string NoClimbFace = "face a wall, a ledge or a stack";
         /// <summary>b12 r3: the Demolitionist's detail line while her TNT reloads (her attack is the pry bar meanwhile).</summary>
@@ -710,8 +712,7 @@ namespace CriticalMass.Runtime.View.Affordance
                 bool has = BuilderWalls.Ghost(w, id, out int gx, out int gz, out _, out _, out _, out _, out bool ok);
                 p.Verb = has && BuilderWalls.GhostFill(w, id) ? "FILL HOLE" : "BUILD " + BuilderToolbelt.Word(t, BuilderWalls.Tier(w, a.Team));
                 // b15 terrain height: a BLOCK on ground, a stack or a pit adds one level; the verb names the level it makes.
-                if (has && !BuilderWalls.GhostFill(w, id) && w.Walls.Piece[id] == (byte)BuildPiece.Block && Terraform.LiftDig(w, gx, gz))
-                    p.Verb = StackVerb(w.Map.Lift[gz * w.Map.Width + gx] + 1);
+                if (has && BuilderWalls.GhostStack(w, id, out int level)) p.Verb = StackVerb(level);
                 if (has)
                 {
                     p.Cx = gx;
@@ -724,6 +725,8 @@ namespace CriticalMass.Runtime.View.Affordance
                         int gw = BuilderWalls.GhostWhy(w, id);
                         // b16: the hill keep-out (7 u) gets its own words, so "too close" never hides why
                         if (gw == BuilderWalls.RefusedKeepOut && NearHillKeepout(w, gx, gz)) Refuse(p, HillKeepoutWord);
+                        else if ((gw == TerrainHeight.RefusedSomeone || gw == BuilderWalls.RefusedOccupied) && DemoHooks.OwnBodyInTheWay(w, id, gx, gz)) Refuse(p, AffWords.StepBack);
+                        else if (gw == BuilderWalls.RefusedGround && DemoHooks.On(w) && w.Map.Cells[gz * w.Map.Width + gx] == Cell.Bridge) Refuse(p, AffWords.LadderThere);
                         else Refuse(p, HeightWhy(gw, w.Config) ?? BuilderWalls.Word(gw).ToLowerInvariant());   // b15 words first
                     }
                 }

@@ -197,6 +197,12 @@ namespace CriticalMass.Sim.Core
         /// <summary>Slot kinds.</summary>
         public const byte KindShort = 1, KindTall = 2;
 
+        /// <summary>Plan's answer beside its out values: the level the cell would have as one more block (NoStack = not a stack;
+        /// 0 and below = a pit being filled).</summary>
+        private static int _stackTo;
+        private const int NoStack = -100;
+        /// <summary>WallsState.LastFill for a stack that reaches level 0; one more or less per level.</summary>
+        private const int StackBase = 50;
         private static readonly int[] ProofIdx = new int[8];
         private static readonly byte[] ProofNext = new byte[8];
 
@@ -361,14 +367,22 @@ namespace CriticalMass.Sim.Core
             int why = Plan(w, id, hasAim ? inp.AimX : double.NaN, hasAim ? inp.AimZ : double.NaN, out cx, out cz, out dx, out dz, out len, out tall, out bool fill);
             if (why == 0 && a.StandUp > 0) why = RefusedDown;
             w.Walls.LastWhy[id] = why;
-            w.Walls.LastFill[id] = fill ? (byte)1 : (byte)0;
+            w.Walls.LastFill[id] = fill ? (byte)1 : _stackTo != NoStack ? (byte)(StackBase + _stackTo) : (byte)0;
             ok = why == 0;
             return true;
         }
 
-        /// <summary>The verdict of the last Ghost() call for id (0 = will build) and whether it is a crater fill.</summary>
+        /// <summary>The verdict of the last Ghost() call for id (0 = will build) and whether it is a crater fill (LastFill: 1 = a
+        /// fill, StackBase + n = a stack that reaches level n).</summary>
         public static int GhostWhy(World w, int id) => Valid(w, id) ? w.Walls.LastWhy[id] : 0;
         public static bool GhostFill(World w, int id) => Valid(w, id) && w.Walls.LastFill[id] == 1;
+        /// <summary>The last Ghost() call was one more block on the aimed cell, and the level it would reach (false = a wall or a fill).</summary>
+        public static bool GhostStack(World w, int id, out int level)
+        {
+            bool stack = Valid(w, id) && w.Walls.LastFill[id] > 1;
+            level = stack ? w.Walls.LastFill[id] - StackBase : 0;
+            return stack;
+        }
 
         /// <summary>The verdict for Builder id aiming at (aimX, aimZ) now (NaN = straight ahead), without building.</summary>
         public static int Refusal(World w, int id, double aimX, double aimZ)
@@ -465,11 +479,21 @@ namespace CriticalMass.Sim.Core
             BuildPiece piece = (BuildPiece)s.Piece[id];
             tall = s.Tall[id] == 1 && tier >= 1;
             fill = false;
+            _stackTo = NoStack;
             MapDef map = w.Map;
             if (!MapGrid.InBounds(map, cx, cz)) { len = 0; return RefusedOutside; }
+            if (piece == BuildPiece.Wall && DemoHooks.WallStacks(w, id, cx, cz)) piece = BuildPiece.Block;   // demo-hook
             if (piece == BuildPiece.Block)
             {
                 len = 1;
+                if (DemoHooks.WallUnder(w, id, cx, cz) >= 0)   // demo-hook
+                {
+                    tall = false;
+                    _stackTo = DemoHooks.LevelsOnAWall;
+                    int ww = DemoHooks.WallStackRefusal(w, cx, cz);
+                    return ww != 0 && ww != RefusedRoute ? ww : Wood(w, a.Team) < b.CostBlock ? RefusedWood : w.Tick < s.ReadyTick[id] ? RefusedLock
+                        : Terraform.WaitTicks(w, a.Team) > 0 ? RefusedRate : ww;
+                }
                 if (map.Cells[cz * map.Width + cx] == Cell.Void)
                 {
                     // The old Miner place, now the Builder's: a permanent fill under the shared terrain rate cap.
@@ -487,6 +511,7 @@ namespace CriticalMass.Sim.Core
                     // terrain rate cap, then the route guard when the new step would wall something off).
                     tall = false;
                     int hw = TerrainHeight.StackRefusal(w, cx, cz);
+                    if (TerrainHeight.IsLiftType(map.Cells[cz * map.Width + cx])) _stackTo = map.Lift[cz * map.Width + cx] + 1;
                     if (hw != 0) return hw;
                     if (Wood(w, a.Team) < b.CostBlock) return RefusedWood;
                     if (w.Tick < s.ReadyTick[id]) return RefusedLock;
@@ -621,8 +646,16 @@ namespace CriticalMass.Sim.Core
                 s.BotRule[id] = 0;
                 return Filled;
             }
-            if (piece == BuildPiece.Block && TerrainHeight.On(w))
+            if (_stackTo != NoStack)
             {
+                int wall = DemoHooks.WallUnder(w, id, cx, cz);   // demo-hook
+                if (wall >= 0)
+                {
+                    // the short wall becomes the first level: its cell is ground again, then two levels go on
+                    Barricades.RemoveBarricade(w, wall, Barricades.BarricadeReplaced);
+                    Release(w, wall);
+                    TerrainHeight.CommitStack(w, id, cx, cz);
+                }
                 // b15 terrain height: the block becomes one more level of the cell (permanent until dug, blown or smashed).
                 Spend(w, a.Team, b.CostBlock);
                 TerrainHeight.CommitStack(w, id, cx, cz);
