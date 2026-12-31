@@ -80,10 +80,12 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile, ArtMapping.KaijuAdult })
             {
-                if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
+                ArtEntry has = cat.Find(key);
+                if (has != null && UnityEditor.AssetDatabase.GetAssetPath(has.Model) == path) continue;
+                all.Remove(has);
                 var clips = new List<AnimationClip>();
                 foreach (Object o in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path))
                     if (o is AnimationClip c && !c.name.StartsWith("__preview__", StringComparison.Ordinal)) clips.Add(c);
@@ -284,6 +286,69 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return Sheet("sheet-" + name + "-new-blue", now, TeamId.Azure, 1f, fresh, 3.2f);
             yield return Sheet("sheet-" + name + "-new-red", now, TeamId.Crimson, 1f, fresh, 3.2f);
             yield return Sheet("sheet-" + name + "-old-blue", was, TeamId.Azure, 1f, old, 3.2f);
+        }
+
+        /// <summary>The new grown kaiju: every side and type; then its moves (standing, walking, claw, slam, roar); waking up; half and
+        /// fully corrupted. For a person to look at: the crystals of each side, the purple, a head that hangs, nothing torn.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheGrownKaiju()
+        {
+            if (!ArtMapping.NewKaijuAdult) Assert.Ignore("the old body is switched on");
+            yield return Sandbox();
+            Floor();
+            const string Idle = ArtMapping.Idle, Walk = ArtMapping.Walk;
+            var sides = new[] { KaijuState.Azure, KaijuState.Crimson, KaijuState.Neutral, KaijuState.Berserk };
+            yield return Kaiju("sheet-grown-kaiju-sides", 4, i => (Idle, 0.5f, sides[i], KaijuType.Elder, 0f));
+            var types = new[] { KaijuType.Grove, KaijuType.Brute, KaijuType.Timber, KaijuType.Mire };
+            yield return Kaiju("sheet-grown-kaiju-types", 4, i => (Idle, 0.5f, KaijuState.Neutral, types[i], 0f));
+            var moves = new (string, float)[] { (Walk, 0.3f), (Walk, 1.0f), (ArtMapping.Swipe, 0.467f), (ArtMapping.Slam, 0.2f), (ArtMapping.Roar, 1.6f), (ArtMapping.KO, 1.9f) };
+            yield return Kaiju("sheet-grown-kaiju-azure", 6, i => (moves[i].Item1, moves[i].Item2, KaijuState.Azure, KaijuType.Elder, 0f));
+            yield return Kaiju("sheet-grown-kaiju-crimson", 6, i => (moves[i].Item1, moves[i].Item2, KaijuState.Crimson, KaijuType.Elder, 0f));
+            var waking = new (string, float)[] { (KaijuGait.WakeIdle, 1f), (KaijuGait.WakeIdle, 3.9f), (KaijuGait.WakeWalk, 0.9f), (KaijuGait.WakeWalk, 2.6f), (KaijuGait.WakeWalkHalf, 1.2f), (Walk, 0.5f) };
+            yield return Kaiju("sheet-grown-kaiju-waking", 6, i => (waking[i].Item1, waking[i].Item2, KaijuState.Neutral, KaijuType.Elder, 0f));
+            var half = new (string, float)[] { (KaijuGait.CorruptIdleHalf, 1f), (KaijuGait.CorruptIdleHalf, 4f), (KaijuGait.CorruptWalkHalf, 0.8f), (KaijuGait.CorruptWalkHalf, 3f) };
+            yield return Kaiju("sheet-grown-kaiju-corruption-50", 4, i => (half[i].Item1, half[i].Item2, i < 2 ? KaijuState.Azure : KaijuState.Crimson, KaijuType.Elder, 0.5f));
+            var full = new (string, float)[] { (KaijuGait.CorruptIdle, 1f), (KaijuGait.CorruptIdle, 4f), (KaijuGait.CorruptWalk, 0.8f), (KaijuGait.CorruptWalk, 3f) };
+            yield return Kaiju("sheet-grown-kaiju-corruption-100", 4, i => (full[i].Item1, full[i].Item2, KaijuState.Berserk, KaijuType.Elder, 1f));
+        }
+
+        IEnumerator Kaiju(string name, int count, Func<int, (string Clip, float At, KaijuState State, KaijuType Type, float Corruption)> of)
+        {
+            const float Gap = 6.4f;
+            float yaw = UnityEngine.Camera.main.transform.eulerAngles.y;
+            Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            var row = new List<ModelView>();
+            for (int i = 0; i < count; i++)
+            {
+                (string clip, float at, KaijuState state, KaijuType type, float corruption) = of(i);
+                var m = new ModelView(ArtCatalog.Load().Find(ArtMapping.KaijuAdult), null, name + " " + i);
+                _models.Add(m);
+                row.Add(m);
+                m.SetMaterial(ArtMaterials.ForGlow(m.Spec, ArtMapping.KaijuGlow(state)));
+                var paint = new MaterialPropertyBlock();
+                paint.SetVector(KaijuTypeLook.ToneProperty, Vector4.one);
+                KaijuLook.Of(state, type).Apply(paint, corruption);
+                foreach (Renderer r in m.Renderers)
+                {
+                    r.SetPropertyBlock(paint);
+                    int worried = r is SkinnedMeshRenderer s ? s.sharedMesh.GetBlendShapeIndex(m.Spec.WorriedShape) : -1;
+                    if (worried >= 0) ((SkinnedMeshRenderer)r).SetBlendShapeWeight(worried, KaijuAnimator.Worry(corruption) * 100f);
+                }
+                m.SetActive(true);
+                m.Transform.position = Stage + right * ((i - (count - 1) * 0.5f) * Gap);
+                m.SetFacing(Quaternion.Euler(0f, yaw + 180f - 30f, 0f));
+                Assert.IsTrue(m.HasClip(clip), clip);
+                m.BeginPose();
+                m.Pose(clip, at, 1f, false);
+                m.Evaluate(true);
+            }
+            yield return null;
+            Aim(Stage + Vector3.up * 2.4f, Mathf.Max(9f, count * Gap * H / W * 1.04f));
+            SmallFirst(name, row);
+            _cam.Render();
+            yield return null;
+            Shoot(name);
+            foreach (ModelView m in row) m.SetActive(false);
         }
 
         IEnumerator Sheet(string name, string key, TeamId team, float scale, (string Clip, float At)[] moments, float gap)

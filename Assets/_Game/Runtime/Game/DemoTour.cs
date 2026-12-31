@@ -10,6 +10,7 @@ using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View;
+using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -387,6 +388,18 @@ namespace CriticalMass.Runtime.Game
             if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
             yield return Film("hatch", 5.5f, 2);
             yield return Shoot("hatched", () => World.Match.Hatched, "HATCH NOW did not hatch the egg");
+            // The grown kaiju comes some seconds later. It stumbles until it is awake; then the corruption (100 here) shows in its walk.
+            var actors = UnityEngine.Object.FindAnyObjectByType<ActorViews>();
+            if (ArtMapping.NewKaijuAdult && actors != null)
+            {
+                HatchShot.Watch(true);
+                yield return WaitFor(() => actors.KaijuAnimator.Awake < 1, 15f);
+                yield return Film("grown-kaiju-waking", 8f, 3);
+                yield return Shoot("grown-kaiju-waking", () => World.Match.Hatched, "no grown kaiju");
+                yield return WaitFor(() => actors.KaijuAnimator.ConfusedMoves > 0.95 || DemoHooks.CorruptionNumber(World) < 95, 8f);
+                yield return Film("grown-kaiju-corrupted", 5f, 3);
+                yield return Shoot("grown-kaiju-corrupted", () => actors.KaijuAnimator.ConfusedMoves > 0.9, "the grown kaiju is not confused");
+            }
             HatchShot.Watch(false);
 
             yield return WaitFor(() => JuvenileView.Shown, 30f);

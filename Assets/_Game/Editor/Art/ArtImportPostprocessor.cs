@@ -57,8 +57,8 @@ namespace CriticalMass.Editor.Art
             mi.importCameras = false;
             mi.importLights = false;
             mi.importVisibility = false;
-            // Only a moving face has shapes (its three expressions). They move points and leave the shading as it is.
-            mi.importBlendShapes = spec != null && spec.LiveFace != null;
+            // Only a moving face has shapes (its three expressions, or the grown kaiju's one worried look). They move points and leave the shading as it is.
+            mi.importBlendShapes = spec != null && (spec.LiveFace != null || spec.WorriedShape != null);
             if (mi.importBlendShapes) mi.importBlendShapeNormals = ModelImporterNormals.None;
             mi.importConstraints = false;
             mi.addCollider = false;
@@ -90,7 +90,9 @@ namespace CriticalMass.Editor.Art
             mi.avatarSetup = rigged ? ModelImporterAvatarSetup.CreateFromThisModel : ModelImporterAvatarSetup.NoAvatar;
             mi.optimizeGameObjects = false;
             mi.importAnimation = rigged;
-            mi.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
+            // The grown kaiju brings 17 clips of up to 7 seconds: Optimal keeps each curve in its smaller form.
+            mi.animationCompression = spec != null && spec.GlowMap != null ? ModelImporterAnimationCompression.Optimal
+                : ModelImporterAnimationCompression.KeyframeReduction;
             mi.resampleCurves = true;
         }
 
@@ -105,6 +107,12 @@ namespace CriticalMass.Editor.Art
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.BaseMap != null
                 && path.EndsWith("/Resources/" + m.BaseMap + ".png", StringComparison.Ordinal));
 
+        /// <summary>True for the grown kaiju's light picture, or for its corruption picture.</summary>
+        public static bool IsGlowMap(string path) =>
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.GlowMap != null && path.EndsWith("/Resources/" + m.GlowMap + ".png", StringComparison.Ordinal));
+        public static bool IsCorruptMap(string path) =>
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.CorruptMap != null && path.EndsWith("/Resources/" + m.CorruptMap + ".png", StringComparison.Ordinal));
+
         /// <summary>True for the picture of a moving face (LiveFaceSpec.Picture).</summary>
         public static bool IsLiveFacePicture(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.LiveFace != null
@@ -115,12 +123,12 @@ namespace CriticalMass.Editor.Art
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
-        void BaseMapSettings(int max)
+        void BaseMapSettings(int max, bool colour = true)
         {
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
-            ti.sRGBTexture = true;
-            ti.alphaSource = TextureImporterAlphaSource.FromInput;
+            ti.sRGBTexture = colour;
+            ti.alphaSource = colour ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
             ti.alphaIsTransparency = false;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.filterMode = FilterMode.Bilinear;
@@ -130,7 +138,7 @@ namespace CriticalMass.Editor.Art
             ti.isReadable = false;
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
-            s.format = TextureImporterFormat.DXT5;
+            s.format = colour ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not
             s.textureCompression = TextureImporterCompression.Compressed;
             s.maxTextureSize = max;
             ti.SetPlatformTextureSettings(s);
@@ -139,6 +147,8 @@ namespace CriticalMass.Editor.Art
         private void OnPreprocessTexture()
         {
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
+            if (IsGlowMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
+            if (IsCorruptMap(assetPath)) { BaseMapSettings(BaseMapMax, false); return; }
             if (IsLiveFacePicture(assetPath)) { BaseMapSettings(LiveFaceSpec.PictureMax); return; }
             if (!IsFaceTexture(assetPath)) return;
             var ti = (TextureImporter)assetImporter;

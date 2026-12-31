@@ -92,6 +92,12 @@ CBUFFER_START(UnityPerMaterial)
     // the body (u), w how much wider it is (px at 1080p).
     half4 _LineInside;
     float4 _LineBody;
+    // The grown kaiju (KaijuLook.cs): x 1 = its painted body, y corruption 0..1; the glow of its crystals (a 1 = recolour them), the
+    // colour of their brightest facets (a 1 = on), a tint of stone and hide (a = saturation). All in sRGB numbers. 0 = every other model.
+    half4 _KaijuLook;
+    half4 _KaijuLookGlow;
+    half4 _KaijuLookLight;
+    half4 _KaijuLookTone;
 CBUFFER_END
 
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
@@ -283,6 +289,61 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
     albedo = c;
 #else
     albedo = SRGBToLinear(c);
+#endif
+}
+
+// The grown kaiju's painted body. _BaseMap: rgb the colour, a = crystals, seams and eyes. _KaijuGlowMap: rgb its light, a = stone and
+// hide. _KaijuCorruptMap (plain numbers): r when a place turns, g how purple, b how dark. First the look (KaijuLook.cs), then the
+// corruption over it; the artist's own sums, on sRGB values. emitLinear is added after the light bands, so it shines at night.
+TEXTURE2D(_KaijuGlowMap);
+SAMPLER(sampler_KaijuGlowMap);
+TEXTURE2D(_KaijuCorruptMap);
+SAMPLER(sampler_KaijuCorruptMap);
+
+void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
+{
+    half4 b = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
+    half4 e = SAMPLE_TEXTURE2D(_KaijuGlowMap, sampler_KaijuGlowMap, uv);
+    half3 map = SAMPLE_TEXTURE2D(_KaijuCorruptMap, sampler_KaijuCorruptMap, uv).rgb;
+#if !defined(UNITY_COLORSPACE_GAMMA)
+    b.rgb = LinearToSRGB(b.rgb);
+    e.rgb = LinearToSRGB(e.rgb);
+#endif
+    const half3 grey = half3(0.3h, 0.59h, 0.11h);
+    half l = dot(b.rgb, grey);
+    half3 body = clamp((l + (b.rgb - l) * _KaijuLookTone.a) * _KaijuLookTone.rgb, 0.0h, 0.92h);
+    half3 c = lerp(b.rgb, body, e.a);
+    half3 emit = e.rgb;
+    if (_KaijuLookGlow.a > 0.5h)
+    {
+        half3 glow = _KaijuLookGlow.rgb, crystal;
+        if (_KaijuLookLight.a > 0.5h)
+        {
+            half q = 0.8h * saturate((l - 0.64h) / 0.16h);
+            crystal = glow * (0.35h + 0.65h * min(l / 0.62h, 1.0h)) * (1.0h - q) + _KaijuLookLight.rgb * q;
+        }
+        else
+        {
+            half t = l / 0.80h;
+            crystal = t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
+        }
+        c = lerp(c, crystal, b.a);
+        emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), b.a);
+    }
+    if (_KaijuLook.y > 0.0h)
+    {
+        half on = smoothstep(0.0h, 1.0h, saturate((map.r - (1.0h - _KaijuLook.y * 1.12h)) / 0.12h));
+        half v = on * map.g, d = on * map.b;
+        half lum = 0.55h + 0.75h * saturate(dot(c, grey));
+        c = lerp(c * lerp(half3(1.0h, 1.0h, 1.0h), half3(0.46h, 0.34h, 0.62h), d), saturate(half3(0.561h, 0.239h, 0.949h) * lum), v);   // #8F3DF2
+        emit = emit * (1.0h - on) + half3(0.518h, 0.149h, 1.0h) * (v * 0.85h) + emit * (on * (1.0h - map.g) * 0.15h);                        // #8426FF
+    }
+#if defined(UNITY_COLORSPACE_GAMMA)
+    albedo = c;
+    emitLinear = emit;
+#else
+    albedo = SRGBToLinear(c);
+    emitLinear = SRGBToLinear(saturate(emit));
 #endif
 }
 

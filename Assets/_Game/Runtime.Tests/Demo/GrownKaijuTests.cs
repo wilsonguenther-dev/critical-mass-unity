@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Editor.Art;
+using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Runtime.View.Art;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>
+    /// The new grown kaiju (Art/Kaiju/Grown): the switch, its bones and clips, how waking up and corruption are mixed, feet that hold
+    /// their place, the hit moments, its colours, and what it costs. How it looks needs a person: NewModelsCapturePlayTests takes the pictures.
+    /// </summary>
+    public sealed class GrownKaijuTests
+    {
+        static readonly double[] Seconds = { 124 / 30.0, 106 / 30.0, 46 / 30.0, 138 / 30.0, 138 / 30.0 };
+
+        readonly List<ModelView> _views = new List<ModelView>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (ModelView m in _views) { GameObject root = m.Root; m.Dispose(); if (root != null) Object.DestroyImmediate(root); }
+            _views.Clear();
+        }
+
+        static KaijuGait Gait()
+        {
+            var g = new KaijuGait();
+            for (int i = 0; i < Seconds.Length; i++) g.SetLength(i, Seconds[i]);
+            return g;
+        }
+
+        // ------------------------------------------------------------------------------------------------ the switch
+
+        [Test]
+        public void OneWordBringsTheOldBodyBack()
+        {
+            ModelSpec now = ArtMapping.KaijuAdultSpec(true), was = ArtMapping.KaijuAdultSpec(false);
+            Assert.AreEqual(ArtMapping.KaijuAdult, now.Key, "one key: nothing else in the game has to know");
+            Assert.AreEqual(ArtMapping.KaijuAdult, was.Key);
+            Assert.AreEqual("Assets/_Game/Art/Kaiju/Kaiju_Adult.fbx", was.AssetPath);
+            Assert.AreEqual(ArtMapping.KaijuAdultBones, was.Bones);
+            Assert.AreEqual(20, was.Meshes.Length);
+            Assert.IsNull(was.BaseMap);
+            Assert.IsNull(was.GlowMap);
+            Assert.Less(was.SlamLandsAt, 0, "the old body's hit moments are measured, as before");
+            Assert.AreEqual(1, ArtMapping.Models.Count(m => m.Key == ArtMapping.KaijuAdult), "only the chosen body goes into the game");
+            Assert.AreEqual(ArtMapping.KaijuAdultSpec(ArtMapping.NewKaijuAdult).AssetPath, ArtMapping.Spec(ArtMapping.KaijuAdult).AssetPath);
+        }
+
+        // ----------------------------------------------------------------------------------------- waking and corruption
+
+        [Test]
+        public void ItStumblesForFourSecondsAndWakesUpOverTheNextFour()
+        {
+            Assert.AreEqual(0, KaijuGait.Awake(0));
+            Assert.AreEqual(0, KaijuGait.Awake(4));
+            Assert.AreEqual(0.5, KaijuGait.Awake(6), 1e-9);
+            Assert.AreEqual(1, KaijuGait.Awake(8), 1e-9);
+            Assert.AreEqual(1, KaijuGait.Awake(500));
+        }
+
+        static void Is(double[] weights, params double[] want)
+        {
+            for (int i = 0; i < want.Length; i++) Assert.AreEqual(want[i], weights[i], 1e-9, "weight " + i);
+        }
+
+        [Test]
+        public void OnlyNeighboursAreMixedAndWakingComesFirst()
+        {
+            KaijuGait g = Gait();
+            g.Choose(0, 1);
+            Is(g.Walk, 1, 0, 0, 0, 0);
+            Is(g.Idle, 1, 0, 0, 0);
+            g.Choose(0.25, 1);
+            Is(g.Walk, 0.5, 0.5, 0, 0, 0);
+            Is(g.Idle, 0.75, 0.25, 0, 0);
+            g.Choose(0.5, 1);
+            Is(g.Walk, 0, 1, 0, 0, 0);
+            g.Choose(0.75, 1);
+            Is(g.Walk, 0, 0.5, 0.5, 0, 0);
+            g.Choose(1, 0);
+            Is(g.Walk, 0, 0, 1, 0, 0);
+            Is(g.Idle, 0, 1, 0, 0);
+            Assert.AreEqual(1, g.Strides);
+            g.Choose(1, 0.25);
+            Is(g.Walk, 0, 0, 0.5, 0.5, 0);
+            Is(g.Idle, 0, 0.5, 0.5, 0);
+            g.Choose(1, 0.5);
+            Is(g.Walk, 0, 0, 0, 1, 0);
+            Is(g.Idle, 0, 0, 1, 0);
+            g.Choose(1, 1);
+            Is(g.Walk, 0, 0, 0, 0, 1);
+            Is(g.Idle, 0, 0, 0, 1);
+            for (int a = 0; a <= 20; a++)
+            for (int c = 0; c <= 20; c++)
+            {
+                g.Choose(a / 20.0, c / 20.0);
+                Assert.AreEqual(1, g.Walk.Sum(), 1e-9);
+                Assert.AreEqual(1, g.Idle.Sum(), 1e-9);
+            }
+        }
+
+        [Test]
+        public void TheOrdinaryWalkNeverJumpsWhenTheLoopGetsLongerOrShorter()
+        {
+            KaijuGait g = Gait();
+            g.Choose(0.999999, 0);
+            for (int k = 0; k < 137; k++) g.Step(1 / 60.0, 2.99, 0.25, 4);
+            double before = g.Seconds(KaijuGait.Plain);
+            g.Choose(1, 0);
+            Assert.AreEqual(before, g.Seconds(KaijuGait.Plain), 1e-6, "from stumbling to its own walk");
+            for (int k = 0; k < 40; k++) g.Step(1 / 60.0, 2.99, 0.25, 4);
+            before = g.Seconds(KaijuGait.Plain);
+            g.Choose(1, 0.000001);
+            Assert.AreEqual(before, g.Seconds(KaijuGait.Plain), 1e-6, "and on into the corrupted one");
+        }
+
+        /// <summary>The ground covered in one loop is the ground the clips were made for, at every mix and at the kaiju's real speed.</summary>
+        [Test]
+        public void TheClipsKeepUpWithTheGround()
+        {
+            KaijuGait g = Gait();
+            for (int a = 0; a <= 8; a++)
+            for (int c = 0; c <= (a == 8 ? 8 : 0); c++)
+            {
+                g.Reset();
+                g.Choose(a / 8.0, c / 8.0);
+                double loop = g.LoopMetres, moved = 0, share = 0;
+                while (share < 1)
+                {
+                    double from = g.Share;
+                    g.Step(1 / 60.0, 2.99, KaijuAnimator.MinWalkRate, KaijuAnimator.StoryMaxRate);
+                    moved += 2.99 / 60;
+                    share += (g.Share - from + 1) % 1;
+                }
+                Assert.AreEqual(loop * share, moved, 1e-6, $"awake {a / 8.0}, corruption {c / 8.0}");
+                Assert.Less(g.Rate, KaijuAnimator.StoryMaxRate - 0.3, "the limit on the speed does not bite");
+            }
+        }
+
+        [Test]
+        public void MixingMakesNoGarbage()
+        {
+            KaijuGait g = Gait();
+            void Run() { for (int k = 0; k < 2000; k++) { g.Choose(k / 1000.0, (k - 1000) / 1000.0); g.Step(1 / 60.0, 2.99, 0.25, 4); g.Seconds(g.Main); } }
+            Run();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Run();
+            Assert.Less(GC.GetAllocatedBytesForCurrentThread() - before, 200);
+        }
+
+        // --------------------------------------------------------------------------------------------------- the file
+
+        static ModelSpec Spec
+        {
+            get
+            {
+                if (!ArtMapping.NewKaijuAdult) Assert.Ignore("the old body is switched on");
+                return ArtMapping.Spec(ArtMapping.KaijuAdult);
+            }
+        }
+
+        ModelView Stand()
+        {
+            ModelSpec spec = Spec;
+            ArtCatalogBuilder.Build();
+            var m = new ModelView(AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath).Find(spec.Key), null, "grown kaiju");
+            _views.Add(m);
+            m.SetActive(true);
+            return m;
+        }
+
+        [Test]
+        public void ItHasItsBonesAndEveryClip()
+        {
+            ModelView m = Stand();
+            foreach (string b in new[] { "Hips", "Spine2", "Chest", "Neck", "Head", "Jaw", "Tail1", "Tail2", "Tail3", "Tail6", "Arm_L", "Arm_R", "Forearm_L", "Forearm_R",
+                         "Fist_L", "Fist_R", "Thigh_L", "Thigh_R", "Shin_L", "Shin_R", "Foot_L", "Foot_R", "Toes_L", "Toes_R" })
+                Assert.IsNotNull(m.Bone(b), "no " + b);
+            Assert.IsTrue(m.HasUpperLayer, "a claw or a roar plays over the walking legs");
+            Assert.IsFalse(m.Bone("Thigh_L").IsChildOf(m.Bone(ModelView.KaijuGrownUpperBodyRootBone)), "the legs keep their stride");
+            var frames = new Dictionary<string, int> { { "Idle", 150 }, { "Walk", 46 }, { "WalkSqueeze", 46 }, { "Roar", 84 }, { "SlamWindup", 32 }, { "Slam", 35 }, { "Swipe", 40 },
+                { "Berserk", 90 }, { "Flinch", 24 }, { "KO", 60 }, { "WakeIdle", 198 }, { "WakeWalk", 124 }, { "WakeWalkHalf", 106 }, { "CorruptIdle", 210 },
+                { "CorruptIdleHalf", 210 }, { "CorruptWalk", 138 }, { "CorruptWalkHalf", 138 } };
+            CollectionAssert.AreEquivalent(frames.Keys, m.Entry.Clips.Select(c => c.name));
+            CollectionAssert.AreEquivalent(frames.Keys, m.Spec.OwnClips);
+            foreach (AnimationClip c in m.Entry.Clips) Assert.AreEqual(frames[c.name] / 30f, c.length, 0.02f, c.name + " length");
+            foreach (string c in KaijuGait.StoryClips) Assert.IsTrue(m.Entry.Clip(c).isLooping, c + " loops");
+            for (int i = 0; i < Seconds.Length; i++) Assert.AreEqual(Seconds[i], m.ClipLength(KaijuGait.Walks[i]), 0.02, KaijuGait.Walks[i]);
+        }
+
+        /// <summary>Walks every mix over the ground at its match speed: from one landing to the next lift a sole stays within 5 cm.</summary>
+        [Test]
+        public void PlantedFeetStayWhereTheyAre()
+        {
+            ModelView m = Stand();
+            var g = new KaijuGait();
+            for (int i = 0; i < KaijuGait.Walks.Length; i++) g.SetLength(i, m.ClipLength(KaijuGait.Walks[i]));
+            const double speed = 2.99, dt = 1 / 60.0;
+            for (int step = 0; step <= 16; step++)
+            {
+                double awake = Math.Min(1, step / 8.0), corruption = Math.Max(0, step - 8) / 8.0;
+                g.Reset();
+                g.Choose(awake, corruption);
+                int n = (int)(g.LoopMetres / speed / dt);
+                var at = new Vector3[2, n];
+                for (int k = 0; k < n; k++)
+                {
+                    m.BeginPose();
+                    for (int i = 0; i < KaijuGait.Walks.Length; i++) if (g.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], g.Seconds(i), (float)g.Walk[i], true);
+                    Assert.IsTrue(m.Evaluate(true));
+                    for (int f = 0; f < 2; f++) at[f, k] = m.Bone(f == 0 ? "Toes_L" : "Toes_R").position + Vector3.back * (float)(k * speed * dt);   // the art walks toward -Z
+                    g.Step(dt, speed, 0.25, 4);
+                }
+                float worst = 0;
+                int planted = 0;
+                for (int f = 0; f < 2; f++)
+                {
+                    float low = Enumerable.Range(0, n).Min(k => at[f, k].y);
+                    for (int k = 0, start = -1; k < n; k++)
+                    {
+                        if (at[f, k].y > low + 0.01f) { start = -1; continue; }
+                        if (start < 0) { start = k; continue; }
+                        if (k == start + 1 || k + 1 >= n || at[f, k + 1].y > low + 0.01f) continue;   // the landing and the lift
+                        planted++;
+                        Vector3 d = at[f, k] - at[f, start + 1];
+                        worst = Mathf.Max(worst, new Vector2(d.x, d.z).magnitude);
+                    }
+                }
+                Debug.Log($"[GrownKaiju] awake {awake:0.00} corruption {corruption:0.00}: a planted foot moves {worst * 100:0.0} cm at most");
+                Assert.Greater(planted, 10);
+                Assert.Less(worst, 0.05f, $"awake {awake:0.00} corruption {corruption:0.00}");
+            }
+        }
+
+        /// <summary>The game starts Slam two frames before it lands when the damage happens, for every kaiju body: the fist has to be down then.</summary>
+        [Test]
+        public void TheFistIsOnTheGroundAtTheSlamsMoment()
+        {
+            ModelView m = Stand();
+            float Fist(double t)
+            {
+                m.BeginPose();
+                m.Pose(ArtMapping.Slam, t, 1f, false);
+                m.Evaluate(true);
+                return m.Bone("Fist_R").position.y;
+            }
+            double lands = m.Spec.SlamLandsAt, lead = 2 / 30.0;
+            float down = Enumerable.Range(0, 36).Min(k => Fist(k / 30.0));
+            Assert.Less(Fist(lands) - down, 0.15f, "down");
+            Assert.Greater(Fist(lands - lead) - down, 0.5f, "and just before it was still coming");
+            Assert.AreEqual(lands - lead, KaijuAnimator.SlamTime(0, lands, lead), 1e-9);
+            Assert.AreEqual(lands, KaijuAnimator.SlamTime(lead, lands, lead), 1e-9, "two frames after the damage, as with the old body");
+            Assert.AreEqual(lands, KaijuAnimator.SlamTime(lead + 0.2, lands, lead), 1e-9, "and it stays there for a beat");
+        }
+
+        [Test]
+        public void TheWorriedFaceFollowsTheCorruption()
+        {
+            Assert.AreEqual(0f, KaijuAnimator.Worry(0));
+            Assert.AreEqual(0.75f, KaijuAnimator.Worry(0.5), 1e-6f, "half corrupted already looks worried");
+            Assert.AreEqual(1f, KaijuAnimator.Worry(0.7));
+            ModelView m = Stand();
+            Mesh near = m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Kaiju_Grown_LOD0").sharedMesh;
+            if (near.blendShapeCount == 0) Assert.Ignore("this file has no worried face yet: rebuild it from the newer source (build_kaiju_adult.py)");
+            Assert.AreEqual(0, near.GetBlendShapeIndex(m.Spec.WorriedShape));
+        }
+
+        // ------------------------------------------------------------------------------------------- colours and cost
+
+        [Test]
+        public void EverySideAndTypeHasItsOwnColours()
+        {
+            Assert.AreEqual("#F2563F", ArtMapping.GlowCrimson, "the shared crimson glow stays");
+            KaijuLook red = KaijuLook.Of(KaijuState.Crimson, KaijuType.Elder), blue = KaijuLook.Of(KaijuState.Azure, KaijuType.Mire);
+            Assert.AreEqual(1f, red.Glow.w);
+            Assert.AreEqual(1f, red.Light.w, "two colours");
+            Assert.Greater(red.Glow.x, 3f * red.Glow.y);
+            Assert.AreEqual(0f, blue.Glow.w, "blue is as painted");
+            Assert.AreEqual(KaijuLook.Mire.Tone, blue.Tone, "and the type stays in the hide");
+            var glows = new List<Vector4>();
+            foreach (KaijuType t in Enum.GetValues(typeof(KaijuType)))
+            {
+                KaijuLook l = KaijuLook.Of(KaijuState.Neutral, t);
+                Color type = ArtMaterials.Hex(KaijuTypeLook.GlowHex(t));
+                Assert.AreEqual(new Vector4(type.r, type.g, type.b, 1f), l.Glow, t + " glows in the colour of its halo");
+                glows.Add(l.Glow);
+            }
+            Assert.AreEqual(glows.Count, glows.Distinct().Count());
+        }
+
+        [Test]
+        public void ThePicturesAreOnAndCorruptionIsPlainNumbers()
+        {
+            ModelSpec spec = Spec;
+            Material m = ArtMaterials.ForGlow(spec, ArtMapping.GlowCrimson);
+            Assert.IsTrue(m.IsKeywordEnabled(ArtMaterials.BaseMapKeyword));
+            foreach (string p in new[] { "_BaseMap", "_KaijuGlowMap", "_KaijuCorruptMap" })
+            {
+                var t = (Texture2D)m.GetTexture(p);
+                Assert.IsNotNull(t, p);
+                Assert.AreEqual(1024, t.width, p);
+                Assert.Greater(t.mipmapCount, 1, p);
+                Assert.IsFalse(t.isReadable, p);
+                Assert.AreEqual(p != "_KaijuCorruptMap", ((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t))).sRGBTexture, p);
+            }
+            Assert.AreEqual(1f, m.GetVector("_KaijuLook").x);
+            Assert.AreEqual(0f, m.GetVector("_KaijuLook").y, "clean until a match says otherwise");
+            Assert.AreEqual(0f, m.GetFloat("_Berserk"));
+            Assert.AreEqual(0f, ArtMaterials.ForGlow(ArtMapping.Spec(ArtMapping.KaijuHatchling), ArtMapping.GlowCrimson).GetVector("_KaijuLook").x, "nobody else wears it");
+        }
+
+        [Test]
+        public void ItFitsInTheBudget()
+        {
+            ModelView m = Stand();
+            var limit = new Dictionary<string, int> { { "Kaiju_Grown_LOD0", FighterLod.KaijuLod0Triangles }, { "Kaiju_Grown_LOD1", FighterLod.Lod1Triangles }, { "Kaiju_Grown_Shadow", FighterLod.KaijuShadowTriangles } };
+            long bytes = 0;
+            foreach (SkinnedMeshRenderer r in m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Assert.LessOrEqual(r.sharedMesh.GetIndexCount(0) / 3, limit[r.name], r.name);
+                Assert.AreEqual(1, r.sharedMesh.subMeshCount, r.name + " is one draw");
+                Mesh s = r.sharedMesh;
+                for (int k = 0; k < s.vertexBufferCount; k++) bytes += (long)s.vertexCount * s.GetVertexBufferStride(k);
+                bytes += s.GetIndexCount(0) * (s.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16 ? 2 : 4);
+            }
+            long meshes = bytes, clips = m.Entry.Clips.Sum(c => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(c));
+            long pictures = 3L * 1024 * 1024 * 4 / 3;   // 1 byte a texel and its small copies, in a player
+            Debug.Log($"[GrownKaiju] meshes {meshes / 1e6:0.00} MB, clips {clips / 1e6:0.00} MB as the editor counts them, pictures {pictures / 1e6:0.00} MB");
+            Assert.Less(meshes + pictures, 6.0 * 1024 * 1024, "without counting that the old body is no longer loaded");
+        }
+    }
+}

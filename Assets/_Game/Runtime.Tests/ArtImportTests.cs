@@ -332,6 +332,7 @@ namespace CriticalMass.Runtime.Tests
             ModelSpec spec = ArtMapping.Spec(ArtMapping.KaijuAdult);
             GameObject go = Model(spec);
             Renderer[] rs = go.GetComponentsInChildren<Renderer>(true);
+            if (spec.Variants == null) Assert.Ignore("the new grown kaiju is one body for every type: GrownKaijuTests.ItFitsInTheBudget");
             foreach (string set in new string[] { null }.Concat(spec.Variants))
             {
                 string pre = set == null ? "Kaiju_" : "Kaiju_" + set + "_";

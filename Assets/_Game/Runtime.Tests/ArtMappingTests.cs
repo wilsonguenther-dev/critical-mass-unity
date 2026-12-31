@@ -11,11 +11,11 @@ namespace CriticalMass.Runtime.Tests
     /// <summary>The one sim-to-model mapping table (ArtMapping) and the team materials it hands the views (2026-11-12).</summary>
     public sealed class ArtMappingTests
     {
-        /// <summary>b15 Kaiju parts: the adult is five part sets on one rig; each type draws its own set, ELDER the default.</summary>
+        /// <summary>b15 Kaiju parts: the old grown body (ArtMapping.NewKaijuAdult off) is five part sets on one rig; each type draws its own set, ELDER the default.</summary>
         [Test]
         public void TheKaijuAdultCarriesOnePartSetPerType()
         {
-            ModelSpec adult = ArtMapping.Spec(ArtMapping.KaijuAdult);
+            ModelSpec adult = ArtMapping.KaijuAdultSpec(false);
             CollectionAssert.AreEqual(new[] { "Grove", "Brute", "Timber", "Mire" }, adult.Variants);
             Assert.AreEqual("Kaiju_Hero", adult.Meshes[0], "ELDER's Hero is the body measured for Height");
             Assert.AreEqual(20, adult.Meshes.Length, "Hero, LOD0, LOD1, Shadow for ELDER and each of the four types");
@@ -165,7 +165,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.AreSame(face, ArtMaterials.Face(minerSpec, miner), "one face material per body material");
             }
 
-            ModelSpec adult = ArtMapping.Spec(ArtMapping.KaijuAdult);
+            ModelSpec adult = ArtMapping.KaijuAdultSpec(false);
             Assert.AreEqual(1f, ArtMaterials.ForGlow(adult, ArtMapping.GlowBerserk).GetFloat("_Berserk"), "berserk darkens the plates");
             Material calm = ArtMaterials.ForGlow(adult, ArtMapping.GlowAzure);
             Assert.AreEqual(0f, calm.GetFloat("_Berserk"));
@@ -193,7 +193,7 @@ namespace CriticalMass.Runtime.Tests
             Color dark = Color.Lerp(new Color(plate.r * 0.82f, plate.g * 0.56f, plate.b * 0.78f), corruption, 0.15f);
             Assert.Less(dark.g, plate.g * 0.7f, "green drops most: the plates go purple-dark");
             Assert.Less(dark.maxColorComponent, plate.maxColorComponent, "darker, never brighter");
-            Material m = ArtMaterials.ForGlow(ArtMapping.Spec(ArtMapping.KaijuAdult), ArtMapping.GlowBerserk);
+            Material m = ArtMaterials.ForGlow(ArtMapping.KaijuAdultSpec(false), ArtMapping.GlowBerserk);
             Vector4 mul = m.GetVector("_BerserkMul");
             Assert.AreEqual(0.82f, mul.x, 1e-4f);
             Assert.AreEqual(0.56f, mul.y, 1e-4f);
