@@ -15,12 +15,15 @@ namespace CriticalMass.Sim.Tests.Demo
 
         const string FarmerFile = "Assets/_Game/Art/FarmerNew/FarmerNew.fbx", Poke = "Attack2HSlice", DemolitionsFile = "Assets/_Game/Art/DemolitionsNew/DemolitionsNew.fbx", Jab = "Attack";
 
+        const string BuilderFile = "Assets/_Game/Art/BuilderNew/BuilderNew.fbx", Thump = "Attack";
+
         static FeelClip Named(string file, string clip = Chop) => FeelLook.ClipOf(file, clip);
 
         [TestCase(ClassId.Miner, MinerFile, Chop)]
         [TestCase(ClassId.Warrior, WarriorFile, Sweep)]
         [TestCase(ClassId.Farmer, FarmerFile, Poke)]
         [TestCase(ClassId.Demolitions, DemolitionsFile, Jab)]
+        [TestCase(ClassId.Builder, BuilderFile, Thump)]
         public void TheSwingHitsWhenTheSimHits(ClassId cls, string file, string clip)
         {
             FeelClip c = Named(file, clip);
@@ -41,6 +44,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [TestCase(ClassId.Warrior, WarriorFile, Sweep, 0.40, 0.40)]
         [TestCase(ClassId.Farmer, FarmerFile, Poke, 0.29, 0.20)]
         [TestCase(ClassId.Demolitions, DemolitionsFile, Jab, 0.24, 0.20)]
+        [TestCase(ClassId.Builder, BuilderFile, Thump, 0.46, 0.36)]
         public void TheWeaponIsHeldBeforeItFallsAndSettlesAfter(ClassId cls, string file, string clip, double wind, double after)
         {
             FeelClip c = Named(file, clip);
@@ -63,6 +67,8 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.IsNull(Named(OldWarriorFile, Sweep), "nor for the old Warrior");
             Assert.IsNull(Named("Assets/_Game/Art/Farmer/Farmer_Clips.fbx", Poke), "nor for the old Farmer");
             Assert.IsNull(Named("Assets/_Game/Art/Demolitions/Demolitions_Clips.fbx", Jab), "nor for the old Demolitions Expert");
+            Assert.IsNull(Named("Assets/_Game/Art/Builder/Builder_Clips.fbx", Thump), "nor for the old Builder");
+            Assert.IsNull(Named("Assets/_Game/Art/Builder/Builder_Clips.fbx"), "nor for the chop he borrows");
         }
     }
 }

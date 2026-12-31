@@ -262,6 +262,23 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The new Demolitions Expert or the old one, from the switch and the kind of match (pure).</summary>
         public static string DemolitionsModel(bool newDemolitions, bool sandbox) => newDemolitions && sandbox ? DemolitionsNew : Demolitions;
 
+        /// <summary>
+        /// The new Builder (stone mallet; long apron, moustache, bags and the ladder on his back on bones of their own), made the same way.
+        /// Everything teal on him is the team's; the lime stone in the mallet and the navy shirt are the same in both teams.
+        /// </summary>
+        public const string BuilderNew = "BuilderNew";
+
+        /// <summary>THE SWITCH for him, the same as the Miner's. false: the old Builder is back everywhere.</summary>
+        public const bool NewBuilderInSandbox = true;
+
+        static bool? _newBuilderForTests;
+
+        /// <summary>Tests and captures only: force the new Builder on or off (null = the switch decides).</summary>
+        public static void SetNewBuilderForTests(bool? on) => _newBuilderForTests = on;
+
+        /// <summary>The new Builder or the old one, from the switch and the kind of match (pure).</summary>
+        public static string BuilderModel(bool newBuilder, bool sandbox) => newBuilder && sandbox ? BuilderNew : Builder;
+
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
@@ -548,6 +565,15 @@ namespace CriticalMass.Runtime.View.Art
                     Effort = new UnityEngine.Vector3(0.30f, 0.44f, 0.8f), Cheer = new UnityEngine.Vector3(0.06f, 0.36f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
                 HeldWeaponInMesh = true },
+            // The new Builder: 2.00 m from soles to cap, mallet in the right hand, ladder and pack on his back. Code 2 = the lime stone in the mallet.
+            new ModelSpec { Key = BuilderNew, AssetPath = "Assets/_Game/Art/BuilderNew/BuilderNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 58, ClipSource = "Assets/_Game/Art/BuilderNew/BuilderNew.fbx",
+                Meshes = new[] { "BuilderNew_LOD0", "BuilderNew_LOD1", "BuilderNew_Shadow", "BuilderNew_Near", "BuilderNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
+                BaseMap = "BuilderNew/BuilderNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "BuilderNew/BuilderNew_FaceBase", UpperDeg = 74f, LowerDeg = 41f,
+                    Effort = new UnityEngine.Vector3(0.34f, 0.46f, 0.7f), Cheer = new UnityEngine.Vector3(0.08f, 0.38f, 0f) },
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
+                HeldWeaponInMesh = true },
             new ModelSpec { Key = Farmer, AssetPath = "Assets/_Game/Art/Farmer/Farmer.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Farmer/Farmer_Clips.fbx",
                 Meshes = new[] { "Farmer_Hero", "Farmer_LOD0", "Farmer_LOD1", "Farmer_Shadow" }, MaskCodes = new[] { 0, 2, 8 },
@@ -692,7 +718,7 @@ namespace CriticalMass.Runtime.View.Art
                 case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
                 case ClassId.Farmer: return _newFarmerForTests != null ? (_newFarmerForTests.Value ? FarmerNew : Farmer) : FarmerModel(NewFarmerInSandbox, _sandboxOnScreen);
                 case ClassId.Demolitions: return _newDemolitionsForTests != null ? (_newDemolitionsForTests.Value ? DemolitionsNew : Demolitions) : DemolitionsModel(NewDemolitionsInSandbox, _sandboxOnScreen);
-                case ClassId.Builder: return BuilderTexOn ? BuilderTex : Builder;
+                case ClassId.Builder: return BuilderTexOn ? BuilderTex : _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
                 case ClassId.Healer: return Healer;
                 default: return null;
             }

@@ -68,6 +68,12 @@ namespace CriticalMass.Runtime.View.Anim
             new Row("DemolitionsNew.fbx", "StrafeR", 0.8000f, 6.6036f, 0.1771f, 0.365f),
             new Row("DemolitionsNew.fbx", "Walk", 1.0500f, 1.3739f, 0.2222f, 0.131f),
             new Row("DemolitionsNew.fbx", "WalkBack", 1.0500f, 1.3477f, 0.8221f, 0.175f),
+            // The new Builder (builder_report.json). His walks and strafes come from the old Warrior's file: his strafes times the leg ratio, 1.231.
+            new Row("BuilderNew.fbx", "Run", 0.5333f, 3.8175f, 0.1875f, 0.254f),
+            new Row("BuilderNew.fbx", "StrafeL", 0.8000f, 6.0063f, 0.1491f, 0.409f),
+            new Row("BuilderNew.fbx", "StrafeR", 0.8000f, 5.8752f, 0.1162f, 0.532f),
+            new Row("BuilderNew.fbx", "Walk", 1.0500f, 1.2812f, 0.2698f, 0.148f),
+            new Row("BuilderNew.fbx", "WalkBack", 1.0500f, 1.2787f, 0.7381f, 0.148f),
             new Row("Demolitions_Clips.fbx", "Run", 0.7917f, 5.6589f, 0.1532f, 0.316f),
             new Row("Demolitions_Clips.fbx", "StrafeL", 0.7917f, 6.2511f, 0.1127f, 0.287f),
             new Row("Demolitions_Clips.fbx", "StrafeR", 0.7917f, 6.1889f, 0.1789f, 0.315f),
