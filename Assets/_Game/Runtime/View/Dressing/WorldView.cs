@@ -51,6 +51,10 @@ namespace CriticalMass.Runtime.View.Dressing
         public static bool Draws(int i, byte currentType) =>
             _dressed != null && i >= 0 && i < _dressed.Length && _dressed[i] && CriticalMass.Runtime.View.WallDamage.DamageLook.DressedStillCovers(_dressedTypes[i], currentType);
 
+        /// <summary>The dressed world draws the ground, a dug and refilled cell included (else the grid view does).</summary>
+        public static bool PaintsGround => _dressed != null && _groundMade;
+        private static bool _groundMade;
+
         /// <summary>The plan the view drew (tests and the capture read it).</summary>
         public WorldPlan Plan { get; private set; }
         public int Triangles { get; private set; }
@@ -893,6 +897,8 @@ namespace CriticalMass.Runtime.View.Dressing
             _cellSets.Clear();
             _cellMats.Clear();
             CriticalMass.Runtime.View.WallDamage.BreakableCellSet.ClearAll();
+            foreach (KeyValuePair<Mesh, Mesh> kv in _roofed) if (kv.Value != kv.Key) Destroy(kv.Value);
+            _roofed.Clear();
             _groups.Clear();
 
             _hillShown = (HillState)(-1);
@@ -1071,6 +1077,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (_map != null)
                 {
                     Mesh bmI = StateMesh(b.Family + "intact", out cellMats), bmC = StateMesh(b.Family + "cracked", out _), bmD = StateMesh(b.Family + "destroyed", out _);
+                    bmI = Roofed(bmI);
+                    bmC = Roofed(bmC);
                     if (cellMats != null) for (int q = 0; q < cellMats.Length; q++) cellMats[q] = Resolve(cellMats[q], b.Team);
                     set = CriticalMass.Runtime.View.WallDamage.BreakableCellSet.TryBuild(b.Cells, _map.Width, bmI, bmC, bmD, go.transform, _map.Cells.Length);
                 }
@@ -1172,6 +1180,7 @@ namespace CriticalMass.Runtime.View.Dressing
             GameObject model = _catalog.Find("env_ground_cell");
             MeshFilter mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
             MeshData d = mf != null ? Data(mf.sharedMesh) : null;
+            _groundMade = d != null;
             if (d == null) return;
             int x0 = (chunk % 64) * ChunkSize, z0 = (chunk / 64) * ChunkSize;
             var list = new List<(MeshData, int, Matrix4x4, SwayInfo)>();
@@ -1180,7 +1189,8 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 int i = cz * _map.Width + cx;
                 if (!WorldDresser.Solid(_map.Cells[i])) continue;
-                if (TerrainEdits.KindAt(_map, i) != TerrainEdits.Kind.None) continue;   // b14: a placed or filled block draws its own top
+                TerrainEdits.Kind kind = TerrainEdits.KindAt(_map, i);   // b14: a placed block draws its own top; earth put back is ground again
+                if (kind != TerrainEdits.Kind.None && kind != TerrainEdits.Kind.Filled) continue;
                 list.Add((d, 0, Matrix4x4.Translate(new Vector3(cx + 0.5f, (float)_map.Height01[i], -(cz + 0.5f))), default(SwayInfo)));
             }
             if (list.Count == 0) return;
@@ -1504,6 +1514,56 @@ namespace CriticalMass.Runtime.View.Dressing
             if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
         }
 
+        private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
+
+        /// <summary>A breakable's own model with the detail on its roofs (a copy, made once), or the model itself when it has none.</summary>
+        private Mesh Roofed(Mesh src)
+        {
+            if (src == null || !src.isReadable || !WorldSwitches.On(WorldSwitch.Edges) || !CapDetail.Wanted(src.name)) return src;
+            if (_roofed.TryGetValue(src, out Mesh made)) return made;
+            var d = new MeshData { V = src.vertices, N = src.normals, C = src.colors32, UV = src.uv, Subs = new int[src.subMeshCount][] };
+            src.GetUVs(2, d.UV2);
+            src.GetUVs(3, d.UV3);
+            for (int k = 0; k < d.Subs.Length; k++) d.Subs[k] = src.GetTriangles(k);
+            int old = d.V.Length;
+            DetailRoofs(d);
+            if (d.V.Length == old) return _roofed[src] = src;
+            made = new Mesh { name = src.name, indexFormat = d.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : src.indexFormat };
+            made.SetVertices(d.V);
+            made.SetNormals(d.N);
+            made.SetColors(d.C);
+            if (d.UV.Length == d.V.Length) made.SetUVs(0, d.UV);
+            if (d.UV2.Count == d.V.Length) made.SetUVs(2, d.UV2);
+            if (d.UV3.Count == d.V.Length) made.SetUVs(3, d.UV3);
+            made.subMeshCount = d.Subs.Length;
+            for (int k = 0; k < d.Subs.Length; k++) made.SetTriangles(d.Subs[k], k);
+            made.RecalculateBounds();
+            return _roofed[src] = made;
+        }
+
+        private static void DetailRoofs(MeshData d)
+        {
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var c = new List<Color32>();
+            int old = d.V.Length;
+            for (int s = 0; s < d.Subs.Length; s++)
+            {
+                int from = v.Count;
+                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c) == 0) continue;
+                var t = new List<int>(d.Subs[s]);
+                for (int k = from; k < v.Count; k++) t.Add(old + k);
+                d.Subs[s] = t.ToArray();
+            }
+            if (v.Count == 0) return;
+            T[] Join<T>(T[] a, List<T> b) { if (a.Length != old) return a; var j = new T[old + b.Count]; a.CopyTo(j, 0); b.CopyTo(j, old); return j; }
+            Vector3[] was = d.V;
+            d.N = Join(d.N, n); d.C = Join(d.C, c); d.UV = Join(d.UV, new List<Vector2>(new Vector2[v.Count]));
+            if (d.UV2.Count == old) d.UV2.AddRange(new Vector3[v.Count]);
+            if (d.UV3.Count == old) d.UV3.AddRange(n);
+            d.V = Join(was, v);
+        }
+
         private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
 
         /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
@@ -1558,6 +1618,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
+            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d);
             _meshData[mesh] = d;
             return d;
         }

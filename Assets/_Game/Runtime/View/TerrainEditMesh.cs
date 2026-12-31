@@ -55,7 +55,8 @@ namespace CriticalMass.Runtime.View
         static readonly Color32 Topsoil = C(116, 80, 50), Soil = C(158, 114, 72);
         static readonly Color32 RockLight = C(150, 146, 134), RockDark = C(112, 110, 102);
         static readonly Color32 FloorDirt = C(140, 104, 68), FloorClod = C(118, 86, 56), Pebble = C(168, 168, 158), Spoil = C(156, 114, 72), SpoilTop = C(176, 132, 86);
-        static readonly Color32 StoneTop = C(196, 198, 200), StoneSide = C(152, 156, 166), StoneFoot = C(118, 122, 132), Seam = C(84, 86, 96);
+        // Built and stacked stone wears the warm stone of the painted world (it was the first kit's blue-grey).
+        static readonly Color32 StoneTop = C(208, 197, 168), StoneSide = C(174, 162, 134), StoneFoot = C(130, 119, 100), Seam = C(86, 78, 68);
         static readonly Color32 CliffRock = C(128, 130, 122), CliffDark = C(96, 98, 92);
         /// <summary>Pit faces lean their shading normal this far toward up (0 = true wall normal): every side of a pit then
         /// takes the same lit band instead of one wall lit and three in the shadow band (they read as a black hole).</summary>
@@ -102,12 +103,17 @@ namespace CriticalMass.Runtime.View
             PitCells = PitWallFaces = PitFloorFaces = StepWallFaces = Pebbles = SpoilLumps = 0;
             BlockCells = BlockSideFaces = BlockBottomFaces = ShortWallCells = ShortWallSideFaces = 0;
             RaisedCells = RaisedCourses = 0;
+            FallenCells = RampCells = PatchCells = 0;
             MinFloorY = float.MaxValue; MaxFloorY = float.MinValue;
         }
 
         /// <summary>True when cell (current type, kind) is drawn by this builder (the chunk view then skips its own box).</summary>
         public static bool Owns(byte current, TerrainEdits.Kind kind) =>
             (kind != TerrainEdits.Kind.None && kind != TerrainEdits.Kind.Raised) || current == Cell.LowWall;   // b15: under a stack the ground box stays
+
+        /// <summary>Owns, and also the fallen pillar's wall and ramp cells (ownDeck: a builder's bridge draws this cell itself).</summary>
+        public static bool Owns(byte current, TerrainEdits.Kind kind, byte pristine, int lift, bool ownDeck) =>
+            Owns(current, kind) || IsFallen(pristine, current) || (!ownDeck && IsRamp(pristine, current, lift));
 
         /// <summary>
         /// Build cells [x0, x1) x [z0, z1) of a width x height map. pristine / touched may be null (no edits: only short walls).
@@ -136,8 +142,12 @@ namespace CriticalMass.Runtime.View
                 TerrainEdits.Kind k = KindAt(cx, cz);
                 if (k == TerrainEdits.Kind.Pit) { Pit(cx, cz); continue; }
                 if (k == TerrainEdits.Kind.Raised) { Raised(cx, cz); continue; }
-                if (k == TerrainEdits.Kind.Placed || k == TerrainEdits.Kind.Filled) Earth(cx, cz, k == TerrainEdits.Kind.Placed);
+                if (k == TerrainEdits.Kind.Placed && Was(cx, cz) == Cell.Bridge) Planks(cx, cz);
+                else if (k == TerrainEdits.Kind.Filled && GroundPainted) Crumbs(cx, cz);
+                else if (k == TerrainEdits.Kind.Placed || k == TerrainEdits.Kind.Filled) Earth(cx, cz, k == TerrainEdits.Kind.Placed);
                 if (cur == Cell.LowWall) ShortWall(cx, cz);
+                else if (cur == Cell.Wall) { if (Fallen(cx, cz)) FallenWall(cx, cz); }
+                else if (cur == Cell.Bridge && Ramp(cx, cz)) RampSlabs(cx, cz);
             }
         }
 

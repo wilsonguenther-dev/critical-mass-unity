@@ -289,11 +289,13 @@ namespace CriticalMass.Runtime.View
                     // grey-box body when the barricade model is not imported).
                     byte cur = _cellsCopy[i];
                     TerrainEdits.Kind kind = pristine != null ? TerrainEdits.Classify(pristine[i], cur, touched[i], _liftCopy != null ? _liftCopy[i] : (sbyte)0) : TerrainEdits.Kind.None;
-                    if (TerrainEditMesh.Owns(cur, kind) && !(cur == Cell.Barricade && !BarricadeModelShown)) continue;
+                    byte was = pristine != null ? pristine[i] : cur;
+                    bool ownDeck = cur == Cell.Bridge && UnderBuiltBridge(i);
+                    if (TerrainEditMesh.Owns(cur, kind, was, _liftCopy != null ? _liftCopy[i] : 0, ownDeck) && !(cur == Cell.Barricade && !BarricadeModelShown)) continue;
                     if (Dressing.WorldView.Draws(i, _cellsCopy[i])) continue;
                     // b14 bridge fix: a built rope bridge draws its own deck from bank to bank (StagedBuildView); the flat
                     // brass slab at the void's height would show under the raised deck.
-                    if (cur == Cell.Bridge && UnderBuiltBridge(i)) continue;
+                    if (ownDeck) continue;
                     if (!CellBox(_cellsCopy[i], _map.Height01[i], out double top, out double bottom, out int look)) continue;
                     AddBox(cx, cx + 1, cz, cz + 1, bottom, top, _tris[look]);
                     if (_cellsCopy[i] == Cell.Water) AddFoam(cx, cz);
@@ -310,6 +312,8 @@ namespace CriticalMass.Runtime.View
             mesh.RecalculateBounds();
 
             _edit.Lift = _liftCopy;   // b15
+            _edit.GroundPainted = Dressing.WorldView.PaintsGround;
+            _edit.OwnDeck ??= UnderBuiltBridge;
             _edit.StepU = _map.LiftStepU > 0 ? _map.LiftStepU : 0.45;
             _edit.Build(_map.Width, _map.Height, _cellsCopy, _map.Height01, pristine, touched, x0, z0, x1, z1);
             if (_edit.Tris.Count > 0 || _editMeshes[c] != null)
