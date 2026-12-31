@@ -353,9 +353,12 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.Banner[0], "Base: spawn and safe ground"); ly += 32f;
             LegendDisc(x, ly, CMTokens.Biomass.Color, "Biomass source (feeds allegiance)"); ly += 32f;
             LegendDisc(x, ly, CMTokens.Corruption.Color, "Corruption source (raises rage)"); ly += 32f;
-            VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
-            ping.RimPx = 0f;
-            MenuUi.Label(_space, "Legend Ping Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x + 38f, ly, w - 38f, 26f, "Ping: attack, on my way, defend, help", 2f);
+            if (!Demo.DemoBuild.On)
+            {
+                VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
+                ping.RimPx = 0f;
+                MenuUi.Label(_space, "Legend Ping Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x + 38f, ly, w - 38f, 26f, "Ping: attack, on my way, defend, help", 2f);
+            }
 
             // Integration batch 4: the key hints are one line in the strip under the map frame, so the side column's
             // mechanics and depth legend rows (MechanicsHud, DepthHud) never run into them.
@@ -867,9 +870,10 @@ namespace CriticalMass.Runtime.Hud.Interact
         {
             if (_hints == null) return;
             bool pad = d == ControlDevice.Gamepad;
+            string ping = DemoHud.Active || Demo.DemoBuild.On ? "" : pingKey + "  HOLD TO PING      ";
             HudText.Set(_hints, pad
-                ? "LT / RT  ZOOM      R STICK  PAN      " + pingKey + "  HOLD TO PING      " + mapKey + " / B  CLOSE"
-                : "WHEEL  ZOOM      DRAG  PAN      " + pingKey + "  HOLD TO PING      " + mapKey + " / ESC  CLOSE");
+                ? "LT / RT  ZOOM      R STICK  PAN      " + ping + mapKey + " / B  CLOSE"
+                : "WHEEL  ZOOM      DRAG  PAN      " + ping + mapKey + " / ESC  CLOSE");
             HudText.Set(_closeKey, (pad ? "B" : mapKey) + "  CLOSE");
         }
 

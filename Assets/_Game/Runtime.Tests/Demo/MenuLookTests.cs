@@ -167,12 +167,14 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ClassSelectNamesTheKeyThatOpensHowToPlay()
+        public void ClassSelectHasNoHowToPlayPage()
         {
             ClassSelect c = Host().AddComponent<ClassSelect>();
             c.Build();
             ClassSelect.ShowSetup(TeamId.Azure);
-            StringAssert.EndsWith(": how to play", c.HowToHintText);
+            foreach (UnityEngine.UI.Text t in c.GetComponentsInChildren<UnityEngine.UI.Text>(true)) StringAssert.DoesNotContain("how to play", t.text.ToLowerInvariant());
+            typeof(ClassSelect).GetMethod("OpenHowTo", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, null);
+            Assert.IsFalse(CriticalMass.Runtime.Menus.Characters.CharactersScreen.IsOpenNow);
         }
 
         // ---- button states ----

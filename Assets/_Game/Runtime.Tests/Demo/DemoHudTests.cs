@@ -343,7 +343,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void AtTheBaseThePromptKeepsTheThrowKeys()
+        public void AShortPromptKeepsTheThrowKeys()
         {
             var root = new GameObject("Root", typeof(RectTransform));
             try
@@ -352,12 +352,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 go.transform.SetParent(root.transform, false);
                 DemoHudView v = go.AddComponent<DemoHudView>();
                 v.Build(root.transform);
-                v.SetPrompt(3, "BANK IT", "Interact", 5, -1f);
-                StringAssert.Contains("Bank it", v.PromptLine);
+                v.SetPrompt(3, "FEED THE EGG", "Interact", 5, -1f);
+                StringAssert.Contains("Feed the egg", v.PromptLine);
                 StringAssert.Contains("throw 5", v.PromptLine);
                 StringAssert.Contains("throw all", v.PromptLine);
                 Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax, "it all fits");
-                v.SetPrompt(3, "BANK IT", "Interact", -1, -1f);
+                v.SetPrompt(3, "FEED THE EGG", "Interact", -1, -1f);
                 StringAssert.DoesNotContain("throw", v.PromptLine);
             }
             finally { Object.DestroyImmediate(root); }
