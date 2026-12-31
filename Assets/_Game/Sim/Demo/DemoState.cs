@@ -18,6 +18,8 @@ namespace CriticalMass.Sim.Core
         public int Applied;
         /// <summary>Commands refused because the queue was full.</summary>
         public int Dropped;
+        /// <summary>The demo board has been opened in this match.</summary>
+        public bool BoardOpened;
 
         /// <summary>Lane 1.</summary>
         public RosterDemoState Roster = new RosterDemoState();
@@ -52,6 +54,7 @@ namespace CriticalMass.Sim.Core
             QueueCount = 0;
             Applied = 0;
             Dropped = 0;
+            BoardOpened = false;
             Roster.Reset(w);
             Biomass.Reset(w);
             Juvenile.Reset(w);
