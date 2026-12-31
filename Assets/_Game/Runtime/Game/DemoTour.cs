@@ -182,6 +182,17 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot("pause", () => Pause != null && Pause.IsOpen, "Escape did not open the pause menu");
             yield return KeepPlaying();
 
+            Hold(Key.Tab, true);
+            yield return Seconds(0.6f);
+            yield return Shoot("scoreboard", () => Hud.Scoreboard.AnyOpen, "holding Tab did not open the scoreboard");
+            Hold(Key.Tab, false);
+            yield return Seconds(0.4f);
+            yield return Tap(Key.M);
+            yield return Seconds(0.8f);
+            yield return Shoot("full-map", () => Hud.Interact.FullMap.IsOpen, "M did not open the full map");
+            yield return Tap(Key.M);
+            yield return Seconds(0.5f);
+
             yield return Tap(Key.F1);
             yield return Seconds(0.5f);
             yield return Shoot("demo-controls", () => DemoPanel.IsOpen, "F1 did not open the demo panel");

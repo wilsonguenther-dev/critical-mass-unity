@@ -100,6 +100,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         private double _nextBird;
 
         private SoundCaptions _captions;
+        /// <summary>Takes the caption off the screen and drops the waiting one; the sounds play on (the results page opened).</summary>
+        public static void ClearCaptions() { if (Instance != null && Instance._captions != null) Instance._captions.Clear(); }
 
         /// <summary>Starts, refusals and clips loaded since start (tests, budget report).</summary>
         public int Played { get; private set; }
@@ -1197,6 +1199,22 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             if (sameFamily && _pendCue >= 0 && _family[_pendCue] == _family[cue]) _pendCue = -1;
             Place(cue, pan, now, raised);
+        }
+
+        /// <summary>A caption is up, or waits for its turn.</summary>
+        public bool Busy(float now) => _pendCue >= 0 || (_cue[0] >= 0 && _until[0] > now);
+
+        public void Clear()
+        {
+            _pendCue = -1;
+            _pendRaised = null;
+            for (int k = 0; k < Lines; k++)
+            {
+                _cue[k] = -1;
+                _until[k] = 0f;
+                if (_group[k].alpha != 0f) _group[k].alpha = 0f;
+            }
+            if (_canvas.enabled) _canvas.enabled = false;
         }
 
         private void Place(int cue, float pan, float now, Action<string> raised)
