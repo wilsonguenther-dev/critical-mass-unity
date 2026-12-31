@@ -119,6 +119,12 @@ namespace CriticalMass.Sim.Core
             return best == int.MinValue ? 0 : best;
         }
 
+        /// <summary>A body of half side r standing at (x, z) may be PUT at (nx, nz): never more than a walking step (WalkUp) higher. A
+        /// placement writes the position itself, so the sweep that stops a walker at a stack's side never sees it. Always true
+        /// without the layer.</summary>
+        internal static bool PlaceableAt(World w, double x, double z, double nx, double nz, double r) =>
+            w.Map.Lift == null || LevelAt(w.Map, nx, nz, r) - LevelAt(w.Map, x, z, r) <= w.Config.Depth.TerrainHeight.WalkUp;
+
         // -----------------------------------------------------------------------------------------------------------
         // Paths (FlowField, BotFields): symmetric edges
 
