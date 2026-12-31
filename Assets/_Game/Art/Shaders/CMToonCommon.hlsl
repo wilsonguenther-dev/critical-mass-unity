@@ -132,6 +132,7 @@ float4 _CMSwayParams;
 float _CMLife;
 float4 _CMFeet[8];
 float _CMFeetCount;
+float4 _CMWaterLight;   // WaterLight.cs (CMWaterLight.hlsl says what is in it): x 1 on, 0 off
 
 // follow-camera-2: the low views' see-through line. Globals (set by GroundView once a frame, outside the per-material
 // buffer so the SRP batcher is untouched): _CMFadeCam.xyz = camera position, w = 1 on / 0 off; _CMFadeTarget.xyz = the
@@ -474,8 +475,20 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
     if (kind == 1) o.y -= saturate(f.z) * 0.12 * w * amp;                         // flattened under a blast or a walker
     if (kind == 5)
     {
+        // Water and light on Low, which has no force map: a deck gives under the nearest feet and the kaiju (z their reach, w their push).
+        [branch] if (_CMWaterLight.x > 0.5 && _CMSwayParams.z < 0.5)
+        {
+            [loop] for (int j = 0; j < 8; j++)
+            {
+                float2 d = positionWS.xz - _CMFeet[j].xy;
+                f.z += saturate(1.0 - dot(d, d) / max(_CMFeet[j].z * _CMFeet[j].z, 1e-3)) * (_CMFeet[j].w > 0.95 ? 1.0 : 0.3) * step((float)j, _CMFeetCount - 0.5);
+            }
+        }
         float p = saturate(f.z);
         o.y -= (_CMSwayParams.y * p + 0.02 * p * sin(t * 25.0 + phase * 6.2831853)) * w * amp;   // sag + plank bounce
+        // Water and light: the side ropes swing between their posts (WorldView adds up to 0.4 to the kind: how far from a post), more while the deck is pressed.
+        float rope = saturate((sway.w - 5.0) * 2.5);
+        o.xz += _CMWind.xy * (rope * amp * (0.045 + 0.05 * p) * (gust + 0.4) * sin(t * 1.9 + dot(positionWS.xz, float2(0.9, 0.7))));
     }
     return o;
 }
