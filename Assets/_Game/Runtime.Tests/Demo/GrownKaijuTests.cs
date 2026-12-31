@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
@@ -437,6 +439,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuHatchling)]
         [TestCase(ArtMapping.KaijuAdult)]
         public void TheWorriedFaceIsThereAndFollowsTheCorruption(string key)
         {
@@ -464,8 +467,58 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "no garbage");
         }
 
+        /// <summary>Off, a wild hatch shows the baby and the pictures of before; on, only a wild one changes its picture.</summary>
         [Test]
-        public void TheHatchlingStaysCheerful() => Assert.IsNull(ArtMapping.Spec(ArtMapping.YoungKaijuHatchling).WorriedShape);
+        public void TheFrightenedBabyWaitsForItsSwitch()
+        {
+            Assert.IsFalse(KaijuLook.Fear);
+            foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+            {
+                Assert.AreEqual(UiIcons.Hatchling, UiIcons.HatchlingFor(s));
+                Assert.AreEqual(BoldLook.Hatchling, BoldLook.HatchlingFor(s));
+            }
+            try
+            {
+                KaijuLook.SetFearForTests(true);
+                foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+                {
+                    Assert.AreEqual(s == KaijuState.Berserk ? UiIcons.HatchlingWild : UiIcons.Hatchling, UiIcons.HatchlingFor(s));
+                    Assert.AreEqual(s == KaijuState.Berserk ? BoldLook.HatchlingWild : BoldLook.Hatchling, BoldLook.HatchlingFor(s));
+                }
+            }
+            finally { KaijuLook.SetFearForTests(null); }
+            Assert.AreEqual(0f, KaijuLook.Purple(0));
+            Assert.AreEqual(0f, KaijuLook.Purple(0.5), "no grey mix of lime and purple while the egg is only half corrupted");
+            Assert.AreEqual(1f, KaijuLook.Purple(0.67), 1e-6f);
+            Assert.AreEqual(1f, KaijuLook.Purple(1));
+        }
+
+        /// <summary>Blue is Azure's on every other part of the screen: with the switch on, nobody's and a wild kaiju have lime crystals.</summary>
+        [Test]
+        public void OnlyAzuresCrystalsAreBlueOnceTheSwitchIsOn()
+        {
+            Assert.IsFalse(KaijuLook.Lime);
+            try
+            {
+                KaijuLook.SetLimeForTests(true);
+                foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+                {
+                    KaijuLook k = KaijuLook.Of(s);
+                    if (s == KaijuState.Azure) Assert.AreEqual(0f, k.Glow.w, "as painted: blue");
+                    else
+                    {
+                        Assert.AreEqual(1f, k.Glow.w, s.ToString());
+                        Assert.Greater(k.Glow.x, k.Glow.z, s + ": not blue");
+                        Assert.Greater(k.Light.x, k.Light.z, s + ": nor the light in it");
+                    }
+                    Assert.AreEqual(k.Glow, KaijuLook.OfGlow(ArtMapping.KaijuGlow(s)).Glow, s + ": the same without a match");
+                    Assert.AreEqual(Vector4.one, k.Tone, s + ": stone and hide as painted");
+                }
+                Assert.AreEqual(ArtMapping.GlowAzure, ArtMapping.HatchlingGlow(KaijuState.Azure), "Azure's baby has a material of its own, with blue crystals");
+                Assert.AreEqual(KaijuLook.CrimsonGlow, "#F5341A");
+            }
+            finally { KaijuLook.SetLimeForTests(null); }
+        }
 
         // ------------------------------------------------------------------------------------------- colours and cost
 
