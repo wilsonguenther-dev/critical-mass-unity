@@ -1146,7 +1146,9 @@ namespace CriticalMass.Runtime.Menu
             // hud-containment-1: a tab taller than the panel scrolls inside it (above the status line), never past its edge
             for (int i = 0; i < tabs; i++)
                 if (_tabPages[i] != null)
-                    ContainedScroll.Contain((RectTransform)_tabPages[i].transform, TabViewX, TabViewTop, TabViewW, TabViewBottom);
+                    ContainedScroll.Contain((RectTransform)_tabPages[i].transform, TabViewX, MenuLook.Bold ? (i == 0 ? GridTop : ContentY) - BoldViewLead : i == 0 ? GridTop - 6f : TabViewTop, TabViewW, TabViewBottom,
+                        !MenuLook.Bold ? 0f : i == 0 ? _grid.RowH + _grid.RowGap : LinePitch);
+            HeadControls((RectTransform)_tabPages[0].transform);
 
             _status = MenuUi.Label(page, "Status", CMTokens.Ui, UiScale.TypeBody, Brass, TextAnchor.MiddleLeft, ContentX, PanelY + PanelH - 70f,
                 900f, 40f, "", 2f);
@@ -1233,27 +1235,94 @@ namespace CriticalMass.Runtime.Menu
         public const int GridType = UiScale.TypeSmall;
         public static float GridColX(int c) => ContentX + LabelW + c * (GridCellW + GridCellGap);
 
+        /// <summary>The grid as this build shows it. The bold menus: taller rows, one key per cell, and no column that is empty from
+        /// top to bottom, so the others get its room.</summary>
+        struct GridLayout
+        {
+            public bool OneKey;
+            public float RowH, RowGap, CellW, GlyphH;
+            public int Type;
+            public float[] X;   // a column's left edge; below 0 = not shown
+        }
+
+        GridLayout _grid;
+        MenuItem[] _gridFirst;
+        MenuItem _gridNext;
+        /// <summary>The first row starts here; the heads over it stay put while the rows scroll.</summary>
+        const float GridTop = ContentY + 2f * GridHeadH + 10f;
+        public const float BoldRowH = 56f, BoldRowGap = 12f, BoldGlyphH = 42f;
+
+        static GridLayout LayGrid()
+        {
+            var g = new GridLayout { OneKey = MenuLook.Bold, RowH = GridRowH, RowGap = GridRowGap, CellW = GridCellW, GlyphH = GridGlyphH, Type = GridType, X = new float[GridCols] };
+            for (int c = 0; c < GridCols; c++) g.X[c] = GridColX(c);
+            if (!g.OneKey) return g;
+            g.RowH = BoldRowH;
+            g.RowGap = BoldRowGap;
+            g.GlyphH = BoldGlyphH;
+            g.Type = UiScale.TypeBody;
+            var used = new bool[GridCols];
+            int n = 0;
+            foreach (ControlRow row in ControlBindings.Rows)
+            {
+                if (ControlBindings.LeftOut(row.Label)) continue;
+                foreach (RebindSlot s in row.Keyboard) used[Mathf.Clamp((int)s.Column, 0, GridCols - 1)] = true;
+                foreach (RebindSlot s in row.Gamepad) used[Mathf.Clamp((int)s.Column, 0, GridCols - 1)] = true;
+            }
+            foreach (bool u in used) if (u) n++;
+            const float gap = 12f;
+            g.CellW = (LineW - LabelW - (n - 1) * gap) / Mathf.Max(1, n);
+            float x = ContentX + LabelW;
+            for (int c = 0; c < GridCols; c++)
+            {
+                g.X[c] = used[c] ? x : -1f;
+                if (used[c]) x += g.CellW + gap;
+            }
+            return g;
+        }
+
+        /// <summary>The heads over the grid and VIEW CONTROLS in the corner beside them: outside the part that scrolls.</summary>
+        void HeadControls(RectTransform tab)
+        {
+            GridLayout g = _grid;
+            string[] heads = { "KEYS: W A S D", "KEYS: ARROWS", "MOUSE", "CONTROLLER", "CONTROLLER 2" };
+            for (int side = 0; side < 2; side++)
+            {
+                int first = -1, last = -1;
+                for (int c = side == 0 ? 0 : KeyCols; c < (side == 0 ? KeyCols : GridCols); c++)
+                {
+                    if (g.X[c] < 0f) continue;
+                    if (first < 0) first = c;
+                    last = c;
+                    MenuUi.Fit(MenuUi.Label(tab, "Head " + c, CMTokens.Ui, g.Type, Brass, TextAnchor.MiddleCenter, g.X[c], ContentY + GridHeadH + 2f,
+                        g.CellW, GridHeadH, heads[c], 2f), UiScale.TypeMin);
+                }
+                if (first < 0 || (g.OneKey && first == last)) continue;   // one column needs no second head over its own
+                MenuUi.Fit(MenuUi.Label(tab, side == 0 ? "Group Keyboard" : "Group Controller", CMTokens.Display, g.Type, Brass, TextAnchor.MiddleCenter, g.X[first], ContentY,
+                    g.X[last] + g.CellW - g.X[first], GridHeadH, side == 0 ? "KEYBOARD AND MOUSE" : "CONTROLLER", 2f), UiScale.TypeMin);
+            }
+            // DG-14: VIEW CONTROLS at the top of the tab, in the empty corner above the action labels.
+            MenuItem view = MenuUi.Item(tab, "View Controls", ContentX, ContentY, LabelW - 20f, 2f * GridHeadH + 2f, "VIEW CONTROLS",
+                MenuItem.Kind.Button, g.Type, true, CMTokens.Display);
+            view.Submitted = ShowControls;
+            view.transform.SetAsFirstSibling();   // the tab row leads down to it
+            MenuItem firstCell = _gridFirst != null ? _gridFirst[0] ?? _gridFirst[KeyCols] : _gridNext;
+            view.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _tabButtons[0], selectOnDown = firstCell };
+            for (int c = 0; _gridFirst != null && c < GridCols; c++)
+            {
+                if (_gridFirst[c] == null) continue;
+                Navigation n = _gridFirst[c].navigation;
+                n.selectOnUp = view;
+                _gridFirst[c].navigation = n;
+            }
+        }
+
         GameObject BuildControls(RectTransform parent)
         {
             RectTransform tab = MenuUi.Rt(parent, "Controls Tab");
             MenuUi.Stretch(tab);
-            float y = ContentY;
-            // column groups, then the column heads, all on the type scale
-            MenuUi.Fit(MenuUi.Label(tab, "Group Keyboard", CMTokens.Display, GridType, Brass, TextAnchor.MiddleCenter, GridColX(0), y,
-                KeyCols * GridCellW + (KeyCols - 1) * GridCellGap, GridHeadH, "KEYBOARD AND MOUSE", 2f), UiScale.TypeMin);
-            MenuUi.Fit(MenuUi.Label(tab, "Group Controller", CMTokens.Display, GridType, Brass, TextAnchor.MiddleCenter, GridColX(KeyCols), y,
-                (GridCols - KeyCols) * GridCellW + (GridCols - KeyCols - 1) * GridCellGap, GridHeadH, "CONTROLLER", 2f), UiScale.TypeMin);
-            y += GridHeadH + 2f;
-            string[] heads = { "KEYS: W A S D", "KEYS: ARROWS", "MOUSE", "CONTROLLER", "CONTROLLER 2" };
-            for (int c = 0; c < GridCols; c++)
-                MenuUi.Fit(MenuUi.Label(tab, "Head " + c, CMTokens.Ui, GridType, Brass, TextAnchor.MiddleCenter, GridColX(c), y,
-                    GridCellW, GridHeadH, heads[c], 2f), UiScale.TypeMin);
-            y += GridHeadH + 8f;
-
-            // DG-14: VIEW CONTROLS at the top of the tab, in the empty corner above the action labels.
-            MenuItem view = MenuUi.Item(tab, "View Controls", ContentX, ContentY, LabelW - 20f, 2f * GridHeadH + 2f, "VIEW CONTROLS",
-                MenuItem.Kind.Button, UiScale.TypeSmall, true, CMTokens.Display);
-            view.Submitted = ShowControls;
+            GridLayout g = _grid = LayGrid();
+            float y = GridTop;
 
             InputActionAsset asset = InputSystem.actions;
             var grid = new List<MenuItem[]>();
@@ -1261,7 +1330,7 @@ namespace CriticalMass.Runtime.Menu
             {
                 ControlRow row = ControlBindings.Rows[r];
                 if (ControlBindings.LeftOut(row.Label)) continue;
-                MenuUi.Fit(MenuUi.Label(tab, "Row " + row.Label, CMTokens.Ui, GridType, Cream, TextAnchor.MiddleLeft, ContentX + 8f, y, LabelW - 20f, GridRowH,
+                MenuUi.Fit(MenuUi.Label(tab, "Row " + row.Label, CMTokens.Ui, g.Type, Cream, TextAnchor.MiddleLeft, ContentX + 8f, y, LabelW - 20f, g.RowH,
                     row.Label.ToUpperInvariant(), 2f), UiScale.TypeMin);
                 var line = new MenuItem[GridCols];
                 var slots = new List<RebindSlot>(row.Keyboard);
@@ -1271,11 +1340,11 @@ namespace CriticalMass.Runtime.Menu
                     RebindSlot slot = slots[si];
                     int c = Mathf.Clamp((int)slot.Column, 0, GridCols - 1);
                     if (line[c] != null) continue;
-                    MenuItem cell = MenuUi.Item(tab, $"Cell {row.Label} {c}", GridColX(c), y, GridCellW, GridRowH, "-",
-                        MenuItem.Kind.Button, GridType, true, CMTokens.Mono);
+                    MenuItem cell = MenuUi.Item(tab, $"Cell {row.Label} {c}", g.X[c], y, g.CellW, g.RowH, "-",
+                        MenuItem.Kind.Button, g.Type, true, CMTokens.Mono);
                     var cref = new CellRef { Item = cell, Slot = slot, Row = row };
                     // The binding's glyph beside its name (a mouse with the button lit, a keycap, a controller button).
-                    cref.Glyph = InputGlyphView.Make(cell.transform, "Glyph", GridGlyphH);
+                    cref.Glyph = InputGlyphView.Make(cell.transform, "Glyph", g.GlyphH);
                     cref.Glyph.Rect.anchoredPosition = new Vector2(8f, 0f);
                     cell.Submitted = () => StartRebind(cref);
                     if (!slot.Rebindable) cell.interactable = false;
@@ -1283,7 +1352,7 @@ namespace CriticalMass.Runtime.Menu
                     line[c] = cell;
                 }
                 grid.Add(line);
-                y += GridRowH + GridRowGap;
+                y += g.RowH + g.RowGap;
             }
             // The toggles and Reset follow the grid (inside the scroll when the grid is taller than the panel), never under it.
             float after = Mathf.Max(y + 14f, PanelY + PanelH - 78f);
@@ -1309,15 +1378,8 @@ namespace CriticalMass.Runtime.Menu
             if (assist == null) assist = keys;
 
             WireGrid(grid, reset);
-            MenuItem firstCell = grid.Count > 0 ? (grid[0][0] ?? grid[0][KeyCols]) : reset;
-            view.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _tabButtons[0], selectOnDown = firstCell };
-            for (int c = 0; grid.Count > 0 && c < GridCols; c++)
-            {
-                if (grid[0][c] == null) continue;
-                Navigation n = grid[0][c].navigation;
-                n.selectOnUp = view;
-                grid[0][c].navigation = n;
-            }
+            _gridFirst = grid.Count > 0 ? grid[0] : null;
+            _gridNext = reset;
             // The grid's bottom edge now leads to the toggles, the toggles to Reset.
             MenuItem lastLeft = null, lastRight = null;
             for (int r = grid.Count - 1; r >= 0 && (lastLeft == null || lastRight == null); r--)
@@ -1356,7 +1418,7 @@ namespace CriticalMass.Runtime.Menu
         MenuItem MoveToggle(RectTransform tab, string name, float x, float y, Func<bool> get, Action<bool> set, string label,
             string onStatus, string offStatus)
         {
-            MenuItem it = MenuUi.Item(tab, name, x, y, ToggleW, ToggleH, label, MenuItem.Kind.Button, UiScale.TypeSmall, true, CMTokens.Display);
+            MenuItem it = MenuUi.Item(tab, name, x, y, ToggleW, ToggleH, label, MenuItem.Kind.Button, MenuLook.Bold ? UiScale.TypeBody : UiScale.TypeSmall, true, CMTokens.Display);
             Action refresh = () => HudText.Set(it.Label, label + (get() ? "   ON" : "   OFF"));
             it.Submitted = () =>
             {
@@ -1417,6 +1479,11 @@ namespace CriticalMass.Runtime.Menu
                 if (c == _rebindCell && _rebind != null) continue;
                 InputAction a = map != null ? map.FindAction(c.Slot.Action, false) : null;
                 int idx = ControlBindings.FindBindingIndex(a, c.Slot);
+                if (_grid.OneKey)
+                {
+                    ShowOneKey(c, a, idx);
+                    continue;
+                }
                 float left = 0f;
                 if (c.Glyph != null)
                 {
@@ -1433,6 +1500,38 @@ namespace CriticalMass.Runtime.Menu
             }
         }
 
+        /// <summary>
+        /// The one thing a cell says (pure): a key or button with its name on it stands alone; a picture without a name (the
+        /// mouse, a stick, the d-pad) has its words beside it.
+        /// </summary>
+        public static GlyphSpec OneKey(GlyphSpec g, string name, bool throws, out string words)
+        {
+            bool twice = name.StartsWith("DOUBLE-TAP", StringComparison.Ordinal);
+            bool arrow = g.Kind == GlyphKind.Key && g.Mark != GlyphMark.None;
+            bool named = arrow || (!string.IsNullOrEmpty(g.Cap) && g.Kind != GlyphKind.Stick);
+            words = throws ? "THROW" : twice ? "DOUBLE-TAP" : named ? string.Empty : name;
+            // "L Shift" and "R Shift" are two keys: the cap has the binding's own name
+            string cap = arrow || !named ? null : g.Kind == GlyphKind.Key && !twice ? MenuWords.Sentence(name) : g.Cap;
+            Color face = g.Kind == GlyphKind.Bumper || g.Kind == GlyphKind.Trigger || g.Kind == GlyphKind.SmallButton ? CMTokens.WarmCream.Color : g.Face;
+            return new GlyphSpec(g.Kind, g.Mark, cap, g.Words, face);
+        }
+
+        void ShowOneKey(CellRef c, InputAction a, int idx)
+        {
+            string path = a != null && idx >= 0 ? a.bindings[idx].effectivePath : null;
+            GlyphSpec g = OneKey(InputGlyphs.ForPath(path), ControlBindings.Display(a, idx),
+                path != null && CriticalMass.Runtime.Menus.ControlsCard.Throws(path), out string words);
+            Text t = c.Item.Label;
+            const float gap = 10f, edge = 12f;
+            float gw = g.IsEmpty ? 0f : c.Glyph.Set(g), space = gw > 0f && words.Length > 0 ? gap : 0f;
+            float ww = words.Length > 0 ? Mathf.Min(TextFit.WidthOf(t, MenuWords.Sentence(words), _grid.Type) + 8f, _grid.CellW - 2f * edge - gw - space) : 0f;
+            float left = (_grid.CellW - gw - space - ww) * 0.5f;
+            c.Glyph.gameObject.SetActive(!g.IsEmpty);
+            c.Glyph.Rect.anchoredPosition = new Vector2(left, 0f);
+            MenuUi.Place(t.rectTransform, left + gw + space, 0f, Mathf.Max(1f, ww), _grid.RowH);
+            HudText.Set(t, words);
+        }
+
         void StartRebind(CellRef cell)
         {
             if (_rebind != null || !cell.Slot.Rebindable) return;
@@ -1447,6 +1546,11 @@ namespace CriticalMass.Runtime.Menu
             _rebindStarted = Time.unscaledTime;
             MenuItem.SubmitBlockedUntil = float.MaxValue;
             if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false;
+            if (_grid.OneKey)
+            {
+                cell.Glyph.gameObject.SetActive(false);
+                MenuUi.Place(cell.Item.Label.rectTransform, 0f, 0f, _grid.CellW, _grid.RowH);
+            }
             HudText.Set(cell.Item.Label, "PRESS...");
             SetStatus($"{cell.Row.Label}: press the new {(cell.Slot.Device == ControlDevice.Gamepad ? "button" : "key")}.", false);
 
@@ -1498,6 +1602,16 @@ namespace CriticalMass.Runtime.Menu
         // ---- Audio, Video, Game tabs ----
 
         public const float LineH = 64f, LineGap = 14f, LineW = PanelW - 80f;
+        /// <summary>A bold page of a few lines has them larger, so it fills its panel; a long one shows nine whole lines at a time.</summary>
+        const float RoomyH = 96f, RoomyGap = 22f, BoldLineGap = 12f;
+        /// <summary>The scrolling view starts this far over a line: past the side of the plate above it, so no sliver of that one shows.</summary>
+        const float BoldViewLead = 4f;
+        static bool _roomy;
+        static float TallH => _roomy ? RoomyH : LineH;
+        static int LineType => _roomy ? UiScale.TypeLead : UiScale.TypeButton;
+        /// <summary>From one line's top to the next one's, and where a line starts, on the page that is being built.</summary>
+        public static float LinePitch => TallH + (_roomy ? RoomyGap : MenuLook.Bold ? BoldLineGap : LineGap);
+        public static float LineY(int line) => ContentY + line * LinePitch;
 
         GameObject BuildAudio(RectTransform parent)
         {
@@ -1558,7 +1672,9 @@ namespace CriticalMass.Runtime.Menu
             MenuUi.Stretch(tab);
             if (DemoBuild.On)
             {
-                BuildDemoGame(tab);
+                _roomy = MenuLook.Bold;
+                try { BuildDemoGame(tab); }
+                finally { _roomy = false; }
                 return tab.gameObject;
             }
             var items = new List<MenuItem>
@@ -1582,13 +1698,13 @@ namespace CriticalMass.Runtime.Menu
                 // b16 CANCEL (test feature, on by default): off = your cancel presses (feint / hit-cancel) do nothing.
                 Stepper(tab, 7, "CANCEL BUTTON (FEINT)", () => GameSettings.CancelButton ? "ON" : "OFF", d => GameSettings.CancelButton = !GameSettings.CancelButton),
             };
-            MenuItem watch = MenuUi.Item(tab, "Watch Intro", ContentX, ContentY + GameTabLines * (LineH + LineGap) + 12f, 420f, 56f,
+            MenuItem watch = MenuUi.Item(tab, "Watch Intro", ContentX, LineY(GameTabLines) + 12f, 420f, 56f,
                 "WATCH INTRO", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
             watch.Submitted = WatchIntro;
             items.Add(watch);
-            items.Add(ResetSettings(tab, ContentY + GameTabLines * (LineH + LineGap) + 80f));
+            items.Add(ResetSettings(tab, LineY(GameTabLines) + 80f));
             // DG-64: a zip of the logs a tester can send us (no upload; the decision ledger rules out crash services).
-            MenuItem report = MenuUi.Item(tab, "Problem Report", ContentX, ContentY + GameTabLines * (LineH + LineGap) + 148f, 420f, 56f,
+            MenuItem report = MenuUi.Item(tab, "Problem Report", ContentX, LineY(GameTabLines) + 148f, 420f, 56f,
                 "SAVE A PROBLEM REPORT", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
             report.Submitted = () =>
             {
@@ -1616,13 +1732,13 @@ namespace CriticalMass.Runtime.Menu
                 Stepper(tab, 2, "TIME OF DAY", () => View.Atmosphere.TimeOfDaySettings.Label(View.Atmosphere.TimeOfDaySettings.Choice), View.Atmosphere.TimeOfDaySettings.Step),
                 Stepper(tab, 3, "CAMERA", CameraText, StepCamera),
             };
-            items.Add(ResetSettings(tab, ContentY + items.Count * (LineH + LineGap) + 12f));
+            items.Add(ResetSettings(tab, LineY(items.Count) + 12f));
             ChainInTab(items);
         }
 
         MenuItem ResetSettings(RectTransform tab, float y)
         {
-            MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, y, 420f, 56f, "RESET ALL SETTINGS", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
+            MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, y, _roomy ? 520f : 420f, _roomy ? 84f : 56f, "RESET ALL SETTINGS", MenuItem.Kind.Button, _roomy ? UiScale.TypeHeading : UiScale.TypeBody, true, CMTokens.Display);
             reset.Submitted = () =>
             {
                 GameSettings.ResetAll();
@@ -1748,19 +1864,19 @@ namespace CriticalMass.Runtime.Menu
         public void Note(RectTransform tab, int line, string text, float width, float height)
         {
             MenuUi.Label(tab, "Note", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.8f), TextAnchor.MiddleLeft, ContentX + 8f,
-                ContentY + line * (LineH + LineGap) + 10f, width, height, text, 2f);
+                LineY(line) + 10f, width, height, text, 2f);
         }
 
         public MenuItem Slider(RectTransform tab, int line, string label, Func<float> get, Action<float> set)
         {
-            float y = ContentY + line * (LineH + LineGap);
-            MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, LineH, label, MenuItem.Kind.Slider, UiScale.TypeButton, false, CMTokens.Display);
+            float y = LineY(line), h = TallH;
+            MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, h, label, MenuItem.Kind.Slider, LineType, false, CMTokens.Display);
             LabelColumn(it);
-            VectorShape bar = MenuUi.Shape(it.transform, "Bar", ShapeKind.RoundRect, ColBarX, 18f, ColBarW, 28f, MenuLook.Bold ? BoldLook.Gold.Face : CMTokens.Biomass.Color, -1f);
+            VectorShape bar = MenuUi.Shape(it.transform, "Bar", ShapeKind.RoundRect, ColBarX, h * 0.5f - 14f, ColBarW, 28f, MenuLook.Bold ? BoldLook.Gold.Face : CMTokens.Biomass.Color, -1f);
             bar.EmptyColor = MenuLook.Trough;
             bar.RimPx = 0f;
             it.Bar = bar;
-            it.Value = MenuUi.Label(it.transform, "Value", CMTokens.Mono, UiScale.TypeBody, MenuItem.IdleText, TextAnchor.MiddleRight, LineW - 20f - ColNumberW, 0f, ColNumberW, LineH, "", 2f);   // numbers right-aligned in a fixed slot
+            it.Value = MenuUi.Label(it.transform, "Value", CMTokens.Mono, UiScale.TypeBody, MenuItem.IdleText, TextAnchor.MiddleRight, LineW - 20f - ColNumberW, 0f, ColNumberW, h, "", 2f);   // numbers right-aligned in a fixed slot
             Action refresh = () =>
             {
                 float v = get();
@@ -1793,18 +1909,18 @@ namespace CriticalMass.Runtime.Menu
         {
             if (it == null || it.Label == null) return;
             float x = ColLabelX + (MenuLook.Bold ? 14f : 0f);   // clear of the gold bar of a line that is pointed at
-            MenuUi.Place(it.Label.rectTransform, x, 0f, ColLabelX + ColLabelW - x, LineH);
+            MenuUi.Place(it.Label.rectTransform, x, 0f, ColLabelX + ColLabelW - x, TallH);
             MenuUi.Fit(it.Label, UiScale.TypeMin);
         }
 
         public MenuItem Stepper(RectTransform tab, int line, string label, Func<string> text, Action<int> step)
         {
-            float y = ContentY + line * (LineH + LineGap);
-            MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, LineH, label, MenuItem.Kind.Stepper, UiScale.TypeButton, false, CMTokens.Display);
+            float y = LineY(line), h = TallH;
+            MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, h, label, MenuItem.Kind.Stepper, LineType, false, CMTokens.Display);
             LabelColumn(it);
-            it.Value = MenuUi.Fit(MenuUi.Label(it.transform, "Value", CMTokens.Ui, UiScale.TypeButton, MenuItem.IdleText, TextAnchor.MiddleCenter, ColValueX, 0f, ColValueW, LineH, "", 2f), UiScale.TypeMin);
-            MenuUi.Label(it.transform, "Left", CMTokens.Display, UiScale.TypeButton, Brass, TextAnchor.MiddleCenter, ColArrowLX, 0f, ColArrowW, LineH, "<", 2f);
-            MenuUi.Label(it.transform, "Right", CMTokens.Display, UiScale.TypeButton, Brass, TextAnchor.MiddleCenter, ColArrowRX, 0f, ColArrowW, LineH, ">", 2f);
+            it.Value = MenuUi.Fit(MenuUi.Label(it.transform, "Value", CMTokens.Ui, LineType, MenuItem.IdleText, TextAnchor.MiddleCenter, ColValueX, 0f, ColValueW, h, "", 2f), UiScale.TypeMin);
+            MenuUi.Label(it.transform, "Left", CMTokens.Display, LineType, Brass, TextAnchor.MiddleCenter, ColArrowLX, 0f, ColArrowW, h, "<", 2f);
+            MenuUi.Label(it.transform, "Right", CMTokens.Display, LineType, Brass, TextAnchor.MiddleCenter, ColArrowRX, 0f, ColArrowW, h, ">", 2f);
             Action refresh = () => HudText.Set(it.Value, text());
             it.Stepped = d =>
             {
