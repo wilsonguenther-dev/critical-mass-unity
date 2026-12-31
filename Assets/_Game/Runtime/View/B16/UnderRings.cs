@@ -1,4 +1,5 @@
 using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.View.Art;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
@@ -17,6 +18,9 @@ namespace CriticalMass.Runtime.View.B16
     /// PhysicsConfig.KaijuBodyRadius on the ground (what actually blocks you; the canopy overhang does not), and (2) a copy
     /// of the ground ring of every fighter within CanopyReach of the Kaiju (your brass ring with its ticks, allies solid,
     /// enemies dashed), so you always see where you and the others stand under it. The Kaiju stays whole.</para>
+    /// <para>Sandbox matches with the painted kaiju (Painted): the footprint ring shows only while the player's own fighter is
+    /// under or right at him (AtHim), fades over FadeSeconds and has the colour of his side; and the fighters he hides are found
+    /// by the line of sight from their ring to the camera against the measured body (Covers), not by CanopyReach.</para>
     /// <para>One dynamic mesh (ActorCapacity + 2 quads, made once), one material, one draw call; no per-frame allocation.
     /// Reads the sim only. Installed next to UnitRings by UnitRingsInstaller.EnsureOn.</para>
     /// </summary>
@@ -27,7 +31,69 @@ namespace CriticalMass.Runtime.View.B16
         public const float CanopyReach = 2.0f;
         public const float FootprintAlpha = 0.6f, XrayAlpha = 0.85f, EdgeScale = 0.8f;
 
+        /// <summary>The painted kaiju: seconds of a full fade of the footprint ring, and how far past touching him still counts as
+        /// right at him (u).</summary>
+        public const float FadeSeconds = 0.2f, NearMargin = 0.4f;
+        /// <summary>Footprint colours while he has no side, and while he is wild.</summary>
+        public const string NeutralRing = "#B9C0C8", WildRing = "#B47BFF";
+
+        /// <summary>The painted bodies as a few balls: x to a side (both sides when not 0), y up, z forward, w radius, in units at
+        /// scale 1. Fitted to the skin of the model files over their idle and walks, seen from the match camera in every facing:
+        /// they find 97% (grown) and 99% (hatchling) of the ring places the body hides; the 2.0 circle found 35% and 82%.</summary>
+        public static readonly Vector4[] GrownBody =
+        {
+            new Vector4(0f, 2.82f, 1.16f, 1.26f), new Vector4(0f, 2.73f, -0.13f, 1.32f), new Vector4(1.57f, 1.40f, 0.50f, 1.46f),
+            new Vector4(1.19f, 0.98f, -1.22f, 0.69f), new Vector4(0f, 1.63f, -2.31f, 0.86f),
+        };
+        public static readonly Vector4[] HatchlingBody =
+        {
+            new Vector4(0f, 1.21f, 0.77f, 0.60f), new Vector4(0f, 1.12f, 0.17f, 0.94f), new Vector4(0.76f, 0.59f, 0.53f, 0.55f),
+            new Vector4(0.61f, 0.48f, -0.28f, 0.46f), new Vector4(0f, 0.79f, -1.48f, 0.55f),
+        };
+
+        /// <summary>The new rules hold: a sandbox match, and the body drawn now is a painted one.</summary>
+        public static bool Painted(bool sandbox, string stage, bool newGrown, bool newHatchling) =>
+            sandbox && (stage == ArtMapping.KaijuHatchling ? newHatchling : newGrown);
+
+        /// <summary>The player's fighter is under the kaiju or right at him: touching his collision body, or NearMargin from it.</summary>
+        public static bool AtHim(double distance, double bodyRadius) => distance <= bodyRadius + UnitRings.Radius + NearMargin;
+
+        /// <summary>The footprint ring's fade (0..1) one frame later.</summary>
+        public static float Fade(float now, bool show, float dt) => Mathf.Clamp01(now + (show ? dt : -dt) / FadeSeconds);
+
+        /// <summary>The footprint ring's colour slot in the shader: 0 Azure, 1 Crimson, 2 no side (NeutralRing or WildRing).</summary>
+        public static float SideSlot(KaijuState s) => s == KaijuState.Azure ? 0f : s == KaijuState.Crimson ? 1f : 2f;
+        public static string NoSideHex(KaijuState s) => s == KaijuState.Berserk ? WildRing : NeutralRing;
+
+        /// <summary>The body stands between the camera and some of the ring at 'ring'. 'feet' is where he stands, yawDeg his Unity
+        /// yaw, toCamera points from the ring to the camera (any length).</summary>
+        public static bool Covers(Vector4[] body, float scale, Vector3 feet, float yawDeg, Vector3 ring, Vector3 toCamera)
+        {
+            float len = Mathf.Sqrt(toCamera.x * toCamera.x + toCamera.y * toCamera.y + toCamera.z * toCamera.z);
+            if (len < 1e-5f) return false;
+            float dx = toCamera.x / len, dy = toCamera.y / len, dz = toCamera.z / len;
+            float sin = Mathf.Sin(yawDeg * Mathf.Deg2Rad), cos = Mathf.Cos(yawDeg * Mathf.Deg2Rad);
+            float ox = feet.x - ring.x, oy = feet.y - ring.y, oz = feet.z - ring.z;
+            for (int i = 0; i < body.Length; i++)
+            {
+                Vector4 b = body[i];
+                float reach = b.w * scale + UnitRings.Radius;
+                for (int side = b.x != 0f ? -1 : 1; side <= 1; side += 2)
+                {
+                    float bx = b.x * side * scale, bz = b.z * scale;
+                    float x = ox + bx * cos + bz * sin, y = oy + b.y * scale, z = oz - bx * sin + bz * cos;
+                    float along = Mathf.Max(0f, x * dx + y * dy + z * dz);
+                    x -= along * dx; y -= along * dy; z -= along * dz;
+                    if (x * x + y * y + z * z < reach * reach) return true;
+                }
+            }
+            return false;
+        }
+
         SimDriverBehaviour _driver;
+        ActorViews _views;
+        float _fade;
+        string _noSide;
         World _world;
         Mesh _mesh;
         Material _material;
@@ -57,6 +123,8 @@ namespace CriticalMass.Runtime.View.B16
         public void Bind(World world)
         {
             _world = world;
+            _views = GetComponent<ActorViews>();
+            _fade = 0f;
             int n = World.ActorCapacity(world.Config) + 2;
             _vertices = new Vector3[n * 4];
             _uv0 = new Vector4[n * 4];
@@ -131,7 +199,7 @@ namespace CriticalMass.Runtime.View.B16
             if (_driver != null && _driver.World != _world) Bind(_driver.World);
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
-            Sync(_driver != null ? _driver.Alpha : 1.0, fwd);
+            Sync(_driver != null ? _driver.Alpha : 1.0, fwd, cam != null ? cam.transform.position : (Vector3?)null, Time.deltaTime);
         }
 
         void Quad(int slot, double x, double z, float scale, float style, float team, float tick, float alpha)
@@ -156,8 +224,8 @@ namespace CriticalMass.Runtime.View.B16
             _vertices[v] = _vertices[v + 1] = _vertices[v + 2] = _vertices[v + 3] = Vector3.zero;
         }
 
-        /// <summary>One view update (allocation-free).</summary>
-        public void Sync(double alpha, Vector3 cameraForward)
+        /// <summary>One view update (allocation-free). Without a camera position the view is taken as parallel.</summary>
+        public void Sync(double alpha, Vector3 cameraForward, Vector3? cameraAt = null, float dt = 0f)
         {
             World w = _world;
             _visible = 0;
@@ -170,8 +238,28 @@ namespace CriticalMass.Runtime.View.B16
             if (kaijuOut)
             {
                 double kx = k.PrevX + (k.X - k.PrevX) * alpha, kz = k.PrevZ + (k.Z - k.PrevZ) * alpha;
+                string stage = _views != null ? _views.KaijuStage : null;
+                bool painted = Painted(DemoHooks.On(w), stage, ArtMapping.NewKaijuAdult, ArtMapping.NewKaijuHatchling);
                 // (1) the true footprint: a dashed ring of the body radius (shader radius 0.55 u, so the quad scales by body / 0.55)
-                Quad(0, kx, kz, (float)(w.Config.Physics.KaijuBodyRadius / UnitRings.Radius), 2f, 1f, 0f, FootprintAlpha);
+                float side = 1f, shown = 1f;
+                if (painted)
+                {
+                    bool near = false;
+                    if (w.ActorCount > UnitRings.SelfId && w.Actors[UnitRings.SelfId] != null && w.Actors[UnitRings.SelfId].Alive)
+                    {
+                        double sx = w.X[UnitRings.SelfId] - k.X, sz = w.Z[UnitRings.SelfId] - k.Z;
+                        near = AtHim(System.Math.Sqrt(sx * sx + sz * sz), w.Config.Physics.KaijuBodyRadius);
+                    }
+                    shown = _fade = Fade(_fade, near, dt);
+                    side = SideSlot(k.State);
+                    string hex = NoSideHex(k.State);
+                    if (_noSide != hex && _material != null && ColorUtility.TryParseHtmlString(hex, out Color c)) { _material.SetColor("_KaijuColor", c); _noSide = hex; }
+                }
+                // An alpha of 0 means 1 to the shader, so a ring that has faded out is not drawn at all.
+                if (shown > 0f) Quad(0, kx, kz, (float)(w.Config.Physics.KaijuBodyRadius / UnitRings.Radius), 2f, side, 0f, FootprintAlpha * shown);
+                Vector4[] body = stage == ArtMapping.KaijuHatchling ? HatchlingBody : GrownBody;
+                float size = _views != null && _views.KaijuAnimator != null ? _views.KaijuAnimator.Scale : 1f, yaw = SimSpace.YawDeg(k.Facing);
+                Vector3 feet = SimSpace.ToWorld(kx, w.Map != null ? GroundHeight.At(w.Map, kx, kz) : 0, kz);
                 // (2) fighters under the canopy: their own ring, drawn over the Kaiju
                 TeamId selfTeam = w.ActorCount > UnitRings.SelfId ? w.Actors[UnitRings.SelfId].Team : TeamId.Azure;
                 for (int i = 0; i < w.ActorCount && i + 1 < slots - 1; i++)
@@ -179,12 +267,21 @@ namespace CriticalMass.Runtime.View.B16
                     Actor a = w.Actors[i];
                     if (a == null || !a.Alive || CriticalMass.Runtime.View.Fog.FogOfWar.Hides(i)) continue;
                     double x = w.PrevX[i] + (w.X[i] - w.PrevX[i]) * alpha, z = w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * alpha;
-                    double dx = x - kx, dz = z - kz;
-                    if (dx * dx + dz * dz > CanopyReach * CanopyReach) continue;
+                    if (painted)
+                    {
+                        Vector3 ring = SimSpace.ToWorld(x, w.Map != null ? GroundHeight.At(w.Map, x, z) : 0, z);
+                        if (!Covers(body, size, feet, yaw, ring, cameraAt.HasValue ? cameraAt.Value - ring : -cameraForward)) continue;
+                    }
+                    else
+                    {
+                        double dx = x - kx, dz = z - kz;
+                        if (dx * dx + dz * dz > CanopyReach * CanopyReach) continue;
+                    }
                     float style = i == UnitRings.SelfId ? 0f : a.Team == selfTeam ? 1f : 2f;
                     Quad(i + 1, x, z, 1f, style, a.Team == TeamId.Azure ? 0f : 1f, tickAngle, XrayAlpha);
                 }
             }
+            else _fade = 0f;
             // (3) the local player's refused-jump edge highlight (b16 [11])
             if (JumpRefusedView.Edge(w, UnitRings.SelfId, alpha, out double ex, out double ez, out float fade))
                 Quad(slots - 1, ex, ez, EdgeScale, 0f, 0f, tickAngle, fade);
