@@ -42,15 +42,22 @@ namespace CriticalMass.Runtime.View.Dressing
         readonly List<Mesh> _made = new List<Mesh>();
         double _brokeAt = double.NaN;
         bool _sawWhole, _flying;
+        PaintedEgg _painted;
+        static ShrineEgg _paintedLive;
+
+        /// <summary>The painted egg stands on the shrine (ArtMapping.NewKaijuEgg): the small old egg inside this one is not drawn.</summary>
+        public static bool PaintedOnScreen => _paintedLive != null;
+        public PaintedEgg Painted => _painted;
 
         /// <summary>The whole egg is on the pedestal.</summary>
-        public bool Whole => _whole != null && _whole.gameObject.activeSelf;
+        public bool Whole => _painted != null ? double.IsNaN(_brokeAt) : _whole != null && _whole.gameObject.activeSelf;
         /// <summary>How many plates it breaks into, and how many of them stay as the cup.</summary>
-        public int Plates => _plates.Length;
+        public int Plates => _painted != null ? _painted.Pieces : _plates.Length;
         public int Staying { get; private set; }
 
         /// <summary>Makes the egg from the kit model at its place. material: the scenery's own team colours. Null without a model.</summary>
-        public static ShrineEgg Build(Transform parent, GameObject model, Matrix4x4 place, Func<Material, Material> material, SimDriverBehaviour driver)
+        public static ShrineEgg Build(Transform parent, GameObject model, Matrix4x4 place, Func<Material, Material> material, SimDriverBehaviour driver,
+            Art.ArtEntry painted = null)
         {
             MeshFilter src = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
             if (src == null || src.sharedMesh == null) return null;
@@ -59,6 +66,8 @@ namespace CriticalMass.Runtime.View.Dressing
             go.transform.SetPositionAndRotation(place.GetColumn(3), place.rotation);
             ShrineEgg egg = go.AddComponent<ShrineEgg>();
             egg._driver = driver;
+            egg._painted = PaintedEgg.Build(go.transform, painted);
+            if (egg._painted != null) { _paintedLive = egg; return egg; }
             MeshRenderer sr = src.GetComponent<MeshRenderer>();
             Material[] mats = sr != null ? sr.sharedMaterials : Array.Empty<Material>();
             if (material != null) for (int i = 0; i < mats.Length; i++) mats[i] = material(mats[i]);
@@ -209,7 +218,25 @@ namespace CriticalMass.Runtime.View.Dressing
             World w = _driver != null ? _driver.World : null;
             if (w == null) return;
             double sim = (w.Tick + _driver.Alpha) / w.Config.SimHz;
-            Show(w.Match.Hatched && w.Kaiju.State != KaijuState.Egg, sim, w.Config.HatchSeconds - w.Match.Time);
+            bool hatched = w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
+            if (_painted == null) { Show(hatched, sim, w.Config.HatchSeconds - w.Match.Time); return; }
+            ShowPainted(hatched, sim, w.Config.HatchSeconds - w.Match.Time, 1.0 / w.Config.SimHz, Meals(w.Match), DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax);
+        }
+
+        /// <summary>Everything both teams brought it so far.</summary>
+        static int Meals(MatchState m)
+        {
+            double n = 0;
+            if (m.Delivered != null) foreach (DeliveredTally d in m.Delivered) n += d.Biomass + d.Corruption + d.Plant + d.Meat;
+            return (int)n;
+        }
+
+        /// <summary>One frame of the painted egg. Tests call it with their own clock.</summary>
+        public void ShowPainted(bool hatched, double sim, double secondsLeft, double tick, int meals, double corruption)
+        {
+            if (!hatched) { _sawWhole = true; _brokeAt = double.NaN; }
+            else if (double.IsNaN(_brokeAt)) _brokeAt = _sawWhole ? sim : double.NegativeInfinity;   // joined after the hatch: only what is left
+            _painted.Show(hatched ? sim - _brokeAt : double.NaN, sim, secondsLeft, tick, Stir, meals, corruption);
         }
 
         /// <summary>One frame: whole and maybe shaking, or broken. Tests call it with their own clock.</summary>
@@ -260,12 +287,14 @@ namespace CriticalMass.Runtime.View.Dressing
 
         void OnDestroy()
         {
+            if (_paintedLive == this) _paintedLive = null;
+            _painted?.Dispose();
             foreach (Mesh m in _made)
                 if (m != null) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); }
             _made.Clear();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => Stir = 0f;
+        static void ResetOnPlay() { Stir = 0f; _paintedLive = null; }
     }
 }

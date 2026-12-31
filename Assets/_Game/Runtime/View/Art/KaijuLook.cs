@@ -6,7 +6,7 @@ namespace CriticalMass.Runtime.View.Art
     /// <summary>
     /// The colours of the grown kaiju (one painted body, Art/Kaiju/Grown). Nobody's, Azure's and a wild one wear the pictures as they
     /// were painted: cyan crystals and seams, a lime crown and moss, dark stone. Only Crimson's kaiju has its cyan painted red, so it is
-    /// not taken for Azure's. Corruption (purple seams and eyes) comes on top. CMToonKaijuLook in CMToonCommon.hlsl does the painting.
+    /// not taken for Azure's; and with LimeWhenNobodys the cyan is Azure's alone. Corruption (purple seams and eyes) comes on top. CMToonKaijuLook in CMToonCommon.hlsl does the painting.
     /// All numbers are as an artist reads them off the screen (sRGB), so they go to the shader as plain vectors.
     /// </summary>
     public readonly struct KaijuLook
@@ -37,11 +37,24 @@ namespace CriticalMass.Runtime.View.Art
 
         public static readonly KaijuLook Painted = new KaijuLook(null, null), Crimson = new KaijuLook(CrimsonGlow, CrimsonLight);
 
+        /// <summary>THE SWITCH for the crystals of a kaiju that belongs to nobody, grown or young. true: lime, because blue means Azure on every other
+        /// part of the screen. false: as painted, cyan.</summary>
+        public const bool LimeWhenNobodys = false;
+
+        static bool? _limeForTests;
+        public static bool Lime => _limeForTests ?? LimeWhenNobodys;
+        /// <summary>Tests and captures only (null = the switch decides).</summary>
+        public static void SetLimeForTests(bool? on) => _limeForTests = on;
+
+        /// <summary>Nobody's crystals: the lime of its own crown and eyes, with pale light in them.</summary>
+        public const string NobodysGlow = ArtMapping.GlowNeutral, NobodysLight = "#F4FF9E";
+        public static readonly KaijuLook Nobodys = new KaijuLook(NobodysGlow, NobodysLight);
+
         /// <summary>What it wears. Its type does not show in its colours.</summary>
-        public static KaijuLook Of(KaijuState state) => state == KaijuState.Crimson ? Crimson : Painted;
+        public static KaijuLook Of(KaijuState state) => state == KaijuState.Crimson ? Crimson : Lime && state != KaijuState.Azure ? Nobodys : Painted;
 
         /// <summary>The look of a glow colour (ArtMapping.KaijuGlow), for pictures that have no match behind them.</summary>
-        public static KaijuLook OfGlow(string glowHex) => glowHex == ArtMapping.GlowCrimson ? Crimson : Painted;
+        public static KaijuLook OfGlow(string glowHex) => glowHex == ArtMapping.GlowCrimson ? Crimson : Lime && glowHex != ArtMapping.GlowAzure ? Nobodys : Painted;
 
         static readonly int OnId = Shader.PropertyToID("_KaijuLook"), GlowId = Shader.PropertyToID("_KaijuLookGlow"),
             LightId = Shader.PropertyToID("_KaijuLookLight"), ToneId = Shader.PropertyToID("_KaijuLookTone");
@@ -55,6 +68,13 @@ namespace CriticalMass.Runtime.View.Art
             m.SetVector(GlowId, Glow);
             m.SetVector(LightId, Light);
             m.SetVector(ToneId, Tone);
+        }
+
+        /// <summary>Only the crystals, for the young ones: they are not the painted body with its light and corruption pictures.</summary>
+        public void ApplyCrystals(Material m)
+        {
+            m.SetVector(GlowId, Glow);
+            m.SetVector(LightId, Light);
         }
 
         public void Apply(MaterialPropertyBlock b, float corruption)

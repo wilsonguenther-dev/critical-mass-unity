@@ -774,7 +774,9 @@ namespace CriticalMass.Runtime.View
             }
             KaijuStage = key;
             _kaijuDrawn = m;
-            SetActive(_egg, m == _egg && m != null);
+            // The painted egg on the shrine is the whole egg: this small one would show through its cracks.
+            bool painted = m == _egg && m != null && Dressing.ShrineEgg.PaintedOnScreen;
+            SetActive(_egg, m == _egg && m != null && !painted);
             SetActive(_hatchling, m == _hatchling && m != null);
             SetActive(_adult, m == _adult && m != null);
             _kaijuCube.gameObject.SetActive(m == null);
@@ -809,7 +811,8 @@ namespace CriticalMass.Runtime.View
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
                 double speed = Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * cfg.SimHz;
-                if (m == _egg)
+                if (painted) { }   // ShrineEgg poses it
+                else if (m == _egg)
                 {
                     m.Transform.localScale = m.BaseScale;
                     _eggIdleT += dSim;

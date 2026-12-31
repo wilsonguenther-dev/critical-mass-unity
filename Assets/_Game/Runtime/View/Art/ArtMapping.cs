@@ -311,7 +311,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
-        public const string KaijuEgg = "Kaiju_Egg";
+        public const string KaijuEgg = "Kaiju_Egg", KaijuEggPainted = "Kaiju_Egg_Painted";
         public const string KaijuHatchling = "Kaiju_Hatchling";
         public const string KaijuAdult = "Kaiju_Adult";
         /// <summary>
@@ -554,6 +554,26 @@ namespace CriticalMass.Runtime.View.Art
         /// chosen one goes into the game, as for the grown one.</summary>
         public const bool NewKaijuHatchling = true;
 
+        /// <summary>THE SWITCH for the egg on the shrine, sandbox matches only. true: the painted stone egg, which cracks, bursts and turns
+        /// purple with the corruption. false: the blue one, exactly as it was, and the new files stay out of the art catalog.</summary>
+        public const bool NewKaijuEgg = false;
+
+        /// <summary>The painted egg or the old one, from the switch and the kind of match (pure).</summary>
+        public static bool PaintedEggIn(bool newEgg, bool sandbox) => newEgg && sandbox;
+
+        /// <summary>The painted egg's model for this match; null = the old egg stands there.</summary>
+        public static ArtEntry PaintedEggFor(World w) => w != null && PaintedEggIn(NewKaijuEgg, DemoHooks.On(w)) ? ArtCatalog.Load()?.Find(KaijuEggPainted) : null;
+
+        /// <summary>The painted egg (Art/_source~/new_models/build_kaiju_egg.py): 49 pieces of shell on bones of their own, the glowing heart, and the
+        /// puddle and rubble it lies in. It wears the grown kaiju's material, so the same number turns it purple.</summary>
+        public static ModelSpec KaijuEggPaintedSpec() => new ModelSpec
+        {
+            Key = KaijuEggPainted, AssetPath = "Assets/_Game/Art/Kaiju/Egg/Kaiju_Egg_Painted.fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 52,
+            OwnClips = new[] { Idle, Shake, "Crack1", "Crack2", "Crack3", "Burst" }, Meshes = new[] { "Kaiju_Egg_Painted" }, MaskCodes = new[] { 0, 2 },
+            BaseMap = "KaijuEgg/Kaiju_Egg_Painted_Base", GlowMap = "KaijuEgg/Kaiju_Egg_Painted_Glow", CorruptMap = "KaijuEgg/Kaiju_Egg_Painted_Corrupt",
+            OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 1.78f, VertexColourFace = true,
+        };
+
         /// <summary>How tall the hatchling stands in the world, whichever body it has; the grown kaiju starts to grow from here.</summary>
         public const float HatchlingHeight = 2.235f;
         /// <summary>The new hatchling's Run at full size: the ground its planted feet cover in a second, and when each foot comes down
@@ -597,7 +617,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Project path of an expression atlas.</summary>
         public static string KaijuFaceOf(KaijuExpression e) => KaijuExpressionTextures[(int)e];
 
-        public static readonly ModelSpec[] Models =
+        /// <summary>Every model of the game. Only these go into the art catalog, and so into memory.</summary>
+        public static readonly ModelSpec[] Models = With(NewKaijuEgg ? KaijuEggPaintedSpec() : null, new[]
         {
             new ModelSpec { Key = Warrior, AssetPath = "Assets/_Game/Art/Characters/Warrior.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
@@ -773,7 +794,17 @@ namespace CriticalMass.Runtime.View.Art
             new ModelSpec { Key = BlacksmithFx, AssetPath = "Assets/_Game/Art/Blacksmith/BlacksmithFx.fbx", Kind = ArtKind.Prop,
                 Meshes = new[] { BlacksmithFxRing, BlacksmithFxSpark }, MaskCodes = new[] { 2 }, OutlinePx = 0f,
                 Authored = PropAzure, Crimson = PropCrimson },
-        };
+        });
+
+        /// <summary>Models, and the files that wait for their switch: those are imported by the same rules, so a switch needs no new import.</summary>
+        public static readonly ModelSpec[] Files = With(NewKaijuEgg ? null : KaijuEggPaintedSpec(), Models);
+
+        static ModelSpec[] With(ModelSpec more, ModelSpec[] list)
+        {
+            if (more == null) return list;
+            var all = new List<ModelSpec>(list) { more };
+            return all.ToArray();
+        }
 
         static ModelSpec Prop(string key, float height) => new ModelSpec
         {
@@ -829,7 +860,7 @@ namespace CriticalMass.Runtime.View.Art
             if (_byKey == null)
             {
                 var d = new Dictionary<string, ModelSpec>();
-                foreach (ModelSpec m in Models) d[m.Key] = m;
+                foreach (ModelSpec m in Files) d[m.Key] = m;
                 _byKey = d;
             }
             return key != null && _byKey.TryGetValue(key, out ModelSpec s) ? s : null;
@@ -869,8 +900,9 @@ namespace CriticalMass.Runtime.View.Art
             }
         }
 
-        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson.</summary>
-        public static string HatchlingGlow(KaijuState state) => state == KaijuState.Crimson ? GlowCrimson : GlowNeutral;
+        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson. With the lime crystals switched on, blue is Azure's alone.</summary>
+        public static string HatchlingGlow(KaijuState state) =>
+            state == KaijuState.Crimson ? GlowCrimson : state == KaijuState.Azure && KaijuLook.Lime ? GlowAzure : GlowNeutral;
 
         /// <summary>Resource node prop by kind and charges; null hides the node (a spent corruption node).</summary>
         public static string NodeModel(NodeKind kind, int charges)

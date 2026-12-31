@@ -1071,7 +1071,7 @@ namespace CriticalMass.Runtime.View.Dressing
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
             foreach (WorldPlacement p in Plan.Placements)
-                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver);
+                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);

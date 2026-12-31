@@ -40,7 +40,7 @@ namespace CriticalMass.Editor.Art
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The ArtMapping spec of an FBX path, or null (an unmapped prop: static mesh rules).</summary>
-        public static ModelSpec SpecFor(string path) => ArtMapping.Models.FirstOrDefault(m => m.AssetPath == path);
+        public static ModelSpec SpecFor(string path) => ArtMapping.Files.FirstOrDefault(m => m.AssetPath == path);
 
         private void OnPreprocessModel()
         {
@@ -48,7 +48,7 @@ namespace CriticalMass.Editor.Art
             var mi = (ModelImporter)assetImporter;
             ModelSpec spec = SpecFor(assetPath) ?? ArtMapping.ResultHeroOf(assetPath);   // the results page's detailed fighter: the same rig and face
             // rigs-2: a per-class baked clip pack (ModelSpec.ClipSource, e.g. Farmer/Farmer_Clips.fbx) imports as a rig too.
-            bool rigged = (spec != null && spec.Rigged) || ArtMapping.Models.Any(m => m.Rigged && m.ClipSource == assetPath)
+            bool rigged = (spec != null && spec.Rigged) || ArtMapping.Files.Any(m => m.Rigged && m.ClipSource == assetPath)
                 || ArtMapping.IsResultClips(assetPath);
 
             mi.globalScale = 1f;
@@ -101,22 +101,22 @@ namespace CriticalMass.Editor.Art
 
         /// <summary>True for a face decal PNG some ModelSpec names.</summary>
         public static bool IsFaceTexture(string path) =>
-            ArtMapping.Models.Any(m => m.FaceTexture == path || (m.Expressions != null && Array.IndexOf(m.Expressions, path) >= 0));
+            ArtMapping.Files.Any(m => m.FaceTexture == path || (m.Expressions != null && Array.IndexOf(m.Expressions, path) >= 0));
 
         /// <summary>True for the base colour picture of a model that names one (ModelSpec.BaseMap): Art/**/Resources/(path).png.</summary>
         public static bool IsBaseMap(string path) =>
-            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.BaseMap != null
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Files.Any(m => m.BaseMap != null
                 && path.EndsWith("/Resources/" + m.BaseMap + ".png", StringComparison.Ordinal));
 
         /// <summary>True for the grown kaiju's light picture, or for its corruption picture.</summary>
         public static bool IsGlowMap(string path) =>
-            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.GlowMap != null && path.EndsWith("/Resources/" + m.GlowMap + ".png", StringComparison.Ordinal));
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Files.Any(m => m.GlowMap != null && path.EndsWith("/Resources/" + m.GlowMap + ".png", StringComparison.Ordinal));
         public static bool IsCorruptMap(string path) =>
-            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.CorruptMap != null && path.EndsWith("/Resources/" + m.CorruptMap + ".png", StringComparison.Ordinal));
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Files.Any(m => m.CorruptMap != null && path.EndsWith("/Resources/" + m.CorruptMap + ".png", StringComparison.Ordinal));
 
         /// <summary>True for the picture of a moving face (LiveFaceSpec.Picture).</summary>
         public static bool IsLiveFacePicture(string path) =>
-            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Models.Any(m => m.LiveFace != null
+            path.StartsWith(ArtRoot, StringComparison.Ordinal) && ArtMapping.Files.Any(m => m.LiveFace != null
                 && path.EndsWith("/Resources/" + m.LiveFace.Picture + ".png", StringComparison.Ordinal));
 
         /// <summary>Longest side of a base colour picture, in texels.</summary>
