@@ -146,7 +146,7 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void BurstPlaysOneAndDropsLinesOlderThanTwoSeconds()
+        public void BurstPlaysOneAndDropsStaleLines()
         {
             var q = new AnnouncerQueue();
             q.Enqueue(AnnouncerTrigger.HillContested, 0);
@@ -155,7 +155,7 @@ namespace CriticalMass.Runtime.Tests
             q.Enqueue(AnnouncerTrigger.HillTaken, 0);
             Assert.IsFalse(q.Enqueue(AnnouncerTrigger.HillTaken, 0.1), "a waiting trigger is not queued twice");
             for (double c = 0; c < 10; c += 0.05) q.TryNext(c, out _);
-            Assert.AreEqual(1, q.HistoryCount, "the cooldown (6 s) outlasts the 2 s age limit: only one line of a burst plays");
+            Assert.AreEqual(1, q.HistoryCount, "the cooldown outlasts the age limit: only one line of a burst plays");
             Assert.AreEqual(AnnouncerTrigger.FinalMinute, q.HistoryAt(0).Trigger, "highest priority first");
             Assert.AreEqual(3, q.Dropped);
             Assert.AreEqual(0, q.Pending);
@@ -167,11 +167,26 @@ namespace CriticalMass.Runtime.Tests
             var q = new AnnouncerQueue();
             q.Enqueue(AnnouncerTrigger.HillTaken, 0);
             Assert.IsTrue(q.TryNext(0, out _));
-            q.Enqueue(AnnouncerTrigger.HillLost, 4.5);
-            for (double c = 4.5; c < 12; c += 0.05) q.TryNext(c, out _);
+            double end = AnnouncerQueue.CooldownSeconds, near = end - AnnouncerQueue.MaxAgeSeconds + 0.1;
+            q.Enqueue(AnnouncerTrigger.HillLost, near);
+            for (double c = near; c < 12; c += 0.05) q.TryNext(c, out _);
             Assert.AreEqual(2, q.HistoryCount);
-            Assert.AreEqual(6.0, q.HistoryAt(1).Time, 0.051);
+            Assert.AreEqual(end, q.HistoryAt(1).Time, 0.051);
             AssertSpacing(q);
+        }
+
+        /// <summary>The owner after a match: "the voice-over is too slow". No line takes long, none starts late, none runs into the next.</summary>
+        [Test]
+        public void LinesAreShortAndNeverLate()
+        {
+            Assert.LessOrEqual(AnnouncerQueue.MaxAgeSeconds, 1.2);
+            foreach (AnnouncerLine l in AnnouncerLines.Table)
+            {
+                AudioClip clip = Resources.Load<AudioClip>("CMVoice/" + l.Id);
+                Assert.IsNotNull(clip, l.Id);
+                Assert.Less(clip.length, AnnouncerQueue.CooldownSeconds - 1, l.Id + " would run into the next line");
+                Assert.Greater(l.Text.Length / clip.length, 12f, l.Id + ": letters a second (the short lines were at 9 before)");
+            }
         }
 
         [Test]
@@ -202,7 +217,7 @@ namespace CriticalMass.Runtime.Tests
         static void Push(World w, SimEventType t, int a, int b, double v) => World.PushEvent(w, t, a, b, 0, 0, v);
 
         [Test]
-        public void EventLogPlaysOneLinePerTriggerNeverTwoWithinSixSeconds()
+        public void EventLogPlaysOneLinePerTriggerNeverTwoCloseTogether()
         {
             World w = NewWorld();
             Assert.AreEqual(TeamId.Azure, w.Actors[0].Team);

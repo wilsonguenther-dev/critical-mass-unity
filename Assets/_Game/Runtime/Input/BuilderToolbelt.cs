@@ -373,7 +373,8 @@ namespace CriticalMass.Runtime.Input
             if (!_heldUse) return;
             bool climb = IsClimb(_target);
             bool terra = _target == BuilderTool.Dig || _target == BuilderTool.Place;
-            int hold = climb || terra ? Math.Max(HoldTicks, (int)Math.Ceiling(ClimbHoldSeconds * w.Config.SimHz)) : HoldTicks;
+            bool piece = IsWallPiece(_target) && DemoHooks.On(w);
+            int hold = climb || terra || piece ? Math.Max(HoldTicks, (int)Math.Ceiling(ClimbHoldSeconds * w.Config.SimHz)) : HoldTicks;
             if (!a.Alive || w.Tick - _heldSince > hold)
             {
                 _heldUse = false;
@@ -385,6 +386,13 @@ namespace CriticalMass.Runtime.Input
             // b14 review: so does a DIG / PLACE press while the team's terrain cooldown or the world gap runs (the team shares
             // one change per second with its 15 bots, so a single-tick press landing inside it was refused as RefusedRate)
             if (terra && w.Tick - _heldSince < hold && Terraform.WaitTicks(w, a.Team) > 0) return;
+            // a sandbox match: pressing F fast on one spot stacks as fast as the rules let it, instead of losing every press that
+            // lands inside the build lock or the team's terrain wait
+            if (piece && w.Tick - _heldSince < hold)
+            {
+                int why = BuilderWalls.Refusal(w, id, hasAim ? aimX : double.NaN, hasAim ? aimZ : double.NaN);
+                if (why == BuilderWalls.RefusedLock || why == BuilderWalls.RefusedRate) return;
+            }
             _heldUse = false;
             // b14 ladder fix: a ladder that only skips a short walk round the wall's end is not sent (the prompt says
             // "no shortcut here"); the human layer only, so replays and lockstep still see just what was pressed

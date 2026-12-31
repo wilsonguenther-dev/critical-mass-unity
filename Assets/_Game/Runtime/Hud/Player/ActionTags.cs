@@ -189,7 +189,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case -8: reason = PlayerReasons.RefusedCooldown; return "TOO FAST";
                 case -9: reason = PlayerReasons.RefusedTeamLimit; return "WALL LIMIT REACHED";
                 case -10: reason = PlayerReasons.RefusedStaggered; return "CAN'T BUILD WHILE DOWN";
-                default: return "CAN'T BUILD HERE";
+                default: return TerrainHeight.Word(code, null) ?? "CAN'T BUILD HERE";   // too high, level ground only, someone is standing there
             }
         }
 

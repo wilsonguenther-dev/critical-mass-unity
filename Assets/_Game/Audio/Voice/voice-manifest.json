@@ -7,216 +7,216 @@
       "role": "announcer",
       "text": "Banners up. The hill is open.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2389,
-      "key": "9497cf5b9c59"
+      "speed": 1.22,
+      "ms": 1778,
+      "key": "c19b4b256104"
     },
     {
       "id": "an-02",
       "role": "announcer",
       "text": "Hill taken. Now keep it.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2106,
-      "key": "2df79217a2a2"
+      "speed": 1.22,
+      "ms": 1573,
+      "key": "7d59a774b1fd"
     },
     {
       "id": "an-03",
       "role": "announcer",
       "text": "They have the hill. Take it back.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2247,
-      "key": "36ac1878974b"
+      "speed": 1.22,
+      "ms": 1679,
+      "key": "269c6aa532bb"
     },
     {
       "id": "an-04",
       "role": "announcer",
       "text": "Hill lost.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1145,
-      "key": "a792440976af"
+      "speed": 1.22,
+      "ms": 799,
+      "key": "763b00a7888a"
     },
     {
       "id": "an-05",
       "role": "announcer",
       "text": "The hill is contested.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1995,
-      "key": "19e39261b032"
+      "speed": 1.22,
+      "ms": 1480,
+      "key": "c692b953da90"
     },
     {
       "id": "an-06",
       "role": "announcer",
       "text": "One minute left. Make it count.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2274,
-      "key": "d8ccc5f40aef"
+      "speed": 1.22,
+      "ms": 1720,
+      "key": "e928cf0b9bab"
     },
     {
       "id": "an-07",
       "role": "announcer",
       "text": "The egg is cracking!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1716,
-      "key": "f960c266697b"
+      "speed": 1.22,
+      "ms": 1249,
+      "key": "1e41e4519eca"
     },
     {
       "id": "an-08",
       "role": "announcer",
       "text": "The Kaiju sides with Azure!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2234,
-      "key": "2c18d440b2e8"
+      "speed": 1.22,
+      "ms": 1663,
+      "key": "d43ff06d40e5"
     },
     {
       "id": "an-09",
       "role": "announcer",
       "text": "The Kaiju sides with Crimson!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2317,
-      "key": "f091c0c3d336"
+      "speed": 1.22,
+      "ms": 1716,
+      "key": "9d294dce8211"
     },
     {
       "id": "an-10",
       "role": "announcer",
       "text": "Dead even. The Kaiju sides with nobody.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 3114,
-      "key": "79e486123701"
+      "speed": 1.22,
+      "ms": 2336,
+      "key": "669b04ab4b12"
     },
     {
       "id": "an-11",
       "role": "announcer",
       "text": "Too much corruption. That egg is going to hatch angry.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 3543,
-      "key": "9d8146548109"
+      "speed": 1.22,
+      "ms": 2680,
+      "key": "83a802fd58b2"
     },
     {
       "id": "an-12",
       "role": "announcer",
-      "text": "Berserk! It wants everyone.",
+      "text": "It wants everyone.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2043,
-      "key": "813bfedae5f9"
+      "speed": 1.22,
+      "ms": 972,
+      "key": "4e53bd2c336a"
     },
     {
       "id": "an-13",
       "role": "announcer",
       "text": "The Kaiju is down!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1875,
-      "key": "ae42eba92d84"
+      "speed": 1.22,
+      "ms": 1375,
+      "key": "ee7234d76ade"
     },
     {
       "id": "an-14",
       "role": "announcer",
       "text": "The Kaiju is back up. It remembers.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2702,
-      "key": "886668edff7f"
+      "speed": 1.22,
+      "ms": 2021,
+      "key": "b43128609cd0"
     },
     {
       "id": "an-15",
       "role": "announcer",
       "text": "First knock-out of the match.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2219,
-      "key": "0b87175b9b71"
+      "speed": 1.22,
+      "ms": 1666,
+      "key": "c789a8e64dff"
     },
     {
       "id": "an-16",
       "role": "announcer",
       "text": "Double knock-out!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1489,
-      "key": "f26b29e0014b"
+      "speed": 1.22,
+      "ms": 1106,
+      "key": "6d8573102a82"
     },
     {
       "id": "an-17",
       "role": "announcer",
       "text": "Triple knock-out!",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 1510,
-      "key": "ee1c9bc893ee"
+      "speed": 1.22,
+      "ms": 1117,
+      "key": "c34780c98f71"
     },
     {
       "id": "an-18",
       "role": "announcer",
       "text": "Four down. Somebody stop them.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2251,
-      "key": "f6548ccc0a88"
+      "speed": 1.22,
+      "ms": 1673,
+      "key": "de41dc13da09"
     },
     {
       "id": "an-19",
       "role": "announcer",
       "text": "Victory. The hill is yours.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2431,
-      "key": "8c084e0b13d9"
+      "speed": 1.22,
+      "ms": 1795,
+      "key": "38b9b1959c2a"
     },
     {
       "id": "an-20",
       "role": "announcer",
       "text": "Defeat. Regroup, and climb again.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2697,
-      "key": "667c22a8b7f1"
+      "speed": 1.22,
+      "ms": 2015,
+      "key": "59810cb1d4f2"
     },
     {
       "id": "an-21",
       "role": "announcer",
       "text": "A draw. The hill will take a rematch.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2602,
-      "key": "5a7b63994834"
+      "speed": 1.22,
+      "ms": 1946,
+      "key": "9dfaebbc39c4"
     },
     {
       "id": "an-22",
       "role": "announcer",
       "text": "Still up there on your own? Respect.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 2615,
-      "key": "5774268c4e3e"
+      "speed": 1.22,
+      "ms": 1972,
+      "key": "b1f9824f3dd8"
     },
     {
       "id": "an-23",
       "role": "announcer",
       "text": "Rally! The team behind gets more for the hill.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 3271,
-      "key": "dd4f2cad342f"
+      "speed": 1.22,
+      "ms": 2462,
+      "key": "3f686ae55a41"
     },
     {
       "id": "an-24",
       "role": "announcer",
       "text": "A Kaiju on the hill scores nothing for its team.",
       "voice": "bm_george",
-      "speed": 0.95,
-      "ms": 3204,
-      "key": "9cacc8fed13d"
+      "speed": 1.22,
+      "ms": 2404,
+      "key": "13fe2d96f416"
     },
     {
       "id": "story-title",
