@@ -153,6 +153,8 @@ namespace CriticalMass.Runtime.Game
         Thread _thermalThread;
         volatile int _thermal;
         volatile bool _stopThermal;
+        int _rateChecks;
+        readonly SlowCheck _slow = new SlowCheck();
         bool _thermalDropped;
         float _coolSince;
 
@@ -230,6 +232,7 @@ namespace CriticalMass.Runtime.Game
         void OnDestroy()
         {
             _stopThermal = true;
+            PowerWatch.Stop();
         }
 
         static UniversalRenderPipelineAsset CurrentAsset() =>
@@ -495,14 +498,17 @@ namespace CriticalMass.Runtime.Game
                 _prefCap = _argCap >= 0 ? _argCap : own ? SanitiseCap(CmPrefs.GetInt(PrefFpsCap, DefaultCap)) : DefaultCap;
                 _prefBg = own ? CmPrefs.GetInt(PrefBgThrottle, 0) : 0;
                 _prefVSync = own ? CmPrefs.GetInt(PrefVSync, 1) : 1;
-                _title = FindAnyObjectByType<TitleScreen>() != null;
+                _slow.Begin();
+                _title = TitleScreen.IsUp;
                 TitleUp = _title;
                 // perf/fullscreen-cost-1: once the title has been up 1.5 s, warm the HUD fonts while nobody plays.
                 _titleUpFor = _title ? _titleUpFor + 0.5f : 0f;
                 if (_titleUpFor >= 1.5f && !CriticalMass.Runtime.Hud.Style.GlyphWarmup.TitleDone) CriticalMass.Runtime.Hud.Style.GlyphWarmup.WarmScene(true);
-                if (_input == null) _input = FindAnyObjectByType<HumanInputSource>();
+                if (_input == null) _input = HumanInputSource.Latest;
                 _inputPaused = _input != null && _input.State != null && _input.State.Paused;
-                _onBattery = SystemInfo.batteryStatus == BatteryStatus.Discharging;
+                PowerWatch.Tick(Time.realtimeSinceStartupAsDouble);
+                _onBattery = PowerWatch.OnBattery;
+                _slow.Mark(SlowCheck.Power);
                 SessionKeeper.Phase = _title ? "title" : _inputPaused ? "paused" : MenuOpen ? "menu" : "match";
                 if (reapplied && _forceLevel >= 0)
                 {
@@ -522,8 +528,11 @@ namespace CriticalMass.Runtime.Game
                     }
                     SetLevel(q);
                 }
+                _slow.Mark(SlowCheck.Quality);
+                // The refresh rate is a question to the window server: every fourth check (2 s) is soon enough.
+                bool askRate = reapplied || ++_rateChecks % 4 == 0;
                 if (Screen.width != _seenW || Screen.height != _seenH || Display.displays.Length != _seenDisplays ||
-                    Math.Abs(Screen.currentResolution.refreshRateRatio.value - _seenHz) > 0.5)
+                    askRate && Math.Abs(Screen.currentResolution.refreshRateRatio.value - _seenHz) > 0.5)
                 {
                     RuntimeCounters.DisplayChanges++;
                     Debug.Log($"[CM.Governor] display changed: {_seenW}x{_seenH}@{_seenHz:0.#} -> {Screen.width}x{Screen.height}@" +
@@ -532,8 +541,12 @@ namespace CriticalMass.Runtime.Game
                     ApplyPixels();
                     _guard.Reset();
                 }
+                _slow.Mark(SlowCheck.Display);
                 UpdateThermal();
                 WatchExternalModeChange();
+                _slow.Mark(SlowCheck.Window);
+                string slow = _slow.End();
+                if (slow != null) Debug.Log("[CM.Governor] " + slow);
             }
 
             TickDynamicScale(dt);

@@ -100,8 +100,12 @@ namespace CriticalMass.Runtime.Input
             return null;
         }
 
+        /// <summary>The player's input in this scene, or null (a test run has none enabled).</summary>
+        public static HumanInputSource Latest { get; private set; }
+
         private void OnEnable()
         {
+            Latest = this;
             // fix round 5 (item 9): a missing or empty input-actions asset no longer throws out of the match build: ONE
             // error, this seat hands itself to the autopilot, and the match goes on.
             string problem = ActionsProblem(InputSystem.actions);

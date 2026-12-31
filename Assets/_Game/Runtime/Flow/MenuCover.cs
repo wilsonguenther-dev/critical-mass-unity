@@ -26,6 +26,8 @@ namespace CriticalMass.Runtime.Flow
         public static bool On { get; private set; }
         /// <summary>A painted menu is the screen in front (covering yet or not).</summary>
         public static bool MenuUp { get; private set; }
+        /// <summary>The painted picture is fully up: nothing but the menu is on screen.</summary>
+        public static bool Painted { get; private set; }
         /// <summary>Covered and untouched: the idle rate applies.</summary>
         public static bool AtRest { get; private set; }
         /// <summary>No camera shows the backdrop match: behind this menu, or behind the title's still.</summary>
@@ -39,11 +41,12 @@ namespace CriticalMass.Runtime.Flow
         UnityEngine.Camera _cam;
         int _savedMask;
         float _builtFor, _stillFor;
+        readonly HeapTidy _tidy = new HeapTidy();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay()
         {
-            On = MenuUp = AtRest = false;
+            On = MenuUp = AtRest = Painted = false;
             _front = null;
         }
 
@@ -75,6 +78,7 @@ namespace CriticalMass.Runtime.Flow
                 _front = this;
             }
             MenuUp = true;
+            Painted = _screen.PictureUp;
             if (_driver == null) _driver = GetComponent<SimDriverBehaviour>();
             bool backdrop = _driver != null && _driver.World != null && _driver.Request != null && _driver.Request.Backdrop;
             bool building = WorldView.Building || !backdrop || WorldView.AwaitsWorld(_driver.World);
@@ -83,6 +87,7 @@ namespace CriticalMass.Runtime.Flow
             bool cover = !Application.isEditor && ShouldCover(_screen.PictureUp, backdrop, building, _builtFor);
             if (cover && !On) Cover();
             else if (!cover && On) Uncover();
+            if (On && _tidy.Busy) _tidy.Step(UnityEngine.Scripting.GarbageCollector.CollectIncremental);
             _stillFor = Touched() ? 0f : _stillFor + dt;
             AtRest = ShouldRest(On, StoryIntro.IsPlaying || LoadingScreen.IsOpen || OverlayGuard.Active, _stillFor);
         }
@@ -103,6 +108,8 @@ namespace CriticalMass.Runtime.Flow
             _savedMask = _cam.cullingMask;
             _cam.cullingMask = TitleBackdrop.FrozenCullingMask(_screen.Canvas.gameObject.layer);
             On = true;
+            // The world is built and nothing plays: the moment to hand back what the build needed.
+            if (UnityEngine.Scripting.GarbageCollector.isIncremental) _tidy.Begin();
             Debug.Log("[CM.Title] menu covers the backdrop: camera draws the UI only, backdrop match waits");
         }
 
@@ -110,6 +117,7 @@ namespace CriticalMass.Runtime.Flow
         {
             if (!On) return;
             On = false;
+            _tidy.Stop();
             if (_cam != null) _cam.cullingMask = _savedMask;
             _cam = null;
         }
@@ -122,6 +130,7 @@ namespace CriticalMass.Runtime.Flow
             Uncover();
             _front = null;
             MenuUp = false;
+            Painted = false;
             AtRest = false;
         }
 
