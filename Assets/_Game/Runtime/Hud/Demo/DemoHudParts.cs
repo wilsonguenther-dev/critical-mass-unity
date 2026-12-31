@@ -213,17 +213,18 @@ namespace CriticalMass.Runtime.Hud
         readonly Image _cap, _mouse;
         readonly Text _letter;
         readonly InputGlyphView _other;
-        readonly float _k;
+        readonly float _k, _room;
         GlyphSpec _spec;
         bool _set;
         /// <summary>The words of the key ("Right click"), for tests and logs.</summary>
         public string Words => _spec.Words;
         public float Width { get; private set; }
 
-        /// <summary>k = 1 is the prompt's size (a 33 px cap).</summary>
-        public DemoKey(Transform p, string name, float k = 1f)
+        /// <summary>k = 1 is the prompt's size (a 33 px cap); room makes a cap with a word on it that much wider.</summary>
+        public DemoKey(Transform p, string name, float k = 1f, float room = 0f)
         {
             _k = k;
+            _room = room;
             Rt = MenuUi.Rt(p, name);
             MenuUi.Place(Rt, 0f, 0f, 33f * k, 33f * k);
             _cap = WoodSprites.Put(Rt, "Cap", "hud-key", 0f, 0f, 33f * k, 33f * k);
@@ -249,7 +250,7 @@ namespace CriticalMass.Runtime.Hud
             }
             else if (key)
             {
-                Width = (33f + Mathf.Max(0, s.Cap.Length - 1) * 13.6f) * _k;
+                Width = (33f + Mathf.Max(0, s.Cap.Length - 1) * 13.6f + (s.Cap.Length > 1 ? _room : 0f)) * _k;
                 WoodSprites.Part p = WoodSprites.Parts["hud-key"];
                 MenuUi.Place(_cap.rectTransform, -p.L, -p.T, Width + p.L + p.R, 33f * _k + p.T + p.B);
                 DemoHudUi.At(_letter, CMTokens.Ui, Mathf.RoundToInt(22f * _k), Width * 0.5f, 23.5f * _k, Width - 4f);
