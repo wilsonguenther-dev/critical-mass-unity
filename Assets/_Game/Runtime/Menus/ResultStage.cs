@@ -387,7 +387,8 @@ namespace CriticalMass.Runtime.Menus
             FacePose face = LiveFaces.Pose(_fighter.Spec.LiveFace, LocalSeat.Actor, _seconds, in _mood);
             if (!_won)
             {
-                // beaten: heavy lids and eyes on the floor
+                // beaten: heavy lids, eyes on the floor, and the mouth of a hard hit (the face at rest smiles a little)
+                face.Hurt = 0.8f;
                 face.LookDown += 8f;
                 face.Upper = Mathf.Max(face.Upper, 0.3f);
             }
