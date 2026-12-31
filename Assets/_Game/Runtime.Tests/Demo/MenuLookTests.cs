@@ -219,7 +219,22 @@ namespace CriticalMass.Runtime.Tests.Demo
                 float y = top.rect.yMax - top.InverseTransformPoint(corners[1]).y;
                 Assert.Greater(y, 455f, part.name + " stays in the lower part of the screen");
             }
-            Assert.AreEqual(ClassIds.All.Count, page.GetComponentsInChildren<ClassTile>(true).Count(t => t.Ring != null && !t.Ring.activeSelf));
+            // The six classes, each a plank of its own (WoodSkin draws the focus ring, not the old card's ClassTile.Ring) with its
+            // face and its key's number, and no ring before anybody points at one.
+            ClassTile[] tiles = page.GetComponentsInChildren<ClassTile>(true);
+            CollectionAssert.AreEqual(ClassIds.All, tiles.Select(t => t.Class));
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                ClassTile t = tiles[i];
+                var skin = t.GetComponent<WoodSkin>();
+                Assert.IsNotNull(skin, t.name);
+                Assert.IsNotNull(t.Painted, t.name + " shows the focus");
+                Assert.IsNotNull(t.Submitted, t.name + " can be picked");
+                Assert.IsFalse(skin.Pointed, t.name);
+                Assert.IsFalse(t.transform.Find("Ring").gameObject.activeSelf, t.name);
+                Assert.IsNotNull(t.transform.Find("Head").GetComponent<Image>().sprite, t.name);
+                Assert.AreEqual((i + 1).ToString(), t.transform.Find("Number").GetComponent<Text>().text);
+            }
         }
 
         [Test]
