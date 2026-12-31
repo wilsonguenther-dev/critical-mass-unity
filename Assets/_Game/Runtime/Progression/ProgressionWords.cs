@@ -76,7 +76,7 @@ namespace CriticalMass.Runtime.Progression
         /// <summary>What the class's attack does, with the numbers from the sim config.</summary>
         public static string AttackText(GameConfig cfg, ClassId c)
         {
-            if (c == ClassId.Demolitions) return "Her attack lobs TNT; the pry bar swings while it reloads.";
+            if (c == ClassId.Demolitions) return "The attack lobs TNT; the prybar swings while it reloads.";
             ClassConfig k = cfg.Class(c);
             return N(k.AttackDamage) + " damage in a " + N(k.AttackArcDeg) + "° arc, reach " + N(k.AttackRange) + " m.";
         }

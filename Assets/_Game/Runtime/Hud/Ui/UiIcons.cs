@@ -54,6 +54,8 @@ namespace CriticalMass.Runtime.Hud.Ui
         public static readonly string[,] ClassBadge = Grid("class-");
         public static readonly string[,] Attack = Grid("attack-");
         public static readonly string[,] Ability = Grid("ability-");
+        /// <summary>The Demolitionist's own swing (her attack icon is the bomb).</summary>
+        public static readonly string[] Prybar = { "attack-prybar-azure", "attack-prybar-crimson" };
         public const string Biomass = "carry-biomass", Corruption = "carry-corruption", CarryEmpty = "carry-empty";
         public const string Crown = "crown", MapCrown = "map-crown", Egg = "kaiju-egg", MapEgg = "map-egg", You = "map-you";
         public const string Hatchling = "kaiju-hatchling";
@@ -87,6 +89,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             yield return Biomass; yield return Corruption; yield return CarryEmpty;
             yield return Crown; yield return MapCrown; yield return Egg; yield return MapEgg; yield return You; yield return Hatchling;
             yield return EggCracking; yield return Coin;
+            foreach (string s in Prybar) yield return s;
             foreach (string s in Stock) yield return s;
             foreach (string s in Items) yield return s;
             foreach (string s in Adult) yield return s;

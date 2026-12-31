@@ -49,6 +49,7 @@ namespace CriticalMass.Runtime.Game
     ///   -demoTour                numbered pictures and short frame sequences of the whole sandbox match (DemoTour)
     ///   -worldTour               with -autoplay: pictures of the world from the match camera, day and night, before and after; with
     ///                            -stressHill too: the crowd on the hill and a timing table per world switch (WorldTour)
+    ///   -poseDoctor              the tour's class switches and attacks with facts about the drawn body (DemoTour.Doctor)
     /// b12-t match-end lines (every recorded match): "[CM.Perf] scope=CM.KaijuHill mean=.. p95=.. max=.. frames=.." per CM
     /// frame-cost scope, "[CM.Perf] clearance full=.. patches=.. regions=.. perMin=.." and "[CM.KaijuOwn] egg=..s ..."
     /// (KaijuOwnershipLog); perf.json carries the same as cm_scopes, clearance and kaiju_own.

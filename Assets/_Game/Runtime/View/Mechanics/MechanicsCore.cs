@@ -428,7 +428,7 @@ namespace CriticalMass.Runtime.View.Mechanics
             if (!attackerIsActor) return "A HIT";
             switch (attackerClass)
             {
-                case ClassId.Warrior: return "SWORD";
+                case ClassId.Warrior: return "BLADE";
                 case ClassId.Farmer: return "STAFF";
                 case ClassId.Miner: return "PICKAXE";
                 case ClassId.Builder: return LightWeapons.BuilderName; // feat/light-weapons-1 (was HAMMER)

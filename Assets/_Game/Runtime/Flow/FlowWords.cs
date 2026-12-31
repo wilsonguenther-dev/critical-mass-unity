@@ -74,9 +74,9 @@ namespace CriticalMass.Runtime.Flow
         {
             { "Cleave", "Shield Up" },
             { "Staff Hook", "Root Seeds" },
-            { "Pick Swing", "Barricade" },
+            { "Pickaxe", "Barricade" },
             { "Blast", "Mine" },
-            { "Hammer", "Ladder" },
+            { "Mallet", "Ladder" },
             { "Mend", "Healing Wings" },
         };
 
@@ -192,7 +192,7 @@ namespace CriticalMass.Runtime.Flow
             }
             // b15 item 4: with the hut rule on the Miner's Space is HAUL; the pack's "Barricade" would promise a dead system
             if (c == ClassId.Miner && !CriticalMass.Runtime.Hud.DeadSystemViews.MinerBarricadesShown()) ability = CriticalMass.Runtime.Game.MatchWords.MinerAbility;
-            return attack + " · " + ability;   // integration batch 4: title case, one space each side: "PICK-HAMMER · BARRICADE" did not fit a 230 px card at 16 px
+            return attack + " · " + ability;   // integration batch 4: title case, one space each side: "PICKAXE SWING · BARRICADE" did not fit a 230 px card at 16 px
         }
 
         /// <summary>Difficulty 1..3.</summary>

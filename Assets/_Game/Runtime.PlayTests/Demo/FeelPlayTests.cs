@@ -163,6 +163,94 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Vector3 Tip(Transform body) => _w.Views.AnimatorOf(0).FarTipWorld - body.position;
         }
 
+        /// <summary>
+        /// One match, late in it, every class twice, each swing after another one: the clip's own time runs into the hit and on after it,
+        /// and the weapon travels. In the built game every swing but a match's first stood still on its clip's last moment: when the sim
+        /// took the press on the frame it was made, the clip was held at the time the last swing had ended on. Five classes hid it
+        /// under their hand-made pose; the new Miner has none. The other tests here cannot see it: they swing once, and with the
+        /// input reader off no press is ever shown before the sim's own swing. Here the reader is on, and so is the throttle (the
+        /// view behind the back poses the player's own body on every frame, on screen or not).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EverySwingAfterTheFirstPlaysItsClip()
+        {
+            yield return Sandbox(ClassId.Warrior, CameraView.ThirdPerson);
+            World w = _w.W;
+            Actor me = w.Actors[0];
+            HumanInputState inp = _w.HumanInput;
+            ActorAnimator anim = _w.Views.AnimatorOf(0);
+            var wrong = new List<string>();
+            bool was = AnimLod.Enabled;
+            try
+            {
+                Assert.IsTrue(DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.RemoveAllEnemies)) && DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.ClearOtherBots)), "an empty field");
+                _w.Driver.StepTicks(900);
+                Assert.IsTrue(me.Alive, "still standing late in the match");
+                // From here to the end no frame passes, so the reader never reads a real device.
+                _w.Source.enabled = true;
+                AnimLod.Enabled = true;
+                Step();
+                Assert.IsTrue(AnimLod.Pinned(0), "the game poses its own fighter on every view update in this view");
+                int predicted = 0;
+                Swing("first", true);
+                foreach (bool drawnBeforeTheTick in new[] { false, true })
+                    foreach (ClassId cls in new[] { ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer, ClassId.Warrior })
+                    {
+                        Assert.IsTrue(RosterRows.Play(w, 0, cls), "the class switch was taken");
+                        for (int t = 0; t < _w.Ticks(1.0); t++) Step();
+                        Assert.AreEqual(cls, me.Cls, "the class changed");
+                        Swing(cls + " after a switch", drawnBeforeTheTick);
+                        Swing(cls + " again", drawnBeforeTheTick);
+                    }
+                Assert.Greater(predicted, 0, "the press was drawn on its own frame at least once, or this test proves nothing");
+                Assert.IsEmpty(wrong, string.Join("\n", wrong));
+
+                void Swing(string name, bool drawnFirst)
+                {
+                    for (int t = 0; t < _w.Ticks(6.0) && !(Combat.AttackReady(w, 0) && anim.ActionClipNow == null); t++) Step();
+                    if (anim.ActionClipNow != null) wrong.Add(name + ": the swing before it never let go of the body");
+                    int before = me.SwingTick;
+                    inp.ButtonDown(HumanInputState.HumanButton.Attack);
+                    if (drawnFirst) { _w.Views.Sync(0f); if (anim.Predicting) predicted++; }
+                    Step();
+                    if (CriticalMass.Runtime.View.ActorViews.PressSeenPredicted) predicted++;
+                    inp.ButtonUp(HumanInputState.HumanButton.Attack);
+                    for (int t = 0; t < 4 && me.SwingTick == before; t++) Step();
+                    if (me.SwingTick == before) { wrong.Add(name + ": the press started no swing"); return; }
+                    double perSecond = _w.Cfg.SimHz * w.Dur.Pace;
+                    int hit = me.SwingTick + me.SwingWindup, end = hit + me.SwingRecovery;
+                    int coil = hit - (int)Math.Ceiling(FeelBeat.StrikeOf(me.SwingWindup / perSecond) * perSecond) - 1;
+                    double start = anim.ActionTimeNow, last = start, atHit = double.NaN, most = 0;
+                    Vector3 held = Tip(), struck = Vector3.zero;
+                    float into = 0f, after = 0f;
+                    bool back = false;
+                    while (w.Tick < end)
+                    {
+                        Step();
+                        if (anim.ActionClipNow == null) break;
+                        double now = anim.ActionTimeNow;
+                        back |= now < last - 1e-6;
+                        last = now;
+                        most = Math.Max(most, now);
+                        if (w.Tick <= coil) held = Tip();
+                        if (w.Tick == hit) { atHit = now; struck = Tip(); into = Vector3.Distance(held, struck); }
+                        if (w.Tick > hit) after = Mathf.Max(after, Vector3.Distance(struck, Tip()));
+                    }
+                    string said = $"{name}: clip {start:0.000} s at the start, {atHit:0.000} at the hit, {most:0.000} at the end; the weapon {into:0.00} u into the hit, {after:0.00} u after it";
+                    Debug.Log("[Feel] " + said);
+                    if (!(atHit - start >= 0.1) || !(most - atHit >= 0.05) || back || into < 0.3f || after < 0.2f) wrong.Add(said + (back ? " (the clip stepped back)" : ""));
+                }
+            }
+            finally
+            {
+                _w.Source.enabled = false;
+                AnimLod.Enabled = was;
+            }
+
+            void Step() { _w.Driver.StepTicks(1); _w.Views.Sync(0f); }
+            Vector3 Tip() => anim.FarTipWorld - _w.ActorModel(0).position;
+        }
+
         static Transform[] Limbs(Transform body)
         {
             var found = new List<Transform>();

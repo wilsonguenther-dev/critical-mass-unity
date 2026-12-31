@@ -32,7 +32,7 @@ namespace CriticalMass.Runtime.Game
     /// load, speed, health, weapon tip), then the run quits: 0, or 3 when an exception was logged. Do not pass -autoplay.
     /// The camera looks at the egg through CameraFollowTarget.SetOverride; nothing here writes the World.
     /// </summary>
-    public sealed class DemoTour : MonoBehaviour
+    public sealed partial class DemoTour : MonoBehaviour
     {
         public const string Flag = "-demotour";
         public const string LogTag = "[CM.DemoTour]";
@@ -43,7 +43,8 @@ namespace CriticalMass.Runtime.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
-            if (Application.isEditor || Application.isBatchMode || !AutoplayArgs.HasAutomationFlag(Flag)) return;
+            if (Application.isEditor || Application.isBatchMode || !(AutoplayArgs.HasAutomationFlag(Flag) || AutoplayArgs.HasAutomationFlag(DoctorFlag))) return;
+            CriticalMass.Runtime.View.Art.PoseDoctor.On = true;
             GameFlow.ForceEnabled = true;
             StoryIntro.PlayOnFirstLaunch = false;
             ControlsCardScreen.AutoFirstTime = false;   // it would cover the first pictures on a fresh profile
@@ -64,7 +65,8 @@ namespace CriticalMass.Runtime.Game
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
             yield return Menus();
-            yield return Match();
+            if (AutoplayArgs.HasAutomationFlag(DoctorFlag)) yield return Doctor();
+            else yield return Match();
             Finish("done");
         }
 
@@ -238,6 +240,7 @@ namespace CriticalMass.Runtime.Game
             Time.captureFramerate = FilmFps;
             MouseAt(World.X[foe], World.Z[foe]);
             yield return null;
+            SwingBegins(cls);
             Mouse(true);
             for (int f = 0; f < 60 && !after; f++)
             {
@@ -249,7 +252,7 @@ namespace CriticalMass.Runtime.Game
                 {
                     int hit = Me.SwingTick + Me.SwingWindup, t = World.Tick;
                     if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; heldTip = Tip(); }
-                    else if (!struck && t >= hit) { struck = true; still = "hit"; }
+                    else if (!struck && t >= hit) { struck = true; still = "hit"; CriticalMass.Runtime.View.Art.PoseDoctor.Hit(); }
                     else if (struck && !after && t >= hit + Math.Max(2, Me.SwingRecovery / 2)) { after = true; still = "follow-through"; }
                 }
                 if (wind) travel = Mathf.Max(travel, Vector3.Distance(heldTip, Tip()));
@@ -259,6 +262,7 @@ namespace CriticalMass.Runtime.Game
             }
             Mouse(false);
             Time.captureFramerate = 0;
+            SwingEnds();
             bool swung = Me.SwingTick != before;
             bool moved = travel >= 0.3f;   // a body stuck in one pose reads under 0.05 u
             Note(id, swung && wind && struck && after && moved, swung ? $"wind-up {wind}, hit {struck}, follow-through {after}, the weapon moved {F(travel)} u" : "the mouse button started no swing",
