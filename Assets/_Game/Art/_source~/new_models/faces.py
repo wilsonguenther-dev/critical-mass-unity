@@ -73,7 +73,7 @@ def without_face(ob, fp):
     """Takes the painted head, eyes, brows and beard out: every loose part that lies nearer to the moving face than to the rest."""
     import bmesh
     part, P = parts_of(ob); df = np.array([fp['face'].find(p)[2] for p in P]); dh = np.array([fp['hero'].find(p)[2] for p in P]); gone = set(); rows = []
-    head = {g.index for g in ob.vertex_groups if g.name in ('head', 'Head') or g.name.startswith('Beard')}
+    head = {g.index for g in ob.vertex_groups if g.name in ('head', 'Head') or g.name.startswith(('Beard', 'Stache'))}
     on = np.array([sum(g.weight for g in v.groups if g.group in head) for v in ob.data.vertices])
     for k in np.unique(part):
         i = part == k
