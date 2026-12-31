@@ -335,7 +335,7 @@ namespace CriticalMass.Sim.Core
         public const double PressGainShare = 0.35;
         /// <summary>The fan on the ground that shows where a swing will land: how strong its filling and its outline are, as a share
         /// of the normal game's. A fan that is about to hit the player keeps its full outline.</summary>
-        public const double FanFillShare = 0.45, FanEdgeShare = 0.75;
+        public const double FanFillShare = 0.45, FanEdgeShare = 0.8;
         /// <summary>Loudness of the swish as the weapon comes forward (0 = none), and its pitch for the slowest and the quickest class.</summary>
         public const double SwishGain = 0.8, SwishPitchSlow = 0.85, SwishPitchQuick = 1.25;
 
