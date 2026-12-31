@@ -120,6 +120,7 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             public float PivotX, PivotZ, SpanA, SpanB;
             public byte Kind;
+            public WorldPolish2.Tone Tone;
         }
 
         /// <summary>The sway clone of a look material (_SwayOn 1; water also flows). Hill-tinted materials never sway.</summary>
@@ -655,8 +656,12 @@ namespace CriticalMass.Runtime.View.Dressing
             Func<string, bool> hasFile = n => _catalog.Find(n) != null;
             List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> parts = _parts;
             _stage = "collect";
-            foreach (WorldPlacement p in Plan.Placements)
+            // World polish 2 adds its own things after the plan's; the plan, and everything that reads it, stays as it was.
+            bool polish = WorldPolish2.On;
+            IEnumerable<WorldPlacement> drawnNow = polish ? System.Linq.Enumerable.Concat(Plan.Placements, _extras ??= WorldPolish2.Extras(Plan, _map)) : Plan.Placements;
+            foreach (WorldPlacement p in drawnNow)
             {
+                if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
                 if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
@@ -671,6 +676,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
                 var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
                     if (!SceneryLod.Builds(q, level)) continue;
@@ -907,6 +913,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _cellSets.Clear();
             _cellMats.Clear();
             CriticalMass.Runtime.View.WallDamage.BreakableCellSet.ClearAll();
+            _extras = null;
             foreach (KeyValuePair<Mesh, Mesh> kv in _roofed) if (kv.Value != kv.Key) Destroy(kv.Value);
             _roofed.Clear();
             _groups.Clear();
@@ -1221,6 +1228,16 @@ namespace CriticalMass.Runtime.View.Dressing
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
             BindField();
             if (_groundPainted) WorldFinish.BindGround(_ground);
+            if (WorldPolish2.On)
+            {
+                _ground.SetFloat("_Polish2", 1f);
+                _ground.SetVector("_P2Court", WorldPolish2.Court);
+                _ground.SetVector("_P2Garden", WorldPolish2.Garden);
+                _ground.SetVector("_P2TrackN", WorldPolish2.TrackNorth);
+                _ground.SetVector("_P2TrackS", WorldPolish2.TrackSouth);
+                _ground.SetVector("_P2Fight", WorldPolish2.Fight);
+                _ground.SetVector("_P2FightEgg", WorldPolish2.FightEgg);
+            }
             return _ground;
         }
 
@@ -1420,10 +1437,11 @@ namespace CriticalMass.Runtime.View.Dressing
             DestroySkirt();
             if (!IslandSkirt.On || Plan == null || _root == null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            IslandSkirt.Heavy = WorldPolish2.On;
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
             Material mat = SkirtMaterial();
-            ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows && !IslandSkirt.Heavy ? ShadowCastingMode.On : ShadowCastingMode.Off;   // nothing lies under the heavy rock to catch its shadow
             foreach (var kv in _skirt.Parts)
             {
                 if (kv.Value.T.Count == 0) continue;
@@ -1473,6 +1491,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public Vector3 Min, Max;
             /// <summary>Grown plants: the mesh-local x and z each point swings round (its clump) and its weight; null = the piece's own pivot and SwayWeight.</summary>
             public Vector3[] Sway;
+            /// <summary>World polish 2: the loose part each point belongs to (bridge pieces only, made on first use); null = none.</summary>
+            public int[] Part;
             /// <summary>The box round the team cloth (sway kind 8): an emblem sewn on it is inside, the pole and rod are not.</summary>
             public Vector3 ClothMin = Vector3.one * 1e9f, ClothMax = Vector3.one * -1e9f;
         }
@@ -1527,6 +1547,9 @@ namespace CriticalMass.Runtime.View.Dressing
             if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
         }
 
+        /// <summary>World polish 2: what it adds, worked out once a world (a dig only leaves out what stood on the dug cell).</summary>
+        private List<WorldPlacement> _extras;
+
         private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
 
         /// <summary>A breakable's own model with the detail on its roofs (a copy, made once), or the model itself when it has none.</summary>
@@ -1539,7 +1562,7 @@ namespace CriticalMass.Runtime.View.Dressing
             src.GetUVs(3, d.UV3);
             for (int k = 0; k < d.Subs.Length; k++) d.Subs[k] = src.GetTriangles(k);
             int old = d.V.Length;
-            DetailRoofs(d);
+            DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(src.name) ? src.name : null);
             if (d.V.Length == old) return _roofed[src] = src;
             made = new Mesh { name = src.name, indexFormat = d.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : src.indexFormat };
             made.SetVertices(d.V);
@@ -1554,7 +1577,15 @@ namespace CriticalMass.Runtime.View.Dressing
             return _roofed[src] = made;
         }
 
-        private static void DetailRoofs(MeshData d)
+        /// <summary>Which loose part (a plank, a post) each point of a model belongs to.</summary>
+        private static int[] PartsOf(MeshData d)
+        {
+            var all = new List<int>();
+            foreach (int[] s in d.Subs) all.AddRange(s);
+            return ShrineEgg.Islands(d.V, all.ToArray(), out _);
+        }
+
+        private static void DetailRoofs(MeshData d, string tiled = null)
         {
             var v = new List<Vector3>();
             var n = new List<Vector3>();
@@ -1563,7 +1594,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int s = 0; s < d.Subs.Length; s++)
             {
                 int from = v.Count;
-                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c) == 0) continue;
+                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c, tiled) == 0) continue;
                 var t = new List<int>(d.Subs[s]);
                 for (int k = from; k < v.Count; k++) t.Add(old + k);
                 d.Subs[s] = t.ToArray();
@@ -1632,7 +1663,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
-            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d);
+            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
             _meshData[mesh] = d;
             return d;
         }
@@ -1687,6 +1718,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int k = 0; k < parts.Count; k++)
             {
                 var (d, sub, m, sw) = parts[k];
+                if (sw.Tone.Kind == WorldPolish2.Planks && d.Part == null) d.Part = PartsOf(d);
                 job.Parts[k] = (d, sub, m, m.inverse.transpose, sw);   // Matrix4x4.inverse is an engine call: main thread
             }
             return job;
@@ -1721,7 +1753,8 @@ namespace CriticalMass.Runtime.View.Dressing
                             map[i] = j;
                             v.Add(m.MultiplyPoint3x4(d.V[i]));
                             n.Add(d.N.Length > i ? nm.MultiplyVector(d.N[i]).normalized : Vector3.up);
-                            c.Add(d.C.Length > i ? d.C[i] : new Color32(255, 255, 255, 255));
+                            Color32 paintC = d.C.Length > i ? d.C[i] : new Color32(255, 255, 255, 255);
+                            c.Add(sw.Tone.Kind == 0 ? paintC : WorldPolish2.Shade(sw.Tone, d.Part != null ? d.Part[i] : 0, paintC, n[j].y));
                             uv.Add(d.UV.Length > i ? d.UV[i] : Vector2.zero);
                             uv2.Add(d.UV2.Count > i && d.UV2[i].sqrMagnitude > 0.25f ? nm.MultiplyVector(d.UV2[i]).normalized : Vector3.zero);
                             uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);

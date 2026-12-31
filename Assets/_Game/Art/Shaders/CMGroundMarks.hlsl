@@ -20,17 +20,20 @@ half2 CMRoots(float2 sim, float2 d, float reach)
 
 // The corruption island (spoilt) and the stain round the egg (stain): dead grass and dull stone, black roots with a slow purple light
 // along them; the stain is purple through and through. Never red or cyan, those are the teams.
-half3 CMCorruptGround(half3 col, float2 sim, half spoilt, half stain, float time)
+half3 CMCorruptGround(half3 col, float2 sim, half spoilt, half stain, float time, half polish)
 {
     half light = dot(col, half3(0.2126h, 0.7152h, 0.0722h));
     half green = saturate((col.g - max(col.r, col.b)) * 9.0h);
     half3 dead = lerp(lerp(col, light * half3(0.80h, 0.72h, 0.90h), 0.65h), light * half3(0.84h, 0.66h, 0.68h), green);
     col = lerp(col, dead, spoilt);
-    col = lerp(col, light * half3(0.46h, 0.24h, 0.76h) + half3(0.024h, 0.007h, 0.055h), stain * 0.85h);
+    half3 fill = light * half3(0.46h, 0.24h, 0.76h) + half3(0.024h, 0.007h, 0.055h);
+    // Second polish: the stain's ground is a dull grey violet, and its thin veins carry the colour.
+    [branch] if (polish > 0.5h) fill = light * half3(0.53h, 0.43h, 0.64h) + half3(0.012h, 0.008h, 0.022h);
+    col = lerp(col, fill, stain * 0.85h);
     float2 at = float2(sim.x, -sim.y);
     half2 root = CMRoots(sim, at - (stain > spoilt ? _CMStain.xy : _CMSpoilt.xy), stain > spoilt ? _CMStain.z : _CMSpoilt.z) * max(spoilt, stain);
     half pulse = (half)(0.75 + 0.25 * sin(time * 0.9 + length(at - _CMSpoilt.xy) * 0.6));
-    col += Hex(0x8E, 0x3F, 0xD1) * (root.y * pulse * 0.40h);
+    col += Hex(0x8E, 0x3F, 0xD1) * (root.y * pulse * (0.40h + 0.30h * stain * step(0.5h, polish)));
     return lerp(col, Hex(0x2C, 0x22, 0x36), root.x * 0.85h);
 }
 

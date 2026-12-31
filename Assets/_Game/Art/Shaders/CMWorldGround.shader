@@ -26,6 +26,12 @@ Shader "CM/WorldGround"
         _ContactAmount ("Contact shade on", Float) = 0
         _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
         _Polish2 ("Second polish on (WorldPolish2.cs)", Float) = 0
+        _P2Court ("Yard islands (sim x, z, radius; mirrored)", Vector) = (0, 0, 0, 0)
+        _P2Garden ("Garden islands", Vector) = (0, 0, 0, 0)
+        _P2TrackN ("Cart track islands, north", Vector) = (0, 0, 0, 0)
+        _P2TrackS ("Cart track islands, south", Vector) = (0, 0, 0, 0)
+        _P2Fight ("Calmer stone round the hill", Vector) = (0, 0, 0, 0)
+        _P2FightEgg ("Calmer stone round the egg", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -39,6 +45,12 @@ Shader "CM/WorldGround"
             half _ContactAmount;
             half _PoolAmount;
             half _Polish2;
+            float4 _P2Court;
+            float4 _P2Garden;
+            float4 _P2TrackN;
+            float4 _P2TrackS;
+            float4 _P2Fight;
+            float4 _P2FightEgg;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -208,7 +220,7 @@ Shader "CM/WorldGround"
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
                 {
                     half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
-                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
+                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y, _Polish2);
                 }
                 [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {

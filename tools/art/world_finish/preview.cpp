@@ -6,12 +6,13 @@ static Tex _FieldTex,_GrassTex,_StoneTex,_StoneIdTex,_DirtTex; static float4 _Fi
 static half3 Hex(float r,float g,float b){return SRGBToLinear(mk3(r,g,b)/255.0f);}
 static float4 Field(float2 sim){return _FieldTex.get((sim-_FieldRect.xy)/_FieldRect.zw);}
 static half _Polish2=getenv("POLISH2")?(half)atof(getenv("POLISH2")):(half)0;   // POLISH2=1: the second polish
+static float4 _P2Court={9,36,11.5,0},_P2Garden={9.5,18,6.2,0},_P2TrackN={28,18,9.7,0},_P2TrackS={28,55.5,9.7,0},_P2Fight={56,40,14,0},_P2FightEgg={56,9,8,0};   // WorldPolish2.cs
 #include "generated/paint.hlsl"
 #include "generated/corrupt.hlsl"
 #include "generated/marks.hlsl"
 static half3 Grade(half3 c,const float*g){float l=dot(c,mk3(.2126,.7152,.0722)); if(l<1e-5f)return c; float l2=max(0,g[3]+(l-g[3])*(1-g[1])); half3 c1=c*(l2/l); half3 m=mk3(l2,l2,l2); half3 c2=m+(c1-m)*(1+g[2]); return max(c2,mk3(0,0,0))*(1+g[0]);}
 static Tex _Marks;
-static half3 Marked(half3 c,float2 at,float4 m){ float2 w=mk2(at.x,-at.y); half a=CMSpoiltShare(w),b=CMStainShare(w); if(a+b>.01f) c=CMCorruptGround(c,at,a,b,3.0f); if(m.y>.02f) c=CMPool(c,at,m.y,3.0f); return c; }
+static half3 Marked(half3 c,float2 at,float4 m){ float2 w=mk2(at.x,-at.y); half a=CMSpoiltShare(w),b=CMStainShare(w); if(a+b>.01f) c=CMCorruptGround(c,at,a,b,3.0f,_Polish2); if(m.y>.02f) c=CMPool(c,at,m.y,3.0f); return c; }
 int main(int n,char**a){ // out.raw x0 z0 x1 z1 res value contrast saturation pivot
   std::string d=a[1]; auto L=[&](Tex&t,const char*f,int w,int h){t.load((d+f).c_str(),w,h);}; L(_FieldTex,"field_painted.raw",448,288); _FieldTex.flip=false; _FieldTex.clampUv=true;
   L(_GrassTex,"ground_grass.raw",1024,1024); L(_StoneTex,"ground_stone.raw",1024,1024); L(_DirtTex,"ground_dirt.raw",1024,1024); L(_StoneIdTex,"ground_stone_id.raw",512,512); _StoneIdTex.point=true;
