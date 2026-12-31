@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -346,11 +347,37 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void CreditsDescribeToolsWithoutNamingThem()
+        public void CreditsNameOnlyPeopleFontsAndSoundLicences()
         {
-            foreach (string t in CreditsContent.Tools) AssertNoVendor(t);
+            Assert.AreEqual(4, CreditsContent.Fonts.Length);
+            foreach (CreditLine f in CreditsContent.Fonts)
+            {
+                AssertNoVendor(f.Role + " " + f.Name);
+                string file = Directory.GetFiles(Path.Combine(Application.dataPath, "_Game", "Resources", "UI", "Fonts"), f.Role.Replace(" ", "") + "*OFL.txt").Single();
+                StringAssert.Contains(f.Name, File.ReadAllText(file), "the copyright line is the font's own");
+            }
+            AssertNoVendor(CreditsContent.FontIntro);
             foreach (CreditLine c in CreditsContent.Team) AssertNoVendor(c.Role);
             AssertNoVendor(CreditsContent.SoundIntro);
+        }
+
+        /// <summary>Everything under a Resources or StreamingAssets folder is packed into the player, where anybody can read it.</summary>
+        [Test]
+        public void NoPackedTextSaysHowTheGameWasMade()
+        {
+            var made = new System.Text.RegularExpressions.Regex("kokoro|hexgrad|voice model|voice-model|text-to-speech|meshy|openai|gemini|claude|anthropic|elevenlabs|midjourney|\\bffmpeg\\b|\\blibrosa\\b|\\bblender\\b|/Users/",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            string[] kinds = { ".md", ".txt", ".json", ".csv", ".xml", ".yaml", ".html" };
+            int read = 0;
+            foreach (string f in Directory.GetFiles(Application.dataPath, "*", SearchOption.AllDirectories))
+            {
+                string p = f.Replace('\\', '/');
+                if ((!p.Contains("/Resources/") && !p.Contains("/StreamingAssets/")) || p.Contains("~/") || !kinds.Contains(Path.GetExtension(p).ToLowerInvariant())) continue;
+                read++;
+                System.Text.RegularExpressions.Match m = made.Match(File.ReadAllText(f));
+                Assert.IsFalse(m.Success, p + " says '" + m.Value + "'");
+            }
+            Assert.Greater(read, 10);
         }
 
         static void AssertNoVendor(string s)

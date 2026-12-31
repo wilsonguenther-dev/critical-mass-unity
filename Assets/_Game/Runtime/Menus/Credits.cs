@@ -39,8 +39,8 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>
     /// What the credits say. People are only those named in this repo's own docs, by first name and the role the docs give
     /// them (README/MAX-ITEMS: Max's mechanics work list; ARCHITECTURE/PARITY: Jeisil's Visual Asset Bible; MAX-ITEMS: the
-    /// owner, Wilson; PARITY: the team raters Wilson, Jeisil, Aidan and Max), plus Travis as the game's creator. Tools are
-    /// described, never named. Sound credits are read from the sound lane's CREDITS.md when it is present.
+    /// owner, Wilson; PARITY: the team raters Wilson, Jeisil, Aidan and Max), plus Travis as the game's creator. Beside them
+    /// stand only the fonts and the sound libraries with their licences: how the game was made is nobody's business here.
     /// </summary>
     public static class CreditsContent
     {
@@ -54,15 +54,16 @@ namespace CriticalMass.Runtime.Menus
             new CreditLine("Play review", "Aidan"),
         };
 
-        /// <summary>The tools, described generically (no technology or vendor names on screen).</summary>
-        public static readonly string[] Tools =
+        /// <summary>The typefaces and their copyright lines (Role = the font, Name = the line). The Open Font License asks for
+        /// both to travel with the fonts, so none of these may be cut.</summary>
+        public static readonly CreditLine[] Fonts =
         {
-            "A commercial game engine, with a toon look and outlines written for this game",
-            "An open-source 3D suite: every model, rig and animation built by script",
-            "A local, open-licence voice model for the narration",
-            "Four open-licence typefaces (SIL Open Font License 1.1)",
-            "An original score and its effects, rendered from code for this game; sound effects from public-domain (CC0) libraries, listed on the right",
+            new CreditLine("Skranji", "Copyright (c) 2012, Font Diner"),
+            new CreditLine("Nunito Sans", "Copyright 2016 The Nunito Sans Project Authors"),
+            new CreditLine("Bungee", "Copyright 2023 The Bungee Project Authors"),
+            new CreditLine("JetBrains Mono", "Copyright 2020 The JetBrains Mono Project Authors"),
         };
+        public const string FontIntro = "SIL Open Font License 1.1. Read it at openfontlicense.org";
 
         public const string SoundIntro = "Public domain (CC0 1.0). Credit is not required; we give it anyway.";
         public const string NoSound = "No sound library ships in this build.";
@@ -149,8 +150,8 @@ namespace CriticalMass.Runtime.Menus
     }
 
     /// <summary>
-    /// DG-29 credits screen: the creator, the team (roles and first names from the repo's docs), the tools described
-    /// generically, and the public-domain sound libraries read from CREDITS.md. Three chunky panels on a Void Navy wash, one
+    /// DG-29 credits screen: the creator, the team (roles and first names from the repo's docs), the fonts and
+    /// their licence, and the public-domain sound libraries read from CREDITS.md. Three chunky panels on a Void Navy wash, one
     /// focused BACK button; Esc, B, Enter, A or a click on BACK closes it. Keyboard, mouse and controller share the
     /// EventSystem focus, like the pause menu. Opens with a 0.2 s fade.
     /// <para>Public API for the game-flow item (DG-01): <see cref="Show"/>, <see cref="Hide"/>, <see cref="IsOpen"/>,
@@ -363,7 +364,7 @@ namespace CriticalMass.Runtime.Menus
             else MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
 
             RectTransform team = Column(space, 0, "TEAM");
-            RectTransform tools = Column(space, 1, "MADE WITH");
+            RectTransform fonts = Column(space, 1, "FONTS");
             _soundCol = Column(space, 2, "SOUND");
 
             // Team: the creator large, then each member's first name and role.
@@ -382,18 +383,20 @@ namespace CriticalMass.Runtime.Menus
                 role.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
 
-            // Tools, described.
-            for (int i = 0; i < CreditsContent.Tools.Length; i++)
+            Text licence = MenuUi.Label(fonts, "Font Licence", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.UpperLeft,
+                36f, 96f, ColW - 72f, 60f, CreditsContent.FontIntro, 2f);
+            licence.horizontalOverflow = HorizontalWrapMode.Wrap;
+            for (int i = 0; i < CreditsContent.Fonts.Length; i++)
             {
-                float y = 104f + i * 116f;
-                MenuUi.Shape(tools, "Dot " + i, ShapeKind.Diamond, 36f, y + 8f, 18f, 18f, Brass).RimPx = 0f;
-                Text t = MenuUi.Label(tools, "Tool " + i, CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.UpperLeft, 68f, y, ColW - 104f, 104f,
-                    CreditsContent.Tools[i], 2f);
-                t.horizontalOverflow = HorizontalWrapMode.Wrap;
+                float y = 172f + i * 88f;
+                MenuUi.Label(fonts, "Font " + i, CMTokens.Display, UiScale.TypeBody, Cream, TextAnchor.MiddleLeft, 36f, y, ColW - 72f, 30f,
+                    Loud(CreditsContent.Fonts[i].Role), 2f);
+                MenuUi.Label(fonts, "Font Copyright " + i, CMTokens.Ui, UiScale.TypeSmall, Brass, TextAnchor.MiddleLeft, 36f, y + 30f, ColW - 72f, 26f,
+                    CreditsContent.Fonts[i].Name, 2f);
             }
-            // Integration batch 3: egg-05, the credits gag, under the tools when the column has room for it.
-            float gagY = 104f + CreditsContent.Tools.Length * 116f + 8f;
-            if (gagY + 200f <= ColH) CriticalMass.Runtime.Secrets.CreditsGag.Build(tools, 36f, gagY, ColW - 72f);
+            // Integration batch 3: egg-05, the credits gag, under the fonts when the column has room for it. Not in the demo.
+            float gagY = 172f + CreditsContent.Fonts.Length * 88f + 8f;
+            if (!Demo.DemoBuild.On && gagY + 200f <= ColH) CriticalMass.Runtime.Secrets.CreditsGag.Build(fonts, 36f, gagY, ColW - 72f);
 
             Text intro = MenuUi.Label(_soundCol, "Sound Intro", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.UpperLeft,
                 36f, 96f, ColW - 72f, 60f, CreditsContent.SoundIntro, 2f);
