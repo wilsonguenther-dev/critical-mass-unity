@@ -220,6 +220,53 @@ namespace CriticalMass.Runtime.Game
             yield return Biomass();
             yield return KaijuPart();
             yield return Restart();
+            yield return PlayTheBuilder();
+        }
+
+        /// <summary>Playing as the Builder in the fresh match: he runs, carries, puts a wall up and makes a tower of it. Last, because a
+        /// tower stays where it is and would stand in the way of the walks before it.</summary>
+        IEnumerator PlayTheBuilder()
+        {
+            if (!InSandbox()) { Miss("builder-runs", "no match to play him in"); yield break; }
+            yield return Press("roster.others", "CLEAR");
+            yield return Alive();
+            yield return Tap(Key.Digit1 + (int)ClassId.Builder);
+            yield return Seconds(0.5f);
+            foreach (string what in new[] { "builder-runs", "builder-carries" })
+            {
+                bool carry = what == "builder-carries";
+                if (carry) yield return Press("biomass.load", "+10");
+                double x = World.X[0], z = World.Z[0];
+                Hold(Key.D, true);
+                yield return Film(what, 1.2f, 1);
+                Hold(Key.D, false);
+                double gone = Math.Sqrt((World.X[0] - x) * (World.X[0] - x) + (World.Z[0] - z) * (World.Z[0] - z));
+                yield return Shoot(what + "-there", () => Me.Cls == ClassId.Builder && gone > 1 && DemoHooks.CarryLoad(World, 0) > 0 == carry, $"he is a {Me.Cls}, went {F(gone)} u and carries {DemoHooks.CarryLoad(World, 0)}");
+                Hold(Key.A, true);
+                yield return Seconds(1.2f);
+                Hold(Key.A, false);
+            }
+            yield return Press("biomass.load", "EMPTY");
+
+            // Walls are not allowed on the base itself: toward the egg until the ground is good.
+            double wx = 0, wz = 0;
+            for (int i = 0; i < 16 && !TourRoute.WallSpot(World, 0, out wx, out wz); i++) yield return WalkTo(() => (World.Map.Shrine.X, World.Map.Shrine.Z), 4, 0.6f);
+            yield return Seconds(0.3f);
+            if (!TourRoute.WallSpot(World, 0, out wx, out wz)) { Miss("builder-wall", "no ground for a wall on the way to the egg"); yield break; }
+            int cell = (int)wz * World.Map.Width + (int)wx, had = World.Walls.Built[0];
+            foreach (string what in new[] { "builder-wall", "builder-tower", "builder-tower-higher" })
+            {
+                int before = World.Walls.Built[0];
+                MouseAt(wx, wz);
+                yield return Seconds(0.3f);
+                MouseAt(wx, wz);
+                Hold(Key.F, true);
+                yield return Frames(2);
+                Hold(Key.F, false);
+                yield return Film(what, 1.8f, 1);
+                yield return Shoot(what + "-up", () => World.Walls.Built[0] > before, "F built nothing, last refusal " + BuilderWalls.Refusal(World, 0, wx, wz));
+            }
+            Debug.Log($"{LogTag} the Builder put {World.Walls.Built[0] - had} pieces on one spot, {World.Map.Lift[cell]} levels high");
         }
 
         IEnumerator Enemies()

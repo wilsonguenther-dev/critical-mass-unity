@@ -15,20 +15,21 @@ using Object = UnityEngine.Object;
 namespace CriticalMass.Runtime.Tests.Demo
 {
     /// <summary>
-    /// The new Miner, Warrior, Farmer and Demolitions Expert and the two young kaiju models (Art/_source~/new_models): the switches, the clips the game asks for, feet on
+    /// The new Miner, Warrior, Farmer, Demolitions Expert and Builder and the two young kaiju models (Art/_source~/new_models): the switches, the clips the game asks for, feet on
     /// the ground, height, facing, the hit moment, the mask that keeps swinging arms off running legs, materials and budgets.
     /// EditMode. How they look needs a person: NewModelsCapturePlayTests takes the pictures.
     /// </summary>
     public sealed class NewModelsTests
     {
-        static readonly string[] NewFighters = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew };
-        static readonly string[] Keys = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile };
+        static readonly string[] NewFighters = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew };
+        static readonly string[] Keys = { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile };
 
         /// <summary>The model of every class, and the new ones.</summary>
         static IEnumerable<string> Fighters() =>
             ((ClassId[])Enum.GetValues(typeof(ClassId))).Select(c => ArtMapping.ClassModel(c)).Concat(NewFighters).Distinct();
 
-        static ClassId ClassOf(string key) => key == ArtMapping.MinerNew ? ClassId.Miner : key == ArtMapping.FarmerNew ? ClassId.Farmer : key == ArtMapping.DemolitionsNew ? ClassId.Demolitions : ClassId.Warrior;
+        static ClassId ClassOf(string key) => key == ArtMapping.MinerNew ? ClassId.Miner : key == ArtMapping.FarmerNew ? ClassId.Farmer : key == ArtMapping.DemolitionsNew ? ClassId.Demolitions
+            : key == ArtMapping.BuilderNew ? ClassId.Builder : ClassId.Warrior;
         static string SwingOf(string key) => ArtMapping.ClassClips(ClassOf(key)).Attack;
         static FeelClip HitOf(string key) => FeelLook.ClipOf(ArtMapping.Spec(key).ClipSource, SwingOf(key));
 
@@ -45,6 +46,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.SetNewWarriorForTests(null);
             ArtMapping.SetNewFarmerForTests(null);
             ArtMapping.SetNewDemolitionsForTests(null);
+            ArtMapping.SetNewBuilderForTests(null);
             ArtMapping.SetSandboxOnScreen(false);
             foreach (ModelView m in _views) m.Dispose();
             _views.Clear();
@@ -104,9 +106,24 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ArtMapping.Demolitions, ArtMapping.ClassModel(ClassId.Demolitions));
         }
 
+        [Test]
+        public void TheNewBuilderIsForSandboxMatchesAndTheSwitchBringsTheOldOneBack()
+        {
+            Assert.AreEqual(ArtMapping.Builder, ArtMapping.BuilderModel(true, false), "a normal match");
+            Assert.AreEqual(ArtMapping.BuilderNew, ArtMapping.BuilderModel(true, true), "a sandbox match");
+            Assert.AreEqual(ArtMapping.Builder, ArtMapping.BuilderModel(false, true), "switched off");
+            Assert.AreEqual(ArtMapping.Builder, ArtMapping.ClassModel(ClassId.Builder), "menus and normal matches");
+            ArtMapping.SetSandboxOnScreen(true);
+            Assert.AreEqual(ArtMapping.BuilderModel(ArtMapping.NewBuilderInSandbox, true), ArtMapping.ClassModel(ClassId.Builder));
+            ArtMapping.SetNewBuilderForTests(false);
+            Assert.AreEqual(ArtMapping.Builder, ArtMapping.ClassModel(ClassId.Builder));
+            Assert.AreEqual(ArtMapping.FarmerModel(ArtMapping.NewFarmerInSandbox, true), ArtMapping.ClassModel(ClassId.Farmer), "one switch each");
+        }
+
         [TestCase(ArtMapping.Farmer, 0.731f)]
+        [TestCase(ArtMapping.Builder, 1.31f)]
         [TestCase(ArtMapping.Demolitions, 1.271f)]
-        public void TheOldFarmerAndDemolitionsExpertAreExactlyAsTheyWere(string key, float stride)
+        public void TheOldFightersAreExactlyAsTheyWere(string key, float stride)
         {
             ModelSpec s = ArtMapping.Spec(key);
             Assert.AreEqual("Assets/_Game/Art/" + key + "/" + key + ".fbx", s.AssetPath);
@@ -122,6 +139,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheNewDemolitionsExpertBringsHerOwnPryBar() =>
             Assert.AreEqual(HeldWeapon.None, WeaponProps.Plan(ClassId.Demolitions, ArtMapping.Spec(ArtMapping.DemolitionsNew)));
+
+        /// <summary>The same for the Builder's mallet; and in a sandbox match the game asks for the shared two-hand chop first and takes the
+        /// Builder's own swing only when he has no such clip, so the new one must not have it.</summary>
+        [Test]
+        public void TheNewBuilderBringsHisOwnMalletAndHisOwnSwing()
+        {
+            Assert.AreEqual(HeldWeapon.None, WeaponProps.Plan(ClassId.Builder, ArtMapping.Spec(ArtMapping.BuilderNew)));
+            Assert.IsNull(Entry(ArtMapping.BuilderNew).Clip(FeelLook.Swings[(int)ClassId.Builder].Clip), "the shared chop would be played in place of his own");
+            Assert.AreEqual(ArtMapping.Attack, SwingOf(ArtMapping.BuilderNew));
+        }
 
         [Test]
         public void TheOldWarriorIsExactlyAsHeWas()
@@ -179,6 +206,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+            ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
+            ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
+            ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
+        [TestCase(ArtMapping.BuilderNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
@@ -370,6 +401,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Run, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Pack", "Fuse", "Flap.L")]
         [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Attack, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Pack", "Fuse", "Flap.L")]
         [TestCase(ArtMapping.DemolitionsNew, ArtMapping.StrafeL, "Tail1.L", "Tail2.R", "Fuse")]
+        [TestCase(ArtMapping.BuilderNew, ArtMapping.Run, "Stache.L", "Stache.R", "Pack", "Ladder", "ApronF1.L", "ApronF1.R", "ApronF2.L", "ApronF2.R", "ApronB1", "ApronB2")]
+        [TestCase(ArtMapping.BuilderNew, ArtMapping.Attack, "Stache.L", "Stache.R", "Pack", "Ladder", "ApronF1.L", "ApronF2.R", "ApronB1", "ApronB2")]
+        [TestCase(ArtMapping.BuilderNew, ArtMapping.StrafeL, "Ladder", "ApronF1.L", "ApronF1.R", "ApronB1")]
         [TestCase(ArtMapping.MinerNew, ArtMapping.Run, "BeardTip", "BeardEnd")]
         [TestCase(ArtMapping.MinerNew, ArtMapping.Attack2HChop, "BeardTip", "BeardEnd", "BeardSide.L", "BeardSide.R")]
         public void LoosePartsMoveInTheClips(string key, string clip, params string[] bones)
@@ -405,6 +439,7 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         [TestCase(ArtMapping.FarmerNew, "Knot1", "Knot2", "Curl.L", "Curl.R", "Pack", "Sprout")]
         [TestCase(ArtMapping.DemolitionsNew, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Flap.L", "Flap.R", "Pack", "Fuse")]
+        [TestCase(ArtMapping.BuilderNew, "Stache.L", "Stache.R", "Pack", "Ladder")]
         public void SwingingArmsTakeHairAndPackAndLeaveBagsAndLegs(string key, params string[] loose)
         {
             GameObject go = Stand(key);
@@ -415,10 +450,20 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.IsFalse(Find(go, down).IsChildOf(spine), down + " stays with the legs");
         }
 
-        /// <summary>What stays the same in both teams: the lime of the Farmer's tank and seeds, the green of the keg. No pixel of those
+        [Test]
+        public void TheBuildersApronHangsFromHisHipsNotFromHisSwingingArms()
+        {
+            GameObject go = Stand(ArtMapping.BuilderNew);
+            Transform spine = Find(go, "spine"), hips = Find(go, "hips");
+            foreach (string flap in new[] { "ApronF1.L", "ApronF1.R", "ApronF2.L", "ApronF2.R", "ApronB1", "ApronB2" })
+                Assert.IsTrue(Find(go, flap).IsChildOf(hips) && !Find(go, flap).IsChildOf(spine), flap);
+        }
+
+        /// <summary>What stays the same in both teams: the lime of the Farmer's tank and seeds and of the Builder's mallet stone, the green of the keg. No pixel of those
         /// colours may carry the team mark.</summary>
         [TestCase(ArtMapping.FarmerNew, 60f, 110f, 20000)]
         [TestCase(ArtMapping.DemolitionsNew, 140f, 166f, 20000)]
+        [TestCase(ArtMapping.BuilderNew, 60f, 110f, 2000)]
         public void LimeAndKegGreenBelongToNoTeam(string key, float hueFrom, float hueTo, int atLeast)
         {
             var t = new Texture2D(2, 2);
@@ -483,7 +528,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(team, 30000);
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
-            else Assert.AreEqual(0, glow, "the Miner's crystals and the Farmer's lime are the same in both teams, and nothing on the Demolitions Expert glows");
+            else Assert.AreEqual(0, glow, "the Miner's crystals and the lime of the Farmer and the Builder are the same in both teams, and nothing on the Demolitions Expert glows");
         }
 
         [TestCaseSource(nameof(Keys))]
@@ -601,7 +646,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Debug.Log($"[NewModels] {key} at {speed:F2} u/s: {steps} steps in a second, a standing foot moves {most * 100f:F1} cm at most");
             Assert.Greater(steps, 1, "it ran");
-            Assert.Less(most, 0.04f, "the foot slides");   // the new Farmer and Demolitions Expert: 1.1 to 1.3 cm at both speeds
+            Assert.Less(most, key == ArtMapping.BuilderNew ? 0.015f : 0.04f, "the foot slides");   // the new Farmer and Demolitions Expert: 1.1 to 1.3 cm at both speeds
         }
 
         // --------------------------------------------------------------------------------------------- the moving face

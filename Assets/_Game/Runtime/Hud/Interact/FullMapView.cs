@@ -16,10 +16,10 @@ namespace CriticalMass.Runtime.Hud.Interact
     public enum MapHoverKind { None, Actor, Hill, Shrine, Kaiju, Base, Node, Ping }
 
     /// <summary>
-    /// The full map: a large contained panel over a dimmed, still-running match. The same baked image as the minimap
-    /// (minimap@8x when the baker has written it, else @4x: 1:1 at 1080p at fit zoom, mipmapped when zoomed out), live
-    /// ground changes over it (MinimapGround: dug, built, broken), and markers from sim state through the one projection
-    /// the bake used (MinimapGeometry.Projection): both bases with their respawning allies and timers, the hill with its
+    /// The full map: a large contained panel over a dimmed, still-running match. The shipped picture of
+    /// the island (minimap@4x: 1:1 at 1080p at fit zoom, mipmapped when zoomed out), turned to the way the camera looks, live
+    /// ground changes over it (MinimapGround: dug, built, broken), and markers from sim state through the
+    /// minimap's projection (MinimapGeometry.Projection): both bases with their respawning allies and timers, the hill with its
     /// owner and capture share, the shrine, the egg or the Kaiju in its state with health, biomass and corruption sources,
     /// teammates as class badges with names and health pips, enemies only under the minimap's visibility rule
     /// (MapRules.Seen), pings, and the player's brass arrow. Zoom 1x..4x (wheel around the cursor, or triggers), pan (drag
@@ -45,7 +45,8 @@ namespace CriticalMass.Runtime.Hud.Interact
         public const float PadPanSpeed = 900f, PadZoomRate = 1.8f;
         const int Pips = 4;
 
-        readonly MinimapProjection _proj = MinimapGeometry.Projection;
+        /// <summary>The camera's heading now (<see cref="Aim"/>): the marks, the picture, the clicks, the zoom and the pan all use this one.</summary>
+        MinimapProjection _proj;
         RectTransform _root, _space, _panel, _viewport, _mapLayer, _markers;
         RawImage _image;
         MinimapGround _ground;
@@ -69,6 +70,8 @@ namespace CriticalMass.Runtime.Hud.Interact
         public RectTransform Viewport => _viewport;
         public RectTransform Panel => _panel;
         public Texture Texture => _image != null ? _image.texture : null;
+        /// <summary>The island's picture as it lies on the map (tests).</summary>
+        public RectTransform Picture => _image != null ? _image.rectTransform : null;
 
         // ---------------------------------------------------------------- markers
 
@@ -154,6 +157,26 @@ namespace CriticalMass.Runtime.Hud.Interact
         static Color Brass => CMTokens.ToolBrass.Color;
         static Color Sky => CMTokens.ParseHex("#1E2D4A");
 
+        /// <summary>The demo is watched at 720p too: its small words are the size of the match boxes' words.</summary>
+        static int Small => Demo.DemoBuild.On ? 24 : UiScale.TypeSmall;
+        static int Least => Demo.DemoBuild.On ? 22 : UiScale.TypeMin;
+        const int TagPx = 20;
+
+        /// <summary>A line of the side column. Its middle stays where it is when its letters grow.</summary>
+        Text Side(string name, Typeface face, int size, Color c, TextAnchor anchor, float x, float y, float w, float h, string text)
+        {
+            float grow = Demo.DemoBuild.On ? Mathf.Max(0f, size * 1.4f - h) * 0.5f : 0f;
+            return MenuUi.Label(_space, name, face, size, c, anchor, x, y - grow, w, h + 2f * grow, text, 2f);
+        }
+
+        /// <summary>The words at a mark on the map.</summary>
+        static Text Tag(Transform mark, string name, Typeface face, Color c, TextAnchor anchor, float x, float y, float w, float h, string text, int min)
+        {
+            if (!Demo.DemoBuild.On) return MenuUi.Fit(MenuUi.Label(mark, name, face, UiScale.TypeMin, c, anchor, x, y, w, h, text, 2f), min);
+            float wide = w * 1.4f, left = anchor == TextAnchor.MiddleLeft ? x : x - (wide - w) * 0.5f;
+            return MenuUi.Fit(MenuUi.Label(mark, name, face, TagPx, c, anchor, left, y - 4f, wide, h + 8f, text, 2f), 16);
+        }
+
         // ---------------------------------------------------------------- build
 
         /// <summary>Builds the whole panel once under the canvas root (hidden). The texture is not loaded until Show.</summary>
@@ -180,23 +203,21 @@ namespace CriticalMass.Runtime.Hud.Interact
             _mapLayer = MenuUi.Rt(_viewport, "Map Layer");
             _mapLayer.anchorMin = _mapLayer.anchorMax = new Vector2(0.5f, 0.5f);
             _mapLayer.pivot = new Vector2(0f, 1f);
-            _mapLayer.sizeDelta = new Vector2(_proj.Width, _proj.Height);
-            _image = _mapLayer.gameObject.AddComponent<RawImage>();
+            RectTransform picture = MenuUi.Rt(_mapLayer, "Picture");
+            picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0f, 1f);
+            _image = picture.gameObject.AddComponent<RawImage>();
             _image.raycastTarget = false;
             RectTransform g = MenuUi.Rt(_mapLayer, "Ground Changes");
             MenuUi.Stretch(g);
             _ground = g.gameObject.AddComponent<MinimapGround>();
             _ground.raycastTarget = false;
-            _ground.Bind(_proj, MinimapGeometry.BakedMap);
             // Batch 12 item P: the fog-of-war grey over the image and ground changes, under every marker (pans and zooms with the map)
             RectTransform fg = MenuUi.Rt(_mapLayer, "Fog Of War");
             MenuUi.Stretch(fg);
             _fog = fg.gameObject.AddComponent<global::CriticalMass.Runtime.View.Fog.FogMapLayer>();
-            _fog.Bind(_proj);
             _markers = MenuUi.Rt(_viewport, "Markers");
             MenuUi.Stretch(_markers);
-            _fit = Mathf.Min(ViewW / _proj.Width, ViewH / _proj.Height);
-            _centre = new Vector2(_proj.Width * 0.5f, _proj.Height * 0.5f);
+            Aim();
 
             BuildMarkers();
             using (MenuLook.Begin())
@@ -208,6 +229,28 @@ namespace CriticalMass.Runtime.Hud.Interact
             _scoreC.color = _allyC.color = CMTokens.CrimsonInk.Color;
             ApplyView();
             _root.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Takes the camera's heading. The shipped picture was drawn for another one, so it is laid turned; everything on top is
+        /// drawn for this one. (A picture asked for at this heading is drawn on another thread and is not there yet when the map
+        /// opens: the shipped one stood in for it, unturned, a quarter turn away from every mark.)
+        /// </summary>
+        void Aim()
+        {
+            if (_proj == MinimapGeometry.Projection) return;
+            _proj = MinimapGeometry.Projection;
+            _mapLayer.sizeDelta = new Vector2(_proj.Width, _proj.Height);
+            RectTransform picture = _image.rectTransform;
+            picture.sizeDelta = new Vector2(MinimapGeometry.Shipped.Width, MinimapGeometry.Shipped.Height);
+            MinimapGeometry.Lay(MinimapGeometry.Shipped, _proj, out Vector2 corner, out float turn);
+            picture.anchoredPosition = new Vector2(corner.x, -corner.y);
+            picture.localEulerAngles = new Vector3(0f, 0f, turn);
+            _ground.Bind(_proj, MinimapGeometry.BakedMap);
+            _fog.Bind(_proj);
+            _fit = Mathf.Min(ViewW / _proj.Width, ViewH / _proj.Height);
+            _centre = new Vector2(_proj.Width * 0.5f, _proj.Height * 0.5f);
+            _viewDirty = true;
         }
 
         RectTransform _closeChip;
@@ -222,7 +265,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             VectorShape chip = MenuUi.Shape(_space, "Close Chip", ShapeKind.RoundRect, PanelX + PanelW - 36f - 220f, PanelY + 24f, 220f, 46f, Navy, -1f);
             chip.RimColor = Cream;
             _closeChip = chip.rectTransform;
-            _closeKey = MenuUi.Label(chip.transform, "Label", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 0f, 0f, 220f, 46f, "M  CLOSE", 2f);
+            _closeKey = MenuUi.Label(chip.transform, "Label", CMTokens.Ui, Small, Cream, TextAnchor.MiddleCenter, 0f, 0f, 220f, 46f, "M  CLOSE", 2f);
         }
 
         void BuildMarkers()
@@ -242,7 +285,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 RectTransform b = InteractUi.Centred(_markers, (TeamId)t + " Base", 36f, 36f);
                 HudIcon icon = HudIcon.Make(b, "Banner", 0f, 0f, 36f, 36f);
                 icon.Set(UiIcons.Banner[t], _tier);
-                MenuUi.Fit(MenuUi.Label(b, "Label", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -42f, 36f, 120f, 18f, t == 0 ? "AZURE BASE" : "CRIMSON BASE", 2f), 14);
+                Tag(b, "Label", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -42f, 36f, 120f, 18f, t == 0 ? "AZURE BASE" : "CRIMSON BASE", 14);
                 _bases[t] = b;
             }
             _hill = InteractUi.Centred(_markers, "Hill", 48f, 48f);
@@ -252,14 +295,14 @@ namespace CriticalMass.Runtime.Hud.Interact
             _hillDisc = MenuUi.Shape(_hill, "Owner", ShapeKind.Circle, 4f, 4f, 40f, 40f, Navy, 8f);
             HudIcon crown = HudIcon.Make(_hill, "Crown", 10f, 10f, 28f, 28f);
             crown.Set(UiIcons.MapCrown, _tier);
-            MenuUi.Fit(MenuUi.Label(_hill, "Label", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -36f, 56f, 120f, 18f, "HILL", 2f), 14);
-            _hillA = MenuUi.Label(_hill, "On Hill Azure", CMTokens.Mono, UiScale.TypeSmall, CMTokens.Azure.Color, TextAnchor.MiddleRight, -46f, 12f, 40f, 24f, "0", 2.5f);
-            _hillC = MenuUi.Label(_hill, "On Hill Crimson", CMTokens.Mono, UiScale.TypeSmall, CMTokens.CrimsonInk.Color, TextAnchor.MiddleLeft, 54f, 12f, 40f, 24f, "0", 2.5f);
+            Tag(_hill, "Label", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -36f, 56f, 120f, 18f, "HILL", 14);
+            _hillA = MenuUi.Label(_hill, "On Hill Azure", CMTokens.Mono, Small, CMTokens.Azure.Color, TextAnchor.MiddleRight, -46f, 7f, 40f, 34f, "0", 2.5f);
+            _hillC = MenuUi.Label(_hill, "On Hill Crimson", CMTokens.Mono, Small, CMTokens.CrimsonInk.Color, TextAnchor.MiddleLeft, 54f, 7f, 40f, 34f, "0", 2.5f);
 
             _shrine = InteractUi.Centred(_markers, "Shrine", 30f, 30f);
             VectorShape sh = MenuUi.Shape(_shrine, "Shrine", ShapeKind.Hexagon, 0f, 0f, 30f, 30f, Navy, 8f);
             sh.RimColor = CMTokens.EggSeam.Color;
-            MenuUi.Fit(MenuUi.Label(_shrine, "Label", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -45f, -20f, 120f, 18f, "SHRINE", 2f), 13);
+            Tag(_shrine, "Label", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -45f, -20f, 120f, 18f, "SHRINE", 13);
 
             _kaiju = InteractUi.Centred(_markers, "Kaiju", 40f, 40f);
             _kaijuIcon = HudIcon.Make(_kaiju, "Icon", 0f, 0f, 40f, 40f);
@@ -268,7 +311,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _kaijuHp.EmptyColor = CMTokens.MeterEmpty.Color;
             _kaijuHp.OutlinePx = 1.5f;
             _kaijuHp.RimPx = 0f;
-            _kaijuWord = MenuUi.Fit(MenuUi.Label(_kaiju, "Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -40f, 50f, 120f, 18f, "EGG", 2f), 14);
+            _kaijuWord = Tag(_kaiju, "Word", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -40f, 50f, 120f, 18f, "EGG", 14);
 
             for (int i = 0; i < MaxActors; i++)
             {
@@ -285,8 +328,8 @@ namespace CriticalMass.Runtime.Hud.Interact
                     pip.RimPx = 0f;
                     m.Pips[p] = pip;
                 }
-                m.Name = MenuUi.Fit(MenuUi.Label(m.Rt, "Name", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -37f, 33f, 100f, 16f, "", 2f), 12);
-                m.Timer = MenuUi.Fit(MenuUi.Label(m.Rt, "Timer", CMTokens.Mono, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -12f, -18f, 50f, 18f, "", 2f), 14);
+                m.Name = Tag(m.Rt, "Name", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -37f, 33f, 100f, 16f, "", 12);
+                m.Timer = Tag(m.Rt, "Timer", CMTokens.Mono, Cream, TextAnchor.MiddleCenter, -12f, -18f, 50f, 18f, "", 14);
                 m.Rt.gameObject.SetActive(false);
                 _actors[i] = m;
             }
@@ -297,7 +340,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 _pingGroups[i] = rt.gameObject.AddComponent<CanvasGroup>();
                 _pingGroups[i].blocksRaycasts = false;
                 _pingShapes[i] = MenuUi.Shape(rt, "Shape", ShapeKind.TriangleDown, 0f, 0f, 34f, 34f, CMTokens.MeterOrange.Color, 6f);
-                _pingWords[i] = MenuUi.Fit(MenuUi.Label(rt, "Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleCenter, -53f, 36f, 140f, 18f, "", 2f), 14);
+                _pingWords[i] = Tag(rt, "Word", CMTokens.Ui, Cream, TextAnchor.MiddleCenter, -53f, 36f, 140f, 18f, "", 14);
                 _pings[i] = rt;
                 rt.gameObject.SetActive(false);
             }
@@ -309,7 +352,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             arrow.RimPx = 0f;
             HudIcon you = HudIcon.Make(_you, "Marker", 0f, 0f, 30f, 30f);
             you.Set(UiIcons.You, _tier);
-            MenuUi.Fit(MenuUi.Label(_you, "Label", CMTokens.Ui, UiScale.TypeMin, Brass, TextAnchor.MiddleLeft, 34f, -10f, 60f, 18f, "YOU", 2f), 14);
+            Tag(_you, "Label", CMTokens.Ui, Brass, TextAnchor.MiddleLeft, 34f, -10f, 60f, 18f, "YOU", 14);
             _you.gameObject.SetActive(false);
 
             _reticle = InteractUi.Centred(_markers, "Reticle", 40f, 40f);
@@ -324,24 +367,24 @@ namespace CriticalMass.Runtime.Hud.Interact
         {
             float x = SideX, w = SideW;
             MenuUi.Label(_space, "Objectives", CMTokens.Display, UiScale.TypeBody, Brass, TextAnchor.MiddleLeft, x, ViewY - 4f, w, 34f, "OBJECTIVES", 2f);
-            MenuUi.Label(_space, "Hill Head", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, x, ViewY + 38f, w, 24f, "HILL SECONDS", 2f);
+            Side("Hill Head", CMTokens.Ui, Small, Cream, TextAnchor.MiddleLeft, x, ViewY + 38f, w, 24f, "HILL SECONDS");
             _scoreA = MenuUi.Label(_space, "Score Azure", CMTokens.Mono, UiScale.TypeLead, CMTokens.Azure.Color, TextAnchor.MiddleLeft, x, ViewY + 62f, 200f, 50f, "0", 3f);
             _scoreC = MenuUi.Label(_space, "Score Crimson", CMTokens.Mono, UiScale.TypeLead, CMTokens.CrimsonInk.Color, TextAnchor.MiddleRight, x + w - 200f, ViewY + 62f, 200f, 50f, "0", 3f);
-            MenuUi.Fit(MenuUi.Label(_space, "Azure Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x + 110f, ViewY + 72f, 120f, 30f, "AZURE", 2f), 15);
-            MenuUi.Fit(MenuUi.Label(_space, "Crimson Word", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleRight, x + w - 230f, ViewY + 72f, 120f, 30f, "CRIMSON", 2f), 15);
+            MenuUi.Fit(Side("Azure Word", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 110f, ViewY + 72f, 120f, 30f, "AZURE"), 15);
+            MenuUi.Fit(Side("Crimson Word", CMTokens.Ui, Least, Cream, TextAnchor.MiddleRight, x + w - 230f, ViewY + 72f, 120f, 30f, "CRIMSON"), 15);
             _hillBar = MenuUi.Shape(_space, "Hill Share", ShapeKind.RoundRect, x, ViewY + 118f, w, 20f, CMTokens.Azure.Color, -1f);
             _hillBar.EmptyColor = CMTokens.Crimson.Color;
             _hillBar.Fill01 = 0.5f;
 
-            MenuUi.Label(_space, "Kaiju Head", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, x, ViewY + 156f, 200f, 24f, "KAIJU", 2f);
-            _kaijuState = MenuUi.Label(_space, "Kaiju State", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, x + 160f, ViewY + 154f, w - 160f, 28f, "EGG", 2f);
-            MenuUi.Fit(MenuUi.Label(_space, "Allegiance Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 186f, 200f, 22f, Demo.DemoBuild.On ? DemoHudWords.FedBy : "ALLEGIANCE", 2f), 15);
-            _allyA = MenuUi.Label(_space, "Allegiance Azure", CMTokens.Mono, UiScale.TypeSmall, CMTokens.Azure.Color, TextAnchor.MiddleLeft, x + 150f, ViewY + 186f, 90f, 22f, "0", 2f);
-            _allyC = MenuUi.Label(_space, "Allegiance Crimson", CMTokens.Mono, UiScale.TypeSmall, CMTokens.CrimsonInk.Color, TextAnchor.MiddleRight, x + w - 90f, ViewY + 186f, 90f, 22f, "0", 2f);
+            Side("Kaiju Head", CMTokens.Ui, Small, Cream, TextAnchor.MiddleLeft, x, ViewY + 156f, 200f, 24f, "KAIJU");
+            _kaijuState = Side("Kaiju State", CMTokens.Display, Small, Cream, TextAnchor.MiddleRight, x + 160f, ViewY + 154f, w - 160f, 28f, "EGG");
+            MenuUi.Fit(Side("Allegiance Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 186f, 200f, 22f, Demo.DemoBuild.On ? DemoHudWords.FedBy : "ALLEGIANCE"), 15);
+            _allyA = Side("Allegiance Azure", CMTokens.Mono, Small, CMTokens.Azure.Color, TextAnchor.MiddleLeft, x + 150f, ViewY + 186f, 90f, 22f, "0");
+            _allyC = Side("Allegiance Crimson", CMTokens.Mono, Small, CMTokens.CrimsonInk.Color, TextAnchor.MiddleRight, x + w - 90f, ViewY + 186f, 90f, 22f, "0");
             _allyBar = MenuUi.Shape(_space, "Allegiance Bar", ShapeKind.RoundRect, x, ViewY + 214f, w, 18f, CMTokens.Azure.Color, -1f);
             _allyBar.EmptyColor = CMTokens.Crimson.Color;
             _allyBar.Fill01 = 0.5f;
-            MenuUi.Fit(MenuUi.Label(_space, "Rage Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, Demo.DemoBuild.On ? "WILD" : "RAGE", 2f), 15);
+            MenuUi.Fit(Side("Rage Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, Demo.DemoBuild.On ? "WILD" : "RAGE"), 15);
             for (int i = 0; i < _rage.Length; i++)
             {
                 VectorShape p = MenuUi.Shape(_space, "Rage " + i, ShapeKind.TriangleDown, x + 70f + i * 26f, ViewY + 244f, 22f, 18f, CMTokens.MeterEmpty.Color, 4f);
@@ -349,23 +392,25 @@ namespace CriticalMass.Runtime.Hud.Interact
                 p.RimPx = 0f;
                 _rage[i] = p;
             }
-            MenuUi.Label(_space, "Time Head", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, x, ViewY + 284f, 200f, 24f, "TIME LEFT", 2f);
+            Side("Time Head", CMTokens.Ui, Small, Cream, TextAnchor.MiddleLeft, x, ViewY + 284f, 200f, 24f, "TIME LEFT");
             _clock = MenuUi.Label(_space, "Clock", CMTokens.Mono, UiScale.TypeLead, Cream, TextAnchor.MiddleRight, x + w - 220f, ViewY + 274f, 220f, 46f, "8:00", 3f);
 
             // legend
             float ly = ViewY + 344f;
             MenuUi.Label(_space, "Legend", CMTokens.Display, UiScale.TypeBody, Brass, TextAnchor.MiddleLeft, x, ly, w, 30f, "LEGEND", 2f);
             ly += 38f;
-            LegendIcon(x, ly, UiIcons.You, "You and where you face"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Azure.Color, "Your team: class, name, health"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Crimson.Color, "Enemy, seen near a teammate"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Stone.Color, "Respawning at base, seconds left"); ly += 32f;
-            LegendIcon(x, ly, UiIcons.MapCrown, "The hill: owner and capture share"); ly += 32f;
-            LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += 32f;
-            LegendIcon(x, ly, UiIcons.Banner[0], "Base: spawn and safe ground"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Biomass.Color, Demo.DemoBuild.On ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Corruption.Color, Demo.DemoBuild.On ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += 32f;
-            if (!Demo.DemoBuild.On)
+            bool plain = Demo.DemoBuild.On;
+            float step = plain ? 36f : 32f;
+            LegendIcon(x, ly, UiIcons.You, "You and where you face"); ly += step;
+            LegendDisc(x, ly, CMTokens.Azure.Color, "Your team: class, name, health"); ly += step;
+            LegendDisc(x, ly, CMTokens.Crimson.Color, "Enemy, seen near a teammate"); ly += step;
+            LegendDisc(x, ly, CMTokens.Stone.Color, plain ? "Knocked out, seconds until back" : "Respawning at base, seconds left"); ly += step;
+            LegendIcon(x, ly, UiIcons.MapCrown, plain ? "The hill and who holds it" : "The hill: owner and capture share"); ly += step;
+            LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += step;
+            LegendIcon(x, ly, UiIcons.Banner[0], plain ? "Base: where a team starts" : "Base: spawn and safe ground"); ly += step;
+            LegendDisc(x, ly, CMTokens.Biomass.Color, plain ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += step;
+            LegendDisc(x, ly, CMTokens.Corruption.Color, plain ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += step;
+            if (!plain)
             {
                 VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
                 ping.RimPx = 0f;
@@ -374,14 +419,14 @@ namespace CriticalMass.Runtime.Hud.Interact
 
             // Integration batch 4: the key hints are one line in the strip under the map frame, so the side column's
             // mechanics and depth legend rows (MechanicsHud, DepthHud) never run into them.
-            _hints = MenuUi.Label(_space, "Hints", CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleCenter, ViewX, HintsY, ViewW, 24f, "", 2f);
+            _hints = MenuUi.Label(_space, "Hints", CMTokens.Ui, plain ? 20 : UiScale.TypeMin, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleCenter, ViewX, HintsY - 2f, ViewW, 28f, "", 2f);
         }
 
         void LegendIcon(float x, float y, string icon, string word)
         {
             HudIcon i = HudIcon.Make(_space, "Legend " + word, x, y, 26f, 26f);
             i.Set(icon, _tier);
-            MenuUi.Label(_space, "Legend Word " + word, CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word, 2f);
+            Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
         void LegendDisc(float x, float y, Color c, string word)
@@ -389,37 +434,36 @@ namespace CriticalMass.Runtime.Hud.Interact
             VectorShape d = MenuUi.Shape(_space, "Legend " + word, ShapeKind.Circle, x + 3f, y + 3f, 20f, 20f, c, 8f);
             d.OutlinePx = 2f;
             d.RimPx = 0f;
-            MenuUi.Label(_space, "Legend Word " + word, CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word, 2f);
+            Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
         void BuildTip()
         {
-            const float w = 300f, h = 128f;
+            float k = Demo.DemoBuild.On ? 1.3f : 1f, w = 300f * k, h = 128f * k;
+            Text Line(string name, Typeface face, int size, Color c, TextAnchor anchor, float x, float y, float wide, float high) =>
+                MenuUi.Label(_tip, name, face, Mathf.RoundToInt(size * k), c, anchor, x * k, y * k, wide * k, high * k, "", 2f);
             _tip = InteractUi.Floating(_space, "Map Tooltip", w, h);
             _tipPanel = MenuUi.Panel(_tip, "Panel", 0f, 0f, w, h);
-            _tipTitle = MenuUi.Label(_tip, "Title", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, 16f, 10f, w - 32f, 28f, "", 2f);
-            _tipSub = MenuUi.Fit(MenuUi.Label(_tip, "Sub", CMTokens.Ui, UiScale.TypeMin, Brass, TextAnchor.MiddleLeft, 16f, 38f, w - 32f, 22f, "", 2f), 15);
-            _tipL1 = MenuUi.Fit(MenuUi.Label(_tip, "Line 1", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 16f, 64f, 120f, 24f, "", 2f), 15);
-            _tipA1 = MenuUi.Label(_tip, "Value 1a", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, 136f, 64f, 64f, 24f, "", 2f);
-            _tipSep1 = MenuUi.Label(_tip, "Value 1 sep", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 200f, 64f, 24f, 24f, "", 2f);
-            _tipB1 = MenuUi.Label(_tip, "Value 1b", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, 224f, 64f, 64f, 24f, "", 2f);
-            _tipL2 = MenuUi.Fit(MenuUi.Label(_tip, "Line 2", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 16f, 92f, 120f, 24f, "", 2f), 15);
-            _tipA2 = MenuUi.Label(_tip, "Value 2", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, 136f, 92f, 152f, 24f, "", 2f);
+            _tipTitle = Line("Title", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, 16f, 10f, 268f, 28f);
+            _tipSub = MenuUi.Fit(Line("Sub", CMTokens.Ui, UiScale.TypeMin, Brass, TextAnchor.MiddleLeft, 16f, 38f, 268f, 22f), 15);
+            _tipL1 = MenuUi.Fit(Line("Line 1", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 16f, 64f, 120f, 24f), 15);
+            _tipA1 = Line("Value 1a", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, 136f, 64f, 64f, 24f);
+            _tipSep1 = Line("Value 1 sep", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 200f, 64f, 24f, 24f);
+            _tipB1 = Line("Value 1b", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleLeft, 224f, 64f, 64f, 24f);
+            _tipL2 = MenuUi.Fit(Line("Line 2", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, 16f, 92f, 120f, 24f), 15);
+            _tipA2 = Line("Value 2", CMTokens.Mono, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, 136f, 92f, 152f, 24f);
             _tip.gameObject.SetActive(false);
         }
 
         // ---------------------------------------------------------------- open, close
 
-        /// <summary>Loads the map texture (8x if baked, else 4x), shows the panel and reads the sim at once.</summary>
+        /// <summary>Loads the picture, shows the panel and reads the sim at once.</summary>
         public void Show(World w, int me, Texture hudTexture)
         {
             if (_root == null) return;
             _hudTexture = hudTexture;
-            if (_tex == null)
-            {
-                _tex = Ui.MinimapGeometry.Texture(8);
-                if (_tex == null) _tex = Resources.Load<Texture2D>("UI/Minimap/minimap@4x");
-            }
+            Aim();
+            if (_tex == null) _tex = Resources.Load<Texture2D>("UI/Minimap/minimap@4x");
             _image.texture = _tex;
             _root.gameObject.SetActive(true);
             _viewDirty = true;
@@ -534,6 +578,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Refreshes++;
             _world = w;
             _me = me;
+            if (Demo.DemoBuild.On) View.Mechanics.DepthNames.Bind(w);
             HudBinder.Read(w, me, _state);
             HudState s = _state;
             MapDef map = w.Map;
@@ -644,6 +689,9 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         readonly int[] _respawnCount = new int[2];
 
+        /// <summary>In the demo a fighter has one name everywhere: the scoreboard's.</summary>
+        string NameOf(World w, int i) => i != _me && Demo.DemoBuild.On ? View.Mechanics.DepthNames.OrFallback(i, Callsigns.For(w, i, _me)) : Callsigns.For(w, i, _me);
+
         void Fill(ActorMarker m, World w, int i, Actor a, bool ally, int[] respawnCount)
         {
             int team = a.Team == TeamId.Crimson ? 1 : 0;
@@ -683,7 +731,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             for (int p = 0; p < Pips; p++) m.Pips[p].SetFill(p < lit ? Cream : CMTokens.MeterEmpty.Color);
             bool named = ally;
             if (m.Name.gameObject.activeSelf != named) m.Name.gameObject.SetActive(named);
-            if (named) HudText.Set(m.Name, Callsigns.For(w, i, _me));
+            if (named) HudText.Set(m.Name, NameOf(w, i));
         }
 
         /// <summary>Moves every shown marker to its sim point at the current view (no sim read).</summary>
@@ -819,9 +867,9 @@ namespace CriticalMass.Runtime.Hud.Interact
                     bool respawning = !a.Alive;
                     double x = i == _me ? _youX : _actors[i].X, z = i == _me ? _youZ : _actors[i].Z;
                     if (respawning)
-                        SetTip(Callsigns.For(w, i, _me), RespawnClass[cls], "BACK IN", Seconds[Math.Min(99, (int)Math.Ceiling(Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(a.RespawnIn))))], "", "", "AT", team == 0 ? "AZURE BASE" : "CRIMSON BASE");
+                        SetTip(NameOf(w, i), RespawnClass[cls], "BACK IN", Seconds[Math.Min(99, (int)Math.Ceiling(Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(a.RespawnIn))))], "", "", "AT", team == 0 ? "AZURE BASE" : "CRIMSON BASE");
                     else
-                        SetTip(Callsigns.For(w, i, _me), ClassTeam[cls, team], "HEALTH", NumberCache.Int(Mathf.CeilToInt((float)Math.Max(0, a.Hp))), "/",
+                        SetTip(NameOf(w, i), ClassTeam[cls, team], "HEALTH", NumberCache.Int(Mathf.CeilToInt((float)Math.Max(0, a.Hp))), "/",
                             NumberCache.Int(Mathf.CeilToInt((float)a.MaxHp)), "DISTANCE", i == _me ? "-" : Distance(x, z));
                     break;
                 }

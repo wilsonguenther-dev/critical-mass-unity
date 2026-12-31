@@ -1,4 +1,4 @@
-"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior|farmer|demolitionist KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
+"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior|farmer|demolitionist|builder KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
 In (KIT_DIR = the character kit, only read): the hero .blend (skeleton, clips, the moving face) and the match .glb.
 Out: Art/<Name>New/<Name>New.fbx with five meshes on one skeleton, two pictures, and a report.
   _LOD0    the match body with its painted face          _LOD1, _Shadow   the same body, simpler
@@ -23,7 +23,11 @@ CFG = {
                staff=['PickUp', 'Gather', 'UseItem']),
  # the kit calls her the Demolitionist, the game's class is Demolitions
  'demolitionist': dict(name='Demolitionist', game='Demolitions', version='v1', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
-               block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4)}[WHO]
+               block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4),
+ # the stone in his mallet is lime on both teams; the cap band, cuffs, straps, apron edge, ladder ties and mallet wrap are the team's
+ # his old strafe drops a foot 14 cm through the floor for a frame and his old jump starts 5 cm up: his clips come from the Warrior's file too
+ 'builder': dict(name='Builder', version='v1', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True)}[WHO]
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
 NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
 FPS = 60
@@ -114,7 +118,7 @@ if CFG['repaint']:                                                          # th
     AZURE = np.array([int(CFG['repaint'][i:i + 2], 16) for i in (1, 3, 5)]) / 255; k_ = np.clip(base.max(2, keepdims=True) / .40, 0, 1.25); base = np.where(alpha[..., None] > 0, np.clip(AZURE * k_, 0, 1), base)
 else:                                                                       # the Warrior: everything teal is the team's (scarf, tabard, stones); what glows is its light
     hi, lo = base.max(2), base.min(2); d_ = np.maximum(hi - lo, 1e-6); hue = np.where(hi == base[..., 2], 240 + 60 * (base[..., 0] - base[..., 1]) / d_, np.where(hi == base[..., 1], 120 + 60 * (base[..., 2] - base[..., 0]) / d_, 0))
-    teal = (hue > 172) & (hue < 204) & ((hi - lo) / np.maximum(hi, 1e-6) > .33); alpha[teal] = 128; alpha[teal & (glow.max(2) > .12)] = 255
+    teal = (hue > 172) & (hue < 204) & ((hi - lo) / np.maximum(hi, 1e-6) > .33); alpha[teal] = 128; alpha[teal & (glow.max(2) > .12)] = 0 if CFG.get('own_glow') else 255      # own_glow: what glows on him is nobody's team colour
 # cloth: how much brighter the team's cloth is painted, so its middle is as bright as the Warrior's and red reads as red
 if CFG.get('cloth'): base = np.where(alpha[..., None] == 128, np.clip(base * CFG['cloth'], 0, 1), base)
 save_png(f'{GAME}/Art/{NEW}/Resources/{NEW}/{NEW}_Base.png', glow_added(base, glow), alpha)
@@ -263,9 +267,9 @@ def moved(name):
                 elif b.startswith('ShoulderPad'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .7)
                 elif b.startswith('ArmHalf'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .5)
                 elif b.startswith('LegHalf'): q = D['hips'].slerp(D['upperleg' + b[-2:].lower()], .5)
-                elif b.startswith(('Shoulder', 'Scarf')) or b in ('Pack', 'Sprout', 'Fuse'): q = D['chest']
-                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Curl', 'Tail', 'Flap', 'Eye', 'Lid')): q = D['head']
-                else: q = D['hips']                                        # pouches, tabard
+                elif b.startswith(('Shoulder', 'Scarf')) or b in ('Pack', 'Sprout', 'Fuse', 'Ladder'): q = D['chest']
+                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Curl', 'Tail', 'Flap', 'Stache', 'Eye', 'Lid')): q = D['head']
+                else: q = D['hips']                                        # pouches, tabard, apron
                 q = q.copy(); D.setdefault(b, q)
                 M = np.eye(4); M[:3, :3] = np.array((q @ rot(R[b])).to_matrix())
                 if b == 'hips': M[:3, 3] = R[b][:3, 3] + ratio * (S[b][k][:3, 3] - RO[b][:3, 3])

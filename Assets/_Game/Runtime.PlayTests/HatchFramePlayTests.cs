@@ -34,12 +34,13 @@ namespace CriticalMass.Runtime.PlayTests
             _w = new SanityWorld();
             yield return _w.Load(ClassId.Warrior);
             World w = _w.W;
-            // Control: the measure must see a known allocation (PerfSmoothTests' rule: GitHub's Linux editor reports 0
-            // here, so there the test is inconclusive, never a false pass).
+            // Control: the measure must see a known allocation. GitHub's Linux editor reports 0 for it, so there the hatch and the
+            // warm-up are still checked and the budget is not: the test then ends skipped, with the reason, never passed. (Not
+            // Inconclusive: Unity ends a run with one of those as failed, so the whole group stood red with nothing wrong in it.)
             long c0 = GC.GetAllocatedBytesForCurrentThread();
             _sink = new byte[64 * 1024];
             long seen = GC.GetAllocatedBytesForCurrentThread() - c0;
-            if (seen < 64 * 1024) Assert.Inconclusive($"the allocation measure saw {seen} B of a 65536 B array on this runner");
+            bool measures = seen >= 64 * 1024;
             int warmed = _w.Views.PrewarmKaiju(true);
             yield return null;
             _w.Views.PrewarmKaiju(false);
@@ -66,6 +67,7 @@ namespace CriticalMass.Runtime.PlayTests
                 }
             }
             Assert.GreaterOrEqual(hatchAt, 0, "the forced hatch did not happen");
+            if (!measures) Assert.Ignore($"THE BUDGET IS NOT MEASURED HERE: the counter saw {seen} B of a 65536 B array on this machine. The hatch and the warm-up are fine.");
             Debug.Log($"[b15 hatch] sim hatch tick {tickBytes} B; view frames from the hatch (B): {line}");
             Debug.Log($"[b15 hatch] worst view frame {worst} B at hatch + {worstFrame} (limit {WorldLookBudgets.HatchFrameAllocBytes} B)");
             Assert.LessOrEqual(worst, WorldLookBudgets.HatchFrameAllocBytes, $"frame hatch + {worstFrame} allocated {worst} B");

@@ -1211,9 +1211,12 @@ namespace CriticalMass.Runtime.View.Mechanics
 #endif
         }
 
-        /// <summary>The scoreboard's first cell: "YOU" for the local player, "THORN  BRAWLER" for a named bot, else the class word.</summary>
+        /// <summary>The scoreboard's first cell: "YOU" for the local player, "THORN  BRAWLER" for a named bot, else the class word.
+        /// In the demo the second word is always the class ("THORN  WARRIOR"): how a computer player plays has names of its own
+        /// (BRAWLER, GUARD, HARVESTER, SAPPER), and they read as four more classes.</summary>
         public static string RowLabel(int id, bool own, string you, string classWord)
         {
+            if (global::CriticalMass.Runtime.Demo.DemoBuild.On && Name(id) != null) return WithClass(id, own ? you : Name(id), classWord);
             if (own) return you;
             string nm = Name(id);
             if (nm == null) return classWord;
@@ -1224,6 +1227,22 @@ namespace CriticalMass.Runtime.View.Mechanics
                 _row[id] = string.IsNullOrEmpty(tag) ? nm : nm + "  " + tag;
             }
             return _row[id] ?? nm;
+        }
+
+        static string[] _who = new string[0], _class = new string[0], _whoAndClass = new string[0];
+
+        static string WithClass(int id, string who, string classWord)
+        {
+            if (_who.Length <= id)
+            {
+                Array.Resize(ref _who, _name.Length);
+                Array.Resize(ref _class, _name.Length);
+                Array.Resize(ref _whoAndClass, _name.Length);
+            }
+            if (ReferenceEquals(_who[id], who) && ReferenceEquals(_class[id], classWord)) return _whoAndClass[id];
+            _who[id] = who;
+            _class[id] = classWord;
+            return _whoAndClass[id] = who + "  " + classWord;
         }
 
         /// <summary>Forget the cached style tags (a class switch changes the style).</summary>

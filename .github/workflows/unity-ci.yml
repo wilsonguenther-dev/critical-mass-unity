@@ -130,7 +130,9 @@ jobs:
             tools/ci
             Assets/_Game/Sim.Tests
             Assets/_Game/Runtime.Tests
+            Assets/_Game/Runtime.PlayTests
       - run: python3 tools/ci/test_editmode_shards.py
+      - run: python3 tools/ci/test_needs_results.py
       - run: python3 tools/ci/editmode_shards.py check
 
   tests:
@@ -267,6 +269,12 @@ jobs:
           done
           cat "$RUNNER_TEMP/unity-watch.txt"
           exit 0
+      # Unity writes the results file at the very end of a run. Without one the leg stood still, crashed or was cut off, whatever
+      # the steps above say: red, with the last test that started. The cache and the upload below still run.
+      - name: A leg without results is a failed leg
+        if: always() && steps.want.outputs.run == 'true'
+        shell: bash
+        run: python3 tools/ci/needs_results.py "artifacts/${{ matrix.mode }}"
       # Saved even when tests fail (actions/cache saves only on success, so run 43451229397's PlayMode Library was lost).
       # One key per commit: the first job to finish saves it, the others' "already exists" is not an error. The key is the
       # one computed BEFORE Unity ran (cache-primary-key): Unity rewrites packages-lock.json during the run, so a
