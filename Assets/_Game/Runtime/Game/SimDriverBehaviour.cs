@@ -75,7 +75,7 @@ namespace CriticalMass.Runtime.Game
                 ((Action<World>)all[i])(w);
                 long now = System.Diagnostics.Stopwatch.GetTimestamp();
                 double ms = (now - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                if (ms > FreezeMs) Debug.LogWarning($"[CM.Freeze] {all[i].Method.DeclaringType?.Name}.{all[i].Method.Name} held the game for {ms:0} ms at tick {w.Tick}");
+                if (ms > FreezeMs) MeasuredLine.Warn($"[CM.Freeze] {all[i].Method.DeclaringType?.Name}.{all[i].Method.Name} held the game for {ms:0} ms at tick {w.Tick}");
                 from = now;
             }
         }

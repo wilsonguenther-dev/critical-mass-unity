@@ -578,7 +578,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 }
             long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
             if (Ms(t0, t2) > SimDriverBehaviour.FreezeMs)
-                Debug.LogWarning($"[CM.Freeze] in the sound tick: hatch {Ms(t0, t1):0} ms, events {Ms(t1, t2):0} ms, of that captions {_captionMs:0} ms (tick {w.Tick})");
+                MeasuredLine.Warn($"[CM.Freeze] in the sound tick: hatch {Ms(t0, t1):0} ms, events {Ms(t1, t2):0} ms, of that captions {_captionMs:0} ms (tick {w.Tick})");
         }
 
         // ------------------------------------------------------------------ starting
@@ -645,7 +645,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             double all = Ms(t0, t);
             if (all > SimDriverBehaviour.FreezeMs)
-                Debug.LogWarning($"[CM.Freeze] the audio engine held the game for {all:0} ms while {n} sounds started; the slowest call: {_slowWhat} {_slowMs:0} ms");
+                MeasuredLine.Warn($"[CM.Freeze] the audio engine held the game for {all:0} ms while {n} sounds started; the slowest call: {_slowWhat} {_slowMs:0} ms");
         }
 
         private void Begin(AudioSource s, in SoundStart p, ref long t)

@@ -343,7 +343,7 @@ namespace CriticalMass.Runtime.Menus
             Step(cls, team, scale);
             if (Got == Part.Files && ResultFigure.Loading) return;
             _took.Append(' ').Append(Got).Append(' ').Append(((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-            if (Got >= Part.Ready) Debug.Log("[CM.Results] the page's fighter got ready behind the match, ms:" + _took);
+            if (Got >= Part.Ready) MeasuredLine.Log("[CM.Results] the page's fighter got ready behind the match, ms:" + _took);
         }
 
         void Step(ClassId cls, TeamId team, float scale)
@@ -407,7 +407,7 @@ namespace CriticalMass.Runtime.Menus
             State = Showing.Waiting;
             ResultFigure.Want(cls);
             Arrive(scale);
-            Debug.Log("[CM.Results] the page opened, its fighter " + (ready ? "ready" : "not ready") + " beforehand");
+            MeasuredLine.Log("[CM.Results] the page opened, its fighter " + (ready ? "ready" : "not ready") + " beforehand");
             return State;
         }
 
@@ -435,7 +435,7 @@ namespace CriticalMass.Runtime.Menus
             FitPicture(scale);
             _cam.enabled = true;
             State = Showing.Live;
-            Debug.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
+            MeasuredLine.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
                 ", " + StandOf(_won, _cls).Metre.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px a metre, picture " + _rt.width + " x " + _rt.height);
         }
 
@@ -443,7 +443,7 @@ namespace CriticalMass.Runtime.Menus
         {
             Release();
             State = Showing.Still;
-            Debug.Log("[CM.Results] on the page: the still picture of the " + _cls + ", team " + _team);
+            MeasuredLine.Log("[CM.Results] on the page: the still picture of the " + _cls + ", team " + _team);
         }
 
         bool MakePaint(ArtEntry e)
