@@ -86,6 +86,13 @@ namespace CriticalMass.Runtime.Tests
                 y += 0.22f * em;
                 ph -= 0.42f * em;
             }
+            // The bold menus' letters: 0.28 em over the capitals and 0.13 em under the tails are always empty.
+            else if (t.font != null && t.font == CMTokens.Font(CMTokens.Lean))
+            {
+                float em = t.fontSize * sy;
+                y += 0.13f * em;
+                ph -= 0.41f * em;
+            }
             return new Rect(x, y, pw, ph);
         }
 
@@ -258,8 +265,9 @@ namespace CriticalMass.Runtime.Tests
         /// <summary>The demo build's painted menus hold to the same rule: main menu, class select with every class chosen, pause
         /// and all its pages, credits, controls and the demo panel.</summary>
         [Test]
-        public void TheDemoMenusKeepTheirWordsOnTheirPlanksAndOffEachOtherAtEveryShape()
+        public void TheDemoMenusKeepTheirWordsOnTheirPlanksAndOffEachOtherAtEveryShape([Values] bool wood)
         {
+            MenuLook.WoodMenus = wood;
             var bad = new List<string>();
             ClassId was = ClassSelect.SelectedClass;
             DemoBuild.On = true;
@@ -345,6 +353,7 @@ namespace CriticalMass.Runtime.Tests
             finally
             {
                 DemoBuild.On = false;
+                MenuLook.WoodMenus = false;
                 ClassSelect.SelectedClass = was;
             }
             Report(bad, "lines out of their box or into another line");
