@@ -59,6 +59,15 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void AControllerNeverReadsF1()
+        {
+            Assert.AreEqual("D-pad left: raise corruption to 100 and the kaiju goes wild", DemoGuide.Words(GuideStep.Board, ControlDevice.Gamepad, "X"));
+            Assert.AreEqual("D-pad left: hatch the egg now. The kaiju will be wild", DemoGuide.Words(GuideStep.BoardHatch, ControlDevice.Gamepad, "X"));
+            foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep)))
+                StringAssert.DoesNotContain("F1", DemoGuide.Words(s, ControlDevice.Gamepad, "X") ?? "", s.ToString());
+        }
+
+        [Test]
         public void EveryStepHasWordsOnEveryDevice()
         {
             foreach (ControlDevice d in System.Enum.GetValues(typeof(ControlDevice)))

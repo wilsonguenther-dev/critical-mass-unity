@@ -40,6 +40,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             MatchEnding.Stop();
             MatchScreenTwo.Override = null;
+            TvSize.Override = null;
             DemoHud.Override = null;
             DemoBuild.On = false;
             MenuLook.WoodMatch = MenuLook.WoodMenus = false;
@@ -159,7 +160,23 @@ namespace CriticalMass.Runtime.Tests.Demo
             var hud = new GameObject("Hud").AddComponent<GameHud>();
             hud.transform.SetParent(_root.transform, false);
             hud.Build();
+            hud.Refresh(MenuLookTests.Sandbox(), 0f);   // the demo dresses its map with the first picture
             Assert.AreEqual(two, hud.MapPainted);
+        }
+
+        [Test]
+        public void TheLineTheChipAndThePromptNeverMeet([Values] bool tv, [Values] bool two, [Values] bool panel)
+        {
+            TvSize.Override = tv;
+            MatchScreenTwo.Override = two;
+            Rect line = DemoHudLayout.Of(DemoBox.Line, false, panel), prompt = DemoHudLayout.Of(DemoBox.Prompt, false, panel);
+            Rect score = DemoHudLayout.Of(DemoBox.Score, false, panel), chip = DemoHudLayout.Chip();
+            Assert.IsFalse(line.Overlaps(prompt), "line and prompt");
+            Assert.IsFalse(line.Overlaps(score), "line and score");
+            if (two) Assert.IsFalse(line.Overlaps(chip), "line " + line + " and chip " + chip);
+            Assert.IsFalse(prompt.Overlaps(chip), "prompt and chip");
+            Assert.IsFalse(MatchEndingView.NumberAt.Overlaps(line) && !panel, "the last seconds and the line");
+            if (tv) Assert.GreaterOrEqual(chip.yMin, TvSize.EdgeY);
         }
 
         // ---- the goal line knows where I am

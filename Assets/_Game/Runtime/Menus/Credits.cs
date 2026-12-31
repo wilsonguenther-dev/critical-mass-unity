@@ -360,6 +360,7 @@ namespace CriticalMass.Runtime.Menus
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(space);
             if (MenuLook.On) MenuLook.Title(space, "CREDITS", 610f, 40f, 700f, 104f, 74);
             else MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
 

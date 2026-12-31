@@ -86,6 +86,8 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- the words
 
+        /// <summary>What opens the demo controls on a controller, in words.</summary>
+        public const string PadBoard = "D-pad left";
         public const string EggWarning = "The egg hatches in 10";
         /// <summary>The offer to try the demo controls, after the name of the button that opens them.</summary>
         public const string TryCorruption = ": raise corruption to 100 and the kaiju goes wild", TryHatch = ": hatch the egg now. The kaiju will be wild";
@@ -121,12 +123,12 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Gather: return TrialText.Fill("Hold {Interact} at a bush. ", device) + throwKey + " throws it";
                 case GuideStep.Throw: return throwKey + " throws it";
                 case GuideStep.Feed: return TrialText.Fill("Take biomass to the egg. Hold {Interact}", device);
-                // the number keys change the class; a controller has none, and picks it from the pause menu
-                case GuideStep.Dig: return TrialText.Fill(device == ControlDevice.Gamepad ? "Pause and pick the Miner, then {DigPlace}: dig the bridge away" : "Press 3, then {DigPlace}: dig the bridge away", device);
+                // the number keys change the class; a controller has none, and picks it on the demo controls
+                case GuideStep.Dig: return TrialText.Fill(device == ControlDevice.Gamepad ? "D-pad left: pick the Miner, then {DigPlace}: dig the bridge away" : "Press 3, then {DigPlace}: dig the bridge away", device);
                 case GuideStep.DigNow: return TrialText.Fill("Press {DigPlace}: dig the bridge away", device);
                 case GuideStep.HoldToTheEnd: return "Hold the hill to the end";
-                case GuideStep.Board: return "F1" + TryCorruption;
-                case GuideStep.BoardHatch: return "F1" + TryHatch;
+                case GuideStep.Board: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryCorruption;
+                case GuideStep.BoardHatch: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryHatch;
                 default: return null;
             }
         }

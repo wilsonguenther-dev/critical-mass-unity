@@ -80,16 +80,26 @@ namespace CriticalMass.Runtime.Hud
             if (_canvas != null) return;
             DemoFeed.Warm();
             _canvas = FeedUi.MakeCanvas(parent, "Demo Feed", DemoHudView.SortingOrder);
-            Rect box = DemoHudLayout.Of(DemoBox.Kaiju, false, false);
+            _tv = TvSize.On;
             RectTransform root = FeedUi.SafeRoot(_canvas.transform);
             for (int i = 0; i < DemoFeed.Lines; i++)
             {
-                RectTransform rt = _row[i] = FeedUi.Anchored(root, "Line " + i, new Vector2(1f, 1f), -(HudLayout.RefW - box.xMax), -(box.y + 128f + i * Pitch), W, H);
+                RectTransform rt = _row[i] = FeedUi.Anchored(root, "Line " + i, new Vector2(1f, 1f), RowAt(i).x, RowAt(i).y, W, H);
                 _fade[i] = rt.gameObject.AddComponent<CanvasGroup>();
                 _plate[i] = DemoHudUi.Plate(rt, "Plate", 0f, 0f, W, H, 0.85f, 7f, 2f);
                 _words[i] = DemoHudUi.Words(rt, "Words", CMTokens.Ui, 26, DemoHudLook.Cream, TextAnchor.MiddleRight, W - 14f, 27f, W - 28f, "", 0f);
                 rt.gameObject.SetActive(false);
             }
+        }
+
+        bool _tv;
+
+        /// <summary>From the top right corner: under the egg box; at TV size under the line of news too, which comes near it.</summary>
+        public static Vector2 RowAt(int i)
+        {
+            Rect box = DemoHudLayout.Of(DemoBox.Kaiju, false, false);
+            float y = TvSize.On ? DemoHudLayout.Of(DemoBox.Line, false, false).yMax + 10f : box.y + 128f;
+            return new Vector2(box.xMax - HudLayout.RefW, -(y + i * Pitch));
         }
 
         void OnDestroy()
@@ -122,6 +132,11 @@ namespace CriticalMass.Runtime.Hud
                 _log = GetComponent<CombatLog>();
                 if (_log == null) return;
                 _log.Log.Emitted += On;
+            }
+            if (_tv != TvSize.On)
+            {
+                _tv = TvSize.On;
+                for (int i = 0; i < DemoFeed.Lines; i++) _row[i].anchoredPosition = RowAt(i);
             }
             bool hide = DemoHud.PanelOpen || HudZones.FullPanelHeld || GameFlow.State == FlowState.Results;
             for (int i = 0; i < DemoFeed.Lines; i++)

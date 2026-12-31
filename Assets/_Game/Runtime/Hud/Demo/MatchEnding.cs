@@ -133,6 +133,19 @@ namespace CriticalMass.Runtime.Hud
             Build(transform);
         }
 
+        /// <summary>The number stands under the line of news, wherever that is.</summary>
+        public static Rect NumberAt
+        {
+            get
+            {
+                Rect r = NumberBox;
+                r.y += DemoHudLayout.Of(DemoBox.Line, false, false).yMax - 160f;
+                return r;
+            }
+        }
+
+        bool _tv;
+
         public void Build(Transform parent)
         {
             if (_canvas != null) return;
@@ -142,9 +155,7 @@ namespace CriticalMass.Runtime.Hud
             space.pivot = new Vector2(0.5f, 1f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
-            Rect at = NumberBox;
-            at.y += DemoHudLayout.LineY - 106f;   // under the line of news, wherever that is
-            _number = Group(space, "Last Seconds", at);
+            _number = Group(space, "Last Seconds", NumberAt);
             BoldLook.Flat(_number, "Plate", BoldLook.Navy.Clear(0.92f), 6f, 4f, NumberBox.width - 12f, NumberBox.height - 8f, 26f, 5f, 4f);
             _digits = DemoHudUi.Words(_number, "Number", DemoHudLook.Letters, 96, DemoHudLook.Cream, TextAnchor.MiddleCenter, NumberBox.width * 0.5f - 2f, 98f, 150f, "10", 0f);
             HudKeepOut.Add(_number);   // no marker slides under it
@@ -172,6 +183,11 @@ namespace CriticalMass.Runtime.Hud
         {
             World w = _driver != null ? _driver.World : null;
             if (_canvas == null || w == null) return;
+            if (_tv != TvSize.On)
+            {
+                _tv = TvSize.On;
+                _number.anchoredPosition = new Vector2(NumberAt.center.x, -NumberAt.center.y);
+            }
             bool playing = w.Match.Phase == MatchPhase.Playing && !HudZones.FullPanelHeld && GameFlow.State != FlowState.Results;
             int n = playing ? MatchEnding.Count(Match.GetMatchClock(w).Remaining) : 0;
             if (n > 0 || MatchEnding.On) FeedUi.Refresh(_canvas);

@@ -123,7 +123,7 @@ namespace CriticalMass.Runtime.Hud
             RectTransform rt = MenuUi.Rt(_safe, b + " Box");
             rt.gameObject.AddComponent<Canvas>();   // its own batch
             _box[(int)b] = rt;
-            Put(rt, DemoHudLayout.Of(b, false, false));
+            Place(b, DemoHudLayout.Approved(b, false, false), false);
             HudZones.RegisterPanel(rt);
             HudKeepOut.Add(b == DemoBox.Prompt ? PromptSpace(rt) : rt);
             return rt;
@@ -141,6 +141,31 @@ namespace CriticalMass.Runtime.Hud
         }
 
         RectTransform _panelSpace;
+
+        /// <summary>A box of this size at its approved place, or where TV size has it.</summary>
+        void Place(DemoBox b, Rect r, bool panel)
+        {
+            RectTransform rt = _box[(int)b];
+            Put(rt, DemoHudLayout.Seat(b, r, panel));
+            rt.sizeDelta = r.size;
+            float z = DemoHudLayout.Zoom(b);
+            if (rt.localScale.x != z) rt.localScale = new Vector3(z, z, 1f);
+        }
+
+        bool _tv, _tvPanel;
+
+        /// <summary>TV size was switched: every box again.</summary>
+        void Seat(bool panel)
+        {
+            if (_tv == TvSize.On && (!_tv || _tvPanel == panel)) return;
+            _tv = TvSize.On;
+            _tvPanel = panel;
+            foreach (DemoBox b in new[] { DemoBox.Score, DemoBox.Load, DemoBox.Player, DemoBox.Tag, DemoBox.Wood }) Place(b, DemoHudLayout.Approved(b, false, panel), panel);
+            Put(_panelSpace, DemoHudLayout.PanelBoard);
+            _messageSeen = -1;          // the line, the kaiju and the prompt are laid with their words
+            _kaijuMode = -1;
+            _promptKeysStale = true;
+        }
 
         /// <summary>Holds a reference rect to its nearest side of the screen, as HudEdgeMarkers.ToSpace does.</summary>
         static void Put(RectTransform rt, Rect r)
@@ -226,12 +251,12 @@ namespace CriticalMass.Runtime.Hud
         float _plusAge = 1f;
         int _plusTeam;
         bool _late;
-        const float ChipW = 460f, ChipH = 34f, PlusSeconds = 0.7f;
+        const float ChipW = DemoHudLayout.ChipW, ChipH = DemoHudLayout.ChipH, PlusSeconds = 0.7f;
 
         void BuildChip(RectTransform rt)
         {
             _chip = MenuUi.Rt(rt, "Who Scores");
-            MenuUi.Place(_chip, 246f - ChipW * 0.5f, 84f, ChipW, ChipH);
+            MenuUi.Place(_chip, DemoHudLayout.ChipX, DemoHudLayout.ChipY, ChipW, ChipH);
             _chipPlate = DemoHudUi.Plate(_chip, "Plate", 0f, 0f, ChipW, ChipH, 0.92f, 7f, 2f);
             _chipCrest = HudIcon.Make(_chip, "Crest", 12f, 4f, 23f, 26f);
             _chipWords = Label(_chip, "Words", CMTokens.Ui, 22, TextAnchor.MiddleLeft, 14f, 24f, ChipW - 28f, "", 1.8f);
@@ -372,9 +397,9 @@ namespace CriticalMass.Runtime.Hud
             if (LineWords.Length == 0) return;
             Text t = news ? _message : _goal;
             HudText.Set(t, LineWords);
-            float max = panel ? DemoHudLayout.LineMaxPanel : DemoHudLayout.LineMax, room = !news ? 56f : icon != null ? 94f : 48f;
+            float max = DemoHudLayout.LineRoom(panel), room = !news ? 56f : icon != null ? 94f : 48f;
             float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
-            Put(_box[(int)DemoBox.Line], new Rect((HudLayout.RefW - w) * 0.5f, DemoHudLayout.LineY, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH));
+            Place(DemoBox.Line, new Rect((HudLayout.RefW - w) * 0.5f, DemoHudLayout.LineY, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH), panel);
             if (!news)
             {
                 if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
@@ -440,8 +465,8 @@ namespace CriticalMass.Runtime.Hud
             {
                 _kaijuMode = mode;
                 Changes++;
-                Rect r = DemoHudLayout.Of(DemoBox.Kaiju, hot, panel);
-                Put(_box[(int)DemoBox.Kaiju], r);
+                Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, hot, panel);
+                Place(DemoBox.Kaiju, r, panel);
                 _kaijuTray.Fit(r.width, r.height, panel ? 14f : 18f);
                 bool alarm = hot || wild, big = hot && !panel;
                 _kaijuTray.Alarm(alarm);
@@ -486,9 +511,9 @@ namespace CriticalMass.Runtime.Hud
         void TwoLines(bool egg, bool hot)
         {
             const float h = 118f;
-            Rect r = DemoHudLayout.Of(DemoBox.Kaiju, false, false);
+            Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, false, false);
             r.height = h;
-            Put(_box[(int)DemoBox.Kaiju], r);
+            Place(DemoBox.Kaiju, r, false);
             _kaijuTray.Fit(r.width, h, 18f);
             MenuUi.Place(_kaijuIcon.Rt, 8f, 11f, 84f, 96f);
             DemoHudUi.At(_kaijuWords, Head, egg ? Size(30, 23) : Size(29, 21), 100f, 38f, egg ? 134f : 224f);
@@ -661,8 +686,24 @@ namespace CriticalMass.Runtime.Hud
         {
             if (Bold) DemoHudUi.Plate(rt, "Plate", 1f, 0f, 182f, 32f, 0.9f, 0f, 3f);
             else DemoHudUi.Plate(rt, "Plate", -2f, -2f, 188f, 38f, 0.8f, 7f, 2f);
-            DemoHudUi.Words(rt, "Key", Head, Size(24, 18), Bold ? BoldLook.Gold.Face : DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
+            _tagKey = DemoHudUi.Words(rt, "Key", Head, Size(24, 18), Bold ? BoldLook.Gold.Face : DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
             Label(rt, "Words", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 48f, At(23f, 24f), 130f, DemoHudWords.DemoTools, 1.5f);
+            _tagPad = new DemoKey(rt, "Pad Key", 0.8f);
+            DemoHudUi.Show(_tagPad.Rt, false);
+        }
+
+        Text _tagKey;
+        DemoKey _tagPad;
+
+        /// <summary>The key that opens the demo controls, on the device used last.</summary>
+        void TagKey()
+        {
+            bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+            DemoHudUi.Show(_tagKey, !pad);
+            DemoHudUi.Show(_tagPad.Rt, pad);
+            if (!pad) return;
+            _tagPad.Set(InputGlyphs.ForPath(Menus.DemoPanel.PadPath));
+            _tagPad.At(27f - _tagPad.Width * 0.5f, 3f);
         }
 
         HudIcon _woodIcon;
@@ -826,7 +867,7 @@ namespace CriticalMass.Runtime.Hud
             for (; t < Words; t++) DemoHudUi.Show(_promptWords[t], false);
             for (; k < Keys; k++) DemoHudUi.Show(_promptKeys[k].Rt, false);
             float w = Mathf.Min(DemoHudLayout.PromptMax, x - Gap + Pad);
-            Put(_box[(int)DemoBox.Prompt], new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH));
+            Place(DemoBox.Prompt, new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH), DemoHud.PanelOpen);
             _promptTray.Fit(w, DemoHudLayout.PromptH);
             MenuUi.Place(_progress.Rt, Pad, 45f, Mathf.Max(10f, w - 2f * Pad), 5f);
             _progress.Size(Mathf.Max(10f, w - 2f * Pad), 5f, 2f);
@@ -970,6 +1011,7 @@ namespace CriticalMass.Runtime.Hud
                 _keysChanged = false;
                 _promptKeysStale = true;
                 DemoGuide.KeysChanged();
+                TagKey();
                 _attackKey.Set(InputGlyphs.ForAction("Attack"));
                 _abilityKey.Set(InputGlyphs.ForAction("Ability"));
                 _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);
@@ -981,6 +1023,7 @@ namespace CriticalMass.Runtime.Hud
                 _tagShows = MatchScreenTwo.Shows(DemoBox.Tag, w.Match.Time, s.FreePlay);
                 _quietStart = !s.FreePlay && w.Match.Time < MatchScreenTwo.QuietSeconds;
             }
+            Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
             ApplyLine(DemoHudWords.Line(DemoGuide.Step, s), panel, quiet);

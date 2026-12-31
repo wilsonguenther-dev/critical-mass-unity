@@ -87,6 +87,7 @@ namespace CriticalMass.Runtime.Hud
             }
             // the open demo board takes the right side: its left side is the screen's edge then
             float free = DemoHud.Active && DemoHud.PanelOpen ? FreeWidth(w, k) : w;
+            if (DemoHud.Active && Style.TvSize.On) inset = TvInset(inset, halfRef, k);
             Vector2 at = Place(want, halfRef, free, h, k, inset, Buf, _cacheN);
             if (DemoHud.Active && Fitted) Remember(at, halfRef, k, pxPerUnit, frame);
             return at;
@@ -103,6 +104,10 @@ namespace CriticalMass.Runtime.Hud
         const int MaxMarks = 24;
         /// <summary>Clear space kept round a marker, on top of Margin, so neighbours do not read as one.</summary>
         public const float MarkGap = 14f;
+
+        /// <summary>At TV SIZE the whole marker, its words too, stands clear of the outer 5 % of the picture.</summary>
+        public static float TvInset(float inset, Vector2 halfRef, float k) =>
+            Mathf.Max(inset, (Style.TvSize.EdgeX + Mathf.Max(halfRef.x, halfRef.y)) * k);
 
         /// <summary>How wide the screen is up to the open demo board, in the caller's units.</summary>
         public static float FreeWidth(float w, float k) => w - (HudLayout.RefW - DemoHudLayout.PanelBoard.x) * k;

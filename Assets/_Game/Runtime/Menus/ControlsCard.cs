@@ -507,6 +507,7 @@ namespace CriticalMass.Runtime.Menus
             _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace tv = TvSpace.Add(_space);
             const float w = 1400f, h = 720f, x = (1920f - w) * 0.5f, y = 130f;
             if (MenuLook.Bold)
             {
@@ -525,13 +526,15 @@ namespace CriticalMass.Runtime.Menus
             _tabPad.Submitted = () => SetPage(true);
             BuildPresets(x, y, w);
             BuildControllerPage(x, y, w, h);
+            tv.OnLaid(LayForTv);
             WireNavigation();
             _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 260f, 1020f, 1400f, 36f, "", 2f);
             _timer = MenuUi.Shape(_space, "Timer", ShapeKind.RoundRect, x + 32f, y + h - 10f, w - 64f, 6f, CMTokens.ToolBrass.Color, -1f);
             _timer.EmptyColor = CMTokens.WithAlpha(CMTokens.MeterEmpty.Color, 0.8f);
             _timer.OutlinePx = 0f;
             _timer.RimPx = 0f;
-            _tabAll.SetChosen(true);
+            _tabAll.AsTab().SetChosen(true);
+            _tabPad.AsTab();
             Canvas.enabled = false;
         }
 
@@ -623,10 +626,22 @@ namespace CriticalMass.Runtime.Menus
             };
             _padItems.Add(reset);
             // Connect a controller (the full steps: docs/CONTROLLERS.md).
-            MenuUi.Label(_padPage, "Help Head", CMTokens.Ui, 20, brass, TextAnchor.MiddleLeft, 32f, 510f, w - 64f, 32f, "CONNECT A CONTROLLER", 2f);
+            _padHelpHead = MenuUi.Label(_padPage, "Help Head", CMTokens.Ui, 20, brass, TextAnchor.MiddleLeft, 32f, 510f, w - 64f, 32f, "CONNECT A CONTROLLER", 2f);
             _padHelp = MenuUi.Label(_padPage, "Help", CMTokens.Ui, 17, cream, TextAnchor.UpperLeft, 32f, 546f, w - 64f, h - 560f, ConnectHelp, 0f);
             ClassCard.Fit(_padHelp, 11);
             _padPage.gameObject.SetActive(false);
+        }
+
+        Text _padHelpHead;
+
+        /// <summary>TV size: the button list takes the whole height, one line a button, and the steps to connect a controller
+        /// give way to it (whoever reads this page at a television is holding one).</summary>
+        void LayForTv(bool on)
+        {
+            _padHelpHead.gameObject.SetActive(!on);
+            _padHelp.gameObject.SetActive(!on);
+            MenuUi.Place(_padLayout.rectTransform, 32f, 122f, on ? 650f : 620f, on ? 580f : 380f);
+            HudText.Set(_padLayout, LayoutText());
         }
 
         /// <summary>The help panel's plain steps (no brand names; the button names are on the controllers themselves).</summary>
@@ -699,14 +714,20 @@ namespace CriticalMass.Runtime.Menus
                     foreach (InputAction a in map.actions)
                         foreach (InputBinding b in a.bindings)
                             if (!b.isComposite && !ControlBindings.ActionLeftOut(a.name) && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));
+                if (Demo.DemoBuild.On) names.Remove(Verb("HudCursor"));   // no pointer for a controller in the demo
+                if (Demo.DemoBuild.On && path == DemoPanel.PadPath) names.Add(DemoControlsName);
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");
                 if (controls[c] == "buttonEast") names.Add("Menus: back");
+                if (names.Count == 0 && TvSize.On) continue;   // a button without a job costs a line
                 string key = ControlBindings.DisplayPath(path);
                 sb.Append(key.PadRight(12)).Append(names.Count > 0 ? string.Join(", ", names) : "-").Append('\n');
             }
             return sb.ToString();
         }
+
+        /// <summary>The demo build's own button: the board of demo controls.</summary>
+        public const string DemoControlsName = "Demo controls";
 
         static string Verb(string action)
         {

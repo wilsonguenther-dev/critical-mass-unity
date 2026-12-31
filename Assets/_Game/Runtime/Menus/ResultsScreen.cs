@@ -316,7 +316,7 @@ namespace CriticalMass.Runtime.Menus
                     UiScale.TypeBody, true, CMTokens.Display);
                 it.Body.Radius = 14f;
                 it.Submitted = () => ShowTab(tab);
-                _tabs[i] = it;
+                _tabs[i] = it.AsTab();
                 // The page on show: a brass bar under its tab (focus is the brass fill, so the two never read the same).
                 _tabMarks[i] = MenuUi.Shape(space, "Tab Mark " + i, ShapeKind.RoundRect, r.x + 24f, r.yMax + 3f, r.width - 48f, 6f, Brass, 3f);
                 _tabMarks[i].OutlinePx = 0f;
