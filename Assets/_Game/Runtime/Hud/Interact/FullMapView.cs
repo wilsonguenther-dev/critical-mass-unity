@@ -629,7 +629,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
             // kaiju or egg
             _kaijuIcon.Set(egg ? UiIcons.MapEgg : s.Kaiju == KaijuState.Azure ? UiIcons.Adult[1] : s.Kaiju == KaijuState.Crimson ? UiIcons.Adult[2] :
-                s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : UiIcons.Hatchling, _tier);
+                s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : NewMenuPictures.NoSide, _tier);
             _kaijuX = egg ? map.Shrine.X : w.Kaiju.X;
             _kaijuZ = egg ? map.Shrine.Z : w.Kaiju.Z;
             _kaijuHp.Fill01 = s.KaijuMeter01;

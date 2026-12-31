@@ -652,13 +652,16 @@ namespace CriticalMass.Runtime.View.Moments
             if (Cache.TryGetValue(name, out Texture2D t)) return t;
             t = name.StartsWith(StoryPrefix, StringComparison.Ordinal)
                 ? Resources.Load<Texture2D>(StoryFolder + name.Substring(StoryPrefix.Length))
-                : Resources.Load<Texture2D>(Folder + name);
+                : Resources.Load<Texture2D>(Menu.NewMenuPictures.Path(Folder, name));
             if (t != null) t.wrapMode = name == SpeedBand || name == Band ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             Cache[name] = t;
             return t;
         }
 
         public static Texture2D Load(string name) => Loader != null ? Loader(name) : null;
+
+        /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
+        internal static void Forget() => Cache.Clear();
 
         public static void ResetLoader()
         {

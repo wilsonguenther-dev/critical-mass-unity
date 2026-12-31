@@ -24,7 +24,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         readonly double[] _x = new double[BiomassDemoState.PileCapacity], _z = new double[BiomassDemoState.PileCapacity];
         World _w;
         int _tick, _load, _step, _nextStep;
-        int _throwCue = -1, _landCue, _rustleCue, _upCue, _clashCue, _downCue;
+        int _throwCue = -1, _landCue, _rustleCue, _upCue, _clashCue, _downCue, _crackCue;
+        byte[] _cracks = Array.Empty<byte>();
 
         /// <summary>0 for one unit, 1 for a full heap: each doubling adds the same.</summary>
         public static float Heft(int units) => (float)Math.Min(1.0, Math.Log(Math.Max(1, units), FullUnits));
@@ -58,6 +59,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 _upCue = SoundTable.IndexOf("corrupt_rung");
                 _clashCue = SoundTable.IndexOf("corrupt_clash");
                 _downCue = SoundTable.IndexOf("corrupt_fall");
+                _crackCue = SoundTable.IndexOf("stone_crack");
             }
             _w = w;
             _tick = w.Tick;
@@ -67,7 +69,27 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (!fresh && load > _load + 1) Play(sink, w, _rustleCue, w.X[me], w.Z[me], me, HeftGain(load - _load) + 0.2f, 1.1f - 0.3f * Heft(load - _load), 0f);
             _load = load;
             Ladder(w, sink, fresh);
+            Walls(w, sink, fresh);
         }
+
+        /// <summary>A Builder's wall that shows one crack more than a tick ago is heard cracking; the worse it is, the lower.</summary>
+        void Walls(World w, ISoundSink sink, bool fresh)
+        {
+            Barricade[] bs = w.Barricades;
+            if (bs == null || w.Walls == null || w.Walls.Kind == null || w.Walls.MaxHp == null) return;
+            if (_cracks.Length < bs.Length) { _cracks = new byte[bs.Length]; fresh = true; }
+            int n = Math.Min(bs.Length, w.Walls.MaxHp.Length);
+            for (int i = 0; i < n; i++)
+            {
+                if (!BuilderWalls.IsWallSlot(w, i) || !(w.Walls.MaxHp[i] > 0)) { _cracks[i] = 0; continue; }
+                Barricade b = bs[i];
+                byte stage = (byte)View.WallDamage.DamageLook.Stage(b.Hp / w.Walls.MaxHp[i]);
+                if (stage > _cracks[i] && !fresh && b.Hp > 0) Play(sink, w, _crackCue, b.Cx + 0.5, b.Cz + 0.5, -1, 0.75f + 0.12f * stage, CrackRate(stage), 0f);
+                _cracks[i] = stage;
+            }
+        }
+
+        public static float CrackRate(int stage) => 1.24f - 0.13f * stage;
 
         void Piles(World w, BiomassDemoState s, ISoundSink sink, bool fresh)
         {

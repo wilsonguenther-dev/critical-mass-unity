@@ -793,7 +793,7 @@ namespace CriticalMass.Runtime.View.Moments
             }
             else _stingerShape.SetFill(team);
             int ci = (int)q.Cls;
-            Texture2D icon = r.Art == MomentArtKind.Kaiju ? UiIcons.Get(UiIcons.Hatchling, 2) :
+            Texture2D icon = r.Art == MomentArtKind.Kaiju ? UiIcons.Get(Menu.NewMenuPictures.Moment(q.Kaiju), 2) :
                 ci >= 0 && ci < UiIcons.Classes.Length ? UiIcons.Get(UiIcons.Portrait[ci, q.Team == TeamId.Azure ? 0 : 1], 2) : null;
             _stingerIcon.texture = icon;
             _stingerIcon.gameObject.SetActive(icon != null);

@@ -596,6 +596,8 @@ namespace CriticalMass.Runtime.Menu
             Resume();
         }
 
+        TeamId MyTeam() { World w = CurrentWorld(); return w != null && w.ActorCount > LocalSeat.Actor ? w.Actors[LocalSeat.Actor].Team : TeamId.Azure; }
+
         /// <summary>The class picker: DG-10's ClassSelect when in the build, else the class page. Applies on the next respawn.</summary>
         public void ShowClassPicker()
         {
@@ -895,7 +897,7 @@ namespace CriticalMass.Runtime.Menu
                 BoldLook.FitTitle(_title, _titleBar);
                 _footer.SetActive(!root);
                 if (_hintStrip != null) _hintStrip.gameObject.SetActive(!root);
-                if (root && _fighter != null) BoldLook.Swap(_fighter, BoldLook.Figure(ClassSelect.SelectedClass), 1330f, 968f, 790f);
+                if (root && _fighter != null) BoldLook.Swap(_fighter, BoldLook.Figure(ClassSelect.SelectedClass, MyTeam()), 1330f, 968f, 790f);
                 return;
             }
             if (_titlePlank == null) return;

@@ -1,11 +1,11 @@
 {
  "model": "HealerNew",
  "triangles": {
-  "HealerNew_Near": 19450,
+  "HealerNew_Near": 21704,
   "HealerNewTool_Near": 1612,
   "HealerNew_Face": 3888
  },
- "bytes": 1235052,
+ "bytes": 1349516,
  "shapes_mm": 0.0,
  "point_mm": 0.0,
  "normal_deg": 0.03,

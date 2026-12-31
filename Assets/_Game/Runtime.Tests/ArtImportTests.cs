@@ -158,8 +158,13 @@ namespace CriticalMass.Runtime.Tests
         }
 
         /// <summary>Art refresh 2: every face decal imports clamped sRGB with alpha and rides in the catalog entry.</summary>
-        [TestCaseSource(nameof(FaceKeys))]
-        public void FaceDecalImportsClampedSrgbAndIsInTheCatalog(string key)
+        [Test]   // one test for all of them: the painted models need none of this, and an empty list of cases counts as a failure
+        public void FaceDecalImportsClampedSrgbAndIsInTheCatalog()
+        {
+            foreach (string key in FaceKeys()) FaceDecalIsRight(key);
+        }
+
+        static void FaceDecalIsRight(string key)
         {
             ModelSpec spec = ArtMapping.Spec(key);
             var ti = AssetImporter.GetAtPath(spec.FaceTexture) as TextureImporter;
@@ -173,8 +178,13 @@ namespace CriticalMass.Runtime.Tests
         }
 
         /// <summary>Art refresh 2: UV4.x is 0 on the face (decal alpha or the outline_w sidecar) and 1 elsewhere.</summary>
-        [TestCaseSource(nameof(OutlineKeys))]
-        public void FaceVerticesCarryNoOutlineWeight(string key)
+        [Test]   // one test for all of them: the painted models need none of this, and an empty list of cases counts as a failure
+        public void FaceVerticesCarryNoOutlineWeight()
+        {
+            foreach (string key in OutlineKeys()) FaceIsUnlined(key);
+        }
+
+        static void FaceIsUnlined(string key)
         {
             ModelSpec spec = ArtMapping.Spec(key);
             Mesh mesh = BodyMesh(spec);

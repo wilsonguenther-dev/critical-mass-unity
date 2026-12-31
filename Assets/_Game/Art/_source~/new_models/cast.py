@@ -12,7 +12,7 @@ CAST = {
  'farmer': dict(name='Farmer', version='v2', tool='SeedStaff', cloth=1.2),
  'demolitionist': dict(name='Demolitionist', game='Demolitions', version='v2', tool='PryBar', cloth=1.4),
  'builder': dict(name='Builder', version='v2', tool='Mallet', cloth=1.4, own_glow=True, newer=True, page=(360, 320)),
- 'healer': dict(name='Healer', version='v2', tool='Lantern', cloth=1.2, own_glow=True, holds=('hand.l', 'ToolLantern'), lamp=True),
+ 'healer': dict(name='Healer', version='v3', tool='Lantern', cloth=1.2, own_glow=True, holds=('hand.l', 'ToolLantern'), lamp=True),
 }
 SIDE = {'.L': '.l', '.R': '.r'}
 RENAME = {'Hips': 'hips', 'Spine': 'spine', 'Chest': 'chest', 'Neck': 'neck', 'Head': 'head'}      # as in build_fighter.py

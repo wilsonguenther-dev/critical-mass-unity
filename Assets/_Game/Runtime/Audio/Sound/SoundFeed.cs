@@ -175,7 +175,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             switch (pick)
             {
                 case Pick.Fixed:
-                    Fixed(ev, w, sink, cues[0]);
+                    Fixed(ev, w, sink, cues[Second(ev, w) && cues.Length > 1 ? 1 : 0]);
                     return;
                 case Pick.Hit:
                 case Pick.Death:
@@ -214,7 +214,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                     if (ev.A < 0 || ev.A >= w.ActorCount) return;
                     ClassId c = w.Actors[ev.A].Cls;
                     // Demolitions, Builder and Healer successes also raise their own events (MinePlaced, PiecePlaced, ...).
-                    if (c == ClassId.Warrior) Emit(sink, cues[0], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
+                    if (c == ClassId.Warrior) Emit(sink, cues[cues.Length > 3 && DemoHooks.On(w) ? 3 : 0], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
                     else if (c == ClassId.Farmer) Emit(sink, cues[1], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
                     return;
                 }
@@ -267,6 +267,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                     return;
                 case Pick.BuildWall:
                     if (ev.B < 0) { if (ownA && cues.Length > 2) Emit(sink, cues[2], w, ev.X, ev.Z, true, false, 1f, 1f, 0); return; }
+                    if (DemoHooks.On(w) && cues.Length > 3) { Emit(sink, cues[3], w, ev.X, ev.Z, ownA, false, 1f, ev.Value <= 1.0 ? 1f : 0.86f, ev.A); return; }
                     Emit(sink, cues[ev.Value <= 1.0 && cues.Length > 1 ? 1 : 0], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
                     return;
                 case Pick.Bank:
@@ -317,6 +318,10 @@ namespace CriticalMass.Runtime.Audio.Sound
                     return;
             }
         }
+
+        /// <summary>The row's second sound: the healed one hears the mend's note, and a wall in the sandbox falls as stone.</summary>
+        private static bool Second(SimEvent ev, World w) =>
+            ev.Type == SimEventType.HealLanded ? ev.A == LocalSeat.Actor : ev.Type == SimEventType.WallBroken && DemoHooks.On(w);
 
         private void Fixed(SimEvent ev, World w, ISoundSink sink, int cue)
         {
@@ -380,6 +385,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         int _effortCue = -2, _youngHit = -2;
 
         const int ClassCount = 6;
+        /// <summary>The Hit row's sandbox cues: my hit by class, then everybody else's by class, then the shield.</summary>
+        const int HeldAt = 17, ShieldAt = HeldAt + 2 * ClassCount;
 
         /// <summary>How many notes a feed plays: 1, then 2 from 2 units, 3 from 5, 4 from 10, 5 from 25.</summary>
         public static int FeedNotes(double units) => units >= 25 ? 5 : units >= 10 ? 4 : units >= 5 ? 3 : units >= 2 ? 2 : 1;
@@ -441,7 +448,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             bool blocked = w.Actors[t].Cls == ClassId.Warrior && w.Actors[t].AbilityActive > 0 && Damage.IsFrontal(w, t, sx, sz);
             if (blocked)
             {
-                if (onMe && px) Emit(sink, cues[15], w, ev.X, ev.Z, true, true, 1f, 1f, t, Fb(FeedbackChannelHurt), t);
+                if (DemoHooks.On(w) && cues.Length > ShieldAt) Emit(sink, cues[ShieldAt], w, ev.X, ev.Z, own, onMe, onMe ? 0.7f : 1f, ev.Value >= HeavyBlock ? 0.85f : 1f, t, onMe ? Fb(FeedbackChannelHurt) : 0, t);
+                else if (onMe && px) Emit(sink, cues[15], w, ev.X, ev.Z, true, true, 1f, 1f, t, Fb(FeedbackChannelHurt), t);
                 else Emit(sink, cues[ev.Value >= HeavyBlock ? 5 : 4], w, ev.X, ev.Z, own, false, 1f, 1f, t);
                 if (mine && px && ev.Value > 0) Emit(sink, cues[13], w, ev.X, ev.Z, true, false, 0.8f, 1f, t);
                 return;
@@ -456,11 +464,17 @@ namespace CriticalMass.Runtime.Audio.Sound
                 {
                     // MY landed hit: always the meaty weapon impact at own priority, plus the hit-confirm tick; what I hit
                     // (flesh or armour) stays under it at 0.6 so the victim's material still reads.
-                    Emit(sink, cues[9 + WeaponImpact(w.Actors[ev.B].Cls)], w, ev.X, ev.Z, true, false, tier >= 2 ? 1.15f : 1f, 1f, t, Fb(FeedbackChannelImpact), t);
+                    Emit(sink, cues[DemoHooks.On(w) && cues.Length > ShieldAt ? HeldAt + (int)w.Actors[ev.B].Cls : 9 + WeaponImpact(w.Actors[ev.B].Cls)], w, ev.X, ev.Z, true, false, tier >= 2 ? 1.15f : 1f, 1f, t, Fb(FeedbackChannelImpact), t);
                     Emit(sink, cue, w, ev.X, ev.Z, true, false, 0.6f, 1f, t);
                     if (SoundPrefs.HitConfirm) Emit(sink, cues[13], w, ev.X, ev.Z, true, false, 1f, tier >= 2 ? 1.06f : 1f, t);
                 }
-                else Emit(sink, cue, w, ev.X, ev.Z, own, threat, 1f, 1f, t);
+                else
+                {
+                    Emit(sink, cue, w, ev.X, ev.Z, own, threat, 1f, 1f, t);
+                    // Somebody else's weapon, in what it is made of. On me it is one of my own sounds.
+                    if (DemoHooks.On(w) && cues.Length > ShieldAt && ev.B >= 0 && ev.B < w.ActorCount)
+                        Emit(sink, cues[HeldAt + ClassCount + (int)w.Actors[ev.B].Cls], w, ev.X, ev.Z, onMe, threat, onMe ? 1.3f : 1f, 1f, t);
+                }
                 // feat/hit-feel-1: the victim's pain voice, pitched by body (Weight) with the cue's own jitter.
                 if (painCue >= 0) Emit(sink, painCue, w, ev.X, ev.Z, own, threat, 1f, SoundFeed.Weight(w.Actors[t].Cls), t);
             }
@@ -553,7 +567,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 case PlayerReasons.BlockedShield:
                     // my raised shield took it (A = me) or my swing hit a raised shield (B = me); the crowd's: the Hit's block cue
                     if (!ext || (ev.A != me && ev.B != me)) { Silenced++; return; }
-                    cue = cues[4];
+                    cue = cues[cues.Length > 6 && DemoHooks.On(w) ? 6 : 4];
                     if (ev.A != me) g = 0.75f;
                     break;
                 case PlayerReasons.BlockedGlancing:

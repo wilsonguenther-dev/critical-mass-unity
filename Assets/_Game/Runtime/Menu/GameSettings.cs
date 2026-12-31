@@ -503,9 +503,17 @@ namespace CriticalMass.Runtime.Menu
                 Debug.LogWarning($"[CM.Settings] settings were saved by a newer build (format {v}); reading what this build knows");
                 return;
             }
+            // The very first run starts at half volume; a machine that has played before, or has a volume, keeps what it has.
+            // Recordings, gates and tests stay at the project's level.
+            if (StartsQuiet(v, CmPrefs.HasKey(MasterKey)) && !Application.isBatchMode && !CriticalMass.Runtime.Game.GamePaths.IsolatedRun)
+                CmPrefs.SetFloat(MasterKey, FirstRunVolume);
             CmPrefs.SetInt(PrefsVersionKey, PrefsVersion);
             _dirty = true;
         }
+
+        public const float FirstRunVolume = 0.5f;
+        /// <summary>Nothing was ever saved here and nobody chose a volume (pure).</summary>
+        public static bool StartsQuiet(int savedFormat, bool hasVolume) => savedFormat == 0 && !hasVolume;
 
         static float GetF(string k, float d) => CmPrefs.GetFloat(k, d);
         static bool GetB(string k, bool d) => CmPrefs.GetInt(k, d ? 1 : 0) != 0;

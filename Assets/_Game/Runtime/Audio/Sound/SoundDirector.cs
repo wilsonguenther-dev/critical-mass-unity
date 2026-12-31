@@ -96,11 +96,18 @@ namespace CriticalMass.Runtime.Audio.Sound
         private double _momentUntil, _levelUpAt = double.MaxValue;
         private uint _serial;
 
-        private const int MaxFalls = 64;
+        // Near places: what falls, grows and hangs, found once a scene; the nearest of each, looked up a few times a second.
+        private const int MaxFalls = 64, MaxTrees = 512, MaxBridges = 256;
         private readonly float[] _fallX = new float[MaxFalls], _fallZ = new float[MaxFalls];
-        private int _fallCount, _fallTries;
+        private readonly float[] _treeX = new float[MaxTrees], _treeZ = new float[MaxTrees], _bridgeX = new float[MaxBridges], _bridgeZ = new float[MaxBridges];
+        private int _fallCount, _treeCount, _bridgeCount, _fallTries;
+        private int _nearFall = -1, _nearTree = -1, _nearBridge = -1;
         private bool _fallsFound;
-        private double _nextBird;
+        private double _nextBird, _nextCreak;
+        private readonly NearBeds _beds = new NearBeds();
+        private readonly float[] _bedGain = new float[NearBeds.Count];
+        private readonly int[] _bedCue = { -2, -2, -2 };
+        private int _creakCue = -2;
 
         private SoundCaptions _captions;
         /// <summary>Takes the caption off the screen and drops the waiting one; the sounds play on (the results page opened).</summary>
@@ -212,6 +219,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             var byName = new Dictionary<string, AudioClip>();
             foreach (AudioClip c in Resources.LoadAll<AudioClip>(ClipFolder)) byName[c.name] = c;
             foreach (AudioClip c in Resources.LoadAll<AudioClip>(ScoreSfxFolder)) byName[c.name] = c;
+            SoundSynth.MakeAll(EverySound());
             int n = SoundTable.Cues.Length;
             _clips = new AudioClip[n][];
             _cursor = new int[n];
@@ -226,7 +234,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 {
                     SynthRecipe r = SynthRecipes.Find(s);
                     if (r == null) continue;
-                    int variants = c.Variants > 0 ? c.Variants : r.Loop ? 1 : r.Length >= 1f ? 2 : 3;
+                    int variants = Variants(c, r);
                     for (int v = 0; v < variants; v++)
                     {
                         AudioClip clip = SoundSynth.Clip(s, v);
@@ -237,6 +245,25 @@ namespace CriticalMass.Runtime.Audio.Sound
                 ClipsLoaded += _clips[i].Length;
             }
             Debug.Log($"[CM.Audio] {ClipsLoaded} sounds ready before the first picture, {made} of them made here, in {Ms(t0, System.Diagnostics.Stopwatch.GetTimestamp()):0} ms; none is made later");
+        }
+
+        static int Variants(CueDef c, SynthRecipe r) => c.Variants > 0 ? c.Variants : r.Loop ? 1 : r.Length >= 1f ? 2 : 3;
+
+        /// <summary>Every recipe the table uses and how many versions of it, each once.</summary>
+        public static List<(string Id, int Variants)> EverySound()
+        {
+            var most = new Dictionary<string, int>();
+            foreach (CueDef c in SoundTable.Cues)
+                foreach (string s in c.Synth)
+                {
+                    SynthRecipe r = SynthRecipes.Find(s);
+                    if (r == null) continue;
+                    int v = Variants(c, r);
+                    if (!most.TryGetValue(s, out int had) || v > had) most[s] = v;
+                }
+            var all = new List<(string, int)>(most.Count);
+            foreach (KeyValuePair<string, int> kv in most) all.Add((kv.Key, kv.Value));
+            return all;
         }
 
         private void BuildVoices()
@@ -288,7 +315,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             _lookupFrames = 0;
             _fallsFound = false;
             _fallTries = 0;
-            _fallCount = 0;
+            _fallCount = _treeCount = _bridgeCount = 0;
+            _nearFall = _nearTree = _nearBridge = -1;
+            _beds.Reset();
             StopAll(true);
             _feed.Reset();
         }
@@ -451,8 +480,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         static float StepGain(in WorldForce f, out float rate)
         {
             float size = f.Source == ForceSource.KaijuStep ? Mathf.Clamp(f.Strength / Footfalls.KaijuStepStrength, 0.3f, 1f) : 1f;
-            rate = 1f + 0.55f * (1f - size);
-            return 0.25f + 0.75f * size;
+            rate = RockWeight.Rate(size);
+            return RockWeight.Gain(size);
         }
 
         // ---- world forces (IWorldForceListener)
@@ -518,8 +547,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         bool Near(double x, double z, float within) => ((float)x - _lx) * ((float)x - _lx) + ((float)z - _lz) * ((float)z - _lz) <= within * within;
 
         // ---- the hatch (HatchMix): the egg's own sounds, and the room everything else makes for them
-        static readonly string[] HeroCues = { "kaiju_hatch", "kaiju_roar", "kaiju_roar_wild", "hatch_land", "egg_knock" };
-        readonly int[] _heroCue = new int[5];
+        static readonly string[] HeroCues = { "kaiju_hatch", "kaiju_roar", "kaiju_roar_wild", "hatch_land", "egg_knock", KaijuVoice.BabyRoar };
+        readonly int[] _heroCue = new int[6];
         bool _heroKnown;
         double _hatchT = double.NaN, _hatchWas = double.NaN, _nextKnock = double.NegativeInfinity;
         float _rawSfx = 1f, _rawAmb = 1f, _rawOwn = 1f;
@@ -958,6 +987,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 }
                 UpdateLoops(w);
                 UpdateBirds(w);
+                UpdateBridges(w);
                 UpdateHeartbeat();
                 if (Time.unscaledTimeAsDouble >= _levelUpAt)
                 {
@@ -1014,24 +1044,15 @@ namespace CriticalMass.Runtime.Audio.Sound
             bool world = w != null && !_paused;
             int windCue = SoundTable.EdgeCue(SoundEdge.Wind), waterCue = SoundTable.EdgeCue(SoundEdge.Water);
             // Wind: under the match only (never on the title or under the film; b12-jz).
-            float windGain = WindGain(_title, SoundTable.Cue(windCue).Gain, _duckAmb, FilmWorldGain);
-            Loop(_wind, windCue, world && windGain > 0f, windGain, 0f);
-            // Water: the nearest waterfall.
-            float wg = 0f, wp = 0f;
-            if (world && _fallCount > 0 && !_title)
+            float rim = 1f;
+            if (world && w.Map != null && w.Map.Width > 0 && w.Map.Height > 0)
             {
-                int best = -1;
-                float bd = float.MaxValue;
-                for (int i = 0; i < _fallCount; i++)
-                {
-                    float dx = _fallX[i] - _lx, dz = _fallZ[i] - _lz, d = dx * dx + dz * dz;
-                    if (d < bd) { bd = d; best = i; }
-                }
-                float dist = Mathf.Sqrt(bd);
-                wg = SoundSpace.Gain(dist, 4f, 26f) * SoundTable.Cue(waterCue).Gain * _duckAmb;
-                wp = SoundSpace.Pan(_fallX[best] - _lx, -(_fallZ[best] - _lz), _rx, _rz);
+                float rx = 2f * _lx / w.Map.Width - 1f, rz = 2f * _lz / w.Map.Height - 1f;
+                rim = NearBeds.RimWind(Mathf.Sqrt(rx * rx + rz * rz));
             }
-            Loop(_water, waterCue, world && _fallCount > 0 && !_title, wg * FilmWorldGain, wp);
+            float windGain = WindGain(_title, SoundTable.Cue(windCue).Gain * rim, _duckAmb, FilmWorldGain);
+            Loop(_wind, windCue, world && windGain > 0f, windGain, 0f);
+            UpdatePlaces(w, world, waterCue);
             // Berserk: at the Kaiju.
             if (_berserkCue >= 0 && world)
             {
@@ -1083,6 +1104,60 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (!s.isPlaying) s.Play();
         }
 
+        /// <summary>The water's voice plays the strongest of the places near the middle of the screen: a waterfall, the hill or trees.</summary>
+        private void UpdatePlaces(World w, bool world, int waterCue)
+        {
+            if (!world || _title) { if (_water.isPlaying && !_paused) _water.Stop(); _beds.Reset(); return; }
+            if (_bedCue[0] == -2)
+            {
+                _bedCue[NearBeds.Water] = waterCue;
+                _bedCue[NearBeds.Hill] = SoundTable.IndexOf("amb_hill");
+                _bedCue[NearBeds.Leaves] = SoundTable.IndexOf("amb_leaves");
+            }
+            if ((Time.frameCount % 12) == 0)
+            {
+                _nearFall = Nearest(_fallX, _fallZ, _fallCount);
+                _nearTree = Nearest(_treeX, _treeZ, _treeCount);
+                _nearBridge = Nearest(_bridgeX, _bridgeZ, _bridgeCount);
+            }
+            HillDef hill = w.Map != null ? w.Map.Hill : null;
+            _bedGain[NearBeds.Water] = _nearFall >= 0 ? PlaceGain(_nearFall, _fallX, _fallZ, 4f, 26f, waterCue) : 0f;
+            _bedGain[NearBeds.Hill] = hill == null ? 0f : SoundSpace.Gain(Far((float)hill.X, (float)hill.Z), (float)hill.R, (float)hill.R + 9f) * SoundTable.Cue(_bedCue[NearBeds.Hill]).Gain;
+            _bedGain[NearBeds.Leaves] = _nearTree >= 0 ? PlaceGain(_nearTree, _treeX, _treeZ, 2f, 10f, _bedCue[NearBeds.Leaves]) : 0f;
+            float g = _beds.Step(_bedGain, Time.unscaledDeltaTime) * _duckAmb * FilmWorldGain, pan = 0f;
+            int now = _beds.Now;
+            if (now == NearBeds.Water && _nearFall >= 0) pan = SoundSpace.Pan(_fallX[_nearFall] - _lx, -(_fallZ[_nearFall] - _lz), _rx, _rz);
+            else if (now == NearBeds.Hill && hill != null) pan = SoundSpace.Pan((float)hill.X - _lx, -((float)hill.Z - _lz), _rx, _rz);
+            else if (now == NearBeds.Leaves && _nearTree >= 0) pan = SoundSpace.Pan(_treeX[_nearTree] - _lx, -(_treeZ[_nearTree] - _lz), _rx, _rz);
+            Loop(_water, _bedCue[now], true, g, pan);
+        }
+
+        private float Far(float x, float z) => Mathf.Sqrt((x - _lx) * (x - _lx) + (z - _lz) * (z - _lz));
+        private float PlaceGain(int i, float[] x, float[] z, float near, float far, int cue) => SoundSpace.Gain(Far(x[i], z[i]), near, far) * SoundTable.Cue(cue).Gain;
+
+        private int Nearest(float[] x, float[] z, int count)
+        {
+            int best = -1;
+            float bd = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                float dx = x[i] - _lx, dz = z[i] - _lz, d = dx * dx + dz * dz;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>A bridge close by gives a creak now and then, as the birds do.</summary>
+        private void UpdateBridges(World w)
+        {
+            if (w == null || _paused || _title || GameSettings.LessSound || _nearBridge < 0) return;
+            double now = Time.unscaledTimeAsDouble;
+            if (now < _nextCreak || Far(_bridgeX[_nearBridge], _bridgeZ[_nearBridge]) > 7f) return;
+            _nextCreak = now + 3.5 + 5.0 * SoundSynth.Unit(++_serial * 0x27D4EB2Fu, 5);
+            if (_creakCue == -2) _creakCue = SoundTable.IndexOf("amb_bridge");
+            if (w.Match.Phase != MatchPhase.Ended) PlayCue(_creakCue, _bridgeX[_nearBridge], _bridgeZ[_nearBridge], false, false, 1f, 1f, w.Tick);
+        }
+
         private void UpdateBirds(World w)
         {
             if (w == null || _paused || GameSettings.LessSound) return;   // b15: LESS SOUND has no birds
@@ -1107,12 +1182,21 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (view == null || view.Plan == null) return;
             _fallCount = 0;
             List<WorldPlacement> ps = view.Plan.Placements;
-            for (int i = 0; i < ps.Count && _fallCount < MaxFalls; i++)
+            _treeCount = _bridgeCount = 0;
+            for (int i = 0; i < ps.Count; i++)
             {
-                if (!string.Equals(ps[i].Piece, "env_waterfall", StringComparison.Ordinal)) continue;
-                _fallX[_fallCount] = (float)ps[i].SimX;
-                _fallZ[_fallCount] = (float)ps[i].SimZ;
-                _fallCount++;
+                string piece = ps[i].Piece;
+                if (piece == null) continue;
+                if (string.Equals(piece, "env_waterfall", StringComparison.Ordinal)) Add(ps[i], _fallX, _fallZ, ref _fallCount);
+                else if (piece.IndexOf("tree", StringComparison.Ordinal) >= 0) Add(ps[i], _treeX, _treeZ, ref _treeCount);
+                else if (piece.IndexOf("bridge", StringComparison.Ordinal) >= 0) Add(ps[i], _bridgeX, _bridgeZ, ref _bridgeCount);
+            }
+
+            static void Add(in WorldPlacement p, float[] x, float[] z, ref int count)
+            {
+                if (count >= x.Length) return;
+                x[count] = (float)p.SimX;
+                z[count++] = (float)p.SimZ;
             }
             _fallsFound = true;
         }

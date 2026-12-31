@@ -521,7 +521,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1f, BoldFace.Uv(new Vector2(0.5f, 1f), part, 600f, 760f).y, 0.0001f);
             foreach (ClassId c in ClassIds.All)
             {
-                var t = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(c));
+                Texture2D t = BoldLook.Load(BoldLook.Figure(c));
                 foreach (float x in new[] { -0.08f, 1.08f })
                     foreach (float y in new[] { 0f, 1f })
                     {

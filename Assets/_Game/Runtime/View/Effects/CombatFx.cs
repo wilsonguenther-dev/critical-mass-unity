@@ -341,6 +341,15 @@ namespace CriticalMass.Runtime.View.Effects
             _scene.OnFx(ref e, w);
         }
 
+        /// <summary>The dust of a landing without its sound or push: a thrown heap comes down.</summary>
+        internal void LandDust(double x, double z, bool heavy)
+        {
+            if (_scene == null || !enabled) return;
+            World w = _driver.World;
+            var e = new FxEvent { Kind = FxKind.Land, Tick = w.Tick, A = -1, B = -1, X = x, Z = z, Value = heavy ? 1 : 0 };
+            _scene.OnFx(ref e, w);
+        }
+
         internal bool InjectLand(int actor)
         {
             World w = _driver != null ? _driver.World : null;

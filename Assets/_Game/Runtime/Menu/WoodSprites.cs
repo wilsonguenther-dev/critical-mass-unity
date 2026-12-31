@@ -126,11 +126,14 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly Dictionary<string, Sprite> Loaded = new Dictionary<string, Sprite>();
 
+        /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
+        internal static void Forget() => Loaded.Clear();
+
         /// <summary>The part's sprite, or null when its picture is missing.</summary>
         public static Sprite Get(string name)
         {
             if (Loaded.TryGetValue(name, out Sprite s) && s != null) return s;
-            Texture2D tex = Parts.TryGetValue(name, out Part p) ? Resources.Load<Texture2D>(Folder + name) : null;
+            Texture2D tex = Parts.TryGetValue(name, out Part p) ? Resources.Load<Texture2D>(NewMenuPictures.Path(Folder, name)) : null;
             if (tex == null) return null;
             float k = tex.width / (p.L + p.W + p.R);   // texture pixels per design pixel
             var border = p.Stretches ? new Vector4(p.L + p.EndL, p.B + p.EndB, p.R + p.EndR, p.T + p.EndT) * k : Vector4.zero;
