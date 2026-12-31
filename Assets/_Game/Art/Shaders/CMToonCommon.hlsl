@@ -363,7 +363,8 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
     float windAmp = kind == 1 ? 0.10 : (kind == 2 ? 0.05 : (kind == 3 ? 0.06 : (kind == 4 ? 0.16 : (kind == 6 ? 0.05 : 0.0))));
     float pushAmp = kind == 1 ? 0.45 : (kind == 2 ? 0.22 : (kind == 3 ? 0.10 : (kind == 4 ? 0.30 : (kind == 6 ? 0.25 : 0.0))));
     if (kind == 8) { windAmp = 0.14; pushAmp = 0.22; }
-    windAmp *= 1.0 + _CMLife * (kind == 3 ? 1.2 : (kind <= 2 ? 0.6 : 0.0));   // world finish 7: enough to be seen from the match camera
+    // World finish 7: enough to be seen from the match camera; trees and bushes lean with the same gusts as the grass. Low (no force map) keeps it small.
+    windAmp *= 1.0 + _CMLife * (kind == 3 ? (_CMSwayParams.z > 0.5 ? 2.4 : 0.8) : (kind == 2 ? (_CMSwayParams.z > 0.5 ? 1.4 : 0.4) : (kind == 1 ? 0.6 : 0.0)));
     float slow = kind == 4 ? 5.3 : 1.7;
     float fast = kind == 4 ? 9.1 : 3.9;
     float gust = 0.55 + 0.45 * sin(t * 6.2831853 * _CMWind.w + dot(pivot, float2(0.11, 0.07)));

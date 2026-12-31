@@ -802,7 +802,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
                     if (mat == null) continue;
-                    MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown) : null;
+                    MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), p.Piece == "env_tree_pine") : null;
                     MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
                     if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
                     else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
@@ -1485,14 +1485,14 @@ namespace CriticalMass.Runtime.View.Dressing
             if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
         }
 
-        private readonly Dictionary<(Mesh, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int), MeshData>();
+        private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
 
         /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
-        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail)
+        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, bool cone)
         {
-            var key = (mesh, sub, detail);
+            var key = (mesh, sub, detail, shape);
             if (_crowns.TryGetValue(key, out MeshData k)) return k;
-            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail);
+            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, cone);
             if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max };
             return _crowns[key] = k;
         }

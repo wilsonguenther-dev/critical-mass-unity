@@ -265,18 +265,21 @@ namespace CriticalMass.Runtime.Tests
         {
             WorldKitCatalog kit = WorldKitCatalog.Load();
             if (kit == null || kit.Find("env_tree_round_l") == null) Assert.Ignore("kit not imported");
-            foreach (string piece in new[] { "env_bush", "env_bush_berry", "env_tree_gnarl", "env_tree_oak", "env_tree_round_l", "env_tree_round_s", "env_tree_tall_l", "env_tree_tall_s" })
-            foreach (CrownMesh.Detail detail in new[] { CrownMesh.Detail.Middle, CrownMesh.Detail.Full })
+            foreach (string piece in new[] { "env_bush", "env_bush_berry", "env_tree_gnarl", "env_tree_oak", "env_tree_round_l", "env_tree_round_s", "env_tree_tall_l", "env_tree_tall_s", "env_tree_pine" })
+            foreach (CrownMesh.Detail detail in new[] { CrownMesh.Detail.Light, CrownMesh.Detail.Middle, CrownMesh.Detail.Full })
+            for (int shape = 0; shape < CrownMesh.Shapes; shape++)
             {
                 Mesh m = kit.Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 int[] tri = m.GetTriangles(0);
-                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail), b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail);
+                bool cone = piece == "env_tree_pine";
+                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, cone), b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, cone);
                 Assert.IsNotNull(a, piece);
                 CollectionAssert.AreEqual(a.V, b.V, piece + " grows the same every time");
                 CollectionAssert.AreEqual(a.T, b.T, piece);
                 Bounds was = BoundsOf(m.vertices, tri), now = BoundsOf(a.V, a.T);
-                Assert.Less((was.min - now.min).magnitude + (was.max - now.max).magnitude, 0.02f, piece + " " + detail + " outer size");
-                Assert.LessOrEqual(a.T.Length / 3, detail == CrownMesh.Detail.Full ? 3600 : 1000, piece + " " + detail);
+                Assert.Less(Mathf.Abs(was.max.y - now.max.y), 0.02f, piece + " " + detail + " height");
+                Assert.Less(Mathf.Max(was.min.x - now.min.x, now.max.x - was.max.x, Mathf.Max(was.min.z - now.min.z, now.max.z - was.max.z), was.min.y - now.min.y), 0.12f, piece + " " + detail + " stays in its place");
+                Assert.LessOrEqual(a.T.Length / 3, detail == CrownMesh.Detail.Full ? 4600 : detail == CrownMesh.Detail.Middle ? 2600 : 1400, piece + " " + detail);
                 Assert.Greater(a.T.Length, tri.Length, piece + " is fuller");
                 Assert.IsTrue(a.N.All(n => Mathf.Abs(n.magnitude - 1f) < 0.01f), piece + " normals");
                 Assert.IsTrue(a.V.All(v => !float.IsNaN(v.x + v.y + v.z)), piece);
@@ -290,24 +293,45 @@ namespace CriticalMass.Runtime.Tests
             return b;
         }
 
+        /// <summary>The match camera sees grown trees at every quality and distance; the detail follows the quality.</summary>
         [Test]
-        public void OnlyMediumAndHighGrowCrowns()
+        public void EveryQualityGrowsItsTreesAtEveryDistance()
         {
             try
             {
                 WorldSwitches.Set(WorldSwitch.None);
-                for (int q = 0; q <= FramePolicy.LevelLow; q++)
-                    for (int l = 0; l < SceneryLod.Levels; l++) Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", q, l), "Low keeps the light models");
-                Assert.AreEqual((int)CrownMesh.Detail.Middle, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium, 0));
-                Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium, 2), "far away on Medium");
-                Assert.AreEqual((int)CrownMesh.Detail.Full, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 0));
-                Assert.AreEqual((int)CrownMesh.Detail.Middle, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 1));
-                Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_pine", FramePolicy.LevelMedium + 1, 0));
+                foreach (string piece in new[] { "env_tree_oak", "env_tree_pine", "env_bush" })
+                    for (int l = 0; l < SceneryLod.Levels; l++)
+                    {
+                        Assert.AreEqual((int)CrownMesh.Detail.Light, SceneryLod.CrownAt(piece, FramePolicy.LevelLow, l));
+                        Assert.AreEqual((int)CrownMesh.Detail.Middle, SceneryLod.CrownAt(piece, FramePolicy.LevelMedium, l));
+                        Assert.AreEqual((int)CrownMesh.Detail.Full, SceneryLod.CrownAt(piece, FramePolicy.LevelMedium + 1, l));
+                    }
                 Assert.AreEqual(-1, SceneryLod.CrownAt("env_rocks", FramePolicy.LevelMedium + 1, 0));
                 WorldSwitches.Set(WorldSwitch.Crowns);
                 Assert.AreEqual(-1, SceneryLod.CrownAt("env_tree_oak", FramePolicy.LevelMedium + 1, 0), "switched off");
             }
             finally { WorldSwitches.Set(WorldSwitch.None); }
+        }
+
+        /// <summary>All the trees and bushes of the map together, on Low: a small part of its 1.4 million triangles, in all three shapes.</summary>
+        [Test]
+        public void LowPaysForItsTreesAndEveryShapeIsUsed()
+        {
+            WorldKitCatalog kit = WorldKitCatalog.Load();
+            if (kit == null || kit.Find("env_tree_round_l") == null) Assert.Ignore("kit not imported");
+            WorldPlan plan = WorldDresser.Plan(Map(), BasesFile.Load(), Cat.Centroid, Cat.Body);
+            int total = 0;
+            var shapes = new HashSet<int>();
+            foreach (WorldPlacement p in plan.Placements.Where(q => SceneryLod.CrownAt(q.Piece, FramePolicy.LevelLow, 2) >= 0))
+            {
+                Mesh m = kit.Find(p.Piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                int shape = SceneryLod.CrownShape(p.SimX, p.SimZ);
+                shapes.Add(shape);
+                total += CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Light, shape, p.Piece == "env_tree_pine").T.Length / 3;
+            }
+            Assert.Less(total, 60000, "of 1,400,000");
+            Assert.AreEqual(CrownMesh.Shapes, shapes.Count);
         }
 
         // ------------------------------------------------------------------------------------------- step 6: edges, cliff, water, clouds, lines
