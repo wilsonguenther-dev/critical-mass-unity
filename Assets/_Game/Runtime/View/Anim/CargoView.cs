@@ -149,7 +149,7 @@ namespace CriticalMass.Runtime.View.Anim
             return s;
         }
 
-        private static GameObject Piece(Transform parent, string name, string key, string hex, Vector3 offset)
+        internal static GameObject Piece(Transform parent, string name, string key, string hex, Vector3 offset)
         {
             ArtCatalog cat = ArtCatalog.Load();
             ArtEntry e = cat != null ? cat.Find(key) : null;

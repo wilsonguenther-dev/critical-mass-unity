@@ -1094,6 +1094,17 @@ namespace CriticalMass.Net
         private static void H_BiomassDemoState(ref ulong h, global::CriticalMass.Sim.Core.BiomassDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.PileFromX);
+            A(ref h, o.PileFromZ);
+            A(ref h, o.PileLandTick);
+            A(ref h, o.PileOwner);
+            A(ref h, o.PileOwnerTick);
+            A(ref h, o.PileThrownTick);
+            A(ref h, o.PileUnits);
+            A(ref h, o.PileX);
+            A(ref h, o.PileZ);
+            M(ref h, o.Throws);
+            A(ref h, o.WasAlive);
         }
 
         private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)
