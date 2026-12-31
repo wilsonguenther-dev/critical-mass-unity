@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Input;
@@ -80,16 +81,23 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile, ArtMapping.KaijuAdult })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
             {
+                if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
-                ArtEntry has = cat.Find(key);
-                if (has != null && UnityEditor.AssetDatabase.GetAssetPath(has.Model) == path) continue;
-                all.Remove(has);
                 var clips = new List<AnimationClip>();
                 foreach (Object o in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path))
                     if (o is AnimationClip c && !c.name.StartsWith("__preview__", StringComparison.Ordinal)) clips.Add(c);
                 all.Add(new ArtEntry { Key = key, Model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path), Clips = clips.ToArray() });
+            }
+            // The grown kaiju keeps its key when its body is changed, so the committed catalog may still hold the other one.
+            string grown = ArtMapping.Spec(ArtMapping.KaijuAdult).AssetPath;
+            ArtEntry was = cat.Find(ArtMapping.KaijuAdult);
+            if (was == null || UnityEditor.AssetDatabase.GetAssetPath(was.Model) != grown)
+            {
+                all.Remove(was);
+                AnimationClip[] moves = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(grown).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__", StringComparison.Ordinal)).ToArray();
+                all.Add(new ArtEntry { Key = ArtMapping.KaijuAdult, Model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(grown), Clips = moves });
             }
             cat.Entries = all.ToArray();
 #endif
