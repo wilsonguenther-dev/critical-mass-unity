@@ -27,13 +27,15 @@ jobs:
       run:
         shell: pwsh
     steps:
+      # In its own folder: a sparse checkout leaves a partial clone behind, and Git LFS cannot read one.
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tools/console
+          path: ask
       - name: What is asked for
         id: ask
         run: |
-          Get-Content tools/console/request.txt | Where-Object { $_ -match '^[a-z_]+=' } | ForEach-Object { Write-Host $_; $_ >> $env:GITHUB_OUTPUT }
+          Get-Content ask/tools/console/request.txt | Where-Object { $_ -match '^[a-z_]+=' } | ForEach-Object { Write-Host $_; $_ >> $env:GITHUB_OUTPUT }
           Get-PSDrive C, D | Format-Table Name, @{ n = 'free GB'; e = { [int]($_.Free / 1GB) } }
       - uses: actions/checkout@v4
         if: steps.ask.outputs.what != 'try'
