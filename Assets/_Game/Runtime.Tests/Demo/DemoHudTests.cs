@@ -338,7 +338,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 if (s != null) StringAssert.DoesNotContain("erserk", s);
             }
             Assert.IsNull(DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Overcharged, KaijuState.Azure));
-            Assert.AreEqual("The kaiju has hatched", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
+            Assert.AreEqual("The kaiju chose Azure", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
             Assert.AreEqual("The kaiju went wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
             Assert.AreEqual("The egg will hatch wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Berserk, KaijuState.Berserk, false));
         }
@@ -365,13 +365,35 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void TheEggBoxSaysWhoIsWinningItAndTheHatchSaysWhoItChose()
+        {
+            Assert.AreEqual("Nobody has fed it yet", DemoHudWords.Fed(KaijuState.Egg, false, 0, 0));
+            Assert.AreEqual("Azure has fed it more", DemoHudWords.Fed(KaijuState.Egg, false, 12, 5));
+            Assert.AreEqual("Crimson has fed it more", DemoHudWords.Fed(KaijuState.Egg, false, 5, 5.5));
+            Assert.AreEqual("Both have fed it the same", DemoHudWords.Fed(KaijuState.Egg, false, 5, 5));
+            Assert.AreEqual("The kaiju chose Crimson", DemoHudWords.Fed(KaijuState.Crimson, true, 5, 9));
+            Assert.AreEqual("The kaiju chose nobody", DemoHudWords.Fed(KaijuState.Neutral, true, 5, 5));
+            Assert.AreEqual("The kaiju went wild", DemoHudWords.Fed(KaijuState.Berserk, true, 9, 5));
+            // The box never disagrees with the hatch itself.
+            foreach ((double a, double c) in new[] { (0d, 0d), (3d, 0d), (0d, 3d), (4d, 4d) })
+            {
+                var m = new MatchState();
+                m.Allegiance.Azure = a;
+                m.Allegiance.Crimson = c;
+                KaijuState k = CriticalMass.Sim.Core.Kaiju.ResolveHatch(m);
+                string fed = DemoHudWords.Fed(KaijuState.Egg, false, a, c), chose = DemoHudWords.Chose(k);
+                foreach (string team in new[] { "Azure", "Crimson" }) Assert.AreEqual(fed.Contains(team), chose.Contains(team), fed + " / " + chose);
+            }
+        }
+
+        [Test]
         public void TheKaijuBoxSaysWhoItFightsForAfterTheHatch()
         {
             Assert.AreEqual("Hatches in", DemoHudWords.Kaiju(KaijuState.Egg, false));
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("It went wild", DemoHudWords.Note(KaijuState.Berserk, true, 100));
+            Assert.AreEqual("It attacks both teams", DemoHudWords.Note(KaijuState.Berserk, true, 100));
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));
             Assert.AreEqual("0:09", DemoHudWords.Clock(8.2));

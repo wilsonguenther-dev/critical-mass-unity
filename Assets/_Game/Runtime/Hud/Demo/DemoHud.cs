@@ -60,8 +60,8 @@ namespace CriticalMass.Runtime.Hud
                     float w = panel ? LineMaxPanel : LineMax;
                     return new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, MessageH);
                 }
-                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, 76f)   // the board's title hangs where it was
-                     : new Rect(1556f, 14f, 340f, hot ? 138f : 122f);
+                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, 100f)   // the board's title hangs where it was
+                     : new Rect(1556f, 14f, 340f, hot ? 162f : 146f);
                 case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
                 case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
                 case DemoBox.Map: return new Rect(1656f, 808f, 240f, 248f);
@@ -103,8 +103,8 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (id)
             {
-                case View.Moments.MomentId.Hatch: return k == KaijuState.Berserk ? WildKaiju : "The kaiju has hatched";
-                case View.Moments.MomentId.Berserk: return hatched ? WildKaiju : WildEgg;
+                case View.Moments.MomentId.Hatch: return Chose(k);
+                case View.Moments.MomentId.Berserk: return hatched ? Chose(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return "The kaiju is knocked out";
                 case View.Moments.MomentId.MatchPoint: return "Match point";
@@ -112,7 +112,28 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        const string WildKaiju = "The kaiju went wild", WildEgg = "The egg will hatch wild";
+        const string WildEgg = "The egg will hatch wild";
+
+        /// <summary>The hatch in one sentence, the same wherever it is said.</summary>
+        public static string Chose(KaijuState k)
+        {
+            switch (k)
+            {
+                case KaijuState.Azure: return "The kaiju chose Azure";
+                case KaijuState.Crimson: return "The kaiju chose Crimson";
+                case KaijuState.Berserk: return "The kaiju went wild";
+                default: return "The kaiju chose nobody";
+            }
+        }
+
+        /// <summary>Who is winning the egg: the very numbers the hatch compares. After the hatch, who it chose.</summary>
+        public static string Fed(KaijuState k, bool hatched, double azure, double crimson)
+        {
+            if (hatched && k != KaijuState.Egg) return Chose(k);
+            if (azure > crimson) return "Azure has fed it more";
+            if (crimson > azure) return "Crimson has fed it more";
+            return azure > 0 ? "Both have fed it the same" : "Nobody has fed it yet";
+        }
 
         /// <summary>The kaiju box's first line: the hatch, then who the kaiju fights for.</summary>
         public static string Kaiju(KaijuState k, bool hatched)
@@ -136,7 +157,10 @@ namespace CriticalMass.Runtime.Hud
             switch (t)
             {
                 case Audio.AnnouncerTrigger.BerserkLocked: return WildEgg;
-                case Audio.AnnouncerTrigger.BerserkHatch: return WildKaiju;
+                case Audio.AnnouncerTrigger.HatchAzure: return Chose(KaijuState.Azure);
+                case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
+                case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
+                case Audio.AnnouncerTrigger.BerserkHatch: return Chose(KaijuState.Berserk);
                 default: return said;
             }
         }
@@ -145,7 +169,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
             if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
-            return k == KaijuState.Berserk ? "It went wild" : "It has hatched";
+            return k == KaijuState.Berserk ? "It attacks both teams" : "It has hatched";
         }
 
         public static string KaijuIcon(KaijuState k, bool hatched, bool hot)
