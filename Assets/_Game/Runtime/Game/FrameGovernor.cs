@@ -363,6 +363,11 @@ namespace CriticalMass.Runtime.Game
 
         static void ClampWindow()
         {
+            if (ConsolePlayer.On)
+            {
+                if (Screen.width > ConsolePlayer.Width || Screen.height > ConsolePlayer.Height) RequestWindow(ConsolePlayer.Width, ConsolePlayer.Height, FullScreenMode.FullScreenWindow);
+                return;
+            }
             int nw = Display.main.systemWidth, nh = Display.main.systemHeight;
             (int w, int h) = FramePolicy.ClampToNative(Screen.width, Screen.height, nw, nh);
             FullScreenMode mode = Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen ? FullScreenMode.FullScreenWindow : Screen.fullScreenMode;

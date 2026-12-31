@@ -148,7 +148,8 @@ namespace CriticalMass.Runtime.Game
         public static AutoMemory Fresh(MachineFacts m)
         {
             (int step, string reason) = AutoQuality.FirstGuess(m);
-            return new AutoMemory { Step = step, Ceiling = AutoQuality.Steps - 1, Reason = reason, Gpu = m.Gpu, RamMb = m.RamMb };
+            if (ConsolePlayer.On) { step = AutoQuality.LowStep; reason = "console"; }
+            return new AutoMemory { Step = step, Ceiling = ConsolePlayer.On ? step : AutoQuality.Steps - 1, Reason = reason, Gpu = m.Gpu, RamMb = m.RamMb };
         }
 
         /// <summary>Moves to a judged step. Going down closes the steps above for good.</summary>
@@ -166,7 +167,7 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The player chose Automatic again: the same step, but every step may be tried again.</summary>
         public void Forget()
         {
-            Ceiling = AutoQuality.Steps - 1;
+            Ceiling = ConsolePlayer.On ? AutoQuality.MediumStep : AutoQuality.Steps - 1;   // the console's package has no level above Medium
             Checked = false;
         }
 

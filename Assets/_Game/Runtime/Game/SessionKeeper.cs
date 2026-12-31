@@ -212,6 +212,18 @@ namespace CriticalMass.Runtime.Game
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// A console puts a game to sleep when the player goes home and may end it there without a word. That is a normal end,
+        /// not a crash, so the marker is away while the game sleeps (else two evenings later it would start in safe mode).
+        /// </summary>
+        static void ConsoleAway(bool away)
+        {
+            if (_dir == null || ToolRun || SecondInstance) return;
+            if (!away) { WriteMarker(); return; }
+            try { File.Delete(Path.Combine(_dir, MarkerFile)); }
+            catch (Exception) { }
+        }
+
         static void OnQuitting()
         {
             _stopWatchdog = true;
@@ -479,6 +491,7 @@ namespace CriticalMass.Runtime.Game
         {
             _paused = paused;
             _runInBackground = Application.runInBackground;
+            if (ConsolePlayer.On) ConsoleAway(paused);
         }
 
         /// <summary>Ends a LongWork declaration (dispose once).</summary>

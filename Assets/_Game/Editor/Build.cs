@@ -81,7 +81,7 @@ namespace CriticalMass.Editor
         }
 
         /// <summary>Writes the BuildInfo stamp for this build (deleted again by DeleteStamp).</summary>
-        static void WriteStamp(BuildTarget target, bool development)
+        internal static void WriteStamp(BuildTarget target, bool development)
         {
             string root = Directory.GetParent(Application.dataPath).FullName;
             // polish-audit-1: inside the CI build container git can fail (another user owns the checkout, or a shallow
@@ -99,7 +99,7 @@ namespace CriticalMass.Editor
             Debug.Log($"[CriticalMass.Build] stamp {BuildInfo.Format(version, commit + (dirty ? "+dirty" : ""), development)}");
         }
 
-        static void DeleteStamp()
+        internal static void DeleteStamp()
         {
             if (AssetDatabase.LoadAssetAtPath<TextAsset>(StampAssetPath) != null) AssetDatabase.DeleteAsset(StampAssetPath);
             string root = Directory.GetParent(Application.dataPath).FullName;

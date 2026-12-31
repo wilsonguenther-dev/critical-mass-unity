@@ -21,6 +21,7 @@ jobs:
     outputs:
       what: ${{ steps.ask.outputs.what }}
       from: ${{ steps.ask.outputs.from_run }}
+      pc: ${{ steps.ask.outputs.pc_run }}
     defaults:
       run:
         shell: pwsh
@@ -132,11 +133,25 @@ jobs:
           path: got
           run-id: ${{ needs.build.outputs.what == 'try' && needs.build.outputs.from || github.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.pc != ''
+        with:
+          name: player-StandaloneWindows64
+          path: pc
+          run-id: ${{ needs.build.outputs.pc }}
+          github-token: ${{ github.token }}
       - name: Install and start
         run: |
           $pkg = (Get-ChildItem got -Directory | Select-Object -First 1)
           if ($pkg.Name -match 'probe') { ./tools/console/try.ps1 -Package $pkg.FullName -Out out/probe -Lines '-probeQuit' -Done '\[CM\.Probe\] END' -Seconds 180 }
-          else { ./tools/console/try_demo.ps1 -Package $pkg.FullName -Out out }
+          else {
+            $pc = ''
+            if (Test-Path pc/player-StandaloneWindows64.tgz) {
+              tar -xzf pc/player-StandaloneWindows64.tgz -C pc
+              $pc = (Get-ChildItem pc -Recurse -Filter CriticalMass.exe | Select-Object -First 1).DirectoryName
+            }
+            ./tools/console/try_demo.ps1 -Package $pkg.FullName -Out out -Pc $pc
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

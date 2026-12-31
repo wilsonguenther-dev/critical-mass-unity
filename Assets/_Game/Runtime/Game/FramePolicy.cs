@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.Game
         /// screen, 120 on a 120 Hz one). A 60 cap on a 120 Hz screen means vsync every 2 refreshes, and on this Mac 87% of
         /// the frames over 33 ms were that 2-refresh slot holding a slightly late frame for a whole extra 60 Hz frame
         /// (3.7% of frames at High; locked to the display: 0.02%). The 30/60/120/144 choices keep the whole-divisor rule.</summary>
-        public const int DefaultCap = 0;
+        public const int DefaultCap = ConsolePlayer.On ? ConsolePlayer.FrameCap : 0;
         public const int MenuCap = 60;
         public const int BatteryMenuCap = 30;
         /// <summary>The idle title screen (a live 16v16 backdrop match behind the logo): 20 fps (vsync 3 on 60 Hz). perf-60hz-32p:

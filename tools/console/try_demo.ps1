@@ -1,0 +1,28 @@
+# The demo package on a clean Windows machine: (1) it opens on its menu with no arguments, as on the console; (2) one sandbox
+# match plays itself to its end; (3) fixed-seed matches give the same result as the PC player (-Pc: its folder), number for number.
+param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string]$Pc = '', [int[]]$Seeds = @(1337, 1, 2, 3))
+$bad = @()
+$try = "$PSScriptRoot\try.ps1"
+Write-Host '=== 1. the menu'
+& $try -Package $Package -Out "$Out\menu" -Done '\[CM\.Governor\] quality=Low' -Seconds 90 -KeepInstalled
+if ($LASTEXITCODE) { $bad += "menu ($LASTEXITCODE)" }
+Write-Host '=== 2. one match'
+& $try -Package $Package -Out "$Out\match" -Lines '-sandbox', '-autoplay', '-quitAfterMatch', '-autoplaySpeed', '8', '-autoplayTimeout', '1500', '-shots' -Done '\[CM\.Autoplay\] MATCH END' -Seconds 1700 -KeepInstalled
+if ($LASTEXITCODE) { $bad += "match ($LASTEXITCODE)" }
+Write-Host '=== 3. fixed seeds'
+$state = "$env:LOCALAPPDATA\Packages\$((Get-AppxPackage -Name CriticalMassDemo).PackageFamilyName)\LocalState"
+foreach ($seed in $Seeds) {
+  & $try -Package $Package -Out "$Out\seed-$seed" -Lines '-seed', "$seed", '-simHashOut', "$state\hash-$seed.txt" -Done 'SIMHASH seed' -Seconds 900 -KeepInstalled | Out-Null
+  $a = if (Test-Path "$state\hash-$seed.txt") { (Get-Content "$state\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
+  Write-Host "console player: $a"
+  if ($Pc) {
+    Push-Location $Pc
+    Start-Process .\CriticalMass.exe -ArgumentList '-batchmode', '-nographics', '-seed', "$seed", '-simHashOut', "$Pc\hash-$seed.txt", '-dataDir', "$Pc\data", '-logFile', "$Pc\seed-$seed.log" -Wait
+    Pop-Location
+    $b = if (Test-Path "$Pc\hash-$seed.txt") { (Get-Content "$Pc\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
+    Write-Host "PC player:      $b  -> $(if ($a -eq $b -and $a -ne 'no result') { 'THE SAME' } else { 'DIFFERENT' })"
+    if ($a -ne $b) { $bad += "seed $seed" }
+  }
+}
+if ($bad) { Write-Host "NOT RIGHT: $($bad -join ', ')"; exit 1 }
+Write-Host 'ALL RIGHT'
