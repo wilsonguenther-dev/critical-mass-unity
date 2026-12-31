@@ -86,6 +86,7 @@ namespace CriticalMass.Runtime.View.Reactions
             _cmd?.Release();
             Shader.SetGlobalVector(SwayId, Vector4.zero);
             Shader.SetGlobalFloat(ForceCountId, 0f);
+            Shader.SetGlobalFloat(FeetCountId, 0f);
         }
 
         /// <summary>A quad covering clip space (-1..1), the decay and fade passes draw it.</summary>
@@ -151,6 +152,40 @@ namespace CriticalMass.Runtime.View.Reactions
             bool tex = _a != null && w != null && bus != null;
             if (tex) DrawTexture(w, bus, now);
             Shader.SetGlobalVector(SwayId, new Vector4(ReactionBudget.MotionScale, BridgeSag, tex ? 1f : 0f, Time.time));
+            if (!tex && w != null)   // world finish 7: Low has no texture, so its grass is told where the nearest feet are
+            {
+                Shader.SetGlobalFloat(FeetCountId, PickFeet(w, _driver.Alpha, CentreXZ(w), _feet));
+                Shader.SetGlobalVectorArray(FeetId, _feet);
+            }
+        }
+
+        public static readonly int FeetId = Shader.PropertyToID("_CMFeet"), FeetCountId = Shader.PropertyToID("_CMFeetCount");
+        public const int FeetMax = 8;
+        /// <summary>How far a fighter's feet push the grass (u), and how hard (1 = fully aside).</summary>
+        public const float FeetReach = 0.8f, FeetPush = 0.8f;
+        private readonly Vector4[] _feet = new Vector4[FeetMax];
+        private static readonly float[] FeetFar = new float[FeetMax];
+
+        /// <summary>The living fighters nearest a ground point (world x, z), nearest first, as (x, z, reach, push). Reads the World only.</summary>
+        public static int PickFeet(World w, double alpha, Vector2 centre, Vector4[] into)
+        {
+            int n = 0;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                if (!w.Actors[i].Alive) continue;
+                float x = (float)(w.PrevX[i] + (w.X[i] - w.PrevX[i]) * alpha), z = -(float)(w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * alpha);
+                float far = (x - centre.x) * (x - centre.x) + (z - centre.y) * (z - centre.y);
+                int at = n < into.Length ? n++ : n;
+                while (at > 0 && FeetFar[at - 1] > far)
+                {
+                    if (at < into.Length) { into[at] = into[at - 1]; FeetFar[at] = FeetFar[at - 1]; }
+                    at--;
+                }
+                if (at >= into.Length) continue;
+                into[at] = new Vector4(x, z, FeetReach, FeetPush);
+                FeetFar[at] = far;
+            }
+            return n;
         }
 
         private void DrawTexture(World w, WorldForceBus bus, double now)

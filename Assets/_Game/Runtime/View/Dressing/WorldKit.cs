@@ -124,7 +124,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>
         /// World reactions: how a piece moves in CMToonSwayOffset (UV5.w): 0 still, 1 grass and flowers, 2 bush, 3 tree,
         /// 4 banner, 5 bridge deck (sags under weight), 6 lantern (pendulum; no kit piece yet: art), 7 water (stripes and
-        /// ripples, no vertex motion).
+        /// ripples, no vertex motion), 8 a banner whose model carries its own frame (only the cloth moves).
         /// </summary>
         public static byte SwayKind(string piece)
         {
@@ -138,6 +138,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (piece == "env_lantern_post") return 0;          // a post stands still; only the hanging lantern swings
             if (piece.StartsWith("env_tree_", StringComparison.Ordinal)) return 3;
             if (piece == "env_banner") return 4;
+            if (piece == "cm_banner") return WorldSwitches.On(WorldSwitch.Life) ? (byte)8 : (byte)0;   // world finish 7: its frame stands, its cloth moves
             if (piece == "env_bridge_span" || piece == "env_bridge_cell") return 5;
             if (piece.StartsWith("env_lantern", StringComparison.Ordinal)) return 6;
             if (piece == "env_waterfall") return 7;

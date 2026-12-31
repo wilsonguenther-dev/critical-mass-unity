@@ -966,6 +966,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
             _catalog = WorldKitCatalog.Load();
             if (_catalog == null || _catalog.Names.Length == 0) yield break;
+            WorldFinish.ApplyLife();
             var st = System.Diagnostics.Stopwatch.StartNew();
             _bases = BasesFile.Load();
             BasesParses++;
@@ -1421,11 +1422,15 @@ namespace CriticalMass.Runtime.View.Dressing
             public int[][] Subs;
             /// <summary>Mesh-local bounds (sway weights are relative to the piece).</summary>
             public Vector3 Min, Max;
+            /// <summary>The box round the team cloth (sway kind 8): an emblem sewn on it is inside, the pole and rod are not.</summary>
+            public Vector3 ClothMin = Vector3.one * 1e9f, ClothMax = Vector3.one * -1e9f;
         }
 
         /// <summary>UV5 weight of one mesh-local vertex for a sway kind (0 root .. 1 free tip).</summary>
-        private static float SwayWeight(MeshData d, Vector3 v, in SwayInfo sw)
+        private static float SwayWeight(MeshData d, int i, in SwayInfo sw)
         {
+            Vector3 v = d.V[i];
+            if (sw.Kind == 8) return ClothWeight(d.ClothMin, d.ClothMax, v);
             switch (sw.Kind)
             {
                 case 1:
@@ -1483,6 +1488,17 @@ namespace CriticalMass.Runtime.View.Dressing
             return _crowns[key] = k;
         }
 
+        /// <summary>The team cloth of the bases kit, light and dark (vertex colour mask codes 8 and 4).</summary>
+        public static bool IsCloth(Color32 c) => c.a >= 240 || (c.a >= 112 && c.a <= 143);
+
+        /// <summary>World finish 7: 0 off the cloth and where it meets its rod .. 1 at its free foot.</summary>
+        public static float ClothWeight(Vector3 min, Vector3 max, Vector3 v)
+        {
+            const float slack = 0.015f;
+            if (max.y - min.y < 0.05f || v.x < min.x - slack || v.x > max.x + slack || v.y < min.y - slack || v.y > max.y + slack || v.z < min.z - slack || v.z > max.z + slack) return 0f;
+            return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
+        }
+
         private MeshData Data(Mesh mesh)
         {
             if (mesh == null) return null;
@@ -1495,6 +1511,8 @@ namespace CriticalMass.Runtime.View.Dressing
             d = new MeshData { V = mesh.vertices, N = mesh.normals, C = mesh.colors32, UV = mesh.uv, Subs = new int[mesh.subMeshCount][] };
             d.Min = mesh.bounds.min;
             d.Max = mesh.bounds.max;
+            for (int i = 0; i < d.C.Length; i++)
+                if (IsCloth(d.C[i])) { d.ClothMin = Vector3.Min(d.ClothMin, d.V[i]); d.ClothMax = Vector3.Max(d.ClothMax, d.V[i]); }
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
@@ -1575,7 +1593,7 @@ namespace CriticalMass.Runtime.View.Dressing
                             uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
                             if (uv5 != null)
                             {
-                                float wgt = SwayWeight(d, d.V[i], in sw);
+                                float wgt = SwayWeight(d, i, in sw);
                                 if (wgt > 0f) sways = true;
                                 uv5.Add(new Vector4(sw.PivotX, sw.PivotZ, wgt, sw.Kind));
                             }

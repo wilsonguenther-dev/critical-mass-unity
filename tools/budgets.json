@@ -101,6 +101,14 @@
       "low": "edges, cliff, water, clouds; Low draws no scenery lines",
       "medium": "all five",
       "high": "all five"
+    },
+    "step_7_life": {
+      "switches": "life",
+      "cost": "no scripts on objects, no triangle, no texture: a few sines per corner of things that already sway (leaves, grass, cloth), one drift term in the clouds. The four bases banners join the swaying materials: up to 2 more materials and draws. Low only: one small list of the 8 nearest fighters a frame, read by the corners of the grass",
+      "low": "all of it; the grass bends for the 8 nearest fighters",
+      "medium": "all of it; the grass reads the force map it already had",
+      "high": "same as Medium",
+      "note": "reduced motion (ReactionBudget.MotionScale) still scales it"
     }
   }
 }

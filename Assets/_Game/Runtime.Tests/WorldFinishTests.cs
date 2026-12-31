@@ -361,6 +361,48 @@ namespace CriticalMass.Runtime.Tests
             Assert.Greater(deepest, 4f);
         }
 
+        // ------------------------------------------------------------------------------------------- step 7: life
+        [Test]
+        public void OnlyTheClothOfABannerMoves()
+        {
+            Vector3 min = new Vector3(-0.52f, 1f, 0.06f), max = new Vector3(0.52f, 2.75f, 0.59f);
+            Assert.AreEqual(0f, WorldView.ClothWeight(min, max, new Vector3(0f, 1.5f, -0.05f)), "the pole behind it");
+            Assert.AreEqual(0f, WorldView.ClothWeight(min, max, new Vector3(0.6f, 2.9f, 0f)), "the rod");
+            Assert.AreEqual(0f, WorldView.ClothWeight(min, max, new Vector3(0f, 2.75f, 0.1f)), 1e-4f, "where it hangs");
+            Assert.AreEqual(1f, WorldView.ClothWeight(min, max, new Vector3(0f, 1f, 0.5f)), 1e-4f, "its foot");
+            Assert.Greater(WorldView.ClothWeight(min, max, new Vector3(0f, 2f, 0.3f)), 0.2f, "the emblem goes with it");
+            Assert.AreEqual(0f, WorldView.ClothWeight(Vector3.one * 1e9f, Vector3.one * -1e9f, Vector3.zero), "no cloth at all");
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.AreEqual(8, WorldKit.SwayKind("cm_banner"));
+                WorldFinish.ApplyLife();
+                Assert.AreEqual(1f, Shader.GetGlobalFloat("_CMLife"));
+                WorldSwitches.Set(WorldSwitch.Life);
+                Assert.AreEqual(0, WorldKit.SwayKind("cm_banner"), "still when switched off");
+                WorldFinish.ApplyLife();
+                Assert.AreEqual(0f, Shader.GetGlobalFloat("_CMLife"));
+            }
+            finally { WorldSwitches.Set(WorldSwitch.None); Shader.SetGlobalFloat("_CMLife", 0f); }
+        }
+
+        [Test]
+        public void TheGrassOnLowHearsTheNearestFeetAndNothingInTheSimChanges()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            World w = World.CreateWorld(new WorldOptions { Seed = cfg.Seed, TeamSize = cfg.TeamSize, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            double[] x = (double[])w.X.Clone(), z = (double[])w.Z.Clone();
+            var feet = new Vector4[CriticalMass.Runtime.View.Reactions.ForceField.FeetMax];
+            var centre = new Vector2((float)w.X[0], -(float)w.Z[0]);
+            int n = CriticalMass.Runtime.View.Reactions.ForceField.PickFeet(w, 1.0, centre, feet);
+            Assert.AreEqual(Mathf.Min(feet.Length, Enumerable.Range(0, w.ActorCount).Count(i => w.Actors[i].Alive)), n);
+            Assert.AreEqual(centre.x, feet[0].x, 1e-3f, "nearest first");
+            for (int i = 1; i < n; i++)
+                Assert.GreaterOrEqual((new Vector2(feet[i].x, feet[i].y) - centre).magnitude + 1e-3f, (new Vector2(feet[i - 1].x, feet[i - 1].y) - centre).magnitude);
+            CollectionAssert.AreEqual(x, w.X, "only read");
+            CollectionAssert.AreEqual(z, w.Z, "only read");
+        }
+
         // ------------------------------------------------------------------------------------------- step 4: contact shade
         [Test]
         public void AStandingBlockGetsASeamAndLosesItWhenItIsGone()

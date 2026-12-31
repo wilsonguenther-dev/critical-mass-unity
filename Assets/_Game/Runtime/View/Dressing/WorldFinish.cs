@@ -92,6 +92,11 @@ namespace CriticalMass.Runtime.View.Dressing
             return f != Vector4.zero;
         }
 
+        static readonly int LifeId = Shader.PropertyToID("_CMLife");
+
+        /// <summary>World finish 7: the extra motion on or off (all of it in the shader; reduced motion still scales it).</summary>
+        public static void ApplyLife() => Shader.SetGlobalFloat(LifeId, WorldSwitches.On(WorldSwitch.Life) ? 1f : 0f);
+
         /// <summary>Gives a material of our own (never an asset) its grain. False: switched off, no sheet, or not a CM/Toon one.</summary>
         public static bool AddGrain(Material m, float amount)
         {

@@ -199,7 +199,7 @@ Shader "CM/Toon"
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color = CMToonFog(color, input.positionWS);
-                [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0) color = CMQuietClouds(color, input.positionWS);
+                [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0) color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
                 return half4(color, 1.0);
             }
             ENDHLSL
