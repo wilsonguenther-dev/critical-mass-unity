@@ -22,13 +22,13 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Index of the ordinary Walk in Walks.</summary>
         public const int Plain = 2;
         /// <summary>Ground speed of each walk clip at rate 1 and the model's own size, units a second (the artist's numbers).</summary>
-        public static readonly double[] ClipSpeed = { 0.9, 1.2, 1.5, 1.5, 1.5 };
+        public static readonly double[] ClipSpeed = { 3.0, 3.0, 3.0, 3.0, 3.0 };
 
         /// <summary>When a foot lands in each walk, as a share of its loop (measure_kaiju_adult.py); LandingFoot 0 left, 1 right.</summary>
         public static readonly double[][] Landings =
         {
-            new[] { 0.226, 0.460, 0.798, 0.984 }, new[] { 0.231, 0.472, 0.769, 0.986 }, new[] { 0.467, 0.967 },
-            new[] { 0.156, 0.333, 0.478, 0.652, 0.826, 0.989 }, new[] { 0.156, 0.341, 0.467, 0.634, 0.830, 0.989 },
+            new[] { 0.200, 0.441, 0.755, 0.950 }, new[] { 0.205, 0.450, 0.730, 0.955 }, new[] { 0.413, 0.913 },
+            new[] { 0.134, 0.315, 0.467, 0.634, 0.808, 0.971 }, new[] { 0.130, 0.322, 0.460, 0.623, 0.812, 0.971 },
         };
         public static int LandingFoot(int i) => i & 1;
 

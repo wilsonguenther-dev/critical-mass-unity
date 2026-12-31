@@ -81,6 +81,18 @@ namespace CriticalMass.Runtime.Camera
             SetOverride(simX, simZ);
             _cutHome = false;
             ShotYaw = unityYaw;
+            _close = null;
+        }
+
+        Vector3? _close;
+        float _closePitch, _closeReach;
+
+        /// <summary>Right after SetShot: the same shot from near by, looking at a point in the world (a face). The next SetShot ends it.</summary>
+        public void SetCloseShot(Vector3 at, float pitchDeg, float reach)
+        {
+            _close = at;
+            _closePitch = pitchDeg;
+            _closeReach = reach;
         }
 
         /// <summary>The Unity yaw of the shot on screen, null in play.</summary>
@@ -263,6 +275,13 @@ namespace CriticalMass.Runtime.Camera
             }
             Vector3 back = ShotYaw.HasValue ? RigRotation(Driver.Config, ShotYaw) * Vector3.back * (float)GameplayCamera.Distance : BaseOffset;
             Rig.FollowOffset = back * zoom;
+            if (_close.HasValue && ShotYaw.HasValue)
+            {
+                Quaternion look = Quaternion.Euler(_closePitch, ShotYaw.Value, 0f);
+                Rig.transform.rotation = look;
+                Rig.FollowOffset = _close.Value + look * Vector3.back * _closeReach - transform.position;
+                _drawnYaw = float.NaN;   // the next ordinary shot turns the rig back
+            }
         }
 
         /// <summary>Living actors of the other team within CameraDirector.CombatRadius of the human (actor 0).</summary>

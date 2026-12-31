@@ -36,9 +36,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Seconds into the Roar clip when the jaw opens (measured on the two models' Jaw bone).</summary>
         const double HatchlingMouth = 0.3, AdultMouth = 0.42;
         public const float RoarWhileMoving = 0.4f;
-        /// <summary>The new grown kaiju's walks are shorter-legged when it stumbles, so they may play faster than MaxWalkRate before
-        /// the feet would slide; its roar begins with a long breath, so the clip starts late and fades in: the roar is heard when it always was.</summary>
-        public const double StoryMaxRate = 4.0, RoarFadeIn = 0.2;
+        /// <summary>The new grown kaiju's roar begins with a long breath, so the clip starts late and fades in: the roar is heard when it always was.</summary>
+        public const double RoarFadeIn = 0.2;
         /// <summary>How fast the purple on its body follows the corruption number (0 to 100), seconds.</summary>
         public const double PurpleSeconds = 1.5;
         /// <summary>Procedural limits (degrees) and the yaw spring (1/s). The adult turns at most TurnRateDeg per second.</summary>
@@ -281,7 +280,7 @@ namespace CriticalMass.Runtime.View.Anim
             _walkT += dSim * walkRate;
             if (_story)
             {
-                _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), MinWalkRate, StoryMaxRate);
+                _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), MinWalkRate, MaxWalkRate);
                 WalkRate = _gait.Rate;
                 LastWalkSpeed = _gait.Speed;
                 LastStrideMetres = _gait.LoopMetres / _gait.Strides;

@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// </summary>
     public sealed class GrownKaijuTests
     {
-        static readonly double[] Seconds = { 124 / 30.0, 106 / 30.0, 46 / 30.0, 138 / 30.0, 138 / 30.0 };
+        static readonly double[] Seconds = { 110 / 30.0, 100 / 30.0, 46 / 30.0, 138 / 30.0, 138 / 30.0 };
 
         readonly List<ModelView> _views = new List<ModelView>();
 
@@ -137,13 +137,29 @@ namespace CriticalMass.Runtime.Tests.Demo
                 while (share < 1)
                 {
                     double from = g.Share;
-                    g.Step(1 / 60.0, 2.99, KaijuAnimator.MinWalkRate, KaijuAnimator.StoryMaxRate);
+                    g.Step(1 / 60.0, 2.99, KaijuAnimator.MinWalkRate, KaijuAnimator.MaxWalkRate);
                     moved += 2.99 / 60;
                     share += (g.Share - from + 1) % 1;
                 }
                 Assert.AreEqual(loop * share, moved, 1e-6, $"awake {a / 8.0}, corruption {c / 8.0}");
-                Assert.Less(g.Rate, KaijuAnimator.StoryMaxRate - 0.3, "the limit on the speed does not bite");
+                Assert.AreEqual(2.99 / 3, g.Rate, 1e-9, "every walk is made for the speed the game moves it");
             }
+        }
+
+        /// <summary>Each type has its own speed and size: none of them hurries or drags its feet.</summary>
+        [TestCase(KaijuType.Elder)]
+        [TestCase(KaijuType.Grove)]
+        [TestCase(KaijuType.Brute)]
+        [TestCase(KaijuType.Timber)]
+        [TestCase(KaijuType.Mire)]
+        public void EveryTypeWalksCloseToTheClipsOwnPace(KaijuType type)
+        {
+            var c = new GameConfig();
+            double ground = c.Kaiju.MoveSpeed * DemoRules.KaijuPace * KaijuTypes.SpeedFactor(type, c.Depth.KaijuTypes) / KaijuTypeLook.Scale(type);
+            KaijuGait g = Gait();
+            g.Choose(1, 0);
+            g.Step(1 / 60.0, ground, KaijuAnimator.MinWalkRate, KaijuAnimator.MaxWalkRate);
+            Assert.That(g.Rate, NUnit.Framework.Is.InRange(0.9, 1.15), type + " plays its walk at " + g.Rate);
         }
 
         [Test]
@@ -189,7 +205,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(m.HasUpperLayer, "a claw or a roar plays over the walking legs");
             Assert.IsFalse(m.Bone("Thigh_L").IsChildOf(m.Bone(ModelView.KaijuGrownUpperBodyRootBone)), "the legs keep their stride");
             var frames = new Dictionary<string, int> { { "Idle", 150 }, { "Walk", 46 }, { "WalkSqueeze", 46 }, { "Roar", 84 }, { "SlamWindup", 32 }, { "Slam", 35 }, { "Swipe", 40 },
-                { "Berserk", 90 }, { "Flinch", 24 }, { "KO", 60 }, { "WakeIdle", 198 }, { "WakeWalk", 124 }, { "WakeWalkHalf", 106 }, { "CorruptIdle", 210 },
+                { "Berserk", 90 }, { "Flinch", 24 }, { "KO", 60 }, { "WakeIdle", 198 }, { "WakeWalk", 110 }, { "WakeWalkHalf", 100 }, { "CorruptIdle", 210 },
                 { "CorruptIdleHalf", 210 }, { "CorruptWalk", 138 }, { "CorruptWalkHalf", 138 } };
             CollectionAssert.AreEquivalent(frames.Keys, m.Entry.Clips.Select(c => c.name));
             CollectionAssert.AreEquivalent(frames.Keys, m.Spec.OwnClips);

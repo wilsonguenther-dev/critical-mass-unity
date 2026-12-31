@@ -220,6 +220,11 @@ namespace CriticalMass.Runtime.Game
             yield return Biomass();
             yield return KaijuPart();
             yield return Restart();
+            foreach (int corruption in new[] { 0, 50 })
+            {
+                yield return GrownKaijuMatch(corruption);
+                yield return Restart();
+            }
             yield return PlayTheBuilder();
         }
 
@@ -432,13 +437,62 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot("throw-hold-pile", () => DemoHooks.CarryLoad(World, 0) == 0, "a hold did not throw everything");
         }
 
+        IEnumerator Corrupt(int want)
+        {
+            for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) < want; guard++) yield return Press("kaiju.corruption", "+10");
+            for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) > want; guard++) yield return Press("kaiju.corruption", "-10");
+        }
+
+        /// <summary>A fresh match with this much corruption, hatched once the bots have fed the egg: a kaiju without a side stays at home.</summary>
+        IEnumerator GrownKaijuMatch(int corruption)
+        {
+            if (!InSandbox() || !ArtMapping.NewKaijuAdult) { Miss("grown-kaiju-" + corruption, "no match, or the old body is switched on"); yield break; }
+            yield return WaitFor(() => World.Match.Allegiance.Azure != World.Match.Allegiance.Crimson, 60f);
+            yield return Corrupt(corruption);
+            HatchShot.Watch(true);
+            if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
+            yield return WaitFor(() => World.Match.Hatched, 8f);
+            yield return GrownKaiju(corruption);
+            HatchShot.Watch(false);
+        }
+
+        /// <summary>The grown kaiju at the match camera: waking up (without corruption), then walking with this much of it; at 100 its face too.</summary>
+        IEnumerator GrownKaiju(int corruption)
+        {
+            var actors = UnityEngine.Object.FindAnyObjectByType<ActorViews>();
+            if (!ArtMapping.NewKaijuAdult || actors == null) yield break;
+            HatchShot.Watch(true);
+            Kaiju k = World.Kaiju;
+            var anim = actors.KaijuAnimator;
+            bool walks() => Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * World.Config.SimHz > 1.5;
+            yield return WaitFor(() => anim.Awake < 1, 20f);
+            if (corruption == 0)
+            {
+                bool asleep = anim.Awake < 0.1;
+                yield return Film("grown-kaiju-waking", 8.5f, 2);
+                yield return Shoot("grown-kaiju-waking", () => asleep && anim.Awake >= 1, "awake " + F(anim.Awake));
+            }
+            yield return WaitFor(() => anim.Awake >= 1 && anim.ConfusedMoves > corruption / 100.0 - 0.03, 25f);
+            yield return WaitFor(walks, 25f);
+            string what = corruption == 0 ? "grown-kaiju-walk" : "grown-kaiju-corruption-" + corruption;
+            double x = k.X, z = k.Z;
+            yield return Film(what, 5f, 2);
+            double gone = Math.Sqrt((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z));
+            yield return Shoot(what, () => gone > 3 && Math.Abs(anim.ConfusedMoves * 100 - corruption) < 5, $"it went {F(gone)} u, its moves show corruption {F(anim.ConfusedMoves * 100)}");
+            if (corruption < 100) yield break;
+            HatchShot.Face(actors.GrownKaijuHead);
+            yield return Seconds(0.3f);
+            yield return Film("grown-kaiju-troubled-face", 4f, 2);
+            yield return Shoot("grown-kaiju-troubled-face", () => HatchShot.On && anim.Worried.Has && anim.Worried.Shown > 0.95f, "the face shows " + F(anim.Worried.Shown));
+            HatchShot.Face(null);
+        }
+
         IEnumerator KaijuPart()
         {
             HatchShot.Watch(true);   // the picture HATCH NOW gives, held for the corruption stills too
             foreach (int want in new[] { 0, 50, 100 })
             {
-                for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) < want; guard++) yield return Press("kaiju.corruption", "+10");
-                for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) > want; guard++) yield return Press("kaiju.corruption", "-10");
+                yield return Corrupt(want);
                 yield return Seconds(1.2f);
                 yield return Shoot("corruption-" + want + (want == 0 ? "-egg" : ""), () => DemoHooks.CorruptionNumber(World) == want,
                     "corruption is " + DemoHooks.CorruptionNumber(World) + (World.Match.Hatched ? ", already hatched" : ""));
@@ -446,18 +500,10 @@ namespace CriticalMass.Runtime.Game
             if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
             yield return Film("hatch", 5.5f, 2);
             yield return Shoot("hatched", () => World.Match.Hatched, "HATCH NOW did not hatch the egg");
-            // The grown kaiju comes some seconds later. It stumbles until it is awake; then the corruption (100 here) shows in its walk.
-            var actors = UnityEngine.Object.FindAnyObjectByType<ActorViews>();
-            if (ArtMapping.NewKaijuAdult && actors != null)
-            {
-                HatchShot.Watch(true);
-                yield return WaitFor(() => actors.KaijuAnimator.Awake < 1, 15f);
-                yield return Film("grown-kaiju-waking", 8f, 3);
-                yield return Shoot("grown-kaiju-waking", () => World.Match.Hatched, "no grown kaiju");
-                yield return WaitFor(() => actors.KaijuAnimator.ConfusedMoves > 0.95 || DemoHooks.CorruptionNumber(World) < 95, 8f);
-                yield return Film("grown-kaiju-corrupted", 5f, 3);
-                yield return Shoot("grown-kaiju-corrupted", () => actors.KaijuAnimator.ConfusedMoves > 0.9, "the grown kaiju is not confused");
-            }
+            // The grown kaiju comes some seconds later, full of corruption; the enemies give it somebody to walk to.
+            yield return Press("roster.enemies", "ADD ALL");
+            yield return GrownKaiju(100);
+            yield return Press("roster.enemies", "REMOVE ALL");
             HatchShot.Watch(false);
 
             yield return WaitFor(() => JuvenileView.Shown, 30f);
