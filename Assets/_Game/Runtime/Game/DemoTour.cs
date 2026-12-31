@@ -1,0 +1,588 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.View;
+using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace CriticalMass.Runtime.Game
+{
+    /// <summary>
+    /// -demoTour (player build, automation only): plays the demo the way a presenter does and writes a numbered picture of each
+    /// step. Menus are opened by their own buttons; in the match a keyboard and a mouse made for the run press the real keys (1 to 6,
+    /// F1, F2, X, the move keys, the left mouse button, Escape) and the demo panel's own buttons are pressed through its rows. The
+    /// Mac's own devices are switched off for the run, so nobody's typing leaks in.
+    /// <list type="bullet">
+    /// <item>tour-NN-step.png: 1920x1080 stills.</item>
+    /// <item>tour-NN-step/fNNN.jpg: 960x540 frame sequences, on a fixed clock of 30 frames per second of play.</item>
+    /// </list>
+    /// Each step logs "[CM.DemoTour] NN step REACHED ..." or "NOT REACHED: why", with the numbers behind the picture (tick, class,
+    /// load, speed, health, weapon tip), then the run quits: 0, or 3 when an exception was logged. Do not pass -autoplay.
+    /// The camera looks at the egg through CameraFollowTarget.SetOverride; nothing here writes the World.
+    /// </summary>
+    public sealed class DemoTour : MonoBehaviour
+    {
+        public const string Flag = "-demotour";
+        public const string LogTag = "[CM.DemoTour]";
+        public const int W = 1920, H = 1080, FilmW = 960, FilmH = 540, FilmFps = 30;
+        /// <summary>The whole run stops here, whatever it is waiting for (wall seconds).</summary>
+        public const float RunLimit = 1200f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Boot()
+        {
+            if (Application.isEditor || Application.isBatchMode || !AutoplayArgs.HasAutomationFlag(Flag)) return;
+            GameFlow.ForceEnabled = true;
+            StoryIntro.PlayOnFirstLaunch = false;
+            ControlsCardScreen.AutoFirstTime = false;   // it would cover the first pictures on a fresh profile
+            Application.runInBackground = true;
+            var go = new GameObject("CriticalMass DemoTour");
+            DontDestroyOnLoad(go);
+            go.AddComponent<DemoTour>();
+            Debug.Log($"{LogTag} on: pictures into {GamePaths.DataDir}");
+        }
+
+        int _step, _reached, _missed;
+        float _startedAt;
+        bool _quitting;
+
+        IEnumerator Start()
+        {
+            _startedAt = Time.realtimeSinceStartup;
+            if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
+            TakeTheControls();
+            yield return Menus();
+            yield return Match();
+            Finish("done");
+        }
+
+        void Update()
+        {
+            if (Time.realtimeSinceStartup - _startedAt > RunLimit) Finish("STOPPED at the run limit");
+        }
+
+        void Finish(string why)
+        {
+            if (_quitting) return;
+            _quitting = true;
+            Time.captureFramerate = 0;
+            int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
+            Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
+            Application.Quit(code);
+        }
+
+        // ---------------------------------------------------------------- what is on screen
+
+        static FlowDirector D => FlowDirector.Current;
+        static SimDriverBehaviour Driver => D != null ? D.Driver : null;
+        static World World => Driver != null ? Driver.World : null;
+        static Actor Me => World.Actors[0];
+        static bool InSandbox() => World != null && DemoHooks.On(World) && GameFlow.State == FlowState.Match && !LoadingScreen.IsOpen && World.Match.Phase != MatchPhase.Ended;
+
+        static TitleScreen Title()
+        {
+            TitleScreen t = FindAnyObjectByType<TitleScreen>();
+            return t != null && t.isActiveAndEnabled ? t : null;
+        }
+
+        static PauseMenu Pause => Driver != null ? Driver.GetComponent<PauseMenu>() : null;
+
+        // ---------------------------------------------------------------- the menus
+
+        IEnumerator Menus()
+        {
+            yield return WaitFor(() => D != null && !D.Loading && Title() != null && GameFlow.State == FlowState.Title, 90f);
+            yield return Seconds(1.5f);
+            yield return Shoot("title", () => Title() != null, "no title screen after boot");
+
+            TitleScreen t = Title();
+            if (t != null && t.MainMenuItem != null && t.MainMenuItem.Submitted != null) t.MainMenuItem.Submitted();
+            else if (D != null) D.ShowMenu();
+            yield return WaitFor(MenuUp, 10f);
+            yield return Seconds(1f);
+            yield return Shoot("main-menu", MenuUp, "the main menu did not open");
+
+            if (MenuUp()) D.MainMenu.OpenClassSelect();
+            yield return WaitFor(() => ClassSelect.SetupOpen, 10f);
+            foreach (ClassId c in ClassIds.All)
+            {
+                if (ClassSelect.SetupOpen) ClassSelect.Instance.FocusClass(c);
+                yield return Seconds(0.8f);
+                yield return Shoot("class-select-" + Name(c), () => ClassSelect.SetupOpen, "class select did not open");
+            }
+            if (ClassSelect.SetupOpen)
+            {
+                ClassSelect.Instance.FocusClass(ClassId.Warrior);
+                ClassSelect.Instance.ConfirmItem.Submitted?.Invoke();
+            }
+            yield return WaitFor(MenuUp, 10f);
+            yield return Seconds(0.5f);
+            if (MenuUp() && D.MainMenu.PlayItem != null) D.MainMenu.PlayItem.Submitted?.Invoke();   // PLAY
+            yield return WaitFor(() => LoadingScreen.IsOpen, 10f);
+            yield return Shoot("loading", () => LoadingScreen.IsOpen, "no loading screen after PLAY");
+            yield return WaitFor(() => InSandbox() && World.Match.Time > 0.5, 90f);
+        }
+
+        static bool MenuUp() => D != null && D.MainMenu != null && D.MainMenu.IsVisible;
+
+        // ---------------------------------------------------------------- the match
+
+        IEnumerator Match()
+        {
+            yield return Shoot("match-start", InSandbox, "PLAY did not lead to a sandbox match");
+            if (!InSandbox()) yield break;
+            yield return KeepPlaying();
+
+            yield return Tap(Key.Escape);
+            yield return Seconds(0.6f);
+            yield return Shoot("pause", () => Pause != null && Pause.IsOpen, "Escape did not open the pause menu");
+            yield return KeepPlaying();
+
+            yield return Tap(Key.F1);
+            yield return Seconds(0.5f);
+            yield return Shoot("demo-controls", () => DemoPanel.IsOpen, "F1 did not open the demo panel");
+            yield return Tap(Key.F1);
+
+            yield return Film("bots-moving", 1.5f, 2);
+            yield return Tap(Key.F2);
+            yield return Seconds(0.5f);
+            yield return Shoot("bots-frozen", () => DemoHooks.BotsFrozen(World), "F2 did not freeze the bots");
+            yield return Tap(Key.F2);
+            yield return Shoot("bots-moving-again", () => !DemoHooks.BotsFrozen(World), "F2 did not let them go");
+
+            yield return Press("roster.others", "CLEAR");
+            foreach (ClassId c in new[] { ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer, ClassId.Warrior })
+            {
+                yield return Alive();
+                yield return Tap(Key.Digit1 + (int)c, c == ClassId.Miner ? "switch-first-frames" : null);
+                yield return Seconds(0.5f);
+                yield return Shoot("switch-to-" + Name(c), () => Me.Cls == c, "the number key did not change the class");
+            }
+
+            yield return Enemies();
+            foreach (ClassId c in ClassIds.All) yield return Attack(c);
+            yield return Biomass();
+            yield return KaijuPart();
+            yield return Restart();
+        }
+
+        IEnumerator Enemies()
+        {
+            yield return Press("roster.enemy1", "+ WARRIOR");
+            yield return Seconds(1.6f);
+            yield return Shoot("one-enemy", () => DemoHooks.EnemyIn(World, ClassId.Warrior), "the enemy did not come in");
+            yield return Press("roster.enemies", "ADD ALL");
+            yield return Seconds(1.6f);
+            yield return Shoot("all-six-enemies", () => CountEnemies() == ClassIds.All.Count, "not all six came in");
+            yield return Tap(Key.F1);
+            yield return Seconds(0.4f);
+            yield return Shoot("panel-with-six-enemies", () => DemoPanel.IsOpen, "the panel did not open");
+            yield return Tap(Key.F1);
+
+            // They hurt the player for real; then REFILL HEALTH.
+            yield return WaitFor(() => !Me.Alive || Me.Hp < Me.MaxHp * 0.65, 25f);
+            yield return Shoot("hurt", () => Me.Hp < Me.MaxHp, "nobody hit the player in 25 s");
+            yield return Press("roster.enemies", "REMOVE ALL");
+            yield return Alive();
+            yield return Press("roster.health", "REFILL");
+            yield return Seconds(0.4f);
+            yield return Shoot("health-refilled", () => Me.Alive && Me.Hp >= Me.MaxHp, "the health did not refill");
+        }
+
+        static int CountEnemies()
+        {
+            int n = 0;
+            foreach (ClassId c in ClassIds.All) if (DemoHooks.EnemyIn(World, c)) n++;
+            return n;
+        }
+
+        /// <summary>One swing at a standing enemy: the held wind-up, the hit, the follow-through, and the whole swing as frames.</summary>
+        IEnumerator Attack(ClassId cls)
+        {
+            string name = "attack-" + Name(cls);
+            yield return Alive();
+            if (DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
+            yield return Tap(Key.Digit1 + (int)cls);
+            if (!DemoHooks.EnemyIn(World, ClassId.Warrior)) yield return Press("roster.enemy1", "+ WARRIOR");
+            int foe = DemoHooks.EnemySlot(World, ClassId.Warrior);
+            yield return WaitFor(() => foe >= 0 && World.Actors[foe].Alive, 15f);
+            yield return Seconds(1.7f);   // it has landed and may act
+            yield return Tap(Key.F2);
+            yield return Press("roster.health", "REFILL");
+            if (foe < 0 || !World.Actors[foe].Alive) { Miss(name, "no enemy to hit"); yield break; }
+            double reach = World.Config.Class(cls).AttackRange;
+            yield return WalkTo(() => (World.X[foe], World.Z[foe]), Math.Max(1.1, reach * 0.8), 8f);
+            yield return Seconds(0.3f);
+
+            _step++;
+            string id = Id(name), dir = FilmDir(id);
+            double hpBefore = World.Actors[foe].Hp;
+            int before = Me.SwingTick, frames = 0;
+            bool wind = false, struck = false, after = false;
+            Time.captureFramerate = FilmFps;
+            MouseAt(World.X[foe], World.Z[foe]);
+            yield return null;
+            Mouse(true);
+            for (int f = 0; f < 60 && !after; f++)
+            {
+                yield return new WaitForEndOfFrame();
+                MouseAt(World.X[foe], World.Z[foe]);
+                if (f == 3) Mouse(false);
+                string still = null;
+                if (Me.SwingTick != before)
+                {
+                    int hit = Me.SwingTick + Me.SwingWindup, t = World.Tick;
+                    if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; }
+                    else if (!struck && t >= hit) { struck = true; still = "hit"; }
+                    else if (struck && !after && t >= hit + Math.Max(2, Me.SwingRecovery / 2)) { after = true; still = "follow-through"; }
+                }
+                Grab(still != null ? Path.Combine(GamePaths.DataDir, "tour-" + id + "-" + still + ".png") : null, Path.Combine(dir, "f" + f.ToString("000") + ".jpg"));
+                frames++;
+                if (still != null) Debug.Log($"{LogTag} {id} {still}: tick {World.Tick}, {Numbers()}");
+            }
+            Mouse(false);
+            Time.captureFramerate = 0;
+            bool swung = Me.SwingTick != before;
+            Note(id, swung && wind && struck && after, swung ? $"wind-up {wind}, hit {struck}, follow-through {after}" : "the mouse button started no swing",
+                $"{frames} frames, enemy health {F(hpBefore)} -> {F(World.Actors[foe].Hp)}, {F(Distance(foe))} u away, wind-up {Me.SwingWindup} and recovery {Me.SwingRecovery} ticks");
+            yield return Seconds(0.8f);
+        }
+
+        IEnumerator Biomass()
+        {
+            yield return Press("roster.enemies", "REMOVE ALL");
+            if (DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
+            yield return Tap(Key.Digit3);   // the Miner
+            foreach (int load in new[] { 0, 10, 50, 200 })
+            {
+                yield return Alive();
+                if (load == 0) yield return Press("biomass.load", "EMPTY");
+                for (int guard = 0; guard < 40 && DemoHooks.CarryLoad(World, 0) < load; guard++) yield return Press("biomass.load", "+10");
+                yield return Seconds(0.5f);
+                yield return Shoot("biomass-" + load, () => DemoHooks.CarryLoad(World, 0) == load, "the load is " + DemoHooks.CarryLoad(World, 0));
+                // The number on screen against the real walk: one second to the right, then back.
+                double x = World.X[0], z = World.Z[0], t = World.Match.Time;
+                Hold(Key.D, true);
+                yield return Film("biomass-" + load + "-walk", 1f, 3);
+                double walked = Math.Sqrt((World.X[0] - x) * (World.X[0] - x) + (World.Z[0] - z) * (World.Z[0] - z)), dt = World.Match.Time - t;
+                Hold(Key.D, false);
+                Debug.Log($"{LogTag} load {load}: walked {F(walked)} u in {F(dt)} s; the screen says {CarryWeightHud.SpeedText(World, 0)}");
+                Hold(Key.A, true);
+                yield return Seconds((float)Math.Max(0.1, dt));
+                Hold(Key.A, false);
+            }
+            yield return Tap(Key.F1);
+            yield return Seconds(0.4f);
+            yield return Shoot("panel-with-biomass-200", () => DemoPanel.IsOpen, "the panel did not open");
+            yield return Tap(Key.F1);
+
+            // A tap throws a little, a hold throws everything.
+            Ahead(5, out double ax, out double az);
+            MouseAt(ax, az);
+            yield return Seconds(0.2f);
+            int had = DemoHooks.CarryLoad(World, 0);
+            Hold(Key.X, true);
+            yield return Frames(3);
+            Hold(Key.X, false);
+            yield return Film("throw-tap", 1.2f, 1);
+            yield return Shoot("throw-tap-landed", () => DemoHooks.CarryLoad(World, 0) < had, "a tap threw nothing");
+            Hold(Key.X, true);
+            yield return WaitFor(() => BiomassThrow.Aiming && BiomassThrow.All, 3f);
+            yield return Shoot("throw-hold-arc", () => BiomassThrow.Aiming && BiomassThrow.All, "holding X showed no arc");
+            Hold(Key.X, false);
+            yield return Film("throw-hold", 1.6f, 1);
+            yield return Shoot("throw-hold-pile", () => DemoHooks.CarryLoad(World, 0) == 0, "a hold did not throw everything");
+        }
+
+        IEnumerator KaijuPart()
+        {
+            var cam = FindAnyObjectByType<Camera.CameraFollowTarget>();
+            foreach (int want in new[] { 0, 50, 100 })
+            {
+                for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) < want; guard++) yield return Press("kaiju.corruption", "+10");
+                for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) > want; guard++) yield return Press("kaiju.corruption", "-10");
+                if (cam != null) cam.SetOverride(World.Kaiju.X, World.Kaiju.Z);
+                yield return Seconds(1.2f);
+                yield return Shoot("corruption-" + want + (want == 0 ? "-egg" : ""), () => DemoHooks.CorruptionNumber(World) == want,
+                    "corruption is " + DemoHooks.CorruptionNumber(World) + (World.Match.Hatched ? ", already hatched" : ""));
+            }
+            if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
+            yield return Film("hatch", 4f, 2);
+            yield return Shoot("hatched", () => World.Match.Hatched, "HATCH NOW did not hatch the egg");
+            if (cam != null) cam.ClearOverride();
+
+            yield return WaitFor(() => JuvenileView.Shown, 30f);
+            yield return Press("kaiju.young", "FOLLOW IT");
+            yield return Seconds(1.5f);
+            JuvenileDemoState young = DemoHooks.YoungKaiju(World);
+            yield return WaitFor(() => young != null && young.Speed > 0.5, 15f);
+            yield return Film("young-kaiju-walk", 4f, 2);
+            yield return Shoot("young-kaiju", () => JuvenileView.Shown, "the young kaiju is not on the map");
+            if (JuvenileView.Shown) yield return Press("kaiju.young", "STOP");
+        }
+
+        IEnumerator Restart()
+        {
+            SimDriverBehaviour was = Driver;
+            ClassId cls = Me.Cls;
+            yield return Press("match.restart", "RESTART");
+            yield return WaitFor(() => Driver != null && Driver != was && InSandbox() && World.Match.Time > 0.3, 90f);
+            yield return Seconds(0.5f);
+            yield return Shoot("restarted", () => Driver != was && InSandbox() && !World.Match.Hatched && Me.Cls == cls, "RESTART did not give a fresh match with the same class");
+        }
+
+        // ---------------------------------------------------------------- the presenter's hands
+
+        Keyboard _keyboard;
+        Mouse _pointer;
+        Vector2 _cursor = new Vector2(W * 0.5f, H * 0.6f);
+        bool _left;
+        readonly HashSet<Key> _down = new HashSet<Key>();
+
+        void TakeTheControls()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;   // the window is hidden and never focused
+            foreach (InputDevice d in InputSystem.devices.ToArray())
+                if (d is Keyboard || d is Mouse || d is Gamepad) InputSystem.DisableDevice(d);
+            _keyboard = InputSystem.AddDevice<Keyboard>("Tour Keyboard");
+            _pointer = InputSystem.AddDevice<Mouse>("Tour Mouse");
+            _keyboard.MakeCurrent();
+            _pointer.MakeCurrent();
+        }
+
+        void Hold(Key k, bool on)
+        {
+            if (on) _down.Add(k); else _down.Remove(k);
+            var keys = new Key[_down.Count];
+            _down.CopyTo(keys);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
+        }
+
+        /// <summary>A key down for three frames. film: the first frames after it are kept as a sequence.</summary>
+        IEnumerator Tap(Key k, string film = null)
+        {
+            Hold(k, true);
+            yield return Frames(3);
+            Hold(k, false);
+            if (film != null) yield return Film(film, 0.4f, 1);
+            else yield return Frames(3);
+        }
+
+        void Mouse(bool left)
+        {
+            _left = left;
+            SendMouse(Vector2.zero);
+        }
+
+        /// <summary>The cursor over a point on the ground.</summary>
+        void MouseAt(double x, double z)
+        {
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
+            if (cam == null || World == null) return;
+            Vector2 to = cam.WorldToScreenPoint(SimSpace.ToWorld(x, GroundHeight.At(World.Map, x, z), z));
+            Vector2 by = to - _cursor;
+            _cursor = to;
+            SendMouse(by.sqrMagnitude < 1f ? new Vector2(1f, 0f) : by);   // a resting cursor stops aiming after a while
+        }
+
+        void SendMouse(Vector2 delta) =>
+            InputSystem.QueueStateEvent(_pointer, new MouseState { position = _cursor, delta = delta }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, _left));
+
+        static readonly Key[] MoveKeys = { Key.W, Key.A, Key.S, Key.D };
+
+        /// <summary>Walks with W A S D until the player is within `near` of the target.</summary>
+        IEnumerator WalkTo(Func<(double X, double Z)> target, double near, float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end && World != null && Me.Alive)
+            {
+                (double tx, double tz) = target();
+                double dx = tx - World.X[0], dz = tz - World.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
+                if (d <= near) break;
+                double right = (dx * HumanInputState.ScreenRightX + dz * HumanInputState.ScreenRightZ) / d;
+                double up = (dx * HumanInputState.ScreenUpX + dz * HumanInputState.ScreenUpZ) / d;
+                SetMoveKeys(up > 0.38, right < -0.38, up < -0.38, right > 0.38);
+                yield return null;
+            }
+            SetMoveKeys(false, false, false, false);
+        }
+
+        void SetMoveKeys(bool w, bool a, bool s, bool d)
+        {
+            bool[] want = { w, a, s, d };
+            for (int i = 0; i < 4; i++) if (_down.Contains(MoveKeys[i]) != want[i]) Hold(MoveKeys[i], want[i]);
+        }
+
+        /// <summary>Presses a demo panel button by its row and the start of its words, as a click on it does.</summary>
+        IEnumerator Press(string row, string label)
+        {
+            var c = new DemoPanelContext { World = World, Driver = Driver };
+            DemoPanelButton found = null;
+            foreach (DemoPanelRow r in DemoPanelRows.All)
+                if (r.Id == row)
+                    foreach (DemoPanelButton b in r.Buttons)
+                        if (found == null && b.Label(c).StartsWith(label, StringComparison.OrdinalIgnoreCase)) found = b;
+            if (found == null) Debug.Log($"{LogTag} no button {row} {label}");
+            else if (found.Enabled == null || found.Enabled(c)) found.Press?.Invoke(c);
+            yield return Frames(3);
+        }
+
+        /// <summary>The window losing focus pauses a match; a hidden run plays on.</summary>
+        IEnumerator KeepPlaying()
+        {
+            if (Pause != null && Pause.IsOpen) Pause.Resume();
+            yield return Seconds(0.4f);
+        }
+
+        IEnumerator Alive()
+        {
+            yield return WaitFor(() => World != null && Me.Alive, 20f);
+            if (Pause != null && Pause.IsOpen) yield return KeepPlaying();
+        }
+
+        void Ahead(double u, out double x, out double z)
+        {
+            x = World.X[0] + Math.Cos(Me.Facing) * u;
+            z = World.Z[0] + Math.Sin(Me.Facing) * u;
+        }
+
+        static double Distance(int id)
+        {
+            double dx = World.X[id] - World.X[0], dz = World.Z[id] - World.Z[0];
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        // ---------------------------------------------------------------- pictures
+
+        string Id(string name) => _step.ToString("00") + "-" + name;
+
+        IEnumerator Shoot(string name, Func<bool> reached, string why)
+        {
+            _step++;
+            string id = Id(name);
+            yield return Frames(2);
+            bool ok;
+            try { ok = reached(); }
+            catch (Exception e) { ok = false; why = e.GetType().Name + ": " + e.Message; }
+            yield return new WaitForEndOfFrame();
+            Grab(Path.Combine(GamePaths.DataDir, "tour-" + id + ".png"), null);   // also when missed: the picture says why
+            Note(id, ok, why, Numbers());
+        }
+
+        /// <summary>seconds of play as small frames, every `every`th frame of a fixed 30-a-second clock.</summary>
+        IEnumerator Film(string name, float seconds, int every)
+        {
+            _step++;
+            string dir = FilmDir(Id(name));
+            int n = Mathf.CeilToInt(seconds * FilmFps), kept = 0;
+            Time.captureFramerate = FilmFps;
+            for (int f = 0; f < n; f++)
+            {
+                yield return new WaitForEndOfFrame();
+                if (f % every == 0) Grab(null, Path.Combine(dir, "f" + (kept++).ToString("000") + ".jpg"));
+            }
+            Time.captureFramerate = 0;
+            Debug.Log($"{LogTag} {Id(name)} film: {kept} frames");
+        }
+
+        static string FilmDir(string id)
+        {
+            string dir = Path.Combine(GamePaths.DataDir, "tour-" + id);
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        /// <summary>The frame just drawn, as a full picture and / or a small one. Call after WaitForEndOfFrame.</summary>
+        static void Grab(string png, string jpg)
+        {
+            Texture2D full = ScreenCapture.CaptureScreenshotAsTexture(), small = null;
+            RenderTexture rt = null, old = RenderTexture.active;
+            try
+            {
+                if (png != null) File.WriteAllBytes(png, full.EncodeToPNG());
+                if (jpg == null) return;
+                rt = RenderTexture.GetTemporary(FilmW, FilmH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(full, rt);
+                RenderTexture.active = rt;
+                small = new Texture2D(FilmW, FilmH, TextureFormat.RGB24, false);
+                small.ReadPixels(new Rect(0, 0, FilmW, FilmH), 0, 0);
+                small.Apply();
+                File.WriteAllBytes(jpg, small.EncodeToJPG(80));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"{LogTag} could not write {png ?? jpg}: {e.Message}");
+            }
+            finally
+            {
+                RenderTexture.active = old;
+                if (rt != null) RenderTexture.ReleaseTemporary(rt);
+                if (small != null) Destroy(small);
+                Destroy(full);
+            }
+        }
+
+        /// <summary>The match behind the picture, so a picture can be checked against the sim.</summary>
+        static string Numbers()
+        {
+            if (World == null || World.ActorCount == 0) return "flow " + GameFlow.State;
+            var views = Driver.GetComponent<ActorViews>();
+            var anim = views != null ? views.AnimatorOf(0) : null;
+            Vector3 tip = anim != null ? anim.FarTipWorld - SimSpace.ToWorld(World.X[0], GroundHeight.At(World.Map, World.X[0], World.Z[0]), World.Z[0]) : Vector3.zero;
+            string load = DemoHooks.On(World) ? $", load {DemoHooks.CarryLoad(World, 0)}, corruption {DemoHooks.CorruptionNumber(World)}" : "";
+            return $"flow {GameFlow.State}, tick {World.Tick}, {Me.Cls} health {F(Me.Hp)}/{F(Me.MaxHp)}{load}, weapon tip ({F(tip.x)}, {F(tip.y)}, {F(tip.z)}), screen {Screen.width}x{Screen.height}";
+        }
+
+        void Miss(string name, string why)
+        {
+            _step++;
+            Note(Id(name), false, why, "");
+        }
+
+        void Note(string id, bool ok, string why, string numbers)
+        {
+            if (ok) _reached++; else _missed++;
+            Debug.Log($"{LogTag} {id} {(ok ? "REACHED" : "NOT REACHED: " + why)} ({numbers})");
+        }
+
+        // ---------------------------------------------------------------- waiting
+
+        static IEnumerator Frames(int n)
+        {
+            for (int i = 0; i < n; i++) yield return null;
+        }
+
+        static IEnumerator Seconds(float s)
+        {
+            yield return new WaitForSecondsRealtime(s);
+        }
+
+        static IEnumerator WaitFor(Func<bool> ok, float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                bool done;
+                try { done = ok(); }
+                catch (Exception) { done = false; }   // between two scenes nothing is there yet
+                if (done) yield break;
+                yield return null;
+            }
+        }
+
+        static string Name(ClassId c) => c.ToString().ToLowerInvariant();
+        static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+}
