@@ -1387,7 +1387,9 @@ namespace CriticalMass.Runtime.Menu
                 }
                 // integration/batch-10: the words start after the glyph (a centred "DOUBLE-TAP VIEW" ran into the View cap).
                 MenuUi.Place(c.Item.Label.rectTransform, left, 0f, GridCellW - left, GridRowH);
-                HudText.Set(c.Item.Label, ControlBindings.Display(a, idx));
+                // Demo tools: in that match X and B throw biomass, so the cell says so instead of promising the ability or the guard.
+                bool throws = a != null && idx >= 0 && CriticalMass.Runtime.Menus.ControlsCard.Throws(a.bindings[idx].effectivePath);
+                HudText.Set(c.Item.Label, throws ? "THROW" : ControlBindings.Display(a, idx));
             }
         }
 
