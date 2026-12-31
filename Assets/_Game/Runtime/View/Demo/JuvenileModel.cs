@@ -9,7 +9,7 @@ namespace CriticalMass.Runtime.View.Demo
         Current,
         /// <summary>The new hatchling.</summary>
         Hatchling,
-        /// <summary>The new juvenile: a draft until its design is approved.</summary>
+        /// <summary>The new juvenile, the one in the demo.</summary>
         Juvenile,
     }
 
