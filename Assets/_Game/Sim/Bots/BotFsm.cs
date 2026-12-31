@@ -865,6 +865,7 @@ namespace CriticalMass.Sim.Bots
                     uCleanse = CleanseUtility;
             }
 
+            if (hpFrac >= lowHp && DemoHooks.GoesForPlayer(w, id)) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
 
             // --- current state's own utility (0 = its task is over) ---
