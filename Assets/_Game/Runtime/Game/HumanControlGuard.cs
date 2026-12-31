@@ -279,6 +279,7 @@ namespace CriticalMass.Runtime.Game
         void Build()
         {
             if (_canvas != null) return;
+            using MenuLook.Scope look = MenuLook.Begin();
             _canvas = FeedUi.MakeCanvas(transform, "Human Control Canvas", SortingOrder);
             Color cream = CMTokens.WarmCream.Color;
 

@@ -481,5 +481,106 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        // ---- the YOU tag, the chip over it, and the first prompt
+
+        [Test]
+        public void TheYouTagShrinksAfterTheFirstTenSecondsAndStaysOnTheHead()
+        {
+            Assert.AreEqual(1f, DemoHudView.YouSizeAt(0));
+            Assert.AreEqual(1f, DemoHudView.YouSizeAt(9.9));
+            Assert.AreEqual(0.8f, DemoHudView.YouSizeAt(11), 1e-4f);
+            Assert.AreEqual(0.8f, DemoHudView.YouSizeAt(400), 1e-4f);
+            WithView((v, w) =>
+            {
+                var head = new Vector2(900f, 500f);
+                v.PlaceYou(true, head, TeamId.Azure, false);
+                Rect big = DemoHudView.YouRect;
+                v.PlaceYou(true, head, TeamId.Azure, false, 0.8f);
+                Rect small = DemoHudView.YouRect;
+                Assert.AreEqual(big.width * 0.8f, small.width, 0.01f);
+                Assert.AreEqual(big.height * 0.8f, small.height, 0.01f);
+                Assert.AreEqual(head.x, small.center.x, 0.01f);
+                Assert.IsTrue(small.Contains(head), "its point is still the head");
+            });
+        }
+
+        [Test]
+        public void WhatHappensToMeIsSaidOverTheTagAndNeverOnMyBody()
+        {
+            WithView((v, w) =>
+            {
+                foreach (float size in new[] { 1f, DemoHudView.YouSmall })
+                {
+                    var head = new Vector2(900f, 500f);
+                    v.PlaceYou(true, head, TeamId.Azure, false, size);
+                    Rect alone = DemoHudView.YouRect;
+                    Assert.AreEqual("", v.StateWords);
+                    DemoHudView.State(DemoHudWords.Stunned, 0.5f);
+                    v.PlaceYou(true, head, TeamId.Azure, false, size);
+                    Assert.AreEqual("Stunned", v.StateWords);
+                    Assert.AreEqual(alone.yMin, DemoHudView.YouRect.yMin, 0.01f, "nothing comes nearer to the fighter");
+                    Assert.AreEqual(alone.yMax + DemoHudView.StateAir + DemoHudView.StateH, DemoHudView.YouRect.yMax, 0.01f, "names and numbers keep off the chip too");
+                    Assert.LessOrEqual(DemoHudView.StateH, 36f, "a small chip");
+                    DemoHudView.State(null);
+                    v.PlaceYou(true, head, TeamId.Azure, false, size);
+                    Assert.AreEqual("", v.StateWords);
+                    Assert.AreEqual(alone, DemoHudView.YouRect);
+                }
+            });
+        }
+
+        [Test]
+        public void ATeammateBehindMyTagLosesHisNameAndOneBesideItKeepsHis()
+        {
+            var you = new Rect(-46f, -18f, 92f, 76f);
+            Rect Name(float x, float y) => new Rect(x - 40f, y - 13f, 80f, 26f);
+            Assert.IsTrue(DemoHudView.HidesName(you, Name(20f, 40f), new Vector2(20f, 10f)), "under the tag");
+            Assert.IsTrue(DemoHudView.HidesName(you, Name(20f, 110f), new Vector2(20f, 70f)), "his head is behind the tag, his name above it");
+            Assert.IsFalse(DemoHudView.HidesName(you, Name(-130f, 60f), new Vector2(-130f, 30f)), "beside it");
+            Assert.IsFalse(DemoHudView.HidesName(you, Name(0f, 190f), new Vector2(0f, 160f)), "well behind me");
+        }
+
+        [Test]
+        public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
+        {
+            Assert.IsTrue(DemoHudWords.MoveDue(0, "Goal: take the hill"));
+            Assert.IsTrue(DemoHudWords.MoveDue(1, null));
+            Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
+            Assert.IsFalse(DemoHudWords.MoveDue(DemoHudWords.MoveSeconds, null));
+            Assert.Less(DemoHudWords.MoveSeconds, 8, "nobody is knocked out and back again by then");
+            WithView((v, w) =>
+            {
+                v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
+                StringAssert.StartsWith("You are on team Azure. Move with", v.PromptLine);
+                Assert.Greater(v.PromptLine.Length, "You are on team Azure. Move with".Length, "and the keys");
+                Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
+                w.Match.Time = 100;
+                v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
+                Assert.IsFalse(v.Box(DemoBox.Prompt).gameObject.activeSelf);
+            });
+        }
+
+        static void WithView(System.Action<DemoHudView, World> look)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2 });
+            var root = new GameObject("Root", typeof(RectTransform));
+            try
+            {
+                var go = new GameObject("View");
+                go.transform.SetParent(root.transform, false);
+                DemoHudView v = go.AddComponent<DemoHudView>();
+                v.Build(root.transform);
+                look(v, w);
+                v.PlaceYou(false, default, TeamId.Azure, false);
+            }
+            finally
+            {
+                DemoHudView.State(null);
+                Object.DestroyImmediate(root);
+            }
+        }
     }
 }

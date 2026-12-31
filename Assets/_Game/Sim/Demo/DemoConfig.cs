@@ -17,6 +17,10 @@ namespace CriticalMass.Sim.Config
         /// in a sandbox match; nothing else in ComebackConfig comes with it.</summary>
         public bool KaijuStopsHillScore = false;
 
+        /// <summary>Relics lie on the ground and picking one up opens its story card. Off in a sandbox match (a card over a fight hides
+        /// the fighter); a normal match does not read it and always has them. View only: no rule looks at it.</summary>
+        public bool StoryRelics = false;
+
         /// <summary>Lane 1 (class switch, enemy spawn, freeze, health): DemoHooks.Roster.cs.</summary>
         public RosterDemoConfig Roster = new RosterDemoConfig();
         /// <summary>Lane 2 (carry limit, carry slowdown, throw): DemoHooks.Biomass.cs.</summary>

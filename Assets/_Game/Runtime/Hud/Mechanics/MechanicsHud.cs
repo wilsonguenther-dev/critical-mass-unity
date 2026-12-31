@@ -189,6 +189,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         VectorShape _stunPie;
         CanvasGroup _dodgeGroup;
         Text _jumpText;
+        string _jumpNow = DemoHudWords.JumpNow;
         int _seenDodges;
         float _dodgeAt = -9f;
 
@@ -404,7 +405,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             if (_canvas.worldCamera == null) _canvas.worldCamera = UnityEngine.Camera.main;
             bool hide = w == null || view == null || (_log != null && _log.Suppressed) || HiddenOver(CriticalMass.Runtime.Flow.GameFlow.State, w.Match.Phase);
             if (_canvas.enabled == hide) _canvas.enabled = !hide;
-            if (hide) { _recapOpen = false; HideChevrons(); return; }
+            if (hide) { _recapOpen = false; HideChevrons(); DemoHudView.State(null); return; }
             int me = view.Feed.LocalActor;
             if (me < 0 || me >= w.ActorCount) return;
             float realNow = Time.unscaledTime;
@@ -614,6 +615,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             HudText.Set(_dodgeKey, MvDodgeLabel());   // mv-6: same words, SLIDE while TRAVEL is lit
             _switchKey = B13Kit.KeyOr("SwitchDigPlace", ControlBindings.ActiveDevice == ControlDevice.Gamepad ? "LB" : "WHEEL");
             string jump = InputGlyphs.Words("Jump");
+            _jumpNow = DemoHudWords.JumpNow + (string.IsNullOrEmpty(jump) ? "Space" : jump);
             HudText.Set(_jumpText, "JUMP IT  " + (string.IsNullOrEmpty(jump) ? "SPACE" : jump.ToUpperInvariant()));
         }
 
@@ -647,6 +649,13 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             _stun.anchoredPosition = at;
         }
 
+        static bool UnderSlam(World w, int me)
+        {
+            Kaiju k = w.Kaiju;
+            return k != null && k.State != KaijuState.Egg && k.TelegraphIn > 0 &&
+                   SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, w.Config.Kaiju.SlamRadius);
+        }
+
         void TickStatus(World w, MechanicsWorldView view, int me, float realNow)
         {
             MechFeed f = view.Feed;
@@ -669,6 +678,13 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             // review fix round (defect 6): a hit my shield or dodge took says BLOCKED / DODGED in my word row, not STUNNED
             CriticalMass.Runtime.Hud.Player.PlayerHud px = CriticalMass.Runtime.Hud.Player.PlayerHud.Current;
             if (stunned && px != null && px.DefendedRecently) stunned = false;
+            if (DemoHud.Active)   // the sandbox screen: one small chip over the YOU tag (a dodge says so in the word row)
+            {
+                bool slam = alive && !stunned && UnderSlam(w, me);
+                if (slam && _glyphDirty) RefreshGlyphs();
+                DemoHudView.State(stunned ? DemoHudWords.Stunned : slam ? _jumpNow : null, stunned ? stunLeft : -1f);
+                return;
+            }
             if (_stun.gameObject.activeSelf != stunned) _stun.gameObject.SetActive(stunned);
             if (stunned) { _stunPie.Fill01 = stunLeft; PlaceStun(w, me); }
 
@@ -687,9 +703,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 _dodgeGroup.alpha = da > 0.55f ? 1f - (da - 0.55f) / 0.25f : 1f;
             }
 
-            Kaiju k = w.Kaiju;
-            bool inside = alive && !stunned && k != null && k.State != KaijuState.Egg && k.TelegraphIn > 0 &&
-                          SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, w.Config.Kaiju.SlamRadius);
+            bool inside = alive && !stunned && UnderSlam(w, me);
             if (_jump.gameObject.activeSelf != inside) _jump.gameObject.SetActive(inside);
             if (inside && _glyphDirty) RefreshGlyphs();
         }
@@ -759,7 +773,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             // polish-3 (respawn capture: an EMPTY "KNOCKED OUT" box under the "Knocked out by ..." card): with no hits to
             // list (a fall, a forced knock-out) the box had only its title, and the card above already says how it
             // happened. It shows only when it has rows: no empty boxes.
-            bool show = RecapShows(_recapOpen, RecapRowsShown);
+            // the demo's knock-out board says who it was
+            bool show = RecapShows(_recapOpen, RecapRowsShown) && !CriticalMass.Runtime.Menus.KnockedOutBoard.Replaces(_driver != null && _driver.HumanAutopilot);
             if (_recap.gameObject.activeSelf != show) _recap.gameObject.SetActive(show);
         }
 

@@ -85,6 +85,19 @@ namespace CriticalMass.Runtime.Hud
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
         public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Knocked out";
 
+        /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
+        public const string Stunned = "Stunned", JumpNow = "Jump now: ";
+
+        /// <summary>The first prompt of a match, before the keys to walk with. By team.</summary>
+        public static readonly string[] MoveWith = { "You are on team Azure. Move with", "You are on team Crimson. Move with" };
+
+        /// <summary>How long into a match it may show. It never comes back after a knock-out.</summary>
+        public const double MoveSeconds = 6;
+
+        /// <summary>Is the first prompt due? Not when the line at the top already says how to move.</summary>
+        public static bool MoveDue(double matchTime, string line) =>
+            matchTime < MoveSeconds && (line == null || line.IndexOf("move with", System.StringComparison.OrdinalIgnoreCase) < 0);
+
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
 
         /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for.</summary>

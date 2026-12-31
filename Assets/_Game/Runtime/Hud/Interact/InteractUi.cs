@@ -156,6 +156,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         public void Build(Transform parent)
         {
+            using MenuLook.Scope look = MenuLook.Begin();
             _rt = InteractUi.Floating(parent, "Tooltip", W, 120f);
             _panel = MenuUi.Panel(_rt, "Panel", 0f, 0f, W, 120f);
             _title = MenuUi.Label(_rt, "Title", CMTokens.Display, UiScale.TypeBody, InteractUi.Cream, TextAnchor.MiddleLeft, 18f, 12f, W - 36f, 30f, "", 2f);
@@ -193,7 +194,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 }
                 _h = hasKey ? keyY + 26f + 16f : 46f + bodyH + 16f;
                 MenuUi.Place(_body.rectTransform, 18f, 46f, W - 36f, Mathf.Max(20f, bodyH));
-                MenuUi.Place(_panel.rectTransform, 0f, 0f, W, _h);
+                MenuUi.FitPanel(_panel, W, _h);
                 _rt.sizeDelta = new Vector2(W, _h);
             }
             _rt.anchoredPosition = InteractUi.ClampTopLeft(topLeft, W, _h, bounds);
@@ -234,6 +235,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         public void Build(RectTransform space)
         {
+            using MenuLook.Scope look = MenuLook.Begin();
             _rt = MenuUi.Rt(space, "Info Card");
             _rt.anchorMin = _rt.anchorMax = new Vector2(0.5f, 0.5f);
             _rt.pivot = new Vector2(0.5f, 0.5f);
@@ -269,7 +271,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_hint, hint ?? "");
             MenuUi.Place(_hint.rectTransform, 32f, y + 6f, W - 64f, 24f);
             float height = y + 52f;
-            MenuUi.Place(_panel.rectTransform, 0f, 0f, W, height);
+            MenuUi.FitPanel(_panel, W, height);
             _rt.sizeDelta = new Vector2(W, height);
             _rt.gameObject.SetActive(true);
         }

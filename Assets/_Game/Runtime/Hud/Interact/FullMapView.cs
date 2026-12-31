@@ -168,13 +168,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
-            VectorShape panel = MenuUi.Panel(_space, "Panel", PanelX, PanelY, PanelW, PanelH);
-            _panel = panel.rectTransform;
-            MenuUi.Label(_space, "Title", CMTokens.Display, UiScale.TypeLead, Cream, TextAnchor.MiddleLeft, ViewX, PanelY + 18f, 700f, 56f, "BASIN MAP", 3f);
-            VectorShape chip = MenuUi.Shape(_space, "Close Chip", ShapeKind.RoundRect, PanelX + PanelW - 36f - 220f, PanelY + 24f, 220f, 46f, Navy, -1f);
-            chip.RimColor = Cream;
-            _closeChip = chip.rectTransform;
-            _closeKey = MenuUi.Label(chip.transform, "Label", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 0f, 0f, 220f, 46f, "M  CLOSE", 2f);
+            BuildFrame();
 
             // viewport: sky behind, the masked map layer, then the marker layer (unscaled, centre origin)
             VectorShape frame = MenuUi.Shape(_space, "Map Frame", ShapeKind.RoundRect, ViewX - 6f, ViewY - 6f, ViewW + 12f, ViewH + 12f, Sky, 14f);
@@ -205,13 +199,31 @@ namespace CriticalMass.Runtime.Hud.Interact
             _centre = new Vector2(_proj.Width * 0.5f, _proj.Height * 0.5f);
 
             BuildMarkers();
-            BuildSide();
-            BuildTip();
+            using (MenuLook.Begin())
+            {
+                BuildSide();
+                BuildTip();
+            }
+            _scoreA.color = _allyA.color = CMTokens.Azure.Color;   // the wood look makes new letters cream
+            _scoreC.color = _allyC.color = CMTokens.CrimsonInk.Color;
             ApplyView();
             _root.gameObject.SetActive(false);
         }
 
         RectTransform _closeChip;
+
+        /// <summary>The panel, its title and the close chip: wood in the demo build. The map and its marks look the same everywhere.</summary>
+        void BuildFrame()
+        {
+            using MenuLook.Scope look = MenuLook.Begin();
+            VectorShape panel = MenuUi.Panel(_space, "Panel", PanelX, PanelY, PanelW, PanelH);
+            _panel = panel.rectTransform;
+            MenuUi.Label(_space, "Title", CMTokens.Display, UiScale.TypeLead, Cream, TextAnchor.MiddleLeft, ViewX, PanelY + 18f, 700f, 56f, "BASIN MAP", 3f);
+            VectorShape chip = MenuUi.Shape(_space, "Close Chip", ShapeKind.RoundRect, PanelX + PanelW - 36f - 220f, PanelY + 24f, 220f, 46f, Navy, -1f);
+            chip.RimColor = Cream;
+            _closeChip = chip.rectTransform;
+            _closeKey = MenuUi.Label(chip.transform, "Label", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 0f, 0f, 220f, 46f, "M  CLOSE", 2f);
+        }
 
         void BuildMarkers()
         {

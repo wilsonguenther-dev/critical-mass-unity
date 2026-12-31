@@ -24,6 +24,8 @@ namespace CriticalMass.Runtime.Spectator
     /// (fix/human-control): it runs before the driver steps, hands actor 0 back on the same frame as any input, and turns
     /// autopilot on only after its idle time; this component only draws the result.</item>
     /// <item>Short notices: "YOU'LL RESPAWN AS THE MINER" after a live class change.</item>
+    /// <item>In a sandbox match nothing of this stands in the middle: the YOU tag stays up all match, the keys to walk with are
+    /// the prompt's first words (DemoHudView), once, and a class change is said on the one line.</item>
     /// </list>
     /// View only: reads the world and the guard; writes nothing outside its own canvas.
     /// </summary>
@@ -131,6 +133,11 @@ namespace CriticalMass.Runtime.Spectator
 
         void OnClassRequested(ClassId c)
         {
+            if (DemoHud.Active)   // the knock-out board already shows the next class
+            {
+                if (!Menus.KnockedOutBoard.Shown) DemoMessages.Say("Next life: " + KillWords.ClassName(c), Urgency.Answer, NoticeSeconds);
+                return;
+            }
             Build();
             HudText.Set(_noticeText, "YOU'LL RESPAWN AS THE " + KillWords.ClassName(c).ToUpperInvariant());
             _noticeUntil = Time.unscaledTime + NoticeSeconds;
@@ -183,7 +190,7 @@ namespace CriticalMass.Runtime.Spectator
                 if (!Driver.HumanAutopilot) _introUntil = now + IntroSeconds;
             }
             bool marker = show && alive && !DemoHud.Active && now < _markerUntil + FadeSeconds;   // there the match screen's own YOU tag stays up
-            bool intro = show && alive && !paused && now < _introUntil + FadeSeconds;
+            bool intro = show && alive && !paused && !DemoHud.Active && now < _introUntil + FadeSeconds;
             bool notice = show && now < _noticeUntil;
             if (!banner && !marker && !intro && !notice && _canvas == null) return;
             Build();
@@ -230,6 +237,7 @@ namespace CriticalMass.Runtime.Spectator
         void Build()
         {
             if (_canvas != null) return;
+            using MenuLook.Scope look = MenuLook.Begin();
             _canvas = FeedUi.MakeCanvas(transform, "Player Presence Canvas", SortingOrder);
             Color navy = CMTokens.VoidNavy.Color, cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color;
 
@@ -257,6 +265,7 @@ namespace CriticalMass.Runtime.Spectator
             ip.RimPx = 2f;
             _introTitle = MenuUi.Fit(MenuUi.Label(intro, "Title", CMTokens.Display, UiScale.TypeLead, cream, TextAnchor.MiddleCenter, 0f, 10f, 900f, 50f, "", 3f), 34);
             _introStrip = PromptStrip.Make(intro, "Prompt", 34f, 22, cream);
+            _introStrip.Sentences = MenuLook.Building;
             RectTransform sr = _introStrip.Rect;
             sr.anchorMin = sr.anchorMax = new Vector2(0f, 0f);
             sr.pivot = Vector2.zero;
@@ -301,6 +310,7 @@ namespace CriticalMass.Runtime.Spectator
                 BannerWhat(false), 2f);
             MenuUi.Fit(_bannerWhat, 16);
             _bannerStrip = PromptStrip.Make(banner, "Prompt", 36f, 30, cream);
+            _bannerStrip.Sentences = MenuLook.Building;
             RectTransform br = _bannerStrip.Rect;
             br.anchorMin = br.anchorMax = new Vector2(0f, 0f);
             br.pivot = new Vector2(0f, 0f);

@@ -301,6 +301,16 @@ namespace CriticalMass.Runtime.Menu
             return s;
         }
 
+        /// <summary>Gives a <see cref="Panel"/> another size, its painted board with it.</summary>
+        public static void FitPanel(VectorShape panel, float w, float h)
+        {
+            Place(panel.rectTransform, 0f, 0f, w, h);
+            Transform board = panel.transform.Find("Board");
+            if (board == null) return;
+            WoodSprites.Part p = WoodSprites.Parts[board.GetComponent<Image>().sprite == WoodSprites.Get("panel") ? "panel" : "board-a"];
+            Place((RectTransform)board, -p.L, -p.T, w + p.L + p.R, h + p.T + p.B);
+        }
+
         /// <summary>A focusable sticker line with a label (left, or centred when centre is true). In the demo build's look it
         /// is a plank that suits its height, or the painted <paramref name="part"/> asked for.</summary>
         public static MenuItem Item(Transform parent, string name, float x, float y, float w, float h, string text,

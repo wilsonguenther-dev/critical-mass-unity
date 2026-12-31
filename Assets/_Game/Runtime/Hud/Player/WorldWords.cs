@@ -124,22 +124,26 @@ namespace CriticalMass.Runtime.Hud.Player
             s.Row = actor >= 0;
             s.Lift = s.Row ? HealthBars.Lift : lift;
             if (!MovesCap) s.Stack = Mathf.Min(stack, 3);
-            int size = NextSize > 0 ? NextSize : strong ? StrongSize : SoftSize;   // review fix round 3: PERFECT a little larger
+            int size = DemoHud.Active ? DemoHudView.StateSize : NextSize > 0 ? NextSize : strong ? StrongSize : SoftSize;   // review fix round 3: PERFECT a little larger
             NextSize = 0;
             s.Key = key;
             s.Text.fontSize = size;
             s.Text.color = ink;
             ContainedText.Of(s.Text)?.Configure(size, Mathf.Min(size, 14), 1);
-            float w = Mathf.Clamp(TextFit.WidthOf(s.Text, text, size) + 2f * PadX, 80f, 520f);
+            bool demo = DemoHud.Active;   // the sandbox screen: a small dark plate and an ordinary word
+            string shown = demo ? CriticalMass.Runtime.Menu.MenuWords.Sentence(text) : text;
+            s.Plate.SetFill(demo ? CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f) : CMTokens.WithAlpha(CMTokens.PanelNavy.Color, 0.92f));
+            s.Plate.RimPx = demo ? 0f : 2f;
+            float w = Mathf.Clamp(TextFit.WidthOf(s.Text, shown, size) + 2f * PadX, 80f, 520f);
             s.Rt.sizeDelta = new Vector2(w, PillH);
             s.Plate.rectTransform.sizeDelta = new Vector2(w, PillH);
             s.Plate.rectTransform.anchoredPosition = new Vector2(w * 0.5f, -PillH * 0.5f);
             s.Text.rectTransform.sizeDelta = new Vector2(w, PillH);
             s.Text.rectTransform.anchoredPosition = new Vector2(w * 0.5f, -PillH * 0.5f);
             s.Plate.SetRim(rim);
-            HudText.Set(s.Text, text);
+            HudText.Set(s.Text, shown);
             s.Word = text;
-            ContainedText.Of(s.Text)?.SetSource(text);
+            ContainedText.Of(s.Text)?.SetSource(shown);
             s.Group.alpha = 1f;   // visible the frame it is raised (the ledger reports it then)
             if (!s.Rt.gameObject.activeSelf) s.Rt.gameObject.SetActive(true);
             return s.Text;
@@ -318,6 +322,8 @@ namespace CriticalMass.Runtime.Hud.Player
                         float half = s.Rt.sizeDelta.x * 0.5f;
                         s.Rt.anchoredPosition = hp / scale + new Vector2(side * (UnitStack.NameHalfWMax * tag + 8f + half), 0f);
                     }
+                    else if (DemoHud.Active && s.Actor == HudBinder.LocalActor && DemoHudView.YouRect.width > 0f)   // over my own tag, never on my body
+                        s.Rt.anchoredPosition = new Vector2(hp.x / scale, DemoHudView.YouRect.yMax + 4f + PillH * 0.5f + s.Stack * (PillH + 4f));
                     else s.Rt.anchoredPosition = hp / scale + new Vector2(0f, UnitStack.TagRowUp(tag, s.Stack));
                 }
                 else
