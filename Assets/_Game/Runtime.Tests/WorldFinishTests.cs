@@ -277,22 +277,33 @@ namespace CriticalMass.Runtime.Tests
         {
             WorldKitCatalog kit = WorldKitCatalog.Load();
             if (kit == null || kit.Find("env_tree_round_l") == null) Assert.Ignore("kit not imported");
-            foreach (string piece in new[] { "env_bush", "env_bush_berry", "env_tree_gnarl", "env_tree_oak", "env_tree_round_l", "env_tree_round_s", "env_tree_tall_l", "env_tree_tall_s", "env_tree_pine" })
+            foreach (string piece in new[] { "env_bush", "env_bush_berry", "env_tree_gnarl", "env_tree_oak", "env_tree_round_l", "env_tree_round_s", "env_tree_tall_l", "env_tree_tall_s", "env_tree_pine", "env_stump" })
             foreach (CrownMesh.Detail detail in new[] { CrownMesh.Detail.Light, CrownMesh.Detail.Middle, CrownMesh.Detail.Full })
             for (int shape = 0; shape < CrownMesh.Shapes; shape++)
             {
                 Mesh m = kit.Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 int[] tri = m.GetTriangles(0);
-                bool cone = piece == "env_tree_pine";
-                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, cone), b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, cone);
+                CrownMesh.Kind kind = CrownMesh.KindOf(piece).Value;
+                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, kind), b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, tri, detail, shape, kind);
                 Assert.IsNotNull(a, piece);
                 CollectionAssert.AreEqual(a.V, b.V, piece + " grows the same every time");
                 CollectionAssert.AreEqual(a.T, b.T, piece);
                 Bounds was = BoundsOf(m.vertices, tri), now = BoundsOf(a.V, a.T);
                 Assert.Less(Mathf.Abs(was.max.y - now.max.y), 0.02f, piece + " " + detail + " height");
-                Assert.Less(Mathf.Max(was.min.x - now.min.x, now.max.x - was.max.x, Mathf.Max(was.min.z - now.min.z, now.max.z - was.max.z), was.min.y - now.min.y), 0.12f, piece + " " + detail + " stays in its place");
-                Assert.LessOrEqual(a.T.Length / 3, detail == CrownMesh.Detail.Full ? 4600 : detail == CrownMesh.Detail.Middle ? 2600 : 1400, piece + " " + detail);
-                Assert.Greater(a.T.Length, tri.Length, piece + " is fuller");
+                Assert.Less(Mathf.Max(was.min.x - now.min.x, now.max.x - was.max.x, Mathf.Max(was.min.z - now.min.z, now.max.z - was.max.z), was.min.y - now.min.y), 0.02f, piece + " " + detail + " stays in its place");
+                Assert.LessOrEqual(a.T.Length / 3, detail == CrownMesh.Detail.Full ? 2300 : detail == CrownMesh.Detail.Middle ? 1400 : 850, piece + " " + detail);
+                Assert.AreEqual(a.V.Length, a.Sway.Length, piece + ": every point has its wind");
+                // Clumps first: five to nine a tree, each one piece in the wind with its own middle; the ground holds the foot still.
+                int lowest = System.Array.IndexOf(a.V, a.V.OrderBy(q => q.y).First());
+                Vector2 trunk = new Vector2(a.Sway[lowest].x, a.Sway[lowest].y);
+                int clumps = kind == CrownMesh.Kind.Pine ? a.Sway.Where((w, q) => w.z > 0f && a.C[q].g > a.C[q].r).GroupBy(w => w.z).Count(g => g.Count() >= 40)
+                    : a.Sway.Select(w => new Vector2(w.x, w.y)).Distinct().Count(w => (w - trunk).magnitude > 1e-4f);
+                if (kind == CrownMesh.Kind.Stump) Assert.IsTrue(a.Sway.All(w => w.z == 0f), "a stump stands still");
+                else if (kind == CrownMesh.Kind.Pine) Assert.AreEqual(4, clumps, "the pine's tiers");
+                else if (kind == CrownMesh.Kind.Bush || kind == CrownMesh.Kind.BerryBush) Assert.AreEqual(3, clumps, piece);
+                else Assert.That(clumps, Is.InRange(5, 9), piece + " " + detail);
+                for (int k = 0; k < a.V.Length; k++)
+                    if (kind != CrownMesh.Kind.Bush && kind != CrownMesh.Kind.BerryBush && a.V[k].y < was.min.y + was.size.y * 0.1f) Assert.Less(a.Sway[k].z, 0.05f, piece + " roots hold");
                 Assert.IsTrue(a.N.All(n => Mathf.Abs(n.magnitude - 1f) < 0.01f), piece + " normals");
                 Assert.IsTrue(a.V.All(v => !float.IsNaN(v.x + v.y + v.z)), piece);
             }
@@ -340,9 +351,9 @@ namespace CriticalMass.Runtime.Tests
                 Mesh m = kit.Find(p.Piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 int shape = SceneryLod.CrownShape(p.SimX, p.SimZ);
                 shapes.Add(shape);
-                total += CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Light, shape, p.Piece == "env_tree_pine").T.Length / 3;
+                total += CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Light, shape, CrownMesh.KindOf(p.Piece).Value).T.Length / 3;
             }
-            Assert.Less(total, 60000, "of 1,400,000");
+            Assert.Less(total, 44000, "of 1,400,000");
             Assert.AreEqual(CrownMesh.Shapes, shapes.Count);
         }
 

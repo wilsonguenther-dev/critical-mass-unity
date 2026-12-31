@@ -402,6 +402,8 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
     float len = length(off);
     if (len > 0.6) { off *= 0.6 / len; len = 0.6; }
     float3 o = float3(off.x, -0.5 * len * len, off.y);
+    // The clumps of a crown ride up and down, each on its own beat (its pivot is its own middle); not on Low.
+    if ((kind == 2 || kind == 3) && _CMLife > 0.5 && _CMSwayParams.z > 0.5) o.y += sin(t * 1.9 + phase * 6.2831853) * 0.035 * w * amp;
     if (kind == 1) o.y -= saturate(f.z) * 0.12 * w * amp;                         // flattened under a blast or a walker
     if (kind == 5)
     {

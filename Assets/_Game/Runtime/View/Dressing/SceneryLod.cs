@@ -114,7 +114,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public static int CrownAt(string piece, int quality, int level)
         {
             if (piece == null || !WorldSwitches.On(WorldSwitch.Crowns)) return -1;
-            if (piece != "env_bush" && piece != "env_bush_berry" && !piece.StartsWith("env_tree_", StringComparison.Ordinal)) return -1;
+            if (CrownMesh.KindOf(piece) == null) return -1;
             return (int)(quality <= FramePolicy.LevelLow ? CrownMesh.Detail.Light : quality == FramePolicy.LevelMedium ? CrownMesh.Detail.Middle : CrownMesh.Detail.Full);
         }
 
