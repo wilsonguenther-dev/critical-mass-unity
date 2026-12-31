@@ -45,6 +45,9 @@ namespace CriticalMass.Runtime.View
         Transform _root;
         readonly Pile[] _piles = new Pile[BiomassDemoState.PileCapacity];
         Transform[] _beads;
+        /// <summary>From this many units a heap raises dust where it comes down.</summary>
+        const int PuffFrom = 10;
+        CriticalMass.Runtime.View.Effects.CombatFx _fx;
         Transform _ring;
 
         /// <summary>Piles drawn this frame (tests, captures).</summary>
@@ -98,6 +101,11 @@ namespace CriticalMass.Runtime.View
             {
                 if (p.Units == 0) p.Root.SetActive(true);
                 if (!air) p.PopAt = Time.time;
+                if (p.Units > 0 && p.Air && !air && units >= PuffFrom)
+                {
+                    if (_fx == null) _fx = _driver.GetComponent<CriticalMass.Runtime.View.Effects.CombatFx>();
+                    if (_fx != null) _fx.LandDust(x, z, units >= Audio.Sound.SandboxSounds.RumbleFrom);
+                }
                 p.Units = units;
                 int pieces = CarryProp.BundlesFor(units);
                 for (int i = 0; i < p.Pieces.Length; i++) if (p.Pieces[i].activeSelf != i < pieces) p.Pieces[i].SetActive(i < pieces);
