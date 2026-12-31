@@ -781,7 +781,7 @@ namespace CriticalMass.Runtime.View
             else
             {
                 count++;
-                string glow = ArtMapping.KaijuGlow(k.State);
+                string glow = m == _hatchling ? ArtMapping.HatchlingGlow(k.State) : ArtMapping.KaijuGlow(k.State);
                 // The egg rests on the shrine's raised centre cell (a 1.5 u wall block in the grid view), not inside it.
                 double baseY = m == _egg ? h + RaisedTop(map, x, z) : h;
                 m.Transform.localPosition = SimSpace.ToWorld(x, baseY, z);
@@ -825,7 +825,8 @@ namespace CriticalMass.Runtime.View
                 }
             }
 
-            bool shards = _shards != null && m == _adult && k.State == KaijuState.Berserk;
+            // The magenta spikes belong to the old body: the new one shows its corruption in its seams, eyes and face.
+            bool shards = _shards != null && m == _adult && !ArtMapping.NewKaijuAdult && k.State == KaijuState.Berserk;
             SetActive(_shards, shards);
             if (shards) _shards.SetMaterial(ArtMaterials.ForGlow(_shards.Spec, ArtMapping.GlowBerserk));
 

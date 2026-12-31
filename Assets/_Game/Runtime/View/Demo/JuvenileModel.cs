@@ -58,8 +58,8 @@ namespace CriticalMass.Runtime.View.Demo
         public static double TurnClipDegPerSec => TurnClipDegPerSecOf(Body);
         public static double TurnClipDegPerSecOf(YoungKaijuBody body) => body == YoungKaijuBody.Juvenile ? 28.64 : 35;
 
-        /// <summary>Its own glow: gold, so it is never taken for the kaiju from the egg (green, a team's colour, or purple). The two
-        /// new bodies keep their painted lime and teal crystals; on them gold is the edge light and the marker.</summary>
+        /// <summary>Its marker and name are gold, so it is never taken for the kaiju from the egg. The two new bodies keep their painted
+        /// lime and teal; only the first body is lit in gold itself.</summary>
         public const string Glow = "#FFC83D";
     }
 }

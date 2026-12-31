@@ -38,6 +38,11 @@ namespace CriticalMass.Runtime.View.Art
             m.SetColor("_DefaultMarkerDark", Hex(MarkerDarkAzure));
             m.SetColor("_TeamColor", Hex(rimHex));
             m.SetFloat("_RimStrength", SharpSwitches.RimFor(spec.Rim, SharpSwitches.Rim));   // sharpness switch "rim" (batch 12 AB): 0.6 -> 0.3
+            if (AsPainted(spec))
+            {
+                m.SetFloat("_RimWidth", 0f);   // no light edge on its plates; the strength above stays, it also says how much of the night it takes
+                m.SetVector(Anim.KaijuTypeLook.ToneProperty, Vector4.one);   // a kaiju to CM/Toon: not the fighters' extra light, which washed it out
+            }
             m.SetFloat("_OutlinePx", spec.OutlinePx);
             // Rigged models carry smoothed hull directions in TANGENT (ArtImportPostprocessor): no torn hull, no crease lines.
             m.SetFloat("_OutlineSource", spec.Rigged ? 3f : 0f);
@@ -72,6 +77,11 @@ namespace CriticalMass.Runtime.View.Art
         /// carries the smoothed outline directions the UV3 frame is built on). The importer and the material both ask this.</summary>
         public static bool BakesSmoothNormals(ModelSpec spec) =>
             spec != null && spec.Kind == ArtKind.Character && spec.Rigged && spec.OutlinePx > 0f;
+
+        /// <summary>The kaiju that are shown in their painted colours, with thin dark lines and no coloured light along their edges: the
+        /// young ones and the new grown one.</summary>
+        public static bool AsPainted(ModelSpec spec) =>
+            spec != null && spec.Kind == ArtKind.Kaiju && (spec.BaseMap != null || spec.Key == ArtMapping.KaijuHatchling);
 
         /// <summary>CM/Toon's base-map keyword (shader_feature_local in the lit pass).</summary>
         public const string BaseMapKeyword = "_CMTOON_BASEMAP";

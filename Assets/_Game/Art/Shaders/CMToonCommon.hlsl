@@ -316,6 +316,7 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
     half3 emit = e.rgb;
     if (_KaijuLookGlow.a > 0.5h)
     {
+        half cyan = b.a * smoothstep(0.55h, 0.75h, b.b / max(b.g, 1e-3h));   // crystals and seams; the lime crown and eyes stay
         half3 glow = _KaijuLookGlow.rgb, crystal;
         if (_KaijuLookLight.a > 0.5h)
         {
@@ -327,8 +328,8 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
             half t = l / 0.80h;
             crystal = t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
         }
-        c = lerp(c, crystal, b.a);
-        emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), b.a);
+        c = lerp(c, crystal, cyan);
+        emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);
     }
     if (_KaijuLook.y > 0.0h)
     {
