@@ -30,14 +30,38 @@ With the runner's software OpenGL (llvmpipe) both pass and the error is gone (ru
 now, and `unity-ci.yml` runs that group in its own leg, "PlayMode graphics".
 
 `PlayerSeatFeedbackTests.F07_Mouse_StrafingEnemy_AssistLands` was green on the starting code and proved nothing: it placed the
-cursor without any mouse movement, so the keys aimed. @@F07@@
+cursor without any mouse movement, so the keys aimed. It moves the mouse for
+real now and fails unless every swing is aimed by the mouse at the cursor. It passes: 7 of 9 swings land (run 52891754521).
 
 F17, F27 and the shield half of the dodge test place the cursor the same way (`Set(Ms.position, ...)`). They check a cue, not the
 aim, so they were left alone; do not read them as proof that the mouse aims.
 
 ## EditMode
 
-@@EDIT@@
+3,128 tests run, 12 fail, 5 cannot measure, 17 are skipped. The run on `078b7648` itself was cancelled at its time limit, so this list comes
+from `983cbc1e` (the aim fix and the demo switch, before any lane; run 52885941677). The last finished run before the demo
+(`cbbd98e3`, 24 November, run 45299771427) had the same 12, and so does the split run 52891754521.
+
+| Test (prefix `CriticalMass.`) | Result |
+|---|---|
+| `Runtime.Tests.CameraFollowTests.AimLookAheadLeansTowardTheCursorAndIsCappedAtThreeUnits` | 0.3, wanted 1.0 |
+| `Runtime.Tests.CameraPolishTests.TheFollowTakesTheOffsetAndDropsTheCursorLookAheadWhileLooking` | 0.3, wanted over 0.5 |
+| `Runtime.Tests.HitFeelTests.TheWindupHoldsItsExtremeThenStrikesOverFiveFrames` | 0.006, wanted 0 |
+| `Runtime.Tests.PlayerExperience.PxAudioTests.EveryPlayerReasonsCodeHasACueOrAStatedSilence` | BlockedGuard has no cue |
+| `Runtime.Tests.PlayerExperience.PxHudTagTests.EveryBlockedCodeHasItsOwnWord` | BlockedGuard shows the general word BLOCKED |
+| `Runtime.Tests.PlayerExperience.PxInputLifetimeTests.FifteenInputSourcesUpAndDownThenLeftShiftDodgesWithNothingLogged` | left Shift does not start Dodge |
+| `Runtime.Tests.SkillEffectsTests.AnimationCuesAreFreshBrieflyAndTheOverlayEnds` | wanted True, got False |
+| `Runtime.Tests.WorldReactionsTests.NoNewReaderOfWorldEventsOutsideTheBus` | `View/B17/MovesViews.cs` reads events directly |
+| `Sim.Tests.MovementShiverTests.ALoneWalkerGetsOffTheHillGathersAndDeliversThroughTheBotsWithin120S(1337)` | stuck at 79.2, 53.7 |
+| `Sim.Tests.MovementShiverTests.NoShiverInTwoMinutesOfA16v16BotMatchWithTheKaijuOut` | 1 flag, wanted 0 |
+| `Sim.Tests.PhysicsFeelTests.Items3678_TheHillCrowdMatchNoFusedAlliesNoAddedJitterNoKaijuLurchOrFlip` | 0.541, wanted at most 0.25 |
+| `Sim.Tests.PlayerSeat.PlayerSeatDuelTests.S45_MiddleClasses_Mixed` | Farmer and Demolitions out of band |
+
+The five that cannot measure are in `Runtime.Tests.PerfSmoothTests` (no allocation counter on the runner).
+
+EditMode runs in 8 parallel shards. The split ran the same 3,128 test names as the unsplit run, each once, with the same 12
+failures. The 1,075 sim tests are 92% of its test time (44 of 48 minutes in run 52885941677), and `sim-tests.yml` can run
+them without Unity in about 4 minutes. They stay in EditMode because Unity's own runtime is the one the game ships with.
 
 ## Slow sim tests (no Unity, M1 Mac: 107 tests, 25 failed)
 
