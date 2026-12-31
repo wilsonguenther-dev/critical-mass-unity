@@ -3,7 +3,11 @@ Bake the announcer and narrator lines (DG-18, DG-19) with the local Kokoro-82M v
 stock voices only: never an imitation of a real person).
 
     nice -n 10 ~/.venvs/kokoro/bin/python tools/audio/bake_voice.py \
-        --announcer Assets/_Game/Content/Lore/announcer.json --story Assets/_Game/Content/Lore/story.json
+        --announcer Assets/_Game/Resources/Lore/announcer.json --story Assets/_Game/Resources/Lore/story.json
+
+    # no voice engine on this machine: speed the announcer clips that are there up to ANNOUNCER_SPEED, pitch kept
+    # (ffmpeg only; a clip already at that speed is left alone):
+    python3 tools/audio/bake_voice.py --faster --announcer Assets/_Game/Resources/Lore/announcer.json
 
     # the voice audition the owner picks from (same line, three deep male stock voices, 0.9 speed):
     nice -n 10 ~/.venvs/kokoro/bin/python tools/audio/bake_voice.py --audition <folder>
@@ -23,9 +27,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import numpy as np
-import soundfile as sf
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audionorm  # noqa: E402
 
@@ -38,7 +39,11 @@ RATE = 24000
 # the audition (am_onyx, am_fenrir, bm_george); change it here and run again to re-bake every line.
 VOICE = "bm_george"
 NARRATOR_SPEED = 0.9      # story.json: "deep, warm and slow"
-ANNOUNCER_SPEED = 0.95    # story.json: "the same voice calls the match, read a touch quicker"
+ANNOUNCER_SPEED = 1.22    # was 0.95; the owner after a match: "too slow, make it faster" (the story film keeps its own pace)
+
+# --faster on a clip whose first words are not said any more: seconds of the old clip to skip (an-12 said "Berserk!" first;
+# the word on screen is "wild").
+SKIP = {"an-12": 0.735}
 
 AUDITION_VOICES = ["am_onyx", "am_fenrir", "bm_george"]
 AUDITION_LINE = "Far away, a Kaiju egg sleeps. It remembers every meal. Hold the hill."
@@ -53,7 +58,7 @@ FALLBACK_ANNOUNCER = [
     ("an-07", "The egg is cracking!"),
     ("an-08", "The Kaiju sides with Azure!"),
     ("an-09", "The Kaiju sides with Crimson!"),
-    ("an-12", "Berserk! It wants everyone."),
+    ("an-12", "It wants everyone."),
     ("an-19", "Victory. The hill is yours."),
     ("an-20", "Defeat. Regroup, and climb again."),
     ("an-21", "A draw. The hill will take a rematch."),
@@ -71,6 +76,7 @@ def pipeline(voice):
 
 
 def synth(text, voice, speed):
+    import numpy as np
     chunks = [np.asarray(audio, dtype=np.float32) for _, _, audio in pipeline(voice)(text, voice=voice, speed=speed)]
     if not chunks:
         raise RuntimeError("no audio for: " + text)
@@ -78,16 +84,33 @@ def synth(text, voice, speed):
     return np.concatenate([pad] + chunks + [pad])
 
 
+def trim(lead, tail):
+    return (f"silenceremove=start_periods=1:start_threshold=-50dB:start_silence={lead},"
+            f"areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence={tail},areverse,")
+
+
+def faster(src, was, speed, skip, dst):
+    """The clip that is there, said at another speed without a change of pitch, silence cut close at both ends."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = Path(tmp) / "raw.wav"
+        cut = f"atrim=start={skip},asetpts=PTS-STARTPTS," if skip else ""
+        r = audionorm.run(["ffmpeg", "-y", "-hide_banner", "-nostats", "-i", str(src), "-af",
+                           cut + trim(0.02, 0.05) + f"atempo={speed / was:.4f}", str(raw)])
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr[-2000:])
+        return audionorm.normalise(raw, dst, "voice", channels=1, sample_rate=RATE, quality=4)
+
+
 def render(text, voice, speed, dst):
+    import soundfile as sf
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "raw.wav"
         sf.write(raw, synth(text, voice, speed), RATE)
-        # Trim the engine's leading and trailing near-silence to 80 ms so a callout lands on its event.
-        trim = ("silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.08,"
-                "areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.12,areverse,"
+        # Trim the engine's leading and trailing near-silence so a callout lands on its event.
+        pre = (trim(0.02, 0.05) +
                 # Light broadcast-style compression so every line meets -16 LUFS without its peaks breaking -1 dBTP.
                 "acompressor=threshold=-20dB:ratio=3:attack=5:release=90:makeup=1")
-        return audionorm.normalise(raw, dst, "voice", channels=1, sample_rate=RATE, quality=3, filters_pre=trim)
+        return audionorm.normalise(raw, dst, "voice", channels=1, sample_rate=RATE, quality=3, filters_pre=pre)
 
 
 def key(voice, speed, text):
@@ -117,6 +140,7 @@ def main():
     ap.add_argument("--story")
     ap.add_argument("--audition")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--faster", action="store_true", help="speed up the announcer clips that are there, no voice engine")
     a = ap.parse_args()
 
     if a.audition:
@@ -127,6 +151,8 @@ def main():
         return 0
 
     old = {}
+    if a.faster and not a.story:
+        a.story = str(ROOT / "Assets/_Game/Resources/Lore/story.json")   # its rows stay in the manifest as they are
     if MANIFEST.exists():
         old = {r["id"]: r for r in json.loads(MANIFEST.read_text())["lines"]}
     rows = []
@@ -137,7 +163,13 @@ def main():
         if not a.force and prev and prev.get("key") == k and dst.exists():
             rows.append(prev)
             continue
-        st = render(text, VOICE, speed, dst)
+        if a.faster:
+            if role != "announcer" or not prev or prev["speed"] >= speed or not dst.exists():
+                rows.append(prev)
+                continue
+            st = faster(dst, prev["speed"], speed, SKIP.get(lid, 0), dst)
+        else:
+            st = render(text, VOICE, speed, dst)
         ms = round(audionorm.duration(dst) * 1000)
         print(f"{lid} {ms} ms I={st['I']} TP={st['TP']}  {text}")
         rows.append({"id": lid, "role": role, "text": text, "voice": VOICE, "speed": speed, "ms": ms, "key": k})

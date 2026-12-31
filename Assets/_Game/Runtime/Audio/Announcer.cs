@@ -64,7 +64,7 @@ namespace CriticalMass.Runtime.Audio
             L("an-09", AnnouncerTrigger.HatchCrimson, 3, "The Kaiju sides with Crimson!"),
             L("an-10", AnnouncerTrigger.HatchNeutral, 3, "Dead even. The Kaiju sides with nobody."),
             L("an-11", AnnouncerTrigger.BerserkLocked, 3, "Too much corruption. That egg is going to hatch angry."),
-            L("an-12", AnnouncerTrigger.BerserkHatch, 3, "Berserk! It wants everyone."),
+            L("an-12", AnnouncerTrigger.BerserkHatch, 3, "It wants everyone."),
             L("an-13", AnnouncerTrigger.KaijuKnockedOut, 3, "The Kaiju is down!"),
             L("an-14", AnnouncerTrigger.KaijuRecovers, 2, "The Kaiju is back up. It remembers."),
             L("an-15", AnnouncerTrigger.FirstKnockOut, 1, "First knock-out of the match."),
@@ -125,8 +125,10 @@ namespace CriticalMass.Runtime.Audio
     /// </summary>
     public sealed class AnnouncerQueue
     {
-        public const double CooldownSeconds = 6.0;
-        public const double MaxAgeSeconds = 2.0;
+        /// <summary>Start to start. The longest line is 2.7 s, so he never talks over himself (6 s before the lines were sped up).</summary>
+        public const double CooldownSeconds = 4.0;
+        /// <summary>A line about something this long ago is not said any more (2 s before: he called a hill already lost).</summary>
+        public const double MaxAgeSeconds = 1.2;
         public const int Capacity = 8;
         public const int HistoryCapacity = 256;
 
@@ -191,8 +193,8 @@ namespace CriticalMass.Runtime.Audio
         public void Expire(double now)
         {
             for (int i = _count - 1; i >= 0; i--)
-                // Finisher (batch 3, sim-long FullMatchKeepsTheRule): the result never goes stale. A line that started under
-                // 6 s before the end held the result past MaxAgeSeconds and it was dropped, so the match ended uncalled.
+                // Finisher (batch 3, sim-long FullMatchKeepsTheRule): the result never goes stale. A line that started just
+                // before the end held the result past MaxAgeSeconds and it was dropped, so the match ended uncalled.
                 if (now - _at[i] > MaxAgeSeconds && !IsResult(_trig[i]))
                 {
                     RemoveAt(i);
@@ -419,7 +421,7 @@ namespace CriticalMass.Runtime.Audio
     }
 
     /// <summary>
-    /// DG-18 announcer: decodes the match (AnnouncerDecoder), applies the anti-spam rule (AnnouncerQueue: 6 s between
+    /// DG-18 announcer: decodes the match (AnnouncerDecoder), applies the anti-spam rule (AnnouncerQueue: 4 s between
     /// lines, lines older than 2 s dropped), plays the baked voice line on the Effects mixer group, ducks the music, and
     /// shows a subtitle for every line (bottom centre, chunky Panel Navy sticker, Warm Cream bold text). View only.
     /// Self-installed on the persistent "CM Audio" object (AudioHost). Silent while the title screen or the pause menu
@@ -448,6 +450,8 @@ namespace CriticalMass.Runtime.Audio
         public const string SubtitlesKey = "cm.subtitles";
         public const string VoiceFolder = "CMVoice/";
         public const float SubtitleTailSeconds = 0.5f;
+        /// <summary>The words stay this long at least: he says "Hill lost" in under a second.</summary>
+        public const float MinSubtitleSeconds = 1.6f;
         public const float FadeSeconds = 0.15f;
 
         /// <summary>Raised when a line starts (subtitle shown), with the line.</summary>
@@ -666,7 +670,7 @@ namespace CriticalMass.Runtime.Audio
             float now = Time.unscaledTime;
             _lineStart = now;
             float len = line.Clip != null ? line.Clip.length : Mathf.Max(1.6f, line.Text.Length * 0.06f);
-            _lineEnds = now + len + SubtitleTailSeconds;
+            _lineEnds = now + Mathf.Max(len, MinSubtitleSeconds) + SubtitleTailSeconds;
             if (line.Clip != null)
             {
                 _voice.Stop();
