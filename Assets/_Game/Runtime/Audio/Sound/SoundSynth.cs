@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.Audio.Sound
@@ -299,14 +300,36 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
         }
 
+        private static readonly Dictionary<long, float[]> _made = new Dictionary<long, float[]>();
+        static long Key(string recipeId, int variant) => ((long)Fnv(recipeId) << 8) | (uint)(variant & 0xFF);
+
+        /// <summary>At load: works out all these sounds at once, on every core the machine can spare. A sound depends on its recipe and
+        /// nothing else, so they come out the same as one after the other; Clip then only hands the samples to the engine.</summary>
+        public static void MakeAll(List<(string Id, int Variants)> sounds)
+        {
+            var jobs = new List<(SynthRecipe R, int V)>();
+            foreach ((string id, int n) in sounds)
+            {
+                SynthRecipe r = SynthRecipes.Find(id);
+                for (int v = 0; r != null && v < n; v++) if (!_clips.ContainsKey(Key(id, v))) jobs.Add((r, v));
+            }
+            // The longest first, so no core is left with a long one at the end.
+            jobs.Sort((a, b) => (b.R.Length * b.R.Layers.Length).CompareTo(a.R.Length * a.R.Layers.Length));
+            var done = new float[jobs.Count][];
+            Parallel.For(0, jobs.Count, i => done[i] = Render(jobs[i].R, jobs[i].V));
+            _made.Clear();
+            for (int i = 0; i < done.Length; i++) _made[Key(jobs[i].R.Id, jobs[i].V)] = done[i];
+        }
+
         /// <summary>The cached clip for a recipe id and variant, rendered on first use (call at load, never per hit).</summary>
         public static AudioClip Clip(string recipeId, int variant)
         {
-            long key = ((long)Fnv(recipeId) << 8) | (uint)(variant & 0xFF);
+            long key = Key(recipeId, variant);
             if (_clips.TryGetValue(key, out AudioClip c) && c != null) return c;
             SynthRecipe r = SynthRecipes.Find(recipeId);
             if (r == null) return null;
-            float[] data = Render(r, variant);
+            if (_made.TryGetValue(key, out float[] data)) _made.Remove(key);
+            else data = Render(r, variant);
             c = AudioClip.Create("synth_" + recipeId + "_" + variant, data.Length, 1, SampleRate, false);
             c.SetData(data, 0);
             c.hideFlags = HideFlags.DontSave;
@@ -343,6 +366,22 @@ namespace CriticalMass.Runtime.Audio.Sound
                 l[i * 2 + 1] = L(Wave.Triangle, i * FeedGap, 0.14f, hz[i] * 2f, hz[i] * 2f, 0.003f, 0.035f, 0.22f);
             }
             return R("feed_" + notes, 0.3f + (notes - 1) * FeedGap, 0f, l);
+        }
+
+        /// <summary>One stone knocking on another, at a moment: a dry noise round hz and two short dull notes that belong to no scale.</summary>
+        private static SynthLayer[] Stone(float at, float hz, float gain) => new[]
+        {
+            L(Nz, at, 0.2f, 1, 1, 0.0008f, 0.024f, gain * 2.4f, bp0: hz, bp1: hz * 0.7f, q: 1.5f),
+            L(Tr, at, 0.12f, hz * 0.62f, hz * 0.55f, 0.0006f, 0.018f, gain * 0.8f),
+            L(Si, at, 0.1f, hz * 1.83f, hz * 1.8f, 0.0005f, 0.011f, gain * 0.4f),
+        };
+
+        /// <summary>A recipe from several stones and what lies round them.</summary>
+        private static SynthRecipe Stones(string id, float len, float drive, SynthLayer[][] stones, params SynthLayer[] rest)
+        {
+            var all = new List<SynthLayer>(rest);
+            foreach (SynthLayer[] s in stones) all.AddRange(s);
+            return R(id, len, drive, all.ToArray());
         }
 
         /// <summary>Seconds between two notes of the feed sound.</summary>
@@ -404,13 +443,14 @@ namespace CriticalMass.Runtime.Audio.Sound
                 L(Nz, 0, 2.3f, 1, 1, 0.035f, 0.75f, 0.9f, am: 0.55f, amRate: 33f, bp0: 900, bp1: 480, q: 1.1f),
                 L(Nz, 0.02f, 1.6f, 1, 1, 0.05f, 0.45f, 0.35f, am: 0.4f, amRate: 41f, bp0: 2300, bp1: 1300, q: 1.6f),
                 L(Si, 0, 2.2f, 74, 40, 0.04f, 0.8f, 0.4f)),
-            // Berserk: the same throat and a second one that disagrees (a sour half step and a tritone above, wobbling).
-            R("kaiju_roar_wild", 2.6f, 2.8f, L(Sw, 0, 0.42f, 84, 150, 0.03f, 0, 2.4f, am: 0.4f, amRate: 31f, bp0: 430, bp1: 700, q: 1.8f),
-                L(Sw, 0.34f, 2.2f, 150, 60, 0.06f, 1.1f, 2.6f, fm: 0.05f, fmRate: 9f, am: 0.5f, amRate: 27f, bp0: 700, bp1: 380, q: 1.8f),
-                L(Sw, 0.05f, 2.4f, 212, 92, 0.05f, 1f, 2.3f, fm: 0.12f, fmRate: 5.3f, am: 0.45f, amRate: 23f, bp0: 1050, bp1: 620, q: 2.4f),
-                L(Sw, 0.12f, 2.3f, 226, 97, 0.05f, 1f, 1.9f, fm: 0.1f, fmRate: 6.7f, bp0: 1700, bp1: 980, q: 3f),
-                L(Nz, 0, 2.4f, 1, 1, 0.035f, 0.85f, 0.8f, am: 0.6f, amRate: 35f, bp0: 950, bp1: 520, q: 1.1f),
-                L(Si, 0, 2.2f, 74, 40, 0.04f, 0.8f, 0.35f)),
+            // Corrupted: his own roar said twice, the second voice a breath late and a little sharp, both unsteady, and a whisper that does not agree
+            // with them. No scream: neither voice goes above his own.
+            R("kaiju_roar_wild", 2.6f, 2.4f, L(Sw, 0, 0.44f, 84, 138, 0.03f, 0, 2.4f, am: 0.35f, amRate: 27f, bp0: 420, bp1: 640, q: 1.8f),
+                L(Sw, 0.36f, 2.2f, 138, 54, 0.07f, 1.05f, 2.7f, fm: 0.09f, fmRate: 3.7f, am: 0.55f, amRate: 2.6f, bp0: 640, bp1: 330, q: 1.8f),
+                L(Sw, 0.09f, 0.42f, 88, 146, 0.05f, 0, 1.9f, fm: 0.04f, fmRate: 5f, bp0: 760, bp1: 980, q: 2.2f),
+                L(Sw, 0.46f, 2.1f, 146, 62, 0.09f, 1f, 2.3f, fm: 0.12f, fmRate: 2.9f, am: 0.6f, amRate: 3.1f, bp0: 980, bp1: 560, q: 2.2f),
+                L(Nz, 0, 2.5f, 1, 1, 0.04f, 1.1f, 1.1f, am: 0.9f, amRate: 6.1f, bp0: 1700, bp1: 1250, q: 1.5f),
+                L(Nz, 0.12f, 2.4f, 1, 1, 0.1f, 1.1f, 0.6f, am: 0.9f, amRate: 4.7f, bp0: 2600, bp1: 2000, q: 2f), L(Si, 0, 2.2f, 74, 40, 0.04f, 0.8f, 0.3f)),
             R("kaiju_growl", 1.2f, 2f, L(Sw, 0, 1.1f, 96, 68, 0.06f, 0.5f, 2.6f, fm: 0.06f, fmRate: 8f, am: 0.65f, amRate: 24f, bp0: 420, bp1: 300, q: 1.6f),
                 L(Sw, 0, 1.1f, 97, 69, 0.07f, 0.42f, 2.2f, am: 0.6f, amRate: 24f, bp0: 900, bp1: 680, q: 2.5f),
                 L(Nz, 0, 1f, 1, 1, 0.06f, 0.4f, 0.6f, am: 0.7f, amRate: 24f, bp0: 700, bp1: 450, q: 1.1f), L(Br, 0, 1.1f, 1, 1, 0.08f, 0.5f, 0.35f, 250)),
@@ -430,12 +470,36 @@ namespace CriticalMass.Runtime.Audio.Sound
                 L(Cr, 0, 1.3f, 60, 0, 1f, 0.3f, 0.9f, bp0: 1100, bp1: 1900, q: 0.9f), L(Si, 0, 1.3f, 32, 56, 1f, 0.3f, 0.35f)),
             R("kaiju_slam", 2f, 2.6f, L(Si, 0, 1.4f, 190, 34, 0.002f, 0.26f, 0.65f), L(Tr, 0, 0.6f, 430, 210, 0.0015f, 0.14f, 1.2f), L(Nz, 0, 1.2f, 1, 1, 0.001f, 0.22f, 4.5f, bp0: 700, bp1: 300, q: 0.9f),
                 L(Nz, 0, 0.35f, 1, 1, 0.001f, 0.05f, 0.9f, bp0: 2200, bp1: 1000, q: 0.8f), L(Cr, 0.05f, 1.7f, 90, 0, 0.01f, 0.45f, 1.4f, bp0: 1500, bp1: 700, q: 0.9f), L(Br, 0, 2f, 1, 1, 0.002f, 0.5f, 0.6f, 700, 120)),
-            R("kaiju_step", 0.7f, 1.5f, L(Si, 0, 0.5f, 130, 42, 0.002f, 0.1f, 0.6f), L(Tr, 0, 0.3f, 360, 205, 0.0015f, 0.075f, 1f), L(Nz, 0, 0.4f, 1, 1, 0.001f, 0.08f, 3.6f, bp0: 500, bp1: 290, q: 1f),
+            // A foot of rock: the thud, stone on stone inside it, and two small ones that settle after it.
+            Stones("kaiju_step", 0.75f, 1.5f, new[] { Stone(0, 640, 0.8f), Stone(0.1f, 1050, 0.28f), Stone(0.17f, 1450, 0.16f) },
+                L(Si, 0, 0.5f, 130, 42, 0.002f, 0.1f, 0.6f), L(Tr, 0, 0.3f, 360, 205, 0.0015f, 0.075f, 1f), L(Nz, 0, 0.4f, 1, 1, 0.001f, 0.08f, 3.6f, bp0: 500, bp1: 290, q: 1f),
                 L(Cr, 0.02f, 0.6f, 55, 0, 0.003f, 0.16f, 0.6f, bp0: 1500, bp1: 1000, q: 0.9f)),
+            // He turns: stones grinding past each other.
+            R("stone_turn", 0.6f, 1.1f, L(Nz, 0, 0.58f, 1, 1, 0.1f, 0.15f, 2.6f, am: 0.85f, amRate: 23f, bp0: 420, bp1: 640, q: 1.8f), L(Nz, 0.02f, 0.55f, 1, 1, 0.1f, 0.13f, 1.4f, am: 0.8f, amRate: 31f, bp0: 1200, bp1: 880, q: 2.4f),
+                L(Cr, 0, 0.55f, 140, 0, 0.09f, 0.14f, 0.8f, bp0: 1700, bp1: 1300, q: 1f), L(Sw, 0, 0.5f, 46, 62, 0.12f, 0.12f, 1f, bp0: 480, bp1: 560, q: 3f)),
+            // ---- his voice through his life. The baby: small, brave and a little hoarse.
+            R("baby_roar", 1f, 1.5f, L(Sw, 0, 0.19f, 330, 540, 0.02f, 0, 2.2f, am: 0.2f, amRate: 31f, bp0: 800, bp1: 1250, q: 1.9f), L(Sw, 0.17f, 0.8f, 560, 290, 0.015f, 0.26f, 2.7f, fm: 0.05f, fmRate: 10f, am: 0.3f, amRate: 29f, bp0: 1250, bp1: 680, q: 1.7f),
+                L(Sw, 0.17f, 0.8f, 563, 292, 0.015f, 0.22f, 1.7f, bp0: 2400, bp1: 1600, q: 2.6f), L(Nz, 0, 0.9f, 1, 1, 0.03f, 0.3f, 0.45f, am: 0.4f, amRate: 29f, bp0: 1700, bp1: 1000, q: 1.1f)),
+            R("baby_peep", 0.32f, 0.8f, L(Sw, 0, 0.12f, 420, 640, 0.015f, 0, 1.4f, bp0: 1050, bp1: 1500, q: 2f), L(Sw, 0.11f, 0.2f, 640, 430, 0.01f, 0.055f, 1.5f, fm: 0.03f, fmRate: 14f, bp0: 1500, bp1: 950, q: 2f), L(Nz, 0, 0.28f, 1, 1, 0.02f, 0.08f, 0.2f, bp0: 1800, q: 1.2f)),
+            // Grown and waking: a yawn that opens slowly and falls, then mumbles.
+            R("kaiju_wake", 2.2f, 1.6f, L(Sw, 0, 0.9f, 62, 98, 0.5f, 0, 2.2f, fm: 0.05f, fmRate: 5f, am: 0.35f, amRate: 19f, bp0: 300, bp1: 620, q: 1.7f), L(Sw, 0.86f, 1.3f, 98, 50, 0.05f, 0.48f, 2.5f, fm: 0.07f, fmRate: 4.3f, am: 0.4f, amRate: 17f, bp0: 620, bp1: 280, q: 1.7f),
+                L(Sw, 0.86f, 1.2f, 99, 51, 0.05f, 0.4f, 1.5f, bp0: 1150, bp1: 650, q: 2.6f), L(Nz, 0, 2.1f, 1, 1, 0.75f, 0.45f, 0.8f, bp0: 500, bp1: 850, q: 1.2f)),
+            R("kaiju_groggy", 0.95f, 1.5f, L(Sw, 0, 0.42f, 74, 66, 0.06f, 0.13f, 2.2f, am: 0.7f, amRate: 15f, bp0: 380, bp1: 300, q: 1.7f), L(Sw, 0.42f, 0.5f, 82, 56, 0.08f, 0.15f, 2.4f, am: 0.7f, amRate: 14f, bp0: 440, bp1: 280, q: 1.7f),
+                L(Sw, 0.42f, 0.5f, 83, 57, 0.08f, 0.13f, 1.2f, bp0: 900, bp1: 620, q: 2.6f), L(Nz, 0, 0.9f, 1, 1, 0.1f, 0.3f, 0.4f, am: 0.6f, amRate: 15f, bp0: 620, bp1: 480, q: 1.2f)),
+            // Grown and awake: a deep hum with stones in it.
+            R("kaiju_mutter", 0.95f, 1.8f, L(Sw, 0, 0.9f, 72, 61, 0.07f, 0.26f, 2.6f, fm: 0.04f, fmRate: 7f, am: 0.55f, amRate: 21f, bp0: 400, bp1: 300, q: 1.7f), L(Sw, 0, 0.9f, 73, 62, 0.08f, 0.22f, 1.8f, am: 0.5f, amRate: 21f, bp0: 840, bp1: 620, q: 2.6f),
+                L(Cr, 0.05f, 0.8f, 40, 0, 0.05f, 0.2f, 0.5f, bp0: 1200, bp1: 900, q: 1.2f), L(Nz, 0, 0.8f, 1, 1, 0.08f, 0.25f, 0.35f, bp0: 700, bp1: 480, q: 1.2f)),
+            // The voices he hears, from the other side of him: air in the rhythm of talk, never a word.
+            R("kaiju_whisper", 1.3f, 0f, L(Nz, 0, 1.25f, 1, 1, 0.12f, 0.6f, 2f, am: 0.95f, amRate: 5.9f, bp0: 1500, bp1: 1900, q: 1.7f), L(Nz, 0.05f, 1.2f, 1, 1, 0.12f, 0.55f, 1.1f, am: 0.95f, amRate: 4.3f, bp0: 2500, bp1: 2900, q: 2.2f),
+                L(Sw, 0.1f, 1f, 98, 84, 0.2f, 0.3f, 0.8f, fm: 0.06f, fmRate: 3.1f, am: 0.6f, amRate: 5.9f, bp0: 820, bp1: 700, q: 2.4f)),
+            // Corrupted: his hum stops in the middle of a breath, another of his own voices goes on, a question at the end, words that are only air.
+            R("kaiju_murmur", 1.5f, 1.2f, L(Sw, 0, 0.44f, 72, 64, 0.12f, 0, 2f, fm: 0.05f, fmRate: 3.3f, am: 0.4f, amRate: 19f, bp0: 400, bp1: 340, q: 1.7f), L(Sw, 0.7f, 0.75f, 62, 80, 0.12f, 0.24f, 1.9f, fm: 0.05f, fmRate: 3.3f, am: 0.4f, amRate: 19f, bp0: 330, bp1: 480, q: 1.7f),
+                L(Sw, 0.09f, 0.75f, 75.5f, 64, 0.12f, 0.28f, 1.5f, fm: 0.07f, fmRate: 2.7f, bp0: 700, bp1: 540, q: 2.2f), L(Sw, 0.8f, 0.65f, 65, 85, 0.12f, 0.22f, 1.4f, fm: 0.07f, fmRate: 2.7f, bp0: 560, bp1: 820, q: 2.2f),
+                L(Nz, 0, 1.45f, 1, 1, 0.15f, 0.7f, 1.3f, am: 0.95f, amRate: 5.3f, bp0: 1650, bp1: 1300, q: 1.6f), L(Nz, 0.09f, 1.35f, 1, 1, 0.15f, 0.7f, 0.7f, am: 0.95f, amRate: 4.1f, bp0: 2700, bp1: 2200, q: 2f)),
             R("kaiju_ko", 2f, 2f, L(Si, 0, 1.6f, 70, 28, 0.002f, 0.5f, 1f), L(Br, 0, 2f, 1, 1, 0.002f, 0.7f, 0.9f, 600, 100), L(Sw, 0, 1.6f, 60, 35, 0.05f, 0.6f, 0.4f, 500), L(Nz, 0, 0.5f, 1, 1, 0.001f, 0.15f, 0.5f, 3000, 300)),
-            // Two throats a sour half step apart, pulsing three times a loop: whole wobbles in 2 s, so the loop has no seam.
-            Loop("berserk_loop", 2f, L(Sw, 0, 0, 98, 98, 0, 0, 2f, fm: 0.03f, fmRate: 5.5f, am: 0.7f, amRate: 1.5f, bp0: 420, q: 1.8f), L(Sw, 0, 0, 104.5f, 104.5f, 0, 0, 1.7f, fm: 0.04f, fmRate: 4f, am: 0.7f, amRate: 1.5f, bp0: 720, q: 2.4f),
-                L(Nz, 0, 0, 1, 1, 0, 0, 0.45f, am: 0.8f, amRate: 1.5f, bp0: 560, q: 1.4f), L(Sq, 0, 0, 49, 49, 0, 0, 0.18f, 160)),
+            // Corrupted, all the time: his hum doubled a little sharp, swelling twice a loop, and whispers over it. Whole turns in 2 s: no seam.
+            Loop("berserk_loop", 2f, L(Sw, 0, 0, 74, 74, 0, 0, 2f, fm: 0.03f, fmRate: 1.5f, am: 0.55f, amRate: 1f, bp0: 380, q: 1.8f), L(Sw, 0, 0, 77.5f, 77.5f, 0, 0, 1.7f, fm: 0.05f, fmRate: 1f, am: 0.6f, amRate: 1.5f, bp0: 700, q: 2.4f),
+                L(Nz, 0, 0, 1, 1, 0, 0, 0.5f, am: 0.95f, amRate: 2.5f, bp0: 1600, q: 1.6f), L(Nz, 0, 0, 1, 1, 0, 0, 0.3f, am: 0.95f, amRate: 3.5f, bp0: 2500, q: 2f)),
 
             // ---- the young kaiju: a big clumsy puppy whose voice is breaking (one throat, higher and thinner than the grown one)
             R("young_roar", 1.25f, 1.5f, L(Sw, 0, 0.26f, 185, 300, 0.03f, 0, 2.2f, am: 0.3f, amRate: 27f, bp0: 620, bp1: 900, q: 1.8f), L(Sw, 0.24f, 0.2f, 430, 520, 0.012f, 0, 1.5f, fm: 0.04f, fmRate: 13f, bp0: 1000, bp1: 1200, q: 2f),
@@ -540,21 +604,52 @@ namespace CriticalMass.Runtime.Audio.Sound
                 L(Si, 0, 0.36f, 120, 55, 0.12f, 0.12f, 0.25f)),
             // Six swings, one voice each. sw_* is the strike: it starts 70 ms before the hit and is loudest ON the hit. wi_* is the
             // wind-up of the same weapon, quieter: stone dragged, a soft whoosh, a clink, a tick, timber creaking, a glass chime.
-            R("sw_warrior", 0.44f, 1.3f, L(Nz, 0, 0.12f, 1, 1, 0.07f, 0.03f, 1f, bp0: 400, bp1: 1100, q: 1f), L(Nz, 0.066f, 0.34f, 1, 1, 0.004f, 0.075f, 2.4f, bp0: 900, bp1: 320, q: 1f), L(Sw, 0.066f, 0.25f, 190, 90, 0.004f, 0.06f, 1.4f, bp0: 520, bp1: 300, q: 1.2f),
-                L(Si, 0.066f, 0.3f, 1240, 1190, 0.002f, 0.07f, 0.22f)),
-            R("sw_farmer", 0.24f, 0f, L(Nz, 0, 0.11f, 1, 1, 0.06f, 0.025f, 1f, bp0: 1000, bp1: 2400, q: 1.2f), L(Tr, 0.066f, 0.12f, 690, 610, 0.001f, 0.022f, 1f), L(Nz, 0.066f, 0.08f, 1, 1, 0.0008f, 0.012f, 1.4f, bp0: 1250, bp1: 1000, q: 2f)),
-            R("sw_miner", 0.34f, 0.8f, L(Nz, 0, 0.1f, 1, 1, 0.065f, 0.02f, 0.5f, bp0: 900, bp1: 1900, q: 1.2f), L(Nz, 0.066f, 0.14f, 1, 1, 0.0008f, 0.022f, 2f, bp0: 1900, bp1: 900, q: 0.9f), L(Tr, 0.066f, 0.12f, 420, 300, 0.001f, 0.03f, 0.9f),
-                L(Si, 0.066f, 0.26f, 2650, 2630, 0.001f, 0.06f, 0.35f), L(Si, 0.066f, 0.2f, 4010, 3990, 0.001f, 0.035f, 0.18f)),
-            R("sw_demolitions", 0.24f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.06f, 0.015f, 0.6f, bp0: 1500, bp1: 3000, q: 1.2f), L(Sq, 0.066f, 0.15f, 880, 860, 0.0008f, 0.028f, 0.6f, 5000, 2200), L(Si, 0.066f, 0.16f, 1960, 1940, 0.0008f, 0.035f, 0.4f),
-                L(Nz, 0.066f, 0.03f, 1, 1, 0.0005f, 0.006f, 0.8f, bp0: 2600, q: 1f)),
-            R("sw_builder", 0.4f, 1.6f, L(Nz, 0, 0.1f, 1, 1, 0.066f, 0.02f, 0.45f, bp0: 300, bp1: 700, q: 1f), L(Si, 0.066f, 0.32f, 165, 62, 0.0015f, 0.07f, 0.65f), L(Tr, 0.066f, 0.24f, 320, 210, 0.001f, 0.065f, 1.2f), L(Nz, 0.066f, 0.2f, 1, 1, 0.001f, 0.05f, 3.2f, bp0: 480, bp1: 260, q: 1.2f)),
-            R("sw_healer", 0.5f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.065f, 0.015f, 0.25f, bp0: 2500, bp1: 4000, q: 1.2f), L(Si, 0.066f, 0.42f, 1568, 1568, 0.0015f, 0.12f, 0.7f), L(Si, 0.066f, 0.32f, 2349, 2349, 0.0015f, 0.07f, 0.35f), L(Tr, 0.066f, 0.08f, 760, 640, 0.001f, 0.015f, 0.6f)),
+            // ---- the cleaver: a slab of stone going through the air
+            R("sw_warrior", 0.42f, 1.3f, L(Nz, 0, 0.12f, 1, 1, 0.068f, 0.03f, 1.1f, bp0: 380, bp1: 1000, q: 1f), L(Nz, 0.066f, 0.34f, 1, 1, 0.004f, 0.075f, 2.4f, bp0: 820, bp1: 300, q: 1f), L(Sw, 0.066f, 0.25f, 150, 92, 0.004f, 0.06f, 1.3f, bp0: 440, bp1: 270, q: 1.4f),
+                L(Cr, 0.05f, 0.25f, 220, 0, 0.016f, 0.05f, 0.8f, bp0: 1700, bp1: 1200, q: 1.1f)),
+            // the bone staff: long, light and whippy, with a dry rattle at its head
+            R("sw_farmer", 0.26f, 0f, L(Nz, 0, 0.11f, 1, 1, 0.062f, 0.025f, 1f, bp0: 900, bp1: 2500, q: 1.4f), L(Nz, 0.066f, 0.16f, 1, 1, 0.002f, 0.032f, 1.5f, bp0: 2200, bp1: 900, q: 1.5f), L(Tr, 0.068f, 0.06f, 1180, 1120, 0.0006f, 0.01f, 0.6f), L(Tr, 0.1f, 0.05f, 1420, 1360, 0.0006f, 0.008f, 0.3f)),
+            // the pick: heavy at one end, the crystal in its head sings
+            R("sw_miner", 0.36f, 0.8f, L(Nz, 0, 0.1f, 1, 1, 0.065f, 0.02f, 0.7f, bp0: 650, bp1: 1700, q: 1.2f), L(Nz, 0.066f, 0.24f, 1, 1, 0.003f, 0.045f, 2f, bp0: 1450, bp1: 520, q: 1.2f), L(Tr, 0.066f, 0.14f, 300, 220, 0.002f, 0.035f, 0.6f),
+                L(Si, 0.066f, 0.26f, 2650, 2630, 0.001f, 0.06f, 0.26f), L(Si, 0.066f, 0.2f, 4010, 3990, 0.001f, 0.035f, 0.13f)),
+            // the pry bar: thin iron that hums as it turns over
+            R("sw_demolitions", 0.3f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.06f, 0.018f, 0.7f, bp0: 1200, bp1: 2600, q: 1.8f), L(Nz, 0.066f, 0.16f, 1, 1, 0.002f, 0.03f, 1.4f, bp0: 1900, bp1: 850, q: 2f), L(Si, 0.066f, 0.22f, 742, 736, 0.001f, 0.06f, 0.5f, am: 0.7f, amRate: 46f), L(Si, 0.066f, 0.18f, 2090, 2080, 0.001f, 0.04f, 0.25f)),
+            // the mallet: a barrel of wood, more push than edge
+            R("sw_builder", 0.4f, 1.4f, L(Nz, 0, 0.1f, 1, 1, 0.066f, 0.02f, 0.6f, bp0: 250, bp1: 650, q: 1f), L(Nz, 0.066f, 0.3f, 1, 1, 0.002f, 0.07f, 3f, bp0: 620, bp1: 260, q: 1f), L(Si, 0.066f, 0.3f, 160, 84, 0.002f, 0.07f, 0.5f), L(Tr, 0.066f, 0.14f, 330, 250, 0.001f, 0.035f, 0.9f)),
+            // the brass lantern on its ring
+            R("sw_healer", 0.5f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.065f, 0.015f, 0.3f, bp0: 1500, bp1: 3000, q: 1.2f), L(Nz, 0.066f, 0.14f, 1, 1, 0.002f, 0.028f, 0.9f, bp0: 1500, bp1: 800, q: 1.4f), L(Si, 0.066f, 0.42f, 1046.5f, 1046.5f, 0.0015f, 0.12f, 0.55f), L(Si, 0.066f, 0.32f, 2428, 2428, 0.0015f, 0.06f, 0.25f), L(Tr, 0.066f, 0.08f, 760, 640, 0.001f, 0.015f, 0.5f)),
             R("wi_warrior", 0.42f, 0f, L(Nz, 0, 0.4f, 1, 1, 0.3f, 0.05f, 1f, am: 0.75f, amRate: 27f, bp0: 420, bp1: 780, q: 1.6f), L(Cr, 0, 0.38f, 160, 0, 0.28f, 0.05f, 0.8f, bp0: 1500, bp1: 2000, q: 1f)),
             R("wi_farmer", 0.3f, 0f, L(Nz, 0, 0.28f, 1, 1, 0.2f, 0.035f, 1f, bp0: 600, bp1: 1500, q: 1.3f)),
             R("wi_miner", 0.3f, 0f, L(Si, 0.02f, 0.26f, 2090, 2080, 0.001f, 0.05f, 0.6f), L(Si, 0.02f, 0.2f, 3370, 3360, 0.001f, 0.03f, 0.35f), L(Tr, 0.02f, 0.05f, 900, 800, 0.001f, 0.01f, 0.5f)),
             R("wi_demolitions", 0.22f, 0f, L(Tr, 0, 0.03f, 1750, 1650, 0.0006f, 0.006f, 1f), L(Tr, 0.1f, 0.03f, 2050, 1950, 0.0006f, 0.006f, 1f), L(Nz, 0, 0.012f, 1, 1, 0.0005f, 0.003f, 0.5f, bp0: 3000, q: 1f), L(Nz, 0.1f, 0.012f, 1, 1, 0.0005f, 0.003f, 0.5f, bp0: 3000, q: 1f)),
             R("wi_builder", 0.46f, 0f, L(Sw, 0, 0.44f, 30, 74, 0.25f, 0.12f, 2f, fm: 0.08f, fmRate: 11f, bp0: 620, bp1: 900, q: 5f), L(Sw, 0, 0.42f, 30.5f, 75, 0.25f, 0.1f, 1.4f, fm: 0.08f, fmRate: 11f, bp0: 1350, bp1: 1750, q: 6f)),
             R("wi_healer", 0.34f, 0f, L(Si, 0, 0.32f, 1175, 1175, 0.02f, 0.09f, 0.6f), L(Si, 0.05f, 0.27f, 1760, 1760, 0.02f, 0.08f, 0.4f)),
+            // Six hits, each in what the fighter holds (the sandbox): stone, bone, pick, iron, wood, brass.
+            Stones("ht_warrior", 0.4f, 1.5f, new[] { Stone(0, 880, 1f) }, L(Nz, 0, 0.3f, 1, 1, 0.001f, 0.055f, 3.2f, bp0: 540, bp1: 280, q: 1.1f), L(Si, 0, 0.3f, 165, 62, 0.0015f, 0.06f, 0.5f),
+                L(Cr, 0.025f, 0.3f, 110, 0, 0.002f, 0.07f, 0.8f, bp0: 1900, bp1: 1300, q: 1f), L(Si, 0, 0.2f, 2480, 2470, 0.001f, 0.045f, 0.12f)),
+            R("ht_farmer", 0.24f, 0.9f, L(Tr, 0, 0.08f, 1180, 1100, 0.0005f, 0.015f, 1f), L(Tr, 0, 0.06f, 2040, 1960, 0.0005f, 0.009f, 0.6f), L(Nz, 0, 0.08f, 1, 1, 0.0005f, 0.012f, 1.7f, bp0: 1500, bp1: 1200, q: 2.4f),
+                L(Tr, 0, 0.16f, 440, 350, 0.0008f, 0.034f, 1f), L(Nz, 0, 0.16f, 1, 1, 0.0008f, 0.032f, 1.9f, bp0: 620, bp1: 420, q: 1.3f)),
+            Stones("ht_miner", 0.42f, 1.1f, new[] { Stone(0, 1300, 0.9f) }, L(Tr, 0, 0.2f, 390, 260, 0.0008f, 0.042f, 1f), L(Nz, 0, 0.2f, 1, 1, 0.0008f, 0.036f, 2.2f, bp0: 640, bp1: 420, q: 1.2f),
+                L(Si, 0, 0.36f, 2650, 2640, 0.0008f, 0.09f, 0.4f), L(Si, 0, 0.26f, 4010, 4000, 0.0008f, 0.05f, 0.2f)),
+            R("ht_demolitions", 0.42f, 1f, L(Si, 0, 0.36f, 742, 738, 0.0005f, 0.075f, 0.75f), L(Si, 0, 0.36f, 1310, 1306, 0.0005f, 0.085f, 0.5f), L(Si, 0, 0.26f, 2090, 2084, 0.0005f, 0.05f, 0.32f), L(Sq, 0, 0.1f, 742, 730, 0.0005f, 0.016f, 0.5f, 4000, 1800),
+                L(Nz, 0, 0.03f, 1, 1, 0.0004f, 0.005f, 0.8f, bp0: 2600, q: 1f), L(Nz, 0, 0.2f, 1, 1, 0.0008f, 0.04f, 2.3f, bp0: 520, bp1: 340, q: 1.2f)),
+            R("ht_builder", 0.32f, 1.4f, L(Tr, 0, 0.22f, 315, 228, 0.0008f, 0.042f, 1.4f), L(Tr, 0, 0.12f, 655, 520, 0.0006f, 0.022f, 0.9f), L(Nz, 0, 0.2f, 1, 1, 0.0008f, 0.034f, 3.2f, bp0: 430, bp1: 330, q: 2f), L(Nz, 0, 0.05f, 1, 1, 0.0005f, 0.008f, 0.9f, bp0: 1100, q: 2f), L(Si, 0, 0.25f, 142, 70, 0.0015f, 0.055f, 0.5f)),
+            R("ht_healer", 0.8f, 0.7f, L(Si, 0, 0.78f, 1046.5f, 1046.5f, 0.001f, 0.2f, 0.6f), L(Si, 0, 0.5f, 2428, 2428, 0.0008f, 0.11f, 0.32f), L(Si, 0, 0.3f, 4290, 4290, 0.0008f, 0.045f, 0.14f), L(Nz, 0, 0.16f, 1, 1, 0.0008f, 0.03f, 1.6f, bp0: 700, bp1: 450, q: 1.2f),
+                L(Tr, 0, 0.16f, 370, 300, 0.0008f, 0.034f, 0.9f), L(Cr, 0.03f, 0.25f, 130, 0, 0.002f, 0.06f, 0.35f, bp0: 3800, bp1: 3000, q: 1.2f)),
+            // The shield: a wooden round in a rim of stone, a crystal in the middle.
+            Stones("shield_hit", 0.4f, 1.2f, new[] { Stone(0, 760, 1.1f), Stone(0.018f, 1250, 0.4f) }, L(Tr, 0, 0.24f, 335, 250, 0.0008f, 0.05f, 1.1f), L(Nz, 0, 0.24f, 1, 1, 0.0008f, 0.045f, 2.4f, bp0: 430, bp1: 330, q: 1.6f), L(Si, 0, 0.34f, 1975, 1970, 0.001f, 0.09f, 0.16f)),
+            Stones("shield_up", 0.46f, 0.8f, new[] { Stone(0.05f, 620, 0.9f) }, L(Nz, 0, 0.08f, 1, 1, 0.05f, 0.012f, 0.8f, bp0: 500, bp1: 1000, q: 1.2f), L(Tr, 0.05f, 0.2f, 245, 205, 0.001f, 0.045f, 0.8f), L(Si, 0.05f, 0.4f, 1568, 1568, 0.04f, 0.1f, 0.22f)),
+            // The mend: one warm note (C, at home in the score's F minor), for the one who is healed.
+            R("mend_note", 1.2f, 0f, L(Si, 0, 1.18f, 523.25f, 523.25f, 0.018f, 0.36f, 1f), L(Si, 0, 0.8f, 1046.5f, 1046.5f, 0.012f, 0.18f, 0.22f), L(Tr, 0, 1.1f, 261.63f, 261.63f, 0.04f, 0.32f, 0.4f), L(Si, 0, 0.4f, 1569.75f, 1569.75f, 0.01f, 0.09f, 0.07f)),
+            // The Builder's walls: set down (a short drag, the knock, it settles), cracked, and coming down stone by stone.
+            Stones("stone_set", 0.44f, 1.1f, new[] { Stone(0.06f, 680, 1.2f), Stone(0.14f, 1100, 0.22f) }, L(Nz, 0, 0.08f, 1, 1, 0.05f, 0.012f, 0.9f, am: 0.7f, amRate: 38f, bp0: 950, bp1: 600, q: 1.5f), L(Si, 0.06f, 0.25f, 150, 85, 0.001f, 0.05f, 0.6f), L(Nz, 0.06f, 0.25f, 1, 1, 0.001f, 0.045f, 2f, bp0: 390, bp1: 300, q: 1.2f)),
+            Stones("stone_crack", 0.5f, 0.9f, new[] { Stone(0, 1500, 0.8f), Stone(0.06f, 1050, 0.5f) }, L(Nz, 0, 0.05f, 1, 1, 0.0004f, 0.007f, 1.6f, bp0: 2600, bp1: 1900, q: 1f), L(Cr, 0.01f, 0.45f, 240, 0, 0.002f, 0.1f, 1.2f, bp0: 2000, bp1: 1200, q: 1f), L(Tr, 0, 0.16f, 500, 330, 0.0008f, 0.032f, 0.7f)),
+            Stones("stone_fall", 1.5f, 1.8f, new[] { Stone(0, 520, 1.2f), Stone(0.11f, 700, 1f), Stone(0.24f, 460, 1.1f), Stone(0.41f, 820, 0.6f), Stone(0.62f, 1000, 0.35f) },
+                L(Nz, 0, 1.2f, 1, 1, 0.01f, 0.22f, 2.2f, bp0: 420, bp1: 240, q: 1f), L(Si, 0, 0.7f, 140, 50, 0.002f, 0.14f, 0.6f), L(Cr, 0, 1.4f, 110, 0, 0.005f, 0.34f, 0.9f, bp0: 1500, bp1: 900, q: 1f)),
+            // Near things, very quiet: the hill's stones hum, leaves, and a bridge that takes the wind.
+            Loop("amb_hill", 4f, L(Si, 0, 0, 174.5f, 174.5f, 0, 0, 0.5f, am: 0.4f, amRate: 0.25f), L(Si, 0, 0, 261.5f, 261.5f, 0, 0, 0.35f, am: 0.6f, amRate: 0.5f), L(Si, 0, 0, 349.25f, 349.25f, 0, 0, 0.2f, am: 0.8f, amRate: 0.75f), L(Nz, 0, 0, 1, 1, 0, 0, 0.3f, bp0: 480, q: 1.5f)),
+            Loop("amb_leaves", 4f, L(Nz, 0, 0, 1, 1, 0, 0, 0.8f, am: 0.8f, amRate: 0.25f, bp0: 2400, q: 0.9f), L(Nz, 0, 0, 1, 1, 0, 0, 0.4f, am: 0.85f, amRate: 0.75f, bp0: 4000, q: 1.2f), L(Cr, 0, 0, 26, 0, 0, 0, 0.5f, bp0: 3000, q: 1.2f)),
+            R("amb_bridge", 0.95f, 0f, L(Sw, 0, 0.5f, 58, 84, 0.25f, 0.12f, 1.5f, fm: 0.1f, fmRate: 7f, bp0: 760, bp1: 980, q: 6f), L(Sw, 0.42f, 0.5f, 82, 60, 0.14f, 0.1f, 1.1f, fm: 0.08f, fmRate: 9f, bp0: 1250, bp1: 900, q: 6f), L(Tr, 0.56f, 0.06f, 430, 380, 0.0008f, 0.02f, 0.4f)),
             // A contact with nobody in it: a thin, light air swish (no slice, no body).
             R("px_air_swish", 0.2f, 0f, L(Nz, 0, 0.18f, 1, 1, 0.05f, 0.04f, 1f, 1800, 4200, 900)),
             // The hit-confirm tick (the shooter convention): 75 ms, two partials at 2.8 and 3.7 kHz, the same for every class.

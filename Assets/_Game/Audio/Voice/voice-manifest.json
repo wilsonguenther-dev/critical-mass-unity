@@ -95,20 +95,20 @@
     {
       "id": "an-11",
       "role": "announcer",
-      "text": "Too much corruption. That egg is going to hatch angry.",
+      "text": "Too much corruption.",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 2680,
-      "key": "83a802fd58b2"
+      "ms": 930,
+      "key": "42de340aeae3"
     },
     {
       "id": "an-12",
       "role": "announcer",
-      "text": "It wants everyone.",
+      "text": "Too much corruption. The Kaiju sides with nobody.",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 972,
-      "key": "4e53bd2c336a"
+      "ms": 2466,
+      "key": "6265a003b478"
     },
     {
       "id": "an-13",

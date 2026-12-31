@@ -94,6 +94,19 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase("young_hit")]
         [TestCase("bio_land")]
         [TestCase("sw_builder")]
+        [TestCase("stone_turn")]
+        [TestCase("baby_roar")]
+        [TestCase("kaiju_wake")]
+        [TestCase("kaiju_groggy")]
+        [TestCase("kaiju_mutter")]
+        [TestCase("kaiju_murmur")]
+        [TestCase("kaiju_whisper")]
+        [TestCase("ht_warrior")]
+        [TestCase("ht_builder")]
+        [TestCase("stone_set")]
+        [TestCase("stone_crack")]
+        [TestCase("stone_fall")]
+        [TestCase("mend_note")]
         public void TheBigSoundsKeepABodyASmallSpeakerCanPlay(string id)
         {
             float[] d = Render(id);
@@ -135,6 +148,183 @@ namespace CriticalMass.Runtime.Tests.Demo
                 for (double t = 0; t < 0.45; t += 0.01) loudUp = Math.Max(loudUp, Loudness(up, t, t + 0.02));
                 Assert.Greater(best * strike.Gain, 1.4 * loudUp * wind.Gain, c + ": the hit is the loud part");
             }
+        }
+
+        /// <summary>How much of the wild roar's energy lies above the roar he has when he is himself: a scream would be high.</summary>
+        [Test]
+        public void TheCorruptedRoarIsHisOwnVoiceAndNoScream()
+        {
+            Assert.Less(Above(Render("kaiju_roar_wild"), 2000), 0.25, "two voices and a whisper, no shriek");
+            foreach (SynthLayer l in SynthRecipes.Find("kaiju_roar_wild").Layers)
+                if (l.Wave != Wave.Noise) Assert.Less(Math.Max(l.F0, l.F1), 200f, "neither voice goes above his own");
+        }
+
+        [Test]
+        public void ABiggerKaijuStepsLouderAndLower()
+        {
+            for (float s = 0.3f; s < 0.99f; s += 0.1f)
+            {
+                Assert.Less(RockWeight.Gain(s), RockWeight.Gain(s + 0.1f));
+                Assert.Greater(RockWeight.Rate(s), RockWeight.Rate(s + 0.1f));
+            }
+            Assert.AreEqual(1f, RockWeight.Gain(1f), 1e-5f);
+            Assert.AreEqual(1f, RockWeight.Rate(1f), 1e-5f);
+        }
+
+        [Test]
+        public void HeTalksHisAge()
+        {
+            Assert.AreEqual("baby_roar", KaijuVoice.RoarOf(true, false));
+            Assert.AreEqual("kaiju_roar", KaijuVoice.RoarOf(false, false));
+            Assert.AreEqual("kaiju_roar_wild", KaijuVoice.RoarOf(true, true));
+            var v = new KaijuVoice();
+            var said = new List<string>();
+            void Run(double from, double to, bool baby, double awake, double doubt, bool busy)
+            {
+                said.Clear();
+                for (double t = from; t < to; t += 1 / 60.0)
+                {
+                    string s = v.Step(t, baby, t, awake, doubt, busy);
+                    if (s != null) said.Add(s);
+                }
+            }
+            Run(0, 8, true, 1, 0, false);
+            CollectionAssert.AreEqual(new[] { "baby_peep", "baby_peep", "baby_peep", "baby_peep" }, said);
+            Run(8, 16, false, 0.4, 0, false);
+            Assert.AreEqual("kaiju_wake", said[0], "one yawn first");
+            Assert.AreEqual(2, said.FindAll(x => x == "kaiju_groggy").Count, "then he mumbles");
+            Assert.AreEqual(3, said.Count);
+            Run(16, 60, false, 1, 0, false);
+            Assert.That(said.Count, Is.InRange(3, 6));
+            Assert.IsTrue(said.TrueForAll(x => x == "kaiju_mutter"));
+            Run(60, 100, false, 1, 0.8, false);
+            Assert.That(said.Count, Is.InRange(4, 8));
+            Assert.IsTrue(said.TrueForAll(x => x == "kaiju_murmur"), "corrupted he whispers");
+            Run(100, 130, false, 1, 0.8, true);
+            Assert.AreEqual(0, said.Count, "never over his own big sounds");
+        }
+
+        [Test]
+        public void StonesGrindWhenHeTurnsAndNotWhenHeStands()
+        {
+            var g = new TurnGrind();
+            int Turn(double degreesASecond, out float loudest)
+            {
+                int n = 0;
+                loudest = 0;
+                for (int i = 0; i < 120; i++) if (g.Step(degreesASecond / 60, 1 / 60.0, out float gain)) { n++; loudest = Math.Max(loudest, gain); }
+                return n;
+            }
+            Assert.AreEqual(0, Turn(4, out _), "a sway is no turn");
+            Assert.That(Turn(60, out float slow), Is.InRange(2, 5));
+            Assert.That(Turn(200, out float fast), Is.InRange(3, 5), "at most one each 0.4 s");
+            Assert.Greater(fast, slow);
+        }
+
+        [Test]
+        public void SixHitsAreSixMaterialsMineAndTheirs()
+        {
+            World w = Sandbox();
+            (SoundFeed feed, Rec rec) = Feed(w);
+            int me = LocalSeat.Actor, foe = -1, other = -1;
+            for (int i = 0; i < w.ActorCount; i++)
+                if (w.Actors[i].Team != w.Actors[me].Team) { if (foe < 0) foe = i; else if (other < 0) other = i; }
+            var seen = new HashSet<string>();
+            foreach (ClassId c in ClassIds.All)
+            {
+                string id = c.ToString().ToLowerInvariant();
+                w.Actors[me].Cls = w.Actors[other].Cls = c;
+                rec.Plays.Clear();
+                World.PushEvent(w, SimEventType.Hit, foe, me, w.X[foe], w.Z[foe], 20, null, DamageCause.Melee);
+                Step(w, feed, rec);
+                Assert.AreEqual(1, rec.Of("own_hit_" + id).Count, id);
+                Assert.IsTrue(rec.Of("own_hit_" + id)[0].Own);
+                Assert.IsTrue(seen.Add(SoundTable.Cue(rec.Of("own_hit_" + id)[0].Cue).Synth[0]), id + " has a hit of its own");
+                rec.Plays.Clear();
+                World.PushEvent(w, SimEventType.Hit, me, other, w.X[me], w.Z[me], 20, null, DamageCause.Melee);
+                Step(w, feed, rec);
+                Assert.AreEqual(1, rec.Of("hit_by_" + id).Count, id + " on me");
+                Assert.AreEqual(0, rec.Of("own_hit_" + id).Count);
+            }
+        }
+
+        [Test]
+        public void OnlyTheHealedOneHearsTheMend()
+        {
+            World w = Sandbox();
+            (SoundFeed feed, Rec rec) = Feed(w);
+            int me = LocalSeat.Actor;
+            World.PushEvent(w, SimEventType.HealLanded, me, 1, w.X[me], w.Z[me], 30);
+            Step(w, feed, rec);
+            Assert.AreEqual(1, rec.Of("mend_note").Count);
+            Assert.AreEqual(0, rec.Of("heal_landed").Count);
+            rec.Plays.Clear();
+            World.PushEvent(w, SimEventType.HealLanded, 1, me, w.X[1], w.Z[1], 30);
+            Step(w, feed, rec);
+            Assert.AreEqual(0, rec.Of("mend_note").Count, "the healer hears the heal, not the note");
+            Assert.AreEqual(1, rec.Of("heal_landed").Count);
+        }
+
+        [Test]
+        public void AWallGoesUpAndComesDownAsStone()
+        {
+            World w = Sandbox();
+            (SoundFeed feed, Rec rec) = Feed(w);
+            World.PushEvent(w, SimEventType.WallBuilt, 1, 0, 5, 5, 1);
+            World.PushEvent(w, SimEventType.WallBroken, 1, 0, 5, 5, 1);
+            Step(w, feed, rec);
+            Assert.AreEqual(1, rec.Of("stone_set").Count);
+            Assert.AreEqual(1, rec.Of("stone_fall").Count);
+            Assert.AreEqual(0, rec.Of("sb_wall_break").Count);
+            for (int s = 1; s < 3; s++) Assert.Greater(SandboxSounds.CrackRate(s), SandboxSounds.CrackRate(s + 1), "the worse it is, the lower");
+        }
+
+        [Test]
+        public void OnePlaceIsHeardAtATime()
+        {
+            var b = new NearBeds();
+            var g = new[] { 0f, 0.1f, 0f };
+            for (int i = 0; i < 60; i++) b.Step(g, 1 / 60f);
+            Assert.AreEqual(NearBeds.Hill, b.Now);
+            Assert.AreEqual(1f, b.Level, 1e-4f);
+            g[NearBeds.Leaves] = 0.11f;
+            b.Step(g, 1 / 60f);
+            Assert.AreEqual(NearBeds.Hill, b.Now, "a little stronger is not enough");
+            Assert.AreEqual(1f, b.Level, 1e-4f);
+            g[NearBeds.Water] = 0.3f;
+            float last = 0.1f;
+            for (int i = 0; i < 120; i++)
+            {
+                float now = b.Step(g, 1 / 60f);
+                Assert.Less(Math.Abs(now - last), 0.02f, "no click");
+                last = now;
+            }
+            Assert.AreEqual(NearBeds.Water, b.Now);
+            Assert.AreEqual(0.3f, last, 1e-3f);
+            Assert.AreEqual(1f, NearBeds.RimWind(0), 1e-5f);
+            Assert.Greater(NearBeds.RimWind(1), 1.5f);
+        }
+
+        /// <summary>The sounds made at load on every core are the ones made one after the other.</summary>
+        [Test]
+        public void EverySoundIsKnownBeforeTheMatch()
+        {
+            var ids = new HashSet<string>();
+            foreach ((string id, int n) in SoundDirector.EverySound())
+            {
+                Assert.IsTrue(ids.Add(id), id + " once");
+                Assert.Greater(n, 0);
+            }
+            foreach (CueDef c in SoundTable.Cues)
+                foreach (string s in c.Synth) Assert.IsTrue(ids.Contains(s), c.Id + " needs " + s);
+        }
+
+        [Test]
+        public void OnlyTheVeryFirstRunStartsQuiet()
+        {
+            Assert.IsTrue(CriticalMass.Runtime.Menu.GameSettings.StartsQuiet(0, false));
+            Assert.IsFalse(CriticalMass.Runtime.Menu.GameSettings.StartsQuiet(0, true), "a chosen volume stays");
+            Assert.IsFalse(CriticalMass.Runtime.Menu.GameSettings.StartsQuiet(3, false), "it has played before");
         }
 
         [Test]
