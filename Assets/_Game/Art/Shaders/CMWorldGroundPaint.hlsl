@@ -2,7 +2,7 @@
 // per pixel. The tiles (tools/art/world_finish/paint.py) hold how much lighter or darker the paint makes the flat ground colour,
 // 0.5 = unchanged, so the average ground colour stays with the colours below and the day grade.
 //
-// Cost per pixel: 5 tile reads, 2 field reads, 3 value noises. The unpainted ground works out up to three Voronoi patterns (34
+// Cost per pixel: 5 tile reads, 2 field reads, 4 value noises (one more with the second polish). The unpainted ground works out up to three Voronoi patterns (34
 // hashed cells each), 8 value noises and 3 or 4 field reads.
 //
 // Field channels in this mode (WorldField.Paint): R path distance, G tone (+1 a light grass patch, -1 a dark or mossy one), B dirt
@@ -24,6 +24,55 @@ struct CMGroundPaint
     half3 paint;       // multiplier after it
 };
 
+// Second polish of the world (WorldPolish2.cs, _Polish2): all of it works on the paint, after the day grade, which would wash the
+// colours out again. One more value noise and no more tile reads than before.
+//
+// Meadow: a clear-edged light and a deep patch cut along the blades, long grass away from the road, and small flowers in drifts.
+void CMMeadow(float2 sim, float broad, float mid, float field, half blade, half path, inout half3 paint)
+{
+    half cut = (blade - 0.45h) * 0.30h;
+    half sun = smoothstep(0.55h, 0.61h, (half)(field * 0.62 + mid * 0.38) + cut);
+    half deep = smoothstep(0.60h, 0.66h, (half)(1.0 - field * 0.55 - broad * 0.45) + cut);
+    half away = saturate((path - 2.2h) * 0.5h);
+    paint *= lerp(half3(1.0h, 1.0h, 1.0h), half3(1.17h, 1.17h, 0.82h), sun);
+    paint *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.62h, 0.82h, 0.78h), deep * (0.4h + 0.45h * away));
+    // Flowers: at most one in a 0.34 u square, thick in the middle of a drift and thin at its rim, off the road; white, butter yellow or
+    // pale blue-violet, each drift one colour.
+    float2 q = sim / 0.34;
+    float2 cell = floor(q);
+    float h = Hash21(cell + float2(3.0, 71.0));
+    half drift = (half)saturate((broad * 0.5 + field * 0.5 - 0.56) * 5.0) * away;
+    [branch] if (h < drift * 0.38)
+    {
+        float2 at = q - cell - 0.5 - (float2(frac(h * 91.7), frac(h * 57.3)) - 0.5) * 0.62;
+        half r = (half)length(at) / (0.75h + 0.55h * (half)frac(h * 23.9));
+        half3 petal = field > 0.70 ? half3(1.21h, 1.00h, 0.42h) : (broad > 0.66 ? half3(0.98h, 0.86h, 1.45h) : half3(1.24h, 1.20h, 1.30h));
+        paint = lerp(paint, paint * 0.62h, 1.0h - smoothstep(0.20h, 0.32h, r));
+        paint = lerp(paint, petal, 1.0h - smoothstep(0.13h, 0.19h, r));
+    }
+}
+
+// Old road: every stone has its own tone out of three families (honey, cream, blue-grey) that change along the road; the middle of a
+// lane is trodden pale, its sides are mossy and dark-jointed, and some of the stones have sunk.
+void CMOldRoad(float2 centre, float h, float path, float width, float field, half blade, half calm, half here,
+    inout half3 stonePaint, inout half3 paint)
+{
+    float region = VNoise(centre * 0.13 + float2(23.0, 2.0));
+    float pick = frac(h * 13.7 + region * 1.6);
+    half3 tint = pick < 0.40 ? half3(1.20h, 1.01h, 0.76h) : (pick < 0.72 ? half3(1.20h, 1.13h, 0.96h) : half3(0.83h, 0.91h, 0.98h));
+    half value = 0.86h + 0.30h * (half)frac(h * 37.1);
+    half inside = 1.0h - smoothstep(0.1h, 0.75h, (half)(path / max(width, 0.01)));   // 1 in the middle of a lane
+    tint = lerp(tint, half3(1.22h, 1.10h, 0.90h), inside * 0.45h);
+    value = lerp(value, 1.10h, inside * 0.5h);
+    stonePaint *= lerp(half3(1.0h, 1.0h, 1.0h), tint * value, 1.0h - calm * 1.2h);
+    // Moss creeps in from the sides, along the blades.
+    half moss = saturate((half)(field * 1.5 - 0.62) + (blade - 0.5h) * 0.7h) * (1.0h - inside) * (1.0h - calm * 2.0h);
+    stonePaint = lerp(stonePaint, half3(0.40h, 0.55h, 0.24h), saturate(moss) * 0.62h);
+    // A dark lip of earth where the stones meet the meadow, and in the joints.
+    half lip = 1.0h - smoothstep((half)width - 0.5h, (half)width + 0.45h, here);
+    paint *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.70h, 0.68h, 0.62h), lip * (1.0h - calm * 1.5h));
+}
+
 CMGroundPaint CMPaintGround(float2 sim)
 {
     float2 t = float2(-sim.x - sim.y, sim.x - sim.y) * CM_TILE_TURN;   // x to the right of the screen, y down it
@@ -44,6 +93,8 @@ CMGroundPaint CMPaintGround(float2 sim)
     col = lerp(col, Hex(0xBD, 0xD6, 0x5C), 0.55h * saturate(tone));
     col = lerp(col, Hex(0x7F, 0xA6, 0x45), 0.5h * saturate(-tone));
     half3 paint = grassT.rgb;
+    float field = VNoise(sim * 0.27 + float2(41.0, 17.0));   // only read by the second polish; the same noise shapes its meadows and its moss
+    [branch] if (_Polish2 > 0.5h) CMMeadow(sim, broad, mid, field, blade, (half)F.r, paint);
 
     // Dirt grows in between the blades.
     half edgeOfDirt = step(0.02, F.b) * step(F.b, 0.98);
@@ -59,6 +110,8 @@ CMGroundPaint CMPaintGround(float2 sim)
     float2 centre = float2(c.y - c.x, -c.x - c.y) * CM_TILE_TURN;
     float path = Field(centre).r;
     float width = 2.25 + 0.7 * VNoise(centre * 0.18);
+    // Second polish: the lanes are a little narrower and swell and pinch more, so more meadow shows between them.
+    if (_Polish2 > 0.5h) width = 1.55 + 1.15 * VNoise(centre * 0.21 + float2(5.0, 11.0));
     float h = Hash21(float2(tile.x * 64.0 + stoneNo + 7.0, tile.y + 31.0));
     float laid = max(step(path, width) * step(0.02, h), step(path, width + 1.5) * step(0.84, h));
     float joint = smoothstep(0.02, 0.09, stoneT.a * 0.5 + (0.45 - blade) * 0.10);
@@ -71,6 +124,7 @@ CMGroundPaint CMPaintGround(float2 sim)
     stone = max(stone, calm * 1.3h);
     col = lerp(col, slab, stone);
     half3 stonePaint = lerp(stoneT.rgb, half3(0.47h, 0.47h, 0.47h), calm);
+    [branch] if (_Polish2 > 0.5h) CMOldRoad(centre, h, path, width, field, blade, calm, (half)F.r, stonePaint, paint);
     paint = lerp(paint, stonePaint, stone);
 
     CMGroundPaint o;

@@ -25,6 +25,7 @@ Shader "CM/WorldGround"
         [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
         _ContactAmount ("Contact shade on", Float) = 0
         _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
+        _Polish2 ("Second polish on (WorldPolish2.cs)", Float) = 0
     }
     SubShader
     {
@@ -37,6 +38,7 @@ Shader "CM/WorldGround"
             half4 _ShadowTint;
             half _ContactAmount;
             half _PoolAmount;
+            half _Polish2;
         CBUFFER_END
         ENDHLSL
         Pass

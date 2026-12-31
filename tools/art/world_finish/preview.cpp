@@ -5,6 +5,7 @@ static inline float2 mk2(double a,double b){return float2{(float)a,(float)b};} s
 static Tex _FieldTex,_GrassTex,_StoneTex,_StoneIdTex,_DirtTex; static float4 _FieldRect={0,0,112,72};
 static half3 Hex(float r,float g,float b){return SRGBToLinear(mk3(r,g,b)/255.0f);}
 static float4 Field(float2 sim){return _FieldTex.get((sim-_FieldRect.xy)/_FieldRect.zw);}
+static half _Polish2=getenv("POLISH2")?(half)atof(getenv("POLISH2")):(half)0;   // POLISH2=1: the second polish
 #include "generated/paint.hlsl"
 #include "generated/corrupt.hlsl"
 #include "generated/marks.hlsl"
