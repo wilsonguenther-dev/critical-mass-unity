@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace CriticalMass.Sim.Tests.Demo
 {
-    /// <summary>The new Miner's chop and the new Warrior's sweep against the sim's attack times: the clip's own hit moment is on screen when the damage lands.</summary>
+    /// <summary>The new fighters' swings against the sim's attack times: the clip's own hit moment is on screen when the damage lands.</summary>
     public sealed class NewModelsTests
     {
         const string MinerFile = "Assets/_Game/Art/MinerNew/MinerNew.fbx", OldMinerFile = "Assets/_Game/Art/Miner/Miner_Clips.fbx", Chop = "Attack2HChop";
@@ -13,10 +13,14 @@ namespace CriticalMass.Sim.Tests.Demo
 
         const string WarriorFile = "Assets/_Game/Art/WarriorNew/WarriorNew.fbx", OldWarriorFile = "Assets/_Game/Art/Characters/Warrior_Clips.fbx", Sweep = "AttackSlice";
 
+        const string FarmerFile = "Assets/_Game/Art/FarmerNew/FarmerNew.fbx", Poke = "Attack2HSlice", DemolitionsFile = "Assets/_Game/Art/DemolitionsNew/DemolitionsNew.fbx", Jab = "Attack";
+
         static FeelClip Named(string file, string clip = Chop) => FeelLook.ClipOf(file, clip);
 
         [TestCase(ClassId.Miner, MinerFile, Chop)]
         [TestCase(ClassId.Warrior, WarriorFile, Sweep)]
+        [TestCase(ClassId.Farmer, FarmerFile, Poke)]
+        [TestCase(ClassId.Demolitions, DemolitionsFile, Jab)]
         public void TheSwingHitsWhenTheSimHits(ClassId cls, string file, string clip)
         {
             FeelClip c = Named(file, clip);
@@ -35,6 +39,8 @@ namespace CriticalMass.Sim.Tests.Demo
 
         [TestCase(ClassId.Miner, MinerFile, Chop, 0.35, 0.25)]
         [TestCase(ClassId.Warrior, WarriorFile, Sweep, 0.40, 0.40)]
+        [TestCase(ClassId.Farmer, FarmerFile, Poke, 0.29, 0.20)]
+        [TestCase(ClassId.Demolitions, DemolitionsFile, Jab, 0.24, 0.20)]
         public void TheWeaponIsHeldBeforeItFallsAndSettlesAfter(ClassId cls, string file, string clip, double wind, double after)
         {
             FeelClip c = Named(file, clip);
@@ -55,6 +61,8 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             Assert.IsNull(Named(OldMinerFile), "no named row: measured on the model, as it was");
             Assert.IsNull(Named(OldWarriorFile, Sweep), "nor for the old Warrior");
+            Assert.IsNull(Named("Assets/_Game/Art/Farmer/Farmer_Clips.fbx", Poke), "nor for the old Farmer");
+            Assert.IsNull(Named("Assets/_Game/Art/Demolitions/Demolitions_Clips.fbx", Jab), "nor for the old Demolitions Expert");
         }
     }
 }

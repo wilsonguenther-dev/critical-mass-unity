@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 namespace CriticalMass.Runtime.PlayTests.Demo
 {
     /// <summary>
-    /// Pictures of the new Miner, the new Warrior and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
+    /// Pictures of the four new fighters and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
     /// at fixed moments (sheet-*.png), and the real sandbox match (match-*.png). Needs a graphics device, so it runs in the
     /// graphics leg on GitHub, and the files come back in that leg's results under new-models/. On a Mac:
     ///   Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter NewModelsCapturePlayTests
@@ -66,6 +66,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             JuvenileModel.SetForTests(null);
             ArtMapping.SetNewMinerForTests(null);
             ArtMapping.SetNewWarriorForTests(null);
+            ArtMapping.SetNewFarmerForTests(null);
+            ArtMapping.SetNewDemolitionsForTests(null);
             GroundView.ViewOverride = null;
             SanityWorld.Reset();
             _w = null;
@@ -78,7 +80,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
             {
                 if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
@@ -266,6 +268,24 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
         }
 
+        /// <summary>The new Farmer and Demolitions Expert: idle, run, attack held, attack at the hit, throw or root seeds, carry; blue, red, and the old one.
+        /// A test of its own, so each stays well inside its time.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheFarmerAndTheDemolitionsExpertAtFixedMoments([Values(ClassId.Farmer, ClassId.Demolitions)] ClassId cls)
+        {
+            yield return Sandbox();
+            Floor();
+            bool farmer = cls == ClassId.Farmer;
+            string now = farmer ? ArtMapping.FarmerNew : ArtMapping.DemolitionsNew, was = farmer ? ArtMapping.Farmer : ArtMapping.Demolitions;
+            string swing = ArtMapping.ClassClips(cls).Attack, other = farmer ? ArtMapping.Cast : ArtMapping.Throw, name = farmer ? "farmer" : "demolitions";
+            FeelClip hit = FeelLook.ClipOf(ArtMapping.Spec(now).ClipSource, swing);
+            var fresh = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.12f), (swing, (float)hit.HoldAt), (swing, (float)hit.HitAt), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
+            var old = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.2f), (swing, 0.3f), (swing, ClipFacts.Contact(swing, 0.5f)), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
+            yield return Sheet("sheet-" + name + "-new-blue", now, TeamId.Azure, 1f, fresh, 3.2f);
+            yield return Sheet("sheet-" + name + "-new-red", now, TeamId.Crimson, 1f, fresh, 3.2f);
+            yield return Sheet("sheet-" + name + "-old-blue", was, TeamId.Azure, 1f, old, 3.2f);
+        }
+
         IEnumerator Sheet(string name, string key, TeamId team, float scale, (string Clip, float At)[] moments, float gap)
         {
             ArtEntry e = ArtCatalog.Load().Find(key);
@@ -325,7 +345,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         /// <summary>The moving faces from close by: still, blink, a look aside; then the swing, the wince and the cheer.</summary>
         [UnityTest, Timeout(300000)]
-        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew)] string key)
+        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew)] string key)
         {
             yield return Sandbox();
             Floor();
@@ -378,6 +398,12 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         [UnityTest, Timeout(300000)]
         public IEnumerator TheNewWarriorInASandboxMatch() => InTheMatch(ClassId.Warrior, "match-warrior", ArtMapping.NewWarriorInSandbox ? ArtMapping.WarriorNew : ArtMapping.Warrior);
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewFarmerInASandboxMatch() => InTheMatch(ClassId.Farmer, "match-farmer", ArtMapping.FarmerModel(ArtMapping.NewFarmerInSandbox, true));
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewDemolitionsExpertInASandboxMatch() => InTheMatch(ClassId.Demolitions, "match-demolitions", ArtMapping.DemolitionsModel(ArtMapping.NewDemolitionsInSandbox, true));
 
         IEnumerator InTheMatch(ClassId cls, string pictures, string model)
         {

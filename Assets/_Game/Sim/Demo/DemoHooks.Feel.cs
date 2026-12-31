@@ -341,11 +341,16 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>Clips with a hit moment of their own. Every clip not listed is measured when it is first played.
         /// The new Miner's chop was made for his times: pick held over the shoulder at 0.20 s, the hit at 0.35 s, settled at 0.65 s.
-        /// The new Warrior's sweep: cleaver held behind him at 0.25 s, across the front at 0.40 s, settled at 0.85 s.</summary>
+        /// The new Warrior's sweep: cleaver held behind him at 0.25 s, across the front at 0.40 s, settled at 0.85 s.
+        /// The new Farmer's poke: staff drawn back at 0.17 s, out at full length at 0.29 s, most of the way back to guard at
+        /// 0.54 s, where the body eases into its stance. The new Demolitions
+        /// Expert's jab: bar cocked past her ear at 0.14 s, home at 0.24 s, back on guard at 0.49 s.</summary>
         public static readonly FeelClip[] Clips =
         {
             new FeelClip { File = "MinerNew.fbx", Clip = "Attack2HChop", HoldAt = 0.20, HitAt = 0.35, DoneAt = 0.65 },
             new FeelClip { File = "WarriorNew.fbx", Clip = "AttackSlice", HoldAt = 0.25, HitAt = 0.40, DoneAt = 0.85 },
+            new FeelClip { File = "FarmerNew.fbx", Clip = "Attack2HSlice", HoldAt = 0.17, HitAt = 0.29, DoneAt = 0.54 },
+            new FeelClip { File = "DemolitionsNew.fbx", Clip = "Attack", HoldAt = 0.14, HitAt = 0.24, DoneAt = 0.49 },
         };
 
         /// <summary>Rows after the six classes.</summary>
