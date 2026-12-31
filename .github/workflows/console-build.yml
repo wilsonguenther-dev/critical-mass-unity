@@ -22,6 +22,7 @@ jobs:
       what: ${{ steps.ask.outputs.what }}
       from: ${{ steps.ask.outputs.from_run }}
       pc: ${{ steps.ask.outputs.pc_run }}
+      probe: ${{ steps.ask.outputs.probe_run }}
     defaults:
       run:
         shell: pwsh
@@ -152,6 +153,20 @@ jobs:
             }
             ./tools/console/try_demo.ps1 -Package $pkg.FullName -Out out -Pc $pc
           }
+      # The console's Direct3D 11 is an older kind (feature level 10.1): what is left of the picture there, if 12 ever fails?
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() && needs.build.outputs.probe != '' }}
+        with:
+          name: console-probe-package
+          path: tiny
+          run-id: ${{ needs.build.outputs.probe }}
+          github-token: ${{ github.token }}
+      - name: The tiny package on the fallback graphics
+        if: ${{ !cancelled() && needs.build.outputs.probe != '' }}
+        continue-on-error: true
+        run: |
+          ./tools/console/try.ps1 -Package tiny -Out out/probe-d3d11 -Lines '-probeQuit', '-force-d3d11' -Done '\[CM\.Probe\] END' -Seconds 120
+          ./tools/console/try.ps1 -Package tiny -Out out/probe-d3d11-10-1 -Lines '-probeQuit', '-force-d3d11', '-force-feature-level-10-1' -Done '\[CM\.Probe\] END' -Seconds 120
       - uses: actions/upload-artifact@v4
         if: always()
         with:
