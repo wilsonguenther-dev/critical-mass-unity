@@ -24,11 +24,12 @@ namespace CriticalMass.Runtime.Game
     /// <list type="bullet">
     /// <item>without -stressHill: pictures of every spot in Spots, day and night, then the hill again with every switch off (before);</item>
     /// <item>with -stressHill (all fighters drawn on the hill): the hill day and night, then the timing table of Rows.</item>
+    /// <item>with -worldCams: the same few cameras for every build and every switch (WorldTour.Cameras).</item>
     /// </list>
     /// The switches change while it runs: each change makes the world again (WorldView.Rebuild) and is measured after a warm-up.
     /// Pictures are what the match camera sees, 1920x1080, without the match screen. Quits: 0, or 3 when an exception was logged.
     /// </summary>
-    public sealed class WorldTour : MonoBehaviour
+    public sealed partial class WorldTour : MonoBehaviour
     {
         public const string Flag = "-worldtour";
         public const string LogTag = "[CM.WorldTour]";
@@ -85,6 +86,7 @@ namespace CriticalMass.Runtime.Game
             }
             StoryIntro.PlayOnFirstLaunch = false;
             ControlsCardScreen.AutoFirstTime = false;
+            if (Cams && !SwitchesAreHere()) { Application.Quit(0); return; }
             Application.runInBackground = true;
             FogConfig.CaptureOverride = false;   // the whole map in clear sight, every fighter drawn
             var go = new GameObject("CriticalMass WorldTour");
@@ -118,7 +120,8 @@ namespace CriticalMass.Runtime.Game
             for (int i = 0; i < World.ActorCount; i++) if (World.Actors[i].Alive) alive++;
             Debug.Log($"{LogTag} clock stopped at match second {F(World.Match.Time)}: {alive} of {World.ActorCount} fighters alive, quality {RenderTier.Level} " +
                       $"({QualitySettings.names[QualitySettings.GetQualityLevel()]}), camera yaw {F(CameraHeading.UnityYaw(CameraHeading.Active))}, screen {Screen.width}x{Screen.height}, switches off: {WorldSwitches.Off}");
-            if (crowd) { yield return Crowd(); yield return Timing(); }
+            if (Cams) yield return Cameras();
+            else if (crowd) { yield return Crowd(); yield return Timing(); }
             else yield return Pictures();
             Finish("done");
         }
@@ -217,7 +220,7 @@ namespace CriticalMass.Runtime.Game
                 tex = new Texture2D(W, H, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
                 tex.Apply();
-                File.WriteAllBytes(file, tex.EncodeToPNG());
+                File.WriteAllBytes(file, file.EndsWith(".jpg", StringComparison.Ordinal) ? tex.EncodeToJPG(80) : tex.EncodeToPNG());
                 return null;
             }
             catch (Exception e)

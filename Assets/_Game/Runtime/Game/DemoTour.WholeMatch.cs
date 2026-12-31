@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.Game
     {
         public const string WholeFlag = "-wholematch", FastFlag = "-fastclock";
         const float WholeRunLimit = 2700f;
-        const int ClipFrames = 40 * FilmFps;
+        const int ClipFrames = 60 * FilmFps;   // the last seconds, the whistle and a won page that turns all the way round are one film
         /// <summary>The results page is filmed this long: long enough for the turning figure to come and go round.</summary>
         const int PageSeconds = 12;
 
@@ -379,6 +379,9 @@ namespace CriticalMass.Runtime.Game
             Tell("back-in-the-fight", back, "he did not come back in 25 s");
         }
 
+        /// <summary>The film of the end: this many seconds of the match, the whistle and the results page, without a cut.</summary>
+        public const double FilmBeforeWhistle = 15;
+
         IEnumerator LastSeconds()
         {
             double end = World.Config.MatchSeconds;
@@ -387,11 +390,11 @@ namespace CriticalMass.Runtime.Game
             yield return Up();
             yield return Become(ClassId.Warrior);   // the figure that turns on the results page is his
             if (Playing && Me.Cls != ClassId.Warrior) Debug.Log($"{LogTag} he is still a {Me.Cls}: the results page shows that class");
-            if (Playing) yield return Go(TourRoute.Around(World, hill.X, hill.Z, 0, hill.R * 0.6), Math.Max(3, end - World.Match.Time - 12));
-            yield return Until(() => end - World.Match.Time <= 10, 60, true);
+            if (Playing) yield return Go(TourRoute.Around(World, hill.X, hill.Z, 0, hill.R * 0.6), Math.Max(3, end - World.Match.Time - FilmBeforeWhistle - 2));
+            yield return Until(() => end - World.Match.Time <= FilmBeforeWhistle, 60, true);
             yield return BeginClip("last-seconds");
             bool saw = Playing;
-            yield return Until(() => false, 20);
+            yield return Until(() => false, FilmBeforeWhistle + 10);
             yield return Frames(20);
             World w = _match != null ? _match.World : null;
             bool over = w != null && w.Match.Phase == MatchPhase.Ended;
@@ -668,7 +671,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (Playing)
             {
-                double want = _normal * (_wantFast ? _fast : 1);
+                double want = _normal * _slow * (_wantFast ? _fast : 1);
                 if (_match.TimeScale != want) _match.TimeScale = want;
                 if (Pause != null && Pause.IsOpen) Pause.Resume();   // a hidden window that loses focus pauses the match
                 _rows.WriteLine(string.Join(",", (_frame++).ToString(CultureInfo.InvariantCulture), ms.ToString("0.0", CultureInfo.InvariantCulture), _matchNumber.ToString(CultureInfo.InvariantCulture), World.Tick.ToString(CultureInfo.InvariantCulture),
@@ -757,7 +760,7 @@ namespace CriticalMass.Runtime.Game
                 _wav = null;
                 sound = $"{F(_wavBytes / (double)(_rate * _channels * 2))} s of sound, loudest {F(_peak)}{(_peak < 0.001f ? " SILENT" : "")}";
             }
-            Debug.Log($"{LogTag} {_clipName} film: {_clipKept} pictures at 15 a second{(_clip > ClipFrames ? " (cut at 40 s)" : "")}, {sound}, normal speed");
+            Debug.Log($"{LogTag} {_clipName} film: {_clipKept} pictures at 15 a second{(_clip > ClipFrames ? " (cut at 60 s)" : "")}, {sound}, normal speed");
             _clipDir = _clipName = null;
         }
 
