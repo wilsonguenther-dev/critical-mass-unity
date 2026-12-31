@@ -21,7 +21,7 @@ namespace CriticalMass.Runtime.View.Demo
     public static class JuvenileModel
     {
         /// <summary>THE SWITCH: which body it wears. Change this one word to Hatchling or Juvenile.</summary>
-        public const YoungKaijuBody Setting = YoungKaijuBody.Current;
+        public const YoungKaijuBody Setting = YoungKaijuBody.Juvenile;
 
         static YoungKaijuBody? _forTests;
 

@@ -69,7 +69,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void OneWordChoosesTheYoungKaiju()
         {
-            Assert.AreEqual(YoungKaijuBody.Current, JuvenileModel.Setting, "the design is not approved yet");
+            Assert.AreEqual(YoungKaijuBody.Juvenile, JuvenileModel.Setting, "the older young kaiju walks in the demo");
             Assert.AreEqual(ArtMapping.KaijuHatchling, JuvenileModel.Key);
             Assert.AreEqual(0, JuvenileModel.WalkClipSpeed, "measured from the feet, as before");
             Assert.AreEqual(35, JuvenileModel.TurnClipDegPerSec);
