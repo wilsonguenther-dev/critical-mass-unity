@@ -1,7 +1,7 @@
 namespace CriticalMass.Runtime.Input
 {
     /// <summary>Who owns the shared controls right now (2026-11-12, UI rough spots).</summary>
-    public enum InputContextKind { Play = 0, MapOpen = 1, Spectating = 2 }
+    public enum InputContextKind { Play = 0, MapOpen = 1, Spectating = 2, PadBoard = 3 }
 
     /// <summary>
     /// One rule for the controls several actions share, resolved by context instead of firing everything at once
@@ -11,6 +11,8 @@ namespace CriticalMass.Runtime.Input
     /// (their keyboard keys M, G, Left Alt, N still work).</para>
     /// <para>Mouse wheel (and the bumpers that share its action): in play it switches the Miner's dig / place mode; with the
     /// full map open it zooms the map only; while spectating it zooms the spectator camera only.</para>
+    /// <para>Demo build: while a controller walks the demo controls or the six classes of the knocked-out board (PadBoard), the
+    /// d-pad and the bumpers belong to that board.</para>
     /// Pure functions of the context, so EditMode tests pin every pair.
     /// </summary>
     public static class InputContext
@@ -19,7 +21,7 @@ namespace CriticalMass.Runtime.Input
             spectating ? InputContextKind.Spectating : mapOpen ? InputContextKind.MapOpen : InputContextKind.Play;
 
         /// <summary>May the HUD's d-pad actions (map, ping, HUD cursor, minimap zoom) take a controller press?</summary>
-        public static bool HudOwnsDpad(InputContextKind k) => k != InputContextKind.Spectating;
+        public static bool HudOwnsDpad(InputContextKind k) => k != InputContextKind.Spectating && k != InputContextKind.PadBoard;
 
         /// <summary>May the dig / place switch (wheel or bumper) fire?</summary>
         public static bool DigSwitchOwnsWheel(InputContextKind k) => k == InputContextKind.Play;
@@ -38,8 +40,19 @@ namespace CriticalMass.Runtime.Input
         /// </summary>
         public static bool PadLbCancels;
 
-        /// <summary>The live context (full map and spectator state read from their owners).</summary>
+        /// <summary>The same with a board on screen that a controller is choosing from. The map and watching come first.</summary>
+        public static InputContextKind Resolve(bool mapOpen, bool spectating, bool padBoard)
+        {
+            InputContextKind k = Resolve(mapOpen, spectating);
+            return k == InputContextKind.Play && padBoard ? InputContextKind.PadBoard : k;
+        }
+
+        /// <summary>A controller is choosing from the demo controls or from the knocked-out board.</summary>
+        public static bool PadBoard => CriticalMass.Runtime.Menus.DemoPanel.PadDrives ||
+            (CriticalMass.Runtime.Menus.KnockedOutBoard.Shown && ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+
+        /// <summary>The live context (full map, spectator and board state read from their owners).</summary>
         public static InputContextKind Current =>
-            Resolve(CriticalMass.Runtime.Hud.Interact.FullMap.IsOpen, CriticalMass.Runtime.Spectator.SpectatorMode.IsSpectating);
+            Resolve(CriticalMass.Runtime.Hud.Interact.FullMap.IsOpen, CriticalMass.Runtime.Spectator.SpectatorMode.IsSpectating, PadBoard);
     }
 }

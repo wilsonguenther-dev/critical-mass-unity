@@ -134,18 +134,7 @@ namespace CriticalMass.Runtime.View.Effects
 
             if (kind == ExplosionKind.KaijuSlam)
             {
-                // The v1 slam (shockwave ring, crack, dust ring, rock chunks) plus the v2 dust column, pulse and trauma.
-                AddRing(t, c + up * 0.05f, 0.4f, R * 1.15f, 0.55f, S(0.32), DustLight, 0);
-                AddRing(t + S(0.06), c + up * 0.05f, 0.2f, R * 0.8f, 0.3f, S(0.3), Warn, 0);
-                AddMark(t, c, R * 0.75f, 0, seed, S(0.08), S(7.0));
-                for (int k = 0; k < 14; k++)
-                {
-                    float a = (k + R01(seed, (uint)k) * 0.6f) / 14f * Mathf.PI * 2f;
-                    Vector3 p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * R * (0.75f + 0.3f * R01(seed, (uint)k + 90));
-                    p.y = c.y + 0.25f;
-                    AddPuff(t + S(0.03 * (k % 3)), p, seed, (uint)k, 0.7f, k % 2 == 0 ? DustLight : DustMid, 1);
-                }
-                for (int k = 0; k < 12; k++) AddChunk(t, c + up * 0.2f, R * 0.55f, seed, (uint)k, 0, 1.0f, 1f);
+                SpawnSlam(t, x, z, R, seed);   // FxScene.Slam.cs
             }
             else
             {
@@ -199,7 +188,8 @@ namespace CriticalMass.Runtime.View.Effects
                 // polish-5: the TNT scorch fades over its last ScorchFadeShare of life and is never stamped into the
                 // ground paint (a stamped mark lingers for good: the bridge looked like a hole); slam cracks still stamp.
                 if (m.Kind == 1) fade = (float)Math.Min(1.0, (m.Life - age) / (m.Life * ScorchFadeShare));
-                bool still = m.Kind == 0 && age >= m.Grow && fade >= 1f;
+                // Cracks that cross a bridge or a laid floor stay in the mesh: the paint is on the island's ground only.
+                bool still = m.Kind == 0 && age >= m.Grow && fade >= 1f && WholeOnPaint(m.P, m.Size);
                 int before = _markStamp[i];
                 if (PaintedAway(ref _markStamp[i], m.P, still)) continue;
                 if (before == -1 && _markStamp[i] >= 0)
@@ -212,34 +202,6 @@ namespace CriticalMass.Runtime.View.Effects
                 else if (m.Kind == 1) DrawScorch(ground, c, s, m.Rot, m.Seed, fade);
                 else DrawPuddle(ground, c, s, m.Rot, m.Seed, fade, now);
             }
-        }
-
-        /// <summary>Slam crack (v1): a scorched dust disc, nine jagged navy cracks with a pale lip. 166 verts.</summary>
-        private void DrawCrack(FxMeshBuilder g, Vector3 c, float size, float rot, uint seed, float fade)
-        {
-            Vector3 gr = Vector3.right, gu = Vector3.forward;
-            for (int k = 0; k < 10; k++) _radii[k] = 0.85f + 0.3f * R01(seed, (uint)k + 300);
-            g.Blob(c, gr, gu, size * 0.9f, _radii, 10, rot, A(DustDark, fade * 0.55f));
-            g.Blob(c, gr, gu, size * 0.38f, _radii, 10, rot + 1, A(RockDark, fade * 0.8f));
-            for (int k = 0; k < 9; k++)
-            {
-                float a = rot + k * Mathf.PI * 2f / 9f + (R01(seed, (uint)k + 310) - 0.5f) * 0.4f;
-                float len = size * (0.65f + 0.5f * R01(seed, (uint)k + 320));
-                Vector3 dir = gr * Mathf.Cos(a) + gu * Mathf.Sin(a);
-                Vector3 side = Vector3.Cross(Vector3.up, dir);
-                Vector3 mid = c + dir * len * 0.5f + side * (R01(seed, (uint)k + 330) - 0.5f) * size * 0.2f;
-                CrackSeg(g, c + dir * size * 0.2f, mid, 0.12f, fade);
-                CrackSeg(g, mid, c + dir * len, 0.07f, fade);
-            }
-        }
-
-        private void CrackSeg(FxMeshBuilder g, Vector3 a, Vector3 b, float w, float fade)
-        {
-            Vector3 d = b - a;
-            Vector3 side = Vector3.Cross(Vector3.up, d.normalized) * w;
-            Vector3 c = (a + b) * 0.5f;
-            g.Quad(c, d * 0.5f, side * 1.6f, A(DustLight, fade * 0.7f), A(DustLight, fade * 0.7f));
-            g.Quad(c + Vector3.up * 0.002f, d * 0.5f, side, A(Navy, fade), A(Navy, fade));
         }
 
         /// <summary>Scorch: a ragged soot blot with ten burn rays and a darker heart, two flat greys. 77 verts.</summary>
@@ -298,7 +260,7 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 ref Explosion ex = ref _booms[i];
                 double age = now - ex.Born;
-                if (age < 0 || age >= dur || ex.Kind == ExplosionKind.WallBreak) continue;
+                if (age < 0 || age >= dur || ex.Kind == ExplosionKind.WallBreak || ex.Kind == ExplosionKind.KaijuSlam) continue;   // the slam's light would lie on the sky beside an edge
                 float u = (float)(age / dur);
                 float k = (1f - u) * (1f - u);
                 bool fire = HasFire(ex.Kind);
@@ -481,6 +443,7 @@ namespace CriticalMass.Runtime.View.Effects
                     float ang = (j + R01(ex.Seed, (uint)j + 640)) / SmokePuffs * Mathf.PI * 2f;
                     float spread = R * (0.25f + 0.3f * R01(ex.Seed, (uint)j + 650));
                     Vector3 start = ex.P + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * spread;
+                    if (ex.Kind == ExplosionKind.KaijuSlam && !IsGround(SimX(start), SimZ(start))) continue;
                     Vector3 p = start + Vector3.up * (0.35f + (1.3f + 0.6f * R01(ex.Seed, (uint)j + 660)) * rise)
                         + SmokeWind * (0.6f * u) + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (0.3f * rise) + toCam * 0.15f;
                     float sz = SmokeRadius(R, u) * (0.85f + 0.3f * R01(ex.Seed, (uint)j + 670));

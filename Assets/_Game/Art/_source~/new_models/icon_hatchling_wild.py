@@ -24,16 +24,17 @@ P = {}
 for i in bpy.data.images:
     if i.size[0] >= 512: a = np.empty(i.size[0] * i.size[1] * 4, np.float32); i.pixels.foreach_get(a); P['glow' if 'glow' in i.name else 'base'] = (i, a.reshape(-1, 4))
 sys.path.insert(0, HERE); from common import tri_pixels
-ob = [o for o in bpy.data.objects if 'stage' in o and o.type == 'MESH'][0]; n = P['glow'][0].size[0]; glow = P['glow'][1][:, :3].max(1).reshape(n, n); by = {}
-for poly, _, y, x in tri_pixels(ob, n, .6): by.setdefault(poly, []).append((y, x))
-lit = np.zeros((n, n), np.float32)                   # the crystals and eyes: the same polygons the game's file marks (build_young_kaiju.py)
-for px in by.values():
-    if np.mean(np.concatenate([glow[y, x] for y, x in px])) > .2:
-        for y, x in px: lit[y, x] = 1
+WHOLE = ('Ear', 'Crown', 'Back', 'EggX', 'KneeX', 'TailX', 'TailXa', 'TailXb', 'Ridge', 'Eye')   # as in worried_hatchling.py
+ob = [o for o in bpy.data.objects if 'stage' in o and o.type == 'MESH'][0]; n = P['base'][0].size[0]; pid = ob.data.attributes['pid'].data
+names = [''.join(c for c in p.split('.')[0] if not c.isdigit()) in WHOLE for p in ob['parts']]; lit = np.zeros((n, n), np.float32)
+for poly, _, y, x in tri_pixels(ob, n, .6):
+    if names[pid[poly].value]: lit[y, x] = 1
 lit = lit.reshape(-1, 1)
+def purple(l):
+    c = np.clip(np.array([.561, .239, .949], np.float32) * (.35 + l), 0, 1); t = np.clip((l - .88) / .12, 0, 1); t = .8 * t * t * (3 - 2 * t); return c * (1 - t) + np.array([.93, .86, 1], np.float32) * t
 for i, a in P.values():                              # what glows goes purple, as bright as it was (CMToonKaijuFear)
     l = a[:, :3] @ np.array([.3, .59, .11], np.float32); m = lit * np.clip((l - .1) / .15, 0, 1)[:, None]
-    a[:, :3] = a[:, :3] * (1 - m) + np.clip(np.array([.561, .239, .949], np.float32) * (.35 + l[:, None]), 0, 1) * m; i.pixels.foreach_set(a.ravel()); i.update(); i.pack()
+    a[:, :3] = a[:, :3] * (1 - m) + purple(l[:, None]) * m; i.pixels.foreach_set(a.ravel()); i.update(); i.pack()
 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
 s = open(f'{kit}/icon.py').read().replace("['Body','Scute','Arm','Shoulder','ShoulderMoss']", "['Body','Scute']"); sys.argv = ['icon', '--', blend, f'{tmp}/wild']
 exec(compile(s, 'icon', 'exec'), {'__file__': f'{kit}/icon.py', '__name__': 'icon'})

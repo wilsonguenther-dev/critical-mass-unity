@@ -12,6 +12,10 @@ exec(compile(s, f'{kit}/trouble.py', 'exec'), {'__file__': f'{kit}/trouble.py', 
 # As the kit ships a body: its own notes on it taken off, saved again.
 import bpy
 ob = [o for o in bpy.data.objects if 'stage' in o and o.type == 'MESH'][0]; ob.data.shape_keys.key_blocks['Troubled'].value = 0
+# Which polygons are crystals and eyes, whole parts by the kit's names, so that they change colour as a whole (build_young_kaiju.py).
+WHOLE = ('Ear', 'Crown', 'Back', 'EggX', 'KneeX', 'TailX', 'TailXa', 'TailXb', 'Ridge', 'Eye')
+names = [''.join(c for c in p.split('.')[0] if not c.isdigit()) in WHOLE for p in ob['parts']]; pid = ob.data.attributes['pid'].data
+flags = [names[pid[i].value] for i in range(len(ob.data.polygons))]; ob.data.attributes.new('crystal', 'BOOLEAN', 'FACE').data.foreach_set('value', flags); print('crystal polygons', sum(flags), sorted({p.split('.')[0] for p in ob['parts']}))
 for k in ('zone', 'pid'): ob.data.attributes.remove(ob.data.attributes[k])
 for k in list(ob.keys()): del ob[k]
 used = {g.group for v in ob.data.vertices for g in v.groups}

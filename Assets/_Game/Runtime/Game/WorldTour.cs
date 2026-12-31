@@ -166,10 +166,26 @@ namespace CriticalMass.Runtime.Game
                 yield return Shoot("pillar-down-" + mode, 14f, 28f);
             }
             CriticalMass.Runtime.View.DecorationView.PreviewFallen = 0;
+            yield return WaterPictures();
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-before", Spots[0].x, Spots[0].z);
             yield return Shoot("egg-before", Spots[1].x, Spots[1].z);
             yield return Shoot("trees-before", 50f, 28f);
+        }
+
+        /// <summary>Water and light (WaterLight.cs) at the places that show it best: the same camera as the pictures above, with it on.</summary>
+        public static readonly string[] WaterSpots = { "far-island", "pillar", "base-doorway-crimson", "egg", "hill", "bridge-joint-hill" };
+
+        IEnumerator WaterPictures()
+        {
+            if (WaterLight.On) yield break;   // it was asked for from the start: the pictures above have it
+            WaterLight.Set(true);
+            yield return Switches(WorldSwitch.None);
+            yield return new WaitForSecondsRealtime(2f);   // the clouds and the falls are under way
+            foreach (string name in WaterSpots)
+                foreach (var s in Spots)
+                    if (s.name == name) yield return Shoot("water-light-" + name, s.x, s.z);
+            WaterLight.Set(false);
         }
 
         IEnumerator Crowd()
@@ -269,8 +285,14 @@ namespace CriticalMass.Runtime.Game
                 tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
             var rows = new List<Row>();
             List<double> ms = new List<double>(4096), gpu = new List<double>(4096), d = new List<double>(4096), p = new List<double>(4096), t = new List<double>(4096);
-            foreach ((string label, WorldSwitch off) in Rows())
+            var list = new List<(string label, WorldSwitch off, bool water)>();
+            bool asked = WaterLight.On;
+            foreach ((string label, WorldSwitch off) in Rows()) list.Add((label, off, asked));
+            list.Add(("everything on, water and light off", WorldSwitch.None, false));
+            list.Add(("everything on, water and light on", WorldSwitch.None, true));
+            foreach ((string label, WorldSwitch off, bool water) in list)
             {
+                WaterLight.Set(water);
                 yield return Switches(off);
                 yield return new WaitForSecondsRealtime(WarmSeconds);
                 ms.Clear(); gpu.Clear(); d.Clear(); p.Clear(); t.Clear();
@@ -287,6 +309,7 @@ namespace CriticalMass.Runtime.Game
                 }
                 rows.Add(new Row { Label = label, Median = Percentile(ms, .5), P95 = Percentile(ms, .95), Gpu = Percentile(gpu, .5), Draws = Percentile(d, .5), SetPass = Percentile(p, .5), Tris = Percentile(t, .5), Frames = ms.Count });
             }
+            WaterLight.Set(asked);
             draws.Dispose();
             setPass.Dispose();
             tris.Dispose();

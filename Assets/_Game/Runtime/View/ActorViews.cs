@@ -768,6 +768,7 @@ namespace CriticalMass.Runtime.View
             _wasTelegraph = telegraph;
 
             string key = ArtMapping.KaijuModel(k.State, simTime - _hatchTime);
+            if (key == ArtMapping.KaijuAdult && KaijuStage == ArtMapping.KaijuHatchling && _kaijuAnim.Stays(_hatchling, w, simTime)) key = ArtMapping.KaijuHatchling;
             ModelView m = key == ArtMapping.KaijuEgg ? _egg : key == ArtMapping.KaijuHatchling ? (_hatchling ?? _adult) : _adult;
             if (m == null && key != ArtMapping.KaijuEgg) m = _hatchling;
             if (ArtMapping.NewKaijuHatchling && KaijuStage == ArtMapping.KaijuHatchling && key == ArtMapping.KaijuAdult)

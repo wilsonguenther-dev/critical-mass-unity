@@ -70,7 +70,7 @@ namespace CriticalMass.Runtime.View.Effects
     public sealed class CombatFx : MonoBehaviour, IFxSink
     {
         // v1: 40000 / 30000 / 6400. v2 sizes cover FxScene.WorstCaseVerts per layer (a test holds them).
-        public const int GroundVerts = 58000, AirVerts = 56000, SolidVerts = 10800;
+        public const int GroundVerts = 58000, AirVerts = 56000, SolidVerts = 12000;
         /// <summary>Largest camera shake offset in world units, at trauma 1 (the offset is trauma squared times this).</summary>
         public const float ShakeMax = 0.32f;
 

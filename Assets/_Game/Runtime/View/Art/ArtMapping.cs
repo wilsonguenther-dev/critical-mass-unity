@@ -82,6 +82,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Seconds into Slam when the fist is on the ground, and into Roar when the mouth is open; below 0: the game measures the
         /// one and knows the other.</summary>
         public double SlamLandsAt = -1, RoarMouthAt = -1;
+        /// <summary>The KO clip is the whole fall, down to lying flat: the game adds no tipping of its own (KaijuDownPose).</summary>
+        public bool FallsByItself;
         /// <summary>The model's moving face (its _Near and _Face meshes), or null: its face is painted and still.</summary>
         public LiveFaceSpec LiveFace;
         /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
@@ -826,8 +828,10 @@ namespace CriticalMass.Runtime.View.Art
                     Expressions = KaijuExpressionTextures, ArtYawDeg = 180f };
             ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled");
             s.Key = KaijuHatchling;
-            s.OwnClips = new[] { Idle, Walk, Run, LookAround, Roar, Hatch, Swipe, Flinch };
+            s.OwnClips = new[] { Idle, Walk, Run, LookAround, Roar, Hatch, Swipe, Flinch, SlamWindup, Slam, Berserk, KO };
             s.RoarMouthAt = 1.4;
+            s.SlamLandsAt = 0.2333;
+            s.FallsByItself = true;
             return s;
         }
 

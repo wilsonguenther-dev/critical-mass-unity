@@ -38,6 +38,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         readonly List<Vector3> _trees = new List<Vector3>(256);
         Material _mat;
         int _builtFor = -2;
+        bool _builtWater;
         WorldPlan _plan;
         uint _rng = 0x9E3779B9u;
         static readonly int WindId = Shader.PropertyToID("_CMWind");
@@ -76,6 +77,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         {
             Teardown();
             _builtFor = level;
+            _builtWater = WaterLight.On;
             WorldLookBudgets.AirTier t = WorldLookBudgets.For(level);
             if (t.Particles <= 0 || NoGpu) return;
             if (_mat == null)
@@ -84,9 +86,9 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 if (sh == null) return;
                 _mat = new Material(sh) { name = "Ambient Particles", renderQueue = 3050 };
             }
-            Make(Kind.Motes, t.Motes, 0.05f);
+            if (!_builtWater) Make(Kind.Motes, t.Motes, 0.05f);   // water and light keeps its motes and leaves under the islands, out of every fight
             Make(Kind.Embers, t.Embers, 0.05f);
-            Make(Kind.Leaves, t.Leaves, 0.08f);
+            if (!_builtWater) Make(Kind.Leaves, t.Leaves, 0.08f);
         }
 
         void Make(Kind k, int cap, float size)
@@ -151,7 +153,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         {
             if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             int level = RenderTier.Level;
-            if (level != _builtFor) Build(level);
+            if (level != _builtFor || WaterLight.On != _builtWater) Build(level);
             WorldView wv = FindPlanOwner();
             if (wv != null && wv.Plan != _plan) CollectAnchors();
             UnityEngine.Camera cam = UnityEngine.Camera.main;

@@ -21,10 +21,12 @@ namespace CriticalMass.Runtime.Demo.Rows
         /// <summary>Why the new enemies stand there.</summary>
         public const string WaitWords = "New enemies wait until you close this.";
 
+        internal static bool Pad => ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+
         public static void Register()
         {
             AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". Press 1 to 6 at any time.",
-                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer)).Note = _ => "Press 1 to 6 at any time";
+                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer)).Note = _ => Pad ? "Pick one to switch" : "Press 1 to 6 at any time";
             AddPair("roster.play2", "PLAY AS", 101, null, PlayAs(ClassId.Miner), PlayAs(ClassId.Demolitions));
             AddPair("roster.play3", "PLAY AS", 102, null, PlayAs(ClassId.Builder), PlayAs(ClassId.Healer));
 
@@ -105,6 +107,9 @@ namespace CriticalMass.Runtime.Demo.Rows
 
         Canvas _canvas;
         GameObject _badge;
+        Text _hint;
+        /// <summary>How to let them go: a controller has no F2 and does it on the demo controls.</summary>
+        public const string LetGo = "F2 lets them move", LetGoPad = "Demo tools: pick Moving";
 
         /// <summary>The badge is on screen (tests).</summary>
         public bool BadgeVisible => _badge != null && _badge.activeSelf;
@@ -163,6 +168,11 @@ namespace CriticalMass.Runtime.Demo.Rows
             }
             if (_canvas == null) BuildBadge();
             FeedUi.Refresh(_canvas);
+            var at = (RectTransform)_badge.transform;
+            Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
+            at.anchoredPosition = new Vector2(z.x, -z.y);
+            at.localScale = new Vector3(DemoHudLayout.Zoom(DemoBox.Frozen), DemoHudLayout.Zoom(DemoBox.Frozen), 1f);
+            HudText.Set(_hint, RosterRows.Pad ? LetGoPad : LetGo);
             if (!_badge.activeSelf) _badge.SetActive(true);
         }
 
@@ -170,14 +180,14 @@ namespace CriticalMass.Runtime.Demo.Rows
         void BuildBadge()
         {
             _canvas = FeedUi.MakeCanvas(transform, "Bots Frozen Canvas", 21);
-            Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
+            Rect z = DemoHudLayout.Approved(DemoBox.Frozen, false, false);
             RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), z.x, -z.y, z.width, z.height);
             _badge = rt.gameObject;
             new DemoTray(rt, z.width, z.height, 14f).Ice();
             WoodSprites.Put(rt, "Flake", "hud-flake", 18f, 15f);
             bool bold = DemoHudLook.Bold;
             DemoHudUi.Words(rt, "Title", bold ? CMTokens.Lean : CMTokens.Ui, bold ? 38 : 30, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, bold ? 38f : 37f, 212f, FrozenWords, bold ? 0f : -1f);
-            DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, "F2 lets them move", bold ? 0f : 1.7f);
+            _hint = DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, LetGo, bold ? 0f : 1.7f);
             HudZones.RegisterPanel(rt);
             HudKeepOut.Add(rt);
         }

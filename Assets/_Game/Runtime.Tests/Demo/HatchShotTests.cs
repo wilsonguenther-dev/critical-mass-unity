@@ -207,6 +207,19 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.GreaterOrEqual(HatchWalk.LeavesAt - HatchWalk.OutSeconds, 0.5, "long enough to be seen");
         }
 
+        /// <summary>The arch's legs stand on the line from corner to corner, across the match camera's view: he goes under it, not through a leg.</summary>
+        [Test]
+        public void ItGoesUnderTheArchAndNotThroughItsLeg()
+        {
+            Assert.AreEqual(0.65, HatchWalk.OutSeconds, "the landing, where the sound and the thud are");
+            for (float way = 0.02f; way < 1f; way += 0.01f)
+            {
+                Vector3 p = HatchWalk.Along(Nest, Gate, Place, way) - Nest;
+                float along = Mathf.Abs(p.x - p.z) * 0.7071f, off = Mathf.Abs(p.x + p.z) * 0.7071f;   // on the arch's line, away from it
+                if (off < 1.2f) Assert.Less(along, 0.6f, "he is still under the arch at " + way);
+            }
+        }
+
         [Test]
         public void ThenItBoundsBetweenTheTowersToTheRulesPlace()
         {

@@ -370,7 +370,7 @@ namespace CriticalMass.Runtime.Tests
                 for (int i = 0; i < s.items.Length; i++)
                 {
                     BasesItem it = s.items[i];
-                    if (it.piece == null || it.piece.Contains("_breakable_")) continue;
+                    if (it.piece == null || it.piece.Contains("_breakable_") || it.piece == WorldDresser.FloatingMarker) continue;   // the marker is left out on purpose
                     if (district && !kept[i]) continue;
                     authored[it.piece] = authored.TryGetValue(it.piece, out int n) ? n + 1 : 1;
                 }

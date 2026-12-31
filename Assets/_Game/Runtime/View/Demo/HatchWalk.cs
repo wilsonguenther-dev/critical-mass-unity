@@ -127,14 +127,39 @@ namespace CriticalMass.Runtime.View.Demo
             return (float)(4 * f * (1 - f) * BoundHeight);
         }
 
-        /// <summary>The way on the ground: through the gate, then to the place (pure).</summary>
+        /// <summary>The way on the ground: out under the arch on the side away from the camera, round its leg, through the gate, then to
+        /// the place (pure). Straight to the gate he would go through that leg.</summary>
         public static Vector3 Along(Vector3 egg, Vector3 gate, Vector3 place, float way)
         {
-            float a = Flat(egg, gate), b = Flat(gate, place), s = way * (a + b);
-            if (way <= 0f || a + b < 1e-4f) return way <= 0f ? egg : place;
+            if (way <= 0f) return egg;
             if (way >= 1f) return place;
-            return s < a ? Vector3.Lerp(egg, gate, s / a) : Vector3.Lerp(gate, place, (s - a) / Mathf.Max(1e-4f, b));
+            float toGate = Flat(egg, gate);
+            Vector3 clear = Vector3.Lerp(egg, gate, ClearOfTheArch / Mathf.Max(ClearOfTheArch, toGate));
+            float yaw = FaceYaw * Mathf.Deg2Rad;
+            var under = new Vector3(egg.x - Mathf.Sin(yaw) * UnderTheArch, egg.y, egg.z - Mathf.Cos(yaw) * UnderTheArch);
+            float bend = 0;
+            Vector3 was = egg;
+            for (int i = 1; i <= BendSteps; i++) { Vector3 p = Bend(egg, under, clear, i / (float)BendSteps); bend += Flat(was, p); was = p; }
+            float a = Flat(clear, gate), b = Flat(gate, place), s = way * (bend + a + b);
+            if (bend + a + b < 1e-4f) return place;
+            if (s >= bend) return s < bend + a ? Vector3.Lerp(clear, gate, (s - bend) / a) : Vector3.Lerp(gate, place, (s - bend - a) / Mathf.Max(1e-4f, b));
+            was = egg;
+            for (int i = 1; i <= BendSteps; i++)
+            {
+                Vector3 p = Bend(egg, under, clear, i / (float)BendSteps);
+                float d = Flat(was, p);
+                if (s <= d) return Vector3.Lerp(was, p, s / Mathf.Max(1e-4f, d));
+                s -= d;
+                was = p;
+            }
+            return clear;
         }
+
+        /// <summary>Metres: how far the bend round the arch's leg swings out, and where it is back on the line to the gate.</summary>
+        const float UnderTheArch = 3.1f, ClearOfTheArch = 2.9f;
+        const int BendSteps = 16;
+
+        static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
 
         static float Flat(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 

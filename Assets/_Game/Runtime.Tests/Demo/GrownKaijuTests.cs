@@ -467,6 +467,49 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "no garbage");
         }
 
+        /// <summary>The baby's own knock-out is the whole fall: tipping it as well would put it into the ground.</summary>
+        [Test]
+        public void OnlyTheBabyFallsByItself()
+        {
+            Assert.IsTrue(ArtMapping.KaijuHatchlingSpec(true).FallsByItself);
+            CollectionAssert.Contains(ArtMapping.KaijuHatchlingSpec(true).OwnClips, ArtMapping.KO);
+            Assert.IsFalse(ArtMapping.KaijuHatchlingSpec(false).FallsByItself);
+            Assert.IsFalse(ArtMapping.KaijuAdultSpec(true).FallsByItself);
+            Assert.IsFalse(ArtMapping.KaijuAdultSpec(false).FallsByItself);
+        }
+
+        [Test]
+        public void TheGrownOneTakesOverFromABabyThatLiesOrStands()
+        {
+            const double ko = 60, clip = 1.5, never = double.PositiveInfinity;
+            Assert.IsFalse(KaijuAnimator.BabyStays(0, ko, clip, never), "on its feet: at its time");
+            Assert.IsTrue(KaijuAnimator.BabyStays(ko, ko, clip, never), "knocked out this moment: it falls first");
+            Assert.IsTrue(KaijuAnimator.BabyStays(ko - 1.4, ko, clip, never));
+            Assert.IsFalse(KaijuAnimator.BabyStays(ko - 1.5, ko, clip, never), "it lies flat");
+            Assert.AreEqual(1f, KaijuDownPose.Weight(ko - clip, ko, double.NegativeInfinity, KaijuAnimator.GetUpSeconds), "and so does the grown one by then");
+            Assert.IsTrue(KaijuAnimator.BabyStays(0, ko, clip, 0.5), "getting up");
+            Assert.IsFalse(KaijuAnimator.BabyStays(0, ko, clip, KaijuAnimator.GetUpSeconds));
+        }
+
+        [Test]
+        public void ABabyThatHatchesWildClimbsOutBeforeItHoldsItsHead()
+        {
+            Assert.Less(KaijuAnimator.BerserkFor(1, 1, true), 0, "still on its way");
+            Assert.AreEqual(0, KaijuAnimator.BerserkFor(HatchWalk.ArrivesAt, HatchWalk.ArrivesAt, true), 1e-9);
+            Assert.AreEqual(0.3, KaijuAnimator.BerserkFor(0.3, 5, true), 1e-9, "going wild later: at once");
+            Assert.AreEqual(0.3, KaijuAnimator.BerserkFor(0.3, 0.3, false), 1e-9, "a body without a climb: as before");
+        }
+
+        [Test]
+        public void TheBabysFistsLandWhereItsSlamDoes()
+        {
+            ArtEntry e = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath).Find(ArtMapping.KaijuHatchling);
+            Assert.AreEqual(0.583, e.Clip(ArtMapping.Slam).length, 0.02);
+            Assert.AreEqual(1.5, e.Clip(ArtMapping.KO).length, 0.02);
+            Assert.AreEqual(1.5, e.Clip(ArtMapping.Berserk).length, 0.02);
+            Assert.Less(ArtMapping.KaijuHatchlingSpec(true).SlamLandsAt, e.Clip(ArtMapping.Slam).length);
+        }
+
         /// <summary>Off, a wild hatch shows the baby and the pictures of before; on, only a wild one changes its picture.</summary>
         [Test]
         public void TheFrightenedBabyWaitsForItsSwitch()

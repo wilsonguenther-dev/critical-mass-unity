@@ -32,9 +32,10 @@ CFG = {
  # her lantern hangs from her LEFT fist on two bones of its own (hang): a pendulum, so it hangs straight down in every clip, and lies down where the ground is too close.
  # furthest: where the kit's flick has the lantern furthest out; the clip is stretched (1.4 frames) so that this is on the hit.
  # its cream light and the lime gems are the same on both teams. staff_arm: which arm keeps her stance in the staff clips. Mend: her own clip, for every heal
+ # whole: clips the kit made for her from the older fighter's, body, cloth, lantern and wings, taken as they are
  # her leaf wings (six bones, wings.py) are kept apart on the distance models: from above they are what says who she is
  'healer': dict(name='Healer', version='v3', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, furthest=.1665, more=['Mend'],
-               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, hang=['ToolRing', 'ToolLantern'],
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
                staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
 NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
@@ -84,9 +85,16 @@ for game, kit in OWN.items():
     fr = kit_acts[kit].frame_range; frames = list(range(int(fr[0]), int(fr[1]) + 1))
     if kit == 'Chop' and 'furthest' in CFG: a, h, f = fr[0], CFG['hit'] * FPS, CFG['furthest'] * FPS; e = frames[-1] - a; frames = [a + (k * f / h if k < h else f + (k - h) * (e - f) / (e - h)) for k in range(len(frames))]
     own[game] = sample(arm, kit_acts[kit], frames)
+given = {}
+if 'whole' in CFG:
+    with bpy.data.libraries.load(f'{KIT}/characters/{WHO}/{CFG["whole"][0]}') as (_, to): to.actions = list(CFG['whole'][1])
+    for n, a in zip(CFG['whole'][1], to.actions):
+        fr = a.frame_range; given[n] = sample(arm, a, list(range(int(fr[0]), int(fr[1]) + 1)))
+    arm.animation_data.action = None
+    for a in to.actions: bpy.data.actions.remove(a)
 ren = lambda P: {RENAME.get(n, n): v for n, v in P.items()}
-own = {g: ren(P) for g, P in own.items()}; R = ren(R0)
-for P in own.values():
+own, given = [{g: ren(P) for g, P in X.items()} for X in (own, given)]; R = ren(R0)
+for P in [*own.values(), *given.values()]:
     for e in EYES: P[e] = P['head'] @ np.linalg.inv(R['head']) @ R[e]
 arm.animation_data.action = None
 bpy.ops.object.select_all(action='DESELECT'); arm.hide_set(False); arm.select_set(True); bpy.context.view_layer.objects.active = arm
@@ -330,10 +338,12 @@ def moved(name):
     off_floor(out, n)
     out['_up'] = up
     return out
-poses = dict(own); rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
+poses = {**own, **given}; rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
 FALLS = ['KnockDown', 'GetUp', 'Death', 'DeathB']                            # on the ground cloth and hair lie still: a spring knows no floor
 SPEED = {'Walk': 1., 'WalkBack': -1.}
-for n in FROM_OLD:
+for n in given:
+    fr = old_acts[n].frame_range; want = int(round((fr[1] - fr[0]) / OLD_FPS * FPS)) + 1; assert len(given[n]['hips']) == want, (n, len(given[n]['hips']), want)      # the game's timing stays
+for n in [n for n in FROM_OLD if n not in given]:
     P = moved(n); up = P.pop('_up'); poses[n] = P; rep['swing_deg'][n] = swing(KIT, WHO, P, R, PAR, RENAME, n in LOCO + ['JumpAir', 'Blocking', 'Gather', 'SitIdle'], SPEED.get(n, 0) * 1.3, (W, bodyv) if n in FALLS else None); rep['moved'][n] = dict(frames=len(up), lifted_mm=[round(1000 * up.min(), 1), round(1000 * up.max(), 1)])
     if HANG: rep['moved'][n]['hangs'] = lie_down(P, len(up), HANG, hangv)
     for s_ in ('.L', '.R') if WINGS else ():                               # and no leaf under the ground

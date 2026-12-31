@@ -315,7 +315,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (dSim > 0) _lean += (leanTarget - _lean) * (1 - Math.Exp(-8 * dSim));
             // b11-eh: knocked out = down on its belly. The root tips forward (KaijuDownPose) and slides back so the lying body
             // stays over the sim position; DownPose below rests the belly and chin on the ground and splays the limbs.
-            float down = KaijuDownPose.Weight(k.KoIn, cfg.Kaiju.KoSeconds, simTime - _getUpAt, GetUpSeconds);
+            float down = m.Spec != null && m.Spec.FallsByItself ? 0f : KaijuDownPose.Weight(k.KoIn, cfg.Kaiju.KoSeconds, simTime - _getUpAt, GetUpSeconds);
             DownWeight = down;
             DownRootPitchDeg = KaijuDownPose.RootPitchDeg * down;
             m.SetFacing(drawn * Quaternion.Euler((float)(-FlinchDeg * flinch) + DownRootPitchDeg, 0f, (float)_lean));
@@ -464,7 +464,13 @@ namespace CriticalMass.Runtime.View.Anim
                     dom = rw >= 0.5f ? ArtMapping.Roar : walkW > 0.5f ? ArtMapping.Walk : ArtMapping.Roar;
                 }
             }
-            else if (simTime - berserkAt < berserkLen) { m.Pose(ArtMapping.Berserk, simTime - berserkAt, 1f, false); dom = ArtMapping.Berserk; }
+            else if (BerserkFor(simTime - berserkAt, hatched, climbs) is double wild && wild >= 0 && wild < berserkLen)
+            {
+                walkW = isHatchling ? (float)_walkShare : 0f;   // the baby holds its head standing; its feet never slide
+                m.Pose(ArtMapping.Berserk, wild, 1f - walkW, false);
+                if (walkW > 0f) PoseGait(m, 0f, walkW);
+                dom = walkW >= 0.5f ? (_run >= 0.5 ? ArtMapping.Run : ArtMapping.Walk) : ArtMapping.Berserk;
+            }
             else
             {
                 // Landed: running off ends the climb's last part at once, standing still plays it to its end.
@@ -538,6 +544,24 @@ namespace CriticalMass.Runtime.View.Anim
                         Left = leftStep, Team = TeamId.Azure });
                 }
             }
+        }
+
+        /// <summary>Seconds into the Berserk clip (pure): from the moment it went wild, but one that hatches wild first climbs out and goes its
+        /// way; negative = not yet.</summary>
+        public static double BerserkFor(double sinceWild, double hatched, bool climbs) =>
+            climbs ? Math.Min(sinceWild, hatched - Demo.HatchWalk.ArrivesAt) : sinceWild;
+
+        /// <summary>The baby stays past its time (ArtMapping.HatchlingSeconds) while it falls, and while it gets up again: the grown one takes
+        /// over from a body that lies flat or stands (pure). koIn: knock-out seconds left; sinceUp: seconds since it ended.</summary>
+        public static bool BabyStays(double koIn, double koSeconds, double koClip, double sinceUp) =>
+            koIn > 0 ? koSeconds - koIn < koClip : sinceUp >= 0 && sinceUp < GetUpSeconds;
+
+        /// <summary>The same for this match's kaiju. The end of the knock-out may not have been seen yet: _lastKo is still running then.</summary>
+        public bool Stays(ModelView baby, World w, double simTime)
+        {
+            if (baby == null || baby.Spec == null || !baby.Spec.FallsByItself) return false;
+            double up = _lastKo > 0 && w.Kaiju.KoIn <= 0 ? 0 : simTime - _getUpAt;
+            return BabyStays(w.Kaiju.KoIn, w.Config.Kaiju.KoSeconds, baby.ClipLength(ArtMapping.KO), up);
         }
 
         /// <summary>The corrupted roar, as high as a baby has it.</summary>
