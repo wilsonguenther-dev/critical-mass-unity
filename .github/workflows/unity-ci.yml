@@ -24,8 +24,16 @@
 # Editor never runs WaitForEndOfFrame, and renderers become visible, which -nographics never exercises).
 # Speed: the Library cache is restored from any earlier key (main's caches are visible to every branch) and saved
 # even when tests fail (actions/cache/save, always()), so a red run still warms the next one.
-# Any branch: `gh workflow run unity-ci.yml --ref <branch> -f jobs=tests|all|...`; `jobs=all` runs EditMode, the 3
-# PlayMode shards and the Windows and macOS players in parallel.
+# Any branch: `gh workflow run unity-ci.yml --ref <branch> -f jobs=tests|all|...`; `jobs=all` runs the 8 EditMode shards,
+# the 3 PlayMode shards, the graphics leg and the Windows and macOS players in parallel.
+#
+# EditMode shards (2026-12-30): one EditMode job hit its 120-minute limit (run 52848110035: a runner 2.4 times slower than
+# the 64-minute run 45299771427, nothing stuck). tools/ci/editmode-shards.txt splits the fixtures by measured time and the
+# last shard is "everything not listed", so a new fixture always runs. `shard-check` fails before Unity starts when a
+# fixture is in no shard or in two; `editmode-total` fails after it when a test ran twice or the total is not the full
+# list Unity discovered minus the tests the category leaves out. New split: editmode_shards.py balance <result XMLs>.
+# About 91% of EditMode's test time is CriticalMass.Sim.Tests, which sim-tests.yml also runs without Unity (under .NET, not
+# Unity's Mono). Kept here on purpose: only the owner decides to drop that overlap.
 #
 # Triggers: manual (loop/gates/remote editmode|playmode|tests|build-windows|build-mac|builds|all), and PRs to main only
 # when the PR carries the label `ci:unity` or the repository variable UNITY_CI_ON_PR is 'true' (private-repo minutes
@@ -47,6 +55,10 @@ on:
         type: choice
         options: [nographics, software]
         default: nographics
+      demo:
+        description: "Build the demo player (-demoBuild); the Windows smoke then also plays one sandbox match"
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
@@ -104,9 +116,31 @@ jobs:
           echo "### unity-ci plan" >> "$GITHUB_STEP_SUMMARY"
           echo "editmode=$e playmode=$p build-windows=$w build-mac=$m category='$CATEGORY' graphics=$GRAPHICS ${why}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  tests:
+  shard-check:
     needs: plan
-    if: needs.plan.outputs.editmode == 'true' || needs.plan.outputs.playmode == 'true'
+    if: needs.plan.outputs.editmode == 'true'
+    name: every EditMode fixture is in one shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows
+            tools/ci
+            Assets/_Game/Sim.Tests
+            Assets/_Game/Runtime.Tests
+      - run: python3 tools/ci/test_editmode_shards.py
+      - run: python3 tools/ci/editmode_shards.py check
+      - name: The matrix below has as many EditMode legs as the list has shards
+        run: |
+          want=$(python3 tools/ci/editmode_shards.py count)
+          have=$(grep -c "mode: EditMode, shard:" .github/workflows/unity-ci.yml)
+          echo "list $want, matrix $have"; [ "$want" = "$have" ]
+
+  tests:
+    needs: [plan, shard-check]
+    if: ${{ !cancelled() && needs.shard-check.result != 'failure' && (needs.plan.outputs.editmode == 'true' || needs.plan.outputs.playmode == 'true') }}
     name: tests (${{ matrix.mode }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     strategy:
       fail-fast: false
@@ -115,9 +149,21 @@ jobs:
         # 2 = GameFlow + GameplaySanity + AnimationPass + TechHardening (452 s), 3 = every other fixture (446 s). Shard 3
         # is "not 1 and not 2", so a new fixture always runs somewhere. -testFilter values are regexes on the full name.
         include:
-          - mode: EditMode
-            shard: ''
-            filter: ''
+          - { mode: EditMode, shard: '1of8', n: 1 }
+          - { mode: EditMode, shard: '2of8', n: 2 }
+          - { mode: EditMode, shard: '3of8', n: 3 }
+          - { mode: EditMode, shard: '4of8', n: 4 }
+          - { mode: EditMode, shard: '5of8', n: 5 }
+          - { mode: EditMode, shard: '6of8', n: 6 }
+          - { mode: EditMode, shard: '7of8', n: 7 }
+          - { mode: EditMode, shard: '8of8', n: 8 }
+          # The tests that need a graphics device (RequiresGpu, left out of every other leg), under the runner's llvmpipe
+          # OpenGL. B16FinishCapture writes stills for a person and is run by name on a Mac.
+          - mode: PlayMode
+            shard: 'graphics'
+            category: 'RequiresGpu'
+            graphics: software
+            filter: '!^CriticalMass.Runtime.PlayTests.B16FinishCapturePlayTests.'
           - mode: PlayMode
             shard: '1of3'
             filter: '^CriticalMass.Runtime.PlayTests.HumanControlPlayTests.;^CriticalMass.Runtime.PlayTests.BigMomentsPlayTests.'
@@ -138,12 +184,6 @@ jobs:
           [ "${{ matrix.mode }}" = EditMode ] && [ "${{ needs.plan.outputs.editmode }}" = true ] && w=true
           [ "${{ matrix.mode }}" = PlayMode ] && [ "${{ needs.plan.outputs.playmode }}" = true ] && w=true
           echo "run=$w" >> "$GITHUB_OUTPUT"
-          # The Unity arguments (no spaces inside a value: the runner splits customParameters on whitespace).
-          p="-testCategory ${{ needs.plan.outputs.category }};!RequiresGpu -cmTestTimeScale 4"
-          [ -n "${{ matrix.filter }}" ] && p="$p -testFilter ${{ matrix.filter }}"
-          [ "${{ matrix.mode }}" = PlayMode ] && [ "${{ needs.plan.outputs.graphics }}" = nographics ] && p="$p -nographics"
-          echo "params=$p" >> "$GITHUB_OUTPUT"
-          echo "unity params: $p"
       - name: Free disk only when short (the editor image is ~5.3 GB, Library ~3.6 GB; the rm took 1.4 to 4.5 min)
         if: steps.want.outputs.run == 'true'
         run: |
@@ -154,6 +194,23 @@ jobs:
         if: steps.want.outputs.run == 'true'
         with:
           lfs: true
+      - name: Unity arguments
+        id: args
+        if: steps.want.outputs.run == 'true'
+        shell: bash
+        env:
+          CATEGORY: ${{ matrix.category || format('{0};!RequiresGpu', needs.plan.outputs.category) }}
+          FILTER: ${{ matrix.filter }}
+          GRAPHICS: ${{ matrix.graphics || needs.plan.outputs.graphics }}
+        run: |
+          set -euo pipefail
+          # No spaces inside a value: the runner splits customParameters on whitespace.
+          if [ "${{ matrix.mode }}" = EditMode ]; then FILTER=$(python3 tools/ci/editmode_shards.py filter "${{ matrix.n }}"); fi
+          p="-testCategory $CATEGORY -cmTestTimeScale 4"
+          if [ -n "$FILTER" ]; then p="$p -testFilter $FILTER"; fi
+          if [ "${{ matrix.mode }}" = PlayMode ] && [ "$GRAPHICS" = nographics ]; then p="$p -nographics"; fi
+          echo "params=$p" >> "$GITHUB_OUTPUT"
+          echo "unity params: $p"
       - uses: actions/cache/restore@v4
         id: lib
         if: steps.want.outputs.run == 'true'
@@ -174,7 +231,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           testMode: ${{ matrix.mode }}
-          customParameters: ${{ steps.want.outputs.params }}
+          customParameters: ${{ steps.args.outputs.params }}
           # No `coverageEnabled: false`: unity-test-runner@v4.4.0 turns it into `--no-coverageEnabled`, and game-ci CLI
           # v0.1.74 parses with "negation-prefix": false under strict mode, so the run dies in 1 s with
           # "Unknown argument: noCoverageEnabled" (run 43450423341). The default (true) passes no such flag.
@@ -198,6 +255,31 @@ jobs:
           path: artifacts/${{ matrix.mode }}
           if-no-files-found: warn
           retention-days: 7
+
+  editmode-total:
+    needs: [plan, tests]
+    if: ${{ !cancelled() && needs.plan.outputs.editmode == 'true' && needs.tests.result != 'skipped' }}
+    name: every EditMode test ran once
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/ci
+            Assets/_Game/Sim.Tests
+            Assets/_Game/Runtime.Tests
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unity-EditMode-*-results
+          path: editmode
+      - shell: bash
+        env:
+          CATEGORY: ${{ needs.plan.outputs.category }};!RequiresGpu
+        run: |
+          rc=0
+          python3 tools/ci/editmode_shards.py verify editmode --category "$CATEGORY" > total.md || rc=$?
+          cat total.md; cat total.md >> "$GITHUB_STEP_SUMMARY"; exit $rc
 
   build:
     needs: plan
@@ -256,7 +338,7 @@ jobs:
           buildMethod: ${{ matrix.method }}
           versioning: None
           allowDirtyBuild: true
-          customParameters: -buildCommit ${{ steps.stamp.outputs.sha }} -buildCount ${{ steps.stamp.outputs.count }}
+          customParameters: -buildCommit ${{ steps.stamp.outputs.sha }} -buildCount ${{ steps.stamp.outputs.count }}${{ inputs.demo && ' -demoBuild' || '' }}
       - name: Pack the player (tar keeps the macOS app's permissions)
         if: steps.want.outputs.run == 'true'
         run: sudo tar -C "${{ matrix.out }}" -czf "player-${{ matrix.target }}.tgz" .
@@ -307,7 +389,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 25
         working-directory: player
-        run: powershell -ExecutionPolicy Bypass -File .\windows-run.ps1 -SkipB
+        run: powershell -ExecutionPolicy Bypass -File .\windows-run.ps1 -SkipB ${{ inputs.demo && '-Demo' || '' }}
       - name: Pass B (Direct3D 11 window on WARP, best effort)
         if: always()
         continue-on-error: true
@@ -316,7 +398,7 @@ jobs:
         working-directory: player
         run: |
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion | Format-Table
-          powershell -ExecutionPolicy Bypass -File .\windows-run.ps1 -Quick -Trace
+          powershell -ExecutionPolicy Bypass -File .\windows-run.ps1 -Quick -Trace ${{ inputs.demo && '-Demo' || '' }}
           Get-ChildItem -Recurse -Filter *.graphicsstate | Select-Object FullName, Length | Format-Table
       - uses: actions/upload-artifact@v4
         if: always()

@@ -505,6 +505,9 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
         {
             public int Swings, Landed;
             public bool Died;
+            /// <summary>F07: swings that started while the mouse aimed and the player's own aim was at the cursor; the rest, in words.</summary>
+            public int CursorSwings;
+            public string OffCursor = "";
         }
 
         /// <summary>A Normal Farmer bot fights the player, who closes in with keys or the left stick only and presses attack when in reach.</summary>
@@ -552,14 +555,32 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
                 else Set(Pad.leftStick, new Vector2((float)right, (float)up));
                 hx.Enqueue(new Vector2((float)W.X[e], (float)W.Z[e]));
                 if (hx.Count > T.CursorLagTicks + 1) hx.Dequeue();
-                if (lagCursor) { Vector2 old = hx.Peek(); Set(Ms.position, ScreenOf(old.x, old.y)); }
+                if (lagCursor) { Vector2 old = hx.Peek(); MoveMouse(ScreenOf(old.x, old.y)); }   // with its delta: a bare position never aims
                 if (held) { if (keys || lagCursor) Release(Ms.leftButton); else Release(Pad.rightTrigger); held = false; }
                 else if (d <= reach + 0.2 && Combat.AttackReady(W, 0))
                 {
                     if (keys || lagCursor) Press(Ms.leftButton); else Press(Pad.rightTrigger);
                     held = true;
                 }
-                yield return TickFrame();
+                if (!lagCursor) yield return TickFrame();
+                else
+                {
+                    AimDevice dev = AimDevice.Keys;
+                    double off = 180;
+                    int tickHead = W.EventHead;
+                    yield return TickFrame(() =>
+                    {
+                        CursorGround(out double cx, out double cz);
+                        dev = AimAssist.Device;
+                        if (AimAssist.RawHasAim) off = AngleGap(BearingDeg(W.X[0], W.Z[0], AimAssist.RawAimX, AimAssist.RawAimZ), BearingDeg(W.X[0], W.Z[0], cx, cz));
+                    });
+                    foreach (SimEvent s in Events(tickHead, SimEventType.AttackStart))
+                    {
+                        if (s.A != 0 || s.B != Combat.KindAttack) continue;
+                        if (dev == AimDevice.Mouse && off <= HeldAimMaxDeg) c.CursorSwings++;
+                        else c.OffCursor += " tick " + t + ": " + dev + " " + off.ToString("0") + " deg";
+                    }
+                }
                 if (MechRules.Autopiloted(W, 0)) AssertAtControls("tick " + t);
             }
             foreach (Key k in prev) Release(Kb[k]);
@@ -616,6 +637,8 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             var c = new Chase();
             yield return NoMouseFight(CameraView.TopDown, true, 0, c, lagCursor: true);
             double share = c.Swings > 0 ? (double)c.Landed / c.Swings : 0;
+            // Until 2026-12-30 the cursor was placed without a delta, so the game never saw the mouse move and the keys aimed.
+            Assert.AreEqual(c.Swings, c.CursorSwings, "rig: every swing is aimed by the mouse, at the cursor; not these:" + c.OffCursor);
             Check("F07 Mouse_CursorLag0.2s", "Warrior vs a Normal Farmer bot, cursor 6 ticks behind", c.Landed + " of " + c.Swings + " (" + share.ToString("0.00") + ")", ">= " + T.AssistLandMin, c.Swings >= 4 && share >= T.AssistLandMin);
         }
 
