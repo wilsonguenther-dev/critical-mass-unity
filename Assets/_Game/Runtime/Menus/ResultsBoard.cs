@@ -17,6 +17,9 @@ namespace CriticalMass.Runtime.Menus
 
         internal static int Whole(double seconds) => Mathf.RoundToInt((float)Math.Max(0, seconds));
 
+        /// <summary>The same, short, for a narrow part of the hill bar.</summary>
+        public static string Short(double s) => NumberCache.Int(Whole(s)) + " sec";
+
         public static string Seconds(double s) => Whole(s) == 1 ? "1 second" : NumberCache.Int(Whole(s)) + " seconds";
 
         public static string Title(MatchResult r) => r == MatchResult.Azure ? "Azure wins!" : r == MatchResult.Crimson ? "Crimson wins!" : "It is a draw!";
@@ -131,9 +134,9 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>A team's words inside its own colour: in its part of the bar, or on its tag beside the heading.</summary>
-        void Place(Text t, Component tag, bool left, float part, Rect bar)
+        void Place(Text t, string said, Component tag, bool left, float part, Rect bar)
         {
-            float words = TextFit.WidthOf(t, t.text, _bold ? 31 : 30);
+            float words = Width(t, said);
             bool inside = Holds(part, words);
             if (tag.gameObject.activeSelf == inside) tag.gameObject.SetActive(!inside);
             float y = bar.y + (_bold ? 36f : 35f), edge = left ? bar.x + 20f : bar.xMax - 20f;
@@ -145,7 +148,27 @@ namespace CriticalMass.Runtime.Menus
                 edge = left ? x + Clear : x + w - Clear;
             }
             DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, edge, y, words + 8f);
+            HudText.Set(t, said);   // after its box: words are cut to the box they are set in
         }
+
+        float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
+
+        /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137 sec".
+        /// When
+        /// the smaller part holds neither, it says "60 sec" in its colour; when even that is too wide, "Crimson 3 sec" goes on the tag.</summary>
+        void Words(double azure, double crimson, float azurePart, float crimsonPart, out string a, out string c)
+        {
+            a = "Azure " + ResultsWords.Seconds(azure);
+            c = "Crimson " + ResultsWords.Seconds(crimson);
+            if (!Holds(azurePart, Width(AzureSeconds, a)) || !Holds(crimsonPart, Width(CrimsonSeconds, c)))
+            {
+                a = Shorter(AzureSeconds, "Azure ", ResultsWords.Short(azure), azurePart);
+                c = Shorter(CrimsonSeconds, "Crimson ", ResultsWords.Short(crimson), crimsonPart);
+            }
+        }
+
+        string Shorter(Text t, string team, string seconds, float part) =>
+            !Holds(part, Width(t, team + seconds)) && Holds(part, Width(t, seconds)) ? seconds : team + seconds;
 
         public ResultsBoard(RectTransform p)
         {
@@ -266,12 +289,11 @@ namespace CriticalMass.Runtime.Menus
             }
             else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
-            HudText.Set(AzureSeconds, "Azure " + ResultsWords.Seconds(azure));
-            HudText.Set(CrimsonSeconds, "Crimson " + ResultsWords.Seconds(crimson));
             float share = Share(azure, crimson);
             Rect bar = _bold ? BoldBar : Bar;
-            Place(AzureSeconds, _azureTag, true, bar.width * share, bar);
-            Place(CrimsonSeconds, _crimsonTag, false, bar.width * (1f - share), bar);
+            Words(azure, crimson, bar.width * share, bar.width * (1f - share), out string azureWords, out string crimsonWords);
+            Place(AzureSeconds, azureWords, _azureTag, true, bar.width * share, bar);
+            Place(CrimsonSeconds, crimsonWords, _crimsonTag, false, bar.width * (1f - share), bar);
             if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, bar.width * share), bar.height);
             else _bar.Fill01 = share;
             bool cut = share > 0.02f && share < 0.98f;
