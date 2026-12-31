@@ -1,7 +1,11 @@
 # name | time limit (s) | class played (0 Warrior, 1 Farmer, 2 Miner, 3 Demolitions, 4 Builder, 5 Healer) | game arguments
+# whole-match: PLAY's own match from start to PLAY AGAIN with real keys; a film with sound per moment, match-frames.csv. -soundVolume 1
+# is what lets the films have sound (automated runs are muted; nothing comes out of the speakers). -fastClock N: 1 to 5, only between moments.
 # @OUT@ is this set's own folder. The runner's screen is small: -demoTour and -flowShots size the window themselves, the others come out 1024x360.
 smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
 demo-tour | 1500 | 0 | -demoTour -quality High
+demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
+whole-match | 2800 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
 flow | 900 | 0 | -flowShots
 # The world finish. Pictures: every spot day and night, the hill and egg before. Timing (needs -stressHill, the 32 fighters): one table in the log.
 world-pictures | 900 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High
