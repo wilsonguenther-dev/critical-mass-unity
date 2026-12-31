@@ -24,11 +24,23 @@ namespace CriticalMass.Runtime.Hud
 
         static readonly string[] Headings = { "CLASS", "KO", "DEATHS", "HILL S", "BIOMASS", "CORRUPTION", "DMG", "HEAL", "AST" };
         /// <summary>The same columns in the demo build, in plain words.</summary>
-        static readonly string[] PlainHeadings = { "Class", "KO", "Deaths", "Hill sec", "Biomass", "Corruption", "Damage", "Healing", "Assists" };
+        static readonly string[] PlainHeadings = { "Fighter", "KO", "Deaths", "Hill sec", "Biomass", "Corruption", "Damage", "Healing", "Assists" };
         /// <summary>Column x (from the table's left) and width.</summary>
         // owner walk 1: CORRUPTION gets 128 px (it spilled out of 100 px even at the 11 px floor); the number columns give it room
         static readonly float[] ColX = { 52f, 246f, 362f, 590f, 668f, 756f, 444f, 520f, 302f };   // on screen: CLASS KO AST DEATHS DMG HEAL HILL BIOMASS CORRUPTION
         static readonly float[] ColW = { 190f, 56f, 82f, 78f, 88f, 100f, 76f, 70f, 60f };
+
+        /// <summary>The demo's board: no damage and no healing (a width of 0 leaves a column out), so the rest has the size of the
+        /// match boxes' letters. On screen: FIGHTER KO ASSISTS DEATHS HILL BIOMASS CORRUPTION.</summary>
+        static readonly float[] PlainX = { 62f, 326f, 464f, 548f, 640f, 736f, 0f, 0f, 380f };
+        static readonly float[] PlainW = { 262f, 52f, 84f, 92f, 96f, 120f, 0f, 0f, 84f };
+        const float PlainRowH = 48f, PlainPitch = 52f;
+        bool _plain;
+        float Pitched => _plain ? PlainPitch : Pitch;
+        float High => _plain ? PlainRowH : RowH;
+        int HeadPx => _plain ? 22 : UiScale.TypeMin;
+        int WordPx => _plain ? 27 : 21;
+        int NumberPx => _plain ? 29 : 22;
 
         /// <summary>Opens the board regardless of input (captures, the results screen). Default false.</summary>
         public static bool ForceOpen;
@@ -55,6 +67,9 @@ namespace CriticalMass.Runtime.Hud
             public RectTransform Rt;
             public VectorShape Plate;
             public HudIcon Badge;
+            /// <summary>The demo's badge: the head of the class's own picture, on a tile in the team's colour.</summary>
+            public BoldFace Face;
+            public int FaceOf = -1;
             /// <summary>Mechanics depth (U-065): the team's level of this row's class, as three pips under the badge.</summary>
             public readonly VectorShape[] Pips = new VectorShape[3];
             public readonly Text[] Cells = new Text[Columns];
@@ -85,6 +100,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (Canvas != null) return;
             using MenuLook.Scope look = MenuLook.Begin();
+            _plain = Demo.DemoBuild.On;
             Canvas = FeedUi.MakeCanvas(transform, "Scoreboard Canvas", 20);
             float w = TableW * 2f + Gap + 48f;
             _board = FeedUi.Anchored(Canvas.transform, "Scoreboard", new Vector2(0.5f, 0.5f), 0f, 0f, w, Height(MaxRows));
@@ -100,7 +116,7 @@ namespace CriticalMass.Runtime.Hud
         static bool Bold => MenuLook.On && MenuLook.BoldMatch;
         static Color RowDark => Bold ? BoldLook.Pressed.Face : MenuLook.On ? MenuLook.Recess : CMTokens.VoidNavy.Color;
 
-        static float Height(int rows) => HeadH + rows * Pitch + FootH;
+        float Height(int rows) => HeadH + rows * Pitched + FootH;
 
         Table BuildTable(TeamId team, float x)
         {
@@ -112,43 +128,74 @@ namespace CriticalMass.Runtime.Hud
             tb.Crest.Set(UiIcons.Crest[(int)team], _tier);
             tb.Name = MenuUi.Fit(MenuUi.Label(tb.Rt, "Team", CMTokens.Display, UiScale.TypeLead, tc, TextAnchor.MiddleLeft, 62f, 18f, 360f, 44f,
                 team == TeamId.Azure ? "AZURE" : "CRIMSON", 3f), 34);
-            MenuUi.Label(tb.Rt, "Total Label", CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f), TextAnchor.MiddleRight,
+            MenuUi.Label(tb.Rt, "Total Label", CMTokens.Ui, _plain ? 24 : UiScale.TypeMin, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f), TextAnchor.MiddleRight,
                 420f, 18f, 240f, 44f, "HILL SECONDS", 2f);
             tb.Total = MenuUi.Label(tb.Rt, "Total", CMTokens.Mono, UiScale.TypeHeading, tc, TextAnchor.MiddleRight, 670f, 18f, 100f, 44f, "", 3f);
             tb.Name.color = tb.Total.color = tc;   // the wood look makes new letters cream
             tb.Picks = MenuUi.Fit(MenuUi.Label(tb.Rt, "Hut Picks", CMTokens.Ui, UiScale.TypeMin, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 62f, 61f, 708f, 22f, "", 2f), 11);   // b15-hook
+            float[] colX = _plain ? PlainX : ColX, colW = _plain ? PlainW : ColW;
             for (int c = 0; c < Columns; c++)
-                HudText.SetOneLine(MenuUi.Label(tb.Rt, "Heading " + c, CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f),
-                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, ColX[c], 82f, ColW[c], 30f, "", 2f), (MenuLook.Building ? PlainHeadings : Headings)[c], UiScale.TypeMin, MenuLook.Building ? 12 : 11);
+                if (colW[c] > 0f) HudText.SetOneLine(MenuUi.Label(tb.Rt, "Heading " + c, CMTokens.Ui, HeadPx, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f),
+                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 82f, colW[c], 32f, "", 2f), (MenuLook.Building ? PlainHeadings : Headings)[c], HeadPx, _plain ? 16 : 11);
             for (int r = 0; r < MaxRows; r++)
             {
                 var row = new Row { Index = r };
                 row.Rt = MenuUi.Rt(tb.Rt, "Row " + r);
-                MenuUi.Place(row.Rt, 0f, HeadH + r * Pitch, TableW, RowH);
-                row.Plate = MenuUi.Shape(row.Rt, "Plate", ShapeKind.RoundRect, 0f, 0f, TableW, RowH,
+                MenuUi.Place(row.Rt, 0f, HeadH + r * Pitched, TableW, High);
+                row.Plate = MenuUi.Shape(row.Rt, "Plate", ShapeKind.RoundRect, 0f, 0f, TableW, High,
                     CMTokens.WithAlpha(CMTokens.VoidNavy.Color, r % 2 == 0 ? 0.55f : 0.3f), 10f);
                 row.Plate.OutlinePx = 0f;
                 row.Plate.RimPx = 0f;
                 row.Badge = HudIcon.Make(row.Rt, "Badge", 12f, 2f, 32f, 32f);
+                if (_plain) row.Face = MakeFace(row.Rt, team);
                 row.Frame = MenuUi.Shape(row.Rt, "Look Frame", ShapeKind.Circle, 10f, 0f, 36f, 36f, new Color(0f, 0f, 0f, 0f), 0f);   // b15 profile
                 row.Frame.RimPx = 0f;
                 row.Frame.OutlinePx = 0f;
                 row.Frame.gameObject.SetActive(false);
                 for (int p = 0; p < 3; p++)
                 {
-                    row.Pips[p] = MenuUi.Shape(row.Rt, "Level Pip " + p, ShapeKind.Diamond, 13f + p * 11f, RowH - 9f, 8f, 9f, CMTokens.MeterEmpty.Color, 2f);
+                    row.Pips[p] = MenuUi.Shape(row.Rt, "Level Pip " + p, ShapeKind.Diamond, 13f + p * 11f, High - 9f, 8f, 9f, CMTokens.MeterEmpty.Color, 2f);
                     row.Pips[p].OutlinePx = 1.5f;
                     row.Pips[p].RimPx = 0f;
                     row.Pips[p].gameObject.SetActive(false);
                 }
                 for (int c = 0; c < Columns; c++)
-                    row.Cells[c] = MenuUi.Label(row.Rt, "Cell " + c, c == 0 ? CMTokens.Ui : CMTokens.Mono, c == 0 ? 21 : 22,
-                        CMTokens.WarmCream.Color, c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, ColX[c], 0f, ColW[c], RowH, "", 2f);
+                {
+                    row.Cells[c] = MenuUi.Label(row.Rt, "Cell " + c, c == 0 ? CMTokens.Ui : CMTokens.Mono, c == 0 ? WordPx : NumberPx,
+                        CMTokens.WarmCream.Color, c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 0f, colW[c], High, "", 2f);
+                    if (colW[c] <= 0f) row.Cells[c].gameObject.SetActive(false);
+                }
                 for (int c = 0; c < Columns; c++) row.Outlines[c] = row.Cells[c].GetComponent<TextOutline>();
                 row.Rt.gameObject.SetActive(false);
                 tb.Rows[r] = row;
             }
             return tb;
+        }
+
+        const float FaceX = 8f, FaceSize = 42f;
+
+        static BoldFace MakeFace(Transform row, TeamId team)
+        {
+            float y = (PlainRowH - FaceSize) * 0.5f;
+            if (Bold) BoldLook.Flat(row, "Face Tile", team == TeamId.Azure ? BoldLook.Azure : BoldLook.Crimson, FaceX, y, FaceSize, FaceSize, 0f, 2f, 0f);
+            else MenuUi.Shape(row, "Face Tile", ShapeKind.RoundRect, FaceX, y, FaceSize, FaceSize, CMTokens.Team(team), 6f).RimPx = 0f;
+            RectTransform rt = MenuUi.Rt(row, "Face");
+            MenuUi.Place(rt, FaceX, y, FaceSize, FaceSize);
+            BoldFace face = rt.gameObject.AddComponent<BoldFace>();
+            face.raycastTarget = false;
+            face.Chip = 0f;
+            face.Slope = Bold ? BoldLook.MatchLean : 0f;
+            face.enabled = false;
+            return face;
+        }
+
+        /// <summary>The row's portrait. The game's old one stays up only while a class has no picture.</summary>
+        static void ShowFace(Row row, int cls)
+        {
+            if (row.FaceOf == cls) return;
+            row.FaceOf = cls;
+            row.Face.Show(Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure((ClassId)cls)), BoldLook.HeadOf((ClassId)cls));
+            row.Badge.Rt.gameObject.SetActive(!row.Face.enabled);
         }
 
         void LateUpdate() { var cost = CriticalMass.Runtime.Game.FrameCost.Enter(); LateUpdateCost(); CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Scoreboard, cost); }
@@ -260,6 +307,7 @@ namespace CriticalMass.Runtime.Hud
                 row.Plate.SetFill(own ? Bold ? BoldLook.Gold.Face : CMTokens.ToolBrass.Color : CMTokens.WithAlpha(RowDark, row.Index % 2 == 0 ? 0.55f : 0.3f));
                 Color text = own ? (Bold ? BoldLook.OnGold : MenuLook.On ? MenuLook.Dark : CMTokens.VoidNavy.Color) : CMTokens.WarmCream.Color;
                 text.a = dim ? 0.5f : 1f;
+                if (row.Face != null) row.Face.color = new Color(1f, 1f, 1f, text.a);
                 // navy text on brass takes a cream outline to stay a sticker; cream text keeps the navy outline
                 Color outline = own ? CMTokens.WarmCream.Color : CMTokens.VoidNavy.Color;
                 for (int c = 0; c < Columns; c++)
@@ -270,7 +318,9 @@ namespace CriticalMass.Runtime.Hud
                     if (o != null && o.OutlineColor != outline) { o.OutlineColor = outline; row.Cells[c].SetVerticesDirty(); }
                 }
             }
-            row.Badge.Set(UiIcons.Portrait[cls, (int)s.Team], _tier);   // b14 final look: the rebuilt portraits, as the HUD and class cards (was the class glyph)
+            if (row.Face != null) ShowFace(row, cls);
+            if (row.Face == null || !row.Face.enabled)
+                row.Badge.Set(UiIcons.Portrait[cls, (int)s.Team], _tier);   // b14 final look: the rebuilt portraits, as the HUD and class cards (was the class glyph)
             // Mechanics depth (U-067): named bots with their play style ("THORN  BRAWLER"); the class word without names.
             // b15 profile: a human's mastery title after the name and the frame ring on the badge (cosmetic, from the lobby / profile)
             CriticalMass.Net.CosmeticLook look = CriticalMass.Runtime.Progression.LookRegistry.For(s.Id);
@@ -282,7 +332,7 @@ namespace CriticalMass.Runtime.Hud
                 row.LabelTitle = title;
                 row.Label = title != null ? labelBase + "  " + title : labelBase;
             }
-            HudText.SetOneLine(row.Cells[0], row.Label, 21, 13);
+            HudText.SetOneLine(row.Cells[0], row.Label, WordPx, _plain ? 18 : 13);
             bool framed = look.Frame > 0;
             if (row.Frame.gameObject.activeSelf != framed) row.Frame.gameObject.SetActive(framed);
             if (framed) CriticalMass.Runtime.Progression.LookView.Ring(row.Frame, look.Frame, 0f, new Color(0f, 0f, 0f, 0f));
@@ -303,14 +353,15 @@ namespace CriticalMass.Runtime.Hud
             HudText.Set(row.Cells[3], NumberCache.Int((int)System.Math.Floor(s.HillSeconds)));
             HudText.Set(row.Cells[4], NumberCache.Int(s.BiomassDelivered));
             HudText.Set(row.Cells[5], NumberCache.Int(s.CorruptionDelivered));
+            CriticalMass.Runtime.Hud.Player.PlayerHud px = CriticalMass.Runtime.Hud.Player.PlayerHud.Current;
+            HudText.Set(row.Cells[8], NumberCache.Int(px != null ? px.Assists.Assists(s.Id) : 0));
+            if (_plain) return;
             // player-experience lane D (P5 F12): damage and healing from MatchStats (the results screen's numbers), assists
             // from the HUD's tracker (an 8 s damage window before a knock-out by someone else)
             CriticalMass.Runtime.Game.MatchStats ms = CriticalMass.Runtime.Game.MatchStatsRecorder.Current;
             CriticalMass.Runtime.Game.ActorStats st = ms != null && ms.Actors != null && s.Id >= 0 && s.Id < ms.ActorCount && s.Id < ms.Actors.Length ? ms.Actors[s.Id] : null;
             HudText.Set(row.Cells[6], NumberCache.Int(st != null ? (int)System.Math.Round(st.Damage) : 0));
             HudText.Set(row.Cells[7], NumberCache.Int(st != null ? (int)System.Math.Round(st.HealingDone) : 0));
-            CriticalMass.Runtime.Hud.Player.PlayerHud px = CriticalMass.Runtime.Hud.Player.PlayerHud.Current;
-            HudText.Set(row.Cells[8], NumberCache.Int(px != null ? px.Assists.Assists(s.Id) : 0));
         }
 
         // ---- read-back for tests and captures
@@ -319,6 +370,8 @@ namespace CriticalMass.Runtime.Hud
         public int RowCount(TeamId team) => _tables[(int)team].Count;
         /// <summary>Actor id on row r of team's table (-1 when the row is empty).</summary>
         public int RowActor(TeamId team, int r) => r >= 0 && r < MaxRows ? _tables[(int)team].Rows[r].Actor : -1;
+        /// <summary>The picture in row r's portrait (the demo's board).</summary>
+        public Texture Portrait(TeamId team, int r) => _tables[(int)team].Rows[r].Face != null ? _tables[(int)team].Rows[r].Face.mainTexture : null;
         /// <summary>Cell text (column 0 class ... 5 corruption).</summary>
         public string Cell(TeamId team, int r, int column) =>
             r >= 0 && r < MaxRows && column >= 0 && column < Columns ? _tables[(int)team].Rows[r].Cells[column].text : null;

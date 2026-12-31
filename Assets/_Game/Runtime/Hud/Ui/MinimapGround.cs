@@ -35,6 +35,22 @@ namespace CriticalMass.Runtime.Hud.Ui
             }
         }
 
+        static MinimapProjection _shipped;
+
+        /// <summary>The mapping of the pictures in Resources/UI/Minimap, whatever way the camera looks now.</summary>
+        public static MinimapProjection Shipped => _shipped ?? (_shipped = MinimapProjection.For(BakedMap, BakedYaw));
+
+        /// <summary>
+        /// Where a picture drawn for one mapping lies on a map drawn for another: the 1x map pixel of its top-left corner and its
+        /// turn as a uGUI z rotation. Both are the same ground seen straight down at the same scale, so a turn is all it takes.
+        /// </summary>
+        public static void Lay(MinimapProjection picture, MinimapProjection map, out Vector2 corner, out float turnDeg)
+        {
+            picture.ToSim(0, 0, 1, out double x, out double z);
+            corner = map.ToPixel(x, z);
+            turnDeg = (float)(picture.YawDeg - map.YawDeg);
+        }
+
         /// <summary>
         /// The minimap image at a tier for the heading on screen: the baked Resources image at the baked heading, otherwise
         /// baked here once per tier with the same MinimapBake the editor uses (cached).

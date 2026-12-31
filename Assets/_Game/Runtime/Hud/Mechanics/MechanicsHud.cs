@@ -913,7 +913,38 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 }
             Hide(_mBomb, bi);
             Hide(_fBomb, full ? bi : 0);
+            if (full && _legendRows != null) ShowLegend(w, viewer, pi > 0, mi > 0, bi > 0);
         }
+
+        /// <summary>The demo's list names only what this match has: a class's things while somebody plays it, or while one is on the map.</summary>
+        void ShowLegend(World w, TeamId viewer, bool pieces, bool mines, bool tnt)
+        {
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                if (DemoHooks.Benched(w, i)) continue;
+                Actor a = w.Actors[i];
+                pieces |= a.Cls == ClassId.Builder;
+                tnt |= a.Cls == ClassId.Demolitions;
+                mines |= a.Cls == ClassId.Demolitions && a.Team == viewer;
+            }
+            float y = LegendY;
+            for (int r = 0; r < _legendRows.Length; r++)
+            {
+                bool on = r == 0 || (r == 1 ? pieces : r == 2 ? mines : tnt);
+                RectTransform rt = _legendRows[r];
+                if (rt.gameObject.activeSelf != on) rt.gameObject.SetActive(on);
+                if (!on) continue;
+                var at = new Vector2(FullMapView.PanelW * 0.5f, -(y + PlainStep * 0.5f));   // by its middle, as MenuUi.Place put it
+                if (rt.anchoredPosition != at) rt.anchoredPosition = at;
+                y += PlainStep;
+            }
+        }
+
+        /// <summary>The rows of the demo's list: to pick up, ladder or bridge, mine, TNT.</summary>
+        RectTransform[] _legendRows;
+        const float PlainStep = 36f;
+        /// <summary>Whether a row of the demo's list is on show (tests).</summary>
+        public bool LegendRow(int r) => _legendRows != null && _legendRows[r].gameObject.activeSelf;
 
         static void Place(RectTransform rt, VectorShape s, Vector2 at, float angleDeg, float w, float h, Color c, bool visible = true)
         {
@@ -987,19 +1018,35 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             Transform p = fm.Panel;
             Color cream = CMTokens.WarmCream.Color;
             float y = LegendY;
+            if (Demo.DemoBuild.On)
+            {
+                using MenuLook.Scope look = MenuLook.Begin();
+                _legendRows = new RectTransform[4];
+                for (int r = 0; r < _legendRows.Length; r++)
+                {
+                    _legendRows[r] = MenuUi.Rt(p, "Legend Row " + r);
+                    MenuUi.Place(_legendRows[r], 0f, y + r * PlainStep, FullMapView.PanelW, PlainStep);
+                }
+                Row(_legendRows[0], 0f, ShapeKind.Circle, CMTokens.Biomass.Color, "To pick up: biomass or meat", cream, false, 22);
+                Row(_legendRows[1], 0f, ShapeKind.RoundRect, CMTokens.Azure.Color, "Ladder or rope bridge, team colour", cream, false, 22);
+                Row(_legendRows[2], 0f, ShapeKind.Diamond, CMTokens.Azure.Color, "Your team's mine", cream, false, 22);
+                Row(_legendRows[3], 0f, ShapeKind.Circle, CMTokens.MeterOrange.Color, CriticalMass.Runtime.View.Affordance.GrenadeTuning.Name + " about to land", cream, true, 22);
+                return;
+            }
             Row(p, y, ShapeKind.RoundRect, CMTokens.Azure.Color, "Ladder or rope bridge, team colour", cream, false); y += LegendStep;
             Row(p, y, ShapeKind.Diamond, CMTokens.Azure.Color, "Your team's mine (enemies see the mound)", cream, false); y += LegendStep;
             Row(p, y, ShapeKind.Circle, CMTokens.Biomass.Color, "Drop to pick up: biomass or meat", cream, false); y += LegendStep;
             Row(p, y, ShapeKind.Circle, CMTokens.MeterOrange.Color, CriticalMass.Runtime.View.Affordance.GrenadeTuning.Name + " about to land", cream, true);
         }
 
-        static void Row(Transform p, float y, ShapeKind kind, Color c, string word, Color cream, bool ring)
+        static void Row(Transform p, float y, ShapeKind kind, Color c, string word, Color cream, bool ring, int size = UiScale.TypeMin)
         {
             VectorShape s = MenuUi.Shape(p, "Legend " + word, kind, LegendX + 3f, y + 3f, 20f, kind == ShapeKind.RoundRect ? 10f : 20f, ring ? new Color(0f, 0f, 0f, 0f) : c, 4f);
             s.OutlinePx = 2f;
             s.RimPx = ring ? 3f : 0f;
             if (ring) s.RimColor = c;
-            MenuUi.Label(p, "Legend Word " + word, CMTokens.Ui, UiScale.TypeMin, cream, TextAnchor.MiddleLeft, LegendX + 38f, y, FullMapView.SideW - 38f, 26f, word, 2f);
+            float grow = Mathf.Max(0f, size * 1.4f - 26f) * 0.5f;
+            MenuUi.Label(p, "Legend Word " + word, CMTokens.Ui, size, cream, TextAnchor.MiddleLeft, LegendX + 38f, y - grow, FullMapView.SideW - 38f, 26f + 2f * grow, word, 2f);
         }
     }
 }

@@ -163,7 +163,7 @@ namespace CriticalMass.Runtime.Flow
         public static string ClassName(ClassId c)
         {
             ClassWords w = Find(c);
-            return (w != null && Clean(w.name) ? w.name : c == ClassId.Demolitions ? "Demolitions" : c.ToString()).ToUpperInvariant();
+            return (w != null && Clean(w.name) ? w.name : c == ClassId.Demolitions ? "Demolitionist" : c.ToString()).ToUpperInvariant();
         }
 
         public static string ClassRole(ClassId c)
