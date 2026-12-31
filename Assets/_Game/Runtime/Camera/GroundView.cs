@@ -109,6 +109,8 @@ namespace CriticalMass.Runtime.Camera
         /// while the autopilot drives actor 0.</summary>
         public static CameraView? ViewOverride;
         public static bool ForcePlay;
+        /// <summary>The demo's wait after a knock-out is seen from the match's own high camera, whatever view is chosen.</summary>
+        public static bool KeepHigh;
         /// <summary>follow-camera-3: a sim point (x, z) the auto-follow should face in the low play views (captures frame
         /// the fight and the Kaiju with it). Null = behind the fighter as usual.</summary>
         public static Vector2? AimAt;
@@ -213,7 +215,7 @@ namespace CriticalMass.Runtime.Camera
         bool _cursorLocked;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Current = null; ViewOverride = null; ForcePlay = false; RobustThirdPerson = false; }
+        static void ResetStatics() { Current = null; ViewOverride = null; ForcePlay = KeepHigh = false; RobustThirdPerson = false; }
 
         void Awake() => Current = this;
 
@@ -241,6 +243,7 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>The toggle: watching flips ground / high; playing flips the CAMERA setting.</summary>
         public void Toggle()
         {
+            if (KeepHigh) return;
             if (WatchAllowed() && !PlayAllowedNow())
             {
                 WatchGround = !WatchGround;
@@ -327,6 +330,7 @@ namespace CriticalMass.Runtime.Camera
         GroundViewMode WantMode()
         {
             if (PlayAllowedNow()) return GroundViewMode.Play;
+            if (KeepHigh) return GroundViewMode.Off;
             // Knocked out with the ground camera chosen: the death cam is ground view too.
             if (WatchAllowed() && (WatchGround || (GameSettings.GroundCamera && !SpectatorMode.IsSpectating))) return GroundViewMode.Watch;
             return GroundViewMode.Off;

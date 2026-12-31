@@ -96,6 +96,40 @@ namespace CriticalMass.Runtime.Camera
         bool _cutHome;
         float? _drawnYaw;
 
+        // ---- the wait after a knock-out (View/Demo/KnockOutWatch)
+
+        /// <summary>Seconds of the glide from the player's own spot to the one they watch.</summary>
+        public const double GlideSeconds = 0.9;
+        /// <summary>The look point lies this much nearer than the watched fighter (u), so they stand in the open upper part of the
+        /// screen (about 370 px from the top at 1080p) and not behind the knocked-out board. The camera only slides.</summary>
+        public const double WatchNearer = 3.0;
+        double _upX = HumanInputState.ScreenUpX, _upZ = HumanInputState.ScreenUpZ;
+        bool _watch;
+        double _watchX, _watchZ, _watchFromX, _watchFromZ, _glide;
+
+        /// <summary>Follow (x, z) in place of the player: same angle, same height, no turn. A presenter's shot goes first.</summary>
+        public void Watch(double simX, double simZ)
+        {
+            if (!_watch) { _watch = true; _glide = -1; }
+            _watchX = simX;
+            _watchZ = simZ;
+        }
+
+        /// <summary>Back over the player at once.</summary>
+        public void EndWatch()
+        {
+            if (!_watch) return;
+            _watch = false;
+            if (!_override) _cutHome = true;
+        }
+
+        /// <summary>The share of the glide done, eased at both ends (pure).</summary>
+        public static double Glide(double seconds)
+        {
+            double u = Math.Min(1, Math.Max(0, seconds / GlideSeconds));
+            return u * u * (3 - 2 * u);
+        }
+
         /// <summary>The rig's rotation: the match's, or the shot's at the same pitch (pure).</summary>
         public static Quaternion RigRotation(CriticalMass.Sim.Config.GameConfig c, float? shotYaw) =>
             shotYaw.HasValue ? Quaternion.Euler((float)GameplayCamera.PitchDeg, shotYaw.Value, 0f) : GameplayCamera.Rotation(c);
@@ -118,6 +152,8 @@ namespace CriticalMass.Runtime.Camera
                 {
                     GroundCamera.Basis(360 - yaw, out double ux, out double uz, out _, out _);
                     _follow = new CameraFollow(ux, uz);
+                    _upX = ux;
+                    _upZ = uz;
                 }
             }
             double a = Driver.Alpha;
@@ -141,9 +177,20 @@ namespace CriticalMass.Runtime.Camera
                 Epoch = w.Epoch,
                 Override = _override,
             };
+            bool watching = _watch && !_override;
+            if (watching)
+            {
+                if (_glide < 0) { _glide = 0; _watchFromX = f.HumanX; _watchFromZ = f.HumanZ; }
+                _glide += f.Dt;
+                double k = Glide(_glide);
+                f.HumanX = _watchFromX + (_watchX - _watchFromX) * k;
+                f.HumanZ = _watchFromZ + (_watchZ - _watchFromZ) * k;
+                f.ExtraX = -_upX * (GameplayCamera.ScreenUpOffset + WatchNearer);
+                f.ExtraZ = -_upZ * (GameplayCamera.ScreenUpOffset + WatchNearer);
+            }
             f.HumanY = GroundHeight.At(map, f.HumanX, f.HumanZ);
             // fix round 2 (gate F33): under REDUCE MOTION the aim lean is off, so nothing about a hit moves the view.
-            if (_input != null && !Driver.HumanAutopilot && _input.State.HasAim && !CriticalMass.Runtime.View.Effects.FeelGate.ReduceMotion)
+            if (!watching && _input != null && !Driver.HumanAutopilot && _input.State.HasAim && !CriticalMass.Runtime.View.Effects.FeelGate.ReduceMotion)
             {
                 f.HasAim = true;
                 // lane C fix round (review defect 3): lean toward where the PLAYER points (the raw aim), never toward the
@@ -173,7 +220,7 @@ namespace CriticalMass.Runtime.Camera
                 SimTime = w.Match.Time + a / Driver.Config.SimHz,
                 HumanX = f.HumanX,
                 HumanZ = f.HumanZ,
-                EnemiesNear = EnemiesNear(w, f.HumanX, f.HumanZ),
+                EnemiesNear = watching ? 0 : EnemiesNear(w, f.HumanX, f.HumanZ),   // no zoom: the height stays
                 Override = _override,
             };
             if (w.Epoch != _hatchEpoch)
@@ -190,13 +237,13 @@ namespace CriticalMass.Runtime.Camera
                 _hatchX = w.Kaiju.X;
                 _hatchZ = w.Kaiju.Z;
             }
-            d.Hatched = _hatchSeen;
+            d.Hatched = _hatchSeen && !watching;
             d.HatchSimTime = _hatchTime;
             d.HatchX = _hatchX;
             d.HatchZ = _hatchZ;
             ReadLook(ref d);
             _director.Step(d);
-            if (!_override)
+            if (!_override && !watching)
             {
                 f.ExtraX = _director.OffsetX;
                 f.ExtraZ = _director.OffsetZ;
@@ -241,7 +288,7 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>Hold-to-look from the devices (view only; the Player map is not touched, nothing reaches the sim).</summary>
         private void ReadLook(ref CameraDirectorInput d)
         {
-            bool blocked = _override || Driver.HumanAutopilot || SimDriverBehaviour.CaptureMode || (_input != null && _input.State.Paused);
+            bool blocked = _override || _watch || Driver.HumanAutopilot || SimDriverBehaviour.CaptureMode || (_input != null && _input.State.Paused);
             double now = Time.unscaledTimeAsDouble;
             Gamepad pad = Gamepad.current;
             // Lane I (2026-11-22, one job per button): R3 looks only while HELD past LookLatch.ClickSeconds. A click is the base

@@ -715,6 +715,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
+            DemoHudUi.Show(_box[(int)DemoBox.Player], s.Alive || !Menus.KnockedOutBoard.Shown);
             ApplyPrompt(w, s, load, quiet);
             ApplyWood(w, s);
             DemoHudUi.Show(_box[(int)DemoBox.Tag], DemoHudLayout.Shown(DemoBox.Tag, panel));

@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Menus
+{
+    /// <summary>What the knocked-out board says (pure).</summary>
+    public static class KnockedOutWords
+    {
+        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6";
+
+        static readonly string[] Hits =
+        {
+            "Hit you with a sword", "Hit you with a staff", "Hit you with a pickaxe", "Hit you with a pry bar", "Hit you with a mallet", "Hit you with a lantern",
+        };
+
+        public static bool ByFighter(int killer, DamageCause cause) => killer >= 0 && cause != DamageCause.Fall && cause != DamageCause.Crush;
+        public static bool ByKaiju(DamageCause cause) => cause == DamageCause.KaijuMelee || cause == DamageCause.KaijuSlam;
+
+        /// <summary>The big line: "Crimson Miner", "The kaiju", or what happened when nobody did it.</summary>
+        public static string Who(int killer, DamageCause cause, TeamId team, ClassId cls)
+        {
+            if (ByFighter(killer, cause)) return DemoHudWords.TeamName(team) + " " + KillWords.ClassName(cls);
+            if (ByKaiju(cause)) return "The kaiju";
+            return cause == DamageCause.Fall ? "A long fall" : cause == DamageCause.Crush ? "Falling stone" : "An accident";
+        }
+
+        /// <summary>The line under it: how.</summary>
+        public static string How(int killer, DamageCause cause, ClassId cls)
+        {
+            if (cause == DamageCause.KaijuSlam) return "Slammed the ground next to you";
+            if (cause == DamageCause.KaijuMelee) return "Hit you with its claws";
+            if (cause == DamageCause.Fall) return "You dropped too far";
+            if (cause == DamageCause.Crush) return "A pillar came down on you";
+            if (killer < 0) return string.Empty;
+            return cause == DamageCause.Explosion ? "Blew you up" : Hits[Mathf.Clamp((int)cls, 0, Hits.Length - 1)];
+        }
+
+        /// <summary>The word under the number.</summary>
+        public static string Unit(int seconds) => seconds == 1 ? "second" : "seconds";
+    }
+
+    /// <summary>
+    /// The demo build's knocked-out screen, in the lower part so the fight stays in view above it: who did it and how, the
+    /// seconds left, whom you are watching, and the six classes to come back as.
+    /// </summary>
+    public sealed class KnockedOutBoard
+    {
+        public const float X = 420f, W = 1080f, Y = 560f, ClassY = 842f;
+        /// <summary>How far it moves left while the demo controls are open on the right.</summary>
+        public const float PanelShift = 278f;
+
+        /// <summary>The board is on screen now: the player's own card, under it, rests.</summary>
+        public static bool Shown { get; private set; }
+
+        /// <summary>This build says it all on the board, so the old countdown and recap card stay away.</summary>
+        public static bool Replaces(bool autopilot) => MenuLook.On && !autopilot;
+
+        readonly RectTransform _root;
+        readonly PictureSlot _face;
+        readonly Text _who, _how, _seconds, _unit, _watching;
+        readonly List<ClassTile> _tiles = new List<ClassTile>();
+        readonly List<WoodSkin> _skins = new List<WoodSkin>();
+        int _secondsShown = -1, _chosen = -1;
+
+        public IReadOnlyList<ClassTile> Tiles => _tiles;
+        public string WhoText => _who.text;
+        public string HowText => _how.text;
+        public string WatchingText => _watching.text;
+        public string SecondsText => _seconds.text;
+        public ClassId Chosen => (ClassId)_chosen;
+
+        public KnockedOutBoard(RectTransform page, Action<ClassId> pick)
+        {
+            _root = MenuUi.Rt(page, "Knocked Out");
+            MenuUi.Place(_root, 0f, 0f, HudLayout.RefW, HudLayout.RefH);
+
+            RectTransform top = Box("Board", X, Y, W, 250f, "board-a");
+            WoodSprites.Put(_root, "Title Plank", "wood-l", X + 190f, Y - 88f, 700f, 116f);
+            MenuLook.Nails(_root, X + 190f, Y - 88f, 700f, 116f);
+            DemoHudUi.Words(_root, "Title", CMTokens.Chunky, 84, MenuLook.Cream, TextAnchor.MiddleCenter, X + W * 0.5f, Y - 4f, 600f, KnockedOutWords.Title);
+
+            _face = new PictureSlot(top, "Face", 36f, 52f, 170f);
+            Body(top, "By", 30, TextAnchor.MiddleLeft, 240f, 84f, 560f, KnockedOutWords.By);
+            _who = DemoHudUi.Words(top, "Who", CMTokens.Chunky, 62, MenuLook.Cream, TextAnchor.MiddleLeft, 240f, 142f, 562f);
+            _how = Body(top, "How", 34, TextAnchor.MiddleLeft, 240f, 190f, 562f);
+            _watching = Body(top, "Watching", 26, TextAnchor.MiddleLeft, 240f, 228f, 562f);
+            _watching.color = MenuLook.Heading;
+
+            WoodSprites.Put(top, "Paper", "paper", W - 262f, 44f, 220f, 186f);
+            Paper(top, "Back In", 28, W - 152f, 82f, KnockedOutWords.BackIn);
+            _seconds = DemoHudUi.Words(top, "Seconds", CMTokens.Chunky, 112, MenuLook.Dark, TextAnchor.MiddleCenter, W - 152f, 178f, 190f);
+            MenuLook.Carve(_seconds, true);
+            _unit = Paper(top, "Unit", 28, W - 152f, 214f, KnockedOutWords.Unit(2));
+
+            RectTransform row = Box("Classes", X, ClassY, W, 186f, "board-b");
+            Body(row, "Pick", 30, TextAnchor.MiddleLeft, 36f, 42f, 560f, KnockedOutWords.Pick);
+            Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, 360f, KnockedOutWords.Keys);
+            float each = (W - 60f) / ClassIds.All.Count;
+            for (int i = 0; i < ClassIds.All.Count; i++) Tile(row, i, 30f + i * each + 5f, 58f, each - 10f, 112f, pick);
+        }
+
+        RectTransform Box(string name, float x, float y, float w, float h, string part)
+        {
+            RectTransform rt = MenuUi.Rt(_root, name);
+            MenuUi.Place(rt, x, y, w, h);
+            WoodSprites.Put(rt, "Wood", part, 0f, 0f, w, h);
+            HudKeepOut.Add(rt);   // the marks on the screen's edge keep off it
+            return rt;
+        }
+
+        static Text Body(Transform p, string name, int size, TextAnchor a, float x, float y, float w, string s = "") =>
+            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Cream, a, x, y, w, s);
+
+        static Text Paper(Transform p, string name, int size, float x, float y, string s) =>
+            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Dark, TextAnchor.MiddleCenter, x, y, 204f, s, 0f);
+
+        void Tile(RectTransform row, int i, float x, float y, float w, float h, Action<ClassId> pick)
+        {
+            ClassId cls = ClassIds.All[i];
+            VectorShape hit = MenuUi.Shape(row, "Class " + cls, ShapeKind.RoundRect, x, y, w, h, MenuLook.Ink, 8f, true);
+            hit.Hidden = true;
+            WoodSkin skin = WoodSkin.Dress(hit.rectTransform, "tile-stone");
+            Image head = WoodSprites.Put(hit.transform, "Head", ClassRack.Head(cls), w * 0.5f - 38f, 9f, 80f, 95f);
+            Text number = DemoHudUi.Words(hit.transform, "Number", CMTokens.Chunky, 44, MenuLook.Cream, TextAnchor.MiddleCenter, 24f, 98f, 48f, (i + 1).ToString());
+            skin.Carry(head.rectTransform);
+            skin.Carry(number.rectTransform);
+            ClassTile t = hit.gameObject.AddComponent<ClassTile>();
+            t.transition = Selectable.Transition.None;
+            t.targetGraphic = hit;
+            t.Class = cls;
+            t.Painted = on => skin.Paint(on && i != _chosen, false, false);   // the gold one says enough by itself
+            t.Submitted = () => pick(cls);
+            _tiles.Add(t);
+            _skins.Add(skin);
+        }
+
+        /// <summary>me is waiting to come back: who did it, from what the match itself recorded.</summary>
+        public void Open(World w, int me)
+        {
+            Actor a = w.Actors[me];
+            int by = a.LastAttacker;
+            DamageCause cause = a.LastCause;
+            bool fighter = KnockedOutWords.ByFighter(by, cause) && by < w.ActorCount;
+            if (!fighter && by >= 0) by = -1;
+            TeamId team = fighter ? w.Actors[by].Team : a.Team;
+            ClassId cls = fighter ? w.Actors[by].Cls : a.Cls;
+            HudText.Set(_who, KnockedOutWords.Who(by, cause, team, cls));
+            HudText.Set(_how, KnockedOutWords.How(by, cause, cls));
+            _who.color = fighter ? CMTokens.ParseHex(team == TeamId.Azure ? "#8CE8FF" : "#FF8C8C") : MenuLook.Heading;
+            if (KnockedOutWords.ByKaiju(cause)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
+            else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
+            Shown = true;
+        }
+
+        public void Close() => Shown = false;
+
+        /// <summary>Every frame while it is up; nothing is rebuilt unless it changed.</summary>
+        public void Tick(double respawnIn, ClassId next, string watching, bool panel)
+        {
+            int s = Mathf.Max(1, Mathf.CeilToInt((float)respawnIn));
+            if (s != _secondsShown)
+            {
+                _secondsShown = s;
+                HudText.Set(_seconds, NumberCache.Int(s));
+                HudText.Set(_unit, KnockedOutWords.Unit(s));
+            }
+            HudText.Set(_watching, watching);
+            var at = new Vector2(panel ? -PanelShift : 0f, 0f);
+            if (_root.anchoredPosition != at) _root.anchoredPosition = at;
+            Choose(next);
+        }
+
+        void Choose(ClassId cls)
+        {
+            if ((int)cls == _chosen) return;
+            _chosen = (int)cls;
+            for (int i = 0; i < _skins.Count; i++)
+            {
+                _skins[i].Use(i == _chosen ? "tile-gold" : "tile-stone");
+                _skins[i].Paint(_tiles[i].HasFocus && i != _chosen, false, false);
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlay() => Shown = false;
+    }
+}
