@@ -1,6 +1,6 @@
 {
  "model": "HealerNew",
- "bytes": 1930108,
+ "bytes": 2147116,
  "seconds": {
   "Victory": 1.7333,
   "VictoryLoop": 3.2,
@@ -18,32 +18,32 @@
  "worst_mm": 0.235,
  "page": {
   "win_in": [
-   -218,
-   275,
+   -303,
+   357,
    -8,
    748
   ],
   "win_turn": [
-   -303,
-   303,
+   -411,
+   410,
    -11,
-   771
+   828
   ],
   "loss": [
-   -208,
-   244,
+   -289,
+   327,
    -7,
    724
   ]
  },
  "stand": {
   "win": {
-   "metre": 368,
-   "axis": 326,
-   "aside": -0.0,
-   "away": -0.0,
+   "metre": 348,
+   "axis": 353,
+   "aside": -0.05,
+   "away": -0.25,
    "small": 1.0,
-   "start": 326,
+   "start": 336,
    "hold": 0.0,
    "until": 0.1
   },
