@@ -65,7 +65,7 @@ assert all(PAR[n] is None or ORDER.index(PAR[n]) < ORDER.index(n) for n in ORDER
 # ---- one mesh per detail level
 bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); tool.select_set(True); bpy.context.view_layer.objects.active = body
 lodt, lodb = copy_mesh(tool, 't1', 150), copy_mesh(body, 'b1', 1330)
-sht, shb = copy_mesh(tool, 't2', 90), copy_mesh(body, 'b2', 690)
+sht, shb = copy_mesh(tool, 't2', 90), shell(body, 'b2', 690, .03)
 def join(a, b, name, deg):
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True); b.select_set(True); bpy.context.view_layer.objects.active = a
     bpy.ops.object.join(); a.name = a.data.name = name; finish_mesh(a, arm, deg); return a

@@ -86,12 +86,29 @@ def skin(w, pose, R, k):
 def tris(ob): ob.data.calc_loop_triangles(); return len(ob.data.loop_triangles)
 
 def copy_mesh(ob, name, target=None):
+    """A copy, simplified to `target` triangles."""
     o = ob.copy(); o.data = ob.data.copy(); o.name = o.data.name = name; bpy.context.scene.collection.objects.link(o)
     t = tris(o)
     if target and t > target:
         m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = target / t; m.use_collapse_triangulate = True
         with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
             bpy.ops.object.modifier_move_to_index(modifier='dec', index=0); bpy.ops.object.modifier_apply(modifier='dec')
+    return o
+
+def shell(ob, name, target, voxel):
+    """One closed skin around `ob` in `target` triangles, for a shadow: simplifying a body made of 114 loose parts opens it
+    (the first shadow body missed 16% of the outline and its shadow had ragged holes). Bone weights and UVs come from ob."""
+    o = ob.copy(); o.data = ob.data.copy(); o.name = o.data.name = name; bpy.context.scene.collection.objects.link(o)
+    o.vertex_groups.clear()
+    def do(kind, **kw):
+        m = o.modifiers.new('m', kind)
+        for k, v in kw.items(): setattr(m, k, v)
+        with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]): bpy.ops.object.modifier_apply(modifier=m.name)
+    do('REMESH', mode='VOXEL', voxel_size=voxel); do('DECIMATE', ratio=target / tris(o), use_collapse_triangulate=True)
+    if not o.data.uv_layers: o.data.uv_layers.new(name=ob.data.uv_layers[0].name)
+    for g in ob.vertex_groups: o.vertex_groups.new(name=g.name)
+    do('DATA_TRANSFER', object=ob, use_vert_data=True, data_types_verts={'VGROUP_WEIGHTS'}, vert_mapping='POLYINTERP_NEAREST',
+       use_loop_data=True, data_types_loops={'UV'}, loop_mapping='POLYINTERP_NEAREST')
     return o
 
 def finish_mesh(ob, arm, smooth_deg=None):
