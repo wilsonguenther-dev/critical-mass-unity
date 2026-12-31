@@ -41,6 +41,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>A tick count written at 30 Hz, at this config's SimHz.</summary>
         public static int T30(GameConfig c, double ticksAt30) => (int)Math.Floor(ticksAt30 / ReferenceHz * c.SimHz + 0.5);
 
+        /// <summary>A tick count written at 30 Hz, for something done that many times faster. Still a 30 Hz count: T30 turns it into ticks.</summary>
+        public static double Shorter30(double ticksAt30, double faster) => ticksAt30 / faster;
+
         /// <summary>Sim seconds (they scale with the pace) to ticks.</summary>
         public static int SimSeconds(GameConfig c, double seconds) => (int)Math.Floor(seconds * c.SimHz + 0.5);
 
