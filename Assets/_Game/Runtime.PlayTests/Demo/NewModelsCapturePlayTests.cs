@@ -124,7 +124,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam.transform.SetPositionAndRotation(at - q * Vector3.forward * far, q);
         }
 
-        void Shoot(string name)
+        Color32[] Shoot(string name)
         {
             _cam.Render();
             RenderTexture old = RenderTexture.active;
@@ -142,6 +142,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Object.Destroy(tex);
             Debug.Log("[NewModels] " + path + ", " + seen.Count + " colours");
             Assert.Greater(seen.Count, name.StartsWith("sheet-") ? 60 : 12, name + " is an empty picture, or its models are black");
+            return px;
         }
 
         // ------------------------------------------------------------------------------------------------ side by side
@@ -243,9 +244,22 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             int hit = me.SwingTick + me.SwingWindup;
             while (w.Tick < hit - Math.Max(1, me.SwingWindup / 4)) _w.Tick(1);
             yield return Shot("match-miner-attack-held");
+            Color32[] held = _shot;
             while (w.Tick < hit) _w.Tick(1);
             yield return Shot("match-miner-attack-hit");
-            _w.Tick(_w.Ticks(1.0));
+            Color32[] struck = _shot;
+            int moved = 0;
+            for (int y = H / 4; y < H * 3 / 4; y++)
+                for (int x = W / 3; x < W * 2 / 3; x++)
+                {
+                    Color32 a = held[y * W + x], b = struck[y * W + x];
+                    if (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) > 60) moved++;
+                }
+            Debug.Log("[NewModels] held to hit: " + moved + " pixels changed");
+            Assert.Greater(moved, 5000, "the two pictures show two poses");
+            _w.Tick(_w.Ticks(0.2));
+            yield return Shot("match-miner-attack-after");
+            _w.Tick(_w.Ticks(0.8));
 
             Damage.ApplyDamage(w, 0, 10, -1, w.X[0], w.Z[0]);
             _w.Tick(3);
@@ -259,13 +273,15 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
         }
 
+        Color32[] _shot;   // the last picture Shot took
+
         /// <summary>Unity bends a skinned body to its bones once per frame. The sim clock is stopped here, so without a new frame
         /// every picture showed the pose of the first one, however far the match had moved on.</summary>
         IEnumerator Shot(string name)
         {
             yield return null;
             Aim(_w.WorldPos(0) + Vector3.up * 0.9f, 8f);
-            Shoot(name);
+            _shot = Shoot(name);
         }
 
         [UnityTest]
