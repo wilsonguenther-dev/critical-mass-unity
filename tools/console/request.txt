@@ -1,0 +1,7 @@
+# A push that changes this file starts .github/workflows/console-build.yml (one run at a time).
+# what: probe (the tiny proof package), demo (the game), or try (install and start the package of from_run again)
+what=probe
+from_run=
+# graphics APIs in the order the player tries them
+apis=Direct3D12,Direct3D11
+note=first run: the tool chain
