@@ -271,7 +271,23 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheDemoLoadingScreenIsThePaintingOneLineAndTheBar()
+        public void TheFirstPictureIsForTheDemoPlayerOnlyAndAlwaysGoes()
+        {
+            Assert.IsTrue(BootCurtain.Wanted(true, false, false, true));
+            Assert.IsFalse(BootCurtain.Wanted(false, false, false, true), "a normal build starts as before");
+            Assert.IsFalse(BootCurtain.Wanted(true, true, false, true), "never in the editor");
+            Assert.IsFalse(BootCurtain.Wanted(true, false, true, true));
+            Assert.IsFalse(BootCurtain.Wanted(true, false, false, false), "no screen");
+            Assert.IsFalse(BootCurtain.MayGo(1f, false, false, false), "the menu is not there yet");
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, true, false, false));
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, false, true, false));
+            Assert.IsTrue(BootCurtain.MayGo(0.1f, false, false, true));
+            Assert.IsTrue(BootCurtain.MayGo(BootCurtain.CapSeconds + 0.1f, false, false, false), "whatever happens it goes");
+            Assert.IsFalse(BootCurtain.MayGo(-1f, true, true, true), "nothing is built yet");
+        }
+
+        [Test]
+        public void TheDemoLoadingScreenIsThePaintingTheStoryThreeKeysAndTheBar()
         {
             DemoBuild.On = true;
             var go = new GameObject("Loading Test", typeof(RectTransform));
@@ -279,7 +295,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             LoadingScreen s = go.AddComponent<LoadingScreen>();
             typeof(LoadingScreen).GetMethod("Build", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(s, null);
             string[] words = s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0).Select(t => t.text).ToArray();
-            CollectionAssert.AreEqual(new[] { LoadingScreen.DemoLine }, words);
+            Assert.AreEqual("Two teams. One hill. One egg.", LoadingScreen.DemoStory);
+            foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up" }) CollectionAssert.Contains(words, must);
+            Assert.LessOrEqual(words.Length, 5 + LoadingScreen.DemoKeys.Length, "nothing else but the letters on the key caps");
+            // Readable on a 768-line laptop, inside the left column (the fighters stand on the right), and nothing overlaps.
+            foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0)) Assert.GreaterOrEqual(t.fontSize * 768f / 1080f, 16f, t.name);
+            RectTransform[] papers = s.Canvas.GetComponentsInChildren<Image>(false).Where(i => i.name.EndsWith(" Paper")).Select(i => i.rectTransform).ToArray();
+            Assert.AreEqual(3, papers.Length);
             Assert.IsTrue(s.Canvas.GetComponentsInChildren<RawImage>(false).Any(i => i.texture != null && i.texture.name == "bg-main"), "the title painting");
         }
     }

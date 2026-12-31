@@ -44,6 +44,8 @@ namespace CriticalMass.Runtime.Game
             SimDriverBehaviour existing = Object.FindAnyObjectByType<SimDriverBehaviour>();
             if (existing != null) return existing.gameObject;
             if (scene.path != BootScenePath) return null;
+            if (BootCurtain.HoldBuild()) return null;   // the demo draws one picture first; the scene then loads again
+            FrameGovernor.BetweenScenes();   // a waiting quality step costs nothing here: the old world is gone, the new one not built
 
             long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
             LoadTimer.SceneLoaded(b0);   // perf/start-hitch-1: the scene-start report counts from here

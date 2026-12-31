@@ -1,23 +1,40 @@
-Critical Mass demo build @VERSION@ (work in progress) - Windows
+CRITICAL MASS - how to start the game
+Version @VERSION@
 
-1. Unzip this whole folder somewhere you can find it (for example your Desktop).
-   Do not run it from inside the zip: right-click the zip, Extract All, then open the extracted folder.
-2. Double-click CriticalMass.exe.
-3. Windows will probably say "Windows protected your PC" / "unknown publisher" because this test
-   build is not signed for Windows yet, so Windows cannot tell who made it. Click "More info", then "Run anyway".
-4. The first launch shows a short photosensitivity warning, then a 47-second film (any key skips it after a second).
-   Flashing is gentle by default; Settings, Access, Intense flashing changes that. Gore is off by default.
+You need Windows 11, or Windows 10 with all its updates (version 21H1 or newer), 64-bit.
 
-Controls: arrow keys + Z X C, or W A S D + J K L, or W A S D + mouse. Controllers with
-A B X Y buttons or cross / circle / square / triangle buttons work by USB or Bluetooth.
-Settings, Controls lets you switch layouts and change any key.
+1. Unzip first. Right-click the zip file, choose "Extract All", then "Extract".
+   The game cannot start from inside the zip.
 
-After each match a small card asks how it went (optional; Skip or Esc closes it). Your answers are saved
-on this computer only, in:
-   %USERPROFILE%\AppData\LocalLow\Drivia\Critical Mass\Replays\feedback.jsonl
-Nothing is sent anywhere until you send that file yourself. If something breaks: Settings, Game,
-SAVE A PROBLEM REPORT puts one zip with the logs on your Desktop.
+2. Open the new folder and double-click CriticalMass (the one with the game's picture;
+   on some computers it is called CriticalMass.exe). Keep all the files together in the folder.
 
-This Windows build has only been run on test servers so far, not yet on a real PC.
-Please send the team the build number above, the feedback file, and what happened (it starts or not,
-how smooth it is, anything odd).
+3. If a blue window says "Windows protected your PC": click "More info", then "Run anyway".
+   Windows says this about every new program it has not seen before. It asks only once.
+
+4. The first start is the slowest. The screen can stay dark for a few seconds, then the
+   game's picture appears. Please give it up to a minute.
+
+5. Click PLAY. Move with W A S D, swing with the left mouse button, pick things up with E.
+   Esc opens the menu. That is also where you leave the game.
+
+The game picks a picture quality that suits your computer. You can change it yourself:
+Settings, Video, Picture quality.
+
+
+IF IT DOES NOT START
+
+"Entry Point Not Found", or a message about SetThreadDescription:
+   this Windows is too old for the game. Open Settings, Windows Update, install everything,
+   restart the computer and try again. To see your version, press the Windows key and R
+   together, type winver and press Enter. It should say 21H1 or newer (22H2 is good).
+
+"UnityPlayer.dll was not found":
+   the game was started from inside the zip, or a file was moved. Do step 1 again.
+
+It is slow or jerky:
+   plug in the charger, close other programs and start the game again.
+
+Anything else:
+   take a photo of the screen and send it to us. If the game does open, Settings, Game,
+   "Save a problem report" puts one file on your Desktop. Please send us that file too.

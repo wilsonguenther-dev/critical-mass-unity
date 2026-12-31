@@ -31,9 +31,10 @@ namespace CriticalMass.Runtime.Game
     /// exclusive fullscreen, never larger than the display.</para>
     /// <para>Safe mode (DG-62): SessionKeeper decides (a crash at startup, or two unclean sessions in a row, or -safe);
     /// safe mode selects the Low asset at 0.7 scale; the notice lives in Settings (SafeNotice), not on the title.</para>
+    /// <para>Quality: the player's choice, or "Automatic" (AutoQuality, FrameGovernor.Automatic.cs).</para>
     /// Files (DATA = GamePaths.DataDir): machine-profile.json (+ .bak, atomic, versioned); see SessionKeeper for the rest.
     /// </summary>
-    public sealed class FrameGovernor : MonoBehaviour
+    public sealed partial class FrameGovernor : MonoBehaviour
     {
         public const string PrefFpsCap = "cm.fpsCap";
         public const string PrefBgThrottle = "cm.bgThrottle";
@@ -45,7 +46,7 @@ namespace CriticalMass.Runtime.Game
         public const int SafeCap = 30;
         public const float LowRenderScale = FramePolicy.LowRenderScale;
         public const float SafeRenderScale = FramePolicy.SafeRenderScale;
-        public const int ProfileVersion = 1;
+        public const int ProfileVersion = 2;
         public const string ProfileFile = "machine-profile.json";
         public const string MarkerFile = SessionKeeper.MarkerFile;
         public const int NoVsyncTarget = FramePolicy.NoVsyncTarget;
@@ -247,45 +248,32 @@ namespace CriticalMass.Runtime.Game
             {
                 level = Math.Min(FramePolicy.LevelLow, names.Length - 1);
                 scale = SafeRenderScale;
+                _choice = GamePaths.Isolated ? -1 : CmPrefs.GetInt(PrefQuality, -1);   // only a new choice ends the light settings
                 RequestedQuality = names[level];
             }
             else
             {
-                string path = Path.Combine(_dataDir, ProfileFile);
-                string text = SafeFile.ReadVersioned(path, ProfileVersion, out string why);
-                var f = BuildInfo.Parse(text);
-                if (text != null && f.TryGetValue("level", out string ls) && int.TryParse(ls, out level) &&
-                    f.TryGetValue("render_scale", out string ss) && float.TryParse(ss, NumberStyles.Float, CultureInfo.InvariantCulture, out scale))
-                {
-                }
-                else
-                {
-                    string reason;
-                    (level, scale, reason) = FramePolicy.PickQuality(SystemInfo.graphicsDeviceName, SystemInfo.graphicsMemorySize,
-                        SystemInfo.systemMemorySize, names.Length, FramePolicy.LevelHigh);
-                    if (why != null && why != "missing") Debug.LogWarning($"[CM.Governor] {ProfileFile}: {why}; picked defaults again");
-                    SafeFile.TryWriteAtomic(path, SafeFile.Versioned(ProfileVersion,
-                        "level=" + level + "\nrender_scale=" + scale.ToString("0.##", CultureInfo.InvariantCulture) +
-                        "\nreason=" + reason + "\ngpu=" + SystemInfo.graphicsDeviceName + "\nram_mb=" + SystemInfo.systemMemorySize + "\n"), true, out _);
-                }
+                LoadAutomatic();
                 // The player's own choice wins, except in an isolated measurement run (-dataDir): the owner's choice must not leak in.
                 int chosen = GamePaths.Isolated ? -1 : CmPrefs.GetInt(PrefQuality, -1);
-                if (chosen >= 0 && chosen < names.Length)
-                {
-                    level = chosen;
-                    if (level >= FramePolicy.LevelHigh) scale = 1f;
-                }
+                _choice = chosen >= 0 && chosen < names.Length ? chosen : -1;
+                level = _choice >= 0 ? _choice : AutoQuality.LevelOf(_auto.Step);
+                _dots = _choice >= 0 ? AutoQuality.DotsForLevel(_choice) : AutoQuality.DotsOf(_auto.Step);
+                _appliedStep = _auto.Step;
+                scale = 0f;
                 int arg = QualityArg(Environment.GetCommandLineArgs(), names);
                 if (arg >= 0)
                 {
                     level = arg;
                     scale = level <= FramePolicy.LevelLow ? LowRenderScale : 1f;
+                    _fixedByRun = true;
                 }
                 level = Mathf.Clamp(level, 0, names.Length - 1);
                 RequestedQuality = names[level];
+                if (Automatic) LogAutomatic("at start");
             }
             _baseLevel = level;
-            _chosenScale = Mathf.Clamp(scale, FramePolicy.MinRenderScale, 1f);
+            _fixedScale = scale;
             SetLevel(level);
         }
 
@@ -363,6 +351,7 @@ namespace CriticalMass.Runtime.Game
         void ApplyPixels()
         {
             int level = QualitySettings.GetQualityLevel();
+            _chosenScale = _fixedScale > 0f ? Mathf.Clamp(_fixedScale, FramePolicy.MinRenderScale, 1f) : FramePolicy.RenderScaleFor(1f, _dots, Screen.width, Screen.height);
             float dyn = Mathf.Max(_dynScale, FramePolicy.DynamicFloor(level));
             AppliedDynamicScale = dyn < 1f ? dyn : 1f;
             float s = FramePolicy.RenderScaleFor(Mathf.Min(_chosenScale, dyn), FramePolicy.PixelBudget(level), Screen.width, Screen.height);
@@ -513,21 +502,13 @@ namespace CriticalMass.Runtime.Game
                 if (reapplied && _forceLevel >= 0)
                 {
                     _baseLevel = _forceLevel;
-                    _chosenScale = _forceLevel <= FramePolicy.LevelLow ? LowRenderScale : 1f;
+                    _fixedScale = _forceLevel <= FramePolicy.LevelLow ? LowRenderScale : 1f;
+                    _fixedByRun = true;
                     RequestedQuality = QualitySettings.names[_forceLevel];
                     SetLevel(_forceLevel);
                     _forceLevel = -1;
                 }
-                else if (reapplied)
-                {
-                    int q = QualitySettings.GetQualityLevel();
-                    if (q != _baseLevel && !_thermalDropped)
-                    {
-                        _baseLevel = q;
-                        _chosenScale = q >= FramePolicy.LevelHigh ? 1f : Math.Min(_chosenScale, 1f);
-                    }
-                    SetLevel(q);
-                }
+                else if (reapplied) ReapplyQuality(own);
                 _slow.Mark(SlowCheck.Quality);
                 // The refresh rate is a question to the window server: every fourth check (2 s) is soon enough.
                 bool askRate = reapplied || ++_rateChecks % 4 == 0;
@@ -550,6 +531,7 @@ namespace CriticalMass.Runtime.Game
             }
 
             TickDynamicScale(dt);
+            TickAutomatic(dt);
 
             if (_pendingWindow.HasValue && WindowDebounce.TryFire(Time.realtimeSinceStartupAsDouble))
             {

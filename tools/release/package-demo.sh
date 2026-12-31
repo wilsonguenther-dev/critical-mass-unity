@@ -106,7 +106,7 @@ if [[ -n "$WINDIR" ]]; then
   [[ -f "$WS/CriticalMass.exe" && -f "$WS/UnityPlayer.dll" ]] && compgen -G "$WS/*_Data" >/dev/null || { echo "windows build incomplete" >&2; exit 1; }
   WSTAMP="$(stamp "$WS/CriticalMass_Data/resources.assets")"; say "windows stamp: $WSTAMP"
   [[ "$WSTAMP" == "$VERSION $COMMIT 0 0" ]] || { echo "windows stamp mismatch" >&2; exit 1; }
-  sed "s/@VERSION@/$VERSION/" "$HERE/READ-ME-windows.txt" > "$WS/READ-ME.txt"
+  sed "s/@VERSION@/$VERSION/" "$HERE/READ-ME-windows.txt" | awk '{ printf "%s\r\n", $0 }' > "$WS/READ-ME.txt"
   rm -f "$ZIP"; (cd "$SCRATCH/win" && zip -r -q -9 -X "$ZIP" "CriticalMass-Windows-$VERSION")
   (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" && cat "$(basename "$ZIP").sha256")
 fi

@@ -125,8 +125,10 @@ namespace CriticalMass.Runtime.Menus
             _instance._stepStart = Time.unscaledTime;
         }
 
-        /// <summary>The demo build's one line.</summary>
-        public const string DemoLine = "Getting the island ready";
+        /// <summary>The demo build's words: the whole game in one line, and what the bar is doing.</summary>
+        public const string DemoStory = "Two teams. One hill. One egg.", DemoLine = "Getting the island ready";
+        /// <summary>The only keys a first match needs (action, word). The caps follow the player's own keys or pad.</summary>
+        public static readonly (string action, string word)[] DemoKeys = { ("Move", "Move"), ("Attack", "Swing"), ("Interact", "Pick up") };
 
         /// <summary>Key art for the slot; null = Resources "UI/KeyArt/loading", then the gradient and logo.</summary>
         public static Texture KeyArt;
@@ -308,6 +310,7 @@ namespace CriticalMass.Runtime.Menus
             ApplyArt();
             ControlBindings.Sample();
             Controls.Refresh(ControlBindings.ActiveDevice);
+            PlaceKeys();
             HudText.Set(_step, StepLabels[0]);
             HudText.Set(_pct, NumberCache.Int(0) + "%");
             MenuCanvas.UpdateScale(Canvas);
@@ -382,6 +385,9 @@ namespace CriticalMass.Runtime.Menus
                 _backdrop.raycastTarget = false;
                 _backdrop.transform.SetSiblingIndex(2);   // over the plain sky, under any key art
                 shade.enabled = false;                    // the words sit on paper and wood instead
+                WoodSprites.Put(space, "Story Paper", "paper", 84f, 498f, 760f, 104f);
+                MenuUi.Label(space, "Story", CMTokens.Display, 44, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 498f, 712f, 100f, DemoStory);
+                BuildKeys(space);
                 WoodSprites.Put(space, "Line Paper", "paper", 84f, 770f, 760f, 104f);
                 MenuUi.Label(space, "Line", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 108f, 770f, 712f, 100f, DemoLine);
                 WoodSprites.Put(space, "Progress Board", "board-a", 74f, 912f, 1772f, 116f);
@@ -413,12 +419,60 @@ namespace CriticalMass.Runtime.Menus
             _bar.Fill01 = 0f;
             if (wood)
             {
-                // The demo's screen is the title painting, one line and the bar.
+                // The demo's screen is the title painting, the story, three keys, one line and the bar.
                 foreach (Component c in new Component[] { _lore, tipPanel, Controls.Root, _step, _pct, _speed }) c.gameObject.SetActive(false);
-                MenuUi.Place(_bar.rectTransform, 110f, 955f, 1700f, 30f);
+                MenuUi.Place(_bar.rectTransform, 110f, 955f, 1590f, 30f);
+                // Three dots that take turns after the bar: it still works when the bar stands still for a moment.
+                for (int i = 0; i < _dots.Length; i++)
+                    _dots[i] = Hud.DemoHudUi.Shape(space, "Dot " + i, ShapeKind.Circle, 1728f + i * 32f, 960f, 20f, 20f, MenuLook.Cream);
             }
             Canvas.enabled = false;
         }
+
+        // ---- the demo's three keys ----
+
+        const float KeysLeft = 84f, KeysTop = 634f, KeysW = 760f, KeysH = 104f, KeyGap = 14f, KeyGroupGap = 44f, KeyScale = 1.5f;
+        const int KeyWordSize = 34;
+        Hud.DemoKey[] _keys;
+        Text[] _keyWords;
+        readonly VectorShape[] _dots = new VectorShape[3];
+
+        void BuildKeys(RectTransform space)
+        {
+            WoodSprites.Put(space, "Keys Paper", "paper", KeysLeft, KeysTop, KeysW, KeysH);
+            _keys = new Hud.DemoKey[DemoKeys.Length];
+            _keyWords = new Text[DemoKeys.Length];
+            for (int i = 0; i < DemoKeys.Length; i++)
+            {
+                _keys[i] = new Hud.DemoKey(space, "Key " + DemoKeys[i].action, KeyScale);
+                _keyWords[i] = MenuUi.Label(space, "Key Word " + DemoKeys[i].action, CMTokens.Ui, KeyWordSize, MenuLook.Dark, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, DemoKeys[i].word);
+            }
+            PlaceKeys();
+        }
+
+        /// <summary>Sets the caps for the keys or pad in use now and puts the row in the middle of its paper.</summary>
+        void PlaceKeys()
+        {
+            if (_keys == null) return;
+            float total = KeyGroupGap * (_keys.Length - 1);
+            for (int i = 0; i < _keys.Length; i++)
+            {
+                _keys[i].Set(InputGlyphs.ForAction(DemoKeys[i].action));
+                total += _keys[i].Width + KeyGap + Mathf.Ceil(_keyWords[i].preferredWidth);
+            }
+            float x = KeysLeft + (KeysW - total) * 0.5f, mid = KeysTop + KeysH * 0.48f;
+            for (int i = 0; i < _keys.Length; i++)
+            {
+                float w = Mathf.Ceil(_keyWords[i].preferredWidth);
+                _keys[i].At(x, mid - 16.5f * KeyScale);
+                x += _keys[i].Width + KeyGap;
+                MenuUi.Place(_keyWords[i].rectTransform, x, mid - 25f, w + 4f, 50f);
+                x += w + KeyGroupGap;
+            }
+        }
+
+        /// <summary>How strong dot i is after t seconds: one after the other, a full round in 1.2 s (soft, never a flash).</summary>
+        public static float DotAlpha(int i, float t) => 0.25f + 0.65f * Mathf.Max(0f, Mathf.Sin((t / 1.2f - i / 3f) * 2f * Mathf.PI));
 
         void ApplyArt()
         {
@@ -451,7 +505,10 @@ namespace CriticalMass.Runtime.Menus
             {
                 _dirtyCard = false;
                 Controls.Refresh(ControlBindings.ActiveDevice);
+                PlaceKeys();
             }
+            if (_dots[0] != null)
+                for (int i = 0; i < _dots.Length; i++) _dots[i].color = CMTokens.WithAlpha(MenuLook.Cream, DotAlpha(i, OpenSeconds));
             if (_watchBoot) WatchBoot();
 
             if (_closing)
@@ -537,7 +594,7 @@ namespace CriticalMass.Runtime.Menus
                     if (_warmFrames == 1) { Hud.Style.GlyphWarmup.WarmScene(); FirstRunWarm.Begin(); }   // first-run-warm-1
                     Report(LoadStep.WarmUp, Mathf.Min(Mathf.Min((float)_warmFrames / WarmUpFrames, ShaderWarmup.Done ? 1f : 0.95f), FirstRunWarm.Done ? 1f : FirstRunWarm.Progress));
                     // perf-smooth-1: also wait for the shipped shader/PSO warm-up and the first-run warm-up (bounded: never more than WarmUpWaitSeconds).
-                    if (_warmFrames >= WarmUpFrames && ((ShaderWarmup.Done && FirstRunWarm.Done) || Time.unscaledTime - _stepStart > WarmUpWaitSeconds)) Finish();
+                    if (_warmFrames >= WarmUpFrames && ((ShaderWarmup.Done && FirstRunWarm.Done) || Time.unscaledTime - _stepStart > WarmUpWaitSeconds) && FrameGovernor.LoadingLookDone()) Finish();
                     break;
             }
         }
