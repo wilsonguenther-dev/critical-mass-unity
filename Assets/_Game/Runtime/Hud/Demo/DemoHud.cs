@@ -122,6 +122,15 @@ namespace CriticalMass.Runtime.Hud
             return Ui.UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
         }
 
+        static readonly string[] Times = new string[3600];
+
+        /// <summary>"17:12", "1:12", "0:09"; each is built once.</summary>
+        public static string Clock(double seconds)
+        {
+            int s = Mathf.Clamp((int)System.Math.Ceiling(seconds - 1e-6), 0, Times.Length - 1);
+            return Times[s] ??= (s / 60).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         static readonly string[] Seconds = new string[(int)HotSeconds + 1];
 
         /// <summary>"8 sec" ("sec", because a lone chunky s beside a number reads as a dollar sign).</summary>
@@ -155,6 +164,7 @@ namespace CriticalMass.Runtime.Hud
     {
         public static readonly Color Ink = CMTokens.ParseHex("#211522"), Cream = CMTokens.ParseHex("#F7F0E3"), Dark = CMTokens.ParseHex("#3A2010");
         public static readonly Color Tray = CMTokens.ParseHex("#2A1A1C"), BarBack = CMTokens.ParseHex("#160D12");
+        public static readonly Color FaceAzure = CMTokens.ParseHex("#1B6E80"), FaceCrimson = CMTokens.ParseHex("#8A2F38");
         public static readonly Color Low = CMTokens.ParseHex("#FF8A3D"), Heal = CMTokens.ParseHex("#5CE38A"), Hard = CMTokens.ParseHex("#FFA3DC");
         public static readonly Color You = CMTokens.ParseHex("#FFE08A"), Bio = CMTokens.ParseHex("#B7F238"), Ice = CMTokens.ParseHex("#BFEFFF");
         public static readonly Color Corrupt = CMTokens.ParseHex("#8B3FD1"), CorruptHot = CMTokens.ParseHex("#C04BFF"), CorruptWord = CMTokens.ParseHex("#E3C8FF"),

@@ -1,7 +1,7 @@
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
-using CriticalMass.Runtime.Hud.Mechanics;
+
 using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
@@ -81,7 +81,7 @@ namespace CriticalMass.Runtime.Hud
             if (_canvas == null || _hud == null || _driver == null || _driver.World == null) return;
             World w = _driver.World;
             bool on = _hud.Canvas != null && _hud.Canvas.enabled && DemoHud.Active;
-            if (_canvas.enabled != on) _canvas.enabled = on;
+            if (_canvas.gameObject.activeSelf != on) _canvas.gameObject.SetActive(on);   // not Canvas.enabled: the boxes' own canvases would go on by themselves
             // a full-screen moment or the knock-out page has the player's eyes: the line waits, nothing is used up
             bool held = !on || HudZones.FullPanelHeld || HudZones.Blocked(HudZone.Callout, HudPriority.Autopilot);
             DemoMessages.Tick(Time.unscaledTime, held);
@@ -187,7 +187,7 @@ namespace CriticalMass.Runtime.Hud
         {
             Set(_score[0], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreAzure));
             Set(_score[1], s.NoHill ? string.Empty : NumberCache.Int(s.ScoreCrimson));
-            Set(_clock, NumberCache.Mmss(s.ClockRemaining));
+            Set(_clock, DemoHudWords.Clock(s.ClockRemaining));
             int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
             if (holder != _holder)
             {
@@ -307,7 +307,7 @@ namespace CriticalMass.Runtime.Hud
                 MenuUi.Place(_kaijuTray.rectTransform, -p.L, -p.T, r.width + p.L + p.R, r.height + p.T + p.B);
                 bool alarm = hot || wild, big = hot && !panel;
                 WoodSprites.Set(_kaijuTray, alarm ? "hud-tray-hot" : "hud-tray");
-                float line = panel ? 28f : hot ? 36f : 31f, by = panel ? 34f : hot ? 58f : 46f;
+                float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 35f : hot ? 58f : 46f;
                 MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 5f : hot ? 20f : 13f, panel ? 58f : 84f, panel ? 66f : 96f);
                 DemoHudUi.At(_kaijuWords, CMTokens.Ui, big ? 22 : 20, 100f, line, egg ? 130f : 224f);
                 _kaijuTime.font = CMTokens.Font(big ? CMTokens.Chunky : CMTokens.Ui);
@@ -329,7 +329,7 @@ namespace CriticalMass.Runtime.Hud
             }
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
             Set(_kaijuWords, DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
-            if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : NumberCache.Mmss(s.UntilHatch));
+            if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
@@ -338,7 +338,7 @@ namespace CriticalMass.Runtime.Hud
         // ---------------------------------------------------------------- the load
 
         HudIcon _loadIcon;
-        Text _loadNumber, _speed;
+        Text _loadNumber, _speed, _speedWord;
         DemoBar _speedBar;
         int _loadSeen = -1;
         ClassId _loadClass;
@@ -349,7 +349,7 @@ namespace CriticalMass.Runtime.Hud
             _loadIcon = HudIcon.Make(rt, "Biomass", 10f, 7f, 44f, 50f);
             DemoHudUi.Words(rt, "Carrying", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 62f, 33f, 90f, DemoHudWords.Carrying);
             _loadNumber = DemoHudUi.Words(rt, "Load", CMTokens.Chunky, 36, DemoHudLook.Cream, TextAnchor.MiddleLeft, 154f, 36f, 84f);
-            DemoHudUi.Words(rt, "Speed Word", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleRight, 306f, 33f, 70f, DemoHudWords.Speed);
+            _speedWord = DemoHudUi.Words(rt, "Speed Word", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleRight, 306f, 33f, 70f, DemoHudWords.Speed);
             _speed = DemoHudUi.Words(rt, "Speed", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 388f, 33f, 80f);
             _speedBar = new DemoBar(rt, "Speed Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
         }
@@ -364,6 +364,8 @@ namespace CriticalMass.Runtime.Hud
             Icon(_loadIcon, UiIcons.Biomass);
             HudText.Set(_loadNumber, NumberCache.Int(load));
             HudText.Set(_speed, CarryWeightHud.SpeedText(w, LocalSeat.Actor));
+            // it stands beside the number, however long that is
+            DemoHudUi.At(_speedWord, CMTokens.Ui, 20, 388f - Mathf.Min(80f, ContainedText.NaturalWidth(_speed)) - 9f, 33f, 70f);
             bool heavy = load >= 20;
             DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
             _speedBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
@@ -373,6 +375,7 @@ namespace CriticalMass.Runtime.Hud
         // ---------------------------------------------------------------- the player card
 
         Image _face;
+        VectorShape _faceBack;
         HudIcon _heart, _attack, _ability;
         Text _hp, _lowWord, _attackWait, _abilityWait;
         VectorShape _attackShade, _abilityShade;
@@ -385,6 +388,7 @@ namespace CriticalMass.Runtime.Hud
         void BuildPlayer(RectTransform rt)
         {
             Tray(rt, 548f, 124f);
+            _faceBack = DemoHudUi.Shape(rt, "Face Back", ShapeKind.RoundRect, 14f, 14f, 98f, 98f, CMTokens.Azure.Color, 12f);
             _face = WoodSprites.Put(rt, "Face", CardFace[0], 10f, 11f);
             _heart = HudIcon.Make(rt, "Heart", 122f, 14f, 46f, 42f);
             _hp = DemoHudUi.Words(rt, "Health", CMTokens.Chunky, 46, DemoHudLook.Cream, TextAnchor.MiddleLeft, 176f, 53f, 110f);
@@ -410,6 +414,7 @@ namespace CriticalMass.Runtime.Hud
                 _cardSeen = card;
                 Changes++;
                 WoodSprites.Set(_face, CardFace[cls]);
+                _faceBack.SetFill(team == 1 ? DemoHudLook.FaceCrimson : DemoHudLook.FaceAzure);
                 Icon(_heart, UiIcons.Heart[team]);
                 Icon(_ability, UiIcons.Ability[cls, team]);
                 DemoHudUi.Show(_lowWord, low);
