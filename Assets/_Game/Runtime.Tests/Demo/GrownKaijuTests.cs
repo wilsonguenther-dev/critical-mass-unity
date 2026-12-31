@@ -351,7 +351,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ArtMapping.KaijuAdult, 3.0, 90)]
         [TestCase(ArtMapping.KaijuAdult, 3.0, 0)]
         [TestCase(ArtMapping.KaijuHatchling, 1.0, 60)]
+        [TestCase(ArtMapping.KaijuHatchling, 1.0, -60)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, 1.35, 60)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile, 1.35, -60)]
         public void HandsAndFeetHoldTheGround(string key, double clipSpeed, double turnDeg)
         {
             ModelSpec spec = ArtMapping.Spec(key);
@@ -365,7 +367,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var baked = new Mesh();
             Vector3[] was = null;
             Vector3 at = Vector3.zero;
-            float yaw = 0, slid = 0, went = 0, low = 0;
+            float yaw = 0, slid = 0, went = 0, low = 0, pulled = 0, turned = 0;
             double t = 0, walk = 1;
             for (int k = 0; k < 150; k++)
             {
@@ -382,6 +384,8 @@ namespace CriticalMass.Runtime.Tests.Demo
                 m.Pose(ArtMapping.Idle, k * dt, (float)(1 - walk), true);
                 Assert.IsTrue(m.Evaluate(true));
                 planter.Apply(true, true, !walks && walk <= 0, dt);
+                pulled = Mathf.Max(pulled, planter.Shift);
+                turned = Mathf.Max(turned, planter.Turned);
                 skin.BakeMesh(baked, true);
                 Matrix4x4 place = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, skin.transform.lossyScale);
                 Vector3[] now = baked.vertices.Select(v => place.MultiplyPoint3x4(v)).ToArray();
@@ -400,10 +404,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 was = now;
             }
             Object.DestroyImmediate(baked);
-            Debug.Log($"[LimbPlanter] {key} turning {turnDeg:0} deg/s: slid {slid:F2} u over {went:F1} u, lowest {low:F3} u, {planter.Steps} steps of its own");
+            Debug.Log($"[LimbPlanter] {key} turning {turnDeg:0} deg/s: slid {slid:F2} u over {went:F1} u, lowest {low:F3} u, {planter.Steps} steps of its own, pulled {pulled:F2} u and turned {turned:F0} deg at most");
             Assert.Greater(went, 3f, "it stood on its hands and feet");
             Assert.Less(slid / went, 0.1f, "slides");
             Assert.Greater(low, -0.03f, "goes into the ground");
+            Assert.Less(pulled, 0.4f * spec.Height, "every hand and foot has its turn to step: none is left behind while it turns on the spot");
+            Assert.Less(turned, 75f, "nor twisted");
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

@@ -11,6 +11,7 @@ using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Maps;
 using NUnit.Framework;
 using UnityEngine;
@@ -205,6 +206,27 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0f, HatchWalk.Lift(HatchWalk.OutSeconds, Never), 1e-4f, "down on the pedestal");
             Assert.AreEqual(0f, HatchWalk.Lift(1.0, Never), 1e-6f, "standing on it");
             Assert.GreaterOrEqual(HatchWalk.LeavesAt - HatchWalk.OutSeconds, 0.5, "long enough to be seen");
+        }
+
+        /// <summary>The earliest blow the rules allow: the claw's wind-up starts in the tick of the hatch.</summary>
+        [Test]
+        public void ItIsThereBeforeItsVeryFirstBlowLands()
+        {
+            World w = World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = 8, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = GameConfig.CreateDefault() });
+            double tick = 1.0 / w.Config.SimHz, lands = w.Dur.KaijuClawWindup * tick, sees = 0;
+            while (!HatchWalk.MustBeThere(false, lands - sees)) sees += 1 / 30.0;
+            double there = HatchWalk.Arrival(sees);
+            Assert.Less(there, lands - 0.05, "seen standing there before the claw lands");
+            Assert.GreaterOrEqual(HatchWalk.Clock(there, sees), HatchWalk.OutSeconds - 1e-9, "out of the climb, full size");
+            double was = 0;
+            for (double t = 0; t < 1; t += 1 / 60.0)
+            {
+                double c = HatchWalk.Clock(t, sees);
+                Assert.That(c - was, Is.InRange(0, 0.05), "no jump in the climb at " + t);
+                was = c;
+                Assert.AreEqual(t, HatchWalk.Clock(t, Never), "nobody near: the climb of before");
+                Assert.AreEqual(t, HatchWalk.Clock(t, 0.5), "nearly out already");
+            }
         }
 
         /// <summary>The arch's legs stand on the line from corner to corner, across the match camera's view: he goes under it, not through a leg.</summary>
