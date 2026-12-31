@@ -419,7 +419,7 @@ namespace CriticalMass.Runtime.Audio
         /// <summary>The conductor, once a frame: schedules the next section 1 s ahead on each layer's free source (its old
         /// source rings out its own tail), switches a layer's form at the next bar line with a one-beat equal-power fade,
         /// moves the layer gains at bar lines, ducks under the hatch stinger, and sets every source's volume.</summary>
-        void TickScore(World w, bool wantScore, float baseGain, float dt)
+        void TickScore(World w, bool wantScore, float baseGain, float stingGain, float dt)
         {
             double now = AudioSettings.dspTime;
             if (_scoreOn && now + 0.5 < _lastDsp) StopScore();      // the audio device restarted: start over cleanly
@@ -507,15 +507,17 @@ namespace CriticalMass.Runtime.Audio
                 AudioClip c = _hatchClips[(int)t >= 0 && (int)t < _hatchClips.Length ? (int)t : 0];
                 if (c != null)
                 {
-                    _hatchAt = ScoreMix.NextLine(_dsp0, ScoreMix.Beat, now, 0.06);
+                    _hatchAt = ScoreMix.NextLine(_dsp0, ScoreMix.Beat, now + Sound.HatchMix.Roar, 0.06);   // the first beat after the roar starts
                     _hatchLen = c.length;
                     _hatch.Stop();
                     _hatch.clip = c;
                     _hatch.PlayScheduled(_hatchAt);
                 }
             }
-            float duck = ScoreMix.HatchDuck(now, _hatchAt, _hatchLen);
-            _hatch.volume = baseGain;
+            // the score makes room for the break; the sting itself is never lowered by a spoken line or low health
+            float room = Sound.HatchMix.Music(Sound.HatchClock.Now(w, _driver != null ? _driver.Alpha : 0.0));
+            float duck = Mathf.Min(room, ScoreMix.HatchDuck(now, _hatchAt, _hatchLen));
+            _hatch.volume = stingGain;
 
             // gains: toward the target, up over a beat and down over a bar and a half
             for (int l = 0; l < Layers; l++)
@@ -629,7 +631,7 @@ namespace CriticalMass.Runtime.Audio
 
             // b15: the match plays the layered Skybreak score (the title loop above fades out as it comes in)
             bool wantScore = _state == MusicState.Match || _state == MusicState.FinalMinute || _state == MusicState.Berserk;
-            TickScore(w, wantScore, g, dt);
+            TickScore(w, wantScore, g, _gain * FilmBed * (paused ? PauseGain : 1f), dt);
         }
 
         void Enter(MusicState next, World w, float now)

@@ -21,6 +21,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         /// <summary>px lane F: the player-feedback channel to report when this cue really starts (FeedbackChannel + 1; 0 = none),
         /// the actor the entry is about, and its reason code (PlayerReasons.*).</summary>
         public int Feedback, FeedbackActor, Reason;
+        /// <summary>A pad rumble this long goes with it when it happens near the player (0 = none).</summary>
+        public float RumbleMs;
     }
 
     /// <summary>Where SoundFeed sends what it decodes (the director, or a recorder in tests).</summary>
@@ -60,6 +62,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         /// <summary>px lane F: the last tick a StructureHit event was decoded (SoundDirector.PlayStructureHit skips its polled knock then).</summary>
         public int LastStructureTick { get; private set; } = int.MinValue;
         private int _head;
+        private readonly SandboxSounds _sandbox = new SandboxSounds();
         private int _meat = -1;
         private int _hill;
         private bool _berserk;
@@ -89,6 +92,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         public void Reset()
         {
             _head = 0;
+            _sandbox.Reset();
             _meat = -1;
             _hill = 0;
             _berserk = false;
@@ -110,6 +114,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
             _head = w.EventHead;
             Edges(w, sink);
+            _sandbox.OnTick(w, sink);
         }
 
         // ------------------------------------------------------------------ tick edges
@@ -182,15 +187,16 @@ namespace CriticalMass.Runtime.Audio.Sound
                     if (a < 0 || a >= w.ActorCount) return;
                     ClassId c = w.Actors[a].Cls;
                     int k = (int)c;
-                    int cue = k >= 0 && k < cues.Length ? cues[k] : cues[cues.Length - 1];
-                    Emit(sink, cue, w, w.X[a], w.Z[a], ownA, false, View.Anim.HitFeelDemo.PressGain(w), Weight(c), a);
+                    // The sandbox winds up first: the press plays the weapon's wind-up, and HitFeelDemo plays the strike on the hit.
+                    if (DemoHooks.On(w) && k >= 0 && k + ClassCount < cues.Length) Emit(sink, cues[k + ClassCount], w, w.X[a], w.Z[a], ownA, false, 1f, 1f, a);
+                    else Emit(sink, k >= 0 && k < cues.Length ? cues[k] : cues[cues.Length - 1], w, w.X[a], w.Z[a], ownA, false, View.Anim.HitFeelDemo.PressGain(w), Weight(c), a);
                     // feat/hit-feel-1: an effort voice on every other swing of an actor (deterministic, no RNG).
                     if (_effortCue == -2) _effortCue = SoundTable.IndexOf("effort");
                     if (_effortCue >= 0 && EffortOn(a, w.Tick)) Emit(sink, _effortCue, w, w.X[a], w.Z[a], ownA, false, 0.9f, Weight(c), a);
                     return;
                 }
                 case Pick.Bio:
-                    Emit(sink, cues[ev.Bio == BiomassType.Meat && cues.Length > 1 ? 1 : 0], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
+                    Emit(sink, cues[Math.Min(cues.Length, FeedNotes(ev.Value)) - 1], w, ev.X, ev.Z, ownA, false, 1f, ev.Bio == BiomassType.Meat ? 0.8f : 1f, ev.A);
                     return;
                 case Pick.Wall:
                     Emit(sink, cues[ev.Value == Cell.BreakableCracked ? 0 : 1], w, ev.X, ev.Z, ownA, false, 1f, 1f, ev.A);
@@ -371,7 +377,23 @@ namespace CriticalMass.Runtime.Audio.Sound
             }
         }
 
-        int _effortCue = -2;
+        int _effortCue = -2, _youngHit = -2;
+
+        const int ClassCount = 6;
+
+        /// <summary>How many notes a feed plays: 1, then 2 from 2 units, 3 from 5, 4 from 10, 5 from 25.</summary>
+        public static int FeedNotes(double units) => units >= 25 ? 5 : units >= 10 ? 4 : units >= 5 ? 3 : units >= 2 ? 2 : 1;
+
+        /// <summary>Fighter a's swing reaches the sandbox's young kaiju: the same reach and arc as its own grumble (JuvenileWalk.FeelSwings).</summary>
+        public static bool ReachesYoung(World w, int a)
+        {
+            JuvenileDemoState s = DemoHooks.YoungKaiju(w);
+            if (s == null || a < 0 || a >= w.ActorCount) return false;
+            CriticalMass.Sim.Config.ClassConfig c = w.Config.Class(w.Actors[a].Cls);
+            double dx = s.X - w.X[a], dz = s.Z - w.Z[a], reach = c.AttackRange + JuvenileWalk.BodyR;
+            if (c.AttackDamage <= 0 || dx * dx + dz * dz > reach * reach) return false;
+            return Math.Abs(PhysicsFeel.AngleDelta(Math.Atan2(dz, dx), w.Actors[a].SwingFacing)) <= c.AttackArcDeg * Math.PI / 360;
+        }
 
         /// <summary>feat/hit-feel-1: does this swing (actor, press tick) voice an effort? About every other swing, spread by actor.</summary>
         public static bool EffortOn(int actor, int tick) => ((uint)(actor * 7 + tick) & 1u) == 0;
@@ -493,6 +515,14 @@ namespace CriticalMass.Runtime.Audio.Sound
             int a = ev.A;
             if (a < 0 || a >= w.ActorCount || ev.Value > 0 || (a < _capacity && _answered[a] == w.Tick)) { Silenced++; return; }
             bool ownA = a == LocalSeat.Actor;
+            if (ReachesYoung(w, a))
+            {
+                // The young kaiju takes no damage, so the sim calls this a miss. It is a fist in a sofa.
+                if (_youngHit == -2) _youngHit = SoundTable.IndexOf("young_hit");
+                JuvenileDemoState y = DemoHooks.YoungKaiju(w);
+                Emit(sink, _youngHit, w, y.X, y.Z, ownA, false, ownA ? 1f : 0.7f, Weight(w.Actors[a].Cls), a, ownA ? Fb(FeedbackChannelImpact) : 0, a);
+                return;
+            }
             Emit(sink, cue, w, ev.X, ev.Z, ownA, false, ownA ? 1f : 0.6f, Weight(w.Actors[a].Cls), a, ownA ? Fb(FeedbackChannelWhiff) : 0, a);
         }
 

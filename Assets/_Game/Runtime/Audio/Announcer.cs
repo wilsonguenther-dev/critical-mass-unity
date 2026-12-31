@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
@@ -472,7 +473,7 @@ namespace CriticalMass.Runtime.Audio
         /// </summary>
         /// hud-art-1 merge: also out of its cooldown. A line handed over inside the 6 s cooldown waited, aged out after 2 s and
         /// was never said or captioned (ExtrasPlayTests.HoldingTheHillAloneShowsTheSecretLine on batch-6 + longer cut-ins).
-        public static bool Free => Instance != null && !IsSpeaking && Instance._queue.Pending == 0
+        public static bool Free => Instance != null && !IsSpeaking && !Instance._waits && Instance._queue.Pending == 0
             && Instance._queue.CooledDown(Time.unscaledTimeAsDouble);
 
         public static bool IsSpeaking => Instance != null && Instance._lineEnds > Time.unscaledTime;
@@ -538,7 +539,7 @@ namespace CriticalMass.Runtime.Audio
         int _lookupFrames;
         AnnouncerLine _current;
         float _lineStart, _lineEnds;
-        bool _voicePaused;
+        bool _voicePaused, _waits;
 
         Canvas _canvas;
         CanvasGroup _group;
@@ -633,7 +634,18 @@ namespace CriticalMass.Runtime.Audio
             if (w != null && gate != Gate.Drop)
             {
                 _decoder.Poll(w, _queue, now);
+                // The hatch: nobody talks over the crack and the roar. A line already running fades out before the held breath, the
+                // rest wait, and the hatch's own line stays fresh while an earlier line's cooldown runs out.
+                double hatch = HatchClock.Now(w, _driver.Alpha);
+                _waits = HatchMix.VoiceWaits(hatch);
+                if (_current != null && _voice.isPlaying && !paused)
+                {
+                    float level = HatchMix.Voice(hatch);
+                    _voice.volume = GameSettings.AnnouncerVolume * level;
+                    if (level <= 0f) Stop();
+                }
                 if (gate == Gate.Hold) _queue.Hold(now);   // online-rooms-6: the opening line waits for the loading screen
+                else if (_waits || hatch > 0 && !_queue.CooledDown(now)) _queue.Hold(now);
                 else if (!paused && _queue.TryNext(now, out AnnouncerLine line)) Begin(line);
             }
             else
@@ -641,6 +653,7 @@ namespace CriticalMass.Runtime.Audio
                 // Behind the title (or a menu, or results) the bot match runs on; nothing it does is news: dropped, not queued.
                 if (gate == Gate.Drop && w != null) _decoder.Reset(null);
                 _queue.Clear();
+                _waits = false;
             }
             // b14 review: no subtitle over the Characters screen, Controls page or another menu that covers the match
             UpdateSubtitle(now, paused || title || CriticalMass.Runtime.Menus.MenuGate.AnyOpen);

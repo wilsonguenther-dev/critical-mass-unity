@@ -121,6 +121,7 @@ above do not cover (explosions, fuses, mines, the Kaiju's roar, hatch, wind-up, 
 builder pieces, pillar topple, pickups, level up, hill stings, pings, big-moment stingers, the low-frequency layer, wind,
 water and birds) is rendered at load by the game's own deterministic synthesiser (`Runtime/Audio/Sound/SoundSynth.cs`:
 oscillators, xorshift noise, filters and envelopes, recipe ids seed the noise). Nothing imitates a person or an animal.
+Every big sound keeps a body between 200 and 2,000 Hz (SoundDemoTests), because a laptop plays nothing lower.
 `SoundTable.SynthOnly()` lists the cues to replace with recorded CC0 sounds later.
 
 ## Story intro film (story intro 3)

@@ -36,6 +36,10 @@ namespace CriticalMass.Runtime.View.Demo
         public static string KeyOf(YoungKaijuBody body) => body == YoungKaijuBody.Hatchling ? ArtMapping.YoungKaijuHatchling
             : body == YoungKaijuBody.Juvenile ? ArtMapping.YoungKaijuJuvenile : ArtMapping.KaijuHatchling;
 
+        /// <summary>Seconds into the Roar clip when the mouth opens: a first small huff, then the roar itself (measured on the Jaw bone
+        /// of YoungKaijuJuvenile.fbx: 10 degrees open on frame 36 of 30 a second). LookAround dips its nose to sniff at these two.</summary>
+        public const double HuffAt = 0.1, RoarAt = 1.17, SniffAt = 0.25, SniffAgainAt = 2.3;
+
         public const string Idle = "Idle", Walk = "Walk", TurnLeft = "TurnLeft", TurnRight = "TurnRight", LookAround = "LookAround", Roar = "Roar";
 
         /// <summary>All three bodies use these bone names.</summary>

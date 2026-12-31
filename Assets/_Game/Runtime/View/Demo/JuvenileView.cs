@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Anim;
@@ -163,6 +164,8 @@ namespace CriticalMass.Runtime.View.Demo
             else _gestureT += dt;
             _gestureW = Mathf.MoveTowards(_gestureW, on ? (grumble ? 0.5f : 1f) : 0f, dt / Blend);
 
+            Voice(s, sim, on, look, roar, grumble, gesture == null ? sec : _gestureT);
+
             RestoreHead();
             _model.BeginPose();
             float rest = 1f, wWalk = _walkW, wTurn = Mathf.Min(_turnW, 1f - wWalk);
@@ -179,6 +182,30 @@ namespace CriticalMass.Runtime.View.Demo
 
             Head(w, s, sec, dt, look && gesture == null, grumble);
             if (walking) Steps(w, before, _walkT);
+        }
+
+        double _voiceT = -1, _grumbleAt = double.NaN;
+        int _grumbled = int.MinValue;
+
+        /// <summary>Its voice, on the moment the mouth opens (JuvenileModel's marks; without a Roar clip the roar comes at once).</summary>
+        void Voice(JuvenileDemoState s, double sim, bool on, bool look, bool roar, bool grumble, double t)
+        {
+            // A swing that reached it: the mouth is open a tenth of a second later, whatever clip it was in.
+            if (_grumbled == int.MinValue) _grumbled = s.GrumbleTick;
+            if (s.GrumbleTick != _grumbled) { _grumbled = s.GrumbleTick; _grumbleAt = sim + JuvenileModel.HuffAt; }
+            if (sim >= _grumbleAt)
+            {
+                _grumbleAt = double.NaN;
+                SoundDirector.PlayCueAt("young_grumble", s.X, s.Z);
+            }
+            double was = t < _voiceT ? -1 : _voiceT;
+            _voiceT = look || roar ? t : -1;
+            bool clip = _model.HasClip(JuvenileModel.Roar);
+            if (roar && on && clip && Passed(JuvenileModel.HuffAt)) SoundDirector.PlayCueAt("young_huff", s.X, s.Z);
+            if (roar && Passed(clip ? JuvenileModel.RoarAt : 0) && (on || !clip)) SoundDirector.PlayCueAt("young_roar", s.X, s.Z);
+            if (look && (Passed(JuvenileModel.SniffAt) || Passed(JuvenileModel.SniffAgainAt))) SoundDirector.PlayCueAt("young_snuffle", s.X, s.Z);
+
+            bool Passed(double at) => was < at && t >= at;
         }
 
         string _gesture;

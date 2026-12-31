@@ -9,8 +9,8 @@ namespace CriticalMass.Runtime.Audio.Sound
 
     /// <summary>
     /// One layer of a procedural sound: a source (oscillator with an exponential pitch sweep, white or brown noise, or a
-    /// crackle of random impulses), an attack / exponential-decay envelope, an optional amplitude wobble, and one-pole
-    /// low-pass (swept) and high-pass filters. Times are seconds, frequencies Hz.
+    /// crackle of random impulses), an attack / exponential-decay envelope, an optional amplitude wobble, an optional swept
+    /// resonance, and one-pole low-pass (swept) and high-pass filters. Times are seconds, frequencies Hz.
     /// </summary>
     public struct SynthLayer
     {
@@ -27,6 +27,9 @@ namespace CriticalMass.Runtime.Audio.Sound
         public float Fm, FmRate;
         /// <summary>Amplitude wobble depth (0..1) and rate (Hz): wind gusts, tremolo.</summary>
         public float Am, AmRate;
+        /// <summary>Resonance: a band-pass with its middle sweeping from Bp0 to Bp1 (Hz; 0 = off), Q wide (1) to narrow (8), level 1 at
+        /// the middle. A saw through two or three of them is a throat; noise through one is stone, wood or leaves.</summary>
+        public float Bp0, Bp1, Q;
     }
 
     /// <summary>A named recipe: the layers, total length, whether it loops, and a soft-clip drive (0 = none).</summary>
@@ -98,7 +101,11 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (r.Drive > 0f)
             {
                 float norm = 1f / (float)Math.Tanh(r.Drive);
-                for (int i = 0; i < buf.Length; i++) buf[i] = (float)Math.Tanh(buf[i] * r.Drive) * norm;
+                for (int i = 0; i < buf.Length; i++)
+                {
+                    float x = buf[i] * r.Drive;
+                    buf[i] = (x > 0.01f || x < -0.01f ? (float)Math.Tanh(x) : x) * norm;   // near zero the curve is a straight line
+                }
             }
 
             float[] outp;
@@ -149,17 +156,23 @@ namespace CriticalMass.Runtime.Audio.Sound
             double phase = Unit(seed, 7);
             float f0 = Mathf.Max(0.01f, l.F0 * pitch), f1 = Mathf.Max(0.01f, (l.F1 > 0 ? l.F1 : l.F0) * pitch);
             float lp0 = l.Lp0 > 0 ? l.Lp0 : 0f, lp1 = l.Lp1 > 0 ? l.Lp1 : lp0;
-            double twoPiOverSr = 2.0 * Math.PI / sr;
+            double twoPiOverSr = 2.0 * Math.PI / sr, perSample = 1.0 / sr;
             float lpY = 0f, hpY = 0f, hpX = 0f, brown = 0f, crackle = 0f, alpha = 1f, hpA = 0f;
             if (l.Hp > 0f) { double rc = 1.0 / (2.0 * Math.PI * l.Hp); hpA = (float)(rc / (rc + 1.0 / sr)); }
             float crackleDecay = (float)Math.Exp(-1.0 / (0.004 * sr));
             float fadeTail = 0.005f * sr;
+            // The resonance: a trapezoidal state-variable filter, its middle moved every 32 samples.
+            float bp0 = l.Bp0 > 0 ? l.Bp0 : 0f, bp1 = l.Bp1 > 0 ? l.Bp1 : bp0, bpK = l.Q > 0 ? 1f / l.Q : 1f, ic1 = 0f, ic2 = 0f, a1 = 0f, a2 = 0f, a3 = 0f;
+            // The decay, the vibrato and the wobble step by a constant factor or turn: no Exp, Sin or Cos per sample.
+            double decayStep = l.Decay > 0f ? Math.Exp(-1.0 / (l.Decay * (double)sr)) : 1.0, decay = -1.0;
+            double fmC = 1.0, fmS = 0.0, fmDc = Math.Cos(twoPiOverSr * l.FmRate), fmDs = Math.Sin(twoPiOverSr * l.FmRate);
+            double amC = 1.0, amS = 0.0, amDc = Math.Cos(twoPiOverSr * l.AmRate), amDs = Math.Sin(twoPiOverSr * l.AmRate);
             // Exponential sweep by a constant per-sample ratio (no Pow per sample).
             double freq = f0, ratio = count > 1 ? Math.Pow(f1 / f0, 1.0 / (count - 1)) : 1.0;
+            float step = 1f / sr, share = count > 1 ? 1f / (count - 1) : 0f;
             for (int i = 0; i < count; i++)
             {
-                float t = i / (float)sr;
-                float u = count > 1 ? i / (float)(count - 1) : 0f;
+                float t = i * step;
                 float x;
                 switch (l.Wave)
                 {
@@ -178,18 +191,38 @@ namespace CriticalMass.Runtime.Audio.Sound
                     {
                         double f = freq;
                         freq *= ratio;
-                        if (l.Fm > 0f) f *= 1.0 + l.Fm * Math.Sin(2.0 * Math.PI * l.FmRate * t);
-                        phase += f / sr;
-                        phase -= Math.Floor(phase);
+                        if (l.Fm > 0f)
+                        {
+                            f *= 1.0 + l.Fm * fmS;
+                            double c = fmC * fmDc - fmS * fmDs;
+                            fmS = fmS * fmDc + fmC * fmDs;
+                            fmC = c;
+                        }
+                        phase += f * perSample;
+                        if (phase >= 1.0) phase -= Math.Floor(phase);
                         x = Osc(l.Wave, (float)phase);
                         break;
                     }
                 }
+                if (bp0 > 0f)
+                {
+                    if ((i & 31) == 0 && (i == 0 || bp1 != bp0))
+                    {
+                        double g = Math.Tan(Math.PI * Math.Min(bp0 * Math.Pow(bp1 / bp0, i * share), sr * 0.45) / sr);
+                        a1 = (float)(1.0 / (1.0 + g * (g + bpK)));
+                        a2 = (float)(g * a1);
+                        a3 = (float)(g * a2);
+                    }
+                    float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+                    ic1 = 2f * v1 - ic1;
+                    ic2 = 2f * v2 - ic2;
+                    x = v1 * bpK;
+                }
                 if (lp0 > 0f)
                 {
-                    if ((i & 31) == 0)
+                    if ((i & 31) == 0 && (i == 0 || lp1 != lp0))
                     {
-                        double fc = lp0 * Math.Pow(lp1 / lp0, u);
+                        double fc = lp0 * Math.Pow(lp1 / lp0, i * share);
                         alpha = (float)(1.0 - Math.Exp(-twoPiOverSr * Math.Min(fc, sr * 0.45)));
                     }
                     lpY += alpha * (x - lpY);
@@ -206,11 +239,24 @@ namespace CriticalMass.Runtime.Audio.Sound
                 if (loop && l.Attack <= 0f && l.Decay <= 0f) env = 1f;
                 else
                 {
-                    env = l.Attack > 0f && t < l.Attack ? t / l.Attack
-                        : l.Decay > 0f ? (float)Math.Exp(-(t - l.Attack) / l.Decay) : 1f;
+                    if (l.Attack > 0f && t < l.Attack) env = t / l.Attack;
+                    else if (l.Decay > 0f)
+                    {
+                        decay = decay < 0.0 ? Math.Exp(-(t - l.Attack) / l.Decay) : decay * decayStep;
+                        env = (float)decay;
+                        // Rung out (under -100 dB): the rest of the layer is silence, not work.
+                        if (!loop && decay * l.Gain < 1e-5) return;
+                    }
+                    else env = 1f;
                     if (!loop) env *= Mathf.Min(1f, (count - i) / fadeTail);
                 }
-                if (l.Am > 0f) env *= 1f - l.Am * 0.5f * (1f - (float)Math.Cos(2.0 * Math.PI * l.AmRate * t));
+                if (l.Am > 0f)
+                {
+                    env *= 1f - l.Am * 0.5f * (1f - (float)amC);
+                    double c = amC * amDc - amS * amDs;
+                    amS = amS * amDc + amC * amDs;
+                    amC = c;
+                }
                 buf[start + i] += x * env * l.Gain;
             }
         }
@@ -225,6 +271,16 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private static float Noise(ref uint s) => (Next(ref s) & 0xFFFFFF) / 8388607.5f - 1f;
 
+        private const int SineSize = 2048;
+        private static readonly float[] SineTable = MakeSine();
+
+        private static float[] MakeSine()
+        {
+            var t = new float[SineSize + 1];
+            for (int i = 0; i <= SineSize; i++) t[i] = (float)Math.Sin(2.0 * Math.PI * i / SineSize);
+            return t;
+        }
+
         private static float Osc(Wave w, float p)
         {
             switch (w)
@@ -232,7 +288,14 @@ namespace CriticalMass.Runtime.Audio.Sound
                 case Wave.Triangle: return p < 0.5f ? 4f * p - 1f : 3f - 4f * p;
                 case Wave.Square: return p < 0.5f ? 0.8f : -0.8f;
                 case Wave.Saw: return 2f * p - 1f;
-                default: return Mathf.Sin(p * 2f * Mathf.PI);
+                default:
+                {
+                    // A table read between its two nearest entries: exact to one part in a million, a quarter of the cost.
+                    float at = p * SineSize;
+                    int i = (int)at;
+                    if (i >= SineSize) i = SineSize - 1;
+                    return SineTable[i] + (SineTable[i + 1] - SineTable[i]) * (at - i);
+                }
             }
         }
 
@@ -259,14 +322,31 @@ namespace CriticalMass.Runtime.Audio.Sound
     public static class SynthRecipes
     {
         private static SynthLayer L(Wave w, float start, float len, float f0, float f1, float atk, float dec, float gain,
-            float lp0 = 0f, float lp1 = 0f, float hp = 0f, float fm = 0f, float fmRate = 0f, float am = 0f, float amRate = 0f) =>
-            new SynthLayer { Wave = w, Start = start, Length = len, F0 = f0, F1 = f1, Attack = atk, Decay = dec, Gain = gain, Lp0 = lp0, Lp1 = lp1, Hp = hp, Fm = fm, FmRate = fmRate, Am = am, AmRate = amRate };
+            float lp0 = 0f, float lp1 = 0f, float hp = 0f, float fm = 0f, float fmRate = 0f, float am = 0f, float amRate = 0f,
+            float bp0 = 0f, float bp1 = 0f, float q = 0f) =>
+            new SynthLayer { Wave = w, Start = start, Length = len, F0 = f0, F1 = f1, Attack = atk, Decay = dec, Gain = gain, Lp0 = lp0, Lp1 = lp1, Hp = hp, Fm = fm, FmRate = fmRate, Am = am, AmRate = amRate, Bp0 = bp0, Bp1 = bp1, Q = q };
 
         private static SynthRecipe R(string id, float len, float drive, params SynthLayer[] layers) =>
             new SynthRecipe { Id = id, Length = len, Drive = drive, Layers = layers };
 
         private static SynthRecipe Loop(string id, float len, params SynthLayer[] layers) =>
             new SynthRecipe { Id = id, Length = len, Loop = true, Layers = layers };
+
+        /// <summary>The feed sound for 1 to 5 notes.</summary>
+        private static SynthRecipe Feed(int notes)
+        {
+            float[] hz = { 523.25f, 587.33f, 698.46f, 783.99f, 1046.5f };
+            var l = new SynthLayer[notes * 2];
+            for (int i = 0; i < notes; i++)
+            {
+                l[i * 2] = L(Wave.Sine, i * FeedGap, 0.28f, hz[i], hz[i], 0.004f, 0.09f, 0.7f);
+                l[i * 2 + 1] = L(Wave.Triangle, i * FeedGap, 0.14f, hz[i] * 2f, hz[i] * 2f, 0.003f, 0.035f, 0.22f);
+            }
+            return R("feed_" + notes, 0.3f + (notes - 1) * FeedGap, 0f, l);
+        }
+
+        /// <summary>Seconds between two notes of the feed sound.</summary>
+        public const float FeedGap = 0.07f;
 
         private const Wave Si = Wave.Sine, Tr = Wave.Triangle, Sq = Wave.Square, Sw = Wave.Saw, Nz = Wave.Noise, Br = Wave.Brown, Cr = Wave.Crackle;
 
@@ -290,7 +370,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("land_heavy", 0.32f, 1.2f, L(Si, 0, 0.3f, 90, 40, 0.002f, 0.08f, 1f), L(Nz, 0, 0.25f, 1, 1, 0.001f, 0.06f, 0.6f, 1200, 200), L(Br, 0, 0.3f, 1, 1, 0.002f, 0.1f, 0.5f, 300)),
             R("step_dirt", 0.15f, 0f, L(Nz, 0, 0.14f, 1, 1, 0.002f, 0.03f, 0.8f, 1200, 500, 100), L(Br, 0, 0.14f, 1, 1, 0.002f, 0.04f, 0.4f, 300)),
             R("step_water", 0.2f, 0f, L(Nz, 0, 0.18f, 1, 1, 0.003f, 0.05f, 0.7f, 4000, 1500, 400), L(Cr, 0, 0.18f, 400, 0, 0.003f, 0.06f, 0.3f, 6000, 0, 2000)),
-            R("step_weight", 0.16f, 0f, L(Si, 0, 0.15f, 90, 55, 0.002f, 0.05f, 0.8f)),
+            R("step_weight", 0.18f, 0f, L(Si, 0, 0.16f, 130, 62, 0.002f, 0.038f, 0.6f), L(Tr, 0, 0.12f, 320, 205, 0.0015f, 0.034f, 0.8f), L(Nz, 0, 0.12f, 1, 1, 0.001f, 0.03f, 2.2f, bp0: 380, bp1: 240, q: 1.1f)),
             R("fall", 0.62f, 0f, L(Nz, 0, 0.4f, 1, 1, 0.05f, 0.2f, 0.6f, 2000, 500, 200), L(Si, 0.35f, 0.25f, 100, 50, 0.002f, 0.06f, 0.8f)),
             R("splash", 0.6f, 0f, L(Nz, 0, 0.5f, 1, 1, 0.005f, 0.12f, 0.9f, 6000, 1200, 300), L(Cr, 0, 0.5f, 300, 0, 0.005f, 0.2f, 0.4f, 7000, 0, 1500)),
 
@@ -316,21 +396,72 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("mine_fizzle", 0.42f, 0f, L(Nz, 0, 0.4f, 1, 1, 0.01f, 0.15f, 0.5f, 3000, 800, 500)),
 
             // ---- the Kaiju (saws, noise and sub: no animal or person is imitated)
-            R("kaiju_roar", 2.4f, 3f, L(Sw, 0, 2.2f, 75, 52, 0.25f, 1.2f, 0.9f, 900, 500, 0, 0.08f, 7f), L(Nz, 0, 2.2f, 1, 1, 0.2f, 1f, 0.7f, 1400, 600, 120),
-                L(Sq, 0, 2f, 38, 30, 0.3f, 1.2f, 0.5f, 300), L(Br, 0, 2.2f, 1, 1, 0.2f, 1.2f, 0.6f, 250)),
-            R("kaiju_growl", 1.2f, 2.5f, L(Sw, 0, 1.1f, 85, 65, 0.12f, 0.5f, 0.8f, 800, 450, 0, 0.1f, 8f), L(Nz, 0, 1f, 1, 1, 0.1f, 0.45f, 0.5f, 1200, 500, 120), L(Br, 0, 1.1f, 1, 1, 0.1f, 0.5f, 0.5f, 250)),
-            R("kaiju_hatch", 3f, 2.5f, L(Cr, 0, 0.6f, 300, 0, 0.002f, 0.2f, 0.9f, 7000), L(Nz, 0, 0.3f, 1, 1, 0.001f, 0.06f, 0.8f, 8000, 2000),
-                L(Sw, 0.5f, 1.9f, 90, 55, 0.2f, 1.2f, 0.8f, 1000, 500, 0, 0.1f, 7f), L(Si, 0, 1f, 60, 30, 0.002f, 0.3f, 1f), L(Br, 0.4f, 2.2f, 1, 1, 0.2f, 1.2f, 0.7f, 300)),
+            // Body first: a laptop plays nothing under 200 Hz, so the weight sits in a throat (saws and noise through resonances at
+            // 300 to 1,500 Hz) and the deep part is only extra. Full level in 40 ms; the pitch heaves up, then falls away.
+            R("kaiju_roar", 2.4f, 3.4f, L(Sw, 0, 0.42f, 88, 150, 0.03f, 0, 2.6f, am: 0.4f, amRate: 31f, bp0: 430, bp1: 680, q: 1.8f),
+                L(Sw, 0.34f, 2f, 150, 58, 0.06f, 0.95f, 3f, fm: 0.05f, fmRate: 9f, am: 0.5f, amRate: 29f, bp0: 680, bp1: 340, q: 1.8f),
+                L(Sw, 0.3f, 2f, 153, 60, 0.05f, 0.7f, 2.4f, fm: 0.06f, fmRate: 7f, am: 0.4f, amRate: 37f, bp0: 1350, bp1: 800, q: 2.5f),
+                L(Nz, 0, 2.3f, 1, 1, 0.035f, 0.75f, 0.9f, am: 0.55f, amRate: 33f, bp0: 900, bp1: 480, q: 1.1f),
+                L(Nz, 0.02f, 1.6f, 1, 1, 0.05f, 0.45f, 0.35f, am: 0.4f, amRate: 41f, bp0: 2300, bp1: 1300, q: 1.6f),
+                L(Si, 0, 2.2f, 74, 40, 0.04f, 0.8f, 0.4f)),
+            // Berserk: the same throat and a second one that disagrees (a sour half step and a tritone above, wobbling).
+            R("kaiju_roar_wild", 2.6f, 2.8f, L(Sw, 0, 0.42f, 84, 150, 0.03f, 0, 2.4f, am: 0.4f, amRate: 31f, bp0: 430, bp1: 700, q: 1.8f),
+                L(Sw, 0.34f, 2.2f, 150, 60, 0.06f, 1.1f, 2.6f, fm: 0.05f, fmRate: 9f, am: 0.5f, amRate: 27f, bp0: 700, bp1: 380, q: 1.8f),
+                L(Sw, 0.05f, 2.4f, 212, 92, 0.05f, 1f, 2.3f, fm: 0.12f, fmRate: 5.3f, am: 0.45f, amRate: 23f, bp0: 1050, bp1: 620, q: 2.4f),
+                L(Sw, 0.12f, 2.3f, 226, 97, 0.05f, 1f, 1.9f, fm: 0.1f, fmRate: 6.7f, bp0: 1700, bp1: 980, q: 3f),
+                L(Nz, 0, 2.4f, 1, 1, 0.035f, 0.85f, 0.8f, am: 0.6f, amRate: 35f, bp0: 950, bp1: 520, q: 1.1f),
+                L(Si, 0, 2.2f, 74, 40, 0.04f, 0.8f, 0.35f)),
+            R("kaiju_growl", 1.2f, 2f, L(Sw, 0, 1.1f, 96, 68, 0.06f, 0.5f, 2.6f, fm: 0.06f, fmRate: 8f, am: 0.65f, amRate: 24f, bp0: 420, bp1: 300, q: 1.6f),
+                L(Sw, 0, 1.1f, 97, 69, 0.07f, 0.42f, 2.2f, am: 0.6f, amRate: 24f, bp0: 900, bp1: 680, q: 2.5f),
+                L(Nz, 0, 1f, 1, 1, 0.06f, 0.4f, 0.6f, am: 0.7f, amRate: 24f, bp0: 700, bp1: 450, q: 1.1f), L(Br, 0, 1.1f, 1, 1, 0.08f, 0.5f, 0.35f, 250)),
+            // The shell only (the roar is its own cue, 350 ms later): dry and bright, three breaks close together, then shards.
+            R("kaiju_hatch", 1.4f, 3f, L(Nz, 0, 0.12f, 1, 1, 0.0008f, 0.03f, 1.8f, bp0: 2400, bp1: 1300, q: 0.8f), L(Nz, 0, 0.45f, 1, 1, 0.001f, 0.1f, 3.6f, bp0: 800, bp1: 480, q: 1.2f),
+                L(Tr, 0, 0.25f, 520, 260, 0.001f, 0.06f, 0.9f), L(Nz, 0.055f, 0.2f, 1, 1, 0.0008f, 0.045f, 2.4f, bp0: 1700, bp1: 900, q: 1f), L(Nz, 0.135f, 0.3f, 1, 1, 0.0008f, 0.08f, 2.4f, bp0: 1200, bp1: 650, q: 1.1f),
+                L(Cr, 0.02f, 1.3f, 170, 0, 0.002f, 0.3f, 1.5f, bp0: 2800, bp1: 1400, q: 1f), L(Si, 0, 0.5f, 110, 45, 0.002f, 0.1f, 0.3f)),
+            // The wait: a knuckle on the inside of the shell. Hollow and dry.
+            R("egg_knock", 0.24f, 0f, L(Tr, 0, 0.16f, 470, 410, 0.001f, 0.032f, 0.9f), L(Si, 0, 0.2f, 236, 210, 0.001f, 0.05f, 0.7f), L(Nz, 0, 0.12f, 1, 1, 0.0006f, 0.016f, 1.6f, bp0: 820, bp1: 640, q: 2.5f),
+                L(Nz, 0, 0.03f, 1, 1, 0.0005f, 0.005f, 0.5f, bp0: 2400, bp1: 2000, q: 1f)),
+            // He comes down off the pedestal.
+            R("hatch_land", 0.9f, 2f, L(Si, 0, 0.6f, 170, 46, 0.002f, 0.13f, 0.6f), L(Tr, 0, 0.35f, 420, 215, 0.0015f, 0.09f, 1.1f), L(Nz, 0, 0.5f, 1, 1, 0.001f, 0.1f, 4f, bp0: 520, bp1: 260, q: 1f),
+                L(Cr, 0.03f, 0.8f, 90, 0, 0.004f, 0.2f, 0.8f, bp0: 1500, bp1: 900, q: 0.9f)),
             R("kaiju_windup", 0.9f, 1.5f, L(Nz, 0, 0.88f, 1, 1, 0.7f, 0.15f, 0.8f, 400, 2500, 150), L(Sw, 0, 0.85f, 60, 120, 0.7f, 0.1f, 0.5f, 500, 1200, 0, 0.05f, 9f), L(Si, 0, 0.85f, 45, 70, 0.6f, 0.15f, 0.4f)),
-            R("kaiju_slam_tele", 1.4f, 1f, L(Br, 0, 1.4f, 1, 1, 1.1f, 0.2f, 1f, 150, 400), L(Si, 0, 1.3f, 30, 50, 1f, 0.3f, 0.6f), L(Cr, 0, 1.3f, 30, 0, 1f, 0.3f, 0.3f, 2000)),
-            R("kaiju_slam", 2f, 3f, L(Si, 0, 1.5f, 60, 24, 0.002f, 0.5f, 1f), L(Br, 0, 2f, 1, 1, 0.002f, 0.6f, 1f, 900, 100),
-                L(Nz, 0, 0.35f, 1, 1, 0.001f, 0.08f, 0.7f, 6000, 800), L(Cr, 0.05f, 1.55f, 80, 0, 0.01f, 0.5f, 0.6f, 4000)),
-            R("kaiju_step", 0.7f, 1.2f, L(Si, 0, 0.6f, 55, 30, 0.003f, 0.18f, 1f), L(Br, 0, 0.7f, 1, 1, 0.003f, 0.2f, 0.8f, 300, 120), L(Cr, 0, 0.5f, 40, 0, 0.003f, 0.2f, 0.2f, 2500)),
+            // The ground warning: a grind that climbs (180 to 700 Hz) with pebbles dancing on it.
+            R("kaiju_slam_tele", 1.4f, 1.4f, L(Nz, 0, 1.4f, 1, 1, 1.05f, 0.2f, 2f, am: 0.5f, amRate: 17f, bp0: 200, bp1: 560, q: 1.3f), L(Sw, 0, 1.35f, 52, 104, 1f, 0.25f, 1.9f, am: 0.45f, amRate: 17f, bp0: 300, bp1: 700, q: 1.6f),
+                L(Cr, 0, 1.3f, 60, 0, 1f, 0.3f, 0.9f, bp0: 1100, bp1: 1900, q: 0.9f), L(Si, 0, 1.3f, 32, 56, 1f, 0.3f, 0.35f)),
+            R("kaiju_slam", 2f, 2.6f, L(Si, 0, 1.4f, 190, 34, 0.002f, 0.26f, 0.65f), L(Tr, 0, 0.6f, 430, 210, 0.0015f, 0.14f, 1.2f), L(Nz, 0, 1.2f, 1, 1, 0.001f, 0.22f, 4.5f, bp0: 700, bp1: 300, q: 0.9f),
+                L(Nz, 0, 0.35f, 1, 1, 0.001f, 0.05f, 0.9f, bp0: 2200, bp1: 1000, q: 0.8f), L(Cr, 0.05f, 1.7f, 90, 0, 0.01f, 0.45f, 1.4f, bp0: 1500, bp1: 700, q: 0.9f), L(Br, 0, 2f, 1, 1, 0.002f, 0.5f, 0.6f, 700, 120)),
+            R("kaiju_step", 0.7f, 1.5f, L(Si, 0, 0.5f, 130, 42, 0.002f, 0.1f, 0.6f), L(Tr, 0, 0.3f, 360, 205, 0.0015f, 0.075f, 1f), L(Nz, 0, 0.4f, 1, 1, 0.001f, 0.08f, 3.6f, bp0: 500, bp1: 290, q: 1f),
+                L(Cr, 0.02f, 0.6f, 55, 0, 0.003f, 0.16f, 0.6f, bp0: 1500, bp1: 1000, q: 0.9f)),
             R("kaiju_ko", 2f, 2f, L(Si, 0, 1.6f, 70, 28, 0.002f, 0.5f, 1f), L(Br, 0, 2f, 1, 1, 0.002f, 0.7f, 0.9f, 600, 100), L(Sw, 0, 1.6f, 60, 35, 0.05f, 0.6f, 0.4f, 500), L(Nz, 0, 0.5f, 1, 1, 0.001f, 0.15f, 0.5f, 3000, 300)),
-            Loop("berserk_loop", 2f, L(Sw, 0, 0, 48, 48, 0, 0, 0.6f, 400, 0, 0, 0.04f, 5.5f), L(Br, 0, 0, 1, 1, 0, 0, 0.7f, 200), L(Sq, 0, 0, 24, 24, 0, 0, 0.35f, 160), L(Nz, 0, 0, 1, 1, 0, 0, 0.15f, 700, 0, 200, 0, 0, 0.5f, 1f)),
+            // Two throats a sour half step apart, pulsing three times a loop: whole wobbles in 2 s, so the loop has no seam.
+            Loop("berserk_loop", 2f, L(Sw, 0, 0, 98, 98, 0, 0, 2f, fm: 0.03f, fmRate: 5.5f, am: 0.7f, amRate: 1.5f, bp0: 420, q: 1.8f), L(Sw, 0, 0, 104.5f, 104.5f, 0, 0, 1.7f, fm: 0.04f, fmRate: 4f, am: 0.7f, amRate: 1.5f, bp0: 720, q: 2.4f),
+                L(Nz, 0, 0, 1, 1, 0, 0, 0.45f, am: 0.8f, amRate: 1.5f, bp0: 560, q: 1.4f), L(Sq, 0, 0, 49, 49, 0, 0, 0.18f, 160)),
+
+            // ---- the young kaiju: a big clumsy puppy whose voice is breaking (one throat, higher and thinner than the grown one)
+            R("young_roar", 1.25f, 1.5f, L(Sw, 0, 0.26f, 185, 300, 0.03f, 0, 2.2f, am: 0.3f, amRate: 27f, bp0: 620, bp1: 900, q: 1.8f), L(Sw, 0.24f, 0.2f, 430, 520, 0.012f, 0, 1.5f, fm: 0.04f, fmRate: 13f, bp0: 1000, bp1: 1200, q: 2f),
+                L(Sw, 0.43f, 0.8f, 285, 135, 0.015f, 0.35f, 2.6f, fm: 0.04f, fmRate: 8f, am: 0.4f, amRate: 26f, bp0: 860, bp1: 430, q: 1.7f), L(Sw, 0.43f, 0.8f, 287, 136, 0.015f, 0.3f, 1.8f, am: 0.35f, amRate: 26f, bp0: 1700, bp1: 1000, q: 2.6f),
+                L(Nz, 0, 1.2f, 1, 1, 0.03f, 0.4f, 0.5f, am: 0.4f, amRate: 26f, bp0: 1300, bp1: 700, q: 1.1f)),
+            R("young_huff", 0.34f, 0f, L(Nz, 0, 0.3f, 1, 1, 0.1f, 0.06f, 1f, bp0: 700, bp1: 1500, q: 1.6f), L(Sw, 0.05f, 0.22f, 130, 165, 0.06f, 0.05f, 0.5f, bp0: 500, bp1: 700, q: 2f)),
+            R("young_grumble", 1.15f, 1.6f, L(Sw, 0, 0.42f, 122, 104, 0.03f, 0.2f, 2.2f, am: 0.7f, amRate: 19f, bp0: 460, bp1: 360, q: 1.7f), L(Sw, 0.4f, 0.72f, 140, 92, 0.05f, 0.26f, 2.8f, am: 0.7f, amRate: 21f, bp0: 540, bp1: 340, q: 1.6f),
+                L(Sw, 0.4f, 0.7f, 141, 93, 0.05f, 0.22f, 2f, am: 0.6f, amRate: 21f, bp0: 1050, bp1: 760, q: 2.6f), L(Nz, 0, 1.1f, 1, 1, 0.03f, 0.4f, 0.4f, am: 0.7f, amRate: 20f, bp0: 800, bp1: 520, q: 1.2f)),
+            R("young_snuffle", 0.8f, 0f, L(Nz, 0, 0.17f, 1, 1, 0.09f, 0.035f, 1f, bp0: 1000, bp1: 2000, q: 2f), L(Nz, 0.21f, 0.15f, 1, 1, 0.08f, 0.03f, 0.9f, bp0: 1100, bp1: 2200, q: 2f), L(Nz, 0.4f, 0.36f, 1, 1, 0.05f, 0.1f, 0.9f, bp0: 1100, bp1: 520, q: 1.3f),
+                L(Sw, 0.41f, 0.3f, 170, 120, 0.05f, 0.09f, 0.8f, am: 0.5f, amRate: 24f, bp0: 520, bp1: 400, q: 1.8f)),
+            // Hitting it: a fist in a sofa. Thick, dull, and clearly a hit.
+            R("young_hit", 0.32f, 1.4f, L(Si, 0, 0.28f, 175, 78, 0.0015f, 0.055f, 0.65f), L(Tr, 0, 0.2f, 330, 215, 0.001f, 0.055f, 1.1f), L(Nz, 0, 0.2f, 1, 1, 0.001f, 0.045f, 3.2f, bp0: 460, bp1: 300, q: 1.1f), L(Nz, 0, 0.03f, 1, 1, 0.0005f, 0.006f, 0.5f, bp0: 1500, bp1: 1200, q: 1f)),
 
             // ---- egg, corruption, shrine
             R("egg_feed", 0.32f, 0f, L(Si, 0, 0.25f, 520, 780, 0.005f, 0.12f, 0.6f), L(Si, 0.06f, 0.25f, 780, 1040, 0.005f, 0.12f, 0.5f), L(Nz, 0, 0.1f, 1, 1, 0.002f, 0.03f, 0.2f, 1500)),
+            // Fed by amount: one to five rising notes, 70 ms apart (C, D, F, G, C: at home over the score's F minor).
+            Feed(1), Feed(2), Feed(3), Feed(4), Feed(5),
+            // The corruption ladder: one low note a step, played higher each step (SoundFeed.LadderRate), with a sour one growing on
+            // top of it (corrupt_clash: a half step and a tritone away). corrupt_fall is the note coming down.
+            R("corrupt_rung", 0.36f, 1.2f, L(Sw, 0, 0.34f, 147, 147, 0.006f, 0.12f, 1.6f, bp0: 440, bp1: 300, q: 1.2f), L(Tr, 0, 0.34f, 294, 294, 0.006f, 0.12f, 0.7f), L(Si, 0, 0.34f, 147, 147, 0.006f, 0.13f, 0.35f)),
+            R("corrupt_clash", 0.36f, 1.2f, L(Sw, 0, 0.34f, 311, 311, 0.008f, 0.12f, 1.3f, fm: 0.012f, fmRate: 9f, bp0: 700, bp1: 480, q: 1.2f), L(Sw, 0.01f, 0.33f, 416, 416, 0.008f, 0.1f, 1f, fm: 0.012f, fmRate: 7f, bp0: 1200, bp1: 800, q: 1.5f)),
+            R("corrupt_fall", 0.4f, 0f, L(Tr, 0, 0.38f, 392, 262, 0.006f, 0.13f, 0.8f), L(Si, 0, 0.38f, 196, 131, 0.006f, 0.14f, 0.5f)),
+            // Biomass is leaves and stems: a rustle to pick it up, a leafy heave to throw it, a soft heavy flop where it lands.
+            R("leaf_rustle", 0.28f, 0f, L(Cr, 0, 0.26f, 700, 0, 0.02f, 0.08f, 1f, bp0: 3000, bp1: 2200, q: 0.8f), L(Nz, 0, 0.26f, 1, 1, 0.03f, 0.06f, 0.8f, am: 0.8f, amRate: 21f, bp0: 2400, bp1: 1500, q: 1f), L(Nz, 0.05f, 0.1f, 1, 1, 0.01f, 0.03f, 0.6f, bp0: 700, q: 1.4f)),
+            R("bio_throw", 0.34f, 0f, L(Nz, 0, 0.3f, 1, 1, 0.06f, 0.075f, 1.3f, bp0: 450, bp1: 1300, q: 1.1f), L(Cr, 0, 0.3f, 420, 0, 0.03f, 0.1f, 0.8f, bp0: 2400, bp1: 3000, q: 0.9f), L(Sw, 0, 0.16f, 150, 210, 0.02f, 0.05f, 0.9f, bp0: 420, bp1: 600, q: 1.4f)),
+            R("bio_land", 0.42f, 1.2f, L(Si, 0, 0.3f, 165, 70, 0.002f, 0.055f, 0.55f), L(Tr, 0, 0.18f, 310, 205, 0.0015f, 0.05f, 0.9f), L(Nz, 0, 0.25f, 1, 1, 0.0015f, 0.055f, 3.2f, bp0: 430, bp1: 260, q: 1f), L(Cr, 0.01f, 0.38f, 420, 0, 0.004f, 0.09f, 0.8f, bp0: 2600, bp1: 1800, q: 0.9f)),
             R("corrupt", 0.8f, 1.2f, L(Sw, 0, 0.75f, 110, 70, 0.01f, 0.4f, 0.6f, 800, 0, 0, 0.1f, 4f), L(Nz, 0, 0.6f, 1, 1, 0.01f, 0.3f, 0.4f, 600, 0, 100), L(Si, 0, 0.75f, 55, 55, 0.01f, 0.4f, 0.5f)),
             R("intercept", 0.22f, 0f, L(Tr, 0, 0.2f, 300, 120, 0.001f, 0.08f, 0.7f), L(Nz, 0, 0.15f, 1, 1, 0.001f, 0.05f, 0.5f, 2000, 600)),
             R("cleanse", 1.2f, 0f, L(Si, 0, 1.1f, 880, 880, 0.1f, 0.6f, 0.4f, 0, 0, 0, 0.01f, 6f), L(Si, 0, 1.1f, 1320, 1320, 0.15f, 0.6f, 0.3f), L(Nz, 0, 1f, 1, 1, 0.2f, 0.5f, 0.15f, 10000, 0, 4000)),
@@ -380,7 +511,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("sting_takeover", 1.6f, 2f, L(Nz, 0, 0.55f, 1, 1, 0.5f, 0.05f, 0.6f, 500, 8000, 300), L(Si, 0.55f, 1f, 80, 35, 0.002f, 0.35f, 1f), L(Br, 0.55f, 1f, 1, 1, 0.002f, 0.4f, 0.8f, 800, 150),
                 L(Sw, 0.55f, 1f, 220, 220, 0.01f, 0.5f, 0.3f, 2000, 800), L(Sw, 0.55f, 1f, 277, 277, 0.01f, 0.5f, 0.3f, 2000, 800), L(Sw, 0.55f, 1f, 330, 330, 0.01f, 0.5f, 0.3f, 2000, 800)),
             R("sting_small", 0.5f, 0f, L(Tr, 0, 0.3f, 880, 880, 0.003f, 0.15f, 0.5f), L(Tr, 0.06f, 0.35f, 1320, 1320, 0.003f, 0.15f, 0.5f), L(Si, 0, 0.3f, 110, 60, 0.002f, 0.1f, 0.5f)),
-            R("sting_kaiju", 1.8f, 2.5f, L(Si, 0.4f, 1.4f, 50, 25, 0.002f, 0.6f, 1f), L(Sw, 0.4f, 1.4f, 55, 55, 0.05f, 0.7f, 0.5f, 600, 0, 0, 0.05f, 6f), L(Nz, 0, 0.6f, 1, 1, 0.4f, 0.2f, 0.4f, 300, 2000)),
+            R("sting_kaiju", 1.8f, 2.5f, L(Sw, 0.4f, 1.3f, 110, 104, 0.004f, 0.45f, 2.6f, bp0: 620, bp1: 320, q: 1.2f), L(Nz, 0.4f, 0.6f, 1, 1, 0.002f, 0.12f, 2f, bp0: 700, bp1: 300, q: 1f), L(Si, 0.4f, 1.4f, 50, 25, 0.002f, 0.6f, 0.5f), L(Sw, 0.4f, 1.4f, 55, 55, 0.05f, 0.7f, 0.5f, 600, 0, 0, 0.05f, 6f), L(Nz, 0, 0.6f, 1, 1, 0.4f, 0.2f, 0.4f, 300, 2000)),
             R("sting_heal", 1.4f, 0f, L(Si, 0, 1.3f, 523, 523, 0.02f, 0.7f, 0.35f), L(Si, 0.08f, 1.2f, 659, 659, 0.02f, 0.7f, 0.35f), L(Si, 0.16f, 1.1f, 784, 784, 0.02f, 0.7f, 0.35f), L(Si, 0.24f, 1.1f, 1046, 1046, 0.02f, 0.7f, 0.35f)),
 
             // ---- low-frequency layer (replaces camera shake with shake off)
@@ -407,6 +538,23 @@ namespace CriticalMass.Runtime.Audio.Sound
             // The Warrior's cleave: a low, wide air push (no blade), so a two-handed swing is not a knife slice.
             R("px_whoosh_cleave", 0.42f, 0f, L(Br, 0, 0.4f, 1, 1, 0.14f, 0.1f, 1.2f, 250, 1300, 60), L(Nz, 0, 0.38f, 1, 1, 0.13f, 0.08f, 0.45f, 400, 1800, 200),
                 L(Si, 0, 0.36f, 120, 55, 0.12f, 0.12f, 0.25f)),
+            // Six swings, one voice each. sw_* is the strike: it starts 70 ms before the hit and is loudest ON the hit. wi_* is the
+            // wind-up of the same weapon, quieter: stone dragged, a soft whoosh, a clink, a tick, timber creaking, a glass chime.
+            R("sw_warrior", 0.44f, 1.3f, L(Nz, 0, 0.12f, 1, 1, 0.07f, 0.03f, 1f, bp0: 400, bp1: 1100, q: 1f), L(Nz, 0.066f, 0.34f, 1, 1, 0.004f, 0.075f, 2.4f, bp0: 900, bp1: 320, q: 1f), L(Sw, 0.066f, 0.25f, 190, 90, 0.004f, 0.06f, 1.4f, bp0: 520, bp1: 300, q: 1.2f),
+                L(Si, 0.066f, 0.3f, 1240, 1190, 0.002f, 0.07f, 0.22f)),
+            R("sw_farmer", 0.24f, 0f, L(Nz, 0, 0.11f, 1, 1, 0.06f, 0.025f, 1f, bp0: 1000, bp1: 2400, q: 1.2f), L(Tr, 0.066f, 0.12f, 690, 610, 0.001f, 0.022f, 1f), L(Nz, 0.066f, 0.08f, 1, 1, 0.0008f, 0.012f, 1.4f, bp0: 1250, bp1: 1000, q: 2f)),
+            R("sw_miner", 0.34f, 0.8f, L(Nz, 0, 0.1f, 1, 1, 0.065f, 0.02f, 0.5f, bp0: 900, bp1: 1900, q: 1.2f), L(Nz, 0.066f, 0.14f, 1, 1, 0.0008f, 0.022f, 2f, bp0: 1900, bp1: 900, q: 0.9f), L(Tr, 0.066f, 0.12f, 420, 300, 0.001f, 0.03f, 0.9f),
+                L(Si, 0.066f, 0.26f, 2650, 2630, 0.001f, 0.06f, 0.35f), L(Si, 0.066f, 0.2f, 4010, 3990, 0.001f, 0.035f, 0.18f)),
+            R("sw_demolitions", 0.24f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.06f, 0.015f, 0.6f, bp0: 1500, bp1: 3000, q: 1.2f), L(Sq, 0.066f, 0.15f, 880, 860, 0.0008f, 0.028f, 0.6f, 5000, 2200), L(Si, 0.066f, 0.16f, 1960, 1940, 0.0008f, 0.035f, 0.4f),
+                L(Nz, 0.066f, 0.03f, 1, 1, 0.0005f, 0.006f, 0.8f, bp0: 2600, q: 1f)),
+            R("sw_builder", 0.4f, 1.6f, L(Nz, 0, 0.1f, 1, 1, 0.066f, 0.02f, 0.45f, bp0: 300, bp1: 700, q: 1f), L(Si, 0.066f, 0.32f, 165, 62, 0.0015f, 0.07f, 0.65f), L(Tr, 0.066f, 0.24f, 320, 210, 0.001f, 0.065f, 1.2f), L(Nz, 0.066f, 0.2f, 1, 1, 0.001f, 0.05f, 3.2f, bp0: 480, bp1: 260, q: 1.2f)),
+            R("sw_healer", 0.5f, 0f, L(Nz, 0, 0.09f, 1, 1, 0.065f, 0.015f, 0.25f, bp0: 2500, bp1: 4000, q: 1.2f), L(Si, 0.066f, 0.42f, 1568, 1568, 0.0015f, 0.12f, 0.7f), L(Si, 0.066f, 0.32f, 2349, 2349, 0.0015f, 0.07f, 0.35f), L(Tr, 0.066f, 0.08f, 760, 640, 0.001f, 0.015f, 0.6f)),
+            R("wi_warrior", 0.42f, 0f, L(Nz, 0, 0.4f, 1, 1, 0.3f, 0.05f, 1f, am: 0.75f, amRate: 27f, bp0: 420, bp1: 780, q: 1.6f), L(Cr, 0, 0.38f, 160, 0, 0.28f, 0.05f, 0.8f, bp0: 1500, bp1: 2000, q: 1f)),
+            R("wi_farmer", 0.3f, 0f, L(Nz, 0, 0.28f, 1, 1, 0.2f, 0.035f, 1f, bp0: 600, bp1: 1500, q: 1.3f)),
+            R("wi_miner", 0.3f, 0f, L(Si, 0.02f, 0.26f, 2090, 2080, 0.001f, 0.05f, 0.6f), L(Si, 0.02f, 0.2f, 3370, 3360, 0.001f, 0.03f, 0.35f), L(Tr, 0.02f, 0.05f, 900, 800, 0.001f, 0.01f, 0.5f)),
+            R("wi_demolitions", 0.22f, 0f, L(Tr, 0, 0.03f, 1750, 1650, 0.0006f, 0.006f, 1f), L(Tr, 0.1f, 0.03f, 2050, 1950, 0.0006f, 0.006f, 1f), L(Nz, 0, 0.012f, 1, 1, 0.0005f, 0.003f, 0.5f, bp0: 3000, q: 1f), L(Nz, 0.1f, 0.012f, 1, 1, 0.0005f, 0.003f, 0.5f, bp0: 3000, q: 1f)),
+            R("wi_builder", 0.46f, 0f, L(Sw, 0, 0.44f, 30, 74, 0.25f, 0.12f, 2f, fm: 0.08f, fmRate: 11f, bp0: 620, bp1: 900, q: 5f), L(Sw, 0, 0.42f, 30.5f, 75, 0.25f, 0.1f, 1.4f, fm: 0.08f, fmRate: 11f, bp0: 1350, bp1: 1750, q: 6f)),
+            R("wi_healer", 0.34f, 0f, L(Si, 0, 0.32f, 1175, 1175, 0.02f, 0.09f, 0.6f), L(Si, 0.05f, 0.27f, 1760, 1760, 0.02f, 0.08f, 0.4f)),
             // A contact with nobody in it: a thin, light air swish (no slice, no body).
             R("px_air_swish", 0.2f, 0f, L(Nz, 0, 0.18f, 1, 1, 0.05f, 0.04f, 1f, 1800, 4200, 900)),
             // The hit-confirm tick (the shooter convention): 75 ms, two partials at 2.8 and 3.7 kHz, the same for every class.
@@ -417,8 +565,9 @@ namespace CriticalMass.Runtime.Audio.Sound
                 L(Si, 0.08f, 0.08f, 4800, 4800, 0.001f, 0.015f, 0.25f)),
             // Weapon bodies under the recorded punches: heavy thud (cleave, hammer), sharp crack (staff, pick), clank (pry
             // bar), dull bell (lantern; G, in the score's F minor).
-            R("px_thud", 0.3f, 1.4f, L(Si, 0, 0.28f, 110, 42, 0.001f, 0.08f, 1f), L(Br, 0, 0.2f, 1, 1, 0.001f, 0.05f, 0.8f, 900, 250),
-                L(Nz, 0, 0.03f, 1, 1, 0.0005f, 0.008f, 0.35f, 4000, 1500, 400)),
+            // The body sits at 200 to 700 Hz (it was 99% under 200 Hz: a laptop played only its click).
+            R("px_thud", 0.3f, 1.5f, L(Si, 0, 0.28f, 150, 48, 0.001f, 0.055f, 0.55f), L(Tr, 0, 0.18f, 400, 220, 0.001f, 0.045f, 1.1f), L(Nz, 0, 0.18f, 1, 1, 0.0008f, 0.04f, 3.4f, bp0: 560, bp1: 300, q: 1.1f),
+                L(Nz, 0, 0.03f, 1, 1, 0.0005f, 0.007f, 0.6f, 4000, 1500, 400)),
             R("px_crack", 0.22f, 1.2f, L(Nz, 0, 0.05f, 1, 1, 0.0005f, 0.012f, 1f, 9000, 3000, 1200), L(Cr, 0, 0.15f, 700, 0, 0.0005f, 0.03f, 0.5f, 8000, 0, 1500),
                 L(Si, 0, 0.12f, 240, 140, 0.001f, 0.035f, 0.6f)),
             R("px_clank", 0.35f, 0f, L(Sq, 0, 0.3f, 620, 600, 0.0005f, 0.06f, 0.5f, 5000, 2000), L(Si, 0, 0.3f, 1480, 1460, 0.0005f, 0.08f, 0.45f),
