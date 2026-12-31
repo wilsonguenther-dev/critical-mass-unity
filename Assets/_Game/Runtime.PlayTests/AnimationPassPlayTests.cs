@@ -168,60 +168,108 @@ namespace CriticalMass.Runtime.PlayTests
 
         /// <summary>
         /// Moving in 8 screen directions while aiming one way: the planted foot slides at most MaxSlide u per unit
-        /// travelled in every direction (no moonwalking). Needs the strafe clips for the sideways rows.
+        /// travelled in every direction (no moonwalking), for every class. Needs the strafe clips for the sideways rows.
         /// </summary>
         [UnityTest]
-        public IEnumerator NoMoonwalkingInEightDirectionsWithAFixedAim()
+        public IEnumerator NoMoonwalkingInEightDirectionsWithAFixedAim() => EightDirections(false);
+
+        /// <summary>
+        /// The same rows while the body is pushed sideways 0.1 u a tick for three ticks, once to each side per row, as
+        /// bodies brushing past do in a match. This is what the row above used to catch by chance: whichever row the crowd
+        /// happened to bump read 0.31 or 0.74 u/u and the other seven 0.04 to 0.1. The push swung the legs round over the
+        /// foot on the ground. Same limit.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator APushFromTheSideDoesNotDragTheStandingFoot() => EightDirections(true);
+
+        /// <summary>
+        /// Every class walks the 8 rows alone, one sim tick and one view update per sample. Nothing here depends on the
+        /// machine: the crowd is taken off the field (it is somewhere else after every load), and each row starts at rest
+        /// from the same spot with the legs' cycle at its start, so the same code reads the same number. The first row is
+        /// walked again at the end to prove it.
+        /// </summary>
+        IEnumerator EightDirections(bool pushed)
         {
-            if (!ModelHasClip(ClassId.Warrior, ArtMapping.StrafeL))
-                Assert.Inconclusive("KayKit_Clips.fbx has no strafe clips yet: re-run tools/art/build_kaykit_clips.py");
-            _w = new SanityWorld();
-            yield return _w.Load(ClassId.Warrior);
-            Transform model = _w.ActorModel(0);
-            Transform tl = SanityRig.Find(model, "toes.l"), tr = SanityRig.Find(model, "toes.r");
-            Assert.IsNotNull(tl);
-            HumanInputState inp = _w.HumanInput;
-            SanityWorld.FromScreenIntent(0, 1, out double ax, out double az);
-            // b13 r3: every direction starts from the same spawn spot at rest. Before, each row started where the last one
-            // ended, so after right and up-right (60 ticks each) the up and up-left rows ran into the map (seed 4242: up-left
-            // body travel under 0.3 u, up 0.23 u/u over 7 pairs while bumping) and which rows bumped depended on the match.
-            // The spawn island is 17 u wide and a row walks 8.5 u, so from the spawn spot itself the down-right row ended on the
-            // wall corner by the bridge (18.5, 35.6): its last two ticks slid along the wall, not along the command. Each row
-            // now starts HalfRow behind the spot and walks across it: the same ticks and limit, on open ground.
-            const double HalfRow = 4.2;
-            double x0 = _w.W.X[0], z0 = _w.W.Z[0];
-            for (int k = 0; k < 8; k++)
+            var classes = ModelClasses().Where(c => ModelHasClip(c, ArtMapping.StrafeL)).ToList();
+            if (classes.Count == 0) Assert.Inconclusive("no class has strafe clips yet: re-run tools/art/build_kaykit_clips.py");
+            int rows = 0;
+            foreach (ClassId cls in classes)
             {
-                SanityWorld.FromScreenIntent(Math.Cos(k * Math.PI / 4), Math.Sin(k * Math.PI / 4), out double rx, out double rz);
-                _w.W.X[0] = x0 - HalfRow * rx;
-                _w.W.Z[0] = z0 - HalfRow * rz;
-                _w.W.Vx[0] = 0;
-                _w.W.Vz[0] = 0;
-                _w.Tick(2);
-                double ang = k * Math.PI / 4;
-                inp.SetMove(Math.Cos(ang), Math.Sin(ang));
-                const int n = 60;
-                var pl = new Vector3[n];
-                var pr = new Vector3[n];
-                var pb = new Vector3[n];
-                for (int t = 0; t < 12 + n; t++)
+                _w = new SanityWorld();
+                yield return _w.Load(cls);
+                World w = _w.W;
+                for (int j = 1; j < w.ActorCount; j++)
                 {
-                    inp.SetAim(_w.W.X[0] + 4 * ax, _w.W.Z[0] + 4 * az);
-                    _w.Tick(1);
-                    if (t < 12) continue;
-                    pl[t - 12] = tl.position;
-                    pr[t - 12] = tr.position;
-                    pb[t - 12] = model.position;
+                    w.Actors[j].Alive = false;
+                    w.Actors[j].RespawnIn = 1e9;
+                    w.MeatDropped[j] = 1;
+                    w.Depth.WasAlive[j] = 0;
                 }
-                MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out double body, out int pairs);
-                string dir = SanityWorld.ScreenWord(k);
-                Debug.Log($"[AnimationPass] moving {dir} aiming up: slide {(body > 0 ? foot / body : 0):0.000} u/u over {pairs} pairs");
-                if (body < 0.3) continue; // blocked by the map this way: nothing to judge
-                if (foot / body > MotionSanityPlayTests.MaxSlide) _bad.Add($"moving {dir} while aiming up: the planted foot slides {foot / body:0.00} u/u");
-                inp.SetMove(0, 0);
-                _w.Tick(10);
+                Transform model = _w.ActorModel(0);
+                Transform tl = SanityRig.Find(model, "toes.l"), tr = SanityRig.Find(model, "toes.r");
+                Assert.IsNotNull(tl, cls + ": no toes.l");
+                double x0 = w.X[0], z0 = w.Z[0], first = 0;
+                for (int k = 0; k <= 8; k++)
+                {
+                    double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs);
+                    string what = $"{cls} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
+                    Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs");
+                    if (k == 0) first = slide;
+                    if (k == 8)
+                    {
+                        if (Math.Abs(slide - first) > 0.02) _bad.Add($"{what}: the same row read {first:0.000} and then {slide:0.000} u/u: the measurement depends on more than the code");
+                        continue;
+                    }
+                    if (body < 0.3) continue; // blocked by the map this way: nothing to judge
+                    rows++;
+                    if (slide > MotionSanityPlayTests.MaxSlide) _bad.Add($"{what}: the planted foot slides {slide:0.00} u/u");
+                }
             }
             CollectionAssert.IsEmpty(_bad, string.Join("\n", _bad));
+            Assert.GreaterOrEqual(rows, classes.Count * 6, "most rows must have been walkable");
+        }
+
+        /// <summary>One 8.5 u row on open ground, centred on the spawn spot: 12 ticks to get going, 60 measured.</summary>
+        double Row(int k, bool pushed, Transform model, Transform tl, Transform tr, double x0, double z0, out double body, out int pairs)
+        {
+            // The spawn island is 17 u wide: from the spot itself the down-right row ended on the wall corner by the bridge.
+            const double HalfRow = 4.2, Push = 0.1;
+            const int warm = 12, n = 60;
+            World w = _w.W;
+            HumanInputState inp = _w.HumanInput;
+            SanityWorld.FromScreenIntent(0, 1, out double ax, out double az);
+            double ang = k * Math.PI / 4;
+            SanityWorld.FromScreenIntent(Math.Cos(ang), Math.Sin(ang), out double rx, out double rz);
+            inp.SetMove(0, 0);
+            inp.SetAim(w.X[0] + 4 * ax, w.Z[0] + 4 * az);
+            _w.Tick(10);
+            w.X[0] = x0 - HalfRow * rx;
+            w.Z[0] = z0 - HalfRow * rz;
+            w.Vx[0] = 0;
+            w.Vz[0] = 0;
+            _w.Views.AnimatorOf(0).Reset();
+            _w.Tick(2);
+            inp.SetMove(Math.Cos(ang), Math.Sin(ang));
+            var pl = new Vector3[n];
+            var pr = new Vector3[n];
+            var pb = new Vector3[n];
+            for (int t = 0; t < warm + n; t++)
+            {
+                if (pushed && t > warm && t % 22 >= 8 && t % 22 <= 10)
+                {
+                    double side = t / 22 % 2 == 0 ? Push : -Push;
+                    w.X[0] += -rz * side;
+                    w.Z[0] += rx * side;
+                }
+                inp.SetAim(w.X[0] + 4 * ax, w.Z[0] + 4 * az);
+                _w.Tick(1);
+                if (t < warm) continue;
+                pl[t - warm] = tl.position;
+                pr[t - warm] = tr.position;
+                pb[t - warm] = model.position;
+            }
+            MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out body, out pairs);
+            return body > 0 ? foot / body : 0;
         }
 
         /// <summary>A 180 degree aim flip: the drawn yaw turns at most 45 degrees a frame and settles within 5 degrees by 0.2 sim s.</summary>

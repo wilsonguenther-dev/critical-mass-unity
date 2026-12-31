@@ -1,0 +1,131 @@
+using System;
+using CriticalMass.Runtime.View.Anim;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests
+{
+    /// <summary>The rules that keep a running fighter's standing foot on its spot (FootPlant) and its legs from swinging round
+    /// when somebody brushes past (LegHeading). Pure maths; the drawn result is AnimationPassPlayTests' eight rows.</summary>
+    public sealed class FootPlantTests
+    {
+        const double Ref = 0.203, Dt = 1.0 / 60;
+
+        /// <summary>Running to the character's left (facing +z, moving -x) until everything has settled.</summary>
+        static LegHeading Sideways(double phase = Ref)
+        {
+            var h = new LegHeading();
+            for (int i = 0; i < 60; i++) h.Step(-3.6, 0, -3.6, 0, 0, phase, Ref, Dt);
+            Assert.AreEqual(1, h.Side);
+            Assert.AreEqual(30, h.Warp, 1e-6);
+            return h;
+        }
+
+        [Test]
+        public void AShortPushDoesNotSwapTheStrafeOrSwingTheLegs()
+        {
+            LegHeading h = Sideways();
+            double before = h.Warp;
+            // 0.17 s pushed 45 degrees off, still walking left by its own velocity
+            for (int i = 0; i < 10; i++)
+            {
+                h.Step(-2.5, -2.5, -3.6, 0, 0, Ref, Ref, Dt);
+                Assert.AreEqual(1, h.Side, "frame " + i);
+                Assert.LessOrEqual(Math.Abs(h.Warp - before), 60 * Dt / LegHeading.FadeSeconds + 1e-6, "one frame's turn, frame " + i);
+                before = h.Warp;
+            }
+            Assert.LessOrEqual(Math.Abs(Locomotion.Wrap180(-135 - h.YawDeg)), LegHeading.HoldDeg + 1e-6, "never more than HoldDeg from where the body goes");
+        }
+
+        [Test]
+        public void TheFightersOwnTurnMovesTheLegsAtOnce()
+        {
+            LegHeading h = Sideways();
+            for (int i = 0; i < 12; i++) h.Step(-2.5, 2.5, -2.5, 2.5, 0, Ref, Ref, Dt);
+            Assert.AreEqual(-45, h.YawDeg, 1e-6);
+            Assert.AreEqual(0.25f, h.Weights[0], 1e-4f);
+            Assert.AreEqual(0.75f, h.Weights[1], 1e-4f);
+            Assert.AreEqual(0, h.Warp, 1e-4);
+        }
+
+        [Test]
+        public void TheStrafesSwapOnlyWithBothFeetInTheAir()
+        {
+            // 110 degrees: past the change-over, still in the sideways sector
+            double r = 110 * Math.PI / 180, vx = -3.6 * Math.Sin(r), vz = 3.6 * Math.Cos(r);
+            LegHeading h = Sideways();
+            for (int i = 0; i < 60; i++) h.Step(vx, vz, vx, vz, 0, Ref, Ref, Dt);
+            Assert.AreEqual(1, h.Side, "a foot is down: no swap, however long it is wanted");
+            h.Step(vx, vz, vx, vz, 0, Ref + 0.15, Ref, Dt);
+            Assert.AreEqual(2, h.Side, "in the air");
+            Assert.Less(h.Weights[2], 0.5f, "and it fades in");
+            for (int i = 0; i < 12; i++) h.Step(vx, vz, vx, vz, 0, Ref + 0.15, Ref, Dt);
+            Assert.AreEqual(1f, h.Weights[2], 1e-5f);
+            Assert.AreEqual(-10, h.Warp, 1e-4);
+        }
+
+        [Test]
+        public void AFootStaysWhereItCameDownUntilItLifts()
+        {
+            bool down = false, has = false;
+            float floor = 0, lift = 0;
+            Vector2 at = default, off = default;
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, new Vector2(0, 0), 0.02f, true, true, Dt);
+            Assert.IsTrue(down);
+            for (int i = 1; i <= 5; i++)
+            {
+                var toe = new Vector2(0.03f * i, 0.01f * i);
+                FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, toe, 0.03f, true, true, Dt);
+                Assert.AreEqual(0f, (toe + off).magnitude, 1e-5f, "sample " + i);
+                Vector2 was = off;
+                FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, toe, 0.03f, true, true, 0);
+                Assert.AreEqual(was, off, "a repeated view update changes nothing");
+            }
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, new Vector2(1, 0), 0.03f, true, true, Dt);
+            Assert.AreEqual(FootPlant.MaxHold, off.magnitude, 1e-5f, "dragged, never stretched further");
+            for (int i = 0; i < 20; i++) FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, new Vector2(1, 0), 0.2f, false, true, Dt);
+            Assert.IsFalse(down);
+            Assert.Less(off.magnitude, 0.001f, "in the air the clip has the foot back");
+        }
+
+        [Test]
+        public void ASwingingFootClearsTheGroundAndNeverCountsAsDown()
+        {
+            bool down = false, has = false;
+            float floor = 0, lift = 0;
+            Vector2 at = default, off = default;
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, Vector2.zero, 0.05f, true, true, Dt);
+            down = false;
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, Vector2.one, 0.04f, false, true, Dt);
+            Assert.IsFalse(down);
+            Assert.AreEqual(0.05f + FootPlant.SwingClear, 0.04f + lift, 1e-5f);
+        }
+
+        [TestCase(0.05f, 0f, 0f)] [TestCase(0.2f, 0f, 0.1f)] [TestCase(-0.15f, 0.05f, 0.1f)]
+        public void TheLegReachesTheToesPointWithoutStretching(float x, float y, float z)
+        {
+            Vector3 hip = new Vector3(0, 0.5f, 0), knee = new Vector3(0, 0.29f, 0.06f), ankle = new Vector3(0, 0.08f, 0), toe = new Vector3(0, 0.02f, 0.12f);
+            var move = new Vector3(x, y, z);
+            Assert.IsTrue(FootPlant.Solve(hip, knee, ankle, toe, move, out Vector3 k, out Vector3 a, out Vector3 t));
+            Assert.AreEqual(0f, (t - (toe + move)).magnitude, 1e-4f, "the toes are where they were asked");
+            Lengths(hip, knee, ankle, toe, k, a, t);
+        }
+
+        [Test]
+        public void TooFarAMoveIsCutShort()
+        {
+            Vector3 hip = new Vector3(0, 0.5f, 0), knee = new Vector3(0, 0.29f, 0.06f), ankle = new Vector3(0, 0.08f, 0), toe = new Vector3(0, 0.02f, 0.12f);
+            Assert.IsTrue(FootPlant.Solve(hip, knee, ankle, toe, new Vector3(0.9f, 0, 0), out Vector3 k, out Vector3 a, out Vector3 t));
+            Assert.Less(t.x, 0.6f);
+            Assert.Greater(t.x, 0.1f);
+            Lengths(hip, knee, ankle, toe, k, a, t);
+        }
+
+        static void Lengths(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Vector3 k, Vector3 a, Vector3 t)
+        {
+            Assert.AreEqual((knee - hip).magnitude, (k - hip).magnitude, 1e-4f, "thigh");
+            Assert.AreEqual((ankle - knee).magnitude, (a - k).magnitude, 1e-4f, "shin");
+            Assert.AreEqual((toe - ankle).magnitude, (t - a).magnitude, 1e-4f, "foot");
+        }
+    }
+}
