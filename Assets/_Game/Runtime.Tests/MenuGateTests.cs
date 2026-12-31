@@ -17,6 +17,43 @@ namespace CriticalMass.Runtime.Tests
         [TearDown]
         public void Reset() => MenuGate.OverrideForTests = null;
 
+        /// <summary>The hatch's caption came in after the whistle and lay on Play again.</summary>
+        [Test]
+        public void NothingOfTheMatchIsWrittenOverTheResultsPage()
+        {
+            foreach (CriticalMass.Runtime.Flow.FlowState s in System.Enum.GetValues(typeof(CriticalMass.Runtime.Flow.FlowState)))
+                Assert.AreEqual(s == CriticalMass.Runtime.Flow.FlowState.Results, MenuGate.Covers(s), s + "");
+
+            var host = new GameObject("Captions Under Test");
+            bool subtitles = CriticalMass.Runtime.Audio.Announcer.SubtitlesEnabled;
+            try
+            {
+                var captions = new SoundCaptions(host.transform);
+                CriticalMass.Runtime.Audio.Announcer.SubtitlesEnabled = true;
+                int hatch = System.Array.FindIndex(SoundTable.Cues, c => c.Id == "kaiju_hatch");
+                captions.Show(hatch, 0f, 50f, null);
+                Assert.IsTrue(captions.Busy(50.1f), "the caption is up");
+                captions.Clear();
+                Assert.IsFalse(captions.Busy(50.1f), "and gone at once when the page opens");
+                foreach (Canvas c in host.GetComponentsInChildren<Canvas>(true)) Assert.IsFalse(c.enabled);
+
+                CriticalMass.Runtime.Hud.ToastLane.Post("VIEW: THIRD PERSON", 50f);
+                CriticalMass.Runtime.Hud.DemoMessages.Say("The kaiju chose Azure", CriticalMass.Runtime.Hud.Urgency.Note, 3f);
+                CriticalMass.Runtime.Hud.DemoMessages.Say("Azure took the hill", CriticalMass.Runtime.Hud.Urgency.Note, 3f);
+                ResultsScreen.HideStrayOverlays();
+                Assert.AreEqual(0, CriticalMass.Runtime.Hud.ToastLane.Queued);
+                Assert.IsNull(CriticalMass.Runtime.Hud.DemoMessages.Text);
+                Assert.AreEqual(0, CriticalMass.Runtime.Hud.DemoMessages.WaitingCount);
+            }
+            finally
+            {
+                CriticalMass.Runtime.Audio.Announcer.SubtitlesEnabled = subtitles;
+                CriticalMass.Runtime.Hud.ToastLane.Clear();
+                CriticalMass.Runtime.Hud.DemoMessages.Clear();
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public void CaptionsAndPromptsFollowTheOneGate()
         {

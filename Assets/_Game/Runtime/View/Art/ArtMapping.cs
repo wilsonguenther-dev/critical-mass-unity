@@ -363,6 +363,21 @@ namespace CriticalMass.Runtime.View.Art
             AttackSlice, Attack2HChop, Attack2HSlice, Cast, UseItem, Throw, PickUp, Carry, IdleLook, SitDown, SitIdle,
         };
 
+        /// <summary>
+        /// The clips a fighter plays on the results page (Victory, VictoryLoop, Defeat, DefeatLoop, Art/_source~/new_models/build_victory.py):
+        /// a file beside his model, "(model)_Victory.fbx". Adding the file is all it takes: the catalog build packs it for the page
+        /// (Resources/ResultFigures) and he turns there; a model without it keeps his still picture.
+        /// </summary>
+        public const string ResultClipsEnd = "_Victory.fbx";
+        public static string ResultClips(ModelSpec s) =>
+            s == null || s.Kind != ArtKind.Character || !s.Rigged ? null : s.AssetPath.Substring(0, s.AssetPath.Length - ".fbx".Length) + ResultClipsEnd;
+        public static bool IsResultClips(string path)
+        {
+            if (path == null || !path.EndsWith(ResultClipsEnd, System.StringComparison.Ordinal)) return false;
+            foreach (ModelSpec m in Models) if (ResultClips(m) == path) return true;
+            return false;
+        }
+
         /// <summary>Clips that loop (Loop Time on import).</summary>
         public static readonly string[] LoopingClips =
         {

@@ -27,6 +27,10 @@ namespace CriticalMass.Runtime.Menus
             || CriticalMass.Runtime.Menus.Characters.CharactersScreen.IsOpenNow || ControlsCardScreen.IsOpen
             || CriticalMass.Runtime.Codex.LoreCard.IsOpen || CriticalMass.Runtime.Menu.CharacterPanel.IsOpen
             || CriticalMass.Runtime.Menu.RewardsOverlay.IsOpen || Credits.IsOpen
-            || CriticalMass.Runtime.Menu.ResultsHighlights.IsOpen;
+            || CriticalMass.Runtime.Menu.ResultsHighlights.IsOpen
+            || Covers(CriticalMass.Runtime.Flow.GameFlow.State);
+
+        /// <summary>The results page owns the screen: a caption that comes in late (the hatch's) lay on its buttons (pure).</summary>
+        public static bool Covers(CriticalMass.Runtime.Flow.FlowState s) => s == CriticalMass.Runtime.Flow.FlowState.Results;
     }
 }

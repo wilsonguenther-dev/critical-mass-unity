@@ -507,7 +507,11 @@ namespace CriticalMass.Runtime.Flow
                 return;
             }
             if (st == FlowState.Off && SimDriverBehaviour.CaptureMode) return;
-            if (EndedAt < 0f) EndedAt = Time.unscaledTime;
+            if (EndedAt < 0f)
+            {
+                EndedAt = Time.unscaledTime;
+                ResultsScreen.Prepare(w);
+            }
             if (Time.unscaledTime - EndedAt >= ResultsDelaySeconds) ShowResults();
         }
 

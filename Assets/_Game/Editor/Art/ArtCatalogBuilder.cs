@@ -52,8 +52,47 @@ namespace CriticalMass.Editor.Art
                     : $"[ArtCatalog] {spec.Key}: {spec.AssetPath} clips=[{string.Join(",", e.Clips.Select(c => c.name))}]");
             }
             BuildWorld();
+            BuildResultFigures();
             return cat;
         }
+
+        const string ResultFolder = "Assets/_Game/Resources/ResultFigures";
+        static string ResultPack(ModelSpec spec) => ResultFolder + "/" + spec.Key + ".asset";
+
+        /// <summary>
+        /// One small pack for each fighter with clips for the results page (ArtMapping.ResultClips): his model and those four clips, and
+        /// nothing else. The page loads it and lets it go again (ResultFigure), so the clips are not in the catalog, which stays loaded.
+        /// </summary>
+        public static void BuildResultFigures()
+        {
+            foreach (ModelSpec spec in ArtMapping.Models)
+            {
+                string clips = ArtMapping.ResultClips(spec);
+                if (clips == null) continue;
+                var pack = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ResultPack(spec));
+                var entry = new ArtEntry { Key = spec.Key, Model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath), Clips = Clips(clips) };
+                if (entry.Model == null || entry.Clips.Length == 0)
+                {
+                    if (pack != null) AssetDatabase.DeleteAsset(ResultPack(spec));
+                    continue;
+                }
+                var entries = new[] { entry };
+                if (pack != null && Same(pack.Entries, entries)) continue;
+                if (!AssetDatabase.IsValidFolder(ResultFolder)) AssetDatabase.CreateFolder("Assets/_Game/Resources", "ResultFigures");
+                bool made = pack == null;
+                if (made) pack = ScriptableObject.CreateInstance<ArtCatalog>();
+                pack.name = spec.Key;
+                pack.Entries = entries;
+                if (made) AssetDatabase.CreateAsset(pack, ResultPack(spec));
+                EditorUtility.SetDirty(pack);
+                AssetDatabase.SaveAssetIfDirty(pack);
+                Debug.Log($"[ArtCatalog] results page: {spec.Key} plays [{string.Join(",", entry.Clips.Select(c => c.name))}]");
+            }
+        }
+
+        /// <summary>A fighter has clips for the results page and no pack yet, or a pack and no clips any more.</summary>
+        public static bool ResultFiguresStale() => ArtMapping.Models.Any(spec => ArtMapping.ResultClips(spec) != null &&
+            (AssetDatabase.LoadAssetAtPath<GameObject>(ArtMapping.ResultClips(spec)) != null) != (AssetDatabase.LoadAssetAtPath<ArtCatalog>(ResultPack(spec)) != null));
 
         /// <summary>
         /// Writes Resources/World/WorldKitCatalog.asset: every FBX under Art/Environment and Art/Bases by file name, sorted
@@ -132,6 +171,11 @@ namespace CriticalMass.Editor.Art
                 Debug.Log($"[ArtCatalog] {spec.Key} is new: rebuilding the catalog");
                 ArtCatalogBuilder.Build();
                 return;
+            }
+            if (ArtCatalogBuilder.ResultFiguresStale())
+            {
+                Debug.Log("[ArtCatalog] the results page's fighters changed: packing them again");
+                ArtCatalogBuilder.BuildResultFigures();
             }
             foreach (ModelSpec spec in ArtMapping.Models)
             {
