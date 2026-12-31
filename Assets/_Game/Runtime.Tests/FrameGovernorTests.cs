@@ -1,4 +1,5 @@
 using System.IO;
+using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using NUnit.Framework;
@@ -213,6 +214,92 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(FramePolicy.FrameSettings(FramePolicy.TitleCap, 60), t.Settings(FramePolicy.TitleCap, 60));
             for (int i = 0; i < TimedCapGuard.StallFrames; i++) t.Feed(1.0, FramePolicy.TitleCap, true, 60, presenting: false);
             Assert.IsTrue(t.ForceTimed, "stalled presents still switch to the timer");
+        }
+
+        // ---- the frame cap in every place a player can be (FramePolicy.CapNow)
+
+        static CapFacts At(bool match, bool battery, int limit = 0, bool paused = false, bool focused = true, bool safe = false) => new CapFacts
+        {
+            Match = match, Menu = !match, OnBattery = battery, Limit = limit, Paused = paused, Focused = focused, Safe = safe,
+        };
+
+        /// <summary>Everything that can happen around a match, in every mix: the game itself never holds one below 60. (A board, the
+        /// full map, being down or a class switch are not facts at all: they cannot reach the cap.)</summary>
+        [Test]
+        public void NothingTheGameDecidesHoldsAMatchBelowSixty()
+        {
+            foreach (int limit in new[] { 0, FramePolicy.Unlimited, 60, 120, 144 })
+                for (int mix = 0; mix < 32; mix++)
+                {
+                    CapFacts f = At(true, (mix & 1) != 0, limit, (mix & 2) != 0, (mix & 4) != 0, (mix & 8) != 0);
+                    f.Resting = f.Menu = (mix & 16) != 0;   // a menu's leftovers must not reach a match either
+                    (int cap, string why) = FramePolicy.CapNow(f);
+                    Assert.IsTrue(cap == 0 || cap == FramePolicy.Unlimited || cap >= 60, "limit " + limit + " mix " + mix + ": " + cap + ", " + why);
+                    if (f.OnBattery) Assert.AreEqual(60, cap, "on battery exactly 60");
+                    StringAssert.Contains("match", why);
+                    foreach (double hz in new[] { 60.0, 75.0, 90.0, 120.0, 144.0, 165.0 })
+                    {
+                        (int v, _) = FramePolicy.FrameSettings(cap, hz);
+                        if (cap >= 0) Assert.GreaterOrEqual(hz / v, 59.9, "cap " + cap + " on " + hz + " Hz");
+                    }
+                }
+        }
+
+        [Test]
+        public void MenusRestOnBatteryAndOnlyThePlayersOwnChoiceSlowsAMatch()
+        {
+            Assert.AreEqual((30, "a menu"), FramePolicy.CapNow(At(false, true)));
+            Assert.AreEqual((60, "a menu"), FramePolicy.CapNow(At(false, false)));
+            Assert.AreEqual((30, "a menu"), FramePolicy.CapNow(At(false, false, safe: true)));
+            CapFacts rest = At(false, false);
+            rest.Resting = true;
+            Assert.AreEqual((FramePolicy.TitleCap, "a menu nobody touches"), FramePolicy.CapNow(rest));
+            Assert.AreEqual((30, "a match, held at the player's own limit"), FramePolicy.CapNow(At(true, false, 30)));
+            CapFacts away = At(true, false, focused: false);
+            away.SavePower = true;
+            Assert.AreEqual(FramePolicy.SavePowerBackgroundFps, FramePolicy.CapNow(away).cap, "save power in background is his own switch, off by default");
+            Assert.AreEqual((60, "a match"), FramePolicy.CapNow(At(true, true)));
+            Assert.AreEqual((60, "a match with the pause page open"), FramePolicy.CapNow(At(true, true, paused: true)), "pausing on battery used to drop to 30 and back");
+            Assert.AreEqual("the screen's own rate, because: a match, on mains power", FramePolicy.CapLine(0, "a match", At(true, false)));
+            Assert.AreEqual("60 frames a second, because: a match with the pause page open, on battery, window not in front",
+                FramePolicy.CapLine(60, "a match with the pause page open", At(true, true, paused: true, focused: false)));
+        }
+
+        [Test]
+        public void AMatchIsAMatchWhateverIsLeftOfTheMenus()
+        {
+            foreach (bool title in new[] { false, true })
+                foreach (bool painted in new[] { false, true })
+                {
+                    Assert.IsTrue(FrameGovernor.MatchOnScreen(FlowState.Match, title, painted));
+                    Assert.IsTrue(FrameGovernor.MatchOnScreen(FlowState.Results, title, painted));
+                    foreach (FlowState menu in new[] { FlowState.Title, FlowState.Menu, FlowState.Setup })
+                        Assert.IsFalse(FrameGovernor.MatchOnScreen(menu, title, painted), menu.ToString());
+                    Assert.AreEqual(!title && !painted, FrameGovernor.MatchOnScreen(FlowState.Off, title, painted));
+                }
+        }
+
+        /// <summary>A 120 Hz screen that really refreshes 60 times a second (low-power mode): two refreshes a frame would be 30.</summary>
+        [Test]
+        public void AScreenSlowerThanItSaysStillGivesSixty()
+        {
+            var t = new TimedCapGuard();
+            Assert.AreEqual((2, -1), t.Settings(60, 120));
+            for (int i = 0; i < 150; i++) t.Feed(1.0 / 30, 60, true, 120);   // 5 s at 30
+            Assert.IsTrue(t.EveryRefresh);
+            Assert.AreEqual((1, -1), t.Settings(60, 120), "every refresh: 60 on that screen");
+            for (int i = 0; i < 600; i++) t.Feed(1.0 / 60, 60, true, 120);
+            Assert.AreEqual((1, -1), t.Settings(60, 120), "it stays");
+            for (int i = 0; i < 600; i++) t.Feed(1.0 / 120, 60, true, 120);   // the screen is back at 120: over the cap
+            Assert.AreEqual((0, 60), t.Settings(60, 120), "then a timed 60, never 30");
+            Assert.AreEqual((1, -1), t.Settings(0, 120), "a new cap starts clean");
+
+            var fine = new TimedCapGuard();
+            for (int i = 0; i < 1200; i++) fine.Feed(1.0 / 60, 60, true, 120);
+            Assert.IsFalse(fine.EveryRefresh, "a screen that holds 60 keeps every second refresh");
+            var menu = new TimedCapGuard();
+            for (int i = 0; i < 600; i++) menu.Feed(1.0 / 10, FramePolicy.TitleCap, true, 120);
+            Assert.IsFalse(menu.EveryRefresh, "a resting menu is left alone");
         }
     }
 }

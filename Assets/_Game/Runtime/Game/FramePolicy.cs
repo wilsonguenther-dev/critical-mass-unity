@@ -98,6 +98,45 @@ namespace CriticalMass.Runtime.Game
             return Math.Max(MinBackgroundFps, foregroundCap);
         }
 
+        /// <summary>
+        /// The one answer to "how many frames a second now, and why" (pure; tests). While a match is on screen, played or
+        /// watched, nothing the game decides by itself holds it below 60: not the battery, not the pause page or any board over
+        /// it, not a window that lost the focus, not the light settings after a crash. 30 and 20 are for real menus. Only the
+        /// player's own choices go lower: a 30 limit, or "save power in background".
+        /// </summary>
+        public static (int cap, string why) CapNow(in CapFacts f)
+        {
+            int cap;
+            string why;
+            if (f.Match)
+            {
+                cap = EffectiveCap(f.Limit, f.Paused, false);
+                if (f.OnBattery && (NoLimit(cap) || cap > BatteryMatchCap)) cap = BatteryMatchCap;
+                if (f.Safe && (NoLimit(cap) || cap > MenuCap)) cap = MenuCap;
+                why = f.Limit > 0 && f.Limit < MenuCap ? "a match, held at the player's own limit" : f.Paused ? "a match with the pause page open" : "a match";
+            }
+            else
+            {
+                int limit = f.Safe && (NoLimit(f.Limit) || f.Limit > BatteryMenuCap) ? BatteryMenuCap : f.Limit;
+                cap = EffectiveCap(limit, f.Menu, f.OnBattery);
+                why = "a menu";
+                if (f.Resting)
+                {
+                    cap = TitleCapFor(cap);
+                    why = "a menu nobody touches";
+                }
+            }
+            if (f.Focused) return (cap, why);
+            return (BackgroundCap(cap, f.SavePower), f.SavePower ? "a window in the background, with the player's save power switch on" : why);
+        }
+
+        /// <summary>The log line for a cap: the number, what is on screen, the power and the light settings.</summary>
+        public static string CapLine(int cap, string why, in CapFacts f) =>
+            CapWords(cap) + ", because: " + why + (f.OnBattery ? ", on battery" : ", on mains power") + (f.Safe ? ", light settings after a crash" : "") + (f.Focused ? "" : ", window not in front");
+
+        /// <summary>The log's words for a cap.</summary>
+        public static string CapWords(int cap) => cap == 0 ? "the screen's own rate" : cap == Unlimited ? "no limit" : cap + " frames a second";
+
         /// <summary>DG-56: frames the CPU may queue ahead of the GPU: 1 at Low and below and in safe mode, else 2.</summary>
         public static int MaxQueuedFrames(int level, bool safe) => safe || level <= LevelLow ? 1 : 2;
 
@@ -301,6 +340,20 @@ namespace CriticalMass.Runtime.Game
         }
     }
 
+    /// <summary>What decides the frame cap (FramePolicy.CapNow).</summary>
+    public struct CapFacts
+    {
+        /// <summary>The player's own limit (cm.fpsCap: 0 = the screen's rate, FramePolicy.Unlimited = none).</summary>
+        public int Limit;
+        /// <summary>A real match is on screen, played or watched, whatever is drawn over it.</summary>
+        public bool Match;
+        /// <summary>The pause page is over the match.</summary>
+        public bool Paused;
+        /// <summary>Not a match: the title (or another capped menu) is in front, and nobody has touched it for a while.</summary>
+        public bool Menu, Resting;
+        public bool OnBattery, Safe, Focused, SavePower;
+    }
+
     /// <summary>
     /// fix/pacing-guard-1: the whole frame-pacing state, owned in one place so modes cannot mix. Vsync mode (VSync &gt; 0) always
     /// has no target (-1); timed mode (VSync 0) has its target; no frame limiter is ever used; the render-frame interval is
@@ -350,6 +403,15 @@ namespace CriticalMass.Runtime.Game
         int _cap = -2;
         double _stallAge;
         int _stalls;
+        int _slowWindows;
+
+        /// <summary>A panel that refreshes slower than it says (a 120 Hz Mac screen in low-power mode runs at 60): counting two
+        /// refreshes a frame then gives 30. After this many slow windows in a row every refresh is used. A machine that is
+        /// merely slow gains too: its late frames wait for the next refresh, not the one after.</summary>
+        public const int SlowPanelWindows = 2;
+        public const double SlowPanelShare = 0.75;
+        /// <summary>true once every refresh is used although the cap would allow every second one (until the cap changes).</summary>
+        public bool EveryRefresh { get; private set; }
 
         /// <summary>true once the timed cap took over (until Reset).</summary>
         public bool ForceTimed { get; private set; }
@@ -365,6 +427,8 @@ namespace CriticalMass.Runtime.Game
             _frames = 0;
             _stallAge = 0;
             _stalls = 0;
+            _slowWindows = 0;
+            EveryRefresh = false;
         }
 
         /// <summary>
@@ -402,7 +466,7 @@ namespace CriticalMass.Runtime.Game
                 _frames = 0;
                 return;
             }
-            FeedRate(dt, rate, vsyncActive);
+            FeedRate(dt, rate, vsyncActive, cap >= FramePolicy.BatteryMatchCap && !EveryRefresh && FramePolicy.FrameSettings(cap, refreshHz).vSync > 1);
         }
 
         /// <summary>fix/pacing-guard-1: a new cap is judged afresh, before its first frame's settings are read (Settings calls
@@ -421,10 +485,12 @@ namespace CriticalMass.Runtime.Game
                 _frames = 0;
                 _stallAge = 0;
                 _stalls = 0;
+                _slowWindows = 0;
+                EveryRefresh = false;
             }
         }
 
-        void FeedRate(double dt, double rate, bool vsyncActive)
+        void FeedRate(double dt, double rate, bool vsyncActive, bool skipsRefreshes)
         {
             _age += Math.Max(0, dt);
             _frames++;
@@ -435,6 +501,8 @@ namespace CriticalMass.Runtime.Game
                 ForceTimed = true;
                 Why = "vsync not holding (" + Math.Round(fps) + " fps against " + Math.Round(rate) + ")";
             }
+            _slowWindows = vsyncActive && skipsRefreshes && fps < rate * SlowPanelShare ? _slowWindows + 1 : 0;
+            if (_slowWindows >= SlowPanelWindows) EveryRefresh = true;
             _age = 0;
             _frames = 0;
         }
@@ -444,6 +512,7 @@ namespace CriticalMass.Runtime.Game
         {
             Rearm(cap);
             (int v, int t) = FramePolicy.FrameSettings(cap, refreshHz);
+            if (EveryRefresh && !ForceTimed && v > 1) return (1, -1);
             if (!ForceTimed || cap < 0) return (v, t);
             if (cap > 0) return (0, cap);
             if (double.IsNaN(refreshHz) || refreshHz < 20) refreshHz = 60;

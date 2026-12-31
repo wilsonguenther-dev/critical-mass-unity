@@ -18,7 +18,7 @@ namespace CriticalMass.Runtime.Game
     /// <para>One owner: this is the ONLY code that writes QualitySettings.vSyncCount, Application.targetFrameRate and
     /// QualitySettings.maxQueuedFrames. GameSettings stores the player's choices and calls Reapply.</para>
     /// <para>Frame cap: cm.fpsCap (30, 60, 120, 0 = display rate; default 60) through vsync when it divides the display,
-    /// else a timed cap; menus at 60; on battery menus at 30 and matches at 60 or below; -novsync = vsync off with a 240
+    /// else a timed cap; menus at 60; on battery menus at 30 and matches at 60 (a match, paused or not, is never held lower); -novsync = vsync off with a 240
     /// target, never unlimited; if the measured rate stays over 1.5x the cap for 2 s, a timed cap takes over.</para>
     /// <para>Background (DG-51): an unfocused window keeps drawing at the normal cap (never below 30) with sound on, so a
     /// streamer who clicks chat never shows a frozen or silent game; "save power in background" (cm.bgThrottle, default
@@ -43,7 +43,6 @@ namespace CriticalMass.Runtime.Game
         public const int DefaultCap = FramePolicy.DefaultCap;
         public const int MenuCap = FramePolicy.MenuCap;
         public const int BackgroundFps = FramePolicy.SavePowerBackgroundFps;
-        public const int SafeCap = 30;
         public const float LowRenderScale = FramePolicy.LowRenderScale;
         public const float SafeRenderScale = FramePolicy.SafeRenderScale;
         public const int ProfileVersion = 2;
@@ -546,9 +545,9 @@ namespace CriticalMass.Runtime.Game
             }
 
             AutoplayArgs.Options o = AutoplayArgs.Current;
-            bool menuLike = _title || _inputPaused || MenuOpen;
-            int fg = EffectiveCapFor(menuLike);
             bool background = !_focused && !o.Autoplay;
+            CapFacts facts = CapFactsNow(!background);
+            (int allowed, string capWhy) = FramePolicy.CapNow(facts);
             int cap;
             int vsync, target;
             string reasonGuard = null;
@@ -560,7 +559,7 @@ namespace CriticalMass.Runtime.Game
             }
             else
             {
-                cap = background ? FramePolicy.BackgroundCap(fg, _prefBg != 0) : fg;
+                cap = allowed;
                 double hz = Screen.currentResolution.refreshRateRatio.value;
                 (vsync, target) = _guard.Settings(cap, hz);
                 if (cap == FramePolicy.Unlimited)
@@ -592,6 +591,13 @@ namespace CriticalMass.Runtime.Game
             target = pace.Target;
             AppliedVSync = vsync;
             AppliedTarget = target;
+            if (!_capEverLogged || cap != AppliedCap || capWhy != _capWhy || facts.OnBattery != _capOnBattery)
+            {
+                Debug.Log("[CM.Cap] " + FramePolicy.CapLine(cap, capWhy, facts) + (_capEverLogged ? " (before: " + FramePolicy.CapWords(AppliedCap) + ")" : ""));
+                _capEverLogged = true;
+                _capWhy = capWhy;
+                _capOnBattery = facts.OnBattery;
+            }
             AppliedCap = cap;
             if (reason != PacingReason)
             {
@@ -626,7 +632,7 @@ namespace CriticalMass.Runtime.Game
             if (Application.targetFrameRate != p.Target) Application.targetFrameRate = p.Target;
             if (OnDemandRendering.renderFrameInterval != p.Interval) OnDemandRendering.renderFrameInterval = p.Interval;
             string phase = SessionKeeper.Phase ?? "";
-            bool matchStart = phase == "match" && _paceSeenPhase != "match";
+            bool matchStart = phase == "match" && _paceSeenPhase != "match" && _paceSeenPhase != "paused";   // closing the pause page starts nothing (only this line ever said so)
             _paceSeenPhase = phase;
             if (_paceEverLogged && p.Equals(_paceLogged) && !matchStart) return;
             _paceEverLogged = true;
@@ -635,15 +641,32 @@ namespace CriticalMass.Runtime.Game
                       Application.targetFrameRate + (matchStart ? ", match start" : "") + (AutomationWindow.Active ? ", hidden window" : "") + ")");
         }
 
-        int EffectiveCapFor(bool menuLike)
+        bool _capEverLogged, _capOnBattery;
+        string _capWhy;
+
+        /// <summary>What is on screen now, read every frame: a match must never wait for the next half-second check to leave a menu's rate.</summary>
+        CapFacts CapFactsNow(bool focused)
         {
-            int pref = SafeMode ? Math.Min(_prefCap == 0 ? SafeCap : _prefCap, SafeCap) : _prefCap;
-            int cap = FramePolicy.EffectiveCap(pref, menuLike, _onBattery);
+            bool title = TitleScreen.IsUp;
+            bool match = MatchOnScreen(Flow.GameFlow.State, title, Flow.MenuCover.MenuUp);
             // perf-60hz-32p: the idle title runs at TitleCap; the story film and the attract tour over it keep the menu rate.
             // A painted main menu in front (the demo build) is paced by its own rest instead, the same for a player and a test run.
-            IdleTitle = _title && !Menus.StoryIntro.IsPlaying && !Menus.AttractMode.IsTouring && !Flow.MenuCover.MenuUp;
-            return IdleTitle || Flow.MenuCover.AtRest ? FramePolicy.TitleCapFor(cap) : cap;
+            IdleTitle = !match && title && !Menus.StoryIntro.IsPlaying && !Menus.AttractMode.IsTouring && !Flow.MenuCover.MenuUp;
+            return new CapFacts
+            {
+                Limit = _prefCap,
+                Match = match,
+                Paused = _input != null && _input.State != null && _input.State.Paused,
+                Menu = title || MenuOpen,
+                Resting = IdleTitle || Flow.MenuCover.AtRest,
+                OnBattery = _onBattery, Safe = SafeMode, Focused = focused, SavePower = _prefBg != 0,
+            };
         }
+
+        /// <summary>Whether a real match (played, watched, or its results) is what the player looks at, not a menu (pure; tests).
+        /// Off = the flow is not running (tools, tests): then it is a match unless a title or a painted menu is up.</summary>
+        public static bool MatchOnScreen(Flow.FlowState state, bool title, bool paintedMenu) =>
+            state == Flow.FlowState.Match || state == Flow.FlowState.Results || state == Flow.FlowState.Off && !title && !paintedMenu;
     }
 
     /// <summary>The small notice line at the top of the screen (a stopped system, a failed save); OnGUI only while shown.</summary>
