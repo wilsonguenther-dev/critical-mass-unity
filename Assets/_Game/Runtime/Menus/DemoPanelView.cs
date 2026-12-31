@@ -93,7 +93,7 @@ namespace CriticalMass.Runtime.Menus
     public sealed class DemoPanelView : MonoBehaviour
     {
         public const float X = 1378f, Width = 526f, Pad = 24f, Inner = Width - 2f * Pad;
-        const float Top = 100f, Bottom = 1066f, RowH = 48f, Gap = 5f, Aside = 132f, HeadH = 36f, FootH = 72f;
+        const float Top = 100f, Bottom = 1066f, RowH = 48f, Gap = 5f, Aside = 132f, HeadH = 38f, FootH = 78f;
         const float RefreshSeconds = 0.1f;
 
         DemoPanelContext _context;
@@ -178,7 +178,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 float fy = Mathf.Min(y, viewBottom);
                 WoodSprites.Put(_side, "Foot Board", "board-b", 0f, fy, Width, 1064f - fy);
-                Key(_side, footer.Buttons[0], Pad + 3f, fy + 5f, Inner - 6f, 56f, 46);
+                Key(_side, footer.Buttons[0], Pad + 3f, fy + 7f, Inner - 6f, 58f, 48);
             }
             WoodSprites.Put(_side, "Title Plank", "wood-m", -14f, 8f, Width + 20f, 82f);
             MenuUi.Label(_side, "Title", CMTokens.Display, 55, MenuLook.Cream, TextAnchor.MiddleLeft, 22f, 8f, 400f, 82f, PauseMenu.DemoControls);
@@ -234,7 +234,7 @@ namespace CriticalMass.Runtime.Menus
                 y += 26f;
             }
             y += 3f;
-            WoodSprites.Board(boards, 0f, top, Width, y - top);
+            WoodSprites.Put(boards, "Board", y - top > 200f ? "board-a" : "board-b", 0f, top, Width, y - top - 5f);   // one plank, so no seam runs through words
             MenuUi.Place(boards, 0f, 0f, HudLayout.RefW - X, 1f);
             return y;
         }
@@ -323,7 +323,7 @@ namespace CriticalMass.Runtime.Menus
             VectorShape line = MenuUi.Shape(page, "Number Line", ShapeKind.RoundRect, x + 8f, y + 40f, w - 16f, 7f, b.Colour, 2f);
             line.OutlinePx = 0f;
             line.RimPx = 0f;
-            Text t = MenuUi.Fit(MenuUi.Label(page, "Number", CMTokens.Display, 42, MenuLook.Dark, TextAnchor.MiddleCenter, x + 6f, y - 7f, w - 12f, 50f, "0"), 26);
+            Text t = MenuUi.Fit(MenuUi.Label(page, "Number", CMTokens.Display, 42, MenuLook.Dark, TextAnchor.MiddleCenter, x + 6f, y - 3f, w - 12f, 46f, "0"), 26);
             _live.Add(() => HudText.Set(t, b.Label(_context)));
         }
 

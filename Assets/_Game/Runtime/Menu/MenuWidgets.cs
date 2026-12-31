@@ -291,7 +291,7 @@ namespace CriticalMass.Runtime.Menu
             if (MenuLook.Building)
             {
                 s.Hidden = true;
-                WoodSprites.Board(s.transform, 0f, 0f, w, h);
+                WoodSprites.Put(s.transform, "Board", h > 200f ? "panel" : "board-a", 0f, 0f, w, h);   // one board: no seam runs through words
             }
             return s;
         }

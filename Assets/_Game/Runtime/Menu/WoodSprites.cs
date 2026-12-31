@@ -63,6 +63,7 @@ namespace CriticalMass.Runtime.Menu
             { "sign-play-down", new Part(560, 136, 8, 16, 32, 40, 0, 0, 0, 0) },
             { "board-a", new Part(480, 134, 8, 8, 16, 32, 40, 20, 40, 20) },
             { "board-b", new Part(480, 134, 8, 8, 16, 32, 40, 20, 40, 20) },
+            { "panel", new Part(560, 700, 8, 8, 14, 30, 60, 60, 60, 60) },
             { "rail", new Part(600, 48, 8, 8, 16, 28, 40, 14, 40, 14) },
             { "post", new Part(74, 600, 8, 8, 8, 10, 0, 40, 0, 40) },
             { "post-thin", new Part(46, 600, 8, 8, 9, 10, 0, 40, 0, 40) },
@@ -161,7 +162,7 @@ namespace CriticalMass.Runtime.Menu
             rt.offsetMax = new Vector2(p.R + grow, p.T + grow - down);
         }
 
-        /// <summary>A wall of dark planks over a box, one above the other, so a seam never looks stretched.</summary>
+        /// <summary>The back board of the pause menu: dark planks one above the other. Its buttons cover the seams.</summary>
         public static void Board(Transform parent, float x, float y, float w, float h)
         {
             int n = Mathf.Max(1, Mathf.RoundToInt(h / 139f));

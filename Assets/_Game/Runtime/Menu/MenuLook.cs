@@ -338,7 +338,8 @@ namespace CriticalMass.Runtime.Menu
             string part = state.Length > 0 && WoodSprites.Parts.ContainsKey(body + state) ? body + state : body;
             WoodSprites.Set(_wood, part);
             WoodSprites.Cover(_wood, part, -Shift);
-            if (_ring.gameObject.activeSelf != _on) _ring.gameObject.SetActive(_on);
+            bool ring = _on && !_down;
+            if (_ring.gameObject.activeSelf != ring) _ring.gameObject.SetActive(ring);
             for (int i = 0; i < _riders.Count; i++)
                 if (_riders[i] != null) _riders[i].anchoredPosition = _homes[i] + new Vector2(0f, Shift);
         }

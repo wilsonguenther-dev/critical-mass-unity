@@ -24,8 +24,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>One line each, in class order.</summary>
         public static readonly string[] Jobs =
         {
-            "Holds the hill.", "Carries the most.", "Digs ground away, and puts it back.", "Blows up the crowd.",
-            "Makes bridges and walls.", "Keeps everyone standing.",
+            "Holds the hill.", "Carries the most.", "Digs ground away,\nand puts it back.", "Blows up\nthe crowd.",
+            "Makes bridges\nand walls.", "Keeps everyone\nstanding.",
         };
 
         static readonly string[] Art = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };

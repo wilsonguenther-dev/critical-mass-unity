@@ -38,6 +38,7 @@ for st,t,g,d,e in (("",WOOD,GOLD,10,14),("-on",HOV,GOLDH,10,14),("-down",WOOD,GO
     part("sign-play"+st,560,136,(8,16,30,40),(0,0,0,0),lambda x,y,g=g,e=e: plank(x,y,560,136,5,g,9,e,point=True,cut=18)+iron(x+50,y-12,30,166,2))
 for k,s in (("a",80),("b",82)):
     part("board-"+k,480,134,(8,8,14,30),(40,20,40,20),lambda x,y,s=s: plank(x,y,480,134,s,WOODD,8,10,nails=False,cut=10))
+part("panel",560,700,(8,8,14,30),(60,60,60,60),lambda x,y: plank(x,y,560,700,84,WOODD,8,10,nails=False,cut=16))
 part("rail",600,48,(8,8,14,28),(40,14,40,14),lambda x,y: plank(x,y,600,48,33,POSTW,8,8,nails=False,cut=10))
 part("post",74,600,(8,8,8,8),(0,40,0,40),lambda x,y: post(x,y,74,600,3))
 part("post-thin",46,600,(8,8,8,8),(0,40,0,40),lambda x,y: post(x,y,46,600,31))
