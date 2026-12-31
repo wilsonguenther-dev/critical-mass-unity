@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -616,6 +617,152 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             yield return NoMouseFight(CameraView.TopDown, true, 0, c, lagCursor: true);
             double share = c.Swings > 0 ? (double)c.Landed / c.Swings : 0;
             Check("F07 Mouse_CursorLag0.2s", "Warrior vs a Normal Farmer bot, cursor 6 ticks behind", c.Landed + " of " + c.Swings + " (" + share.ToString("0.00") + ")", ">= " + T.AssistLandMin, c.Swings >= 4 && share >= T.AssistLandMin);
+        }
+
+        // ------------------------------------------------------------------ held clicks follow the cursor (top-down)
+
+        /// <summary>A held swing may point at most this far from the cursor.</summary>
+        const double HeldAimMaxDeg = 15;
+
+        /// <summary>Top-down Warrior with nobody else on the field, so no aim help can bend a swing.</summary>
+        IEnumerator LoadAlone()
+        {
+            yield return Load(ClassId.Warrior, CameraView.TopDown);
+            int e = Isolate(ClassId.Farmer, 6, 1, 0);
+            W.Actors[e].Alive = false;
+            W.Actors[e].RespawnIn = 1e9;
+            W.MeatDropped[e] = 1;
+            W.Depth.WasAlive[e] = 0;
+            Enemy = -1;
+        }
+
+        /// <summary>The sim ground point under the real cursor, through the camera on screen now.</summary>
+        void CursorGround(out double x, out double z)
+        {
+            Vector2 p = Ms.position.ReadValue();
+            Ray ray = UnityEngine.Camera.main.ScreenPointToRay(new Vector3(p.x, p.y, 0));
+            float k = ((float)S.Ground(W.X[0], W.Z[0]) - ray.origin.y) / ray.direction.y;
+            SimSpace.ToSim(ray.origin + ray.direction * k, out x, out z);
+        }
+
+        sealed class HeldSwing
+        {
+            public double Bearing, Off, At;
+        }
+
+        /// <summary>One frame and one tick; each swing actor 0 starts on it is logged with its angle to the cursor.</summary>
+        IEnumerator TickAndLogSwings(List<HeldSwing> log)
+        {
+            int head = W.EventHead;
+            double cx = 0, cz = 0;
+            yield return TickFrame(() => CursorGround(out cx, out cz));
+            foreach (SimEvent s in Events(head, SimEventType.AttackStart))
+            {
+                if (s.A != 0 || s.B != Combat.KindAttack) continue;
+                double bearing = s.Value * 180 / Math.PI;
+                log.Add(new HeldSwing { Bearing = bearing, Off = AngleGap(bearing, BearingDeg(W.X[0], W.Z[0], cx, cz)), At = Time.unscaledTimeAsDouble });
+            }
+        }
+
+        static string Offs(List<HeldSwing> log) => log.Count == 0 ? "no swings" : string.Join(" ", log.Select(q => q.Off.ToString("0")));
+
+        /// <summary>The mouse moves once to the right of my fighter and rests; I hold left click and walk (up and down the screen, a
+        /// second each way, so he stays on open ground), well past AimDeviceArbiter.PointerHoldSeconds, then stand still with
+        /// the click still held while the camera settles. Every swing goes at the cursor, never along the walk.</summary>
+        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        public IEnumerator HeldClickWhileWalkingKeepsSwingingAtTheCursor()
+        {
+            yield return LoadAlone();
+            SanityWorld.FromScreenIntent(1, 0, out double rx, out double rz);
+            MoveMouse(ScreenOf(W.X[0] + 4 * rx, W.Z[0] + 4 * rz));
+            yield return TickFrame();
+            double moved = Time.unscaledTimeAsDouble;
+            Paced(true);
+            Press(Ms.leftButton);
+            var walk = new List<HeldSwing>();
+            KeyControl key = Kb.wKey;
+            Press(key);
+            double late = moved + AimDeviceArbiter.PointerHoldSeconds + 0.25;
+            int turn = S.Ticks(1);
+            for (int t = 1; t <= 1500 && walk.Count(q => q.At > late) < 5; t++)
+            {
+                yield return TickAndLogSwings(walk);
+                if (t % turn != 0) continue;
+                Release(key);
+                key = key == Kb.wKey ? Kb.sKey : Kb.wKey;
+                Press(key);
+            }
+            Release(key);
+            var stand = new List<HeldSwing>();
+            for (int t = 0; t < S.Ticks(8) && stand.Count < 3; t++) yield return TickAndLogSwings(stand);
+            Release(Ms.leftButton);
+            yield return TickFrame();
+            Paced(false);
+            AssertAtControls("the end");
+            Assert.IsTrue(W.Actors[0].Alive, "rig: the walk stayed on the island");
+            Assert.GreaterOrEqual(walk.Count(q => q.At > late), 5, "rig: swings after the pointer hold ran out");
+            Assert.GreaterOrEqual(stand.Count, 3, "rig: swings after the walk");
+            Check("HeldClick walk", "degrees from the cursor, walking", Offs(walk), "<= " + HeldAimMaxDeg, walk.All(q => q.Off <= HeldAimMaxDeg));
+            Check("HeldClick stop", "degrees from the cursor, standing again", Offs(stand), "<= " + HeldAimMaxDeg, stand.All(q => q.Off <= HeldAimMaxDeg));
+        }
+
+        /// <summary>Standing still with left click held, the cursor creeps a quarter turn round my fighter at 1 px a frame (below
+        /// AimDeviceArbiter.PointerMovePixels on every frame): the held swings follow it all the way.</summary>
+        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        public IEnumerator SlowMouseStillSteersHeldSwings()
+        {
+            yield return LoadAlone();
+            SanityWorld.FromScreenIntent(1, 0, out double rx, out double rz);
+            Vector2 mid = ScreenOf(W.X[0], W.Z[0]);
+            float r = Mathf.Max(100f, (ScreenOf(W.X[0] + 4 * rx, W.Z[0] + 4 * rz) - mid).magnitude);
+            MoveMouse(mid + new Vector2(r, 0));
+            yield return TickFrame();
+            Press(Ms.leftButton);
+            var log = new List<HeldSwing>();
+            int steps = Mathf.CeilToInt(r * Mathf.PI / 2);
+            for (int i = 1; i <= steps; i++)
+            {
+                float a = i / r;
+                MoveMouse(mid + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r);
+                yield return TickAndLogSwings(log);
+            }
+            // the cursor rests at the end of the turn: the next held swing is there too
+            int turned = log.Count;
+            for (int t = 0; t < S.Ticks(4) && log.Count == turned; t++) yield return TickAndLogSwings(log);
+            Release(Ms.leftButton);
+            yield return TickFrame();
+            AssertAtControls("the end");
+            Assert.GreaterOrEqual(log.Count, 4, "rig: swings during the slow turn");
+            Check("SlowMouse held", "degrees from the cursor over a slow quarter turn", Offs(log), "<= " + HeldAimMaxDeg, log.All(q => q.Off <= HeldAimMaxDeg));
+            double swept = AngleGap(log[0].Bearing, log[log.Count - 1].Bearing);
+            Check("SlowMouse swept", "degrees between the first and the last swing", swept.ToString("0"), ">= 45", swept >= 45);
+        }
+
+        /// <summary>The same slow quarter turn with no button down (lining up a ladder, a cast, the next click): my fighter keeps
+        /// facing the cursor.</summary>
+        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        public IEnumerator SlowMouseStillTurnsTheAimWithNoButton()
+        {
+            yield return LoadAlone();
+            SanityWorld.FromScreenIntent(1, 0, out double rx, out double rz);
+            Vector2 mid = ScreenOf(W.X[0], W.Z[0]);
+            float r = Mathf.Max(100f, (ScreenOf(W.X[0] + 4 * rx, W.Z[0] + 4 * rz) - mid).magnitude);
+            MoveMouse(mid + new Vector2(r, 0));
+            yield return TickFrame();
+            double first = W.Actors[0].Facing * 180 / Math.PI, worst = 0;
+            int steps = Mathf.CeilToInt(r * Mathf.PI / 2);
+            for (int i = 1; i <= steps; i++)
+            {
+                float a = i / r;
+                MoveMouse(mid + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r);
+                double cx = 0, cz = 0;
+                yield return TickFrame(() => CursorGround(out cx, out cz));
+                worst = Math.Max(worst, AngleGap(W.Actors[0].Facing * 180 / Math.PI, BearingDeg(W.X[0], W.Z[0], cx, cz)));
+            }
+            AssertAtControls("the end");
+            Check("SlowMouse no button", "largest angle between my fighter and the cursor", worst.ToString("0"), "<= " + HeldAimMaxDeg, worst <= HeldAimMaxDeg);
+            double swept = AngleGap(first, W.Actors[0].Facing * 180 / Math.PI);
+            Check("SlowMouse no button swept", "degrees he turned", swept.ToString("0"), ">= 45", swept >= 45);
         }
 
         [UnityTest, Timeout(SeatTestTimeoutMs)]

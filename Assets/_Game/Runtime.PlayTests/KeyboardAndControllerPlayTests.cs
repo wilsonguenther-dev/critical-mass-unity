@@ -225,6 +225,24 @@ namespace CriticalMass.Runtime.PlayTests
             yield return Send(_kb, new KeyboardState());
         }
 
+        /// <summary>A mouse player who walked on W A S D past the pointer hold (the keys aim by then) presses Y: he moved his mouse
+        /// this match, so Y still walks to his cursor. Y takes the aim by the same rule as a mouse button press.</summary>
+        [UnityTest]
+        public IEnumerator YStillWalksToThePointerForAMousePlayerAfterALongKeysWalk()
+        {
+            TakeControl();
+            yield return Send(_mouse, new MouseState { delta = new Vector2(20f, 0f), position = new Vector2(400f, 300f) });
+            yield return Send(_kb, new KeyboardState(Key.W));
+            yield return new WaitForSecondsRealtime((float)AimDeviceArbiter.PointerHoldSeconds + 0.3f);
+            yield return null;
+            Assert.AreEqual(AimResolver.Mode.Keys, _input.Aim.Current, "walking past the hold: the keys aim");
+            yield return Send(_kb, new KeyboardState());
+            yield return Send(_kb, new KeyboardState(Key.Y));
+            yield return null;
+            Assert.IsTrue(_input.State.PointerWalkHeld, "Y walks to the cursor of a player who uses the mouse");
+            yield return Send(_kb, new KeyboardState());
+        }
+
         // ---- controller families ----
 
         static readonly (string layout, PadFamily family)[] Families =

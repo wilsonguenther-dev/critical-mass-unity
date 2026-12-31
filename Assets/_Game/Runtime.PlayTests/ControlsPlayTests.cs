@@ -214,7 +214,9 @@ namespace CriticalMass.Runtime.PlayTests
 
             yield return Press(new GamepadState().WithButton(GamepadButton.East));
             st.Fill(f);
-            Assert.IsTrue(f.Ability, "B = class ability");
+            // 6f65c595 (class moves T2-1): B is GUARD / PARRY, LT alone keeps the class ability (docs/CONTROLLERS.md, Guard row)
+            Assert.IsTrue(f.Guard, "B = guard");
+            Assert.IsFalse(f.Ability, "B no longer uses the class ability");
             yield return Release(f);
 
             yield return Press(new GamepadState().WithButton(GamepadButton.West));
@@ -227,7 +229,7 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.IsTrue(f.Terraform, "Y = dig / place");
             yield return Release(f);
 
-            // b14 (owner decision): the class ability keeps B; dodge is the right bumper; LB steps the Builder's tool wheel.
+            // b14 (owner decision): dodge is the right bumper; LB steps the Builder's tool wheel.
             InputAction sw = InputSystem.actions.FindAction("Player/SwitchDigPlace");
             yield return Press(new GamepadState().WithButton(GamepadButton.LeftShoulder));
             Assert.AreEqual(1f, sw.ReadValue<float>(), "LB = next tool");
