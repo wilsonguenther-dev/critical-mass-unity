@@ -23,6 +23,8 @@ namespace CriticalMass.Runtime.Hud
         public const float FadeSeconds = 0.12f;
 
         static readonly string[] Headings = { "CLASS", "KO", "DEATHS", "HILL S", "BIOMASS", "CORRUPTION", "DMG", "HEAL", "AST" };
+        /// <summary>The same columns in the demo build, in plain words.</summary>
+        static readonly string[] PlainHeadings = { "Class", "KO", "Deaths", "Hill sec", "Biomass", "Corruption", "Damage", "Healing", "Assists" };
         /// <summary>Column x (from the table's left) and width.</summary>
         // owner walk 1: CORRUPTION gets 128 px (it spilled out of 100 px even at the 11 px floor); the number columns give it room
         static readonly float[] ColX = { 52f, 246f, 362f, 590f, 668f, 756f, 444f, 520f, 302f };   // on screen: CLASS KO AST DEATHS DMG HEAL HILL BIOMASS CORRUPTION
@@ -82,6 +84,7 @@ namespace CriticalMass.Runtime.Hud
         public void Build()
         {
             if (Canvas != null) return;
+            using MenuLook.Scope look = MenuLook.Begin();
             Canvas = FeedUi.MakeCanvas(transform, "Scoreboard Canvas", 20);
             float w = TableW * 2f + Gap + 48f;
             _board = FeedUi.Anchored(Canvas.transform, "Scoreboard", new Vector2(0.5f, 0.5f), 0f, 0f, w, Height(MaxRows));
@@ -93,6 +96,8 @@ namespace CriticalMass.Runtime.Hud
             for (int t = 0; t < 2; t++) _tables[t] = BuildTable((TeamId)t, 24f + t * (TableW + Gap));
             _board.gameObject.SetActive(false);
         }
+
+        static Color RowDark => MenuLook.On ? MenuLook.Recess : CMTokens.VoidNavy.Color;
 
         static float Height(int rows) => HeadH + rows * Pitch + FootH;
 
@@ -109,10 +114,11 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Label(tb.Rt, "Total Label", CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f), TextAnchor.MiddleRight,
                 420f, 18f, 240f, 44f, "HILL SECONDS", 2f);
             tb.Total = MenuUi.Label(tb.Rt, "Total", CMTokens.Mono, UiScale.TypeHeading, tc, TextAnchor.MiddleRight, 670f, 18f, 100f, 44f, "", 3f);
+            tb.Name.color = tb.Total.color = tc;   // the wood look makes new letters cream
             tb.Picks = MenuUi.Fit(MenuUi.Label(tb.Rt, "Hut Picks", CMTokens.Ui, UiScale.TypeMin, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 62f, 61f, 708f, 22f, "", 2f), 11);   // b15-hook
             for (int c = 0; c < Columns; c++)
                 HudText.SetOneLine(MenuUi.Label(tb.Rt, "Heading " + c, CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f),
-                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, ColX[c], 82f, ColW[c], 30f, "", 2f), Headings[c], UiScale.TypeMin, 11);
+                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, ColX[c], 82f, ColW[c], 30f, "", 2f), (MenuLook.Building ? PlainHeadings : Headings)[c], UiScale.TypeMin, MenuLook.Building ? 12 : 11);
             for (int r = 0; r < MaxRows; r++)
             {
                 var row = new Row { Index = r };
@@ -205,7 +211,7 @@ namespace CriticalMass.Runtime.Hud
                 _rowsShown = rows;
                 float h = Height(rows);
                 _board.sizeDelta = new Vector2(_board.sizeDelta.x, h);
-                MenuUi.Place(_panel.rectTransform, 0f, 0f, _board.sizeDelta.x, h);
+                MenuUi.FitPanel(_panel, _board.sizeDelta.x, h);
                 for (int t = 0; t < 2; t++) MenuUi.Place(_tables[t].Rt, 24f + t * (TableW + Gap), 0f, TableW, h);
             }
             MatchState m = w.Match;
@@ -250,14 +256,15 @@ namespace CriticalMass.Runtime.Hud
                 row.Own = own;
                 row.Dim = dim;
                 row.Styled = true;
-                row.Plate.SetFill(own ? CMTokens.ToolBrass.Color : CMTokens.WithAlpha(CMTokens.VoidNavy.Color, row.Index % 2 == 0 ? 0.55f : 0.3f));
-                Color text = own ? CMTokens.VoidNavy.Color : CMTokens.WarmCream.Color;
+                row.Plate.SetFill(own ? CMTokens.ToolBrass.Color : CMTokens.WithAlpha(RowDark, row.Index % 2 == 0 ? 0.55f : 0.3f));
+                Color text = own ? (MenuLook.On ? MenuLook.Dark : CMTokens.VoidNavy.Color) : CMTokens.WarmCream.Color;
                 text.a = dim ? 0.5f : 1f;
                 // navy text on brass takes a cream outline to stay a sticker; cream text keeps the navy outline
                 Color outline = own ? CMTokens.WarmCream.Color : CMTokens.VoidNavy.Color;
                 for (int c = 0; c < Columns; c++)
                 {
                     row.Cells[c].color = text;
+                    if (MenuLook.On) MenuLook.Carve(row.Cells[c], own);
                     TextOutline o = row.Outlines[c];
                     if (o != null && o.OutlineColor != outline) { o.OutlineColor = outline; row.Cells[c].SetVerticesDirty(); }
                 }

@@ -146,7 +146,7 @@ namespace CriticalMass.Runtime.Hud
 
         void Hotkeys()
         {
-            if (!HotkeysEnabled || CharacterPanel.IsTyping || GetComponent<TitleScreen>() != null) return;
+            if (DemoHud.Active || !HotkeysEnabled || CharacterPanel.IsTyping || GetComponent<TitleScreen>() != null) return;
             Keyboard kb = Keyboard.current;
             Gamepad pad = Gamepad.current;
             bool paused = _input != null && _input.State.Paused;

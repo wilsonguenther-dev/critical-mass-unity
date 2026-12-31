@@ -902,6 +902,13 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 // pass 2 item 6 (target + two nearest named and clear in 47% of fight frames): a priority name tries up to
                 // DeclutterSteps rows above, then the same rows nudged half a name left and right, before it gives way
                 float x0 = r.x;
+                // a teammate who stands behind my own tag loses his name for the moment, not only when the two names touch
+                if (you.width > 0f && w.Actors[_tagActor[i]].Team == w.Actors[me].Team && DemoHudView.HidesName(_placed[0], r, at - _tagOff[i]))
+                {
+                    rt.gameObject.SetActive(false);
+                    _tagActor[i] = -1;
+                    continue;
+                }
                 for (int step = 0; step < DeclutterSteps * 3; step++)
                 {
                     clash = false;

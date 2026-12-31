@@ -114,6 +114,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         void Awake()
         {
             _driver = GetComponent<SimDriverBehaviour>();
+            using MenuLook.Scope look = MenuLook.Begin();
             _canvas = InteractUi.MakeHudCanvas(transform, "B16 Mech HUD Canvas", SortingOrder, out _root, out _space);
             // player-experience lane D (item 7): the sim's idle autopilot is announced like the guard's banner (PlayerPresence),
             // same place, same words, same weight: a 1040 x 96 plate under the match panel (HudZones.AlertTop) with a brass

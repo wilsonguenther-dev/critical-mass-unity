@@ -75,7 +75,7 @@ namespace CriticalMass.Runtime.Secrets
             if (_glint != null) _glint.SetActive(false);
             _crownSpawned = false;
             if (_crown != null) _crown.SetActive(false);
-            if (JumpGate.Available && !CodexProgress.IsFound(CodexProgress.CrownIndex) && RelicPlacement.TryCrownSpot(w.Map, out _crownSpot))
+            if (RelicField.InMatch(w) && JumpGate.Available && !CodexProgress.IsFound(CodexProgress.CrownIndex) && RelicPlacement.TryCrownSpot(w.Map, out _crownSpot))
             {
                 if (_crown == null) _crown = RelicViews.Make("Crown Of The Hill", Palette.Brass, transform, CrownScale);
                 double x = _crownSpot.X, z = _crownSpot.Z;

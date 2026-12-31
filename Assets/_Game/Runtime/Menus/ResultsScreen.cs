@@ -811,9 +811,13 @@ namespace CriticalMass.Runtime.Menus
                 HudText.Set(_mvpPoints[t], a.Points.ToString(CultureInfo.InvariantCulture) + " PTS");
             }
 
-            HudText.Set(_footer, "SEED " + _stats.Seed.ToString(CultureInfo.InvariantCulture) + "   ·   " + _stats.TeamSize + " V " +
-                                 _stats.TeamSize + "   ·   MATCH " + Mathf.Max(1, GameFlow.MatchesStarted));
+            HudText.Set(_footer, FooterWords(_stats.Seed, _stats.TeamSize, Mathf.Max(1, GameFlow.MatchesStarted), MenuLook.On || DemoHud.Active));
         }
+
+        /// <summary>The small print under the page. Nothing in the demo: a match number means nothing to a player there, and the size it
+        /// was built with is not the size it was played at. Pure.</summary>
+        public static string FooterWords(int seed, int teamSize, int match, bool demo) => demo ? string.Empty :
+            "SEED " + seed.ToString(CultureInfo.InvariantCulture) + "   ·   " + teamSize + " V " + teamSize + "   ·   MATCH " + match;
 
         protected override void OnScale(float scale)
         {

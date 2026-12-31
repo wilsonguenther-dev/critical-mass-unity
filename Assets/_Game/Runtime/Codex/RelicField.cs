@@ -39,14 +39,26 @@ namespace CriticalMass.Runtime.Codex
             if (_driver == null) _driver = GetComponent<SimDriverBehaviour>();
             if (_driver == null || _driver.World == null) return;
             World w = _driver.World;
+            if (!InMatch(w)) { Clear(); return; }
             if (!ReferenceEquals(_map, w.Map)) Setup(w);
             Animate();
             Collect(w);
         }
 
-        void Setup(World w)
+        /// <summary>Does this match have relics and story cards? A sandbox match only with DemoConfig.StoryRelics. Pure.</summary>
+        public static bool InMatch(World w) => !DemoHooks.On(w) || DemoHooks.Cfg(w).StoryRelics;
+
+        void Clear()
         {
             if (_views != null) for (int i = 0; i < _views.Length; i++) if (_views[i] != null) Destroy(_views[i]);
+            _views = null;
+            _spots = null;
+            _map = null;
+        }
+
+        void Setup(World w)
+        {
+            Clear();
             _map = w.Map;
             _spots = RelicPlacement.Place(w.Map);
             _views = new GameObject[_spots.Length];

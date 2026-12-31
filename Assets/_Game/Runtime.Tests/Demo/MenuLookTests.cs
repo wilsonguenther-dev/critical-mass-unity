@@ -4,6 +4,7 @@ using System.Reflection;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Sim.Bots;
@@ -65,10 +66,78 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase("31 SOUNDS   ·   CC0 1.0", "31 sounds   ·   CC0 1.0")]
         [TestCase("FREEZE BOTS (F2)", "Freeze bots (F2)")]
         [TestCase("MVP", "MVP")]
+        [TestCase("KO", "KO")]
         [TestCase("+10", "+10")]
         [TestCase("At 100 it turns on everyone.", "At 100 it turns on everyone.")]
         [TestCase("", "")]
         public void LoudWordsAreWrittenAsASentence(string said, string shown) => Assert.AreEqual(shown, MenuWords.Sentence(said));
+
+        // ---- what a player can meet in a demo match ----
+
+        [Test]
+        public void ADemoMatchHasNoRelicsAndNoStoryCardUnlessItsSwitchIsOn()
+        {
+            World demo = Sandbox();
+            Assert.IsFalse(Codex.RelicField.InMatch(demo));
+            demo.Config.Depth.Demo.StoryRelics = true;
+            Assert.IsTrue(Codex.RelicField.InMatch(demo), "the code is only switched off");
+            World normal = World.CreateWorld(new WorldOptions { Config = GameConfig.CreateDefault(), Seed = 7, TeamSize = 1 });
+            Assert.IsTrue(Codex.RelicField.InMatch(normal), "the full game keeps them");
+        }
+
+        [Test]
+        public void NoNavyBoxAndNoShoutingOnTheScoreboardTheTipsAndTheNotices()
+        {
+            GameObject board = Host();
+            var scores = board.AddComponent<Hud.Scoreboard>();
+            scores.Build();
+            Calm(board, "scoreboard");
+
+            GameObject tips = Host();
+            var tip = new Hud.Interact.Tooltip();
+            tip.Build(tips.transform);
+            tip.Show(this, "THE HILL", "Stand here to score.", "M", Vector2.zero, new Rect(-960f, -540f, 1920f, 1080f));
+            Calm(tips, "tooltip");
+
+            GameObject cards = Host();
+            var card = new Hud.Interact.InfoCard();
+            card.Build((RectTransform)cards.transform);
+            card.Open("health", "HEALTH", "FARMER", new[] { "You heal at your base." }, "ESC  CLOSE");
+            Calm(cards, "card");
+
+            GameObject who = Host();
+            var presence = who.AddComponent<Spectator.PlayerPresence>();
+            typeof(Spectator.PlayerPresence).GetMethod("Build", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(presence, null);
+            Calm(who, "notices");
+        }
+
+        [Test]
+        public void TheEndScreenHasNoSeedAndNoMatchSizeInTheDemo()
+        {
+            Assert.AreEqual("", ResultsScreen.FooterWords(620455693, 5, 1, true));
+            StringAssert.Contains("SEED 620455693", ResultsScreen.FooterWords(620455693, 16, 1, false));
+            GameObject host = Host();
+            var page = new ResultsBoard((RectTransform)host.transform);
+            page.Bind(MatchResult.Azure, 200, 120, KaijuState.Azure, ClassId.Farmer, TeamId.Azure, 40);
+            foreach (Text t in host.GetComponentsInChildren<Text>(true))
+            {
+                StringAssert.DoesNotMatch(@"(?i)\bseed\b|\d+\s*v\s*\d+", t.text, t.name);
+            }
+        }
+
+        /// <summary>No box in the old navy, and no line of words in capitals only (names of keys and short codes may be).</summary>
+        static void Calm(GameObject root, string what)
+        {
+            foreach (VectorShape s in root.GetComponentsInChildren<VectorShape>(true))
+            {
+                if (s.Hidden) continue;
+                Assert.IsFalse(Near(s.FillColor, CMTokens.PanelNavy.Color) || Near(s.FillColor, CMTokens.VoidNavy.Color), what + ": " + s.name + " is navy");
+            }
+            foreach (Text t in root.GetComponentsInChildren<Text>(true))
+                if (t.text.Count(char.IsLetter) > 4) Assert.IsTrue(t.text.Any(char.IsLower), what + ": " + t.text);
+        }
+
+        static bool Near(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.02f;
 
         // ---- letters and pictures ----
 

@@ -305,7 +305,7 @@ namespace CriticalMass.Runtime.View
         private SpotlightGraphic _spot;
         private EggCrackGraphic _cracks;
         private RectTransform _bar;
-        private VectorShape _barChip, _barFill, _barDisc;
+        private VectorShape _barPlate, _barChip, _barFill, _barDisc;
         private HudIcon _barIcon;
         private Text _barWord;
         private readonly VectorShape[] _notches = new VectorShape[5];
@@ -368,7 +368,7 @@ namespace CriticalMass.Runtime.View
             crackGo.SetActive(false);
 
             _bar = Rect(_worldRoot, "Kaiju Health", Vector2.zero, Vector2.zero, new Vector2(BarWidth + 70f, 56f));
-            VectorShape plate = Shape(_bar, "Plate", ShapeKind.RoundRect, new Vector2(18f, 0f), new Vector2(BarWidth + 26f, 34f), CMTokens.PanelNavy.Color);
+            VectorShape plate = _barPlate = Shape(_bar, "Plate", ShapeKind.RoundRect, new Vector2(18f, 0f), new Vector2(BarWidth + 26f, 34f), CMTokens.PanelNavy.Color);
             plate.Radius = -1f;
             _barChip = Shape(_bar, "Chip", ShapeKind.RoundRect, new Vector2(22f, 0f), new Vector2(BarWidth, BarHeight), CMTokens.WarmCream.Color);
             _barChip.Radius = -1f;
@@ -628,6 +628,8 @@ namespace CriticalMass.Runtime.View
             if (!DemoHud.Active) return;
             HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
+            _barPlate.SetFill(DemoHudLook.Tray);
+            _barDisc.SetFill(DemoHudLook.Tray);
         }
 
         public const string WordDown = "DOWN";

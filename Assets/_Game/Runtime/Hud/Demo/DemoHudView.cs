@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.Hud
             ControlBindings.ActiveDeviceChanged -= DeviceChanged;
         }
 
-        void OnDestroy() { YouRect = default; DemoHud.Unbind(_driver); DemoGuide.Leave(); }
+        void OnDestroy() { YouRect = default; State(null); DemoHud.Unbind(_driver); DemoGuide.Leave(); }
 
         void KeysChanged() => _keysChanged = true;
         void DeviceChanged(ControlDevice d) => _keysChanged = true;
@@ -513,11 +513,12 @@ namespace CriticalMass.Runtime.Hud
             public GlyphSpec Key;
         }
 
-        const int Words = 4, Keys = 3;
+        const int Words = 4, Keys = 4;
         Image _promptTray;
         readonly Text[] _promptWords = new Text[Words];
         readonly DemoKey[] _promptKeys = new DemoKey[Keys];
         readonly Piece[] _pieces = new Piece[Words + Keys];
+        readonly GlyphSpec[] _move = new GlyphSpec[Keys];
         int _pieceN;
         DemoBar _progress;
         int _promptKind = -1, _promptCount = -1;
@@ -529,12 +530,12 @@ namespace CriticalMass.Runtime.Hud
         void BuildPrompt(RectTransform rt)
         {
             _promptTray = Tray(rt, DemoHudLayout.PromptMax, DemoHudLayout.PromptH);
-            for (int i = 0; i < Words; i++) _promptWords[i] = DemoHudUi.Words(rt, "Words " + i, CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleLeft, 0f, 36f, 300f, "", 2f);
+            for (int i = 0; i < Words; i++) _promptWords[i] = DemoHudUi.Words(rt, "Words " + i, CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleLeft, 0f, 36f, DemoHudLayout.PromptMax, "", 2f);
             for (int i = 0; i < Keys; i++) _promptKeys[i] = new DemoKey(rt, "Key " + i);
             _progress = new DemoBar(rt, "Progress", 22f, 45f, 100f, 5f, DemoHudLook.Bio, 2f);
         }
 
-        /// <summary>Which prompt there is, most useful first: a throw being aimed, a station, a bush, the load, the ground.</summary>
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, a station, a bush, the load, how to walk (once), the ground.</summary>
         void ApplyPrompt(World w, HudState s, int load, bool hidden)
         {
             int kind = 0, count = -1;
@@ -550,6 +551,7 @@ namespace CriticalMass.Runtime.Hud
             }
             else if (s.Carry != CarryKind.Corruption && SimResources.GatherNode(w, me) >= 0) { kind = 4; action = "Interact"; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
+            else if (DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (DemoPrompts.Ground.Fresh)
             {
                 kind = DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
@@ -587,6 +589,11 @@ namespace CriticalMass.Runtime.Hud
                     Say(MenuWords.Sentence(text) + (n != null ? " (" + n + ")" : string.Empty));
                     break;
                 case 8: Say("Nothing to throw yet"); break;
+                case 9:
+                    Say(text);
+                    int moves = InputGlyphs.MoveGlyphs(ControlBindings.ActiveDevice, _move);
+                    for (int i = 0; i < moves; i++) Key(_move[i]);
+                    break;
             }
             LayPrompt();
         }
@@ -648,7 +655,14 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- YOU, over the player's own head for the whole match
 
-        RectTransform _world, _you;
+        RectTransform _world, _you, _youTag, _state;
+        VectorShape _statePlate, _statePie;
+        Text _stateText;
+        static string _stateAsk;
+        static float _stateLeft = -1f;
+        string _stateSeen;
+        bool _statePied;
+        float _stateW, _youSize;
         DemoBar _youBar;
         VectorShape _youFill;
         Vector2 _youAt;
@@ -656,6 +670,33 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The height of the YOU tag over the head, and all of it with its bar this frame (canvas units, y up; no width
         /// when it is not shown). Bars, names and numbers of others keep off it.</summary>
         public const float YouH = 58f;
+        /// <summary>The tag is full size while a new player looks for himself, then it makes room for whoever stands behind it.</summary>
+        public const float YouSmall = 0.8f;
+        public const double YouFullSeconds = 10;
+        /// <summary>The chip over the tag, and its letters.</summary>
+        public const float StateH = 34f, StateAir = 6f;
+        public const int StateSize = 20;
+
+        /// <summary>The tag's size at this moment of the match. Pure.</summary>
+        public static float YouSizeAt(double matchTime) => Mathf.Lerp(1f, YouSmall, (float)((matchTime - YouFullSeconds) / 0.4));
+
+        /// <summary>What has happened to me ("Stunned"), or null; left01: how much of it is left, under 0 = no clock.</summary>
+        public static void State(string words, float left01 = -1f)
+        {
+            _stateAsk = words;
+            _stateLeft = left01;
+        }
+
+        /// <summary>The words on the chip now, "" when it is away (tests).</summary>
+        public string StateWords => _state != null && _state.gameObject.activeSelf ? _stateText.text : string.Empty;
+
+        /// <summary>Does a teammate's name give way to my tag: it touches it, or his head is behind it. All in one space, y up. Pure.</summary>
+        public static bool HidesName(Rect you, Rect name, Vector2 head)
+        {
+            var room = new Rect(you.x - 10f, you.y - 10f, you.width + 20f, you.height + 44f);
+            return room.Overlaps(name) || room.Contains(head);
+        }
+
         public static Rect YouRect { get; private set; }
 
         void BuildYou()
@@ -665,23 +706,58 @@ namespace CriticalMass.Runtime.Hud
             _you.pivot = new Vector2(0f, 1f);
             _you.sizeDelta = Vector2.zero;
             _you.gameObject.AddComponent<Canvas>();   // it follows the player every frame: moving it draws nothing again
-            WoodSprites.Put(_you, "Tag", "hud-you", -38f, -54f);
-            DemoHudUi.Words(_you, "Word", CMTokens.Chunky, 27, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, -29f, 74f, DemoHudWords.You, 0f);
-            _youBar = new DemoBar(_you, "Bar", -46f, 2f, 92f, 13f, CMTokens.Azure.Color, 3f, ShapeKind.RoundRect, true);
+            _youTag = MenuUi.Rt(_you, "Tag And Bar");
+            MenuUi.Place(_youTag, 0f, 0f, 0f, 0f);   // its point is the head: it grows and shrinks from there
+            WoodSprites.Put(_youTag, "Tag", "hud-you", -38f, -54f);
+            DemoHudUi.Words(_youTag, "Word", CMTokens.Chunky, 27, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, -29f, 74f, DemoHudWords.You, 0f);
+            _youBar = new DemoBar(_youTag, "Bar", -46f, 2f, 92f, 13f, CMTokens.Azure.Color, 3f, ShapeKind.RoundRect, true);
             _youFill = _youBar.Fill;
+            _state = MenuUi.Rt(_you, "State");
+            _statePlate = DemoHudUi.Shape(_state, "Plate", ShapeKind.Chamfer, 0f, 0f, 120f, StateH, CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f), 7f, 2f);
+            _statePie = DemoHudUi.Shape(_state, "Time Left", ShapeKind.Pie, 10f, 6f, 22f, 22f, DemoHudLook.Low, 11f);
+            _statePie.EmptyColor = DemoHudLook.BarBack;
+            _statePie.RoundPie = true;
+            _stateText = DemoHudUi.Words(_state, "Words", CMTokens.Ui, StateSize, DemoHudLook.Cream, TextAnchor.MiddleLeft, 12f, 24f, 200f, "", 1.5f);
+            _state.gameObject.SetActive(false);
             _you.gameObject.SetActive(false);
         }
 
         /// <summary>The tag's tip sits just over the head. px: canvas units from the bottom left.</summary>
-        public void PlaceYou(bool on, Vector2 px, TeamId team, bool low)
+        public void PlaceYou(bool on, Vector2 px, TeamId team, bool low, float size = 1f)
         {
             DemoHudUi.Show(_you, on);
-            YouRect = on ? new Rect(px.x - 46f, px.y - 18f, 92f, YouH + 18f) : default;
-            if (!on) return;
+            if (!on) { YouRect = default; return; }
+            if (size != _youSize) { _youSize = size; _youTag.localScale = new Vector3(size, size, 1f); }
+            bool state = ApplyState(size);
+            float half = Mathf.Max(46f * size, state ? _stateW * 0.5f : 0f);
+            YouRect = new Rect(px.x - half, px.y - 18f * size, 2f * half, (YouH + 18f) * size + (state ? StateAir + StateH : 0f));
             if ((px - _youAt).sqrMagnitude > 0.01f) { _youAt = px; _you.anchoredPosition = px; }
             _youFill.SetFill(low ? DemoHudLook.Low : CMTokens.Team(team));
             _youBar.Set(_hpShown);
             _youBar.SetLost(_hpLost);
+        }
+
+        /// <summary>The chip sits over the tag, so it is never on the fighter.</summary>
+        bool ApplyState(float size)
+        {
+            bool on = !string.IsNullOrEmpty(_stateAsk), pie = _stateLeft >= 0f;
+            DemoHudUi.Show(_state, on);
+            if (!on) return false;
+            if (_stateAsk != _stateSeen || pie != _statePied)
+            {
+                _stateSeen = _stateAsk;
+                _statePied = pie;
+                Changes++;
+                HudText.Set(_stateText, _stateAsk);
+                float x = pie ? 40f : 14f, words = Mathf.Min(ContainedText.NaturalWidth(_stateText) + 2f, 260f);
+                _stateW = x + words + 14f;
+                DemoHudUi.At(_stateText, CMTokens.Ui, StateSize, x, 24f, words);
+                MenuUi.Place(_statePlate.rectTransform, 0f, 0f, _stateW, StateH);
+                DemoHudUi.Show(_statePie, pie);
+            }
+            if (pie) _statePie.Fill01 = _stateLeft;
+            MenuUi.Place(_state, -_stateW * 0.5f, -YouH * size - StateAir - StateH, _stateW, StateH);
+            return true;
         }
 
         void Follow(World w)
@@ -691,7 +767,7 @@ namespace CriticalMass.Runtime.Hud
             Vector2 px = default;
             bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
-            PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low);
+            PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, YouSizeAt(w.Match.Time));
         }
 
         // ---------------------------------------------------------------- one frame

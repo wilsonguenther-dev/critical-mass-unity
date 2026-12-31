@@ -118,7 +118,7 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly HashSet<string> Codes = new HashSet<string>
         {
-            "HUD", "MVP", "TNT", "HP", "SP", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
+            "HUD", "MVP", "TNT", "KO", "HP", "SP", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
         };
 
         public static string Sentence(string s)
