@@ -12,6 +12,8 @@ namespace CriticalMass.Runtime.View.Art
         public AnimationClip[] Clips = new AnimationClip[0];
         /// <summary>The painted face decal (ModelSpec.FaceTexture), or null.</summary>
         public Texture2D Face;
+        /// <summary>The body's own picture; only in a results page pack (ArtMapping.ResultHero), where Face is his moving face's.</summary>
+        public Texture2D Paint;
         /// <summary>Expression atlases indexed by KaijuExpression (ModelSpec.Expressions), or empty.</summary>
         public Texture2D[] Expressions = new Texture2D[0];
 

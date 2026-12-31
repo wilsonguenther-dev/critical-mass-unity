@@ -418,34 +418,35 @@ namespace CriticalMass.Runtime.Tests.Demo
             r.EnsureBuilt();
             Transform page = r.Board.AzureSeconds.transform.parent;
             RectTransform Part(string name) => (RectTransform)page.Find(name);
-            for (int a = 1; a <= 99; a++)
+            for (int a = 0; a <= 100; a++)
             {
                 r.Board.Bind(a > 50 ? MatchResult.Azure : a < 50 ? MatchResult.Crimson : MatchResult.Draw, a * 4, (100 - a) * 4, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
                 Rect bar = Of(Part("Hill Bar"));
-                float cut = bar.xMin + bar.width * a / 100f;
-                Rect az = Words(r.Board.AzureSeconds, true), cr = Words(r.Board.CrimsonSeconds, false);
-                RectTransform azTag = Part("Azure Tag"), crTag = Part("Crimson Tag");
-                Rect azHome = azTag.gameObject.activeSelf ? Of(azTag) : Rect.MinMaxRect(bar.xMin, bar.yMin, cut, bar.yMax);
-                Rect crHome = crTag.gameObject.activeSelf ? Of(crTag) : Rect.MinMaxRect(cut, bar.yMin, bar.xMax, bar.yMax);
-                foreach ((Rect words, Rect home) in new[] { (az, azHome), (cr, crHome) })
+                Rect line = Of(Part("Hill Bar Cut"));
+                float cut = a == 0 ? bar.xMin : a == 100 ? bar.xMax : line.center.x;
+                Assert.AreEqual(bar.width * a / 100f, cut - bar.xMin, 75f, a + ": the cut is where the seconds say, or as near as a number allows");
+                foreach (bool azure in new[] { true, false })
                 {
-                    Assert.GreaterOrEqual(words.xMin - home.xMin, ResultsBoard.Clear - 1f, a + " left");
-                    Assert.GreaterOrEqual(home.xMax - words.xMax, ResultsBoard.Clear - 1f, a + " right");
+                    Text t = azure ? r.Board.AzureSeconds : r.Board.CrimsonSeconds;
+                    if ((azure ? a : 100 - a) == 0) { Assert.AreEqual("", t.text, "nothing to say"); continue; }
+                    Rect words = Words(t, azure), home = azure ? Rect.MinMaxRect(bar.xMin, bar.yMin, cut, bar.yMax) : Rect.MinMaxRect(cut, bar.yMin, bar.xMax, bar.yMax);
+                    float clear = (t.text.Contains("sec") ? ResultsBoard.Clear : ResultsBoard.ClearNumber) - 1f;
+                    Assert.GreaterOrEqual(words.xMin - home.xMin, clear, a + " left");
+                    Assert.GreaterOrEqual(home.xMax - words.xMax, clear, a + " right");
                 }
-                Assert.IsFalse(azTag.gameObject.activeSelf && crTag.gameObject.activeSelf, a + ": one of them always fits");
-                if (azTag.gameObject.activeSelf) Assert.IsFalse(Of(azTag).Overlaps(Of(crTag)) && crTag.gameObject.activeSelf);
             }
             Assert.AreEqual(0.5f, ResultsBoard.Share(0.3, 0.4), "nobody held it: the bar is cut in the middle");
 
-            void Says(double azure, double crimson, string a, string c, bool tag)
+            void Says(double azure, double crimson, string a, string c)
             {
                 r.Board.Bind(MatchResult.Azure, azure, crimson, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
-                Assert.AreEqual((a, c, tag), (r.Board.AzureSeconds.text, r.Board.CrimsonSeconds.text, Part("Crimson Tag").gameObject.activeSelf));
+                Assert.AreEqual((a, c), (r.Board.AzureSeconds.text, r.Board.CrimsonSeconds.text));
             }
-            Says(210, 190, "Azure 210 seconds", "Crimson 190 seconds", false);
-            Says(267, 137, "Azure 267 sec", "Crimson 137 sec", false);
-            Says(300, 60, "Azure 300 sec", "60 sec", false);
-            Says(300, 3, "Azure 300 sec", "Crimson 3 sec", true);
+            Says(210, 190, "Azure 210 seconds", "Crimson 190 seconds");
+            Says(267, 137, "Azure 267 sec", "Crimson 137 sec");
+            Says(300, 60, "Azure 300 sec", "60 sec");
+            Says(300, 3, "Azure 300 sec", "3");
+            Says(300, 0, "Azure 300 seconds", "");
         }
 
         static Rect Of(RectTransform t) => new Rect(t.anchoredPosition.x - t.sizeDelta.x * t.pivot.x, t.anchoredPosition.y - t.sizeDelta.y * t.pivot.y, t.sizeDelta.x, t.sizeDelta.y);

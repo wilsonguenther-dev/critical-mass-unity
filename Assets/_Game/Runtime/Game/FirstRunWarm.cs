@@ -28,6 +28,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>fx: one still of each explosion kind (CombatFx.PreviewExplosion) at the fireball age and one at the smoke age,
     /// drawn at the spawn, then every effect cleared (the effect meshes share a few materials, so this covers them all);</item>
     /// <item>audio: LoadAudioData for every loaded clip not yet in memory;</item>
+    /// <item>page (the demo): the results page is built and drawn once unseen, its fighter too (ResultsScreen.WarmStep);</item>
     /// <item>glyphs: GlyphWarmup for every Text in the scene.</item>
     /// </list>
     /// <para>Proof counter (with -warmCount or -automation): a GraphicsStateCollection trace from boot (or ShaderWarmup's own
@@ -71,11 +72,11 @@ namespace CriticalMass.Runtime.Game
         /// ProbeCapSeconds after the load began.</summary>
         public const float ProbeAfterTickSeconds = 1f, ProbeCapSeconds = 20f;
         public const string CauseSceneLoad = "scene-load", CauseWorldBuild = "world-build", CauseFirstTicks = "first-ticks", CauseFrame = "frame";
-        static readonly string[] StageCause = { null, "warm-wide", "warm-fx", "warm-audio", "warm-glyphs", null };
+        static readonly string[] StageCause = { null, "warm-wide", "warm-fx", "warm-audio", "warm-page", "warm-glyphs", null };
         static readonly ExplosionKind[] Kinds = { ExplosionKind.Tnt, ExplosionKind.Mine, ExplosionKind.Barrel, ExplosionKind.WallBreak, ExplosionKind.KaijuSlam };
         static readonly double[] Ages = { 0.15, 1.0 };
 
-        enum Stage { Idle, Wide, Fx, Audio, Glyphs, Done }
+        enum Stage { Idle, Wide, Fx, Audio, Page, Glyphs, Done }
 
         static FirstRunWarm _instance;
         Stage _stage = Stage.Idle;
@@ -261,6 +262,7 @@ namespace CriticalMass.Runtime.Game
                 case Stage.Wide: return 0.5f * _frame / WideFrames;
                 case Stage.Fx: return 0.5f + 0.4f * _frame / (Kinds.Length * FxFrames);
                 case Stage.Audio: return 0.92f;
+                case Stage.Page: return 0.94f;
                 case Stage.Glyphs: return 0.96f;
                 default: return 1f;
             }
@@ -363,6 +365,7 @@ namespace CriticalMass.Runtime.Game
             if (_stage != Stage.Done && _stage != Stage.Glyphs && OverBudget())
             {
                 Log("cap hit ms=" + Ms(_allStart).ToString("0") + " (cap " + (Budget * 1000f).ToString("0") + ") at step " + _stage.ToString().ToLowerInvariant() + "; the rest is skipped");
+                if (_stage == Stage.Page && Flow.FlowDirector.Current != null) Flow.FlowDirector.Current.Results.WarmEnd();
                 ClearFx();
                 Finish();
                 return;
@@ -407,6 +410,20 @@ namespace CriticalMass.Runtime.Game
                         if (c != null && c.loadState == AudioDataLoadState.Unloaded && c.LoadAudioData()) n++;
                     _items += n;
                     Log("audio " + Ms(_stageStart).ToString("0") + " (" + n + " clips loaded)");
+                    Enter(Stage.Page);
+                    break;
+                }
+                case Stage.Page:
+                {
+                    // the results page and its fighter, whose first drawing took a third of a second at the end of the first match
+                    Flow.FlowDirector d = Demo.DemoBuild.On ? Flow.FlowDirector.Current : null;
+                    bool done = true;
+                    try { done = d == null || _driver == null || d.Results.WarmStep(_driver.World); }
+                    catch (Exception e) { Log("page failed: " + e.Message); }
+                    _frame++;
+                    if (!done) return;
+                    _items++;
+                    Log("page " + Ms(_stageStart).ToString("0") + " (the results page, " + _frame + " frames)");
                     Enter(Stage.Glyphs);
                     break;
                 }

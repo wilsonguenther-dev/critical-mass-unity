@@ -46,7 +46,7 @@ namespace CriticalMass.Editor.Art
         {
             if (!IsArt(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            ModelSpec spec = SpecFor(assetPath);
+            ModelSpec spec = SpecFor(assetPath) ?? ArtMapping.ResultHeroOf(assetPath);   // the results page's detailed fighter: the same rig and face
             // rigs-2: a per-class baked clip pack (ModelSpec.ClipSource, e.g. Farmer/Farmer_Clips.fbx) imports as a rig too.
             bool rigged = (spec != null && spec.Rigged) || ArtMapping.Models.Any(m => m.Rigged && m.ClipSource == assetPath)
                 || ArtMapping.IsResultClips(assetPath);
@@ -90,7 +90,7 @@ namespace CriticalMass.Editor.Art
             mi.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             mi.avatarSetup = rigged ? ModelImporterAvatarSetup.CreateFromThisModel : ModelImporterAvatarSetup.NoAvatar;
             mi.optimizeGameObjects = false;
-            mi.importAnimation = rigged;
+            mi.importAnimation = rigged && ArtMapping.ResultHeroOf(assetPath) == null;
             mi.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
             mi.resampleCurves = true;
         }
@@ -113,10 +113,12 @@ namespace CriticalMass.Editor.Art
 
         /// <summary>Longest side of a base colour picture, in texels.</summary>
         public const int BaseMapMax = 1024;
+        /// <summary>The same for the results page's detailed fighter, a metre high on the screen: BC7, as many bytes as DXT5 and no colour steps.</summary>
+        public const int ResultPictureMax = 2048;
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
-        void BaseMapSettings(int max)
+        void BaseMapSettings(int max, TextureImporterFormat format = TextureImporterFormat.DXT5)
         {
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
@@ -131,7 +133,7 @@ namespace CriticalMass.Editor.Art
             ti.isReadable = false;
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
-            s.format = TextureImporterFormat.DXT5;
+            s.format = format;
             s.textureCompression = TextureImporterCompression.Compressed;
             s.maxTextureSize = max;
             ti.SetPlatformTextureSettings(s);
@@ -139,6 +141,7 @@ namespace CriticalMass.Editor.Art
 
         private void OnPreprocessTexture()
         {
+            if (ArtMapping.IsResultPicture(assetPath)) { BaseMapSettings(ResultPictureMax, TextureImporterFormat.BC7); return; }
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsLiveFacePicture(assetPath)) { BaseMapSettings(LiveFaceSpec.PictureMax); return; }
             if (!IsFaceTexture(assetPath)) return;
@@ -461,9 +464,9 @@ namespace CriticalMass.Editor.Art
                 for (int i = 0; i < n; i++) mats[i] = mat;
                 r.sharedMaterials = mats;
             }
-            ModelSpec spec = SpecFor(assetPath);
+            ModelSpec hero = ArtMapping.ResultHeroOf(assetPath), spec = SpecFor(assetPath) ?? hero;
             if (spec != null && spec.BakesOutlineWeights) BakeOutlineWeights(root, spec);
-            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character) MeasureWeaponTip(root);
+            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character && hero == null) MeasureWeaponTip(root);
             if (spec != null && spec.LiveFace != null) MeasureFaceRig(root, spec);
             // Smoothed hull directions in the (skinned) tangent channel: no torn hull or inner crease lines on the
             // bevelled characters and Kaiju at the gameplay camera (CM/Toon _OutlineSource 3).

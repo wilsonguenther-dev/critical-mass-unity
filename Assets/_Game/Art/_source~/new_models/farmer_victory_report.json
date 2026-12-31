@@ -1,0 +1,39 @@
+{
+ "model": "FarmerNew",
+ "bytes": 1574156,
+ "seconds": {
+  "Victory": 1.6,
+  "VictoryLoop": 3.2,
+  "Defeat": 1.8,
+  "DefeatLoop": 3.2
+ },
+ "rest_joint_mm": 0.0,
+ "rest_turn_deg": 0.0,
+ "tool_leaves_hand_m": {
+  "Victory": 0.297,
+  "VictoryLoop": 0.297,
+  "Defeat": 0.338,
+  "DefeatLoop": 0.338
+ },
+ "worst_mm": 0.264,
+ "page": {
+  "win_in": [
+   -335,
+   266,
+   -8,
+   915
+  ],
+  "win_turn": [
+   -301,
+   301,
+   -12,
+   759
+  ],
+  "loss": [
+   -282,
+   207,
+   -7,
+   782
+  ]
+ }
+}

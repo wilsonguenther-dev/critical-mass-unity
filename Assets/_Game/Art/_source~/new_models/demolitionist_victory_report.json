@@ -1,0 +1,39 @@
+{
+ "model": "DemolitionsNew",
+ "bytes": 1690028,
+ "seconds": {
+  "Victory": 1.6,
+  "VictoryLoop": 3.2,
+  "Defeat": 1.8667,
+  "DefeatLoop": 3.2
+ },
+ "rest_joint_mm": 0.0,
+ "rest_turn_deg": 0.001,
+ "tool_leaves_hand_m": {
+  "Victory": 0.597,
+  "VictoryLoop": 0.542,
+  "Defeat": 0.0,
+  "DefeatLoop": 0.0
+ },
+ "worst_mm": 0.341,
+ "page": {
+  "win_in": [
+   -361,
+   277,
+   -7,
+   968
+  ],
+  "win_turn": [
+   -340,
+   339,
+   -11,
+   1029
+  ],
+  "loss": [
+   -439,
+   266,
+   -7,
+   755
+  ]
+ }
+}

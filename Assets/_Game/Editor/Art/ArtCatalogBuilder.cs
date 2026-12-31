@@ -59,6 +59,19 @@ namespace CriticalMass.Editor.Art
         const string ResultFolder = "Assets/_Game/Resources/ResultFigures";
         static string ResultPack(ModelSpec spec) => ResultFolder + "/" + spec.Key + ".asset";
 
+        /// <summary>What goes in a fighter's pack: the detailed model with its two pictures when all three files are there, else the match's model.</summary>
+        static ArtEntry ResultEntry(ModelSpec spec)
+        {
+            var e = new ArtEntry { Key = spec.Key, Clips = Clips(ArtMapping.ResultClips(spec)) };
+            var hero = AssetDatabase.LoadAssetAtPath<GameObject>(ArtMapping.ResultHero(spec));
+            Texture2D paint = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtMapping.ResultPaint(spec)), face = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtMapping.ResultFace(spec));
+            bool all = hero != null && paint != null && face != null;
+            e.Model = all ? hero : AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath);
+            e.Paint = all ? paint : null;
+            e.Face = all ? face : null;
+            return e;
+        }
+
         /// <summary>
         /// One small pack for each fighter with clips for the results page (ArtMapping.ResultClips): his model and those four clips, and
         /// nothing else. The page loads it and lets it go again (ResultFigure), so the clips are not in the catalog, which stays loaded.
@@ -70,7 +83,7 @@ namespace CriticalMass.Editor.Art
                 string clips = ArtMapping.ResultClips(spec);
                 if (clips == null) continue;
                 var pack = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ResultPack(spec));
-                var entry = new ArtEntry { Key = spec.Key, Model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath), Clips = Clips(clips) };
+                ArtEntry entry = ResultEntry(spec);
                 if (entry.Model == null || entry.Clips.Length == 0)
                 {
                     if (pack != null) AssetDatabase.DeleteAsset(ResultPack(spec));
@@ -90,9 +103,14 @@ namespace CriticalMass.Editor.Art
             }
         }
 
-        /// <summary>A fighter has clips for the results page and no pack yet, or a pack and no clips any more.</summary>
-        public static bool ResultFiguresStale() => ArtMapping.Models.Any(spec => ArtMapping.ResultClips(spec) != null &&
-            (AssetDatabase.LoadAssetAtPath<GameObject>(ArtMapping.ResultClips(spec)) != null) != (AssetDatabase.LoadAssetAtPath<ArtCatalog>(ResultPack(spec)) != null));
+        /// <summary>A fighter has clips for the results page and no pack yet, a pack and no clips any more, or a pack with other files in it.</summary>
+        public static bool ResultFiguresStale() => ArtMapping.Models.Any(spec =>
+        {
+            if (ArtMapping.ResultClips(spec) == null) return false;
+            var pack = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ResultPack(spec));
+            bool clips = AssetDatabase.LoadAssetAtPath<GameObject>(ArtMapping.ResultClips(spec)) != null;
+            return clips != (pack != null) || (clips && !Same(pack.Entries, new[] { ResultEntry(spec) }));
+        });
 
         /// <summary>
         /// Writes Resources/World/WorldKitCatalog.asset: every FBX under Art/Environment and Art/Bases by file name, sorted
@@ -138,7 +156,7 @@ namespace CriticalMass.Editor.Art
             if (a == null || a.Length != b.Length) return false;
             for (int i = 0; i < a.Length; i++)
             {
-                if (a[i].Key != b[i].Key || a[i].Model != b[i].Model || a[i].Face != b[i].Face) return false;
+                if (a[i].Key != b[i].Key || a[i].Model != b[i].Model || a[i].Face != b[i].Face || a[i].Paint != b[i].Paint) return false;
                 if ((a[i].Clips?.Length ?? 0) != b[i].Clips.Length) return false;
                 if ((a[i].Expressions?.Length ?? 0) != b[i].Expressions.Length) return false;
                 for (int j = 0; j < b[i].Expressions.Length; j++) if (a[i].Expressions[j] != b[i].Expressions[j]) return false;

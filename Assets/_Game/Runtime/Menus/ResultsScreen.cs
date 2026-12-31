@@ -172,6 +172,52 @@ namespace CriticalMass.Runtime.Menus
             if (MenuLook.BoldMenus && w != null && w.ActorCount > LocalSeat.Actor) ResultStage.Prepare(w.Actors[LocalSeat.Actor].Cls, w.Match.Winner);
         }
 
+        /// <summary>The page's fighter gets ready in this many real seconds before the match ends.</summary>
+        public const double RehearseSeconds = 10;
+
+        /// <summary>Whether this is the moment for it (pure): the clock is about to run out, and the match ends when it does.</summary>
+        public static bool Rehearses(double secondsLeft, bool freePlay) => !freePlay && secondsLeft > 0 && secondsLeft <= RehearseSeconds;
+
+        /// <summary>Every frame of a match (FlowDirector): near its end the stage gets ready behind it, one small step at a time.</summary>
+        public void Rehearse(World w)
+        {
+            if (!MenuLook.BoldMenus || (_board != null && !_board.Bold) || w == null || w.ActorCount <= LocalSeat.Actor) return;
+            if (!Rehearses(Flow.MatchSpeed.ToReal(w.Config.MatchSeconds - w.Match.Time), DemoHooks.FreePlay(w))) return;
+            _stage.Beside = BesidePage;
+            _stage.Rehearse(w.Actors[LocalSeat.Actor].Cls, w.Actors[LocalSeat.Actor].Team, StageScale);
+        }
+
+        int _warmFrames;
+        /// <summary>Longest the loading screen waits for this, in frames.</summary>
+        public const int WarmMostFrames = 90;
+
+        /// <summary>Behind the opaque loading screen, a step a frame (FirstRunWarm): builds the page, draws it once unseen, and draws the
+        /// fighter once so the graphics driver has built what he needs; then his files go again. true: done.</summary>
+        public bool WarmStep(World w)
+        {
+            if (!MenuLook.BoldMenus || IsVisible || w == null || w.ActorCount <= LocalSeat.Actor) return true;
+            if (_warmFrames == 0)
+            {
+                EnsureBuilt();
+                Canvas.GetComponent<CanvasGroup>().alpha = 0f;
+                Canvas.enabled = true;
+                ResultFigureLook.LoadShader();
+            }
+            _stage.Rehearse(w.Actors[LocalSeat.Actor].Cls, w.Actors[LocalSeat.Actor].Team, 0.25f, 1);
+            if (_stage.Got < ResultStage.Part.Ready && ++_warmFrames < WarmMostFrames && ResultFigure.On) return false;
+            WarmEnd();
+            return true;
+        }
+
+        /// <summary>Puts away what WarmStep brought up, also when the loading screen ran out of time in the middle of it.</summary>
+        public void WarmEnd()
+        {
+            _warmFrames = 0;
+            if (IsVisible) return;
+            _stage.Release();
+            if (Canvas != null) Canvas.enabled = false;
+        }
+
         /// <summary>Puts what the stage has on the bold page: the live fighter with his shadow, or the still picture.</summary>
         void ShowStage()
         {
@@ -203,6 +249,7 @@ namespace CriticalMass.Runtime.Menus
             _covered = null;
         }
 
+        /// <summary>The page is not up and is not coming: what a rehearsal got ready stays for the end of the match.</summary>
         void CloseStage()
         {
             if (_board.Bold)
