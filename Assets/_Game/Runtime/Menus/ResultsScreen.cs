@@ -147,14 +147,69 @@ namespace CriticalMass.Runtime.Menus
         void OpenStage()
         {
             if (_board == null || _sum == null || _stats == null || _stats.ActorCount <= LocalSeat.Actor) return;
-            if (_board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls)) return;
+            ClassId cls = _stats.Actors[LocalSeat.Actor].Cls;
+            if (_board.Bold)
+            {
+                _shown = ResultStage.Showing.Closed;
+                _board.ShowLive(null, default);
+                _stage.Open(cls, _sum.PlayerTeam, _sum.Winner, StageScale);
+                ShowStage();
+                return;
+            }
             bool on = _stage.Show(_stats.Actors[LocalSeat.Actor].Cls, _sum.PlayerTeam, _sum.Winner, ResultsBoard.Stage.width, ResultsBoard.Stage.height);
             _board.StageImage.texture = _stage.Texture;
             _board.StageImage.enabled = on;
         }
 
+        ResultStage.Showing _shown;
+        float StageScale => Canvas != null ? Canvas.scaleFactor : 1f;
+
+        /// <summary>The match is over; this page comes up in a moment (FlowDirector): the fighter's clips start loading.</summary>
+        public static void Prepare(World w)
+        {
+            if (MenuLook.BoldMenus && w != null && w.ActorCount > LocalSeat.Actor) ResultStage.Prepare(w.Actors[LocalSeat.Actor].Cls, w.Match.Winner);
+        }
+
+        /// <summary>Puts what the stage has on the bold page: the live fighter with his shadow, or the still picture.</summary>
+        void ShowStage()
+        {
+            bool live = _stage.State == ResultStage.Showing.Live;
+            if (live && _board.StageImage.texture != _stage.Texture) _board.ShowLive(_stage.Texture, _stage.Place);
+            else if (!live && _stage.State != _shown && _stage.State == ResultStage.Showing.Still) _board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls);
+            _shown = _stage.State;
+            if (live && _stage.Shadow(out float middle, out float width, out float strength)) _board.Ground(_stage.AxisX + middle, width, strength);
+        }
+
+        // The painting covers the whole screen, so the finished match behind it is not drawn (a menu's MenuCover does this for the title's
+        // match only). In the game only: the editor's pictures and tests keep the camera as it is.
+        UnityEngine.Camera _covered;
+        int _coveredMask;
+
+        void CoverWorld(bool on)
+        {
+            if (on == (_covered != null)) return;
+            if (on)
+            {
+                UnityEngine.Camera cam = Canvas != null ? Canvas.worldCamera : null;
+                if (cam == null || Application.isEditor || MenuCover.On) return;
+                _covered = cam;
+                _coveredMask = cam.cullingMask;
+                cam.cullingMask = TitleBackdrop.FrozenCullingMask(Canvas.gameObject.layer);
+                return;
+            }
+            _covered.cullingMask = _coveredMask;
+            _covered = null;
+        }
+
         void CloseStage()
         {
+            if (_board.Bold)
+            {
+                if (_stage.State == ResultStage.Showing.Closed) return;
+                _board.ShowLive(null, default);
+                _stage.Release();
+                return;
+            }
             if (!_stage.Built) return;
             _board.StageImage.enabled = false;
             _board.StageImage.texture = null;
@@ -165,7 +220,13 @@ namespace CriticalMass.Runtime.Menus
         {
             base.Update();
             if (_board == null) return;
-            if (IsVisible) _stage.Tick(Time.unscaledDeltaTime);
+            CoverWorld(_board.Bold && PictureUp);
+            if (IsVisible && _board.Bold)
+            {
+                _stage.Tick(Time.unscaledDeltaTime, StageScale);
+                ShowStage();
+            }
+            else if (IsVisible) _stage.Tick(Time.unscaledDeltaTime);
             else if (!IsLeaving) CloseStage();   // it stays for the short fade
         }
 
@@ -836,6 +897,7 @@ namespace CriticalMass.Runtime.Menus
         void OnDestroy()
         {
             if (_photoHooked) MomentRecorder.PhotoSaved -= OnPhotoSaved;
+            CoverWorld(false);
             _stage.Release();
         }
 
@@ -843,6 +905,7 @@ namespace CriticalMass.Runtime.Menus
         {
             MomentRecorder.HighlightsPageOpen = false;
             if (ResultsHighlights.IsOpen) ResultsHighlights.Hide();
+            CoverWorld(false);   // the match is there again before the page fades
             base.Hide();
         }
 

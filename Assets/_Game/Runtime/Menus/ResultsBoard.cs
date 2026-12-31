@@ -51,27 +51,61 @@ namespace CriticalMass.Runtime.Menus
         public static readonly Rect BoldStage = new Rect(-14f, 212f, 692f, 808f);
         public static readonly Rect Bar = new Rect(TextX, 340f, 940f, 50f);
 
-        /// <summary>The bold page shows a still of the fighter for now. A turning figure takes the same place: draw it into
-        /// <see cref="StageImage"/> (<see cref="BoldStage"/> on a clear background) and answer false here.</summary>
+        /// <summary>The bold page's still picture of the fighter: for a class that has no live one yet, and for a draw.</summary>
         public bool ShowStill(ClassId cls)
         {
             if (!_bold) return false;
             StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
             StageImage.enabled = StageImage.texture != null;
             BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
+            Ground(322f, 540f, 1f);
             return true;
+        }
+
+        /// <summary>The live fighter's picture (ResultStage), its axis and ground line where the page wants them; null: nobody yet.
+        /// His shield passes in front of the panels; the buttons stay in front of him.</summary>
+        public void ShowLive(Texture picture, Rect at)
+        {
+            StageImage.texture = picture;
+            StageImage.enabled = picture != null;
+            if (picture == null)
+            {
+                Ground(0f, 0f, 0f);
+                return;
+            }
+            MenuUi.Place(StageImage.rectTransform, at.x, at.y, at.width, at.height);
+            if (_panels != null) StageImage.transform.SetSiblingIndex(_panels.GetSiblingIndex());
+        }
+
+        const float GroundW = 540f, GroundH = 48f, GroundY = 1016f;
+
+        /// <summary>The soft shadow under the fighter. It has a canvas of its own, so that moving it leaves the page alone.</summary>
+        public void Ground(float middle, float width, float strength)
+        {
+            if (_ground == null) return;
+            bool on = width > 1f && strength > 0.01f;
+            if (_ground.gameObject.activeSelf != on) _ground.gameObject.SetActive(on);
+            if (!on) return;
+            float k = width / GroundW, tall = Mathf.Lerp(0.6f, 1f, strength);
+            _ground.rectTransform.localScale = new Vector3(k, tall, 1f);
+            _ground.rectTransform.anchoredPosition = new Vector2(middle, -GroundY);
+            _ground.canvasRenderer.SetAlpha(strength);
         }
 
         public readonly Text Title, HillLine, AzureSeconds, CrimsonSeconds, YouLine, KaijuLine;
         public readonly RawImage StageImage;
         public readonly PictureSlot HillPicture, YouPicture, KaijuPicture;
         readonly bool _bold;
+        public bool Bold => _bold;
         readonly HudIcon _crest;
         readonly VectorShape _bar;
         readonly RectTransform _cut;
         // the bold page: the winner's colour behind the title and the fighter, and a bar of three leaning pieces
         readonly BoldShape _titleBar, _band, _bandLight;
         readonly RectTransform _share;
+        // the shadow under the fighter, and the last panel (a live fighter is drawn right after it)
+        readonly BoldShape _ground;
+        readonly RectTransform _panels;
         // a team whose part of the bar is too narrow for its words has them on a tag of its colour over the bar
         readonly Component _azureTag, _crimsonTag;
         /// <summary>The least clear bar at each end of a team's words, and the tag's height.</summary>
@@ -123,7 +157,8 @@ namespace CriticalMass.Runtime.Menus
                 _band = BoldLook.Plate(p, "Team Band", BoldLook.Azure, 140f, -315f, 420f, 1720f, 0f, 0f, 6f);
                 _bandLight = BoldLook.Plate(p, "Team Band Light", BoldLook.Azure, 441f, -315f, 84f, 1720f, 0f, 0f, 0f);
                 _band.Edge = _bandLight.Edge = _bandLight.Shadow = false;
-                BoldLook.Ground(p, "Stage Ground", 322f, 1016f, 540f, 48f);
+                _ground = BoldLook.Ground(p, "Stage Ground", 322f, GroundY, GroundW, GroundH);
+                _ground.gameObject.AddComponent<Canvas>();
             }
             RectTransform st = MenuUi.Rt(p, "Stage");
             Rect at = _bold ? BoldStage : Stage;
@@ -136,7 +171,7 @@ namespace CriticalMass.Runtime.Menus
                 _titleBar = BoldLook.Plate(p, "Title Bar", BoldLook.Azure, 640f, 26f, 3000f, 138f, 12f, 0f, 6f);
                 Title = DemoHudUi.Words(p, "Title", CMTokens.Lean, 124, MenuLook.Cream, TextAnchor.MiddleLeft, 868f, 135f, 1000f);
                 _crest = HudIcon.Make(p, "Crest", 676f, 16f, 158f, 158f);
-                for (int i = 0; i < 3; i++) BoldLook.Plate(p, "Panel " + i, BoldLook.Navy, BoldX(i), BoldY(i), 1120f, 206f, 0f, i == 0 ? 30f : 22f);
+                for (int i = 0; i < 3; i++) _panels = BoldLook.Plate(p, "Panel " + i, BoldLook.Navy, BoldX(i), BoldY(i), 1120f, 206f, 0f, i == 0 ? 30f : 22f).rectTransform;
 
                 HillPicture = new PictureSlot(p, "Hill Picture", BoldX(0) + 30f, BoldY(0) + 28f, 150f);
                 Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 60f);
