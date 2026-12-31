@@ -15,7 +15,7 @@ Starting code: commit `078b7648`. Unity results come from GitHub's Linux runners
 | `ControlsPlayTests.EveryControllerButtonFiresItsAction` | stale test: B is Guard now | repaired with the aim fix, passes |
 | `TerrainAffordancePlayTests.Builder_DigMarkersShow_AndFDigsTheOutlinedCell` | stale test: a dig lowers the cell | repaired with the aim fix, passes |
 | `TerrainAffordancePlayTests.Builder_GhostShows_AndAbilityBuildsThePiece` | stale test: LT builds | repaired with the aim fix, passes |
-| `AnimationPassPlayTests.NoMoonwalkingInEightDirectionsWithAFixedAim` | planted foot slides 0.31 u/u, down-right while aiming up | still fails, same number |
+| `AnimationPassPlayTests.NoMoonwalkingInEightDirectionsWithAFixedAim` | planted foot slides 0.31 u/u, down-right while aiming up (0.74, left, in a later build) | the crowd bumped a different row each time and the bump swung the legs over the standing foot; fixed on demo/foot-slide, waits for a Unity run |
 | `GameplaySanityPlayTests.ModelsStandOnTheirGroundUprightToScaleAndUnderTheirRings` | models drawn 0.35 to 0.38 u from their sim position | still fails, same number |
 | `PlayerSeat.PlayerSeatFeedbackTests.F03_Mouse_ClickOnEnemy_VictimFlashAndKnockVisible(Miner,ThirdPerson)` | knock not shown right | still fails |
 | the same, `(Healer,ThirdPerson)` | the same | still fails |
@@ -62,7 +62,7 @@ Settled on branch demo/old-failures (31 December). The tests that need Unity are
 - **The game was wrong, fixed:** the sound test (a raised guard, a parry and a jump over a swing had no answering sound).
 - **The test was out of date or measured the wrong thing, repaired:** both camera tests, hit feel, the blocked words, skill cues, the
   event-reader list, the left Shift test (it could never pass outside play mode), the lone walker (it stopped on a bot's
-  delivery), and from PlayMode the moonwalk test (its down-right row ended on a wall corner) and the mascot test. The mascot's hint
+  delivery), and from PlayMode the moonwalk test (its down-right row ended on a wall corner; that was not the cause, see the table above) and the mascot test. The mascot's hint
   line also offered a key that does nothing in a match; it no longer does.
 - **Still fail, left alone:** `NoShiverInTwoMinutes...`, `Items3678...` and `S45_MiddleClasses_Mixed`. A fix changes match rules and so
   the pinned results, or the class balance. In a 16v16 bot match one fighter jostles on the spot for about a second, and a returning

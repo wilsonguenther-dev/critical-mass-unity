@@ -32,7 +32,10 @@ namespace CriticalMass.Runtime.View.Anim
         public const double LandSeconds = 0.3, TakeoffTicks = 2.0;
 
         readonly int _id;
-        readonly float[] _w6 = new float[Locomotion.DirCount];
+        float[] _w6 = new float[Locomotion.DirCount];
+        // demo/foot-slide: the legs' own direction (a push does not swing them) and the standing foot held on the ground.
+        readonly LegHeading _heading = new LegHeading();
+        readonly FootPlant _feet = new FootPlant();
         // Locomotion entries (clip, reversed, weight, length, stride, plant) merged per frame; max 12 (6 dirs x 2 bands).
         readonly string[] _eClip = new string[12];
         readonly bool[] _eRev = new bool[12];
@@ -43,7 +46,6 @@ namespace CriticalMass.Runtime.View.Anim
         bool _hasLast;
         // Sideways sectors (fix/animation-reds): the strafe kept by the hysteresis, the leg warp applied after evaluation
         // (degrees, + left) and where the drawn lower body points relative to the drawn facing (tests).
-        int _side = Locomotion.NoSide;
         double _warp;
         float _legYaw;
         /// <summary>The bone the leg warp turns (the KayKit rig's pelvis, parent of the legs and the spine).</summary>
@@ -231,7 +233,8 @@ namespace CriticalMass.Runtime.View.Anim
         public float Speed => (float)_speed;
         public Vector3 Velocity => new Vector3((float)_vx, 0f, (float)_vz);
         public double Phase => _phase;
-        /// <summary>Velocity direction relative to the drawn facing, degrees, + left (what picks the locomotion clips).</summary>
+        /// <summary>The legs' travel direction relative to the drawn facing, degrees, + left (what picks the locomotion clips): the
+        /// drawn velocity's, but a push turns it slowly (LegHeading).</summary>
         public float TravelLeftDeg => (float)_leftDeg;
         /// <summary>Leg warp applied this frame, degrees, + left (0 outside the sideways sectors).</summary>
         public float LegWarpDeg => (float)_warp;
@@ -241,7 +244,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// </summary>
         public float LegYawDeg => _legYaw;
         /// <summary>The strafe index the sideways hysteresis holds, or Locomotion.NoSide.</summary>
-        public int StrafeSide => _side;
+        public int StrafeSide => _heading.Side;
         public byte ActionKind => _kind;
         public string ActionClip => _actClip;
         public bool HasReaction => _hasReact;
@@ -275,7 +278,9 @@ namespace CriticalMass.Runtime.View.Anim
             _fresh = AnimLod.FreshFrames;
             _idleT = 0;
             _breakAt = -1;
-            _side = Locomotion.NoSide;
+            _phase = _prevPhase = 0;   // the stride starts at its start, whoever had the body before
+            _heading.Reset();
+            _feet.Reset();
             _warp = 0;
             _legYaw = 0f;
             _lastPoseT = double.NaN;
@@ -310,7 +315,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 double dx = basePos.x - _lastX, dz = basePos.z - _lastZ;
                 double inst = Math.Sqrt(dx * dx + dz * dz) / dMotion;
-                if (inst > TeleportSpeed) { _vx = _vz = 0; _hasYaw = false; }
+                if (inst > TeleportSpeed) { _vx = _vz = 0; _hasYaw = false; _heading.Reset(); _feet.Reset(); }
                 else
                 {
                     double k = 1 - Math.Exp(-dMotion / VelocityTau);
@@ -458,7 +463,7 @@ namespace CriticalMass.Runtime.View.Anim
                     _legActW = lw * still * HitFeelTuning.LegCommit;
                     _legActT = lt;
                 }
-                idleW = PoseGround(m, actor, cfg, simTime, loopDt, air, ref scale);
+                idleW = PoseGround(m, w, i, actor, cfg, simTime, loopDt, dMotion, air, ref scale);
             }
 
             // ---- upper body (DG-73, DG-74, DG-88, DG-71)
@@ -511,6 +516,10 @@ namespace CriticalMass.Runtime.View.Anim
             bool evaluated = m.Evaluate(evaluate);
             if (evaluated) ApplyLegWarp(m);
             if (evaluated && !corpse && !air) ApplyClimb(m, w, i, simTime);
+            // demo/foot-slide: last of the leg writers. A skipped frame keeps the bones it had, so the held points wait with them.
+            bool feet = !corpse && !air && !ended && actor.StandUp <= 0 && mvSlide < 0f && _climbW <= 0f && _legActW <= 0f && (!AnimLod.Enabled || AnimLod.Near(basePos));
+            if (!feet) _feet.Reset();
+            else if (evaluated) _feet.Apply(m, _phase, ClipFacts.LeftPlant(ArtMapping.Run, 0.203f), _speed, dMotion);
             if (evaluated && !corpse && _demoK > 0) HitFeelDemo.Apply(m, _demoP, (float)_demoK, _tipHand, _tipFar);   // demo: the held wind-up, the strike, the follow-through
             if (evaluated && !corpse && _mvGuardW > 0.01f) ApplyGuardRaise(m);   // class moves readability item 1
             {
@@ -568,16 +577,17 @@ namespace CriticalMass.Runtime.View.Anim
 
         float _heavyUpper;   // fix/hit-feel-4: the moving share of a whole-body reaction, drawn on the upper body
 
-        float PoseGround(ModelView m, Actor actor, GameConfig cfg, double simTime, double loopDt, bool air, ref Vector3 scale)
+        float PoseGround(ModelView m, World w, int i, Actor actor, GameConfig cfg, double simTime, double loopDt, double dMotion, bool air, ref Vector3 scale)
         {
             double speed = _speed;
             float move = Locomotion.MoveWeight(speed);
             float run = Locomotion.RunWeight(speed);
-            if (speed > 0.2)
-                _leftDeg = Locomotion.LeftAngleDeg(Math.Sin(_yaw * Math.PI / 180), Math.Cos(_yaw * Math.PI / 180), _vx, _vz);
-            double warp = Locomotion.DirectionWeights(_leftDeg, _w6, ref _side);
+            Vector3 own = SimSpace.ToWorld(w.Vx[i], 0, w.Vz[i]);
+            _leftDeg = _heading.Step(_vx, _vz, own.x, own.z, _yaw, _phase, ClipFacts.LeftPlant(ArtMapping.Run, 0.203f), dMotion);
+            _w6 = _heading.Weights;
+            double warp = _heading.Warp;
             // The warp turns a real strafe; a model without the strafes plays the band's forward clip (AddEntry) unturned.
-            if (_side >= 0 && !m.HasClip(Locomotion.RunBand[_side].Clip)) warp = 0;
+            if (_heading.Side >= 0 && !m.HasClip(Locomotion.RunBand[_heading.Side].Clip)) warp = 0;
 
             _eCount = 0;
             for (int k = 0; k < Locomotion.DirCount; k++)
@@ -589,12 +599,12 @@ namespace CriticalMass.Runtime.View.Anim
             double stride = 0, len = 0, wsum = 0;
             // b15 world look: a class on its own measured clips uses their real ground speed (ClassStrides); the Knight
             // facts times StrideScale stay the fallback for any model without a measured row.
-            string own = ClassStrides.SourceOf(m.Spec != null ? m.Spec.ClipSource : null);
-            bool measured = (ClassStrides.UseInAnimator || (m.Spec != null && m.Spec.MeasuredStride)) && ClassStrides.Covers(own);
+            string clips = ClassStrides.SourceOf(m.Spec != null ? m.Spec.ClipSource : null);
+            bool measured = (ClassStrides.UseInAnimator || (m.Spec != null && m.Spec.MeasuredStride)) && ClassStrides.Covers(clips);
             for (int e = 0; e < _eCount; e++)
             {
                 double l = m.ClipLength(_eClip[e]);
-                stride += _eW[e] * StrideSpeed(own, measured, _eClip[e]) * l;
+                stride += _eW[e] * StrideSpeed(clips, measured, _eClip[e]) * l;
                 len += _eW[e] * l;
                 wsum += _eW[e];
             }
@@ -676,11 +686,11 @@ namespace CriticalMass.Runtime.View.Anim
             float rest = (1f - heavy) * (1f - _gather) * (1f - land);
             float idleW = (1f - move) * (1f - brk) * rest;
             m.Pose(ArtMapping.Idle, simTime + _id * 0.37, idleW, true);
-            float refPlant = Plant(own, ArtMapping.Run);
+            float refPlant = Plant(clips, ArtMapping.Run);
             for (int e = 0; e < _eCount; e++)
             {
                 string c = _eClip[e];
-                double t = Locomotion.SampleTime(_phase, m.ClipLength(c), Plant(own, c), refPlant, _eRev[e]);
+                double t = Locomotion.SampleTime(_phase, m.ClipLength(c), Plant(clips, c), refPlant, _eRev[e]);
                 m.Pose(c, t, _eW[e] / (float)Math.Max(1e-6, wsum) * move * rest, true);
             }
             if (_gather > 0f) m.Pose(gatherClip, _gatherT, _gather * (1f - heavy) * (1f - land), true);

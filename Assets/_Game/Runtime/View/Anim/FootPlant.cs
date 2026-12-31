@@ -1,0 +1,252 @@
+using System;
+using CriticalMass.Runtime.View.Art;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.View.Anim
+{
+    /// <summary>
+    /// Which way a fighter's legs run, and how fast that may change. View only, one per ActorAnimator.
+    /// <para>The legs used to copy the drawn velocity every frame. Bodies brushing past push a fighter 20 to 60 degrees off
+    /// its walk for a few ticks, so the whole lower body swung round over a foot that was on the ground, and a fighter going
+    /// straight sideways (15 degrees from the change-over) swapped one strafe for the other in a single frame: 0.33 u of
+    /// foot in one tick, 176 degrees of hip.</para>
+    /// <para>Now a push turns the legs slowly (the walk has not changed: the body's own sim velocity says so), never more
+    /// than HoldDeg behind where the body really goes; the clip weights and the warp fade over FadeSeconds; and the strafes
+    /// swap only when the swap has been wanted for SwapWait and both feet are in the air.</para>
+    /// </summary>
+    public sealed class LegHeading
+    {
+        /// <summary>Degrees per sim second the legs turn: on the fighter's own turn, under a push, and under a lasting one (a wall).</summary>
+        public const double TurnRate = 1200, PushedRate = 20, LastingRate = 240;
+        /// <summary>A drawn direction further than this from the sim velocity is a push; after LastingAfter seconds it is a slide along something.</summary>
+        public const double PushDeg = 12, LastingAfter = 0.7;
+        /// <summary>The legs never stride more than HoldDeg away from where the body moves (the facing checks allow 30); past ReverseDeg it is a turn-around.</summary>
+        public const double HoldDeg = 25, ReverseDeg = 100;
+        /// <summary>One clip direction fades to its neighbour (60 degrees of hip) in this many sim seconds.</summary>
+        public const double FadeSeconds = 0.12;
+        public const double SwapWait = 0.3;
+        /// <summary>Cycles after mid-stance between which both feet of a run are off the ground.</summary>
+        public const double AirFrom = 0.08, AirTo = 0.25;
+
+        readonly float[] _want = new float[Locomotion.DirCount];
+        readonly float[] _shown = new float[Locomotion.DirCount];
+        double _yaw, _pushed, _swap, _shownWarp;
+        bool _has, _hasShown;
+        int _side = Locomotion.NoSide;
+
+        /// <summary>The strafe index the sideways hysteresis holds, or Locomotion.NoSide.</summary>
+        public int Side => _side;
+        /// <summary>The faded weights of the six directions (sum 1) and the leg warp that goes with them (degrees, + left).</summary>
+        public float[] Weights => _shown;
+        public double Warp => _shownWarp;
+        /// <summary>The direction the legs stride, Unity yaw in degrees.</summary>
+        public double YawDeg => _yaw;
+
+        public void Reset()
+        {
+            _has = _hasShown = false;
+            _pushed = _swap = _shownWarp = 0;
+            _side = Locomotion.NoSide;
+        }
+
+        /// <summary>
+        /// One view update. vx, vz: the drawn velocity; ownX, ownZ: the sim's own velocity of the body (both Unity XZ);
+        /// facingYaw: the drawn yaw. Returns the legs' travel angle relative to the facing, degrees, + left.
+        /// </summary>
+        public double Step(double vx, double vz, double ownX, double ownZ, double facingYaw, double phase, double refPlant, double dt)
+        {
+            double speed = Math.Sqrt(vx * vx + vz * vz);
+            bool full = Locomotion.MoveWeight(speed) >= 1f;
+            if (speed > 0.2)
+            {
+                double to = Math.Atan2(vx, vz) * 180.0 / Math.PI;
+                if (!_has || !full) { _yaw = to; _has = true; _pushed = 0; }
+                else
+                {
+                    bool own = ownX * ownX + ownZ * ownZ < 0.25
+                        || Math.Abs(Locomotion.Wrap180(to - Math.Atan2(ownX, ownZ) * 180.0 / Math.PI)) < PushDeg;
+                    _pushed = own ? 0 : _pushed + dt;
+                    double max = (own ? TurnRate : _pushed < LastingAfter ? PushedRate : LastingRate) * dt;
+                    double d = Locomotion.Wrap180(to - _yaw);
+                    _yaw = Math.Abs(d) > ReverseDeg ? to : Locomotion.Wrap180(_yaw + Math.Max(-max, Math.Min(max, d)));
+                    d = Locomotion.Wrap180(to - _yaw);
+                    if (Math.Abs(d) > HoldDeg) _yaw = Locomotion.Wrap180(to - Math.Sign(d) * HoldDeg);
+                }
+            }
+            double left = Locomotion.Wrap180(facingYaw - _yaw);
+
+            int was = _side;
+            double warp = Locomotion.DirectionWeights(left, _want, ref _side);
+            bool swap = full && was >= 0 && _side >= 0 && _side != was;
+            _swap = swap ? _swap + dt : 0;
+            if (swap)
+            {
+                double since = Locomotion.Frac((phase - refPlant) * 2) * 0.5;
+                if (_swap < SwapWait || since < AirFrom || since > AirTo)
+                {
+                    _want[_side] = 0f;
+                    _want[was] = 1f;
+                    _side = was;
+                    warp = Locomotion.Wrap180(left - was * Locomotion.DirStepDeg);
+                }
+                else _swap = 0;
+            }
+
+            // Weights and warp move together by the same share, so a half-way pose is half-way in both.
+            double share = 1;
+            if (_hasShown && full)
+            {
+                double far = 0;
+                for (int k = 0; k < _want.Length; k++) far += Math.Abs(_want[k] - _shown[k]);
+                far = Math.Max(far * 0.5, Math.Abs(warp - _shownWarp) / Locomotion.DirStepDeg);
+                if (far > 1e-9) share = Math.Min(1, Math.Max(0, dt) / FadeSeconds / far);
+            }
+            for (int k = 0; k < _want.Length; k++)
+            {
+                _shown[k] += (float)((_want[k] - _shown[k]) * share);
+                if (_shown[k] < 1e-6f) _shown[k] = 0f;
+            }
+            _shownWarp += (warp - _shownWarp) * share;
+            _hasShown = true;
+            return left;
+        }
+    }
+
+    /// <summary>
+    /// Keeps a running fighter's standing foot where it came down. View only, one per ActorAnimator, applied to the bones
+    /// after the clips (and the leg warp) are written.
+    /// <para>The clips and the speed match put the foot nearly still by themselves; what is left (the clip's own unevenness,
+    /// a stride a few percent off, a body pushed by its neighbours) showed as sliding. While a foot is down its toes hold
+    /// their ground point: the leg is re-bent to reach it, and when the leg is too short the foot tips up on its toes. In
+    /// the air the correction fades out, and toes that would scrape the ground on the way forward are lifted clear. Standing, jumping, sliding, climbing and thrown bodies are left to their clips.</para>
+    /// </summary>
+    public sealed class FootPlant
+    {
+        /// <summary>A foot comes down within DownHeight of its lowest and lifts above UpHeight (u); in between it stays as it was.</summary>
+        public const float DownHeight = 0.035f, UpHeight = 0.06f;
+        /// <summary>The lowest height seen is forgotten at this rate (u/s), so one low clip does not set the floor for the next.</summary>
+        public const float FloorRise = 0.15f;
+        /// <summary>A foot can only be down within this many cycles of its own mid-stance (a swinging foot also passes low).</summary>
+        public const double NearStance = 0.25;
+        /// <summary>The furthest a foot is held from where the clip puts it (u); a longer push drags it.</summary>
+        public const float MaxHold = 0.3f;
+        public const double ReleaseTau = 0.05;
+        /// <summary>A foot swinging past the other clears the ground by this much (u): several class clips scrape the toes there.</summary>
+        public const float SwingClear = 0.06f;
+        /// <summary>Above this speed the body is thrown or dodging, and its feet do slide (u/s; the fastest class runs 4.2).</summary>
+        public const double MaxSpeed = 6.5;
+        /// <summary>The leg never straightens past this share of its length, nor the foot past this share of its own.</summary>
+        public const float LegReach = 0.995f, FootReach = 0.97f;
+
+        struct Foot { public bool Down, HasFloor; public float Floor, Lift; public Vector2 At, Off; }
+
+        Foot _l, _r;
+
+        public bool LeftDown => _l.Down;
+        public bool RightDown => _r.Down;
+
+        public void Reset() { _l = default; _r = default; }
+
+        public void Apply(ModelView m, double phase, double refPlant, double speed, double dt)
+        {
+            float rootY = m.Transform.position.y;
+            bool walking = Locomotion.MoveWeight(speed) >= 0.5f && speed <= MaxSpeed;
+            Leg(m, ref _l, "upperleg.l", "lowerleg.l", "foot.l", "toes.l", phase - refPlant, walking, rootY, dt);
+            Leg(m, ref _r, "upperleg.r", "lowerleg.r", "foot.r", "toes.r", phase - refPlant - 0.5, walking, rootY, dt);
+        }
+
+        static void Leg(ModelView m, ref Foot f, string upperName, string lowerName, string footName, string toesName, double fromStance,
+            bool walking, float rootY, double dt)
+        {
+            Transform upper = m.Bone(upperName), lower = m.Bone(lowerName), foot = m.Bone(footName), toes = m.Bone(toesName);
+            if (upper == null || lower == null || foot == null || toes == null) return;
+            Vector3 toe = toes.position;
+            bool near = walking && Math.Abs(fromStance - Math.Round(fromStance)) < NearStance;
+            Step(ref f.Down, ref f.HasFloor, ref f.Floor, ref f.At, ref f.Off, ref f.Lift, new Vector2(toe.x, toe.z), toe.y - rootY,
+                near, walking, dt);
+            if (f.Off.sqrMagnitude < 1e-8f && f.Lift < 1e-4f) return;
+
+            Vector3 hip = upper.position, knee = lower.position, ankle = foot.position;
+            if (!Solve(hip, knee, ankle, toe, new Vector3(f.Off.x, f.Lift, f.Off.y), out Vector3 newKnee, out Vector3 newAnkle, out Vector3 newToe)) return;
+            f.Off = new Vector2(newToe.x - toe.x, newToe.z - toe.z);
+            Quaternion footRot = Quaternion.FromToRotation(toe - ankle, newToe - newAnkle) * foot.rotation;
+            upper.rotation = Quaternion.FromToRotation(knee - hip, newKnee - hip) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(foot.position - lower.position, newAnkle - lower.position) * lower.rotation;
+            foot.rotation = footRot;
+        }
+
+        /// <summary>
+        /// One foot's state for one view update (pure). toe: where the clip puts the toes on the ground plane; height: above
+        /// the model's root; near: close to its own mid-stance; lift: how far a swinging foot is raised to clear the ground.
+        /// Calling it again with dt 0 changes nothing.
+        /// </summary>
+        public static void Step(ref bool down, ref bool hasFloor, ref float floor, ref Vector2 at, ref Vector2 off, ref float lift, Vector2 toe, float height, bool near, bool walking, double dt)
+        {
+            float gone = (float)Math.Exp(-Math.Max(0, dt) / ReleaseTau);
+            if (!hasFloor) { floor = height; hasFloor = true; }
+            else if (near) floor = Mathf.Min(height, floor + FloorRise * (float)dt);
+            if (!down)
+            {
+                if (near && height <= floor + DownHeight) { down = true; at = toe + off; }
+            }
+            else if (!near || height > floor + UpHeight) down = false;
+            lift = down ? 0f : Mathf.Max(lift * gone, walking && !near ? floor + SwingClear - height : 0f);
+            if (!down) { off *= gone; return; }
+            off = at - toe;
+            float n = off.magnitude;
+            if (n <= MaxHold) return;
+            off *= MaxHold / n;
+            at = toe + off;
+        }
+
+        /// <summary>
+        /// The leg that puts the toes at toe + move (pure): the ankle goes along with the toes while the leg reaches; past
+        /// that the ankle stays on the leg's reach and the foot tips about the toes; past that the move is cut short. The
+        /// knee keeps its bending side. False when the leg has no length.
+        /// </summary>
+        public static bool Solve(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Vector3 move, out Vector3 newKnee, out Vector3 newAnkle, out Vector3 newToe)
+        {
+            newKnee = knee; newAnkle = ankle; newToe = toe;
+            float a = (knee - hip).magnitude, b = (ankle - knee).magnitude, f = (toe - ankle).magnitude;
+            if (a < 1e-4f || b < 1e-4f || f < 1e-4f) return false;
+            float reach = Mathf.Max((a + b) * LegReach, (ankle - hip).magnitude);
+            Vector3 wantAnkle = ankle + move, wantToe = toe + move;
+            if ((wantAnkle - hip).magnitude > reach)
+            {
+                float far = reach + f * FootReach;
+                if ((wantToe - hip).magnitude > far)
+                {
+                    float lo = 0f, hi = 1f;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        if ((toe + move * mid - hip).magnitude <= far) lo = mid; else hi = mid;
+                    }
+                    move *= lo;
+                    wantAnkle = ankle + move;
+                    wantToe = toe + move;
+                }
+                if ((wantAnkle - hip).magnitude > reach) wantAnkle = Corner(hip, wantToe, reach, f, wantAnkle);
+            }
+            newToe = wantToe;
+            newAnkle = wantAnkle;
+            newKnee = Corner(hip, wantAnkle, a, b, wantAnkle + (knee - ankle));
+            return true;
+        }
+
+        /// <summary>The corner of the triangle over from..to with sides near (at from) and far (at to), on the side of hint.</summary>
+        static Vector3 Corner(Vector3 from, Vector3 to, float near, float far, Vector3 hint)
+        {
+            Vector3 x = to - from;
+            float d = x.magnitude;
+            if (d < 1e-5f) return hint;
+            x /= d;
+            float along = (near * near - far * far + d * d) / (2f * d);
+            float up = Mathf.Sqrt(Mathf.Max(0f, near * near - along * along));
+            Vector3 y = hint - from;
+            y -= x * Vector3.Dot(y, x);
+            float n = y.magnitude;
+            return n < 1e-6f ? from + x * near : from + x * along + y * (up / n);
+        }
+    }
+}
