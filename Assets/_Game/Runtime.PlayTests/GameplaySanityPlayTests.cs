@@ -399,12 +399,12 @@ namespace CriticalMass.Runtime.PlayTests
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             Assert.IsNotNull(cam, "no main camera");
             World w = _w.W;
+            // Events are queued and the frame's own input update takes them, as a player's do (see AttackInputAttacksTowardTheCursor).
             // the cursor moves once (a real move, with a delta) to the screen right of my fighter, then rests
             SanityWorld.FromScreenIntent(1, 0, out double rdx, out double rdz);
             Vector3 p = cam.WorldToScreenPoint(SimSpace.ToWorld(w.X[0] + 3 * rdx, _w.Ground(w.X[0], w.Z[0]), w.Z[0] + 3 * rdz));
             var pos = new Vector2(p.x, p.y);
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos, delta = pos - _mouse.position.ReadValue() });
-            InputSystem.Update();
             yield return null;
             _w.Driver.StepTicks(1);
             // walk screen-up with W for 3 s, the cursor still (position held, delta 0)
@@ -413,7 +413,6 @@ namespace CriticalMass.Runtime.PlayTests
             {
                 InputSystem.QueueStateEvent(_kb, new KeyboardState(Key.W));
                 InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos });
-                InputSystem.Update();
                 yield return null;
                 _w.Driver.StepTicks(1);
             }
@@ -428,7 +427,6 @@ namespace CriticalMass.Runtime.PlayTests
             // the click, still walking, the cursor still
             InputSystem.QueueStateEvent(_kb, new KeyboardState(Key.W));
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos }.WithButton(MouseButton.Left));
-            InputSystem.Update();
             yield return null;
             _w.Driver.StepTicks(1);
             Actor a = w.Actors[0];
@@ -436,7 +434,6 @@ namespace CriticalMass.Runtime.PlayTests
             float err = SanityRig.AngleDeg(SanityRig.SimDir(a.Facing), want);
             InputSystem.QueueStateEvent(_kb, new KeyboardState());
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos });
-            InputSystem.Update();
             yield return null;
             Assert.IsTrue(attacked, "the click after a 3 s keys walk did not attack");
             Assert.LessOrEqual(err, 10f, $"after 3 s walking with the keys and a resting cursor, the click swings {err:0} degrees away from the cursor (aim {Aim()})");
@@ -468,16 +465,13 @@ namespace CriticalMass.Runtime.PlayTests
                 double tx = w.X[0] + 3 * dx, tz = w.Z[0] + 3 * dz;
                 Vector3 p = cam.WorldToScreenPoint(SimSpace.ToWorld(tx, _w.Ground(w.X[0], w.Z[0]), tz));
                 var pos = new Vector2(p.x, p.y);
-                // fix round 7: a real mouse that moves to the target reports a DELTA with the new position. Since px-i-input
-                // (AimDeviceArbiter, 82f00b6b) only a mouse MOVE (> 2 px delta) hands the aim to the cursor and a click is
-                // not aim input, so the old position-only event (delta 0) left the aim where it was: the 50-140 degree reds
-                // were the rig, not a player's mouse.
+                // A real mouse reports a DELTA with the new position, and the player loop runs ONE input update per frame. So
+                // queue and yield, never InputSystem.Update() by hand: the frame's own update would then come second, zero the
+                // delta and spend wasPressedThisFrame before HumanInputSource.Update reads them (the 50-140 degree reds).
                 Vector2 from = _mouse.position.ReadValue();
                 InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos, delta = pos - from });
-                InputSystem.Update();
                 yield return null;
                 InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos }.WithButton(MouseButton.Left));
-                InputSystem.Update();
                 yield return null;
                 _w.Driver.StepTicks(1);
                 Actor a = w.Actors[0];
@@ -486,7 +480,6 @@ namespace CriticalMass.Runtime.PlayTests
                 float err = SanityRig.AngleDeg(SanityRig.SimDir(a.Facing), SimSpace.ToWorld(tx - w.X[0], 0, tz - w.Z[0]));
                 if (err > 20f) Fail($"clicking {where} of actor 0 attacks {err:0} degrees away from the cursor");
                 InputSystem.QueueStateEvent(_mouse, new MouseState { position = pos });
-                InputSystem.Update();
                 for (int t = 0; t < cooldown; t++)
                 {
                     yield return null;

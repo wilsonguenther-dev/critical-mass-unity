@@ -124,11 +124,9 @@ namespace CriticalMass.Runtime.PlayTests
             yield return null;
         }
 
-        IEnumerator Pad(GamepadButton? button)
+        IEnumerator PadLeftTrigger(bool down)
         {
-            var st = new GamepadState();
-            if (button.HasValue) st = st.WithButton(button.Value);
-            InputSystem.QueueStateEvent(_pad, st);
+            InputSystem.QueueStateEvent(_pad, new GamepadState { leftTrigger = down ? 1f : 0f });
             InputSystem.Update();
             yield return null;
         }
@@ -145,6 +143,30 @@ namespace CriticalMass.Runtime.PlayTests
             int n = 0;
             for (int c = Math.Max(head, W.EventHead - World.EventCapacity); c < W.EventHead; c++) if (W.Events[c % World.EventCapacity].Type == type) n++;
             return n;
+        }
+
+        /// <summary>Successful digs of cell by actor 0 since head.</summary>
+        int DugAt(int head, int cell)
+        {
+            int n = 0;
+            for (int c = Math.Max(head, W.EventHead - World.EventCapacity); c < W.EventHead; c++)
+            {
+                SimEvent e = W.Events[c % World.EventCapacity];
+                if (e.Type == SimEventType.Terraform && e.A == 0 && e.B == cell && e.Value == Terraform.Dug) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Every Terraform event since head as actor:cell:value (the failure line; a negative value is the refusal).</summary>
+        string TerraformLine(int head)
+        {
+            string line = "";
+            for (int c = Math.Max(head, W.EventHead - World.EventCapacity); c < W.EventHead; c++)
+            {
+                SimEvent e = W.Events[c % World.EventCapacity];
+                if (e.Type == SimEventType.Terraform) line += (line.Length > 0 ? " " : "") + e.A + ":" + e.B + ":" + e.Value;
+            }
+            return line.Length > 0 ? line : "none";
         }
 
         /// <summary>The rest of the 20 s: the view keeps showing for him while the match runs.</summary>
@@ -190,13 +212,30 @@ namespace CriticalMass.Runtime.PlayTests
             yield return Shows(v, "DIG");
             StringAssert.Contains(TerrainAffordanceView.Glyph("DigPlace", ControlBindings.ActiveDevice), v.PromptText, "the prompt names the bound key");
             Assert.AreEqual(AffAction.Dig, v.Scan.Primary.Action, "the view's own scan offers DIG");
+            // The belt holds a dig press while the team's shared dig cooldown runs (BuilderToolbelt.ClimbHoldSeconds), so press
+            // once it is clear: the press then has to dig on its own tick.
+            for (int t = 0; t < 3 * C.SimHz && Terraform.WaitTicks(W, W.Actors[0].Team) > 0; t++)
+            {
+                _driver.StepTicks(1);
+                yield return null;
+            }
+            Assert.AreEqual(0, Terraform.WaitTicks(W, W.Actors[0].Team), "the team may dig now");
+            Assert.AreEqual(AffAction.Dig, v.Scan.Primary.Action, "the view still offers DIG");
             int cx = v.Scan.Primary.Cx, cz = v.Scan.Primary.Cz;
+            int cell = cz * W.Map.Width + cx;
+            byte ground = W.Map.Cells[cell];
+            int lift = W.Map.Lift != null ? W.Map.Lift[cell] : 0;
             int head = W.EventHead;
             yield return Keys(Key.F);
             _driver.StepTicks(1);
             yield return Keys();
-            Assert.AreEqual(Cell.Void, W.Map.Cells[cz * W.Map.Width + cx], "F dug the outlined cell");
-            Assert.GreaterOrEqual(Count(head, SimEventType.Terraform), 1);
+            Debug.Log($"[Affordance] dig ({cx},{cz}): cell {ground} -> {W.Map.Cells[cell]}, lift {lift} -> {(W.Map.Lift != null ? W.Map.Lift[cell] : 0)}, terraform events {TerraformLine(head)}");
+            Assert.AreEqual(1, DugAt(head, cell), "F dug the outlined cell, once: " + TerraformLine(head));
+            // a2c84d5e (b15 terrain height, owner ruling "do it"): with the height rule a dig on ground takes one level off and the
+            // cell stays walkable Floor (a pit you walk into); only without the rule does it become Void. Same as the EditMode
+            // TerrainAffordanceTests.
+            if (W.Map.Lift != null && TerrainHeight.IsLiftType(ground)) Assert.AreEqual(lift - 1, W.Map.Lift[cell], "the outlined cell is one level lower");
+            else if (W.Map.Lift == null) Assert.AreEqual(Cell.Void, W.Map.Cells[cell], "the outlined cell is a hole");
             yield return null;
             yield return PlayOut(v, start);
         }
@@ -223,7 +262,7 @@ namespace CriticalMass.Runtime.PlayTests
             // b13 r2: the spot is found with a facing-only scan, but the view scans a tick later with its own aim and a crowd
             // that moved (bots now walk to the ore veins and the hut), so one spot can turn red in between. Each try prints the
             // view's verdict; the ghost colour must always equal it, and some try must be green.
-            // b14: the ladder / bridge is a tool on the wheel; F (or the ability button, B on a pad) uses it.
+            // b14: the ladder / bridge is a tool on the wheel; F (or the ability button, LT on a pad) uses it.
             // b14 ladder fix: a ladder that is no shortcut over the rock (a step round the wall's end) is refused with its reason.
             // Checked with the belt scan along the facing axis (the live view picks its axis from the mouse aim, so it may
             // refuse the same spot for another reason such as "face a rock wall").
@@ -253,9 +292,10 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.IsTrue(green, "green when valid (tries above)");
             Debug.Log($"[Affordance] Builder green spot: tool {BuilderToolbelt.Local.Selected}, verb {v.Scan.Primary.Verb}, ghost cells {v.GhostCellsDrawn}");
             int head = W.EventHead;
-            yield return Pad(GamepadButton.East);
+            // 6f65c595 (class moves T2-1): B is Guard now, the class ability is LT (docs/CONTROLLERS.md, Class ability row)
+            yield return PadLeftTrigger(true);
             _driver.StepTicks(1);
-            yield return Pad(null);
+            yield return PadLeftTrigger(false);
             _driver.StepTicks(2);
             Assert.AreEqual(1, Count(head, SimEventType.PiecePlaced), "the pad's ability button built the ghosted piece");
             yield return null;
