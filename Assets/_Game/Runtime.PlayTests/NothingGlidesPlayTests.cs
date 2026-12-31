@@ -123,8 +123,8 @@ namespace CriticalMass.Runtime.PlayTests
             Leg(6, 0, 2.2, 0);
 
             Transform km = _w.KaijuModel();
-            Transform fl = SanityRig.Find(km, "Foot_L"), fr = SanityRig.Find(km, "Foot_R");
-            Assert.IsNotNull(fl, "the Kaiju has no Foot_L");
+            Transform fl = KaijuSole(km, "L"), fr = KaijuSole(km, "R");
+            Assert.IsNotNull(fl, "the Kaiju has no foot");
             var pl = new Vector3[Window]; var pr = new Vector3[Window]; var pb = new Vector3[Window]; var py = new float[Window];
             double foot = 0, body = 0, routeLen = 0;
             double px = k.X, pz = k.Z;
@@ -159,6 +159,11 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.GreaterOrEqual(body, RouteMinPlantedTravel, "too little planted travel on the route to judge\n" + report);
             Assert.Less(slide, KaijuSlideLimit, "the Kaiju's planted foot slides\n" + report);
         }
+
+        /// <summary>What of a Kaiju's foot is on the ground while it bears the weight. The old bodies end in Foot. The painted ones roll over
+        /// their toes: from the landing to the lift the Foot joint of Walk rises 0.26 u and goes 0.44 u forward with the toes down, while the
+        /// Toes joint rises 0.06 u at most (the clip's own data, all five walks alike). Foot read that roll as a slide.</summary>
+        static Transform KaijuSole(Transform km, string side) => SanityRig.Find(km, "Toes_" + side) ?? SanityRig.Find(km, "Toe_" + side) ?? SanityRig.Find(km, "Foot_" + side);
 
         static void Calm(World w)
         {
@@ -319,8 +324,8 @@ namespace CriticalMass.Runtime.PlayTests
                 tr.Bones = list.ToArray();
                 tr.Start = new Quaternion[tr.Bones.Length];
                 tr.Turn = new float[tr.Bones.Length];
-                tr.FootL = SanityRig.Find(model, footL);
-                tr.FootR = SanityRig.Find(model, footR);
+                tr.FootL = id == -2 ? KaijuSole(model, "L") : SanityRig.Find(model, footL);
+                tr.FootR = id == -2 ? KaijuSole(model, "R") : SanityRig.Find(model, footR);
                 tr.Stance = id == -2 ? 0.08f : 0.03f;
                 _tracks[id] = tr;
             }
