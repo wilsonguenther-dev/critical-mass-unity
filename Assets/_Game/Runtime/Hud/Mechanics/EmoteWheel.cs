@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
 
         bool Blocked(World w)
         {
-            if (w == null || w.Match.Phase == MatchPhase.Ended) return true;
+            if (w == null || w.Match.Phase == MatchPhase.Ended || DemoHud.Active) return true;   // the demo has no emotes
             if (_log != null && (_log.Paused || _log.Suppressed)) return true;
             if (FullMap.IsOpen || ClassSelect.IsOpen) return true;
             MechanicsWorldView v = MechanicsWorldView.Active;

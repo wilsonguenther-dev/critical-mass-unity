@@ -288,10 +288,10 @@ namespace CriticalMass.Runtime.Tests
                         m.ShowSettings(tab);
                         check("settings " + tab);
                     }
-                    for (int i = 0; i < PauseMenu.ExtraTabs.Count; i++)
+                    for (int i = 0; i < m.TabCount - 4; i++)
                     {
                         m.ShowSettings((PauseMenu.Tab)(4 + i));   // the added tabs follow the four built-in ones
-                        check("settings " + PauseMenu.ExtraTabs[i].Name);
+                        check("settings, added tab " + i);
                     }
                     m.ShowClassPage();
                     check("change class");

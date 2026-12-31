@@ -21,10 +21,14 @@ namespace CriticalMass.Runtime.Menus
     {
         public DemoPanelButton Button;
         public Action Pressed;
+        /// <summary>Called again and again while it is held down, with the size of the step. Null = a plain button.</summary>
+        public Action<int> Held;
         public WoodSkin Skin;
         public Text Label;
         public Image Mark;
         bool _over, _held, _off;
+        int _repeats;
+        float _next;
 
         public bool Usable => !_off;
 
@@ -46,6 +50,8 @@ namespace CriticalMass.Runtime.Menus
         {
             if (e.button != PointerEventData.InputButton.Left) return;
             _held = true;
+            _repeats = 0;
+            _next = Time.unscaledTime + DemoHold.Wait;
             Paint();
         }
 
@@ -57,7 +63,21 @@ namespace CriticalMass.Runtime.Menus
 
         public void OnPointerClick(PointerEventData e)
         {
-            if (!_off && e.button == PointerEventData.InputButton.Left) Pressed?.Invoke();
+            // letting go after a hold is not one more press
+            if (!_off && e.button == PointerEventData.InputButton.Left && _repeats == 0) Pressed?.Invoke();
+        }
+
+        void Update()
+        {
+            if (_held && Held != null) Step(Time.unscaledTime);
+        }
+
+        /// <summary>One frame of holding it down: at most one step, so each one starts from the number the last one made.</summary>
+        public void Step(float now)
+        {
+            if (!_held || !_over || _off || Held == null || now < _next) return;
+            Held(DemoHold.Size(_repeats));
+            _next = now + DemoHold.Gap(_repeats++);
         }
 
         protected override void OnDisable()
@@ -349,6 +369,11 @@ namespace CriticalMass.Runtime.Menus
             k.Pressed = () =>
             {
                 b.Press?.Invoke(_context);
+                Refresh();
+            };
+            if (b.Hold != null) k.Held = size =>
+            {
+                b.Hold(_context, size);
                 Refresh();
             };
             _keys.Add(k);

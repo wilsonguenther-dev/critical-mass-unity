@@ -27,6 +27,9 @@ namespace CriticalMass.Runtime.Demo
         public Action<DemoPanelContext> Press;
         /// <summary>Null = always usable.</summary>
         public Func<DemoPanelContext, bool> Enabled;
+        /// <summary>What it does again and again while it is held down; the number is how big a step to take, 1 at first (DemoHold).
+        /// Null = holding it does nothing more.</summary>
+        public Action<DemoPanelContext, int> Hold;
         /// <summary>The choice that is on now: a gold button, or a red enemy tile. Null = never.</summary>
         public Func<DemoPanelContext, bool> On;
         /// <summary>The fighter on a class or enemy tile.</summary>
@@ -45,6 +48,32 @@ namespace CriticalMass.Runtime.Demo
             Label = label;
             Press = press;
             Enabled = enabled;
+        }
+    }
+
+    /// <summary>
+    /// A button held down: after a short wait it repeats, quickly in its own small steps, then in bigger ones that come slowly
+    /// enough to let go on the number you want. + 10 held from nothing passes 100 in 0.9 seconds and 500 in 2.5.
+    /// </summary>
+    public static class DemoHold
+    {
+        public const float Wait = 0.3f;
+        const float Quick = 0.06f, Steady = 0.2f;
+        const int Small = 10, Middle = 28;
+
+        /// <summary>Seconds from repeat n (0 = the first) to the next one.</summary>
+        public static float Gap(int n) => n < Small - 1 ? Quick : Steady;
+
+        /// <summary>How many of the button's own steps repeat n takes at once.</summary>
+        public static int Size(int n) => n < Small ? 1 : n < Middle ? 5 : 10;
+
+        /// <summary>The change that takes `now` one step on, to a round number of steps once the steps are big.</summary>
+        public static int Change(int now, int by, int size)
+        {
+            int step = Math.Abs(by) * size;
+            if (size == 1) return by;
+            int over = now % step;
+            return by > 0 ? step - over : over > 0 ? -over : -step;
         }
     }
 

@@ -74,6 +74,9 @@ namespace CriticalMass.Runtime.Menus
         public static string Words(string label) => label == GuardLine && Sandbox ? "Throw biomass" : label;
         internal static bool Throws(string path) => Sandbox && (string.Equals(path, BiomassThrow.KeyPath, StringComparison.OrdinalIgnoreCase) || string.Equals(path, BiomassThrow.PadPath, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>The lines this build shows: the demo leaves out what does nothing there.</summary>
+        public static string[] ShownLines() => Array.FindAll(LineLabels, l => l == GuardLine || !ControlBindings.LeftOut(l));
+
         static string[] BuildLineLabels()
         {
             var l = new List<string> { "Move", "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
@@ -135,11 +138,12 @@ namespace CriticalMass.Runtime.Menus
                     ClassCard.Fit(card._heads[c], 11);
                 }
             }
-            float lineH = Mathf.Min(52f, (bottom - top) / LineLabels.Length);
-            for (int i = 0; i < LineLabels.Length; i++)
+            string[] shown = ShownLines();
+            float lineH = Mathf.Min(52f, (bottom - top) / shown.Length);
+            for (int i = 0; i < shown.Length; i++)
             {
                 float ly = top + i * lineH;
-                var line = new Line { Label = LineLabels[i], Rows = RowsFor(LineLabels[i]) };
+                var line = new Line { Label = shown[i], Rows = RowsFor(shown[i]) };
                 line.Name = MenuUi.Label(rt, "Line " + line.Label, CMTokens.Ui, lineH >= 44f ? 22 : 18, Cream, TextAnchor.MiddleLeft, pad, ly, labelW, lineH - 4f,
                     line.Label.ToUpperInvariant(), 2f);
                 ClassCard.Fit(line.Name, 12);
@@ -686,7 +690,7 @@ namespace CriticalMass.Runtime.Menus
                 else if (map != null)
                     foreach (InputAction a in map.actions)
                         foreach (InputBinding b in a.bindings)
-                            if (!b.isComposite && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));
+                            if (!b.isComposite && !ControlBindings.ActionLeftOut(a.name) && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");
                 if (controls[c] == "buttonEast") names.Add("Menus: back");

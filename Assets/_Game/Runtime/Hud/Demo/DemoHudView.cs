@@ -290,17 +290,18 @@ namespace CriticalMass.Runtime.Hud
 
         Image _kaijuTray;
         HudIcon _kaijuIcon;
-        Text _kaijuWords, _kaijuTime, _corruptWord, _corruptNumber, _kaijuNote;
+        Text _kaijuWords, _kaijuTime, _corruptWord, _corruptNumber, _kaijuNote, _fed;
         DemoBar _corruptBar;
         readonly VectorShape[] _notch = new VectorShape[9];
         int _kaijuMode = -1;
 
         void BuildKaiju(RectTransform rt)
         {
-            _kaijuTray = Tray(rt, 340f, 122f);
+            _kaijuTray = Tray(rt, 340f, 146f);
             _kaijuIcon = HudIcon.Make(rt, "Kaiju", 8f, 13f, 84f, 96f);
             _kaijuWords = DemoHudUi.Words(rt, "When", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 31f, 220f);
             _kaijuTime = DemoHudUi.Words(rt, "Time", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 31f, 110f);
+            _fed = DemoHudUi.Words(rt, "Fed", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
             _corruptWord = DemoHudUi.Words(rt, "Corruption", CMTokens.Ui, 22, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 66f, 130f, DemoHudWords.Corruption);
             _corruptNumber = DemoHudUi.Words(rt, "Number", CMTokens.Chunky, 34, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 68f, 90f);
             _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
@@ -309,7 +310,7 @@ namespace CriticalMass.Runtime.Hud
             _kaijuNote = DemoHudUi.Words(rt, "Note", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
-        void ApplyKaiju(HudState s, int corruption, bool panel)
+        void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], !s.NoKaiju);
             if (s.NoKaiju) return;
@@ -325,8 +326,9 @@ namespace CriticalMass.Runtime.Hud
                 MenuUi.Place(_kaijuTray.rectTransform, -p.L, -p.T, r.width + p.L + p.R, r.height + p.T + p.B);
                 bool alarm = hot || wild, big = hot && !panel;
                 WoodSprites.Set(_kaijuTray, alarm ? "hud-tray-hot" : "hud-tray");
-                float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 35f : hot ? 58f : 46f;
-                MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 5f : hot ? 20f : 13f, panel ? 58f : 84f, panel ? 66f : 96f);
+                float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 59f : hot ? 82f : 70f;
+                MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 17f : hot ? 32f : 25f, panel ? 58f : 84f, panel ? 66f : 96f);
+                DemoHudUi.At(_fed, CMTokens.Ui, 18, 100f, line + (hot && !panel ? 30f : 25f), 230f);
                 DemoHudUi.At(_kaijuWords, CMTokens.Ui, big ? 22 : 20, 100f, line, egg ? 130f : 224f);
                 _kaijuTime.font = CMTokens.Font(big ? CMTokens.Chunky : CMTokens.Ui);
                 DemoHudUi.At(_kaijuTime, big ? CMTokens.Chunky : CMTokens.Ui, big ? 36 : 24, 324f, big ? 40f : line, 120f);
@@ -348,6 +350,7 @@ namespace CriticalMass.Runtime.Hud
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
             Set(_kaijuWords, DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
+            Set(_fed, DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
@@ -709,7 +712,7 @@ namespace CriticalMass.Runtime.Hud
             }
             ApplyScore(s);
             ApplyLine(DemoHudWords.Goal(s.Hill, s.Team, s.NoHill), panel, quiet);
-            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), panel);
+            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
             ApplyPrompt(w, s, load, quiet);

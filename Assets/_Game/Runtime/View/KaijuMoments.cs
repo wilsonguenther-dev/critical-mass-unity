@@ -242,7 +242,7 @@ namespace CriticalMass.Runtime.View
         public static BannerSpec HatchBanner(KaijuState s, double azure, double crimson, KaijuType type, int level)
         {
             BannerParts(s, azure, crimson, type, level, out string h, out string r);
-            var b = new BannerSpec { Headline = h, Reason = r, Priority = 3 };
+            var b = new BannerSpec { Headline = DemoHud.Active ? DemoHudWords.Chose(s) : h, Reason = r, Priority = 3 };
             switch (s)
             {
                 case KaijuState.Azure: b.Style = BannerStyle.Azure; b.Icon = UiIcons.Adult[1]; b.Badge = UiIcons.Crest[0]; break;
@@ -626,14 +626,14 @@ namespace CriticalMass.Runtime.View
             HudText.Set(_barWord, ko ? WordDown : StateWord(k.State));
             _barWord.color = ko || k.State == KaijuState.Neutral ? CMTokens.WarmCream.Color : c;
             if (!DemoHud.Active) return;
-            HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.Kaiju(k.State, true));   // the kaiju box's own words, and cream: purple on purple ground was not readable
+            HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
         }
 
         public const string WordDown = "DOWN";
 
         private static string StateWord(KaijuState s) =>
-            s == KaijuState.Azure ? "AZURE" : s == KaijuState.Crimson ? "CRIMSON" : s == KaijuState.Berserk ? "BERSERK" : "NEUTRAL";
+            s == KaijuState.Azure ? "AZURE" : s == KaijuState.Crimson ? "CRIMSON" : s == KaijuState.Berserk ? "WILD" : "NEUTRAL";
 
         // ---------------------------------------------------------------- callout
 

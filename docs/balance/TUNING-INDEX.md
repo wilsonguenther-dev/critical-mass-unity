@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1083 fields.
+1084 fields.
 
 ## (top level)
 
@@ -1122,6 +1122,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Roster.EnterWaitSeconds` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds after standing up before a new enemy may attack. It may already walk. |
 | `Depth.Demo.Roster.SpawnDistance` | 5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | How far in front of the player a new enemy arrives (u). |
 | `Depth.Demo.Roster.RowSpacing` | 2.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | The gap between neighbours in the ADD ALL SIX row (u). |
+| `Depth.Demo.Roster.ReleaseSeconds` | 2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds an enemy that was brought in to stand still goes on standing after ReleaseEnemies (the panel closing). |
 | `Depth.Demo.Biomass.SlowPerUnit` | 0.08 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Walk speed is divided by 1 + this x units carried. There is no minimum speed. |
 | `Depth.Demo.Biomass.FarmerSlowPerUnit` | 0.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | The same for the Farmer, who carries best. |
 | `Depth.Demo.Biomass.TapUnits` | 5 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Units a tap throws (fewer when the thrower holds fewer). Holding throws everything. |

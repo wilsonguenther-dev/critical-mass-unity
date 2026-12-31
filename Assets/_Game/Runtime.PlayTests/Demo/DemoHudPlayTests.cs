@@ -69,7 +69,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             v.SetPrompt(5, null, null, 5, -1f);
             yield return null;
             yield return null;
-            Has(Shown(), "41", "58", "17:12", "Goal: push Crimson off the hill", "Hatches in", "1:12", "Corruption", "35", "At 100 it turns on everyone",
+            Has(Shown(), "41", "58", "17:12", "Goal: push Crimson off the hill", "Hatches in", "1:12", "Nobody has fed it yet", "Corruption", "35", "At 100 it goes wild",
                 "Carrying", "3", "Speed", "84", "Tap", "throw all", "Demo tools");
 
             DemoMessages.Say("CRIMSON TOOK THE HILL", Urgency.News, 4f);
@@ -77,7 +77,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             yield return null;
             string all = Shown();
-            Has(all, "Crimson took the hill", "Fights for Azure", "It has hatched");
+            Has(all, "Crimson took the hill", "Fights for Azure", "The kaiju chose Azure", "It has hatched");
             StringAssert.DoesNotContain("Goal:", all, "one message at a time");
         }
     }

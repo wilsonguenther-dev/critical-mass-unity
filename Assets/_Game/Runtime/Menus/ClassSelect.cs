@@ -140,7 +140,6 @@ namespace CriticalMass.Runtime.Menus
         public ClassRack Rack => _rack;
         public MenuItem ConfirmItem => _confirm;
         public MenuItem BackItem => _back;
-        public string HowToHintText => _howToHint != null ? _howToHint.text : string.Empty;
 
         RectTransform _space, _setupPage, _respawnPage;
         Image _wash;
@@ -151,7 +150,6 @@ namespace CriticalMass.Runtime.Menus
         MenuItem _howTo;   // b13-v: SEE HOW TO PLAY opens the CHARACTERS screen on the focused class
         const float HowW = 230f;
         MenuItem _back;    // the demo build's BACK button
-        Text _howToHint;   // and the key that opens HOW TO PLAY there (the approved picture has no button for it)
         RawImage _backdrop;
         ClassRack _rack;
         readonly List<ClassTile> _setupNav = new List<ClassTile>(6);
@@ -311,8 +309,6 @@ namespace CriticalMass.Runtime.Menus
             _confirm.Submitted = () => ConfirmSetup(Focused);
             _back = MenuUi.Item(_setupPage, "Back", 1200f, 968f, 230f, 80f, "BACK", MenuItem.Kind.Button, 50, true, CMTokens.Display);
             _back.Submitted = GoBack;
-            WoodSprites.Put(_setupPage, "How To Paper", "paper", 1486f, 976f, 330f, 60f);
-            _howToHint = MenuUi.Fit(MenuUi.Label(_setupPage, "How To Hint", CMTokens.Ui, 26, MenuLook.Dark, TextAnchor.MiddleCenter, 1498f, 976f, 306f, 60f, "", 0f), 18);
         }
 
         /// <summary>Escape, B and the BACK button: closes without a choice.</summary>
@@ -548,11 +544,7 @@ namespace CriticalMass.Runtime.Menus
             // mv-6 readability-3 item 4: on the death screen the NEXT LIFE line already says "1-6 TO SWITCH"; this bottom row
             // sat on the view-mode hints and under the slot row, so under the class moves it is not drawn there
             if (Mode != SelectMode.Setup && CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap) s = string.Empty;
-            if (Mode == SelectMode.Setup && _rack != null)
-            {
-                s = string.Empty;   // PLAY and BACK are buttons there; only HOW TO PLAY needs its key named
-                HudText.Set(_howToHint, pad ? "Y: how to play" : "H: how to play");
-            }
+            if (Mode == SelectMode.Setup && _rack != null) s = string.Empty;   // PLAY and BACK are buttons there, and there is no other page
             HudText.Set(_hint, s);
         }
 
@@ -672,7 +664,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>b13-v: "See how to play": the CHARACTERS screen over this one, on the focused class; back returns here.</summary>
         internal void OpenHowTo()
         {
-            if (Mode != SelectMode.Setup || CharacterPanel.IsOpen || Characters.CharactersScreen.IsOpenNow) return;
+            // Not in the demo: that page teaches another mode's rules (ore, huts, thrown TNT).
+            if (_rack != null || Mode != SelectMode.Setup || CharacterPanel.IsOpen || Characters.CharactersScreen.IsOpenNow) return;
             ClassId cls = Focused;
             Characters.CharactersScreen.ShowFor(cls, () => Select(_setupNav[(int)cls]));
         }

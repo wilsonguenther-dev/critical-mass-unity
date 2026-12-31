@@ -344,7 +344,7 @@ namespace CriticalMass.Runtime.Menus
                 case KaijuState.Egg: title = EggTitle; line = EggLine; accent = CMTokens.EggSeam.Color; return;
                 case KaijuState.Azure: title = KaijuTitle; line = AzureLine; accent = CMTokens.Azure.Color; return;
                 case KaijuState.Crimson: title = KaijuTitle; line = CrimsonLine; accent = CMTokens.Crimson.Color; return;
-                case KaijuState.Berserk: title = BerserkTitle; line = BerserkLine; accent = CMTokens.Corruption.Color; return;
+                case KaijuState.Berserk: title = Demo.DemoBuild.On ? "WILD" : BerserkTitle; line = BerserkLine; accent = CMTokens.Corruption.Color; return;
                 default: title = KaijuTitle; line = NeutralLine; accent = CMTokens.WarmCream.Color; return;
             }
         }

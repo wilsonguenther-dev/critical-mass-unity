@@ -765,7 +765,7 @@ namespace CriticalMass.Runtime.View.Moments
             if (DemoHud.Active)   // the sandbox screen: plain words on the one line, the sound stays
             {
                 ActiveMoment a = m;
-                DemoMessages.Say(DemoHudWords.Moment(a.Request.Id, a.Request.Kaiju), Urgency.News, 3f);
+                DemoMessages.Say(DemoHudWords.Moment(a.Request.Id, a.Request.Kaiju, _driver == null || _driver.World == null || _driver.World.Match.Hatched), Urgency.News, 3f);
                 PlaySound(false, a);
                 Started?.Invoke(a);
                 return;
