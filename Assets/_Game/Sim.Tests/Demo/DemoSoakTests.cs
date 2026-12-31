@@ -13,8 +13,11 @@ namespace CriticalMass.Sim.Tests.Demo
     public sealed class DemoSoakTests
     {
         const int Hz = 30;
-        /// <summary>A living fighter with somewhere to be (not fighting, not on the hill, not feeding) that stays inside 1 u this long is stuck.</summary>
-        const int StuckSeconds = 15;
+        /// <summary>A living fighter with somewhere to be (not fighting, not on the hill, not feeding) that stays inside 1 u this long is stuck.
+        /// Measured, five a side, seeds 6 to 9, 11 and 13: the normal game's worst is 26.1 s (seed 11) and the sandbox's 19.7 s (seed 8).
+        /// Most of the sandbox's are the Kaiju standing in the narrow way out of a base with bots pressed around it; they get free by
+        /// themselves, and the normal game does it too. So this catches a fighter that never gets free, not that crowd.</summary>
+        const int StuckSeconds = 30;
         /// <summary>The longest stretch with no hit anywhere before the match counts as stalled.</summary>
         const int QuietSeconds = 60;
 
@@ -22,6 +25,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             World w = DemoKit.Sandbox(seed);
             int n = w.ActorCount, head = 0, hits = 0, deaths = 0, delivers = 0, lastHit = 0, longestQuiet = 0, hatchTick = -1, worstStill = 0;
+            string worst = "nobody";
             var ax = new double[n]; var az = new double[n]; var since = new int[n];
             int limit = (int)(w.Config.MatchSeconds * Hz) + Hz;
             double hillHalf = -1;
@@ -46,14 +50,18 @@ namespace CriticalMass.Sim.Tests.Demo
                     double kx = x.X[i] - x.Map.Shrine.X, kz = x.Z[i] - x.Map.Shrine.Z;
                     bool atWork = hx * hx + hz * hz < hr * hr || kx * kx + kz * kz < 36 || a.SwingTick > x.Tick - Hz || a.GatherProgress > 0;
                     if (!a.Alive || atWork || dx * dx + dz * dz > 1) { ax[i] = x.X[i]; az[i] = x.Z[i]; since[i] = x.Tick; }
-                    else worstStill = Math.Max(worstStill, x.Tick - since[i]);
+                    else if (x.Tick - since[i] > worstStill)
+                    {
+                        worstStill = x.Tick - since[i];
+                        worst = $"{a.Team} {a.Cls} {i} at ({x.X[i]:F1}, {x.Z[i]:F1}) until {x.Tick / Hz} s, {a.AiState}, wanted ({x.Inputs[i].MoveX:F2}, {x.Inputs[i].MoveZ:F2}), carrying {a.CarryAmount}, hill at ({x.Map.Hill.X:F0}, {x.Map.Hill.Z:F0}), hatched {x.Match.Hatched}";
+                    }
                 }
             });
             longestQuiet = Math.Max(longestQuiet, w.Tick - lastHit);
             double hill = w.Match.HillSeconds.Azure + w.Match.HillSeconds.Crimson;
             Console.WriteLine($"[demo soak] seed {seed}: {w.Tick} ticks, {w.Match.Winner}, hill {w.Match.HillSeconds.Azure:F0}/{w.Match.HillSeconds.Crimson:F0} s, hits {hits}, " +
                               $"knock-outs {deaths}, deliveries {delivers}, hatch at {hatchTick / (double)Hz:F0} s, instability {w.Match.Instability:F0}, wild {w.Match.BerserkLocked}, " +
-                              $"longest quiet {longestQuiet / Hz} s (limit {QuietSeconds}), longest still {worstStill / Hz} s (limit {StuckSeconds}), fingerprint 0x{StateHash.Of(w):X16}");
+                              $"longest quiet {longestQuiet / Hz} s (limit {QuietSeconds}), longest still {worstStill / Hz} s (limit {StuckSeconds}): {worst}, fingerprint 0x{StateHash.Of(w):X16}");
             Assert.AreEqual(MatchPhase.Ended, w.Match.Phase, "the match ends");
             Assert.AreEqual(w.Config.MatchSeconds, w.Tick / (double)Hz, 1.0, "at the whistle");
             Assert.AreEqual(w.Config.HatchSeconds, hatchTick / (double)Hz, 1.0, "the egg hatches on the clock");
@@ -68,10 +76,19 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void AWholeSandboxMatchPlaysToTheWhistle() => Soak(1);
 
-        [Test, Category("Slow")]
-        public void TwelveWholeSandboxMatchesPlayToTheWhistle()
-        {
-            for (int s = 2; s <= 13; s++) Soak(s);
-        }
+        [Category("Slow")]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
+        [TestCase(12)]
+        [TestCase(13)]
+        public void MoreWholeSandboxMatchesPlayToTheWhistle(int seed) => Soak(seed);
     }
 }

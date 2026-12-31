@@ -114,7 +114,8 @@ Two lanes adding state will conflict in the generated file. Do not merge it by h
   late, because team size is read first. Until they are benched, spare slots play as normal bots, on both teams.
 - **Lane 2.** `CarryCap` must stay at or below `int.MaxValue`. A knocked-out fighter's load is in `Actor.LostCargo`.
   `SimDriverBehaviour` clears attack and ability while the panel is open, so those two never fire from a panel click.
-- **Lane 3.** The full corruption system is off. The number on screen is `Match.Instability`. The egg still hatches at
+- **Lane 3.** Late in a match the big kaiju can stand in the narrow way out of a base and pin bots there for 10 to 20 s. The
+  normal game does this too. The full corruption system is off. The number on screen is `Match.Instability`. The egg still hatches at
   the normal time.
 - **Lane 4.** Start a match with `PlayFlow.StartSandbox(classId)`. `DemoBuild.On` says whether this is the demo build.
   To restyle the panel, replace `DemoPanelGui` only. Keep `DemoPanel.IsOpen`, `OwnsF1` and `KeepMouseOffTheFight`,
