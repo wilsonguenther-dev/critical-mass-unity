@@ -52,6 +52,10 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>The eased look-ahead (u), the browser's LA.</summary>
         public double LaX, LaZ;
 
+        /// <summary>How much faster than normal the followed fighter walks (1 = normal). The camera's times shrink by it, so the picture
+        /// trails and overshoots him by the same distance as at the normal pace.</summary>
+        public double Pace = 1;
+
         private double _lastX, _lastZ;
         private bool _hasLast;
         private int _epoch;
@@ -111,8 +115,8 @@ namespace CriticalMass.Runtime.Camera
             _lastZ = hz;
             _hasLast = true;
 
-            double dx = vx * CameraSpring.LookAheadSeconds;
-            double dz = vz * CameraSpring.LookAheadSeconds;
+            double dx = vx * CameraSpring.LookAheadSeconds / Pace;
+            double dz = vz * CameraSpring.LookAheadSeconds / Pace;
             if (f.HasAim && !f.Override && !f.SuppressAim)
             {
                 // lane C fix round (review defect 3): the aim lean is capped at AimLeanMax (u) so a swing never drifts the
@@ -132,7 +136,7 @@ namespace CriticalMass.Runtime.Camera
             }
             if (dt > 0)
             {
-                double k = 1 - Math.Exp(-dt / CameraSpring.LookAheadTau);
+                double k = 1 - Math.Exp(-dt * Pace / CameraSpring.LookAheadTau);
                 LaX += (dx - LaX) * k;
                 LaZ += (dz - LaZ) * k;
             }
@@ -161,9 +165,9 @@ namespace CriticalMass.Runtime.Camera
             }
             _wasOverride = f.Override;
 
-            CameraSpring.SpringStep(SX, tx, CameraSpring.FollowOmega, dt);
-            CameraSpring.SpringStep(SZ, tz, CameraSpring.FollowOmega, dt);
-            CameraSpring.SpringStep(SY, ty, CameraSpring.FollowOmega, dt);
+            CameraSpring.SpringStep(SX, tx, CameraSpring.FollowOmega * Pace, dt);
+            CameraSpring.SpringStep(SZ, tz, CameraSpring.FollowOmega * Pace, dt);
+            CameraSpring.SpringStep(SY, ty, CameraSpring.FollowOmega * Pace, dt);
             if (SX.X < f.MinX || SX.X > f.MaxX)
             {
                 SX.X = Clamp(SX.X, f.MinX, f.MaxX);
