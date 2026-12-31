@@ -53,16 +53,31 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheWildKaijuIsNeverTakenForTheOneInTheEgg()
+        public void TheSmallKaijuIsYoungAndNeverCalledWild()
         {
             World w = World.CreateWorld(new WorldOptions { Config = GameConfig.CreateDefault(), Seed = 7, TeamSize = 2 });
             var c = new DemoPanelContext { World = w };
-            StringAssert.Contains("not from the egg", KaijuRows.WildOne(c));
-            StringAssert.DoesNotContain("hatched", KaijuRows.WildOne(c), "nothing has hatched yet");
+            Assert.AreEqual("Young kaiju. It has no side yet.", KaijuRows.YoungOne(c));
             w.Match.Hatched = true;
-            StringAssert.Contains("Egg hatched", KaijuRows.WildOne(c));
-            StringAssert.Contains("Wild", JuvenileHud.EdgeName);
-            StringAssert.Contains("Wild", JuvenileHud.HeadName);
+            StringAssert.Contains("Egg hatched", KaijuRows.YoungOne(c));
+            foreach (string s in new[] { KaijuRows.YoungOne(c), JuvenileHud.EdgeName, JuvenileHud.HeadName })
+            {
+                StringAssert.Contains("Young kaiju", s);
+                StringAssert.DoesNotContain("wild", s.ToLowerInvariant());
+            }
+        }
+
+        [Test]
+        public void WildMeansCorruptedOnEveryLineAboutTheBigKaiju()
+        {
+            foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson, KaijuState.Neutral, KaijuState.Berserk })
+            {
+                string all = DemoHudWords.Kaiju(k, true) + "|" + DemoHudWords.OverHead(k) + "|" + DemoHudWords.Chose(k);
+                Assert.AreEqual(k == KaijuState.Berserk, all.ToLowerInvariant().Contains("wild"), all);
+                StringAssert.DoesNotContain("berserk", all.ToLowerInvariant());
+            }
+            foreach (CriticalMass.Runtime.Audio.AnnouncerLine l in CriticalMass.Runtime.Audio.AnnouncerLines.Table)
+                StringAssert.DoesNotContain("berserk", DemoHudWords.Spoken(l.Trigger, l.Text).ToLowerInvariant());
         }
     }
 }

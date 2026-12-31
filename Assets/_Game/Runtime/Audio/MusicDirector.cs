@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Audio
     /// corrupt); the hatch plays its type's stinger on the beat; a victory, defeat or draw sting ends the match (from the
     /// human's side), after which the title loop returns quietly under the results. The final minute keeps its 1.5 dB lift. The music ducks under announcer lines and
     /// while the pause menu is open. View only: it reads the match and never writes it. Clips: Resources CMMusic/ and
-    /// CMStings/ (Assets/_Game/Audio/Music, credits in Assets/_Game/Audio/Resources/CREDITS.md).
+    /// CMStings/ (Assets/_Game/Audio/Music, sources in docs/audio/SOUND-SOURCES.md).
     /// <para>Public API: <see cref="SetMenuMusic"/> (game-flow menus: title music without a match),
     /// <see cref="CurrentState"/>, <see cref="StateChanged"/>, <see cref="Duck"/>, <see cref="Decide"/>.</para>
     /// </summary>

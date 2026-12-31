@@ -32,7 +32,7 @@ namespace CriticalMass.Runtime.Menu
         public const string ShakeAmountKey = GameSettings.ShakeScaleKey;
         /// <summary>Reduce motion: one key for every reader (StoryIntro, AttractMode, FeelGate, big moments, world reactions).</summary>
         public const string ReduceMotionKey = GameSettings.ReduceMotionKey;
-        /// <summary>Batch 12 item P (Travis): fog of war on / off (default on; drawn only in the Full profile, never Classic).</summary>
+        /// <summary>Batch 12 item P: fog of war on / off (default on; drawn only in the Full profile, never Classic).</summary>
         public const string FogOfWarKey = "cm.access.fogOfWar";
 
         /// <summary>Lane I (2026-11-22): set once this version has cleared a clean-HUD flag stored by the old H key, so nobody
@@ -152,31 +152,31 @@ namespace CriticalMass.Runtime.Menu
 
         static string Aim(AimDevice d) => AimHelpSettings.Label(AimHelpSettings.Get(d));
 
-        /// <summary>The ACCESS tab (PauseMenu.ExtraTab.Build): six lines, a reset button and a note.</summary>
+        /// <summary>The ACCESS tab (PauseMenu.ExtraTab.Build): its lines, a reset button and a note.</summary>
         public static List<MenuItem> BuildTab(PauseMenu menu, RectTransform tab)
         {
-            var items = new List<MenuItem>
-            {
-                menu.Stepper(tab, 0, "HIDE NAMES", () => OnOff(HideNames), d => HideNames = !HideNames),
-                menu.Stepper(tab, 1, "CLEAN HUD", () => OnOff(CleanHud), d => CleanHud = !CleanHud),
-                menu.Stepper(tab, 2, "SUBTITLES", () => OnOff(Subtitles), d => Subtitles = !Subtitles),
-                menu.Stepper(tab, 3, "UI SCALE", UiScaleText, StepUiScale),
-                // b15 safe defaults: the row names what ON does (more and brighter flashes); OFF is the safe default.
-                menu.Stepper(tab, 4, "INTENSE FLASHING", () => OnOff(IntenseFlashing), d => IntenseFlashing = !IntenseFlashing),
-                menu.Stepper(tab, 5, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion),
-                menu.Slider(tab, 6, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)),
-                // Big moments (screen takeovers): full, reduced (corner callouts only), off.
-                menu.Stepper(tab, 7, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
-                    d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)),
-                // Owner, 2026-11-14: GORE intensity (the Game tab's row, same setting): FULL, REDUCED, OFF (b15: OFF default).
-                menu.Stepper(tab, 8, "GORE", () => global::CriticalMass.Runtime.View.Effects.GoreGate.Label(GameSettings.Gore), d => GameSettings.Gore = global::CriticalMass.Runtime.View.Effects.GoreGate.Step(GameSettings.Gore, d)),
-                // Batch 12 item P (Travis): fog of war, ON default (Full profile only; Classic never shows it).
-                menu.Stepper(tab, 9, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar),
-                // Lane I (master plan call 8): aim help per device class. Mouse LOW, controller and keys HIGH by default.
-                menu.Stepper(tab, 10, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)),
-                menu.Stepper(tab, 11, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)),
-                menu.Stepper(tab, 12, "AIM HELP: KEYS ONLY", () => Aim(AimDevice.Keys), d => AimHelpSettings.Step(AimDevice.Keys, d)),
-            };
+            var items = new List<MenuItem>();
+            bool demo = Demo.DemoBuild.On;
+            int row = 0;
+            items.Add(menu.Stepper(tab, row++, "HIDE NAMES", () => OnOff(HideNames), d => HideNames = !HideNames));
+            items.Add(menu.Stepper(tab, row++, "CLEAN HUD", () => OnOff(CleanHud), d => CleanHud = !CleanHud));
+            items.Add(menu.Stepper(tab, row++, "SUBTITLES", () => OnOff(Subtitles), d => Subtitles = !Subtitles));
+            items.Add(menu.Stepper(tab, row++, "UI SCALE", UiScaleText, StepUiScale));
+            // b15 safe defaults: the row names what ON does (more and brighter flashes); OFF is the safe default.
+            items.Add(menu.Stepper(tab, row++, "INTENSE FLASHING", () => OnOff(IntenseFlashing), d => IntenseFlashing = !IntenseFlashing));
+            items.Add(menu.Stepper(tab, row++, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion));
+            items.Add(menu.Slider(tab, row++, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)));
+            // Big moments (screen takeovers): full, reduced (corner callouts only), off.
+            items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
+                d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
+            // Owner, 2026-11-14: GORE intensity (the Game tab's row, same setting): FULL, REDUCED, OFF (b15: OFF default).
+            if (!demo) items.Add(menu.Stepper(tab, row++, "GORE", () => global::CriticalMass.Runtime.View.Effects.GoreGate.Label(GameSettings.Gore), d => GameSettings.Gore = global::CriticalMass.Runtime.View.Effects.GoreGate.Step(GameSettings.Gore, d)));
+            // Batch 12 item P: fog of war, ON default (Full profile only; Classic never shows it).
+            items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
+            // Lane I (master plan call 8): aim help per device class. Mouse LOW, controller and keys HIGH by default.
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: KEYS ONLY", () => Aim(AimDevice.Keys), d => AimHelpSettings.Step(AimDevice.Keys, d)));
             float y = PauseMenu.ContentY + items.Count * (PauseMenu.LineH + PauseMenu.LineGap) + 10f;
             MenuItem reset = MenuUi.Item(tab, "Reset Access", PauseMenu.ContentX, y, 460f, 56f, "RESET THESE OPTIONS",
                 MenuItem.Kind.Button, 24, true, CMTokens.Display);
@@ -187,7 +187,7 @@ namespace CriticalMass.Runtime.Menu
                 menu.SetStatus("Streamer and accessibility options are back to their defaults.", false);
             };
             items.Add(reset);
-            menu.Note(tab, items.Count, "CLEAN HUD hides the match HUD until you turn it off here. AIM HELP turns your swing toward the enemy in front of you; it never moves the camera. Intense flashing can affect people with photosensitive epilepsy. GORE is also on the Game tab.", PauseMenu.LineW - 16f, 108f);
+            menu.Note(tab, items.Count, "CLEAN HUD hides the match HUD until you turn it off here. AIM HELP turns your swing toward the enemy in front of you; it never moves the camera. Intense flashing can affect people with photosensitive epilepsy." + (demo ? "" : " GORE is also on the Game tab."), PauseMenu.LineW - 16f, 108f);
             return items;
         }
 

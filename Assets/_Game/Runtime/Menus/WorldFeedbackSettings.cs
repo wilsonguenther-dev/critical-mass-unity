@@ -126,7 +126,7 @@ namespace CriticalMass.Runtime.Menu
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register()
         {
-            PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = TabName, Build = BuildTab, Order = 10 });
+            PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = TabName, Build = BuildTab, Order = 10, NotInDemo = true });
         }
 
         static bool GetB(string k, bool d) => CmPrefs.GetInt(k, d ? 1 : 0) != 0;

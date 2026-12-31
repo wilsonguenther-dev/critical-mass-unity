@@ -193,10 +193,10 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator SettingsTabs()
         {
-            int tabs = 4 + PauseMenu.ExtraTabs.Count;
             if (D != null) D.OpenSettings(PauseMenu.Tab.Controls, OverlayRegistry.Settings);
             PauseMenu pm = D != null ? D.GetComponent<PauseMenu>() : null;
             yield return WaitFor(() => pm != null && pm.IsOpen, 5f);
+            int tabs = pm != null ? pm.TabCount : 4;   // the demo has fewer
             for (int i = 0; i < tabs; i++)
             {
                 string name = "settings-" + TabName(i);

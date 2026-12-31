@@ -605,8 +605,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     progress = DepthRead.RepairProgress01(w);
                 }
                 else if (food && a.Cls != ClassId.Farmer && DepthRead.HandoffTarget(w, me) >= 0) { words = DepthWords.PassToFarmer; action = "Interact"; }
-                else if ((food || woodWater) && f.InBase) { words = DepthWords.Bank; action = "Interact"; }
-                else if (!food && a.CarryAmount <= 0 && a.Cls == ClassId.Farmer && f.InBase && f.FoodStock > 0) { words = DepthWords.Withdraw; action = "Interact"; }
+                else if ((food || woodWater) && f.InBase && DepthRead.SourcesOn(w)) { words = DepthWords.Bank; action = "Interact"; }
+                else if (!food && a.CarryAmount <= 0 && a.Cls == ClassId.Farmer && f.InBase && f.FoodStock > 0 && DepthRead.SourcesOn(w)) { words = DepthWords.Withdraw; action = "Interact"; }
                 else if (f.InStation && !StationPanel.IsOpen) { words = DepthWords.OpenStation; action = "OpenStation"; }
                 float g = DepthRead.GatherProgress01(w, me);
                 if (words == null && g > 0f) { words = DepthWords.Gathering; progress = g; }
@@ -1232,6 +1232,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         {
             if (fm.Panel == null) return;
             _legendBuilt = true;
+            if (Demo.DemoBuild.On) return;   // none of these things exist in the demo's match
             Transform p = fm.Panel;
             Row(p, 0, ShapeKind.TriangleDown, new Color32(92, 166, 84, 255), DepthWords.LegendGrove);
             Row(p, 1, ShapeKind.Egg, new Color32(96, 176, 232, 255), DepthWords.LegendSpring);

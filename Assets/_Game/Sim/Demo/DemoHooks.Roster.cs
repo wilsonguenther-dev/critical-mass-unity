@@ -26,6 +26,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>The gap between neighbours in the ADD ALL SIX row (u).</summary>
         public double RowSpacing = 2.2;
 
+        /// <summary>Seconds an enemy that was brought in to stand still goes on standing after ReleaseEnemies (the panel closing).</summary>
+        public double ReleaseSeconds = 2;
+
         public RosterDemoConfig Clone() => (RosterDemoConfig)MemberwiseClone();
     }
 }
@@ -42,6 +45,8 @@ namespace CriticalMass.Sim.Core
         public int[] EnterTick = new int[0];
         /// <summary>Per fighter: 1 = its body changed size; push it clear of walls once it is on the ground.</summary>
         public byte[] Settle = new byte[0];
+        /// <summary>Per fighter: World.Tick it stands still until. 0 = it does not; Waiting = until ReleaseEnemies.</summary>
+        public int[] StillUntil = new int[0];
         /// <summary>Slots a side that take part in the match itself; the rest of the side is spare slots, one class each.</summary>
         public int Fighters;
         /// <summary>The bots, the Kaiju and the clock stand still.</summary>
@@ -53,6 +58,7 @@ namespace CriticalMass.Sim.Core
             Benched = new byte[cap];
             EnterTick = new int[cap];
             Settle = new byte[cap];
+            StillUntil = new int[cap];
         }
 
         public void Reset(World w)
@@ -60,6 +66,7 @@ namespace CriticalMass.Sim.Core
             Array.Clear(Benched, 0, Benched.Length);
             Array.Fill(EnterTick, World.NeverTick);
             Array.Clear(Settle, 0, Settle.Length);
+            Array.Clear(StillUntil, 0, StillUntil.Length);
             Frozen = false;
             DemoHooks.RosterStart(w, this);
         }
@@ -70,6 +77,11 @@ namespace CriticalMass.Sim.Core
         /// <summary>ClearOtherBots with this Amount brings the match's own bots back instead of clearing them.</summary>
         public const int BringBotsBack = 1;
 
+        /// <summary>SpawnEnemy or SpawnAllEnemies with this Amount: the new enemy stands still until ReleaseEnemies.</summary>
+        public const int StandStill = 1;
+
+        const int Waiting = int.MaxValue;
+
         // ================================================================== what the views read
 
         /// <summary>Fighter id is benched: draw nothing for it, anywhere. Always false outside a sandbox match.</summary>
@@ -78,6 +90,10 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>The bots, the Kaiju and the clock are stopped.</summary>
         public static bool BotsFrozen(World w) => w != null && w.Demo != null && w.Demo.Roster.Frozen;
+
+        /// <summary>Fighter id was brought in to stand still and has not started moving yet.</summary>
+        public static bool StandsStill(World w, int id) =>
+            w != null && w.Demo != null && id >= 0 && id < w.Demo.Roster.StillUntil.Length && w.Tick < w.Demo.Roster.StillUntil[id];
 
         /// <summary>Fighter id is a spare slot, not one of the match's own fighters.</summary>
         public static bool IsSpare(World w, int id) =>
@@ -154,15 +170,16 @@ namespace CriticalMass.Sim.Core
             switch (c.Kind)
             {
                 case DemoCommandKind.SwitchClass: SwitchClass(w, c.Actor, c.Class); return;
-                case DemoCommandKind.SpawnEnemy: SpawnEnemy(w, c.Class); return;
+                case DemoCommandKind.SpawnEnemy: SpawnEnemy(w, c.Class, c.Amount == StandStill); return;
                 case DemoCommandKind.RemoveEnemy: RemoveEnemy(w, c.Class); return;
-                case DemoCommandKind.SpawnAllEnemies: SpawnAll(w); return;
+                case DemoCommandKind.SpawnAllEnemies: SpawnAll(w, c.Amount == StandStill); return;
                 case DemoCommandKind.RemoveAllEnemies:
                     for (int k = 0; k < ClassIds.All.Count; k++) RemoveEnemy(w, ClassIds.All[k]);
                     return;
                 case DemoCommandKind.ClearOtherBots: ClearOthers(w, c.Amount != BringBotsBack); return;
                 case DemoCommandKind.FreezeBots: SetFrozen(w, c.Amount != 0); return;
                 case DemoCommandKind.RefillHealth: Refill(w); return;
+                case DemoCommandKind.ReleaseEnemies: Release(w); return;
             }
         }
 
@@ -189,7 +206,7 @@ namespace CriticalMass.Sim.Core
         {
             RosterDemoState s = w.Demo.Roster;
             if (id == 0) return;   // the player's own fighter, also when a bot plays it
-            if (s.Frozen)
+            if (s.Frozen || w.Tick < s.StillUntil[id])
             {
                 f.MoveX = 0;
                 f.MoveZ = 0;
@@ -351,16 +368,17 @@ namespace CriticalMass.Sim.Core
 
         // ================================================================== bring in and take away
 
-        static void SpawnEnemy(World w, ClassId cls)
+        static void SpawnEnemy(World w, ClassId cls, bool still)
         {
             int id = EnemySlot(w, cls);
             if (id < 0 || w.Actors[id].Alive) return;
             double f = w.Actors[0].Facing, d = Cfg(w).Roster.SpawnDistance;
             BringIn(w, id, w.X[0] + JsMath.Cos(f) * d, w.Z[0] + JsMath.Sin(f) * d);
+            if (still) w.Demo.Roster.StillUntil[id] = Waiting;
         }
 
         /// <summary>One row across the player's view, evenly spaced, each class always in the same place in it.</summary>
-        static void SpawnAll(World w)
+        static void SpawnAll(World w, bool still)
         {
             RosterDemoConfig k = Cfg(w).Roster;
             double f = w.Actors[0].Facing, cos = JsMath.Cos(f), sin = JsMath.Sin(f);
@@ -371,7 +389,16 @@ namespace CriticalMass.Sim.Core
                 if (id < 0 || w.Actors[id].Alive) continue;
                 double side = (i - (n - 1) / 2.0) * k.RowSpacing;
                 BringIn(w, id, w.X[0] + cos * k.SpawnDistance - sin * side, w.Z[0] + sin * k.SpawnDistance + cos * side);
+                if (still) w.Demo.Roster.StillUntil[id] = Waiting;
             }
+        }
+
+        /// <summary>Everyone still waiting gets a last moment to stand; one already let go keeps its own time.</summary>
+        static void Release(World w)
+        {
+            int[] until = w.Demo.Roster.StillUntil;
+            int at = w.Tick + (int)JsMath.Round(Cfg(w).Roster.ReleaseSeconds * w.Config.SimHz);
+            for (int id = 0; id < until.Length; id++) if (until[id] == Waiting) until[id] = at;
         }
 
         static void RemoveEnemy(World w, ClassId cls)
@@ -402,6 +429,7 @@ namespace CriticalMass.Sim.Core
             w.Demo.Roster.Benched[id] = 1;
             w.Demo.Roster.EnterTick[id] = World.NeverTick;
             w.Demo.Roster.Settle[id] = 0;
+            w.Demo.Roster.StillUntil[id] = 0;
             a.Alive = false;
             a.Hp = 0;
             a.RespawnIn = 0;

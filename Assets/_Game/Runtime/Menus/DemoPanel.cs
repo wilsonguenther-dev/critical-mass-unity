@@ -58,6 +58,8 @@ namespace CriticalMass.Runtime.Menus
         public void SetOpen(bool open)
         {
             if (_view == null) return;
+            // The enemies added from the panel stand still while it is open, so nobody is hit behind it.
+            if (IsOpen && !open) DemoHooks.Queue(_context.World, new DemoCommand(DemoCommandKind.ReleaseEnemies));
             IsOpen = open;
             _view.Show(open);
         }

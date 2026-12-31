@@ -6,6 +6,7 @@ using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
+using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -167,12 +168,14 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ClassSelectNamesTheKeyThatOpensHowToPlay()
+        public void ClassSelectHasNoHowToPlayPage()
         {
             ClassSelect c = Host().AddComponent<ClassSelect>();
             c.Build();
             ClassSelect.ShowSetup(TeamId.Azure);
-            StringAssert.EndsWith(": how to play", c.HowToHintText);
+            foreach (UnityEngine.UI.Text t in c.GetComponentsInChildren<UnityEngine.UI.Text>(true)) StringAssert.DoesNotContain("how to play", t.text.ToLowerInvariant());
+            typeof(ClassSelect).GetMethod("OpenHowTo", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, null);
+            Assert.IsFalse(CriticalMass.Runtime.Menus.Characters.CharactersScreen.IsOpenNow);
         }
 
         // ---- button states ----
@@ -279,6 +282,54 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1, w.Demo.QueueCount);
             v.CloseKey.OnPointerClick(click);
             Assert.AreEqual(1, closed);
+        }
+
+        [Test]
+        public void HoldingPlusTenSetsFiveHundredBiomassInUnderThreeSeconds()
+        {
+            World w = Sandbox();
+            DemoPanelView v = Panel(w);
+            var c = new DemoPanelContext { World = w };
+            int me = c.Player;
+            DemoPanelKey Key(string words) => v.Keys.Single(k => k.Button?.Hold != null && k.Button.Label(c) == words);   // corruption has a +10 too
+            var left = new PointerEventData(null) { button = PointerEventData.InputButton.Left };
+            InputFrame still = SimInput.EmptyInput(), scratch = SimInput.EmptyInput();
+
+            // Holds one key at 60 pictures and 30 match ticks a second until the load is what we want; returns the seconds it took.
+            float Hold(DemoPanelKey k, int want)
+            {
+                k.OnPointerEnter(left);
+                k.OnPointerDown(left);
+                float from = Time.unscaledTime;
+                int frame = 0;
+                for (; frame < 600 && DemoHooks.CarryLoad(w, me) != want; frame++)
+                {
+                    k.Step(from + frame / 60f);
+                    if (frame % 2 == 1) MatchTick.Advance(w, still, scratch);
+                }
+                k.OnPointerUp(left);
+                k.OnPointerClick(left);
+                MatchTick.Advance(w, still, scratch);
+                Assert.AreEqual(want, DemoHooks.CarryLoad(w, me), "letting go adds nothing more");
+                return frame / 60f;
+            }
+
+            Assert.Less(Hold(Key("+10"), 500), 3f);
+            Assert.Less(Hold(Key("-10"), 0), 3f);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetBiomass, 3, actor: me));
+            MatchTick.Advance(w, still, scratch);
+            v.Refresh();
+            Assert.Less(Hold(Key("+10"), 500), 3f, "it finds the round number from any start");
+
+            // a quick press is still one step
+            DemoPanelKey one = Key("+1");
+            one.OnPointerEnter(left);
+            one.OnPointerDown(left);
+            one.Step(Time.unscaledTime);
+            one.OnPointerUp(left);
+            one.OnPointerClick(left);
+            MatchTick.Advance(w, still, scratch);
+            Assert.AreEqual(501, DemoHooks.CarryLoad(w, me));
         }
 
         [Test]

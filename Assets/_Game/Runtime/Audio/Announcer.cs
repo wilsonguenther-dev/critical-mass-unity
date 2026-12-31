@@ -649,7 +649,7 @@ namespace CriticalMass.Runtime.Audio
         void Begin(AnnouncerLine line)
         {
             _current = line;
-            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(line.Text, CriticalMass.Runtime.Hud.Urgency.Note, 3f);
+            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(CriticalMass.Runtime.Hud.DemoHudWords.Spoken(line.Trigger, line.Text), CriticalMass.Runtime.Hud.Urgency.Note, 3f);
             float now = Time.unscaledTime;
             _lineStart = now;
             float len = line.Clip != null ? line.Clip.length : Mathf.Max(1.6f, line.Text.Length * 0.06f);
