@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 LIST = os.path.join(ROOT, "tools", "ci", "editmode-shards.txt")
+WORKFLOW = os.path.join(ROOT, ".github", "workflows", "unity-ci.yml")
 SOURCES = ("Assets/_Game/Sim.Tests", "Assets/_Game/Runtime.Tests")
 DEFAULT_CATEGORY = "!Slow;!RequiresGpu"
 
@@ -229,6 +230,13 @@ def check(shards, fx):
     return bad
 
 
+def check_matrix(text, n):
+    """The workflow's EditMode legs must be exactly shards 1 to n, once each."""
+    legs = re.findall(r"(?m)^\s+- \{ mode: EditMode, shard: '(\w+)', n: (\d+) \}", text)
+    want = [(f"{i}of{n}", str(i)) for i in range(1, n + 1)]
+    return [] if sorted(legs) == sorted(want) else [f"the workflow's EditMode legs are {legs}, not shards 1 to {n} once each"]
+
+
 def results(path):
     """(root testcasecount, {fixture: full case count}, [(full name, fixture, result, seconds, message)]) of one XML."""
     root = ET.parse(path).getroot()
@@ -336,7 +344,7 @@ def main(a):
         print(filter_of(shards, i - 1))
     elif cmd == "check":
         fx = fixtures()
-        bad = check(shards, fx)
+        bad = check(shards, fx) + check_matrix(open(WORKFLOW, encoding="utf-8").read(), len(shards))
         print(f"editmode-shards: {len(fx)} fixtures in the sources, {len(shards)} shards, {len(bad)} problems")
         for b in bad:
             print("  " + b)

@@ -132,11 +132,6 @@ jobs:
             Assets/_Game/Runtime.Tests
       - run: python3 tools/ci/test_editmode_shards.py
       - run: python3 tools/ci/editmode_shards.py check
-      - name: The matrix below has as many EditMode legs as the list has shards
-        run: |
-          want=$(python3 tools/ci/editmode_shards.py count)
-          have=$(grep -c "mode: EditMode, shard:" .github/workflows/unity-ci.yml)
-          echo "list $want, matrix $have"; [ "$want" = "$have" ]
 
   tests:
     needs: [plan, shard-check]

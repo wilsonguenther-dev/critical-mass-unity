@@ -48,6 +48,12 @@ class Shards(unittest.TestCase):
         self.assertTrue(self.verify(self.A, self.B, self.C + self.B))
         self.assertTrue(self.verify(self.A, self.B, self.C, full=9))
 
+    def test_the_workflow_must_run_every_shard_once(self):
+        leg = "          - {{ mode: EditMode, shard: '{0}of2', n: {0} }}\n"
+        self.assertEqual([], e.check_matrix(leg.format(1) + leg.format(2), 2))
+        self.assertTrue(e.check_matrix(leg.format(1), 2))
+        self.assertTrue(e.check_matrix(leg.format(1) * 2, 2))
+
     def test_the_source_scan_counts_cases_and_categories(self):
         c = {}
         e.parse('''namespace N { // [Test] in a comment
