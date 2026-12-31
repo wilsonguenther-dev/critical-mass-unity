@@ -97,12 +97,22 @@ for r in rows:
     if r['ends'] and r['ends'] not in rss_at_end:
         rss_at_end[r['ends']] = r['rss_mb']
 growth = (rss_at_end[max(rss_at_end)] - rss_at_end[1]) if len(rss_at_end) >= 3 and 1 in rss_at_end else None
-idle = None
+def cpu_pct(lo, hi):  # percent of one core over the samples between two wall times
+    win = [r for r in rows if lo <= r['ms'] <= hi]
+    if len(win) < 3 or win[-1]['ms'] <= win[0]['ms']:
+        return None
+    return 100.0 * (win[-1]['cpu'] - win[0]['cpu']) / ((win[-1]['ms'] - win[0]['ms']) / 1000)
+
+# The idle number is the title at rest. The player logs when that begins (its world is built, the front screen has settled)
+# and ends; from two seconds in, a slow machine is still building. Both numbers are reported. A player that never rests,
+# or an older one without the lines, is held to the whole title, so a missing line can never pass by itself.
 t0 = next((r['ms'] for r in rows if r['title']), None)
-if t0 is not None:
-    win = [r for r in rows if t0 + 2000 <= r['ms'] <= t0 + (title_s - 1) * 1000]
-    if len(win) >= 3 and win[-1]['ms'] > win[0]['ms']:
-        idle = 100.0 * (win[-1]['cpu'] - win[0]['cpu']) / ((win[-1]['ms'] - win[0]['ms']) / 1000)
+idle_title = cpu_pct(t0 + 2000, t0 + (title_s - 1) * 1000) if t0 is not None else None
+rest_open = re.search(r'\[CM\.Title\] idle window open [^\n]*utc_ms=(\d+)', txt)
+rest_close = re.search(r'\[CM\.Title\] idle window closed utc_ms=(\d+)', txt)
+idle, idle_window = idle_title, 'title + 2 s (no rest logged)'
+if rest_open and rest_close:
+    idle, idle_window = cpu_pct(int(rest_open.group(1)) + 1000, int(rest_close.group(1))), 'title at rest'
 perfs = []
 for k in range(1, matches + 1):
     p = os.path.join(out, 'perf.json' if k == 1 else f'perf-m{k}.json')
@@ -161,6 +171,7 @@ s = {'pass': code == 0 and ends == matches and not exc and not over and not not_
      'measured': meas, 'budgets': limits, 'quality': q_real, 'quality_requested': q_req, 'safe_mode': p1.get('safe_mode'),
      'render_scale': p1.get('render_scale'), 'world_triangles': p1.get('world_triangles'), 'render_tier': p1.get('render_tier'),
      'boot_to_title_engine_s': float(m.group(1)) if m else None,
+     'idle_cpu_window': idle_window, 'idle_cpu_pct_whole_title': idle_title,   # reported, not gated: the build is in it
      'frame_ms': fm, 'gpu_ms': p1.get('gpu_ms'), 'cpu_main_ms': p1.get('cpu_main_ms'), 'frames_over_ms': p1.get('frames_over_ms'),
      'setpass_max': mk.get('SetPass Calls Count', {}).get('max'), 'draw_calls_max': mk.get('Draw Calls Count', {}).get('max'),
      'top_time_markers': [(x['name'], round(x['mean'], 3)) for x in p1.get('markers', []) if x.get('unit') == 'ms'][:8],

@@ -149,6 +149,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
         void LateUpdate()
         {
+            if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             int level = RenderTier.Level;
             if (level != _builtFor) Build(level);
             WorldView wv = FindPlanOwner();

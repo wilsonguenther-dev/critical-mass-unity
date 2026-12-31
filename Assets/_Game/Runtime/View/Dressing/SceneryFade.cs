@@ -55,6 +55,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         void LateUpdate()
         {
+            if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             if (_driver == null) _driver = GetComponent<SimDriverBehaviour>();
             World w = _driver != null ? _driver.World : null;
             GroundView low = GroundView.Current;
