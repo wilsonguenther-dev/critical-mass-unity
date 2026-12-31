@@ -71,6 +71,8 @@ namespace CriticalMass.Runtime.Menus
         readonly PictureSlot _face;
         readonly Text _who, _how, _seconds, _unit, _watching;
         readonly List<ClassTile> _tiles = new List<ClassTile>();
+        readonly List<Image> _heads = new List<Image>();
+        readonly List<string> _headParts = new List<string>();
         readonly List<ButtonSkin> _skins = new List<ButtonSkin>();
         readonly Text _keys;
         readonly RectTransform _pad;
@@ -227,6 +229,8 @@ namespace CriticalMass.Runtime.Menus
             ButtonSkin skin = bold ? (ButtonSkin)MatchSkin.DressTile(hit.rectTransform, "tile-stone", 4f, 2f, 2f, 5f, BoldLook.MatchLean, true) : WoodSkin.Dress(hit.rectTransform, "tile-stone");
             Image head = bold ? WoodSprites.Put(hit.transform, "Head", "card-" + UiIcons.Classes[i], 36f, 0f, 110f, 110f)
                 : WoodSprites.Put(hit.transform, "Head", ClassRack.Head(cls), w * 0.5f - 38f, 9f, 80f, 95f);
+            _heads.Add(head);
+            _headParts.Add(bold ? "card-" + UiIcons.Classes[i] : ClassRack.Head(cls));
             Text number = DemoHudUi.Words(hit.transform, "Number", MenuLook.Letters, bold ? 54 : 44, MenuLook.Cream, TextAnchor.MiddleCenter, bold ? 26f : 24f, bold ? 101f : 98f, 48f, (i + 1).ToString());
             if (bold) BoldLook.OnPicture(number, 4.5f);
             skin.Carry(head.rectTransform);
@@ -249,6 +253,7 @@ namespace CriticalMass.Runtime.Menus
         public void Open(World w, int me)
         {
             Actor a = w.Actors[me];
+            for (int i = 0; i < _heads.Count; i++) WoodSprites.Set(_heads[i], WoodSprites.For(_headParts[i], a.Team));   // he comes back on his own team
             int by = a.LastAttacker;
             DamageCause cause = a.LastCause;
             bool fighter = KnockedOutWords.ByFighter(by, cause) && by < w.ActorCount;

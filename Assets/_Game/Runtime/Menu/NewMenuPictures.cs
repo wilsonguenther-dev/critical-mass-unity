@@ -57,6 +57,7 @@ namespace CriticalMass.Runtime.Menu
                 }
                 Menu.Add("bold-figure-" + c + "-crimson");
             }
+            foreach (string kind in new[] { "card", "head", "face" }) Menu.Add(kind + "-miner-crimson");   // red crystals (WoodSprites.For)
             foreach (string k in new[] { "azure", "crimson", "wild", "none", "egg" }) Menu.Add("portrait-kaiju-" + k);
             foreach (string k in UiIcons.Adult) Icons.Add(k);
             foreach (string k in new[] { UiIcons.Egg, UiIcons.EggCracking, UiIcons.MapEgg, UiIcons.Hatchling }) Icons.Add(k);

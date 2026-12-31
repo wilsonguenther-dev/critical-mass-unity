@@ -151,8 +151,9 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly string[] Slug = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };
         public static string Figure(ClassId c) => "bold-figure-" + Slug[(int)c];
-        /// <summary>The fighter in a team's cloth; only the new pictures have a crimson one.</summary>
-        public static string Figure(ClassId c, TeamId t) => NewMenuPictures.On && t == TeamId.Crimson ? Figure(c) + "-crimson" : Figure(c);
+        /// <summary>The fighter in a team's cloth. The new pictures have a crimson one of everybody; today's have one of the Miner,
+        /// with red crystals, because blue ones are the other team's.</summary>
+        public static string Figure(ClassId c, TeamId t) => t == TeamId.Crimson && (NewMenuPictures.On || c == ClassId.Miner) ? Figure(c) + "-crimson" : Figure(c);
         public static Texture2D Load(string file) => Resources.Load<Texture2D>(NewMenuPictures.Path(WoodSprites.Folder, file));
         /// <summary>Where each fighter's head is in that same picture (BoldFace.Part). The picture is the only file a class has:
         /// a new one goes in under the same name. docs/demo/MENU-STILLS.md says its size, crop and light.</summary>
@@ -183,6 +184,7 @@ namespace CriticalMass.Runtime.Menu
             yield return Hatchling;
             yield return HatchlingWild;
             for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
+            yield return Figure(ClassId.Miner, TeamId.Crimson);
         }
 
         /// <summary>A picture standing on a floor line: cx is its middle, floor its lower edge, h its height.</summary>
