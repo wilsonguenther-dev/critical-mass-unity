@@ -23,9 +23,11 @@ namespace CriticalMass.Runtime.Menus
         public Action Pressed;
         /// <summary>Called again and again while it is held down, with the size of the step. Null = a plain button.</summary>
         public Action<int> Held;
-        public WoodSkin Skin;
+        public ButtonSkin Skin;
         public Text Label;
         public Image Mark;
+        /// <summary>The bold look's mark: this is the standing bar of its plus; without it the mark is a minus.</summary>
+        public BoldShape Upright;
         bool _over, _held, _off;
         int _repeats;
         float _next;
@@ -194,17 +196,46 @@ namespace CriticalMass.Runtime.Menus
             float viewBottom = Bottom - footH;
             ContainedScroll.Contain(page, 0f, Top - 4f, Width + 12f, viewBottom);   // only when the rows outgrow the screen
 
+            bool bold = MenuLook.Bold;
             if (footer != null)
             {
                 float fy = Mathf.Min(y, viewBottom);
-                WoodSprites.Put(_side, "Foot Board", "board-b", 0f, fy, Width, 1064f - fy);
-                Key(_side, footer.Buttons[0], Pad + 3f, fy + 7f, Inner - 6f, 58f, 48);
+                Board(_side, "Foot Board", "board-b", fy, 1064f - fy);
+                if (bold) Key(_side, footer.Buttons[0], Pad + 3f, fy + 4f, Inner - 6f, 66f, 48);
+                else Key(_side, footer.Buttons[0], Pad + 3f, fy + 7f, Inner - 6f, 58f, 48);
             }
-            WoodSprites.Put(_side, "Title Plank", "wood-m", -14f, 8f, Width + 20f, 82f);
-            MenuUi.Label(_side, "Title", CMTokens.Display, 55, MenuLook.Cream, TextAnchor.MiddleLeft, 22f, 8f, 400f, 82f, PauseMenu.DemoControls);
+            if (bold)
+            {
+                // one dark sheet behind all the boards, so the match does not flicker between them
+                BoldLook.Flat(_side, "Back", BoldPaint.Flat(BoldLook.Ink), -4f, 96f, 534f, 974f, 0f, 0f, 0f, 0f).transform.SetAsFirstSibling();
+                BoldLook.Flat(_side, "Title Plank", BoldLook.Navy, -10f, 12f, 532f, 78f, 0f, 6f, 4f, 0f);
+            }
+            else WoodSprites.Put(_side, "Title Plank", "wood-m", -14f, 8f, Width + 20f, 82f);
+            MenuUi.Label(_side, "Title", CMTokens.Display, bold ? 66 : 55, MenuLook.Cream, TextAnchor.MiddleLeft, 22f, 8f, 412f, 82f, PauseMenu.DemoControls);
             CloseKey = Make(_side, "Close", Width - 88f, 19f, 72f, 62f, "red-s");
-            CloseKey.Skin.Carry(WoodSprites.Put(CloseKey.transform, "Cross", "mark-close", 22f, 16f).rectTransform);
+            if (bold)
+            {
+                Bar(CloseKey, "Cross A", 36f, 29f, 34f, 9f, 45f);
+                Bar(CloseKey, "Cross B", 36f, 29f, 34f, 9f, -45f);
+            }
+            else CloseKey.Skin.Carry(WoodSprites.Put(CloseKey.transform, "Cross", "mark-close", 22f, 16f).rectTransform);
             CloseKey.Pressed = () => _close?.Invoke();
+        }
+
+        /// <summary>A board across the whole panel: straight, so its words start on one line.</summary>
+        static void Board(RectTransform parent, string name, string part, float y, float h)
+        {
+            if (MenuLook.Bold) BoldLook.Flat(parent, name, BoldLook.Straight, 0f, y, Width, h, 0f, 4f, 2f, 0f);
+            else WoodSprites.Put(parent, name, part, 0f, y, Width, h);
+        }
+
+        /// <summary>One bar of a drawn mark, its middle at (x, y); it moves with the button.</summary>
+        static BoldShape Bar(DemoPanelKey k, string name, float x, float y, float w, float h, float turn = 0f)
+        {
+            BoldShape s = BoldLook.Flat(k.transform, name, BoldPaint.Flat(BoldLook.Cream), x - w * 0.5f, y - h * 0.5f, w, h, 0f, 0f, 0f, 0f);
+            if (turn != 0f) s.rectTransform.localRotation = Quaternion.Euler(0f, 0f, turn);
+            k.Skin.Carry(s.rectTransform);
+            return s;
         }
 
         /// <summary>One heading, its rows and the board behind them; returns where it ends.</summary>
@@ -214,7 +245,7 @@ namespace CriticalMass.Runtime.Menus
             float top = y;
             y += 5f;
             bool aside = rows[from].Look == DemoRowLook.Aside;
-            Text head = MenuUi.Label(page, "Heading " + rows[from].Section, CMTokens.Display, 37, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft,
+            Text head = MenuUi.Label(page, "Heading " + rows[from].Section, CMTokens.Display, MenuLook.Bold ? 40 : 37, MenuLook.Bold ? MenuLook.Cream : CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft,
                 Pad, y, aside ? Aside - 8f : 196f, aside ? RowH : HeadH, rows[from].Section);
             MenuUi.Fit(head, 22);
             if (!aside)
@@ -254,7 +285,7 @@ namespace CriticalMass.Runtime.Menus
                 y += 26f;
             }
             y += 3f;
-            WoodSprites.Put(boards, "Board", y - top > 200f ? "board-a" : "board-b", 0f, top, Width, y - top - 5f);   // one plank, so no seam runs through words
+            Board(boards, "Board", y - top > 200f ? "board-a" : "board-b", top, y - top - 5f);   // one plank, so no seam runs through words
             MenuUi.Place(boards, 0f, 0f, HudLayout.RefW - X, 1f);
             return y;
         }
@@ -286,7 +317,8 @@ namespace CriticalMass.Runtime.Menus
                 DemoPanelButton b = buttons[i];
                 DemoPanelKey k = Make(page, "Class " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-stone");
                 Picture(k, ClassRack.Head(b.Class), 8f, 4f, 58f, 69f);
-                Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, 32, MenuLook.Cream, TextAnchor.MiddleLeft, 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
+                Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, MenuLook.Bold ? 38 : 32, MenuLook.Cream, TextAnchor.MiddleLeft, MenuLook.Bold ? 12f : 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
+                if (MenuLook.Bold) BoldLook.OnPicture(number, 3.5f);
                 k.Skin.Carry(number.rectTransform);   // cream on gold too, so all six read the same
                 Bind(k, b, true, on => k.Skin.Use(on ? "tile-gold" : "tile-stone"));
             }
@@ -303,13 +335,23 @@ namespace CriticalMass.Runtime.Menus
                 DemoPanelButton b = buttons[i];
                 DemoPanelKey k = Make(page, "Enemy " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-dark");
                 Picture(k, ClassRack.Face(b.Class), 8f, 2f, 58f, 49f);
-                k.Skin.Carry(WoodSprites.Put(k.transform, "Sign", "wood-s", cw - 80f, 5f, 64f, 42f).rectTransform);
-                k.Mark = WoodSprites.Put(k.transform, "Mark", "mark-plus", cw - 60f, 14f);
-                k.Skin.Carry(k.Mark.rectTransform);
+                if (MenuLook.Bold)
+                {
+                    k.Skin.Carry(BoldLook.Flat(k.transform, "Sign", MatchSkin.ButtonPaint, cw - 78f, 8f, 60f, 36f, 0f, 3f, 0f, BoldShape.Lean).rectTransform);
+                    Bar(k, "Minus", cw - 48f, 26f, 26f, 8f);
+                    k.Upright = Bar(k, "Plus", cw - 48f, 26f, 8f, 26f);
+                }
+                else
+                {
+                    k.Skin.Carry(WoodSprites.Put(k.transform, "Sign", "wood-s", cw - 80f, 5f, 64f, 42f).rectTransform);
+                    k.Mark = WoodSprites.Put(k.transform, "Mark", "mark-plus", cw - 60f, 14f);
+                    k.Skin.Carry(k.Mark.rectTransform);
+                }
                 Bind(k, b, true, on =>
                 {
                     k.Skin.Use(on ? "tile-red" : "tile-dark");
-                    WoodSprites.Set(k.Mark, on ? "mark-minus" : "mark-plus");
+                    if (k.Upright != null) DemoHudUi.Show(k.Upright, !on);
+                    else WoodSprites.Set(k.Mark, on ? "mark-minus" : "mark-plus");
                 });
             }
             return y + ((buttons.Count - 1) / cols + 1) * (h + 8f);
@@ -339,18 +381,28 @@ namespace CriticalMass.Runtime.Menus
 
         void Reading(RectTransform page, DemoPanelButton b, float x, float y, float w)
         {
-            WoodSprites.Put(page, "Number Paper", "paper", x, y - 3f, w, 54f);
-            VectorShape line = MenuUi.Shape(page, "Number Line", ShapeKind.RoundRect, x + 8f, y + 40f, w - 16f, 7f, b.Colour, 2f);
-            line.OutlinePx = 0f;
-            line.RimPx = 0f;
-            Text t = MenuUi.Fit(MenuUi.Label(page, "Number", CMTokens.Display, 42, MenuLook.Dark, TextAnchor.MiddleCenter, x + 6f, y - 3f, w - 12f, 46f, "0"), 26);
+            if (MenuLook.Bold)
+            {
+                BoldLook.Flat(page, "Number Paper", BoldLook.Hollow, x + 4f, y + 1f, w - 8f, 46f, 0f, 3f, 0f, BoldShape.Lean);
+                BoldLook.Flat(page, "Number Line", BoldPaint.Flat(b.Colour), x + 10f, y + 39f, w - 22f, 6f, 0f, 0f, 0f, BoldShape.Lean);
+            }
+            else
+            {
+                WoodSprites.Put(page, "Number Paper", "paper", x, y - 3f, w, 54f);
+                VectorShape line = MenuUi.Shape(page, "Number Line", ShapeKind.RoundRect, x + 8f, y + 40f, w - 16f, 7f, b.Colour, 2f);
+                line.OutlinePx = 0f;
+                line.RimPx = 0f;
+            }
+            Text t = MenuUi.Fit(MenuUi.Label(page, "Number", CMTokens.Display, 42, MenuLook.Bold ? MenuLook.Cream : MenuLook.Dark, TextAnchor.MiddleCenter, x + 6f, y - 3f, w - 12f, 46f, "0"), 26);
             _live.Add(() => HudText.Set(t, b.Label(_context)));
         }
 
         void Key(RectTransform page, DemoPanelButton b, float x, float y, float w, float h, int size)
         {
             DemoPanelKey k = Make(page, "Button", x, y, w, h, "wood-s");
-            k.Label = MenuUi.Fit(MenuUi.Label(k.transform, "Label", CMTokens.Display, size, MenuLook.Cream, TextAnchor.MiddleCenter, 6f, 0f, w - 12f, h, " "), 18);
+            bool bold = MenuLook.Bold;
+            float side = bold ? 13f : 6f;   // the ends of a leaning button take some of the room
+            k.Label = MenuUi.Fit(MenuUi.Label(k.transform, "Label", CMTokens.Display, bold ? size + 4 : size, MenuLook.Cream, TextAnchor.MiddleCenter, side, 0f, w - 2f * side, bold ? h - 4f : h, " "), 18);
             Bind(k, b, false, on => k.Skin.Use(on ? "gold-s" : "wood-s"));
         }
 
@@ -359,7 +411,14 @@ namespace CriticalMass.Runtime.Menus
             VectorShape box = MenuUi.Shape(page, name, ShapeKind.RoundRect, x, y, w, h, MenuLook.Ink, 8f, true);
             box.Hidden = true;
             DemoPanelKey k = box.gameObject.AddComponent<DemoPanelKey>();
-            k.Skin = WoodSkin.Dress(box.rectTransform, part);
+            if (!MenuLook.Bold) k.Skin = WoodSkin.Dress(box.rectTransform, part);
+            else
+            {
+                MatchSkin s = part == "tile-stone" ? MatchSkin.DressTile(box.rectTransform, part, 6f, 2f, 2f, 4f, BoldShape.Lean)
+                    : part == "tile-dark" ? MatchSkin.DressTile(box.rectTransform, part, 4f, 2f, 4f, 3f, BoldShape.Lean) : MatchSkin.Dress(box.rectTransform, part);
+                s.MouseOnly = true;
+                k.Skin = s;
+            }
             return k;
         }
 

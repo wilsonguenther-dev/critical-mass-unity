@@ -97,7 +97,8 @@ namespace CriticalMass.Runtime.Hud
             _board.gameObject.SetActive(false);
         }
 
-        static Color RowDark => MenuLook.On ? MenuLook.Recess : CMTokens.VoidNavy.Color;
+        static bool Bold => MenuLook.On && MenuLook.BoldMatch;
+        static Color RowDark => Bold ? BoldLook.Pressed.Face : MenuLook.On ? MenuLook.Recess : CMTokens.VoidNavy.Color;
 
         static float Height(int rows) => HeadH + rows * Pitch + FootH;
 
@@ -256,8 +257,8 @@ namespace CriticalMass.Runtime.Hud
                 row.Own = own;
                 row.Dim = dim;
                 row.Styled = true;
-                row.Plate.SetFill(own ? CMTokens.ToolBrass.Color : CMTokens.WithAlpha(RowDark, row.Index % 2 == 0 ? 0.55f : 0.3f));
-                Color text = own ? (MenuLook.On ? MenuLook.Dark : CMTokens.VoidNavy.Color) : CMTokens.WarmCream.Color;
+                row.Plate.SetFill(own ? Bold ? BoldLook.Gold.Face : CMTokens.ToolBrass.Color : CMTokens.WithAlpha(RowDark, row.Index % 2 == 0 ? 0.55f : 0.3f));
+                Color text = own ? (Bold ? BoldLook.OnGold : MenuLook.On ? MenuLook.Dark : CMTokens.VoidNavy.Color) : CMTokens.WarmCream.Color;
                 text.a = dim ? 0.5f : 1f;
                 // navy text on brass takes a cream outline to stay a sticker; cream text keeps the navy outline
                 Color outline = own ? CMTokens.WarmCream.Color : CMTokens.VoidNavy.Color;

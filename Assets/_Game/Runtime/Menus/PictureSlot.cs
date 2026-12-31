@@ -26,6 +26,8 @@ namespace CriticalMass.Runtime.Menus
         readonly Image _tile;
         readonly BoldShape _plate;
         readonly BoldFace _face;
+        /// <summary>On the knocked-out page: the leaning tile cuts the picture off at its own edge.</summary>
+        readonly bool _cut;
         readonly float _size;
 
         /// <summary>The file or icon on show (tests).</summary>
@@ -34,7 +36,9 @@ namespace CriticalMass.Runtime.Menus
         public PictureSlot(Transform parent, string name, float x, float y, float size)
         {
             _size = size;
-            if (MenuLook.Bold) _plate = BoldLook.Plate(parent, name + " Tile", BoldLook.Pointed, x, y, size, size, 0f, 18f, 4f);
+            _cut = MenuLook.InMatch;
+            if (_cut) _plate = BoldLook.Flat(parent, name + " Tile", MatchSkin.TilePaint, x + 6f, y + 6f, size - 12f, size - 12f, 0f, 5f, 0f);
+            else if (MenuLook.Bold) _plate = BoldLook.Plate(parent, name + " Tile", BoldLook.Pointed, x, y, size, size, 0f, 18f, 4f);
             else _tile = WoodSprites.Put(parent, name + " Tile", "tile-stone", x, y, size, size);
             RectTransform rt = MenuUi.Rt(parent, name);
             MenuUi.Place(rt, x + Inset, y + Inset, size - 2f * Inset, size - 2f * Inset);
@@ -42,10 +46,14 @@ namespace CriticalMass.Runtime.Menus
             _picture.raycastTarget = false;
             if (_plate == null) return;
             RectTransform face = MenuUi.Rt(parent, name + " Face");
-            MenuUi.Place(face, x + 2f, y + 2f, size - 4f, size - 4f);
+            if (_cut) MenuUi.Place(face, x + 6f, y + 6f, size - 12f, size - 12f);
+            else MenuUi.Place(face, x + 2f, y + 2f, size - 4f, size - 4f);
             _face = face.gameObject.AddComponent<BoldFace>();
             _face.raycastTarget = false;
             _face.enabled = false;
+            if (!_cut) return;
+            _face.Chip = 0f;
+            _face.Slope = BoldLook.MatchLean;
         }
 
         /// <summary>The bold look: the head of the class's own still, so a class has one picture.</summary>
@@ -78,25 +86,33 @@ namespace CriticalMass.Runtime.Menus
         {
             if (_plate != null)
             {
-                _plate.Paint = stone == Stone(TeamId.Azure) ? BoldLook.Azure : stone == Stone(TeamId.Crimson) ? BoldLook.Crimson : BoldLook.Pointed;
+                _plate.Paint = stone == Stone(TeamId.Azure) ? BoldLook.Azure : stone == Stone(TeamId.Crimson) ? BoldLook.Crimson : _cut ? MatchSkin.TilePaint : BoldLook.Pointed;
                 _plate.Shadow = false;
                 _plate.SetVerticesDirty();
             }
             else _tile.color = stone;
             if (_face != null) _face.enabled = false;
             Texture2D t = null;
+            bool file = false;
             Shown = icon;
             foreach (string f in files)
             {
                 t = File(f);
                 if (t == null) continue;
                 Shown = f;
+                file = true;
                 break;
             }
             if (t == null) t = UiIcons.Get(icon, 4);
             _picture.texture = t;
             _picture.enabled = t != null;
             if (t == null) return;
+            if (_cut && file)
+            {
+                _picture.enabled = false;
+                _face.Show(t, new Vector3(0.5f, 0.488f, 0.952f));
+                return;
+            }
             // the whole picture, in its own proportions
             float k = (_size - 2f * Inset) / Mathf.Max(t.width, t.height), w = t.width * k, h = t.height * k;
             RectTransform rt = _picture.rectTransform;
