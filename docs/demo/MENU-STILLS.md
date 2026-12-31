@@ -62,3 +62,8 @@ New pictures of all six fighters (both teams), the small faces, the kaiju and th
 (`UI/Menu/New`, `UI/Icons/New`, `UI/BigMoments/New`), under the same names. They are off. A yes is one line:
 `NewMenuPictures.Default = true`. Their head places and class page positions are `BoldLook.NewHead` and `ClassRack.NewOff`.
 After a yes, delete the old files and move the new ones up a folder.
+
+## The Crimson Miner
+
+His crystals are red. `python3 tools/art/crystal_red.py` makes his own files (`<name>-miner-crimson.png`) from the shared ones by the game's
+rule; run it again after any Miner picture changes, and check the crystal outlines at the top of the script. `--check` says what is out of date.

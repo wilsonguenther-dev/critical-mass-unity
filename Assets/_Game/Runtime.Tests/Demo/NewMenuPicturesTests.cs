@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     Assert.IsNotNull(Resources.Load<Texture2D>(path), path);
                     n++;
                 }
-            Assert.AreEqual(129, n);
+            Assert.AreEqual(132, n);
         }
 
         [Test]
@@ -116,7 +116,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     IsNew(big, who + " big moment");
                 }
                 Assert.AreNotEqual(BoldLook.Figure(c, TeamId.Azure), BoldLook.Figure(c, TeamId.Crimson));
-                foreach (string part in new[] { ClassRack.Head(c), ClassRack.Face(c), "card-" + UiIcons.Classes[(int)c] }) IsNew(WoodSprites.Get(part).texture, part);
+                foreach (string part in new[] { ClassRack.Head(c), ClassRack.Face(c), "card-" + UiIcons.Classes[(int)c] }) foreach (TeamId t in TeamIds.All) IsNew(WoodSprites.Get(WoodSprites.For(part, t)).texture, part + " " + t);
             }
         }
 
@@ -231,7 +231,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             NewMenuPictures.On = false;
             foreach (string folder in Folders)
                 foreach (string file in Files(folder)) Assert.AreEqual(folder + file, NewMenuPictures.Path(folder, file));
-            foreach (ClassId c in ClassIds.All) Assert.AreEqual(BoldLook.Figure(c), BoldLook.Figure(c, TeamId.Crimson), "one still for both sides");
+            foreach (ClassId c in ClassIds.All)
+                Assert.AreEqual(BoldLook.Figure(c) + (c == ClassId.Miner ? "-crimson" : ""), BoldLook.Figure(c, TeamId.Crimson), "one still for both sides, but the Miner's crystals");
             Assert.AreEqual(new Vector3(0.56f, 0.2f, 0.37f), BoldLook.HeadOf(ClassId.Warrior));
             Assert.AreEqual(new Vector3(0.48f, 0.18f, 0.35f), BoldLook.HeadOf(ClassId.Healer));
             Assert.IsNull(BoldLook.Load("portrait-warrior-crimson"), "the knocked-out page goes on to the class's own picture");

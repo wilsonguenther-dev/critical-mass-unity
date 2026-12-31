@@ -467,7 +467,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 DemoPanelButton b = buttons[i];
                 DemoPanelKey k = Make(page, "Class " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-stone");
-                Picture(k, ClassRack.Head(b.Class), 8f, 4f, 58f, 69f);
+                Picture(k, ClassRack.Head(b.Class), false, 8f, 4f, 58f, 69f);
                 Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, MenuLook.Bold ? 38 : 32, MenuLook.Cream, TextAnchor.MiddleLeft, 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
                 if (MenuLook.Bold) BoldLook.OnPicture(number, 3.5f);
                 k.Skin.Carry(number.rectTransform);   // cream on gold too, so all six read the same
@@ -485,7 +485,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 DemoPanelButton b = buttons[i];
                 DemoPanelKey k = Make(page, "Enemy " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-dark");
-                Picture(k, ClassRack.Face(b.Class), 8f, 2f, 58f, 49f);
+                Picture(k, ClassRack.Face(b.Class), true, 8f, 2f, 58f, 49f);
                 if (MenuLook.Bold)
                 {
                     k.Skin.Carry(BoldLook.Flat(k.transform, "Sign", MatchSkin.ButtonPaint, cw - 78f, 8f, 60f, 36f, 0f, 3f, 0f, BoldShape.Lean).rectTransform);
@@ -508,8 +508,17 @@ namespace CriticalMass.Runtime.Menus
             return y + ((buttons.Count - 1) / cols + 1) * (h + 8f);
         }
 
-        static void Picture(DemoPanelKey k, string part, float x, float y, float w, float h) =>
-            k.Skin.Carry(WoodSprites.Put(k.transform, "Picture", part, x, y, w, h).rectTransform);
+        /// <summary>A fighter on a tile, as he looks on the player's team, or on the other one.</summary>
+        void Picture(DemoPanelKey k, string part, bool enemy, float x, float y, float w, float h)
+        {
+            Image i = WoodSprites.Put(k.transform, "Picture", part, x, y, w, h);
+            k.Skin.Carry(i.rectTransform);
+            _live.Add(() =>
+            {
+                bool crimson = _context.World.Actors[_context.Player].Team == TeamId.Crimson;
+                WoodSprites.Set(i, WoodSprites.For(part, crimson != enemy ? TeamId.Crimson : TeamId.Azure));
+            });
+        }
 
         /// <summary>A line of buttons sharing the width; a longer word gets more of it, a number sits on paper.</summary>
         void Line(RectTransform page, List<DemoPanelButton> buttons, float x, float y, float w, int size)

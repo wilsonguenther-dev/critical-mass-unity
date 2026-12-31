@@ -177,11 +177,12 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Place(_tag, _chosen == 0 ? 318f : 84f, 214f, 206f, 60f);
         }
 
-        /// <summary>The fighters in the cloth of the player's team (the new pictures have both).</summary>
+        /// <summary>The fighters as the player's team has them (the new pictures have both; of today's only the Miner has).</summary>
         public void Dress(TeamId team)
         {
-            if (!_bold || !NewMenuPictures.On) return;
-            for (int i = 0; i < _columns.Count; i++) _columns[i].Still.texture = BoldLook.Load(BoldLook.Figure(ClassIds.All[i], team));
+            for (int i = 0; i < _columns.Count; i++)
+                if (!_bold) WoodSprites.Set(_columns[i].Figure, WoodSprites.For(Figure(ClassIds.All[i]), team));
+                else _columns[i].Still.texture = BoldLook.Load(BoldLook.Figure(ClassIds.All[i], team));
         }
 
         static RectTransform Layer(RectTransform page, string name)

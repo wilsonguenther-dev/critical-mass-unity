@@ -639,16 +639,17 @@ namespace CriticalMass.Runtime.Hud
                 if (_cardSeen >= 0 && _cardSeen / 4 != cls) DemoMessages.DropTips();
                 _cardSeen = card;
                 Changes++;
+                string face = WoodSprites.For(CardFace[cls], s.Team);
                 if (_tile != null)
                 {
-                    Sprite s0 = WoodSprites.Get(CardFace[cls]);
+                    Sprite s0 = WoodSprites.Get(face);
                     _tileFace.Show(s0 != null ? s0.texture : null, CardPart);
                     _tile.Paint = team == 1 ? BoldLook.Crimson : BoldLook.Azure;
                     _tile.SetVerticesDirty();
                 }
                 else
                 {
-                    WoodSprites.Set(_face, CardFace[cls]);
+                    WoodSprites.Set(_face, face);
                     _faceBack.SetFill(team == 1 ? DemoHudLook.FaceCrimson : DemoHudLook.FaceAzure);
                 }
                 Icon(_heart, UiIcons.Heart[team]);
