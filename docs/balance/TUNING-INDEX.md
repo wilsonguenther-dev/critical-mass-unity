@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1033 fields.
+1038 fields.
 
 ## (top level)
 
@@ -1118,3 +1118,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
 | `Depth.Demo.Roster.SpareSlotsPerTeam` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies (6 = one per class). 0 until lane 1 can bench them, or they would just be six more bots. Both sides get the same number because the sim needs equal teams. |
+| `Depth.Demo.Juvenile.On` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | The young kaiju walks the map in a sandbox match. |
+| `Depth.Demo.Juvenile.MoveSpeed` | 2.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Young kaiju walking speed, units per second (the grown one walks 2.6, an empty fighter 3.8 or more). |
+| `Depth.Demo.Juvenile.TurnDegPerSec` | 120 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Fastest the young kaiju turns, degrees per second; it eases in and out of every turn. |
+| `Depth.Demo.Juvenile.PauseMinSeconds` | 1.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Shortest stop between two walks, seconds. |
+| `Depth.Demo.Juvenile.PauseMaxSeconds` | 2.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Juvenile.cs` | Longest stop between two walks, seconds. Turning to the next spot comes on top; together they stay under 6. |
