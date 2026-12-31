@@ -171,6 +171,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (bool won in new[] { true, false })
             {
                 ResultStage.Spot s = ResultStage.SpotFor(won);
+                if (!won) s = s.Seen(0f);   // the part he is drawn in changes nothing
                 Vector2 feet = OnPage(s, 0f, 0f), aim = OnPage(s, ResultStage.LookHeight, 0f), side = OnPage(s, ResultStage.LookHeight, 1f);
                 Assert.AreEqual(s.AxisX, feet.x, 0.1f);
                 Assert.AreEqual(s.GroundY, feet.y, 0.5f);
@@ -181,7 +182,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void HisPictureIsAsSharpAsTheScreenAndStaysSmall()
         {
-            Vector2Int hd = ResultStage.PixelsFor(ResultStage.Win, 1f), uhd = ResultStage.PixelsFor(ResultStage.Win, 2f);
+            ResultStage.Spot seen = ResultStage.Win.Seen(0f), wide = ResultStage.Win.Seen(320f);
+            Assert.AreEqual(0f, seen.Picture.xMin, 1e-3f, "nothing is drawn past the edge of the screen");
+            Assert.AreEqual(ResultStage.Win.Picture.xMax, seen.Picture.xMax, 1e-3f);
+            Assert.AreEqual(ResultStage.Win.Picture.xMin, wide.Picture.xMin, 1e-3f, "a very wide screen shows his whole swing");
+            Assert.AreEqual(ResultStage.Win.Picture.xMin, ResultStage.Win.Seen(900f).Picture.xMin, 1e-3f);
+            Vector2Int hd = ResultStage.PixelsFor(seen, 1f), uhd = ResultStage.PixelsFor(seen, 2f);
             Assert.AreEqual(ResultStage.Win.Picture.height, hd.y, 1f, "a pixel for a pixel at 1080p");
             Assert.AreEqual(ResultStage.Win.Picture.height * 2f, uhd.y, 1f, "and at 4K");
             Assert.LessOrEqual(ResultStage.PixelsFor(ResultStage.Win, 4f).y, ResultStage.TallestPx + 1);
@@ -225,6 +231,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath);
             foreach (AnimationClip c in clips)
             {
+                Assert.That(c.length, Is.InRange(1.4f, 3.3f), c.name);
                 if (c.name.EndsWith("Loop", StringComparison.Ordinal)) Assert.AreEqual(3.2f, c.length, 0.02f, c.name);
                 foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(c))
                     Assert.IsTrue(b.path.Length == 0 || model.transform.Find(b.path) != null, c.name + " moves " + b.path + ", which " + key + " does not have");

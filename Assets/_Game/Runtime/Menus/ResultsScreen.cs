@@ -152,6 +152,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 _shown = ResultStage.Showing.Closed;
                 _board.ShowLive(null, default);
+                _stage.Beside = BesidePage;
                 _stage.Open(cls, _sum.PlayerTeam, _sum.Winner, StageScale);
                 ShowStage();
                 return;
@@ -163,6 +164,7 @@ namespace CriticalMass.Runtime.Menus
 
         ResultStage.Showing _shown;
         float StageScale => Canvas != null ? Canvas.scaleFactor : 1f;
+        float BesidePage => Canvas != null ? (((RectTransform)Canvas.transform).rect.width - HudLayout.RefW) * 0.5f : 0f;
 
         /// <summary>The match is over; this page comes up in a moment (FlowDirector): the fighter's clips start loading.</summary>
         public static void Prepare(World w)
@@ -223,6 +225,7 @@ namespace CriticalMass.Runtime.Menus
             CoverWorld(_board.Bold && PictureUp);
             if (IsVisible && _board.Bold)
             {
+                _stage.Beside = BesidePage;
                 _stage.Tick(Time.unscaledDeltaTime, StageScale);
                 ShowStage();
             }

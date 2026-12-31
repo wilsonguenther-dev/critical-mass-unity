@@ -183,11 +183,20 @@ namespace CriticalMass.Runtime.Menus
                 Metre = metre;
                 Picture = new Rect(axisX - left, groundY - up, left + right, up + down);
             }
+            /// <summary>The same without what lies past the left edge of a screen that shows this many page pixels beside the page (pure).</summary>
+            public Spot Seen(float beside)
+            {
+                float from = Mathf.Max(Picture.xMin, -Mathf.Max(0f, Mathf.Ceil(beside)));
+                return new Spot(AxisX, GroundY, Metre, AxisX - from, Picture.xMax - AxisX, GroundY - Picture.yMin, Picture.yMax - GroundY);
+            }
         }
-        public static readonly Spot Win = new Spot(326f, 1012f, 368f, 400f, 400f, 1000f, 48f), Loss = new Spot(375f, 1012f, 350f, 420f, 380f, 860f, 48f);
+        public static readonly Spot Win = new Spot(326f, 1012f, 368f, 530f, 470f, 1000f, 48f), Loss = new Spot(375f, 1012f, 350f, 590f, 390f, 780f, 48f);
         public static Spot SpotFor(bool won) => won ? Win : Loss;
         /// <summary>Where his picture goes on the page, and his axis.</summary>
-        public Rect Place => SpotFor(_won).Picture;
+        public Rect Place => _spot.Picture;
+        /// <summary>How much of the screen lies beside the 1920 wide page, on each side, in page pixels: 0 but on a very wide screen.</summary>
+        public float Beside;
+        Spot _spot;
         public float AxisX => SpotFor(_won).AxisX;
 
         /// <summary>He won, or his team lost; a draw is neither (pure).</summary>
@@ -318,8 +327,6 @@ namespace CriticalMass.Runtime.Menus
             _cam.nearClipPlane = 2f;
             _cam.farClipPlane = 12f;
             _cam.allowHDR = false;   // the high-range colour buffer has no room for "clear"
-            Vector4 w = Window(SpotFor(_won)) * _cam.nearClipPlane;
-            _cam.projectionMatrix = Matrix4x4.Frustum(w.x, w.y, w.z, w.w, _cam.nearClipPlane, _cam.farClipPlane);
             CameraExtensions.GetUniversalAdditionalCameraData(_cam).renderShadows = false;   // no second shadow map
             FitPicture(scale);
         }
@@ -327,9 +334,13 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>Gives the camera a picture of the size the screen needs now; nothing happens while it has one.</summary>
         void FitPicture(float scale)
         {
-            Vector2Int px = PixelsFor(SpotFor(_won), scale);
-            if (_rt != null && _rt.width == px.x && _rt.height == px.y) return;
+            Spot spot = SpotFor(_won).Seen(Beside);
+            Vector2Int px = PixelsFor(spot, scale);
+            if (_rt != null && _rt.width == px.x && _rt.height == px.y && _spot.Picture == spot.Picture) return;
             DropPicture();
+            _spot = spot;
+            Vector4 w = Window(spot) * _cam.nearClipPlane;
+            _cam.projectionMatrix = Matrix4x4.Frustum(w.x, w.y, w.z, w.w, _cam.nearClipPlane, _cam.farClipPlane);
             _rt = new RenderTexture(px.x, px.y, 16, RenderTextureFormat.ARGB32) { name = "Result Figure", antiAliasing = SamplesFor(RenderTier.Level, px.y) };
             _rt.Create();
             _cam.targetTexture = _rt;
@@ -373,7 +384,14 @@ namespace CriticalMass.Runtime.Menus
             _fighter.Evaluate();
             if (!_fighter.HasLiveFace) return;
             _mood.Cheer = Mathf.MoveTowards(_mood.Cheer, _won ? 1f : 0f, dt / LiveFaces.OutSeconds);
-            _fighter.PoseFace(LiveFaces.Pose(_fighter.Spec.LiveFace, LocalSeat.Actor, _seconds, in _mood));
+            FacePose face = LiveFaces.Pose(_fighter.Spec.LiveFace, LocalSeat.Actor, _seconds, in _mood);
+            if (!_won)
+            {
+                // beaten: heavy lids and eyes on the floor
+                face.LookDown += 8f;
+                face.Upper = Mathf.Max(face.Upper, 0.3f);
+            }
+            _fighter.PoseFace(in face);
         }
 
         /// <summary>His shadow on the page: its middle from his axis and its width, in page pixels, and how strong it is, 1 with his feet on
