@@ -101,6 +101,8 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0.75, f.SY.X, 1e-3);
         }
 
+        /// <summary>The lean's own cap came later (4f02d96c and b81a07d8, 2026-11-22, fix rounds 1 and 2: "top-down aim lean
+        /// 0.3 u"): a swing must not drift the view toward its target. Inside the cap the lean is still aim x 0.25.</summary>
         [Test]
         public void AimLookAheadLeansTowardTheCursorAndIsCappedAtThreeUnits()
         {
@@ -109,10 +111,18 @@ namespace CriticalMass.Runtime.Tests
             {
                 CameraFollowInput a = Frame(0, 0);
                 a.HasAim = true;
-                a.AimX = 4; // 4 u x 0.25 = 1 u
+                a.AimX = 1; // 1 u x 0.25 = 0.25 u, under the cap
                 f.Step(a);
             }
-            Assert.AreEqual(1.0, f.LaX, 1e-3);
+            Assert.AreEqual(0.25, f.LaX, 1e-3);
+            for (int i = 0; i < 120; i++)
+            {
+                CameraFollowInput a = Frame(0, 0);
+                a.HasAim = true;
+                a.AimX = 4; // 4 u x 0.25 = 1 u, held at the cap
+                f.Step(a);
+            }
+            Assert.AreEqual(0.3, f.LaX, 1e-3);
 
             for (int i = 0; i < 120; i++)
             {

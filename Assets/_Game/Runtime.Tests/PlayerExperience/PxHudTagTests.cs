@@ -35,10 +35,14 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             {
                 string w = ActionTags.BlockedWords(c.Value, 12);
                 Assert.IsFalse(string.IsNullOrEmpty(w), c.Key);
-                if (c.Value != PlayerReasons.BlockedShield) Assert.AreNotEqual("BLOCKED", w, c.Key + " falls through to the generic word (only a shield says BLOCKED)");
+                // A raised guard says BLOCKED on purpose since the class moves (dbd80776, 2026-11-22: "a frontal guard cut the
+                // hit"; 8ca5941e ranks PARRY > GUARD BREAK > FINISHER > BLOCKED). Every other code still needs its own word.
+                if (c.Value != PlayerReasons.BlockedShield && c.Value != PlayerReasons.BlockedGuard) Assert.AreNotEqual("BLOCKED", w, c.Key + " falls through to the generic word (only a shield or a guard says BLOCKED)");
                 Assert.LessOrEqual(w.Length, 16, c.Key + " fits one pill");
             }
             Assert.AreEqual("BLOCKED", ActionTags.BlockedWords(PlayerReasons.BlockedShield, 12), "a shield that takes the hit says BLOCKED");
+            Assert.AreEqual("BLOCKED", ActionTags.BlockedWords(PlayerReasons.BlockedGuard, 12), "a guard that cuts the hit says BLOCKED");
+            Assert.IsTrue(ActionTags.IsDefence(PlayerReasons.BlockedGuard), "and it is my defence working: shown over me");
             Assert.AreEqual("DODGED", ActionTags.BlockedWords(PlayerReasons.BlockedDodge, 0));
             Assert.IsTrue(ActionTags.IsDefence(PlayerReasons.BlockedDodge) && ActionTags.IsDefence(PlayerReasons.BlockedShield));
             Assert.IsFalse(ActionTags.IsDefence(PlayerReasons.BlockedWall) || ActionTags.IsDefence(PlayerReasons.BlockedSpawnProtect));

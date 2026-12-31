@@ -174,8 +174,15 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual("Throw", SkillAnimCues.FreshClip(3, 100 + SkillAnimCues.FreshTicks));
             Assert.IsNull(SkillAnimCues.FreshClip(3, 101 + SkillAnimCues.FreshTicks));
             Assert.IsNull(SkillAnimCues.FreshClip(4, 100));
-            Assert.IsTrue(SkillAnimCues.Proc(3, 5.3, out byte k, out float age));
+            // The throw arm runs on the throw timing since 00489e63 (2026-11-23: "TNT throw arm on the throw timing"): 8 frames
+            // of 60, not the 0.75 s of the raised arm, which is unchanged.
+            Assert.IsTrue(SkillAnimCues.Proc(3, 5.1, out byte k, out float age));
             Assert.AreEqual(SkillAnimCues.ProcThrow, k);
+            Assert.That(age, Is.EqualTo(0.1f).Within(1e-4f));
+            Assert.IsFalse(SkillAnimCues.Proc(3, 5.0 + HitFeelTuning.ThrowPoseSeconds + 0.01, out k, out age), "the throw arm is let go");
+            SkillAnimCues.Note(3, 100, 5.0, "Cast", SkillAnimCues.ProcRaise);
+            Assert.IsTrue(SkillAnimCues.Proc(3, 5.3, out k, out age));
+            Assert.AreEqual(SkillAnimCues.ProcRaise, k);
             Assert.That(age, Is.EqualTo(0.3f).Within(1e-4f));
             Assert.IsFalse(SkillAnimCues.Proc(3, 5.0 + SkillAnimCues.ProcSeconds + 0.01, out k, out age));
             Assert.AreEqual(0f, SkillAnimCues.Envelope((float)SkillAnimCues.ProcSeconds));

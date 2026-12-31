@@ -57,6 +57,18 @@ from `983cbc1e` (the aim fix and the demo switch, before any lane; run 528859416
 | `Sim.Tests.PhysicsFeelTests.Items3678_TheHillCrowdMatchNoFusedAlliesNoAddedJitterNoKaijuLurchOrFlip` | 0.541, wanted at most 0.25 |
 | `Sim.Tests.PlayerSeat.PlayerSeatDuelTests.S45_MiddleClasses_Mixed` | Farmer and Demolitions out of band |
 
+Settled on branch demo/old-failures (31 December). The tests that need Unity are only type-checked until the next Unity run:
+
+- **The game was wrong, fixed:** the sound test (a raised guard, a parry and a jump over a swing had no answering sound).
+- **The test was out of date or measured the wrong thing, repaired:** both camera tests, hit feel, the blocked words, skill cues, the
+  event-reader list, the left Shift test (it could never pass outside play mode), the lone walker (it stopped on a bot's
+  delivery), and from PlayMode the moonwalk test (its down-right row ended on a wall corner) and the mascot test. The mascot's hint
+  line also offered a key that does nothing in a match; it no longer does.
+- **Still fail, left alone:** `NoShiverInTwoMinutes...`, `Items3678...` and `S45_MiddleClasses_Mixed`. A fix changes match rules and so
+  the pinned results, or the class balance. In a 16v16 bot match one fighter jostles on the spot for about a second, and a returning
+  fighter overlaps a teammate for a few ticks. Eight sandbox matches of up to five minutes (seeds 1 to 8, hatch at 0:30, bots
+  in every seat) had none of the first, no Kaiju shiver, and overlaps over 0.25 u in 0 to 9 pair-ticks a match.
+
 The five that cannot measure are in `Runtime.Tests.PerfSmoothTests` (no allocation counter on the runner).
 
 EditMode runs in 8 parallel shards. The split ran the same 3,128 test names as the unsplit run, each once, with the same 12
