@@ -126,7 +126,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             float shot = Clear(arch, points, egg.Matrix.GetColumn(3), HatchShot.UnityYaw);
             float match = Clear(arch, points, egg.Matrix.GetColumn(3), (float)CameraHeading.UnityYaw(CameraHeading.Creator));
             Assert.Greater(shot, 0.9f, "the arch is out of the way");
-            Assert.Greater(shot, match, "that is why the shot does not use the match's side");
+            Assert.Greater(match, 0.9f, "and the egg stands clear inside the arch for the player too");
         }
 
         static List<Vector3> Triangles(WorldKitCatalog cat, in WorldPlacement p, bool halfTurn)

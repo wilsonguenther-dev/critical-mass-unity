@@ -20,11 +20,10 @@ namespace CriticalMass.Runtime.View.Demo
     public sealed class HatchShot : MonoBehaviour
     {
         /// <summary>
-        /// The side the egg is seen from. The stone arch over it runs from corner to corner and reads the same turned half way
-        /// round, so the match camera (225) looks along it and sees about 40% of the egg. From 315 it stands across the
-        /// picture and 99% of the egg and 98% of the place the kaiju lands are clear.
+        /// The side the egg is seen from: the match camera's own. The arch over the egg now stands across that picture with the egg
+        /// inside it (ClearFloor), so 98% of the egg is clear; from 315, the side used before, the arch would stand in front of it.
         /// </summary>
-        public const float UnityYaw = 315f;
+        public const float UnityYaw = 225f;
         /// <summary>Seconds (match clock) of the shaking egg before it breaks, and on the kaiju after.</summary>
         public const double LeadSeconds = 1.3, AfterSeconds = 6.0;
         const double StayOnEgg = 0.35, MoveOver = 1.1;

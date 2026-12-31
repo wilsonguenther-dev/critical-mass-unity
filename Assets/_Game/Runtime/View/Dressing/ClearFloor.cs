@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>A crystal is never cut below this share of its size.</summary>
         public const double SmallestCrystal = 0.45;
 
-        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r";
+        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r", Arch = "cm_shrine_core";
         // The middle of each stone's foot in its own model (they stand on top of the hill's wall).
         static readonly Vector3 FootLeft = new Vector3(5.93f, 2.25f, -8.71f), FootRight = new Vector3(-5.93f, 2.25f, -8.71f);
 
@@ -39,6 +39,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (turned) p.Matrix = WorldDresser.HalfTurn(p.Matrix);
                     p.Matrix *= About(p.Piece == StoneLeft ? FootLeft : FootRight, StoneSize);
                 }
+                else if (p.Piece == Arch) p.Matrix = QuarterTurn(p.Matrix);
                 else continue;
                 plan.Placements[i] = p;
             }
@@ -49,6 +50,16 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             Matrix4x4 m = Matrix4x4.Scale(new Vector3(s, s, s));
             m.m03 = at.x * (1f - s); m.m13 = at.y * (1f - s); m.m23 = at.z * (1f - s);
+            return m;
+        }
+
+        /// <summary>m x a quarter turn about the model's own up axis (exact). The shrine's foot is a square, so it still covers the
+        /// same cells; its arch runs from corner to corner and now stands across the picture with the egg inside it.</summary>
+        public static Matrix4x4 QuarterTurn(Matrix4x4 m)
+        {
+            Vector4 x = m.GetColumn(0), z = m.GetColumn(2);
+            m.SetColumn(0, new Vector4(-z.x, -z.y, -z.z, -z.w));
+            m.SetColumn(2, x);
             return m;
         }
 

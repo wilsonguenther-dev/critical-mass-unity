@@ -53,6 +53,29 @@ namespace CriticalMass.Runtime.Tests
             Assert.Greater(Vector3.Dot(both, view), 4f, "behind the ring as the camera sees it");
         }
 
+        /// <summary>The arch stands across the match picture: as wide as it gets from that side, the egg between its legs.</summary>
+        [Test]
+        public void TheArchFramesTheEgg()
+        {
+            WorldPlacement core = PlanNow().Placements.Single(p => p.Piece == ClearFloor.Arch);
+            Quaternion q = Quaternion.Euler(0f, (float)WorldDresser.MatchCameraYaw, 0f);
+            GameObject model = WorldKitCatalog.Load().Find(core.Piece);
+            float across = 0f, along = 0f;
+            foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Matrix4x4 m = core.Matrix * (model.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix);
+                foreach (Vector3 v in mf.sharedMesh.vertices)
+                {
+                    Vector3 w = m.MultiplyPoint3x4(v) - (Vector3)core.Matrix.GetColumn(3);
+                    if (w.y < 2.6f) continue;   // the arch above the crystals
+                    across = Mathf.Max(across, Mathf.Abs(Vector3.Dot(w, q * Vector3.right)));
+                    along = Mathf.Max(along, Mathf.Abs(Vector3.Dot(w, q * Vector3.forward)));
+                }
+            }
+            Assert.Greater(across, 2f, "leg to leg");
+            Assert.Less(along, 1f, "no leg nearer the camera than the egg");
+        }
+
         [Test]
         public void ItCanBeTurnedOffAndMovesNoPlace()
         {
