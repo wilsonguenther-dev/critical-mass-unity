@@ -57,6 +57,17 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ThePartsAreReadInTheirOwnOrderOrRefused()
+        {
+            Assert.IsTrue(DemoTour.ParseParts("dig,loads,MENUS", out System.Collections.Generic.List<string> parts));
+            CollectionAssert.AreEqual(new[] { "menus", "loads", "dig" }, parts);
+            Assert.IsTrue(DemoTour.ParseParts(string.Join(",", DemoTour.PartNames), out parts));
+            CollectionAssert.AreEqual(DemoTour.PartNames, parts);
+            foreach (string bad in new[] { null, "", ",", "digs", "dig,-quality" }) Assert.IsFalse(DemoTour.ParseParts(bad, out _), bad ?? "nothing");
+            CollectionAssert.AreEqual(new[] { 1, 10, 25, 50, 100, 200 }, DemoTour.LoadsShown);
+        }
+
+        [Test]
         public void TheWholeMatchNamesEveryMomentOnce()
         {
             CollectionAssert.AllItemsAreUnique(DemoTour.Moments);
