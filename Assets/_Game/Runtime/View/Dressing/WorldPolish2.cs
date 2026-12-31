@@ -17,6 +17,8 @@ namespace CriticalMass.Runtime.View.Dressing
     public static class WorldPolish2
     {
         public const string Flag = "-worldPolish2";
+        /// <summary>The owners' yes: true turns it on for everyone.</summary>
+        public const bool Default = false;
         public const float MostOnGround = 0.3f;
         /// <summary>Plants keep this far from the middle of a lane, u.</summary>
         public const double PlantsFromLane = 1.9;
@@ -26,7 +28,7 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             get
             {
-                if (!_parsed) { _on = Parse(Environment.GetCommandLineArgs()); _parsed = true; }
+                if (!_parsed) { _on = Default || Parse(Environment.GetCommandLineArgs()); _parsed = true; }
                 return _on;
             }
         }
