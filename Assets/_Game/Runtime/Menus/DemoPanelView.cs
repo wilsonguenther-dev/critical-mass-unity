@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Menus
+{
+    /// <summary>
+    /// One button of the demo panel. It is worked with the mouse only and is never the selected control, so Space, Enter and
+    /// the movement keys go on playing the match while the panel is open.
+    /// </summary>
+    public sealed class DemoPanelKey : UIBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
+    {
+        public DemoPanelButton Button;
+        public Action Pressed;
+        public WoodSkin Skin;
+        public Text Label;
+        public Image Mark;
+        bool _over, _held, _off;
+
+        public bool Usable => !_off;
+
+        public void OnPointerEnter(PointerEventData e)
+        {
+            _over = true;
+            UiCursor.Hover(!_off);
+            Paint();
+        }
+
+        public void OnPointerExit(PointerEventData e)
+        {
+            _over = false;
+            UiCursor.Hover(false);
+            Paint();
+        }
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (e.button != PointerEventData.InputButton.Left) return;
+            _held = true;
+            Paint();
+        }
+
+        public void OnPointerUp(PointerEventData e)
+        {
+            _held = false;
+            Paint();
+        }
+
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (!_off && e.button == PointerEventData.InputButton.Left) Pressed?.Invoke();
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            _over = _held = false;
+            if (UiCursor.Hovering) UiCursor.Reset();
+            Paint();
+        }
+
+        /// <summary>What the match says about it now: usable or resting, and whether it is the choice that is on.</summary>
+        public void Show(bool usable, bool chosen)
+        {
+            if (_off == !usable && Skin.Chosen == chosen) return;
+            _off = !usable;
+            Skin.SetChosen(chosen);
+            Paint();
+        }
+
+        public void Paint()
+        {
+            if (Skin == null) return;
+            Skin.Paint(_over, _over && _held, _off);
+            Skin.Letter(Label);
+        }
+    }
+
+    /// <summary>
+    /// Draws DemoPanelRows as the approved panel: a tall board on the right with one dark board per group. Everything comes
+    /// from the rows; a row's Look says which parts it uses, and a row that says nothing gets a line of equal buttons, so a new
+    /// row always shows. Its canvas is off while the panel is closed.
+    /// </summary>
+    public sealed class DemoPanelView : MonoBehaviour
+    {
+        public const float X = 1378f, Width = 526f, Pad = 24f, Inner = Width - 2f * Pad;
+        const float Top = 100f, Bottom = 1066f, RowH = 48f, Gap = 5f, Aside = 132f, HeadH = 36f, FootH = 72f;
+        const float RefreshSeconds = 0.1f;
+
+        DemoPanelContext _context;
+        Action _close;
+        RectTransform _side;
+        float _nextRefresh;
+        readonly List<DemoPanelKey> _keys = new List<DemoPanelKey>();
+        readonly List<Action> _live = new List<Action>();
+
+        public Canvas Canvas { get; private set; }
+        public IReadOnlyList<DemoPanelKey> Keys => _keys;
+        public DemoPanelKey CloseKey { get; private set; }
+        /// <summary>Where the groups end, 1080 at most without scrolling (tests).</summary>
+        public float ContentEnd { get; private set; }
+
+        public void Build(DemoPanelContext context, Action close)
+        {
+            if (Canvas != null) return;
+            _context = context;
+            _close = close;
+            PauseMenu.EnsureEventSystem(transform);
+            Canvas = MenuCanvas.Make(transform, "Demo Panel Canvas", 25, out RectTransform space);
+            // It hugs the right edge on a wide screen too.
+            _side = MenuUi.Rt(Canvas.transform, "Side");
+            _side.anchorMin = _side.anchorMax = _side.pivot = new Vector2(1f, 0.5f);
+            _side.sizeDelta = new Vector2(HudLayout.RefW - X, HudLayout.RefH);
+            _side.anchoredPosition = Vector2.zero;
+            space.gameObject.SetActive(false);
+            using (MenuLook.Begin()) BuildAll();
+            Refresh();
+            Canvas.enabled = false;
+        }
+
+        public void Show(bool on)
+        {
+            if (Canvas == null || Canvas.enabled == on) return;
+            Canvas.enabled = on;
+            if (!on) return;
+            MenuCanvas.UpdateScale(Canvas);
+            Refresh();
+        }
+
+        void Update()
+        {
+            if (Canvas == null || !Canvas.enabled) return;
+            MenuCanvas.UpdateScale(Canvas);
+            if (Time.unscaledTime >= _nextRefresh) Refresh();
+        }
+
+        /// <summary>Reads every word, number and state again (ten times a second, and right after a press).</summary>
+        public void Refresh()
+        {
+            _nextRefresh = Time.unscaledTime + RefreshSeconds;
+            if (_context == null || _context.World == null) return;
+            for (int i = 0; i < _live.Count; i++) _live[i]();
+        }
+
+        // ---------------------------------------------------------------- build
+
+        void BuildAll()
+        {
+            RectTransform page = MenuUi.Rt(_side, "Groups");
+            MenuUi.Stretch(page);
+            IReadOnlyList<DemoPanelRow> rows = DemoPanelRows.All;
+            DemoPanelRow footer = null;
+            float y = Top;
+            for (int i = 0; i < rows.Count;)
+            {
+                if (rows[i].Look == DemoRowLook.Footer) { footer = rows[i++]; continue; }
+                // rows under one heading share a board
+                int end = i + 1;
+                while (end < rows.Count && rows[end].Section == rows[i].Section && rows[end].Look != DemoRowLook.Footer) end++;
+                y = Group(page, rows, i, end, y);
+                i = end;
+            }
+            float footH = footer != null ? FootH : 0f;
+            ContentEnd = y + footH;
+            float viewBottom = Bottom - footH;
+            ContainedScroll.Contain(page, 0f, Top - 4f, Width + 12f, viewBottom);   // only when the rows outgrow the screen
+
+            if (footer != null)
+            {
+                float fy = Mathf.Min(y, viewBottom);
+                WoodSprites.Put(_side, "Foot Board", "board-b", 0f, fy, Width, 1064f - fy);
+                Key(_side, footer.Buttons[0], Pad + 3f, fy + 5f, Inner - 6f, 56f, 46);
+            }
+            WoodSprites.Put(_side, "Title Plank", "wood-m", -14f, 8f, Width + 20f, 82f);
+            MenuUi.Label(_side, "Title", CMTokens.Display, 55, MenuLook.Cream, TextAnchor.MiddleLeft, 22f, 8f, 400f, 82f, PauseMenu.DemoControls);
+            CloseKey = Make(_side, "Close", Width - 88f, 19f, 72f, 62f, "red-s");
+            CloseKey.Skin.Carry(WoodSprites.Put(CloseKey.transform, "Cross", "mark-close", 22f, 16f).rectTransform);
+            CloseKey.Pressed = () => _close?.Invoke();
+        }
+
+        /// <summary>One heading, its rows and the board behind them; returns where it ends.</summary>
+        float Group(RectTransform page, IReadOnlyList<DemoPanelRow> rows, int from, int to, float y)
+        {
+            RectTransform boards = MenuUi.Rt(page, "Boards " + rows[from].Section);
+            float top = y;
+            y += 5f;
+            bool aside = rows[from].Look == DemoRowLook.Aside;
+            Text head = MenuUi.Label(page, "Heading " + rows[from].Section, CMTokens.Display, 37, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft,
+                Pad, y, aside ? Aside - 8f : 196f, aside ? RowH : HeadH, rows[from].Section);
+            MenuUi.Fit(head, 22);
+            if (!aside)
+            {
+                Note(page, rows, from, to, Pad + 200f, y, Inner - 200f, HeadH, TextAnchor.MiddleRight);
+                y += HeadH + 1f;
+            }
+            for (int i = from; i < to;)
+            {
+                // neighbours with the same look share a line (or a grid)
+                int end = i + 1;
+                while (end < to && rows[end].Look == rows[i].Look && rows[i].Look != DemoRowLook.Line) end++;
+                var buttons = new List<DemoPanelButton>();
+                for (int k = i; k < end; k++) buttons.AddRange(rows[k].Buttons);
+                switch (rows[i].Look)
+                {
+                    case DemoRowLook.ClassTiles: y = Tiles(page, buttons, y); break;
+                    case DemoRowLook.EnemyTiles: y = Enemies(page, buttons, y); break;
+                    case DemoRowLook.Aside:
+                        bool words = rows[i].Note != null;
+                        float x = Pad + Aside;
+                        if (words) Note(page, rows, i, end, x, y, 170f, RowH, TextAnchor.MiddleLeft);
+                        Line(page, buttons, words ? x + 176f : x, y, Pad + Inner - (words ? x + 176f : x), 29);
+                        y += RowH + Gap;
+                        break;
+                    default:
+                        Line(page, buttons, Pad + 3f, y, Inner - 6f, 32);
+                        y += RowH + Gap;
+                        break;
+                }
+                i = end;
+            }
+            for (int i = from; i < to; i++)
+            {
+                if (rows[i].Under == null) continue;
+                LiveLabel(page, "Under " + rows[i].Id, rows[i].Under, Pad, y - 4f, Inner, 28f, TextAnchor.MiddleRight, 24);
+                y += 26f;
+            }
+            y += 3f;
+            WoodSprites.Board(boards, 0f, top, Width, y - top);
+            MenuUi.Place(boards, 0f, 0f, HudLayout.RefW - X, 1f);
+            return y;
+        }
+
+        void Note(RectTransform page, IReadOnlyList<DemoPanelRow> rows, int from, int to, float x, float y, float w, float h, TextAnchor side)
+        {
+            for (int i = from; i < to; i++)
+            {
+                Func<DemoPanelContext, string> words = rows[i].Note ?? (rows[i].Look == DemoRowLook.Line ? rows[i].Text : null);
+                if (words == null) continue;
+                LiveLabel(page, "Note " + rows[i].Id, words, x, y, w, h, side, 25);
+                return;
+            }
+        }
+
+        void LiveLabel(RectTransform page, string name, Func<DemoPanelContext, string> words, float x, float y, float w, float h, TextAnchor side, int size)
+        {
+            Text t = MenuUi.Fit(MenuUi.Label(page, name, CMTokens.Ui, size, MenuLook.Cream, side, x, y, w, h, ""), 14);
+            _live.Add(() => HudText.Set(t, words(_context) ?? string.Empty));
+        }
+
+        float Tiles(RectTransform page, List<DemoPanelButton> buttons, float y)
+        {
+            const int cols = 6;
+            const float h = 80f;
+            float cw = Inner / cols;
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                DemoPanelButton b = buttons[i];
+                DemoPanelKey k = Make(page, "Class " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-stone");
+                Picture(k, ClassRack.Head(b.Class), 8f, 4f, 58f, 69f);
+                Text number = MenuUi.Label(k.transform, "Number", CMTokens.Display, 32, MenuLook.Cream, TextAnchor.MiddleLeft, 7f, 40f, 30f, 40f, ((int)b.Class + 1).ToString());
+                k.Skin.Carry(number.rectTransform);   // cream on gold too, so all six read the same
+                Bind(k, b, true, on => k.Skin.Use(on ? "tile-gold" : "tile-stone"));
+            }
+            return y + ((buttons.Count - 1) / cols + 1) * (h + 8f);
+        }
+
+        float Enemies(RectTransform page, List<DemoPanelButton> buttons, float y)
+        {
+            const int cols = 3;
+            const float h = 54f;
+            float cw = Inner / cols;
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                DemoPanelButton b = buttons[i];
+                DemoPanelKey k = Make(page, "Enemy " + b.Class, Pad + i % cols * cw + 3f, y + i / cols * (h + 8f), cw - 6f, h, "tile-dark");
+                Picture(k, ClassRack.Face(b.Class), 8f, 2f, 58f, 49f);
+                k.Skin.Carry(WoodSprites.Put(k.transform, "Sign", "wood-s", cw - 80f, 5f, 64f, 42f).rectTransform);
+                k.Mark = WoodSprites.Put(k.transform, "Mark", "mark-plus", cw - 60f, 14f);
+                k.Skin.Carry(k.Mark.rectTransform);
+                Bind(k, b, true, on =>
+                {
+                    k.Skin.Use(on ? "tile-red" : "tile-dark");
+                    WoodSprites.Set(k.Mark, on ? "mark-minus" : "mark-plus");
+                });
+            }
+            return y + ((buttons.Count - 1) / cols + 1) * (h + 8f);
+        }
+
+        static void Picture(DemoPanelKey k, string part, float x, float y, float w, float h) =>
+            k.Skin.Carry(WoodSprites.Put(k.transform, "Picture", part, x, y, w, h).rectTransform);
+
+        /// <summary>A line of buttons sharing the width; a longer word gets more of it, a number sits on paper.</summary>
+        void Line(RectTransform page, List<DemoPanelButton> buttons, float x, float y, float w, int size)
+        {
+            if (buttons.Count == 0) return;
+            float total = 0f;
+            for (int i = 0; i < buttons.Count; i++) total += Weight(buttons[i]);
+            float room = w - Gap * (buttons.Count - 1);
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                DemoPanelButton b = buttons[i];
+                float bw = room * Weight(b) / total;
+                if (b.Reading) Reading(page, b, x, y, bw);
+                else Key(page, b, x, y, bw, RowH, size);
+                x += bw + Gap;
+            }
+        }
+
+        static float Weight(DemoPanelButton b) => b.Weight > 0f ? b.Weight : 1f;
+
+        void Reading(RectTransform page, DemoPanelButton b, float x, float y, float w)
+        {
+            WoodSprites.Put(page, "Number Paper", "paper", x, y - 3f, w, 54f);
+            VectorShape line = MenuUi.Shape(page, "Number Line", ShapeKind.RoundRect, x + 8f, y + 40f, w - 16f, 7f, b.Colour, 2f);
+            line.OutlinePx = 0f;
+            line.RimPx = 0f;
+            Text t = MenuUi.Fit(MenuUi.Label(page, "Number", CMTokens.Display, 42, MenuLook.Dark, TextAnchor.MiddleCenter, x + 6f, y - 7f, w - 12f, 50f, "0"), 26);
+            _live.Add(() => HudText.Set(t, b.Label(_context)));
+        }
+
+        void Key(RectTransform page, DemoPanelButton b, float x, float y, float w, float h, int size)
+        {
+            DemoPanelKey k = Make(page, "Button", x, y, w, h, "wood-s");
+            k.Label = MenuUi.Fit(MenuUi.Label(k.transform, "Label", CMTokens.Display, size, MenuLook.Cream, TextAnchor.MiddleCenter, 6f, 0f, w - 12f, h, " "), 18);
+            Bind(k, b, false, on => k.Skin.Use(on ? "gold-s" : "wood-s"));
+        }
+
+        DemoPanelKey Make(RectTransform page, string name, float x, float y, float w, float h, string part)
+        {
+            VectorShape box = MenuUi.Shape(page, name, ShapeKind.RoundRect, x, y, w, h, MenuLook.Ink, 8f, true);
+            box.Hidden = true;
+            DemoPanelKey k = box.gameObject.AddComponent<DemoPanelKey>();
+            k.Skin = WoodSkin.Dress(box.rectTransform, part);
+            return k;
+        }
+
+        void Bind(DemoPanelKey k, DemoPanelButton b, bool pictured, Action<bool> turn)
+        {
+            k.Button = b;
+            k.Pressed = () =>
+            {
+                b.Press?.Invoke(_context);
+                Refresh();
+            };
+            _keys.Add(k);
+            _live.Add(() =>
+            {
+                bool on = b.On != null && b.On(_context);
+                turn(on);
+                // the choice that is on is shown gold, not grey: pressing it again would change nothing
+                k.Show(on || b.Enabled == null || b.Enabled(_context), false);
+                if (!pictured) HudText.Set(k.Label, b.Label(_context));
+                k.Paint();
+            });
+        }
+    }
+}

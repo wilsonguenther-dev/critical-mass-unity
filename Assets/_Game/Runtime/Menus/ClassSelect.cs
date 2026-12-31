@@ -136,6 +136,10 @@ namespace CriticalMass.Runtime.Menus
         public IReadOnlyList<ClassCard> SetupTiles => _setupTiles;
         public IReadOnlyList<ClassCard> RespawnTiles => _respawnTiles;
         public ClassCard Detail => _detail;
+        /// <summary>The demo build's rack, PLAY AS and BACK (tests); null in a normal build.</summary>
+        public ClassRack Rack => _rack;
+        public MenuItem ConfirmItem => _confirm;
+        public MenuItem BackItem => _back;
 
         RectTransform _space, _setupPage, _respawnPage;
         Image _wash;
@@ -145,6 +149,10 @@ namespace CriticalMass.Runtime.Menus
         MenuItem _confirm;
         MenuItem _howTo;   // b13-v: SEE HOW TO PLAY opens the CHARACTERS screen on the focused class
         const float HowW = 230f;
+        MenuItem _back;    // the demo build's BACK button
+        RawImage _backdrop;
+        ClassRack _rack;
+        readonly List<ClassTile> _setupNav = new List<ClassTile>(6);
         Text _hint, _respawnLine, _setupTitle;
         RawImage _previewImage;
         Text _previewNote;
@@ -245,6 +253,68 @@ namespace CriticalMass.Runtime.Menus
             // ---- setup page
             _setupPage = MenuUi.Rt(_space, "Setup Page");
             MenuUi.Stretch(_setupPage);
+            if (MenuLook.On)
+            {
+                using (MenuLook.Begin()) BuildRack();
+            }
+            else BuildSetup();
+            WireSetupNavigation();
+
+            // ---- respawn page
+            _respawnPage = MenuUi.Rt(_space, "Respawn Page");
+            MenuUi.Stretch(_respawnPage);
+            int nR = ClassIds.All.Count;
+            float rx0 = (HudLayout.RefW - (nR * RTileW + (nR - 1) * RTileGap)) * 0.5f;
+            _respawnLine = MenuUi.Label(_respawnPage, "Next Life", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, rx0, RTileY - 46f, nR * RTileW + (nR - 1) * RTileGap, 36f, "", 3f);
+            for (int i = 0; i < ClassIds.All.Count; i++)
+            {
+                ClassId cls = ClassIds.All[i];
+                ClassCard t = ClassCard.Build(_respawnPage, ClassCard.Layout.Tile, rx0 + i * (RTileW + RTileGap), RTileY, RTileW, RTileH, "Respawn Tile " + cls);
+                t.Tile.Submitted = () => PickRespawn(cls);
+                t.SetHotkey(Hotkeys[i]);
+                _respawnTiles.Add(t);
+            }
+            WireRow(_respawnTiles.ConvertAll(t => t.Tile), null);
+            _respawnLines = new string[ClassIds.All.Count];
+            for (int i = 0; i < _respawnLines.Length; i++)
+                _respawnLines[i] = "NEXT LIFE: " + LoreWords.Class(ClassIds.All[i]).Name.ToUpperInvariant() + "     1-" + ClassIds.All.Count + " TO SWITCH";
+
+            _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1028f, 1400f, 36f, "", 2f);
+            Canvas.enabled = false;
+            _setupPage.gameObject.SetActive(false);
+            _respawnPage.gameObject.SetActive(false);
+        }
+
+        /// <summary>The demo build's setup page: the rack of six, PLAY AS and BACK.</summary>
+        void BuildRack()
+        {
+            _backdrop = WoodSprites.Backdrop(Canvas.transform, "bg-classes");
+            _backdrop.transform.SetSiblingIndex(1);   // over the wash, under the page
+            _rack = new ClassRack(_setupPage);
+            for (int i = 0; i < _rack.Tiles.Count; i++)
+            {
+                ClassId cls = ClassIds.All[i];
+                _rack.Tiles[i].Focused = () => FocusSetup(cls);
+                _rack.Tiles[i].Submitted = () => ConfirmSetup(cls);
+                _setupNav.Add(_rack.Tiles[i]);
+            }
+            _setupTitle = MenuLook.Title(_setupPage, "CHOOSE YOUR CLASS", 560f, 22f, 800f, 104f, 74);
+            _confirm = MenuUi.Item(_setupPage, "Confirm", 600f, 962f, 560f, 92f, "PLAY AS WARRIOR", MenuItem.Kind.Button, 60, true, CMTokens.Display, "gold-m");
+            _confirm.Submitted = () => ConfirmSetup(Focused);
+            _back = MenuUi.Item(_setupPage, "Back", 1200f, 968f, 230f, 80f, "BACK", MenuItem.Kind.Button, 50, true, CMTokens.Display);
+            _back.Submitted = GoBack;
+        }
+
+        /// <summary>Escape, B and the BACK button: closes without a choice.</summary>
+        void GoBack()
+        {
+            Action back = _onBack;
+            Close();
+            back?.Invoke();
+        }
+
+        void BuildSetup()
+        {
             _setupTitle = MenuUi.Fit(MenuUi.Label(_setupPage, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 360f, 34f, 1200f, 84f, "CHOOSE YOUR CLASS", 4f), 60);
             // Finisher, batch 4: six classes (Healer joined in batch 3) in one row that fits the screen; the row was laid
             // out for five, so the sixth tile ran off the right edge.
@@ -258,6 +328,7 @@ namespace CriticalMass.Runtime.Menus
                 t.Tile.Focused = () => FocusSetup(cls);
                 t.Tile.Submitted = () => ConfirmSetup(cls);
                 _setupTiles.Add(t);
+                _setupNav.Add(t.Tile);
             }
             _detail = ClassCard.Build(_setupPage, ClassCard.Layout.Detail, DetailX, DetailY, DetailW, DetailH, "Detail");
             VectorShape frame = MenuUi.Panel(_setupPage, "Preview Frame", PrevX, PrevY, PrevW, PrevH);
@@ -278,42 +349,17 @@ namespace CriticalMass.Runtime.Menus
             _confirm.Body.Radius = 16f;
             ClassCard.Fit(_confirm.Label, 18);
             _confirm.Submitted = () => ConfirmSetup(Focused);
-            WireSetupNavigation();
-
-            // ---- respawn page
-            _respawnPage = MenuUi.Rt(_space, "Respawn Page");
-            MenuUi.Stretch(_respawnPage);
-            int nR = ClassIds.All.Count;
-            float rx0 = (HudLayout.RefW - (nR * RTileW + (nR - 1) * RTileGap)) * 0.5f;
-            _respawnLine = MenuUi.Label(_respawnPage, "Next Life", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.MiddleCenter, rx0, RTileY - 46f, nR * RTileW + (nR - 1) * RTileGap, 36f, "", 3f);
-            for (int i = 0; i < ClassIds.All.Count; i++)
-            {
-                ClassId cls = ClassIds.All[i];
-                ClassCard t = ClassCard.Build(_respawnPage, ClassCard.Layout.Tile, rx0 + i * (RTileW + RTileGap), RTileY, RTileW, RTileH, "Respawn Tile " + cls);
-                t.Tile.Submitted = () => PickRespawn(cls);
-                t.SetHotkey(Hotkeys[i]);
-                _respawnTiles.Add(t);
-            }
-            WireRow(_respawnTiles, null);
-            _respawnLines = new string[ClassIds.All.Count];
-            for (int i = 0; i < _respawnLines.Length; i++)
-                _respawnLines[i] = "NEXT LIFE: " + LoreWords.Class(ClassIds.All[i]).Name.ToUpperInvariant() + "     1-" + ClassIds.All.Count + " TO SWITCH";
-
-            _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1028f, 1400f, 36f, "", 2f);
-            Canvas.enabled = false;
-            _setupPage.gameObject.SetActive(false);
-            _respawnPage.gameObject.SetActive(false);
         }
 
-        static void WireRow(List<ClassCard> row, Selectable down)
+        static void WireRow(List<ClassTile> row, Selectable down)
         {
             for (int i = 0; i < row.Count; i++)
             {
-                row[i].Tile.navigation = new Navigation
+                row[i].navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnLeft = row[(i + row.Count - 1) % row.Count].Tile,
-                    selectOnRight = row[(i + 1) % row.Count].Tile,
+                    selectOnLeft = row[(i + row.Count - 1) % row.Count],
+                    selectOnRight = row[(i + 1) % row.Count],
                     selectOnDown = down,
                 };
             }
@@ -321,14 +367,15 @@ namespace CriticalMass.Runtime.Menus
 
         void WireSetupNavigation()
         {
-            WireRow(_setupTiles, _confirm);
+            WireRow(_setupNav, _confirm);
             UpdateConfirmUp();
         }
 
         void UpdateConfirmUp()
         {
-            _confirm.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _setupTiles[(int)Focused].Tile, selectOnRight = _howTo };
-            if (_howTo != null) _howTo.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _setupTiles[(int)Focused].Tile, selectOnLeft = _confirm };
+            _confirm.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _setupNav[(int)Focused], selectOnRight = _back != null ? _back : _howTo };
+            if (_back != null) _back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _setupNav[(int)Focused], selectOnLeft = _confirm };
+            if (_howTo != null) _howTo.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _setupNav[(int)Focused], selectOnLeft = _confirm };
         }
 
         // ---------------------------------------------------------------- open / close
@@ -343,23 +390,25 @@ namespace CriticalMass.Runtime.Menus
             _onBack = onBack;
             Canvas.sortingOrder = SetupSorting;
             Canvas.enabled = true;
-            _wash.enabled = true;
+            _wash.enabled = _backdrop == null;
+            if (_backdrop != null) _backdrop.enabled = true;
             _setupPage.gameObject.SetActive(true);
             _respawnPage.gameObject.SetActive(false);
             _scale = MenuCanvas.UpdateScale(Canvas);
             for (int i = 0; i < _setupTiles.Count; i++) _setupTiles[i].Bind(ClassIds.All[i], team, _scale);
-            if (_preview == null) _preview = new ClassPreview();
-            _preview.SetActive(true);
+            if (_preview == null && _rack == null) _preview = new ClassPreview();   // the rack is painted: no turning model
+            _preview?.SetActive(true);
             FocusSetup(initial);
-            Select(_setupTiles[(int)initial].Tile);
+            Select(_setupNav[(int)initial]);
             UpdateHint();
         }
 
         void FocusSetup(ClassId cls)
         {
             Focused = cls;
-            _detail.Bind(cls, Team, _scale);
-            for (int i = 0; i < _setupTiles.Count; i++) _setupTiles[i].Tile.SetPicked(ClassIds.All[i] == cls);
+            if (_detail != null) _detail.Bind(cls, Team, _scale);
+            for (int i = 0; i < _setupNav.Count; i++) _setupNav[i].SetPicked(ClassIds.All[i] == cls);
+            _rack?.Choose(cls);
             HudText.Set(_confirm.Label, "PLAY AS " + LoreWords.Class(cls).Name.ToUpperInvariant());
             UpdateConfirmUp();
             if (_preview != null)
@@ -377,7 +426,7 @@ namespace CriticalMass.Runtime.Menus
         public void FocusClass(ClassId cls)
         {
             if (Mode != SelectMode.Setup) return;
-            Select(_setupTiles[(int)cls].Tile);
+            Select(_setupNav[(int)cls]);
             FocusSetup(cls);
         }
 
@@ -401,6 +450,7 @@ namespace CriticalMass.Runtime.Menus
             Canvas.sortingOrder = RespawnSorting;
             Canvas.enabled = true;
             _wash.enabled = false;
+            if (_backdrop != null) _backdrop.enabled = false;
             _setupPage.gameObject.SetActive(false);
             _respawnPage.gameObject.SetActive(true);
             _scale = MenuCanvas.UpdateScale(Canvas);
@@ -488,6 +538,7 @@ namespace CriticalMass.Runtime.Menus
             // mv-6 readability-3 item 4: on the death screen the NEXT LIFE line already says "1-6 TO SWITCH"; this bottom row
             // sat on the view-mode hints and under the slot row, so under the class moves it is not drawn there
             if (Mode != SelectMode.Setup && CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap) s = string.Empty;
+            if (Mode == SelectMode.Setup && _rack != null) s = string.Empty;   // the approved picture has no hint line; H, Y and Esc still work
             HudText.Set(_hint, s);
         }
 
@@ -529,6 +580,7 @@ namespace CriticalMass.Runtime.Menus
             ControlDevice d = ControlBindings.ActiveDevice;
             List<ClassCard> tiles = Mode == SelectMode.Setup ? _setupTiles : _respawnTiles;
             for (int i = 0; i < tiles.Count; i++) tiles[i].Bind(ClassIds.All[i], Team, _scale);
+            if (_detail == null) return;
             if (Mode == SelectMode.Setup) _detail.Bind(Focused, Team, _scale);
             else _detail.RefreshGlyphs(d);
         }
@@ -570,13 +622,11 @@ namespace CriticalMass.Runtime.Menus
             }
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && gp.buttonEast.wasPressedThisFrame))
             {
-                Action back = _onBack;
-                Close();
-                back?.Invoke();
+                GoBack();
                 return;
             }
             EventSystem es = EventSystem.current;
-            if (es != null && es.currentSelectedGameObject == null && ClassSelectNav.Pressed()) Select(_setupTiles[(int)Focused].Tile);
+            if (es != null && es.currentSelectedGameObject == null && ClassSelectNav.Pressed()) Select(_setupNav[(int)Focused]);
             float stick = gp != null ? gp.rightStick.ReadValue().x : 0f;
             // controls-1 round 2 (veteran audit): the preview turns from the keyboard too, Q / E for the left hand and
             // , / . for the right (the mouse drags it, a controller uses the right stick).
@@ -610,7 +660,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (Mode != SelectMode.Setup || CharacterPanel.IsOpen || Characters.CharactersScreen.IsOpenNow) return;
             ClassId cls = Focused;
-            Characters.CharactersScreen.ShowFor(cls, () => Select(_setupTiles[(int)cls].Tile));
+            Characters.CharactersScreen.ShowFor(cls, () => Select(_setupNav[(int)cls]));
         }
 
         /// <summary>Owner walk 1: a click on the class card's model opens the Barracks for that class over this screen.</summary>

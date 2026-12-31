@@ -352,7 +352,8 @@ modules nothing references. Whether to remove unused modules from the manifest i
 | --- | --- | --- | --- |
 | Character rig and 76 clips | KayKit Adventurers 1.0 (path in section 6) | CC0 | shipped in build |
 | 42 sounds (Phase 3) | the browser's Kenney SFX bank (D-044) | CC0 | shipped in build |
-| Fonts Bungee, Nunito Sans, JetBrains Mono (bible p05, D-064) | **OPEN**: not yet in the repo; source and licence file to be added with the HUD work | not recorded | shipped in build |
+| Fonts Bungee, Nunito Sans, JetBrains Mono (bible p05, D-064) | `Assets/_Game/Resources/UI/Fonts`, each beside its `-OFL.txt` | SIL Open Font License 1.1 | shipped in build |
+| Font Skranji Bold (demo build menus) | Font Diner, 2012, from the Google Fonts repository; `Assets/_Game/Resources/UI/Fonts/Skranji-Bold.ttf` beside `Skranji-Bold-OFL.txt` | SIL Open Font License 1.1 (reserved font name "Skranji") | shipped in build |
 
 ## 9. Online: full fingerprint, versions, drop, rejoin, host leaving (b15-rejoin)
 

@@ -25,6 +25,7 @@ namespace CriticalMass.Runtime.Tests
         {
             { "story cut-in", 2048 }, { "story layer", 2560 }, { "story soft layer", 2560 }, { "story card", 1024 },
             { "logo", 2048 }, { "mascot", 512 }, { "icon", 512 }, { "big moment", 1024 }, { "ui", 1024 },
+            { "menu part", 1024 }, { "menu backdrop", 2048 },
         };
 
         public const long MemoryCeilingBytes = 180L * 1024 * 1024;   // all covered textures loaded at once (was 785 MB in the build); story art unresized since rules 2

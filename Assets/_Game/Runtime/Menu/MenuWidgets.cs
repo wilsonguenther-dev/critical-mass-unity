@@ -31,6 +31,17 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Slider bar (Fill01 shows the value).</summary>
         public VectorShape Bar;
 
+        /// <summary>The demo build's painted plank; null = the sticker above.</summary>
+        public WoodSkin Skin;
+
+        /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
+        public void SetChosen(bool on)
+        {
+            if (Skin == null) return;
+            Skin.SetChosen(on);
+            DoStateTransition(currentSelectionState, true);
+        }
+
         /// <summary>Submits are ignored until this unscaled time (a rebind's key must not also press the button).</summary>
         public static float SubmitBlockedUntil;
 
@@ -138,6 +149,13 @@ namespace CriticalMass.Runtime.Menu
         {
             bool focus = state == SelectionState.Selected || state == SelectionState.Highlighted || state == SelectionState.Pressed;
             bool off = state == SelectionState.Disabled;
+            if (Skin != null)
+            {
+                Skin.Paint(focus, state == SelectionState.Pressed, off);
+                Skin.Letter(Label);
+                Skin.Letter(Value);
+                return;
+            }
             if (Body != null)
             {
                 Color f = focus ? FocusFill : IdleFill;
@@ -249,15 +267,18 @@ namespace CriticalMass.Runtime.Menu
             s.Radius = radius;
             s.FillColor = fill;
             s.raycastTarget = raycast;
+            if (MenuLook.Building && (fill == CMTokens.VoidNavy.Color || fill == CMTokens.PanelNavy.Color)) s.FillColor = MenuLook.Recess;
             return s;
         }
 
         public static Text Label(Transform parent, string name, Typeface face, int size, Color c, TextAnchor anchor,
             float x, float y, float w, float h, string text, float outline = CMTokens.OutlinePx)
         {
-            Text t = HudText.Make(parent, name, face, size, c, anchor, outline);
+            bool wood = MenuLook.Building;
+            Text t = HudText.Make(parent, name, wood ? MenuLook.Face(face, outline) : face, size, c, anchor, wood ? 0f : outline);
             Place(t.rectTransform, x, y, w, h);
             t.text = text;
+            if (wood) MenuLook.Dress(t, c);
             return t;
         }
 
@@ -267,12 +288,18 @@ namespace CriticalMass.Runtime.Menu
             VectorShape s = Shape(parent, name, ShapeKind.RoundRect, x, y, w, h, CMTokens.PanelNavy.Color, 18f);
             s.OutlinePx = 4f;
             s.RimPx = 3f;
+            if (MenuLook.Building)
+            {
+                s.Hidden = true;
+                WoodSprites.Board(s.transform, 0f, 0f, w, h);
+            }
             return s;
         }
 
-        /// <summary>A focusable sticker line with a label (left, or centred when centre is true).</summary>
+        /// <summary>A focusable sticker line with a label (left, or centred when centre is true). In the demo build's look it
+        /// is a plank that suits its height, or the painted <paramref name="part"/> asked for.</summary>
         public static MenuItem Item(Transform parent, string name, float x, float y, float w, float h, string text,
-            MenuItem.Kind kind, int fontSize = 24, bool centre = false, Typeface? face = null)
+            MenuItem.Kind kind, int fontSize = 24, bool centre = false, Typeface? face = null, string part = null)
         {
             VectorShape body = Shape(parent, name, ShapeKind.RoundRect, x, y, w, h, MenuItem.IdleFill, 12f, true);
             body.RimPx = 2f;
@@ -281,11 +308,18 @@ namespace CriticalMass.Runtime.Menu
             item.Body = body;
             item.targetGraphic = body;
             item.transition = Selectable.Transition.None;
-            float pad = centre ? 0f : 18f;
+            bool wood = MenuLook.Building;
+            if (wood)
+            {
+                body.Hidden = true;
+                item.Skin = WoodSkin.Dress(body.rectTransform, part);
+            }
+            float pad = centre ? wood ? h >= 66f ? 36f : 10f : 0f : 18f;
             item.Label = Label(body.transform, "Label", face ?? CMTokens.Ui, fontSize, MenuItem.IdleText,
                 centre ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, pad, 0f, w - pad * 2f, h, text, 2f);
             // One line that shrinks before it clips (largest UI scale, long words-pack labels).
             Fit(item.Label, Mathf.Min(fontSize, Mathf.Max(UiScale.TypeMin, Mathf.RoundToInt(fontSize * 0.7f))));
+            if (wood) item.Skin.Letter(item.Label);
             return item;
         }
     }

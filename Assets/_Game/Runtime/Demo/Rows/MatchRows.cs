@@ -14,6 +14,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "match.restart",
                 Section = "MATCH",
                 Order = 490,
+                Look = DemoRowLook.Footer,
                 Buttons = new[] { new DemoPanelButton(PauseMenu.DemoRestart, Restart) },
             });
         }

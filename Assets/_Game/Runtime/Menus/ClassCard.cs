@@ -543,6 +543,8 @@ namespace CriticalMass.Runtime.Menus
         public VectorShape Body;
         public VectorShape Ribbon;
         public ClassId Class;
+        /// <summary>Draws the focus itself (the demo build's rack); the tile then keeps its size.</summary>
+        public Action<bool> Painted;
         bool _focus;
         float _scale = 1f;
 
@@ -579,6 +581,7 @@ namespace CriticalMass.Runtime.Menus
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             _focus = state == SelectionState.Selected || state == SelectionState.Pressed;   // integrator b15: hover alone never lights a second card (OnPointerEnter selects the tile, so hover still lights it)
+            Painted?.Invoke(_focus);
             if (Body == null) return;
             Body.SetRim(_focus ? CMTokens.ToolBrass.Color : CMTokens.WarmCream.Color);
             float rim = _focus ? 5f : 2f;
@@ -596,7 +599,7 @@ namespace CriticalMass.Runtime.Menus
 
         void Update()
         {
-            float target = _focus ? 1.04f : 1f;
+            float target = _focus && Painted == null ? 1.04f : 1f;
             if (Mathf.Abs(_scale - target) < 1e-4f) return;
             _scale = Mathf.MoveTowards(_scale, target, Time.unscaledDeltaTime * (0.04f / 0.12f));
             transform.localScale = new Vector3(_scale, _scale, 1f);

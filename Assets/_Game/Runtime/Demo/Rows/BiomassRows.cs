@@ -1,4 +1,5 @@
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Sim.Core;
 
 namespace CriticalMass.Runtime.Demo.Rows
@@ -10,9 +11,16 @@ namespace CriticalMass.Runtime.Demo.Rows
         {
             DemoPanelRows.Add(new DemoPanelRow
             {
-                Id = "biomass.load", Section = "BIOMASS I CARRY", Order = 200,
+                Id = "biomass.load", Section = "BIOMASS", Order = 200,
                 Text = c => "Carrying: " + Load(c) + "     Speed now: " + CarryWeightHud.SpeedText(c.World, c.Player),
-                Buttons = new[] { Change(-10), Change(-1), Change(1), Change(10), new DemoPanelButton("EMPTY", c => Send(c, DemoCommandKind.SetBiomass, 0), c => Load(c) > 0) },
+                Note = c => "Speed now " + CarryWeightHud.SpeedText(c.World, c.Player),
+                Buttons = new[]
+                {
+                    Change(-10), Change(-1),
+                    new DemoPanelButton(c => Load(c).ToString(), null) { Reading = true, Colour = CMTokens.Biomass.Color, Weight = 1.45f },
+                    Change(1), Change(10),
+                    new DemoPanelButton("EMPTY", c => Send(c, DemoCommandKind.SetBiomass, 0), c => Load(c) > 0) { Weight = 1.45f },
+                },
             });
         }
 

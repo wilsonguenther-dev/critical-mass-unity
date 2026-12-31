@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.Menus
             "A commercial game engine, with a toon look and outlines written for this game",
             "An open-source 3D suite: every model, rig and animation built by script",
             "A local, open-licence voice model for the narration",
-            "Three open-licence typefaces (SIL Open Font License 1.1)",
+            "Four open-licence typefaces (SIL Open Font License 1.1)",
             "An original score and its effects, rendered from code for this game; sound effects from public-domain (CC0) libraries, listed on the right",
         };
 
@@ -352,12 +352,15 @@ namespace CriticalMass.Runtime.Menus
             wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.9f);
             wash.raycastTarget = true;
 
+            using MenuLook.Scope look = MenuLook.Begin();
+            if (MenuLook.On) WoodSprites.Backdrop(root, "bg-wall");
             RectTransform space = MenuUi.Rt(root, "Space");
             space.anchorMin = space.anchorMax = new Vector2(0.5f, 0.5f);
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
-            MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
+            if (MenuLook.On) MenuLook.Title(space, "CREDITS", 610f, 40f, 700f, 104f, 74);
+            else MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
 
             RectTransform team = Column(space, 0, "TEAM");
             RectTransform tools = Column(space, 1, "MADE WITH");
@@ -365,15 +368,15 @@ namespace CriticalMass.Runtime.Menus
 
             // Team: the creator large, then each member's first name and role.
             MenuUi.Label(team, "Creator Role", CMTokens.Ui, UiScale.TypeBody, Brass, TextAnchor.MiddleLeft, 36f, 96f, ColW - 72f, 30f,
-                CreditsContent.Creator.Role.ToUpperInvariant(), 2f);
+                Loud(CreditsContent.Creator.Role), 2f);
             MenuUi.Label(team, "Creator", CMTokens.Display, UiScale.TypeDisplay, Cream, TextAnchor.MiddleLeft, 36f, 128f, ColW - 72f, 70f,
-                CreditsContent.Creator.Name.ToUpperInvariant(), CMTokens.OutlinePx);
+                Loud(CreditsContent.Creator.Name), CMTokens.OutlinePx);
             for (int i = 0; i < CreditsContent.Team.Length; i++)
             {
                 float y = 236f + i * 112f;
                 CreditLine c = CreditsContent.Team[i];
                 MenuUi.Label(team, "Name " + i, CMTokens.Display, UiScale.TypeHeading, Cream, TextAnchor.MiddleLeft, 36f, y, ColW - 72f, 44f,
-                    c.Name.ToUpperInvariant(), CMTokens.OutlinePx);
+                    Loud(c.Name), CMTokens.OutlinePx);
                 Text role = MenuUi.Label(team, "Role " + i, CMTokens.Ui, UiScale.TypeBody, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.UpperLeft,
                     36f, y + 46f, ColW - 72f, 56f, c.Role, 2f);
                 role.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -407,6 +410,9 @@ namespace CriticalMass.Runtime.Menus
             UpdateScale();
         }
 
+        /// <summary>Names in capitals, except in the demo build's look, which keeps them as they are written.</summary>
+        static string Loud(string s) => MenuLook.On ? s : s.ToUpperInvariant();
+
         static RectTransform Column(RectTransform space, int i, string heading)
         {
             float x = ColX0 + i * (ColW + ColGap);
@@ -425,12 +431,14 @@ namespace CriticalMass.Runtime.Menus
             Packs = CreditsContent.ParseSoundCredits(CreditsContent.ReadSoundCredits());
             if (Packs.Count == 0)
             {
+                using MenuLook.Scope plain = MenuLook.Begin();
                 Text none = MenuUi.Label(_soundCol, "No Sound", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.UpperLeft, 36f, 176f, ColW - 72f, 60f,
                     CreditsContent.NoSound, 2f);
                 none.horizontalOverflow = HorizontalWrapMode.Wrap;
                 _soundRows.Add(none.gameObject);
                 return;
             }
+            using MenuLook.Scope look = MenuLook.Begin();
             int n = Mathf.Min(Packs.Count, CreditsContent.MaxPacksShown);
             for (int i = 0; i < n; i++)
             {
@@ -440,7 +448,7 @@ namespace CriticalMass.Runtime.Menus
                 MenuUi.Place(row, 36f, y, ColW - 72f, 84f);
                 _soundRows.Add(row.gameObject);
                 MenuUi.Label(row, "Name", CMTokens.Display, UiScale.TypeBody, Cream, TextAnchor.MiddleLeft, 0f, 0f, ColW - 72f, 30f,
-                    p.Name.ToUpperInvariant(), 2f);
+                    Loud(p.Name), 2f);
                 MenuUi.Label(row, "Detail", CMTokens.Ui, UiScale.TypeSmall, Brass, TextAnchor.MiddleLeft, 0f, 30f, ColW - 72f, 26f,
                     CreditsContent.PackDetail(p), 2f);
                 if (!string.IsNullOrEmpty(p.Page))

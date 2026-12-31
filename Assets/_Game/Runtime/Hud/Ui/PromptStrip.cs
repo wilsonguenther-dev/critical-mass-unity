@@ -25,6 +25,8 @@ namespace CriticalMass.Runtime.Hud.Ui
         /// <summary>The words of the last line, glyphs as their plain words (tests read it).</summary>
         public string PlainText { get; private set; } = string.Empty;
 
+        /// <summary>The words between the glyphs read as sentences (the demo build's menus).</summary>
+        public bool Sentences;
         float _glyphH;
         int _fontSize;
         Color _textColor;
@@ -112,6 +114,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             _usedTexts++;
             t.gameObject.SetActive(true);
             t.fontSize = _fontSize;
+            if (Sentences) ContainedText.Of(t).Sentences = true;
             HudText.Set(t, s);
             float w = Mathf.Ceil(ContainedText.NaturalWidth(t)) + 4f;
             t.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(_glyphH, _fontSize * 1.4f));

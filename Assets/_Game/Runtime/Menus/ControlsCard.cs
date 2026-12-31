@@ -464,6 +464,8 @@ namespace CriticalMass.Runtime.Menus
             if (d is Gamepad) _dirty = true;
         }
 
+        RawImage _wall;   // the demo build's stone wall behind the card (not over a running match)
+
         void Build()
         {
             if (Canvas != null) return;
@@ -482,6 +484,8 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Stretch(_wash.rectTransform);
             _wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.72f);
 
+            using MenuLook.Scope look = MenuLook.Begin();
+            if (MenuLook.On) _wall = WoodSprites.Backdrop(root, "bg-wall");
             _space = MenuUi.Rt(root, "Space");
             _space.anchorMin = _space.anchorMax = new Vector2(0.5f, 0.5f);
             _space.pivot = new Vector2(0.5f, 0.5f);
@@ -504,6 +508,7 @@ namespace CriticalMass.Runtime.Menus
             _timer.EmptyColor = CMTokens.WithAlpha(CMTokens.MeterEmpty.Color, 0.8f);
             _timer.OutlinePx = 0f;
             _timer.RimPx = 0f;
+            _tabAll.SetChosen(true);
             Canvas.enabled = false;
         }
 
@@ -551,6 +556,8 @@ namespace CriticalMass.Runtime.Menus
         void RefreshPresetLine()
         {
             if (_presetLine != null) HudText.Set(_presetLine, PresetLineText(InputSystem.actions));
+            ControlPreset? now = InputSystem.actions != null ? ControlPresets.Current(InputSystem.actions) : null;
+            for (int i = 0; i < _presetItems.Count; i++) _presetItems[i].SetChosen(now.HasValue && now.Value == ControlPresets.All[i]);
         }
 
         // ---- controls-1: the CONTROLLER page ----
@@ -701,6 +708,8 @@ namespace CriticalMass.Runtime.Menus
             ControllerPage = controller;
             Card.Root.gameObject.SetActive(!controller);
             _padPage.gameObject.SetActive(controller);
+            _tabAll.SetChosen(!controller);
+            _tabPad.SetChosen(controller);
             ShowPresets(!controller && Mode == CardMode.Modal);
             if (controller) RefreshControllerPage();
             WireNavigation();
@@ -786,6 +795,7 @@ namespace CriticalMass.Runtime.Menus
             _group.alpha = 0f;
             Canvas.enabled = true;
             bool modal = mode == CardMode.Modal;
+            if (_wall != null) _wall.gameObject.SetActive(modal);
             _wash.raycastTarget = modal;
             _wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, modal ? 0.72f : 0.35f);
             _group.blocksRaycasts = modal;

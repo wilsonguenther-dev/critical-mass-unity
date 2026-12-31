@@ -68,6 +68,10 @@ namespace CriticalMass.Runtime.Flow
         protected virtual string HintKeys => "ENTER SELECT   ·   ESC BACK";
         protected virtual string HintPad => "A SELECT   ·   B BACK";
         protected virtual float WashAlpha => 0.55f;
+        /// <summary>The painted picture behind the screen in the demo build's look (WoodSprites.Backdrops); null = this screen
+        /// does not wear the look. The approved picture has no hint line.</summary>
+        protected virtual string Backdrop => null;
+        bool Painted => MenuLook.On && Backdrop != null;
 
         public void EnsureBuilt()
         {
@@ -92,6 +96,8 @@ namespace CriticalMass.Runtime.Flow
             wash.color = CMTokens.WithAlpha(Navy, WashAlpha);
             wash.raycastTarget = true;   // nothing behind the screen reacts to the mouse
 
+            if (Painted) WoodSprites.Backdrop(root, Backdrop);
+
             _rise = MenuUi.Rt(root, "Rise");
             MenuUi.Stretch(_rise);
             RectTransform space = MenuUi.Rt(_rise, "Space");
@@ -99,8 +105,9 @@ namespace CriticalMass.Runtime.Flow
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
             Space = space;
-            BuildContent(space);
+            using (MenuLook.Begin(Painted)) BuildContent(space);
             _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
+            if (Painted) _hint.gameObject.SetActive(false);
             Canvas.enabled = false;
             // Polish pass 1: the UI scale setting grows every line inside its own box (UiTextScale).
             _textScale = UiTextScale.Capture(space);
@@ -196,7 +203,7 @@ namespace CriticalMass.Runtime.Flow
 
         void UpdateHint()
         {
-            if (_hint == null) return;
+            if (_hint == null || Painted) return;
             string hint = ControlBindings.ActiveDevice == ControlDevice.Gamepad ? HintPad : HintKeys;
             HudText.Set(_hint, hint);
             // 2026-11-12: the hint's key words are drawn as glyphs (the text stays as the hidden plain line).

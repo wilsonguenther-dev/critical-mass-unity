@@ -21,12 +21,12 @@ namespace CriticalMass.Runtime.Demo.Rows
         public static void Register()
         {
             AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". Press 1 to 6 at any time.",
-                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer));
+                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer)).Note = _ => "Press 1 to 6 at any time";
             AddPair("roster.play2", "PLAY AS", 101, null, PlayAs(ClassId.Miner), PlayAs(ClassId.Demolitions));
             AddPair("roster.play3", "PLAY AS", 102, null, PlayAs(ClassId.Builder), PlayAs(ClassId.Healer));
 
             AddPair("roster.enemy1", "ENEMIES", 110, _ => "+ adds one a few steps in front of you. - takes it away.",
-                Enemy(ClassId.Warrior), Enemy(ClassId.Farmer));
+                Enemy(ClassId.Warrior), Enemy(ClassId.Farmer)).Note = _ => "+ adds one near you";
             AddPair("roster.enemy2", "ENEMIES", 111, null, Enemy(ClassId.Miner), Enemy(ClassId.Demolitions));
             AddPair("roster.enemy3", "ENEMIES", 112, null, Enemy(ClassId.Builder), Enemy(ClassId.Healer));
             AddPair("roster.enemies", "ENEMIES", 113, null,
@@ -36,13 +36,17 @@ namespace CriticalMass.Runtime.Demo.Rows
                 new DemoPanelButton(c => DemoHooks.OtherBotsCleared(c.World) ? "BRING BACK THE MATCH BOTS" : "CLEAR THE MATCH BOTS",
                     c => c.Send(new DemoCommand(DemoCommandKind.ClearOtherBots, DemoHooks.OtherBotsCleared(c.World) ? DemoHooks.BringBotsBack : 0))));
 
-            AddPair("roster.freeze", "BOTS (F2)", 120,
+            foreach (DemoPanelRow r in DemoPanelRows.All)
+                if (r.Section == "PLAY AS") r.Look = DemoRowLook.ClassTiles;
+                else if (r.Id == "roster.enemy1" || r.Id == "roster.enemy2" || r.Id == "roster.enemy3") r.Look = DemoRowLook.EnemyTiles;
+
+            AddPair("roster.freeze", "BOTS", 120,
                 c => DemoHooks.BotsFrozen(c.World) ? "Frozen: all bots, the kaiju and the clock. You can still move." : "All bots are moving.",
-                new DemoPanelButton("MOVING", c => Freeze(c.World, false), c => DemoHooks.BotsFrozen(c.World)),
-                new DemoPanelButton("FROZEN", c => Freeze(c.World, true), c => !DemoHooks.BotsFrozen(c.World)));
+                new DemoPanelButton("MOVING", c => Freeze(c.World, false), c => DemoHooks.BotsFrozen(c.World)) { On = c => !DemoHooks.BotsFrozen(c.World) },
+                new DemoPanelButton("FROZEN", c => Freeze(c.World, true), c => !DemoHooks.BotsFrozen(c.World)) { On = c => DemoHooks.BotsFrozen(c.World) }).Look = DemoRowLook.Aside;
 
             AddPair("roster.health", "HEALTH", 130, null,
-                new DemoPanelButton("REFILL HEALTH", c => c.Send(new DemoCommand(DemoCommandKind.RefillHealth))));
+                new DemoPanelButton("REFILL HEALTH", c => c.Send(new DemoCommand(DemoCommandKind.RefillHealth)))).Look = DemoRowLook.Aside;
         }
 
         /// <summary>Asks for the class; false when the match is over or this is not a sandbox match.</summary>
@@ -51,21 +55,27 @@ namespace CriticalMass.Runtime.Demo.Rows
         /// <summary>Stops the bots, the Kaiju and the clock, or sets them going again.</summary>
         public static bool Freeze(World w, bool on) => DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.FreezeBots, on ? 1 : 0));
 
-        static void AddPair(string id, string section, int order, System.Func<DemoPanelContext, string> text, params DemoPanelButton[] buttons) =>
-            DemoPanelRows.Add(new DemoPanelRow { Id = id, Section = section, Order = order, Text = text, Buttons = buttons });
+        static DemoPanelRow AddPair(string id, string section, int order, System.Func<DemoPanelContext, string> text, params DemoPanelButton[] buttons)
+        {
+            var row = new DemoPanelRow { Id = id, Section = section, Order = order, Text = text, Buttons = buttons };
+            DemoPanelRows.Add(row);
+            return row;
+        }
 
         static DemoPanelButton PlayAs(ClassId cls)
         {
             string label = ((int)cls + 1) + " " + KillWords.ClassUpper[(int)cls];
             return new DemoPanelButton(label, c => Play(c.World, c.Player, cls),
-                c => !c.World.Actors[c.Player].Alive || c.World.Actors[c.Player].Cls != cls);
+                c => !c.World.Actors[c.Player].Alive || c.World.Actors[c.Player].Cls != cls)
+                { Class = cls, On = c => c.World.Actors[c.Player].Cls == cls };
         }
 
         static DemoPanelButton Enemy(ClassId cls)
         {
             string add = "+ " + KillWords.ClassUpper[(int)cls], remove = "- " + KillWords.ClassUpper[(int)cls];
             return new DemoPanelButton(c => DemoHooks.EnemyIn(c.World, cls) ? remove : add,
-                c => c.Send(new DemoCommand(DemoHooks.EnemyIn(c.World, cls) ? DemoCommandKind.RemoveEnemy : DemoCommandKind.SpawnEnemy, 0, cls)));
+                c => c.Send(new DemoCommand(DemoHooks.EnemyIn(c.World, cls) ? DemoCommandKind.RemoveEnemy : DemoCommandKind.SpawnEnemy, 0, cls)))
+                { Class = cls, On = c => DemoHooks.EnemyIn(c.World, cls) };
         }
 
         static int EnemiesIn(World w)
