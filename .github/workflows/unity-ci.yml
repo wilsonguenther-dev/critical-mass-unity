@@ -360,7 +360,7 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.outputs.build-windows == 'true' }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
         with:
@@ -382,7 +382,7 @@ jobs:
       - name: Pass A (logic, no window)
         id: passa
         shell: pwsh
-        timeout-minutes: 25
+        timeout-minutes: 45   # with -Demo it also plays the sandbox match (its own limit is 25 min)
         working-directory: player
         run: powershell -ExecutionPolicy Bypass -File .\windows-run.ps1 -SkipB ${{ inputs.demo && '-Demo' || '' }}
       - name: Pass B (Direct3D 11 window on WARP, best effort)

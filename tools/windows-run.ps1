@@ -34,14 +34,14 @@ if (-not $Quick) {
   Write-Host ("Pass A: exit {0}, {1}" -f $a.ExitCode, $results.A)
 }
 if ($Demo -and -not $Quick) {
-  # -sandbox (with -autoplay) starts a sandbox match and logs the line checked below; a player without it plays the normal
-  # match instead, so the missing line is a FAIL, never a quiet pass.
-  Write-Host "Pass S: one sandbox match, no window (about 4 minutes)..."
-  $s = Start-Process $Exe -ArgumentList '-batchmode','-nographics','-autoplay','-sandbox','-quitAfterMatch','-autoplaySpeed','8','-dataDir',"$out\data-s",'-logFile',"$out\Player-S.log",'-perfLog',"$out\perf-S.json" -Wait -PassThru
+  # -sandbox makes autoplay's match a sandbox match; its end logs "[CM.Autoplay] SANDBOX ok" only when the demo rules were
+  # really on. A player that does not know -sandbox plays the normal match, so the missing line is a FAIL, never a quiet pass.
+  Write-Host "Pass S: one sandbox match, no window (about 4 minutes, at most 25)..."
+  $s = Start-Process $Exe -ArgumentList '-batchmode','-nographics','-sandbox','-autoplay','-quitAfterMatch','-autoplaySpeed','8','-autoplayTimeout','1500','-dataDir',"$out\data-s",'-logFile',"$out\Player-S.log",'-perfLog',"$out\perf-S.json" -Wait -PassThru
   $codes.S = $s.ExitCode
   $results.S = Check-Log "$out\Player-S.log" $false
-  if (-not (Select-String -Path "$out\Player-S.log" -SimpleMatch "[CM.Autoplay] SANDBOX MATCH START" -Quiet)) {
-    $results.S = "no sandbox match started (does this player know -sandbox?); " + $results.S
+  if (-not (Test-Path "$out\Player-S.log") -or -not (Select-String -Path "$out\Player-S.log" -SimpleMatch "[CM.Autoplay] SANDBOX ok" -Quiet)) {
+    $results.S = "no SANDBOX ok line; " + $results.S
   }
   Write-Host ("Pass S: exit {0}, {1}" -f $s.ExitCode, $results.S)
 }
