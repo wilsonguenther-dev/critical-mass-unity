@@ -219,12 +219,12 @@ def tri_pixels(ob, size, grow=.6):
         if not inside.any(): c = p.mean(0).round().astype(int).clip(0, size - 1); yield t.polygon_index, tuple(t.vertices), np.array([c[1]]), np.array([c[0]]); continue
         yield t.polygon_index, tuple(t.vertices), Y[inside], X[inside]
 
-def mark_glow(ob, glow, level, lined=None):
+def mark_glow(ob, glow, level, lined=()):
     """Mask code 2 (a fixed glow: lit by itself, in its painted colours) on every polygon whose light map is bright on average.
-    What hangs on the bone `lined` keeps code 0: its light is in the picture, and it keeps its ink line."""
+    What hangs on the bones `lined` keeps code 0: its light is in the picture, and it keeps its ink line."""
     lit = {}
     for poly, _, y, x in tri_pixels(ob, glow.shape[0], 0): lit.setdefault(poly, []).append(float(glow[y, x].max(1).mean()))
-    c = ob.data.color_attributes['Col'].data; n = 0; k = ob.vertex_groups[lined].index if lined else -1; own = {v.index for v in ob.data.vertices if any(g.group == k and g.weight > .5 for g in v.groups)}
+    c = ob.data.color_attributes['Col'].data; n = 0; k = {ob.vertex_groups[b].index for b in lined}; own = {v.index for v in ob.data.vertices if any(g.group in k and g.weight > .5 for g in v.groups)}
     for p in ob.data.polygons:
         if np.mean(lit[p.index]) > level and not any(v in own for v in p.vertices):
             n += 1
