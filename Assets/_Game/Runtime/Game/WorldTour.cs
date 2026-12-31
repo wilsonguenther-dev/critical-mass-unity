@@ -43,6 +43,7 @@ namespace CriticalMass.Runtime.Game
         {
             ("hill", 56f, 40f), ("egg", 56f, 8f), ("base-doorway-azure", 17.5f, 37.5f), ("base-doorway-crimson", 94.5f, 37.5f),
             ("bridge-joint-hill", 56f, 26.8f), ("bridge-joint-south", 56f, 60.8f), ("far-island", 28f, 18f),
+            ("corruption-island", 56f, 64f), ("start-pad", 8f, 38f), ("pillar", 14f, 28f),
         };
 
         /// <summary>The timing rows: everything off, each switch added on top of the ones before it, everything on once more, and the
@@ -149,6 +150,19 @@ namespace CriticalMass.Runtime.Game
         IEnumerator Pictures()
         {
             foreach (var s in Spots) yield return Shoot(s.name, s.x, s.z);
+            // The stain round the egg at 0, 50 and 100, and the pillar down both ways: drawn only, the match is not touched.
+            foreach (int n in new[] { 0, 50, 100 })
+            {
+                SpoiltGround.Preview = n;
+                yield return Shoot("egg-corruption-" + n, Spots[1].x, Spots[1].z);
+            }
+            SpoiltGround.Preview = -1f;
+            foreach (int mode in new[] { 1, 2 })
+            {
+                CriticalMass.Runtime.View.DecorationView.PreviewFallen = mode;
+                yield return Shoot("pillar-down-" + mode, 14f, 28f);
+            }
+            CriticalMass.Runtime.View.DecorationView.PreviewFallen = 0;
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-before", Spots[0].x, Spots[0].z);
             yield return Shoot("egg-before", Spots[1].x, Spots[1].z);

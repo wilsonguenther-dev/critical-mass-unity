@@ -283,6 +283,9 @@ namespace CriticalMass.Runtime.View
             else { t.Add(i); t.Add(i + 2); t.Add(i + 1); }
         }
 
+        /// <summary>Pictures only (-worldTour): draw every pillar fallen this way (1 ramp, 2 wall); 0 = as the match has it.</summary>
+        public static int PreviewFallen;
+
         private void DrawPillars(World w, float alpha)
         {
             DecorationDef[] decs = _map.Decorations;
@@ -293,7 +296,7 @@ namespace CriticalMass.Runtime.View
                 double bx = d.Cx + 0.5, bz = d.Cz + 0.5;
                 Transform p = _pivots[k];
                 p.localPosition = SimSpace.ToWorld(bx, GroundHeight.At(_map, bx, bz), bz);
-                int mode = w.Topple.Fallen[k];
+                int mode = PreviewFallen != 0 ? PreviewFallen : w.Topple.Fallen[k];
                 bool standing = mode == Topple.Standing;
                 if (k < _markers.Length)
                 {
@@ -323,7 +326,7 @@ namespace CriticalMass.Runtime.View
                 CellDir dir = Topple.Dir(d, mode);
                 // Sim (dx, dz) to world: SimSpace negates z. Rotating up about (up x dir) by +angle tips the top toward dir.
                 var dirWorld = new Vector3(dir.Dx, 0, -dir.Dz);
-                double u = Topple.FallPhase(w, k, alpha);
+                double u = PreviewFallen != 0 ? 1.0 : Topple.FallPhase(w, k, alpha);
                 float eased = (float)(u * u); // gravity-like ease-in
                 Dust(k, p.localPosition, dirWorld, u >= 1.0);
                 p.localRotation = Quaternion.AngleAxis(90f * eased, Vector3.Cross(Vector3.up, dirWorld));

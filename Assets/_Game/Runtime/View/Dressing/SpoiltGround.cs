@@ -26,6 +26,9 @@ namespace CriticalMass.Runtime.View.Dressing
         World _world;
         float _shown;
 
+        /// <summary>Pictures only (-worldTour): the number to draw the stain at instead of the match's; below 0 = the match's own.</summary>
+        public static float Preview = -1f;
+
         /// <summary>The corruption number the stain is drawn at now (tests, pictures).</summary>
         public float Shown => _shown;
 
@@ -49,7 +52,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 _shown = number;
                 Shader.SetGlobalVector(SpoiltId, Island(w.Map));
             }
-            _shown = Mathf.MoveTowards(_shown, number, Rate * Time.deltaTime);
+            _shown = Preview >= 0f ? Preview : Mathf.MoveTowards(_shown, number, Rate * Time.deltaTime);
             Shader.SetGlobalVector(StainId, Stain(w.Map, _shown));
         }
 
