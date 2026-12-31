@@ -23,7 +23,8 @@ Starting code: commit `078b7648`. Unity results come from GitHub's Linux runners
 | `FighterVisibilityPlayTests.EveryFighterInViewIsDrawnAsACharacterAtEveryScreen` | "RenderTexture.Create failed" | needs a graphics device, see below |
 | `OwnerWalkHudPlayTests.TheMatchHudNeverCollidesAtAnyScreenShape` | "RenderTexture.Create failed" | needs a graphics device, see below |
 
-Could not measure: `HatchFramePlayTests.TheHatchFramesStayInsideTheAllocationBudget` (no allocation counter on the runner).
+Could not measure: `HatchFramePlayTests.TheHatchFramesStayInsideTheAllocationBudget` (no allocation counter on the runner). It still checks
+the hatch and the warm-up there, and now ends skipped with that reason instead of Inconclusive, which turned its whole group red.
 
 The last two need a graphics device: they draw the camera into a texture, and with none Unity cannot build the render pipeline.
 With the runner's software OpenGL (llvmpipe) both pass and the error is gone (run 52889226245). They are in the `RequiresGpu` group
@@ -64,10 +65,16 @@ Settled on branch demo/old-failures (31 December). The tests that need Unity are
   event-reader list, the left Shift test (it could never pass outside play mode), the lone walker (it stopped on a bot's
   delivery), and from PlayMode the moonwalk test (its down-right row ended on a wall corner; that was not the cause, see the table above) and the mascot test. The mascot's hint
   line also offered a key that does nothing in a match; it no longer does.
-- **Still fail, left alone:** `NoShiverInTwoMinutes...`, `Items3678...` and `S45_MiddleClasses_Mixed`. A fix changes match rules and so
-  the pinned results, or the class balance. In a 16v16 bot match one fighter jostles on the spot for about a second, and a returning
-  fighter overlaps a teammate for a few ticks. Eight sandbox matches of up to five minutes (seeds 1 to 8, hatch at 0:30, bots
-  in every seat) had none of the first, no Kaiju shiver, and overlaps over 0.25 u in 0 to 9 pair-ticks a match.
+- **Still fail, left alone:** `NoShiverInTwoMinutes...`, `Items3678...` and `S45_MiddleClasses_Mixed`. Causes, traced on seed 7:
+  - *NoShiver*: a bot that kites the Kaiju stands on the edge of the claw cone. In the cone `DodgeKaiju` sends it straight back, one
+    tick later it is out and the fight steering sends it sideways, and so on for 13 ticks. The cure is to hold the dodge until the claw
+    lands; that changes where bots stand when it does, so who is hit, and the pinned results.
+  - *Items3678*: the worst overlap (0.54 u) is a comeback respawn on top of a teammate: `Comeback.ForwardSpawn` looks at walls, not
+    bodies. Tried with a body check: no respawn overlaps in nine seeds, but the rules digest moves and the test still fails at 0.48,
+    because a dodge dash may end inside a teammate. Curing that shortens dodges. The comeback return is off in the sandbox.
+  - *S45*: each middle class, against the other three as Normal bots, must win 30 to 70% of its duels. That is balance.
+  - In the sandbox (seeds 1 to 8, full length, normal hatch time) the shiver watch raised 8 hard flags in 8 matches, all fighters in a
+    fight, most of them pressed against a wall, a teammate or the Kaiju. An earlier note here said none; that was with the hatch at 0:30.
 
 The five that cannot measure are in `Runtime.Tests.PerfSmoothTests` (no allocation counter on the runner).
 
