@@ -15,67 +15,67 @@
    0.0
   ],
   "Walk": [
-   -6.8,
-   -1.7
+   -13.9,
+   0.0
   ],
   "WalkSqueeze": [
-   -6.8,
-   -1.7
+   -5.1,
+   -0.0
   ],
   "Roar": [
-   -0.0,
-   0.0
+   -0.6,
+   -0.4
   ],
   "SlamWindup": [
-   0.0,
-   0.0
+   -0.5,
+   -0.5
   ],
   "Slam": [
-   -0.0,
-   0.0
+   -0.6,
+   -0.5
   ],
   "Swipe": [
-   -0.0,
-   0.0
+   -0.6,
+   -0.5
   ],
   "Berserk": [
-   -0.0,
-   0.0
+   -0.6,
+   -0.5
   ],
   "Flinch": [
-   -0.0,
-   0.0
+   -0.5,
+   -0.5
   ],
   "KO": [
    -4.4,
-   0.0
+   -0.5
   ],
   "WakeIdle": [
-   -0.0,
-   0.0
+   -0.5,
+   -0.5
   ],
   "WakeWalk": [
-   -10.5,
-   0.0
+   -14.8,
+   6.7
   ],
   "WakeWalkHalf": [
-   -10.2,
-   0.0
+   -13.4,
+   2.0
   ],
   "CorruptIdle": [
-   -0.0,
-   0.0
+   -7.7,
+   -7.6
   ],
   "CorruptIdleHalf": [
-   -0.0,
-   0.0
+   -7.7,
+   -7.6
   ],
   "CorruptWalk": [
-   -9.9,
+   -14.2,
    0.0
   ],
   "CorruptWalkHalf": [
-   -10.8,
+   -12.9,
    0.0
   ]
  },
@@ -87,12 +87,12 @@
    "Idle": {
     "seconds": 5.0,
     "want": 5.0,
-    "worst_mm": 0.649
+    "worst_mm": 1.245
    },
    "Walk": {
     "seconds": 1.5333,
     "want": 1.5333,
-    "worst_mm": 0.287
+    "worst_mm": 0.083
    },
    "WalkSqueeze": {
     "seconds": 1.5333,
@@ -140,14 +140,14 @@
     "worst_mm": 0.987
    },
    "WakeWalk": {
-    "seconds": 4.1333,
-    "want": 4.1333,
-    "worst_mm": 0.013
+    "seconds": 3.6667,
+    "want": 3.6667,
+    "worst_mm": 0.068
    },
    "WakeWalkHalf": {
-    "seconds": 3.5333,
-    "want": 3.5333,
-    "worst_mm": 0.053
+    "seconds": 3.3333,
+    "want": 3.3333,
+    "worst_mm": 0.041
    },
    "CorruptIdle": {
     "seconds": 7.0,
@@ -162,12 +162,12 @@
    "CorruptWalk": {
     "seconds": 4.6,
     "want": 4.6,
-    "worst_mm": 0.923
+    "worst_mm": 0.035
    },
    "CorruptWalkHalf": {
     "seconds": 4.6,
     "want": 4.6,
-    "worst_mm": 0.063
+    "worst_mm": 0.035
    }
   },
   "meshes": {
@@ -237,7 +237,7 @@
   "rest_joint_mm": 0.004000000189989805,
   "worst_mm": 1.533
  },
- "bytes": 5214172,
+ "bytes": 5227324,
  "shapes": [
   "Troubled"
  ],

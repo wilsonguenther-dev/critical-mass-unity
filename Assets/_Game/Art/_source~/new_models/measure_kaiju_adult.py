@@ -67,7 +67,7 @@ SOLE = {s: sole(s) for s in 'LR'}
 def points(M, idx):
     B = np.array([M[n] for n in JOINTS]) @ IBM; return np.einsum('ik,ikab,ib->ia', WE[idx], B[JO[idx]], P[idx])[:, :3]
 
-WALKS = ['WakeWalk', 'WakeWalkHalf', 'Walk', 'CorruptWalkHalf', 'CorruptWalk']; SPEED = dict(zip(WALKS, (.9, 1.2, 1.5, 1.5, 1.5)))
+WALKS = ['WakeWalk', 'WakeWalkHalf', 'Walk', 'CorruptWalkHalf', 'CorruptWalk']; SPEED = dict(zip(WALKS, (3., 3., 3., 3., 3.)))
 def weights(awake, corrupt):
     w = dict.fromkeys(WALKS, 0.)
     def pair(a, b, u): w[a] += 1 - u; w[b] += u
