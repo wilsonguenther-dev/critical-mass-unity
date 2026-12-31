@@ -472,7 +472,7 @@ namespace CriticalMass.Runtime.Replay
             ReplayActor a = h.Roster[id];
             string name = !string.IsNullOrEmpty(a.Name) ? a.Name.ToUpperInvariant() : (a.Human ? "PLAYER" : "BOT") + " " + (id + 1);
             Actor live = Player.World.Actors[id];
-            return name + " · " + live.Cls.ToString().ToUpperInvariant() + " · " + live.Team.ToString().ToUpperInvariant();
+            return name + " · " + CriticalMass.Runtime.Hud.KillWords.ClassName(live.Cls).ToUpperInvariant() + " · " + live.Team.ToString().ToUpperInvariant();
         }
 
         /// <summary>"PLAYING  3:12 / 10:00   2X   FOLLOWING WILSON · WARRIOR · AZURE" (pure; tests).</summary>
