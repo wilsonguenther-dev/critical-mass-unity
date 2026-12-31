@@ -177,3 +177,55 @@ existing buttons: hold Attack to charge a heavy (a tap is still the light swing)
 for the next combo step, Dodge while TRAVEL is lit is a SLIDE (travel only happens with no enemy within 8 units), and the
 Healer glides by holding Jump after the top of the jump. They are off in the normal build; the play build (scripting
 define CM_MOVES_ON) turns them all on.
+
+## The demo with a controller (2026-12-31)
+
+The whole demo, from the title to the results and back, can be played with only a controller. This layout is the one that
+counts in the demo; where the table at the top differs, this one is right.
+
+| In the match | Button |
+| --- | --- |
+| Move / aim | Left stick / right stick |
+| Attack / class ability | RT / LT |
+| Jump / dodge | A / RB |
+| Pick up, feed the egg, use | X (hold) |
+| Dig, place, build | Y |
+| Next tool | LB (inside your own swing: cancel it) |
+| Throw biomass | B: tap for a few, hold 0.35 s and let go for all |
+| Scoreboard | Hold View |
+| Pause | Menu |
+| Full map | D-pad up. Left stick moves it, LT / RT zoom, B closes |
+| Demo controls | D-pad left. B closes |
+| Switch class | Demo controls, pick a head, A |
+| Minimap zoom | D-pad right |
+| Emote / show usable ground | Hold L3 / R3 |
+| Nothing | D-pad down (no pointer is steered by a stick) |
+
+| On a page or a board | Button |
+| --- | --- |
+| Move the outline | D-pad or left stick |
+| Choose / back | A / B |
+| Change a value | D-pad left and right |
+| Next or previous tab | RB / LB |
+| Knocked out: choose the class you come back as | D-pad or left stick, then A |
+
+- The chosen item has one cream outline between two dark lines, with any device. Gold never marks it. An open tab has a
+  gold line under it.
+- Lists stop at their ends.
+- The prompts follow the device used last. While a controller is in use, the keyboard and mouse take over on a click, on
+  a mouse move of more than 12 px in a tenth of a second, or on a key the game uses. A stick takes over past a quarter of
+  its travel, a button at once. The pointer is hidden while a controller is in use.
+- Rumble: Controls, CONTROLLER page, VIBRATION.
+
+### TV SIZE (Settings, ACCESS; off by default)
+
+One switch for playing from a sofa. Off, nothing changes. On:
+
+- pages are drawn at 93 % and the match boxes move in, so that nothing that matters is in the outer 5 % of the picture;
+- the match boxes are larger, and small words grow to 26 px at 1080p where their own box has the room;
+- the knocked-out board stands in the lower third, away from the fight;
+- the settings are sorted into COMFORT, CONTROLS, SOUND and PICTURE, from the next time the menu is built.
+
+Code: `Runtime/Hud/Style/TvSize.cs`, `Runtime/Hud/DemoHudLayout.cs`. Tests: `Runtime.Tests/Demo/TvSizeTests.cs`,
+`Runtime.Tests/Demo/ControllerTests.cs`, and the walk through the demo on a virtual controller in
+`Runtime.PlayTests/Demo/ControllerWalkPlayTests.cs`.

@@ -159,17 +159,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TheMapNamesTheButtonsOfTheDeviceInUse()
         {
             var host = Host();
-            HudInteract hud = host.AddComponent<HudInteract>();
-            hud.Build();
-            hud.Map.SetHints(ControlDevice.Gamepad, "D-PAD UP", "");
+            var map = new FullMapView();
+            map.Build((RectTransform)host.transform, 2);
+            map.SetHints(ControlDevice.Gamepad, "D-PAD UP", "");
             string pad = Words(host);
             StringAssert.Contains("L STICK", pad.ToUpperInvariant());
             StringAssert.Contains("B  CLOSE", pad.ToUpperInvariant());
             StringAssert.DoesNotContain("WHEEL", pad.ToUpperInvariant());
-            hud.Map.SetHints(ControlDevice.KeyboardMouse, "M", "");
+            map.SetHints(ControlDevice.KeyboardMouse, "M", "");
             string keys = Words(host).ToUpperInvariant();
             StringAssert.Contains("WHEEL", keys);
             StringAssert.DoesNotContain("STICK", keys);
+            StringAssert.Contains("CORRUPTION", keys, "the same bar as in the match, not five marks");
         }
 
         static string Words(GameObject host) => string.Join("|", host.GetComponentsInChildren<Text>(true).Select(t => t.text));

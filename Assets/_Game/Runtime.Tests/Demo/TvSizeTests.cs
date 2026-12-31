@@ -94,6 +94,21 @@ namespace CriticalMass.Runtime.Tests.Demo
             finally { Object.DestroyImmediate(go); }
         }
 
+        [TestCase(0f, 540f)]
+        [TestCase(1920f, 540f)]
+        [TestCase(960f, 0f)]
+        [TestCase(960f, 1080f)]
+        [TestCase(0f, 0f)]
+        public void AMarkerAtTheScreensSideStandsClearOfTheEdge(float x, float y)
+        {
+            Vector2 half = HudEdgeMarkers.MarkerHalf;
+            Vector2 at = HudEdgeMarkers.Place(new Vector2(x, y), half, 1920f, 1080f, 1f, HudEdgeMarkers.TvInset(60f, half, 1f), new Rect[0], 0);
+            Assert.GreaterOrEqual(at.x - half.x, TvSize.EdgeX - 0.01f);
+            Assert.LessOrEqual(at.x + half.x, 1920f - TvSize.EdgeX + 0.01f);
+            Assert.GreaterOrEqual(at.y - half.y, TvSize.EdgeY - 0.01f);
+            Assert.LessOrEqual(at.y + half.y, 1080f - TvSize.EdgeY + 0.01f);
+        }
+
         [Test]
         public void OnEveryPageKeepsItsWordsInsideTheEdgeOnTheirPanelsAndOffEachOther()
         {
