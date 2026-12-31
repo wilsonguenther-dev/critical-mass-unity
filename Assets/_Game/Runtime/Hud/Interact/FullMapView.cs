@@ -421,7 +421,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += step;
             LegendIcon(x, ly, UiIcons.Banner[0], plain ? "Base: where a team starts" : "Base: spawn and safe ground"); ly += step;
             LegendDisc(x, ly, CMTokens.Biomass.Color, plain ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += step;
-            LegendDisc(x, ly, CMTokens.Corruption.Color, plain ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += step;
+            LegendDisc(x, ly, CMTokens.Corruption.Color, plain ? DemoHudWords.CrystalSource : "Corruption source (raises rage)"); ly += step;
             if (!plain)
             {
                 VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
@@ -791,6 +791,59 @@ namespace CriticalMass.Runtime.Hud.Interact
                 m.Rt.anchoredPosition = v;
             }
             if (_youShown) _you.anchoredPosition = SimToView(_youX, _youZ);
+            if (Demo.DemoBuild.On) SpreadNames();
+        }
+
+        // ---- the demo's map: no name lies on another name or on a mark. The first in line keeps its place; the next goes over,
+        // right or left of its mark, and a teammate's name that fits nowhere waits (its badge still shows the class).
+
+        readonly Rect[] _laid = new Rect[MaxActors + 16];
+        int _laidN;
+        readonly System.Collections.Generic.Dictionary<Text, Vector2> _nameHome = new System.Collections.Generic.Dictionary<Text, Vector2>();
+
+        void SpreadNames()
+        {
+            _laidN = 0;
+            Lay(Around(_hill, 46f, 27f));
+            Lay(Around(_kaiju, 26f, 26f));
+            if (_youShown) Lay(Around(_you, 18f, 18f));
+            for (int t = 0; t < 2; t++) Lay(Around(_bases[t], 18f, 14f));
+            if (_youShown) SpreadName(_you, "Label", true);
+            SpreadName(_hill, "Label", true);
+            SpreadName(_kaiju, "Word", true);
+            if (_shrine.gameObject.activeSelf) SpreadName(_shrine, "Label", false);
+            for (int t = 0; t < 2; t++) SpreadName(_bases[t], "Label", true);
+            for (int i = 0; i < MaxActors; i++)
+            {
+                ActorMarker m = _actors[i];
+                if (m.Shown && !m.Enemy) SpreadName(m.Rt, m.Name, false);
+            }
+        }
+
+        void Lay(Rect r) { if (_laidN < _laid.Length) _laid[_laidN++] = r; }
+        static Rect Around(RectTransform mark, float halfW, float halfH) => new Rect(mark.anchoredPosition.x - halfW, mark.anchoredPosition.y - halfH, 2f * halfW, 2f * halfH);
+
+        void SpreadName(RectTransform mark, string child, bool always)
+        {
+            Transform t = mark.Find(child);
+            if (t != null) SpreadName(mark, t.GetComponent<Text>(), always);
+        }
+
+        void SpreadName(RectTransform mark, Text name, bool always)
+        {
+            RectTransform rt = name.rectTransform;
+            if (!_nameHome.TryGetValue(name, out Vector2 home)) _nameHome[name] = home = rt.anchoredPosition;
+            float wide = Mathf.Min(rt.sizeDelta.x, ContainedText.NaturalWidth(name) + 4f), high = Mathf.Min(rt.sizeDelta.y, 26f);
+            Vector2 half = mark.sizeDelta * 0.5f, box = rt.sizeDelta;
+            // the middle of the name from the middle of the mark, as built (top-left pivots, y down from the mark's corner)
+            float inset = name.alignment == TextAnchor.MiddleLeft ? wide * 0.5f : name.alignment == TextAnchor.MiddleRight ? box.x - wide * 0.5f : box.x * 0.5f;
+            var own = new Vector2(home.x - half.x + inset, half.y + home.y - box.y * 0.5f);
+            int spot = MapNames.Pick(mark.anchoredPosition, own, new Vector2(wide, high), half, _laid, _laidN, new Vector2(ViewW, ViewH) * 0.5f, out Rect at);
+            bool shown = spot >= 0 || always;
+            if (name.gameObject.activeSelf != shown) name.gameObject.SetActive(shown);
+            if (!shown) return;
+            rt.anchoredPosition = home + (at.center - mark.anchoredPosition - own);
+            Lay(at);
         }
 
         // ---------------------------------------------------------------- hover and tooltip
@@ -919,7 +972,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     ResourceNode n = w.Nodes[i];
                     bool corrupt = n.Kind == NodeKind.Corruption;
-                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE KAIJU WILD" : "RAISES THE KAIJU'S RAGE") : Demo.DemoBuild.On ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
+                    SetTip(corrupt ? (Demo.DemoBuild.On ? "DARK CRYSTALS" : "CORRUPTION") : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE EGG WILD" : "RAISES THE KAIJU'S RAGE") : Demo.DemoBuild.On ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
                         NumberCache.Int(Math.Max(0, n.Charges)), "/", NumberCache.Int(Math.Max(0, n.MaxCharges)), "DISTANCE", Distance(n.X, n.Z));
                     break;
                 }

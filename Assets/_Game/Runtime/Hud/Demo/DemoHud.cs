@@ -45,6 +45,10 @@ namespace CriticalMass.Runtime.Hud
         public const float Rim = 9.5f;
         /// <summary>Widest line of news and widest prompt (they grow with their words up to this).</summary>
         public const float LineMax = 1000f, LineMaxPanel = 780f, PromptMax = 736f;
+        /// <summary>The top of the line of news; under MatchScreenTwo the words on who scores stand over it.</summary>
+        public static float LineY => MatchScreenTwo.On ? 144f : 106f;
+        /// <summary>The words on who scores, on the score box (MatchScreenTwo).</summary>
+        public const float ChipX = 246f - ChipW * 0.5f, ChipY = 84f, ChipW = 460f, ChipH = 34f;
         public const float GoalH = 40f, MessageH = 54f, PromptH = 54f, PromptAir = 28f;
         /// <summary>The demo controls board with the title that hangs over it: what may never be covered while it is open.</summary>
         public static Rect PanelBoard => TvSize.On ? new Rect(TvPanelX, 0f, HudLayout.RefW - TvPanelX, HudLayout.RefH) : Board;
@@ -72,7 +76,7 @@ namespace CriticalMass.Runtime.Hud
             switch (b)
             {
                 case DemoBox.Score: return new Rect(mid - w * 0.5f, T, w, h);
-                case DemoBox.Line: return new Rect(mid - w * 0.5f, T + 80f * 1.3f + 12f, w, h);
+                case DemoBox.Line: return new Rect(mid - w * 0.5f, T + (MatchScreenTwo.On ? ChipY + ChipH : 80f) * 1.3f + 12f, w, h);
                 case DemoBox.Kaiju: return panel ? new Rect(L, frozenEnd + 10f, w, h) : new Rect(R - w, T, w, h);
                 case DemoBox.Load: return new Rect(L, loadTop, w, h);
                 case DemoBox.Player: return new Rect(L, playerTop, w, h);
@@ -94,6 +98,14 @@ namespace CriticalMass.Runtime.Hud
             return Seat(b, r, panel);
         }
 
+        /// <summary>Where the words on who scores are drawn, with their box.</summary>
+        public static Rect Chip()
+        {
+            Rect s = Of(DemoBox.Score, false, false);
+            float z = Zoom(DemoBox.Score);
+            return new Rect(s.x + ChipX * z, s.y + ChipY * z, ChipW * z, ChipH * z);
+        }
+
         /// <summary>The same in the approved layout.</summary>
         public static Rect Approved(DemoBox b, bool hot, bool panel)
         {
@@ -103,7 +115,7 @@ namespace CriticalMass.Runtime.Hud
                 case DemoBox.Line:
                 {
                     float w = panel ? LineMaxPanel : LineMax;
-                    return new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, MessageH);
+                    return new Rect((HudLayout.RefW - w) * 0.5f, LineY, w, MessageH);
                 }
                 case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, 100f)   // the board's title hangs where it was
                      : new Rect(1556f, 14f, 340f, hot ? 162f : 146f);
@@ -146,9 +158,16 @@ namespace CriticalMass.Runtime.Hud
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
 
         /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for.</summary>
-        public static string Goal(HillState hill, TeamId mine, bool noHill)
+        public static string Goal(HillState hill, TeamId mine, bool noHill, bool away = false)
         {
             if (noHill) return string.Empty;
+            if (away)   // "hold the hill" is no help to somebody who is nowhere near it
+            {
+                if (hill == HillState.Contested) return "Goal: get to the hill and help";
+                if (hill == HillState.Neutral) return "Goal: go to the hill";
+                return hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson) ? "Goal: go and help hold the hill"
+                    : mine == TeamId.Azure ? "Goal: go and take the hill from Crimson" : "Goal: go and take the hill from Azure";
+            }
             if (hill == HillState.Contested) return "Goal: win the fight on the hill";
             if (hill == HillState.Neutral) return "Goal: take the hill";
             bool ours = hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson);
@@ -162,12 +181,25 @@ namespace CriticalMass.Runtime.Hud
         public const string NoScoreOurs = "No score: your kaiju is on the hill",
             NoScoreAzure = "No score for Azure: its kaiju is on the hill", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill";
 
-        /// <summary>The goal line: who the kaiju has just chosen, then a score that stands still, then the guide's step, else the hill.</summary>
+        public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
+            KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it", BackForTheEnd = "Get back to the hill for the end";
+
+        /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none.</summary>
+        public static string Danger(HudState s)
+        {
+            if (s.Kaiju == KaijuState.Berserk) return s.KaijuNear ? KeepOut : s.WildOnHill ? WildHill : null;
+            return !s.KaijuNear ? null : s.Kaiju == KaijuState.Azure ? KeepOffAzure : KeepOffCrimson;
+        }
+
+        /// <summary>The goal line: who the kaiju has just chosen, then a kaiju to keep away from, then a score that stands still,
+        /// then the guide's step, else the hill, for where I am.</summary>
         public static string Line(GuideStep step, HudState s)
         {
+            if (step != GuideStep.Hatch && Danger(s) is string danger) return danger;
             if (s.KaijuBlocksHill >= 0 && step != GuideStep.Hatch)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
-            return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill);
+            if (step == GuideStep.HoldToTheEnd && s.OffHill) return BackForTheEnd;
+            return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
@@ -176,8 +208,8 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (id)
             {
-                case View.Moments.MomentId.Hatch: return Chose(k);
-                case View.Moments.MomentId.Berserk: return hatched ? Chose(KaijuState.Berserk) : WildEgg;
+                case View.Moments.MomentId.Hatch: return News(k);
+                case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return "The kaiju is knocked out";
                 case View.Moments.MomentId.MatchPoint: return "Match point";
@@ -199,6 +231,9 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
+        /// <summary>The hatch as news: a wild one comes with what to do about it.</summary>
+        public static string News(KaijuState k) => k == KaijuState.Berserk ? "It went wild. Get clear!" : Chose(k);
+
         /// <summary>Who is winning the egg: the very numbers the hatch compares. After the hatch, who it chose.</summary>
         public static string Fed(KaijuState k, bool hatched, double azure, double crimson)
         {
@@ -212,9 +247,11 @@ namespace CriticalMass.Runtime.Hud
         public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "AZURE" : "CRIMSON") + " FED IT +" + gain;
 
         /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
+        public const string DarkCrystals = "Dark crystals", CrystalSource = "Dark crystals: can turn it wild";
+        public const string PickUpBiomass = "to pick up biomass", PickUpCrystals = "to pick up dark crystals";
         public const string FedBy = "FED BY", FeedSource = "Biomass: pick it up, feed the egg", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
-        public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; corruption can turn it wild.";
-        public const string CarryCard = "Biomass wins the egg for your team. Corruption can turn it wild.";
+        public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; dark crystals can turn it wild.";
+        public const string CarryCard = "Biomass wins the egg for your team. Dark crystals can turn it wild.";
 
         /// <summary>The kaiju card's sub line and lines.</summary>
         public static string CardSub(KaijuState k) => Kaiju(k, true).ToUpperInvariant();
@@ -251,7 +288,7 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HatchAzure: return Chose(KaijuState.Azure);
                 case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
                 case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
-                case Audio.AnnouncerTrigger.BerserkHatch: return Chose(KaijuState.Berserk);
+                case Audio.AnnouncerTrigger.BerserkHatch: return News(KaijuState.Berserk);
                 default: return said;
             }
         }

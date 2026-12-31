@@ -75,7 +75,7 @@ namespace CriticalMass.Runtime.Game
 
         /// <summary>The stamp text Build.cs writes (pure; the inverse of Parse).</summary>
         public static string Serialize(string version, string commit, bool dirty, string builtUtc, string target,
-            bool development)
+            bool development, bool demo = false)
         {
             return "# Written by CriticalMass.Editor.Build for one player build, deleted after it (DG-05).\n" +
                    "version=" + version + "\n" +
@@ -83,7 +83,8 @@ namespace CriticalMass.Runtime.Game
                    "dirty=" + (dirty ? "1" : "0") + "\n" +
                    "built_utc=" + builtUtc + "\n" +
                    "target=" + target + "\n" +
-                   "development=" + (development ? "1" : "0") + "\n";
+                   "development=" + (development ? "1" : "0") + "\n" +
+                   "demo=" + (demo ? "1" : "0") + "\n";   // package-demo.sh packs nothing else
         }
     }
 }

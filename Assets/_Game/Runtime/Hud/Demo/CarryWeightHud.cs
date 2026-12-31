@@ -112,7 +112,7 @@ namespace CriticalMass.Runtime.Hud
 
         int Tag(int n, int units, Vector3 at, UnityEngine.Camera cam, float scale)
         {
-            if (!PxProject.Screen(cam, at, 0f, out Vector2 px)) return n;
+            if (!PxProject.Screen(cam, at, 0f, out Vector2 px) || KaijuCover.Hides(_driver.World, cam, at)) return n;
             if (_tag[n] == null)
             {
                 _tag[n] = HudText.Make(_tags, "Pile Number " + n, DemoHudLook.Letters, DemoHudLook.Bold ? NumberPx + 6 : NumberPx, DemoHudLook.Cream, TextAnchor.MiddleLeft, 2.8f);

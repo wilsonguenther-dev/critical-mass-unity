@@ -15,11 +15,32 @@ You need Windows 11, or Windows 10 with all its updates (version 21H1 or newer),
 4. The first start is the slowest. The screen can stay dark for a few seconds, then the
    game's picture appears. Please give it up to a minute.
 
-5. Click PLAY. Move with W A S D, swing with the left mouse button, pick things up with E.
-   Esc opens the menu. That is also where you leave the game.
+5. Click Play, pick a class, and stand on the hill longer than the other team.
+   Esc opens the menu. Choose Quit there, then Quit again on the first page, to leave the game.
+
+
+THE BUTTONS
+
+   Move              W A S D
+   Aim               the mouse
+   Attack            left mouse button
+   Class ability     right mouse button
+   Pick up, feed     E
+   Build or mine     F
+   Throw biomass     X
+   Jump              Space
+   Dodge             left Shift
+   Map               M
+   Scores            hold Tab
+   Demo tools        F1  (also in the Esc menu, under Demo controls)
+
+A controller works too. The game shows its buttons as soon as you touch it.
+You can change every button: Esc, Settings, Controls.
+
+The demo keeps its own settings. It does not read or change those of an older test build.
 
 The game picks a picture quality that suits your computer. You can change it yourself:
-Settings, Video, Picture quality.
+Esc, Settings, Video, Picture quality.
 
 
 IF IT DOES NOT START
@@ -36,5 +57,5 @@ It is slow or jerky:
    plug in the charger, close other programs and start the game again.
 
 Anything else:
-   take a photo of the screen and send it to us. If the game does open, Settings, Game,
-   "Save a problem report" puts one file on your Desktop. Please send us that file too.
+   take a photo of the screen and send it to us. Please also tell us the version at the top
+   of this page.

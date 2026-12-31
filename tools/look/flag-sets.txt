@@ -6,6 +6,8 @@ smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -aut
 demo-tour | 1500 | 0 | -demoTour -quality High
 demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
 whole-match | 2200 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
+# The same film with MatchScreenTwo on, the match screen the owners are asked about: compare-films.py whole-match whole-match-two.
+whole-match-two | 2200 | 0 | -demoTour -wholeMatch -matchScreenTwo -soundVolume 1 -fastClock 4 -quality High
 flow | 500 | 0 | -flowShots
 # The world finish. Pictures: every spot day and night, the hill and egg before. Timing (needs -stressHill, the 32 fighters): one table in the log.
 world-pictures | 900 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High

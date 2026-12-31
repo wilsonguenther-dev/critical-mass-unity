@@ -652,11 +652,11 @@ namespace CriticalMass.Runtime.Hud.Interact
             if (arg == 2)
             {
                 string carrying = a.Carry == CarryKind.Biomass ? "You carry " + a.CarryAmount + " biomass." :
-                    a.Carry == CarryKind.Corruption ? "You carry " + a.CarryAmount + " corruption." : "Your hands are empty.";
+                    a.Carry == CarryKind.Corruption ? "You carry " + a.CarryAmount + (DemoHud.Active ? " dark crystals." : " corruption.") : "Your hands are empty.";
                 Card.Open("ability-2", "CARRY", ClassUpper[cls], new[]
                 {
                     carrying,
-                    "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
+                    DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
                     DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption raises its rage toward berserk.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);

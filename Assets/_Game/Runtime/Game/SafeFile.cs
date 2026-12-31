@@ -323,18 +323,25 @@ namespace CriticalMass.Runtime.Game
         /// exactly as before. The Unity Editor: the sibling folder "NAME (Editor)" (EditorRoot), so opening the Editor or
         /// entering Play never reads, writes or prunes the owner's profile, replays, photos or logs. Main thread on first use.
         /// </summary>
-        public static string PersistentRoot => _root ?? (_root = RootFor(PlayerRoot, InEditor));
+        public static string PersistentRoot => _root ?? (_root = RootFor(Demo.DemoBuild.On && !InEditor ? DemoRoot(PlayerRoot) : PlayerRoot, InEditor));
+
+        /// <summary>The demo's own folder beside the other builds' folder, so it never touches their saved games.</summary>
+        public const string DemoSuffix = " (Demo)";
+        /// <summary>The demo's sibling folder for a player root (pure; tests).</summary>
+        public static string DemoRoot(string playerRoot) => Beside(playerRoot, DemoSuffix);
 
         /// <summary>The data root for a player root (pure; tests): the player root itself, or EditorRoot in the Editor.</summary>
         public static string RootFor(string playerRoot, bool editor) => editor ? EditorRoot(playerRoot) : playerRoot;
 
         /// <summary>The Editor's sibling folder for a player root (pure; tests).</summary>
-        public static string EditorRoot(string playerRoot)
+        public static string EditorRoot(string playerRoot) => Beside(playerRoot, EditorSuffix);
+
+        static string Beside(string playerRoot, string suffix)
         {
             string t = (playerRoot ?? "").TrimEnd('/', '\\');
-            if (t.Length == 0) return Path.Combine(Path.GetTempPath(), "CriticalMass" + EditorSuffix);
+            if (t.Length == 0) return Path.Combine(Path.GetTempPath(), "CriticalMass" + suffix);
             string parent = Path.GetDirectoryName(t);
-            string name = Path.GetFileName(t) + EditorSuffix;
+            string name = Path.GetFileName(t) + suffix;
             return string.IsNullOrEmpty(parent) ? name : Path.Combine(parent, name);
         }
 

@@ -342,7 +342,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Assert.IsNull(DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Overcharged, KaijuState.Azure));
             Assert.AreEqual("The kaiju chose Azure", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
-            Assert.AreEqual("The kaiju went wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
+            Assert.AreEqual("It went wild. Get clear!", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
             Assert.AreEqual("The egg will hatch wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Berserk, KaijuState.Berserk, false));
         }
 

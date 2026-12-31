@@ -571,6 +571,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("map_open", 0.22f, 0f, L(Nz, 0, 0.2f, 1, 1, 0.05f, 0.06f, 0.4f, 4000, 1500, 800), L(Tr, 0.05f, 0.12f, 660, 660, 0.003f, 0.05f, 0.2f)),
             R("map_close", 0.22f, 0f, L(Nz, 0, 0.2f, 1, 1, 0.05f, 0.06f, 0.4f, 1500, 4000, 800), L(Tr, 0.05f, 0.12f, 495, 495, 0.003f, 0.05f, 0.2f)),
 
+            // ---- the end of a match: a small dry stone for each of the last ten seconds, the last one higher, then one low hit of
+            // stone with a short horn in it
+            Stones("match_tick", 0.16f, 0f, new[] { Stone(0, 1050, 1f) }),
+            Stones("match_tick_last", 0.18f, 0f, new[] { Stone(0, 1320, 1f) }),
+            Stones("match_time", 0.95f, 1.2f, new[] { Stone(0, 420, 1.2f), Stone(0.018f, 610, 0.6f) }, L(Si, 0, 0.5f, 104, 58, 0.002f, 0.13f, 1.1f),
+                L(Sw, 0.012f, 0.9f, 147, 146, 0.03f, 0.26f, 1.5f, bp0: 420, bp1: 330, q: 1.6f), L(Sw, 0.012f, 0.9f, 220.5f, 219, 0.035f, 0.22f, 1f, bp0: 760, bp1: 520, q: 1.8f)),
+
             // ---- big-moment stingers
             R("sting_takeover", 1.6f, 2f, L(Nz, 0, 0.55f, 1, 1, 0.5f, 0.05f, 0.6f, 500, 8000, 300), L(Si, 0.55f, 1f, 80, 35, 0.002f, 0.35f, 1f), L(Br, 0.55f, 1f, 1, 1, 0.002f, 0.4f, 0.8f, 800, 150),
                 L(Sw, 0.55f, 1f, 220, 220, 0.01f, 0.5f, 0.3f, 2000, 800), L(Sw, 0.55f, 1f, 277, 277, 0.01f, 0.5f, 0.3f, 2000, 800), L(Sw, 0.55f, 1f, 330, 330, 0.01f, 0.5f, 0.3f, 2000, 800)),
