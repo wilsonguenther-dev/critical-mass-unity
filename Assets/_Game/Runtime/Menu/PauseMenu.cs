@@ -1496,7 +1496,7 @@ namespace CriticalMass.Runtime.Menu
                 Stepper(tab, 1, "DISPLAY", () => GameSettings.FullScreen ? "FULL SCREEN" : "WINDOWED",
                     d => GameSettings.FullScreen = !GameSettings.FullScreen),
                 Stepper(tab, 2, "VERTICAL SYNC", () => GameSettings.VSync ? "ON" : "OFF", d => GameSettings.VSync = !GameSettings.VSync),
-                Stepper(tab, 3, "QUALITY", QualityText, StepQuality),
+                Stepper(tab, 3, "PICTURE QUALITY", QualityText, StepQuality),
                 Stepper(tab, 4, "FRAME RATE LIMIT", FpsCapText, StepFpsCap),
                 Stepper(tab, 5, "SAVE POWER IN BACKGROUND", () => GameSettings.BackgroundThrottle ? "ON" : "OFF",
                     d => GameSettings.BackgroundThrottle = !GameSettings.BackgroundThrottle),
@@ -1817,22 +1817,15 @@ namespace CriticalMass.Runtime.Menu
             GameSettings.FpsCap = o[(i + d + o.Length) % o.Length];
         }
 
+        /// <summary>"Automatic (Medium)", or the level the player chose.</summary>
         static string QualityText()
         {
-            string[] names = QualitySettings.names;
-            int q = GameSettings.Quality;
-            if (q < 0 || q >= names.Length) q = QualitySettings.GetQualityLevel();
-            return names.Length > 0 ? names[q].ToUpperInvariant() : "-";
+            string t = CriticalMass.Runtime.Game.AutoQuality.ChoiceText(GameSettings.Quality, CriticalMass.Runtime.Game.FrameGovernor.AutomaticLevel, QualitySettings.names);
+            return DemoBuild.On ? t : t.ToUpperInvariant();
         }
 
-        static void StepQuality(int d)
-        {
-            int n = QualitySettings.names.Length;
-            if (n == 0) return;
-            int q = GameSettings.Quality;
-            if (q < 0 || q >= n) q = QualitySettings.GetQualityLevel();
-            GameSettings.Quality = (q + d + n) % n;
-        }
+        static void StepQuality(int d) => GameSettings.Quality = CriticalMass.Runtime.Game.AutoQuality.NextChoice(GameSettings.Quality, d,
+            CriticalMass.Runtime.Game.AutoQuality.ChoiceCount(QualitySettings.names.Length, DemoBuild.On));
     }
 
     /// <summary>

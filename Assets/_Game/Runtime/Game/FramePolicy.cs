@@ -180,15 +180,33 @@ namespace CriticalMass.Runtime.Game
             return recover;
         }
 
-        /// <summary>true for integrated GPUs (Intel, AMD APUs, software renderers); Apple silicon counts as capable.</summary>
+        /// <summary>true for graphics built into the processor (Intel, AMD, Qualcomm) and software renderers; Apple silicon
+        /// counts as capable. The names are the ones the makers print: "Radeon 780M" and "Arc(TM) 140V GPU" are built in,
+        /// "Radeon RX 7600S" and "Arc(TM) A770" are cards.</summary>
         public static bool IsIntegrated(string gpuName, int gpuMemoryMb)
         {
             string g = (gpuName ?? "").ToLowerInvariant();
             if (g.Contains("apple")) return false;
-            if (g.Contains("intel") && !g.Contains("arc")) return true;
+            if (g.Contains("intel")) return !System.Text.RegularExpressions.Regex.IsMatch(g, @"\b(a[3-7]\d0m?|b5\d0)\b");
             if (g.Contains("radeon(tm) graphics") || g.Contains("radeon graphics") || (g.Contains("vega") && !g.Contains("rx vega"))) return true;
-            if (g.Contains("microsoft basic render") || g.Contains("llvmpipe") || g.Contains("swiftshader") || g.Contains("warp")) return true;
+            if (g.Contains("radeon") && !g.Contains(" rx ") && System.Text.RegularExpressions.Regex.IsMatch(g, @"\b[6-9]\d0m\b|\b80[4-6]0s\b|\br\d graphics\b")) return true;
+            if (g.Contains("adreno") || g.Contains("qualcomm") || g.Contains("snapdragon")) return true;
+            if (IsSoftwareRenderer(gpuName)) return true;
             return gpuMemoryMb > 0 && gpuMemoryMb < 1024;
+        }
+
+        /// <summary>true when the processor draws the picture itself (no driver, a remote or virtual screen).</summary>
+        public static bool IsSoftwareRenderer(string gpuName)
+        {
+            string g = (gpuName ?? "").ToLowerInvariant();
+            return g.Contains("microsoft basic render") || g.Contains("llvmpipe") || g.Contains("swiftshader") || g.Contains("warp");
+        }
+
+        /// <summary>true when the name is from a maker whose separate cards (or Macs) we know.</summary>
+        public static bool IsKnownFastMaker(string gpuName)
+        {
+            string g = (gpuName ?? "").ToLowerInvariant();
+            return g.Contains("nvidia") || g.Contains("geforce") || g.Contains("quadro") || g.Contains("radeon") || g.Contains("apple") || g.Contains("intel");
         }
 
         /// <summary>true for the base Apple M1 and M2 (no Pro, Max or Ultra in the name).</summary>

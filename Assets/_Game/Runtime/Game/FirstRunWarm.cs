@@ -56,6 +56,10 @@ namespace CriticalMass.Runtime.Game
     public sealed class FirstRunWarm : MonoBehaviour
     {
         public const float BudgetSeconds = 1.2f;
+        /// <summary>The demo build may take longer (still behind the loading screen, inside its own wait): with 1.2 s the
+        /// explosions and sounds were skipped on every machine measured, and the first one in a match then hitched.</summary>
+        public const float DemoBudgetSeconds = 2.8f;
+        static float Budget => Demo.DemoBuild.On ? DemoBudgetSeconds : BudgetSeconds;
         public const int WideFrames = 3, FxFrames = 2;
         public const float WideLodBias = 50f, WideShadowDistance = 400f;
         public const string CountFlag = "-warmCount";
@@ -238,7 +242,7 @@ namespace CriticalMass.Runtime.Game
             _warmedWorld = _driver.World;
             _pendingLoad = false;   // b12-x1: the warm-up's own stage covers Running from here
             _allStart = Now();
-            Log("begin origin=" + origin + " parallelPSO=" + RecordingSupported + " cap=" + (BudgetSeconds * 1000f).ToString("0") + "ms");
+            Log("begin origin=" + origin + " parallelPSO=" + RecordingSupported + " cap=" + (Budget * 1000f).ToString("0") + "ms");
             _matchStarted = false;
             Enter(Stage.Wide);
         }
@@ -262,7 +266,7 @@ namespace CriticalMass.Runtime.Game
             }
         }
 
-        bool OverBudget() => Ms(_allStart) > BudgetSeconds * 1000f;
+        bool OverBudget() => Ms(_allStart) > Budget * 1000f;
 
         void Update()
         {
@@ -358,7 +362,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (_stage != Stage.Done && _stage != Stage.Glyphs && OverBudget())
             {
-                Log("cap hit ms=" + Ms(_allStart).ToString("0") + " (cap " + (BudgetSeconds * 1000f).ToString("0") + ") at step " + _stage.ToString().ToLowerInvariant() + "; the rest is skipped");
+                Log("cap hit ms=" + Ms(_allStart).ToString("0") + " (cap " + (Budget * 1000f).ToString("0") + ") at step " + _stage.ToString().ToLowerInvariant() + "; the rest is skipped");
                 ClearFx();
                 Finish();
                 return;

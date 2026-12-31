@@ -30,6 +30,8 @@ namespace CriticalMass.Runtime.Flow
         public static bool Painted { get; private set; }
         /// <summary>Covered and untouched: the idle rate applies.</summary>
         public static bool AtRest { get; private set; }
+        /// <summary>The picture is fully up and the match behind it is built and still drawn: nobody sees it, but its cost is real.</summary>
+        public static bool Settling { get; private set; }
         /// <summary>No camera shows the backdrop match: behind this menu, or behind the title's still.</summary>
         public static bool WorldHidden => On || TitleBackdrop.Frozen;
 
@@ -46,7 +48,7 @@ namespace CriticalMass.Runtime.Flow
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay()
         {
-            On = MenuUp = AtRest = Painted = false;
+            On = MenuUp = AtRest = Painted = Settling = false;
             _front = null;
         }
 
@@ -87,6 +89,7 @@ namespace CriticalMass.Runtime.Flow
             bool cover = !Application.isEditor && ShouldCover(_screen.PictureUp, backdrop, building, _builtFor);
             if (cover && !On) Cover();
             else if (!cover && On) Uncover();
+            Settling = _screen.PictureUp && !building && !On && !Application.isEditor;
             if (On && _tidy.Busy) _tidy.Step(UnityEngine.Scripting.GarbageCollector.CollectIncremental);
             _stillFor = Touched() ? 0f : _stillFor + dt;
             AtRest = ShouldRest(On, StoryIntro.IsPlaying || LoadingScreen.IsOpen || OverlayGuard.Active, _stillFor);
@@ -131,6 +134,7 @@ namespace CriticalMass.Runtime.Flow
             _front = null;
             MenuUp = false;
             Painted = false;
+            Settling = false;
             AtRest = false;
         }
 

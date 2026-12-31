@@ -344,7 +344,7 @@ namespace CriticalMass.Runtime.Menu
         }
         public static bool VSync { get => GetB(VSyncKey, true); set { SetB(VSyncKey, value); ApplyVideo(); } }
 
-        /// <summary>Quality level index (QualitySettings.names); -1 = the project's default level.</summary>
+        /// <summary>Quality level index (QualitySettings.names); -1 = Automatic (AutoQuality).</summary>
         public static int Quality
         {
             get => CmPrefs.GetInt(QualityKey, -1);
@@ -352,6 +352,7 @@ namespace CriticalMass.Runtime.Menu
             {
                 CmPrefs.SetInt(QualityKey, value);
                 Save();
+                CriticalMass.Runtime.Game.FrameGovernor.ChooseQuality(value);
                 ApplyVideo();
             }
         }
@@ -441,9 +442,7 @@ namespace CriticalMass.Runtime.Menu
         {
             // Never in the editor: QualitySettings changes there edit ProjectSettings/QualitySettings.asset.
             if (!CanChangeWindow) return;
-            int q = Quality;
-            if (q >= 0 && q < QualitySettings.names.Length && QualitySettings.GetQualityLevel() != q) QualitySettings.SetQualityLevel(q, true);
-            // Vertical sync and the frame limit are FrameGovernor's alone (it re-applies them after a level change).
+            // The quality level, vertical sync and the frame limit are FrameGovernor's alone (it applies them on its next frame).
             CriticalMass.Runtime.Game.FrameGovernor.Reapply();
             Vector2Int r = ClampedResolution(Resolution, Display.main.systemWidth, Display.main.systemHeight);
             int w = r.x > 0 ? r.x : Screen.width, h = r.y > 0 ? r.y : Screen.height;
@@ -475,6 +474,7 @@ namespace CriticalMass.Runtime.Menu
             for (int i = 0; i < AllKeys.Length; i++) CmPrefs.DeleteKey(AllKeys[i]);
             Save();
             Flush();
+            CriticalMass.Runtime.Game.FrameGovernor.ChooseQuality(-1);
             ApplyAll();
         }
 

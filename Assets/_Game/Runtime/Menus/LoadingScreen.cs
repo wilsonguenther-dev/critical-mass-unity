@@ -537,7 +537,7 @@ namespace CriticalMass.Runtime.Menus
                     if (_warmFrames == 1) { Hud.Style.GlyphWarmup.WarmScene(); FirstRunWarm.Begin(); }   // first-run-warm-1
                     Report(LoadStep.WarmUp, Mathf.Min(Mathf.Min((float)_warmFrames / WarmUpFrames, ShaderWarmup.Done ? 1f : 0.95f), FirstRunWarm.Done ? 1f : FirstRunWarm.Progress));
                     // perf-smooth-1: also wait for the shipped shader/PSO warm-up and the first-run warm-up (bounded: never more than WarmUpWaitSeconds).
-                    if (_warmFrames >= WarmUpFrames && ((ShaderWarmup.Done && FirstRunWarm.Done) || Time.unscaledTime - _stepStart > WarmUpWaitSeconds)) Finish();
+                    if (_warmFrames >= WarmUpFrames && ((ShaderWarmup.Done && FirstRunWarm.Done) || Time.unscaledTime - _stepStart > WarmUpWaitSeconds) && FrameGovernor.LoadingLookDone()) Finish();
                     break;
             }
         }
