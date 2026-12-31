@@ -112,6 +112,8 @@ namespace CriticalMass.Runtime.Hud.Interact
         Text _scoreA, _scoreC, _clock, _kaijuState, _allyA, _allyC, _closeKey, _hints;
         VectorShape _hillBar, _allyBar;
         readonly VectorShape[] _rage = new VectorShape[5];
+        VectorShape _corruptBar;   // the demo has it in place of the five marks
+        Text _corruptWord;
 
         // map tooltip (fixed fields, value strings from caches)
         RectTransform _tip;
@@ -191,6 +193,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(_space, 1f);   // the panel is inside the edge as it is; only its small words grow
             BuildFrame();
 
             // viewport: sky behind, the masked map layer, then the marker layer (unscaled, centre origin)
@@ -384,8 +387,17 @@ namespace CriticalMass.Runtime.Hud.Interact
             _allyBar = MenuUi.Shape(_space, "Allegiance Bar", ShapeKind.RoundRect, x, ViewY + 214f, w, 18f, CMTokens.Azure.Color, -1f);
             _allyBar.EmptyColor = CMTokens.Crimson.Color;
             _allyBar.Fill01 = 0.5f;
-            MenuUi.Fit(Side("Rage Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, Demo.DemoBuild.On ? "WILD" : "RAGE"), 15);
-            for (int i = 0; i < _rage.Length; i++)
+            if (Demo.DemoBuild.On)
+            {
+                // the same bar and number as in the kaiju's box of the match
+                Side("Corruption Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 240f, 150f, 26f, "CORRUPTION");
+                _corruptBar = MenuUi.Shape(_space, "Corruption Bar", ShapeKind.RoundRect, x + 160f, ViewY + 244f, w - 230f, 18f, CMTokens.Corruption.Color, -1f);
+                _corruptBar.EmptyColor = CMTokens.MeterEmpty.Color;
+                _corruptBar.Fill01 = 0f;
+                _corruptWord = Side("Corruption", CMTokens.Mono, Small, Cream, TextAnchor.MiddleRight, x + w - 64f, ViewY + 240f, 64f, 26f, "0");
+            }
+            else MenuUi.Fit(Side("Rage Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, "RAGE"), 15);
+            for (int i = 0; i < _rage.Length && _corruptBar == null; i++)
             {
                 VectorShape p = MenuUi.Shape(_space, "Rage " + i, ShapeKind.TriangleDown, x + 70f + i * 26f, ViewY + 244f, 22f, 18f, CMTokens.MeterEmpty.Color, 4f);
                 p.OutlinePx = 2f;
@@ -596,8 +608,14 @@ namespace CriticalMass.Runtime.Hud.Interact
             _allyBar.Fill01 = allyTotal > 1e-4f ? s.AllegianceAzure / allyTotal : 0.5f;
             HudText.Set(_allyA, NumberCache.Int(Mathf.RoundToInt(s.AllegianceAzure)));
             HudText.Set(_allyC, NumberCache.Int(Mathf.RoundToInt(s.AllegianceCrimson)));
+            if (_corruptBar != null)
+            {
+                int c = DemoHooks.CorruptionNumber(w);
+                _corruptBar.Fill01 = c / (float)DemoHooks.CorruptionMax;
+                HudText.Set(_corruptWord, NumberCache.Int(c));
+            }
             int rage = Mathf.FloorToInt(s.Instability01 * _rage.Length + 1e-4f);
-            for (int i = 0; i < _rage.Length; i++) _rage[i].SetFill(i < rage ? CMTokens.Meat.Color : CMTokens.MeterEmpty.Color);
+            for (int i = 0; i < _rage.Length && _corruptBar == null; i++) _rage[i].SetFill(i < rage ? CMTokens.Meat.Color : CMTokens.MeterEmpty.Color);
             bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
             HudText.Set(_kaijuState, KaijuWord(s, egg));
             _kaijuState.color = KaijuColour(s.Kaiju, egg);
@@ -932,7 +950,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             bool pad = d == ControlDevice.Gamepad;
             string ping = DemoHud.Active || Demo.DemoBuild.On ? "" : pingKey + "  HOLD TO PING      ";
             HudText.Set(_hints, pad
-                ? "LT / RT  ZOOM      R STICK  PAN      " + ping + mapKey + " / B  CLOSE"
+                ? "L STICK  PAN      LT / RT  ZOOM      " + ping + mapKey + " / B  CLOSE"
                 : "WHEEL  ZOOM      DRAG  PAN      " + ping + mapKey + " / ESC  CLOSE");
             HudText.Set(_closeKey, (pad ? "B" : mapKey) + "  CLOSE");
         }

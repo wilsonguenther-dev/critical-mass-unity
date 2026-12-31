@@ -62,18 +62,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             }
         }
 
-        static string ClassWord(ClassId c)
-        {
-            switch (c)
-            {
-                case ClassId.Warrior: return "Warrior";
-                case ClassId.Farmer: return "Farmer";
-                case ClassId.Miner: return "Miner";
-                case ClassId.Demolitions: return "Demolitionist";
-                case ClassId.Builder: return "Builder";
-                default: return "Healer";
-            }
-        }
+        static string ClassWord(ClassId c) => KillWords.ClassNames[Mathf.Clamp((int)c, 0, KillWords.ClassNames.Length - 1)];
 
         static string Counsel(ClassId c)
         {

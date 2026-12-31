@@ -4,18 +4,20 @@ using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
-    /// One button of the demo panel. It is worked with the mouse only and is never the selected control, so Space, Enter and
-    /// the movement keys go on playing the match while the panel is open.
+    /// One button of the demo panel. It is worked with the mouse, or by the view for a controller, and is never the selected
+    /// control, so Space, Enter and the movement keys go on playing the match while the panel is open.
     /// </summary>
     public sealed class DemoPanelKey : UIBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
     {
@@ -28,11 +30,14 @@ namespace CriticalMass.Runtime.Menus
         public Image Mark;
         /// <summary>The bold look's mark: this is the standing bar of its plus; without it the mark is a minus.</summary>
         public BoldShape Upright;
-        bool _over, _held, _off;
+        bool _over, _held, _off, _pad, _reached;
         int _repeats;
         float _next;
 
         public bool Usable => !_off;
+        /// <summary>The controller is on it (tests).</summary>
+        public bool Reached => _pad && _reached;
+        bool On => _pad ? _reached : _over;
 
         public void OnPointerEnter(PointerEventData e)
         {
@@ -51,10 +56,39 @@ namespace CriticalMass.Runtime.Menus
         public void OnPointerDown(PointerEventData e)
         {
             if (e.button != PointerEventData.InputButton.Left) return;
+            Down(Time.unscaledTime);
+        }
+
+        void Down(float now)
+        {
             _held = true;
             _repeats = 0;
-            _next = Time.unscaledTime + DemoHold.Wait;
+            _next = now + DemoHold.Wait;
             Paint();
+        }
+
+        /// <summary>A controller is (or is no longer) in use on the board, and whether it is on this button: then a ring shows it.
+        /// A mouse at rest lights nothing meanwhile.</summary>
+        public void Reach(bool pad, bool on)
+        {
+            if (_pad == pad && _reached == on) return;
+            if (_held && !(pad && on)) _held = false;
+            _pad = pad;
+            _reached = on;
+            if (Skin is MatchSkin m) m.MouseOnly = !pad;
+            Paint();
+        }
+
+        /// <summary>A goes down on it.</summary>
+        public void PadDown(float now) { if (!_off) Down(now); }
+
+        /// <summary>A comes up again: a press, unless it was held down. canceled = it does nothing.</summary>
+        public void PadUp(bool canceled)
+        {
+            if (!_held) return;
+            _held = false;
+            Paint();
+            if (!canceled && !_off && _repeats == 0) Pressed?.Invoke();
         }
 
         public void OnPointerUp(PointerEventData e)
@@ -77,7 +111,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>One frame of holding it down: at most one step, so each one starts from the number the last one made.</summary>
         public void Step(float now)
         {
-            if (!_held || !_over || _off || Held == null || now < _next) return;
+            if (!_held || !On || _off || Held == null || now < _next) return;
             Held(DemoHold.Size(_repeats));
             _next = now + DemoHold.Gap(_repeats++);
         }
@@ -102,7 +136,7 @@ namespace CriticalMass.Runtime.Menus
         public void Paint()
         {
             if (Skin == null) return;
-            Skin.Paint(_over, _over && _held, _off);
+            Skin.Paint(On, On && _held, _off);
             Skin.Letter(Label);
         }
     }
@@ -115,6 +149,8 @@ namespace CriticalMass.Runtime.Menus
     public sealed class DemoPanelView : MonoBehaviour
     {
         public const float X = 1378f, Width = 526f, Pad = 24f, Inner = Width - 2f * Pad;
+        /// <summary>How far the board comes in from the right at TV size.</summary>
+        public const float TvEdge = 86f;
         const float Top = 100f, Bottom = 1066f, RowH = 48f, Gap = 5f, Aside = 132f, HeadH = 38f, FootH = 78f;
         const float RefreshSeconds = 0.1f;
 
@@ -144,6 +180,8 @@ namespace CriticalMass.Runtime.Menus
             _side.sizeDelta = new Vector2(HudLayout.RefW - X, HudLayout.RefH);
             _side.anchoredPosition = Vector2.zero;
             space.gameObject.SetActive(false);
+            // at TV size it stands clear of the screen's edge
+            TvSpace.Add(_side).OnLaid(on => _side.anchoredPosition = new Vector2(on ? -TvEdge : 0f, 0f));
             using (MenuLook.Begin()) BuildAll();
             Refresh();
             Canvas.enabled = false;
@@ -153,7 +191,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (Canvas == null || Canvas.enabled == on) return;
             Canvas.enabled = on;
-            if (!on) return;
+            if (!on) { LeavePad(); _at = -1; return; }
             MenuCanvas.UpdateScale(Canvas);
             Refresh();
         }
@@ -171,6 +209,106 @@ namespace CriticalMass.Runtime.Menus
             _nextRefresh = Time.unscaledTime + RefreshSeconds;
             if (_context == null || _context.World == null) return;
             for (int i = 0; i < _live.Count; i++) _live[i]();
+        }
+
+        // ---------------------------------------------------------------- a controller
+
+        /// <summary>First step at once, the next after this long, then one each StepEvery seconds.</summary>
+        public const float StepWait = 0.35f, StepEvery = 0.12f;
+        const float StickOn = 0.55f, StickOff = 0.35f;
+        static readonly Vector3[] Corners = new Vector3[4];
+
+        readonly List<DemoPanelKey> _walk = new List<DemoPanelKey>();   // every button, the closing one last
+        Rect[] _rects;
+        bool[] _usable;
+        int _at = -1, _dx, _dy;
+        float _nextStep, _column = float.NaN;
+        bool _padOn, _stickReady;
+
+        /// <summary>The button a controller is on, or null (tests).</summary>
+        public DemoPanelKey At => _padOn && _at >= 0 ? _walk[_at] : null;
+
+        /// <summary>One frame with a controller: D-pad or left stick walks, A presses or holds. mayPress = the board was in front
+        /// a frame ago as well.</summary>
+        public void Steer(Gamepad pad, bool mayPress, float now)
+        {
+            Vector2 stick = pad.leftStick.ReadValue(), cross = pad.dpad.ReadValue();
+            float big = Mathf.Max(Mathf.Abs(stick.x), Mathf.Abs(stick.y));
+            // the stick that was walking the fighter first has to come back to the middle
+            if (!_padOn) _stickReady = false;
+            if (big < StickOff) _stickReady = true;
+            Vector2 v = cross.sqrMagnitude > 0.25f ? cross : _stickReady && big > StickOn ? stick : Vector2.zero;
+            int dx = 0, dy = 0;
+            if (v != Vector2.zero) { if (Mathf.Abs(v.x) > Mathf.Abs(v.y)) dx = v.x > 0f ? 1 : -1; else dy = v.y > 0f ? 1 : -1; }
+            Walk(dx, dy, now, mayPress);
+            DemoPanelKey k = At;
+            if (k == null) return;
+            if (mayPress && pad.buttonSouth.wasPressedThisFrame) k.PadDown(now);
+            if (pad.buttonSouth.wasReleasedThisFrame) k.PadUp(!mayPress);
+        }
+
+        /// <summary>One frame of holding a direction (0, 0 = none).</summary>
+        public void Walk(int dx, int dy, float now, bool mayStep = true)
+        {
+            Measure();
+            if (!_padOn)
+            {
+                _padOn = true;
+                if (_at < 0 || !_usable[_at]) _at = FirstKey();
+                _dx = dx; _dy = dy;                      // the press that opened the board does not also walk it
+                _nextStep = now + StepWait;
+            }
+            else if (dx != _dx || dy != _dy)
+            {
+                _dx = dx; _dy = dy;
+                _nextStep = now + StepWait;
+                if (mayStep) StepTo(dx, dy);
+            }
+            else if ((dx != 0 || dy != 0) && now >= _nextStep)
+            {
+                _nextStep = now + StepEvery;
+                StepTo(dx, dy);
+            }
+            // a button that has just gone to rest cannot be pressed: the nearest one that can takes over
+            if (_at >= 0 && !_usable[_at]) _at = BoardSteer.Nearest(_rects, _usable, _walk.Count, _at);
+            for (int i = 0; i < _walk.Count; i++) _walk[i].Reach(true, i == _at);
+        }
+
+        void StepTo(int dx, int dy) => _at = BoardSteer.Next(_rects, _usable, _walk.Count, _at, dx, dy, ref _column);
+
+        /// <summary>The mouse or the keyboard is in use again, or the board is closed.</summary>
+        public void LeavePad()
+        {
+            if (!_padOn) return;
+            _padOn = false;
+            _column = float.NaN;
+            for (int i = 0; i < _walk.Count; i++) _walk[i].Reach(false, false);
+        }
+
+        /// <summary>It starts on the class you play, so another class is a step and a press away.</summary>
+        int FirstKey()
+        {
+            for (int i = 0; i < _walk.Count; i++)
+                if (_usable[i] && _walk[i].name.StartsWith("Class ", StringComparison.Ordinal) && _walk[i].Button.On(_context)) return i;
+            return BoardSteer.Nearest(_rects, _usable, _walk.Count, -1);
+        }
+
+        void Measure()
+        {
+            if (_rects == null)
+            {
+                _walk.AddRange(_keys);
+                if (!_walk.Contains(CloseKey)) _walk.Add(CloseKey);
+                _rects = new Rect[_walk.Count];
+                _usable = new bool[_walk.Count];
+            }
+            for (int i = 0; i < _walk.Count; i++)
+            {
+                ((RectTransform)_walk[i].transform).GetWorldCorners(Corners);
+                Vector2 a = _side.InverseTransformPoint(Corners[0]), b = _side.InverseTransformPoint(Corners[2]);
+                _rects[i] = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+                _usable[i] = _walk[i].Usable && _walk[i].isActiveAndEnabled;
+            }
         }
 
         // ---------------------------------------------------------------- build
@@ -219,6 +357,19 @@ namespace CriticalMass.Runtime.Menus
                 Bar(CloseKey, "Cross B", 36f, 29f, 34f, 9f, -45f);
             }
             else CloseKey.Skin.Carry(WoodSprites.Put(CloseKey.transform, "Cross", "mark-close", 22f, 16f).rectTransform);
+            // a controller closes it with B, so the button says so
+            var b = new DemoKey(CloseKey.transform, "B");
+            b.Set(InputGlyphs.ForPath("<Gamepad>/buttonEast"));
+            b.At(36f - b.Width * 0.5f, 14f);
+            CloseKey.Skin.Carry(b.Rt);
+            var cross = new List<GameObject>();
+            foreach (Transform t in CloseKey.transform) if (t.name.StartsWith("Cross", StringComparison.Ordinal)) cross.Add(t.gameObject);
+            _live.Add(() =>
+            {
+                bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+                if (b.Rt.gameObject.activeSelf != pad) b.Rt.gameObject.SetActive(pad);
+                for (int i = 0; i < cross.Count; i++) if (cross[i].activeSelf == pad) cross[i].SetActive(!pad);
+            });
             CloseKey.Pressed = () => _close?.Invoke();
         }
 
