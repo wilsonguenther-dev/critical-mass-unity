@@ -45,6 +45,7 @@ namespace CriticalMass.Runtime.Input
         /// <summary>Action names in the Player map bound to game buttons, parallel to Buttons.</summary>
         private static readonly string[] ButtonActions = { "Jump", "Attack", "Ability", "Interact", "DigPlace", "Pause", "Scoreboard", "Dodge", "Cancel", "Guard" };
         private static readonly B[] Buttons = { B.Jump, B.Attack, B.Ability, B.Interact, B.DigPlace, B.Pause, B.Scoreboard, B.Dodge, B.Cancel, B.Guard };
+        private const int AttackAction = 1, AbilityAction = 2;   // their places in the two arrays above
 
         /// <summary>The human's input between two sim steps; SimDriverBehaviour calls State.Fill once per tick.</summary>
         public HumanInputState State { get; } = new HumanInputState();
@@ -360,14 +361,22 @@ namespace CriticalMass.Runtime.Input
             double nowT = Time.unscaledTimeAsDouble;
             Mouse mouse = Mouse.current;
             Vector2 md = mouse != null ? mouse.delta.ReadValue() : Vector2.zero;
-            bool pointerMoved = AimDeviceArbiter.PointerMoved(md.x, md.y) || (_walk != null && _walk.WasPressedThisFrame());
+            // Third person aims with the camera, not the cursor: nothing below about a held button or slow travel applies there.
+            bool cursorView = !CriticalMass.Runtime.Camera.GroundView.PlayActive;
+            bool walkPressed = _walk != null && _walk.WasPressedThisFrame();
+            bool pointerMoved = _devices.PointerTravelled(md.x, md.y, cursorView && Aim.Current == AimResolver.Mode.Pointer)
+                                || (walkPressed && ByMouse(_walk));
             bool stickUsed = stick.sqrMagnitude > 0f || moveByPad;
             if (stickUsed) _devices.NoteStick(nowT);
             if (pointerMoved) _devices.NotePointerMoved(nowT);
             // fix round 7: a mouse button press aims at the cursor for that press (noted before the keys, so a tie goes to it)
             bool mousePressed = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
                 || mouse.middleButton.wasPressedThisFrame || mouse.forwardButton.wasPressedThisFrame || mouse.backButton.wasPressedThisFrame);
-            if (mousePressed) _devices.NotePointerPressed(nowT);
+            // An attack or ability button held on the mouse goes on aiming at the cursor, however long the player walks on the keys.
+            bool attackHeld = cursorView && HeldByMouse(_actions[AttackAction]);
+            bool mouseHeld = attackHeld || (cursorView && HeldByMouse(_actions[AbilityAction]));
+            // The walk-to-pointer KEY (Y) follows the mouse-button rule: it takes the aim only when the mouse has moved this match.
+            if (mousePressed || mouseHeld || walkPressed) _devices.NotePointerPressed(nowT);
             if (fromKeys || keyAim) _devices.NoteKeys(nowT, keyAim);
             AimResolver.Mode aimWas = Aim.Current;
             AimResolver.Mode aimNow = _devices.Decide(nowT, aimWas);
@@ -376,9 +385,10 @@ namespace CriticalMass.Runtime.Input
                 Aim.SetMode(aimNow);
                 if (aimNow == AimResolver.Mode.Keys) ControlBindings.SetKeyboardOnly(true);
             }
-            // Tier F34: a frame is "touched" only when the player moved a device or pressed something this frame.
+            // Tier F34: a frame is "touched" only when the player moved a device or pressed something this frame, or holds an
+            // attack at the cursor (a held attack is input to the idle rule already): his swings follow the cursor while the camera catches up.
             Gamepad padNow = Gamepad.current;
-            _touched = pointerMoved || stickUsed || m.sqrMagnitude > 0f
+            _touched = pointerMoved || stickUsed || m.sqrMagnitude > 0f || (attackHeld && Aim.Current == AimResolver.Mode.Pointer)
                        || (kbd != null && kbd.anyKey.wasPressedThisFrame)
                        || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
                            || mouse.middleButton.wasPressedThisFrame || mouse.scroll.ReadValue().sqrMagnitude > 0f))
@@ -488,6 +498,11 @@ namespace CriticalMass.Runtime.Input
             else State.ClearAim();
             FinishAim(w, AimDevice.Mouse, false, false, 0, 0);
         }
+
+        /// <summary>The control driving this action now is on the mouse.</summary>
+        static bool ByMouse(InputAction a) => a.activeControl != null && a.activeControl.device is Mouse;
+        /// <summary>The action is held down by a mouse button (whichever one it is bound to).</summary>
+        static bool HeldByMouse(InputAction a) => a != null && a.IsPressed() && ByMouse(a);
 
         // ---- Lane I (player-experience wave 2026-11-22): aim help in every view and device ----
 

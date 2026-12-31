@@ -141,6 +141,48 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
         }
 
         [Test]
+        public void SlowMouseTravelAddsUpOnlyWhileTheCursorAims()
+        {
+            var a = new AimDeviceArbiter();
+            int moves = 0;
+            for (int i = 0; i < 120; i++) if (a.PointerTravelled(1f, 0f, true)) moves++;
+            Assert.AreEqual(40, moves, "1 px a frame: a move every 3 px, never more than 2 px behind the cursor");
+            a.Reset();
+            for (int i = 0; i < 600; i++) Assert.IsFalse(a.PointerTravelled(i % 2 == 0 ? 1f : -1f, 0f, true), "jitter cancels out");
+            a.Reset();
+            for (int i = 0; i < 120; i++) Assert.IsFalse(a.PointerTravelled(1f, 0f, false), "the keys aim: a nudged mouse takes nothing");
+            Assert.IsFalse(a.PointerTravelled(1f, 0f, true), "and nothing was saved up meanwhile");
+            Assert.IsTrue(a.PointerTravelled(3f, 0f, false), "a real move counts whoever aims");
+        }
+
+        /// <summary>A mouse button held while walking on the keys (HumanInputSource notes it every frame): the cursor keeps the aim
+        /// for as long as it is down, the keys take it PointerHoldSeconds after the release; with a mouse never moved, never.</summary>
+        [Test]
+        public void AHeldClickKeepsTheCursorAimingUntilItIsLetGo()
+        {
+            var a = new AimDeviceArbiter();
+            Mode m = Mode.Pointer;
+            a.NotePointerMoved(0);
+            double t = 0;
+            for (; t < 6; t += Dt)
+            {
+                a.NotePointerPressed(t);
+                a.NoteKeys(t);
+                m = a.Decide(t, m);
+                Assert.AreEqual(Mode.Pointer, m, "held at " + t.ToString("0.00") + " s");
+            }
+            double released = t;
+            for (; t < released + AimDeviceArbiter.PointerHoldSeconds - 0.1; t += Dt) { a.NoteKeys(t); m = a.Decide(t, m); }
+            Assert.AreEqual(Mode.Pointer, m, "inside the hold after the release");
+            for (; t < released + AimDeviceArbiter.PointerHoldSeconds + 0.1; t += Dt) { a.NoteKeys(t); m = a.Decide(t, m); }
+            Assert.AreEqual(Mode.Keys, m, "past it the keys aim");
+            var never = new AimDeviceArbiter();
+            m = Mode.Pointer;
+            for (t = 0; t < 6; t += Dt) { never.NotePointerPressed(t); never.NoteKeys(t); m = never.Decide(t, m); }
+            Assert.AreEqual(Mode.Keys, m, "a keys player holding click on a mouse he never moved keeps the keys aim");
+        }
+
+        [Test]
         public void ThirtyFiveSecondsUntouchedChangesNoAimInTheFramesSent()
         {
             var hold = new AimHold();

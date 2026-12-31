@@ -5,7 +5,9 @@ namespace CriticalMass.Runtime.Input
     /// cursor happens to be. Real input: the mouse moved more than PointerMovePixels in a frame, a stick was deflected, or
     /// the move keys / a keyboard attack key were used. A click is not aim input: a keys player who clicks to attack with
     /// the mouse never moved keeps the keys aim. The cursor keeps the aim for PointerHoldSeconds after it last moved, so a
-    /// mouse player who walks with W A S D while holding the cursor still for a moment is not switched mid-aim.
+    /// mouse player who walks with W A S D while holding the cursor still for a moment is not switched mid-aim. An attack or
+    /// ability button HELD on the mouse keeps the aim with the cursor for as long as it is down, and while the cursor aims
+    /// slow travel adds up (PointerTravelled), so neither walking nor a slow hand takes the swing off the cursor.
     /// Pure (times in seconds, no Unity reads); HumanInputSource feeds it each frame. PxInputDeviceTests.
     /// </summary>
     public sealed class AimDeviceArbiter
@@ -23,6 +25,7 @@ namespace CriticalMass.Runtime.Input
         double _keysAt = double.NegativeInfinity;
         double _keyAttackAt = double.NegativeInfinity;
         bool _pointerEverMoved;
+        float _travelX, _travelY;
         /// <summary>fix/px-base-seat-reds (pass 5: F31 keys-only top-down 0 of 7 with switches off): the never-moved-mouse rule
         /// of NotePointerPressed is a plain bug fix, on for every build and every switch (a mouse user moves his mouse before
         /// he clicks, so a click still takes the aim for him). False = the 1.0.1566 rule. Settable for tests.</summary>
@@ -33,6 +36,7 @@ namespace CriticalMass.Runtime.Input
         {
             _pointerAt = _stickAt = _keysAt = _keyAttackAt = double.NegativeInfinity;
             _pointerEverMoved = false;
+            _travelX = _travelY = 0;
         }
 
         public void NotePointerMoved(double now)
@@ -46,7 +50,9 @@ namespace CriticalMass.Runtime.Input
         /// take the aim back only by their own rules (a keyboard attack key, or walking past the hold after this press).
         /// Round 3 (pass 3, F31 keys-only top-down 0 of 8): only for a mouse the player has MOVED since Reset (match start).
         /// A keys player who clicks to attack with a mouse he never moved keeps the keys aim (facing / the nearest enemy);
-        /// handing it to a cursor resting wherever the match left it aimed every top-down swing at a stale ground point.</summary>
+        /// handing it to a cursor resting wherever the match left it aimed every top-down swing at a stale ground point.
+        /// Called on every frame an attack or ability button is held on the mouse too (the hold counts from the release), and for
+        /// a press of the walk-to-pointer key, which means nothing without the cursor.</summary>
         public void NotePointerPressed(double now)
         {
             if (_pointerEverMoved || !ClickNeedsMovedMouse) _pointerAt = now;
@@ -61,6 +67,19 @@ namespace CriticalMass.Runtime.Input
 
         /// <summary>True when a mouse delta (pixels) is real aim input.</summary>
         public static bool PointerMoved(float dx, float dy) => dx * dx + dy * dy > PointerMovePixels * PointerMovePixels;
+
+        /// <summary>This frame's mouse delta (pixels): true when it is real aim input. While the cursor already aims (aiming),
+        /// travel too slow for PointerMovePixels in one frame adds up until it passes it, so the aim is never more than that
+        /// far behind the cursor at any speed or frame rate; jitter that goes back and forth cancels out. While another device
+        /// aims nothing adds up: a mouse nudged by a click or a bumped desk does not take the aim from a keys player.</summary>
+        public bool PointerTravelled(float dx, float dy, bool aiming)
+        {
+            _travelX = aiming ? _travelX + dx : 0;
+            _travelY = aiming ? _travelY + dy : 0;
+            if (!PointerMoved(dx, dy) && !PointerMoved(_travelX, _travelY)) return false;
+            _travelX = _travelY = 0;
+            return true;
+        }
 
         /// <summary>The device that aims now; current when nothing has been used since Reset.</summary>
         public AimResolver.Mode Decide(double now, AimResolver.Mode current)
