@@ -1,7 +1,7 @@
 // CM/UnitRing (DG-03, art direction 6.4): the ground ring under every unit, drawn by UnitRings as one dynamic mesh.
 // The ring is a signed distance field in world units (uv0 = offset from the ring centre on the ground plane), filled
 // flat and outlined in Void Navy like the toon line, anti-aliased over one screen pixel with fwidth, so it stays crisp
-// at any zoom. uv1 = (style 0 self / 1 ally / 2 enemy, team 0 Azure / 1 Crimson, tick angle in radians, unused).
+// at any zoom. uv1 = (style 0 self / 1 ally / 2 enemy, team 0 Azure / 1 Crimson / 2 _KaijuColor, tick angle in radians, unused).
 // Self: Tool Brass, 0.06 u, four ticks on the screen axes. Ally: solid team colour, 0.04 u. Enemy: 8 dashes, 0.04 u.
 // The stroke never drops below a pixel floor (_MinPx, _SelfMinPx at 1080p, scaled by the target height), so far rings
 // stay readable. Unlit, alpha-blended, no depth write, depth-tested (bodies, walls and the Kaiju hide it), offset
@@ -13,6 +13,7 @@ Shader "CM/UnitRing"
         _SelfColor ("Self (Tool Brass)", Color) = (0.780, 0.573, 0.271, 1)
         _AzureColor ("Azure", Color) = (0.086, 0.780, 0.851, 1)
         _CrimsonColor ("Crimson", Color) = (1, 0.353, 0.373, 1)
+        _KaijuColor ("Kaiju footprint, no side (UnderRings only)", Color) = (0.725, 0.753, 0.784, 1)
         _OutlineColor ("Outline (Void Navy)", Color) = (0.094, 0.137, 0.231, 1)
         _Radius ("Radius (u)", Float) = 0.55
         _SelfWidth ("Self width (u)", Float) = 0.06
@@ -48,6 +49,7 @@ Shader "CM/UnitRing"
                 half4 _SelfColor;
                 half4 _AzureColor;
                 half4 _CrimsonColor;
+                half4 _KaijuColor;
                 half4 _OutlineColor;
                 float _Radius;
                 float _SelfWidth;
@@ -119,7 +121,7 @@ Shader "CM/UnitRing"
                 float outline = _OutlinePx * pxScale * upp;
                 half fill = saturate(0.5 - d / upp);
                 half cover = saturate(0.5 - (d - outline) / upp);
-                half3 team = i.info.y < 0.5 ? _AzureColor.rgb : _CrimsonColor.rgb;
+                half3 team = i.info.y < 0.5 ? _AzureColor.rgb : i.info.y < 1.5 ? _CrimsonColor.rgb : _KaijuColor.rgb;
                 half3 body = self ? _SelfColor.rgb : team;
                 half3 rgb = lerp(_OutlineColor.rgb, body, fill / max(cover, 1e-3));
                 // b16: uv1.w > 0 is a per-ring alpha (the x-ray copies and the refused-jump highlight); 0 (every ground ring) is 1.
