@@ -669,7 +669,8 @@ namespace CriticalMass.Runtime.View.Dressing
                     int drawn = SceneryLod.Resolve(p.Piece, level, hasFile);
                     if (drawn < 0) continue; // tiny on screen: culled at the far level
                     int crown = SceneryLod.CrownAt(p.Piece, q, level);
-                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 ? 0 : drawn), chunk, layout, only, parts, crown);
+                    bool blocks = StoneBlocks.Draws(p.Piece, drawn);
+                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 || blocks ? 0 : drawn), chunk, layout, only, parts, crown, blocks);
                     foreach (var (pc, mat, d, sub, m) in parts)
                     {
                         Material look = SwayMaterial(mat, sw.Kind);
@@ -774,7 +775,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// material, mesh data, sub-mesh and world matrix per part. Layouts draw only their cm_district_* children, each in
         /// the chunk of its own centre.</summary>
         private void CollectParts(WorldPlacement p, string file, int chunk, bool layout, HashSet<int> only,
-            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into, int crown = -1)
+            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into, int crown = -1, bool blocks = false)
         {
             into.Clear();
             GameObject model = _catalog.Find(file);
@@ -800,7 +801,9 @@ namespace CriticalMass.Runtime.View.Dressing
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
                     if (mat == null) continue;
                     MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown) : null;
+                    MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
                     if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
+                    else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
                     else into.Add((pieceChunk, mat, d, s, m));
                 }
             }
@@ -1486,6 +1489,17 @@ namespace CriticalMass.Runtime.View.Dressing
             CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail);
             if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max };
             return _crowns[key] = k;
+        }
+
+        private readonly Dictionary<(Mesh, int), MeshData> _stones = new Dictionary<(Mesh, int), MeshData>();
+
+        /// <summary>World finish: one sub-mesh of a stone building as plain blocks (made once), or null when it has no stones.</summary>
+        private MeshData Stones(Mesh mesh, MeshData d, int sub)
+        {
+            if (_stones.TryGetValue((mesh, sub), out MeshData k)) return k;
+            CrownMesh.Shape s = StoneBlocks.Make(d.V, d.N, d.C, d.Subs[sub]);
+            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, ClothMin = d.ClothMin, ClothMax = d.ClothMax };
+            return _stones[(mesh, sub)] = k;
         }
 
         /// <summary>The team cloth of the bases kit, light and dark (vertex colour mask codes 8 and 4).</summary>

@@ -91,6 +91,28 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        /// <summary>The light level of a stone building: every stone a clean block, no larger than the building, far fewer triangles.</summary>
+        [TestCase("cm_tower", 0.55f)]
+        [TestCase("cm_hill_arc_a", 0.3f)]
+        public void LightStoneBuildingsAreMadeOfBlocks(string piece, float share)
+        {
+            Assert.IsTrue(StoneBlocks.Draws(piece, 2));
+            Assert.IsFalse(StoneBlocks.Draws(piece, 1), "only the lightest level");
+            Assert.IsFalse(StoneBlocks.Draws("env_tree_oak", 2));
+            Mesh mesh = WorldKitCatalog.Load().Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+            CrownMesh.Shape s = StoneBlocks.Make(mesh.vertices, mesh.normals, mesh.colors32, mesh.triangles);
+            Assert.IsNotNull(s);
+            Assert.Less(s.T.Length, share * mesh.triangles.Length);
+            Bounds b = mesh.bounds;
+            b.Expand(0.1f);
+            for (int t = 0; t < s.T.Length; t += 3)
+            {
+                Vector3 a = s.V[s.T[t]], c = s.V[s.T[t + 1]], d = s.V[s.T[t + 2]];
+                Assert.IsTrue(b.Contains(a), "inside the building");
+                if (s.N[s.T[t]] == s.N[s.T[t + 1]]) Assert.GreaterOrEqual(Vector3.Dot(Vector3.Cross(c - a, d - a), s.N[s.T[t]]), -1e-4f, "faces out");
+            }
+        }
+
         [Test]
         public void ASightLineMeetsAColumnOnlyWhereItStands()
         {

@@ -29,6 +29,18 @@ namespace CriticalMass.Runtime.Tests
             return WallArchitectureLayout.Build(m, map, WallArchBudget.For(level));
         }
 
+        /// <summary>A wall the bases kit already draws gets no second stonework (its flat faces cut through the round kit walls).</summary>
+        [Test]
+        public void AWallTheKitDrawsIsLeftAlone()
+        {
+            MapDef map = Map();
+            var covered = new bool[map.Cells.Length];
+            for (int i = 0; i < covered.Length; i++) covered[i] = map.Cells[i] == Cell.Wall;
+            WallArchReport r = WallArchitectureLayout.Build(new ArchMesh(), map, WallArchBudget.For(FramePolicy.LevelHigh), covered);
+            Assert.AreEqual(0, r.Coping + r.Merlons + r.Courses + r.Towers + r.Buttresses + r.Torches + r.Banners + r.Pillars);
+            Assert.AreEqual(2, r.Keeps, "the keeps behind the bases stay");
+        }
+
         [Test]
         public void BudgetPerLevelOneDrawNoTextureAndBoundedTriangles()
         {

@@ -983,7 +983,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 _wMat.SetFloat(MaxRiseId, WallArchBudget.MaxRise);
             }
             var am = new ArchMesh();
-            WallReport = WallArchitectureLayout.Build(am, map, WallArchBudget.For(level));
+            WallReport = WallArchitectureLayout.Build(am, map, WallArchBudget.For(level), _view != null && _view.Plan != null ? _view.Plan.Dressed : null);
             _wMesh = WallArchitectureLayout.ToMesh(am);
             var go = new GameObject("Wall Architecture");
             go.transform.SetParent(_root.transform, false);

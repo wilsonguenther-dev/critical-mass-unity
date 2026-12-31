@@ -125,8 +125,11 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static readonly int[] Dx = { 0, 1, 0, -1 }, Dz = { -1, 0, 1, 0 };   // N, E, S, W in sim (z south)
 
-        public static WallArchReport Build(ArchMesh m, MapDef map, in WallArchBudget b)
+        /// <summary>covered: the wall cells the bases kit already draws a real wall on (WorldPlan.Dressed). They get no second stonework:
+        /// its flat grid-square faces stood through the kit's round walls as pale slabs and shards.</summary>
+        public static WallArchReport Build(ArchMesh m, MapDef map, in WallArchBudget b, bool[] covered = null)
         {
+            bool Kit(int x, int z) => covered != null && z * map.Width + x < covered.Length && covered[z * map.Width + x];
             var rep = new WallArchReport();
             int W = map.Width, H = map.Height;
             byte T(int x, int z) => x >= 0 && z >= 0 && x < W && z < H ? map.Cells[z * W + x] : Cell.Void;
@@ -156,11 +159,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int d = 0; d < 4; d++) if (WallLike(T(cx + Dx[d], cz + Dz[d]))) { mask |= 1 << d; nb++; }
                 bool straight = mask == 0b0101 || mask == 0b1010;
                 bool corner = nb == 2 && !straight;
-                bool tower = b.Towers > 0 && (nb <= 1 || corner) && !NearBreakable(T, cx, cz) && towers < b.Towers && (nb <= 1 || (Hash(cx, cz, 7) % 2u) == 0u || Near(team(cx, cz)));
+                bool kit = Kit(cx, cz);
+                bool tower = !kit && b.Towers > 0 && (nb <= 1 || corner) && !NearBreakable(T, cx, cz) && towers < b.Towers && (nb <= 1 || (Hash(cx, cz, 7) % 2u) == 0u || Near(team(cx, cz)));
                 float tone = 0.9f + 0.2f * H01(cx, cz, 1);
                 int tm = team(cx + 0.5, cz + 0.5);
 
-                if (b.Merlons)
+                if (b.Merlons && !kit)
                 {
                     CopingSlab(m, cx, cz, top, mask, Mul(Coping, tone));
                     rep.Coping++;
@@ -176,7 +180,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     towers++;
                     rep.Towers++;
                 }
-                for (int d = 0; d < 4; d++)
+                for (int d = 0; d < 4 && !kit; d++)
                 {
                     if ((mask & (1 << d)) != 0) continue;
                     byte n = T(cx + Dx[d], cz + Dz[d]);
@@ -242,7 +246,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
             if (b.Gates) Gates(m, map, T, Y, rep);
             if (b.BridgeRopes) Ropes(m, map, T, Y, rep);
-            Hill(m, map, T, Y, rep);
+            Hill(m, map, T, Y, Kit, rep);
             if (azure != null) Keep(m, azure, true, Y((int)azure.X, (int)azure.Z), b.KeepDetail, W, rep);
             if (crimson != null) Keep(m, crimson, false, Y((int)crimson.X, (int)crimson.Z), b.KeepDetail, W, rep);
             rep.Triangles = m.Tris;
@@ -559,7 +563,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>The hill landmark: six broken beacon pillars on the hill ring's wall cells (two carry braziers) and a
         /// floating sky-glass beacon over the centre, shown only in low views (it folds to a point under the ground from the top-down camera).</summary>
-        static void Hill(ArchMesh m, MapDef map, Func<int, int, byte> T, Func<int, int, double> Y, WallArchReport rep)
+        static void Hill(ArchMesh m, MapDef map, Func<int, int, byte> T, Func<int, int, double> Y, Func<int, int, bool> kit, WallArchReport rep)
         {
             if (map.Hill == null) return;
             double hx = map.Hill.X, hz = map.Hill.Z;
@@ -568,7 +572,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int cz = 0; cz < map.Height; cz++)
             for (int cx = 0; cx < map.Width; cx++)
             {
-                if (T(cx, cz) != Cell.Wall) continue;
+                if (T(cx, cz) != Cell.Wall || kit(cx, cz)) continue;
                 double dx = cx + 0.5 - hx, dz = cz + 0.5 - hz, r = Math.Sqrt(dx * dx + dz * dz);
                 if (r > 12.0 || r < 3.0) continue;
                 double a = Math.Atan2(dz, dx) + Math.PI;
