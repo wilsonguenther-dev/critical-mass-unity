@@ -58,7 +58,9 @@ namespace CriticalMass.Sim.Tests.Demo
             GameConfig plain = GameConfig.CreateDefault();
             foreach (ClassId c in ClassIds.All)
                 Assert.AreEqual(plain.Class(c).MoveSpeed * DemoRules.WalkPace, w.Config.Class(c).MoveSpeed, 1e-9, c.ToString());
-            Assert.AreEqual(plain.Kaiju.MoveSpeed, w.Config.Kaiju.MoveSpeed, "the kaiju keeps its speed");
+            Assert.AreEqual(plain.Kaiju.MoveSpeed * DemoRules.KaijuPace, w.Config.Kaiju.MoveSpeed, 1e-9, "the adult kaiju has its own number");
+            Assert.AreEqual(plain.Kaiju.SlamTelegraphSeconds, w.Config.Kaiju.SlamTelegraphSeconds, "and keeps its timing");
+            Assert.AreEqual(plain.Kaiju.MeleeWindupTicks, w.Config.Kaiju.MeleeWindupTicks);
             Assert.AreEqual(2.4, w.Config.Depth.Demo.Juvenile.MoveSpeed, "the young one too");
             Assert.AreEqual(3.61, GameConfig.CreateDefault().Class(ClassId.Warrior).MoveSpeed, "a new normal match is untouched");
             Assert.AreEqual(1.0, DemoHooks.WalkPace(DemoKit.Normal(5)));
