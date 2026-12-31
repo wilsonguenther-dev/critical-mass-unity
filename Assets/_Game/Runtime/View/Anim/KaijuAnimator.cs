@@ -36,6 +36,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Seconds into the Roar clip when the jaw opens (measured on the two models' Jaw bone).</summary>
         const double HatchlingMouth = 0.3, AdultMouth = 0.42;
         public const float RoarWhileMoving = 0.4f;
+        /// <summary>A body with a planter: its slowest stride (share of the clip's own pace) and how long walking mixes in and out.</summary>
+        public const double SlowestStride = 0.1, WalkEaseSeconds = 0.2;
 
         // The new hatchling's climb (the Hatch clip, 30 frames a second): it stirs at frame 14, one fist out, then the other, and lands
         // at 46. That part runs over the jump from the pedestal, so it lands when the jump does; then it shakes itself, unless it runs off.
@@ -104,10 +106,13 @@ namespace CriticalMass.Runtime.View.Anim
             public int[] ContactFoot = new int[0];
             public double SlamContact = -1, SwipeContact = -1;
             public bool StrideMeasured;
+            /// <summary>Holds the hands and feet of a painted body to the ground; null = an older body, which has LockFeet.</summary>
+            public LimbPlanter Planter;
         }
 
         readonly Dictionary<ModelView, Measured> _measured = new Dictionary<ModelView, Measured>();
         double _idleT, _walkT, _prevWalkT;
+        double _walkShare;   // how much it walks (0 stands), eased for a body with a planter
         double _run, _runT, _prevRunT, _hatchW;   // the new hatchling: how much it runs, and how much of its climb is still shown
         double _strikeAt = double.NegativeInfinity, _flinchAt = double.NegativeInfinity, _growAt = double.NegativeInfinity;
         double _roarAt = double.NegativeInfinity, _getUpAt = double.NegativeInfinity, _hatchAt = double.NegativeInfinity;
@@ -302,9 +307,16 @@ namespace CriticalMass.Runtime.View.Anim
             // about 180 deg/s and the turn term (|yaw rate| x 1 u = ~3 u/s) won the max; the planted feet ran backwards at
             // ~2.3x the body speed (slide 1.27 u/u). Pivot steps also use the half stance (0.5 u), not 1 u.
             double stepSpeed = speed >= WalkFull ? speed : Math.Max(speed, 0.5 * turnSpeed);
+            LimbPlanter planter = me.Planter;
+            // These bodies step round by themselves when they turn on the spot, so the walk follows the ground alone; it goes as slowly as
+            // the ground does, stops with it, and mixes in and out softly.
+            if (planter != null) stepSpeed = speed;
+            double slowest = planter == null ? MinWalkRate : speed < 1e-3 ? 0 : SlowestStride;
+            double share = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
+            _walkShare = planter == null ? share : Toward(_walkShare, share, dSim / WalkEaseSeconds);
             _idleT += dSim * (isHatchling ? 1.25 : 1.0);
             // Cap 3.2: the adult's Walk plants at 0.91 u/s at full size (CI run 4) and it moves at up to 2.6 u/s; a 2.2 cap slid.
-            double walkRate = Math.Max(MinWalkRate, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, me.WalkSpeed * s)));
+            double walkRate = Math.Max(slowest, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, me.WalkSpeed * s)));
             WalkRate = walkRate;
             LastWalkSpeed = me.WalkSpeed;
             LastStrideMetres = me.WalkSpeed * m.ClipLength(ArtMapping.Walk);
@@ -315,7 +327,7 @@ namespace CriticalMass.Runtime.View.Anim
             else
             {
                 if (dSim > 0) _run = Toward(_run, stepSpeed > (_run > 0 ? RunUntil : RunFrom) ? 1 : 0, dSim / RunEaseSeconds);
-                double runRate = Math.Max(MinWalkRate, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, ArtMapping.HatchlingRunSpeed * s)));
+                double runRate = Math.Max(slowest, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, ArtMapping.HatchlingRunSpeed * s)));
                 if (climbs && hatched < Demo.HatchLeap.Seconds) _runT = RunFromLanding * m.ClipLength(ArtMapping.Run);
                 _prevRunT = _runT;
                 _runT += dSim * runRate;
@@ -328,7 +340,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             if (_story)
             {
-                _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), MinWalkRate, MaxWalkRate);
+                _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), slowest, MaxWalkRate);
                 WalkRate = _gait.Rate;
                 LastWalkSpeed = _gait.Speed;
                 LastStrideMetres = _gait.LoopMetres / _gait.Strides;
@@ -382,7 +394,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 double t = Math.Max(0, sct - lead) + strike;
                 float wgt = (float)Math.Min(1, (StrikeSeconds - strike) / 0.15);
-                walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
+                walkW = (float)_walkShare;
                 if (walkW > 0f && m.HasUpperLayer && m.PoseUpper(sc, Math.Min(t, m.ClipLength(sc) - 1e-3), 1f, false))
                 {
                     // Moving again after the swing: the legs keep the stride, the swing finishes on the torso and arms.
@@ -407,7 +419,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             else if (roar >= 0 && roar < roarLen)
             {
-                walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
+                walkW = (float)_walkShare;
                 float fade = (float)Math.Min(1, (roarLen - roar) / 0.2);
                 if (breath > 0) fade *= (float)Math.Min(1, roar / RoarFadeIn);
                 if (walkW > 0f && m.HasUpperLayer && m.PoseUpper(ArtMapping.Roar, roar + breath, 1f, false))
@@ -431,7 +443,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 // Landed: running off ends the climb's last part at once, standing still plays it to its end.
                 double left = climbs ? m.ClipLength(ArtMapping.Hatch) - HatchClipTime(hatched) : 0;
-                walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
+                walkW = (float)_walkShare;
                 if (left <= 0) _hatchW = 0;
                 else if (walkW > 0f && dSim > 0) _hatchW = Toward(_hatchW, 0, dSim / HatchOutSeconds);
                 float hatchW = left > 0 ? (float)Math.Min(_hatchW, left / HatchEndSeconds) : 0f;
@@ -452,7 +464,14 @@ namespace CriticalMass.Runtime.View.Anim
             }
 
             if (wrote) Procedural(m, w, k, dSim, flinch, isHatchling, drawn);
-            if (wrote) LockFeet(m, dSim);
+            if (planter == null) { if (wrote && !LimbPlanter.Knows(m.Spec)) LockFeet(m, dSim); }
+            else if (!wrote) planter.Reset();
+            else
+            {
+                bool climbing = climbs && hatched < Demo.HatchLeap.Seconds, claw = dom == ArtMapping.Swipe;
+                bool own = down <= 0f && !climbing && (dom == ArtMapping.Idle || dom == ArtMapping.Walk || dom == ArtMapping.Run || dom == ArtMapping.Roar || dom == ArtMapping.Hatch);
+                planter.Apply(own || (claw && down <= 0f), own, speed < 1e-3 && _walkShare < 0.02, dSim);
+            }
             if (wrote && down > 0f) DownPose(m, down, drawn, s);
             else DownChinHeight = float.NaN;
 
@@ -661,7 +680,8 @@ namespace CriticalMass.Runtime.View.Anim
             _roarPending = _roarSoundPending = false;
             _yaw = double.NaN;
             _yawRate = _lean = _tail = _look = 0;
-            _run = _hatchW = 0;
+            _run = _hatchW = _walkShare = 0;
+            foreach (Measured r in _measured.Values) r.Planter?.Reset();
             _lastTick = -1;
         }
 
@@ -920,6 +940,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             r.SlamContact = m.Spec != null && m.Spec.SlamLandsAt >= 0 ? m.Spec.SlamLandsAt : PeakTime(m, ArtMapping.Slam);
             r.SwipeContact = PeakTime(m, ArtMapping.Swipe);
+            r.Planter = LimbPlanter.For(m);
             return r;
         }
 

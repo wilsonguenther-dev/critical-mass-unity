@@ -27,6 +27,7 @@ namespace CriticalMass.Runtime.View.Demo
         Transform _head, _neck, _footL, _footR;
         float _scale = 1f;
         double _clipSpeed = FallbackWalkSpeed;
+        LimbPlanter _planter;   // its hands and feet stay put round a curve; null for the old body
         double[] _contacts = Array.Empty<double>();
         int[] _contactFoot = Array.Empty<int>();
         bool _measured;
@@ -187,9 +188,10 @@ namespace CriticalMass.Runtime.View.Demo
             bool blink = sim % 3.7 < 0.12;
             _model.SetMaterial(ArtMaterials.ForGlow(_model.Spec, JuvenileModel.Glow,
                 grumble ? KaijuExpression.Angry : roar ? KaijuExpression.Happy : blink ? KaijuExpression.Blink : KaijuExpression.Neutral));
-            if (!_model.Evaluate(true)) return;
+            if (!_model.Evaluate(true)) { _planter?.Reset(); return; }
 
             Head(w, s, sec, dt, look && gesture == null, grumble);
+            _planter?.Apply(!hopping, !hopping, !walking && !turning && _walkW < 0.02f && _turnW < 0.02f, dt);
             if (walking) Steps(w, before, _walkT);
         }
 
@@ -291,6 +293,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (JuvenileModel.WalkClipSpeed > 0) _clipSpeed = JuvenileModel.WalkClipSpeed;
             Animator an = _model.Root.GetComponent<Animator>();
             if (an != null && an.cullingMode != AnimatorCullingMode.AlwaysAnimate) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            _planter = LimbPlanter.For(_model);
             float len = _model.ClipLength(JuvenileModel.Walk);
             if (_footL == null || _footR == null || len <= 0f) return;
             const int n = 48;

@@ -259,6 +259,68 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>A tight curve, then a stop and a turn on the spot: something of every hand and foot that is on the ground stays where it is,
+        /// and nothing goes under it. Read from the skin itself.</summary>
+        [TestCase(ArtMapping.KaijuAdult, 3.0, 90)]
+        [TestCase(ArtMapping.KaijuAdult, 3.0, 0)]
+        [TestCase(ArtMapping.KaijuHatchling, 1.0, 60)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile, 1.35, 60)]
+        public void HandsAndFeetHoldTheGround(string key, double clipSpeed, double turnDeg)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            ModelView m = Stand(spec);
+            LimbPlanter planter = LimbPlanter.For(m);
+            Assert.IsNotNull(planter, key + ": its touch points fit the file");
+            SkinnedMeshRenderer skin = m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == spec.Meshes[0]);
+            bool young = key != ArtMapping.KaijuAdult;
+            Transform[] ends = (young ? new[] { "Foot_L", "Foot_R", "Hand_L", "Hand_R" } : new[] { "Foot_L", "Foot_R", "Fist_L", "Fist_R" }).Select(m.Bone).ToArray();
+            const double dt = 1 / 30.0;
+            var baked = new Mesh();
+            Vector3[] was = null;
+            Vector3 at = Vector3.zero;
+            float yaw = 0, slid = 0, went = 0, low = 0;
+            double t = 0, walk = 1;
+            for (int k = 0; k < 150; k++)
+            {
+                bool walks = k < 90;
+                yaw += (float)(turnDeg * dt);
+                float step = walks ? (float)(clipSpeed * 0.8 * dt) : 0f;
+                at += Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * step;
+                t += step / clipSpeed;
+                walk = walks ? 1 : Math.Max(0, walk - dt / KaijuAnimator.WalkEaseSeconds);
+                m.Transform.localPosition = at;
+                m.SetFacing(Quaternion.Euler(0f, yaw, 0f));
+                m.BeginPose();
+                m.Pose(ArtMapping.Walk, t, (float)walk, true);
+                m.Pose(ArtMapping.Idle, k * dt, (float)(1 - walk), true);
+                Assert.IsTrue(m.Evaluate(true));
+                planter.Apply(true, true, !walks && walk <= 0, dt);
+                skin.BakeMesh(baked, true);
+                Matrix4x4 place = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, skin.transform.lossyScale);
+                Vector3[] now = baked.vertices.Select(v => place.MultiplyPoint3x4(v)).ToArray();
+                low = Mathf.Min(low, now.Min(p => p.y));
+                if (was != null)
+                    foreach (Transform end in ends)
+                    {
+                        float least = float.PositiveInfinity;
+                        for (int i = 0; i < now.Length; i++)
+                            if (now[i].y < 0.015f && was[i].y < 0.015f && ends.All(e => e == end || Flat(now[i] - end.position) <= Flat(now[i] - e.position)))
+                                least = Mathf.Min(least, Flat(now[i] - was[i]));
+                        if (float.IsInfinity(least)) continue;
+                        slid += least;
+                        went += step;
+                    }
+                was = now;
+            }
+            Object.DestroyImmediate(baked);
+            Debug.Log($"[LimbPlanter] {key} turning {turnDeg:0} deg/s: slid {slid:F2} u over {went:F1} u, lowest {low:F3} u, {planter.Steps} steps of its own");
+            Assert.Greater(went, 3f, "it stood on its hands and feet");
+            Assert.Less(slid / went, 0.1f, "slides");
+            Assert.Greater(low, -0.03f, "goes into the ground");
+        }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
         /// <summary>The game starts Slam two frames before it lands when the damage happens, for every kaiju body: the fist has to be down then.</summary>
         [Test]
         public void TheFistIsOnTheGroundAtTheSlamsMoment()
