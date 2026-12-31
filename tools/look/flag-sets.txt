@@ -1,5 +1,5 @@
 # name | time limit (s) | class played (0 Warrior, 1 Farmer, 2 Miner, 3 Demolitions, 4 Builder, 5 Healer) | game arguments
-# whole-match: PLAY's own match from start to PLAY AGAIN with real keys, then the next one left alone for a loss; a film with sound per moment, match-frames.csv. -soundVolume 1
+# whole-match: PLAY's own match from start to PLAY AGAIN with real keys, then a second one he wins for sure, its results page for a whole turn, and that page for every class, won and lost; a film with sound per moment, match-frames.csv. -soundVolume 1
 # is what lets the films have sound (automated runs are muted; nothing comes out of the speakers). -fastClock N: 1 to 5, only between moments.
 # @OUT@ is this set's own folder. The runner's screen is small: -demoTour and -flowShots size the window themselves, the others come out 1024x360.
 smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800

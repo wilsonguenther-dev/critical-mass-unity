@@ -161,19 +161,92 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(-1, DemoTour.ClearStretch(way, 30, (x, z) => 0, out _), "too short");
         }
 
-        /// <summary>The Builder's film: on the open ground south of the base there is a spot for his wall, and the same spot takes the blocks.</summary>
-        [Test]
-        public void TheBuildersFilmFindsGroundForAWall()
+        static World Match(ClassId cls)
         {
             GameConfig cfg = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(cfg);
-            World w = World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Builder, Config = cfg });
-            w.X[0] = w.PrevX[0] = 13.2;
-            w.Z[0] = w.PrevZ[0] = 42.5;
-            Assert.IsTrue(TourRoute.WallSpot(w, 0, out double x, out double z));
-            Assert.AreEqual(0, BuilderWalls.Refusal(w, 0, x, z));
-            Assert.AreEqual(0, w.Walls.Built[0], "it only reads");
-            Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(w, 0, x, z));
+            return World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = cls, Config = cfg });
+        }
+
+        static void Put(World w, int id, double x, double z)
+        {
+            w.X[id] = w.PrevX[id] = x;
+            w.Z[id] = w.PrevZ[id] = z;
+        }
+
+        /// <summary>The Builder's film in the rules: at every place it may choose, two walls in a row and three levels go up, and one more is
+        /// refused (the preview that says no).</summary>
+        [Test]
+        public void TheBuildersFilmHasGroundForItsWalls([Values(-1, 1)] int side)
+        {
+            World w = Match(ClassId.Builder);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.ClearOtherBots));
+            for (int i = 0; i < 30; i++) SimStep.Step(w);
+            var places = new System.Collections.Generic.List<TourRoute.WallPlace>(TourRoute.WallPlaces(w, 0, side));
+            Assert.Greater(places.Count, 20, "enough to choose from");
+            TourRoute.WallPlace p = places.Find(q => TourRoute.KeepsWays(w, q));
+            Assert.AreEqual(side, p.Side, "one that leaves both teams their way");
+            void Build(int k, int want)
+            {
+                Put(w, 0, p.StandX, p.StandZ(k));
+                for (int i = 0; i < 40; i++) SimStep.Step(w);
+                Assert.AreEqual(want, BuilderWalls.Refusal(w, 0, p.WallX, p.WallZ(k)), $"wall {k}, {w.Walls.Built[0]} built");
+                if (want == 0) Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(w, 0, p.WallX, p.WallZ(k)));
+            }
+            Build(0, 0);
+            Build(1, 0);
+            for (int z = p.Cz - 1; z <= p.Cz + 4; z++) Assert.AreEqual(Cell.LowWall, w.Map.Cells[z * w.Map.Width + p.Cx], "six squares in a row");
+            Build(0, 0);
+            Build(0, 0);
+            Assert.AreEqual(3, w.Map.Lift[p.Cz * w.Map.Width + p.Cx]);
+            Build(0, TerrainHeight.RefusedTooHigh);
+        }
+
+        /// <summary>And the other team's: with the bots frozen he stays where the film puts him, and his wall goes up red.</summary>
+        [Test]
+        public void TheFilmsRedBuilderBuildsWhereHeIsPut()
+        {
+            World w = Match(ClassId.Builder);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.ClearOtherBots));
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SpawnEnemy, DemoHooks.StandStill, ClassId.Builder));
+            for (int i = 0; i < 60; i++) SimStep.Step(w);
+            int red = DemoHooks.EnemySlot(w, ClassId.Builder);
+            Assert.IsTrue(red >= 0 && w.Actors[red].Alive, "he is in");
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.FreezeBots, 1));
+            for (int i = 0; i < 3; i++) SimStep.Step(w);
+            var places = new System.Collections.Generic.List<TourRoute.WallPlace>(TourRoute.WallPlaces(w, 0, 1));
+            TourRoute.WallPlace p = places.Find(q => TourRoute.KeepsWays(w, q));
+            Put(w, red, p.StandX, p.StandZ(0));
+            Put(w, 0, p.StandX, p.StandZ(1) + 1);
+            for (int i = 0; i < 20; i++) SimStep.Step(w);
+            Assert.AreEqual(p.StandX, w.X[red], 0.05);
+            Assert.AreEqual(p.StandZ(0), w.Z[red], 0.05);
+            Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(w, red, p.WallX, p.WallZ(0)));
+            int n = 0;
+            for (int s = 0; s < w.Barricades.Length; s++) if (BuilderWalls.SlotKind(w, s) == BuilderWalls.KindShort && w.Barricades[s].Team == TeamId.Crimson) n++;
+            Assert.AreEqual(3, n);
+        }
+
+        /// <summary>The film of a win is sure of it: the match's bots away and the player on the hill, to the whistle.</summary>
+        [Test]
+        public void AloneOnTheHillHeWinsTheMatch([Values(1, 5, 9)] int seed)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = seed, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            for (int i = 0; i < 90; i++) SimStep.Step(w);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.ClearOtherBots));
+            for (int i = 0; i < 60 * cfg.SimHz; i++) SimStep.Step(w);   // the walk there
+            for (int i = 0; i < cfg.MatchSeconds * cfg.SimHz && w.Match.Phase != MatchPhase.Ended; i++)
+            {
+                double dx = w.X[0] - w.Map.Hill.X, dz = w.Z[0] - w.Map.Hill.Z;
+                if (w.Actors[0].Alive && dx * dx + dz * dz > w.Map.Hill.R * w.Map.Hill.R * 0.5) Put(w, 0, w.Map.Hill.X + 1, w.Map.Hill.Z);
+                SimStep.Step(w);
+            }
+            Assert.AreEqual(MatchPhase.Ended, w.Match.Phase, "clearing the bots does not make it free play");
+            Assert.AreEqual(MatchResult.Azure, w.Match.Winner);
+            Assert.Less(w.Match.HillSeconds.Crimson, 5.0);
+            Assert.Greater(w.Match.HillSeconds.Azure, 200.0);
         }
 
         [Test]
