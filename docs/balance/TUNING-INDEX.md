@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1033 fields.
+1045 fields.
 
 ## (top level)
 
@@ -1118,3 +1118,15 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
 | `Depth.Demo.Roster.SpareSlotsPerTeam` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies (6 = one per class). 0 until lane 1 can bench them, or they would just be six more bots. Both sides get the same number because the sim needs equal teams. |
+| `Depth.Demo.Biomass.SlowPerUnit` | 0.08 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Walk speed is divided by 1 + this x units carried. There is no minimum speed. |
+| `Depth.Demo.Biomass.FarmerSlowPerUnit` | 0.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | The same for the Farmer, who carries best. |
+| `Depth.Demo.Biomass.TapUnits` | 5 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Units a tap throws (fewer when the thrower holds fewer). Holding throws everything. |
+| `Depth.Demo.Biomass.ThrowRange` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | How far one unit flies, u; divided by 1 + RangeDropPerUnit x units, and never under ThrowMinRange. |
+| `Depth.Demo.Biomass.RangeDropPerUnit` | 0.02 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.ThrowMinRange` | 2.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.FlightSpeed` | 14 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Flight speed, u per second, and the shortest flight in ticks. |
+| `Depth.Demo.Biomass.FlightMinTicks` | 9 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.PickupRange` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | A pile is picked up by a fighter whose edge is this close to its middle, u. |
+| `Depth.Demo.Biomass.SettleTicks` | 6 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Ticks after landing before anybody can pick a pile up, and after a throw before the thrower can. |
+| `Depth.Demo.Biomass.OwnerWaitTicks` | 45 | int | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` |  |
+| `Depth.Demo.Biomass.MergeRange` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Biomass.cs` | Piles that come to rest closer than this become one, u. |
