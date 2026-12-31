@@ -97,6 +97,21 @@ namespace CriticalMass.Runtime.Hud
             return ours ? "Goal: hold the hill" : mine == TeamId.Azure ? "Goal: push Crimson off the hill" : "Goal: push Azure off the hill";
         }
 
+        /// <summary>The clock box once the demo board has been opened: this match does not end by itself.</summary>
+        public const string FreePlay = "Free play";
+
+        /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds.</summary>
+        public const string NoScoreOurs = "No score: your kaiju is on the hill",
+            NoScoreAzure = "No score for Azure: its kaiju is on the hill", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill";
+
+        /// <summary>The goal line: who the kaiju has just chosen, then a score that stands still, then the guide's step, else the hill.</summary>
+        public static string Line(GuideStep step, HudState s)
+        {
+            if (s.KaijuBlocksHill >= 0 && step != GuideStep.Hatch)
+                return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
+            return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill);
+        }
+
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
         /// player nothing, so only its sound plays.</summary>
         public static string Moment(View.Moments.MomentId id, KaijuState k)

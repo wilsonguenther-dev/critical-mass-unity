@@ -233,7 +233,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         /// nothing), a banner for both teams from their own side; the hill word under the hill bar carries it after that.</summary>
         void TickKaijuHill(World w, TeamId team)
         {
-            if (_kaijuHillBanner) return;
+            if (_kaijuHillBanner || DemoHud.Active) return;   // the sandbox match screen says it on its goal line for as long as it lasts
             int t = Comeback.KaijuBlocking(w);
             if (t < 0) return;
             _kaijuHillBanner = true;

@@ -95,6 +95,7 @@ namespace CriticalMass.Runtime.Onboarding
         void OnDisable() { if (_driver != null) _driver.Ticked -= _onTick; }
 
         bool Quiet() =>
+            CriticalMass.Runtime.Hud.DemoGuide.Step != GuideStep.None ||   // one goal at a time: the guided first match has the line
             (_driver != null && _driver.IsReplay) || SpectatorMode.IsSpectating || GetComponent<TrialGuide>() != null ||
             (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off);
 

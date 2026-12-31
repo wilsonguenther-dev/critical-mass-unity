@@ -222,17 +222,24 @@ namespace CriticalMass.Sim.Tests.Demo
                     double dx = x - w.X[0], dz = z - w.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
                     if (from < 0) from = d;
                     way = FlowField.ComputeFlowField(w.Map, Beside(w, x, z), way);
-                    bool near = d < 1.4 || !FlowField.SampleFlowDir(way, w.Map, w.X[0], w.Z[0], out double fx, out double fz) || Math.Abs(fx) + Math.Abs(fz) < 1e-6;
-                    FlowField.SampleFlowDir(way, w.Map, w.X[0], w.Z[0], out double mx, out double mz);
-                    keys.MoveX = near ? 0 : mx;
-                    keys.MoveZ = near ? 0 : mz;
+                    // the way there, then straight at it: he walks up to the thing he wants to hit
+                    if (d < 2.5 || !FlowField.SampleFlowDir(way, w.Map, w.X[0], w.Z[0], out double mx, out double mz)) { mx = dx / d; mz = dz / d; }
+                    keys.MoveX = d < 1.2 ? 0 : mx;
+                    keys.MoveZ = d < 1.2 ? 0 : mz;
                     keys.AimX = x;
                     keys.AimZ = z;
-                    keys.Attack = near && w.Tick % 4 < 2;
+                    keys.Attack = d < 2 && w.Tick % 4 < 2;
                 });
                 Console.WriteLine($"[guide] {cls} seed {seed}: pillar {from:F0} u away, line gone at {(_g.Step == GuideStep.Pillar ? -1 : FellAt(_w)):F1} s");
-                Assert.Greater(FellAt(_w), 0, $"{cls} seed {seed}: no pillar fell in 40 s, he stands at ({_w.X[0]:F1}, {_w.Z[0]:F1}), swings {swings}, hits left {string.Join(",", _w.Topple.Hp)}");
+                Assert.Greater(FellAt(_w), 0, $"{cls} seed {seed}: no pillar fell in 40 s, he stands at ({_w.X[0]:F1}, {_w.Z[0]:F1}), swings {swings}, pillar {Far(_w):F2} u away, hits left {string.Join(",", _w.Topple.Hp)}");
             }
+        }
+
+        static double Far(World w)
+        {
+            double best = 1e9;
+            foreach (DecorationDef d in w.Map.Decorations) best = Math.Min(best, Math.Sqrt(Math.Pow(d.Cx + 0.5 - w.X[0], 2) + Math.Pow(d.Cz + 0.5 - w.Z[0], 2)));
+            return best;
         }
 
         static double FellAt(World w)

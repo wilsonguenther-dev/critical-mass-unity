@@ -342,7 +342,7 @@ namespace CriticalMass.Runtime.View.Moments
                 if (diff > _deficitCrimson) _deficitCrimson = diff;
             }
 
-            if (!_matchPoint && m.Phase == MatchPhase.Playing && c.MatchSeconds - now <= MatchPointRemaining && _leader != 0)
+            if (!_matchPoint && m.Phase == MatchPhase.Playing && !DemoHooks.FreePlay(w) && c.MatchSeconds - now <= MatchPointRemaining && _leader != 0)
             {
                 _matchPoint = true;
                 TeamId t = _leader > 0 ? TeamId.Azure : TeamId.Crimson;

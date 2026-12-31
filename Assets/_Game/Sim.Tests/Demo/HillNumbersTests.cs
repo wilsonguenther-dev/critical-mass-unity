@@ -7,7 +7,7 @@ namespace CriticalMass.Sim.Tests.Demo
 {
     /// <summary>How a whole sandbox match ends, to read and not to pass: hill seconds of the 13 soak seeds, with the player standing
     /// still and with a bot in the player's place, with the kaiju-on-the-hill rule off and on. Run with --all HillNumbers.</summary>
-    [Category("Slow")]
+    [TestFixture, Category("Slow")]
     public sealed class HillNumbersTests
     {
         [TestCase(1)]

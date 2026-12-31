@@ -153,7 +153,16 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
 `Sim/Demo/DemoRules.cs` is the list. Off: hut and its choices, stations, coins and power-ups, wood and stone sources,
 events, comeback, kaiju types, full corruption, pings, hit-cancel, critical hits, class moves (except TNT on its own key),
 and both idle take-overs. The hut must stay off: with it on, the Miner can no longer place ground. Falling pillars have no
-switch and stay on. The clock is 20 minutes, five a side, and each team starts with 999 wall wood because gathering is off.
+switch and stay on. The clock is a normal match's 8 minutes with the hatch at 4:00, five a side, and each team starts with 999 wall
+wood because gathering is off.
+
+- **Free play.** The first time the demo board opens it sends `BoardOpened`. From then on the match has no whistle
+  (`DemoHooks.FreePlay`), `Match.GetMatchClock` has endless time left, and the clock box says "Free play". Anything new that
+  acts on the last minute must ask one of the two. A restart brings the clock back.
+- **The guided first match.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the
+  fingerprint), `Hud/Demo/DemoGuide.cs` has the words. The match after the first hatch is the second match.
+- **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
+  `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 
 ## Where the lanes meet
 
