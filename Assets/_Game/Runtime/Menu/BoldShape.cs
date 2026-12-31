@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Menu
+{
+    /// <summary>The four flat colours of a part of the bold menus.</summary>
+    public readonly struct BoldPaint
+    {
+        /// <summary>The face, the lighter cut beside the chipped corner, the thin light top edge and the side under the face.</summary>
+        public readonly Color Face, Facet, Edge, Side;
+
+        public BoldPaint(string face, string facet, string edge, string side)
+        {
+            Face = CMTokens.ParseHex(face);
+            Facet = CMTokens.ParseHex(facet);
+            Edge = CMTokens.ParseHex(edge);
+            Side = CMTokens.ParseHex(side);
+        }
+
+        BoldPaint(Color all)
+        {
+            Face = Facet = Edge = Side = all;
+        }
+
+        /// <summary>One colour everywhere.</summary>
+        public static BoldPaint Flat(Color c) => new BoldPaint(c);
+    }
+
+    /// <summary>
+    /// The one shape of the bold menus: a flat plate leaning 8 degrees, a dark side under it, a thick ink outline and one
+    /// chipped corner, top right. It is a drawn mesh and not a picture, so it is sharp at every size and costs no texture
+    /// memory. The rect is the face: half its height up the lean sticks out at the top right and at the bottom left.
+    /// The mesh is made again only when something changes.
+    /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class BoldShape : MaskableGraphic
+    {
+        /// <summary>The lean: sideways px for each px up (8 degrees).</summary>
+        public const float Lean = 0.14054f;
+
+        public BoldPaint Paint;
+        public float Side, Chip, Ink = 5f;
+        public bool Facet, Edge = true, Shadow = true;
+        /// <summary>A gold bar at the left end: the navy button that is pointed at.</summary>
+        public bool Marked;
+        /// <summary>The piece that broke off the corner floats beside it (Play).</summary>
+        public bool Shard;
+        /// <summary>How far the cream ring of the keys and the controller stands out, px; 0 = none.</summary>
+        public float RingPx;
+        /// <summary>Not a plate but a soft shadow on the ground, dark in the middle and gone at the rect's edge.</summary>
+        public bool Ground;
+
+        static readonly List<Vector2> Body = new List<Vector2>(8);
+        static readonly List<Vector2> Hull = new List<Vector2>(16);
+        static readonly List<Vector2> Grown = new List<Vector2>(128);
+        static readonly List<Vector2> Soft = new List<Vector2>(128);
+        static readonly List<Vector2> Bit = new List<Vector2>(8);
+
+        /// <summary>How far the ends of a part of this height lean out of its rect.</summary>
+        public static float Out(float h) => h * Lean * 0.5f;
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            if (r.width <= 0.01f || r.height <= 0.01f) return;
+            float px = canvas != null && canvas.scaleFactor > 0f ? 1f / canvas.scaleFactor : 1f;
+            if (Ground)
+            {
+                Blob(vh, r);
+                return;
+            }
+            float d = Out(r.height), c = Chip, top = r.yMax, low = r.yMin;
+            // counter-clockwise from the lower left; with a chip the top right corner is three points
+            Body.Clear();
+            Body.Add(new Vector2(r.xMin - d, low));
+            Body.Add(new Vector2(r.xMax - d, low));
+            if (c > 0f)
+            {
+                Body.Add(new Vector2(r.xMax + d - c * 0.05f - Lean * c * 0.9f, top - c * 0.95f));
+                Body.Add(new Vector2(r.xMax + d - c * 0.62f, top - c * 0.36f));
+                Body.Add(new Vector2(r.xMax + d - c * 1.25f, top));
+            }
+            else Body.Add(new Vector2(r.xMax + d, top));
+            Body.Add(new Vector2(r.xMin + d, top));
+
+            Sweep(Body, Side, Hull);
+            Color ink = BoldLook.Ink;
+            if (RingPx > 0f)
+            {
+                Plate(vh, Hull, RingPx, ink, px);
+                Plate(vh, Hull, RingPx * 0.75f, BoldLook.Cream, px);
+                Plate(vh, Hull, RingPx * 0.4f, ink, px);
+            }
+            else if (Shadow)
+            {
+                Bit.Clear();
+                for (int i = 0; i < Hull.Count; i++) Bit.Add(Hull[i] + new Vector2(3f, -8f));
+                Plate(vh, Bit, 0f, CMTokens.WithAlpha(ink, 0.3f), px);
+            }
+            if (Ink > 0f) Plate(vh, Hull, Ink, ink, px);
+            if (Side > 0f) Plate(vh, Hull, 0f, Paint.Side, px);
+            Plate(vh, Body, 0f, Paint.Face, px);
+            int last = Body.Count - 1;   // the top left corner
+            if (Facet)
+            {
+                Bit.Clear();
+                Bit.Add(new Vector2(r.xMax - d - r.height * 0.62f, low));
+                for (int i = 1; i < last; i++) Bit.Add(Body[i]);
+                Bit.Add(new Vector2(Body[last - 1].x - r.height * 0.3f, top));
+                Plate(vh, Bit, 0f, Paint.Facet, 0f);
+            }
+            if (Marked)
+            {
+                Quad(vh, Body[0], Body[0] + new Vector2(14f, 0f), Body[last] + new Vector2(14f, 0f), Body[last], BoldLook.Gold.Face);
+            }
+            if (Edge)
+            {
+                float thick = Mathf.Clamp(r.height * 0.06f, 2f, 5f), back = thick * Lean;
+                Vector2 a = Body[last], b = Body[last - 1];
+                Quad(vh, new Vector2(a.x - back, top - thick), new Vector2(b.x - 2f, top - thick), new Vector2(b.x - 2f, top), a, Paint.Edge);
+            }
+            if (!Shard || c <= 0f) return;
+            float x = r.xMax + d + c * 0.34f, y = top + c * 0.34f;
+            Bit.Clear();
+            Bit.Add(new Vector2(x - c * 0.5f, y - c * 0.3f));
+            Bit.Add(new Vector2(x - c * 0.12f, y - c * 0.78f));
+            Bit.Add(new Vector2(x - c * 0.05f, y));
+            Bit.Add(new Vector2(x - c * 1.1f, y));
+            Plate(vh, Bit, 4f, ink, px);
+            Plate(vh, Bit, 0f, BoldLook.Heading, px);
+        }
+
+        /// <summary>The outline of a counter-clockwise convex shape together with its copy <paramref name="down"/> px lower.</summary>
+        public static void Sweep(List<Vector2> src, float down, List<Vector2> dst)
+        {
+            dst.Clear();
+            for (int i = 0; i < src.Count; i++)
+            {
+                Vector2 a = src[i], b = src[(i + 1) % src.Count];
+                Vector2 by = b.x - a.x > 1e-4f ? new Vector2(0f, -down) : Vector2.zero;   // this edge looks down
+                Put(dst, a + by);
+                Put(dst, b + by);
+            }
+            if (dst.Count > 1 && (dst[0] - dst[dst.Count - 1]).sqrMagnitude < 1e-6f) dst.RemoveAt(dst.Count - 1);
+        }
+
+        static void Put(List<Vector2> dst, Vector2 p)
+        {
+            if (dst.Count == 0 || (dst[dst.Count - 1] - p).sqrMagnitude > 1e-6f) dst.Add(p);
+        }
+
+        /// <summary>A convex counter-clockwise shape grown by d with round corners.</summary>
+        static void Grow(List<Vector2> src, float d, List<Vector2> dst)
+        {
+            dst.Clear();
+            int n = src.Count;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 p = src[i], e0 = p - src[(i + n - 1) % n], e1 = src[(i + 1) % n] - p;
+                float a0 = Mathf.Atan2(-e0.x, e0.y), a1 = Mathf.Atan2(-e1.x, e1.y);
+                if (a1 < a0) a1 += Mathf.PI * 2f;
+                int steps = Mathf.Max(1, Mathf.CeilToInt((a1 - a0) / 0.4f));
+                for (int k = 0; k <= steps; k++)
+                {
+                    float a = Mathf.Lerp(a0, a1, k / (float)steps);
+                    dst.Add(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d);
+                }
+            }
+        }
+
+        /// <summary>A filled convex shape with a soft edge one screen px wide.</summary>
+        void Plate(VertexHelper vh, List<Vector2> shape, float grow, Color c, float px)
+        {
+            c *= color;
+            List<Vector2> p = shape;
+            if (grow > 0f)
+            {
+                Grow(shape, grow, Grown);
+                p = Grown;
+            }
+            int start = vh.currentVertCount, n = p.Count;
+            for (int i = 0; i < n; i++) vh.AddVert(p[i], c, Vector4.zero);
+            for (int i = 2; i < n; i++) vh.AddTriangle(start, start + i - 1, start + i);
+            if (px <= 0f) return;
+            VectorShape.Offset(p, px, Soft);
+            c.a = 0f;
+            for (int i = 0; i < n; i++) vh.AddVert(Soft[i], c, Vector4.zero);
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                vh.AddTriangle(start + i, start + n + i, start + n + j);
+                vh.AddTriangle(start + i, start + n + j, start + j);
+            }
+        }
+
+        void Quad(VertexHelper vh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color col)
+        {
+            col *= color;
+            int s = vh.currentVertCount;
+            vh.AddVert(a, col, Vector4.zero);
+            vh.AddVert(b, col, Vector4.zero);
+            vh.AddVert(c, col, Vector4.zero);
+            vh.AddVert(d, col, Vector4.zero);
+            vh.AddTriangle(s, s + 1, s + 2);
+            vh.AddTriangle(s, s + 2, s + 3);
+        }
+
+        void Blob(VertexHelper vh, Rect r)
+        {
+            const int Round = 40;
+            Color c = BoldLook.GroundShade * color, clear = c;
+            clear.a = 0f;
+            vh.AddVert(r.center, c, Vector4.zero);
+            for (int ring = 0; ring < 2; ring++)
+                for (int i = 0; i < Round; i++)
+                {
+                    float a = Mathf.PI * 2f * i / Round, k = ring == 0 ? 0.36f : 0.5f;
+                    vh.AddVert(r.center + new Vector2(Mathf.Cos(a) * r.width, Mathf.Sin(a) * r.height) * k, ring == 0 ? c : clear, Vector4.zero);
+                }
+            for (int i = 0; i < Round; i++)
+            {
+                int a = 1 + i, b = 1 + (i + 1) % Round;
+                vh.AddTriangle(0, a, b);
+                vh.AddTriangle(a, a + Round, b + Round);
+                vh.AddTriangle(a, b + Round, b);
+            }
+        }
+    }
+}

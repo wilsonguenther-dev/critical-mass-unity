@@ -185,36 +185,76 @@ namespace CriticalMass.Runtime.Menus
             _primaryGlyph = Glyphs(_primary.transform, ColW - 170f, 80f, 20);
         }
 
-        /// <summary>The demo build's menu: the logo over a signpost with PLAY and one sign for each line, and the tagline on paper.</summary>
+        /// <summary>Where one line of the demo menu stands: its button, its words in it and their size.</summary>
+        readonly struct Spot
+        {
+            public readonly float X, Y, W, H, Turn, TextX, TextW;
+            public readonly int Size;
+            public readonly string Part;
+
+            public Spot(string part, float x, float y, float w, float h, float turn, float textX, float textW, int size)
+            {
+                Part = part; X = x; Y = y; W = w; H = h; Turn = turn; TextX = textX; TextW = textW; Size = size;
+            }
+        }
+
+        static readonly float[] SignTurn = { 1f, -0.8f, 0.6f, -1f };
+
+        /// <summary>Line i of the menu, PLAY being line 0. The bold column leans: each line starts a little further left.</summary>
+        static Spot At(int i)
+        {
+            if (!MenuLook.Bold)
+            {
+                if (i == 0) return new Spot("sign-play", 90f, 490f, 560f, 136f, 1f, 110f, 384f, 122);
+                bool odd = i % 2 == 0;
+                return new Spot(odd ? "sign-b" : "sign-a", odd ? 156f : 130f, 662f + (i - 1) * 99f, 450f, 78f, SignTurn[(i - 1) % SignTurn.Length], 40f, 356f, 50);
+            }
+            float h = i == 0 ? 140f : 80f, y = i == 0 ? 470f : 644f + (i - 1) * 99f, x = 112f - (y + h * 0.5f - 478f) * BoldShape.Lean;
+            return i == 0 ? new Spot("sign-play", x, y, 590f, h, 0f, 48f, 380f, 122) : new Spot(null, x, y, 470f, h, 0f, 48f, 380f, 56);
+        }
+
+        /// <summary>The demo build's menu: the logo over PLAY and one button for each line, and the tagline.</summary>
         void BuildSignpost(RectTransform space)
         {
-            WoodSprites.Put(space, "Post", "post", 330f, 430f, 74f, 700f);
+            bool bold = MenuLook.Bold;
+            if (bold) BoldLook.Heroes(space);
+            else WoodSprites.Put(space, "Post", "post", 330f, 430f, 74f, 700f);
             var logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
             logo.texture = Resources.Load<Texture2D>("UI/Logo/critical-mass-bible-logo@2x");
             logo.enabled = logo.texture != null;
             logo.raycastTarget = false;
-            MenuUi.Place(logo.rectTransform, 80f, 10f, 590f, 460f);
+            if (bold) MenuUi.Place(logo.rectTransform, 70f, 8f, 572f, 446f);
+            else MenuUi.Place(logo.rectTransform, 80f, 10f, 590f, 460f);
             var shade = logo.gameObject.AddComponent<Shadow>();
             shade.effectDistance = new Vector2(6f, -12f);
             shade.effectColor = CMTokens.WithAlpha(MenuLook.Ink, 0.35f);
-            WoodSprites.Put(space, "Lashing", "knot-wide", 321f, 459f);
+            if (!bold) WoodSprites.Put(space, "Lashing", "knot-wide", 321f, 459f);
 
-            _primary = Sign(space, "Play", "sign-play", 90f, 490f, 560f, 136f, 1f, 110f, 384f, 122, OverlayRegistry.DemoPlayLabel);
+            _primary = Sign(space, "Play", At(0), OverlayRegistry.DemoPlayLabel);
+            if (bold)
+            {
+                VectorShape arrow = MenuUi.Shape(_primary.transform, "Arrow", ShapeKind.TriangleRight, 452f, 30f, 72f, 80f, BoldLook.OnGold);
+                arrow.OutlinePx = arrow.RimPx = 0f;
+                _primary.Skin.Carry(arrow.rectTransform);
+            }
             _primary.Submitted = PressPrimary;
 
             FindEntries();
-            float[] turn = { 1f, -0.8f, 0.6f, -1f };
             for (int i = 0; i < _entries.Count; i++)
             {
                 MenuEntry entry = _entries[i];
-                bool odd = i % 2 == 1;
-                MenuItem it = Sign(space, "Entry " + entry.Id, odd ? "sign-b" : "sign-a", odd ? 156f : 130f, 662f + i * 99f, 450f, 78f,
-                    turn[i % turn.Length], 40f, 356f, 50, entry.Label);
+                MenuItem it = Sign(space, "Entry " + entry.Id, At(i + 1), entry.Label);
                 it.Submitted = () => Choose(entry);
                 _items[entry.Id] = it;
                 _order.Add(it);
             }
 
+            if (bold)
+            {
+                BoldLook.Plate(space, "Tagline Bar", BoldLook.Navy, 1116f, 976f, 750f, 76f);
+                MenuUi.Label(space, "Tagline", CMTokens.Display, 54, MenuLook.Cream, TextAnchor.MiddleCenter, 1140f, 976f, 696f, 76f, DemoTagline);
+                return;
+            }
             RectTransform paper = MenuUi.Rt(space, "Tagline Paper");
             MenuUi.Place(paper, 1080f, 974f, 760f, 86f);
             paper.localRotation = Quaternion.Euler(0f, 0f, 0.6f);
@@ -222,12 +262,11 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Label(paper, "Tagline", CMTokens.Display, 51, MenuLook.Dark, TextAnchor.MiddleCenter, 24f, 0f, 712f, 82f, DemoTagline);
         }
 
-        static MenuItem Sign(RectTransform space, string name, string part, float x, float y, float w, float h, float turn, float textX, float textW,
-            int size, string words)
+        static MenuItem Sign(RectTransform space, string name, Spot at, string words)
         {
-            MenuItem it = MenuUi.Item(space, name, x, y, w, h, words, MenuItem.Kind.Button, size, true, CMTokens.Display, part);
-            MenuUi.Place(it.Label.rectTransform, textX, 0f, textW, h);
-            it.transform.localRotation = Quaternion.Euler(0f, 0f, turn);
+            MenuItem it = MenuUi.Item(space, name, at.X, at.Y, at.W, at.H, words, MenuItem.Kind.Button, at.Size, !MenuLook.Bold, CMTokens.Display, at.Part);
+            MenuUi.Place(it.Label.rectTransform, at.TextX, 0f, at.TextW, at.H);
+            it.transform.localRotation = Quaternion.Euler(0f, 0f, at.Turn);
             return it;
         }
 

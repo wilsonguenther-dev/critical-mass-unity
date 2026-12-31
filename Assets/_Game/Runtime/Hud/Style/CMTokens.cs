@@ -107,7 +107,9 @@ namespace CriticalMass.Runtime.Hud.Style
         /// <summary>The demo build's menus (Runtime/Menu/MenuLook.cs). It has every printable ASCII character and the · … ' the menus use;
         /// arrows and anything else it lacks come from Ui.</summary>
         public static readonly Typeface Chunky = new Typeface("menu", "Skranji Bold", "UI/Fonts/Skranji-Bold", OflLicence);
-        public static readonly Typeface[] Typefaces = { Display, Ui, Mono, Chunky };
+        /// <summary>The bold menus' titles, buttons and names (Runtime/Menu/BoldLook.cs); it leans 8 degrees by itself.</summary>
+        public static readonly Typeface Lean = new Typeface("bold menu", "Nunito Sans Condensed Black Lean", "UI/Fonts/NunitoSans-CondensedBlackLean", OflLicence);
+        public static readonly Typeface[] Typefaces = { Display, Ui, Mono, Chunky, Lean };
 
         // ---- HUD craft (art direction 6.5) ----
         /// <summary>Outer Void Navy outline in px at 1080p.</summary>

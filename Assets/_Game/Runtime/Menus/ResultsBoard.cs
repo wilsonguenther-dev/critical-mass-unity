@@ -45,25 +45,83 @@ namespace CriticalMass.Runtime.Menus
     public sealed class ResultsBoard
     {
         const float X = 680f, W = 1190f, TextX = 894f;
-        /// <summary>The stage's picture (its wooden frame is drawn round it).</summary>
+        /// <summary>The wood stage's picture (its wooden frame is drawn round it).</summary>
         public static readonly Rect Stage = new Rect(66f, 200f, 548f, 812f);
+        /// <summary>The bold page's place for your fighter: the feet stand on its lower edge.</summary>
+        public static readonly Rect BoldStage = new Rect(-14f, 212f, 692f, 808f);
         public static readonly Rect Bar = new Rect(TextX, 340f, 940f, 50f);
+
+        /// <summary>The bold page shows a still of the fighter for now. A turning figure takes the same place: draw it into
+        /// <see cref="StageImage"/> (<see cref="BoldStage"/> on a clear background) and answer false here.</summary>
+        public bool ShowStill(ClassId cls)
+        {
+            if (!_bold) return false;
+            StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
+            StageImage.enabled = StageImage.texture != null;
+            BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
+            return true;
+        }
 
         public readonly Text Title, HillLine, AzureSeconds, CrimsonSeconds, YouLine, KaijuLine;
         public readonly RawImage StageImage;
         public readonly PictureSlot HillPicture, YouPicture, KaijuPicture;
+        readonly bool _bold;
         readonly HudIcon _crest;
         readonly VectorShape _bar;
         readonly RectTransform _cut;
+        // the bold page: the winner's colour behind the title and the fighter, and a bar of three leaning pieces
+        readonly BoldShape _titleBar, _band, _bandLight;
+        readonly RectTransform _share;
 
         public ResultsBoard(RectTransform p)
         {
-            // the stage: a dark opening in the wall with timber round it
+            _bold = MenuLook.Bold;
+            float[] top = { 190f, 430f, 650f, 870f };
+            if (_bold)
+            {
+                // taller and wider than the page, so a taller or a wider screen shows no end of them
+                _band = BoldLook.Plate(p, "Team Band", BoldLook.Azure, 140f, -315f, 420f, 1720f, 0f, 0f, 6f);
+                _bandLight = BoldLook.Plate(p, "Team Band Light", BoldLook.Azure, 441f, -315f, 84f, 1720f, 0f, 0f, 0f);
+                _band.Edge = _bandLight.Edge = _bandLight.Shadow = false;
+                BoldLook.Ground(p, "Stage Ground", 322f, 1016f, 540f, 48f);
+            }
             RectTransform st = MenuUi.Rt(p, "Stage");
-            MenuUi.Place(st, Stage.x, Stage.y, Stage.width, Stage.height);
+            Rect at = _bold ? BoldStage : Stage;
+            MenuUi.Place(st, at.x, at.y, at.width, at.height);
             StageImage = st.gameObject.AddComponent<RawImage>();
             StageImage.raycastTarget = false;
             StageImage.enabled = false;
+            if (_bold)
+            {
+                _titleBar = BoldLook.Plate(p, "Title Bar", BoldLook.Azure, 640f, 26f, 3000f, 138f, 12f, 0f, 6f);
+                Title = DemoHudUi.Words(p, "Title", CMTokens.Lean, 124, MenuLook.Cream, TextAnchor.MiddleLeft, 868f, 135f, 1000f);
+                _crest = HudIcon.Make(p, "Crest", 676f, 16f, 158f, 158f);
+                for (int i = 0; i < 3; i++) BoldLook.Plate(p, "Panel " + i, BoldLook.Navy, BoldX(i), BoldY(i), 1120f, 206f, 0f, i == 0 ? 30f : 22f);
+
+                HillPicture = new PictureSlot(p, "Hill Picture", BoldX(0) + 30f, BoldY(0) + 28f, 150f);
+                Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 60f);
+                HillLine = Line(p, "Hill Line", 42, BoldX(0) + 222f, BoldY(0) + 112f);
+                Rect b = BoldBar;
+                BoldLook.Plate(p, "Hill Bar", BoldLook.Crimson, b.x, b.y, b.width, b.height, 0f, 0f, 4f).Edge = false;
+                BoldShape share = BoldLook.Plate(p, "Hill Bar Azure", BoldLook.Azure, b.x, b.y, b.width, b.height, 0f, 0f, 0f);
+                share.Edge = share.Shadow = false;
+                _share = share.rectTransform;
+                BoldShape cut = BoldLook.Plate(p, "Hill Bar Cut", BoldPaint.Flat(BoldLook.Ink), b.x, b.y, 6f, b.height, 0f, 0f, 0f);
+                cut.Edge = cut.Shadow = false;
+                _cut = cut.rectTransform;
+                AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleLeft, b.x + 20f, b.y + 36f, 400f);
+                CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleRight, b.xMax - 20f, b.y + 36f, 400f);
+
+                YouPicture = new PictureSlot(p, "You Picture", BoldX(1) + 30f, BoldY(1) + 28f, 150f);
+                Heading(p, "You Heading", ResultsWords.You, 54, BoldX(1) + 222f, BoldY(1) + 86f);
+                YouLine = Line(p, "You Line", 44, BoldX(1) + 222f, BoldY(1) + 148f);
+
+                KaijuPicture = new PictureSlot(p, "Kaiju Picture", BoldX(2) + 30f, BoldY(2) + 28f, 150f);
+                Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
+                KaijuLine = Line(p, "Kaiju Line", 44, BoldX(2) + 222f, BoldY(2) + 148f);
+                return;
+            }
+            // the stage: a dark opening in the wall with timber round it
             WoodSprites.Put(p, "Stage Post L", "post-thin", Stage.x - 34f, Stage.y - 14f, 46f, Stage.height + 28f);
             WoodSprites.Put(p, "Stage Post R", "post-thin", Stage.xMax - 12f, Stage.y - 14f, 46f, Stage.height + 28f);
             WoodSprites.Put(p, "Stage Beam", "rail", Stage.x - 46f, Stage.y - 34f, Stage.width + 92f, 48f);
@@ -73,12 +131,11 @@ namespace CriticalMass.Runtime.Menus
             Title = DemoHudUi.Words(p, "Title", CMTokens.Chunky, 96, MenuLook.Cream, TextAnchor.MiddleCenter, 1040f, 120f, 610f);
             _crest = HudIcon.Make(p, "Crest", 580f, 20f, 128f, 144f);
 
-            float[] top = { 190f, 430f, 650f, 870f };
             for (int i = 0; i < 3; i++) WoodSprites.Put(p, "Board " + i, i % 2 == 0 ? "board-a" : "board-b", X, top[i], W, top[i + 1] - top[i] - 4f);
 
             HillPicture = new PictureSlot(p, "Hill Picture", X + 30f, top[0] + 38f, 150f);
-            Heading(p, "Hill Heading", ResultsWords.Hill, top[0] + 66f);
-            HillLine = Line(p, "Hill Line", top[0] + 122f);
+            Heading(p, "Hill Heading", ResultsWords.Hill, 44, TextX, top[0] + 66f);
+            HillLine = Line(p, "Hill Line", 44, TextX, top[0] + 122f);
             _bar = MenuUi.Shape(p, "Hill Bar", ShapeKind.RoundRect, Bar.x, Bar.y, Bar.width, Bar.height, CMTokens.Azure.Color, 12f);
             _bar.EmptyColor = CMTokens.Crimson.Color;
             _bar.OutlineColor = MenuLook.Ink;
@@ -89,19 +146,31 @@ namespace CriticalMass.Runtime.Menus
             CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleRight, Bar.xMax - 20f, Bar.y + 35f, 440f);
 
             YouPicture = new PictureSlot(p, "You Picture", X + 30f, top[1] + 33f, 150f);
-            Heading(p, "You Heading", ResultsWords.You, top[1] + 88f);
-            YouLine = Line(p, "You Line", top[1] + 146f);
+            Heading(p, "You Heading", ResultsWords.You, 44, TextX, top[1] + 88f);
+            YouLine = Line(p, "You Line", 44, TextX, top[1] + 146f);
 
             KaijuPicture = new PictureSlot(p, "Kaiju Picture", X + 30f, top[2] + 33f, 150f);
-            Heading(p, "Kaiju Heading", ResultsWords.Kaiju, top[2] + 88f);
-            KaijuLine = Line(p, "Kaiju Line", top[2] + 146f);
+            Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 44, TextX, top[2] + 88f);
+            KaijuLine = Line(p, "Kaiju Line", 44, TextX, top[2] + 146f);
         }
 
-        static void Heading(Transform p, string name, string s, float y) =>
-            DemoHudUi.Words(p, name, CMTokens.Chunky, 44, MenuLook.Cream, TextAnchor.MiddleLeft, TextX, y, 900f, s).color = MenuLook.Heading;
+        /// <summary>The bold panels: each one lower stands further left, along the lean.</summary>
+        static float BoldY(int i) => 204f + i * 222f;
+        static float BoldX(int i) => 752f - i * 222f * BoldShape.Lean;
+        static Rect BoldBar => new Rect(BoldX(0) + 222f, BoldY(0) + 134f, 846f, 50f);
 
-        static Text Line(Transform p, string name, float y) =>
-            DemoHudUi.Words(p, name, CMTokens.Ui, 44, MenuLook.Cream, TextAnchor.MiddleLeft, TextX, y, 940f);
+        static void Heading(Transform p, string name, string s, int size, float x, float y) =>
+            DemoHudUi.Words(p, name, MenuLook.Letters, size, MenuLook.Cream, TextAnchor.MiddleLeft, x, y, 900f, s).color = MenuLook.Bold ? BoldLook.Heading : MenuLook.Heading;
+
+        static Text Line(Transform p, string name, int size, float x, float y) =>
+            DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Cream, TextAnchor.MiddleLeft, x, y, MenuLook.Bold ? 850f : 940f);
+
+        void Colour(BoldPaint c)
+        {
+            _titleBar.Paint = _band.Paint = c;
+            _bandLight.Paint = BoldPaint.Flat(c.Facet);
+            foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
+        }
 
         public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds)
         {
@@ -110,21 +179,29 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(Title, ResultsWords.Title(winner));
             _crest.Set(UiIcons.Crest[won], 4);
             if (_crest.Rt.gameObject.activeSelf == draw) _crest.Rt.gameObject.SetActive(!draw);
-            DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);   // no crest to make room for
+            // no crest to make room for when nobody won
+            if (_bold)
+            {
+                DemoHudUi.At(Title, CMTokens.Lean, 124, draw ? 706f : 868f, 135f, 1000f);
+                Colour(draw ? BoldLook.Navy : won == 1 ? BoldLook.Crimson : BoldLook.Azure);
+            }
+            else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
             HudText.Set(AzureSeconds, "Azure " + ResultsWords.Seconds(azure));
             HudText.Set(CrimsonSeconds, "Crimson " + ResultsWords.Seconds(crimson));
             float share = Mathf.Clamp(azure + crimson > 0 ? (float)(azure / (azure + crimson)) : 0.5f, 0f, 1f);
-            _bar.Fill01 = share;
+            Rect bar = _bold ? BoldBar : Bar;
+            if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, bar.width * share), bar.height);
+            else _bar.Fill01 = share;
             bool cut = share > 0.02f && share < 0.98f;
             if (_cut.gameObject.activeSelf != cut) _cut.gameObject.SetActive(cut);
-            MenuUi.Place(_cut, Bar.x + Bar.width * share - 3f, Bar.y, 7f, Bar.height);
+            MenuUi.Place(_cut, bar.x + bar.width * share - 3f, bar.y, _bold ? 6f : 7f, bar.height);
             HudText.Set(YouLine, ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");
-            YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
+            YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], _bold ? new[] { BoldLook.Face(cls) } : PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
-                PictureSlot.KaijuIcon(kaiju), PictureSlot.ForKaiju(kaiju));
+                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.Hatchling : PictureSlot.ForKaiju(kaiju));
         }
     }
 }

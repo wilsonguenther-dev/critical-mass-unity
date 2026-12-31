@@ -479,6 +479,7 @@ namespace CriticalMass.Runtime.Menus
             if (d is Gamepad) _dirty = true;
         }
 
+        GameObject _bars;  // the bold look's bars behind the lines above and below the card
         RawImage _wall;   // the demo build's stone wall behind the card (not over a running match)
 
         void Build()
@@ -499,14 +500,21 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Stretch(_wash.rectTransform);
             _wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, 0.72f);
 
-            using MenuLook.Scope look = MenuLook.Begin();
-            if (MenuLook.On) _wall = WoodSprites.Backdrop(root, "bg-wall");
+            using MenuLook.Scope look = MenuLook.BeginMenu();
+            if (MenuLook.On) _wall = MenuLook.Backdrop(root, "bg-wall");
             _space = MenuUi.Rt(root, "Space");
             _space.anchorMin = _space.anchorMax = new Vector2(0.5f, 0.5f);
             _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
             const float w = 1400f, h = 720f, x = (1920f - w) * 0.5f, y = 130f;
+            if (MenuLook.Bold)
+            {
+                _bars = MenuUi.Rt(_space, "Bars").gameObject;
+                MenuUi.Stretch((RectTransform)_bars.transform);
+                BoldLook.Plate(_bars.transform, "Layout Bar", BoldLook.Navy, -2400f, y - 116f, 4130f, 46f, 0f, 16f, 4f);
+                BoldLook.Footer(_bars.transform);
+            }
             Card = ControlsCard.Build(_space, x, y, w, h);
             _back = MenuUi.Item(_space, "Back", (1920f - 320f) * 0.5f, y + h + 24f, 320f, 64f, "BACK", MenuItem.Kind.Button, UiScale.TypeHeading, true, CMTokens.Display);
             _back.Body.Radius = 16f;
@@ -812,6 +820,7 @@ namespace CriticalMass.Runtime.Menus
             Canvas.enabled = true;
             bool modal = mode == CardMode.Modal;
             if (_wall != null) _wall.gameObject.SetActive(modal);
+            if (_bars != null) _bars.SetActive(modal);
             _wash.raycastTarget = modal;
             _wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, modal ? 0.72f : 0.35f);
             _group.blocksRaycasts = modal;

@@ -423,8 +423,8 @@ namespace CriticalMass.Runtime.Menu
             _settingsPage.SetActive(false);
             _classPage.SetActive(false);
             _confirmPage.SetActive(false);
-            LayTitle(true);
             HudText.Set(_title, Online.OnlineMatch.InMatch ? "MENU" : "PAUSED");   // online-rooms-4: an online match never pauses
+            LayTitle(true);
             RefreshRootLabels();
             Select(_resume);
             UpdateHint();
@@ -439,8 +439,8 @@ namespace CriticalMass.Runtime.Menu
             _settingsPage.SetActive(true);
             _classPage.SetActive(false);
             _confirmPage.SetActive(false);
-            LayTitle(false);
             HudText.Set(_title, "SETTINGS");
+            LayTitle(false);
             ShowTab(tab);
         }
 
@@ -456,8 +456,8 @@ namespace CriticalMass.Runtime.Menu
             _classPage.SetActive(false);
             _confirmPage.SetActive(false);
             SetExtraPage(index);
-            LayTitle(false);
             HudText.Set(_title, _extraDefs[index].Title ?? string.Empty);
+            LayTitle(false);
             try { _extraDefs[index].Opened?.Invoke(); }
             catch (Exception e) { Debug.LogException(e); }
             Select(_extraFirst[index]);
@@ -632,8 +632,8 @@ namespace CriticalMass.Runtime.Menu
             _settingsPage.SetActive(false);
             _confirmPage.SetActive(false);
             _classPage.SetActive(true);
-            LayTitle(false);
             HudText.Set(_title, "CHANGE CLASS");
+            LayTitle(false);
             World w = CurrentWorld();
             ClassId now = SpectatorMode.RejoinClass();
             for (int i = 0; i < _classItems.Length; i++)
@@ -689,8 +689,8 @@ namespace CriticalMass.Runtime.Menu
             _settingsPage.SetActive(false);
             _classPage.SetActive(false);
             _confirmPage.SetActive(true);
-            LayTitle(false);
             HudText.Set(_title, "SWITCH TEAM");
+            LayTitle(false);
             HudText.Set(_confirmTitle, "SWITCH TO " + (OtherTeam() == TeamId.Azure ? "AZURE" : "CRIMSON") + "?");
             Select(_confirmYes);
             UpdateHint();
@@ -741,7 +741,7 @@ namespace CriticalMass.Runtime.Menu
                 }
                 items.Add(it);
             }
-            _classBack = MenuUi.Item(page, "Back", 760f, 690f + 60f, 400f, 70f, "BACK", MenuItem.Kind.Button, UiScale.TypeButton, true, CMTokens.Display);
+            _classBack = MenuUi.Item(page, "Back", 760f, MenuLook.Bold ? 770f : 690f + 60f, 400f, 70f, "BACK", MenuItem.Kind.Button, UiScale.TypeButton, true, CMTokens.Display);
             _classBack.Submitted = ShowRoot;
             items.Add(_classBack);
             Chain(items);
@@ -806,21 +806,29 @@ namespace CriticalMass.Runtime.Menu
 
             // 2026-11-12 (UI rough spots): the title used to sit on the HUD's score and clock (top 128 px). A solid title
             // band now covers that strip while the menu is open, so the title reads on calm space and never on the clock.
-            using MenuLook.Scope look = MenuLook.Begin();
+            using MenuLook.Scope look = MenuLook.BeginMenu();
             if (MenuLook.On)
             {
                 wash.enabled = false;
-                _gate = WoodSprites.Backdrop(_root, "bg-pause");
-                _wall = WoodSprites.Backdrop(_root, "bg-wall");
+                _gate = MenuLook.Backdrop(_root, "bg-pause");
+                _wall = MenuLook.Backdrop(_root, "bg-wall");
                 _gate.transform.SetSiblingIndex(1);
                 _wall.transform.SetSiblingIndex(2);
-                RectTransform ropes = MenuUi.Rt(space, "Ropes");
-                MenuUi.Stretch(ropes);
-                WoodSprites.Put(ropes, "Rope L", "rope", 712f, -32f);
-                WoodSprites.Put(ropes, "Rope R", "rope", 1192f, -32f);
-                _titlePlank = MenuUi.Rt(space, "Title Sign");
-                _titleBig = Hang(640f, 60f, 640f, 128f, "wood-l");
-                _titleSmall = Hang(610f, 18f, 700f, 96f, "wood-m");
+                if (MenuLook.Bold)
+                {
+                    _footer = BoldLook.Footer(space).gameObject;
+                    _title = BoldLook.Title(space, "PAUSED", out _titleBar);
+                }
+                else
+                {
+                    RectTransform ropes = MenuUi.Rt(space, "Ropes");
+                    MenuUi.Stretch(ropes);
+                    WoodSprites.Put(ropes, "Rope L", "rope", 712f, -32f);
+                    WoodSprites.Put(ropes, "Rope R", "rope", 1192f, -32f);
+                    _titlePlank = MenuUi.Rt(space, "Title Sign");
+                    _titleBig = Hang(640f, 60f, 640f, 128f, "wood-l");
+                    _titleSmall = Hang(610f, 18f, 700f, 96f, "wood-m");
+                }
             }
             Image band = MenuUi.Rt(space, "Title Band").gameObject.AddComponent<Image>();
             band.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -831,8 +839,11 @@ namespace CriticalMass.Runtime.Menu
             band.color = CMTokens.WithAlpha(Navy, 0.94f);
             band.raycastTarget = false;
             band.enabled = !MenuLook.On;
-            _title = MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 20f, 1000f, 96f, "PAUSED", 4f);
-            MenuUi.Fit(_title, UiScale.TypeHeading);
+            if (_titleBar == null)
+            {
+                _title = MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 20f, 1000f, 96f, "PAUSED", 4f);
+                MenuUi.Fit(_title, UiScale.TypeHeading);
+            }
             LayTitle(true);
             _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1020f, 1400f, 36f, "", 2f);
             _hint.gameObject.SetActive(false);   // drawn by _hintStrip; kept as the plain line
@@ -856,6 +867,10 @@ namespace CriticalMass.Runtime.Menu
         RawImage _gate, _wall;
         RectTransform _titlePlank;
         GameObject _titleBig, _titleSmall;
+        // ---- the bold look: the title's bar, a bar for the key hints and the fighter you play
+        BoldShape _titleBar;
+        GameObject _footer;
+        RawImage _fighter;
 
         GameObject Hang(float x, float y, float w, float h, string part)
         {
@@ -870,6 +885,18 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The first page wears the big sign and the wall with the banner and the egg; every other page needs the room.</summary>
         void LayTitle(bool root)
         {
+            if (_titleBar != null)
+            {
+                _gate.gameObject.SetActive(root);
+                _wall.gameObject.SetActive(!root);
+                MenuUi.Place(_titleBar.rectTransform, -2400f, root ? 30f : 14f, 3140f, 104f);
+                MenuUi.Place(_title.rectTransform, 62f, root ? 30f : 14f, 900f, 104f);
+                BoldLook.FitTitle(_title, _titleBar);
+                _footer.SetActive(!root);
+                if (_hintStrip != null) _hintStrip.gameObject.SetActive(!root);
+                if (root && _fighter != null) BoldLook.Swap(_fighter, BoldLook.Figure(ClassSelect.SelectedClass), 1330f, 968f, 790f);
+                return;
+            }
             if (_titlePlank == null) return;
             _gate.gameObject.SetActive(root);
             _wall.gameObject.SetActive(!root);
@@ -1017,7 +1044,13 @@ namespace CriticalMass.Runtime.Menu
             float total = (n - 1) * stride + itemH;
             // The panel starts under the title band (UiScale.TitleBandH) with one 16 px step of air.
             float y0 = Mathf.Max(UiScale.TitleBandH + UiScale.S4 + 28f, 540f - total * 0.5f);
-            if (demo)
+            bool bold = MenuLook.Bold;
+            if (bold)
+            {
+                BoldLook.Ground(page, "Fighter Ground", 1330f, 964f, 600f, 54f);
+                _fighter = BoldLook.Stand(page, "Fighter", BoldLook.Figure(ClassId.Warrior), 1330f, 968f, 790f);
+            }
+            else if (demo)
             {
                 WoodSprites.Board(page, 600f, 190f, 720f, 834f);
                 WoodSprites.Put(page, "Strap L", "iron", 618f, 176f, 40f, 862f);
@@ -1028,8 +1061,9 @@ namespace CriticalMass.Runtime.Menu
             var items = new List<MenuItem>();
             for (int i = 0; i < n; i++)
             {
+                float y = i == 0 ? 226f : 252f + i * 124f;
                 MenuItem it = demo
-                    ? MenuUi.Item(page, labels[i], 690f, i == 0 ? 226f : 252f + i * 124f, 540f, i == 0 ? 122f : 96f, labels[i], MenuItem.Kind.Button,
+                    ? MenuUi.Item(page, labels[i], bold ? 170f + MenuLook.Slide(y, 226f) : 690f, y, 540f, i == 0 ? 122f : 96f, labels[i], MenuItem.Kind.Button,
                         i == 0 ? 78 : 56, true, CMTokens.Display, i == 0 ? "gold-l" : null)
                     : MenuUi.Item(page, labels[i], 700f, y0 + i * stride, 520f, itemH, labels[i], MenuItem.Kind.Button,
                     n <= 10 ? 28 : 26, true, CMTokens.Display);
@@ -1051,7 +1085,8 @@ namespace CriticalMass.Runtime.Menu
             }
             // Under the panel, never inside its last line.
             _rootNote = MenuUi.Fit(MenuUi.Label(page, "Note", CMTokens.Ui, UiScale.TypeBody, Brass, TextAnchor.MiddleCenter, 520f,
-                demo ? 1041f : Mathf.Min(y0 + total + 28f + UiScale.S3, 1016f - 40f), 880f, 36f, "", 2f), UiScale.TypeMin);
+                bold ? 1000f : demo ? 1041f : Mathf.Min(y0 + total + 28f + UiScale.S3, 1016f - 40f), 880f, 36f, "", 2f), UiScale.TypeMin);
+            if (bold) BoldLook.OnPicture(_rootNote);
             Chain(items);
             _rootItems.AddRange(items);
             _resume = items[0];
@@ -1721,7 +1756,7 @@ namespace CriticalMass.Runtime.Menu
             float y = ContentY + line * (LineH + LineGap);
             MenuItem it = MenuUi.Item(tab, label, ContentX, y, LineW, LineH, label, MenuItem.Kind.Slider, UiScale.TypeButton, false, CMTokens.Display);
             LabelColumn(it);
-            VectorShape bar = MenuUi.Shape(it.transform, "Bar", ShapeKind.RoundRect, ColBarX, 18f, ColBarW, 28f, CMTokens.Biomass.Color, -1f);
+            VectorShape bar = MenuUi.Shape(it.transform, "Bar", ShapeKind.RoundRect, ColBarX, 18f, ColBarW, 28f, MenuLook.Bold ? BoldLook.Gold.Face : CMTokens.Biomass.Color, -1f);
             bar.EmptyColor = MenuLook.Trough;
             bar.RimPx = 0f;
             it.Bar = bar;
@@ -1757,7 +1792,8 @@ namespace CriticalMass.Runtime.Menu
         static void LabelColumn(MenuItem it)
         {
             if (it == null || it.Label == null) return;
-            MenuUi.Place(it.Label.rectTransform, ColLabelX, 0f, ColLabelW, LineH);
+            float x = ColLabelX + (MenuLook.Bold ? 14f : 0f);   // clear of the gold bar of a line that is pointed at
+            MenuUi.Place(it.Label.rectTransform, x, 0f, ColLabelX + ColLabelW - x, LineH);
             MenuUi.Fit(it.Label, UiScale.TypeMin);
         }
 

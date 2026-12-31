@@ -1,0 +1,271 @@
+using System.Collections.Generic;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Sim.Config;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Menu
+{
+    /// <summary>
+    /// The bold menus: navy to read and press, gold for the main button and for what is chosen, teal and crimson only for the
+    /// teams. Every part is a <see cref="BoldShape"/>. The pictures (the hill, the fighters, the kaiju) and the title
+    /// typeface are written by tools/art/menu_bold/export.py. Screens open it with MenuLook.BeginMenu; MenuLook.WoodMenus is
+    /// the one switch back to the wood.
+    /// </summary>
+    public static class BoldLook
+    {
+        // ---- colours (the approved pictures)
+        public static readonly BoldPaint Navy = new BoldPaint("#16294B", "#1D3459", "#5B7FB5", "#0A1630");
+        public static readonly BoldPaint Pointed = new BoldPaint("#24477D", "#2D558F", "#9CC0F0", "#0A1630");
+        public static readonly BoldPaint Pressed = new BoldPaint("#101F3B", "#142646", "#3B5682", "#0A1630");
+        public static readonly BoldPaint Gold = new BoldPaint("#FFC22E", "#FFCE4F", "#FFF0B4", "#B56A10");
+        public static readonly BoldPaint GoldPointed = new BoldPaint("#FFD45C", "#FFE088", "#FFFBE6", "#B56A10");
+        public static readonly BoldPaint GoldPressed = new BoldPaint("#EFAA1C", "#F5B734", "#FFD667", "#B56A10");
+        public static readonly BoldPaint NotReady = new BoldPaint("#4A5870", "#526079", "#73819A", "#333F54");
+        public static readonly BoldPaint Azure = new BoldPaint("#0F6F85", "#1C8FA6", "#7FE0F0", "#083F4D");
+        public static readonly BoldPaint Crimson = new BoldPaint("#BE303C", "#D9505A", "#FFB1AC", "#6B1822");
+
+        public static readonly Color Ink = CMTokens.ParseHex("#0B1428");
+        public static readonly Color Cream = CMTokens.ParseHex("#FFF8EA");
+        public static readonly Color Heading = CMTokens.ParseHex("#FFDD74");
+        /// <summary>Letters on gold.</summary>
+        public static readonly Color OnGold = CMTokens.ParseHex("#14233F");
+        public static readonly Color Resting = CMTokens.ParseHex("#E3E8F0");
+        public static readonly Color GroundShade = new Color(0.106f, 0.141f, 0.251f, 0.5f);
+
+        // ---- parts
+
+        /// <summary>A plate at (x, y) from the parent's top left; it never catches the mouse.</summary>
+        public static BoldShape Plate(Transform parent, string name, BoldPaint paint, float x, float y, float w, float h, float side = 0f, float chip = 22f, float ink = 5f)
+        {
+            RectTransform rt = MenuUi.Rt(parent, name);
+            MenuUi.Place(rt, x, y, w, h);
+            BoldShape s = rt.gameObject.AddComponent<BoldShape>();
+            s.raycastTarget = false;
+            s.Paint = paint;
+            s.Side = side;
+            s.Chip = chip;
+            s.Ink = ink;
+            return s;
+        }
+
+        /// <summary>The soft shadow a figure stands on.</summary>
+        public static BoldShape Ground(Transform parent, string name, float cx, float cy, float w, float h)
+        {
+            BoldShape s = Plate(parent, name, Navy, cx - w * 0.5f, cy - h * 0.5f, w, h);
+            s.Ground = true;
+            return s;
+        }
+
+        /// <summary>The bold part that stands for a painted one, or null for the timber and rope this look leaves out.</summary>
+        public static BoldShape Put(Transform parent, string name, string part, float x, float y, float w, float h)
+        {
+            if (part != "paper" && part != "panel" && part != "slab" && !part.StartsWith("board") && !part.StartsWith("wood")) return null;
+            BoldShape s = Plate(parent, name, Navy, x, y, w, h, 0f, h > 90f ? 28f : 22f);
+            Contain(s, x, y, w, h);
+            return s;
+        }
+
+        /// <summary>Makes a tall plate so wide that what was laid out for a straight box still sits on it.</summary>
+        public static void Contain(BoldShape s, float x, float y, float w, float h)
+        {
+            float more = h > 200f ? BoldShape.Out(h) : 0f;
+            MenuUi.Place(s.rectTransform, x - more, y, w + 2f * more, h);
+        }
+
+        /// <summary>A page's title on a bar that comes in from the left edge of the screen, however wide it is.</summary>
+        public static Text Title(Transform parent, string words, out BoldShape bar)
+        {
+            const float Far = 2400f;
+            bar = Plate(parent, "Title Bar", Navy, -Far, 30f, Far + 740f, 104f, 0f, 30f);
+            Text t = MenuUi.Label(parent, "Title", CMTokens.Display, 82, MenuLook.Cream, TextAnchor.MiddleLeft, 62f, 30f, 900f, 104f, words);
+            FitTitle(t, bar);
+            return t;
+        }
+
+        /// <summary>The bar ends a little after the title's last letter.</summary>
+        public static void FitTitle(Text t, BoldShape bar)
+        {
+            if (bar == null) return;
+            RectTransform rt = bar.rectTransform;
+            float left = rt.anchoredPosition.x - rt.sizeDelta.x * 0.5f, end = 62f + Mathf.Min(900f, t.preferredWidth) + 64f;
+            MenuUi.Place(rt, left, -rt.anchoredPosition.y - rt.sizeDelta.y * 0.5f, end - left, rt.sizeDelta.y);
+        }
+
+        /// <summary>A bar along the bottom of the screen for the line of key hints; it goes on under the edge of a taller screen.</summary>
+        public static BoldShape Footer(Transform parent, float y = 1022f) => Plate(parent, "Footer Bar", Navy, -2400f, y, 6720f, 460f, 0f, 0f);
+
+        /// <summary>Sets a line of a tall leaning panel (h high) sideways, so its margin follows the panel's edge.</summary>
+        public static void Follow(RectTransform line, float h)
+        {
+            Vector2 at = line.anchoredPosition;
+            line.anchoredPosition = new Vector2(at.x + 8f + (h * 0.5f + at.y) * BoldShape.Lean, at.y);
+        }
+
+        // ---- pictures
+
+        static readonly string[] Slug = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };
+        public static string Figure(ClassId c) => "bold-figure-" + Slug[(int)c];
+        public static string Face(ClassId c) => "bold-face-" + Slug[(int)c];
+        public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+
+        /// <summary>Every picture of the look (tests).</summary>
+        public static IEnumerable<string> Pictures()
+        {
+            yield return Hill;
+            yield return SoftHill;
+            yield return Kaiju;
+            yield return Hatchling;
+            for (int i = 0; i < Slug.Length; i++)
+            {
+                yield return Figure((ClassId)i);
+                yield return Face((ClassId)i);
+            }
+        }
+
+        /// <summary>A picture standing on a floor line: cx is its middle, floor its lower edge, h its height.</summary>
+        public static RawImage Stand(Transform parent, string name, string file, float cx, float floor, float h)
+        {
+            RawImage i = MenuUi.Rt(parent, name).gameObject.AddComponent<RawImage>();
+            i.raycastTarget = false;
+            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.enabled = i.texture != null;
+            StandAt(i, cx, floor, h);
+            return i;
+        }
+
+        /// <summary>The kaiju behind the Warrior, where the main menu has them (also while the game loads).</summary>
+        public static void Heroes(RectTransform space)
+        {
+            Ground(space, "Kaiju Ground", 1610f, 868f, 640f, 64f);
+            Stand(space, "Kaiju", Kaiju, 1635f, 882f, 790f);
+            Ground(space, "Warrior Ground", 1130f, 948f, 620f, 56f);
+            Stand(space, "Warrior", Figure(ClassId.Warrior), 1138f, 952f, 900f);
+        }
+
+        /// <summary>Puts another picture on the same floor line.</summary>
+        public static void Swap(RawImage i, string file, float cx, float floor, float h)
+        {
+            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.enabled = i.texture != null;
+            StandAt(i, cx, floor, h);
+        }
+
+        /// <summary>Words with nothing behind them but the picture: an ink edge keeps them readable on sky and grass.</summary>
+        public static void OnPicture(Text t)
+        {
+            TextOutline o = t.GetComponent<TextOutline>();
+            if (o == null) o = t.gameObject.AddComponent<TextOutline>();
+            o.OutlineColor = Ink;
+            o.Radius = Mathf.Max(3f, t.fontSize * 0.14f);
+        }
+
+        public static void StandAt(RawImage i, float cx, float floor, float h)
+        {
+            float w = i.texture != null ? h * i.texture.width / i.texture.height : h;
+            MenuUi.Place(i.rectTransform, cx - w * 0.5f, floor - h, w, h);
+        }
+
+        /// <summary>The hill behind a menu, where the wood has a painting of its own for each: sharp on the main menu, the loading
+        /// screen and the results, soft and small behind everything with a lot to read.</summary>
+        public static RawImage Backdrop(Transform canvasRoot, string name)
+        {
+            RectTransform rt = MenuUi.Rt(canvasRoot, "Backdrop " + name);
+            MenuUi.Stretch(rt);
+            RawImage i = rt.gameObject.AddComponent<RawImage>();
+            bool sharp = name == "bg-main" || name == "bg-results";
+            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + (sharp ? Hill : SoftHill));
+            i.color = i.texture == null ? Ink : name == "bg-results" ? new Color(0.89f, 0.9f, 0.92f, 1f) : name == "bg-wall" ? new Color(0.62f, 0.7f, 0.84f, 1f) : Color.white;
+            i.raycastTarget = true;
+            HillView v = rt.gameObject.AddComponent<HillView>();
+            v.Look = name == "bg-main" ? new Vector3(0.19f, 0f, 1f) : name == "bg-results" ? new Vector3(0.67f, 0f, 1f) : new Vector3(0.41f, 1f, 1.1f);
+            v.Fit();
+            return i;
+        }
+    }
+
+    /// <summary>Shows the part of the hill a screen looks at, whatever the shape of the window: never stretched, never an empty edge.</summary>
+    public sealed class HillView : UIBehaviour
+    {
+        /// <summary>Where the window sits in the picture (0 = left or top, 1 = right or bottom) and how much closer it is.</summary>
+        public Vector3 Look = new Vector3(0.5f, 0.5f, 1f);
+
+        protected override void OnRectTransformDimensionsChange() => Fit();
+
+        public void Fit()
+        {
+            RawImage i = GetComponent<RawImage>();
+            if (i == null || i.texture == null) return;
+            Rect r = i.rectTransform.rect;
+            if (r.width < 1f || r.height < 1f) return;
+            i.uvRect = Part(r.width / r.height, i.texture.width / (float)i.texture.height, Look);
+        }
+
+        /// <summary>The part of a picture of shape <paramref name="picture"/> that fills a window of shape <paramref name="window"/> (pure).</summary>
+        public static Rect Part(float window, float picture, Vector3 look)
+        {
+            float w = Mathf.Min(1f, window / picture) / look.z, h = Mathf.Min(1f, picture / window) / look.z;
+            return new Rect((1f - w) * look.x, (1f - h) * (1f - look.y), w, h);
+        }
+    }
+
+    /// <summary>
+    /// A button of the bold menus. Pointed at: lighter, 4 px up, a gold bar at its left end. Pressed: 9 px down on a thin side,
+    /// darker. Reached with the keys or a controller: also a cream ring. Chosen: gold. Not ready: grey-blue.
+    /// </summary>
+    public sealed class BoldSkin : ButtonSkin
+    {
+        public const float Lift = 4f, Press = 9f;
+
+        bool _main;
+        float _side, _small;
+        BoldShape _plate;
+
+        public override bool Gold => _main || Chosen;
+        public override float Shift => (_down ? -Press : _on ? Lift : 0f) * _small;
+        /// <summary>What is drawn (tests).</summary>
+        public BoldShape Plate => _plate;
+        /// <summary>The plate shows its lighter cut only while it is gold (the class plates).</summary>
+        public bool PlainNavy;
+
+        public static BoldSkin DressBold(RectTransform box, string part)
+        {
+            BoldSkin s = box.gameObject.AddComponent<BoldSkin>();
+            float h = box.rect.height;
+            s._main = part != null && (part.StartsWith("gold", System.StringComparison.Ordinal) || part == "sign-play");
+            s._small = h >= 66f ? 1f : 0.5f;
+            s._side = h >= 130f ? 14f : h >= 96f ? 12f : h >= 66f ? 9f : h >= 40f ? 5f : 3f;
+            s._plate = BoldLook.Plate(box, "Plate", BoldLook.Navy, 0f, 0f, box.rect.width, h, s._side, Mathf.Clamp(h * (s._main ? 0.31f : 0.27f), 9f, 40f), h >= 130f ? 6f : h >= 66f ? 5f : 3f);
+            s._plate.Shard = part == "sign-play";
+            s._plate.transform.SetAsFirstSibling();
+            MenuUi.Stretch(s._plate.rectTransform);
+            s.Redraw();
+            return s;
+        }
+
+        protected override void Draw()
+        {
+            if (_plate == null) return;
+            bool gold = Gold;
+            _plate.Paint = _off ? BoldLook.NotReady
+                : gold ? _down ? BoldLook.GoldPressed : _on ? BoldLook.GoldPointed : BoldLook.Gold
+                : _down ? BoldLook.Pressed : _on ? BoldLook.Pointed : BoldLook.Navy;
+            _plate.Side = _down ? Mathf.Min(3f, _side) : _side;
+            _plate.Facet = gold || !PlainNavy;
+            _plate.Marked = !gold && !_off && (_on || _down);
+            _plate.RingPx = _on && !_down && !MenuItem.PointerNavigated ? _small >= 1f ? 20f : 11f : 0f;
+            _plate.rectTransform.anchoredPosition = new Vector2(0f, Shift);
+            _plate.SetVerticesDirty();
+        }
+
+        public override void Letter(Text t)
+        {
+            if (t == null) return;
+            t.color = _off ? BoldLook.Resting : Gold ? BoldLook.OnGold : BoldLook.Cream;
+            WoodLetters l = t.GetComponent<WoodLetters>();
+            if (l != null) l.Paint(false, Color.white, new Vector2(0f, Shift));
+        }
+    }
+}

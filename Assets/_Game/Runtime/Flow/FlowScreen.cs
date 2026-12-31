@@ -104,7 +104,7 @@ namespace CriticalMass.Runtime.Flow
 
             if (Painted)
             {
-                WoodSprites.Backdrop(root, Backdrop);
+                using (MenuLook.BeginMenu()) MenuLook.Backdrop(root, Backdrop);
                 _cover = MenuCover.Attach(this);
             }
 
@@ -115,8 +115,8 @@ namespace CriticalMass.Runtime.Flow
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
             Space = space;
-            using (MenuLook.Begin(Painted)) BuildContent(space);
-            using (MenuLook.Begin(Painted))
+            using (MenuLook.BeginMenu(Painted)) BuildContent(space);
+            using (MenuLook.BeginMenu(Painted))
                 _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
             if (HintOff) _hint.gameObject.SetActive(false);
             Canvas.enabled = false;
