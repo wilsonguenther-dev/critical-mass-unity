@@ -11,7 +11,7 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
-    /// A cut-stone tile with a picture in it. The picture is found by its file name in Resources/UI/Menu, so a new one is
+    /// A tile (cut stone, or a leaning plate in the bold look) with a picture in it. The picture is found by its file name in Resources/UI/Menu, so a new one is
     /// dropped in without touching code: any square PNG, with or without its own background. The first name that has a file is
     /// shown; with none of them, the game's own icon.
     /// <para>Names: portrait-(class)-(azure|crimson), else portrait-(class); portrait-hill;
@@ -24,6 +24,7 @@ namespace CriticalMass.Runtime.Menus
 
         readonly RawImage _picture;
         readonly Image _tile;
+        readonly BoldShape _plate;
         readonly float _size;
 
         /// <summary>The file or icon on show (tests).</summary>
@@ -32,7 +33,8 @@ namespace CriticalMass.Runtime.Menus
         public PictureSlot(Transform parent, string name, float x, float y, float size)
         {
             _size = size;
-            _tile = WoodSprites.Put(parent, name + " Tile", "tile-stone", x, y, size, size);
+            if (MenuLook.Bold) _plate = BoldLook.Plate(parent, name + " Tile", BoldLook.Pointed, x, y, size, size, 0f, 18f, 4f);
+            else _tile = WoodSprites.Put(parent, name + " Tile", "tile-stone", x, y, size, size);
             RectTransform rt = MenuUi.Rt(parent, name);
             MenuUi.Place(rt, x + Inset, y + Inset, size - 2f * Inset, size - 2f * Inset);
             _picture = rt.gameObject.AddComponent<RawImage>();
@@ -58,7 +60,13 @@ namespace CriticalMass.Runtime.Menus
 
         public void Show(Color stone, string icon, params string[] files)
         {
-            _tile.color = stone;
+            if (_plate != null)
+            {
+                _plate.Paint = stone == Stone(TeamId.Azure) ? BoldLook.Azure : stone == Stone(TeamId.Crimson) ? BoldLook.Crimson : BoldLook.Pointed;
+                _plate.Shadow = false;
+                _plate.SetVerticesDirty();
+            }
+            else _tile.color = stone;
             Texture2D t = null;
             Shown = icon;
             foreach (string f in files)
@@ -74,6 +82,11 @@ namespace CriticalMass.Runtime.Menus
             if (t == null) return;
             // the whole picture, in its own proportions
             float k = (_size - 2f * Inset) / Mathf.Max(t.width, t.height), w = t.width * k, h = t.height * k;
+            if (_plate != null && Shown.StartsWith("bold-face", System.StringComparison.Ordinal))
+            {
+                h = _size;   // it is already cut to the leaning tile
+                w = h * t.width / t.height;
+            }
             RectTransform rt = _picture.rectTransform;
             Vector2 mid = rt.anchoredPosition + new Vector2((0.5f - rt.pivot.x) * rt.sizeDelta.x, (0.5f - rt.pivot.y) * rt.sizeDelta.y);
             rt.sizeDelta = new Vector2(w, h);

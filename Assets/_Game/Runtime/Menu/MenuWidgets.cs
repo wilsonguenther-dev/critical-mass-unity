@@ -31,8 +31,8 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Slider bar (Fill01 shows the value).</summary>
         public VectorShape Bar;
 
-        /// <summary>The demo build's painted plank; null = the sticker above.</summary>
-        public WoodSkin Skin;
+        /// <summary>The demo build's plate or plank; null = the sticker above.</summary>
+        public ButtonSkin Skin;
 
         /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
         public void SetChosen(bool on)
@@ -269,9 +269,14 @@ namespace CriticalMass.Runtime.Menu
             s.raycastTarget = raycast;
             if (MenuLook.Building)
             {
-                s.OutlineColor = MenuLook.Ink;
-                s.RimColor = MenuLook.Rim;
+                s.OutlineColor = MenuLook.Outline;
+                s.RimColor = MenuLook.Bold ? BoldLook.Pressed.Edge : MenuLook.Rim;
                 s.FillColor = MenuLook.Plate(fill);
+                if (MenuLook.Bold && kind == ShapeKind.RoundRect)
+                {
+                    s.Kind = ShapeKind.Slant;   // every box and bar leans
+                    s.Radius = h * BoldShape.Lean;
+                }
             }
             return s;
         }
@@ -296,7 +301,7 @@ namespace CriticalMass.Runtime.Menu
             if (MenuLook.Building)
             {
                 s.Hidden = true;
-                WoodSprites.Put(s.transform, "Board", h > 200f ? "panel" : "board-a", 0f, 0f, w, h);   // one board: no seam runs through words
+                MenuLook.Put(s.transform, "Board", h > 200f ? "panel" : "board-a", 0f, 0f, w, h);   // one board: no seam runs through words
             }
             return s;
         }
@@ -307,6 +312,12 @@ namespace CriticalMass.Runtime.Menu
             Place(panel.rectTransform, 0f, 0f, w, h);
             Transform board = panel.transform.Find("Board");
             if (board == null) return;
+            BoldShape plate = board.GetComponent<BoldShape>();
+            if (plate != null)
+            {
+                BoldLook.Contain(plate, 0f, 0f, w, h);
+                return;
+            }
             WoodSprites.Part p = WoodSprites.Parts[board.GetComponent<Image>().sprite == WoodSprites.Get("panel") ? "panel" : "board-a"];
             Place((RectTransform)board, -p.L, -p.T, w + p.L + p.R, h + p.T + p.B);
         }
@@ -327,7 +338,7 @@ namespace CriticalMass.Runtime.Menu
             if (wood)
             {
                 body.Hidden = true;
-                item.Skin = WoodSkin.Dress(body.rectTransform, part);
+                item.Skin = ButtonSkin.For(body.rectTransform, part);
             }
             float pad = centre ? wood ? h >= 66f ? 36f : 10f : 0f : 18f;
             item.Label = Label(body.transform, "Label", face ?? CMTokens.Ui, fontSize, MenuItem.IdleText,

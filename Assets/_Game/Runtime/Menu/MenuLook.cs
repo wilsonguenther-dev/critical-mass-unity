@@ -9,13 +9,24 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.Menu
 {
     /// <summary>
-    /// The hewn-wood menu look of the demo build: planks, cut stone and paper, chunky letters, ordinary sentences instead of
+    /// The two looks of the demo build: bold menus (BoldLook), and hewn wood for the match and, behind one switch, the menus.
+    /// The wood: planks, cut stone and paper, chunky letters, ordinary sentences instead of
     /// capitals. A screen builds itself inside <see cref="Begin"/>; while that scope is open MenuUi makes its lines, panels
     /// and buttons from the painted parts. Outside it (every normal build, and the match HUD) nothing changes.
     /// </summary>
     public static class MenuLook
     {
         static int _open;
+        static bool _bold;
+
+        /// <summary>The one switch between the two looks of the menus: true = the wood ones again. The match always wears the wood.</summary>
+        public static bool WoodMenus;
+
+        /// <summary>The menus of this build are the bold ones (BoldLook).</summary>
+        public static bool BoldMenus => On && !WoodMenus;
+
+        /// <summary>A bold menu is being built right now.</summary>
+        public static bool Bold => _open > 0 && _bold;
 
         /// <summary>This build wears the look.</summary>
         public static bool On => DemoBuild.On;
@@ -23,22 +34,30 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>A screen that wears it is being built right now.</summary>
         public static bool Building => _open > 0;
 
-        /// <summary>using (MenuLook.Begin()) { ... }: does nothing in a normal build.</summary>
-        public static Scope Begin(bool wear = true) => new Scope(wear && On);
+        /// <summary>using (MenuLook.Begin()) { ... }: the wood, for everything shown during a match. Does nothing in a normal build.</summary>
+        public static Scope Begin(bool wear = true) => new Scope(wear && On, false);
+
+        /// <summary>The same for a menu (main menu, class select, pause, results, ...): bold, or wood with the switch on.</summary>
+        public static Scope BeginMenu(bool wear = true) => new Scope(wear && On, !WoodMenus);
 
         public readonly struct Scope : IDisposable
         {
-            readonly bool _mine;
+            readonly bool _mine, _before;
 
-            public Scope(bool on)
+            public Scope(bool on, bool bold)
             {
                 _mine = on;
-                if (on) _open++;
+                _before = _bold;
+                if (!on) return;
+                _open++;
+                _bold = bold;
             }
 
             public void Dispose()
             {
-                if (_mine) _open--;
+                if (!_mine) return;
+                _open--;
+                _bold = _before;
             }
         }
 
@@ -53,11 +72,17 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The thin inner edge of a box cut into the wood.</summary>
         public static readonly Color Rim = CMTokens.ParseHex("#6B4026");
 
+        /// <summary>Words on a paper of the wood look; the bold look has a navy plate there.</summary>
+        public static Color OnPaper => Bold ? BoldLook.Cream : Dark;
+        /// <summary>The letters of titles, buttons and numbers.</summary>
+        public static Typeface Letters => Bold ? CMTokens.Lean : CMTokens.Chunky;
+        public static Color Outline => Bold ? BoldLook.Ink : Ink;
+
         /// <summary>The empty part of a bar: a dark cut in the wood, or the usual navy.</summary>
-        public static Color Trough => Building ? Recess : CMTokens.MeterEmpty.Color;
+        public static Color Trough => Bold ? BoldLook.Navy.Side : Building ? Recess : CMTokens.MeterEmpty.Color;
 
         /// <summary>A navy box is a dark cut in the wood here; every other colour means something and stays.</summary>
-        public static Color Plate(Color c) => Same(c, CMTokens.VoidNavy.Color) || Same(c, CMTokens.PanelNavy.Color) ? CMTokens.WithAlpha(Recess, c.a) : c;
+        public static Color Plate(Color c) => Same(c, CMTokens.VoidNavy.Color) || Same(c, CMTokens.PanelNavy.Color) ? CMTokens.WithAlpha(Bold ? BoldLook.Pressed.Face : Recess, c.a) : c;
 
         /// <summary>Letters on a gold box (dark, with a light lower lip) or back on wood.</summary>
         public static void Carve(Text t, bool gold)
@@ -71,14 +96,16 @@ namespace CriticalMass.Runtime.Menu
 
         /// <summary>The face a label of the look uses: chunky letters for titles, buttons and numbers; tables of keys keep even columns.</summary>
         public static Typeface Face(Typeface asked, float outline) =>
-            asked.Resource == CMTokens.Display.Resource || (asked.Resource == CMTokens.Mono.Resource && outline > 0f) ? CMTokens.Chunky : asked;
+            asked.Resource == CMTokens.Display.Resource || (asked.Resource == CMTokens.Mono.Resource && outline > 0f) ? Letters : asked;
 
         /// <summary>Colours, letters and wording of a new label (its font is already the look's).</summary>
         public static void Dress(Text t, Color asked)
         {
             bool dark = asked == CMTokens.VoidNavy.Color || asked == Dark;
-            t.color = dark ? Dark : Same(asked, CMTokens.ToolBrass.Color) ? Heading : Cream;
-            if (t.font == CMTokens.Font(CMTokens.Chunky)) WoodLetters.On(t).Paint(dark, Color.white, Vector2.zero);
+            bool brass = Same(asked, CMTokens.ToolBrass.Color);
+            t.color = Bold ? dark ? BoldLook.OnGold : brass ? BoldLook.Heading : BoldLook.Cream : dark ? Dark : brass ? Heading : Cream;
+            if (Bold) { if (t.font == CMTokens.Font(CMTokens.Lean)) WoodLetters.On(t).Plain = true; }
+            else if (t.font == CMTokens.Font(CMTokens.Chunky)) WoodLetters.On(t).Paint(dark, Color.white, Vector2.zero);
             ContainedText c = ContainedText.Of(t);
             if (c == null) return;
             if (c.MinSize < SmallestType) c.Configure(c.MaxSize, Mathf.Min(SmallestType, c.MaxSize));
@@ -87,9 +114,21 @@ namespace CriticalMass.Runtime.Menu
 
         static bool Same(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.02f;
 
+        /// <summary>One of the painted parts, or what the bold look has in its place (nothing, for its timber and rope).</summary>
+        public static Component Put(Transform parent, string name, string part, float x, float y, float w = 0f, float h = 0f) =>
+            Bold ? (Component)BoldLook.Put(parent, name, part, x, y, w, h) : WoodSprites.Put(parent, name, part, x, y, w, h);
+
+        /// <summary>How far a line at height y starts left of one at <paramref name="from"/>: the bold column leans, the wood one stands.</summary>
+        public static float Slide(float y, float from) => Bold ? (from - y) * BoldShape.Lean : 0f;
+
+        /// <summary>The picture behind a whole menu.</summary>
+        public static RawImage Backdrop(Transform canvasRoot, string name) =>
+            Bold ? BoldLook.Backdrop(canvasRoot, name) : WoodSprites.Backdrop(canvasRoot, name == "bg-results" ? "bg-wall" : name);
+
         /// <summary>A title on its own plank, as on every screen of the look.</summary>
         public static Text Title(Transform parent, string words, float x, float y, float w, float h, int size)
         {
+            if (Bold) return BoldLook.Title(parent, words, out _);
             WoodSprites.Put(parent, "Title Plank", h >= 104f ? "wood-l" : "wood-m", x, y, w, h);
             Nails(parent, x, y, w, h);
             return MenuUi.Label(parent, "Title", CMTokens.Display, size, Cream, TextAnchor.MiddleCenter, x + 44f, y, w - 88f, h, words);
@@ -97,6 +136,7 @@ namespace CriticalMass.Runtime.Menu
 
         public static void Nails(Transform parent, float x, float y, float w, float h)
         {
+            if (Bold) return;
             WoodSprites.Put(parent, "Nail L", "nail", x + 11f, y + h * 0.5f - 10f);
             WoodSprites.Put(parent, "Nail R", "nail", x + w - 31f, y + h * 0.5f - 10f);
         }
@@ -193,6 +233,8 @@ namespace CriticalMass.Runtime.Menu
         const int Round = 12, Under = 8;
 
         public bool Carved { get; private set; }
+        /// <summary>No outline and no lip: flat letters that only move with their button (the bold look).</summary>
+        public bool Plain;
         Color32 _lip = Color.white;
         Vector2 _shift;
         static readonly List<UIVertex> Verts = new List<UIVertex>(4096);
@@ -217,12 +259,13 @@ namespace CriticalMass.Runtime.Menu
 
         public override void ModifyMesh(VertexHelper vh)
         {
-            if (!IsActive()) return;
+            if (!IsActive() || (Plain && _shift == Vector2.zero)) return;
             Verts.Clear();
             vh.GetUIVertexStream(Verts);
             Out.Clear();
             float size = ((Text)graphic).fontSize;
-            if (Carved) Copy(new Vector2(0f, -size * 0.045f), _lip);
+            if (Plain) { }
+            else if (Carved) Copy(new Vector2(0f, -size * 0.045f), _lip);
             else
             {
                 Color32 ink = MenuLook.Ink;
@@ -262,24 +305,75 @@ namespace CriticalMass.Runtime.Menu
     }
 
     /// <summary>
+    /// How a button of the menus looks and moves: the state (pointed at, pressed, not ready, chosen) and what rides on it are
+    /// the same for both looks; a look only draws it.
+    /// </summary>
+    public abstract class ButtonSkin : MonoBehaviour
+    {
+        readonly List<RectTransform> _riders = new List<RectTransform>();
+        readonly List<Vector2> _homes = new List<Vector2>();
+        protected bool _on, _down, _off;
+
+        /// <summary>Gold: the choice that is on now.</summary>
+        public bool Chosen { get; private set; }
+        /// <summary>The main button, or the choice that is on now.</summary>
+        public abstract bool Gold { get; }
+        public bool Pointed => _on;
+        /// <summary>How far up (or down) the button is, px.</summary>
+        public abstract float Shift { get; }
+
+        /// <summary>Dresses a box in the look of the screen being built.</summary>
+        public static ButtonSkin For(RectTransform box, string part = null) =>
+            MenuLook.Bold ? (ButtonSkin)BoldSkin.DressBold(box, part) : WoodSkin.Dress(box, part);
+
+        public void SetChosen(bool on)
+        {
+            if (Chosen == on) return;
+            Chosen = on;
+            Redraw();
+        }
+
+        /// <summary>A picture on the button that moves with it.</summary>
+        public void Carry(RectTransform rt)
+        {
+            _riders.Add(rt);
+            _homes.Add(rt.anchoredPosition);
+        }
+
+        public void Paint(bool on, bool down, bool off)
+        {
+            _on = on && !off;
+            _down = down && !off;
+            _off = off;
+            Redraw();
+        }
+
+        protected void Redraw()
+        {
+            Draw();
+            for (int i = 0; i < _riders.Count; i++)
+                if (_riders[i] != null) _riders[i].anchoredPosition = _homes[i] + new Vector2(0f, Shift);
+        }
+
+        protected abstract void Draw();
+
+        /// <summary>The words on the button follow its state.</summary>
+        public abstract void Letter(Text t);
+    }
+
+    /// <summary>
     /// A button's plank. Pointed at (mouse, keys or controller): lighter wood, 3 px up, a yellow ring. Pressed: 8 px down on
     /// a thinner side. Resting: grey. Chosen: gold, which means "the main button" or "on now" and nothing else.
     /// </summary>
-    public sealed class WoodSkin : MonoBehaviour
+    public sealed class WoodSkin : ButtonSkin
     {
         public const float Lift = 3f, Press = 8f;
 
         string _part, _size;
         Image _wood, _ring;
         bool _ringTight;
-        readonly List<RectTransform> _riders = new List<RectTransform>();
-        readonly List<Vector2> _homes = new List<Vector2>();
-        bool _on, _down, _off;
 
-        /// <summary>Gold: the choice that is on now.</summary>
-        public bool Chosen { get; private set; }
-        public bool Gold => _part.StartsWith("gold", StringComparison.Ordinal) || _part == "sign-play" || _part == "tile-gold" || (Chosen && _size != null);
-        public bool Pointed => _on;
+        public override bool Gold => _part.StartsWith("gold", StringComparison.Ordinal) || _part == "sign-play" || _part == "tile-gold" || (Chosen && _size != null);
         /// <summary>The plank's picture (tests).</summary>
         public Image Wood => _wood;
 
@@ -324,31 +418,9 @@ namespace CriticalMass.Runtime.Menu
             Redraw();
         }
 
-        public void SetChosen(bool on)
-        {
-            if (Chosen == on) return;
-            Chosen = on;
-            Redraw();
-        }
+        public override float Shift => _down ? -Press : _on ? Lift : 0f;
 
-        /// <summary>A picture on the button that moves with it.</summary>
-        public void Carry(RectTransform rt)
-        {
-            _riders.Add(rt);
-            _homes.Add(rt.anchoredPosition);
-        }
-
-        public float Shift => _down ? -Press : _on ? Lift : 0f;
-
-        public void Paint(bool on, bool down, bool off)
-        {
-            _on = on && !off;
-            _down = down && !off;
-            _off = off;
-            Redraw();
-        }
-
-        void Redraw()
+        protected override void Draw()
         {
             if (_wood == null) return;
             string body = Chosen && _size != null ? "gold-" + _size : _part;
@@ -359,12 +431,9 @@ namespace CriticalMass.Runtime.Menu
             WoodSprites.Cover(_wood, part, -Shift);
             bool ring = _on && !_down;
             if (_ring.gameObject.activeSelf != ring) _ring.gameObject.SetActive(ring);
-            for (int i = 0; i < _riders.Count; i++)
-                if (_riders[i] != null) _riders[i].anchoredPosition = _homes[i] + new Vector2(0f, Shift);
         }
 
-        /// <summary>The words on the button follow its state.</summary>
-        public void Letter(Text t)
+        public override void Letter(Text t)
         {
             if (t == null) return;
             bool carved = Gold && !_off;
