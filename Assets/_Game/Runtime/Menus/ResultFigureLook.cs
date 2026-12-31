@@ -56,14 +56,43 @@ namespace CriticalMass.Runtime.Menus
         static readonly int IdLight = Shader.PropertyToID("_CMFigureLight"), IdColour = Shader.PropertyToID("_CMFigureLightColour"), IdSky = Shader.PropertyToID("_CMFigureSky"),
             IdCentre = Shader.PropertyToID("_CMFigureCentre"), IdRight = Shader.PropertyToID("_CMFigureRight"), IdUp = Shader.PropertyToID("_CMFigureUp"),
             IdDepth = Shader.PropertyToID("_CMFigureDepth"), IdOn = Shader.PropertyToID("_CMFigureShadowOn"), IdShadow = Shader.PropertyToID("_CMFigureShadow"),
-            IdTile = Shader.PropertyToID("_CMFigureTile");
+            IdTile = Shader.PropertyToID("_CMFigureTile"), IdShine = Shader.PropertyToID("_Shine");
 
         // kept for the whole run once it is loaded: a shader that goes is built again by the graphics driver at its next use
         static Shader _shader;
 
         public static Shader LoadShader() => _shader != null ? _shader : _shader = Resources.Load<Shader>(ShaderResource);
 
-        Material _body, _face;
+        /// <summary>The Healer's lantern: how bright its glass is, every tenth of a second of her two winning clips (healer_lantern_glow.json, a
+        /// test compares); beaten it stays at LampBeaten. LampGain: the light a 1 adds to the glass, in its own cream on both teams.</summary>
+        public const float LampBeaten = -0.35f, LampGain = 0.4f;
+        static readonly float[] LampVictory = { 0f, 0f, 0.02f, 0.26f, 0.62f, 0.93f, 1f, 1f, 1f, 1f, 1f, 0.98f, 0.92f, 0.85f, 0.77f, 0.7f, 0.66f, 0.65f };
+        static readonly float[] LampLoop =
+        {
+            0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.65f, 0.69f, 0.77f, 0.88f, 0.96f, 1f, 1f,
+            1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0.98f, 0.92f, 0.85f, 0.77f, 0.7f, 0.66f, 0.65f,
+        };
+
+        /// <summary>The lamp this long into a clip (pure). A loop goes round; anything else stays at its last value.</summary>
+        public static float LampAt(string clip, double seconds)
+        {
+            float[] c = clip == ResultStage.Victory ? LampVictory : clip == ResultStage.VictoryLoop ? LampLoop : null;
+            if (c == null) return LampBeaten;
+            double at = System.Math.Max(0, seconds) * 10;
+            if (clip == ResultStage.VictoryLoop) at %= c.Length - 1;
+            int i = Mathf.Min((int)at, c.Length - 1);
+            return Mathf.Lerp(c[i], c[Mathf.Min(i + 1, c.Length - 1)], (float)(at - i));
+        }
+
+        public void Shine(string clip, double seconds)
+        {
+            if (_lamp != null) _lamp.SetFloat(IdShine, LampGain * LampAt(clip, seconds));
+        }
+
+        /// <summary>What she holds is a lamp, and its picture says where it shines.</summary>
+        static bool HasLamp(ArtEntry e) => e.Paint != null && e.Key == ArtMapping.HealerNew;
+
+        Material _body, _face, _lamp;
         UnityEngine.Camera _cam;
         RenderTexture _shadow;
         CommandBuffer _cmd;
@@ -78,6 +107,11 @@ namespace CriticalMass.Runtime.Menus
             if (sh == null) return false;
             _body = Material(sh, spec, team, e.Paint != null ? e.Paint : ArtMaterials.BaseMapOf(spec));
             _face = Material(sh, spec, team, e.Paint != null ? e.Face : spec.LiveFace != null ? Resources.Load<Texture2D>(spec.LiveFace.Picture) : null);
+            if (HasLamp(e))
+            {
+                _lamp = Material(sh, spec, TeamId.Azure, e.Paint);   // the same on both teams
+                _lamp.SetFloat("_Lamp", 1f);
+            }
             return true;
         }
 
@@ -103,7 +137,8 @@ namespace CriticalMass.Runtime.Menus
             {
                 Renderer r = fighter.Renderers[i];
                 if (r == null) continue;
-                r.sharedMaterial = FighterLod.RoleOf(fighter.RendererNames[i]) == FighterLod.Role.Face ? _face : _body;
+                r.sharedMaterial = FighterLod.RoleOf(fighter.RendererNames[i]) == FighterLod.Role.Face ? _face
+                    : _lamp != null && r.name.EndsWith("Tool_Near", System.StringComparison.Ordinal) ? _lamp : _body;
                 r.shadowCastingMode = ShadowCastingMode.Off;   // the scene's lights have no business with him
             }
         }
@@ -180,7 +215,8 @@ namespace CriticalMass.Runtime.Menus
             _shadow = null;
             if (_body != null) Object.Destroy(_body);
             if (_face != null) Object.Destroy(_face);
-            _body = _face = null;
+            if (_lamp != null) Object.Destroy(_lamp);
+            _body = _face = _lamp = null;
         }
     }
 }
