@@ -159,7 +159,7 @@ namespace CriticalMass.Runtime.View.Art
         /// own hue, brighter than the old ink because it now does the team's work alone. With them every fighter takes at least this share of
         /// the team tint from above: measured in a crowd of 22, the teams stay as far apart as with team lines everywhere.</summary>
         public const string InkInside = "#2B2533", OuterAzure = "#0A86AB", OuterCrimson = "#CC2438";
-        public const float TwoLinesTopShare = 0.6f;
+        public const float TwoLinesTopShare = 0.8f;
         public static string TeamOuter(TeamId team) => team == TeamId.Azure ? OuterAzure : OuterCrimson;
 
         /// <summary>Height of a model's feet over the bone its skin hangs on (0, or below 0 when that is the hips): the shader measures from it.</summary>
