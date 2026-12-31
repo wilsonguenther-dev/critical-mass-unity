@@ -133,101 +133,6 @@
     "lifted_mm": 0.0
    }
   },
-  "KnockDown": {
-   "frames": 181,
-   "lifted_mm": [
-    -313.4,
-    -18.2
-   ],
-   "hangs": {
-    "laid_deg": 68.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "GetUp": {
-   "frames": 141,
-   "lifted_mm": [
-    -313.2,
-    -42.3
-   ],
-   "hangs": {
-    "laid_deg": 76.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "HitHeavy": {
-   "frames": 51,
-   "lifted_mm": [
-    -64.8,
-    -49.7
-   ],
-   "hangs": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "Death": {
-   "frames": 49,
-   "lifted_mm": [
-    -357.9,
-    -53.1
-   ],
-   "hangs": {
-    "laid_deg": 80.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 4.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "DeathB": {
-   "frames": 159,
-   "lifted_mm": [
-    -313.1,
-    101.4
-   ],
-   "hangs": {
-    "laid_deg": 76.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
   "Cheer": {
    "frames": 101,
    "lifted_mm": [
@@ -521,106 +426,6 @@
    "SkF2.L": 33.55,
    "SkF1.R": 27.28,
    "SkF2.R": 34.13
-  },
-  "KnockDown": {
-   "ToolRing": 180.0,
-   "ToolLantern": 16.37,
-   "Pouch.L": 3.9,
-   "Pouch.R": 4.43,
-   "ShoulderPad.L": 0.72,
-   "ShoulderPad.R": 0.76,
-   "Braid1": 17.8,
-   "Braid2": 17.58,
-   "Ribbon.L": 11.71,
-   "Ribbon.R": 11.85,
-   "TabF1": 30.11,
-   "TabF2": 34.6,
-   "SkB1": 25.85,
-   "SkB2": 19.09,
-   "SkF1.L": 81.55,
-   "SkF2.L": 29.27,
-   "SkF1.R": 81.29,
-   "SkF2.R": 43.19
-  },
-  "GetUp": {
-   "ToolRing": 180.0,
-   "ToolLantern": 8.73,
-   "Pouch.L": 1.35,
-   "Pouch.R": 1.94,
-   "ShoulderPad.L": 0.27,
-   "ShoulderPad.R": 0.26,
-   "Braid1": 16.66,
-   "Braid2": 16.12,
-   "Ribbon.L": 12.33,
-   "Ribbon.R": 11.52,
-   "TabF1": 21.95,
-   "TabF2": 31.3,
-   "SkB1": 21.12,
-   "SkB2": 18.08,
-   "SkF1.L": 82.82,
-   "SkF2.L": 34.56,
-   "SkF1.R": 84.87,
-   "SkF2.R": 46.74
-  },
-  "HitHeavy": {
-   "ToolRing": 66.03,
-   "ToolLantern": 3.67,
-   "Pouch.L": 7.16,
-   "Pouch.R": 7.17,
-   "ShoulderPad.L": 1.64,
-   "ShoulderPad.R": 1.65,
-   "Braid1": 29.48,
-   "Braid2": 30.42,
-   "Ribbon.L": 20.6,
-   "Ribbon.R": 20.17,
-   "TabF1": 16.68,
-   "TabF2": 30.65,
-   "SkB1": 18.69,
-   "SkB2": 11.56,
-   "SkF1.L": 16.75,
-   "SkF2.L": 28.26,
-   "SkF1.R": 25.41,
-   "SkF2.R": 20.84
-  },
-  "Death": {
-   "ToolRing": 180.0,
-   "ToolLantern": 3.82,
-   "Pouch.L": 8.64,
-   "Pouch.R": 9.07,
-   "ShoulderPad.L": 1.99,
-   "ShoulderPad.R": 2.15,
-   "Braid1": 25.96,
-   "Braid2": 29.82,
-   "Ribbon.L": 20.58,
-   "Ribbon.R": 17.86,
-   "TabF1": 19.87,
-   "TabF2": 26.53,
-   "SkB1": 30.1,
-   "SkB2": 22.13,
-   "SkF1.L": 14.51,
-   "SkF2.L": 9.46,
-   "SkF1.R": 22.01,
-   "SkF2.R": 22.41
-  },
-  "DeathB": {
-   "ToolRing": 60.13,
-   "ToolLantern": 5.38,
-   "Pouch.L": 5.72,
-   "Pouch.R": 7.08,
-   "ShoulderPad.L": 2.71,
-   "ShoulderPad.R": 2.76,
-   "Braid1": 26.64,
-   "Braid2": 32.45,
-   "Ribbon.L": 20.87,
-   "Ribbon.R": 20.61,
-   "TabF1": 105.93,
-   "TabF2": 32.12,
-   "SkB1": 10.22,
-   "SkB2": 18.48,
-   "SkF1.L": 102.11,
-   "SkF2.L": 67.9,
-   "SkF1.R": 101.54,
-   "SkF2.R": 21.85
   },
   "Cheer": {
    "ToolRing": 179.99,
@@ -1024,6 +829,46 @@
    "tool": 520.3,
    "wings": 984.3
   },
+  "KnockDown": {
+   "body": [
+    -0.0,
+    68.7
+   ],
+   "tool": 12.4,
+   "wings": 2.6
+  },
+  "GetUp": {
+   "body": [
+    -0.0,
+    7.1
+   ],
+   "tool": 15.6,
+   "wings": 26.8
+  },
+  "Death": {
+   "body": [
+    -0.0,
+    12.5
+   ],
+   "tool": 13.0,
+   "wings": 0.5
+  },
+  "DeathB": {
+   "body": [
+    -0.0,
+    85.3
+   ],
+   "tool": 9.5,
+   "wings": 846.0
+  },
+  "HitHeavy": {
+   "body": [
+    -0.0,
+    0.0
+   ],
+   "tool": 477.2,
+   "wings": 1013.0
+  },
   "Walk": {
    "body": [
     -6.0,
@@ -1079,46 +924,6 @@
    ],
    "tool": 212.2,
    "wings": 1050.2
-  },
-  "KnockDown": {
-   "body": [
-    -0.0,
-    0.0
-   ],
-   "tool": 12.3,
-   "wings": 3.3
-  },
-  "GetUp": {
-   "body": [
-    -7.3,
-    1.9
-   ],
-   "tool": 11.9,
-   "wings": 43.7
-  },
-  "HitHeavy": {
-   "body": [
-    -0.0,
-    0.0
-   ],
-   "tool": 477.2,
-   "wings": 1014.9
-  },
-  "Death": {
-   "body": [
-    -0.0,
-    0.0
-   ],
-   "tool": 9.8,
-   "wings": 0.7
-  },
-  "DeathB": {
-   "body": [
-    -61.2,
-    6.6
-   ],
-   "tool": 9.5,
-   "wings": 841.9
   },
   "Cheer": {
    "body": [
@@ -1185,7 +990,7 @@
    "wings": 596.2
   }
  },
- "written_mm": 0.062,
+ "written_mm": 0.004,
  "round_trip": {
   "rig": "Rig",
   "bones": 70,
@@ -1225,6 +1030,31 @@
     "want": 0.8667,
     "worst_mm": 0.142
    },
+   "KnockDown": {
+    "seconds": 3.0,
+    "want": 3.0,
+    "worst_mm": 0.06
+   },
+   "GetUp": {
+    "seconds": 2.3333,
+    "want": 2.3333,
+    "worst_mm": 0.023
+   },
+   "Death": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.026
+   },
+   "DeathB": {
+    "seconds": 2.6333,
+    "want": 2.6333,
+    "worst_mm": 0.025
+   },
+   "HitHeavy": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.025
+   },
    "Walk": {
     "seconds": 1.05,
     "want": 1.05,
@@ -1259,31 +1089,6 @@
     "seconds": 0.6667,
     "want": 0.6667,
     "worst_mm": 0.005
-   },
-   "KnockDown": {
-    "seconds": 3.0,
-    "want": 3.0,
-    "worst_mm": 0.077
-   },
-   "GetUp": {
-    "seconds": 2.3333,
-    "want": 2.3333,
-    "worst_mm": 0.062
-   },
-   "HitHeavy": {
-    "seconds": 0.8333,
-    "want": 0.8333,
-    "worst_mm": 0.151
-   },
-   "Death": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.05
-   },
-   "DeathB": {
-    "seconds": 2.6333,
-    "want": 2.6333,
-    "worst_mm": 0.028
    },
    "Cheer": {
     "seconds": 1.6667,
@@ -1433,5 +1238,5 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 13376924
+ "bytes": 13395996
 }
