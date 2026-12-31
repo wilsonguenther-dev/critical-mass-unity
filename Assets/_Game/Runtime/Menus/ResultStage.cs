@@ -239,7 +239,7 @@ namespace CriticalMass.Runtime.Menus
                 case ClassId.Warrior: return won ? new Stand(364f, 328f, -0.1f, 0.15f, 0.72f, 356f, 0.5f, 1.2f) : new Stand(314f, 367f, 0f, 0f, 0.88f, 377f, 1.1f, 1.8f);
                 case ClassId.Miner: return won ? new Stand(352f, 346f, 0.25f, 0.05f, 0.88f, 438f, 0.8f, 1.4f) : new Stand(334f, 419f, 0f, 0f, 0.8f, 445f, 0.3f, 0.9f);
                 case ClassId.Farmer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 351f, 0f, 0.6f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
-                case ClassId.Demolitions: return won ? new Stand(368f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
+                case ClassId.Demolitions: return won ? new Stand(357f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
                 case ClassId.Builder: return won ? new Stand(320f, 328f, 0.1f, 0.05f, 0.9f, 450f, 0.6f, 1.2f) : new Stand(320f, 375f, 0f, 0f, 0.92f, 449f, 0.3f, 0.9f);
                 case ClassId.Healer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 326f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
                 // nobody's numbers yet: small enough for any swing so far
