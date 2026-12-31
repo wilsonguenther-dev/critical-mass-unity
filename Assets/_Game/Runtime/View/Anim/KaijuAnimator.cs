@@ -92,7 +92,7 @@ namespace CriticalMass.Runtime.View.Anim
             double round = lookLength + shakeLength + StandRest;
             at = t > 0 ? t % round : 0;
             int what = !(t > 0) ? 0 : at < lookLength ? 1 : at < lookLength + shakeLength ? 2 : 0;
-            if (what == 2) at -= lookLength;
+            at = what == 0 ? 0 : what == 2 ? at - lookLength : at;
             double length = what == 1 ? lookLength : shakeLength;
             weight = what == 0 ? 0f : (float)Math.Max(0, Math.Min(1, Math.Min(at, length - at) / LookEase));
             return what;
@@ -144,6 +144,9 @@ namespace CriticalMass.Runtime.View.Anim
         bool _roarPending, _roarSoundPending;
         double _roarSoundAt;
         float _roarPitch = 1f, _roarGain = 1f;
+        readonly KaijuVoice _voice = new KaijuVoice();
+        TurnGrind _grind;
+        bool _landed;
         ModelView _lastModel;
         // the new grown kaiju: waking up, then corruption
         readonly KaijuGait _gait = new KaijuGait();
@@ -240,7 +243,7 @@ namespace CriticalMass.Runtime.View.Anim
                 // Roars: the hatch, a side chosen (or switched), berserk.
                 if (k.State != _lastState)
                 {
-                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _hatchW = 1; _run = 0; }
+                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _landed = false; _hatchW = 1; _run = 0; }
                     else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, isHatchling && !m.HasClip(ArtMapping.Berserk));   // the Berserk clip is the roar
                     else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
                     _lastState = k.State;
@@ -495,8 +498,10 @@ namespace CriticalMass.Runtime.View.Anim
             if (_roarSoundPending && simTime >= _roarSoundAt)
             {
                 _roarSoundPending = false;
-                SoundDirector.PlayCueAt(k.State == KaijuState.Berserk ? "kaiju_roar_wild" : "kaiju_roar", k.X, k.Z, _roarGain, _roarPitch);
+                bool wild = k.State == KaijuState.Berserk;
+                SoundDirector.PlayCueAt(KaijuVoice.RoarOf(isHatchling, wild), k.X, k.Z, _roarGain, isHatchling && wild ? BabyWildPitch : isHatchling ? 1f : _roarPitch);
             }
+            Voice(w, k, simTime, dSim, yawStep, hatched, isHatchling, telegraph, dom);
 
             if (wrote) Procedural(m, w, k, dSim, flinch, isHatchling, drawn);
             if (planter == null) { if (wrote && !LimbPlanter.Knows(m.Spec)) LockFeet(m, dSim); }
@@ -533,6 +538,39 @@ namespace CriticalMass.Runtime.View.Anim
                         Left = leftStep, Team = TeamId.Azure });
                 }
             }
+        }
+
+        /// <summary>The corrupted roar, as high as a baby has it.</summary>
+        const float BabyWildPitch = 1.4f;
+        /// <summary>Metres to the side of him where the voices he hears seem to be.</summary>
+        const double WhisperAway = 7;
+        int _whisperSide = 1;
+
+        /// <summary>His small sounds: what he says between the big moments, the stones that grind when he turns, and both feet on the
+        /// ground after the leap from the egg.</summary>
+        void Voice(World w, Kaiju k, double simTime, double dSim, double yawStep, double hatched, bool isHatchling, bool telegraph, string dom)
+        {
+            if (k.State == KaijuState.Egg || dSim <= 0) return;
+            float size = isHatchling ? 0.5f : 1f;
+            if (k.KoIn <= 0 && _grind.Step(yawStep, dSim, out float grind))
+                SoundDirector.PlayCueAt("stone_turn", k.X, k.Z, grind * RockWeight.Gain(size), RockWeight.Rate(size));
+            if (isHatchling && !_landed && hatched >= Demo.HatchWalk.OutSeconds)
+            {
+                _landed = true;
+                if (hatched < Demo.HatchWalk.OutSeconds + 0.3)
+                    Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = -2, Kind = FootfallKind.KaijuStep,
+                        Position = OnHisWay != null && OnHisWay.Away ? OnHisWay.At : SimSpace.ToWorld(k.X, GroundHeight.Body(w.Map, k.X, k.Z), k.Z),
+                        Strength = Footfalls.KaijuStepStrength * size, Radius = Footfalls.KaijuStepRadius * size, Left = true, Team = TeamId.Azure });
+            }
+            if (!isHatchling && !_story || !DemoHooks.On(w)) return;
+            bool busy = k.KoIn > 0 || telegraph || k.MeleeWindupIn > 0 || k.State == KaijuState.Berserk || dom == ArtMapping.Roar || dom == ArtMapping.Slam || w.Match.Phase == MatchPhase.Ended;
+            string say = _voice.Step(simTime, isHatchling, hatched, Awake, _confused, busy);
+            if (say == null) return;
+            SoundDirector.PlayCueAt(say, k.X, k.Z);
+            if (say != KaijuVoice.Murmur) return;
+            // The voices in his head come from one side, then from the other.
+            _whisperSide = -_whisperSide;
+            SoundDirector.PlayCueAt("kaiju_whisper", k.X + WhisperAway * _whisperSide, k.Z, (float)_confused, 1f);
         }
 
         /// <summary>

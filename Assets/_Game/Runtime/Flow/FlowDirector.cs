@@ -534,7 +534,7 @@ namespace CriticalMass.Runtime.Flow
             Results.Bind(w, stats, stats.Summarize(w));
             double bound = clock.Elapsed.TotalMilliseconds;
             Results.Show();
-            Debug.Log("[CM.Results] page: filled in " + bound.ToString("0.0") + " ms, shown in " + (clock.Elapsed.TotalMilliseconds - bound).ToString("0.0") + " ms");
+            MeasuredLine.Log("[CM.Results] page: filled in " + bound.ToString("0.0") + " ms, shown in " + (clock.Elapsed.TotalMilliseconds - bound).ToString("0.0") + " ms");
             _resultsAt = Time.unscaledTime;
         }
 

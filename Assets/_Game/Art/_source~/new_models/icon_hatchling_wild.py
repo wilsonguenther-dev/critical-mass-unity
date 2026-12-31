@@ -2,6 +2,7 @@
 1. blender -b --factory-startup -P icon_hatchling_wild.py -- KIT_SCRIPTS_DIR RIGGED_HATCHLING_BLEND SCRATCH_DIR
 2. python3 icon_hatchling_wild.py post KIT_SCRIPTS_DIR SCRATCH_DIR ASSETS_GAME_DIR"""
 import sys, os
+HERE = os.path.dirname(os.path.abspath(__file__))
 ROW = (10.5, 2.0, -.5, 48, .55)                      # as in worried_hatchling.py
 if 'post' in sys.argv[1:2]:
     from PIL import Image
@@ -22,10 +23,17 @@ import bpy, numpy as np
 P = {}
 for i in bpy.data.images:
     if i.size[0] >= 512: a = np.empty(i.size[0] * i.size[1] * 4, np.float32); i.pixels.foreach_get(a); P['glow' if 'glow' in i.name else 'base'] = (i, a.reshape(-1, 4))
-lit = np.clip((P['glow'][1][:, :3].max(1) - .15) / .25, 0, 1)[:, None]
+sys.path.insert(0, HERE); from common import tri_pixels
+ob = [o for o in bpy.data.objects if 'stage' in o and o.type == 'MESH'][0]; n = P['glow'][0].size[0]; glow = P['glow'][1][:, :3].max(1).reshape(n, n); by = {}
+for poly, _, y, x in tri_pixels(ob, n, .6): by.setdefault(poly, []).append((y, x))
+lit = np.zeros((n, n), np.float32)                   # the crystals and eyes: the same polygons the game's file marks (build_young_kaiju.py)
+for px in by.values():
+    if np.mean(np.concatenate([glow[y, x] for y, x in px])) > .2:
+        for y, x in px: lit[y, x] = 1
+lit = lit.reshape(-1, 1)
 for i, a in P.values():                              # what glows goes purple, as bright as it was (CMToonKaijuFear)
     l = a[:, :3] @ np.array([.3, .59, .11], np.float32); m = lit * np.clip((l - .1) / .15, 0, 1)[:, None]
     a[:, :3] = a[:, :3] * (1 - m) + np.clip(np.array([.561, .239, .949], np.float32) * (.35 + l[:, None]), 0, 1) * m; i.pixels.foreach_set(a.ravel()); i.update(); i.pack()
 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
-s = open(f'{kit}/icon.py').read(); sys.argv = ['icon', '--', blend, f'{tmp}/wild']
+s = open(f'{kit}/icon.py').read().replace("['Body','Scute','Arm','Shoulder','ShoulderMoss']", "['Body','Scute']"); sys.argv = ['icon', '--', blend, f'{tmp}/wild']
 exec(compile(s, 'icon', 'exec'), {'__file__': f'{kit}/icon.py', '__name__': 'icon'})

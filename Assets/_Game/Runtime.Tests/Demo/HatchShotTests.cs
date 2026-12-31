@@ -193,13 +193,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         const double Never = double.PositiveInfinity;
-        static readonly Vector3 Egg = new Vector3(56, 3, -8), Place = new Vector3(56.5f, 1, -14.5f), Gate = new Vector3(56, 1, -13.5f);
+        static readonly Vector3 Nest = new Vector3(56, 3, -8), Place = new Vector3(56.5f, 1, -14.5f), Gate = new Vector3(56, 1, -13.5f);
 
         [Test]
         public void TheBabyComesOutWhereTheEggStoodAndStandsThere()
         {
             foreach (double t in new[] { 0, 0.1, 0.3, HatchWalk.OutSeconds, 1.0, HatchWalk.LeavesAt })
-                Assert.AreEqual(Egg, HatchWalk.Along(Egg, Gate, Place, (float)HatchWalk.Way(t, Never)), "at " + t + " s");
+                Assert.AreEqual(Nest, HatchWalk.Along(Nest, Gate, Place, (float)HatchWalk.Way(t, Never)), "at " + t + " s");
             Assert.Greater(HatchWalk.Lift(0.08, Never), 0.92f * 0.7f, "it is up out of the shell at once");
             Assert.Greater(HatchWalk.Lift(0.25, Never), 1.3f);
             Assert.AreEqual(0f, HatchWalk.Lift(HatchWalk.OutSeconds, Never), 1e-4f, "down on the pedestal");
@@ -211,14 +211,14 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void ThenItBoundsBetweenTheTowersToTheRulesPlace()
         {
             Assert.AreEqual(1, HatchWalk.Way(HatchWalk.ArrivesAt, Never), 1e-9);
-            Assert.AreEqual(Place, HatchWalk.Along(Egg, Gate, Place, 1f));
+            Assert.AreEqual(Place, HatchWalk.Along(Nest, Gate, Place, 1f));
             float last = 0;
-            Vector3 was = Egg;
+            Vector3 was = Nest;
             for (double t = HatchWalk.LeavesAt; t <= HatchWalk.ArrivesAt; t += 1 / 60.0)
             {
                 float way = (float)HatchWalk.Way(t, Never);
                 Assert.GreaterOrEqual(way, last);
-                Vector3 p = HatchWalk.Along(Egg, Gate, Place, way);
+                Vector3 p = HatchWalk.Along(Nest, Gate, Place, way);
                 Assert.Less(Vector3.Distance(new Vector3(p.x, 0, p.z), new Vector3(was.x, 0, was.z)), 0.25f, "no jump at " + t);
                 if (p.z < -11f && p.z > -13f) Assert.AreEqual(56f, p.x, 0.01f, "in the middle of the gap between the towers");
                 Assert.GreaterOrEqual(HatchWalk.Lift(t, Never), 0f);

@@ -413,6 +413,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _setupTiles.Count; i++) _setupTiles[i].Bind(ClassIds.All[i], team, _scale);
             if (_preview == null && _rack == null) _preview = new ClassPreview();   // the rack is painted: no turning model
             _preview?.SetActive(true);
+            _rack?.Dress(team);
             FocusSetup(initial);
             Select(_setupNav[(int)initial]);
             UpdateHint();

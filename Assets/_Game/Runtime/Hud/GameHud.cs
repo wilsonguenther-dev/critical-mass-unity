@@ -957,7 +957,7 @@ namespace CriticalMass.Runtime.Hud
         /// (or it goes berserk) the adult head in that state's colours (p10 azure / crimson / berserk adult).</summary>
         static string KaijuIcon(HudState s, bool egg) =>
             egg ? (s.UntilHatch <= CrackSeconds ? UiIcons.EggCracking : UiIcons.Egg) : s.Kaiju == KaijuState.Azure ? UiIcons.Adult[1] : s.Kaiju == KaijuState.Crimson ? UiIcons.Adult[2] :
-            s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : UiIcons.Hatchling;
+            s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : Menu.NewMenuPictures.NoSide;
 
         static Color KaijuColour(KaijuState k) =>
             k == KaijuState.Azure ? CMTokens.Azure.Color : k == KaijuState.Crimson ? CMTokens.Crimson.Color :

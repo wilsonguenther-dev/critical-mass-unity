@@ -1268,15 +1268,19 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>How many buildings, rocks and landmarks (they never fade) stand between a lens and this body.</summary>
-        public int HardInWay(Vector3 lens, double x, double z, double radius, double height)
+        public int HardInWay(Vector3 lens, double x, double z, double radius, double height) => InWay(lens, x, z, radius, height, false);
+        /// <summary>The same with the trees and props, which fade for a fighter but not for a wall (the tour's search for open ground).</summary>
+        public int AnythingInWay(Vector3 lens, double x, double z, double radius, double height) => InWay(lens, x, z, radius, height, true);
+
+        int InWay(Vector3 lens, double x, double z, double radius, double height, bool soft)
         {
             World w = Driver != null ? Driver.World : null;
             if (w == null) return 0;
             SimSpace.ToSim(lens, out double lx, out double lz);
             double y = GroundHeight.At(w.Map, x, z);
-            int n = GatherScenery(w, x, z, ClearViewReach, _clearView, GroundDirector.KaijuTarget), hard = 0;
-            for (int i = 0; i < n; i++) if (!_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) hard++;
-            return hard;
+            int n = GatherScenery(w, x, z, ClearViewReach, _clearView, GroundDirector.KaijuTarget), count = 0;
+            for (int i = 0; i < n; i++) if ((soft || !_clearView[i].Soft) && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) count++;
+            return count;
         }
 
         public void EndClearView()

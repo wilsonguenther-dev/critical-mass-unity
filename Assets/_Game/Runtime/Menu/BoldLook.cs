@@ -150,6 +150,9 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly string[] Slug = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };
         public static string Figure(ClassId c) => "bold-figure-" + Slug[(int)c];
+        /// <summary>The fighter in a team's cloth; only the new pictures have a crimson one.</summary>
+        public static string Figure(ClassId c, TeamId t) => NewMenuPictures.On && t == TeamId.Crimson ? Figure(c) + "-crimson" : Figure(c);
+        public static Texture2D Load(string file) => Resources.Load<Texture2D>(NewMenuPictures.Path(WoodSprites.Folder, file));
         /// <summary>Where each fighter's head is in that same picture (BoldFace.Part). The picture is the only file a class has:
         /// a new one goes in under the same name. docs/demo/MENU-STILLS.md says its size, crop and light.</summary>
         static readonly Vector3[] Head =
@@ -157,7 +160,13 @@ namespace CriticalMass.Runtime.Menu
             new Vector3(0.56f, 0.2f, 0.37f), new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.64f, 0.215f, 0.42f),
             new Vector3(0.57f, 0.195f, 0.37f), new Vector3(0.535f, 0.205f, 0.36f), new Vector3(0.48f, 0.18f, 0.35f),
         };
-        public static Vector3 HeadOf(ClassId c) => Head[(int)c];
+        /// <summary>The same for the new pictures (NewMenuPictures); a crimson one is cut like its azure one.</summary>
+        static readonly Vector3[] NewHead =
+        {
+            new Vector3(0.545f, 0.19f, 0.37f), new Vector3(0.53f, 0.19f, 0.37f), new Vector3(0.63f, 0.215f, 0.42f),
+            new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.555f, 0.185f, 0.36f), new Vector3(0.475f, 0.2f, 0.4f),
+        };
+        public static Vector3 HeadOf(ClassId c) => (NewMenuPictures.On ? NewHead : Head)[(int)c];
         public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", Hill = "bg-hill", SoftHill = "bg-hill-soft";
 
         /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on.</summary>
@@ -180,7 +189,7 @@ namespace CriticalMass.Runtime.Menu
         {
             RawImage i = MenuUi.Rt(parent, name).gameObject.AddComponent<RawImage>();
             i.raycastTarget = false;
-            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.texture = Load(file);
             i.enabled = i.texture != null;
             StandAt(i, cx, floor, h);
             return i;
@@ -198,7 +207,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Puts another picture on the same floor line.</summary>
         public static void Swap(RawImage i, string file, float cx, float floor, float h)
         {
-            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.texture = Load(file);
             i.enabled = i.texture != null;
             StandAt(i, cx, floor, h);
         }

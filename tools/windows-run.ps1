@@ -21,7 +21,8 @@ function Check-Log($log, $needDevice) {
   if ($t -notmatch "\[CM\.Autoplay\] MATCH END") { $why += "no MATCH END" }
   $exc = ([regex]::Matches($t, "(?m)^\s*(?:[\w.]+\.)?\w*Exception\b")).Count
   if ($exc -gt 0) { $why += "$exc exception lines" }
-  if ($t -match "(?i)shader.*error|error.*shader") { $why += "shader errors" }
+  # our own frame-time line names engine phases, one of them "PostLateUpdate.ShaderHandleErrors": that line only is left out
+  if (($t -creplace "(?m)^\[CM\.Frames\].*$", "") -match "(?i)shader.*error|error.*shader") { $why += "shader errors" }
   if ($needDevice -and $t -notmatch "Direct3D 11") { $why += "no Direct3D 11 line" }
   if ($Demo -and $t -notmatch "\[CriticalMass\] demo build: on") { $why += "not a demo build" }
   if ($why.Count -eq 0) { return "ok" } else { return ($why -join ", ") }

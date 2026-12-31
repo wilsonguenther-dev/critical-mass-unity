@@ -17,13 +17,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # side by side; every set of flag-sets.txt that should play is named in one part
+        # side by side, five at a time at most; every set of flag-sets.txt that should play is named in one part
         include:
           - { part: match, sets: 'whole-match' }
           - { part: tour, sets: 'smoke|demo-tour-720' }
-          - { part: world, sets: 'world-pictures|flow' }
-          - { part: timing-low, sets: 'world-timing-low' }
-    timeout-minutes: 75
+          - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-polish2|world-cams-water|world-cams-lime' }
+          - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
+          - { part: moments, sets: 'cams-ground|cams-kaiju' }
+          - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks' }
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/look, lfs: false }
@@ -53,7 +55,7 @@ jobs:
           command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ffmpeg
       - name: Play every flag set
         shell: bash
-        timeout-minutes: 65   # the part's own limits together, and the films
+        timeout-minutes: 40   # a part takes 5 to 15 minutes
         run: |
           set -euo pipefail
           grep -E "^(${{ matrix.sets }}) *[|]" tools/look/flag-sets.txt > part.txt

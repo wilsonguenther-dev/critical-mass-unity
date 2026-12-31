@@ -554,15 +554,11 @@ namespace CriticalMass.Runtime.View.Art
         /// chosen one goes into the game, as for the grown one.</summary>
         public const bool NewKaijuHatchling = true;
 
-        /// <summary>THE SWITCH for the egg on the shrine, sandbox matches only. true: the painted stone egg, which cracks, bursts and turns
-        /// purple with the corruption. false: the blue one, exactly as it was, and the new files stay out of the art catalog.</summary>
-        public const bool NewKaijuEgg = false;
-
         /// <summary>The painted egg or the old one, from the switch and the kind of match (pure).</summary>
         public static bool PaintedEggIn(bool newEgg, bool sandbox) => newEgg && sandbox;
 
         /// <summary>The painted egg's model for this match; null = the old egg stands there.</summary>
-        public static ArtEntry PaintedEggFor(World w) => w != null && PaintedEggIn(NewKaijuEgg, DemoHooks.On(w)) ? ArtCatalog.Load()?.Find(KaijuEggPainted) : null;
+        public static ArtEntry PaintedEggFor(World w) => w != null && PaintedEggIn(NewKaijuEgg.On, DemoHooks.On(w)) ? ArtCatalog.Load()?.Find(KaijuEggPainted) : null;
 
         /// <summary>The painted egg (Art/_source~/new_models/build_kaiju_egg.py): 49 pieces of shell on bones of their own, the glowing heart, and the
         /// puddle and rubble it lies in. It wears the grown kaiju's material, so the same number turns it purple.</summary>
@@ -618,7 +614,7 @@ namespace CriticalMass.Runtime.View.Art
         public static string KaijuFaceOf(KaijuExpression e) => KaijuExpressionTextures[(int)e];
 
         /// <summary>Every model of the game. Only these go into the art catalog, and so into memory.</summary>
-        public static readonly ModelSpec[] Models = With(NewKaijuEgg ? KaijuEggPaintedSpec() : null, new[]
+        public static readonly ModelSpec[] Models = new[]
         {
             new ModelSpec { Key = Warrior, AssetPath = "Assets/_Game/Art/Characters/Warrior.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
@@ -684,9 +680,9 @@ namespace CriticalMass.Runtime.View.Art
                     Effort = new UnityEngine.Vector3(0.34f, 0.46f, 0.7f), Cheer = new UnityEngine.Vector3(0.08f, 0.38f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
                 HeldWeaponInMesh = true },
-            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand. Code 2 = the lantern's cream light.
+            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand, leaf wings on six bones of their own (the same green in both teams). Code 2 = the lantern's cream light.
             new ModelSpec { Key = HealerNew, AssetPath = "Assets/_Game/Art/HealerNew/HealerNew.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 64, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
+                Bones = 70, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
                 Meshes = new[] { "HealerNew_LOD0", "HealerNew_LOD1", "HealerNew_Shadow", "HealerNew_Near", "HealerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
                 BaseMap = "HealerNew/HealerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
                 LiveFace = new LiveFaceSpec { Picture = "HealerNew/HealerNew_FaceBase", UpperDeg = 77f, LowerDeg = 38f,
@@ -765,6 +761,7 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
             KaijuHatchlingSpec(NewKaijuHatchling),
+            KaijuEggPaintedSpec(),   // in the game whatever its switch says, so that a film can turn it on (NewKaijuEgg)
             YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled"),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
@@ -794,17 +791,7 @@ namespace CriticalMass.Runtime.View.Art
             new ModelSpec { Key = BlacksmithFx, AssetPath = "Assets/_Game/Art/Blacksmith/BlacksmithFx.fbx", Kind = ArtKind.Prop,
                 Meshes = new[] { BlacksmithFxRing, BlacksmithFxSpark }, MaskCodes = new[] { 2 }, OutlinePx = 0f,
                 Authored = PropAzure, Crimson = PropCrimson },
-        });
-
-        /// <summary>Models, and the files that wait for their switch: those are imported by the same rules, so a switch needs no new import.</summary>
-        public static readonly ModelSpec[] Files = With(NewKaijuEgg ? null : KaijuEggPaintedSpec(), Models);
-
-        static ModelSpec[] With(ModelSpec more, ModelSpec[] list)
-        {
-            if (more == null) return list;
-            var all = new List<ModelSpec>(list) { more };
-            return all.ToArray();
-        }
+        };
 
         static ModelSpec Prop(string key, float height) => new ModelSpec
         {
@@ -860,7 +847,7 @@ namespace CriticalMass.Runtime.View.Art
             if (_byKey == null)
             {
                 var d = new Dictionary<string, ModelSpec>();
-                foreach (ModelSpec m in Files) d[m.Key] = m;
+                foreach (ModelSpec m in Models) d[m.Key] = m;
                 _byKey = d;
             }
             return key != null && _byKey.TryGetValue(key, out ModelSpec s) ? s : null;

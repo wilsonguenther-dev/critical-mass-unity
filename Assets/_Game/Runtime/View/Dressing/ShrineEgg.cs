@@ -45,7 +45,7 @@ namespace CriticalMass.Runtime.View.Dressing
         PaintedEgg _painted;
         static ShrineEgg _paintedLive;
 
-        /// <summary>The painted egg stands on the shrine (ArtMapping.NewKaijuEgg): the small old egg inside this one is not drawn.</summary>
+        /// <summary>The painted egg stands on the shrine (NewKaijuEgg): the small old egg inside this one is not drawn.</summary>
         public static bool PaintedOnScreen => _paintedLive != null;
         public PaintedEgg Painted => _painted;
 

@@ -61,6 +61,13 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Only the purple of the baby, in a block that holds its other colours: it is not the painted body (x stays 0).</summary>
         public static void SetFear(MaterialPropertyBlock b, float purple) => b.SetVector(OnId, new Vector4(0f, Mathf.Clamp01(purple), 0f, 0f));
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlay()
+        {
+            _limeForTests = Game.FilmLooks.Asked(Game.FilmLooks.Lime) ? true : (bool?)null;
+            _fearForTests = Game.FilmLooks.Asked(Game.FilmLooks.Fear) ? true : (bool?)null;
+        }
+
         /// <summary>Nobody's crystals: the lime of its own crown and eyes, with pale light in them.</summary>
         public const string NobodysGlow = ArtMapping.GlowNeutral, NobodysLight = "#F4FF9E";
         public static readonly KaijuLook Nobodys = new KaijuLook(NobodysGlow, NobodysLight);

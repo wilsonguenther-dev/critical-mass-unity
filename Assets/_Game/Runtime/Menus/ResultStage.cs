@@ -239,9 +239,9 @@ namespace CriticalMass.Runtime.Menus
                 case ClassId.Warrior: return won ? new Stand(364f, 328f, -0.1f, 0.15f, 0.72f, 356f, 0.5f, 1.2f) : new Stand(314f, 367f, 0f, 0f, 0.88f, 377f, 1.1f, 1.8f);
                 case ClassId.Miner: return won ? new Stand(352f, 346f, 0.25f, 0.05f, 0.88f, 438f, 0.8f, 1.4f) : new Stand(334f, 419f, 0f, 0f, 0.8f, 445f, 0.3f, 0.9f);
                 case ClassId.Farmer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 351f, 0f, 0.6f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
-                case ClassId.Demolitions: return won ? new Stand(368f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
+                case ClassId.Demolitions: return won ? new Stand(357f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
                 case ClassId.Builder: return won ? new Stand(320f, 328f, 0.1f, 0.05f, 0.9f, 450f, 0.6f, 1.2f) : new Stand(320f, 375f, 0f, 0f, 0.92f, 449f, 0.3f, 0.9f);
-                case ClassId.Healer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 326f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
+                case ClassId.Healer: return won ? new Stand(348f, 353f, -0.05f, -0.25f, 1f, 336f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
                 // nobody's numbers yet: small enough for any swing so far
                 default: return won ? new Stand(280f, 340f, 0f, 0f, 0.85f, 380f, 0.6f, 1.2f) : new Stand(280f, 400f, 0f, 0f, 1f, 400f, 0f, 0.1f);
             }
@@ -343,7 +343,7 @@ namespace CriticalMass.Runtime.Menus
             Step(cls, team, scale);
             if (Got == Part.Files && ResultFigure.Loading) return;
             _took.Append(' ').Append(Got).Append(' ').Append(((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-            if (Got >= Part.Ready) Debug.Log("[CM.Results] the page's fighter got ready behind the match, ms:" + _took);
+            if (Got >= Part.Ready) MeasuredLine.Log("[CM.Results] the page's fighter got ready behind the match, ms:" + _took);
         }
 
         void Step(ClassId cls, TeamId team, float scale)
@@ -407,7 +407,7 @@ namespace CriticalMass.Runtime.Menus
             State = Showing.Waiting;
             ResultFigure.Want(cls);
             Arrive(scale);
-            Debug.Log("[CM.Results] the page opened, its fighter " + (ready ? "ready" : "not ready") + " beforehand");
+            MeasuredLine.Log("[CM.Results] the page opened, its fighter " + (ready ? "ready" : "not ready") + " beforehand");
             return State;
         }
 
@@ -435,7 +435,7 @@ namespace CriticalMass.Runtime.Menus
             FitPicture(scale);
             _cam.enabled = true;
             State = Showing.Live;
-            Debug.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
+            MeasuredLine.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
                 ", " + StandOf(_won, _cls).Metre.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px a metre, picture " + _rt.width + " x " + _rt.height);
         }
 
@@ -443,7 +443,7 @@ namespace CriticalMass.Runtime.Menus
         {
             Release();
             State = Showing.Still;
-            Debug.Log("[CM.Results] on the page: the still picture of the " + _cls + ", team " + _team);
+            MeasuredLine.Log("[CM.Results] on the page: the still picture of the " + _cls + ", team " + _team);
         }
 
         bool MakePaint(ArtEntry e)

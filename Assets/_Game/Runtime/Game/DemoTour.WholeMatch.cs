@@ -19,7 +19,8 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -wholeMatch (player build, automation only): presses PLAY and plays that one match to the whistle, the results and PLAY
-    /// AGAIN, with the tour's own keyboard and mouse, then lets the next match run out by itself for a results page of a loss. Nothing sets the match's state: no demo board, no commands. Every moment in
+    /// AGAIN, with the tour's own keyboard and mouse; nothing sets that match's state: no demo board, no commands. The next match he wins for sure, for the
+    /// results page of a win, and the page is opened for every class (DemoTour.Pages). Every moment in
     /// <see cref="Moments"/> ends as REACHED or NOT REACHED in the log.
     /// <list type="bullet">
     /// <item>tour-NN-moment/fNNN.jpg (15 a second) and sound.wav: one film of each moment, at the game's own speed.</item>
@@ -34,7 +35,7 @@ namespace CriticalMass.Runtime.Game
     {
         public const string WholeFlag = "-wholematch", FastFlag = "-fastclock";
         const float WholeRunLimit = 2700f;
-        const int ClipFrames = 40 * FilmFps;
+        const int ClipFrames = 60 * FilmFps;   // the last seconds, the whistle and a won page that turns all the way round are one film
         /// <summary>The results page is filmed this long: long enough for the turning figure to come and go round.</summary>
         const int PageSeconds = 12;
 
@@ -378,6 +379,9 @@ namespace CriticalMass.Runtime.Game
             Tell("back-in-the-fight", back, "he did not come back in 25 s");
         }
 
+        /// <summary>The film of the end: this many seconds of the match, the whistle and the results page, without a cut.</summary>
+        public const double FilmBeforeWhistle = 15;
+
         IEnumerator LastSeconds()
         {
             double end = World.Config.MatchSeconds;
@@ -386,11 +390,11 @@ namespace CriticalMass.Runtime.Game
             yield return Up();
             yield return Become(ClassId.Warrior);   // the figure that turns on the results page is his
             if (Playing && Me.Cls != ClassId.Warrior) Debug.Log($"{LogTag} he is still a {Me.Cls}: the results page shows that class");
-            if (Playing) yield return Go(TourRoute.Around(World, hill.X, hill.Z, 0, hill.R * 0.6), Math.Max(3, end - World.Match.Time - 12));
-            yield return Until(() => end - World.Match.Time <= 10, 60, true);
+            if (Playing) yield return Go(TourRoute.Around(World, hill.X, hill.Z, 0, hill.R * 0.6), Math.Max(3, end - World.Match.Time - FilmBeforeWhistle - 2));
+            yield return Until(() => end - World.Match.Time <= FilmBeforeWhistle, 60, true);
             yield return BeginClip("last-seconds");
             bool saw = Playing;
-            yield return Until(() => false, 20);
+            yield return Until(() => false, FilmBeforeWhistle + 10);
             yield return Frames(20);
             World w = _match != null ? _match.World : null;
             bool over = w != null && w.Match.Phase == MatchPhase.Ended;
@@ -404,34 +408,6 @@ namespace CriticalMass.Runtime.Game
             bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
             yield return FilmPage("results-screen", up);
             Tell("results", up, "no results screen came");
-        }
-
-        /// <summary>The page at the game's own speed, in the same film as the last seconds and the whistle; then the frame times.</summary>
-        IEnumerator FilmPage(string picture, bool up)
-        {
-            yield return Frames(PageSeconds * FilmFps);
-            EndClip();
-            string figure = D != null && D.Results != null ? D.Results.Stage.State.ToString() : "no page";
-            Debug.Log($"{LogTag} {picture}: figure {figure}, {(World != null ? Me.Cls + ", " + World.Match.Winner : "no match")}; {PageTimes.Words()}");
-            yield return Shoot(picture, () => up, "no results screen came");
-        }
-
-        /// <summary>The match PLAY AGAIN started, to its end with nobody at the keys: with one fighter fewer his team mostly loses, and
-        /// the losing page gets its film. How it went is said in the log; the rules decide, so nothing here has to be REACHED.</summary>
-        IEnumerator SecondMatch()
-        {
-            if (!Playing) yield break;
-            double end = World.Config.MatchSeconds;
-            yield return Until(() => end - World.Match.Time <= 8, end, true);
-            if (!Playing) { Debug.Log($"{LogTag} second match: it was over before its last seconds"); yield break; }
-            yield return BeginClip("second-match-end");
-            yield return Until(() => false, 20);
-            yield return WaitFor(() => GameFlow.State == FlowState.Results && D.Results.IsVisible, 15f);
-            bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
-            World w = World;
-            bool lost = w != null && w.Match.Winner.ToString() != Me.Team.ToString();
-            if (w != null) Debug.Log($"{LogTag} second match: {(lost ? "his team did not win" : "his team won again, so there is no film of a loss")}; Azure {F(w.Match.HillSeconds[TeamId.Azure])} s, Crimson {F(w.Match.HillSeconds[TeamId.Crimson])} s, {w.Match.Winner}");
-            yield return FilmPage(lost ? "results-of-a-loss" : "results-second-match", up);
         }
 
         IEnumerator Again()
@@ -695,7 +671,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (Playing)
             {
-                double want = _normal * (_wantFast ? _fast : 1);
+                double want = _normal * _slow * (_wantFast ? _fast : 1);
                 if (_match.TimeScale != want) _match.TimeScale = want;
                 if (Pause != null && Pause.IsOpen) Pause.Resume();   // a hidden window that loses focus pauses the match
                 _rows.WriteLine(string.Join(",", (_frame++).ToString(CultureInfo.InvariantCulture), ms.ToString("0.0", CultureInfo.InvariantCulture), _matchNumber.ToString(CultureInfo.InvariantCulture), World.Tick.ToString(CultureInfo.InvariantCulture),
@@ -784,7 +760,7 @@ namespace CriticalMass.Runtime.Game
                 _wav = null;
                 sound = $"{F(_wavBytes / (double)(_rate * _channels * 2))} s of sound, loudest {F(_peak)}{(_peak < 0.001f ? " SILENT" : "")}";
             }
-            Debug.Log($"{LogTag} {_clipName} film: {_clipKept} pictures at 15 a second{(_clip > ClipFrames ? " (cut at 40 s)" : "")}, {sound}, normal speed");
+            Debug.Log($"{LogTag} {_clipName} film: {_clipKept} pictures at 15 a second{(_clip > ClipFrames ? " (cut at 60 s)" : "")}, {sound}, normal speed");
             _clipDir = _clipName = null;
         }
 
