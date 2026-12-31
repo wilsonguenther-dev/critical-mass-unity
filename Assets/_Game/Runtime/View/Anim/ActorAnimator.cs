@@ -145,6 +145,8 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (m == null || actor == null || _predicting || (_kind == 1 && _actClip != null && _lastActW > 0f)) return;
             string clip = HitFeelDemo.SwingClip(m, cfg, actor.Cls, AttackTiming.AttackClip(m, actor.Cls));
+            // the new Healer: flick and mend both begin with the lantern coming in, never with the cast's empty right hand
+            if (actor.Cls == ClassId.Healer && m.HasClip(ArtMapping.Mend) && m.HasClip(ArtMapping.Attack)) clip = ArtMapping.Attack;
             if (clip == null || !m.HasClip(clip)) return;
             if (_actClip != null && _lastActW > 0f)
             {
@@ -790,7 +792,9 @@ namespace CriticalMass.Runtime.View.Anim
                     }
                     else
                     {
-                        t = Math.Min(len, _actAge);
+                        // the wings heal on the press itself: her own healing move starts where the lantern is already at her chest
+                        FeelClip own = _actClip == ArtMapping.Mend ? FeelLook.ClipOf(m.Spec != null ? m.Spec.ClipSource : null, _actClip) : null;
+                        t = Math.Min(len, _actAge + (own != null ? own.HoldAt : 0));
                         actW = AttackTiming.Envelope(_actAge, t, len, windup);
                     }
                 }

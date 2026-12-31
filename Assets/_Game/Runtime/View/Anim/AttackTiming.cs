@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (clip == null) return -1;
             double result = -1;
-            Transform hand = m != null ? (m.Bone("handslot.r") ?? m.Bone("hand.r")) : null;
+            Transform hand = WeaponProps.Hand(m);
             if (hand != null && contact > 1e-3)
             {
                 m.BeginPose();
@@ -274,6 +274,7 @@ namespace CriticalMass.Runtime.View.Anim
         public static string AbilityClip(ModelView m, ClassId cls)
         {
             string c = ArtMapping.ClassClips(cls).Ability;
+            if (cls == ClassId.Healer && m != null && m.HasClip(ArtMapping.Mend)) return ArtMapping.Mend;   // her wings heal: a model with a healing move of its own plays that
             return m != null && m.HasClip(c) ? c : null;
         }
 

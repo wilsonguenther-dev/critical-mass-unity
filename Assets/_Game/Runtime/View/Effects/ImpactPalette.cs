@@ -181,6 +181,12 @@ namespace CriticalMass.Runtime.View.Effects
                     h = mv.Bone(CriticalMass.Runtime.View.Anim.WeaponProps.HandBoneFallback);
                     e = h != null ? h.parent : null;
                 }
+                if (mv.Spec != null && mv.Spec.WeaponBone != null)
+                {
+                    h = CriticalMass.Runtime.View.Anim.WeaponProps.Hand(mv);
+                    e = h;
+                    while (e != null && !e.name.StartsWith("lowerarm", System.StringComparison.Ordinal)) e = e.parent;
+                }
                 _hand[i] = h;
                 _elbow[i] = e;
             }

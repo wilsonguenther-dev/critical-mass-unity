@@ -70,6 +70,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtMapping.SetNewFarmerForTests(null);
             ArtMapping.SetNewDemolitionsForTests(null);
             ArtMapping.SetNewBuilderForTests(null);
+            ArtMapping.SetNewHealerForTests(null);
             GroundView.ViewOverride = null;
             SanityWorld.Reset();
             _w = null;
@@ -82,7 +83,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.HealerNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
             {
                 if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
@@ -279,10 +280,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
         }
 
-        /// <summary>The new Farmer, Demolitions Expert and Builder: idle, run, attack held, attack at the hit, their own job (root seeds, throw, build), carry; blue, red, and the old one.
+        /// <summary>The new Farmer, Demolitions Expert, Builder and Healer: idle, run, attack held, attack at the hit, their own job (root seeds, throw, build, heal), carry; blue, red, and the old one.
         /// A test of its own, so each stays well inside its time.</summary>
         [UnityTest, Timeout(300000)]
-        public IEnumerator TheLaterFightersAtFixedMoments([Values(ClassId.Farmer, ClassId.Demolitions, ClassId.Builder)] ClassId cls)
+        public IEnumerator TheLaterFightersAtFixedMoments([Values(ClassId.Farmer, ClassId.Demolitions, ClassId.Builder, ClassId.Healer)] ClassId cls)
         {
             yield return Sandbox();
             Floor();
@@ -292,11 +293,12 @@ namespace CriticalMass.Runtime.PlayTests.Demo
                 case ClassId.Farmer: (was, now, other) = (ArtMapping.Farmer, ArtMapping.FarmerNew, ArtMapping.Cast); break;
                 case ClassId.Demolitions: (was, now, other) = (ArtMapping.Demolitions, ArtMapping.DemolitionsNew, ArtMapping.Throw); break;
                 case ClassId.Builder: (was, now, other) = (ArtMapping.Builder, ArtMapping.BuilderNew, ArtMapping.UseItem); break;
+                case ClassId.Healer: (was, now, other) = (ArtMapping.Healer, ArtMapping.HealerNew, ArtMapping.Mend); break;
             }
-            string swing = ArtMapping.ClassClips(cls).Attack;
+            string swing = cls == ClassId.Healer ? ArtMapping.Attack : ArtMapping.ClassClips(cls).Attack, before = cls == ClassId.Healer ? ArtMapping.Cast : other;   // the old Healer mends with her cast
             FeelClip hit = FeelLook.ClipOf(ArtMapping.Spec(now).ClipSource, swing);
             var fresh = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.12f), (swing, (float)hit.HoldAt), (swing, (float)hit.HitAt), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
-            var old = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.2f), (swing, 0.3f), (swing, ClipFacts.Contact(swing, 0.5f)), (other, 0.4f), (ArtMapping.Carry, 0.2f) };
+            var old = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.2f), (swing, 0.3f), (swing, ClipFacts.Contact(swing, 0.5f)), (before, 0.4f), (ArtMapping.Carry, 0.2f) };
             yield return Sheet("sheet-" + name + "-new-blue", now, TeamId.Azure, 1f, fresh, 3.2f);
             yield return Sheet("sheet-" + name + "-new-red", now, TeamId.Crimson, 1f, fresh, 3.2f);
             yield return Sheet("sheet-" + name + "-old-blue", was, TeamId.Azure, 1f, old, 3.2f);
@@ -422,7 +424,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         /// <summary>The moving faces from close by: still, blink, a look aside; then the swing, the wince and the cheer.</summary>
         [UnityTest, Timeout(300000)]
-        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew)] string key)
+        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.HealerNew)] string key)
         {
             yield return Sandbox();
             Floor();
@@ -484,6 +486,38 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         [UnityTest, Timeout(300000)]
         public IEnumerator TheNewBuilderInASandboxMatch() => InTheMatch(ClassId.Builder, "match-builder", ArtMapping.BuilderModel(ArtMapping.NewBuilderInSandbox, true));
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewHealerInASandboxMatch() => InTheMatch(ClassId.Healer, "match-healer", ArtMapping.HealerModel(ArtMapping.NewHealerInSandbox, true));
+
+        /// <summary>A hurt teammate beside her: the press hugs the lantern, and it is up when the teammate is healed.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheNewHealerMendsATeammate()
+        {
+            yield return Sandbox(ClassId.Healer);
+            World w = _w.W;
+            Assert.AreEqual(ArtMapping.HealerModel(ArtMapping.NewHealerInSandbox, true), _w.ActorModelKey(0), "the player's model");
+            int friend = -1;
+            for (int i = 1; i < w.ActorCount && friend < 0; i++) if (w.Actors[i].Alive && w.Actors[i].Team == w.Actors[0].Team && !DemoHooks.Benched(w, i)) friend = i;
+            Assert.GreaterOrEqual(friend, 0);
+            w.X[friend] = w.PrevX[friend] = w.X[0] + 1.4;
+            w.Z[friend] = w.PrevZ[friend] = w.Z[0];
+            w.Actors[friend].Hp = 20;
+            SmallFirst("match-healer-mend", null);
+            _w.HumanInput.ButtonDown(HumanInputState.HumanButton.Attack);
+            _w.Tick(2);
+            _w.HumanInput.ButtonUp(HumanInputState.HumanButton.Attack);
+            Assert.AreEqual(FeelCast.Mend, w.Demo.Feel.LastCast[0], "a mend is being wound up");
+            int heal = w.Demo.Feel.CastAt[0];
+            while (w.Tick < heal - 3) _w.Tick(1);
+            Assert.AreEqual(ArtMapping.Mend, _w.Views.AnimatorOf(0).ActionClipNow, "her own healing move");
+            yield return Shot("match-healer-mend-hugged");
+            while (w.Tick <= heal) _w.Tick(1);
+            Assert.Greater(w.Actors[friend].Hp, 20);
+            yield return Shot("match-healer-mend-lifted");
+            _w.Tick(_w.Ticks(0.25));
+            yield return Shot("match-healer-mend-after");
+        }
 
         /// <summary>A wall, then two blocks on it: each time he plays his build action, and the wall and the tower stand in the picture.</summary>
         [UnityTest, Timeout(300000)]

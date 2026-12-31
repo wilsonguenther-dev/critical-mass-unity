@@ -232,7 +232,118 @@ namespace CriticalMass.Runtime.Game
                 yield return GrownKaijuMatch(corruption, side);
                 yield return Restart();
             }
+            yield return PlayTheHealer();
             yield return PlayTheBuilder();
+        }
+
+        /// <summary>Playing as the Healer in the fresh match: she stands, runs, carries and heals a hurt teammate (her swing is in the attack
+        /// films); then a red Healer beside a hurt red Warrior; then both Healers from close by and from the front.</summary>
+        IEnumerator PlayTheHealer()
+        {
+            if (!InSandbox()) { Miss("healer-stands", "no match to play her in"); yield break; }
+            yield return Alive();
+            yield return Tap(Key.Digit1 + (int)ClassId.Healer);
+            yield return Seconds(0.5f);
+            var views = Driver.GetComponent<ActorViews>();
+            string wanted = ArtMapping.HealerModel(ArtMapping.NewHealerInSandbox, true);
+            string Drawn(int id) => views != null && views.ModelOf(id) != null && views.ModelOf(id).Spec != null ? views.ModelOf(id).Spec.Key : "nothing";
+            yield return Film("healer-stands", 1.5f, 1);
+            yield return Shoot("healer-stands-there", () => Me.Cls == ClassId.Healer && Drawn(0) == wanted, "drawn: " + Drawn(0));
+            foreach (string what in new[] { "healer-runs", "healer-carries" })
+            {
+                bool carry = what == "healer-carries";
+                if (carry) yield return Press("biomass.load", "+10");
+                double x = World.X[0], z = World.Z[0];
+                Hold(Key.D, true);
+                yield return Film(what, 1.2f, 1);
+                Hold(Key.D, false);
+                double gone = Math.Sqrt((World.X[0] - x) * (World.X[0] - x) + (World.Z[0] - z) * (World.Z[0] - z));
+                yield return Shoot(what + "-there", () => gone > 1 && DemoHooks.CarryLoad(World, 0) > 0 == carry, $"she went {F(gone)} u and carries {DemoHooks.CarryLoad(World, 0)}");
+                Hold(Key.A, true);
+                yield return Seconds(1.2f);
+                Hold(Key.A, false);
+            }
+            yield return Press("biomass.load", "EMPTY");
+
+            // The nearest teammate, stopped and hurt by the film itself.
+            if (!DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
+            int friend = -1;
+            for (int i = 1; i < World.ActorCount; i++)
+                if (World.Actors[i].Alive && World.Actors[i].Team == Me.Team && !DemoHooks.Benched(World, i) && (friend < 0 || Distance(i) < Distance(friend))) friend = i;
+            if (friend < 0) Miss("healer-heals", "no teammate to heal");
+            else
+            {
+                yield return WalkTo(() => (World.X[friend], World.Z[friend]), 2.0, 8f);
+                yield return Seconds(0.9f);
+                World.Actors[friend].Hp = World.Actors[friend].MaxHp * 0.3;
+                double hp = World.Actors[friend].Hp;
+                int was = World.Demo.Feel.CastStart[0];
+                MouseAt(World.X[friend], World.Z[friend]);
+                yield return Seconds(0.3f);
+                MouseAt(World.X[friend], World.Z[friend]);
+                Mouse(true);
+                yield return Frames(2);
+                Mouse(false);
+                yield return Film("healer-heals", 1.2f, 1);
+                yield return Shoot("healer-heals-there", () => World.Demo.Feel.CastStart[0] != was && World.Actors[friend].Hp > hp,
+                    $"{F(Distance(friend))} u away, health {F(hp)} -> {F(World.Actors[friend].Hp)}");
+            }
+            yield return Tap(Key.F2);
+
+            // The other team's Healer does the same by herself: she fights, and heals the Warrior beside her.
+            yield return Press("roster.others", "CLEAR");
+            yield return Press("roster.health", "REFILL");
+            if (!DemoHooks.EnemyIn(World, ClassId.Healer)) yield return Press("roster.enemy3", "+ HEALER");
+            if (!DemoHooks.EnemyIn(World, ClassId.Warrior)) yield return Press("roster.enemy1", "+ WARRIOR");
+            int red = DemoHooks.EnemySlot(World, ClassId.Healer), hurt = DemoHooks.EnemySlot(World, ClassId.Warrior);
+            yield return WaitFor(() => red >= 0 && hurt >= 0 && World.Actors[red].Alive && World.Actors[hurt].Alive, 15f);
+            if (red < 0 || hurt < 0 || !World.Actors[red].Alive || !World.Actors[hurt].Alive) Miss("healer-red", "the red pair did not come in");
+            else
+            {
+                yield return Seconds(1.7f);
+                DemoHooks.Queue(World, new DemoCommand(DemoCommandKind.ReleaseEnemies));
+                World.Actors[hurt].Hp = World.Actors[hurt].MaxHp * 0.3;
+                int was = World.Demo.Feel.CastStart[red];
+                yield return Film("healer-red", 6f, 2);
+                yield return Shoot("healer-red-heals", () => Drawn(red) == wanted && World.Demo.Feel.CastStart[red] != was, "drawn: " + Drawn(red) + ", she did not heal the red Warrior");
+            }
+
+            yield return Alive();
+            if (!DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
+            yield return Seconds(1.0f);
+            yield return CloseFront("healer-close-blue", 0);
+            if (red >= 0 && World.Actors[red].Alive) yield return CloseFront("healer-close-red", red);
+            else Miss("healer-close-red", "she is not standing");
+            yield return Tap(Key.F2);
+            yield return Press("roster.enemies", "REMOVE ALL");
+            yield return Press("roster.health", "REFILL");
+        }
+
+        /// <summary>One fighter from close by and from the front, as a cut; then a cut back to the player. Film only: in play the camera never turns.</summary>
+        IEnumerator CloseFront(string name, int id)
+        {
+            var views = Driver.GetComponent<ActorViews>();
+            Transform head = views != null && views.ModelOf(id) != null ? views.ModelOf(id).Bone("head") : null;
+            var camera = UnityEngine.Object.FindAnyObjectByType<CriticalMass.Runtime.Camera.CameraFollowTarget>();
+            if (head == null || camera == null) { Miss(name, "no head or no camera to look with"); yield break; }
+            Coroutine look = StartCoroutine(LookAtFront(camera, id, head));
+            yield return Seconds(0.3f);
+            yield return Film(name, 2.5f, 1);
+            yield return Shoot(name + "-there", () => camera.ShotYaw.HasValue, "the picture was not on her");
+            StopCoroutine(look);
+            camera.CutHome();
+            yield return Seconds(0.3f);
+        }
+
+        static IEnumerator LookAtFront(CriticalMass.Runtime.Camera.CameraFollowTarget camera, int id, Transform head)
+        {
+            const float Pitch = 14f, Reach = 4.5f, BelowHead = 0.45f;
+            while (World != null && head != null)
+            {
+                camera.SetShot(World.X[id], World.Z[id], SimSpace.YawDeg(World.Actors[id].Facing) + 180f);
+                camera.SetCloseShot(head.position + Vector3.down * BelowHead, Pitch, Reach);
+                yield return null;
+            }
         }
 
         /// <summary>Playing as the Builder in the fresh match: he runs, carries, puts a wall up and makes a tower of it. Last, because a

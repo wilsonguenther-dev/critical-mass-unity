@@ -1,4 +1,4 @@
-"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior|farmer|demolitionist|builder KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
+"""A new fighter for the game: blender -b --factory-startup -P build_fighter.py -- miner|warrior|farmer|demolitionist|builder|healer KIT_DIR SCRATCH_DIR ASSETS_GAME_DIR
 In (KIT_DIR = the character kit, only read): the hero .blend (skeleton, clips, the moving face) and the match .glb.
 Out: Art/<Name>New/<Name>New.fbx with five meshes on one skeleton, two pictures, and a report.
   _LOD0    the match body with its painted face          _LOD1, _Shadow   the same body, simpler
@@ -27,7 +27,13 @@ CFG = {
  # the stone in his mallet is lime on both teams; the cap band, cuffs, straps, apron edge, ladder ties and mallet wrap are the team's
  # his old strafe drops a foot 14 cm through the floor for a frame and his old jump starts 5 cm up: his clips come from the Warrior's file too
  'builder': dict(name='Builder', version='v1', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
-               block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True)}[WHO]
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True),
+ # her lantern hangs from her LEFT fist on two bones of its own (hang): a pendulum, so it hangs straight down in every clip, and lies down where the ground is too close.
+ # furthest: where the kit's flick has the lantern furthest out; the clip is stretched (1.4 frames) so that this is on the hit.
+ # its cream light and the lime gems are the same on both teams. staff_arm: which arm keeps her stance in the staff clips. Mend: her own clip, for every heal
+ 'healer': dict(name='Healer', version='v1', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, furthest=.1665, more=['Mend'],
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03), repaint=None, cloth=1.2, own_glow=True, hang=['ToolRing', 'ToolLantern'],
+               staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
 NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
 FPS = 60
@@ -37,7 +43,7 @@ for a, b in SIDE.items():
     RENAME.update({'UpperArm' + a: 'upperarm' + b, 'LowerArm' + a: 'lowerarm' + b, 'Hand' + a: 'hand' + b, 'Tool' + a: 'handslot' + b,
                    'UpperLeg' + a: 'upperleg' + b, 'LowerLeg' + a: 'lowerleg' + b, 'Foot' + a: 'foot' + b, 'Toe' + a: 'toes' + b})
 EYES = [n + s for n in ('Eye', 'LidUp', 'LidLow') for s in SIDE]           # only the moving face uses them; the game turns them, so every clip holds them still
-OWN = {'Idle': 'Idle', 'IdleLook': 'IdleLook', 'Run': 'Run', 'Carry': 'Carry', 'Hit': 'Hit', CFG['attack']: 'Chop'}   # game name: kit name
+OWN = {'Idle': 'Idle', 'IdleLook': 'IdleLook', 'Run': 'Run', 'Carry': 'Carry', 'Hit': 'Hit', CFG['attack']: 'Chop', **{c: c for c in CFG.get('more', [])}}   # game name: kit name
 LOCO = ['Walk', 'WalkBack', 'StrafeL', 'StrafeR']
 AIR = ['JumpStart', 'JumpAir', 'JumpLand']
 FROM_OLD = LOCO + AIR + CFG['block'] + ['KnockDown', 'GetUp', 'HitHeavy', 'Death', 'DeathB', 'Cheer', 'UseItem', 'Cast', 'Throw', 'PickUp', 'Gather', 'SitDown', 'SitIdle']
@@ -73,7 +79,9 @@ for o in (body, tool):
 # ---- the kit's own clips, as armature-space poses under the game's names
 R0 = rest(arm); own = {}
 for game, kit in OWN.items():
-    fr = kit_acts[kit].frame_range; own[game] = sample(arm, kit_acts[kit], list(range(int(fr[0]), int(fr[1]) + 1)))
+    fr = kit_acts[kit].frame_range; frames = list(range(int(fr[0]), int(fr[1]) + 1))
+    if kit == 'Chop' and 'furthest' in CFG: a, h, f = fr[0], CFG['hit'] * FPS, CFG['furthest'] * FPS; e = frames[-1] - a; frames = [a + (k * f / h if k < h else f + (k - h) * (e - f) / (e - h)) for k in range(len(frames))]
+    own[game] = sample(arm, kit_acts[kit], frames)
 ren = lambda P: {RENAME.get(n, n): v for n, v in P.items()}
 own = {g: ren(P) for g, P in own.items()}; R = ren(R0)
 for P in own.values():
@@ -134,7 +142,9 @@ for o in MESHES:
     o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NEW) or bpy.data.materials.new(NEW))
 W = weights(lod0); V = W[2]
 boots = np.array([sum(W[1][i, j] for j, n in enumerate(W[0]) if n[:4] in ('foot', 'toes')) > .5 for i in range(len(V))])
-rightv, leftv = [np.array([W[1][i, W[0].index('handslot' + s)] > .9 for i in range(len(V))]) for s in ('.r', '.l')]; toolv = rightv | leftv
+rightv, leftv = [np.array([W[1][i, W[0].index('handslot' + s)] > .9 for i in range(len(V))]) for s in ('.r', '.l')]
+HANG = CFG.get('hang', []); hangv = np.array([sum(W[1][i, W[0].index(b)] for b in HANG) > .9 for i in range(len(V))]); toolv = rightv | leftv | hangv
+assert not HANG or hangv.any(), 'nothing hangs'
 log('mesh', {o.name: tris(o) for o in MESHES}, 'boot points', int(boots.sum()), 'tool points', int(toolv.sum()))
 
 # ---- the old fighter's clips on the new skeleton
@@ -218,13 +228,13 @@ def from_stance(name, out, n, ramp=12):
     The staff arm of CFG['staff'] clips stays in the stance all through, upright however far she bends down."""
     I = own['Idle']; ease = lambda k: (lambda t: t * t * (3 - 2 * t))(min(1, k / ramp))
     for k in range(n):
-        w = min(ease(k) if name in FROM else 1, ease(n - 1 - k) if name in TO else 1); staff = name in CFG.get('staff', [])
+        w = min(ease(k) if name in FROM else 1, ease(n - 1 - k) if name in TO else 1); staff = name in CFG.get('staff', []); SA = CFG.get('staff_arm', '.r')
         was = {b: local_of(out, b, k, False) for s in ('.l', '.r') for b in ARMS[s]}; mix = lambda b: (lambda a, c: (a[0].slerp(c[0], w), a[1] * (1 - w) + c[1] * w))(local_of(I, b, 0, False), was[b])
         pose_arms(out, k, ('.l', '.r'), mix)
         if staff:
-            pose_arms(out, k, ('.r',), lambda b: local_of(I, b, 0, False)); lean = rot(out['chest'][k]) @ rot(I['chest'][0]).inverted(); q = Quaternion().slerp(lean.inverted(), .85)
-            c = out['upperarm.r'][k][:3, 3].copy(); T = np.eye(4); T[:3, :3] = np.array(q.to_matrix()); T[:3, 3] = c - T[:3, :3] @ c
-            for b in ARMS['.r']:
+            pose_arms(out, k, (SA,), lambda b: local_of(I, b, 0, False)); lean = rot(out['chest'][k]) @ rot(I['chest'][0]).inverted(); q = Quaternion().slerp(lean.inverted(), .85)
+            c = out['upperarm' + SA][k][:3, 3].copy(); T = np.eye(4); T[:3, :3] = np.array(q.to_matrix()); T[:3, 3] = c - T[:3, :3] @ c
+            for b in ARMS[SA]:
                 if b.startswith(('upperarm', 'lowerarm', 'hand', 'Index', 'Middle', 'Thumb')): out[b][k] = T @ out[b][k]
 def toes_up(S, k): return min(S[t][k][2, 3] - RO[t][2, 3] for t in ('toes.l', 'toes.r', 'foot.l', 'foot.r'))
 STAND = toes_up(sample(clipa, old_acts['Idle'], [old_acts['Idle'].frame_range[0]]), 0)     # the old fighter's rest pose is not his standing height
@@ -250,6 +260,29 @@ def off_floor(out, n):
             for k in range(n):
                 g = np.linalg.norm(ease[k])
                 if g > 1e-3: t = np.eye(4); t[:3, :3] = np.array(Matrix.Rotation(math.radians(g), 3, Vector(ease[k] / g))); h = out[b][k][:3, 3].copy(); m = t @ out[b][k]; m[:3, 3] = h; out[b][k] = m
+def lie_down(P, n):
+    """What hangs from the fist, wherever it would go under the ground: laid over about the fist by the smallest turn that clears it,
+    close to the turn of the frame before, eased over the frames round it; a hand too near the ground lets it rest on the ground."""
+    AX = [Vector((math.cos(a), math.sin(a), 0)) for a in np.arange(0, 2 * math.pi, math.pi / 8)]; w3 = (W[0], W[1][hangv], V[hangv]); top = 0
+    TURN = [(np.array(ax * g), np.array(Matrix.Rotation(math.radians(g), 3, ax))) for g in range(4, 112, 4) for ax in AX]; V_ = np.array([v for v, _ in TURN]); T_ = np.array([t for _, t in TURN])
+    for lap in range(4):
+        need = np.zeros((n, 3)); last = np.zeros(3); floor = -.004 if lap == 0 else -.015
+        for k in range(n):
+            q = skin(w3, P, R, k); h = P[HANG[0]][k][:3, 3].copy()
+            if q[:, 2].min() >= floor: last = np.zeros(3); continue
+            low = ((q - h) @ T_[:, 2, :].T).min(0) + h[2]; best = max(low.max(), -9.); cost = np.linalg.norm(V_, axis=1) + .6 * np.linalg.norm(V_ - last, axis=1) + 4000 * np.maximum(0, min(.004, best) - low)
+            need[k] = last = V_[int(cost.argmin())]
+        if not need.any(): break
+        w = 5 if lap == 0 else 2 if lap < 3 else 0
+        far = np.array([need[max(0, k - w):k + w + 1][np.linalg.norm(need[max(0, k - w):k + w + 1], axis=1).argmax()] for k in range(n)]); ease = np.array([far[max(0, k - w):k + w + 1].mean(0) for k in range(n)])
+        for k in range(n):
+            g = np.linalg.norm(ease[k]); top = max(top, g)
+            if g > 1e-3:
+                h = P[HANG[0]][k][:3, 3].copy(); t = np.eye(4); t[:3, :3] = np.array(Matrix.Rotation(math.radians(g), 3, Vector(ease[k] / g))); t[:3, 3] = h - t[:3, :3] @ h
+                for b in HANG: P[b][k] = t @ P[b][k]
+    up = np.array([max(0, -.004 - skin(w3, P, R, k)[:, 2].min()) for k in range(n)]); up = np.array([up[max(0, k - 4):k + 5].max() for k in range(n)]); up = np.array([up[max(0, k - 4):k + 5].mean() for k in range(n)])
+    for b in HANG: P[b][:, 2, 3] += up
+    return dict(laid_deg=round(float(top), 1), lifted_mm=round(1000 * float(up.max()), 1))
 def moved(name):
     """Old clip to new poses. D[b] = turn of bone b from its rest, in the fighter's own space."""
     a = old_acts[name]; fr = a.frame_range; n = int(round((fr[1] - fr[0]) / OLD_FPS * FPS)) + 1
@@ -262,13 +295,14 @@ def moved(name):
             p = PAR[b]
             if b == 'root': M = R[b].copy()
             elif b in hold: M = out[p][k] @ hold[b]
+            elif b in HANG: M = out[p][k] @ np.linalg.inv(R[p]) @ R[b]      # the pendulum (swing) hangs it
             else:
                 if b in D: q = D[b]
                 elif b.startswith('ShoulderPad'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .7)
                 elif b.startswith('ArmHalf'): q = D['chest'].slerp(D['upperarm' + b[-2:].lower()], .5)
                 elif b.startswith('LegHalf'): q = D['hips'].slerp(D['upperleg' + b[-2:].lower()], .5)
                 elif b.startswith(('Shoulder', 'Scarf')) or b in ('Pack', 'Sprout', 'Fuse', 'Ladder'): q = D['chest']
-                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Curl', 'Tail', 'Flap', 'Stache', 'Eye', 'Lid')): q = D['head']
+                elif b.startswith(('Helmet', 'Beard', 'Knot', 'Curl', 'Tail', 'Flap', 'Stache', 'Braid', 'Ribbon', 'Eye', 'Lid')): q = D['head']
                 else: q = D['hips']                                        # pouches, tabard, apron
                 q = q.copy(); D.setdefault(b, q)
                 M = np.eye(4); M[:3, :3] = np.array((q @ rot(R[b])).to_matrix())
@@ -294,6 +328,7 @@ FALLS = ['KnockDown', 'GetUp', 'Death', 'DeathB']                            # o
 SPEED = {'Walk': 1., 'WalkBack': -1.}
 for n in FROM_OLD:
     P = moved(n); up = P.pop('_up'); poses[n] = P; rep['swing_deg'][n] = swing(KIT, WHO, P, R, PAR, RENAME, n in LOCO + ['JumpAir', 'Blocking', 'Gather', 'SitIdle'], SPEED.get(n, 0) * 1.3, (W, ~toolv) if n in FALLS else None); rep['moved'][n] = dict(frames=len(up), lifted_mm=[round(1000 * up.min(), 1), round(1000 * up.max(), 1)])
+    if HANG: rep['moved'][n]['hangs'] = lie_down(P, len(up))
 
 rep['run_shift_frames'] = shift; rep['stride'] = {}
 for c in ['Run'] + LOCO:
@@ -301,7 +336,7 @@ for c in ['Run'] + LOCO:
 
 # ---- where the chop hits: the pick's head furthest forward (Blender -Y) and low
 P = poses[CFG['attack']]; tip = []
-rest_tool = V[rightv]; hand = R['handslot.r'][:3, 3]; far = np.linalg.norm(rest_tool - hand, axis=1); headv = np.where(rightv)[0][far > far.max() * .75]
+hits = hangv if HANG else rightv; rest_tool = V[hits]; hand = R[HANG[-1] if HANG else 'handslot.r'][:3, 3]; far = np.linalg.norm(rest_tool - hand, axis=1); headv = np.where(hits)[0][far > far.max() * .75]
 for k in range(len(P['hips'])): tip.append(skin((W[0], W[1][headv], V[headv]), P, R, k).mean(0))
 tip = np.array(tip); sp = np.linalg.norm(np.diff(tip, axis=0), axis=1) * FPS
 rep['chop'] = dict(head_highest_s=round(float(tip[:, 2].argmax() / FPS), 3), head_furthest_forward_s=round(float((-tip[:, 1]).argmax() / FPS), 3), fastest_s=round(float((sp.argmax() + .5) / FPS), 3),

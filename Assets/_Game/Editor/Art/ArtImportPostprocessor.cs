@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 22;   // 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 23;   // 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -351,15 +351,15 @@ namespace CriticalMass.Editor.Art
         /// fix/hit-feel-5: the held weapon's tip, measured while the vertices are still on the CPU (characters import
         /// without a CPU copy): of the skinned vertices bound at least 90% to the weapon hand ("handslot.r" or "hand.r"),
         /// the one farthest from "handslot.r", in that bone's local space at the bind pose (the pose the mesh was built in). Written on the model
-        /// root as a WeaponTip; distance 0 when the hand holds nothing.
+        /// root as a WeaponTip; distance 0 when the hand holds nothing. own: the bone of a weapon that is not in the right hand (ModelSpec.WeaponBone).
         /// </summary>
-        private static void MeasureWeaponTip(GameObject root)
+        private static void MeasureWeaponTip(GameObject root, string own)
         {
             Transform slot = null, hand = null;
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name == "handslot.r") slot = t;
-                else if (t.name == "hand.r") hand = t;
+                if (t.name == (own ?? "handslot.r")) slot = t;
+                else if (own == null && t.name == "hand.r") hand = t;
             }
             Transform at = slot != null ? slot : hand;
             if (at == null) return;
@@ -477,7 +477,7 @@ namespace CriticalMass.Editor.Art
             }
             ModelSpec hero = ArtMapping.ResultHeroOf(assetPath), spec = SpecFor(assetPath) ?? hero;
             if (spec != null && spec.BakesOutlineWeights) BakeOutlineWeights(root, spec);
-            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character && hero == null) MeasureWeaponTip(root);
+            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character && hero == null) MeasureWeaponTip(root, spec.WeaponBone);
             if (spec != null && spec.LiveFace != null) MeasureFaceRig(root, spec);
             // Smoothed hull directions in the (skinned) tangent channel: no torn hull or inner crease lines on the
             // bevelled characters and Kaiju at the gameplay camera (CM/Toon _OutlineSource 3).

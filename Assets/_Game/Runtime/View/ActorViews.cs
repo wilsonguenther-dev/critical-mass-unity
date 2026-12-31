@@ -99,7 +99,7 @@ namespace CriticalMass.Runtime.View
             // The new fighters are for sandbox matches (the switches in ArtMapping); a catalog without them keeps the old ones.
             ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null && _catalog.Find(ArtMapping.WarriorNew) != null
                 && _catalog.Find(ArtMapping.FarmerNew) != null && _catalog.Find(ArtMapping.DemolitionsNew) != null
-                && _catalog.Find(ArtMapping.BuilderNew) != null);
+                && _catalog.Find(ArtMapping.BuilderNew) != null && _catalog.Find(ArtMapping.HealerNew) != null);
 
             int capacity = World.ActorCapacity(cfg);
             _actors = new CharSlot[capacity];
