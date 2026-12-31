@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Interact;
+using CriticalMass.Runtime.Hud.Mechanics;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.View.Mechanics;
@@ -209,6 +211,38 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 Assert.GreaterOrEqual(Size(t), t.name.StartsWith("Legend") ? 22 : 20, t.name + ": " + t.text);
             }
+        }
+
+        [Test]
+        public void TheListNamesAThingOnlyWhileItsClassIsInTheMatch()
+        {
+            World w = MenuLookTests.Sandbox();
+            FullMapView view = Map(w);
+            GameObject host = Host();
+            host.SetActive(false);   // only the list is wanted, not the whole layer
+            MechanicsHud hud = host.AddComponent<MechanicsHud>();
+            void Call(string method, params object[] with) =>
+                typeof(MechanicsHud).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, with);
+            Call("BuildLegend", view);
+            void Team(ClassId third)
+            {
+                for (int i = 0; i < w.ActorCount; i++) w.Actors[i].Cls = i == 0 ? third : ClassId.Farmer;
+                Call("ShowLegend", w, w.Actors[0].Team, false, false, false);
+            }
+            bool[] Shown() => Enumerable.Range(0, 4).Select(hud.LegendRow).ToArray();   // to pick up, ladder or bridge, mine, TNT
+            Team(ClassId.Warrior);
+            CollectionAssert.AreEqual(new[] { true, false, false, false }, Shown());
+            Team(ClassId.Builder);
+            CollectionAssert.AreEqual(new[] { true, true, false, false }, Shown());
+            Team(ClassId.Demolitions);
+            CollectionAssert.AreEqual(new[] { true, false, true, true }, Shown());
+            float bottom = -FullMapView.PanelH;
+            foreach (RectTransform row in view.Panel)
+                if (row.name.StartsWith("Legend Row ") && row.gameObject.activeSelf)
+                {
+                    Assert.Greater(row.anchoredPosition.y - row.sizeDelta.y * 0.5f, bottom, row.name + " is on the panel");
+                    Assert.AreEqual(0f, row.anchoredPosition.x - row.sizeDelta.x * 0.5f, 0.01f, row.name);
+                }
         }
 
         [Test]

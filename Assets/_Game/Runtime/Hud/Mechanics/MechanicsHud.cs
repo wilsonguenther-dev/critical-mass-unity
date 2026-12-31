@@ -934,7 +934,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 RectTransform rt = _legendRows[r];
                 if (rt.gameObject.activeSelf != on) rt.gameObject.SetActive(on);
                 if (!on) continue;
-                var at = new Vector2(0f, -y);
+                var at = new Vector2(FullMapView.PanelW * 0.5f, -(y + PlainStep * 0.5f));   // by its middle, as MenuUi.Place put it
                 if (rt.anchoredPosition != at) rt.anchoredPosition = at;
                 y += PlainStep;
             }
