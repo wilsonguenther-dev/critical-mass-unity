@@ -86,7 +86,7 @@ namespace CriticalMass.Sim.Core
             foreach (ClassConfig row in cfg.Classes) row.MoveSpeed *= WalkPace;
             foreach (ClassConfig row in cfg.Depth.CombatFeel.Classes) row.MoveSpeed *= WalkPace;
             // A jump flies at the walking speed: less time in the air, so nobody leaps a gap he could not leap before.
-            cfg.Jump.AirTicks /= WalkPace;
+            cfg.Jump.AirTicks = Durations.Shorter30(cfg.Jump.AirTicks, WalkPace);
             cfg.Kaiju.MoveSpeed *= KaijuPace;
             cfg.Depth.PhysicsFeel.KaijuNetSpeedMax *= KaijuPace;   // the most it moves in a tick when it gives way to a pinned fighter
         }
