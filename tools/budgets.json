@@ -90,10 +90,10 @@
     },
     "step_5_crowns": {
       "switches": "crowns",
-      "cost": "no files, no textures, no extra draw calls: grown at load from today's models, about 40 ms once. Trees and bushes of the whole map drawn once: 22,373 triangles today; High 117,000 up close and 39,000 farther out, before culling (High draws them up to twice, fill and line); shadows still use today's light models",
-      "low": "nothing: today's light models",
-      "medium": "the middle crown, about 340 a bush and 360 to 880 a tree; today's light models beyond 14 u",
-      "high": "the full crown, about 1,400 to 3,400 a tree, inside 16 u; the middle one beyond; bushes always the middle one"
+      "cost": "No files, no textures, no extra draw calls: trees and bushes grown at load from the kit's models, three shapes a kind, about 80 meshes at 0.2 to 2.5 ms each once. All 78 of the map drawn once, before culling: Low 43,000 triangles, Medium 87,000, High 160,000 (the kit's own models: 22,000). The same tree at every distance, so its mesh is held once per distance band: about 8 MB on Low and 31 MB on High. High draws them up to twice, fill and line; shadows still use the kit's light models. Sway: the wind the grass has, worked out per corner, as before",
+      "low": "about 260 triangles a bush and 270 to 1,220 a tree; the wind moves them about a third as far as on High",
+      "medium": "about 710 to 1,020 a bush, 480 to 2,300 a tree",
+      "high": "about 1,330 to 1,630 a bush, 1,400 to 4,160 a tree"
     },
     "step_6_edges_cliff_water_clouds_lines": {
       "switches": "edges, cliff, water, clouds, lines",
