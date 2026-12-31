@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Flow;
@@ -39,6 +40,12 @@ namespace CriticalMass.Runtime.View.Dressing
         WorldView _view;
         UnityEngine.Camera _camera;
         int _version = -1;
+        readonly SceneryColumns _columns = new SceneryColumns();
+        IEnumerator _learning;
+        /// <summary>The most the columns may take of one frame, ms (at least one piece a frame).</summary>
+        public const double LearnMs = 1.5;
+        static readonly System.Diagnostics.Stopwatch Watch = System.Diagnostics.Stopwatch.StartNew();
+        static readonly Func<double> ClockMs = () => Watch.Elapsed.TotalMilliseconds;
         SeeThroughCylinder[] _all = Array.Empty<SeeThroughCylinder>();
         readonly int[] _slot = new int[Most];
         readonly float[] _amount = new float[Most];
@@ -53,27 +60,42 @@ namespace CriticalMass.Runtime.View.Dressing
 
         void OnDisable() => Clear();
 
-        void LateUpdate()
+        void LateUpdate() { var cost = FrameCost.Enter(); LateUpdateCost(); FrameCost.Exit(FrameCost.Slot.World, cost); }
+
+        void LateUpdateCost()
         {
-            if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             if (_driver == null) _driver = GetComponent<SimDriverBehaviour>();
+            Learn();   // behind the loading screen too, so the first picture has nothing left to work out
+            if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             World w = _driver != null ? _driver.World : null;
             GroundView low = GroundView.Current;
             if (w == null || !WorldSwitches.On(WorldSwitch.Clear)) { Clear(); return; }
             if (GroundView.IsActive || (low != null && low.FadeVolumes > 0)) { _count = 0; _sent = false; return; }   // they send their own
-            if (_view == null) _view = _driver.GetComponent<WorldView>();
             if (_view == null || _view.Plan == null || WorldView.Building) { Clear(); return; }
-            if (_version != WorldView.DressVersion)
-            {
-                _version = WorldView.DressVersion;
-                _all = Gather(_view.Plan, WorldKitCatalog.Load());
-                Clear();
-            }
             if (_camera == null) _camera = UnityEngine.Camera.main;
             if (_camera == null) return;
             Look(w, _camera.transform.position, _camera.transform.forward);
             Ease(Time.unscaledDeltaTime);
             Send();
+        }
+
+        /// <summary>Follows the dressed world. It used to work out every column of the whole map again in one frame each time a dig
+        /// or a broken wall changed the dressing (60 to 80 ms and 7.8 MB on the Windows check); now only the pieces that are new are
+        /// worked out, a few a frame, and the old columns serve until the new ones are ready.</summary>
+        void Learn()
+        {
+            if (_driver == null || !WorldSwitches.On(WorldSwitch.Clear)) return;
+            if (_view == null) _view = _driver.GetComponent<WorldView>();
+            if (_view == null || _view.Plan == null || WorldView.Building) { _learning = null; _version = -1; return; }
+            if (_version != WorldView.DressVersion)
+            {
+                _version = WorldView.DressVersion;
+                _learning = _columns.Learn(_view.Plan, WorldKitCatalog.Load());
+            }
+            if (_learning == null || !FrameBudget.Run(_learning, LearnMs, ClockMs)) return;
+            _learning = null;
+            _all = _columns.All;
+            Clear();
         }
 
         void Look(World w, Vector3 lens, Vector3 forward)
@@ -209,7 +231,7 @@ namespace CriticalMass.Runtime.View.Dressing
             return o.ToArray();
         }
 
-        static Vector3[] Shape(Dictionary<string, Vector3[]> known, WorldKitCatalog kit, string piece)
+        internal static Vector3[] Shape(Dictionary<string, Vector3[]> known, WorldKitCatalog kit, string piece)
         {
             if (known.TryGetValue(piece, out Vector3[] s)) return s;
             var list = new List<Vector3>();
@@ -252,6 +274,74 @@ namespace CriticalMass.Runtime.View.Dressing
                 float r = Mathf.Max(b.extents.x, b.extents.z) * (whole ? 1f : 1.15f) + 0.1f;
                 into.Add(new SeeThroughCylinder { X = b.center.x, Z = -b.center.z, R = r, Y0 = from, Y1 = b.max.y + 0.1f, Soft = true, Id = into.Count + 1 });
             }
+        }
+    }
+
+    /// <summary>
+    /// The columns of the dressed world, worked out one piece at a time and kept by piece and place, so a changed world costs
+    /// only its new pieces. <see cref="Learn"/> is stepped by the caller; <see cref="All"/> is the last finished answer, the
+    /// same columns in the same order as <see cref="SceneryFade.Gather"/>.
+    /// </summary>
+    public sealed class SceneryColumns
+    {
+        /// <summary>Pieces already known that one step may pass over.</summary>
+        const int KnownPerStep = 128;
+        readonly Dictionary<string, Vector3[]> _shapes = new Dictionary<string, Vector3[]>();
+        Dictionary<(string, Matrix4x4), SeeThroughCylinder[]> _known = new Dictionary<(string, Matrix4x4), SeeThroughCylinder[]>();
+        readonly List<SeeThroughCylinder> _one = new List<SeeThroughCylinder>();
+
+        public SeeThroughCylinder[] All { get; private set; } = Array.Empty<SeeThroughCylinder>();
+        /// <summary>Pieces worked out since the start (tests: an unchanged piece is worked out once).</summary>
+        public int Worked { get; private set; }
+
+        /// <summary>One step = at most one new piece. A run left unfinished loses nothing: what it worked out is kept.</summary>
+        public IEnumerator Learn(WorldPlan plan, WorldKitCatalog kit) => Learn(plan, piece => SceneryFade.Shape(_shapes, kit, piece));
+
+        /// <summary>The same with the shapes from anywhere (tests).</summary>
+        public IEnumerator Learn(WorldPlan plan, Func<string, Vector3[]> shapeOf)
+        {
+            var into = new List<SeeThroughCylinder>(All.Length + 16);
+            var used = new Dictionary<(string, Matrix4x4), SeeThroughCylinder[]>(_known.Count + 16);
+            int passed = 0, trees = plan.Placements.Count, all = trees + plan.Breakables.Count;
+            for (int i = 0; i < all; i++)
+            {
+                string piece;
+                Matrix4x4 at;
+                if (i < trees)
+                {
+                    WorldPlacement p = plan.Placements[i];
+                    if (!SceneryFade.Tall(p)) continue;
+                    piece = p.Piece;
+                    at = p.Matrix;
+                }
+                else
+                {
+                    WorldBreakable b = plan.Breakables[i - trees];
+                    piece = b.Family + "intact";
+                    at = b.Matrix;
+                }
+                bool fresh = !_known.TryGetValue((piece, at), out SeeThroughCylinder[] columns);
+                if (fresh)
+                {
+                    _one.Clear();
+                    SceneryFade.Add(_one, shapeOf(piece), at);
+                    columns = _one.ToArray();
+                    _known[(piece, at)] = columns;
+                    Worked++;
+                }
+                used[(piece, at)] = columns;
+                foreach (SeeThroughCylinder c in columns)
+                {
+                    SeeThroughCylinder n = c;
+                    n.Id = into.Count + 1;
+                    into.Add(n);
+                }
+                if (!fresh && ++passed < KnownPerStep) continue;
+                passed = 0;
+                yield return null;
+            }
+            All = into.ToArray();
+            _known = used;   // pieces that are gone are let go
         }
     }
 }
