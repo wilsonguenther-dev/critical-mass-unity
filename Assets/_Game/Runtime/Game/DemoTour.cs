@@ -103,13 +103,14 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator Menus()
         {
-            yield return WaitFor(() => D != null && !D.Loading && Title() != null && GameFlow.State == FlowState.Title, 90f);
-            yield return Seconds(1.5f);
-            yield return Shoot("title", () => Title() != null, "no title screen after boot");
-
-            TitleScreen t = Title();
-            if (t != null && t.MainMenuItem != null && t.MainMenuItem.Submitted != null) t.MainMenuItem.Submitted();
-            else if (D != null) D.ShowMenu();
+            yield return WaitFor(() => D != null && !D.Loading && (MenuUp() || Title() != null), 90f);
+            yield return Seconds(1f);
+            if (!MenuUp())   // the demo opens on its menu; a normal build has the title before it
+            {
+                TitleScreen t = Title();
+                if (t != null && t.MainMenuItem != null && t.MainMenuItem.Submitted != null) t.MainMenuItem.Submitted();
+                else if (D != null) D.ShowMenu();
+            }
             yield return WaitFor(MenuUp, 10f);
             yield return Seconds(1f);
             yield return Shoot("main-menu", MenuUp, "the main menu did not open");
@@ -226,6 +227,7 @@ namespace CriticalMass.Runtime.Game
             yield return WalkTo(() => (World.X[foe], World.Z[foe]), Math.Max(1.1, reach * 0.8), 8f);
             yield return Seconds(0.3f);
 
+            yield return FullSize();
             _step++;
             string id = Id(name), dir = FilmDir(id);
             double hpBefore = World.Actors[foe].Hp;
@@ -472,6 +474,7 @@ namespace CriticalMass.Runtime.Game
         {
             _step++;
             string id = Id(name);
+            yield return FullSize();
             yield return Frames(2);
             bool ok;
             try { ok = reached(); }
@@ -487,6 +490,7 @@ namespace CriticalMass.Runtime.Game
             _step++;
             string dir = FilmDir(Id(name));
             int n = Mathf.CeilToInt(seconds * FilmFps), kept = 0;
+            yield return FullSize();
             Time.captureFramerate = FilmFps;
             for (int f = 0; f < n; f++)
             {
@@ -495,6 +499,15 @@ namespace CriticalMass.Runtime.Game
             }
             Time.captureFramerate = 0;
             Debug.Log($"{LogTag} {Id(name)} film: {kept} frames");
+        }
+
+        /// <summary>The saved display settings may size the window again after boot: pictures are always 1920x1080.</summary>
+        static IEnumerator FullSize()
+        {
+            if (Screen.width == W && Screen.height == H) yield break;
+            Screen.SetResolution(W, H, FullScreenMode.Windowed);
+            yield return WaitFor(() => Screen.width == W && Screen.height == H, 3f);
+            yield return Seconds(0.5f);   // the canvases lay their labels out again
         }
 
         static string FilmDir(string id)

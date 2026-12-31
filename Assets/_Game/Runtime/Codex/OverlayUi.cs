@@ -112,6 +112,13 @@ namespace CriticalMass.Runtime.Codex
 
         struct SimDriverBehaviourRef { public CriticalMass.Runtime.Game.SimDriverBehaviour D; public float NextFind; }
 
+        /// <summary>
+        /// First real build (2026-12-31): the class goal lay across the six class cards while the player was down, and over
+        /// "MOVE WITH" at match start. The class cards take the middle of the screen, so a caption waits for them wherever it
+        /// would sit; the intro line only takes the lower lane, so a caption in the top band does not wait for that.
+        /// </summary>
+        public static bool Waits(bool top, bool cardsOpen, bool lowerLaneHeld) => cardsOpen || (!top && lowerLaneHeld);
+
         bool WantTop()
         {
             if (CriticalMass.Runtime.Camera.GroundView.PlayActive) return true;
@@ -194,6 +201,12 @@ namespace CriticalMass.Runtime.Codex
         {
             if (!_showing) return;
             bool top = WantTop();
+            if (Waits(top, CriticalMass.Runtime.Menus.ClassSelect.IsOpen, HudZones.Blocked(HudZone.Lower, HudPriority.Guide)))
+            {
+                _age = 0f;   // its time starts when the place is free
+                _group.alpha = 0f;
+                return;
+            }
             float topY = Banner.IsOpen && !Banner.IsSlim ? TopUnderFullY : TopY;
             bool slim = top || (CriticalMass.Runtime.Camera.GroundView.Melee && _slot.childCount == 0);
             if (slim != _slim || top != _top || (top && topY != _topY)) { _top = top; _topY = topY; Slim(slim); }

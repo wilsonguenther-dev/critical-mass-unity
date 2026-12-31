@@ -319,6 +319,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             set
             {
                 if (_sentences == value) return;
+                TakeWords();
                 _sentences = value;
                 Reapply();
             }
@@ -510,9 +511,23 @@ namespace CriticalMass.Runtime.Hud.Ui
         public void Reapply()
         {
             if (_text == null) return;
+            TakeWords();
             _shown = null;
             _text.text = Source;
             ApplyNow();
+        }
+
+        /// <summary>
+        /// The words the game put on the label become the Source. In play the rule waits for the next canvas rebuild, so words
+        /// set in this frame are only on the label until then: a Reapply that did not take them first wiped them (first real
+        /// build, 2026-12-31: blank planks in the menus and the settings; edit mode applies at once and never showed it).
+        /// </summary>
+        void TakeWords()
+        {
+            if (_text == null) return;
+            string now = _text.text ?? string.Empty;
+            if (_shown != null && now != _shown) Source = now;
+            else if (_shown == null && now != Source && now != Words && !(Source.Length > 0 && now.Length > 0 && (IsCutOf(now, Source) || IsCutOf(now, Words)))) Source = now;
         }
 
         /// <summary>Runs the rule now (tests call it; the HUD lets Flush call it once per change).</summary>
@@ -528,8 +543,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             if (_shown != null && ReferenceEquals(now, _shown) && _text.fontSize == _size) return;   // our own result, nothing new
             // the game set a new size itself (a story caption, a scaled overlay): that size becomes the rule's top
             if (_size > 0 && _text.fontSize != _size) { MaxSize = _text.fontSize; if (MinSize > MaxSize) MinSize = MaxSize; }
-            if (_shown != null && now != _shown) Source = now;
-            else if (_shown == null && now != Source && now != Words && !(Source.Length > 0 && now.Length > 0 && (IsCutOf(now, Source) || IsCutOf(now, Words)))) Source = now;
+            TakeWords();
             _applying = true;
             try
             {

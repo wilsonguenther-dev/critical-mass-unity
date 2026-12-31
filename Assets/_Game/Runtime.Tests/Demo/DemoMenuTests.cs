@@ -218,5 +218,23 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, w.Tick);
             Assert.AreEqual(0, w.Demo.QueueCount);
         }
+
+        [Test]
+        public void SecondsDoNotReadAsDollars()
+        {
+            Assert.AreEqual("Hill time within 0.1 sec: 1 sec to 1 sec.", MenuWords.Sentence("Hill time within 0.1 s: 1 s to 1 s."));
+            Assert.AreEqual("0 sec", MenuWords.Sentence("0 s"));
+            Assert.AreEqual("The 2 sides", MenuWords.Sentence("The 2 sides"), "only the lone letter");
+        }
+
+        [Test]
+        public void ACaptionWaitsForTheClassCardsAndTheIntroLine()
+        {
+            Assert.IsTrue(CriticalMass.Runtime.Codex.CaptionBar.Waits(false, true, false), "the class cards are on screen");
+            Assert.IsTrue(CriticalMass.Runtime.Codex.CaptionBar.Waits(false, false, true), "the intro line has the lower lane");
+            Assert.IsTrue(CriticalMass.Runtime.Codex.CaptionBar.Waits(true, true, false), "also for a caption in the top band");
+            Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.Waits(true, false, true), "the top band is free of the intro line");
+            Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.Waits(false, false, false));
+        }
     }
 }

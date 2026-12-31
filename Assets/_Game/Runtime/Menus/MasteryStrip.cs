@@ -101,7 +101,8 @@ namespace CriticalMass.Runtime.Menus
             ResultsScreen rs = fd != null ? fd.Results : null;
             bool replay = fd != null && fd.Driver != null && fd.Driver.IsReplay;
             MetaResult m = MetaRecorder.Last;
-            bool show = rs != null && rs.IsVisible && !replay && m != null;
+            // the demo's results are painted wood and its matches earn no mastery: "+0 XP ... Bots-only..." was cut off there
+            bool show = rs != null && rs.IsVisible && !replay && m != null && !CriticalMass.Runtime.Demo.DemoBuild.On;
             if (!show)
             {
                 if (_canvas != null && _canvas.enabled) _canvas.enabled = false;

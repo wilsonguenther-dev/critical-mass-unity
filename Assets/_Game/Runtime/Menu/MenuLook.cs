@@ -125,11 +125,15 @@ namespace CriticalMass.Runtime.Menu
         {
             if (string.IsNullOrEmpty(s)) return s ?? string.Empty;
             if (Done.TryGetValue(s, out string known)) return known;
-            string r = Make(s);
+            string r = Seconds(Make(s));
             if (Done.Count > 2000) Done.Clear();   // numbers in a line could fill it
             Done[s] = r;
             return r;
         }
+
+        /// <summary>"12 s" is "12 sec" here: the chunky letters' lone s has a stroke through it and read as dollars ("1 $ to 1 $").</summary>
+        static string Seconds(string s) => s.IndexOf(" s", StringComparison.Ordinal) < 0 ? s
+            : System.Text.RegularExpressions.Regex.Replace(s, @"(?<=\d) s\b(?!')", " sec");
 
         static string Make(string s)
         {

@@ -33,6 +33,10 @@ while IFS='|' read -r name limit cls args; do
 
   # small files: PNG to JPEG, the film's frames to one mp4 and a still every 2 s
   find "$dir" -name '*.png' | while read -r p; do sips -s format jpeg -s formatOptions 85 "$p" --out "${p%.png}.jpg" > /dev/null 2>&1 && unlink "$p"; done
+  for d in "$dir"/data/tour-*/; do
+    [[ -d "$d" ]] || continue
+    ffmpeg -v error -y -framerate 15 -i "${d}f%03d.jpg" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -crf 23 -pix_fmt yuv420p "${d%/}.mp4" < /dev/null
+  done
   if [[ -d "$dir/capture/frames" ]]; then
     n=$(find "$dir/capture/frames" -name '*.jpg' | wc -l | xargs)
     ffmpeg -v error -y -framerate 15 -pattern_type glob -i "$dir/capture/frames/*.jpg" -c:v libx264 -crf 26 -pix_fmt yuv420p "$dir/film.mp4" < /dev/null
@@ -45,7 +49,8 @@ while IFS='|' read -r name limit cls args; do
   gpu="$(grep -a -m1 -oE 'MB; [^;]*\((Metal|OpenGL[A-Za-z0-9]*|Vulkan|Null)[^;]*' "$log" | sed 's/^MB; //')"
   [[ -n "$gpu" ]] || gpu="$(grep -a -m1 -E 'gpu="' "$log" | grep -oE 'gpu="[^"]*" api=[A-Za-z0-9]+')"
   case "$gpu" in
-    ""|*Null*|*oftware*|*llvmpipe*|*SwiftShader*) verdict="NO USABLE GPU: do not judge these pictures as the game" ;;
+    *Null*) [[ "$args" == *-nographics* ]] && verdict="none wanted: this set draws nothing" || verdict="NO USABLE GPU: do not judge these pictures as the game" ;;
+    ""|*oftware*|*llvmpipe*|*SwiftShader*) verdict="NO USABLE GPU: do not judge these pictures as the game" ;;
     *aravirtual*) verdict="the runner's virtual Apple GPU (Metal)" ;;
     *) verdict="a real GPU" ;;
   esac
