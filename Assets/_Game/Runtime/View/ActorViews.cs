@@ -64,6 +64,7 @@ namespace CriticalMass.Runtime.View
         private Anim.CarryProp _carryProp;
         /// <summary>feat/light-weapons-2: the light weapons in the hand (its own listener file).</summary>
         private Anim.WeaponProps _weaponProps;
+        private Demo.LiveFaces _liveFaces;
         public Anim.WeaponProps WeaponProps => _weaponProps;
         private Anim.ActorPoseState _poseState;
 
@@ -95,8 +96,8 @@ namespace CriticalMass.Runtime.View
             World w = _driver.World;
             GameConfig cfg = _driver.Config;
             _catalog = ArtCatalog.Load();
-            // The new Miner is for sandbox matches (ArtMapping.NewMinerInSandbox); a catalog without him keeps the old one.
-            ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null);
+            // The new Miner and Warrior are for sandbox matches (the switches in ArtMapping); a catalog without them keeps the old ones.
+            ArtMapping.SetSandboxOnScreen(DemoHooks.On(w) && _catalog?.Find(ArtMapping.MinerNew) != null && _catalog.Find(ArtMapping.WarriorNew) != null);
 
             int capacity = World.ActorCapacity(cfg);
             _actors = new CharSlot[capacity];
@@ -105,6 +106,7 @@ namespace CriticalMass.Runtime.View
             Anim.PostPoseHooks.Register(_carryProp);
             _weaponProps = new Anim.WeaponProps(_catalog);
             Anim.PostPoseHooks.Register(_weaponProps);
+            Anim.PostPoseHooks.Register(_liveFaces = new Demo.LiveFaces(() => _driver.World));
             // DG-108: one model per class built before the first tick, so the match never instantiates mid-fight.
             foreach (ClassId c in ClassIds.All)
             {
@@ -179,6 +181,7 @@ namespace CriticalMass.Runtime.View
             ArtMapping.SetSandboxOnScreen(false);
             if (_carryProp != null) Anim.PostPoseHooks.Unregister(_carryProp);
             if (_weaponProps != null) Anim.PostPoseHooks.Unregister(_weaponProps);
+            if (_liveFaces != null) Anim.PostPoseHooks.Unregister(_liveFaces);
             foreach (Stack<ModelView> s in _pool.Values) foreach (ModelView m in s) m.Dispose();
         }
 
