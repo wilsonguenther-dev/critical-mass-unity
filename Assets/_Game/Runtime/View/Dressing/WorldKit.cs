@@ -156,7 +156,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Bases kit authored team colours (Azure, sRGB hex; bases_art/pal.py TEAM_SETS) and the swap targets.</summary>
         public const string BaseAuthoredCloth = "#16C7D9", BaseAuthoredDark = "#0E8E9E", BaseAuthoredGlow = "#7FF0FA";
         public const string BaseCrimsonCloth = "#FF5A5F", BaseCrimsonDark = "#B83A44", BaseCrimsonGlow = "#FF7C7C";
-        public const string BaseNeutralCloth = "#6F7282", BaseNeutralDark = "#55586A", BaseNeutralGlow = "#C79245";
+        public const string BaseNeutralCloth = "#A3977D", BaseNeutralDark = "#7B705C", BaseNeutralGlow = "#C79245";
         /// <summary>Environment kit team channels: authored Azure, Crimson swap (env_art/palette.py TEAM_SWAP); the Crimson
         /// crystal glow decal is #FF7461 (kit README "Materials").</summary>
         public const string EnvAuthoredCloth = "#127EC0", EnvAuthoredGlow = "#4FE3F0", EnvAuthoredDark = "#1D6A8C";
