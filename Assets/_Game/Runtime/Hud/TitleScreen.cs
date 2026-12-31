@@ -11,7 +11,7 @@ namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
     /// Simple title screen: the bible's own primary logo (Visual Asset Bible p04, cut from its cream page by
-    /// Art/UI/Logo/_source~/cut_bible_logo.py; 766 x 597 native, drawn 1:1 at 1080p from @1x, from @2x up to 4K, @4x above)
+    /// Art/UI/Logo/_source~/cut_bible_logo.py; 766 x 597 native, drawn 1:1 at 1080p from @1x, from @2x above)
     /// with a slow bob and a pulsing glow on the egg's seams, over the live bot match under a Void Navy wash, and
     /// three stickers under it: PLAY NOW (first and focused; Enter, Space, controller A or a click drops straight into a match
     /// with the last class and settings, Flow.PlayNow), QUICK DEMO (a guided minute: move, hit, the hill and the Kaiju, then
@@ -216,7 +216,7 @@ namespace CriticalMass.Runtime.Hud
             if (w < 1 || h < 1) return;
             float sf = HudLayout.Scale(w, h);
             if (Mathf.Abs(_canvas.scaleFactor - sf) > 1e-4f) _canvas.scaleFactor = sf;   // a set re-lays the whole canvas
-            string tier = _canvas.scaleFactor <= 1.01f ? "1x" : _canvas.scaleFactor <= 2.01f ? "2x" : "4x";
+            string tier = _canvas.scaleFactor <= 1.01f ? "1x" : "2x";   // the import cap makes a 4x picture the same 2048 px
             // perf-60hz-32p: compare the tier, not texture.name (a native string copy every frame on the title).
             if (_logo.texture == null || _logoTier != tier)
             {

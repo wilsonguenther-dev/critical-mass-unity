@@ -243,16 +243,14 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void TitleUsesTheBibleLogoCutOutAtThreeTiers()
+        public void TitleUsesTheBibleLogoCutOutAtTwoTiers()
         {
             const string dir = "Assets/_Game/Resources/UI/Logo/";
             Color32[] px = LoadTopDown(dir + "critical-mass-bible-logo@1x.png", out int w, out int h);
             Assert.AreEqual((int)TitleScreen.LogoSize.x, w);
             Assert.AreEqual((int)TitleScreen.LogoSize.y, h);
             LoadTopDown(dir + "critical-mass-bible-logo@2x.png", out int w2, out _);
-            LoadTopDown(dir + "critical-mass-bible-logo@4x.png", out int w4, out _);
             Assert.AreEqual(w * 2, w2);
-            Assert.AreEqual(w * 4, w4);
             Assert.AreEqual(0, px[0].a, "corner must be transparent");
             Assert.AreEqual(0, px[px.Length - 1].a, "corner must be transparent");
             // no cream halo: soft-edge pixels must not be page cream (#FEFAEF)
