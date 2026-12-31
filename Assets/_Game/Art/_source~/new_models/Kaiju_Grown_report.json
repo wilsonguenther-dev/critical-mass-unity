@@ -237,6 +237,9 @@
   "rest_joint_mm": 0.004000000189989805,
   "worst_mm": 1.533
  },
- "bytes": 5186268,
- "shapes": []
+ "bytes": 5214172,
+ "shapes": [
+  "Troubled"
+ ],
+ "shape_mm": 0.001
 }
