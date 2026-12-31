@@ -14,6 +14,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "biomass.load", Section = "BIOMASS", Order = 200,
                 Text = c => "Carrying: " + Load(c) + "     Speed now: " + CarryWeightHud.SpeedText(c.World, c.Player),
                 Note = c => "Speed now " + CarryWeightHud.SpeedText(c.World, c.Player),
+                Under = _ => HoldWords,
                 Buttons = new[]
                 {
                     Change(-10), Change(-1),
@@ -24,10 +25,14 @@ namespace CriticalMass.Runtime.Demo.Rows
             });
         }
 
+        /// <summary>How a big number is set.</summary>
+        public const string HoldWords = "Hold + or - to go faster.";
+
         static int Load(DemoPanelContext c) => DemoHooks.CarryLoad(c.World, c.Player);
 
         static DemoPanelButton Change(int by) => new DemoPanelButton(by > 0 ? "+" + by : by.ToString(), c => Send(c, DemoCommandKind.AddBiomass, by),
-            c => c.World.Actors[c.Player].Alive && (by > 0 || Load(c) > 0));
+            c => c.World.Actors[c.Player].Alive && (by > 0 || Load(c) > 0))
+            { Hold = (c, size) => Send(c, DemoCommandKind.AddBiomass, DemoHold.Change(Load(c), by, size)) };
 
         static void Send(DemoPanelContext c, DemoCommandKind kind, int amount) => c.Send(new DemoCommand(kind, amount, actor: c.Player));
     }
