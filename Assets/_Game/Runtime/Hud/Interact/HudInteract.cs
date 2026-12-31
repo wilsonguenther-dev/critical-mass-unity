@@ -294,7 +294,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         bool TickPing(World w, float now, UnityEngine.Camera cam, Vector2 rootLocal, bool padActive, Gamepad pad, Mouse mouse, ref GateReason reasons)
         {
-            if (!Wheel.IsOpen && PingKey.WasPressedIn(_ctx) && !Card.IsOpen && !_padHudFocus && !(PingKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad))   // b15-hook: D-pad left votes
+            if (!Wheel.IsOpen && !DemoHud.Active && PingKey.WasPressedIn(_ctx) && !Card.IsOpen && !_padHudFocus && !(PingKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad))   // b15-hook: D-pad left votes
             {
                 double x, z;
                 Vector2 at;
@@ -544,7 +544,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Rect bounds = _root.rect;
             // below the element when it sits in the upper half, above it otherwise
             float y = r.center.y > 0f ? r.yMin - 10f : r.yMax + 10f + Tip.Height;
-            Tip.Show(d, d.Name, d.Meaning, Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
+            Tip.Show(d, d.Name, d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
         }
 
         /// <summary>Runs a HUD element's click (tests and the controller call this directly).</summary>
@@ -553,6 +553,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             World w = Driver != null ? Driver.World : null;
             if (w == null || i < 0 || i >= Hotspots.Count) return;
             HotspotDef d = Hotspots.Def(i);
+            if (DemoHud.Active && (d.Click == HotClick.PingHill || d.Click == HotClick.PingKaiju)) return;   // no pings in the demo
             ItemHooks.Sound("ui-click");
             switch (d.Click)
             {

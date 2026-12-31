@@ -60,6 +60,8 @@ namespace CriticalMass.Runtime.Menus
             if (_view == null) return;
             // A presenter is never cut off: from the first look at the board this match has no whistle.
             if (open && !DemoHooks.FreePlay(_context.World)) DemoHooks.Queue(_context.World, new DemoCommand(DemoCommandKind.BoardOpened));
+            // The enemies added from the panel stand still while it is open, so nobody is hit behind it.
+            if (IsOpen && !open) DemoHooks.Queue(_context.World, new DemoCommand(DemoCommandKind.ReleaseEnemies));
             IsOpen = open;
             _view.Show(open);
         }

@@ -127,6 +127,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A resolved tip by words-pack id (null when it is missing or has an unresolved token).</summary>
         public static string Tip(string id)
         {
+            if (id == "tip-08" && DemoHud.Active) return "A wild kaiju attacks both teams.";
             Init(null);
             return _tips.TryGetValue(id, out string s) ? s : null;
         }

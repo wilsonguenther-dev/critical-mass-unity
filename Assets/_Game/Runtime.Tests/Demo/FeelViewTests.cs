@@ -33,18 +33,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void SteeringHelpStartsOffAndThePanelTurnsItOn()
+        public void SteeringHelpIsOffAndTheBoardHasNoRowForIt()
         {
             HitFeelDemo.OnTick(Make(true));
             Assert.IsFalse(HitFeelDemo.SteeringHelp);
             DemoPanelRows.Build();
-            DemoPanelRow row = DemoPanelRows.All.First(r => r.Id == "feel.steering");
-            var c = new DemoPanelContext();
-            Assert.AreEqual("Steering help: OFF", row.Text(c));
-            row.Buttons[0].Press(c);
-            Assert.IsTrue(HitFeelDemo.SteeringHelp);
-            HitFeelDemo.OnTick(Make(true));
-            Assert.IsFalse(HitFeelDemo.SteeringHelp, "a new match starts with it off again");
+            Assert.IsFalse(DemoPanelRows.All.Any(r => r.Section == "FEEL"));
         }
     }
 }

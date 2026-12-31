@@ -3,7 +3,7 @@ Prepare the shipped music, stings and UI sounds (DG-18, DG-31) from their CC0 so
 
     python3 tools/audio/prepare_assets.py --src <folder with the downloads below>
 
-Every source is CC0 1.0; Assets/_Game/Audio/CREDITS.md lists each file's page, author, licence and sha256. The
+Every source is CC0 1.0; docs/audio/SOUND-SOURCES.md lists each file's page, author, licence and sha256. The
 script checks each source's sha256 before it touches it, so a different download can never ship under these
 credits. Output: Assets/_Game/Audio/{Music,Ui}/Resources/{CMMusic,CMStings,CMUi}/*.ogg, normalised by audionorm.py
 (music -20 LUFS, stings -16 LUFS, UI peak -9 dBTP, everything at or under -1 dBTP).
@@ -66,7 +66,7 @@ def sha256(p):
 def check(src):
     want = SHA.get(src.name)
     if want and sha256(src) != want:
-        raise SystemExit(f"sha256 mismatch for {src}: not the file CREDITS.md describes")
+        raise SystemExit(f"sha256 mismatch for {src}: not the file SOUND-SOURCES.md describes")
 
 
 def main():

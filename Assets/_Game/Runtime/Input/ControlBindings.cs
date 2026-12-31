@@ -159,6 +159,25 @@ namespace CriticalMass.Runtime.Input
             new ControlRow("Pause menu", new[] { new RebindSlot("Pause", K) }, new[] { new RebindSlot("Pause", G) }),
         };
 
+        /// <summary>Rows whose button does nothing in the demo's match. (Guard is off there; its line on the controls card shows the throw.)</summary>
+        static readonly string[] NotInDemo = { "Guard / parry", "Cancel attack (feint)", "Ping wheel", "Base station", "Station: confirm", "Emote wheel" };
+
+        /// <summary>The demo build leaves this row off every page. The button itself still exists.</summary>
+        public static bool LeftOut(string label) => Demo.DemoBuild.On && Array.IndexOf(NotInDemo, label) >= 0;
+
+        /// <summary>The same for an action's name.</summary>
+        public static bool ActionLeftOut(string action)
+        {
+            if (!Demo.DemoBuild.On) return false;
+            for (int r = 0; r < Rows.Length; r++)
+            {
+                if (!LeftOut(Rows[r].Label)) continue;
+                foreach (RebindSlot s in Rows[r].Keyboard) if (s.Action == action) return true;
+                foreach (RebindSlot s in Rows[r].Gamepad) if (s.Action == action) return true;
+            }
+            return false;
+        }
+
         /// <summary>Raised after any binding change made through this class (rebind, reset, load).</summary>
         public static event Action BindingsChanged;
 
@@ -403,6 +422,7 @@ namespace CriticalMass.Runtime.Input
                     // controls-1: a pair that never shares a scheme (lock facing is keyboard-only play, walk to pointer
                     // needs the mouse) may share a key; HumanInputSource lets exactly one of them act (ControlSchemes).
                     if (ControlSchemes.MayShareKey(action.name, other.name)) continue;
+                    if (ActionLeftOut(other.name)) continue;   // never warn about a button the demo does not show
                     bool shared = false;
                     for (int g = 0; g < myGroups.Length && !shared; g++) shared = InGroup(bs[i], myGroups[g]);
                     if (!shared) continue;

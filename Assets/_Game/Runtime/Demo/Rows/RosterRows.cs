@@ -18,6 +18,9 @@ namespace CriticalMass.Runtime.Demo.Rows
     /// <summary>Lane 1's rows on the demo panel (class, enemies, freeze, health; Order 100 to 199). How to add one: docs/demo/HOOKS.md.</summary>
     public static class RosterRows
     {
+        /// <summary>Why the new enemies stand there.</summary>
+        public const string WaitWords = "New enemies wait until you close this.";
+
         public static void Register()
         {
             AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". Press 1 to 6 at any time.",
@@ -30,11 +33,11 @@ namespace CriticalMass.Runtime.Demo.Rows
             AddPair("roster.enemy2", "ENEMIES", 111, null, Enemy(ClassId.Miner), Enemy(ClassId.Demolitions));
             AddPair("roster.enemy3", "ENEMIES", 112, null, Enemy(ClassId.Builder), Enemy(ClassId.Healer));
             AddPair("roster.enemies", "ENEMIES", 113, null,
-                new DemoPanelButton("ADD ALL SIX", c => c.Send(new DemoCommand(DemoCommandKind.SpawnAllEnemies)), c => EnemiesIn(c.World) < ClassIds.All.Count),
+                new DemoPanelButton("ADD ALL SIX", c => c.Send(new DemoCommand(DemoCommandKind.SpawnAllEnemies, DemoHooks.StandStill)), c => EnemiesIn(c.World) < ClassIds.All.Count),
                 new DemoPanelButton("REMOVE ALL", c => c.Send(new DemoCommand(DemoCommandKind.RemoveAllEnemies)), c => EnemiesIn(c.World) > 0));
             AddPair("roster.others", "ENEMIES", 114, null,
                 new DemoPanelButton(c => DemoHooks.OtherBotsCleared(c.World) ? "BRING BACK THE MATCH BOTS" : "CLEAR THE MATCH BOTS",
-                    c => c.Send(new DemoCommand(DemoCommandKind.ClearOtherBots, DemoHooks.OtherBotsCleared(c.World) ? DemoHooks.BringBotsBack : 0))));
+                    c => c.Send(new DemoCommand(DemoCommandKind.ClearOtherBots, DemoHooks.OtherBotsCleared(c.World) ? DemoHooks.BringBotsBack : 0)))).Under = _ => WaitWords;
 
             foreach (DemoPanelRow r in DemoPanelRows.All)
                 if (r.Section == "PLAY AS") r.Look = DemoRowLook.ClassTiles;
@@ -74,7 +77,7 @@ namespace CriticalMass.Runtime.Demo.Rows
         {
             string add = "+ " + KillWords.ClassUpper[(int)cls], remove = "- " + KillWords.ClassUpper[(int)cls];
             return new DemoPanelButton(c => DemoHooks.EnemyIn(c.World, cls) ? remove : add,
-                c => c.Send(new DemoCommand(DemoHooks.EnemyIn(c.World, cls) ? DemoCommandKind.RemoveEnemy : DemoCommandKind.SpawnEnemy, 0, cls)))
+                c => c.Send(new DemoCommand(DemoHooks.EnemyIn(c.World, cls) ? DemoCommandKind.RemoveEnemy : DemoCommandKind.SpawnEnemy, DemoHooks.StandStill, cls)))
                 { Class = cls, On = c => DemoHooks.EnemyIn(c.World, cls) };
         }
 

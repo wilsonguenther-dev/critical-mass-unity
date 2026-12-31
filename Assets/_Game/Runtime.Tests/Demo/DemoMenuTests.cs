@@ -126,6 +126,55 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNotNull(p.SwitchTeamItem);
         }
 
+        // ---- nothing dead, nothing from another mode ----
+
+        [Test]
+        public void SettingsHaveNoLineThatDoesNothingInTheDemo()
+        {
+            string[] dead = { "feint", "base station", "station:", "ping wheel", "emote", "gore", "guard", "intro", "problem report", "world", "movement assist" };
+            var before = new System.Collections.Generic.List<PauseMenu.ExtraTab>(PauseMenu.ExtraTabs);
+            PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = "ACCESS", Build = SettingsExtras.BuildTab });
+            PauseMenu.AddTab(new PauseMenu.ExtraTab { Name = "WORLD", Build = WorldFeedbackSettings.BuildTab, Order = 10, NotInDemo = true });
+            PauseMenu p = Host().AddComponent<PauseMenu>();
+            try { p.Build(); }
+            finally { PauseMenu.ExtraTabs.Clear(); PauseMenu.ExtraTabs.AddRange(before); }
+            string[] words = p.GetComponentsInChildren<UnityEngine.UI.Text>(true).Select(t => t.text.ToLowerInvariant()).ToArray();
+            foreach (string d in dead)
+                foreach (string w in words) Assert.IsFalse(w.Contains(d), "'" + w + "' is still there");
+            Assert.IsTrue(words.Any(w => w.Contains("damage numbers")));
+            Assert.IsTrue(words.Any(w => w.Contains("camera shake")));
+        }
+
+        [Test]
+        public void TheControlsCardLeavesOutWhatTheDemoDoesNotHave()
+        {
+            string[] demo = ControlsCard.ShownLines();
+            foreach (string gone in new[] { "Cancel attack (feint)", "Ping wheel", "Base station" })
+            {
+                CollectionAssert.DoesNotContain(demo, gone);
+                CollectionAssert.Contains(ControlsCard.LineLabels, gone, "the button itself is not deleted");
+            }
+            CollectionAssert.Contains(demo.Select(ControlsCard.Words).ToArray(), "Throw biomass");
+            Assert.IsTrue(CriticalMass.Runtime.Input.ControlBindings.ActionLeftOut("Cancel"));
+            Assert.IsFalse(CriticalMass.Runtime.Input.ControlBindings.ActionLeftOut("Interact"));
+            DemoBuild.On = false;
+            CollectionAssert.AreEqual(ControlsCard.LineLabels, ControlsCard.ShownLines());
+            Assert.IsFalse(CriticalMass.Runtime.Input.ControlBindings.ActionLeftOut("Cancel"));
+        }
+
+        [Test]
+        public void TheDemoNeverAsksForASurvey()
+        {
+            FeedbackCard.EnabledInEditorForTests = true;
+            try
+            {
+                Assert.IsFalse(FeedbackCard.Active);
+                DemoBuild.On = false;
+                Assert.IsTrue(FeedbackCard.Active);
+            }
+            finally { FeedbackCard.EnabledInEditorForTests = false; }
+        }
+
         // ---- PLAY ----
 
         [Test]

@@ -8,9 +8,10 @@ namespace CriticalMass.Runtime.Demo.Rows
     /// docs/demo/HOOKS.md.</summary>
     public static class KaijuRows
     {
-        /// <summary>Two kaiju share the island: the big one from the egg and a small wild one that walks about from the start.</summary>
-        public static string WildOne(DemoPanelContext c) =>
-            c.World.Match.Hatched ? "Egg hatched. The small kaiju is a wild one." : "The small kaiju is wild, not from the egg.";
+        /// <summary>Two kaiju share the island: the big one from the egg and a small one that walks about from the start. Only a
+        /// corrupted kaiju is ever called wild; the small one is harmless.</summary>
+        public static string YoungOne(DemoPanelContext c) =>
+            c.World.Match.Hatched ? "Egg hatched. Young kaiju: no side yet." : "Young kaiju. It has no side yet.";
 
         public static void Register()
         {
@@ -19,7 +20,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "kaiju.corruption",
                 Section = "CORRUPTION",
                 Order = 300,
-                Text = c => DemoHooks.CorruptionOpen(c.World) ? "At 100 it turns on everyone." : "It has hatched. Restart to change this.",
+                Text = c => DemoHooks.CorruptionOpen(c.World) ? "At 100 it goes wild." : "It has hatched. Restart to change this.",
                 Buttons = new[]
                 {
                     new DemoPanelButton("-10", c => c.Send(new DemoCommand(DemoCommandKind.AddCorruption, amount: -10)),
@@ -37,7 +38,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Section = "KAIJU",
                 Look = DemoRowLook.Aside,
                 Order = 310,
-                Text = WildOne,
+                Text = YoungOne,
                 Buttons = new[]
                 {
                     new DemoPanelButton(c => JuvenileFollow.On ? "STOP FOLLOWING" : "FOLLOW IT", c => JuvenileFollow.Toggle(), c => JuvenileView.Shown),
@@ -49,7 +50,7 @@ namespace CriticalMass.Runtime.Demo.Rows
                 Id = "kaiju.hatch",
                 Section = "KAIJU",
                 Look = DemoRowLook.Aside,
-                Under = c => JuvenileView.Shown ? WildOne(c) : c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
+                Under = c => JuvenileView.Shown ? YoungOne(c) : c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Order = 390,
                 Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
                 Buttons = new[]

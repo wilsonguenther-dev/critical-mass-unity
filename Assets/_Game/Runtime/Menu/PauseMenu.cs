@@ -58,6 +58,8 @@ namespace CriticalMass.Runtime.Menu
             public Func<PauseMenu, RectTransform, List<MenuItem>> Build;
             /// <summary>Sort key among the extra tabs (lower first, ties keep registration order): ACCESS 0, WORLD 10.</summary>
             public int Order;
+            /// <summary>The demo build leaves this tab out.</summary>
+            public bool NotInDemo;
         }
 
         /// <summary>A root-page entry that opens a page of its own (Back returns to the root page).</summary>
@@ -1081,7 +1083,7 @@ namespace CriticalMass.Runtime.Menu
             MenuUi.Stretch(page);
             _settingsPage = page.gameObject;
             MenuUi.Panel(page, "Panel", PanelX, PanelY, PanelW, PanelH);
-            var extraTabs = new List<ExtraTab>(ExtraTabs);
+            var extraTabs = ExtraTabs.FindAll(t => !DemoBuild.On || !t.NotInDemo);
             var tabNames = new List<string> { "CONTROLS", "AUDIO", "VIDEO", "GAME" };
             for (int e = 0; e < extraTabs.Count; e++) tabNames.Add(extraTabs[e].Name);
             int tabs = tabNames.Count;
@@ -1223,6 +1225,7 @@ namespace CriticalMass.Runtime.Menu
             for (int r = 0; r < ControlBindings.Rows.Length; r++)
             {
                 ControlRow row = ControlBindings.Rows[r];
+                if (ControlBindings.LeftOut(row.Label)) continue;
                 MenuUi.Fit(MenuUi.Label(tab, "Row " + row.Label, CMTokens.Ui, GridType, Cream, TextAnchor.MiddleLeft, ContentX + 8f, y, LabelW - 20f, GridRowH,
                     row.Label.ToUpperInvariant(), 2f), UiScale.TypeMin);
                 var line = new MenuItem[GridCols];
@@ -1259,14 +1262,16 @@ namespace CriticalMass.Runtime.Menu
 
             // Easy movement toggles (GameSettings, kept between launches; HumanInputSource applies them at once).
             y = after + 5f;
-            MenuItem assist = MoveToggle(tab, "Movement Assist", ContentX, y, () => GameSettings.MovementAssist,
+            // The demo's match steers by itself never (HitFeelDemo), so its page has no line for that.
+            MenuItem assist = DemoBuild.On ? null : MoveToggle(tab, "Movement Assist", ContentX, y, () => GameSettings.MovementAssist,
                 v => GameSettings.MovementAssist = v, "MOVEMENT ASSIST",
                 "Movement assist on: one key follows a bridge it points along, and you slide past corners.",
                 "Movement assist off: you move exactly where the keys point.");
-            MenuItem keys = MoveToggle(tab, "Keys Follow Map", ContentX + ToggleW + 20f, y, () => GameSettings.KeysFollowMap,
+            MenuItem keys = MoveToggle(tab, "Keys Follow Map", DemoBuild.On ? ContentX : ContentX + ToggleW + 20f, y, () => GameSettings.KeysFollowMap,
                 v => GameSettings.KeysFollowMap = v, "KEYS FOLLOW THE MAP",
                 "Keys follow the map: W, A, S and D move along the map's grid instead of the screen.",
                 "Keys follow the screen: W moves up the screen.");
+            if (assist == null) assist = keys;
 
             WireGrid(grid, reset);
             MenuItem firstCell = grid.Count > 0 ? (grid[0][0] ?? grid[0][KeyCols]) : reset;
@@ -1516,6 +1521,11 @@ namespace CriticalMass.Runtime.Menu
         {
             RectTransform tab = MenuUi.Rt(parent, "Game Tab");
             MenuUi.Stretch(tab);
+            if (DemoBuild.On)
+            {
+                BuildDemoGame(tab);
+                return tab.gameObject;
+            }
             var items = new List<MenuItem>
             {
                 // Camera shake, reduce flashing and reduce motion live on the ACCESS tab (one source of truth, SettingsExtras).
@@ -1541,17 +1551,7 @@ namespace CriticalMass.Runtime.Menu
                 "WATCH INTRO", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
             watch.Submitted = WatchIntro;
             items.Add(watch);
-            MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, ContentY + GameTabLines * (LineH + LineGap) + 80f, 420f, 56f,
-                "RESET ALL SETTINGS", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
-            reset.Submitted = () =>
-            {
-                GameSettings.ResetAll();
-                View.Atmosphere.TimeOfDaySettings.Reset();
-                CriticalMass.Runtime.Game.SupportReport.ResetDataFiles();   // DG-64: the data files and the keys together
-                RefreshAll();
-                SetStatus("Audio, video and game settings are back to their defaults.", false);
-            };
-            items.Add(reset);
+            items.Add(ResetSettings(tab, ContentY + GameTabLines * (LineH + LineGap) + 80f));
             // DG-64: a zip of the logs a tester can send us (no upload; the decision ledger rules out crash services).
             MenuItem report = MenuUi.Item(tab, "Problem Report", ContentX, ContentY + GameTabLines * (LineH + LineGap) + 148f, 420f, 56f,
                 "SAVE A PROBLEM REPORT", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
@@ -1569,6 +1569,34 @@ namespace CriticalMass.Runtime.Menu
             items.Add(report);
             ChainInTab(items);
             return tab.gameObject;
+        }
+
+        /// <summary>The demo's Game tab: only the lines that change something in its match.</summary>
+        void BuildDemoGame(RectTransform tab)
+        {
+            var items = new List<MenuItem>
+            {
+                Stepper(tab, 0, "DAMAGE NUMBERS", () => GameSettings.DamageNumbers ? "ON" : "OFF", d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers),
+                Stepper(tab, 1, "COLOUR-BLIND TEAMS", () => GameSettings.ColourBlindTeams ? "BLUE / AMBER" : "OFF", d => GameSettings.ColourBlindTeams = !GameSettings.ColourBlindTeams),
+                Stepper(tab, 2, "TIME OF DAY", () => View.Atmosphere.TimeOfDaySettings.Label(View.Atmosphere.TimeOfDaySettings.Choice), View.Atmosphere.TimeOfDaySettings.Step),
+                Stepper(tab, 3, "CAMERA", CameraText, StepCamera),
+            };
+            items.Add(ResetSettings(tab, ContentY + items.Count * (LineH + LineGap) + 12f));
+            ChainInTab(items);
+        }
+
+        MenuItem ResetSettings(RectTransform tab, float y)
+        {
+            MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, y, 420f, 56f, "RESET ALL SETTINGS", MenuItem.Kind.Button, UiScale.TypeBody, true, CMTokens.Display);
+            reset.Submitted = () =>
+            {
+                GameSettings.ResetAll();
+                View.Atmosphere.TimeOfDaySettings.Reset();
+                CriticalMass.Runtime.Game.SupportReport.ResetDataFiles();   // DG-64: the data files and the keys together
+                RefreshAll();
+                SetStatus("Audio, video and game settings are back to their defaults.", false);
+            };
+            return reset;
         }
 
         /// <summary>Stepper lines on the Game tab (the three buttons sit under them).</summary>

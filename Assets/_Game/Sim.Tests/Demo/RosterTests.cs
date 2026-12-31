@@ -488,6 +488,70 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         [Test]
+        public void SixAddedWithThePanelOpenDoNothingUntilTwoSecondsAfterItCloses()
+        {
+            foreach (int seed in new[] { 9, 31, 4242 })
+            {
+                World w = Empty(seed);
+                double hp = w.Actors[0].Hp;
+                Do(w, DemoCommandKind.SpawnAllEnemies, amount: DemoHooks.StandStill);
+                var x = new double[w.ActorCount];
+                var z = new double[w.ActorCount];
+                DemoKit.Run(w, 1, DemoKit.Still());
+                foreach (ClassId c in All)
+                {
+                    int id = DemoHooks.EnemySlot(w, c);
+                    Assert.IsTrue(DemoHooks.StandsStill(w, id), c.ToString());
+                    x[id] = w.X[id];
+                    z[id] = w.Z[id];
+                }
+
+                int head = w.EventHead;
+                void Quiet(string when)
+                {
+                    for (; head < w.EventHead; head++)
+                        Assert.AreNotEqual(SimEventType.AttackStart, w.Events[head % w.Events.Length].Type, when);
+                    foreach (ClassId c in All)
+                    {
+                        int id = DemoHooks.EnemySlot(w, c);
+                        Assert.AreEqual(x[id], w.X[id], 1e-3, $"{when}: {c} moved");
+                        Assert.AreEqual(z[id], w.Z[id], 1e-3, $"{when}: {c} moved");
+                    }
+                    Assert.AreEqual(hp, w.Actors[0].Hp, when);
+                }
+                DemoKit.Run(w, 10 * Hz, DemoKit.Still(), _ => Quiet("panel open"));
+                Do(w, DemoCommandKind.ReleaseEnemies);
+                DemoKit.Run(w, 2 * Hz - 2, DemoKit.Still(), _ => Quiet("just closed"));
+                DemoKit.Run(w, 2, DemoKit.Still());
+                foreach (ClassId c in All) Assert.IsFalse(DemoHooks.StandsStill(w, DemoHooks.EnemySlot(w, c)), "two seconds are over");
+                DemoKit.Run(w, 5 * Hz, DemoKit.Still());
+                foreach (ClassId c in All)
+                {
+                    int id = DemoHooks.EnemySlot(w, c);
+                    Assert.Greater(Math.Abs(w.X[id] - x[id]) + Math.Abs(w.Z[id] - z[id]), 0.5, $"{c} is playing again (seed {seed})");
+                }
+            }
+        }
+
+        [Test]
+        public void ClosingThePanelAgainDoesNotStopAnEnemyThatIsAlreadyMoving()
+        {
+            World w = Empty(9);
+            int first = DemoHooks.EnemySlot(w, ClassId.Miner), second = DemoHooks.EnemySlot(w, ClassId.Farmer);
+            Do(w, DemoCommandKind.SpawnEnemy, ClassId.Miner, DemoHooks.StandStill);
+            Do(w, DemoCommandKind.ReleaseEnemies);
+            DemoKit.Run(w, 2 * Hz, DemoKit.Still());
+            Assert.IsFalse(DemoHooks.StandsStill(w, first));
+            Do(w, DemoCommandKind.SpawnEnemy, ClassId.Farmer, DemoHooks.StandStill);
+            Do(w, DemoCommandKind.ReleaseEnemies);
+            Assert.IsFalse(DemoHooks.StandsStill(w, first));
+            Assert.IsTrue(DemoHooks.StandsStill(w, second));
+            Do(w, DemoCommandKind.RemoveEnemy, ClassId.Farmer);
+            Do(w, DemoCommandKind.SpawnEnemy, ClassId.Farmer);
+            Assert.IsFalse(DemoHooks.StandsStill(w, second), "taken away and brought in the plain way: no old wait is left on it");
+        }
+
+        [Test]
         public void AddAllSixIsASpacedRowAndRemoveAllEmptiesIt()
         {
             World w = Empty(2);

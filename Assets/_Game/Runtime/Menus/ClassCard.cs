@@ -285,9 +285,22 @@ namespace CriticalMass.Runtime.Menus
 
         // ---------------------------------------------------------------- tips and lore lines
 
+        /// <summary>The demo's tips: only what is true in its match, in plain words.</summary>
+        public static readonly string[] DemoTips =
+        {
+            "Your team scores only while it has more fighters on the hill than the other team.",
+            "An even hill scores for nobody. Bring one more friend.",
+            "The team that feeds the egg more biomass gets the kaiju.",
+            "Feed the egg too much corruption and the kaiju goes wild. Then it attacks everyone.",
+            "The more biomass you carry, the slower you walk.",
+            "A Miner can dig a bridge away, and put it back.",
+            "While you wait to come back, you can pick a different class.",
+        };
+
         /// <summary>Loading-screen tips: every pack tip whose rule exists today and whose tokens resolve.</summary>
         public static IReadOnlyList<string> Tips()
         {
+            if (Demo.DemoBuild.On) return DemoTips;
             if (_tips != null) return _tips;
             _tips = new List<string>();
             TipsFile pack = Parse<TipsFile>(ReadFile("tips"), "cm.lore.tips/1") ?? Parse<TipsFile>(BuiltinTips, "cm.lore.tips/1");

@@ -805,8 +805,10 @@ namespace CriticalMass.Runtime.Hud
                 a.SetFill(DemoHudLook.You);
                 a.SetVerticesDirty();
             }
-            _hillMarkerWord.gameObject.SetActive(false);
+            _hillMark = new DemoHillMark(_ptr[0], (RectTransform)_hillMarker.transform.parent);
         }
+
+        DemoHillMark _hillMark;
 
         static readonly string[] OnHillA = { "0 ON HILL", "1 ON HILL", "2 ON HILL", "3 ON HILL", "4 ON HILL", "5+ ON HILL" };
 
@@ -1243,6 +1245,9 @@ namespace CriticalMass.Runtime.Hud
             float scale = Canvas.scaleFactor;
             float sw = cam.pixelWidth, sh = cam.pixelHeight;
 
+            float hill = 1f;
+            if (_hillMark != null && DemoHud.Active) _hillMark.Size(hill = DemoHillMark.SizeAt(w.Match.Time));
+
             // hill marker or its edge pointer
             double hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
             Vector3 hillWorld = SimSpace.ToWorld(hx, GroundHeight.At(w.Map, hx, hz) + 3.2, hz);
@@ -1258,7 +1263,7 @@ namespace CriticalMass.Runtime.Hud
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
-            Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh);
+            Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
             Vector3 kWorld = SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z) + 2.0, w.Kaiju.Z);
             bool kOn = Project(cam, kWorld, out _);
             Pointer(1, cam, kWorld, kOn, s, w.Kaiju.X, w.Kaiju.Z, scale, sw, sh);
@@ -1290,7 +1295,7 @@ namespace CriticalMass.Runtime.Hud
         }
 
         void Pointer(int i, UnityEngine.Camera cam, Vector3 world, bool onScreen, HudState s, double tx, double tz, float scale,
-            float sw, float sh)
+            float sw, float sh, float size = 1f)
         {
             RectTransform p = _ptr[i];
             if (onScreen || !s.HasPlayer) { if (p.gameObject.activeSelf) p.gameObject.SetActive(false); return; }
@@ -1306,10 +1311,10 @@ namespace CriticalMass.Runtime.Hud
             Vector2 pos = c + d * Mathf.Min(kx, ky);
             // fix/hud-edge-markers-1: the whole marker (badge and distance label) slides along the free edge clear of every
             // HUD panel (was: only its centre point pushed up or down, so the label could still sit on a panel).
-            pos = HudEdgeMarkers.PlaceLive(pos, HudEdgeMarkers.MarkerHalf, sw, sh, scale, 1f, pad);
+            pos = HudEdgeMarkers.PlaceLive(pos, HudEdgeMarkers.MarkerHalf * size, sw, sh, scale, 1f, pad);
             double dx = tx - s.PlayerX, dz = tz - s.PlayerZ;
             // mv-6 readability-4 item 1: spread along the edge from the other markers (class moves only)
-            pos = EdgeSpread.Spread(100 + i, pos, HudEdgeMarkers.MarkerHalf * scale, sw, sh, (float)Math.Sqrt(dx * dx + dz * dz), out bool spreadShown);
+            pos = EdgeSpread.Spread(100 + i, pos, HudEdgeMarkers.MarkerHalf * (size * scale), sw, sh, (float)Math.Sqrt(dx * dx + dz * dz), out bool spreadShown);
             if (!spreadShown) { p.gameObject.SetActive(false); return; }
             p.anchoredPosition = pos / scale;
             _ptrArrow[i].localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);

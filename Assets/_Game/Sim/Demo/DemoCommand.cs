@@ -20,10 +20,11 @@ namespace CriticalMass.Sim.Core
         // 100s: lane 1, DemoHooks.Roster.cs
         /// <summary>Actor becomes Class.</summary>
         SwitchClass = 100,
-        /// <summary>Bring in the spare enemy of Class.</summary>
+        /// <summary>Bring in the spare enemy of Class. Amount DemoHooks.StandStill = it waits for ReleaseEnemies.</summary>
         SpawnEnemy = 101,
         /// <summary>Take the spare enemy of Class away.</summary>
         RemoveEnemy = 102,
+        /// <summary>The same for all six, Amount too.</summary>
         SpawnAllEnemies = 103,
         RemoveAllEnemies = 104,
         /// <summary>Clear the match's own bots, so a presenter has an empty field.</summary>
@@ -32,6 +33,8 @@ namespace CriticalMass.Sim.Core
         FreezeBots = 106,
         /// <summary>Full health for the player and every spawned enemy.</summary>
         RefillHealth = 107,
+        /// <summary>The enemies brought in to stand still start moving, RosterDemoConfig.ReleaseSeconds from now.</summary>
+        ReleaseEnemies = 108,
 
         // 200s: lane 2, DemoHooks.Biomass.cs
         /// <summary>Actor's load changes by Amount (may be negative).</summary>

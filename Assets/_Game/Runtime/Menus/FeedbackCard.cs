@@ -62,7 +62,8 @@ namespace CriticalMass.Runtime.Menus
         /// runs never stop on the card or write into the real data folder).</summary>
         public static bool EnabledInEditorForTests;
         /// <summary>The card and the file run in player builds (the boot title's rule) or when a test turns them on.</summary>
-        public static bool Active => TitleScreen.ShowOnBoot || EnabledInEditorForTests;
+        /// Never in the demo: a survey belongs to our own play tests.
+        public static bool Active => !Demo.DemoBuild.On && (TitleScreen.ShowOnBoot || EnabledInEditorForTests);
 
         // first-fun markers (this launch)
         static FirstFun _fun;
