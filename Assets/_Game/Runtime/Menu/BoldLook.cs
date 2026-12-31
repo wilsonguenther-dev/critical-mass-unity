@@ -257,8 +257,9 @@ namespace CriticalMass.Runtime.Menu
     }
 
     /// <summary>
-    /// A button of the bold menus. Pointed at: lighter, 4 px up, a gold bar at its left end. Pressed: 9 px down on a thin side,
-    /// darker. Reached with the keys or a controller: also a cream ring. Chosen: gold. Not ready: grey-blue.
+    /// A button of the bold menus. Pointed at, with whatever device: lighter, 4 px up, a cream outline and a little larger, so it
+    /// is found from a sofa; gold is never the sign of it. Pressed: 9 px down on a thin side, darker. Chosen: gold (a tab: a gold
+    /// line under it). Not ready: grey-blue.
     /// </summary>
     public sealed class BoldSkin : ButtonSkin
     {
@@ -268,7 +269,8 @@ namespace CriticalMass.Runtime.Menu
         float _side, _small;
         BoldShape _plate;
 
-        public override bool Gold => _main || Chosen;
+        public override bool Gold => _main || (Chosen && !Tab);
+        protected override bool Grows => true;
         public override float Shift => (_down ? -Press : _on ? Lift : 0f) * _small;
         /// <summary>What is drawn (tests).</summary>
         public BoldShape Plate => _plate;
@@ -300,8 +302,8 @@ namespace CriticalMass.Runtime.Menu
                 : _down ? BoldLook.Pressed : _on ? BoldLook.Pointed : BoldLook.Navy;
             _plate.Side = _down ? Mathf.Min(3f, _side) : _side;
             _plate.Facet = gold || !PlainNavy;
-            _plate.Marked = !gold && !_off && (_on || _down);
-            _plate.RingPx = _on && !_down && !MenuItem.PointerNavigated ? _small >= 1f ? 20f : 11f : 0f;
+            _plate.Under = Tab && Chosen && !_off ? 6f : 0f;
+            _plate.RingPx = _on ? BoldShape.RingWide : 0f;
             _plate.rectTransform.anchoredPosition = new Vector2(0f, Shift);
             _plate.SetVerticesDirty();
         }
@@ -317,7 +319,7 @@ namespace CriticalMass.Runtime.Menu
 
     /// <summary>
     /// A button or a tile of a match screen (the demo controls, the knocked-out page). Pointed at: lighter and 2 px up.
-    /// Pressed: 3 px down and darker. Reached with the keys or a controller: also a cream ring. On now: gold. Resting: grey-blue
+    /// Pressed: 3 px down and darker. The one that is pointed at has the same cream outline as in the menus. On now: gold. Resting: grey-blue
     /// without an edge. It is painted ten times a second while the board is open, so it draws only when it looks different.
     /// </summary>
     public sealed class MatchSkin : ButtonSkin
@@ -345,7 +347,8 @@ namespace CriticalMass.Runtime.Menu
         bool _tile;
         int _drawn = -1;
 
-        public override bool Gold => Chosen || _part.StartsWith("gold", System.StringComparison.Ordinal) || _part == "tile-gold" || _part == "sign-play";
+        protected override bool Grows => !MouseOnly;
+        public override bool Gold => (Chosen && !Tab) || _part.StartsWith("gold", System.StringComparison.Ordinal) || _part == "tile-gold" || _part == "sign-play";
         public override float Shift => _down ? -Press : _on ? Lift : 0f;
         /// <summary>What is drawn (tests).</summary>
         public BoldShape Plate => _plate;
@@ -407,14 +410,14 @@ namespace CriticalMass.Runtime.Menu
         protected override void Draw()
         {
             if (_plate == null) return;
-            bool ring = _on && !_down && !MouseOnly && !MenuItem.PointerNavigated;
+            bool ring = _on && !MouseOnly;
             int look = (_off ? 1 : 0) | (_on ? 2 : 0) | (_down ? 4 : 0) | (Gold ? 8 : 0) | (ring ? 16 : 0) | (_part == "tile-red" ? 32 : 0) | (_part == "tile-dark" ? 64 : 0);
             if (look == _drawn) return;
             _drawn = look;
             _plate.Paint = Now();
             _plate.Edge = !_off;
             if (!_tile) _plate.Side = _off ? 0f : _down ? Lip - Press : Lip;
-            _plate.RingPx = ring ? 9f : 0f;
+            _plate.RingPx = ring ? BoldShape.RingWide : 0f;
             _plate.rectTransform.anchoredPosition = _home + new Vector2(0f, Shift);
             _plate.SetVerticesDirty();
         }

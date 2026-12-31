@@ -533,7 +533,8 @@ namespace CriticalMass.Runtime.Menus
             _timer.EmptyColor = CMTokens.WithAlpha(CMTokens.MeterEmpty.Color, 0.8f);
             _timer.OutlinePx = 0f;
             _timer.RimPx = 0f;
-            _tabAll.SetChosen(true);
+            _tabAll.AsTab().SetChosen(true);
+            _tabPad.AsTab();
             Canvas.enabled = false;
         }
 
@@ -713,6 +714,7 @@ namespace CriticalMass.Runtime.Menus
                     foreach (InputAction a in map.actions)
                         foreach (InputBinding b in a.bindings)
                             if (!b.isComposite && !ControlBindings.ActionLeftOut(a.name) && string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase) && !names.Contains(Verb(a.name))) names.Add(Verb(a.name));
+                if (Demo.DemoBuild.On) names.Remove(Verb("HudCursor"));   // no pointer for a controller in the demo
                 if (Demo.DemoBuild.On && path == DemoPanel.PadPath) names.Add(DemoControlsName);
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");

@@ -36,6 +36,13 @@ namespace CriticalMass.Runtime.Menu
         public ButtonSkin Skin;
 
         /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
+        /// <summary>This item is one of a row of tabs.</summary>
+        public MenuItem AsTab()
+        {
+            if (Skin != null) Skin.Tab = true;
+            return this;
+        }
+
         public void SetChosen(bool on)
         {
             if (Skin == null) return;

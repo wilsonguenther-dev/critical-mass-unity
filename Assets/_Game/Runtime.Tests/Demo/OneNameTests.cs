@@ -7,6 +7,7 @@ using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.Progression;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
+using CriticalMass.Runtime.Game;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;

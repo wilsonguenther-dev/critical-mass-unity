@@ -4,6 +4,7 @@ using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.Menu;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,20 +28,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void ItIsOffUntilSomebodyTurnsItOn()
         {
-            bool had = PlayerPrefs.HasKey(SettingsExtras.TvSizeKey);
-            int was = PlayerPrefs.GetInt(SettingsExtras.TvSizeKey, 0);
+            int was = CmPrefs.GetInt(SettingsExtras.TvSizeKey, 0);
             try
             {
-                PlayerPrefs.DeleteKey(SettingsExtras.TvSizeKey);
-                Assert.IsFalse(SettingsExtras.TvSize);
+                CmPrefs.DeleteKey(SettingsExtras.TvSizeKey);
+                Assert.IsFalse(TvSize.On);
                 SettingsExtras.TvSize = true;
                 Assert.IsTrue(TvSize.On);
+                CollectionAssert.Contains(SettingsExtras.AllKeys, SettingsExtras.TvSizeKey, "a reset turns it off");
             }
-            finally
-            {
-                SettingsExtras.TvSize = false;
-                if (had) PlayerPrefs.SetInt(SettingsExtras.TvSizeKey, was); else PlayerPrefs.DeleteKey(SettingsExtras.TvSizeKey);
-            }
+            finally { SettingsExtras.TvSize = was != 0; }
         }
 
         [Test]

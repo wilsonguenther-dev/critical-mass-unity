@@ -342,8 +342,9 @@ namespace CriticalMass.Runtime.Flow
             return it;
         }
 
-        /// <summary>Explicit wrapping up/down navigation through the interactable items (coming-soon lines are skipped).</summary>
-        public static void ChainVertical(IList<MenuItem> items)
+        /// <summary>Explicit up/down navigation through the interactable items (coming-soon lines are skipped). ends = the list
+        /// stops at its first and last item in place of jumping round.</summary>
+        public static void ChainVertical(IList<MenuItem> items, bool ends = false)
         {
             var live = new List<MenuItem>();
             for (int i = 0; i < items.Count; i++)
@@ -353,8 +354,8 @@ namespace CriticalMass.Runtime.Flow
                 live[i].navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = live[(i + live.Count - 1) % live.Count],
-                    selectOnDown = live[(i + 1) % live.Count],
+                    selectOnUp = ends && i == 0 ? null : live[(i + live.Count - 1) % live.Count],
+                    selectOnDown = ends && i == live.Count - 1 ? null : live[(i + 1) % live.Count],
                 };
             }
             for (int i = 0; i < items.Count; i++)

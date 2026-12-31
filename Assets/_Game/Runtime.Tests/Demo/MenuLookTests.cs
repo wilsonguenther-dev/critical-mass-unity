@@ -338,28 +338,43 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ABoldButtonShowsARingForTheKeysAndNoneForTheMouse()
+        public void OneCreamOutlineMarksTheChosenItemWithEveryDeviceAndGoldNeverDoes([Values] bool pointer)
         {
             bool was = MenuItem.PointerNavigated;
             try
             {
                 PauseMenu p = Host().AddComponent<PauseMenu>();
                 p.Build();
+                MenuItem.PointerNavigated = pointer;
                 BoldSkin s = p.RootItems[1].GetComponent<BoldSkin>();
                 s.Paint(false, false, false);
                 Assert.AreEqual(0f, s.Plate.RingPx);
-                MenuItem.PointerNavigated = false;
+                Assert.AreEqual(1f, s.transform.localScale.x);
                 s.Paint(true, false, false);
-                Assert.Greater(s.Plate.RingPx, 0f, "keys and controller");
-                Assert.IsTrue(s.Plate.Marked);
-                MenuItem.PointerNavigated = true;
-                s.Paint(true, false, false);
-                Assert.AreEqual(0f, s.Plate.RingPx, "the mouse shows where it is by itself");
+                Assert.AreEqual(BoldShape.RingWide, s.Plate.RingPx);
+                Assert.IsFalse(s.Gold);
+                float grown = s.transform.localScale.x;
+                Assert.Greater(grown, 1f);
+                Assert.LessOrEqual(grown, ButtonSkin.Grown);
+                s.Paint(true, true, false);
+                Assert.AreEqual(ButtonSkin.Pushed, s.transform.localScale.x, 1e-4f);
                 s.Paint(true, false, true);
                 Assert.AreEqual(0f, s.Shift, "a resting button does not move");
-                Assert.IsFalse(s.Plate.Marked);
+                Assert.AreEqual(0f, s.Plate.RingPx);
             }
             finally { MenuItem.PointerNavigated = was; }
+        }
+
+        [Test]
+        public void AnOpenTabIsUnderlinedAndNotGold()
+        {
+            PauseMenu p = Host().AddComponent<PauseMenu>();
+            p.Build();
+            p.ShowSettings(PauseMenu.Tab.Audio);
+            BoldSkin[] tabs = p.Canvas.GetComponentsInChildren<BoldSkin>(true).Where(s => s.Tab).ToArray();
+            Assert.GreaterOrEqual(tabs.Length, 4);
+            Assert.AreEqual(1, tabs.Count(s => s.Plate.Under > 0f));
+            Assert.AreEqual(0, tabs.Count(s => s.Gold));
         }
 
         [Test]

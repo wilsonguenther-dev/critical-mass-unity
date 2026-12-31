@@ -7,7 +7,8 @@ namespace CriticalMass.Runtime.Hud.Style
 {
     /// <summary>
     /// TV SIZE (Settings, Access; off by default): the pages keep clear of the outer 5 % of the picture, which some televisions
-    /// cut off, and small words grow to be read from a sofa. Off, nothing at all is different. Menu pages wear a TvSpace; the
+    /// cut off, small words grow to be read from a sofa, the knocked-out board stands lower, and the settings are sorted into
+    /// Comfort, Controls, Sound and Picture (from the next time the menu is built). Off, nothing at all is different. Menu pages wear a TvSpace; the
     /// match screen's boxes are laid by DemoHudLayout.
     /// </summary>
     public static class TvSize
@@ -16,7 +17,7 @@ namespace CriticalMass.Runtime.Hud.Style
         public const float Edge = 0.05f;
         public const float EdgeX = HudLayout.RefW * Edge, EdgeY = HudLayout.RefH * Edge;
         /// <summary>No smaller than this on screen, px at 1080p, where the words' own box has the room.</summary>
-        public const float Words = 24f;
+        public const float Words = 26f;
         /// <summary>The size of a menu page. Pages keep their words at least 31 px from the sides and 17 from the top and bottom,
         /// so at this size those are outside the edge.</summary>
         public const float Page = 0.93f;

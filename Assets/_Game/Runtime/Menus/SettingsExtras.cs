@@ -156,6 +156,27 @@ namespace CriticalMass.Runtime.Menu
 
         static string Aim(AimDevice d) => AimHelpSettings.Label(AimHelpSettings.Get(d));
 
+        /// <summary>The comfort page of TV size: what makes the game easier to see and to bear, the size of the words first.</summary>
+        public static List<MenuItem> BuildComfort(PauseMenu menu, RectTransform tab)
+        {
+            var items = new List<MenuItem>();
+            int row = 0;
+            items.Add(menu.Stepper(tab, row++, "TV SIZE", () => OnOff(TvSize), d => TvSize = !TvSize));
+            items.Add(menu.Stepper(tab, row++, "COLOUR-BLIND TEAMS", PauseMenu.ColoursText, PauseMenu.StepColours));
+            items.Add(menu.Stepper(tab, row++, "SUBTITLES", () => OnOff(Subtitles), d => Subtitles = !Subtitles));
+            items.Add(menu.Slider(tab, row++, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)));
+            items.Add(menu.Stepper(tab, row++, "REDUCE FLASHING", () => OnOff(!IntenseFlashing), d => IntenseFlashing = !IntenseFlashing));
+            items.Add(menu.Stepper(tab, row++, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion));
+            items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
+                d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
+            items.Add(menu.Stepper(tab, row++, "FIGHTER NAMES", () => OnOff(!HideNames), d => HideNames = !HideNames));
+            items.Add(menu.Stepper(tab, row++, "HUD SIZE", UiScaleText, StepUiScale));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: KEYS ONLY", () => Aim(AimDevice.Keys), d => AimHelpSettings.Step(AimDevice.Keys, d)));
+            return items;
+        }
+
         /// <summary>The ACCESS tab (PauseMenu.ExtraTab.Build): its lines, a reset button and a note.</summary>
         public static List<MenuItem> BuildTab(PauseMenu menu, RectTransform tab)
         {

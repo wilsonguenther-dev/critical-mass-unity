@@ -54,7 +54,7 @@ namespace CriticalMass.Runtime.Hud
         // ---- TV size: every box stands inside the edge and is drawn larger, the news and the prompt a little, the rest more
 
         /// <summary>How much larger a box is drawn (1 = as approved).</summary>
-        public static float Zoom(DemoBox b) => !TvSize.On || b == DemoBox.Map ? 1f : b == DemoBox.Line || b == DemoBox.Prompt ? 1.1f : 1.3f;
+        public static float Zoom(DemoBox b) => !TvSize.On || b == DemoBox.Map ? 1f : b == DemoBox.Line || b == DemoBox.Prompt ? 1.1f : 1.3f;   // the news has 27 px letters and more as it is
 
         /// <summary>Widest line of news, in the box's own units.</summary>
         public static float LineRoom(bool panel) => TvSize.On ? (panel ? 620f : 745f) : panel ? LineMaxPanel : LineMax;
@@ -212,7 +212,7 @@ namespace CriticalMass.Runtime.Hud
         public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "AZURE" : "CRIMSON") + " FED IT +" + gain;
 
         /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
-        public const string FedBy = "FED BY", FeedSource = "Biomass source (feed it to the egg)", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
+        public const string FedBy = "FED BY", FeedSource = "Biomass: pick it up, feed the egg", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
         public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; corruption can turn it wild.";
         public const string CarryCard = "Biomass wins the egg for your team. Corruption can turn it wild.";
 

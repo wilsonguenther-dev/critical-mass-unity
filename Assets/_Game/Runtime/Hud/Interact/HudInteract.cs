@@ -220,7 +220,8 @@ namespace CriticalMass.Runtime.Hud.Interact
                 bool chatHold = ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Online.OnlineChatHud.PadQuickChatOwnsZoom;
                 if (ZoomKey.WasPressedIn(ctx) && !chatHold && !Map.IsOpen && !_padHudFocus && !(ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad)) Minimap.ToggleZoom();   // b15-hook: D-pad right votes
                 if (CriticalMass.Runtime.Online.OnlineChatHud.TakeZoomTap() && !Map.IsOpen && !_padHudFocus) Minimap.ToggleZoom();
-                if (CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
+                // the demo has no pointer for a controller: every HUD card it could reach there says what the screen says
+                if (!DemoHud.Active && CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
                 {
                     SetPadFocus(true);
                     _navRepeatAt = now + 0.35f;   // the press that entered focus does not also move it
@@ -377,7 +378,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             }
             if (padActive && pad != null && !Wheel.IsOpen)
             {
-                Vector2 rs = pad.rightStick.ReadValue();
+                Vector2 rs = pad.leftStick.ReadValue();   // the left stick, as on every map; the right one does it too
+                if (rs.sqrMagnitude <= 0.04f) rs = pad.rightStick.ReadValue();
                 if (rs.sqrMagnitude > 0.04f) Map.PanBy(-rs * (FullMapView.PadPanSpeed * dt));
                 float zr = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
                 if (Mathf.Abs(zr) > 0.05f) Map.ZoomAt(Mathf.Exp(zr * FullMapView.PadZoomRate * dt), Vector2.zero);

@@ -509,6 +509,7 @@ namespace CriticalMass.Runtime.Hud.Ui
 
         /// <summary>TV SIZE: a label built smaller than this grows to it where its box has the room (0 = as built).</summary>
         int _floor;
+        float _taller;
         int Top => Mathf.Max(MaxSize, _floor);
 
         public void SetFloor(int px)
@@ -517,6 +518,15 @@ namespace CriticalMass.Runtime.Hud.Ui
             bool matters = px > MaxSize || _floor > MaxSize;
             _floor = px;
             if (!matters || _text == null) return;
+            // a one-line label's box is as low as its old letters: it gets the height of the larger ones, about its middle
+            RectTransform box = _text.rectTransform;
+            float need = _floor > MaxSize && MaxLines == 1 ? Mathf.Max(0f, _floor * 1.35f - (box.rect.height - _taller)) : 0f;
+            if (box.anchorMin.y == box.anchorMax.y && !Mathf.Approximately(need, _taller))
+            {
+                box.sizeDelta += new Vector2(0f, need - _taller);
+                box.anchoredPosition += new Vector2(0f, (need - _taller) * (box.pivot.y - 0.5f));
+                _taller = need;
+            }
             TakeWords();
             _shown = null;
             _size = 0;   // the size on the label is the old rule's, not one the game asked for
