@@ -339,7 +339,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Assert.IsNull(DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Overcharged, KaijuState.Azure));
             Assert.AreEqual("The kaiju has hatched", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
-            Assert.AreEqual("The kaiju attacks everyone", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
+            Assert.AreEqual("The kaiju went wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
+            Assert.AreEqual("The egg will hatch wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Berserk, KaijuState.Berserk, false));
         }
 
         [Test]
@@ -370,7 +371,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("It turned on everyone", DemoHudWords.Note(KaijuState.Berserk, true, 100));
+            Assert.AreEqual("It went wild", DemoHudWords.Note(KaijuState.Berserk, true, 100));
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));
             Assert.AreEqual("0:09", DemoHudWords.Clock(8.2));

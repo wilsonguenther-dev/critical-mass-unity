@@ -82,7 +82,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The last seconds before the hatch, when the kaiju box turns orange and shows whole seconds.</summary>
         public const double HotSeconds = 10;
 
-        public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it turns on everyone";
+        public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
         public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Knocked out";
 
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
@@ -99,12 +99,12 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
         /// player nothing, so only its sound plays.</summary>
-        public static string Moment(View.Moments.MomentId id, KaijuState k)
+        public static string Moment(View.Moments.MomentId id, KaijuState k, bool hatched = true)
         {
             switch (id)
             {
                 case View.Moments.MomentId.Hatch: return k == KaijuState.Berserk ? WildKaiju : "The kaiju has hatched";
-                case View.Moments.MomentId.Berserk: return WildKaiju;
+                case View.Moments.MomentId.Berserk: return hatched ? WildKaiju : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return "The kaiju is knocked out";
                 case View.Moments.MomentId.MatchPoint: return "Match point";
@@ -112,7 +112,7 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        const string WildKaiju = "The kaiju attacks everyone";
+        const string WildKaiju = "The kaiju went wild", WildEgg = "The egg will hatch wild";
 
         /// <summary>The kaiju box's first line: the hatch, then who the kaiju fights for.</summary>
         public static string Kaiju(KaijuState k, bool hatched)
@@ -127,11 +127,25 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
+        /// <summary>The word over its health bar.</summary>
+        public static string OverHead(KaijuState k) => k == KaijuState.Berserk ? "Wild" : Kaiju(k, true);
+
+        /// <summary>What the voice says, in the screen's own words where they differ: a corrupted kaiju is wild, nothing else.</summary>
+        public static string Spoken(Audio.AnnouncerTrigger t, string said)
+        {
+            switch (t)
+            {
+                case Audio.AnnouncerTrigger.BerserkLocked: return WildEgg;
+                case Audio.AnnouncerTrigger.BerserkHatch: return WildKaiju;
+                default: return said;
+            }
+        }
+
         /// <summary>The line under the corruption bar.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
             if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
-            return k == KaijuState.Berserk ? "It turned on everyone" : "It has hatched";
+            return k == KaijuState.Berserk ? "It went wild" : "It has hatched";
         }
 
         public static string KaijuIcon(KaijuState k, bool hatched, bool hot)

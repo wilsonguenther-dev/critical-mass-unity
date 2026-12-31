@@ -20,8 +20,8 @@ namespace CriticalMass.Runtime.View.Demo
     {
         const float EdgePad = 70f;
         const int SpreadId = 500;
-        /// <summary>It is not the one in the egg, so its name says so.</summary>
-        public const string HeadName = "Wild young kaiju", EdgeName = "Wild kaiju";
+        /// <summary>Not the one in the egg, and never "wild": that word means corrupted.</summary>
+        public const string HeadName = "Young kaiju", EdgeName = "Young kaiju";
 
         public SimDriverBehaviour Driver;
         Canvas _canvas;

@@ -329,7 +329,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _allyBar = MenuUi.Shape(_space, "Allegiance Bar", ShapeKind.RoundRect, x, ViewY + 214f, w, 18f, CMTokens.Azure.Color, -1f);
             _allyBar.EmptyColor = CMTokens.Crimson.Color;
             _allyBar.Fill01 = 0.5f;
-            MenuUi.Fit(MenuUi.Label(_space, "Rage Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, "RAGE", 2f), 15);
+            MenuUi.Fit(MenuUi.Label(_space, "Rage Head", CMTokens.Ui, UiScale.TypeMin, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, Demo.DemoBuild.On ? "WILD" : "RAGE", 2f), 15);
             for (int i = 0; i < _rage.Length; i++)
             {
                 VectorShape p = MenuUi.Shape(_space, "Rage " + i, ShapeKind.TriangleDown, x + 70f + i * 26f, ViewY + 244f, 22f, 18f, CMTokens.MeterEmpty.Color, 4f);
@@ -352,7 +352,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += 32f;
             LegendIcon(x, ly, UiIcons.Banner[0], "Base: spawn and safe ground"); ly += 32f;
             LegendDisc(x, ly, CMTokens.Biomass.Color, "Biomass source (feeds allegiance)"); ly += 32f;
-            LegendDisc(x, ly, CMTokens.Corruption.Color, "Corruption source (raises rage)"); ly += 32f;
+            LegendDisc(x, ly, CMTokens.Corruption.Color, Demo.DemoBuild.On ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += 32f;
             if (!Demo.DemoBuild.On)
             {
                 VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
@@ -841,7 +841,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     ResourceNode n = w.Nodes[i];
                     bool corrupt = n.Kind == NodeKind.Corruption;
-                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? "RAISES THE KAIJU'S RAGE" : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
+                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE KAIJU WILD" : "RAISES THE KAIJU'S RAGE") : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
                         NumberCache.Int(Math.Max(0, n.Charges)), "/", NumberCache.Int(Math.Max(0, n.MaxCharges)), "DISTANCE", Distance(n.X, n.Z));
                     break;
                 }
@@ -917,6 +917,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         static string KaijuWord(HudState s, bool egg) =>
             egg ? "EGG" : s.Kaiju == KaijuState.Azure ? "AZURE" : s.Kaiju == KaijuState.Crimson ? "CRIMSON" :
+            Demo.DemoBuild.On || DemoHud.Active ? (s.Kaiju == KaijuState.Berserk ? "WILD" : "NO SIDE") :   // there wild means corrupted, nothing else
             s.Kaiju == KaijuState.Berserk ? "BERSERK" : "WILD";
 
         static Color KaijuColour(KaijuState k, bool egg) =>
