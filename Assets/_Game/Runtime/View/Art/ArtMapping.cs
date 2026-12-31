@@ -71,6 +71,14 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Resources path of the model's base colour picture (with the team mask in its alpha), or null: the colour is
         /// in the vertices. A vertex of mask code 2 on such a model glows by itself in the picture's own colours.</summary>
         public string BaseMap;
+        /// <summary>The grown kaiju's other two pictures, or null: its light (stone and hide marked in the alpha; the crystals are marked
+        /// in BaseMap's alpha) and where corruption spreads. A model that has them wears a KaijuLook.</summary>
+        public string GlowMap, CorruptMap;
+        /// <summary>The blend shape of a worried face, driven by corruption, or null. A file without it just keeps its face.</summary>
+        public string WorriedShape;
+        /// <summary>Seconds into Slam when the fist is on the ground, and into Roar when the mouth is open; below 0: the game measures the
+        /// one and knows the other.</summary>
+        public double SlamLandsAt = -1, RoarMouthAt = -1;
         /// <summary>The model's moving face (its _Near and _Face meshes), or null: its face is painted and still.</summary>
         public LiveFaceSpec LiveFace;
         /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
@@ -411,6 +419,8 @@ namespace CriticalMass.Runtime.View.Art
         {
             Idle, Walk, Run, Gather, Shake, Berserk, WalkSqueeze, StrafeL, StrafeR, WalkBack, JumpAir, Blocking, Carry, IdleLook, SitIdle,
             TurnLeft, TurnRight,
+            Anim.KaijuGait.WakeIdle, Anim.KaijuGait.WakeWalk, Anim.KaijuGait.WakeWalkHalf, Anim.KaijuGait.CorruptIdle, Anim.KaijuGait.CorruptIdleHalf,
+            Anim.KaijuGait.CorruptWalk, Anim.KaijuGait.CorruptWalkHalf,
         };
 
         /// <summary>
@@ -514,6 +524,10 @@ namespace CriticalMass.Runtime.View.Art
 
         /// <summary>Bones of the green-crystal adult rig (rig-kaiju-2; the FBX exports every bone, Root included).</summary>
         public const int KaijuAdultBones = 46;
+
+        /// <summary>THE SWITCH for the grown kaiju. true: the new body, which wakes up and gets confused. false: the old one is back
+        /// everywhere. Only the chosen one goes into the game, so the other costs no memory (the catalog follows by itself).</summary>
+        public const bool NewKaijuAdult = true;
 
         /// <summary>The first seconds of the hatchling stage show the sleepy face (egg-fresh).</summary>
         public const double HatchlingSleepySeconds = 3.0;
@@ -690,7 +704,7 @@ namespace CriticalMass.Runtime.View.Art
                 MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 2.235f, FaceTexture = KaijuFace,
                 Expressions = KaijuExpressionTextures, ArtYawDeg = 180f },
             YoungKaiju(YoungKaijuHatchling, 2.266f),
-            YoungKaiju(YoungKaijuJuvenile, 3.648f),
+            YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
             // Head, Jaw, Tail1.., Arm/Forearm/Fist, Thigh/Shin/Foot, plus Spine2/3, Shoulder, 3 knuckles a fist, Toes, Tail4..7
@@ -698,11 +712,7 @@ namespace CriticalMass.Runtime.View.Art
             // atlases): anger reads through the jaw and a head dip (KaijuAnimator) and the glow eyes take the allegiance colour.
             // Fallback: Kaiju/_fallback~/Kaiju_Adult.fbx (the pre-switch file; same .meta) with Bones = 22,
             // Authored = KaijuDefault(GlowAzure), FaceTexture = KaijuFace, Expressions = KaijuExpressionTextures, no VertexColourFace.
-            new ModelSpec { Key = KaijuAdult, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_Adult.fbx", Kind = ArtKind.Kaiju, Rigged = true,
-                Bones = KaijuAdultBones,
-                OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = KaijuAdultMeshes(),
-                MaskCodes = new[] { 0, 2, 6, 8 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 5.0f,
-                VertexColourFace = true, ArtYawDeg = 180f, Variants = KaijuAdultVariants },
+            KaijuAdultSpec(NewKaijuAdult),
             new ModelSpec { Key = KaijuShards, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_BerserkShards.fbx", Kind = ArtKind.Kaiju,
                 Meshes = new[] { "Kaiju_BerserkShards" }, MaskCodes = new[] { 6 }, OutlinePx = 0f, Authored = KaijuDefault(GlowAzure) },
             new ModelSpec { Key = KaijuSpikes, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_TelegraphSpikes.fbx", Kind = ArtKind.Kaiju,
@@ -730,13 +740,29 @@ namespace CriticalMass.Runtime.View.Art
             OutlinePx = 2.5f, Authored = PropAzure, Crimson = PropCrimson, Height = height,
         };
 
+        /// <summary>The grown kaiju, new or old, under the one key. The new one is a painted body on 36 bones, one mesh for every type
+        /// (the types are colours, KaijuLook), with its waking and corrupted moves; built by Art/_source~/new_models/build_kaiju_adult.py.</summary>
+        public static ModelSpec KaijuAdultSpec(bool grown) => grown
+            ? new ModelSpec { Key = KaijuAdult, AssetPath = "Assets/_Game/Art/Kaiju/Grown/Kaiju_Grown.fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 36,
+                OwnClips = new[] { Idle, Walk, WalkSqueeze, Roar, SlamWindup, Slam, Swipe, Berserk, Flinch, KO, Anim.KaijuGait.WakeIdle, Anim.KaijuGait.WakeWalk,
+                    Anim.KaijuGait.WakeWalkHalf, Anim.KaijuGait.CorruptIdle, Anim.KaijuGait.CorruptIdleHalf, Anim.KaijuGait.CorruptWalk, Anim.KaijuGait.CorruptWalkHalf },
+                Meshes = new[] { "Kaiju_Grown_LOD0", "Kaiju_Grown_LOD1", "Kaiju_Grown_Shadow" }, MaskCodes = new[] { 0 },
+                BaseMap = "KaijuGrown/Kaiju_Grown_Base", GlowMap = "KaijuGrown/Kaiju_Grown_Glow", CorruptMap = "KaijuGrown/Kaiju_Grown_Corrupt",
+                OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 5.08f, VertexColourFace = true, ArtYawDeg = 180f,
+                WorriedShape = "Troubled", SlamLandsAt = 0.2, RoarMouthAt = 1.23 }
+            : new ModelSpec { Key = KaijuAdult, AssetPath = "Assets/_Game/Art/Kaiju/Kaiju_Adult.fbx", Kind = ArtKind.Kaiju, Rigged = true,
+                        Bones = KaijuAdultBones,
+                        OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = KaijuAdultMeshes(),
+                        MaskCodes = new[] { 0, 2, 6, 8 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 5.0f,
+                        VertexColourFace = true, ArtYawDeg = 180f, Variants = KaijuAdultVariants };
+
         /// <summary>A young kaiju model. Code 2 = the crystals and eyes, lit by themselves in their own painted colours.</summary>
-        static ModelSpec YoungKaiju(string key, float height) => new ModelSpec
+        static ModelSpec YoungKaiju(string key, float height, string worried = null) => new ModelSpec
         {
             Key = key, AssetPath = "Assets/_Game/Art/YoungKaiju/" + key + ".fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 36,
             OwnClips = new[] { Idle, Walk, TurnLeft, TurnRight, LookAround, Roar }, Meshes = new[] { key + "_LOD0", key + "_LOD1", key + "_Shadow" },
             MaskCodes = new[] { 0, 2 }, BaseMap = "YoungKaiju/" + key + "_Base", OutlinePx = CharacterHullPx, Rim = KaijuRim,
-            Authored = KaijuDefault(GlowNeutral), Height = height, ArtYawDeg = 180f,
+            Authored = KaijuDefault(GlowNeutral), Height = height, ArtYawDeg = 180f, WorriedShape = worried,
         };
 
         static Dictionary<string, ModelSpec> _byKey;

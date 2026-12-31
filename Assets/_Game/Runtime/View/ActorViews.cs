@@ -270,6 +270,8 @@ namespace CriticalMass.Runtime.View
 
         /// <summary>The Kaiju's animator (tests).</summary>
         public Anim.KaijuAnimator KaijuAnimator => _kaijuAnim;
+        /// <summary>The grown kaiju's head (the film tour looks at its face), or null without a model.</summary>
+        public Transform GrownKaijuHead => _adult?.Bone("Head");
 
         /// <summary>
         /// One view update (LateUpdate, and the capture tool's frame timing). Clip time advances with SIM time (tick plus

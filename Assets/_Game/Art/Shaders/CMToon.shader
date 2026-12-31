@@ -73,6 +73,12 @@ Shader "CM/Toon"
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
+        [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
+        [NoScaleOffset] _KaijuCorruptMap ("Grown Kaiju Corruption (when, purple, dark)", 2D) = "black" {}
+        _KaijuLook ("Grown Kaiju: 1 = its painted body, corruption 0..1", Vector) = (0, 0, 0, 0)
+        _KaijuLookGlow ("Grown Kaiju Crystals (sRGB, a 1 = on)", Vector) = (0, 0, 0, 0)
+        _KaijuLookLight ("Grown Kaiju Brightest Facets (sRGB, a 1 = on)", Vector) = (0, 0, 0, 0)
+        _KaijuLookTone ("Grown Kaiju Stone And Hide (tint, a saturation)", Vector) = (1, 1, 1, 1)
         _LineBody ("Fighter Line: feet, middle over the root, behind, wider px", Vector) = (0, 1, 0, 0)
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
@@ -146,7 +152,9 @@ Shader "CM/Toon"
                 if (_ColorMode > 0.5) CMToonVertexColour(input.color, albedo, selfLit);
                 else albedo = lerp(_BaseColor.rgb, _TeamColor.rgb, input.color.r);
             #if defined(_CMTOON_BASEMAP)
-                CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                half3 kaijuLight = half3(0.0h, 0.0h, 0.0h);
+                [branch] if (_KaijuLook.x > 0.5h) CMToonKaijuLook(input.uv0, albedo, kaijuLight);
+                else CMToonBaseMapColour(input.uv0, albedo, selfLit);
                 if (_ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) selfLit = 1.0h;   // a painted crystal: its own colours, lit by itself
             #endif
                 // b14 polish (team read from above): top-facing fixed colours (helmet / hair tops, shoulders) lean toward the
@@ -213,6 +221,9 @@ Shader "CM/Toon"
 
                 // Glows are self-lit: unshaded, no rim.
                 color = selfLit > 0.5h ? albedo : color;
+            #if defined(_CMTOON_BASEMAP)
+                color += kaijuLight;
+            #endif
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color = CMToonFog(color, input.positionWS);

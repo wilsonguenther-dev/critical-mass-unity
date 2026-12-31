@@ -95,6 +95,16 @@ def copy_mesh(ob, name, target=None):
             bpy.ops.object.modifier_move_to_index(modifier='dec', index=0); bpy.ops.object.modifier_apply(modifier='dec')
     return o
 
+def near_body(body, name):
+    """The near copy, which alone keeps the body's blend shapes (the worried face), and their names. Blender cannot simplify a
+    mesh that has shapes, and far away a face does not read, so `body` itself loses them."""
+    keys = body.data.shape_keys; shapes = [k.name for k in keys.key_blocks][1:] if keys else []; o = copy_mesh(body, name); log('blend shapes', shapes)
+    if shapes:
+        for k in o.data.shape_keys.key_blocks: k.value = 0
+        if o.data.shape_keys.animation_data: o.data.shape_keys.animation_data_clear()
+        body.shape_key_clear()
+    return o, shapes
+
 def shell(ob, name, target, voxel):
     """One closed skin around `ob` in `target` triangles, for a shadow: simplifying a body made of 114 loose parts opens it
     (the first shadow body missed 16% of the outline and its shadow had ragged holes). Bone weights and UVs come from ob."""
