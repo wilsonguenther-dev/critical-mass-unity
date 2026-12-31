@@ -19,7 +19,8 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -wholeMatch (player build, automation only): presses PLAY and plays that one match to the whistle, the results and PLAY
-    /// AGAIN, with the tour's own keyboard and mouse, then lets the next match run out by itself for a results page of a loss. Nothing sets the match's state: no demo board, no commands. Every moment in
+    /// AGAIN, with the tour's own keyboard and mouse; nothing sets that match's state: no demo board, no commands. The next match he wins for sure, for the
+    /// results page of a win, and the page is opened for every class (DemoTour.Pages). Every moment in
     /// <see cref="Moments"/> ends as REACHED or NOT REACHED in the log.
     /// <list type="bullet">
     /// <item>tour-NN-moment/fNNN.jpg (15 a second) and sound.wav: one film of each moment, at the game's own speed.</item>
@@ -404,34 +405,6 @@ namespace CriticalMass.Runtime.Game
             bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
             yield return FilmPage("results-screen", up);
             Tell("results", up, "no results screen came");
-        }
-
-        /// <summary>The page at the game's own speed, in the same film as the last seconds and the whistle; then the frame times.</summary>
-        IEnumerator FilmPage(string picture, bool up)
-        {
-            yield return Frames(PageSeconds * FilmFps);
-            EndClip();
-            string figure = D != null && D.Results != null ? D.Results.Stage.State.ToString() : "no page";
-            Debug.Log($"{LogTag} {picture}: figure {figure}, {(World != null ? Me.Cls + ", " + World.Match.Winner : "no match")}; {PageTimes.Words()}");
-            yield return Shoot(picture, () => up, "no results screen came");
-        }
-
-        /// <summary>The match PLAY AGAIN started, to its end with nobody at the keys: with one fighter fewer his team mostly loses, and
-        /// the losing page gets its film. How it went is said in the log; the rules decide, so nothing here has to be REACHED.</summary>
-        IEnumerator SecondMatch()
-        {
-            if (!Playing) yield break;
-            double end = World.Config.MatchSeconds;
-            yield return Until(() => end - World.Match.Time <= 8, end, true);
-            if (!Playing) { Debug.Log($"{LogTag} second match: it was over before its last seconds"); yield break; }
-            yield return BeginClip("second-match-end");
-            yield return Until(() => false, 20);
-            yield return WaitFor(() => GameFlow.State == FlowState.Results && D.Results.IsVisible, 15f);
-            bool up = GameFlow.State == FlowState.Results && D.Results.IsVisible;
-            World w = World;
-            bool lost = w != null && w.Match.Winner.ToString() != Me.Team.ToString();
-            if (w != null) Debug.Log($"{LogTag} second match: {(lost ? "his team did not win" : "his team won again, so there is no film of a loss")}; Azure {F(w.Match.HillSeconds[TeamId.Azure])} s, Crimson {F(w.Match.HillSeconds[TeamId.Crimson])} s, {w.Match.Winner}");
-            yield return FilmPage(lost ? "results-of-a-loss" : "results-second-match", up);
         }
 
         IEnumerator Again()

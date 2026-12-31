@@ -230,19 +230,37 @@ namespace CriticalMass.Runtime.Game
             return false;
         }
 
-        /// <summary>A place within reach where he may put a wall up now: ahead of him first, then further and further round. False: none here.</summary>
-        public static bool WallSpot(World w, int me, out double x, out double z)
+        /// <summary>Level ground for the Builder's film: two walls of three squares in a row along z, and he two units beside them. Side: +1 = the
+        /// walls stand to his +x, -1 = to his -x.</summary>
+        public readonly struct WallPlace
         {
-            for (int k = 0; k < 16; k++)
-            {
-                double a = w.Actors[me].Facing + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * Math.PI / 8;
-                x = Math.Floor(w.X[me] + Math.Cos(a) * 2.3) + 0.5;
-                z = Math.Floor(w.Z[me] + Math.Sin(a) * 2.3) + 0.5;
-                if (BuilderWalls.Refusal(w, me, x, z) == 0 && !DemoHooks.OwnBodyInTheWay(w, me, (int)x, (int)z)) return true;
-            }
-            x = z = 0;
-            return false;
+            public readonly int Cx, Cz, Side;
+            public WallPlace(int cx, int cz, int side) { Cx = cx; Cz = cz; Side = side; }
+            public double WallX => Cx + 0.5;
+            public double StandX => Cx + 0.5 - 2 * Side;
+            /// <summary>The middle of wall k (0 or 1), and where he stands for it.</summary>
+            public double WallZ(int k) => Cz + 0.5 + 3 * k;
+            public double StandZ(int k) => WallZ(k);
         }
+
+        /// <summary>Every such place where the rules allow both walls and nothing is raised, dug or in the way (KeepsWays aside).</summary>
+        public static IEnumerable<WallPlace> WallPlaces(World w, int me, int side)
+        {
+            bool Level(int x, int z) => x >= 0 && z >= 0 && x < w.Map.Width && z < w.Map.Height && w.Map.Cells[z * w.Map.Width + x] == Cell.Floor
+                                        && (w.Map.Lift == null || w.Map.Lift[z * w.Map.Width + x] == 0);
+            for (int cz = 0; cz < w.Map.Height; cz++)
+                for (int cx = 0; cx < w.Map.Width; cx++)
+                {
+                    bool ok = true;
+                    for (int dz = -2; dz <= 5 && ok; dz++)
+                        for (int k = -1; k <= 3 && ok; k++) ok = Level(cx - side * k, cz + dz);
+                    for (int dz = -1; dz <= 4 && ok; dz++) ok = BuilderWalls.CellRefusal(w, cx, cz + dz, w.Config.Depth.Build.HillKeepout, me) == 0;
+                    if (ok) yield return new WallPlace(cx, cz, side);
+                }
+        }
+
+        /// <summary>Both teams can still walk everywhere with these two walls up.</summary>
+        public static bool KeepsWays(World w, in WallPlace p) => BuilderWalls.RouteOk(w, p.Cx, p.Cz, 0, 1, 3) && BuilderWalls.RouteOk(w, p.Cx, p.Cz + 3, 0, 1, 3);
 
         /// <summary>Where to stand to dig a square without standing on it.</summary>
         public static List<PointXZ> DigStand(World w, int cx, int cz) => Around(w, cx + 0.5, cz + 0.5, 1.3, 1.75);

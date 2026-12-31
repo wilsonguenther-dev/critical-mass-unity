@@ -346,7 +346,7 @@ namespace CriticalMass.Runtime.Game
             }
         }
 
-        /// <summary>Playing as the Builder in the fresh match: he runs, carries, puts a wall up and makes a tower of it. Last, because a
+        /// <summary>Playing as the Builder in the fresh match: he runs, carries and builds his walls (DemoTour.Walls). Last, because a
         /// tower stays where it is and would stand in the way of the walks before it.</summary>
         IEnumerator PlayTheBuilder()
         {
@@ -371,43 +371,7 @@ namespace CriticalMass.Runtime.Game
             }
             yield return Press("biomass.load", "EMPTY");
 
-            // Walls are not allowed on the base itself: toward the egg until the ground is good.
-            double wx = 0, wz = 0;
-            for (int i = 0; i < 16 && !TourRoute.WallSpot(World, 0, out wx, out wz); i++) yield return WalkTo(() => (World.Map.Shrine.X, World.Map.Shrine.Z), 4, 0.6f);
-            yield return Seconds(0.3f);
-            if (!TourRoute.WallSpot(World, 0, out wx, out wz)) { Miss("builder-wall", "no ground for a wall on the way to the egg"); yield break; }
-            int cell = (int)wz * World.Map.Width + (int)wx, had = World.Walls.Built[0];
-            foreach (string what in new[] { "builder-wall", "builder-tower", "builder-tower-higher" })
-            {
-                int before = World.Walls.Built[0];
-                MouseAt(wx, wz);
-                yield return Seconds(0.3f);
-                MouseAt(wx, wz);
-                Hold(Key.F, true);
-                yield return Frames(2);
-                Hold(Key.F, false);
-                yield return Film(what, 1.8f, 1);
-                yield return Shoot(what + "-up", () => World.Walls.Built[0] > before, "F built nothing, last refusal " + BuilderWalls.Refusal(World, 0, wx, wz));
-            }
-            // One more on a full tower is refused: the preview lies flat, dashed and crossed.
-            MouseAt(wx, wz);
-            yield return Seconds(0.3f);
-            MouseAt(wx, wz);
-            yield return Film("builder-cannot-build", 0.8f, 1);
-            yield return Shoot("builder-cannot-build-shown", () => WallView.GhostCells > 0 && !WallView.GhostOkShown,
-                $"preview cells {WallView.GhostCells}, ok {WallView.GhostOkShown}, refusal {BuilderWalls.Refusal(World, 0, wx, wz)}");
-
-            // The two walls beside the tower, hurt by the film itself (as WallShots does): one cracked, one broken.
-            int hurt = 0;
-            for (int s = 0; s < World.Barricades.Length && hurt < 2; s++)
-            {
-                if (BuilderWalls.SlotKind(World, s) != BuilderWalls.KindShort || World.Barricades[s].Team != Me.Team) continue;
-                World.Barricades[s].Hp = BuilderWalls.SlotMaxHp(World, s) * (hurt == 0 ? 0.5 : 0.2);
-                hurt++;
-            }
-            yield return Film("builder-wall-cracked", 0.8f, 1);
-            yield return Shoot("builder-wall-cracked-shown", () => hurt > 0 && WallView.CracksDrawn >= hurt, $"{hurt} walls hurt, {WallView.CracksDrawn} drawn cracked");
-            Debug.Log($"{LogTag} the Builder put {World.Walls.Built[0] - had} pieces on one spot, {World.Map.Lift[cell]} levels high");
+            yield return Walls();
         }
 
         IEnumerator Enemies()
