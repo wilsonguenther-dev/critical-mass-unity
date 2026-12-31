@@ -93,6 +93,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         IEnumerator Sandbox(ClassId cls = ClassId.Miner)
         {
+            SanityWorld.Trace = true;   // two runs stopped for good between the load and the first picture, without a line
             Catalog();
             GroundView.ViewOverride = CameraView.TopDown;
             MatchSetupChoice c = MatchSetupChoice.Default;
@@ -127,7 +128,9 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         Color32[] Shoot(string name)
         {
+            SanityWorld.Say("draw: " + name + ", the picture");
             _cam.Render();
+            SanityWorld.Say("draw: " + name + " drawn, reading it back");
             RenderTexture old = RenderTexture.active;
             RenderTexture.active = _rt;
             var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
@@ -161,6 +164,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = Back;
+            SanityWorld.Say("draw: the floor alone");
+            Aim(Stage, 10f);
+            _cam.Render();
+            SanityWorld.Say("draw: the floor is drawn");
         }
 
         [UnityTest, Timeout(300000)]
@@ -227,6 +234,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             Aim(Stage + Vector3.up * (0.9f * scale), moments.Length * gap * H / W * 1.04f);
             foreach (ModelView m in row) InFrame(m, name);
+            SanityWorld.Say("draw: " + name);
             _cam.Render();       // thrown away: the first draw with a new base map can come before the map is on the graphics card (all black)
             yield return null;
             Shoot(name);

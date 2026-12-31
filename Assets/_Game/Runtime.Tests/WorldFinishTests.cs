@@ -198,7 +198,8 @@ namespace CriticalMass.Runtime.Tests
             {
                 double x = (i % cols + 0.5) / WorldField.TexelsPerUnit - WorldField.HillX, z = (i / cols + 0.5) / WorldField.TexelsPerUnit - WorldField.HillZ;
                 double r = System.Math.Sqrt(x * x + z * z);
-                if (r > WorldField.RingEdge + WorldField.CollarWidth + 0.5) Assert.AreEqual(before[i].r, after[i].r, "path distance");
+                // 0.4: half a stone past the collar, as WorldField.Collar has it (this said 0.5, a tenth more than is cleared)
+                if (r > WorldField.RingEdge + WorldField.CollarWidth + 0.4) Assert.AreEqual(before[i].r, after[i].r, "path distance");
                 else Assert.GreaterOrEqual(after[i].r, 5f, "no paving in the ring's collar");
                 Assert.AreEqual(before[i].a, after[i].a, "shade");
                 Assert.GreaterOrEqual(after[i].b, before[i].b, "dirt is only added");

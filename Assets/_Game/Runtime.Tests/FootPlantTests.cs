@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0.05f + FootPlant.SwingClear, 0.04f + lift, 1e-5f);
         }
 
-        [TestCase(0.05f, 0f, 0f)] [TestCase(0.2f, 0f, 0.1f)] [TestCase(-0.15f, 0.05f, 0.1f)]
+        [TestCase(0.05f, 0f, 0f)] [TestCase(0.15f, 0f, 0.1f)] [TestCase(-0.15f, 0.05f, 0.1f)]   // 0.2 to the side swings the foot round: AHeldFootTipsUpButDoesNotSwingRound
         public void TheLegReachesTheToesPointWithoutStretching(float x, float y, float z)
         {
             Vector3 hip = new Vector3(0, 0.5f, 0), knee = new Vector3(0, 0.29f, 0.06f), ankle = new Vector3(0, 0.08f, 0), toe = new Vector3(0, 0.02f, 0.12f);
@@ -119,6 +119,31 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(t.x, 0.6f);
             Assert.Greater(t.x, 0.1f);
             Lengths(hip, knee, ankle, toe, k, a, t);
+        }
+
+        /// <summary>
+        /// Build five: in a quick turn the stretched leg swung the held foot round over its toes, up to 150 degrees for a few
+        /// frames (the Builder's front read 41 degrees off). A foot that would turn further than SideTwist lets go instead.
+        /// </summary>
+        [Test]
+        public void AHeldFootTipsUpButDoesNotSwingRound()
+        {
+            Vector3 hip = new Vector3(0, 0.5f, 0), knee = new Vector3(0, 0.29f, 0.06f), ankle = new Vector3(0, 0.08f, 0), toe = new Vector3(0, 0.02f, 0.12f);
+            for (int d = 0; d < 24; d++)
+            for (float far = 0.05f; far <= FootPlant.MaxHold; far += 0.05f)
+            {
+                double a = d * Math.PI / 12;
+                var move = new Vector3((float)Math.Sin(a), 0f, (float)Math.Cos(a)) * far;
+                Assert.IsTrue(FootPlant.Solve(hip, knee, ankle, toe, move, out Vector3 k, out Vector3 an, out Vector3 t));
+                Lengths(hip, knee, ankle, toe, k, an, t);
+                Vector3 was = toe - ankle, now = t - an;
+                Assert.IsTrue(FootPlant.Straight(was, now), d * 15 + " degrees, " + far);
+                Assert.Greater(now.z, 0f, "the toes stay in front");
+                Assert.LessOrEqual(Math.Abs(now.x), FootPlant.SideTwist * was.magnitude + 1e-4f);
+            }
+            Assert.IsFalse(FootPlant.Straight(new Vector3(0, -0.06f, 0.12f), new Vector3(0.1f, -0.06f, 0.06f)), "swung to the side");
+            Assert.IsFalse(FootPlant.Straight(new Vector3(0, -0.06f, 0.12f), new Vector3(0, -0.13f, -0.03f)), "tipped over past upright");
+            Assert.IsTrue(FootPlant.Straight(new Vector3(0, -0.06f, 0.12f), new Vector3(0, -0.12f, 0.06f)), "up on the toes");
         }
 
         static void Lengths(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Vector3 k, Vector3 a, Vector3 t)

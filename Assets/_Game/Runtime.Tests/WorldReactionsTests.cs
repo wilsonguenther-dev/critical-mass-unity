@@ -223,6 +223,9 @@ namespace CriticalMass.Runtime.Tests
                 // Lunge, ComboStep, Slide, TravelChanged, a parry's HitBlocked), once per tick; Hit and AttackStart only pick
                 // whose word or hint shows. Nothing is pushed, so there is no WorldForce to subscribe to.
                 "View/B17/MovesViews.cs",
+                // the filmed demo match (capture runs only, like GoreShots): once per tick it counts what the rules say its own player
+                // did, refused topples and digs among them. Those carry no WorldForce, and nothing is drawn or pushed from them
+                "Game/DemoTour.WholeMatch.cs",
             };
             var readers = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\.EventHead\b"))

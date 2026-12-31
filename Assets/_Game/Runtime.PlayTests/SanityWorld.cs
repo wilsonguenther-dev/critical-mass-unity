@@ -78,6 +78,15 @@ namespace CriticalMass.Runtime.PlayTests
         /// </summary>
         public const int SanitySeed = 4242;
 
+        /// <summary>Set by a test whose run stopped without a word: every step of Load is then logged, so the last line in the log names
+        /// what never came back. (A Timeout cannot: it only looks between frames.) Off again in Reset.</summary>
+        public static bool Trace;
+
+        public static void Say(string step)
+        {
+            if (Trace) Debug.Log("[CM.TestStep] " + step);
+        }
+
         public IEnumerator Load(ClassId? humanClass = null, bool manualInput = true, bool autopilot = false, double settleSeconds = 3, int seed = SanitySeed)
         {
             if (humanClass.HasValue)
@@ -88,9 +97,12 @@ namespace CriticalMass.Runtime.PlayTests
             // (FacingSanity read 35..156 degrees on the same three samples across runs). A fixed frame time makes the load
             // frames identical on every machine; it is off again once the clock is stopped (and in Reset()).
             Time.captureDeltaTime = 1f / 60f;
+            Say("load: the scene");
             SceneManager.LoadScene(BootScene);
             yield return null;
+            Say("load: first frame done");
             yield return null;
+            Say("load: second frame done, world built in " + CriticalMass.Runtime.View.Dressing.WorldView.BuildProgress.ToString("P0"));
             Driver = Object.FindAnyObjectByType<SimDriverBehaviour>();
             Assert.IsNotNull(Driver, "Boot did not build a SimDriverBehaviour");
             Driver.TimeScale = 0;
@@ -117,6 +129,7 @@ namespace CriticalMass.Runtime.PlayTests
                 HumanControlGuard guard = Driver.GetComponent<HumanControlGuard>();
                 if (guard != null) guard.enabled = false;
             }
+            Say("load: settling the match");
             if (settleSeconds > 0) Driver.StepTicks((int)Math.Ceiling(settleSeconds * Cfg.SimHz));
             yield return null;
             // fix/builder-strafe-1: since perf/start-hitch-1 (57b693f) ActorViews builds its spare fighter models two per
@@ -124,8 +137,10 @@ namespace CriticalMass.Runtime.PlayTests
             // respawned into a late spare was never evaluated again (FacingSanity, Builder actor 29: "evaluated 3, skipped 19": stale legs
             // from its last Run pose under a StrafeR blend, 45 degrees off). The sim clock is stopped here, so waiting for
             // the spares changes no tick.
+            Say("load: waiting for the spare models");
             for (int f = 0; f < 240 && Views.SparesPending; f++) yield return null;
             Sync();
+            Say("load: done");
         }
 
         /// <summary>
@@ -140,6 +155,7 @@ namespace CriticalMass.Runtime.PlayTests
         /// <summary>Back to the flow's first-boot state (QueueMatch changed it); call from every TearDown.</summary>
         public static void Reset()
         {
+            Trace = false;
             Time.captureDeltaTime = 0f;
             AnimLod.Enabled = true;
             GameFlow.ResetForTests();

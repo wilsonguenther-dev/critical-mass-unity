@@ -8,8 +8,8 @@ namespace CriticalMass.Runtime.PlayTests
     /// test can compare it with the sim's facing. Twin of CriticalMass.Runtime.Tests.SanityRig (the two test
     /// assemblies cannot reference each other); keep them identical.
     /// <para>Cues, in order: the KayKit 41-bone character rig (Warrior, Miner, Farmer) has toes.l / toes.r ahead of
-    /// foot.l / foot.r (the ankles), which holds in every locomotion pose; the 20-bone Kaiju rig has its Head ahead of the
-    /// tail tip (Tail3). The side cue (right hip minus left hip, crossed with up) is a second opinion for the messages.</para>
+    /// foot.l / foot.r (the ankles) in every foot that is not kicked up behind (TryFront); the 20-bone Kaiju rig has its Head ahead of the
+    /// tail tip (Tail3). The side cue (right hip minus left hip, crossed with up) says which feet are kicked up, and is a second opinion for the messages.</para>
     /// </summary>
     internal static class SanityRig
     {
@@ -28,27 +28,50 @@ namespace CriticalMass.Runtime.PlayTests
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
+        /// <summary>A foot with less than this share of its length on the ground plane stands on its toes: it has no heading.</summary>
+        const float Upright = 0.5f;
+
         /// <summary>The model's visual front as a horizontal world direction (unit), and which cue measured it.</summary>
         public static bool TryFront(Transform root, out Vector3 front, out string cue)
         {
             Transform tl = Find(root, "toes.l"), tr = Find(root, "toes.r"), fl = Find(root, "foot.l"), fr = Find(root, "foot.r");
             if (tl != null && tr != null && fl != null && fr != null)
             {
-                // The planted foot only: in a run cycle the trailing foot kicks up behind with its sole to the sky, and its
-                // toes then point backwards; summed with an airborne front foot that read a correct model as turned around
-                // in about one sampled frame in nine (integration batch 1).
-                // fix/facing-frame-timing: the planted foot is the one with the lower ANKLE, not the lower toe. Just after
-                // toe-off the trailing foot's heel is up but its toes still hang lowest (5 mm below the landing foot's in the
-                // GitHub reads), so the lower-toe rule read that foot, toes backwards: the Farmer "144 degrees, turned
-                // around" at run phase 0.27 with its root, its hip line and its other foot on the facing. Forward kinematics
-                // on the KayKit rig (tools/art/locomotion_blend_fk.py clips, 200 phases each): the lower-toe rule misreads
-                // 1 to 6 % of Run reversed, the strafes reversed, Walk and Walking_Backwards, all as turned around; the
-                // lower-ankle rule none. A model drawn turned around still reads turned around (its planted toes point back).
-                Vector3 d = Flat(fl.position.y <= fr.position.y ? tl.position - fl.position : tr.position - fr.position);
-                if (d.sqrMagnitude > 1e-6f)
+                // Which feet can say which way the model points. A run lifts its trailing foot until the sole looks at the sky and
+                // the toes point back, so one foot on its own can read a correct model as turned around. The rule was the lower toe,
+                // then the lower ankle; both pick the wrong foot for some phases. By forward kinematics over every class, eight
+                // directions, 10 to 144 fps (build five, 2026-12-31): the lower ankle reads 2 to 5 % of the old models' samples and
+                // 8 % of the new Warrior's and Miner's wrong, up to 180 degrees, while root and hip line stand on the facing.
+                // Now: a foot counts when it lies flat enough to have a heading (Upright) and its toes are on the front side of
+                // the hip line, for no leg can turn its toes behind its own hips; the counted feet are added. When both feet lie
+                // flat and both point behind the hips, that is a fault of the drawn pose: the lower one is read as it is. When no
+                // foot has a heading the hip line itself is the front. Same samples: at most 0.2 % beyond 30 degrees, none beyond 31.
+                // A model drawn turned around takes its hips with it and still reads turned around.
+                Vector3 dl = tl.position - fl.position, dr = tr.position - fr.position;
+                bool lowL = fl.position.y <= fr.position.y;
+                if (!TrySideFront(root, out Vector3 hips))
                 {
-                    front = d.normalized;
-                    cue = "toes ahead of the planted (lower) ankle";
+                    // No hip pair on this rig: the lower ankle's foot, as before.
+                    Vector3 only = Flat(lowL ? dl : dr);
+                    if (only.sqrMagnitude > 1e-6f)
+                    {
+                        front = only.normalized;
+                        cue = "toes ahead of the lower ankle";
+                        return true;
+                    }
+                }
+                else
+                {
+                    Vector3 sum = Vector3.zero;
+                    int ahead = 0, behind = 0;
+                    foreach (Vector3 d in new[] { dl, dr })
+                    {
+                        Vector3 flat = Flat(d);
+                        if (flat.magnitude < Upright * d.magnitude || flat.sqrMagnitude < 1e-6f) continue;
+                        if (Vector3.Dot(flat, hips) > 0f) { sum += flat; ahead++; } else behind++;
+                    }
+                    front = ahead > 0 ? sum.normalized : behind == 2 ? Flat(lowL ? dl : dr).normalized : hips;
+                    cue = ahead > 0 ? "toes ahead of the ankles" : behind == 2 ? "both feet point behind the hips" : "hip line, no foot lies flat";
                     return true;
                 }
             }
