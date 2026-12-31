@@ -3,3 +3,7 @@
 smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
 demo-tour | 1500 | 0 | -demoTour -quality High
 flow | 900 | 0 | -flowShots
+# The world finish. Pictures: every spot day and night, the hill and egg before. Timing (needs -stressHill, the 32 fighters): one table in the log.
+world-pictures | 900 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High
+world-timing-low | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
+world-timing-high | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality High
