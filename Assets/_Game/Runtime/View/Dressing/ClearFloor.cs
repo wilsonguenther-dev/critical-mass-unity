@@ -40,6 +40,12 @@ namespace CriticalMass.Runtime.View.Dressing
                     p.Matrix *= About(p.Piece == StoneLeft ? FootLeft : FootRight, StoneSize);
                 }
                 else if (p.Piece == Arch) p.Matrix = QuarterTurn(p.Matrix);
+                else if (p.Cat == "crystal" && SceneryLodTable.Rows.TryGetValue(p.Piece, out SceneryLodRow row))
+                {
+                    float s = (float)CrystalSize(map, p.SimX, p.SimZ, p.Y, row.Height);
+                    if (s >= 1f) continue;
+                    p.Matrix *= Matrix4x4.Scale(new Vector3(s, s, s));
+                }
                 else continue;
                 plan.Placements[i] = p;
             }
@@ -61,6 +67,23 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColumn(0, new Vector4(-z.x, -z.y, -z.z, -z.w));
             m.SetColumn(2, x);
             return m;
+        }
+
+        /// <summary>How big (share of full size) a crystal of this height may be so the chest of a fighter behind it stays in sight.</summary>
+        public static double CrystalSize(MapDef map, double x, double z, double y, double height)
+        {
+            double yaw = WorldDresser.MatchCameraYaw * Math.PI / 180, slope = Math.Tan(LowPitch * Math.PI / 180);
+            double ax = Math.Sin(yaw), az = -Math.Cos(yaw);   // away from the camera, sim space
+            double size = 1;
+            for (double d = 0.5; d * slope < height; d += 0.25)
+            for (int side = -1; side <= 1; side++)
+            {
+                double px = x + ax * d - az * side * 0.6, pz = z + az * d + ax * side * 0.6;
+                if (!Usable(map, px, pz)) continue;
+                double room = GroundHeight.IslandHeightAt(map, px, pz) - y + Chest + d * slope;
+                size = Math.Min(size, room / height);
+            }
+            return Math.Max(SmallestCrystal, size);
         }
 
         /// <summary>Floor or bridge a fighter can stand on.</summary>

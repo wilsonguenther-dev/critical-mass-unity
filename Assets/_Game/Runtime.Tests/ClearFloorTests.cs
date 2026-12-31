@@ -113,6 +113,33 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        /// <summary>A crystal beside a path or a bridge is low enough that the chest of the fighter behind it stays in sight.</summary>
+        [Test]
+        public void NoCrystalHidesAFighterBehindIt()
+        {
+            WorldPlan plan = PlanNow();
+            MapDef map = SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault());
+            double yaw = WorldDresser.MatchCameraYaw * Math.PI / 180, slope = Math.Tan(ClearFloor.LowPitch * Math.PI / 180);
+            double ax = Math.Sin(yaw), az = -Math.Cos(yaw);
+            int cut = 0, all = 0;
+            foreach (WorldPlacement p in plan.Placements.Where(q => q.Cat == "crystal"))
+            {
+                all++;
+                float size = p.Matrix.MultiplyVector(Vector3.up).magnitude;
+                Assert.That(size, Is.InRange((float)ClearFloor.SmallestCrystal - 0.01f, 1.01f));
+                if (size < 0.99f) cut++;
+                double top = p.Y + size * SceneryLodTable.Rows[p.Piece].Height;
+                for (double d = 0.5; d < 4; d += 0.5)
+                {
+                    double x = p.SimX + ax * d, z = p.SimZ + az * d;
+                    if (size > ClearFloor.SmallestCrystal + 0.01 && ClearFloor.Usable(map, x, z))
+                        Assert.LessOrEqual(top - d * slope, GroundHeight.IslandHeightAt(map, x, z) + ClearFloor.Chest + 0.02, p.Piece + " at " + x + "," + z);
+                }
+            }
+            Assert.Greater(cut, 10, "some stood in the way");
+            Assert.Less(cut, all, "the ones with nothing behind them keep their size");
+        }
+
         [Test]
         public void ASightLineMeetsAColumnOnlyWhereItStands()
         {
