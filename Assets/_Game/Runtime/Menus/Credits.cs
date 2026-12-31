@@ -39,7 +39,7 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>
     /// What the credits say. People are only those named in this repo's own docs, by first name and the role the docs give
     /// them (README/MAX-ITEMS: Max's mechanics work list; ARCHITECTURE/PARITY: Jeisil's Visual Asset Bible; MAX-ITEMS: the
-    /// owner, Wilson; PARITY: the team raters Wilson, Jeisil, Aidan and Max), plus Travis as the game's creator. Beside them
+    /// owner and the team raters), plus the creator of the game. Beside them
     /// stand only the fonts and the sound libraries with their licences: how the game was made is nobody's business here.
     /// </summary>
     public static class CreditsContent

@@ -13,7 +13,7 @@ Where it says "here" it now means `Assets/_Game/Audio/Resources/CMSfx/`.
 
 Every clip here is **CC0 1.0** (public domain dedication) from Kenney (www.kenney.nl). Credit is not required; we give it anyway.
 Each pack page states "License | Creative Commons CC0" and each zip's `License.txt` says "License: (Creative Commons Zero, CC0) http://creativecommons.org/publicdomain/zero/1.0/".
-Downloaded 2026-10-28 (UTC) into `/Users/wilsonguenther/critical-mass-assets/downloads/kenney-audio/` (outside the repo); only the chosen clips are copied here.
+Downloaded 2026-10-28 (UTC) into a folder outside the repo; only the chosen clips are copied here.
 
 Processing: Kenney ships Ogg Vorbis 44.1/48 kHz STEREO; each chosen clip is re-encoded MONO with
 `ffmpeg -i <original> -ac 1 -c:a libvorbis -q:a 4 -map_metadata -1 <file>` (names unchanged).
@@ -111,7 +111,7 @@ commercial use allowed), stock voice `bm_george`, announcer lines at 0.95 speed 
 voice of the engine; it imitates no real person. The words are the game's own (words pack
 `Assets/_Game/Content/Lore/announcer.json` and `story.json`, DG-04). `Assets/_Game/Audio/Voice/voice-manifest.json`
 lists every line's id, text, voice, speed and length. The owner picks the final narrator voice by ear from the
-audition in `Obsidian/Wilson-Brain/Projects/Kaiju-Demo/unity-port/voice-tests/` (am_onyx, am_fenrir, bm_george);
+audition in a folder outside the repo (am_onyx, am_fenrir, bm_george);
 changing `VOICE` in tools/audio/bake_voice.py and running it again re-bakes every line.
 
 ## Procedural sounds (sound coverage, 2026-11-12)

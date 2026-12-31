@@ -32,7 +32,7 @@ namespace CriticalMass.Runtime.Menu
         public const string ShakeAmountKey = GameSettings.ShakeScaleKey;
         /// <summary>Reduce motion: one key for every reader (StoryIntro, AttractMode, FeelGate, big moments, world reactions).</summary>
         public const string ReduceMotionKey = GameSettings.ReduceMotionKey;
-        /// <summary>Batch 12 item P (Travis): fog of war on / off (default on; drawn only in the Full profile, never Classic).</summary>
+        /// <summary>Batch 12 item P: fog of war on / off (default on; drawn only in the Full profile, never Classic).</summary>
         public const string FogOfWarKey = "cm.access.fogOfWar";
 
         /// <summary>Lane I (2026-11-22): set once this version has cleared a clean-HUD flag stored by the old H key, so nobody
@@ -171,7 +171,7 @@ namespace CriticalMass.Runtime.Menu
                 d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
             // Owner, 2026-11-14: GORE intensity (the Game tab's row, same setting): FULL, REDUCED, OFF (b15: OFF default).
             if (!demo) items.Add(menu.Stepper(tab, row++, "GORE", () => global::CriticalMass.Runtime.View.Effects.GoreGate.Label(GameSettings.Gore), d => GameSettings.Gore = global::CriticalMass.Runtime.View.Effects.GoreGate.Step(GameSettings.Gore, d)));
-            // Batch 12 item P (Travis): fog of war, ON default (Full profile only; Classic never shows it).
+            // Batch 12 item P: fog of war, ON default (Full profile only; Classic never shows it).
             items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
             // Lane I (master plan call 8): aim help per device class. Mouse LOW, controller and keys HIGH by default.
             items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
