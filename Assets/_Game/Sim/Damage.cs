@@ -95,6 +95,7 @@ namespace CriticalMass.Sim.Core
             if (w.Match.Phase == MatchPhase.Ended) return 0;
             Actor t = w.Actors[targetId];
             if (!t.Alive) return 0;
+            if (DemoHooks.JustArrived(w, targetId)) return 0;   // demo-hook
             bool fromActor = sourceId >= 0 && sourceId < w.ActorCount;
             // lane S2: a swing, blast or mine that reaches an enemy body and deals nothing says why (HitBlocked, view only).
             bool report = (cause == DamageCause.Melee || cause == DamageCause.Explosion) && fromActor && w.Actors[sourceId].Team != t.Team && PlayerSeat.On(w);

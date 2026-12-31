@@ -29,6 +29,14 @@ namespace CriticalMass.Sim.Config
         /// <summary>Seconds an enemy that was brought in to stand still goes on standing after ReleaseEnemies (the panel closing).</summary>
         public double ReleaseSeconds = 2;
 
+        /// <summary>An added enemy goes for the player while he is this near with open ground between them (u). Further away it plays
+        /// the match like any other bot. 0 = it always plays the match.</summary>
+        public double ChaseRange = 16;
+
+        /// <summary>For this long after they are let go, the added enemies do not hesitate over the first swing of the fight (s).
+        /// An Easy bot lets most chances pass, and one alone could circle the player for a quarter of a minute first.</summary>
+        public double OpenSeconds = 8;
+
         public RosterDemoConfig Clone() => (RosterDemoConfig)MemberwiseClone();
     }
 }
@@ -217,11 +225,48 @@ namespace CriticalMass.Sim.Core
                 f.PingKind = 0;
                 f.ClassPick = -1;
                 BlankButtons(f);
+                // Its brain ran all the while it was held and took the standing for being stuck: it starts afresh when let go.
+                if (!s.Frozen && w.Tick + 1 >= s.StillUntil[id])
+                {
+                    w.Actors[id].AiState = AiState.None;
+                    ForgetBotPlans(w, id);
+                }
                 return;
             }
             int entered = s.EnterTick[id];
             if (entered != World.NeverTick && w.Tick - entered < EnterTicks(w)) BlankButtons(f);
         }
+
+        /// <summary>BotFsm.ThinkBot: an added enemy near the player fights him before anything else. Left to the match's own duties
+        /// most of the six walked off to gather or to the hill, and in some matches nobody touched the player at all.</summary>
+        public static bool GoesForPlayer(World w, int id)
+        {
+            if (w.Demo == null || !IsSpare(w, id) || w.Actors[id].Team == w.Actors[0].Team) return false;
+            Actor p = w.Actors[0];
+            if (!p.Alive || p.SpawnProtect > 0) return false;
+            double r = Cfg(w).Roster.ChaseRange, dx = w.X[0] - w.X[id], dz = w.Z[0] - w.Z[id];
+            return dx * dx + dz * dz <= r * r && BotSteer.FirstBlockedCell(w.Map, w.X[id], w.Z[id], w.X[0], w.Z[0]) < 0;
+        }
+
+        /// <summary>BotSteer.SteerBot: the added enemies' first swing at the player comes as soon as one has him in reach.</summary>
+        public static bool OpensFight(World w, int id, int target)
+        {
+            if (w.Demo == null || target != 0 || !IsSpare(w, id) || w.Actors[id].Team == w.Actors[0].Team) return false;
+            RosterDemoState s = w.Demo.Roster;
+            int from = Math.Max(s.EnterTick[id], s.StillUntil[id]);
+            if (w.Tick < from || w.Tick - from > Cfg(w).Roster.OpenSeconds * w.Config.SimHz) return false;
+            // One of them opens and the rest keep their own pace: six first swings at once knocked a standing player out in three seconds.
+            for (int c = 0; c < ClassIds.All.Count; c++)
+            {
+                int e = EnemySlot(w, ClassIds.All[c]);
+                if (e >= 0 && w.Actors[e].SwingTick >= from) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Damage.ApplyHit: a fighter brought in this very tick. A swing already in the air when it appears passes it by.</summary>
+        public static bool JustArrived(World w, int id) =>
+            w.Demo != null && w.Demo.Roster.EnterTick[id] != World.NeverTick && w.Tick - w.Demo.Roster.EnterTick[id] <= 1;
 
         static void BlankButtons(InputFrame f)
         {
