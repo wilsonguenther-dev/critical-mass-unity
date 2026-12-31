@@ -70,6 +70,17 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void OnlyTheHealersWingsAreKeptWhole()
+        {
+            ArtCatalog catalog = ArtCatalogBuilder.Build();
+            foreach (string key in Fighters)
+            {
+                SkinnedMeshRenderer near = catalog.Find(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => FighterLod.RoleOf(r.name) == FighterLod.Role.Lod0);
+                Assert.AreEqual(key == ArtMapping.HealerNew ? 6 : 0, near.bones.Count(b => FarBodyPostprocessor.Whole(b.name)), key);
+            }
+        }
+
+        [Test]
         public void OnlyTheRedMinersCrystalsTurnRed()
         {
             foreach (string key in Fighters)

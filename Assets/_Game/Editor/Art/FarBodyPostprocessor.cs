@@ -54,8 +54,14 @@ namespace CriticalMass.Editor.Art
             long[] seen = Seen(v, tris, Pitches), below = Seen(v, tris, Below);
             int[] tenths = near.bones.Select(TenthsFromBelow).ToArray();
             BoneWeight[] w = from.boneWeights;
-            for (int t = 0; t < seen.Length; t++) seen[t] = seen[t] * 10 + below[t] * tenths[w[tris[t * 3]].boneIndex0];
+            bool[] whole = near.bones.Select(b => b != null && Whole(b.name)).ToArray();
+            for (int t = 0; t < seen.Length; t++)
+            {
+                int bone = w[tris[t * 3]].boneIndex0;
+                seen[t] = seen[t] * 10 + below[t] * tenths[bone] + (whole[bone] ? WholeFirst : 0L);
+            }
             int[] kept = Best(tris, seen, keep);
+            for (int t = 0; t < seen.Length; t++) if (seen[t] >= WholeFirst) seen[t] -= WholeFirst;   // for the share below
             Copy(from, to, kept);
             far.bones = near.bones;
             far.rootBone = near.rootBone;
@@ -65,6 +71,12 @@ namespace CriticalMass.Editor.Art
             Debug.Log($"[FarBody] {assetPath}: {kept.Length / 3} of {tris.Length / 3} triangles and {to.vertexCount} of {v.Length} corners keep " +
                       $"{100.0 * Share(tris, seen, kept):0.0}% of what is seen");
         }
+
+        /// <summary>More than any triangle can be seen.</summary>
+        const long WholeFirst = 1L << 40;
+
+        /// <summary>Kept to the last triangle: the Healer's leaf wings open and fold, so both sides of every leaf are seen in some clip.</summary>
+        public static bool Whole(string bone) => bone.StartsWith("Wing", System.StringComparison.Ordinal);
 
         /// <summary>What a triangle on this bone counts when it is seen from below: a weapon more than an arm, the body nothing.</summary>
         public static int TenthsFromBelow(Transform bone)
