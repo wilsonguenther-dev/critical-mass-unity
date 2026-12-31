@@ -785,7 +785,9 @@ namespace CriticalMass.Runtime.Hud
             {
                 frame.gameObject.SetActive(false);
                 Rect r = DemoHudLayout.Of(DemoBox.Map, false, false);
-                CriticalMass.Runtime.Menu.WoodSprites.Put(c, "Tray", "hud-tray", 0f, 0f, r.width, r.height).transform.SetAsFirstSibling();
+                var tray = new DemoTray(c, r.width, r.height, 0f, 1f);
+                tray.Rt.SetAsFirstSibling();
+                if (tray.Plate != null) tray.Fit(r.width + 4f, r.height, -1f, -2f);   // the picture is straight: its corners stay on the leaning frame
             }
             foreach (RectTransform mark in new[] { _mapHill.rectTransform, _mapBases[0].Rt, _mapBases[1].Rt, _mapEgg.Rt, _mapYou })
             {

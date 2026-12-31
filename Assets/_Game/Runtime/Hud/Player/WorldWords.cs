@@ -134,6 +134,7 @@ namespace CriticalMass.Runtime.Hud.Player
             string shown = demo ? CriticalMass.Runtime.Menu.MenuWords.Sentence(text) : text;
             s.Plate.SetFill(demo ? CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f) : CMTokens.WithAlpha(CMTokens.PanelNavy.Color, 0.92f));
             s.Plate.RimPx = demo ? 0f : 2f;
+            if (demo && DemoHudLook.Bold) { s.Plate.Kind = ShapeKind.Slant; s.Plate.Radius = PillH * CriticalMass.Runtime.Menu.BoldLook.MatchLean; }
             float w = Mathf.Clamp(TextFit.WidthOf(s.Text, shown, size) + 2f * PadX, 80f, 520f);
             s.Rt.sizeDelta = new Vector2(w, PillH);
             s.Plate.rectTransform.sizeDelta = new Vector2(w, PillH);

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.Menu
 {
     /// <summary>
-    /// The two looks of the demo build: bold menus (BoldLook), and hewn wood for the match and, behind one switch, the menus.
+    /// The two looks of the demo build: bold (BoldLook), and hewn wood behind two switches, one for the menus, one for the match.
     /// The wood: planks, cut stone and paper, chunky letters, ordinary sentences instead of
     /// capitals. A screen builds itself inside <see cref="Begin"/>; while that scope is open MenuUi makes its lines, panels
     /// and buttons from the painted parts. Outside it (every normal build, and the match HUD) nothing changes.
@@ -17,16 +17,25 @@ namespace CriticalMass.Runtime.Menu
     public static class MenuLook
     {
         static int _open;
-        static bool _bold;
+        static bool _bold, _match;
 
-        /// <summary>The one switch between the two looks of the menus: true = the wood ones again. The match always wears the wood.</summary>
+        /// <summary>The one switch between the two looks of the menus: true = the wood ones again.</summary>
         public static bool WoodMenus;
+
+        /// <summary>The same for everything shown during a match (boxes, demo controls, knocked out, scoreboard): true = the wood again.</summary>
+        public static bool WoodMatch;
+
+        /// <summary>The boxes of a match are the bold ones.</summary>
+        public static bool BoldMatch => !WoodMatch;
 
         /// <summary>The menus of this build are the bold ones (BoldLook).</summary>
         public static bool BoldMenus => On && !WoodMenus;
 
-        /// <summary>A bold menu is being built right now.</summary>
+        /// <summary>A bold screen is being built right now.</summary>
         public static bool Bold => _open > 0 && _bold;
+
+        /// <summary>It is one shown during a match: calmer, it leans half as far and has no shadows.</summary>
+        public static bool InMatch => Bold && _match;
 
         /// <summary>This build wears the look.</summary>
         public static bool On => DemoBuild.On;
@@ -34,23 +43,25 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>A screen that wears it is being built right now.</summary>
         public static bool Building => _open > 0;
 
-        /// <summary>using (MenuLook.Begin()) { ... }: the wood, for everything shown during a match. Does nothing in a normal build.</summary>
-        public static Scope Begin(bool wear = true) => new Scope(wear && On, false);
+        /// <summary>using (MenuLook.Begin()) { ... }: everything shown during a match. Does nothing in a normal build.</summary>
+        public static Scope Begin(bool wear = true) => new Scope(wear && On, BoldMatch, true);
 
         /// <summary>The same for a menu (main menu, class select, pause, results, ...): bold, or wood with the switch on.</summary>
-        public static Scope BeginMenu(bool wear = true) => new Scope(wear && On, !WoodMenus);
+        public static Scope BeginMenu(bool wear = true) => new Scope(wear && On, !WoodMenus, false);
 
         public readonly struct Scope : IDisposable
         {
-            readonly bool _mine, _before;
+            readonly bool _mine, _before, _matchBefore;
 
-            public Scope(bool on, bool bold)
+            public Scope(bool on, bool bold, bool match)
             {
                 _mine = on;
                 _before = _bold;
+                _matchBefore = _match;
                 if (!on) return;
                 _open++;
                 _bold = bold;
+                _match = match;
             }
 
             public void Dispose()
@@ -58,6 +69,7 @@ namespace CriticalMass.Runtime.Menu
                 if (!_mine) return;
                 _open--;
                 _bold = _before;
+                _match = _matchBefore;
             }
         }
 
@@ -324,7 +336,10 @@ namespace CriticalMass.Runtime.Menu
 
         /// <summary>Dresses a box in the look of the screen being built.</summary>
         public static ButtonSkin For(RectTransform box, string part = null) =>
-            MenuLook.Bold ? (ButtonSkin)BoldSkin.DressBold(box, part) : WoodSkin.Dress(box, part);
+            MenuLook.InMatch ? MatchSkin.Dress(box, part) : MenuLook.Bold ? (ButtonSkin)BoldSkin.DressBold(box, part) : WoodSkin.Dress(box, part);
+
+        /// <summary>Another part from now on (a tile turning gold).</summary>
+        public virtual void Use(string part) { }
 
         public void SetChosen(bool on)
         {
@@ -411,7 +426,7 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>Another plank from now on (the class plate turning gold keeps its own size).</summary>
-        public void Use(string part)
+        public override void Use(string part)
         {
             if (_part == part) return;
             _part = part;

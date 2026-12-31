@@ -24,6 +24,10 @@ namespace CriticalMass.Runtime.Hud.Ui
         public GlyphKind Kind => _kind;
         public GlyphMark Mark => _mark;
 
+        /// <summary>The bold look's keys: cream caps with a thick ink edge, and navy for the part to press. A controller's
+        /// buttons are cream too: there red means team Crimson and gold means chosen. Set once, before the first Set.</summary>
+        public bool Bold;
+
         public static Color Navy => CMTokens.VoidNavy.Color;
         public static Color Lit => CMTokens.ToolBrass.Color;
 
@@ -58,9 +62,9 @@ namespace CriticalMass.Runtime.Hud.Ui
             Rect r = rectTransform.rect;
             if (r.width < 2f || r.height < 2f || _kind == GlyphKind.None) return;
             float s = Mathf.Min(r.width, r.height);
-            float o = Mathf.Clamp(s * 0.09f, 1.5f, CMTokens.OutlinePx);
+            float o = Bold ? Mathf.Clamp(s * 0.11f, 2f, 4f) : Mathf.Clamp(s * 0.09f, 1.5f, CMTokens.OutlinePx);
             Color tint = color;
-            Color navy = Navy * tint, face = _face * tint, lit = Lit * tint;
+            Color navy = (Bold ? Menu.BoldLook.Ink : Navy) * tint, face = (Bold ? Menu.BoldLook.Cream : _face) * tint, lit = (Bold ? Menu.BoldLook.Navy.Face : Lit) * tint;
             switch (_kind)
             {
                 case GlyphKind.Key: DrawKey(vh, r, o, navy, face, lit); break;
@@ -100,6 +104,16 @@ namespace CriticalMass.Runtime.Hud.Ui
         void DrawKey(VertexHelper vh, Rect r, float o, Color navy, Color face, Color lit)
         {
             float rad = Mathf.Min(r.height * 0.22f, 8f);
+            if (Bold)
+            {
+                BuildOutline(ShapeKind.RoundRect, r, rad, A);
+                Fan(vh, A, r.center, navy);
+                Rect flat = new Rect(r.xMin + 3f, r.yMin + 6f, r.width - 6f, r.height - 9f);
+                BuildOutline(ShapeKind.RoundRect, flat, Mathf.Max(1f, rad - 3f), A);
+                Fan(vh, A, flat.center, face);
+                if (IsArrow(_mark)) DrawArrow(vh, r, _mark, navy);
+                return;
+            }
             // Body (darker lip below), then the key face raised on it.
             Shape(vh, ShapeKind.RoundRect, r, rad, navy, CMTokens.Stone.Color * new Color(1, 1, 1, face.a), o);
             Rect top = new Rect(r.xMin + o, r.yMin + r.height * 0.2f, r.width - 2f * o, r.height * 0.8f - o);
@@ -133,6 +147,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             float t = Mathf.Max(1f, o * 0.6f);
             Bar(vh, new Rect(cx - t * 0.5f, midY, t, body.yMax - midY), navy);
             Bar(vh, new Rect(body.xMin + o * 0.5f, midY - t * 0.5f, body.width - o, t), navy);
+            if (Bold && (m == GlyphMark.Left || m == GlyphMark.Right)) return;   // one thing to press, one thing to see
             // The wheel: lit for Middle and Wheel; Wheel adds the up / down ticks.
             float ww = Mathf.Max(3f, w * 0.2f), wh = body.height * 0.2f;
             Rect wheel = new Rect(cx - ww * 0.5f, midY + body.height * 0.08f, ww, wh);
@@ -161,7 +176,7 @@ namespace CriticalMass.Runtime.Hud.Ui
         {
             Rect c = Square(r);
             bool press = _mark == GlyphMark.Press;
-            Shape(vh, ShapeKind.Circle, c, 0f, navy, press ? lit : CMTokens.PanelNavy.Color, o);
+            Shape(vh, ShapeKind.Circle, c, 0f, navy, press ? lit : Bold ? Menu.BoldLook.Resting * color : CMTokens.PanelNavy.Color, o);
             float k = 0.66f;
             Rect cap = new Rect(c.center.x - c.width * k * 0.5f, c.center.y - c.height * k * 0.5f, c.width * k, c.height * k);
             Shape(vh, ShapeKind.Circle, cap, 0f, navy, face, o);

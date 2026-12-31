@@ -261,11 +261,20 @@ namespace CriticalMass.Runtime.Hud
         }
     }
 
-    /// <summary>Colours of the match screen that are not team colours.</summary>
+    /// <summary>Colours and letters of the match screen that are not team colours. They follow the match's look (MenuLook.WoodMatch).</summary>
     public static class DemoHudLook
     {
-        public static readonly Color Ink = CMTokens.ParseHex("#211522"), Cream = CMTokens.ParseHex("#F7F0E3"), Dark = CMTokens.ParseHex("#3A2010");
-        public static readonly Color Tray = CMTokens.ParseHex("#2A1A1C"), BarBack = CMTokens.ParseHex("#160D12");
+        static readonly Color WoodInk = CMTokens.ParseHex("#211522"), WoodCream = CMTokens.ParseHex("#F7F0E3"), WoodTray = CMTokens.ParseHex("#2A1A1C"), WoodBack = CMTokens.ParseHex("#160D12");
+
+        public static bool Bold => Menu.MenuLook.BoldMatch;
+        public static Color Ink => Bold ? Menu.BoldLook.Ink : WoodInk;
+        public static Color Cream => Bold ? Menu.BoldLook.Cream : WoodCream;
+        public static Color Tray => Bold ? Menu.BoldLook.Navy.Face : WoodTray;
+        public static Color BarBack => Bold ? Menu.BoldLook.Hollow.Face : WoodBack;
+        /// <summary>Numbers and the big words.</summary>
+        public static Typeface Letters => Bold ? CMTokens.Lean : CMTokens.Chunky;
+        /// <summary>The YOU sign is the same in both looks.</summary>
+        public static readonly Color Dark = CMTokens.ParseHex("#3A2010");
         public static readonly Color FaceAzure = CMTokens.ParseHex("#1B6E80"), FaceCrimson = CMTokens.ParseHex("#8A2F38");
         public static readonly Color Low = CMTokens.ParseHex("#FF8A3D"), Heal = CMTokens.ParseHex("#5CE38A"), Hard = CMTokens.ParseHex("#FFA3DC");
         public static readonly Color You = CMTokens.ParseHex("#FFE08A"), Bio = CMTokens.ParseHex("#B7F238"), Ice = CMTokens.ParseHex("#BFEFFF");

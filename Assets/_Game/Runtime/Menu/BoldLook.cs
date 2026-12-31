@@ -27,12 +27,20 @@ namespace CriticalMass.Runtime.Menu
         public static readonly BoldPaint Azure = new BoldPaint("#0F6F85", "#1C8FA6", "#7FE0F0", "#083F4D");
         public static readonly BoldPaint Crimson = new BoldPaint("#BE303C", "#D9505A", "#FFB1AC", "#6B1822");
 
+        // the match, the demo controls and the knocked-out page
+        public static readonly BoldPaint Straight = new BoldPaint("#0F1D38", "#0F1D38", "#5B7FB5", "#0A1630");
+        public static readonly BoldPaint Hollow = new BoldPaint("#08101F", "#08101F", "#08101F", "#0A1630");
+
         public static readonly Color Ink = CMTokens.ParseHex("#0B1428");
         public static readonly Color Cream = CMTokens.ParseHex("#FFF8EA");
         public static readonly Color Heading = CMTokens.ParseHex("#FFDD74");
         /// <summary>Letters on gold.</summary>
         public static readonly Color OnGold = CMTokens.ParseHex("#14233F");
         public static readonly Color Resting = CMTokens.ParseHex("#E3E8F0");
+        /// <summary>Danger, and nothing else.</summary>
+        public static readonly Color Danger = CMTokens.ParseHex("#FF8A3D");
+        /// <summary>A quiet line on navy.</summary>
+        public static readonly Color Soft = CMTokens.ParseHex("#C9D6EC");
         public static readonly Color GroundShade = new Color(0.106f, 0.141f, 0.251f, 0.5f);
 
         // ---- parts
@@ -51,6 +59,35 @@ namespace CriticalMass.Runtime.Menu
             return s;
         }
 
+        /// <summary>The lean of a box of the match (4 degrees): calmer than the menus, because a fight goes on beside it.</summary>
+        public const float MatchLean = 0.0699f;
+
+        /// <summary>A flat plate of a match screen: no side, no lighter cut, no shadow.</summary>
+        public static BoldShape Flat(Transform parent, string name, BoldPaint paint, float x, float y, float w, float h, float chip = 0f, float ink = 3f, float edge = 3f, float lean = MatchLean)
+        {
+            BoldShape s = Plate(parent, name, paint, x, y, w, h, 0f, chip, ink);
+            s.Slope = lean;
+            s.Shadow = false;
+            s.Edge = edge > 0f;
+            s.EdgePx = edge;
+            return s;
+        }
+
+        /// <summary>The box behind a group of the match: its ink ends 7 px outside the group's rect, as the wooden rim did.</summary>
+        public static BoldShape Box(Transform parent, string name, float w, float h, float chip, float alpha = 0.92f, float x = 0f, float y = 0f)
+        {
+            BoldShape s = Flat(parent, name, alpha < 1f ? Navy.Clear(alpha) : Navy, 0f, 0f, 1f, 1f, chip, 4f);
+            FitBox(s, w, h, x, y);
+            return s;
+        }
+
+        /// <summary>The face is the rect grown by 3 px, narrowed so that its leaning ends stay inside.</summary>
+        public static void FitBox(BoldShape s, float w, float h, float x = 0f, float y = 0f)
+        {
+            float high = h + 6f, d = BoldShape.Out(high, s.Slope);
+            MenuUi.Place(s.rectTransform, x - 3f + d, y - 3f, w + 6f - 2f * d, high);
+        }
+
         /// <summary>The soft shadow a figure stands on.</summary>
         public static BoldShape Ground(Transform parent, string name, float cx, float cy, float w, float h)
         {
@@ -64,6 +101,11 @@ namespace CriticalMass.Runtime.Menu
         {
             if (part != "paper" && part != "panel" && part != "slab" && !part.StartsWith("board") && !part.StartsWith("wood")) return null;
             BoldShape s = Plate(parent, name, Navy, x, y, w, h, 0f, h > 90f ? 28f : 22f);
+            if (MenuLook.InMatch)
+            {
+                s.Shadow = false;
+                s.Slope = h > 200f ? 0f : MatchLean;   // a tall leaning board beside a fight is all edge
+            }
             Contain(s, x, y, w, h);
             return s;
         }
@@ -71,7 +113,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Makes a tall plate so wide that what was laid out for a straight box still sits on it.</summary>
         public static void Contain(BoldShape s, float x, float y, float w, float h)
         {
-            float more = h > 200f ? BoldShape.Out(h) : 0f;
+            float more = h > 200f ? BoldShape.Out(h, s.Slope) : 0f;
             MenuUi.Place(s.rectTransform, x - more, y, w + 2f * more, h);
         }
 
@@ -157,12 +199,12 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>Words with nothing behind them but the picture: an ink edge keeps them readable on sky and grass.</summary>
-        public static void OnPicture(Text t)
+        public static void OnPicture(Text t, float px = 0f)
         {
             TextOutline o = t.GetComponent<TextOutline>();
             if (o == null) o = t.gameObject.AddComponent<TextOutline>();
             o.OutlineColor = Ink;
-            o.Radius = Mathf.Max(3f, t.fontSize * 0.14f);
+            o.Radius = px > 0f ? px : Mathf.Max(3f, t.fontSize * 0.14f);
         }
 
         public static void StandAt(RawImage i, float cx, float floor, float h)
@@ -268,6 +310,119 @@ namespace CriticalMass.Runtime.Menu
         {
             if (t == null) return;
             t.color = _off ? BoldLook.Resting : Gold ? BoldLook.OnGold : BoldLook.Cream;
+            WoodLetters l = t.GetComponent<WoodLetters>();
+            if (l != null) l.Paint(false, Color.white, new Vector2(0f, Shift));
+        }
+    }
+
+    /// <summary>
+    /// A button or a tile of a match screen (the demo controls, the knocked-out page). Pointed at: lighter and 2 px up.
+    /// Pressed: 3 px down and darker. Reached with the keys or a controller: also a cream ring. On now: gold. Resting: grey-blue
+    /// without an edge. It is painted ten times a second while the board is open, so it draws only when it looks different.
+    /// </summary>
+    public sealed class MatchSkin : ButtonSkin
+    {
+        public const float Lift = 2f, Press = 3f, Lip = 4f;
+
+        static readonly BoldPaint Button = new BoldPaint("#24427A", "#24427A", "#7FA3DA", "#0A1630");
+        static readonly BoldPaint ButtonOn = new BoldPaint("#30579D", "#30579D", "#B4D0F5", "#0A1630");
+        static readonly BoldPaint ButtonDown = new BoldPaint("#1A315C", "#1A315C", "#4F6FA0", "#0A1630");
+        static readonly BoldPaint Rest = new BoldPaint("#2B3852", "#2B3852", "#2B3852", "#0A1630");
+        static readonly BoldPaint Tile = new BoldPaint("#5F7193", "#697B9D", "#93A6C8", "#0A1630");
+        static readonly BoldPaint TileOn = new BoldPaint("#7286AB", "#7D91B6", "#C3D2EC", "#0A1630");
+        static readonly BoldPaint Empty = new BoldPaint("#1C2F52", "#1C2F52", "#4F6FA0", "#0A1630");
+        static readonly BoldPaint EmptyOn = new BoldPaint("#2A4474", "#2A4474", "#7FA3DA", "#0A1630");
+        static readonly BoldPaint CrimsonOn = new BoldPaint("#D0424E", "#D0424E", "#FFD0CC", "#6B1822");
+        public static readonly Color RestLetters = CMTokens.ParseHex("#A9B4C8");
+        public static BoldPaint RestPaint => Rest;
+        public static BoldPaint ButtonPaint => Button;
+        public static BoldPaint TilePaint => Tile;
+
+        /// <summary>No ring for the keys: this board is worked with the mouse only.</summary>
+        public bool MouseOnly;
+        BoldShape _plate;
+        string _part;
+        bool _tile;
+        int _drawn = -1;
+
+        public override bool Gold => Chosen || _part.StartsWith("gold", System.StringComparison.Ordinal) || _part == "tile-gold" || _part == "sign-play";
+        public override float Shift => _down ? -Press : _on ? Lift : 0f;
+        /// <summary>What is drawn (tests).</summary>
+        public BoldShape Plate => _plate;
+
+        /// <summary>A button: it leans as in the menus and its slanted ends stay inside the box.</summary>
+        public static MatchSkin Dress(RectTransform box, string part)
+        {
+            float h = box.rect.height, d = BoldShape.Out(h - 4f - Lip) + 2f;
+            MatchSkin s = Make(box, part ?? "wood", d, 2f, 2f + Lip, Mathf.Max(9f, h * 0.24f), 3f, BoldShape.Lean);
+            s._plate.Side = Lip;
+            s.Redraw();
+            return s;
+        }
+
+        /// <summary>A tile with a picture on it: flat, with room round it for its outline.</summary>
+        public static MatchSkin DressTile(RectTransform box, string part, float side, float top, float bottom, float ink, float lean, bool cut = false)
+        {
+            MatchSkin s = Make(box, part, side, top, bottom, 0f, ink, lean);
+            s._tile = true;
+            s._plate.Facet = cut;
+            s.Redraw();
+            return s;
+        }
+
+        static MatchSkin Make(RectTransform box, string part, float side, float top, float bottom, float chip, float ink, float lean)
+        {
+            MatchSkin s = box.gameObject.AddComponent<MatchSkin>();
+            s._part = part;
+            s._plate = BoldLook.Flat(box, "Plate", Button, 0f, 0f, 1f, 1f, chip, ink, 3f, lean);
+            s._plate.transform.SetAsFirstSibling();
+            RectTransform rt = s._plate.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(side, bottom);
+            rt.offsetMax = new Vector2(-side, -top);
+            s._home = rt.anchoredPosition;
+            return s;
+        }
+
+        Vector2 _home;
+
+        public override void Use(string part)
+        {
+            if (_part == part) return;
+            _part = part;
+            Redraw();
+        }
+
+        BoldPaint Now()
+        {
+            if (_off) return Rest;
+            if (Gold) return _down ? BoldLook.GoldPressed : _on ? BoldLook.GoldPointed : BoldLook.Gold;
+            if (_part == "tile-red") return _on ? CrimsonOn : BoldLook.Crimson;
+            if (_part == "tile-dark") return _on ? EmptyOn : Empty;
+            if (_tile) return _on ? TileOn : Tile;
+            return _down ? ButtonDown : _on ? ButtonOn : Button;
+        }
+
+        protected override void Draw()
+        {
+            if (_plate == null) return;
+            bool ring = _on && !_down && !MouseOnly && !MenuItem.PointerNavigated;
+            int look = (_off ? 1 : 0) | (_on ? 2 : 0) | (_down ? 4 : 0) | (Gold ? 8 : 0) | (ring ? 16 : 0) | (_part == "tile-red" ? 32 : 0) | (_part == "tile-dark" ? 64 : 0);
+            if (look == _drawn) return;
+            _drawn = look;
+            _plate.Paint = Now();
+            _plate.Edge = !_off;
+            if (!_tile) _plate.Side = _off ? 0f : _down ? Lip - Press : Lip;
+            _plate.RingPx = ring ? 9f : 0f;
+            _plate.rectTransform.anchoredPosition = _home + new Vector2(0f, Shift);
+            _plate.SetVerticesDirty();
+        }
+
+        public override void Letter(Text t)
+        {
+            if (t == null) return;
+            t.color = _off ? RestLetters : Gold ? BoldLook.OnGold : BoldLook.Cream;
             WoodLetters l = t.GetComponent<WoodLetters>();
             if (l != null) l.Paint(false, Color.white, new Vector2(0f, Shift));
         }
