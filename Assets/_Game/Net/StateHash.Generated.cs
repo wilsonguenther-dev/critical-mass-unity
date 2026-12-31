@@ -1104,6 +1104,31 @@ namespace CriticalMass.Net
         private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            D(ref h, o.AnchorX);
+            D(ref h, o.AnchorZ);
+            M(ref h, o.Draws);
+            D(ref h, o.Facing);
+            M(ref h, (long)o.Gesture);
+            M(ref h, o.Goal);
+            M(ref h, o.GrumbleBy);
+            M(ref h, o.GrumbleTick);
+            M(ref h, o.HopTick);
+            M(ref h, o.Hops);
+            M(ref h, o.LastStop);
+            M(ref h, (long)o.Mode);
+            M(ref h, o.ModeTicks);
+            H_KaijuNav(ref h, o.Nav);
+            M(ref h, o.PauseTicks);
+            M(ref h, o.Present ? 1 : 2);
+            D(ref h, o.PrevFacing);
+            D(ref h, o.PrevX);
+            D(ref h, o.PrevZ);
+            D(ref h, o.Speed);
+            M(ref h, o.StuckTicks);
+            D(ref h, o.TurnSpeed);
+            A(ref h, o.Visits);
+            D(ref h, o.X);
+            D(ref h, o.Z);
         }
 
         private static void H_RosterDemoState(ref ulong h, global::CriticalMass.Sim.Core.RosterDemoState o)
