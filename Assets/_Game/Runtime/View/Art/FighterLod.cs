@@ -13,12 +13,13 @@ namespace CriticalMass.Runtime.View.Art
     /// <item><c>&lt;Class&gt;_Hero</c>: 15,000 to 25,000 triangles. Close cameras only (class select, story, results,
     /// Barracks, photo mode). Never drawn in a match: <see cref="ModelView.SetHero"/> shows it and hides the LODs.</item>
     /// <item><c>&lt;Class&gt;_LOD0</c>: at most 4,500 triangles (target 4,000), derived from the Hero.</item>
-    /// <item><c>&lt;Class&gt;_LOD1</c>: at most 1,500 triangles.</item>
+    /// <item><c>&lt;Class&gt;_LOD1</c>: at most 1,500 triangles. The new fighters' is made at import: the triangles of LOD0 that are
+    /// seen the most (Editor/Art/FarBodyPostprocessor), because simplifying their loose pieces tore the body open.</item>
     /// <item><c>&lt;Class&gt;_Shadow</c>: at most 800 triangles (Kaiju 1,500), shadow only: it is the only caster.</item>
     /// </list>
     /// How the game picks (per fighter, per frame, <see cref="AnimLod.PickLod"/>): your own character always LOD0; at Low
-    /// everyone else LOD1; at Medium and High LOD0 within 25 u of the camera target, LOD1 beyond. Outline hull on LOD1 at
-    /// High only. Shadows: only <c>_Shadow</c> casts (Medium, High); at Low nothing casts and a ground blob is drawn.
+    /// everyone else LOD1; at Medium and High LOD0 within 25 u of the camera target, LOD1 beyond. The outline hull is
+    /// drawn on LOD1 at every level (QualityRow.Lod1Outline). Shadows: only <c>_Shadow</c> casts (Medium, High); at Low nothing casts and a ground blob is drawn.
     /// <para>Graceful fallback: a model that has none of the suffixed meshes (every model today) draws its current meshes
     /// as LOD0 at every distance, and they cast the shadow themselves (Medium, High). A model with LOD0 but no LOD1 stays
     /// on LOD0. A model with no _Shadow mesh lets LOD0 cast. Weapons and props that are separate objects without a
@@ -117,7 +118,7 @@ namespace CriticalMass.Runtime.View.Art
 
         static readonly Dictionary<Material, Material> NoOutline = new Dictionary<Material, Material>();
 
-        /// <summary>A copy of a CMToon material without the outline pass (LOD1 at Low and Medium), cached per source.</summary>
+        /// <summary>A copy of a CMToon material without the outline pass (LOD1 where a quality row has no Lod1Outline), cached per source.</summary>
         public static Material WithoutOutline(Material source)
         {
             if (source == null) return null;

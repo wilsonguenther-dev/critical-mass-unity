@@ -85,6 +85,8 @@ CBUFFER_START(UnityPerMaterial)
     // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
     // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
     half _GrainAmount;
+    // The blue crystals of a base map in red: 1 on the red Miner only (ArtMaterials.ForTeam).
+    half _CrystalRed;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
     half4 _Finish;
     // World polish 1: a fighter's lines (ArtMaterials.ForTeam). rgb the dark line inside the body, a 1 = on; _OutlineColor is then
@@ -268,6 +270,14 @@ half3 CMToonDecal(half3 albedo, float2 uv)
 TEXTURE2D(_BaseMap);
 SAMPLER(sampler_BaseMap);
 
+// A bright blue of the paint itself (sRGB) in red. Each facet keeps its brightness and its paleness; navy cloth, stone and lamps are
+// not touched. The Miner has one picture with blue crystals in it, so on the red team they were the other team's colour.
+half3 CMToonCrystalRed(half3 srgb)
+{
+    if (srgb.b < srgb.r + 0.18h || srgb.b < srgb.g * 0.98h || srgb.b < 0.5h) return srgb;
+    return half3(srgb.b, lerp(srgb.r, srgb.g, 0.15h), lerp(srgb.r, srgb.g, 0.19h));
+}
+
 void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
 {
     half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
@@ -280,6 +290,7 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
     half glow = saturate(t.a * 2.0h - 1.0h);
     half3 c = lerp(srgb, CMToonSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);
     c = lerp(c, CMToonSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow);
+    if (_CrystalRed > 0.5h && cloth < 0.4h) c = CMToonCrystalRed(srgb);
     selfLit = glow > 0.5h ? 1.0h : 0.0h;
 #if defined(UNITY_COLORSPACE_GAMMA)
     albedo = c;

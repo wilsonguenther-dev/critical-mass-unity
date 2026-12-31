@@ -742,7 +742,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(team, 30000);
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
-            else Assert.AreEqual(0, glow, "the Miner's crystals and the lime of the Farmer and the Builder are the same in both teams, and nothing on the Demolitions Expert glows");
+            else Assert.AreEqual(0, glow, "the shader turns the red Miner's crystals red (ArtMaterials.RedCrystals), the lime of the Farmer and the Builder is the same in both teams, and nothing on the Demolitions Expert glows");
         }
 
         [TestCaseSource(nameof(Keys))]
