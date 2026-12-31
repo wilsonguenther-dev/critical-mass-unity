@@ -494,7 +494,8 @@ namespace CriticalMass.Runtime.View
             double g = H(cx, cz);
             double top = g + lift * StepU;
             Vector3 centre = SimSpace.ToWorld(cx + 0.5, (top + g) * 0.5, cz + 0.5);
-            BevelTop(cx, cz, top, StoneBevel, Jit(StoneTop, cx, cz, 701), Jit(StoneSide, cx, cz, 702), centre);
+            if (Blocks) StackedBlocks(cx, cz, g, lift);
+            else BevelTop(cx, cz, top, StoneBevel, Jit(StoneTop, cx, cz, 701), Jit(StoneSide, cx, cz, 702), centre);
             for (int s = 0; s < 4; s++)
             {
                 int nx = cx + DX[s], nz = cz + DZ[s];
@@ -503,7 +504,7 @@ namespace CriticalMass.Runtime.View
                 else if (TerrainEdits.Land(Cur(nx, nz))) nb = H(nx, nz) + System.Math.Max(0, LiftOf(nx, nz)) * StepU;
                 else nb = g - PlacedDepth;                                                         // out over the void: show the block's earth
                 if (nb >= top - StoneBevel - 1e-4) continue;
-                for (int k = lift; k >= 1; k--)
+                for (int k = Blocks ? 0 : lift; k >= 1; k--)
                 {
                     double c0 = g + k * StepU, c1 = g + (k - 1) * StepU;
                     if (k == lift) c0 = top - StoneBevel;
@@ -520,6 +521,7 @@ namespace CriticalMass.Runtime.View
         void ShortWall(int cx, int cz)
         {
             ShortWallCells++;
+            if (Blocks) { if (!GroundPainted) GroundUnderWall(cx, cz); return; }   // the block itself is WallView's
             double g = H(cx, cz);
             double top = g + ShortTop, bottom = g - ShortSink;
             Vector3 centre = SimSpace.ToWorld(cx + 0.5, (top + bottom) * 0.5, cz + 0.5);

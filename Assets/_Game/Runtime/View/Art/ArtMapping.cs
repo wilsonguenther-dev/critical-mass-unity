@@ -203,6 +203,7 @@ namespace CriticalMass.Runtime.View.Art
         public const string MineBuried = "Demolitions_Mine_Buried", MineArmed = "Demolitions_Mine_Armed",
             MineOwnerRing = "Demolitions_Mine_Armed_OwnerRing", MineTriggered = "Demolitions_Mine_Triggered",
             TntFlight = "Demolitions_TNT_Flight", CraterRim = "Demolitions_CraterRim", Explosion = "Demolitions_Explosion";
+        public const string BuilderBlocks = "BuilderBlocks";
         public const string LadderCarried = "BuilderLadder_Carried", LadderPlaced = "BuilderLadder_Placed", LadderDamaged = "BuilderLadder_Damaged";
         public const string RopeBridgeCarried = "BuilderRopeBridge_Carried", RopeBridgePlaced = "BuilderRopeBridge_Placed",
             RopeBridgeDamaged = "BuilderRopeBridge_Damaged";
@@ -659,6 +660,9 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { LadderCarried, LadderPlaced, LadderDamaged }, OutlinePx = 2.5f, Authored = BuilderAzure, Crimson = BuilderCrimson },
             new ModelSpec { Key = BuilderRopeBridge, AssetPath = "Assets/_Game/Art/Builder/BuilderRopeBridge.fbx", Kind = ArtKind.Prop,
                 Meshes = new[] { RopeBridgeCarried, RopeBridgePlaced, RopeBridgeDamaged }, OutlinePx = 2.5f, Authored = BuilderAzure, Crimson = BuilderCrimson },
+            // The Builder's block set: walls in both team colours, whole, cracked and broken, and the courses and top of a stack.
+            new ModelSpec { Key = BuilderBlocks, AssetPath = "Assets/_Game/Art/Builder/BuilderBlocks.fbx", Kind = ArtKind.Prop,
+                Meshes = B13.BuilderBlocks.Names, MaskCodes = new[] { 0 }, OutlinePx = 2f },
             new ModelSpec { Key = BuilderBuildGlow, AssetPath = "Assets/_Game/Art/Builder/BuilderBuildGlow.fbx", Kind = ArtKind.Prop,
                 Meshes = new[] { BuilderBuildGlow }, OutlinePx = 0f, Authored = BuilderAzure, Crimson = BuilderCrimson },
             new ModelSpec { Key = HealerProps, AssetPath = "Assets/_Game/Art/Healer/HealerProps.fbx", Kind = ArtKind.Prop,

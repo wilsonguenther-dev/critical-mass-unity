@@ -313,6 +313,7 @@ namespace CriticalMass.Runtime.View
 
             _edit.Lift = _liftCopy;   // b15
             _edit.GroundPainted = Dressing.WorldView.PaintsGround;
+            _edit.Blocks = B13.BuilderBlocks.Ready;
             _edit.OwnDeck ??= UnderBuiltBridge;
             _edit.StepU = _map.LiftStepU > 0 ? _map.LiftStepU : 0.45;
             _edit.Build(_map.Width, _map.Height, _cellsCopy, _map.Height01, pristine, touched, x0, z0, x1, z1);
