@@ -1,10 +1,162 @@
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.Menus;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
 namespace CriticalMass.Runtime.Demo.Rows
 {
-    /// <summary>Lane 1's rows on the demo panel (class, enemies, freeze, health; Order  to ). How to add one: docs/demo/HOOKS.md.</summary>
+    /// <summary>Lane 1's rows on the demo panel (class, enemies, freeze, health; Order 100 to 199). How to add one: docs/demo/HOOKS.md.</summary>
     public static class RosterRows
     {
         public static void Register()
         {
+            AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". Press 1 to 6 at any time.",
+                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer));
+            AddPair("roster.play2", "PLAY AS", 101, null, PlayAs(ClassId.Miner), PlayAs(ClassId.Demolitions));
+            AddPair("roster.play3", "PLAY AS", 102, null, PlayAs(ClassId.Builder), PlayAs(ClassId.Healer));
+
+            AddPair("roster.enemy1", "ENEMIES", 110, _ => "+ adds one a few steps in front of you. - takes it away.",
+                Enemy(ClassId.Warrior), Enemy(ClassId.Farmer));
+            AddPair("roster.enemy2", "ENEMIES", 111, null, Enemy(ClassId.Miner), Enemy(ClassId.Demolitions));
+            AddPair("roster.enemy3", "ENEMIES", 112, null, Enemy(ClassId.Builder), Enemy(ClassId.Healer));
+            AddPair("roster.enemies", "ENEMIES", 113, null,
+                new DemoPanelButton("ADD ALL SIX", c => c.Send(new DemoCommand(DemoCommandKind.SpawnAllEnemies)), c => EnemiesIn(c.World) < ClassIds.All.Count),
+                new DemoPanelButton("REMOVE ALL", c => c.Send(new DemoCommand(DemoCommandKind.RemoveAllEnemies)), c => EnemiesIn(c.World) > 0));
+            AddPair("roster.others", "ENEMIES", 114, null,
+                new DemoPanelButton(c => DemoHooks.OtherBotsCleared(c.World) ? "BRING BACK THE MATCH BOTS" : "CLEAR THE MATCH BOTS",
+                    c => c.Send(new DemoCommand(DemoCommandKind.ClearOtherBots, DemoHooks.OtherBotsCleared(c.World) ? DemoHooks.BringBotsBack : 0))));
+
+            AddPair("roster.freeze", "BOTS (F2)", 120,
+                c => DemoHooks.BotsFrozen(c.World) ? "Frozen: all bots, the kaiju and the clock. You can still move." : "All bots are moving.",
+                new DemoPanelButton("MOVING", c => Freeze(c.World, false), c => DemoHooks.BotsFrozen(c.World)),
+                new DemoPanelButton("FROZEN", c => Freeze(c.World, true), c => !DemoHooks.BotsFrozen(c.World)));
+
+            AddPair("roster.health", "HEALTH", 130, null,
+                new DemoPanelButton("REFILL HEALTH", c => c.Send(new DemoCommand(DemoCommandKind.RefillHealth))));
+        }
+
+        /// <summary>Asks for the class; false when the match is over or this is not a sandbox match.</summary>
+        public static bool Play(World w, int player, ClassId cls) => DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SwitchClass, 0, cls, player));
+
+        /// <summary>Stops the bots, the Kaiju and the clock, or sets them going again.</summary>
+        public static bool Freeze(World w, bool on) => DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.FreezeBots, on ? 1 : 0));
+
+        static void AddPair(string id, string section, int order, System.Func<DemoPanelContext, string> text, params DemoPanelButton[] buttons) =>
+            DemoPanelRows.Add(new DemoPanelRow { Id = id, Section = section, Order = order, Text = text, Buttons = buttons });
+
+        static DemoPanelButton PlayAs(ClassId cls)
+        {
+            string label = ((int)cls + 1) + " " + KillWords.ClassUpper[(int)cls];
+            return new DemoPanelButton(label, c => Play(c.World, c.Player, cls),
+                c => !c.World.Actors[c.Player].Alive || c.World.Actors[c.Player].Cls != cls);
+        }
+
+        static DemoPanelButton Enemy(ClassId cls)
+        {
+            string add = "+ " + KillWords.ClassUpper[(int)cls], remove = "- " + KillWords.ClassUpper[(int)cls];
+            return new DemoPanelButton(c => DemoHooks.EnemyIn(c.World, cls) ? remove : add,
+                c => c.Send(new DemoCommand(DemoHooks.EnemyIn(c.World, cls) ? DemoCommandKind.RemoveEnemy : DemoCommandKind.SpawnEnemy, 0, cls)));
+        }
+
+        static int EnemiesIn(World w)
+        {
+            int n = 0;
+            for (int i = 0; i < ClassIds.All.Count; i++) if (DemoHooks.EnemyIn(w, ClassIds.All[i])) n++;
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// Sandbox matches only: 1 to 6 change class and F2 freezes the bots, with the panel open or closed, and a BOTS FROZEN
+    /// badge stays on screen while they are frozen so nobody thinks the game has stopped. It only asks (DemoHooks.Queue)
+    /// and reads; it never writes the World.
+    /// </summary>
+    [GameOverlay(Order = 98, Scope = OverlayScope.MatchOnly)]
+    public sealed class RosterKeys : MonoBehaviour
+    {
+        const float BadgeW = 340f, BadgeH = 74f;
+
+        SimDriverBehaviour _driver;
+        HumanInputSource _input;
+        Canvas _canvas;
+        GameObject _badge;
+
+        /// <summary>The badge is on screen (tests).</summary>
+        public bool BadgeVisible => _badge != null && _badge.activeSelf;
+
+        void Start()
+        {
+            _driver = GetComponent<SimDriverBehaviour>();
+            _input = GetComponent<HumanInputSource>();
+            if (_driver == null || !DemoHooks.On(_driver.World)) enabled = false;
+        }
+
+        void Update()
+        {
+            World w = _driver.World;
+            if (w == null || !DemoHooks.On(w)) { ShowBadge(false); return; }
+            ShowBadge(DemoHooks.BotsFrozen(w) && !LoadingScreen.IsOpen);
+            if ((_input != null && _input.State.Paused) || LoadingScreen.IsOpen || w.Match.Phase == MatchPhase.Ended || Typing()) return;
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return;
+            if (kb.f2Key.wasPressedThisFrame) RosterRows.Freeze(w, !DemoHooks.BotsFrozen(w));
+            if (InputContext.Current == InputContextKind.Spectating) return;   // there the number keys move the camera
+            int pick = Picked(kb);
+            if (pick >= 0) RosterRows.Play(w, LocalSeat.Actor, ClassIds.All[pick]);
+        }
+
+        static int Picked(Keyboard kb)
+        {
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) return 0;
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) return 1;
+            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) return 2;
+            if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) return 3;
+            if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) return 4;
+            if (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame) return 5;
+            return -1;
+        }
+
+        /// <summary>A number typed into a box on the panel must not change the class.</summary>
+        static bool Typing()
+        {
+            if (DemoPanel.IsOpen && GUIUtility.keyboardControl != 0) return true;
+            EventSystem es = EventSystem.current;
+            GameObject on = es != null ? es.currentSelectedGameObject : null;
+            return on != null && on.GetComponent<InputField>() != null;
+        }
+
+        void ShowBadge(bool on)
+        {
+            if (!on)
+            {
+                if (_badge != null && _badge.activeSelf) _badge.SetActive(false);
+                return;
+            }
+            if (_canvas == null) BuildBadge();
+            FeedUi.Refresh(_canvas);
+            if (!_badge.activeSelf) _badge.SetActive(true);
+        }
+
+        /// <summary>Top left, the one corner no HUD piece uses.</summary>
+        void BuildBadge()
+        {
+            _canvas = FeedUi.MakeCanvas(transform, "Bots Frozen Canvas", 21);
+            RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), HudZones.M, -HudZones.M, BadgeW, BadgeH);
+            _badge = rt.gameObject;
+            MenuUi.Panel(rt, "Panel", 0f, 0f, BadgeW, BadgeH);
+            MenuUi.Label(rt, "Title", CMTokens.Display, UiScale.TypeButton, CMTokens.ToolBrass.Color, TextAnchor.MiddleCenter, 12f, 8f, BadgeW - 24f, 34f, "BOTS FROZEN");
+            MenuUi.Label(rt, "Hint", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 12f, 42f, BadgeW - 24f, 24f, "Press F2 to let them move", 2f);
+            HudZones.RegisterPanel(rt);
         }
     }
 }

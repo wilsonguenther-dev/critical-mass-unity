@@ -342,7 +342,8 @@ namespace CriticalMass.Runtime.View
             Effects.ActorPoseFx fx = default;
             bool hasFx = _fx != null && _fx.isActiveAndEnabled && i < w.ActorCount && _fx.Pose(i, out fx);
             // A dead actor's body stays for its Death clip and the pop (CombatFx decides how long); otherwise hidden.
-            bool alive = i < w.ActorCount && (w.Actors[i].Alive || (hasFx && fx.Corpse));
+            // Demo tools: a fighter taken off the field is gone at once, the body it may have left with it.
+            bool alive = i < w.ActorCount && (w.Actors[i].Alive || (hasFx && fx.Corpse && !DemoHooks.Benched(w, i)));
             Actor actor = alive ? w.Actors[i] : null;
             string key = alive ? ArtMapping.ClassModel(actor.Cls) : null;
             if (key != null && _catalog?.Find(key) == null) key = null;
