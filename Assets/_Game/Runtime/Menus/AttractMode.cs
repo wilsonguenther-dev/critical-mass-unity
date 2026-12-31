@@ -211,7 +211,7 @@ namespace CriticalMass.Runtime.Menus
                 _titleLookFrame = Time.frameCount + 15;
                 _title = GetComponent<TitleScreen>();
             }
-            return _title != null;
+            return _title != null && !Demo.DemoBuild.On;   // the demo build's front screen is its main menu: no tour over it
         }
 
         /// <summary>Any key, mouse button, mouse movement or scroll, controller button, trigger or stick this frame.</summary>

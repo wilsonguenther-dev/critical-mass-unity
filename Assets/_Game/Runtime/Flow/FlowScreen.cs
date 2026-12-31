@@ -75,6 +75,9 @@ namespace CriticalMass.Runtime.Flow
         protected virtual bool PaintedHint => false;
         bool HintOff => Painted && !PaintedHint;
         bool Painted => MenuLook.On && Backdrop != null;
+        MenuCover _cover;
+        /// <summary>The painted picture is fully up: nothing behind this screen can be seen.</summary>
+        public bool PictureUp => IsVisible && _built && Painted && _group != null && _group.alpha >= 0.999f;
 
         public void EnsureBuilt()
         {
@@ -99,7 +102,11 @@ namespace CriticalMass.Runtime.Flow
             wash.color = CMTokens.WithAlpha(Navy, WashAlpha);
             wash.raycastTarget = true;   // nothing behind the screen reacts to the mouse
 
-            if (Painted) WoodSprites.Backdrop(root, Backdrop);
+            if (Painted)
+            {
+                WoodSprites.Backdrop(root, Backdrop);
+                _cover = MenuCover.Attach(this);
+            }
 
             _rise = MenuUi.Rt(root, "Rise");
             MenuUi.Stretch(_rise);
@@ -145,6 +152,7 @@ namespace CriticalMass.Runtime.Flow
         {
             if (!IsVisible) return;
             IsVisible = false;
+            if (_cover != null) _cover.Drop();
             // Polish pass 1: a short fade out instead of a pop; input goes to whatever is under it at once.
             if (_group != null)
             {
@@ -253,8 +261,10 @@ namespace CriticalMass.Runtime.Flow
             UpdateScale();
             UpdateHint();
             float e = UiMotion.Enter(Time.unscaledTime - _shownAt);
-            _group.alpha = e;
-            _rise.anchoredPosition = new Vector2(0f, -UiMotion.Rise * (1f - e));
+            // Written only while they change: a settled screen gives the canvas nothing to rebuild.
+            if (_group.alpha != e) _group.alpha = e;
+            var rise = new Vector2(0f, -UiMotion.Rise * (1f - e));
+            if (_rise.anchoredPosition != rise) _rise.anchoredPosition = rise;
 
             // Focus is always visible: put it back when the mouse clicked empty space or the item went away.
             MenuItem f = Focused;

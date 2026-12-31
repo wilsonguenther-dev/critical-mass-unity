@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.Game
                 if (_sun != null) _sunShadows = _sun.shadows == LightShadows.None ? LightShadows.Hard : _sun.shadows;
             }
             if (_sun == null) return;
-            bool cast = SunCasts(FrameGovernor.TitleUp, QualityTable.Current);
+            bool cast = SunCasts(FrameGovernor.TitleUp || Flow.MenuCover.On, QualityTable.Current);
             LightShadows want = cast ? _sunShadows : LightShadows.None;
             if (_sun.shadows != want) _sun.shadows = want;
             _shadowsCut = !cast;

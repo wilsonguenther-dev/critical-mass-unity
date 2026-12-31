@@ -113,6 +113,7 @@ namespace CriticalMass.Runtime.View.Fog
 
         void LateUpdate()
         {
+            if (global::CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             if (_driver == null) _driver = GetComponent<SimDriverBehaviour>();
             World w = _driver != null ? _driver.World : null;
             if (w == null || w.ActorCount == 0 || LocalSeat.Actor >= w.ActorCount) { Deactivate(); return; }

@@ -344,7 +344,7 @@ namespace CriticalMass.Runtime.Game
         double _kaijuHatchAt = -1, _kaijuNextShot; int _kaijuShots; Camera.CameraFollowTarget _kaijuCam;
         // batch 7: Farmer walk strip under -shots (camera held on a moving Farmer from 30 s of match time, 4 shots 0.15 s apart).
         int _farmerId = -1, _farmerShots; double _farmerFrom, _farmerNextShot;
-        double _titleAt = -1, _matchStart, _endAt, _firstTitleAt = -1;
+        double _restAt = -1, _titleAt = -1, _matchStart, _endAt, _firstTitleAt = -1;
         bool _costReset;
         int _exceptionsAtStart, _match = 1, _reloadFrame = -1;
 
@@ -686,7 +686,12 @@ namespace CriticalMass.Runtime.Game
             {
                 _driver.HumanAutopilot = true;
                 if (o.Speed > 0 && !ClockHeld) _driver.TimeScale = o.Speed;
-                double hold = _match == 1 ? o.TitleSeconds : 1.0;
+                if (_title != null && _match == 1 && _restAt < 0 && (Flow.MenuCover.AtRest || TitleBackdrop.Frozen))
+                {
+                    _restAt = now;
+                    Debug.Log($"[CM.Title] idle window open {(now - _titleAt).ToString("F2", CultureInfo.InvariantCulture)} s after the title, utc_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
+                }
+                double hold = _match == 1 ? TitleHold(o.TitleSeconds, _restAt < 0 ? -1 : _restAt - _titleAt) : 1.0;
                 if (_title != null && !_costReset && now - _titleAt >= 2.0)
                 {
                     _costReset = true;
@@ -695,6 +700,7 @@ namespace CriticalMass.Runtime.Game
                 }
                 if (_title != null && now - _titleAt >= hold)
                 {
+                    if (_match == 1 && _restAt >= 0) Debug.Log($"[CM.Title] idle window closed utc_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
                     Debug.Log("[CM.Cost] title " + FrameCost.Report());
                     if (FrameRecorder.Active)
                     {
@@ -763,6 +769,19 @@ namespace CriticalMass.Runtime.Game
         }
 
         bool _sandboxStarted;
+
+        /// <summary>A title this long is there to be measured; shorter ones only pass by.</summary>
+        public const double IdleMeasureTitleSeconds = 10, IdleWindowSeconds = 8, IdleRestWaitSeconds = 15;
+
+        /// <summary>
+        /// Seconds the title stays up in an automated run (pure; tests). A measured title stays until it has rested
+        /// IdleWindowSeconds after its world was built (restedAt: seconds after the title, -1 = not yet), so the idle number is
+        /// the resting title and not the build; one that never rests goes on after IdleRestWaitSeconds more.
+        /// </summary>
+        public static double TitleHold(double titleSeconds, double restedAt) =>
+            titleSeconds < IdleMeasureTitleSeconds ? titleSeconds
+            : restedAt < 0 ? titleSeconds + IdleRestWaitSeconds
+            : Math.Max(titleSeconds, restedAt + IdleWindowSeconds);
 
         /// <summary>-sandbox: the same call as the demo build's PLAY. A run that asked for the sandbox and cannot have it fails
         /// (a logged exception is exit 3), so a smoke never passes on another match.</summary>

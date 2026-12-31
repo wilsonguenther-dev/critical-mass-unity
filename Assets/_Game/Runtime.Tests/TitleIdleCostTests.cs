@@ -65,6 +65,37 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void APaintedMenuHidesOnlyASettledBackdropMatch()
+        {
+            const float s = MenuCover.SettleSeconds;
+            Assert.IsTrue(MenuCover.ShouldCover(true, true, false, s));
+            Assert.IsFalse(MenuCover.ShouldCover(true, true, false, s - 0.05f), "the built world is drawn for a moment first");
+            Assert.IsFalse(MenuCover.ShouldCover(true, true, true, s + 5f), "never while the world builds");
+            Assert.IsFalse(MenuCover.ShouldCover(false, true, false, s + 5f), "never while the picture fades: the world would vanish behind it");
+            Assert.IsFalse(MenuCover.ShouldCover(true, false, false, s + 5f), "never a real match");
+        }
+
+        [Test]
+        public void TheMenuRestsOnlyWhenCoveredUntouchedAndAlone()
+        {
+            const float r = MenuCover.RestSeconds;
+            Assert.IsTrue(MenuCover.ShouldRest(true, false, r));
+            Assert.IsFalse(MenuCover.ShouldRest(true, false, 0f), "a touch brings the full rate back");
+            Assert.IsFalse(MenuCover.ShouldRest(true, true, r + 5f), "a film or a loading screen keeps the full rate");
+            Assert.IsFalse(MenuCover.ShouldRest(false, false, r + 5f));
+        }
+
+        [Test]
+        public void AMeasuredTitleStaysUntilItHasRestedLongEnough()
+        {
+            Assert.AreEqual(1.0, AutoplayArgs.TitleHold(1, -1), "a passing title is left alone");
+            Assert.AreEqual(5.0, AutoplayArgs.TitleHold(5, 4));
+            Assert.AreEqual(12.0, AutoplayArgs.TitleHold(12, 3), "already long enough");
+            Assert.AreEqual(6 + AutoplayArgs.IdleWindowSeconds, AutoplayArgs.TitleHold(12, 6), "a slow build moves the end, not the length");
+            Assert.AreEqual(12 + AutoplayArgs.IdleRestWaitSeconds, AutoplayArgs.TitleHold(12, -1), "never waits for ever");
+        }
+
+        [Test]
         public void TheBackdropNeverSharesTheRealMatchWorld()
         {
             var backdropReq = new MatchRequest { Backdrop = true, Seed = 7, Team = TeamId.Azure, Class = ClassId.Warrior, TeamSize = GameFlow.BackdropTeamSize, Pace = GameFlow.BackdropPace };

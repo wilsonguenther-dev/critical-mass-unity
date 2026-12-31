@@ -645,8 +645,9 @@ namespace CriticalMass.Runtime.Game
             int pref = SafeMode ? Math.Min(_prefCap == 0 ? SafeCap : _prefCap, SafeCap) : _prefCap;
             int cap = FramePolicy.EffectiveCap(pref, menuLike, _onBattery);
             // perf-60hz-32p: the idle title runs at TitleCap; the story film and the attract tour over it keep the menu rate.
-            IdleTitle = _title && !Menus.StoryIntro.IsPlaying && !Menus.AttractMode.IsTouring;
-            return IdleTitle ? FramePolicy.TitleCapFor(cap) : cap;
+            // A painted main menu in front (the demo build) is paced by its own rest instead, the same for a player and a test run.
+            IdleTitle = _title && !Menus.StoryIntro.IsPlaying && !Menus.AttractMode.IsTouring && !Flow.MenuCover.MenuUp;
+            return IdleTitle || Flow.MenuCover.AtRest ? FramePolicy.TitleCapFor(cap) : cap;
         }
     }
 
