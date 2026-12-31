@@ -55,10 +55,10 @@ namespace CriticalMass.Runtime.Menus
         public static readonly Rect Bar = new Rect(TextX, 340f, 940f, 50f);
 
         /// <summary>The bold page's still picture of the fighter: for a class that has no live one yet, and for a draw.</summary>
-        public bool ShowStill(ClassId cls)
+        public bool ShowStill(ClassId cls, TeamId team = TeamId.Azure)
         {
             if (!_bold) return false;
-            StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
+            StageImage.texture = BoldLook.Load(BoldLook.Figure(cls, team));
             _liveAt = default;
             StageImage.enabled = StageImage.texture != null;
             BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
@@ -298,7 +298,7 @@ namespace CriticalMass.Runtime.Menus
             if (_bold) YouPicture.ShowHead(team, cls);
             else YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
-                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.Hatchling : PictureSlot.ForKaiju(kaiju));
+                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? NewMenuPictures.Result(kaiju) : PictureSlot.ForKaiju(kaiju));
         }
     }
 }

@@ -129,7 +129,7 @@ namespace CriticalMass.Runtime.Menus
         // shape behind its fighter. The others move aside, so the row keeps its width.
         const float BoldX = 44f, BoldW = 274f, BoldChosenW = 372f, BoldGap = 17f, PlateY = 752f, PlateH = 156f, TallY = 184f, BoldGrow = 1.217f;
         /// <summary>How tall each still stands, and how far beside its plate's middle (a hammer, a lantern).</summary>
-        static readonly float[] BoldH = { 470f, 476f, 420f, 474f, 470f, 446f }, BoldOff = { 10f, 2f, 0f, 8f, -10f, -30f };
+        static readonly float[] BoldH = { 470f, 476f, 420f, 474f, 470f, 446f }, BoldOff = { 10f, 2f, 0f, 8f, -10f, -30f }, NewOff = { 4f, 16f, 6f, 8f, -14f, 15f };
 
         void BuildBold(Column c, ClassId cls, RectTransform front)
         {
@@ -167,7 +167,7 @@ namespace CriticalMass.Runtime.Menus
                 Size(c.Name, on ? 62 : 50, 30, 1);
                 MenuUi.Place(c.Job.rectTransform, 2f, 70f, w - 16f, 82f);
                 Size(c.Job, on ? 30 : 28, 22, 2);
-                BoldLook.StandAt(c.Still, cx + BoldOff[i], PlateY + 8f, h);
+                BoldLook.StandAt(c.Still, cx + (NewMenuPictures.On ? NewOff : BoldOff)[i], PlateY + 8f, h);
                 MenuUi.Place(c.Ground, cx - w * 0.4f, PlateY - 6f, w * 0.8f, 20f);
                 MenuUi.Place(c.Hit, x - BoldGap * 0.5f, 214f, w + BoldGap, PlateY + PlateH - 214f);
                 if (on) MenuUi.Place(_tall, x + 68f, TallY, w - 64f, PlateY - TallY);
@@ -175,6 +175,13 @@ namespace CriticalMass.Runtime.Menus
             }
             // beside the first fighter's head while that one is chosen, over it when another is
             MenuUi.Place(_tag, _chosen == 0 ? 318f : 84f, 214f, 206f, 60f);
+        }
+
+        /// <summary>The fighters in the cloth of the player's team (the new pictures have both).</summary>
+        public void Dress(TeamId team)
+        {
+            if (!_bold || !NewMenuPictures.On) return;
+            for (int i = 0; i < _columns.Count; i++) _columns[i].Still.texture = BoldLook.Load(BoldLook.Figure(ClassIds.All[i], team));
         }
 
         static RectTransform Layer(RectTransform page, string name)
