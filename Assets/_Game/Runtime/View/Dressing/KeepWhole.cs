@@ -6,7 +6,7 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// What a player is sent to is never opened for the view: the pillar he knocks over, the hill's stones, and the egg's stand while the
+    /// What a player is sent to is never opened for the view: the pillar he knocks over, and the egg's stand while the
     /// egg is on it (after the hatch the arch may open again, or it would hide the kaiju). They are kept by place, a few circles on the
     /// ground the shaders read only at a pixel that is about to be cut (CMFadeVolumes.hlsl, CMKeptWhole), so the material they share with
     /// the rest of the scenery stays as it is. A player who stands behind one is shown by the see-through shape instead (SeeThrough.cs).
@@ -37,7 +37,8 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             if (piece == null) return None;
             if (cat == "decor" && piece == DecorationView.ColumnPiece) return Pillar;
-            if (piece.StartsWith("cm_hill_arc", StringComparison.Ordinal) || piece.StartsWith("cm_hill_horn", StringComparison.Ordinal)) return Hill;
+            // The hill's tall stones still open: the biggest fight stands behind them, and only the player himself has a see-through shape,
+            // so an enemy behind a whole stone could not be seen. (Kind Hill stays for a piece that is low enough.)
             return piece == ClearFloor.Arch ? EggStand : None;
         }
 

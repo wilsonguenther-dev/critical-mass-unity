@@ -5,6 +5,8 @@
 smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
 demo-tour | 1500 | 0 | -demoTour -quality High
 demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
+# The same tour with the pillar's new marks and the Builder's see-through block, which wait for a yes: compare-films.py demo-tour-720 demo-tour-signs.
+demo-tour-signs | 1500 | 0 | -demoTour -tourSize 1280x720 -pillarMarks -ghostBlock -quality High
 whole-match | 2200 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
 # The same film with MatchScreenTwo on, the match screen the owners are asked about: compare-films.py whole-match whole-match-two.
 whole-match-two | 2200 | 0 | -demoTour -wholeMatch -matchScreenTwo -soundVolume 1 -fastClock 4 -quality High

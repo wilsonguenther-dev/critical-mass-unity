@@ -82,8 +82,8 @@ namespace CriticalMass.Runtime.Tests
         {
             Assert.AreEqual(KeepWhole.Pillar, KeepWhole.Of(DecorationView.ColumnPiece, "decor"));
             Assert.AreEqual(KeepWhole.None, KeepWhole.Of(DecorationView.ColumnPiece, "landmark"), "the same column as a ruin somewhere else may open");
-            Assert.AreEqual(KeepWhole.Hill, KeepWhole.Of("cm_hill_arc_a", "base"));
-            Assert.AreEqual(KeepWhole.Hill, KeepWhole.Of("cm_hill_horn_r", "base"));
+            Assert.AreEqual(KeepWhole.None, KeepWhole.Of("cm_hill_arc_a", "base"), "an enemy behind it must be seen");
+            Assert.AreEqual(KeepWhole.None, KeepWhole.Of("cm_hill_horn_r", "base"));
             Assert.AreEqual(KeepWhole.EggStand, KeepWhole.Of("cm_shrine_core", "base"));
             Assert.AreEqual(KeepWhole.None, KeepWhole.Of("env_tree_round_l", "tree"));
             Assert.AreEqual(KeepWhole.None, KeepWhole.Of("cm_tower", "base"));
@@ -120,7 +120,8 @@ namespace CriticalMass.Runtime.Tests
             MapDef map = SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault());
             WorldKitCatalog kit = WorldKitCatalog.Load();
             SeeThroughCylinder[] all = SceneryFade.Gather(WorldDresser.Plan(map, BasesFile.Load(), kit.Centroid, kit.Body), kit);
-            foreach (byte k in new[] { KeepWhole.Hill, KeepWhole.EggStand }) Assert.IsTrue(all.Any(c => c.Keep == k), "kind " + k + " is in the dressed world");
+            Assert.IsTrue(all.Any(c => c.Keep == KeepWhole.EggStand), "the egg's stand is in the dressed world");
+            Assert.IsFalse(all.Any(c => c.Keep == KeepWhole.Hill), "the hill's tall stones open for the fight behind them");
             var into = new Vector4[KeepWhole.Most];
             int n = KeepWhole.Build(all, map, true, into);
             Debug.Log("[kept whole] " + n + " circles: " + string.Join(", ", into.Take(n).Select(v => v.ToString("F1"))));
