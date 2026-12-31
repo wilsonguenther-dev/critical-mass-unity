@@ -267,7 +267,7 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void TheDemoMenusKeepTheirWordsOnTheirPlanksAndOffEachOtherAtEveryShape([Values] bool wood)
         {
-            MenuLook.WoodMenus = wood;
+            MenuLook.WoodMenus = MenuLook.WoodMatch = wood;
             var bad = new List<string>();
             ClassId was = ClassSelect.SelectedClass;
             DemoBuild.On = true;
@@ -353,7 +353,7 @@ namespace CriticalMass.Runtime.Tests
             finally
             {
                 DemoBuild.On = false;
-                MenuLook.WoodMenus = false;
+                MenuLook.WoodMenus = MenuLook.WoodMatch = false;
                 ClassSelect.SelectedClass = was;
             }
             Report(bad, "lines out of their box or into another line");

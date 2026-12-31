@@ -153,7 +153,17 @@ namespace CriticalMass.Runtime.Hud
             rt.anchoredPosition = new Vector2(r.x - ax * HudLayout.RefW, (1f - ay) * HudLayout.RefH - r.y);
         }
 
-        static Image Tray(RectTransform rt, float w, float h, string part = "hud-tray") => WoodSprites.Put(rt, "Tray", part, 0f, 0f, w, h);
+        // ---- the two looks: the same words in the same places; the bold letters are narrower, so they are a little larger
+
+        static bool Bold => DemoHudLook.Bold;
+        static int Size(int bold, int wood) => Bold ? bold : wood;
+        static float At(float bold, float wood) => Bold ? bold : wood;
+        /// <summary>The first words of a box: the big letters in the bold look, the small ones' face in the wood.</summary>
+        static Typeface Head => Bold ? CMTokens.Lean : CMTokens.Ui;
+
+        /// <summary>Words on a box: flat on the bold plates, with an ink edge on the wood.</summary>
+        static Text Label(Transform p, string name, Typeface face, int size, TextAnchor a, float x, float y, float w, string s = "", float outline = -1f) =>
+            DemoHudUi.Words(p, name, face, size, DemoHudLook.Cream, a, x, y, w, s, Bold ? 0f : outline);
 
         void SetTier(int tier)
         {
@@ -189,16 +199,17 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildScore(RectTransform rt)
         {
-            Tray(rt, 492f, 80f);
+            _ = new DemoTray(rt, 492f, 80f);
             for (int t = 0; t < 2; t++)
             {
                 float px = t == 0 ? 10f : 324f;
-                DemoHudUi.Shape(rt, "Team " + t, ShapeKind.Chamfer, px, 9f, 158f, 62f, CMTokens.WithAlpha(CMTokens.Team((TeamId)t), 0.34f), 7f);
+                if (Bold) BoldLook.Flat(rt, "Team " + t, t == 0 ? BoldLook.Azure : BoldLook.Crimson, px + 3f, 7f, 152f, 66f);
+                else DemoHudUi.Shape(rt, "Team " + t, ShapeKind.Chamfer, px, 9f, 158f, 62f, CMTokens.WithAlpha(CMTokens.Team((TeamId)t), 0.34f), 7f);
                 _crest[t] = HudIcon.Make(rt, "Crest " + t, 0f, 0f, 48f, 54f);
-                _score[t] = DemoHudUi.Words(rt, "Score " + t, CMTokens.Chunky, 46, DemoHudLook.Cream, TextAnchor.MiddleCenter, px + (t == 0 ? 103f : 55f), 55f, 100f);
+                _score[t] = DemoHudUi.Words(rt, "Score " + t, DemoHudLook.Letters, Size(54, 46), DemoHudLook.Cream, TextAnchor.MiddleCenter, px + (t == 0 ? 103f : 55f), At(58f, 55f), 100f, "", At(2.5f, -1f));
             }
             _crown = HudIcon.Make(rt, "Crown", 0f, 0f, 50f, 38f);
-            _clock = DemoHudUi.Words(rt, "Clock", CMTokens.Chunky, 38, DemoHudLook.Cream, TextAnchor.MiddleCenter, 246f, 48f, 140f);
+            _clock = Label(rt, "Clock", DemoHudLook.Letters, Size(46, 38), TextAnchor.MiddleCenter, 246f, 48f, 140f);
             _push = new DemoBar(rt, "Push", 186f, 58f, 120f, 10f, CMTokens.Azure.Color, 3f);
             _pushBack = _push.Back;
         }
@@ -211,7 +222,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 _freePlay = s.FreePlay;
                 Changes++;
-                DemoHudUi.At(_clock, CMTokens.Chunky, _freePlay ? 26 : 38, 246f, _freePlay ? 44f : 48f, 140f);
+                DemoHudUi.At(_clock, DemoHudLook.Letters, _freePlay ? Size(32, 26) : Size(46, 38), 246f, _freePlay ? At(46f, 44f) : 48f, 140f);
             }
             Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : DemoHudWords.Clock(s.ClockRemaining));
             int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
@@ -239,8 +250,8 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- the one line: the goal, or a message over it
 
-        VectorShape _ribbon;
-        Image _paper;
+        MaskableGraphic _ribbon, _paper;
+        Urgency _levelSeen;
         Text _goal, _message;
         HudIcon _messageIcon;
         int _messageSeen = -1;
@@ -252,18 +263,20 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildLine(RectTransform rt)
         {
-            _ribbon = DemoHudUi.Shape(rt, "Ribbon", ShapeKind.Chamfer, 0f, 0f, 100f, DemoHudLayout.GoalH, CMTokens.WithAlpha(DemoHudLook.Tray, 0.72f), 9f);
-            _goal = DemoHudUi.Words(rt, "Goal", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
-            _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
+            _ribbon = DemoHudUi.Plate(rt, "Ribbon", 0f, 0f, 100f, DemoHudLayout.GoalH, At(0.8f, 0.72f), 9f, 0f);
+            _goal = Label(rt, "Goal", CMTokens.Ui, 24, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
+            if (Bold) _paper = BoldLook.Flat(rt, "Paper", BoldLook.Gold, 0f, 0f, 200f, 46f, 14f, 4f);
+            else _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
             _messageIcon = HudIcon.Make(rt, "Picture", 16f, 5f, 40f, 44f);
-            _message = DemoHudUi.Words(rt, "Message", CMTokens.Ui, 28, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, 36f, 700f, "", 0f);
+            _message = DemoHudUi.Words(rt, "Message", Head, Size(34, 28), Bold ? BoldLook.OnGold : DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, At(37f, 36f), 700f, "", 0f);
         }
 
         void ApplyLine(string goal, bool panel, bool hidden)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || DemoMessages.Text != null));
-            if (hidden || (DemoMessages.Version == _messageSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel)) return;
+            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel)) return;
             _messageSeen = DemoMessages.Version;
+            _levelSeen = DemoMessages.Level;
             _goalSeen = goal;
             _linePanel = panel;
             Changes++;
@@ -284,19 +297,36 @@ namespace CriticalMass.Runtime.Hud
             Put(_box[(int)DemoBox.Line], new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH));
             if (!news)
             {
-                MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
+                if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
+                else MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
                 DemoHudUi.At(_goal, CMTokens.Ui, 24, w * 0.5f, 28f, words);
                 return;
             }
-            WoodSprites.Part p = WoodSprites.Parts["paper"];
-            MenuUi.Place(_paper.rectTransform, -p.L, -p.T, w + p.L + p.R, DemoHudLayout.MessageH + p.T + p.B);
-            DemoHudUi.At(_message, CMTokens.Ui, 28, (icon != null ? 70f : 24f) + words * 0.5f, 36f, words);
+            if (_paper is BoldShape plate) WearNews(plate, w, _levelSeen >= Urgency.Alarm);
+            else
+            {
+                WoodSprites.Part p = WoodSprites.Parts["paper"];
+                MenuUi.Place(_paper.rectTransform, -p.L, -p.T, w + p.L + p.R, DemoHudLayout.MessageH + p.T + p.B);
+            }
+            DemoHudUi.At(_message, Head, Size(34, 28), (icon != null ? 70f : 24f) + words * 0.5f, At(37f, 36f), words);
             if (icon != null) Icon(_messageIcon, icon);
+        }
+
+        /// <summary>News is gold. An alarm wears the orange ring of the egg box, so danger looks the same everywhere.</summary>
+        void WearNews(BoldShape plate, float w, bool alarm)
+        {
+            MenuUi.Place(plate.rectTransform, 5f, 3f, w - 10f, 46f);
+            float ring = alarm ? 4f : 0f;
+            if (plate.Frame == ring) return;
+            plate.Frame = ring;
+            plate.Paint = alarm ? BoldLook.Navy.Clear(0.92f).Edged(BoldLook.Danger) : BoldLook.Gold;
+            plate.SetVerticesDirty();
+            _message.color = alarm ? BoldLook.Cream : BoldLook.OnGold;
         }
 
         // ---------------------------------------------------------------- the kaiju
 
-        Image _kaijuTray;
+        DemoTray _kaijuTray;
         HudIcon _kaijuIcon;
         Text _kaijuWords, _kaijuTime, _corruptWord, _corruptNumber, _kaijuNote, _fed;
         DemoBar _corruptBar;
@@ -305,17 +335,17 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildKaiju(RectTransform rt)
         {
-            _kaijuTray = Tray(rt, 340f, 146f);
+            _kaijuTray = new DemoTray(rt, 340f, 146f, 18f);
             _kaijuIcon = HudIcon.Make(rt, "Kaiju", 8f, 13f, 84f, 96f);
-            _kaijuWords = DemoHudUi.Words(rt, "When", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 31f, 220f);
-            _kaijuTime = DemoHudUi.Words(rt, "Time", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 31f, 110f);
-            _fed = DemoHudUi.Words(rt, "Fed", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
-            _corruptWord = DemoHudUi.Words(rt, "Corruption", CMTokens.Ui, 22, DemoHudLook.Cream, TextAnchor.MiddleLeft, 100f, 66f, 130f, DemoHudWords.Corruption);
-            _corruptNumber = DemoHudUi.Words(rt, "Number", CMTokens.Chunky, 34, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 68f, 90f);
+            _kaijuWords = Label(rt, "When", Head, 20, TextAnchor.MiddleLeft, 100f, 31f, 220f);
+            _kaijuTime = Label(rt, "Time", Head, 24, TextAnchor.MiddleRight, 324f, 31f, 110f);
+            _fed = Label(rt, "Fed", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
+            _corruptWord = Label(rt, "Corruption", Head, Size(27, 22), TextAnchor.MiddleLeft, 100f, 66f, 136f, DemoHudWords.Corruption);
+            _corruptNumber = Label(rt, "Number", DemoHudLook.Letters, 34, TextAnchor.MiddleRight, 324f, 68f, 90f);
             _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
             _corruptBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex("#E3B8FF"), 0.7f));
             for (int k = 0; k < _notch.Length; k++) _notch[k] = DemoHudUi.Shape(_corruptBar.Rt, "Notch " + k, ShapeKind.Chamfer, 222f * (k + 1) / 10f - 1f, 0f, 2f, 14f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.75f), 0f);
-            _kaijuNote = DemoHudUi.Words(rt, "Note", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
+            _kaijuNote = Label(rt, "Note", CMTokens.Ui, 18, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel)
@@ -330,23 +360,24 @@ namespace CriticalMass.Runtime.Hud
                 Changes++;
                 Rect r = DemoHudLayout.Of(DemoBox.Kaiju, hot, panel);
                 Put(_box[(int)DemoBox.Kaiju], r);
-                WoodSprites.Part p = WoodSprites.Parts["hud-tray"];
-                MenuUi.Place(_kaijuTray.rectTransform, -p.L, -p.T, r.width + p.L + p.R, r.height + p.T + p.B);
+                _kaijuTray.Fit(r.width, r.height, panel ? 14f : 18f);
                 bool alarm = hot || wild, big = hot && !panel;
-                WoodSprites.Set(_kaijuTray, alarm ? "hud-tray-hot" : "hud-tray");
+                _kaijuTray.Alarm(alarm);
+                Typeface time = big ? DemoHudLook.Letters : Head;
+                float right = At(322f, 324f);
                 float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 59f : hot ? 82f : 70f;
                 MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 17f : hot ? 32f : 25f, panel ? 58f : 84f, panel ? 66f : 96f);
                 DemoHudUi.At(_fed, CMTokens.Ui, 18, 100f, line + (hot && !panel ? 30f : 25f), 230f);
-                DemoHudUi.At(_kaijuWords, CMTokens.Ui, big ? 22 : 20, 100f, line, egg ? 130f : 224f);
-                _kaijuTime.font = CMTokens.Font(big ? CMTokens.Chunky : CMTokens.Ui);
-                DemoHudUi.At(_kaijuTime, big ? CMTokens.Chunky : CMTokens.Ui, big ? 36 : 24, 324f, big ? 40f : line, 120f);
-                DemoHudUi.At(_corruptWord, CMTokens.Ui, panel ? 20 : 22, 100f, by + (panel ? 17f : 20f), 130f);
-                DemoHudUi.At(_corruptNumber, CMTokens.Chunky, panel ? 28 : hot ? 40 : 34, 324f, by + (panel ? 19f : 22f), 90f);
+                DemoHudUi.At(_kaijuWords, Head, big ? Size(28, 22) : Size(26, 20), 100f, line + At(1f, 0f), egg ? 130f : 224f);
+                _kaijuTime.font = CMTokens.Font(time);
+                DemoHudUi.At(_kaijuTime, time, big ? Size(44, 36) : Size(32, 24), right, big ? At(42f, 40f) : line + At(2f, 0f), 120f);
+                DemoHudUi.At(_corruptWord, Head, panel ? Size(24, 20) : Size(27, 22), 100f, by + (panel ? At(19f, 17f) : At(21f, 20f)), 136f);
+                DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, panel ? Size(34, 28) : hot ? Size(46, 40) : Size(42, 34), right, by + (panel ? At(20f, 19f) : At(23f, 22f)), 90f);
                 float bh = panel ? 10f : 14f;
                 MenuUi.Place(_corruptBar.Rt, 100f, by + (panel ? 25f : 30f), 222f, bh);
                 _corruptBar.Size(222f, bh, 3f);
                 for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 222f * (k + 1) / 10f - 1f, 0f, 2f, bh);
-                DemoHudUi.At(_kaijuNote, CMTokens.Ui, 18, 324f, by + 66f, 240f);
+                DemoHudUi.At(_kaijuNote, CMTokens.Ui, 18, right, by + 66f, 240f);
                 DemoHudUi.Show(_kaijuNote, !panel);
                 DemoHudUi.Show(_kaijuTime, egg);
                 DemoHudUi.Colour(_kaijuWords, hot ? DemoHudLook.Low : DemoHudLook.Cream);
@@ -374,12 +405,12 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildLoad(RectTransform rt)
         {
-            Tray(rt, 404f, 64f);
+            _ = new DemoTray(rt, 404f, 64f, 12f);
             _loadIcon = HudIcon.Make(rt, "Biomass", 10f, 7f, 44f, 50f);
-            DemoHudUi.Words(rt, "Carrying", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 62f, 33f, 90f, DemoHudWords.Carrying);
-            _loadNumber = DemoHudUi.Words(rt, "Load", CMTokens.Chunky, 36, DemoHudLook.Cream, TextAnchor.MiddleLeft, 154f, 36f, 84f);
-            _speedWord = DemoHudUi.Words(rt, "Speed Word", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleRight, 306f, 33f, 70f, DemoHudWords.Speed);
-            _speed = DemoHudUi.Words(rt, "Speed", CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleRight, 388f, 33f, 80f);
+            Label(rt, "Carrying", Head, Size(25, 20), TextAnchor.MiddleLeft, 62f, At(35f, 33f), At(96f, 90f), DemoHudWords.Carrying);
+            _loadNumber = Label(rt, "Load", DemoHudLook.Letters, Size(44, 36), TextAnchor.MiddleLeft, At(160f, 154f), At(38f, 36f), 84f);
+            _speedWord = Label(rt, "Speed Word", Head, Size(25, 20), TextAnchor.MiddleRight, 306f, At(35f, 33f), 70f, DemoHudWords.Speed);
+            _speed = Label(rt, "Speed", Head, Size(34, 24), TextAnchor.MiddleRight, At(389f, 388f), At(36f, 33f), 80f);
             _speedBar = new DemoBar(rt, "Speed Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
         }
 
@@ -394,7 +425,7 @@ namespace CriticalMass.Runtime.Hud
             HudText.Set(_loadNumber, NumberCache.Int(load));
             HudText.Set(_speed, CarryWeightHud.SpeedText(w, LocalSeat.Actor));
             // it stands beside the number, however long that is
-            DemoHudUi.At(_speedWord, CMTokens.Ui, 20, 388f - Mathf.Min(80f, ContainedText.NaturalWidth(_speed)) - 9f, 33f, 70f);
+            DemoHudUi.At(_speedWord, Head, Size(25, 20), 388f - Mathf.Min(80f, ContainedText.NaturalWidth(_speed)) - At(12f, 9f), At(35f, 33f), 70f);
             bool heavy = load >= 20;
             DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
             _speedBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
@@ -405,6 +436,10 @@ namespace CriticalMass.Runtime.Hud
 
         Image _face;
         VectorShape _faceBack;
+        BoldShape _tile;
+        BoldFace _tileFace;
+        /// <summary>The part of the class's picture that shows in the leaning tile (BoldFace.Part).</summary>
+        static readonly Vector3 CardPart = new Vector3(0.514f, 0.495f, 0.914f);
         HudIcon _heart, _attack, _ability;
         Text _hp, _lowWord, _attackWait, _abilityWait;
         VectorShape _attackShade, _abilityShade;
@@ -416,19 +451,33 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildPlayer(RectTransform rt)
         {
-            Tray(rt, 548f, 124f);
-            _faceBack = DemoHudUi.Shape(rt, "Face Back", ShapeKind.RoundRect, 14f, 14f, 98f, 98f, CMTokens.Azure.Color, 12f);
-            _face = WoodSprites.Put(rt, "Face", CardFace[0], 10f, 11f);
-            _heart = HudIcon.Make(rt, "Heart", 122f, 14f, 46f, 42f);
-            _hp = DemoHudUi.Words(rt, "Health", CMTokens.Chunky, 46, DemoHudLook.Cream, TextAnchor.MiddleLeft, 176f, 53f, 110f);
-            _lowWord = DemoHudUi.Words(rt, "Low", CMTokens.Ui, 26, DemoHudLook.Low, TextAnchor.MiddleRight, 352f, 48f, 70f, DemoHudWords.Low);
+            _ = new DemoTray(rt, 548f, 124f, 18f);
+            if (Bold)
+            {
+                _tile = BoldLook.Flat(rt, "Face Back", BoldLook.Azure, 15f, 14f, 96f, 96f, 0f, 3f, 0f);
+                RectTransform face = MenuUi.Rt(rt, "Face");
+                MenuUi.Place(face, 15f, 14f, 96f, 96f);
+                _tileFace = face.gameObject.AddComponent<BoldFace>();
+                _tileFace.raycastTarget = false;
+                _tileFace.Chip = 0f;
+                _tileFace.Slope = BoldLook.MatchLean;
+            }
+            else
+            {
+                _faceBack = DemoHudUi.Shape(rt, "Face Back", ShapeKind.RoundRect, 14f, 14f, 98f, 98f, CMTokens.Azure.Color, 12f);
+                _face = WoodSprites.Put(rt, "Face", CardFace[0], 10f, 11f);
+            }
+            _heart = HudIcon.Make(rt, "Heart", At(124f, 122f), 14f, 46f, 42f);
+            _hp = Label(rt, "Health", DemoHudLook.Letters, Size(56, 46), TextAnchor.MiddleLeft, 176f, At(55f, 53f), 110f);
+            _lowWord = Label(rt, "Low", Head, Size(34, 26), TextAnchor.MiddleRight, At(350f, 352f), At(52f, 48f), 70f, DemoHudWords.Low);
+            _lowWord.color = DemoHudLook.Low;
             _hpBar = new DemoBar(rt, "Health Bar", 126f, 72f, 226f, 30f, CMTokens.Azure.Color, 4f, ShapeKind.RoundRect, true, true);
             _attack = HudIcon.Make(rt, "Attack", 372f, 10f, 80f, 80f);
             _ability = HudIcon.Make(rt, "Skill", 458f, 10f, 80f, 80f);
             _attackShade = DemoHudUi.Shape(rt, "Attack Wait", ShapeKind.Circle, 377f, 15f, 70f, 70f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.72f));
             _abilityShade = DemoHudUi.Shape(rt, "Skill Wait", ShapeKind.Circle, 463f, 15f, 70f, 70f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.72f));
-            _attackWait = DemoHudUi.Words(rt, "Attack Seconds", CMTokens.Chunky, 42, DemoHudLook.Cream, TextAnchor.MiddleCenter, 412f, 65f, 76f);
-            _abilityWait = DemoHudUi.Words(rt, "Skill Seconds", CMTokens.Chunky, 42, DemoHudLook.Cream, TextAnchor.MiddleCenter, 498f, 65f, 76f);
+            _attackWait = DemoHudUi.Words(rt, "Attack Seconds", DemoHudLook.Letters, Size(50, 42), DemoHudLook.Cream, TextAnchor.MiddleCenter, 412f, At(67f, 65f), 76f, "", At(3f, -1f));
+            _abilityWait = DemoHudUi.Words(rt, "Skill Seconds", DemoHudLook.Letters, Size(50, 42), DemoHudLook.Cream, TextAnchor.MiddleCenter, 498f, At(67f, 65f), 76f, "", At(3f, -1f));
             _attackKey = new DemoKey(rt, "Attack Key", 0.86f);
             _abilityKey = new DemoKey(rt, "Skill Key", 0.86f);
         }
@@ -443,8 +492,18 @@ namespace CriticalMass.Runtime.Hud
                 if (_cardSeen >= 0 && _cardSeen / 4 != cls) DemoMessages.DropTips();
                 _cardSeen = card;
                 Changes++;
-                WoodSprites.Set(_face, CardFace[cls]);
-                _faceBack.SetFill(team == 1 ? DemoHudLook.FaceCrimson : DemoHudLook.FaceAzure);
+                if (_tile != null)
+                {
+                    Sprite s0 = WoodSprites.Get(CardFace[cls]);
+                    _tileFace.Show(s0 != null ? s0.texture : null, CardPart);
+                    _tile.Paint = team == 1 ? BoldLook.Crimson : BoldLook.Azure;
+                    _tile.SetVerticesDirty();
+                }
+                else
+                {
+                    WoodSprites.Set(_face, CardFace[cls]);
+                    _faceBack.SetFill(team == 1 ? DemoHudLook.FaceCrimson : DemoHudLook.FaceAzure);
+                }
                 Icon(_heart, UiIcons.Heart[team]);
                 Icon(_ability, UiIcons.Ability[cls, team]);
                 DemoHudUi.Show(_lowWord, low);
@@ -480,9 +539,10 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildTag(RectTransform rt)
         {
-            DemoHudUi.Shape(rt, "Plate", ShapeKind.Chamfer, -2f, -2f, 188f, 38f, CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f), 7f, 2f);
-            DemoHudUi.Words(rt, "Key", CMTokens.Ui, 18, DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
-            DemoHudUi.Words(rt, "Words", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 48f, 24f, 130f, DemoHudWords.DemoTools, 1.5f);
+            if (Bold) DemoHudUi.Plate(rt, "Plate", 1f, 0f, 182f, 32f, 0.9f, 0f, 3f);
+            else DemoHudUi.Plate(rt, "Plate", -2f, -2f, 188f, 38f, 0.8f, 7f, 2f);
+            DemoHudUi.Words(rt, "Key", Head, Size(24, 18), Bold ? BoldLook.Gold.Face : DemoHudLook.You, TextAnchor.MiddleCenter, 27f, 24f, 40f, "F1", 0f);
+            Label(rt, "Words", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 48f, At(23f, 24f), 130f, DemoHudWords.DemoTools, 1.5f);
         }
 
         HudIcon _woodIcon;
@@ -490,10 +550,10 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildWood(RectTransform rt)
         {
-            Tray(rt, 236f, 48f);
+            _ = new DemoTray(rt, 236f, 48f, 12f);
             _woodIcon = HudIcon.Make(rt, "Wood", 12f, 6f, 36f, 36f);
-            DemoHudUi.Words(rt, "Words", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleLeft, 58f, 31f, 120f, "Team wood");
-            _wood = DemoHudUi.Words(rt, "Count", CMTokens.Chunky, 30, DemoHudLook.Cream, TextAnchor.MiddleRight, 220f, 34f, 50f);
+            Label(rt, "Words", Head, Size(23, 20), TextAnchor.MiddleLeft, 58f, At(32f, 31f), 120f, "Team wood");
+            _wood = Label(rt, "Count", DemoHudLook.Letters, Size(38, 30), TextAnchor.MiddleRight, At(218f, 220f), At(37f, 34f), 50f);
         }
 
         void ApplyWood(World w, HudState s)
@@ -514,7 +574,7 @@ namespace CriticalMass.Runtime.Hud
         }
 
         const int Words = 4, Keys = 4;
-        Image _promptTray;
+        DemoTray _promptTray;
         readonly Text[] _promptWords = new Text[Words];
         readonly DemoKey[] _promptKeys = new DemoKey[Keys];
         readonly Piece[] _pieces = new Piece[Words + Keys];
@@ -529,8 +589,8 @@ namespace CriticalMass.Runtime.Hud
 
         void BuildPrompt(RectTransform rt)
         {
-            _promptTray = Tray(rt, DemoHudLayout.PromptMax, DemoHudLayout.PromptH);
-            for (int i = 0; i < Words; i++) _promptWords[i] = DemoHudUi.Words(rt, "Words " + i, CMTokens.Ui, 24, DemoHudLook.Cream, TextAnchor.MiddleLeft, 0f, 36f, DemoHudLayout.PromptMax, "", 2f);
+            _promptTray = new DemoTray(rt, DemoHudLayout.PromptMax, DemoHudLayout.PromptH, 12f);
+            for (int i = 0; i < Words; i++) _promptWords[i] = Label(rt, "Words " + i, CMTokens.Ui, 24, TextAnchor.MiddleLeft, 0f, 36f, DemoHudLayout.PromptMax, "", 2f);
             for (int i = 0; i < Keys; i++) _promptKeys[i] = new DemoKey(rt, "Key " + i);
             _progress = new DemoBar(rt, "Progress", 22f, 45f, 100f, 5f, DemoHudLook.Bio, 2f);
         }
@@ -647,8 +707,7 @@ namespace CriticalMass.Runtime.Hud
             for (; k < Keys; k++) DemoHudUi.Show(_promptKeys[k].Rt, false);
             float w = Mathf.Min(DemoHudLayout.PromptMax, x - Gap + Pad);
             Put(_box[(int)DemoBox.Prompt], new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH));
-            WoodSprites.Part p = WoodSprites.Parts["hud-tray"];
-            MenuUi.Place(_promptTray.rectTransform, -p.L, -p.T, w + p.L + p.R, DemoHudLayout.PromptH + p.T + p.B);
+            _promptTray.Fit(w, DemoHudLayout.PromptH);
             MenuUi.Place(_progress.Rt, Pad, 45f, Mathf.Max(10f, w - 2f * Pad), 5f);
             _progress.Size(Mathf.Max(10f, w - 2f * Pad), 5f, 2f);
         }
@@ -656,7 +715,8 @@ namespace CriticalMass.Runtime.Hud
         // ---------------------------------------------------------------- YOU, over the player's own head for the whole match
 
         RectTransform _world, _you, _youTag, _state;
-        VectorShape _statePlate, _statePie;
+        MaskableGraphic _statePlate;
+        VectorShape _statePie;
         Text _stateText;
         static string _stateAsk;
         static float _stateLeft = -1f;
@@ -713,11 +773,11 @@ namespace CriticalMass.Runtime.Hud
             _youBar = new DemoBar(_youTag, "Bar", -46f, 2f, 92f, 13f, CMTokens.Azure.Color, 3f, ShapeKind.RoundRect, true);
             _youFill = _youBar.Fill;
             _state = MenuUi.Rt(_you, "State");
-            _statePlate = DemoHudUi.Shape(_state, "Plate", ShapeKind.Chamfer, 0f, 0f, 120f, StateH, CMTokens.WithAlpha(DemoHudLook.Tray, 0.8f), 7f, 2f);
+            _statePlate = DemoHudUi.Plate(_state, "Plate", 0f, 0f, 120f, StateH, At(0.9f, 0.8f), 7f, 2f);
             _statePie = DemoHudUi.Shape(_state, "Time Left", ShapeKind.Pie, 10f, 6f, 22f, 22f, DemoHudLook.Low, 11f);
             _statePie.EmptyColor = DemoHudLook.BarBack;
             _statePie.RoundPie = true;
-            _stateText = DemoHudUi.Words(_state, "Words", CMTokens.Ui, StateSize, DemoHudLook.Cream, TextAnchor.MiddleLeft, 12f, 24f, 200f, "", 1.5f);
+            _stateText = Label(_state, "Words", CMTokens.Ui, StateSize, TextAnchor.MiddleLeft, 12f, 24f, 200f, "", 1.5f);
             _state.gameObject.SetActive(false);
             _you.gameObject.SetActive(false);
         }

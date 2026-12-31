@@ -285,7 +285,13 @@ namespace CriticalMass.Runtime.Game
 
             RectTransform warn = FeedUi.Anchored(_canvas.transform, "Lockout Warning", new Vector2(0.5f, 1f), 0f, -HudZones.AlertTop, WarningW, 48f);
             _warning = warn.gameObject;
-            VectorShape wp = MenuUi.Shape(warn, "Plate", ShapeKind.RoundRect, 0f, 0f, WarningW, 48f, new Color(0.62f, 0.08f, 0.08f, 0.95f), 12f);
+            VectorShape wp = MenuUi.Shape(warn, "Plate", ShapeKind.RoundRect, 0f, 0f, WarningW, 48f, MenuLook.Bold ? CMTokens.PanelNavy.Color : new Color(0.62f, 0.08f, 0.08f, 0.95f), 12f);
+            if (MenuLook.Bold)
+            {
+                // danger is an orange ring; a red plate would say "team Crimson"
+                wp.RimPx = 4f;
+                wp.SetRim(BoldLook.Danger);
+            }
             wp.OutlinePx = 3f;
             _warningText = MenuUi.Label(warn, "Text", CMTokens.Ui, UiScale.TypeSmall, cream, TextAnchor.MiddleCenter, 0f, 0f, WarningW, 48f, "", 2f);
             _warning.SetActive(false);

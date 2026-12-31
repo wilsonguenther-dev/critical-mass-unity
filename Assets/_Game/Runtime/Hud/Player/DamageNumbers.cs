@@ -79,7 +79,7 @@ namespace CriticalMass.Runtime.Hud.Player
 
         static void Wear(Num n)
         {
-            Font f = CMTokens.Font(CMTokens.Chunky);
+            Font f = CMTokens.Font(DemoHudLook.Letters);
             if (n.Text.font == f) return;
             n.Text.font = f;
             n.Text.alignment = TextAnchor.MiddleCenter;

@@ -173,10 +173,11 @@ namespace CriticalMass.Runtime.Demo.Rows
             Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
             RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), z.x, -z.y, z.width, z.height);
             _badge = rt.gameObject;
-            WoodSprites.Put(rt, "Tray", "hud-tray-ice", 0f, 0f, z.width, z.height);
+            new DemoTray(rt, z.width, z.height, 14f).Ice();
             WoodSprites.Put(rt, "Flake", "hud-flake", 18f, 15f);
-            DemoHudUi.Words(rt, "Title", CMTokens.Ui, 30, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, 37f, 216f, FrozenWords);
-            DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, "F2 lets them move", 1.7f);
+            bool bold = DemoHudLook.Bold;
+            DemoHudUi.Words(rt, "Title", bold ? CMTokens.Lean : CMTokens.Ui, bold ? 38 : 30, DemoHudLook.Ice, TextAnchor.MiddleLeft, 74f, bold ? 38f : 37f, 212f, FrozenWords, bold ? 0f : -1f);
+            DemoHudUi.Words(rt, "Hint", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleLeft, 76f, 60f, 210f, "F2 lets them move", bold ? 0f : 1.7f);
             HudZones.RegisterPanel(rt);
             HudKeepOut.Add(rt);
         }

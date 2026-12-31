@@ -110,7 +110,7 @@ namespace CriticalMass.Runtime.Hud
             if (!PxProject.Screen(cam, at, 0f, out Vector2 px)) return n;
             if (_tag[n] == null)
             {
-                _tag[n] = HudText.Make(_tags, "Pile Number " + n, CMTokens.Chunky, NumberPx, DemoHudLook.Cream, TextAnchor.MiddleLeft, 2.8f);
+                _tag[n] = HudText.Make(_tags, "Pile Number " + n, DemoHudLook.Letters, DemoHudLook.Bold ? NumberPx + 6 : NumberPx, DemoHudLook.Cream, TextAnchor.MiddleLeft, 2.8f);
                 _tag[n].GetComponent<TextOutline>().OutlineColor = DemoHudLook.Ink;
                 RectTransform rt = _tag[n].rectTransform;
                 rt.anchorMin = rt.anchorMax = Vector2.zero;
