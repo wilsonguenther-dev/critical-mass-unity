@@ -90,7 +90,7 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The same goals for the sandbox match screen's one line: short, and without the hut (off there).</summary>
         public static string[] ShortGoals =
         {
-            "Warrior: fight on the hill. {Attack} swings your axe",
+            "Warrior: fight on the hill. {Attack} swings your blade",
             "Farmer: feed the egg. Hold {Interact} at a bush",
             "Miner: {DigPlace} digs and places blocks",
             "Demolitionist: throw a bomb with {DigPlace}",

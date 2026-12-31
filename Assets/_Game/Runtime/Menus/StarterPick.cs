@@ -106,7 +106,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 case ClassId.Farmer: return "Quick staff hooks that land easily. Lob seeds to slow a whole crowd.";
                 case ClassId.Warrior: return "The fighter. A wide cleave, and a shield that takes hits from the front.";
-                case ClassId.Miner: return "Heavy pick swings. Knock walls down and drop barricades.";
+                case ClassId.Miner: return "Heavy pickaxe swings. Knock walls down and drop barricades.";
                 case ClassId.Healer: return "Mend the ally you aim at. Healing wings for everyone near you.";
                 case ClassId.Demolitions: return "Throw TNT from range and lay mines. Breaks walls and the ground.";
                 default: return "Ladders up walls, bridges over gaps: the team's shortcut maker.";

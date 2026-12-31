@@ -195,17 +195,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- the number belongs to the fighter who was hit
 
         [Test]
-        public void ADamageNumberStaysOnTheBodyUnderTheHealthBar()
+        public void ADamageNumberStandsClearAboveTheBarAndTheName()
         {
-            Vector2 chest = new Vector2(600f, 500f), head = new Vector2(600f, 590f);
-            foreach (float rise in new[] { 0f, 40f, 400f })
-                for (int stack = 0; stack < 3; stack++)
-                {
-                    Vector2 p = DamageNumbers.OverBody(chest, head, 34f, rise, stack);
-                    Assert.LessOrEqual(Mathf.Abs(p.x - chest.x), 40f);
-                    Assert.GreaterOrEqual(p.y, chest.y - 1f);
-                    Assert.LessOrEqual(p.y + 17f, head.y - 30f);
-                }
+            const float top = 590f;   // the upper edge of the bar, or of the name when it shows
+            foreach (float size in new[] { 32f, 34f, DamageNumbers.DemoHardSize })
+                foreach (float rise in new[] { 0f, 40f, 400f })
+                    for (int stack = 0; stack < 3; stack++)
+                    {
+                        Vector2 p = DamageNumbers.OverHead(600f, top, size, rise, stack);
+                        Assert.GreaterOrEqual(p.y - size * 0.5f, top + DamageNumbers.DemoAir - 0.01f, "never on the bar or the name");
+                        Assert.LessOrEqual(p.y - size * 0.5f, top + 50f, "never so far that it belongs to nobody");
+                        Assert.LessOrEqual(Mathf.Abs(p.x - 600f), DamageNumbers.DemoSide);
+                    }
             Assert.AreEqual("38!", DemoHudWords.HardHit(38));
         }
 
@@ -216,7 +217,151 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ShapeKind.RoundRect, HealthBars.DemoShape(false));
         }
 
+        // ---- the markers on the screen's edge
+
+        /// <summary>A panel's place comes from the canvas, so a camera that kicks this frame cannot move it.</summary>
+        [Test]
+        public void APanelsPlaceIsReadFromTheCanvas()
+        {
+            Rect canvas = new Rect(-960f, -540f, 1920f, 1080f);
+            // the player card, at 1280 x 720
+            Rect r = HudKeepOut.OnScreen(new Vector2(-936f, -516f), new Vector2(-388f, -392f), canvas, new Vector2(1280f, 720f));
+            Assert.AreEqual(16f, r.xMin, 0.01f);
+            Assert.AreEqual(16f, r.yMin, 0.01f);
+            Assert.AreEqual(548f / 1.5f, r.width, 0.01f);
+            Assert.AreEqual(124f / 1.5f, r.height, 0.01f);
+        }
+
+        /// <summary>Five markers that all want the same spot, anywhere round the edge: each finds its own, off every box.</summary>
+        [Test]
+        public void MarkersKeepOffEveryBoxAndOffEachOther([Values(1280, 1920)] int width, [Values] bool panel)
+        {
+            float k = width / HudLayout.RefW, w = width, h = HudLayout.RefH * k;
+            var boxes = new List<Rect>();
+            foreach (DemoBox b in All)
+            {
+                if (!DemoHudLayout.Shown(b, panel)) continue;
+                Rect box = DemoHudLayout.Of(b, true, panel);
+                if (b == DemoBox.Prompt) box = new Rect(box.x - DemoHudLayout.PromptAir, box.y, box.width + 2f * DemoHudLayout.PromptAir, box.height);
+                boxes.Add(HudEdgeMarkers.ToSpace(box, w, h, k));
+            }
+            Rect board = HudEdgeMarkers.ToSpace(DemoHudLayout.PanelBoard, w, h, k);
+            if (panel) boxes.Add(board);
+            float free = panel ? HudEdgeMarkers.FreeWidth(w, k) : w;
+            if (panel) Assert.AreEqual(board.xMin, free, 0.5f);
+            for (int step = 0; step < 72; step++)
+            {
+                float a = step * Mathf.PI / 36f;
+                Vector2 want = new Vector2(w * 0.5f + Mathf.Cos(a) * w * 0.6f, h * 0.5f + Mathf.Sin(a) * h * 0.6f);
+                var all = new List<Rect>(boxes);
+                var placed = new List<Rect>();
+                for (int m = 0; m < 5; m++)
+                {
+                    Vector2 at = HudEdgeMarkers.Place(want, HudEdgeMarkers.MarkerHalf, free, h, k, 70f * k, all.ToArray(), all.Count);
+                    Rect me = HudEdgeMarkers.Box(at, HudEdgeMarkers.MarkerHalf, k);
+                    foreach (Rect box in boxes) Assert.IsFalse(me.Overlaps(box), "marker " + m + " at " + at + " on " + box);
+                    foreach (Rect other in placed) Assert.IsFalse(me.Overlaps(other), "two markers at " + at);
+                    Assert.IsTrue(me.xMin >= -0.5f && me.yMin >= -0.5f && me.xMax <= w + 0.5f && me.yMax <= h + 0.5f, "marker " + m + " leaves the screen at " + at);
+                    placed.Add(me);
+                    all.Add(HudEdgeMarkers.Taken(at, HudEdgeMarkers.MarkerHalf, k));
+                }
+            }
+        }
+
+        [Test]
+        public void EveryDistanceWearsTheSameLetters()
+        {
+            var root = new GameObject("Root", typeof(RectTransform));
+            try
+            {
+                UnityEngine.UI.Text a = CriticalMass.Runtime.Menu.MenuUi.Label(root.transform, "A", CMTokens.Mono, 24, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 80f, 26f, "55 m", 2.5f);
+                UnityEngine.UI.Text b = DemoHudUi.Words(root.transform, "B", CMTokens.Ui, DemoHudUi.DistancePx, DemoHudLook.Cream, TextAnchor.MiddleCenter, 0f, 0f, 88f, "47 m");
+                Assert.AreNotEqual(b.font, a.font);
+                DemoHudUi.AsDistance(a);
+                Assert.AreEqual(b.font, a.font);
+                Assert.AreEqual(b.color, a.color);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        // ---- a crowd: names for the few that matter
+
+        [Test]
+        public void InACrowdOnlyTheTargetAndTheNearestAreNamed()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 6 });
+            int me = 0, named = 0, enemies = 0, near = 0;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                w.X[i] = w.X[me];
+                w.Z[i] = w.Z[me];
+                if (w.Actors[i].Team == w.Actors[me].Team) continue;
+                enemies++;
+                w.X[i] += 1.0 + 0.5 * enemies;
+                if (enemies <= 2) near |= 1 << i;
+            }
+            for (int i = 0; i < w.ActorCount; i++)
+                if (w.Actors[i].Team != w.Actors[me].Team && CrowdTags.NameShown(w, me, i)) named |= 1 << i;
+            Assert.AreEqual(6, enemies);
+            Assert.AreEqual(near, named, "the two nearest; nobody is being fought yet");
+        }
+
         // ---- the words, and the built screen
+
+        [Test]
+        public void ANewClassDropsTheOldClassesTip()
+        {
+            DemoMessages.Say("Demolitionist: throw a bomb with F", Urgency.Tip, 5f);
+            Wait(1f);
+            DemoMessages.Say("Crimson took the hill", Urgency.News, 3f);
+            DemoMessages.DropTips();
+            Assert.AreEqual("Crimson took the hill", DemoMessages.Text, "news is about everybody");
+            Assert.AreEqual(1, DemoMessages.WaitingCount, "said in the last moment: it may be about the new class");
+            Wait(1f);
+            DemoMessages.DropTips();
+            Assert.AreEqual(0, DemoMessages.WaitingCount);
+            Wait(4f);
+            DemoMessages.Say("Builder: pick with Q", Urgency.Tip, 5f);
+            Wait(1f);
+            DemoMessages.DropTips();
+            Assert.IsNull(DemoMessages.Text);
+        }
+
+        [Test]
+        public void BigMomentsArePlainSentencesOrSilent()
+        {
+            foreach (CriticalMass.Runtime.View.Moments.MomentId id in System.Enum.GetValues(typeof(CriticalMass.Runtime.View.Moments.MomentId)))
+            {
+                string s = DemoHudWords.Moment(id, KaijuState.Azure);
+                if (s != null) StringAssert.DoesNotContain("erserk", s);
+            }
+            Assert.IsNull(DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Overcharged, KaijuState.Azure));
+            Assert.AreEqual("The kaiju has hatched", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
+            Assert.AreEqual("The kaiju attacks everyone", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
+        }
+
+        [Test]
+        public void AtTheBaseThePromptKeepsTheThrowKeys()
+        {
+            var root = new GameObject("Root", typeof(RectTransform));
+            try
+            {
+                var go = new GameObject("View");
+                go.transform.SetParent(root.transform, false);
+                DemoHudView v = go.AddComponent<DemoHudView>();
+                v.Build(root.transform);
+                v.SetPrompt(3, "BANK IT", "Interact", 5, -1f);
+                StringAssert.Contains("Bank it", v.PromptLine);
+                StringAssert.Contains("throw 5", v.PromptLine);
+                StringAssert.Contains("throw all", v.PromptLine);
+                Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax, "it all fits");
+                v.SetPrompt(3, "BANK IT", "Interact", -1, -1f);
+                StringAssert.DoesNotContain("throw", v.PromptLine);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
 
         [Test]
         public void TheKaijuBoxSaysWhoItFightsForAfterTheHatch()

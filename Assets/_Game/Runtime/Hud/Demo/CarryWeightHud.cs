@@ -33,13 +33,12 @@ namespace CriticalMass.Runtime.Hud
         readonly HudIcon[] _icon = new HudIcon[Labels];
         readonly int[] _tagUnits = new int[Labels];
 
-        /// <summary>The speed left with this load, as a player reads it: "68%", with decimals only when one unit more would not
-        /// change the whole number.</summary>
+        /// <summary>The speed left with this load, in whole percent ("68%"). Never "0%": the smallest speed still moves.</summary>
         public static string SpeedText(World w, int id)
         {
-            ClassId cls = w.Actors[id].Cls;
-            int units = DemoHooks.CarryLoad(w, id);
-            return (100 * DemoHooks.CarrySpeedAt(w, cls, units)).ToString("F" + DemoHooks.CarrySpeedDecimals(w, cls, units), CultureInfo.InvariantCulture) + "%";
+            double speed = DemoHooks.CarrySpeedAt(w, w.Actors[id].Cls, DemoHooks.CarryLoad(w, id));
+            int whole = speed <= 0 ? 0 : System.Math.Max(1, (int)System.Math.Round(100 * speed, System.MidpointRounding.AwayFromZero));
+            return whole.ToString(CultureInfo.InvariantCulture) + "%";
         }
 
         void Start()

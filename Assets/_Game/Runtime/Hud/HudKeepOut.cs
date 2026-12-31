@@ -46,12 +46,28 @@ namespace CriticalMass.Runtime.Hud
             Canvas c = Canvases[i];
             if (c == null) c = Canvases[i] = rt.GetComponentInParent<Canvas>();
             if (c == null || !c.enabled) return false;
-            UnityEngine.Camera cam = c.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.rootCanvas.worldCamera;
+            Canvas root = c.rootCanvas;
+            UnityEngine.Camera cam = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
             rt.GetWorldCorners(Corners);
+            if (root.renderMode == RenderMode.ScreenSpaceCamera && cam != null && root.transform is RectTransform plane && plane.rect.width > 1f)
+            {
+                // The canvas only follows the camera when it is drawn. While the camera follows, kicks or swings, the panels'
+                // world corners are last frame's, so they are measured on the canvas itself and never through the camera.
+                r = OnScreen(plane.InverseTransformPoint(Corners[0]), plane.InverseTransformPoint(Corners[2]), plane.rect, cam.pixelRect.size);
+                return r.width > 0.5f && r.height > 0.5f;
+            }
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
             Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, Corners[2]);
             r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
             return r.width > 0.5f && r.height > 0.5f;
+        }
+
+        /// <summary>Two opposite corners in a full-screen canvas's own space, as a rect in screen px (y up). Pure (tests).</summary>
+        public static Rect OnScreen(Vector2 a, Vector2 b, Rect canvas, Vector2 screen)
+        {
+            Vector2 k = new Vector2(screen.x / canvas.width, screen.y / canvas.height);
+            return Rect.MinMaxRect((Mathf.Min(a.x, b.x) - canvas.x) * k.x, (Mathf.Min(a.y, b.y) - canvas.y) * k.y,
+                (Mathf.Max(a.x, b.x) - canvas.x) * k.x, (Mathf.Max(a.y, b.y) - canvas.y) * k.y);
         }
 
         /// <summary>The point (screen px, y up) lies on a panel, grown by pad px.</summary>

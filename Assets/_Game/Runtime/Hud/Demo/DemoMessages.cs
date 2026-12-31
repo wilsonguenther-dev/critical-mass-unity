@@ -116,6 +116,16 @@ namespace CriticalMass.Runtime.Hud
             Show(it);
         }
 
+        /// <summary>The class changed: how-to lines about the old one go. A line said in the last moment is about the new one.</summary>
+        public static void DropTips()
+        {
+            const float JustNow = 0.3f;
+            for (int i = _n - 1; i >= 0; i--) if (Queue[i].Level == Urgency.Tip && _clock - Queue[i].At > JustNow) RemoveAt(i);
+            if (!_up || _now.Level != Urgency.Tip || _clock - _shownAt <= JustNow) return;
+            _up = false;
+            Version++;
+        }
+
         public static void Clear()
         {
             _n = 0;

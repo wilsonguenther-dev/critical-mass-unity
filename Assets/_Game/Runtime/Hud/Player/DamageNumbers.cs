@@ -52,19 +52,30 @@ namespace CriticalMass.Runtime.Hud.Player
         // ---- the sandbox match screen: plain hits cream, hard hits big and pink with a "!", heals green, all over the fighter
 
         public const int DemoHardSize = 46;
-        /// <summary>Room (px) under the point the name and the health bar hang from, and the step to the side of a second number.</summary>
-        public const float DemoBarRoom = 36f, DemoSide = 34f;
+        /// <summary>A name's height over its bar, the air between a number and what is under it, how far a number climbs, and
+        /// the step to the side of a second number (px).</summary>
+        public const float DemoNameRoom = 30f, DemoAir = 6f, DemoClimb = 40f, DemoSide = 44f;
 
         public static bool Hard(Kind k) => k == Kind.Heavy || k == Kind.Crit || k == Kind.Critical;
 
         static string Word(Kind k, int v) => k == Kind.Heal ? HealWord(v) : DemoHud.Active && Hard(k) ? DemoHudWords.HardHit(v) : NumberCache.Int(v);
 
         /// <summary>
-        /// The middle of a number on the fighter who was hit: on the chest, rising toward the head and stopping under the health
-        /// bar; a second and third number step to his left and right. chest, head: canvas units, y up. Pure (tests).
+        /// The middle of a number over the fighter who was hit: clear above his bar and his name, climbing a little; a second
+        /// and third number step to his right and left. x: his middle; top: the upper edge of his bar, or of his name when it
+        /// shows. Canvas units, y up. Pure (tests).
         /// </summary>
-        public static Vector2 OverBody(Vector2 chest, Vector2 head, float size, float rise, int stack) =>
-            new Vector2(chest.x + (stack == 1 ? DemoSide : stack == 2 ? -DemoSide : 0f), Mathf.Min(chest.y + rise, head.y - DemoBarRoom - size * 0.5f));
+        public static Vector2 OverHead(float x, float top, float size, float rise, int stack) =>
+            new Vector2(x + (stack == 1 ? DemoSide : stack == 2 ? -DemoSide : 0f), top + DemoAir + size * 0.5f + Mathf.Clamp(rise, 0f, DemoClimb));
+
+        /// <summary>The top of what already stands over this fighter: my YOU tag, or his bar and his name.</summary>
+        static float DemoTopOf(World w, int actor, float headY)
+        {
+            if (actor == HudBinder.LocalActor) return Mathf.Max(headY + DemoHudView.YouH, DemoHudView.YouRect.yMax);
+            float bar = HealthBars.DemoTop(actor);
+            if (bar <= 0f) bar = headY - UnitStack.NameHalfH;
+            return bar + (CrowdTags.NameShown(w, HudBinder.LocalActor, actor) ? DemoNameRoom : 0f);
+        }
 
         static void Wear(Num n)
         {
@@ -302,7 +313,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     { PxUi.Alpha(n.Group, 0f); continue; }
                     float tag = PxProject.ThirdPerson ? CriticalMass.Runtime.Camera.TagLens.Scale((head - cam.transform.position).magnitude) : 1f;
                     int sz = n.Text.fontSize;
-                    if (DemoHud.Active) n.Text.rectTransform.anchoredPosition = OverBody(cp / scale, hp / scale, sz, (rp.y - cp.y) / scale, n.Stack);
+                    if (DemoHud.Active) n.Text.rectTransform.anchoredPosition = OverHead(hp.x / scale, DemoTopOf(w, n.Actor, hp.y / scale), sz, (rp.y - cp.y) / scale, n.Stack);
                     else
                     {
                     Rect avoid = n.Actor == HudBinder.LocalActor ? default : mine;   // a number on me stays beside me

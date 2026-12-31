@@ -70,7 +70,7 @@
       "abilities": [
         {
           "input": "attack",
-          "name": "Pick-Hammer",
+          "name": "Pickaxe",
           "text": "{cfg:minerDamage} damage, and every swing knocks a wall down a stage: intact, cracked, gone.",
           "cooldown": "",
           "needsRule": ""
@@ -95,7 +95,7 @@
       "id": "Demolitions",
       "name": "Demolitionist",
       "role": "Rewrites the map.",
-      "bio": "Singed eyebrows, steady hands, and a backpack nobody stands next to. Carries a pry bar for close calls.",
+      "bio": "Singed eyebrows, steady hands, and a backpack nobody stands next to. Carries a prybar for close calls.",
       "difficulty": 3,
       "abilities": [
         {
@@ -114,7 +114,7 @@
         },
         {
           "input": "attack",
-          "name": "Pry Bar",
+          "name": "Prybar",
           "text": "While the TNT reloads, your attack is a short, light swing that shoves an enemy back a step.",
           "cooldown": "",
           "needsRule": ""
