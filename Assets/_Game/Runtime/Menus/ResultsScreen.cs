@@ -700,6 +700,10 @@ namespace CriticalMass.Runtime.Menus
         /// </summary>
         public static bool HideStrayOverlays()
         {
+            // the other lines of the match: what is up goes, what waits is dropped; the announcer's voice may finish
+            CriticalMass.Runtime.Audio.Sound.SoundDirector.ClearCaptions();
+            ToastLane.Clear();
+            DemoMessages.Clear();
             if (!CriticalMass.Runtime.Codex.CaptionBar.IsShowing) return false;
             CriticalMass.Runtime.Codex.CaptionBar.Hide();
             return true;
