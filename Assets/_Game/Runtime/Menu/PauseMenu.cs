@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
@@ -506,14 +507,38 @@ namespace CriticalMass.Runtime.Menu
 
         public void RestartMatch()
         {
-            CriticalMass.Runtime.Progression.MatchRewardTracker.RecordLeave();   // b16: leaving a running match is a loss
+            World w = CurrentWorld();
+            if (w != null && DemoHooks.On(w))
+            {
+                if (PendingAfterReload != AfterReload.None) return;   // a second click while the new match loads
+                KeepDemoClass(w);
+            }
+            RecordLeave();
             PendingAfterReload = AfterReload.Play;
             ReloadBoot();
         }
 
+        /// <summary>b16: leaving a running match is a loss. Leaving or restarting a sandbox match is part of showing the game:
+        /// it is never recorded at all.</summary>
+        static void RecordLeave()
+        {
+            if (PlayModes.SessionMode == MatchMode.Sandbox) return;
+            CriticalMass.Runtime.Progression.MatchRewardTracker.RecordLeave();
+        }
+
+        /// <summary>A sandbox restart plays the class on screen now, however it was picked, and drops any pick still waiting.</summary>
+        static void KeepDemoClass(World w)
+        {
+            Actor a = w.Actors[LocalSeat.Actor];
+            ClassId cls = a.PendingClass ?? a.Cls;
+            GameFlow.LastSetup.Class = cls;
+            ClassSelect.SelectedClass = cls;
+            ClassSwitch.Clear();
+        }
+
         public void QuitToTitle()
         {
-            CriticalMass.Runtime.Progression.MatchRewardTracker.RecordLeave();   // b16: leaving a running match is a loss
+            RecordLeave();
             PendingAfterReload = AfterReload.Title;
             ReloadBoot();
         }
@@ -526,7 +551,7 @@ namespace CriticalMass.Runtime.Menu
 
         public static void QuitGame()
         {
-            CriticalMass.Runtime.Progression.MatchRewardTracker.RecordLeave();   // b16: leaving a running match is a loss
+            RecordLeave();
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -586,9 +611,10 @@ namespace CriticalMass.Runtime.Menu
         {
             if (!_external) return;
             _external = false;
-            if (picked.HasValue) ClassSwitch.Request(CurrentWorld(), picked.Value);
+            bool now = picked.HasValue && ApplyPick(picked.Value);
             if (IsOpen && Canvas != null) Canvas.enabled = true;
             if (IsOpen) ShowRoot();
+            if (now) Resume();   // a sandbox match changes class at once: show it
         }
 
         public void ShowClassPage()
@@ -628,8 +654,22 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Holds cls for the next respawn and returns to the root page with a line saying so.</summary>
         public void PickClass(ClassId cls)
         {
-            ClassSwitch.Request(CurrentWorld(), cls);
+            bool now = ApplyPick(cls);
             ShowRoot();
+            if (now) Resume();
+        }
+
+        /// <summary>true: a sandbox match, where the class changes on the next tick; false: held for the next respawn.</summary>
+        bool ApplyPick(ClassId cls)
+        {
+            World w = CurrentWorld();
+            if (w == null || !DemoHooks.On(w))
+            {
+                ClassSwitch.Request(w, cls);
+                return false;
+            }
+            ClassSelect.SelectedClass = cls;
+            return DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SwitchClass, 0, cls, LocalSeat.Actor));
         }
 
         public void ShowSwitchTeam()
@@ -847,6 +887,22 @@ namespace CriticalMass.Runtime.Menu
             }
         }
 
+        public const string DemoControls = "DEMO CONTROLS", DemoRestart = "RESTART";
+        /// <summary>The demo build's whole pause menu, top to bottom.</summary>
+        public static readonly string[] DemoRoot = { "RESUME", "CHANGE CLASS", DemoControls, "SETTINGS", DemoRestart, "QUIT" };
+
+        /// <summary>The root page's lines, top to bottom (tests).</summary>
+        public IReadOnlyList<MenuItem> RootItems => _rootItems;
+        readonly List<MenuItem> _rootItems = new List<MenuItem>();
+
+        /// <summary>DEMO CONTROLS: back to the match with the panel open (the panel never shows over a paused match).</summary>
+        void OpenDemoPanel()
+        {
+            Resume();
+            DemoPanel panel = GetComponent<DemoPanel>();
+            if (panel != null) panel.SetOpen(true);
+        }
+
         void BuildRoot(RectTransform space)
         {
             RectTransform page = MenuUi.Rt(space, "Root Page");
@@ -869,7 +925,13 @@ namespace CriticalMass.Runtime.Menu
                 labels.RemoveAt(4);
                 acts.RemoveAt(4);
             }
-            for (int e = 0; e < _extraDefs.Count; e++)
+            bool demo = DemoBuild.On;
+            if (demo)
+            {
+                labels = new List<string>(DemoRoot);
+                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, () => ShowSettings(Tab.Audio), RestartMatch, QuitToTitle };
+            }
+            for (int e = 0; !demo && e < _extraDefs.Count; e++)
             {
                 int k = e;
                 labels.Add(_extraDefs[e].Label);
@@ -877,7 +939,10 @@ namespace CriticalMass.Runtime.Menu
             }
             // online-rooms-4: online there is no restart (it would start an offline match on this machine only); leaving
             // hands this seat to a bot for everyone else.
-            if (Online.OnlineMatch.InMatch)
+            if (demo)
+            {
+            }
+            else if (Online.OnlineMatch.InMatch)
             {
                 labels.AddRange(new[] { "QUIT TO TITLE", "QUIT GAME" });
                 acts.AddRange(new Action[] { QuitToTitle, QuitGame });
@@ -903,22 +968,23 @@ namespace CriticalMass.Runtime.Menu
                 it.Submitted = acts[i];
                 // controls-1 hygiene: restart and the two quits ask once ("press again") so one stray ENTER, SPACE or A
                 // never throws a match away.
-                if (labels[i] == "RESTART MATCH" || labels[i] == "QUIT TO TITLE" || labels[i] == "QUIT GAME")
+                if (labels[i] == "RESTART MATCH" || labels[i] == "QUIT TO TITLE" || labels[i] == "QUIT GAME" || labels[i] == "QUIT")
                 {
                     MenuItem me = it;
                     Action act = acts[i];
                     string label = labels[i];
                     it.Submitted = () => ConfirmThen(me, label, act);
                 }
-                if (i == 1) _spectate = it;
-                if (i == 2) _changeClass = it;
-                if (i == 3) _switchTeam = it;
+                if (labels[i] == "SPECTATE") _spectate = it;
+                if (labels[i] == "CHANGE CLASS") _changeClass = it;
+                if (labels[i] == "SWITCH TEAM") _switchTeam = it;
                 items.Add(it);
             }
             // Under the panel, never inside its last line.
             _rootNote = MenuUi.Fit(MenuUi.Label(page, "Note", CMTokens.Ui, UiScale.TypeBody, Brass, TextAnchor.MiddleCenter, 520f,
                 Mathf.Min(y0 + total + 28f + UiScale.S3, 1016f - 40f), 880f, 36f, "", 2f), UiScale.TypeMin);
             Chain(items);
+            _rootItems.AddRange(items);
             _resume = items[0];
         }
 

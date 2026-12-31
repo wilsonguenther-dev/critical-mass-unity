@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
@@ -89,19 +90,36 @@ namespace CriticalMass.Runtime.Menus
 
         public void FocusEntry(string id) => Focus(Item(id));
 
-        protected override string HintKeys => "ENTER SELECT   ·   C CUSTOMISE   ·   TAB CHANGE MODE   ·   ESC TITLE";
-        protected override string HintPad => "A SELECT   ·   X CUSTOMISE   ·   Y CHANGE MODE   ·   B TITLE";
+        /// <summary>The demo build's menu: PLAY and the registry's few lines over the diorama. The rest (modes, rematch, player
+        /// card, tips, the Barracks and class plate) is built under a hidden parent, so nothing else has to know.</summary>
+        bool _demo;
+        RectTransform _extras;
+        public bool IsDemoMenu => _demo;
+        /// <summary>The parent of what the demo menu leaves out (tests); null in a normal build.</summary>
+        public RectTransform HiddenExtras => _demo ? _extras : null;
+        public const string DemoTagline = "Hold the hill. Raise the Kaiju.";
+
+        protected override string HintKeys => _demo ? "ENTER SELECT" : "ENTER SELECT   ·   C CUSTOMISE   ·   TAB CHANGE MODE   ·   ESC TITLE";
+        protected override string HintPad => _demo ? "A SELECT" : "A SELECT   ·   X CUSTOMISE   ·   Y CHANGE MODE   ·   B TITLE";
         protected override float WashAlpha => 0.4f;
 
         protected override void BuildContent(RectTransform space)
         {
+            _demo = DemoBuild.On;
+            _extras = space;
+            if (_demo)
+            {
+                _extras = MenuUi.Rt(space, "Not In The Demo");
+                MenuUi.Stretch(_extras);
+                _extras.gameObject.SetActive(false);
+            }
             VectorShape band = MenuUi.Shape(space, "Column Band", ShapeKind.RoundRect, ColX - 32f, 140f, ColW + 64f, 870f,
                 CMTokens.WithAlpha(Navy, 0.6f), 22f);
             band.OutlinePx = 0f;
             band.RimPx = 0f;
             MenuUi.Fit(MenuUi.Label(space, "Wordmark", CMTokens.Display, UiScale.TypeDisplay, Cream, TextAnchor.MiddleLeft, ColX, 40f, 760f, 64f, "CRITICAL MASS", 4f), 46);
             MenuUi.Label(space, "Tagline", CMTokens.Ui, UiScale.TypeBody, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft, ColX, 100f, 760f, 32f,
-                "16 v 16. Hold the hill. Turn the Kaiju.", 2f);
+                _demo ? DemoTagline : "16 v 16. Hold the hill. Turn the Kaiju.", 2f);
 
             // Rail: the registry's lines that lead somewhere (the play lines live on the mode cards).
             _entries = new List<MenuEntry>();
@@ -122,14 +140,14 @@ namespace CriticalMass.Runtime.Menus
                 _order.Add(it);
             }
 
-            _rematch = MenuUi.Item(space, "Rematch", ColX, RematchY, ColW, 56f, "REMATCH   ·   SAME SEED", MenuItem.Kind.Button, UiScale.TypeBody, false,
+            _rematch = MenuUi.Item(_extras, "Rematch", ColX, RematchY, ColW, 56f, "REMATCH   ·   SAME SEED", MenuItem.Kind.Button, UiScale.TypeBody, false,
                 CMTokens.Display);
             _rematch.Body.Radius = 14f;
             _rematch.Submitted = () => PlayFlow.Rematch(_offer);
-            _rematchNote = MenuUi.Label(space, "Rematch Note", CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft,
+            _rematchNote = MenuUi.Label(_extras, "Rematch Note", CMTokens.Ui, UiScale.TypeMin, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft,
                 ColX + 4f, RematchY + 60f, ColW, 26f, "The match you left can't be resumed. This replays it from the start.", 2f);
 
-            _change = MenuUi.Item(space, "Change Mode", ColX, ChangeY, ColW, 60f, "CHANGE MODE", MenuItem.Kind.Button, UiScale.TypeButton, false, CMTokens.Display);
+            _change = MenuUi.Item(_extras, "Change Mode", ColX, ChangeY, ColW, 60f, "CHANGE MODE", MenuItem.Kind.Button, UiScale.TypeButton, false, CMTokens.Display);
             _change.Body.Radius = 14f;
             _change.Submitted = OpenModes;
             _changeGlyph = Glyphs(_change.transform, ColW - 150f, 60f, 18);
@@ -146,9 +164,9 @@ namespace CriticalMass.Runtime.Menus
             _primaryGlyph = Glyphs(_primary.transform, ColW - 170f, 80f, 20);
 
             BuildStage(space);
-            BuildCard(space);
-            BuildTip(space);
-            _land = MenuUi.Label(space, "Rewards Landing", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, 960f, 520f, 700f, 50f, "", 3f);
+            BuildCard(_extras);
+            BuildTip(_extras);
+            _land = MenuUi.Label(_extras, "Rewards Landing", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleCenter, 960f, 520f, 700f, 50f, "", 3f);
             _land.enabled = false;
             Wire();
             DefaultFocus = _primary;
@@ -174,11 +192,11 @@ namespace CriticalMass.Runtime.Menus
             _portrait.Image.enabled = false;
             // Owner walk 1: the fighter is a control (hover ring + CUSTOMISE chip; click, Enter or A: the Barracks; drag turns
             // him), and the class plate under him opens class select.
-            _fighter = FighterHotspot.Make(space, "Fighter", FighterX, FighterY, FighterW, FighterH, FighterY + FighterH - 66f, "CUSTOMISE");
+            _fighter = FighterHotspot.Make(_extras, "Fighter", FighterX, FighterY, FighterW, FighterH, FighterY + FighterH - 66f, "CUSTOMISE");
             _fighter.Submitted = () => OpenBarracks(_shownClass);
             _fighter.Dragged = _stage.Drag;
             const float plateW = 620f, plateH = 60f;
-            _plate = MenuUi.Item(space, "Class Plate", StageX + 24f, StageY + StageH - plateH - 16f, plateW, plateH, "", MenuItem.Kind.Button,
+            _plate = MenuUi.Item(_extras, "Class Plate", StageX + 24f, StageY + StageH - plateH - 16f, plateW, plateH, "", MenuItem.Kind.Button,
                 UiScale.TypeHeading, false, CMTokens.Display);
             _plate.Body.Radius = 14f;
             _plate.Body.RimPx = 2f;
@@ -295,10 +313,11 @@ namespace CriticalMass.Runtime.Menus
         void Wire()
         {
             var chain = new List<MenuItem>(_order);
-            if (_rematch.interactable && _rematch.gameObject.activeSelf) chain.Add(_rematch);
-            chain.Add(_change);
+            if (!_demo && _rematch.interactable && _rematch.gameObject.activeSelf) chain.Add(_rematch);
+            if (!_demo) chain.Add(_change);
             chain.Add(_primary);
             ChainVertical(chain);
+            if (_demo) return;   // nothing to the right of the column to reach
             if (!_rematch.gameObject.activeSelf) _rematch.navigation = new Navigation { mode = Navigation.Mode.None };
             // Owner walk 1: right from the column reaches the fighter, down from him the class plate, left goes back.
             for (int i = 0; i < chain.Count; i++)
@@ -321,14 +340,15 @@ namespace CriticalMass.Runtime.Menus
         {
             _offer = PlayModes.Offer();
             MatchSetupChoice basis = SetupPrefs.EnsureLoaded();
-            MatchSetupChoice shown = _offer.PlayAgain ? _offer.Setup : PlayFlow.ChoiceFor(_offer.Mode);
+            MatchSetupChoice shown = _demo ? Flow.PlayNow.SandboxChoice() : _offer.PlayAgain ? _offer.Setup : PlayFlow.ChoiceFor(_offer.Mode);
 
             // Primary button: PLAY / PLAY AGAIN with the mode, size and class it starts.
-            HudText.Set(_primary.Label, _offer.PrimaryTitle);
+            HudText.Set(_primary.Label, _demo ? OverlayRegistry.DemoPlayLabel : _offer.PrimaryTitle);
             string mode = shown.Mode == MatchMode.Custom ? "CUSTOM MATCH" : PlayModes.Info(shown.Mode).Title;
             string sub = mode + "   ·   " + PlayModes.SizeLabel(shown.TeamSize) +
                          (shown.Mode == MatchMode.Spectate ? "   ·   WATCHING" : "   ·   " + FlowWords.ClassName(shown.Class));
             if (_offer.NextStep) sub = "NEXT: " + sub;
+            if (_demo) sub = "Play as the " + CriticalMass.Runtime.Hud.KillWords.ClassName(shown.Class);
             HudText.Set(_primarySub, sub);
 
             bool rematch = _offer.Rematch;
@@ -365,6 +385,7 @@ namespace CriticalMass.Runtime.Menus
         {
             _landAt = -1f;
             _land.enabled = false;
+            if (_demo) return;   // no player card for them to land on
             MatchRewards r = MatchRewardTracker.Last;
             PlayerProfile p = Profile.Current;
             if (r == null || p == null || !r.Stats.Completed || GameFlow.MatchesStarted == _landedForMatch) return;
@@ -447,14 +468,15 @@ namespace CriticalMass.Runtime.Menus
 
             Keyboard k = Keyboard.current;
             Gamepad g = Gamepad.current;
-            if (Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
+            if (_demo) SilenceGuidedOffer();
+            if (!_demo && Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
                 ((k != null && k.tabKey.wasPressedThisFrame) || (g != null && g.buttonNorth.wasPressedThisFrame)))
             {
                 OpenModes();
                 return;
             }
             // Owner walk 1: C (or X on a controller) opens the Barracks for the fighter on show, from anywhere on Home.
-            if (Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
+            if (!_demo && Time.unscaledTime >= MenuItem.SubmitBlockedUntil &&
                 ((k != null && k.cKey.wasPressedThisFrame) || (g != null && g.buttonWest.wasPressedThisFrame)))
             {
                 OpenBarracks(_shownClass);
@@ -510,8 +532,26 @@ namespace CriticalMass.Runtime.Menus
             }
         }
 
+        bool _offerSilenced;
+
+        /// <summary>Demo build: the first-launch "guided match?" card never covers the menu. Its component waits a quarter second
+        /// after the title goes, so switching it off on this menu's first frame is in time.</summary>
+        void SilenceGuidedOffer()
+        {
+            if (_offerSilenced) return;
+            Onboarding.TrialBoot boot = GetComponent<Onboarding.TrialBoot>();
+            if (boot == null) return;
+            boot.enabled = false;
+            _offerSilenced = true;
+        }
+
         void PressPrimary()
         {
+            if (_demo)
+            {
+                Flow.PlayNow.Go();
+                return;
+            }
             if (_offer.PlayAgain) PlayFlow.Again(_offer);
             else OpenModes();
         }
@@ -564,6 +604,11 @@ namespace CriticalMass.Runtime.Menus
             Director.OpenRegistered(e);
         }
 
-        public override void Back() => Director.ShowTitle();
+        /// <summary>The title; the demo build has none, so Back rests on QUIT (which still asks once more).</summary>
+        public override void Back()
+        {
+            if (_demo) FocusEntry(OverlayRegistry.Quit);
+            else Director.ShowTitle();
+        }
     }
 }

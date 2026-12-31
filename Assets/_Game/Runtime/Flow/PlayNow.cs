@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.Onboarding;
 using CriticalMass.Runtime.Spectator;
@@ -110,7 +111,7 @@ namespace CriticalMass.Runtime.Flow
         public static MatchRequest Request(int seed) => MatchRequest.From(Choice(), seed);
 
         /// <summary>The guided-match offer should come first (the very first launch in a player build).</summary>
-        public static bool OfferFirst => TrialBoot.OfferOnBoot && !Trial.IsRunning;
+        public static bool OfferFirst => !DemoBuild.On && TrialBoot.OfferOnBoot && !Trial.IsRunning;
 
         /// <summary>
         /// The title's Play Now. First launch: to the main menu state, where TrialBoot puts the offer up in its place, and the
@@ -140,6 +141,7 @@ namespace CriticalMass.Runtime.Flow
         {
             OfferThenPlay = false;
             if (!GameFlow.Enabled) return false;
+            if (DemoBuild.On) return GoSandbox();
             // px lane F: the first PLAY NOW of a profile picks a class first (three recommended starters); its card calls GoNow.
             if (StarterPick.ShouldShow && FlowDirector.Current.ShowStarterPick()) return true;
             return GoNow();
@@ -153,6 +155,19 @@ namespace CriticalMass.Runtime.Flow
             MatchSetupChoice c = Prepare();
             GameFlow.BeginMatch(c, true);
             return true;
+        }
+
+        /// <summary>The sandbox setup the demo build's PLAY uses: the last class, the sandbox's own size, speed and rules.</summary>
+        public static MatchSetupChoice SandboxChoice() => PlayModes.ToChoice(MatchMode.Sandbox, SetupPrefs.EnsureLoaded(), PlayFlow.QuickSize);
+
+        /// <summary>The demo build's PLAY: one press into a sandbox match on this machine. No film, no guided-match offer, no
+        /// class pick first (CHANGE CLASS is in the pause menu and on the demo panel).</summary>
+        public static bool GoSandbox()
+        {
+            OfferThenPlay = false;
+            SpectatorMode.SpectateNextMatch = false;
+            Trial.PendingStart = false;
+            return PlayFlow.StartSandbox(SandboxChoice().Class);
         }
 
         /// <summary>Everything Go does before the reload (tests call this and then GameFlow.RequestForBuild).</summary>
