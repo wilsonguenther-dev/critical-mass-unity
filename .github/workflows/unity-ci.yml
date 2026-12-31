@@ -170,7 +170,9 @@ jobs:
             shard: '3of3'
             filter: '!^CriticalMass.Runtime.PlayTests.HumanControlPlayTests.;!^CriticalMass.Runtime.PlayTests.BigMomentsPlayTests.;!^CriticalMass.Runtime.PlayTests.GameFlowPlayTests.;!^CriticalMass.Runtime.PlayTests.GameplaySanityPlayTests.;!^CriticalMass.Runtime.PlayTests.AnimationPassPlayTests.;!^CriticalMass.Runtime.PlayTests.TechHardeningPlayTests.'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # The graphics leg takes 13 minutes. It has stood still in its first draw for 40 to 80, so it gets 30 and no more: the
+    # editor 23 of them, the rest is for its log.
+    timeout-minutes: ${{ matrix.shard == 'graphics' && 30 || 120 }}
     steps:
       - name: Skip the mode that was not asked for
         id: want
@@ -225,8 +227,16 @@ jobs:
       - name: Library cache
         if: steps.want.outputs.run == 'true'
         run: echo "Library cache hit=${{ steps.lib.outputs.cache-hit }} restored=${{ steps.lib.outputs.cache-matched-key || 'none (cold import)' }}"
+      - name: Watch for a frozen editor (graphics leg)
+        if: steps.want.outputs.run == 'true' && matrix.shard == 'graphics'
+        continue-on-error: true
+        shell: bash
+        run: |
+          sudo --preserve-env=GITHUB_WORKSPACE nohup bash tools/ci/unity_watch.sh watch 14 18 22 > "$RUNNER_TEMP/unity-watch.txt" 2>&1 < /dev/null &
+          echo $! > "$RUNNER_TEMP/unity-watch.pid"
       - uses: game-ci/unity-test-runner@v4
         if: steps.want.outputs.run == 'true'
+        timeout-minutes: ${{ matrix.shard == 'graphics' && 23 || 120 }}
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -240,6 +250,23 @@ jobs:
           artifactsPath: artifacts/${{ matrix.mode }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: ${{ matrix.mode }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }} results
+      # An editor that outlived its time limit gets one last look if there is no stack yet, then it is stopped, so the cache and
+      # the upload below do not read files it is still writing. Printed here only, not in the artifact: GitHub hides the
+      # secrets in a job's log, not in a file.
+      - name: What the watch saw, and stop a frozen editor (graphics leg)
+        if: always() && steps.want.outputs.run == 'true' && matrix.shard == 'graphics'
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set +e
+          sudo kill "$(cat "$RUNNER_TEMP/unity-watch.pid")"
+          for c in $(docker ps -q); do
+            grep -q '^#0 ' "$RUNNER_TEMP/unity-watch.txt" || sudo --preserve-env=GITHUB_WORKSPACE bash tools/ci/unity_watch.sh once >> "$RUNNER_TEMP/unity-watch.txt" 2>&1
+            docker kill "$c"
+          done
+          cat "$RUNNER_TEMP/unity-watch.txt"
+          exit 0
       # Saved even when tests fail (actions/cache saves only on success, so run 43451229397's PlayMode Library was lost).
       # One key per commit: the first job to finish saves it, the others' "already exists" is not an error. The key is the
       # one computed BEFORE Unity ran (cache-primary-key): Unity rewrites packages-lock.json during the run, so a
