@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Menus
     {
         public const string Hill = "The hill", You = "You", Kaiju = "The kaiju", Again = "Play again", Change = "Change class", Home = "Home";
 
-        static int Whole(double seconds) => Mathf.RoundToInt((float)Math.Max(0, seconds));
+        internal static int Whole(double seconds) => Mathf.RoundToInt((float)Math.Max(0, seconds));
 
         public static string Seconds(double s) => Whole(s) == 1 ? "1 second" : NumberCache.Int(Whole(s)) + " seconds";
 
@@ -72,6 +72,46 @@ namespace CriticalMass.Runtime.Menus
         // the bold page: the winner's colour behind the title and the fighter, and a bar of three leaning pieces
         readonly BoldShape _titleBar, _band, _bandLight;
         readonly RectTransform _share;
+        // a team whose part of the bar is too narrow for its words has them on a tag of its colour over the bar
+        readonly Component _azureTag, _crimsonTag;
+        /// <summary>The least clear bar at each end of a team's words, and the tag's height.</summary>
+        public const float Clear = 20f;
+        const float TagH = 42f;
+
+        /// <summary>A part of the bar this wide holds words this wide with clear room at both ends (pure).</summary>
+        public static bool Holds(float part, float words) => part >= words + 2f * Clear;
+
+        /// <summary>Azure's part of the bar, from the whole numbers that are shown (pure).</summary>
+        public static float Share(double azure, double crimson)
+        {
+            int a = ResultsWords.Whole(azure), c = ResultsWords.Whole(crimson);
+            return a + c > 0 ? a / (float)(a + c) : 0.5f;
+        }
+
+        static Component Tag(RectTransform p, string name, bool bold, bool azure)
+        {
+            if (!bold) return DemoHudUi.Shape(p, name, ShapeKind.RoundRect, 0f, 0f, 200f, TagH, azure ? CMTokens.Azure.Color : CMTokens.Crimson.Color, 10f);
+            BoldShape s = BoldLook.Plate(p, name, azure ? BoldLook.Azure : BoldLook.Crimson, 0f, 0f, 200f, TagH, 0f, 0f, 4f);
+            s.Edge = s.Shadow = false;
+            return s;
+        }
+
+        /// <summary>A team's words inside its own colour: in its part of the bar, or on its tag beside the heading.</summary>
+        void Place(Text t, Component tag, bool left, float part, Rect bar)
+        {
+            float words = TextFit.WidthOf(t, t.text, _bold ? 31 : 30);
+            bool inside = Holds(part, words);
+            if (tag.gameObject.activeSelf == inside) tag.gameObject.SetActive(!inside);
+            float y = bar.y + (_bold ? 36f : 35f), edge = left ? bar.x + 20f : bar.xMax - 20f;
+            if (!inside)
+            {
+                float w = words + 2f * Clear, x = left ? bar.x + 220f : bar.xMax - w, top = bar.y - (_bold ? 118f : 122f);
+                MenuUi.Place((RectTransform)tag.transform, x, top, w, TagH);
+                y = top + TagH * 0.5f + 11f;
+                edge = left ? x + Clear : x + w - Clear;
+            }
+            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, edge, y, words + 8f);
+        }
 
         public ResultsBoard(RectTransform p)
         {
@@ -109,6 +149,8 @@ namespace CriticalMass.Runtime.Menus
                 BoldShape cut = BoldLook.Plate(p, "Hill Bar Cut", BoldPaint.Flat(BoldLook.Ink), b.x, b.y, 6f, b.height, 0f, 0f, 0f);
                 cut.Edge = cut.Shadow = false;
                 _cut = cut.rectTransform;
+                _azureTag = Tag(p, "Azure Tag", true, true);
+                _crimsonTag = Tag(p, "Crimson Tag", true, false);
                 AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleLeft, b.x + 20f, b.y + 36f, 400f);
                 CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleRight, b.xMax - 20f, b.y + 36f, 400f);
 
@@ -142,6 +184,8 @@ namespace CriticalMass.Runtime.Menus
             _bar.OutlinePx = 6f;
             _bar.RimPx = 0f;
             _cut = DemoHudUi.Shape(p, "Hill Bar Cut", ShapeKind.RoundRect, Bar.x, Bar.y, 7f, Bar.height, MenuLook.Ink, 0f).rectTransform;
+            _azureTag = Tag(p, "Azure Tag", false, true);
+            _crimsonTag = Tag(p, "Crimson Tag", false, false);
             AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleLeft, Bar.x + 20f, Bar.y + 35f, 440f);
             CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleRight, Bar.xMax - 20f, Bar.y + 35f, 440f);
 
@@ -189,8 +233,10 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
             HudText.Set(AzureSeconds, "Azure " + ResultsWords.Seconds(azure));
             HudText.Set(CrimsonSeconds, "Crimson " + ResultsWords.Seconds(crimson));
-            float share = Mathf.Clamp(azure + crimson > 0 ? (float)(azure / (azure + crimson)) : 0.5f, 0f, 1f);
+            float share = Share(azure, crimson);
             Rect bar = _bold ? BoldBar : Bar;
+            Place(AzureSeconds, _azureTag, true, bar.width * share, bar);
+            Place(CrimsonSeconds, _crimsonTag, false, bar.width * (1f - share), bar);
             if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, bar.width * share), bar.height);
             else _bar.Fill01 = share;
             bool cut = share > 0.02f && share < 0.98f;
@@ -199,7 +245,8 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(YouLine, ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");
-            YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], _bold ? new[] { BoldLook.Face(cls) } : PictureSlot.ForClass(cls, team));
+            if (_bold) YouPicture.ShowHead(team, cls);
+            else YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
                 PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.Hatchling : PictureSlot.ForKaiju(kaiju));
         }

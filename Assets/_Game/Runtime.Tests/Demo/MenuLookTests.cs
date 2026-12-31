@@ -5,6 +5,7 @@ using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Sim.Bots;
@@ -394,6 +395,102 @@ namespace CriticalMass.Runtime.Tests.Demo
             var hull = new List<Vector2>();
             BoldShape.Sweep(plate, 3f, hull);
             CollectionAssert.AreEquivalent(new[] { new Vector2(-1f, -3f), new Vector2(9f, -3f), new Vector2(11f, 7f), new Vector2(11f, 10f), new Vector2(1f, 10f), new Vector2(-1f, 0f) }, hull, "the right edge leans out, so its lower copy shows");
+        }
+
+        /// <summary>From 1 to 99 parts of a hundred: each team's words are inside its own colour, clear of the border, and off each other.</summary>
+        [Test]
+        public void TheHillBarsWordsStandClearInTheirOwnColourAtEverySplit([Values] bool wood)
+        {
+            MenuLook.WoodMenus = wood;
+            ResultsScreen r = Host().AddComponent<ResultsScreen>();
+            r.EnsureBuilt();
+            Transform page = r.Board.AzureSeconds.transform.parent;
+            RectTransform Part(string name) => (RectTransform)page.Find(name);
+            for (int a = 1; a <= 99; a++)
+            {
+                r.Board.Bind(a > 50 ? MatchResult.Azure : a < 50 ? MatchResult.Crimson : MatchResult.Draw, a * 4, (100 - a) * 4, KaijuState.Egg, ClassId.Miner, TeamId.Azure, 9);
+                Rect bar = Of(Part("Hill Bar"));
+                float cut = bar.xMin + bar.width * a / 100f;
+                Rect az = Words(r.Board.AzureSeconds, true), cr = Words(r.Board.CrimsonSeconds, false);
+                RectTransform azTag = Part("Azure Tag"), crTag = Part("Crimson Tag");
+                Rect azHome = azTag.gameObject.activeSelf ? Of(azTag) : Rect.MinMaxRect(bar.xMin, bar.yMin, cut, bar.yMax);
+                Rect crHome = crTag.gameObject.activeSelf ? Of(crTag) : Rect.MinMaxRect(cut, bar.yMin, bar.xMax, bar.yMax);
+                foreach ((Rect words, Rect home) in new[] { (az, azHome), (cr, crHome) })
+                {
+                    Assert.GreaterOrEqual(words.xMin - home.xMin, ResultsBoard.Clear - 1f, a + " left");
+                    Assert.GreaterOrEqual(home.xMax - words.xMax, ResultsBoard.Clear - 1f, a + " right");
+                }
+                Assert.IsFalse(azTag.gameObject.activeSelf && crTag.gameObject.activeSelf, a + ": one of them always fits");
+                if (azTag.gameObject.activeSelf) Assert.IsFalse(Of(azTag).Overlaps(Of(crTag)) && crTag.gameObject.activeSelf);
+            }
+            Assert.AreEqual(0.5f, ResultsBoard.Share(0.3, 0.4), "nobody held it: the bar is cut in the middle");
+        }
+
+        static Rect Of(RectTransform t) => new Rect(t.anchoredPosition.x - t.sizeDelta.x * t.pivot.x, t.anchoredPosition.y - t.sizeDelta.y * t.pivot.y, t.sizeDelta.x, t.sizeDelta.y);
+
+        /// <summary>Where a line's letters are, from its box, its alignment and its measured width.</summary>
+        static Rect Words(Text t, bool left)
+        {
+            Rect box = Of(t.rectTransform);
+            float w = Hud.Ui.TextFit.WidthOf(t, t.text, t.fontSize);
+            return new Rect(left ? box.xMin : box.xMax - w, box.yMin, w, box.height);
+        }
+
+        [Test]
+        public void AControlsCellSaysItsKeyOnce()
+        {
+            GlyphSpec key = PauseMenu.OneKey(InputGlyphs.ForPath("<Keyboard>/w"), "W", false, out string words);
+            Assert.AreEqual("W", key.Cap);
+            Assert.AreEqual("", words);
+            Assert.AreEqual("L Shift", PauseMenu.OneKey(InputGlyphs.ForPath("<Keyboard>/leftShift"), "L SHIFT", false, out words).Cap, "left and right are two keys");
+            Assert.AreEqual("", words);
+            PauseMenu.OneKey(InputGlyphs.ForPath("<Keyboard>/upArrow"), "UP", false, out words);
+            Assert.AreEqual("", words, "the arrow is drawn on the cap");
+            Assert.IsNull(PauseMenu.OneKey(InputGlyphs.ForPath("<Mouse>/leftButton"), "LEFT CLICK", false, out words).Cap);
+            Assert.AreEqual("LEFT CLICK", words, "a mouse has no letters on it");
+            Assert.IsNull(PauseMenu.OneKey(InputGlyphs.ForPath("<Gamepad>/leftStick"), "L STICK", false, out words).Cap);
+            Assert.AreEqual("L STICK", words);
+            PauseMenu.OneKey(InputGlyphs.ForPath("<Keyboard>/x"), "X", true, out words);
+            Assert.AreEqual("THROW", words, "that key does something else in this match");
+        }
+
+        [Test]
+        public void TheControlsPageIsLargeEnoughToReadAndScrollsByWholeRows()
+        {
+            PauseMenu p = Host().AddComponent<PauseMenu>();
+            p.Build();
+            p.ShowSettings(PauseMenu.Tab.Controls);
+            Hud.Ui.InputGlyphView[] caps = p.Canvas.GetComponentsInChildren<Hud.Ui.InputGlyphView>(true).Where(g => g.GetComponentInParent<MenuItem>(true) != null).ToArray();
+            Assert.Greater(caps.Length, 20);
+            foreach (Hud.Ui.InputGlyphView g in caps)
+            {
+                Assert.GreaterOrEqual(g.Height, PauseMenu.BoldGlyphH);
+                if (g.Cap.gameObject.activeSelf) Assert.GreaterOrEqual(g.Cap.fontSize, MenuLook.SmallestType, g.Cap.text);
+            }
+            ScrollToSelected rows = p.Canvas.GetComponentsInChildren<ScrollToSelected>(true)[0];
+            float pitch = PauseMenu.BoldRowH + PauseMenu.BoldRowGap;
+            Assert.AreEqual(pitch, rows.Step);
+            float far = rows.Scroll.content.sizeDelta.y - rows.Scroll.viewport.sizeDelta.y;
+            Assert.AreEqual(ScrollToSelected.Whole(far, pitch), far, 0.01f, "the end of the page is a whole row too");
+            Assert.AreEqual(136f, ScrollToSelected.Whole(120f, 68f));
+        }
+
+        [Test]
+        public void AFaceIsReadFromTheClassesOwnStill()
+        {
+            var part = new Vector3(0.5f, 0.2f, 0.4f);
+            Assert.AreEqual(new Vector2(0.5f, 0.8f), BoldFace.Uv(new Vector2(0.5f, 0.5f), part, 600f, 760f));
+            Assert.AreEqual(1f, BoldFace.Uv(new Vector2(0.5f, 1f), part, 600f, 760f).y, 0.0001f);
+            foreach (ClassId c in ClassIds.All)
+            {
+                var t = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(c));
+                foreach (float x in new[] { -0.08f, 1.08f })
+                    foreach (float y in new[] { 0f, 1f })
+                    {
+                        Vector2 uv = BoldFace.Uv(new Vector2(x, y), BoldLook.HeadOf(c), t.width, t.height);
+                        Assert.IsTrue(uv.x >= 0f && uv.x <= 1f && uv.y >= 0f && uv.y <= 1.001f, c + ": the tile looks past the picture " + uv);
+                    }
+            }
         }
 
         [Test]

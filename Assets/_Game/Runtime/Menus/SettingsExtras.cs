@@ -177,7 +177,7 @@ namespace CriticalMass.Runtime.Menu
             items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
             items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));
             items.Add(menu.Stepper(tab, row++, "AIM HELP: KEYS ONLY", () => Aim(AimDevice.Keys), d => AimHelpSettings.Step(AimDevice.Keys, d)));
-            float y = PauseMenu.ContentY + items.Count * (PauseMenu.LineH + PauseMenu.LineGap) + 10f;
+            float y = PauseMenu.LineY(items.Count) + 10f;
             MenuItem reset = MenuUi.Item(tab, "Reset Access", PauseMenu.ContentX, y, 460f, 56f, "RESET THESE OPTIONS",
                 MenuItem.Kind.Button, 24, true, CMTokens.Display);
             reset.Submitted = () =>

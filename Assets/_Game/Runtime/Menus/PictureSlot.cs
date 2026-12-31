@@ -25,6 +25,7 @@ namespace CriticalMass.Runtime.Menus
         readonly RawImage _picture;
         readonly Image _tile;
         readonly BoldShape _plate;
+        readonly BoldFace _face;
         readonly float _size;
 
         /// <summary>The file or icon on show (tests).</summary>
@@ -39,6 +40,21 @@ namespace CriticalMass.Runtime.Menus
             MenuUi.Place(rt, x + Inset, y + Inset, size - 2f * Inset, size - 2f * Inset);
             _picture = rt.gameObject.AddComponent<RawImage>();
             _picture.raycastTarget = false;
+            if (_plate == null) return;
+            RectTransform face = MenuUi.Rt(parent, name + " Face");
+            MenuUi.Place(face, x + 2f, y + 2f, size - 4f, size - 4f);
+            _face = face.gameObject.AddComponent<BoldFace>();
+            _face.raycastTarget = false;
+            _face.enabled = false;
+        }
+
+        /// <summary>The bold look: the head of the class's own still, so a class has one picture.</summary>
+        public void ShowHead(TeamId team, ClassId c)
+        {
+            Show(Stone(team), UiIcons.Portrait[(int)c, (int)team], BoldLook.Figure(c));
+            if (Shown != BoldLook.Figure(c)) return;   // no still: the game's icon is up
+            _picture.enabled = false;
+            _face.Show(_picture.texture, BoldLook.HeadOf(c));
         }
 
         /// <summary>The stone in a team's colour.</summary>
@@ -67,6 +83,7 @@ namespace CriticalMass.Runtime.Menus
                 _plate.SetVerticesDirty();
             }
             else _tile.color = stone;
+            if (_face != null) _face.enabled = false;
             Texture2D t = null;
             Shown = icon;
             foreach (string f in files)
@@ -82,11 +99,6 @@ namespace CriticalMass.Runtime.Menus
             if (t == null) return;
             // the whole picture, in its own proportions
             float k = (_size - 2f * Inset) / Mathf.Max(t.width, t.height), w = t.width * k, h = t.height * k;
-            if (_plate != null && Shown.StartsWith("bold-face", System.StringComparison.Ordinal))
-            {
-                h = _size;   // it is already cut to the leaning tile
-                w = h * t.width / t.height;
-            }
             RectTransform rt = _picture.rectTransform;
             Vector2 mid = rt.anchoredPosition + new Vector2((0.5f - rt.pivot.x) * rt.sizeDelta.x, (0.5f - rt.pivot.y) * rt.sizeDelta.y);
             rt.sizeDelta = new Vector2(w, h);

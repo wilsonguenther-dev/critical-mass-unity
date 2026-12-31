@@ -109,7 +109,7 @@ namespace CriticalMass.Runtime.Menu
             // batch 8: the reset button shares the note's row, right-aligned. b12-jk: ten switches, so that row is row 10; the
             // tab scrolls inside its clipped view (hud-containment-1, ContainedScroll) when it is taller than the panel.
             int row = items.Count;
-            float y = PauseMenu.ContentY + row * (PauseMenu.LineH + PauseMenu.LineGap) + 4f;
+            float y = PauseMenu.LineY(row) + 4f;
             MenuItem reset = MenuUi.Item(tab, "Reset World Feedback", PauseMenu.ContentX + PauseMenu.LineW - 460f, y, 460f, 52f, "RESET THESE OPTIONS",
                 MenuItem.Kind.Button, 24, true, CMTokens.Display);
             reset.Submitted = () =>

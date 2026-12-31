@@ -15,8 +15,9 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>
         /// Wraps the children of a tab page in a clipped, vertically scrolling viewport when their bottom passes
         /// viewBottom (page coordinates, y down from the top, MenuUi.Place convention). Returns the viewport or null.
+        /// step: the height of a row with its gap; the view then rests on whole rows, never on half of one.
         /// </summary>
-        public static RectTransform Contain(RectTransform page, float viewX, float viewTop, float viewW, float viewBottom)
+        public static RectTransform Contain(RectTransform page, float viewX, float viewTop, float viewW, float viewBottom, float step = 0f)
         {
             if (page == null) return null;
             float bottom = ContentBottom(page);
@@ -32,7 +33,9 @@ namespace CriticalMass.Runtime.Menu
             content.anchorMin = content.anchorMax = new Vector2(0f, 1f);
             content.pivot = new Vector2(0f, 1f);
             content.anchoredPosition = Vector2.zero;
-            content.sizeDelta = new Vector2(viewW, bottom - viewTop + 24f);
+            float view = viewBottom - viewTop, tall = bottom - viewTop + 24f;
+            if (step > 0f) tall = view + Mathf.Ceil((tall - view) / step) * step;
+            content.sizeDelta = new Vector2(viewW, tall);
             for (int i = 0; i < kids.Count; i++) kids[i].SetParent(content, true);   // keeps every row where it was built
             ScrollRect sr = vp.gameObject.AddComponent<ScrollRect>();
             sr.content = content;
@@ -41,8 +44,10 @@ namespace CriticalMass.Runtime.Menu
             sr.vertical = true;
             sr.movementType = ScrollRect.MovementType.Clamped;
             sr.inertia = false;
-            sr.scrollSensitivity = 40f;
-            vp.gameObject.AddComponent<ScrollToSelected>().Scroll = sr;
+            sr.scrollSensitivity = step > 0f ? step : 40f;
+            ScrollToSelected rows = vp.gameObject.AddComponent<ScrollToSelected>();
+            rows.Scroll = sr;
+            rows.Step = step;
             return vp;
         }
 
@@ -66,6 +71,10 @@ namespace CriticalMass.Runtime.Menu
     public sealed class ScrollToSelected : MonoBehaviour
     {
         public ScrollRect Scroll;
+        /// <summary>The height of a row with its gap, or 0: a view left between two rows settles on the nearer one.</summary>
+        public float Step;
+        const float SettleSeconds = 0.12f;
+        float _at, _still;
         GameObject _last;
         static readonly Vector3[] Corners = new Vector3[4];
 
@@ -73,17 +82,35 @@ namespace CriticalMass.Runtime.Menu
         {
             EventSystem es = EventSystem.current;
             GameObject sel = es != null ? es.currentSelectedGameObject : null;
-            if (sel == _last || Scroll == null || Scroll.content == null) return;
+            if (Scroll == null || Scroll.content == null) return;
+            if (sel == _last)
+            {
+                Settle();
+                return;
+            }
             _last = sel;
             if (sel == null || !sel.transform.IsChildOf(Scroll.content)) return;
             RectTransform content = Scroll.content, vp = Scroll.viewport;
             ((RectTransform)sel.transform).GetWorldCorners(Corners);
             float top = -content.InverseTransformPoint(Corners[1]).y, bottom = -content.InverseTransformPoint(Corners[0]).y;
             float view = vp.rect.height, y = content.anchoredPosition.y;
-            if (top < y) y = top - 8f;
-            else if (bottom > y + view) y = bottom - view + 8f;
+            if (top < y) y = Step > 0f ? Mathf.Floor(top / Step) * Step : top - 8f;
+            else if (bottom > y + view) y = Step > 0f ? Mathf.Ceil((bottom - view) / Step) * Step : bottom - view + 8f;
             y = Mathf.Clamp(y, 0f, Mathf.Max(0f, content.rect.height - view));
             content.anchoredPosition = new Vector2(content.anchoredPosition.x, y);
+        }
+
+        /// <summary>The whole row nearest to a scroll position (pure).</summary>
+        public static float Whole(float y, float step) => step > 0f ? Mathf.Round(y / step) * step : y;
+
+        void Settle()
+        {
+            if (Step <= 0f) return;
+            Vector2 p = Scroll.content.anchoredPosition;
+            _still = Mathf.Abs(p.y - _at) > 0.01f ? 0f : _still + Time.unscaledDeltaTime;
+            _at = p.y;
+            if (_still < SettleSeconds || Mathf.Abs(p.y - Whole(p.y, Step)) < 0.5f) return;
+            Scroll.content.anchoredPosition = new Vector2(p.x, _at = Whole(p.y, Step));
         }
     }
 }

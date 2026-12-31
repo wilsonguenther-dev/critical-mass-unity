@@ -74,18 +74,7 @@ namespace CriticalMass.Runtime.Menu
                 return;
             }
             float d = Out(r.height), c = Chip, top = r.yMax, low = r.yMin;
-            // counter-clockwise from the lower left; with a chip the top right corner is three points
-            Body.Clear();
-            Body.Add(new Vector2(r.xMin - d, low));
-            Body.Add(new Vector2(r.xMax - d, low));
-            if (c > 0f)
-            {
-                Body.Add(new Vector2(r.xMax + d - c * 0.05f - Lean * c * 0.9f, top - c * 0.95f));
-                Body.Add(new Vector2(r.xMax + d - c * 0.62f, top - c * 0.36f));
-                Body.Add(new Vector2(r.xMax + d - c * 1.25f, top));
-            }
-            else Body.Add(new Vector2(r.xMax + d, top));
-            Body.Add(new Vector2(r.xMin + d, top));
+            Outline(r, c, Body);
 
             Sweep(Body, Side, Hull);
             Color ink = BoldLook.Ink;
@@ -132,6 +121,23 @@ namespace CriticalMass.Runtime.Menu
             Bit.Add(new Vector2(x - c * 1.1f, y));
             Plate(vh, Bit, 4f, ink, px);
             Plate(vh, Bit, 0f, BoldLook.Heading, px);
+        }
+
+        /// <summary>The leaning plate, counter-clockwise from the lower left; with a chip its top right corner is three points.</summary>
+        public static void Outline(Rect r, float c, List<Vector2> into)
+        {
+            float d = Out(r.height), top = r.yMax, low = r.yMin;
+            into.Clear();
+            into.Add(new Vector2(r.xMin - d, low));
+            into.Add(new Vector2(r.xMax - d, low));
+            if (c > 0f)
+            {
+                into.Add(new Vector2(r.xMax + d - c * 0.05f - Lean * c * 0.9f, top - c * 0.95f));
+                into.Add(new Vector2(r.xMax + d - c * 0.62f, top - c * 0.36f));
+                into.Add(new Vector2(r.xMax + d - c * 1.25f, top));
+            }
+            else into.Add(new Vector2(r.xMax + d, top));
+            into.Add(new Vector2(r.xMin + d, top));
         }
 
         /// <summary>The outline of a counter-clockwise convex shape together with its copy <paramref name="down"/> px lower.</summary>
@@ -228,6 +234,47 @@ namespace CriticalMass.Runtime.Menu
                 vh.AddTriangle(a, a + Round, b + Round);
                 vh.AddTriangle(a, b + Round, b);
             }
+        }
+    }
+
+    /// <summary>A square part of a picture inside a leaning tile: the tile leans, the picture does not.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class BoldFace : MaskableGraphic
+    {
+        /// <summary>The part on show: its middle and its height, as shares of the picture's width, height and height, from the top left.</summary>
+        public Vector3 Part = new Vector3(0.5f, 0.2f, 0.36f);
+        public float Chip = 18f;
+        Texture _picture;
+        static readonly List<Vector2> Edge = new List<Vector2>(8);
+
+        public override Texture mainTexture => _picture != null ? _picture : s_WhiteTexture;
+
+        public void Show(Texture picture, Vector3 part)
+        {
+            _picture = picture;
+            Part = part;
+            enabled = picture != null;
+            SetMaterialDirty();
+            SetVerticesDirty();
+        }
+
+        /// <summary>Where a point of the tile (0 to 1 from its lower left) reads the picture (pure).</summary>
+        public static Vector2 Uv(Vector2 at, Vector3 part, float width, float height) =>
+            new Vector2(part.x + (at.x - 0.5f) * part.z * height / width, 1f - part.y + (at.y - 0.5f) * part.z);
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            if (_picture == null || r.width < 1f || r.height < 1f) return;
+            BoldShape.Outline(r, Chip, Edge);
+            for (int i = 0; i < Edge.Count; i++)
+            {
+                var at = new Vector2((Edge[i].x - r.xMin) / r.width, (Edge[i].y - r.yMin) / r.height);
+                Vector2 uv = Uv(at, Part, _picture.width, _picture.height);
+                vh.AddVert(new Vector3(Edge[i].x, Edge[i].y), color, new Vector4(uv.x, uv.y));
+            }
+            for (int i = 2; i < Edge.Count; i++) vh.AddTriangle(0, i - 1, i);
         }
     }
 }
