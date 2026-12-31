@@ -18,7 +18,7 @@ namespace CriticalMass.Runtime.View.Art
 
         public static Material For(ModelSpec spec, TeamSwatch target, string rimHex)
         {
-            string key = spec.Key + "|" + target.Cloth + target.Glow + target.Dark + "|" + rimHex;
+            string key = spec.Key + spec.GlowMap + "|" + target.Cloth + target.Glow + target.Dark + "|" + rimHex;
             // Domain reload is off on entering Play Mode: Unity's == null catches a destroyed cached material.
             if (Cache.TryGetValue(key, out Material cached) && cached != null) return cached;
             if (_base == null)
@@ -56,6 +56,11 @@ namespace CriticalMass.Runtime.View.Art
                 m.EnableKeyword(BaseMapKeyword);
             }
             else m.DisableKeyword(BaseMapKeyword);
+            if (spec.GlowMap != null)
+            {
+                m.SetTexture("_KaijuGlowMap", Resources.Load<Texture2D>(spec.GlowMap));
+                m.SetTexture("_KaijuCorruptMap", Resources.Load<Texture2D>(spec.CorruptMap));
+            }
             m.SetFloat("_Berserk", 0f);
             // Sharpness switch "normals" (batch 12 AB): the by-position smoothed normals SharpNormalsPostprocessor bakes into UV3.
             m.SetFloat("_SmoothNormals", BakesSmoothNormals(spec) ? SharpSwitches.SmoothNormalsFor(SharpSwitches.Normals) : 0f);
@@ -180,7 +185,8 @@ namespace CriticalMass.Runtime.View.Art
             Material m = For(spec, new TeamSwatch(glowHex, glowHex, glowHex), glowHex);
             // Kaiju v3: the berserk glow also darkens the fixed plates of the creature stages (rigged; not shards or spikes) (_Berserk, CMToonCommon.hlsl). The cache key holds
             // the glow, so the berserk material is its own shared instance.
-            m.SetFloat("_Berserk", spec.Kind == ArtKind.Kaiju && spec.Rigged && glowHex == ArtMapping.GlowBerserk ? 1f : 0f);
+            m.SetFloat("_Berserk", spec.Kind == ArtKind.Kaiju && spec.Rigged && spec.GlowMap == null && glowHex == ArtMapping.GlowBerserk ? 1f : 0f);
+            if (spec.GlowMap != null) KaijuLook.OfGlow(glowHex).Apply(m);
             return m;
         }
 

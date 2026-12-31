@@ -23,6 +23,7 @@ namespace CriticalMass.Runtime.View.Demo
 
         SimDriverBehaviour _driver;
         ModelView _model;
+        double _corruption;
         Transform _head, _neck, _footL, _footR;
         float _scale = 1f;
         double _clipSpeed = FallbackWalkSpeed;
@@ -38,6 +39,9 @@ namespace CriticalMass.Runtime.View.Demo
         bool _placed;
         Quaternion _headKeep, _neckKeep;
         bool _headMoved;
+
+        /// <summary>The juvenile's worried look (the hatchling has none).</summary>
+        public readonly WorriedFace Worried = new WorriedFace();
 
         /// <summary>Where it is drawn now, and whether it is drawn (the markers and the follow camera read this).</summary>
         public static bool Shown { get; private set; }
@@ -60,6 +64,7 @@ namespace CriticalMass.Runtime.View.Demo
             else
             {
                 _model = new ModelView(entry, transform, "Young Kaiju");
+                Worried.Bind(_model);
                 float own = _model.Spec != null && _model.Spec.Height > 0 ? _model.Spec.Height : JuvenileModel.HeightU;
                 _scale = JuvenileModel.HeightU / own;
                 _head = _model.Bone(JuvenileModel.Head);
@@ -87,6 +92,10 @@ namespace CriticalMass.Runtime.View.Demo
             _lastTick = w.Tick;
             double dt = _placed ? Math.Min(Math.Max(sim - _lastSim, 0), 0.25) : 0;
             _lastSim = sim;
+            // The face follows the corruption shown in the match, as softly as the grown kaiju's purple does.
+            double number = DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax, ease = dt / KaijuAnimator.PurpleSeconds;
+            _corruption = _placed ? _corruption + Math.Max(-ease, Math.Min(ease, number - _corruption)) : number;
+            Worried.Show(_corruption);
 
             double x = s.PrevX + (s.X - s.PrevX) * a, z = s.PrevZ + (s.Z - s.PrevZ) * a;
             double facing = s.PrevFacing + AngleDelta(s.Facing, s.PrevFacing) * a;

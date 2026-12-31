@@ -162,6 +162,15 @@ namespace CriticalMass.Editor.Art
         {
             ArtCatalog cat = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath);
             if (cat == null) return;
+            // A switch in ArtMapping picked another file for a key (the grown kaiju, new or old): the catalog holds the one that is off.
+            foreach (ModelSpec spec in ArtMapping.Models)
+            {
+                ArtEntry e = cat.Find(spec.Key);
+                if (e == null || AssetDatabase.GetAssetPath(e.Model) == spec.AssetPath || AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath) == null) continue;
+                Debug.Log($"[ArtCatalog] {spec.Key} is {spec.AssetPath} now: rebuilding the catalog");
+                ArtCatalogBuilder.Build();
+                return;
+            }
             // rig-kaiju-2 (2026-11-14): a model re-exported with its own clips (a new clip, or its face atlases dropped)
             // also makes the committed catalog stale: rebuild once so tests see what a player build ships.
             // A painted model that is in the project but not in the committed catalog yet (the new Miner, the young kaiju).

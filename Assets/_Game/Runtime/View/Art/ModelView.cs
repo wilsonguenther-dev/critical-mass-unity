@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The first bone of the upper-body layer's mask (it and every transform under it).</summary>
         public const string UpperBodyRootBone = "spine";
         /// <summary>The Kaiju rig's upper-body root and the clips it layers over its walk (fix/kaiju-alive-1).</summary>
-        public const string KaijuUpperBodyRootBone = "Spine";
+        public const string KaijuUpperBodyRootBone = "Spine", KaijuGrownUpperBodyRootBone = "Spine2";   // the new grown kaiju has no Spine
         public static readonly string[] KaijuUpperBodyClips = { ArtMapping.Swipe, ArtMapping.Roar };
 
         public readonly ArtEntry Entry;
@@ -211,7 +211,7 @@ namespace CriticalMass.Runtime.View.Art
             // tail hang off Hips), so a claw or a roar plays over a walking stride instead of freezing the legs mid-step.
             bool kaijuUpper = Spec != null && Spec.Kind == ArtKind.Kaiju && Spec.Key != ArtMapping.KaijuEgg;
             Transform spine = Spec != null && Spec.Kind == ArtKind.Character ? FindDeep(Transform, UpperBodyRootBone)
-                : kaijuUpper ? FindDeep(Transform, KaijuUpperBodyRootBone) : null;
+                : kaijuUpper ? FindDeep(Transform, KaijuUpperBodyRootBone) ?? FindDeep(Transform, KaijuGrownUpperBodyRootBone) : null;
             int upperCount = 0;
             if (spine != null)
                 foreach (string u in kaijuUpper ? KaijuUpperBodyClips : ArtMapping.UpperBodyClips)

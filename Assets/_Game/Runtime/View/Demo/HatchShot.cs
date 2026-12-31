@@ -69,6 +69,17 @@ namespace CriticalMass.Runtime.View.Demo
             else _live.Stop();
         }
 
+        /// <summary>While the picture is held on the kaiju: near by and from the front, on this head (the tour's picture of its face). null = as before.</summary>
+        public static void Face(Transform head)
+        {
+            _face = head;
+            _faceYaw = float.NaN;
+        }
+
+        static Transform _face;
+        static float _faceYaw = float.NaN;
+        const float FacePitch = 18f, FaceReach = 9f, FaceTurn = 50f;
+
         /// <summary>Ends it now; a hatch that was asked for still happens.</summary>
         public static void End()
         {
@@ -103,6 +114,7 @@ namespace CriticalMass.Runtime.View.Demo
             Send();
             if (!_active) return;
             _active = false;
+            _face = null;
             ShrineEgg.Stir = 0f;
             GroundView.ViewOverride = _viewBefore;
             if (GroundView.Current != null) GroundView.Current.EndClearView();
@@ -144,7 +156,15 @@ namespace CriticalMass.Runtime.View.Demo
             double k = out_ ? Lean(now - _hatchedAt) : 0;
             double kx = w.Kaiju.PrevX + (w.Kaiju.X - w.Kaiju.PrevX) * Driver.Alpha, kz = w.Kaiju.PrevZ + (w.Kaiju.Z - w.Kaiju.PrevZ) * Driver.Alpha;
             double x = w.Map.Shrine.X + (kx - w.Map.Shrine.X) * k, z = w.Map.Shrine.Z + (kz - w.Map.Shrine.Z) * k;
-            _camera.SetShot(x, z, UnityYaw);
+            if (_face != null && k >= 1)
+            {
+                // In front of the face; it cuts to the new front only when the kaiju has turned well away.
+                float front = SimSpace.YawDeg(w.Kaiju.Facing) + 180f;
+                if (float.IsNaN(_faceYaw) || Mathf.Abs(Mathf.DeltaAngle(front, _faceYaw)) > FaceTurn) _faceYaw = front;
+                _camera.SetShot(x, z, _faceYaw);
+                _camera.SetCloseShot(_face.position, FacePitch, FaceReach);
+            }
+            else _camera.SetShot(x, z, UnityYaw);
             if (GroundView.Current != null)
             {
                 if (k > 0) GroundView.Current.ClearView(kx, kz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight);
@@ -170,7 +190,7 @@ namespace CriticalMass.Runtime.View.Demo
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() { _live = null; _watch = false; }
+        static void ResetOnPlay() { _live = null; _watch = false; _face = null; }
     }
 
     /// <summary>The new kaiju's jump from the pedestal down to the place the rules put him, view only (sandbox matches).</summary>

@@ -1,0 +1,245 @@
+{
+ "triangles": {
+  "Kaiju_Grown_LOD0": 8990,
+  "Kaiju_Grown_LOD1": 1480,
+  "Kaiju_Grown_Shadow": 1430
+ },
+ "points": {
+  "Kaiju_Grown_LOD0": 5001,
+  "Kaiju_Grown_LOD1": 1246,
+  "Kaiju_Grown_Shadow": 719
+ },
+ "lowest_mm": {
+  "Idle": [
+   -0.0,
+   0.0
+  ],
+  "Walk": [
+   -13.9,
+   0.0
+  ],
+  "WalkSqueeze": [
+   -5.1,
+   -0.0
+  ],
+  "Roar": [
+   -0.6,
+   -0.4
+  ],
+  "SlamWindup": [
+   -0.5,
+   -0.5
+  ],
+  "Slam": [
+   -0.6,
+   -0.5
+  ],
+  "Swipe": [
+   -0.6,
+   -0.5
+  ],
+  "Berserk": [
+   -0.6,
+   -0.5
+  ],
+  "Flinch": [
+   -0.5,
+   -0.5
+  ],
+  "KO": [
+   -4.4,
+   -0.5
+  ],
+  "WakeIdle": [
+   -0.5,
+   -0.5
+  ],
+  "WakeWalk": [
+   -14.8,
+   6.7
+  ],
+  "WakeWalkHalf": [
+   -13.4,
+   2.0
+  ],
+  "CorruptIdle": [
+   -7.7,
+   -7.6
+  ],
+  "CorruptIdleHalf": [
+   -7.7,
+   -7.6
+  ],
+  "CorruptWalk": [
+   -14.2,
+   0.0
+  ],
+  "CorruptWalkHalf": [
+   -12.9,
+   0.0
+  ]
+ },
+ "written_mm": 0.005,
+ "round_trip": {
+  "rig": "Rig",
+  "bones": 36,
+  "clips": {
+   "Idle": {
+    "seconds": 5.0,
+    "want": 5.0,
+    "worst_mm": 1.245
+   },
+   "Walk": {
+    "seconds": 1.5333,
+    "want": 1.5333,
+    "worst_mm": 0.083
+   },
+   "WalkSqueeze": {
+    "seconds": 1.5333,
+    "want": 1.5333,
+    "worst_mm": 0.278
+   },
+   "Roar": {
+    "seconds": 2.8,
+    "want": 2.8,
+    "worst_mm": 0.353
+   },
+   "SlamWindup": {
+    "seconds": 1.0667,
+    "want": 1.0667,
+    "worst_mm": 0.462
+   },
+   "Slam": {
+    "seconds": 1.1667,
+    "want": 1.1667,
+    "worst_mm": 0.561
+   },
+   "Swipe": {
+    "seconds": 1.3333,
+    "want": 1.3333,
+    "worst_mm": 0.148
+   },
+   "Berserk": {
+    "seconds": 3.0,
+    "want": 3.0,
+    "worst_mm": 0.26
+   },
+   "Flinch": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.508
+   },
+   "KO": {
+    "seconds": 2.0,
+    "want": 2.0,
+    "worst_mm": 0.587
+   },
+   "WakeIdle": {
+    "seconds": 6.6,
+    "want": 6.6,
+    "worst_mm": 0.987
+   },
+   "WakeWalk": {
+    "seconds": 3.6667,
+    "want": 3.6667,
+    "worst_mm": 0.068
+   },
+   "WakeWalkHalf": {
+    "seconds": 3.3333,
+    "want": 3.3333,
+    "worst_mm": 0.041
+   },
+   "CorruptIdle": {
+    "seconds": 7.0,
+    "want": 7.0,
+    "worst_mm": 1.506
+   },
+   "CorruptIdleHalf": {
+    "seconds": 7.0,
+    "want": 7.0,
+    "worst_mm": 1.533
+   },
+   "CorruptWalk": {
+    "seconds": 4.6,
+    "want": 4.6,
+    "worst_mm": 0.035
+   },
+   "CorruptWalkHalf": {
+    "seconds": 4.6,
+    "want": 4.6,
+    "worst_mm": 0.035
+   }
+  },
+  "meshes": {
+   "Kaiju_Grown_LOD0": {
+    "tris": 8990,
+    "lo": [
+     -2.5813000202178955,
+     -2.288599967956543,
+     -0.0
+    ],
+    "hi": [
+     2.5813000202178955,
+     3.0655999183654785,
+     5.127600193023682
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "Kaiju_Grown_LOD1": {
+    "tris": 1400,
+    "lo": [
+     -2.5457000732421875,
+     -2.3015999794006348,
+     -0.03720000013709068
+    ],
+    "hi": [
+     2.545799970626831,
+     3.078900098800659,
+     5.0578999519348145
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "Kaiju_Grown_Shadow": {
+    "tris": 1429,
+    "lo": [
+     -2.5462000370025635,
+     -2.259999990463257,
+     -0.007600000128149986
+    ],
+    "hi": [
+     2.537600040435791,
+     3.0302000045776367,
+     5.038899898529053
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   }
+  },
+  "joined_by_reader": [
+   "Arm_L",
+   "Forearm_L",
+   "Fist_L",
+   "Arm_R",
+   "Forearm_R",
+   "Fist_R",
+   "Shin_L",
+   "Foot_L",
+   "Toes_L",
+   "Shin_R",
+   "Foot_R",
+   "Toes_R"
+  ],
+  "rest_joint_mm": 0.004000000189989805,
+  "worst_mm": 1.533
+ },
+ "bytes": 5227324,
+ "shapes": [
+  "Troubled"
+ ],
+ "shape_mm": 0.001
+}

@@ -20,6 +20,7 @@ namespace CriticalMass.Runtime.View.Anim
     /// hit jerks the head back. Roars on hatch, on choosing a side and on going berserk (clip, plus the existing
     /// kaiju_roar cue, pitched per stage). A footfall on each measured foot contact (the force bus turns it into the
     /// ground shake the camera allows, dust, footprints and the deep step thud). Hatchling: quicker, lighter, higher.
+    /// The new grown kaiju also wakes up and gets confused (KaijuGait): other idles and walks under the same speed and the same attacks.
     /// View only: nothing here writes the sim.
     /// </summary>
     public sealed class KaijuAnimator
@@ -35,6 +36,10 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Seconds into the Roar clip when the jaw opens (measured on the two models' Jaw bone).</summary>
         const double HatchlingMouth = 0.3, AdultMouth = 0.42;
         public const float RoarWhileMoving = 0.4f;
+        /// <summary>The new grown kaiju's roar begins with a long breath, so the clip starts late and fades in: the roar is heard when it always was.</summary>
+        public const double RoarFadeIn = 0.2;
+        /// <summary>How fast the purple on its body follows the corruption number (0 to 100), seconds.</summary>
+        public const double PurpleSeconds = 1.5;
         /// <summary>Procedural limits (degrees) and the yaw spring (1/s). The adult turns at most TurnRateDeg per second.</summary>
         public const float LookMaxDeg = 40f, LeanMaxDeg = 7f, TailMaxDeg = 28f, HitHeadDeg = 12f;
         public const double YawOmega = 18.0, TurnRateDeg = 360.0, HatchlingTurnRateDeg = 540.0, HeadLeadSeconds = 0.12;
@@ -88,6 +93,19 @@ namespace CriticalMass.Runtime.View.Anim
         double _roarSoundAt;
         float _roarPitch = 1f, _roarGain = 1f;
         ModelView _lastModel;
+        // the new grown kaiju: waking up, then corruption
+        readonly KaijuGait _gait = new KaijuGait();
+        ModelView _gaitModel;
+        bool _story;
+        double _adultSeenAt = double.NaN, _purple, _confused;
+
+        /// <summary>0 stumbling .. 1 awake (1 for a body without those moves), and how much corruption is in its moves and in its
+        /// colour, 0 .. 1. As drawn in the last pose.</summary>
+        public double Awake { get; private set; } = 1;
+        public double ConfusedMoves => _confused;
+        public double Purple => _purple;
+        /// <summary>The mix of walks and idles of the last pose (tests and captures).</summary>
+        public KaijuGait Gait => _gait;
         int _lastTick = -1;
         // procedural state
         double _yaw = double.NaN, _yawRate, _lean, _tail, _look, _faceJaw, _facePitch, _faceRoll;
@@ -185,6 +203,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             if (_lastModel == hatchling && hatchling != null && m == adult) _growAt = simTime;
             _lastModel = m;
+            WakeAndConfuse(m, adult, w, simTime, dSim);
 
             // Hatchling to adult: the adult starts at the hatchling's height and grows (never more than ~8% a frame).
             float s = 1f;
@@ -259,12 +278,21 @@ namespace CriticalMass.Runtime.View.Anim
             LastStrideMetres = me.WalkSpeed * m.ClipLength(ArtMapping.Walk);
             _prevWalkT = _walkT;
             _walkT += dSim * walkRate;
+            if (_story)
+            {
+                _gait.Step(dSim, stepSpeed / Math.Max(1e-3, s), MinWalkRate, MaxWalkRate);
+                WalkRate = _gait.Rate;
+                LastWalkSpeed = _gait.Speed;
+                LastStrideMetres = _gait.LoopMetres / _gait.Strides;
+            }
 
             m.BeginPose();
             float walkW = 0f;
             double since = simTime - slamAt, strike = simTime - _strikeAt, roar = simTime - _roarAt, getUp = simTime - _getUpAt;
             float slamLen = m.ClipLength(ArtMapping.Slam), berserkLen = m.ClipLength(ArtMapping.Berserk), roarLen = m.ClipLength(ArtMapping.Roar);
             float koLen = m.ClipLength(ArtMapping.KO);
+            double breath = m.Spec != null && m.Spec.RoarMouthAt > AdultMouth ? m.Spec.RoarMouthAt - AdultMouth : 0;
+            roarLen -= (float)breath;
             const double lead = 2.0 / 30.0;
             string dom;
             if (k.KoIn > 0) { m.Pose(ArtMapping.KO, cfg.Kaiju.KoSeconds - k.KoIn, 1f, false); dom = ArtMapping.KO; }
@@ -304,15 +332,13 @@ namespace CriticalMass.Runtime.View.Anim
                 {
                     // Moving again after the swing: the legs keep the stride, the swing finishes on the torso and arms.
                     m.UpperWeight = wgt;
-                    m.Pose(ArtMapping.Idle, _idleT, 1f - walkW, true);
-                    m.Pose(ArtMapping.Walk, _walkT, walkW, true);
+                    PoseGait(m, 1f - walkW, walkW);
                 }
                 else
                 {
                     m.Pose(sc, Math.Min(t, m.ClipLength(sc) - 1e-3), wgt, false);
                     walkW *= 1f - wgt;
-                    m.Pose(ArtMapping.Idle, _idleT, 1f - wgt - walkW, true);
-                    m.Pose(ArtMapping.Walk, _walkT, walkW, true);
+                    PoseGait(m, 1f - wgt - walkW, walkW);
                 }
                 dom = sc;
             }
@@ -321,27 +347,26 @@ namespace CriticalMass.Runtime.View.Anim
                 // Get up: the knock-out fall played backwards, blending into the idle.
                 double u = getUp / GetUpSeconds;
                 m.Pose(ArtMapping.KO, koLen * (1 - u), (float)(1 - u * 0.5), false);
-                m.Pose(ArtMapping.Idle, _idleT, (float)(u * 0.5), true);
+                PoseGait(m, (float)(u * 0.5), 0f);
                 dom = ArtMapping.KO;
             }
             else if (roar >= 0 && roar < roarLen)
             {
                 walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
                 float fade = (float)Math.Min(1, (roarLen - roar) / 0.2);
-                if (walkW > 0f && m.HasUpperLayer && m.PoseUpper(ArtMapping.Roar, roar, 1f, false))
+                if (breath > 0) fade *= (float)Math.Min(1, roar / RoarFadeIn);
+                if (walkW > 0f && m.HasUpperLayer && m.PoseUpper(ArtMapping.Roar, roar + breath, 1f, false))
                 {
                     // Roaring on the move: full roar on the torso, head and jaw over an unbroken stride.
                     m.UpperWeight = fade;
-                    m.Pose(ArtMapping.Idle, _idleT, 1f - walkW, true);
-                    m.Pose(ArtMapping.Walk, _walkT, walkW, true);
+                    PoseGait(m, 1f - walkW, walkW);
                     dom = ArtMapping.Roar;
                 }
                 else
                 {
                     float rw = (walkW > 0.3f ? RoarWhileMoving : 1f) * fade;
-                    m.Pose(ArtMapping.Roar, roar, rw, false);
-                    m.Pose(ArtMapping.Idle, _idleT, (1f - rw) * (1f - walkW), true);
-                    m.Pose(ArtMapping.Walk, _walkT, (1f - rw) * walkW, true);
+                    m.Pose(ArtMapping.Roar, roar + breath, rw, false);
+                    PoseGait(m, (1f - rw) * (1f - walkW), (1f - rw) * walkW);
                     walkW *= 1f - rw;
                     dom = rw >= 0.5f ? ArtMapping.Roar : walkW > 0.5f ? ArtMapping.Walk : ArtMapping.Roar;
                 }
@@ -350,8 +375,7 @@ namespace CriticalMass.Runtime.View.Anim
             else
             {
                 walkW = Locomotion.Smooth(WalkFrom, WalkFull, stepSpeed);
-                m.Pose(ArtMapping.Idle, _idleT, 1f - walkW, true);
-                m.Pose(ArtMapping.Walk, _walkT, walkW, true);
+                PoseGait(m, 1f - walkW, walkW);
                 dom = walkW >= 0.5f ? ArtMapping.Walk : ArtMapping.Idle;
             }
             if (flinch > 0f && m.HasClip(ArtMapping.Flinch)) m.Pose(ArtMapping.Flinch, fl, flinch * 0.6f, false);
@@ -372,13 +396,16 @@ namespace CriticalMass.Runtime.View.Anim
 
             // Footfalls on the measured contacts of the Walk clip (the force bus makes the shake, dust and thud).
             float walkLen = m.ClipLength(ArtMapping.Walk);
-            if (walkW > 0.5f && walkLen > 0f && me.Contacts.Length > 0 && dSim > 0)
+            int main = _gait.Main;
+            double[] lands = _story ? KaijuGait.Landings[main] : me.Contacts;
+            if (walkW > 0.5f && walkLen > 0f && lands.Length > 0 && dSim > 0)
             {
-                double p0 = Locomotion.Frac(_prevWalkT / walkLen), p1 = Locomotion.Frac(_walkT / walkLen);
-                for (int i = 0; i < me.Contacts.Length; i++)
+                double p0 = _story ? _gait.LastShareOf(main) : Locomotion.Frac(_prevWalkT / walkLen);
+                double p1 = _story ? _gait.ShareOf(main) : Locomotion.Frac(_walkT / walkLen);
+                for (int i = 0; i < lands.Length; i++)
                 {
-                    if (!Locomotion.Crossed(p0, p1, me.Contacts[i])) continue;
-                    bool leftStep = i < me.ContactFoot.Length ? me.ContactFoot[i] == 0 : (i & 1) == 0;
+                    if (!Locomotion.Crossed(p0, p1, lands[i])) continue;
+                    bool leftStep = _story ? KaijuGait.LandingFoot(i) == 0 : i < me.ContactFoot.Length ? me.ContactFoot[i] == 0 : (i & 1) == 0;
                     Transform foot = m.Bone(leftStep ? "Foot_L" : "Foot_R");
                     bool adultStep = m == adult;
                     Steps++;
@@ -388,6 +415,84 @@ namespace CriticalMass.Runtime.View.Anim
                         Left = leftStep, Team = TeamId.Azure });
                 }
             }
+        }
+
+        /// <summary>
+        /// The new grown kaiju wakes up: it stumbles for the first seconds after it first appears in a match (once, not after every
+        /// knock-out), and only when it is awake does the corruption in it show in its moves. The number is the one the match shows.
+        /// </summary>
+        void WakeAndConfuse(ModelView m, ModelView adult, World w, double simTime, double dSim)
+        {
+            _story = m == adult && m.HasClip(KaijuGait.WakeWalk);
+            if (!_story) { Awake = 1; return; }
+            if (_gaitModel != m)
+            {
+                _gaitModel = m;
+                for (int i = 0; i < KaijuGait.Walks.Length; i++) _gait.SetLength(i, m.ClipLength(KaijuGait.Walks[i]));
+                Worried.Bind(m);
+            }
+            double number = DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax;
+            if (double.IsNaN(_adultSeenAt))
+            {
+                _adultSeenAt = simTime;
+                _idleT = 0;
+                _purple = number;
+                _confused = 0;
+                _gait.Reset();
+            }
+            Awake = KaijuGait.Awake(simTime - _adultSeenAt);
+            if (dSim > 0)
+            {
+                _purple = Toward(_purple, number, dSim / PurpleSeconds);
+                _confused = Awake < 1 ? 0 : Toward(_confused, _purple, dSim / KaijuGait.CorruptEaseSeconds);
+            }
+            _gait.Choose(Awake, _confused);
+        }
+
+        static double Toward(double from, double to, double step) => from < to ? Math.Min(to, from + step) : Math.Max(to, from - step);
+
+        /// <summary>Standing and walking, with the given weights: the plain two clips, or the new grown kaiju's mix.</summary>
+        void PoseGait(ModelView m, float idle, float walk)
+        {
+            if (!_story)
+            {
+                m.Pose(ArtMapping.Idle, _idleT, idle, true);
+                m.Pose(ArtMapping.Walk, _walkT, walk, true);
+                return;
+            }
+            for (int i = 0; i < KaijuGait.Idles.Length; i++)
+                if (_gait.Idle[i] > 0) m.Pose(KaijuGait.Idles[i], _idleT, idle * (float)_gait.Idle[i], true);
+            for (int i = 0; i < KaijuGait.Walks.Length; i++)
+                if (_gait.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], _gait.Seconds(i), walk * (float)_gait.Walk[i], true);
+        }
+
+        // The new grown kaiju's colours: one block, written when its side, type or corruption changes.
+        MaterialPropertyBlock _paint;
+        int _paintKey = -1, _paintPurple = -1;
+        /// <summary>The grown kaiju's worried look, driven by the same number as the purple.</summary>
+        public readonly WorriedFace Worried = new WorriedFace();
+
+        void ApplyPainted(ModelView m, KaijuType type, KaijuState state)
+        {
+            int key = (int)type * 8 + (int)state, purple = Mathf.RoundToInt((float)_purple * 200f);
+            if (key == _paintKey && purple == _paintPurple) return;
+            if (_paint == null) _paint = new MaterialPropertyBlock();
+            if (key != _paintKey)
+            {
+                _paint.Clear();
+                _paint.SetVector(KaijuTypeLook.ToneProperty, Vector4.one);   // still a kaiju to CM/Toon; its tone comes from the look
+                Color g = ArtMaterials.Hex(KaijuTypeLook.GlowHex(type));
+                g.a = KaijuTypeLook.GlowStrength;
+                _paint.SetColor("_KaijuGlow", g);
+                _paint.SetFloat("_KaijuPattern", 0f);
+                KaijuLook.Of(state, type).Apply(_paint, purple / 200f);
+            }
+            else KaijuLook.SetCorruption(_paint, purple / 200f);
+            _paintKey = key;
+            _paintPurple = purple;
+            Renderer[] rs = m.Renderers;
+            for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].SetPropertyBlock(_paint);
+            Worried.Show(purple / 200.0);
         }
 
         // b12-r: the type look (one property block, reused; written only when the type or the neutral flag changes).
@@ -410,6 +515,7 @@ namespace CriticalMass.Runtime.View.Anim
         void ApplyTypeLook(ModelView m, KaijuType type, KaijuState state, bool hatched)
         {
             if (m == null) return;
+            if (m.Spec?.GlowMap != null) { ApplyPainted(m, type, state); return; }
             int key = !hatched ? 0 : 10 + (int)type * 2 + (state == KaijuState.Neutral ? 1 : 0);
             // Two models take the look (hatchling and adult): remember the last key per model.
             if (m != _lookModelA && m != _lookModelB)
@@ -476,6 +582,9 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>Forget every edge and spring (a new match): the next hatch roars again.</summary>
         public void Reset()
         {
+            _paintKey = _paintPurple = -1;
+            _adultSeenAt = double.NaN;
+            _purple = _confused = 0;
             _lookKeyA = _lookKeyB = -1;   // b12-r: rewrite the type look on the next pose
             _strikeAt = _flinchAt = _growAt = _roarAt = _getUpAt = _hatchAt = double.NegativeInfinity;
             _teleTotal = _lastTeleIn = 0;
@@ -743,7 +852,7 @@ namespace CriticalMass.Runtime.View.Anim
                 r.ContactFoot = new int[contacts.Count];
                 for (int i = 0; i < contacts.Count; i++) { r.Contacts[i] = contacts[i].at; r.ContactFoot[i] = contacts[i].foot; }
             }
-            r.SlamContact = PeakTime(m, ArtMapping.Slam);
+            r.SlamContact = m.Spec != null && m.Spec.SlamLandsAt >= 0 ? m.Spec.SlamLandsAt : PeakTime(m, ArtMapping.Slam);
             r.SwipeContact = PeakTime(m, ArtMapping.Swipe);
             return r;
         }
