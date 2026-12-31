@@ -24,7 +24,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>The hatched adult's walking pace in a sandbox match, times its normal speed (1 = as a normal match; WalkPace here would
         /// give back the chase of before everybody walked faster). Its claw and slam keep their timing. The young one is not touched:
         /// JuvenileDemoConfig.MoveSpeed.</summary>
-        public const double KaijuPace = 1.0;
+        public const double KaijuPace = 1.15;
 
         /// <summary>Players per team the world is built with: the fighters plus the spare slots lane 1 asks for
         /// (RosterDemoConfig.SpareSlotsPerTeam), capped at what the sim allows.</summary>
