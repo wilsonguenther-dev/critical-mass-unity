@@ -182,8 +182,8 @@ namespace CriticalMass.Runtime.Game
                 HumanClass = ClassId.Warrior,
                 Config = cfg,
             });
-            // The seed, so a match in a log can be played again (-autoplay -seed N).
-            if (req == null || !req.Backdrop) Debug.Log("[CM.Match] seed " + (req != null ? req.Seed : cfg.Seed));
+            // The seed, so a match in a log can be played again (-autoplay -seed N). Built players only: tests refuse unexpected log lines.
+            if (!Application.isEditor && (req == null || !req.Backdrop)) Debug.Log("[CM.Match] seed " + (req != null ? req.Seed : cfg.Seed));
             TimeScale = req != null && req.Pace > 0 ? req.Pace : cfg.DefaultSpeed;
             if (req != null && req.Backdrop) HumanAutopilot = true;
             if (CaptureMode)
