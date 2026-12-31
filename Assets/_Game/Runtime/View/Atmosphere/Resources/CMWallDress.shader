@@ -96,8 +96,6 @@ Shader "CM/WallDress"
             #include "Assets/_Game/Art/Shaders/CMFadeVolumes.hlsl"   // fix/px-camera-in-editor: lens sphere (all zero = off)
 
             float4 _CMAmbient;     // w: 0 Day, 0.5 Dusk, 1 Night (TimeOfDayDirector)
-            float4 _CMFadeCam;     // follow camera's see-through line (GroundView); w = 1 on
-            float4 _CMFadeTarget;
 
             struct V
             {
@@ -123,16 +121,7 @@ Shader "CM/WallDress"
             void FadeClip(float3 positionWS, float4 positionCS)
             {
                 CMFadeVolumesClip(positionWS, positionCS, 0.0);
-                if (_CMFadeCam.w < 0.5) return;
-                float3 a = _CMFadeCam.xyz;
-                float3 s = _CMFadeTarget.xyz - a;
-                float t = dot(positionWS - a, s) / max(dot(s, s), 1e-4);
-                if (t <= 0.02 || t >= 0.85) return;
-                float d = length(a + s * t - positionWS);
-                float r = _CMFadeTarget.w;
-                float amount = saturate((r - d) / (r * 0.5)) * 0.8;
-                float n = frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715))));
-                clip(n - amount);
+                if (_CMFadeCam.w > 0.5 && CMFadeLine(positionWS)) discard;
             }
 
             half4 Frag(V i) : SV_Target

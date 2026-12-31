@@ -71,6 +71,7 @@ Shader "CM/Toon"
         _KaijuPattern ("Kaiju Glow Pattern (0 none, 1 crest, 2 plates, 3 bands, 4 spots, 5 spine)", Range(0, 5)) = 0
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
+        _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
         [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
@@ -142,7 +143,7 @@ Shader "CM/Toon"
 
             half4 CMToonForwardFragment(CMToonForwardVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);   // follow-camera-2: low-view see-through dither
+                float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
                 // Handles cascades and screen-space shadows itself.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
@@ -157,7 +158,14 @@ Shader "CM/Toon"
             #if defined(_CMTOON_BASEMAP)
                 half3 kaijuLight = half3(0.0h, 0.0h, 0.0h);
                 [branch] if (_KaijuLook.x > 0.5h) CMToonKaijuLook(input.uv0, albedo, kaijuLight);
-                else CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                else
+                {
+                    CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                    // The young kaiju's crystals (code 2; blue 0 = every face of the hatchling's crystals and eyes; green 0 = an eye, left as painted) in the colour of whoever it belongs to (KaijuLook.ApplyCrystals); a 0 = as painted.
+                    [branch] if (_KaijuLookGlow.a > 0.5h && _ColorMode > 0.5 && input.color.g > 0.5h && (CMToonMaskCode(input.color.a) == 2 || input.color.b < 0.5h)) albedo = CMToonKaijuCrystals(albedo);
+                    // The frightened baby's crystals and eyes go purple (KaijuLook.SetFear).
+                    [branch] if (_KaijuLook.y > 0.0h && _ColorMode > 0.5 && (CMToonMaskCode(input.color.a) == 2 || input.color.b < 0.5h)) albedo = CMToonKaijuFear(albedo);
+                }
                 if (_ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) selfLit = 1.0h;   // a painted crystal: its own colours, lit by itself
             #endif
                 // b14 polish (team read from above): top-facing fixed colours (helmet / hair tops, shoulders) lean toward the
@@ -243,6 +251,7 @@ Shader "CM/Toon"
             #endif
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
+                color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
                 float3 fogAt = input.positionWS;
                 [branch] if (_Finish.y > 0.0h && _CMWaterLight.x > 0.5 && fogAt.y < -0.6) fogAt.y -= CMWlRise(fogAt) * (float)saturate((-0.6 - fogAt.y) * 0.8);   // mist climbs the rock
                 color = CMToonFog(color, fogAt);
@@ -299,7 +308,7 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);
+                CMToonFade(input.positionWS, 3.0);
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;

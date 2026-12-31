@@ -9,7 +9,7 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 // Time of day (arena night life 1): the global grade, the void colour, stars and moon; all globals 0 = Day.
 #include "CMTimeOfDay.hlsl"
-// fix/px-camera-in-editor: the third-person camera's fade volumes, lens sphere and self keep (all zero = no effect).
+// The clean windows before a hidden body, the lens sphere, the line of sight (all zero = no effect).
 #include "CMFadeVolumes.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
@@ -85,6 +85,8 @@ CBUFFER_START(UnityPerMaterial)
     // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
     // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
     half _GrainAmount;
+    // The blue crystals of a base map in red: 1 on the red Miner only (ArtMaterials.ForTeam).
+    half _CrystalRed;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
     half4 _Finish;
     // World polish 1: a fighter's lines (ArtMaterials.ForTeam). rgb the dark line inside the body, a 1 = on; _OutlineColor is then
@@ -107,6 +109,7 @@ float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of 
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"
+#include "CMDugBridge.hlsl"   // the bridge squares that are dug out
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);
@@ -134,34 +137,28 @@ float4 _CMFeet[8];
 float _CMFeetCount;
 float4 _CMWaterLight;   // WaterLight.cs (CMWaterLight.hlsl says what is in it): x 1 on, 0 off
 
-// follow-camera-2: the low views' see-through line. Globals (set by GroundView once a frame, outside the per-material
-// buffer so the SRP batcher is untouched): _CMFadeCam.xyz = camera position, w = 1 on / 0 off; _CMFadeTarget.xyz = the
-// followed fighter's chest, w = tube radius. Surfaces near the sight line lose up to 80 percent of their pixels in a
-// screen-space dither (clip, no blending, no extra pass); ViewCull.FadeAmount in C# is the same maths (tests).
-float4 _CMFadeCam;
-float4 _CMFadeTarget;
-// b15 combat feel (audit item 8): _CMFadeKeep.xyz = the chest of the fighter the local player just hit, w = keep radius
-// (0 = none). Surfaces inside that sphere are never dithered, so the victim of your own hit stays solid for ~0.35 s.
-float4 _CMFadeKeep;
+// A fighter, his gear or the kaiju: never opened by a window, so nobody has holes in him (they carry the rigged outline or a rim light).
+float CMToonIsBody()
+{
+    return abs(_OutlineSource - 3.0) < 0.5 || _RimStrength > 0.0h || _KaijuTone.a > 0.0h || _KaijuLook.x > 0.5h ? 1.0 : 0.0;
+}
+
+// Everything that takes pixels away, in every pass alike (the depth passes must leave the same holes): a dug bridge square, the
+// round windows before a hidden body, the low views' line of sight (CMFadeVolumes.hlsl). Gives back how far outside a window's edge
+// the point is (u, at most 1); behind is above 0 for the outline only.
+float CMToonFade(float3 positionWS, float behind)
+{
+    if (_SwayOn > 0.5 || _GrainAmount > 0.0h) CMDugBridgeClip(positionWS);   // scenery only: never a body, never the torn boards
+    float body = CMToonIsBody();
+    float edge = CMFadeWindows(positionWS, body, behind);
+    clip(edge);
+    if (body < 0.5 && !CMFadeInSelf(positionWS) && CMFadeLine(positionWS)) discard;
+    return edge;
+}
 
 void CMToonFadeClip(float3 positionWS, float4 positionCS)
 {
-    // fix/px-camera-in-editor: the third-person fade volumes (crowns, props in the way) and the lens sphere first; rigged
-    // characters (_OutlineSource 3) are never faded by a volume, and the local fighter never by the see-through line
-    CMFadeVolumesClip(positionWS, positionCS, abs(_OutlineSource - 3.0) < 0.5 ? 1.0 : 0.0);
-    if (CMFadeInSelf(positionWS)) return;
-    if (_CMFadeCam.w < 0.5) return;
-    if (_CMFadeKeep.w > 0.0 && distance(positionWS, _CMFadeKeep.xyz) < _CMFadeKeep.w) return;
-    float3 a = _CMFadeCam.xyz;
-    float3 s = _CMFadeTarget.xyz - a;
-    float t = dot(positionWS - a, s) / max(dot(s, s), 1e-4);
-    if (t <= 0.02 || t >= 0.85) return;
-    float d = length(a + s * t - positionWS);
-    float r = _CMFadeTarget.w;
-    float amount = saturate((r - d) / (r * 0.5)) * 0.8;
-    // Interleaved gradient noise on the pixel position: a stable, even dither with no texture.
-    float n = frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715))));
-    clip(n - amount);
+    CMToonFade(positionWS, 0.0);
 }
 
 // Shared vertex input. uv0 is read only when _DecalOn is set and outlineW (UV4.x, baked by ArtImportPostprocessor) only
@@ -273,6 +270,14 @@ half3 CMToonDecal(half3 albedo, float2 uv)
 TEXTURE2D(_BaseMap);
 SAMPLER(sampler_BaseMap);
 
+// A bright blue of the paint itself (sRGB) in red. Each facet keeps its brightness and its paleness; navy cloth, stone and lamps are
+// not touched. The Miner has one picture with blue crystals in it, so on the red team they were the other team's colour.
+half3 CMToonCrystalRed(half3 srgb)
+{
+    if (srgb.b < srgb.r + 0.18h || srgb.b < srgb.g * 0.98h || srgb.b < 0.5h) return srgb;
+    return half3(srgb.b, lerp(srgb.r, srgb.g, 0.15h), lerp(srgb.r, srgb.g, 0.19h));
+}
+
 void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
 {
     half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
@@ -285,6 +290,7 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
     half glow = saturate(t.a * 2.0h - 1.0h);
     half3 c = lerp(srgb, CMToonSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);
     c = lerp(c, CMToonSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow);
+    if (_CrystalRed > 0.5h && cloth < 0.4h) c = CMToonCrystalRed(srgb);
     selfLit = glow > 0.5h ? 1.0h : 0.0h;
 #if defined(UNITY_COLORSPACE_GAMMA)
     albedo = c;
@@ -300,6 +306,60 @@ TEXTURE2D(_KaijuGlowMap);
 SAMPLER(sampler_KaijuGlowMap);
 TEXTURE2D(_KaijuCorruptMap);
 SAMPLER(sampler_KaijuCorruptMap);
+
+// How much of a painted colour (sRGB numbers) is crystal cyan; the lime crown, moss and eyes are not.
+half CMToonKaijuCyan(half3 c)
+{
+    return smoothstep(0.55h, 0.75h, c.b / max(c.g, 1e-3h));
+}
+
+// A crystal of brightness l (sRGB grey) in the look's own colours.
+half3 CMToonKaijuCrystal(half l)
+{
+    half3 glow = _KaijuLookGlow.rgb;
+    if (_KaijuLookLight.a > 0.5h)
+    {
+        half q = 0.8h * saturate((l - 0.64h) / 0.16h);
+        return glow * (0.35h + 0.65h * min(l / 0.62h, 1.0h)) * (1.0h - q) + _KaijuLookLight.rgb * q;
+    }
+    half t = l / 0.80h;
+    return t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
+}
+
+// The young ones' crystals: one picture, no mask in it (the vertex colour says where the crystals are).
+half3 CMToonKaijuCrystals(half3 albedo)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    half3 c = albedo;
+#else
+    half3 c = LinearToSRGB(albedo);
+#endif
+    c = lerp(c, CMToonKaijuCrystal(dot(c, half3(0.3h, 0.59h, 0.11h))), CMToonKaijuCyan(c));
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    return SRGBToLinear(c);
+#endif
+}
+
+// The same purple as the grown one's corruption (#8F3DF2), as bright as the painted colour was: dark pupils stay dark.
+half3 CMToonKaijuFear(half3 albedo)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    half3 c = albedo;
+#else
+    half3 c = LinearToSRGB(albedo);
+#endif
+    half l = saturate(dot(c, half3(0.3h, 0.59h, 0.11h)));
+    half3 purple = saturate(half3(0.561h, 0.239h, 0.949h) * (0.35h + 1.0h * l));
+    purple = lerp(purple, half3(0.93h, 0.86h, 1.0h), 0.8h * smoothstep(0.88h, 1.0h, l));   // the glint in an eye, the lightest edge of a crystal
+    c = lerp(c, purple, saturate(_KaijuLook.y) * smoothstep(0.10h, 0.25h, l));
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    return SRGBToLinear(c);
+#endif
+}
 
 void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
 {
@@ -317,19 +377,9 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
     half3 emit = e.rgb;
     if (_KaijuLookGlow.a > 0.5h)
     {
-        half cyan = b.a * smoothstep(0.55h, 0.75h, b.b / max(b.g, 1e-3h));   // crystals and seams; the lime crown and eyes stay
-        half3 glow = _KaijuLookGlow.rgb, crystal;
-        if (_KaijuLookLight.a > 0.5h)
-        {
-            half q = 0.8h * saturate((l - 0.64h) / 0.16h);
-            crystal = glow * (0.35h + 0.65h * min(l / 0.62h, 1.0h)) * (1.0h - q) + _KaijuLookLight.rgb * q;
-        }
-        else
-        {
-            half t = l / 0.80h;
-            crystal = t < 1.0h ? glow * (0.35h + 0.65h * t) : lerp(glow, half3(1.0h, 1.0h, 1.0h), 0.8h * saturate((t - 1.0h) / 0.40h));
-        }
-        c = lerp(c, crystal, cyan);
+        half cyan = b.a * CMToonKaijuCyan(b.rgb);   // crystals and seams; the lime crown and eyes stay
+        half3 glow = _KaijuLookGlow.rgb;
+        c = lerp(c, CMToonKaijuCrystal(l), cyan);
         emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);
     }
     if (_KaijuLook.y > 0.0h)

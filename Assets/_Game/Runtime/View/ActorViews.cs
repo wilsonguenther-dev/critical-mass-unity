@@ -203,6 +203,7 @@ namespace CriticalMass.Runtime.View
             ArtEntry e = _catalog != null ? _catalog.Find(key) : null;
             if (e == null || ArtMapping.Spec(key) == null) return null;
             var m = new ModelView(e, parent != null ? parent : transform, objectName);
+            _carryProp?.Warm(m);
             m.SetActive(false);
             return m;
         }
@@ -744,6 +745,9 @@ namespace CriticalMass.Runtime.View
         /// <summary>fix/movement-shiver-1: the drawn Kaiju position's reversal counter (view half of the "no shiver" detector).</summary>
         private readonly Anim.ViewShiverProbe _kaijuMoveProbe = new Anim.ViewShiverProbe("Kaiju");
         private double _kaijuDrawnX = double.NaN, _kaijuDrawnZ;
+        readonly Demo.HatchWalk _hatchWalk = new Demo.HatchWalk();
+        Func<Vector3, float> _groundUnder;
+        MapDef _groundMap;
 
         private int SyncKaiju(World w, GameConfig cfg, MapDef map, double a, double simTime, double dSim)
         {
@@ -765,6 +769,7 @@ namespace CriticalMass.Runtime.View
             _wasTelegraph = telegraph;
 
             string key = ArtMapping.KaijuModel(k.State, simTime - _hatchTime);
+            if (key == ArtMapping.KaijuAdult && KaijuStage == ArtMapping.KaijuHatchling && _kaijuAnim.Stays(_hatchling, w, simTime)) key = ArtMapping.KaijuHatchling;
             ModelView m = key == ArtMapping.KaijuEgg ? _egg : key == ArtMapping.KaijuHatchling ? (_hatchling ?? _adult) : _adult;
             if (m == null && key != ArtMapping.KaijuEgg) m = _hatchling;
             if (ArtMapping.NewKaijuHatchling && KaijuStage == ArtMapping.KaijuHatchling && key == ArtMapping.KaijuAdult)
@@ -774,7 +779,9 @@ namespace CriticalMass.Runtime.View
             }
             KaijuStage = key;
             _kaijuDrawn = m;
-            SetActive(_egg, m == _egg && m != null);
+            // The painted egg on the shrine is the whole egg: this small one would show through its cracks.
+            bool painted = m == _egg && m != null && Dressing.ShrineEgg.PaintedOnScreen;
+            SetActive(_egg, m == _egg && m != null && !painted);
             SetActive(_hatchling, m == _hatchling && m != null);
             SetActive(_adult, m == _adult && m != null);
             _kaijuCube.gameObject.SetActive(m == null);
@@ -796,8 +803,21 @@ namespace CriticalMass.Runtime.View
                 // The egg rests on the shrine's raised centre cell (a 1.5 u wall block in the grid view), not inside it.
                 double baseY = m == _egg ? h + RaisedTop(map, x, z) : h;
                 m.Transform.localPosition = SimSpace.ToWorld(x, baseY, z);
-                if (m != _egg && DemoHooks.On(w) && simTime - _hatchTime < Demo.HatchLeap.Seconds)
-                    m.Transform.localPosition = Demo.HatchLeap.At(simTime - _hatchTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z), m.Transform.localPosition);
+                double speed = Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * cfg.SimHz;
+                if (m != _egg && DemoHooks.On(w))
+                {
+                    if (_groundUnder == null) _groundUnder = p => (float)GroundHeight(_groundMap, p.x, -p.z);
+                    _groundMap = map;
+                    _hatchWalk.Step(w, _hatchTime, simTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z),
+                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0, telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity), _groundUnder);
+                    if (_hatchWalk.Away)
+                    {
+                        m.Transform.localPosition = _hatchWalk.At;
+                        facing = Quaternion.Euler(0f, _hatchWalk.Yaw, 0f);
+                        speed = _hatchWalk.Speed;
+                    }
+                }
+                _kaijuAnim.OnHisWay = m == _egg ? null : _hatchWalk;
                 m.SetFacing(facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
                 // up or strikes, sleepy just after the hatch, happy when allied, else neutral with a blink. View only.
@@ -808,8 +828,8 @@ namespace CriticalMass.Runtime.View
                     kaijuAttacking, kaijuHurt, false, simTime);
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
-                double speed = Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * cfg.SimHz;
-                if (m == _egg)
+                if (painted) { }   // ShrineEgg poses it
+                else if (m == _egg)
                 {
                     m.Transform.localScale = m.BaseScale;
                     _eggIdleT += dSim;
@@ -831,8 +851,13 @@ namespace CriticalMass.Runtime.View
                     _poseState.DeltaSim = dSim;
                     _poseState.Evaluated = true;
                     _poseState.Speed = (float)speed;
-                    _poseState.Yaw = SimSpace.YawDeg(k.Facing);
+                    _poseState.Yaw = facing.eulerAngles.y;
                     PostPose(-2, m, in _poseState);
+                    if (_kaijuAnim.ShookNow)
+                    {
+                        if (_fx == null) _fx = GetComponent<Effects.CombatFx>();
+                        if (_fx != null) _fx.ShakeDust(x, z);
+                    }
                 }
             }
 

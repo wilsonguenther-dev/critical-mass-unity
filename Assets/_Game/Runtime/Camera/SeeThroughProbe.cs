@@ -10,6 +10,8 @@ namespace CriticalMass.Runtime.Camera
         public double X, Z, R, Y0, Y1;
         /// <summary>fix/px-camera-in-editor: a tree or a grove: the third-person camera never collides with it, it fades it.</summary>
         public bool Soft;
+        /// <summary>A column of a wide piece (a wall, the arch), not a whole slim one.</summary>
+        public bool Wide;
         /// <summary>fix/px-camera-in-editor: a stable id for the fade (scenery index + 1, a grove -(source + 1), 0 none).</summary>
         public int Id;
     }

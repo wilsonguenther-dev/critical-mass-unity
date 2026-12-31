@@ -133,6 +133,7 @@ namespace CriticalMass.Runtime.View
                 System.Array.Copy(w.Map.Cells, _cellsCopy, _cellsCopy.Length);
                 if (_liftCopy != null && w.Map.Lift != null) System.Array.Copy(w.Map.Lift, _liftCopy, _liftCopy.Length);
                 _seenGridVersion = w.GridVersion;
+                SyncBridges();
                 for (int c = 0; c < _dirty.Length; c++) { _dirty[c] = false; RebuildChunk(c); }
                 return;
             }
@@ -163,6 +164,7 @@ namespace CriticalMass.Runtime.View
                 }
             }
             if (!any) return;
+            SyncBridges();
             for (int c = 0; c < _dirty.Length; c++)
             {
                 if (!_dirty[c]) continue;
@@ -174,6 +176,7 @@ namespace CriticalMass.Runtime.View
         private void OnDestroy()
         {
             DestroyChunks();
+            DugBridges.Clear();
         }
 
         private void MarkDirtyAround(int cx, int cz)
@@ -220,6 +223,7 @@ namespace CriticalMass.Runtime.View
             _editBlocks = new int[count];
             _editWalls = new int[count];
             EditPits = EditBlocks = EditShortWalls = 0;
+            SyncBridges();
             for (int c = 0; c < count; c++)
             {
                 int chx = c % _chunksX;
@@ -262,6 +266,15 @@ namespace CriticalMass.Runtime.View
                 for (int c = 0; c < _editMeshes.Length; c++) if (_editMeshes[c] != null) Destroy(_editMeshes[c]);
             _editObjects = null;
             _editMeshes = null;
+        }
+
+        /// <summary>The deck of a dug bridge square is cut in the shader on this same frame (DugBridges), and the ground the windows before a
+        /// hidden body must leave whole is kept up to date (FadeGround).</summary>
+        private void SyncBridges()
+        {
+            TerrainEdits.Arrays(_map, out byte[] pristine, out _);
+            DugBridges.Sync(_map.Width, _map.Height, _cellsCopy, _map.Height01, pristine);
+            FadeGround.Sync(_map);
         }
 
         private void RebuildChunk(int c)

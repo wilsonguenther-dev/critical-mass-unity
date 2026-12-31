@@ -1,15 +1,13 @@
 """The Healer's leaf wings: how they move in the clips that come from an older fighter, and how they stay on the distance models.
-Her own clips (idle, run, attack, hit, carry, mend) have wing keys from the kit. The five falls and the heavy hit have theirs in
-healer_fall_wings.json (one turn per bone per frame, from the kit). Everything else is made here, with the kit's own four angles:
+Her own clips (idle, run, attack, hit, carry, mend) have wing keys from the kit. So have the five falls and heavy
+hits, which the kit made whole (healer_falls_v3.blend: she is lifted where she rolls over her wings). Everything else is made here, with the kit's own four angles:
 sw = swept back, ra = tips raised, to = top leaf opened upwards, lo = low leaf opened downwards, in degrees from the drawing."""
-import bpy, bmesh, json, math, os
+import bpy, bmesh
 import numpy as np
-from mathutils import Quaternion
 
 NAMES = ('Wing', 'WingTop', 'WingLow')                                      # WingTop and WingLow hang on Wing and turn about the same point
 FOLD, RUN, WIDE = (50, -4, -27, -32), (34, -7, -12, -14), (-11, 2, -3, 14)
 AMP, LATE = (3.2, 1.8, 1.6, 1.8), (0, 0, .12, .18)                         # the breath of the idle, and how much later each leaf follows
-FALLS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'healer_fall_wings.json')
 
 def wave(n, beats, base, amp=AMP, late=LATE):
     t = np.arange(n) / max(1, n - 1); return np.stack([b + a * np.sin(2 * np.pi * (beats * t - p)) for b, a, p in zip(base, amp, late)], 1)
@@ -44,16 +42,9 @@ def turns(Q, sweep=.29):
     n = (-sweep, 1, 0); L = dict(Wing=about((0, 0, 1), Q[:, 0]) @ about((0, 1, 0), -Q[:, 1]), WingTop=about(n, -Q[:, 2]), WingLow=about(n, Q[:, 3])); m = np.diag([-1., 1, 1])
     return {**{b + '.L': r for b, r in L.items()}, **{b + '.R': m @ r @ m for b, r in L.items()}}
 
-def of_clip(name, n):
-    falls = json.load(open(FALLS_FILE))['clips']
-    if name not in falls: return turns(pose_of(name, n))
-    out = {b: np.array([np.array(Quaternion((q[3], q[0], q[1], q[2])).to_matrix()) for q in v]) for b, v in falls[name].items()}
-    assert set(out) == {b + s for b in NAMES for s in ('.L', '.R')} and all(len(v) == n for v in out.values()), (name, n, {b: len(v) for b, v in out.items()})
-    return out
-
 def pose(P, R, PAR, name):
     """Writes the six wing bones of clip `name` into P (parents first)."""
-    n = len(P['hips']); T = of_clip(name, n)
+    n = len(P['hips']); T = turns(pose_of(name, n))
     for s in ('.L', '.R'):
         for b in NAMES:
             b += s; h = R[b][:3, 3]; A = np.tile(np.eye(4), (n, 1, 1)); A[:, :3, :3] = T[b]; A[:, :3, 3] = h - np.einsum('kij,j->ki', T[b], h)

@@ -10,10 +10,11 @@ bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
 assert arm.matrix_world == Matrix.Identity(4)
 CLIPS = {c: c for c in ('Idle', 'Walk', 'TurnLeft', 'TurnRight', 'LookAround', 'Roar')}   # the game's name: the kit's
-if NAME == 'YoungKaijuHatchling': CLIPS.update(Hatch='Hatch', Run='Run', Swipe='Attack', Flinch='Hit')
-ren = lambda n: n.replace('.L', '_L').replace('.R', '_R'); poses, grows = {}, {}
+if NAME == 'YoungKaijuHatchling': CLIPS.update(Hatch='Hatch', Run='Run', Swipe='Attack', Flinch='Hit', SlamWindup='SlamWindup', Slam='Slam', Berserk='Berserk', KO='KO')
+ren = lambda n: n.replace('.L', '_L').replace('.R', '_R'); poses, grows, ends = {}, {}, {}
 for c, kit in CLIPS.items():
     a = bpy.data.actions[kit]; fr = a.frame_range
+    ends[c] = fr[1]                            # Slam is 17.5 frames long and still over its last half frame
     poses[c] = {ren(n): M for n, M in sample(arm, a, list(range(int(fr[0]), int(fr[1]) + 1))).items()}
     # A clip that grows the whole body from its feet: written at full size, because the game's clips carry no size. The game grows
     # the model itself (KaijuAnimator.HatchGrowth); the numbers are in the report.
@@ -38,7 +39,7 @@ for m in list(body.modifiers):
 lod0, shapes = near_body(body, NAME + '_LOD0')
 lod1, shadow = copy_mesh(body, NAME + '_LOD1', 1480), copy_mesh(body, NAME + '_Shadow', 1450)
 finish_mesh(lod0, arm); finish_mesh(lod1, arm, 50); finish_mesh(shadow, arm, 60)
-log('glowing polygons', [mark_glow(o, imgs['glow'], .2) for o in (lod0, lod1, shadow)], 'triangles', [tris(o) for o in (lod0, lod1, shadow)])
+log('glowing polygons', [mark_glow(o, imgs['glow'], .2) for o in (lod0, lod1, shadow)], 'whole crystals', [mark_crystals(o) for o in (lod0, lod1, shadow)], 'triangles', [tris(o) for o in (lod0, lod1, shadow)])
 save_png(f'{GAME}/Art/YoungKaiju/Resources/YoungKaiju/{NAME}_Base.png', glow_added(imgs['base'], imgs['glow']), np.zeros(imgs['base'].shape[:2]))
 for o in (lod0, lod1, shadow): o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NAME) or bpy.data.materials.new(NAME))
 for o in [o for o in bpy.data.objects if o not in (arm, lod0, lod1, shadow)]: bpy.data.objects.remove(o)
@@ -47,6 +48,8 @@ W = weights(lod0); rep = {}
 def low(P, k): return skin(W, P, R, k)[:, 2].min()
 rep['lowest_mm'] = {c: [round(1000 * f(low(P, k) for k in range(0, len(P['Root']), 6)), 1) for f in (min, max)] for c, P in poses.items()}
 clips = {c: write_action(arm, c, P) for c, P in poses.items()}
+for c, a in clips.items():
+    if ends[c] % 1: a.use_frame_range = True; a.frame_start = 0; a.frame_end = ends[c]
 rep['grows'] = grows
 rep['written_mm'] = written(arm, clips, poses, W, R); assert rep['written_mm'] < .5, rep
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}_game.blend', compress=True)

@@ -268,14 +268,14 @@ namespace CriticalMass.Runtime.View.Effects
         private void FootPuff(double t, double x, double z, double h, uint seed, double dirX, double dirZ, float scale = 1f)
         {
             Vector3 p = W(x - dirX * 0.2, h + 0.08, z - dirZ * 0.2);
-            AddPuff(t, p, seed, 1, 0.22f * scale, DustLight, 2, -dirX, -dirZ);
-            if (scale >= 1f) AddPuff(t, p, seed, 2, 0.18f * scale, DustMid, 0);
+            AddPuff(t, p, seed, 1, 0.24f * scale, DustLight, PuffFoot, -dirX, -dirZ);
+            if (scale >= 1f) AddPuff(t, p, seed, 2, 0.19f * scale, DustMid, PuffFoot);
         }
 
         private void PlankDust(double t, double x, double z, double h, uint seed, float scale)
         {
             Vector3 p = W(x, h + 0.06, z);
-            for (int k = 0; k < 3; k++) AddPuff(t, p, seed, (uint)(k + 7), 0.2f * scale, WoodMid, 3);
+            for (int k = 0; k < 3; k++) AddPuff(t, p, seed, (uint)(k + 7), 0.2f * scale, DustWood, 3);
             AddSpark(t, p, 0, 0, seed, 11, 7);
         }
 

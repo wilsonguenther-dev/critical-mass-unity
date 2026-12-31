@@ -15,8 +15,9 @@ namespace CriticalMass.Runtime.Camera
 {
     /// <summary>
     /// DG-20 see-through: while a wall, a higher terrace, a tree or the Kaiju covers the player (SeeThroughProbe), the
-    /// player's own renderers are drawn a second time with CM/CameraSeeThrough (ZTest Greater: only the covered pixels,
-    /// a striped team-colour fill with a Warm Cream rim), so his silhouette shows through whatever is in front.
+    /// player's own renderers are drawn again with CM/CameraSeeThrough: first a mark where he is seen himself, then one flat
+    /// team-colour shape with a thin Warm Cream line where something else hides him, so his silhouette shows through whatever
+    /// is in front and his own limbs never do. The marks live in the depth buffer's first stencil bit (nothing else uses it).
     /// Nothing in CMToon.shader changes: the pass is injected from script each frame
     /// (RenderPipelineManager.beginCameraRendering, ScriptableRenderer.EnqueuePass), so no renderer asset changes either.
     /// It also publishes _CM_SeeThroughPos / _CM_SeeThroughRadius for the optional occluder dither hook
@@ -26,6 +27,8 @@ namespace CriticalMass.Runtime.Camera
     public sealed class SeeThrough : MonoBehaviour
     {
         public const string ShaderResource = "CMCameraSeeThrough";
+        /// <summary>The shader's passes: his own body marked, the fill, the thin edge.</summary>
+        public const int ShaderPasses = 3;
         /// <summary>Fade time of the silhouette (s, view clock).</summary>
         public const float FadeSeconds = 0.12f;
         /// <summary>Hard caps: renderers of the player, trees considered, cylinders per probe.</summary>
@@ -153,8 +156,8 @@ namespace CriticalMass.Runtime.Camera
             if (w.Match.Hatched && k.State != KaijuState.Egg)
             {
                 double a = Driver.Alpha;
-                double kx = k.PrevX + (k.X - k.PrevX) * a, kz = k.PrevZ + (k.Z - k.PrevZ) * a;
-                double ky = GroundHeight.At(w.Map, kx, kz);
+                bool away = View.Demo.HatchWalk.Shown(w, a, out double kx, out double kz);
+                double ky = away ? View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, kx, kz);
                 _cyl[n++] = new SeeThroughCylinder { X = kx, Z = kz, R = w.Config.Kaiju.Radius, Y0 = ky, Y1 = ky + w.Config.Render.KaijuHeight };
             }
             return n;
@@ -281,16 +284,17 @@ namespace CriticalMass.Runtime.Camera
                     data.Submeshes = _submeshes;
                     data.Count = _count;
                     builder.SetRenderAttachment(resources.activeColorTexture, 0, AccessFlags.Write);
-                    builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.Read);
+                    builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
                     builder.AllowPassCulling(false);
                     builder.SetRenderFunc((PassData d, RasterGraphContext ctx) =>
                     {
-                        for (int i = 0; i < d.Count; i++)
-                        {
-                            Renderer r = d.Renderers[i];
-                            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
-                            for (int s = 0; s < d.Submeshes[i]; s++) ctx.cmd.DrawRenderer(r, d.Mat, s, 0);
-                        }
+                        for (int pass = 0; pass < ShaderPasses; pass++)   // each over the whole body before the next
+                            for (int i = 0; i < d.Count; i++)
+                            {
+                                Renderer r = d.Renderers[i];
+                                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                                for (int s = 0; s < d.Submeshes[i]; s++) ctx.cmd.DrawRenderer(r, d.Mat, s, pass);
+                            }
                     });
                 }
             }

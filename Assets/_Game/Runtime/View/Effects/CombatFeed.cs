@@ -456,8 +456,12 @@ namespace CriticalMass.Runtime.View.Effects
                     Begin(FxKind.BerserkLock, w, -1, -1, ev.X, ev.Z, ev.Value);
                     return true;
                 case SimEventType.Hatch:
-                    Begin(FxKind.Hatch, w, -1, -1, ev.X, ev.Z, ev.Value);
+                {
+                    double hx = ev.X, hz = ev.Z;
+                    Demo.HatchWalk.Hatched(w, ref hx, ref hz);
+                    Begin(FxKind.Hatch, w, -1, -1, hx, hz, ev.Value);
                     return true;
+                }
                 case SimEventType.Gather:
                     Begin(FxKind.Gather, w, ev.A, ev.B, ev.X, ev.Z, ev.Value);
                     return true;

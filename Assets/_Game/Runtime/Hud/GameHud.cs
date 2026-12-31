@@ -1302,14 +1302,15 @@ namespace CriticalMass.Runtime.Hud
             }
             HillTag = hillOn && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
             Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
-            Vector3 kWorld = SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z) + 2.0, w.Kaiju.Z);
+            CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
+            Vector3 kWorld = SimSpace.ToWorld(kx, GroundHeight.At(w.Map, kx, kz) + 2.0, kz);
             bool kOn = Project(cam, kWorld, out _);
             if (_marks[1] != null && DemoHud.Active)
             {
-                kOn |= !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((w.Kaiju.X - s.PlayerX) * (w.Kaiju.X - s.PlayerX) + (w.Kaiju.Z - s.PlayerZ) * (w.Kaiju.Z - s.PlayerZ)));
+                kOn |= !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((kx - s.PlayerX) * (kx - s.PlayerX) + (kz - s.PlayerZ) * (kz - s.PlayerZ)));
                 _marks[1].Call(DemoMarks.KaijuName(s));
             }
-            Pointer(1, cam, kWorld, kOn, s, w.Kaiju.X, w.Kaiju.Z, scale, sw, sh);
+            Pointer(1, cam, kWorld, kOn, s, kx, kz, scale, sw, sh);
             // the guided first match: the way to the pillar, the bush or the bridge, by the same kind of mark
             if (DemoHud.Active && DemoGuide.Place(w, out double gx, out double gz))
             {

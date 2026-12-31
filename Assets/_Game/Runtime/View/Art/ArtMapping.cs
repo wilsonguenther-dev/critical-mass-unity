@@ -82,6 +82,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Seconds into Slam when the fist is on the ground, and into Roar when the mouth is open; below 0: the game measures the
         /// one and knows the other.</summary>
         public double SlamLandsAt = -1, RoarMouthAt = -1;
+        /// <summary>The KO clip is the whole fall, down to lying flat: the game adds no tipping of its own (KaijuDownPose).</summary>
+        public bool FallsByItself;
         /// <summary>The model's moving face (its _Near and _Face meshes), or null: its face is painted and still.</summary>
         public LiveFaceSpec LiveFace;
         /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
@@ -311,7 +313,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
-        public const string KaijuEgg = "Kaiju_Egg";
+        public const string KaijuEgg = "Kaiju_Egg", KaijuEggPainted = "Kaiju_Egg_Painted";
         public const string KaijuHatchling = "Kaiju_Hatchling";
         public const string KaijuAdult = "Kaiju_Adult";
         /// <summary>
@@ -341,6 +343,8 @@ namespace CriticalMass.Runtime.View.Art
         public const string CorruptionL = "prop_corruption_growth_l";
         /// <summary>The carried cargo prop (DG-71, CarryProp): props_art p14, 0.55 u tall.</summary>
         public const string CarriedBundle = "prop_carried_bundle";
+        /// <summary>The heavy loads, put together from the props (Anim.CarriedLoads; Art/Loads/_source~).</summary>
+        public const string CarriedLoads = "CarriedLoads";
 
         /// <summary>
         /// CM b13 r3 ART: the Blacksmith hut, ore vein, carried ore lump and level-up effect pieces, built by script on the props
@@ -554,6 +558,22 @@ namespace CriticalMass.Runtime.View.Art
         /// chosen one goes into the game, as for the grown one.</summary>
         public const bool NewKaijuHatchling = true;
 
+        /// <summary>The painted egg or the old one, from the switch and the kind of match (pure).</summary>
+        public static bool PaintedEggIn(bool newEgg, bool sandbox) => newEgg && sandbox;
+
+        /// <summary>The painted egg's model for this match; null = the old egg stands there.</summary>
+        public static ArtEntry PaintedEggFor(World w) => w != null && PaintedEggIn(NewKaijuEgg.On, DemoHooks.On(w)) ? ArtCatalog.Load()?.Find(KaijuEggPainted) : null;
+
+        /// <summary>The painted egg (Art/_source~/new_models/build_kaiju_egg.py): 49 pieces of shell on bones of their own, the glowing heart, and the
+        /// puddle and rubble it lies in. It wears the grown kaiju's material, so the same number turns it purple.</summary>
+        public static ModelSpec KaijuEggPaintedSpec() => new ModelSpec
+        {
+            Key = KaijuEggPainted, AssetPath = "Assets/_Game/Art/Kaiju/Egg/Kaiju_Egg_Painted.fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 52,
+            OwnClips = new[] { Idle, Shake, "Crack1", "Crack2", "Crack3", "Burst" }, Meshes = new[] { "Kaiju_Egg_Painted" }, MaskCodes = new[] { 0, 2 },
+            BaseMap = "KaijuEgg/Kaiju_Egg_Painted_Base", GlowMap = "KaijuEgg/Kaiju_Egg_Painted_Glow", CorruptMap = "KaijuEgg/Kaiju_Egg_Painted_Corrupt",
+            OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 1.78f, VertexColourFace = true,
+        };
+
         /// <summary>How tall the hatchling stands in the world, whichever body it has; the grown kaiju starts to grow from here.</summary>
         public const float HatchlingHeight = 2.235f;
         /// <summary>The new hatchling's Run at full size: the ground its planted feet cover in a second, and when each foot comes down
@@ -597,7 +617,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Project path of an expression atlas.</summary>
         public static string KaijuFaceOf(KaijuExpression e) => KaijuExpressionTextures[(int)e];
 
-        public static readonly ModelSpec[] Models =
+        /// <summary>Every model of the game. Only these go into the art catalog, and so into memory.</summary>
+        public static readonly ModelSpec[] Models = new[]
         {
             new ModelSpec { Key = Warrior, AssetPath = "Assets/_Game/Art/Characters/Warrior.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
@@ -744,7 +765,8 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
             KaijuHatchlingSpec(NewKaijuHatchling),
-            YoungKaiju(YoungKaijuHatchling, 2.266f),
+            KaijuEggPaintedSpec(),   // in the game whatever its switch says, so that a film can turn it on (NewKaijuEgg)
+            YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled"),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
@@ -760,6 +782,8 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Kaiju_TelegraphSpikes" }, OutlinePx = 0f, Authored = KaijuDefault(GlowAzure) },
             Prop(BiomassS, 0.5f), Prop(BiomassM, 0.8f), Prop(BiomassL, 1.2f), Prop(BiomassSprout, 0.25f),
             Prop(CorruptionS, 0.6f), Prop(CorruptionL, 1.2f), Prop(CarriedBundle, 0.55f),
+            new ModelSpec { Key = CarriedLoads, AssetPath = "Assets/_Game/Art/Loads/CarriedLoads.fbx", Kind = ArtKind.Prop, Meshes = Anim.CarriedLoads.Names,
+                MaskCodes = new[] { 0, 1, 2 }, OutlinePx = 2f, Authored = PropAzure, Crimson = PropCrimson },
             // CM b13 r3 ART (heights: Art/Blacksmith/_source~/manifest.json; triangles all six hut stages 4136, L0 2084).
             new ModelSpec { Key = BlacksmithHut, AssetPath = "Assets/_Game/Art/Blacksmith/BlacksmithHut.fbx", Kind = ArtKind.Prop,
                 Meshes = BlacksmithHutStages, MaskCodes = new[] { 0, 2, 4, 5, 8 }, OutlinePx = 2f,
@@ -806,10 +830,12 @@ namespace CriticalMass.Runtime.View.Art
                     Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
                     MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = HatchlingHeight, FaceTexture = KaijuFace,
                     Expressions = KaijuExpressionTextures, ArtYawDeg = 180f };
-            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f);
+            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled");
             s.Key = KaijuHatchling;
-            s.OwnClips = new[] { Idle, Walk, Run, Roar, Hatch, Swipe, Flinch };
+            s.OwnClips = new[] { Idle, Walk, Run, LookAround, Roar, Hatch, Swipe, Flinch, SlamWindup, Slam, Berserk, KO };
             s.RoarMouthAt = 1.4;
+            s.SlamLandsAt = 0.2333;
+            s.FallsByItself = true;
             return s;
         }
 
@@ -869,8 +895,9 @@ namespace CriticalMass.Runtime.View.Art
             }
         }
 
-        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson.</summary>
-        public static string HatchlingGlow(KaijuState state) => state == KaijuState.Crimson ? GlowCrimson : GlowNeutral;
+        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson. With the lime crystals switched on, blue is Azure's alone.</summary>
+        public static string HatchlingGlow(KaijuState state) =>
+            state == KaijuState.Crimson ? GlowCrimson : state == KaijuState.Azure && KaijuLook.Lime ? GlowAzure : GlowNeutral;
 
         /// <summary>Resource node prop by kind and charges; null hides the node (a spent corruption node).</summary>
         public static string NodeModel(NodeKind kind, int charges)

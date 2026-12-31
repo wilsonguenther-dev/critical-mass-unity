@@ -402,8 +402,8 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>
-        /// The dithered fade the toon shader applies (CMToonFadeClip in CMToonCommon.hlsl, same maths): the share of a
-        /// surface's pixels removed at world point p, 0..MaxFade, by its distance to the line from the camera to the followed
+        /// How much scenery at world point p is in the way (CMFadeLine in CMFadeVolumes.hlsl, same maths; it is not drawn where this is
+        /// above CutFrom, in one clean edge): 0..MaxFade, by its distance to the line from the camera to the followed
         /// fighter's chest. Nothing within the last 15 percent of the line (the fighter himself) or at the lens end.
         /// </summary>
         public static float FadeAmount(Vector3 cam, Vector3 target, Vector3 p, float radius)
@@ -416,8 +416,8 @@ namespace CriticalMass.Runtime.Camera
             return Mathf.Clamp01((radius - d) / (radius * 0.5f)) * MaxFade;
         }
 
-        /// <summary>At most this share of pixels is removed (the body still reads as a ghost).</summary>
-        public const float MaxFade = 0.8f;
+        /// <summary>The value on the line itself, and the one above which scenery is not drawn (half way to the tube's edge).</summary>
+        public const float MaxFade = 0.8f, CutFrom = 0.4f;
         /// <summary>Radius of the faded tube around the sight line (u).</summary>
         public const float FadeRadius = 1.0f;
 

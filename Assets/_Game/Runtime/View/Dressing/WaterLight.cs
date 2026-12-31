@@ -37,10 +37,13 @@ namespace CriticalMass.Runtime.View.Dressing
         public static Tier For(int level) =>
             level <= FramePolicy.LevelLow ? new Tier(0, 4, 1, 1, 20, 12) : level == FramePolicy.LevelMedium ? new Tier(1, 6, 3, 2, 20, 40) : new Tier(2, MaxRings, 5, 3, 24, 72);
 
+        /// <summary>The owners' yes. The flag turns it on for one run (films).</summary>
+        public const bool Default = false;
+
         private static bool? _on;
 
         /// <summary>The switch. A change shows with the next world build (WorldView.Rebuild).</summary>
-        public static bool On => _on ?? (_on = Parse(Environment.GetCommandLineArgs())).Value;
+        public static bool On => _on ?? (_on = Default || Parse(Environment.GetCommandLineArgs())).Value;
 
         public static bool Parse(string[] args) => args != null && Array.Exists(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
 
@@ -234,7 +237,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 _pools = null;
                 _rings.Clear();
             }
-            if (_pools == null && _view != null && _view.Plan != null) _pools = GroundMarks.Pools(_view.Plan);   // once a world, behind the loading picture
+            if (_pools == null && _view != null && _view.Plan != null) _pools = GroundMarks.WidePools(_view.Plan);   // once a world, behind the loading picture
             WaterLight.Tier t = WaterLight.For(RenderTier.Level);
             if (_clock >= _next && _pools != null)
             {

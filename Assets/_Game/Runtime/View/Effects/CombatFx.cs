@@ -70,7 +70,7 @@ namespace CriticalMass.Runtime.View.Effects
     public sealed class CombatFx : MonoBehaviour, IFxSink
     {
         // v1: 40000 / 30000 / 6400. v2 sizes cover FxScene.WorstCaseVerts per layer (a test holds them).
-        public const int GroundVerts = 58000, AirVerts = 56000, SolidVerts = 10800;
+        public const int GroundVerts = 58000, AirVerts = 56000, SolidVerts = 12000;
         /// <summary>Largest camera shake offset in world units, at trauma 1 (the offset is trauma squared times this).</summary>
         public const float ShakeMax = 0.32f;
 
@@ -339,6 +339,12 @@ namespace CriticalMass.Runtime.View.Effects
             World w = _driver.World;
             var e = new FxEvent { Kind = FxKind.Hatch, Tick = w.Tick, A = -1, B = -1, X = x, Z = z };
             _scene.OnFx(ref e, w);
+        }
+
+        /// <summary>The baby shakes itself: dust off its back, no ring and no sound.</summary>
+        internal void ShakeDust(double x, double z)
+        {
+            if (_scene != null && enabled) _scene.ShakeDust(x, z, _driver.World);
         }
 
         /// <summary>The dust of a landing without its sound or push: a thrown heap comes down.</summary>

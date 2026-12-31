@@ -60,38 +60,37 @@ half3 CMWlGround(half3 c, half3 paint, half lit, half2 air, half2 lamp, float2 x
     return c + paint * l;
 }
 
-/// Water is slate blue (hue about 211, half the teams' saturation), so blue on the field always means a team.
-/// A pool: damp earth, a thin dark land line, a jagged band of white foam about 0.18 u wide, shallows, then deep water with slow light on
-/// it, and rings where something stepped or fell in. sim: map place (z down the map). shore: how far the edge is, u, plus 0.5 (GroundMarks
-/// writes a distance, not a mask, so the edge stays sharp however near the camera is).
+/// Water is slate blue (hue about 208, half the teams' saturation), so blue on the field always means a team.
+/// A pool: a damp rim on the ground, one thin soft lighter edge broken in places, a calm surface a little deeper in the middle, a small slow
+/// highlight, and rings only where something stepped or fell in. sim: map place (z down the map). shore: how far the edge is, u, plus 0.5
+/// (GroundMarks writes a distance, not a mask, so the edge stays sharp however near the camera is).
 half3 CMWlPool(half3 col, float2 sim, half shore, float2 xz)
 {
-    float t = _CMWaterClock.x, bend = CMWlNoise(sim * 1.7 + 5.0), fine = CMWlNoise(sim * 8.0 + float2(t * 0.10, -t * 0.07));
-    float w = shore - 0.5 + (bend - 0.5) * 0.22 + (fine - 0.5) * 0.06;   // u inside the waterline
-    col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.62h, 0.62h, 0.64h), (half)smoothstep(-0.32, -0.06, w));
-    col = lerp(col, half3(0.030h, 0.045h, 0.080h), (half)(smoothstep(-0.045, -0.030, w) * 0.62));
-    half inside = (half)smoothstep(-0.012, 0.010, w);
+    float t = _CMWaterClock.x, bend = CMWlNoise(sim * 2.6 + 5.0), fine = CMWlNoise(sim * 7.0 + 11.0);
+    float w = shore - 0.5 + (bend - 0.5) * 0.20 + (fine - 0.5) * 0.07;   // u inside the waterline
+    float damp = smoothstep(-0.30, -0.08, w + (fine - 0.5) * 0.10);
+    col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.44h, 0.49h), (half)damp);
+    half inside = (half)smoothstep(-0.010, 0.012, w);
     if (inside <= 0.0h) return col;
-    // slow light: two crossing swells, their meeting lines are the bright threads
-    float a = CMWlNoise(sim * 2.0 + float2(t * 0.16, t * 0.07)), b = CMWlNoise(sim * 2.7 + float2(-t * 0.10, t * 0.14) + 17.0);
-    float depth = w + (a - 0.5) * 0.10;
-    half3 water = lerp(half3(0.170h, 0.330h, 0.520h), half3(0.095h, 0.205h, 0.375h), (half)smoothstep(0.19, 0.23, depth));
-    water = lerp(water, half3(0.048h, 0.120h, 0.240h), (half)smoothstep(0.32, 0.37, depth));
-    half gleam = (half)(1.0 - smoothstep(0.02, 0.09, abs(a + b - 1.0)));
-    water += half3(0.11h, 0.17h, 0.23h) * (gleam * 0.70h);
-    float band = 0.085 + 0.240 * (fine - 0.5) + 0.100 * (bend - 0.5) + 0.012 * sin(t * 0.9 + bend * 9.0);   // jagged, and in places almost gone
-    half foam = (half)smoothstep(band + 0.010, band - 0.012, w);
-    foam = max(foam, (half)(0.45 * smoothstep(0.018, 0.006, abs(w - band - 0.055)) * smoothstep(0.42, 0.52, fine)));
+    float swell = CMWlNoise(sim * 1.3 + float2(t * 0.06, -t * 0.04));
+    half3 water = lerp(half3(0.120h, 0.245h, 0.400h), half3(0.062h, 0.152h, 0.280h), (half)smoothstep(0.18, 0.42, w + (swell - 0.5) * 0.16));
+    float edge = smoothstep(0.110, 0.050, w) * smoothstep(0.38, 0.56, CMWlNoise(sim * 2.1 + float2(31.0, t * 0.05)));
+    water = lerp(water, half3(0.330h, 0.500h, 0.640h), (half)(edge * 0.80));
+    // the sky on it: one or two short flat strokes that wander (across the picture, so along x + z of the map)
+    float2 s = float2(sim.x + sim.y, (sim.x - sim.y) * 3.2) * 0.9;
+    float sky = CMWlNoise(s + float2(t * 0.10, t * 0.03) + 40.0);
+    water = lerp(water, half3(0.420h, 0.590h, 0.720h), (half)(smoothstep(0.80, 0.86, sky) * smoothstep(0.14, 0.24, w) * 0.60));
+    float ring = 0.0;
     for (int i = 0; i < 8; i++)
     {
         if (i >= (int)_CMWaterTier.y) break;
         float4 r = _CMWaterRings[i];
         float age = t - r.z, d = length(xz - r.xy), k = r.w * saturate(1.0 - age / 1.8) * step(0.0, age);
         float run = 0.10 + age * 0.55;
-        foam = max(foam, (half)(k * (1.0 - smoothstep(0.018, 0.050, abs(d - run)))));
-        foam = max(foam, (half)(0.6 * k * (1.0 - smoothstep(0.015, 0.045, abs(d - run * 0.55)))));
+        ring = max(ring, k * (1.0 - smoothstep(0.018, 0.050, abs(d - run))));
+        ring = max(ring, 0.6 * k * (1.0 - smoothstep(0.015, 0.045, abs(d - run * 0.55))));
     }
-    water = lerp(water, half3(0.80h, 0.87h, 0.94h), saturate(foam) * 0.92h);
+    water = lerp(water, half3(0.62h, 0.76h, 0.87h), (half)saturate(ring) * 0.85h);
     return lerp(col, water, inside);
 }
 
