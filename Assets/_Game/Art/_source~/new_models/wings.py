@@ -42,9 +42,9 @@ def turns(Q, sweep=.29):
     n = (-sweep, 1, 0); L = dict(Wing=about((0, 0, 1), Q[:, 0]) @ about((0, 1, 0), -Q[:, 1]), WingTop=about(n, -Q[:, 2]), WingLow=about(n, Q[:, 3])); m = np.diag([-1., 1, 1])
     return {**{b + '.L': r for b, r in L.items()}, **{b + '.R': m @ r @ m for b, r in L.items()}}
 
-def pose(P, R, PAR, name):
-    """Writes the six wing bones of clip `name` into P (parents first)."""
-    n = len(P['hips']); T = turns(pose_of(name, n))
+def pose(P, R, PAR, name, pair=None):
+    """Writes the six wing bones of clip `name` into P (parents first); or of a pair of angle tables, left and right."""
+    n = len(P['hips']); T = turns(pose_of(name, n)) if pair is None else {b: v for s, Q in zip(('.L', '.R'), pair) for b, v in turns(Q).items() if b.endswith(s)}
     for s in ('.L', '.R'):
         for b in NAMES:
             b += s; h = R[b][:3, 3]; A = np.tile(np.eye(4), (n, 1, 1)); A[:, :3, :3] = T[b]; A[:, :3, 3] = h - np.einsum('kij,j->ki', T[b], h)

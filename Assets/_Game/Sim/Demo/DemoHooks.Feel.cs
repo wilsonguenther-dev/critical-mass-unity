@@ -346,8 +346,8 @@ namespace CriticalMass.Sim.Core
         /// 0.54 s, where the body eases into its stance. The new Demolitions
         /// Expert's jab: bar cocked past her ear at 0.14 s, home at 0.24 s, back on guard at 0.49 s. The new Builder's
         /// thump: mallet held straight up at 0.27 s, down at 0.46 s; it sticks, he tugs it free and is on guard at 0.85 s.
-        /// The new Healer's flick: lantern drawn back across her chest at 0.11 s, furthest out in front of her at 0.19 s, swinging past guard
-        /// at 0.34 s. Her mend: lantern hugged to her chest at 0.187 s, lifted high at 0.317 s (the heal), down again at 0.667 s.</summary>
+        /// The new Healer's sweep: lantern behind her on her left at 0.11 s, straight out in front of her at 0.19 s, round past her right side
+        /// at 0.24 s, most of the way back to guard at 0.34 s. Her mend: lantern hugged to her chest at 0.187 s, lifted high at 0.317 s (the heal), down again at 0.667 s.</summary>
         public static readonly FeelClip[] Clips =
         {
             new FeelClip { File = "MinerNew.fbx", Clip = "Attack2HChop", HoldAt = 0.20, HitAt = 0.35, DoneAt = 0.65 },
