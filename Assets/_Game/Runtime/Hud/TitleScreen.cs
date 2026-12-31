@@ -222,13 +222,16 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
+        int _framesUp;
+
         void Update()
         {
             if (_canvas == null)
             {
-                // Demo build: on to the main menu, once the photosensitivity notice (first launch) has been read. In an
-                // automated run the autoplay driver dismisses the title itself, on its own clock.
-                if (!_hidden && !Flow.GameFlow.Autoplay && !Menus.PhotosensitivityNotice.IsShowing && !Menus.StoryIntro.IsPlaying) Hide();
+                // Demo build: on to the main menu, once the photosensitivity notice (first launch) has been read. The first
+                // frames wait, so the notice always has its chance to open. In an automated run the autoplay driver
+                // dismisses the title itself, on its own clock.
+                if (++_framesUp > 2 && !_hidden && !Flow.GameFlow.Autoplay && !Menus.PhotosensitivityNotice.IsShowing && !Menus.StoryIntro.IsPlaying) Hide();
                 return;
             }
             UpdateScale();
