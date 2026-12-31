@@ -454,10 +454,13 @@ namespace CriticalMass.Runtime.View
             m.ApplyTier();
             QualityRow row = QualityTable.Current;
             Vector3 lodAt = SimSpace.ToWorld(x, 0, z);
+            // A fighter I just hit keeps the full model while it reacts (fx.Own lasts 2 sim seconds): the push or its own steps can
+            // carry it past the detail distance, and the mesh must not swap in the middle of its flash and slide.
+            bool fullModel = i == _lodSelf || (hasFx && fx.Own && !fx.Corpse);
             if (_lowView)   // follow-camera-3: low views pick by distance from the camera (FollowCamera.LowViewLod)
-                m.SetLod(CriticalMass.Runtime.Camera.FollowCamera.LowViewLod(i == _lodSelf, Vector3.Distance(lodAt, CriticalMass.Runtime.Camera.ViewCull.CamPos), Vector3.Distance(lodAt, _targetPos), _lodCut));
+                m.SetLod(CriticalMass.Runtime.Camera.FollowCamera.LowViewLod(fullModel, Vector3.Distance(lodAt, CriticalMass.Runtime.Camera.ViewCull.CamPos), Vector3.Distance(lodAt, _targetPos), _lodCut));
             else
-                m.SetLod(AnimLod.PickLod(i == _lodSelf, Vector3.Distance(lodAt, _targetPos), _lodCut, row));
+                m.SetLod(AnimLod.PickLod(fullModel, Vector3.Distance(lodAt, _targetPos), _lodCut, row));
             if (i == _lodSelf) SelfRim(m, _lowView && CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.ThirdPerson);
             Vector3 basePos = SimSpace.ToWorld(x, h, z);
             // feat/hit-feel-1 step-in plus the reaction shift, horizontally capped (fix/hit-feel-3: HitFeel.MaxViewOffset).
@@ -467,10 +470,14 @@ namespace CriticalMass.Runtime.View
             if (hasFx && fx.Corpse) { knockLead = Vector3.zero; knockCheck = false; }   // the death launch owns a corpse's travel
             Vector3 drawnOff = Anim.HitFeel.ClampOffset((hasFx ? fx.Nudge : Vector3.zero) + Anim.HitFeel.Lunge(w, i, a)) + knockLead;
             drawnOff = ClampDrawn(drawnOff);
-            // fix round 7 (ModelsStandOnTheirGround 0.38-0.47 u): once the knock's first KnockCheckSeconds are over, the cap
-            // counts from the INTERPOLATED spot (where the ring is) again, the current-tick shift included, eased in over
-            // KnockCapEaseSeconds so nothing pops; the 100 ms check (F03) still sees the full lead.
-            if (knockAge > Anim.HitFeelTuning.KnockCheckSeconds) drawnOff = Anim.HitFeelTuning.CapFromInterpolated(drawnOff, SimSpace.ToWorld(x - interpX, 0, z - interpZ), knockAge);
+            // The cap counts from the INTERPOLATED spot (where the ring is) for the whole knock, the current-tick shift included.
+            // It used to start only after KnockCheckSeconds, so a fresh hard knock drew the body up to 0.45 u off its ring.
+            // The first frames still jump the full MaxDrawnOffset along the blow, ahead of the sim body, so the push reads.
+            if (knockAge >= 0)
+            {
+                Vector3 shift = SimSpace.ToWorld(x - interpX, 0, z - interpZ);
+                drawnOff = ClampDrawn(drawnOff + shift) - shift;
+            }
             if (knockCheck) knockDrawn = KnockDrawnNow(i, x, z, drawnOff);
             m.Transform.localPosition = basePos + drawnOff
                 + JumpLift.Offset(w, map, i, a, x, z) // DG-02 jump arc
