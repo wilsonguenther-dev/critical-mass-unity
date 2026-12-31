@@ -114,6 +114,14 @@ namespace CriticalMass.Runtime.PlayTests
             var bad = new List<string>();
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             Assert.IsNotNull(cam);
+            if (FramePolicy.IsSoftwareRenderer(SystemInfo.graphicsDeviceName))
+            {
+                // The CI graphics leg draws on the processor: the finished world at 3024x1964 costs it over 20 s a frame, and the
+                // test ran out of its 180 s. The question here is where the HUD's pieces lie, so there only the HUD is drawn, at the
+                // full sizes (its layout depends on them).
+                cam.cullingMask = LayerMask.GetMask("UI");
+                cam.clearFlags = CameraClearFlags.SolidColor;
+            }
             foreach (Vector2Int s in Shapes)
             {
                 if (_rt != null) { cam.targetTexture = null; _rt.Release(); UnityEngine.Object.Destroy(_rt); }

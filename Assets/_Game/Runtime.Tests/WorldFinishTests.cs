@@ -525,7 +525,10 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(WorldSwitch.None, WorldSwitches.Parse(new[] { "game" }));
             Assert.AreEqual(WorldSwitch.All, WorldSwitches.Parse(new[] { "game", "-worldOff" }));
             Assert.AreEqual(WorldSwitch.All, WorldSwitches.Parse(new[] { "-worldOff", "-other" }));
-            Assert.AreEqual(WorldSwitch.Turn | WorldSwitch.Leaves, WorldSwitches.Parse(new[] { "-worldOff", "turn, LEAVES,nonsense,64000" }));
+            Assert.AreEqual(WorldSwitch.Turn | WorldSwitch.Leaves, WorldSwitches.Parse(new[] { "-worldOff", "turn, LEAVES,nonsense,65536" }), "unknown words and a number past the last switch are left out");
+            foreach (WorldSwitch s in System.Enum.GetValues(typeof(WorldSwitch)))
+                Assert.AreEqual(s, WorldSwitches.ParseList(s.ToString().ToLowerInvariant()), "every step can be named: " + s);
+            Assert.Less((int)WorldSwitch.All, 65536, "a new step: take the next power of two above as the number past the last switch");
         }
     }
 }

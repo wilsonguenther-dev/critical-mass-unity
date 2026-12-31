@@ -28,7 +28,12 @@ namespace CriticalMass.Runtime.PlayTests
         public const float MinScreenPx = 16f;
 
         static readonly Vector2Int[] Screens = { new Vector2Int(1510, 890), new Vector2Int(1920, 1080), new Vector2Int(3024, 1964) };
-        static readonly int[] Tiers = { FramePolicy.LevelLow, FramePolicy.LevelMedium, FramePolicy.LevelHigh };
+
+        /// <summary>The CI graphics leg draws on the processor (llvmpipe): one 3024x1964 frame of the finished world took 21 to 29 s
+        /// there, and the test ran out of its 180 s. What is checked is the shape of the view, who is in it and which renderers the
+        /// camera drew, so such a machine draws the same shape at a third of the size; heights are counted at the full size.</summary>
+        const int SoftwareShrink = 3;
+        static int Shrink => FramePolicy.IsSoftwareRenderer(SystemInfo.graphicsDeviceName) ? SoftwareShrink : 1;
 
         SanityWorld _w;
         RenderTexture _rt;
@@ -54,36 +59,35 @@ namespace CriticalMass.Runtime.PlayTests
         /// <summary>RequiresGpu: the camera draws into a texture, which builds the render pipeline; with no graphics device that logs
         /// "RenderTexture.Create failed" and the log fails the test. CI runs it in the PlayMode graphics leg.</summary>
         [UnityTest, Category("RequiresGpu")]
-        public IEnumerator EveryFighterInViewIsDrawnAsACharacterAtEveryTierAndScreen()
+        public IEnumerator EveryFighterInViewIsDrawnAsACharacterAtEveryScreen(
+            [Values(FramePolicy.LevelLow, FramePolicy.LevelMedium, FramePolicy.LevelHigh)] int tier)
         {
             var bad = new List<string>();
             int checkedFighters = 0;
-            foreach (int tier in Tiers)
+            QualitySettings.SetQualityLevel(tier, true);
+            RenderTier.Set(tier);
+            _w = new SanityWorld();
+            // Autopilot for everyone and 12 s of sim: the crowd spreads from the pad, so near (LOD0) and far (LOD1)
+            // fighters are both on screen. The input reader stays on (manualInput false): this test sends no input, and
+            // a reader switched off for over 2 s trips HumanControlGuard's lockout watchdog (an error log fails the test).
+            yield return _w.Load(autopilot: true, manualInput: false, settleSeconds: 12);
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
+            Assert.IsNotNull(cam, "no gameplay camera");
+            foreach (Vector2Int s in Screens)
             {
-                QualitySettings.SetQualityLevel(tier, true);
-                RenderTier.Set(tier);
-                _w = new SanityWorld();
-                // Autopilot for everyone and 12 s of sim: the crowd spreads from the pad, so near (LOD0) and far (LOD1)
-                // fighters are both on screen. The input reader stays on (manualInput false): this test sends no input, and
-                // a reader switched off for over 2 s trips HumanControlGuard's lockout watchdog (an error log fails the test).
-                yield return _w.Load(autopilot: true, manualInput: false, settleSeconds: 12);
-                UnityEngine.Camera cam = UnityEngine.Camera.main;
-                Assert.IsNotNull(cam, "no gameplay camera");
-                foreach (Vector2Int s in Screens)
-                {
-                    if (_rt != null) { cam.targetTexture = null; _rt.Release(); Object.Destroy(_rt); }
-                    _rt = new RenderTexture(s.x, s.y, 24);
-                    cam.targetTexture = _rt;
-                    cam.aspect = (float)s.x / s.y;
-                    for (int f = 0; f < 4; f++) { _w.Sync(); yield return null; }
-                    _w.Sync();
-                    if (HasGpu) cam.Render();
-                    checkedFighters += CheckFrame(cam, s, tier, bad);
-                }
-                SanityWorld.Reset();
+                if (_rt != null) { cam.targetTexture = null; _rt.Release(); Object.Destroy(_rt); }
+                _rt = new RenderTexture(s.x / Shrink, s.y / Shrink, 24);
+                cam.targetTexture = _rt;
+                cam.aspect = (float)s.x / s.y;
+                for (int f = 0; f < 4; f++) { _w.Sync(); yield return null; }
+                _w.Sync();
+                if (HasGpu) cam.Render();
+                int seen = CheckFrame(cam, s, tier, bad);
+                Assert.Greater(seen, 0, $"nobody in view at {s.x}x{s.y}");
+                checkedFighters += seen;
             }
-            Debug.Log($"[FighterVisibility] checked {checkedFighters} fighter views, gpu={HasGpu}, problems={bad.Count}");
-            Assert.That(checkedFighters, Is.GreaterThan(Tiers.Length * Screens.Length), "too few fighters in view to judge");
+            Debug.Log($"[FighterVisibility] tier {tier}: checked {checkedFighters} fighter views, gpu={HasGpu}, drawn at 1/{Shrink} size, problems={bad.Count}");
+            Assert.That(checkedFighters, Is.GreaterThan(Screens.Length), "too few fighters in view to judge");
             Assert.IsEmpty(bad, "fighters not drawn as characters:\n" + string.Join("\n", bad.GetRange(0, Mathf.Min(bad.Count, 40))));
         }
 
@@ -156,7 +160,7 @@ namespace CriticalMass.Runtime.PlayTests
             return (int)t;
         }
 
-        /// <summary>Height in pixels of a world bounds box projected by the camera (its target's size).</summary>
+        /// <summary>Height in pixels of a world bounds box projected by the camera, at the full size of the screen asked for.</summary>
         static float ScreenHeightPx(UnityEngine.Camera cam, Bounds b)
         {
             float lo = float.MaxValue, hi = float.MinValue;
@@ -169,7 +173,7 @@ namespace CriticalMass.Runtime.PlayTests
                 lo = Mathf.Min(lo, sp.y);
                 hi = Mathf.Max(hi, sp.y);
             }
-            return hi > lo ? hi - lo : 0f;
+            return hi > lo ? (hi - lo) * Shrink : 0f;
         }
 
         /// <summary>

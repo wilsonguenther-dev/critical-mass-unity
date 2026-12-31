@@ -20,7 +20,7 @@ Starting code: commit `078b7648`. Unity results come from GitHub's Linux runners
 | `PlayerSeat.PlayerSeatFeedbackTests.F03_Mouse_ClickOnEnemy_VictimFlashAndKnockVisible(Miner,ThirdPerson)` | knock not shown right | still fails |
 | the same, `(Healer,ThirdPerson)` | the same | still fails |
 | `TrialPlayTests.MascotCanBeDismissedAndBroughtBack` | wanted True, got False | still fails |
-| `FighterVisibilityPlayTests.EveryFighterInViewIsDrawnAsACharacterAtEveryTierAndScreen` | "RenderTexture.Create failed" | needs a graphics device, see below |
+| `FighterVisibilityPlayTests.EveryFighterInViewIsDrawnAsACharacterAtEveryScreen` | "RenderTexture.Create failed" | needs a graphics device, see below |
 | `OwnerWalkHudPlayTests.TheMatchHudNeverCollidesAtAnyScreenShape` | "RenderTexture.Create failed" | needs a graphics device, see below |
 
 Could not measure: `HatchFramePlayTests.TheHatchFramesStayInsideTheAllocationBudget` (no allocation counter on the runner).
