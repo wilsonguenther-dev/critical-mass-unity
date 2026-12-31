@@ -751,6 +751,8 @@ namespace CriticalMass.Sim.Core
                 if (ex * ex + ez * ez >= b2) continue;
                 // Pinned (a wall line behind it): the nearest clear spot on the rings around the body.
                 double bestD = double.PositiveInfinity, bx = 0, bz = 0;
+                // Spots at his own height first; up on a stack only when there is no other way out of the body.
+                for (int high = 0; high < (w.Map.Lift != null ? 2 : 1) && bestD == double.PositiveInfinity; high++)
                 for (int ring = 0; ring < DepenetrateRings.Length && bestD == double.PositiveInfinity; ring++)
                 {
                     double rad = rr + DepenetrateRings[ring];
@@ -758,7 +760,7 @@ namespace CriticalMass.Sim.Core
                     for (int s = 0; s < 16; s++)
                     {
                         double px = JsMath.F32(k.X + cx * rad), pz = JsMath.F32(k.Z + cz * rad);
-                        if (BoxFits(w, px, pz, r))
+                        if (BoxFits(w, px, pz, r) && (high == 1 || TerrainHeight.PlaceableAt(w, w.X[i], w.Z[i], px, pz, r)))
                         {
                             double qx = px - w.X[i], qz = pz - w.Z[i], q2 = qx * qx + qz * qz;
                             if (q2 < bestD) { bestD = q2; bx = px; bz = pz; }
@@ -786,8 +788,8 @@ namespace CriticalMass.Sim.Core
         /// b16 [1] (audit item 1: a fighter pinned in a 2-cell dead end was placed 2.71 u away on the far side of the body):
         /// actor i's centre is d (at least body - 0.5) from the Kaiju's along (ux, uz). (1) The radial push-out toward contact,
         /// at most KaijuPinStepMax, through the grid (walls slide it along them). (2) Still inside the body radius: the nearest
-        /// spot just outside it on the fighter's OWN half (bearing within 90 degrees of its own) that its box fits and that is
-        /// within KaijuPinStepMax of it. (3) None: the fighter holds the Kaiju, which steps back from it by what is missing (at
+        /// spot just outside it on the fighter's OWN half (bearing within 90 degrees of its own) that its box fits, that is
+        /// within KaijuPinStepMax of it and that is not up on a stack beside it (soak seed 26: a Miner against a 3-high stack). (3) None: the fighter holds the Kaiju, which steps back from it by what is missing (at
         /// most KaijuPinStepMax; Kaiju.PinGiveWay). Never a placement through or across the body; false when still inside.
         /// </summary>
         private static bool PinResolve(World w, int i, double ux, double uz, double d, double body, double r)
@@ -816,7 +818,7 @@ namespace CriticalMass.Sim.Core
                     {
                         double px = JsMath.F32(k.X + cx * rad), pz = JsMath.F32(k.Z + cz * rad);
                         double qx = px - x0, qz = pz - z0, q2 = qx * qx + qz * qz;
-                        if (q2 <= lim2 && q2 < bestD && BoxFits(w, px, pz, r))
+                        if (q2 <= lim2 && q2 < bestD && BoxFits(w, px, pz, r) && TerrainHeight.PlaceableAt(w, w.X[i], w.Z[i], px, pz, r))
                         {
                             bestD = q2;
                             bx = px;

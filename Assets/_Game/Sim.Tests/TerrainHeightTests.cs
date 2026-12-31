@@ -667,6 +667,57 @@ namespace CriticalMass.Sim.Tests
 
         private static WinShare.Tally TallyOf(Arm a) => new WinShare.Tally { Azure = a.Wins[0], Crimson = a.Wins[1], Draws = a.Wins[2] };
 
+        /// <summary>Soak seed 26, tick 8232: the hatched Kaiju pinned a Miner against a stack three blocks high, its push-out put his
+        /// edge over the stack, and a tick later he strolled along the top. The same squeeze from every side of the stack.</summary>
+        [Test]
+        public void TheKaijuNeverPinsAFighterUpOntoAStack()
+        {
+            World w = Field(ClassId.Miner);
+            w.ForceHatch = true;
+            SimStep.Step(w);
+            Assert.IsTrue(w.Match.Hatched);
+            const int C = 30;
+            for (int z = C - 8; z <= C + 8; z++)
+                for (int x = C - 8; x <= C + 8; x++) { w.Map.Cells[z * w.Map.Width + x] = Cell.Floor; w.Map.Lift[z * w.Map.Width + x] = 0; }
+            for (int z = C; z < C + 2; z++)
+                for (int x = C; x < C + 2; x++) w.Map.Lift[z * w.Map.Width + x] = 3;
+            double r = Collide.ActorRadius(w, Me), body = w.Config.Physics.KaijuBodyRadius;
+            int cases = 0, up = 0, inside = 0;
+            for (int side = 0; side < 4; side++)
+                for (double along = -0.2; along <= 1.2; along += 0.1)
+                    for (double lean = -60; lean <= 60; lean += 10)
+                        for (double d = body - 0.18; d < body; d += 0.04)
+                        {
+                            // he stands against the side of the stack, the Kaiju presses from outside at an angle
+                            double ang = (side * 90 + lean) * Math.PI / 180, sx = Math.Cos(side * Math.PI / 2), sz = Math.Sin(side * Math.PI / 2);
+                            double x = C + 1 + sx * (1 + r + 0.002) - sz * along, z = C + 1 + sz * (1 + r + 0.002) + sx * along;
+                            w.X[Me] = w.PrevX[Me] = JsMath.F32(x);
+                            w.Z[Me] = w.PrevZ[Me] = JsMath.F32(z);
+                            w.Kaiju.X = w.Kaiju.PrevX = x + Math.Cos(ang) * d;
+                            w.Kaiju.Z = w.Kaiju.PrevZ = z + Math.Sin(ang) * d;
+                            if (TerrainHeight.LevelAt(w.Map, w.X[Me], w.Z[Me], r) != 0) continue;
+                            Collide.KaijuDepenetrate(w);
+                            cases++;
+                            if (TerrainHeight.LevelAt(w.Map, w.X[Me], w.Z[Me], r) != 0) up++;
+                            double ex = w.X[Me] - w.Kaiju.X, ez = w.Z[Me] - w.Kaiju.Z;
+                            if (ex * ex + ez * ez < body * body - 1e-6) inside++;
+                        }
+            Line("Kaiju pins a fighter against a 3-high stack: put up on it", up + " of " + cases, "0");
+            Assert.Greater(cases, 500);
+            Assert.AreEqual(0, up, "put up on the stack");
+            Assert.AreEqual(0, inside, "left inside the Kaiju's body");
+        }
+
+        /// <summary>The soak's own match in which it happened, whole.</summary>
+        [Test]
+        public void SoakSeed26HasNoRiseOfThreeLevelsInATick()
+        {
+            var arm = new Arm();
+            PlayMatch(26, 5, true, arm, "seed 26");
+            Assert.AreEqual(0, arm.RiseJumps);
+            Assert.AreEqual(0, arm.StuckNearHeight, "nobody stuck beside it instead");
+        }
+
         /// <summary>
         /// SOAK, 40 seeds (5v5 Full 1 to 40) with bots on a seeded, mirrored field of pits and stacks, against the same seeds with
         /// the rule off: no actor stuck pushing for 10 s near height (strict 0), no level rise of 3+ in one tick (inside
