@@ -20,17 +20,26 @@ namespace CriticalMass.Runtime.Menu
             Side = CMTokens.ParseHex(side);
         }
 
-        BoldPaint(Color all)
+        BoldPaint(Color face, Color facet, Color edge, Color side)
         {
-            Face = Facet = Edge = Side = all;
+            Face = face;
+            Facet = facet;
+            Edge = edge;
+            Side = side;
         }
 
         /// <summary>One colour everywhere.</summary>
-        public static BoldPaint Flat(Color c) => new BoldPaint(c);
+        public static BoldPaint Flat(Color c) => new BoldPaint(c, c, c, c);
+
+        /// <summary>The same with a face the match shows through a little.</summary>
+        public BoldPaint Clear(float alpha) => new BoldPaint(CMTokens.WithAlpha(Face, alpha), Facet, Edge, Side);
+
+        /// <summary>The same with another edge (orange: danger; ice: the bots are frozen).</summary>
+        public BoldPaint Edged(Color edge) => new BoldPaint(Face, Facet, edge, Side);
     }
 
     /// <summary>
-    /// The one shape of the bold menus: a flat plate leaning 8 degrees, a dark side under it, a thick ink outline and one
+    /// The one shape of the bold look: a flat plate leaning 8 degrees (4 for the boxes of a match), a dark side under it, a thick ink outline and one
     /// chipped corner, top right. It is a drawn mesh and not a picture, so it is sharp at every size and costs no texture
     /// memory. The rect is the face: half its height up the lean sticks out at the top right and at the bottom left.
     /// The mesh is made again only when something changes.
@@ -38,12 +47,18 @@ namespace CriticalMass.Runtime.Menu
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class BoldShape : MaskableGraphic
     {
-        /// <summary>The lean: sideways px for each px up (8 degrees).</summary>
+        /// <summary>The lean of the menus and of every button: sideways px for each px up (8 degrees).</summary>
         public const float Lean = 0.14054f;
 
+        /// <summary>This plate's own lean; 0 = straight.</summary>
+        public float Slope = Lean;
         public BoldPaint Paint;
         public float Side, Chip, Ink = 5f;
         public bool Facet, Edge = true, Shadow = true;
+        /// <summary>How thick the light top edge is, px; 0 = by the plate's height.</summary>
+        public float EdgePx;
+        /// <summary>The edge colour runs round the whole face, this many px thick, in place of the top edge; 0 = no.</summary>
+        public float Frame;
         /// <summary>A gold bar at the left end: the navy button that is pointed at.</summary>
         public bool Marked;
         /// <summary>The piece that broke off the corner floats beside it (Play).</summary>
@@ -58,9 +73,11 @@ namespace CriticalMass.Runtime.Menu
         static readonly List<Vector2> Grown = new List<Vector2>(128);
         static readonly List<Vector2> Soft = new List<Vector2>(128);
         static readonly List<Vector2> Bit = new List<Vector2>(8);
+        /// <summary>Where each corner's round part starts in the shape Grow made last.</summary>
+        static readonly List<int> First = new List<int>(16);
 
         /// <summary>How far the ends of a part of this height lean out of its rect.</summary>
-        public static float Out(float h) => h * Lean * 0.5f;
+        public static float Out(float h, float lean = Lean) => h * lean * 0.5f;
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
@@ -73,8 +90,8 @@ namespace CriticalMass.Runtime.Menu
                 Blob(vh, r);
                 return;
             }
-            float d = Out(r.height), c = Chip, top = r.yMax, low = r.yMin;
-            Outline(r, c, Body);
+            float d = Out(r.height, Slope), c = Chip, top = r.yMax, low = r.yMin;
+            Outline(r, c, Body, Slope);
 
             Sweep(Body, Side, Hull);
             Color ink = BoldLook.Ink;
@@ -90,7 +107,11 @@ namespace CriticalMass.Runtime.Menu
                 for (int i = 0; i < Hull.Count; i++) Bit.Add(Hull[i] + new Vector2(3f, -8f));
                 Plate(vh, Bit, 0f, CMTokens.WithAlpha(ink, 0.3f), px);
             }
-            if (Ink > 0f) Plate(vh, Hull, Ink, ink, px);
+            if (Ink > 0f)
+            {
+                if (Side <= 0f && Paint.Face.a < 1f) Rim(vh, Body, Ink, ink, px);   // nothing dark behind a face that lets the match through
+                else Plate(vh, Hull, Ink, ink, px);
+            }
             if (Side > 0f) Plate(vh, Hull, 0f, Paint.Side, px);
             Plate(vh, Body, 0f, Paint.Face, px);
             int last = Body.Count - 1;   // the top left corner
@@ -106,9 +127,18 @@ namespace CriticalMass.Runtime.Menu
             {
                 Quad(vh, Body[0], Body[0] + new Vector2(14f, 0f), Body[last] + new Vector2(14f, 0f), Body[last], BoldLook.Gold.Face);
             }
-            if (Edge)
+            if (Frame > 0f)
             {
-                float thick = Mathf.Clamp(r.height * 0.06f, 2f, 5f), back = thick * Lean;
+                VectorShape.Offset(Body, -Frame, Bit);
+                for (int i = 0; i < Body.Count; i++)
+                {
+                    int j = (i + 1) % Body.Count;
+                    Quad(vh, Body[i], Body[j], Bit[j], Bit[i], Paint.Edge);
+                }
+            }
+            else if (Edge)
+            {
+                float thick = EdgePx > 0f ? EdgePx : Mathf.Clamp(r.height * 0.06f, 2f, 5f), back = thick * Slope;
                 Vector2 a = Body[last], b = Body[last - 1];
                 Quad(vh, new Vector2(a.x - back, top - thick), new Vector2(b.x - 2f, top - thick), new Vector2(b.x - 2f, top), a, Paint.Edge);
             }
@@ -124,15 +154,15 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>The leaning plate, counter-clockwise from the lower left; with a chip its top right corner is three points.</summary>
-        public static void Outline(Rect r, float c, List<Vector2> into)
+        public static void Outline(Rect r, float c, List<Vector2> into, float lean = Lean)
         {
-            float d = Out(r.height), top = r.yMax, low = r.yMin;
+            float d = Out(r.height, lean), top = r.yMax, low = r.yMin;
             into.Clear();
             into.Add(new Vector2(r.xMin - d, low));
             into.Add(new Vector2(r.xMax - d, low));
             if (c > 0f)
             {
-                into.Add(new Vector2(r.xMax + d - c * 0.05f - Lean * c * 0.9f, top - c * 0.95f));
+                into.Add(new Vector2(r.xMax + d - c * 0.05f - lean * c * 0.9f, top - c * 0.95f));
                 into.Add(new Vector2(r.xMax + d - c * 0.62f, top - c * 0.36f));
                 into.Add(new Vector2(r.xMax + d - c * 1.25f, top));
             }
@@ -163,9 +193,11 @@ namespace CriticalMass.Runtime.Menu
         static void Grow(List<Vector2> src, float d, List<Vector2> dst)
         {
             dst.Clear();
+            First.Clear();
             int n = src.Count;
             for (int i = 0; i < n; i++)
             {
+                First.Add(dst.Count);
                 Vector2 p = src[i], e0 = p - src[(i + n - 1) % n], e1 = src[(i + 1) % n] - p;
                 float a0 = Mathf.Atan2(-e0.x, e0.y), a1 = Mathf.Atan2(-e1.x, e1.y);
                 if (a1 < a0) a1 += Mathf.PI * 2f;
@@ -200,6 +232,34 @@ namespace CriticalMass.Runtime.Menu
                 int j = (i + 1) % n;
                 vh.AddTriangle(start + i, start + n + i, start + n + j);
                 vh.AddTriangle(start + i, start + n + j, start + j);
+            }
+        }
+
+        /// <summary>Only the band round a convex shape, d px wide with round corners and a soft outer edge.</summary>
+        void Rim(VertexHelper vh, List<Vector2> shape, float d, Color c, float px)
+        {
+            c *= color;
+            Color clear = c;
+            clear.a = 0f;
+            Grow(shape, d, Grown);
+            VectorShape.Offset(Grown, px, Soft);
+            int start = vh.currentVertCount, n = shape.Count, m = Grown.Count;
+            for (int i = 0; i < n; i++) vh.AddVert(shape[i], c, Vector4.zero);
+            for (int i = 0; i < m; i++) vh.AddVert(Grown[i], c, Vector4.zero);
+            for (int i = 0; i < m; i++) vh.AddVert(Soft[i], clear, Vector4.zero);
+            for (int i = 0; i < n; i++)
+            {
+                int next = (i + 1) % n, last = i + 1 < n ? First[i + 1] : m;
+                for (int k = First[i]; k + 1 < last; k++) vh.AddTriangle(start + i, start + n + k, start + n + k + 1);   // round the corner
+                int a = start + n + last - 1, b = start + n + First[next];                                             // along the side
+                vh.AddTriangle(start + i, a, b);
+                vh.AddTriangle(start + i, b, start + next);
+            }
+            for (int k = 0; k < m; k++)
+            {
+                int a = start + n + k, b = start + n + (k + 1) % m;
+                vh.AddTriangle(a, a + m, b + m);
+                vh.AddTriangle(a, b + m, b);
             }
         }
 
@@ -244,6 +304,8 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The part on show: its middle and its height, as shares of the picture's width, height and height, from the top left.</summary>
         public Vector3 Part = new Vector3(0.5f, 0.2f, 0.36f);
         public float Chip = 18f;
+        /// <summary>The lean of its tile.</summary>
+        public float Slope = BoldShape.Lean;
         Texture _picture;
         static readonly List<Vector2> Edge = new List<Vector2>(8);
 
@@ -267,7 +329,7 @@ namespace CriticalMass.Runtime.Menu
             vh.Clear();
             Rect r = rectTransform.rect;
             if (_picture == null || r.width < 1f || r.height < 1f) return;
-            BoldShape.Outline(r, Chip, Edge);
+            BoldShape.Outline(r, Chip, Edge, Slope);
             for (int i = 0; i < Edge.Count; i++)
             {
                 var at = new Vector2((Edge[i].x - r.xMin) / r.width, (Edge[i].y - r.yMin) / r.height);

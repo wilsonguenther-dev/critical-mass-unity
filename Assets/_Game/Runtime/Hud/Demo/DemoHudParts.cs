@@ -23,6 +23,13 @@ namespace CriticalMass.Runtime.Hud
             return t;
         }
 
+        /// <summary>A small plate behind words: a leaning one, or the wood look's dark one with cut corners.</summary>
+        public static MaskableGraphic Plate(Transform p, string name, float x, float y, float w, float h, float alpha, float cut, float outline)
+        {
+            if (!DemoHudLook.Bold) return Shape(p, name, ShapeKind.Chamfer, x, y, w, h, CMTokens.WithAlpha(DemoHudLook.Tray, alpha), cut, outline);
+            return BoldLook.Flat(p, name, BoldLook.Navy.Clear(alpha), x, y, w, h, 0f, outline, outline > 0f ? 2f : 0f);
+        }
+
         /// <summary>Moves words to another place or size.</summary>
         public static void At(Text t, Typeface face, int size, float x, float y, float w)
         {
@@ -64,6 +71,70 @@ namespace CriticalMass.Runtime.Hud
         public static void Colour(Text t, Color c)
         {
             if (t.color != c) t.color = c;
+        }
+    }
+
+    /// <summary>
+    /// The box behind a group of the match screen: a leaning navy plate, or the painted wood. It is drawn again only when its
+    /// size or its ring changes.
+    /// </summary>
+    public sealed class DemoTray
+    {
+        readonly Image _wood;
+        readonly BoldShape _bold;
+        BoldPaint _calm;
+        bool _alarm;
+
+        public RectTransform Rt => _bold != null ? _bold.rectTransform : _wood.rectTransform;
+        /// <summary>The plate, or null in the wood look (tests).</summary>
+        public BoldShape Plate => _bold;
+
+        public DemoTray(Transform parent, float w, float h, float chip = 0f, float alpha = 0.92f)
+        {
+            if (!DemoHudLook.Bold)
+            {
+                _wood = WoodSprites.Put(parent, "Tray", "hud-tray", 0f, 0f, w, h);
+                return;
+            }
+            _bold = BoldLook.Box(parent, "Tray", w, h, chip, alpha);
+            _calm = _bold.Paint;
+        }
+
+        /// <summary>Another size (and another cut corner; under 0 = the same). x: how far left of the group it starts.</summary>
+        public void Fit(float w, float h, float chip = -1f, float x = 0f)
+        {
+            if (_bold == null)
+            {
+                WoodSprites.Part p = WoodSprites.Parts["hud-tray"];
+                MenuUi.Place(_wood.rectTransform, -p.L, -p.T, w + p.L + p.R, h + p.T + p.B);
+                return;
+            }
+            BoldLook.FitBox(_bold, w, h, x);
+            if (chip < 0f || chip == _bold.Chip) return;
+            _bold.Chip = chip;
+            _bold.SetVerticesDirty();
+        }
+
+        /// <summary>Danger: an orange ring in place of the light top edge.</summary>
+        public void Alarm(bool on)
+        {
+            if (_bold == null) WoodSprites.Set(_wood, on ? "hud-tray-hot" : "hud-tray");
+            else if (on != _alarm) Ring(on ? 4f : 0f, on ? BoldLook.Danger : _calm.Edge);
+            _alarm = on;
+        }
+
+        /// <summary>The bots stand still: a ring of ice.</summary>
+        public void Ice()
+        {
+            if (_bold == null) WoodSprites.Set(_wood, "hud-tray-ice");
+            else Ring(3f, DemoHudLook.Ice);
+        }
+
+        void Ring(float px, Color c)
+        {
+            _bold.Frame = px;
+            _bold.Paint = _calm.Edged(c);
+            _bold.SetVerticesDirty();
         }
     }
 
@@ -211,6 +282,8 @@ namespace CriticalMass.Runtime.Hud
     {
         public readonly RectTransform Rt;
         readonly Image _cap, _mouse;
+        /// <summary>The bold look draws the cap and the mouse; they need no picture.</summary>
+        readonly InputGlyphGraphic _drawn;
         readonly Text _letter;
         readonly InputGlyphView _other;
         readonly float _k, _room;
@@ -227,10 +300,23 @@ namespace CriticalMass.Runtime.Hud
             _room = room;
             Rt = MenuUi.Rt(p, name);
             MenuUi.Place(Rt, 0f, 0f, 33f * k, 33f * k);
-            _cap = WoodSprites.Put(Rt, "Cap", "hud-key", 0f, 0f, 33f * k, 33f * k);
-            _mouse = WoodSprites.Put(Rt, "Mouse", "hud-mouse-l", 0f, -3f * k, 28f * k, 39f * k);
-            _letter = DemoHudUi.Words(Rt, "Letter", CMTokens.Ui, Mathf.RoundToInt(22f * k), DemoHudLook.Dark, TextAnchor.MiddleCenter, 16.5f * k, 23.5f * k, 33f * k, "", 0f);
+            bool bold = DemoHudLook.Bold;
+            if (bold)
+            {
+                _drawn = MenuUi.Rt(Rt, "Cap").gameObject.AddComponent<InputGlyphGraphic>();
+                _drawn.raycastTarget = false;
+                _drawn.Bold = true;
+            }
+            else
+            {
+                _cap = WoodSprites.Put(Rt, "Cap", "hud-key", 0f, 0f, 33f * k, 33f * k);
+                _mouse = WoodSprites.Put(Rt, "Mouse", "hud-mouse-l", 0f, -3f * k, 28f * k, 39f * k);
+            }
+            _letter = DemoHudUi.Words(Rt, "Letter", CMTokens.Ui, Mathf.RoundToInt(22f * k), bold ? BoldLook.OnGold : DemoHudLook.Dark, TextAnchor.MiddleCenter, 16.5f * k, 23.5f * k, 33f * k, "", 0f);
             _other = InputGlyphView.Make(Rt, "Glyph", 34f * k);
+            if (!bold) return;
+            _other.Graphic.Bold = true;
+            _other.Cap.color = BoldLook.OnGold;
         }
 
         public void Set(GlyphSpec s)
@@ -243,16 +329,26 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_letter, key);
             DemoHudUi.Show(_mouse, mouse);
             DemoHudUi.Show(_other, !mouse && !key && !s.IsEmpty);
+            if (_drawn != null)
+            {
+                DemoHudUi.Show(_drawn, mouse || key);
+                if (mouse) MenuUi.Place(_drawn.rectTransform, -4f * _k, -7f * _k, 36f * _k, 47f * _k);
+                if (mouse || key) _drawn.Set(s.Kind, s.Mark, BoldLook.Cream);
+            }
             if (mouse)
             {
-                WoodSprites.Set(_mouse, s.Mark == GlyphMark.Left ? "hud-mouse-l" : "hud-mouse-r");
+                if (_mouse != null) WoodSprites.Set(_mouse, s.Mark == GlyphMark.Left ? "hud-mouse-l" : "hud-mouse-r");
                 Width = 28f * _k;
             }
             else if (key)
             {
                 Width = (33f + Mathf.Max(0, s.Cap.Length - 1) * 13.6f + (s.Cap.Length > 1 ? _room : 0f)) * _k;
-                WoodSprites.Part p = WoodSprites.Parts["hud-key"];
-                MenuUi.Place(_cap.rectTransform, -p.L, -p.T, Width + p.L + p.R, 33f * _k + p.T + p.B);
+                if (_drawn != null) MenuUi.Place(_drawn.rectTransform, -3f, -3f, Width + 6f, 33f * _k + 9f);
+                else
+                {
+                    WoodSprites.Part p = WoodSprites.Parts["hud-key"];
+                    MenuUi.Place(_cap.rectTransform, -p.L, -p.T, Width + p.L + p.R, 33f * _k + p.T + p.B);
+                }
                 DemoHudUi.At(_letter, CMTokens.Ui, Mathf.RoundToInt(22f * _k), Width * 0.5f, 23.5f * _k, Width - 4f);
                 HudText.Set(_letter, s.Cap);
             }

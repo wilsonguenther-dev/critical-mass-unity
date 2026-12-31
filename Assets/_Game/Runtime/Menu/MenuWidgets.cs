@@ -275,7 +275,7 @@ namespace CriticalMass.Runtime.Menu
                 if (MenuLook.Bold && kind == ShapeKind.RoundRect)
                 {
                     s.Kind = ShapeKind.Slant;   // every box and bar leans
-                    s.Radius = h * BoldShape.Lean;
+                    s.Radius = h * (MenuLook.InMatch ? BoldLook.MatchLean : BoldShape.Lean);
                 }
             }
             return s;
