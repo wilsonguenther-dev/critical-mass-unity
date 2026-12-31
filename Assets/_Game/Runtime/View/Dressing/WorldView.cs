@@ -1274,9 +1274,10 @@ namespace CriticalMass.Runtime.View.Dressing
             }
             byte[] cells = _shadeCells;
             sbyte[] lift = _shadeLift;
+            bool lamps = WaterLight.On;
             double[] height = _map.Height01;
             WorldKitCatalog cat = _catalog;
-            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Update(plan, cells, lift, height, cat.KnownFoot, shade, water));
+            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Update(plan, cells, lift, height, cat.KnownFoot, shade, water, lamps));
         }
 
         /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
@@ -1611,6 +1612,16 @@ namespace CriticalMass.Runtime.View.Dressing
             return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
         }
 
+        /// <summary>Water and light: the kit's fall becomes one smooth sheet, painted by CMWlFall (this build's copy only).</summary>
+        private static void PaintedFall(MeshData d)
+        {
+            WaterLight.FallSheet(out d.V, out d.N, out d.UV, out int[] tri);
+            d.C = new Color32[d.V.Length];   // alpha 0: a plain colour, lit like the rest, so it darkens at night
+            d.UV2.Clear();
+            d.UV3.Clear();
+            for (int s = 0; s < d.Subs.Length; s++) d.Subs[s] = s == 0 ? tri : Array.Empty<int>();
+        }
+
         private MeshData Data(Mesh mesh)
         {
             if (mesh == null) return null;
@@ -1628,6 +1639,7 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
+            if (WaterLight.On && mesh.name.StartsWith(WaterLight.Fall, StringComparison.Ordinal)) PaintedFall(d);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
@@ -1666,7 +1678,7 @@ namespace CriticalMass.Runtime.View.Dressing
             public string Name;
             public Material Mat;
             public ShadowCastingMode? Casting;
-            public bool SwayMat, Sways;
+            public bool SwayMat, Sways, WaterLight;
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
             /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
             public GroupStreams S;
@@ -1679,7 +1691,7 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             var job = new GroupJob
             {
-                Name = name, Mat = mat, Casting = casting,
+                Name = name, Mat = mat, Casting = casting, WaterLight = WaterLight.On,
                 // UV5 only on groups whose material reads it (the sway clones): still groups carry no extra channel.
                 SwayMat = mat != null && mat.HasProperty("_SwayOn") && mat.GetFloat("_SwayOn") > 0.5f,
                 Parts = new (MeshData, int, Matrix4x4, Matrix4x4, SwayInfo)[parts.Count],
@@ -1735,8 +1747,13 @@ namespace CriticalMass.Runtime.View.Dressing
                                     px = round.x;
                                     pz = round.z;
                                 }
+                                if (sw.Kind == 7 && job.WaterLight)   // painted falls (WaterLight.FallSheet): each corner knows its place across and down
+                                {
+                                    px = d.UV[i].x + 8f * WaterLight.Which(sw.PivotX, sw.PivotZ);
+                                    wgt = d.UV[i].y;
+                                }
                                 if (wgt > 0f) sways = true;
-                                uv5.Add(new Vector4(px, pz, wgt, sw.Kind));
+                                uv5.Add(new Vector4(px, pz, wgt, sw.Kind == 5 && job.WaterLight ? 5f + 0.4f * WaterLight.Rope(d.V[i]) : sw.Kind));
                             }
                         }
                         tri.Add(j);

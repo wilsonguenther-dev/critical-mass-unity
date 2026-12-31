@@ -227,9 +227,9 @@
   },
   "Assets/_Game/Audio/Music/Resources/CMStings/sting-defeat.ogg": {
    "limiter_db": 0.0,
-   "samples": 432000,
-   "seconds": 9.0,
-   "wav_sha256": "bb61868372c28aad"
+   "samples": 768000,
+   "seconds": 16.0,
+   "wav_sha256": "f6d872e858589e15"
   },
   "Assets/_Game/Audio/Music/Resources/CMStings/sting-draw.ogg": {
    "limiter_db": 0.0,
@@ -268,10 +268,10 @@
    "wav_sha256": "8186a518d246ba16"
   },
   "Assets/_Game/Audio/Music/Resources/CMStings/sting-victory.ogg": {
-   "limiter_db": -1.22,
-   "samples": 367787,
-   "seconds": 7.6622,
-   "wav_sha256": "9900e448d53e4bf6"
+   "limiter_db": -2.61,
+   "samples": 768000,
+   "seconds": 16.0,
+   "wav_sha256": "1927d496c9d6f655"
   },
   "Assets/_Game/Audio/Resources/CMSfxScore/sb_behind_tick.ogg": {
    "limiter_db": 0.0,

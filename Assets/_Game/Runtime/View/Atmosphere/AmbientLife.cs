@@ -457,7 +457,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         int _builtLevel = -1;
         CriticalMass.Sim.Core.World _waitWorld;
         int _waitFrames;
-        bool _builtShown = true;
+        bool _builtShown = true, _builtWater;
         GameObject _root;
         Material _creatureMat, _alphaMat, _addMat;
         readonly List<Mesh> _meshes = new List<Mesh>();
@@ -508,7 +508,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             // the sky still gets its life.
             if (_driver.World != _waitWorld) { _waitWorld = _driver.World; _waitFrames = 0; }
             if (_view != null && _view.Plan == null && ++_waitFrames < 120) return;
-            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown) return;
+            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown && WaterLight.On == _builtWater) return;
             Build(_driver.World, _view != null ? _view.Plan : null, RenderTier.Level);
         }
 
@@ -545,6 +545,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             if (_alphaMat == null) _alphaMat = Make("CMAmbientSprite", false);
             if (_addMat == null) _addMat = Make("CMAmbientSprite", true);
             _builtShown = WorldBeyond.Shown;
+            _builtWater = WaterLight.On;
             AmbientBudget b = AmbientBudget.For(level);
             if (!_builtShown) b = b.WithoutWorldExtras();
             int mapW = w.Map.Width, mapH = w.Map.Height;
@@ -575,7 +576,9 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 WorldBeyondLayout.Build(new BeyondMesh(), WorldBeyondBudget.For(level), mapW, mapH, plan != null ? plan.Rim : null, tips, feetOfFalls);
                 anchored.AddRange(AmbientLayout.WorldExtras(b, mapW, mapH, tips, feetOfFalls));
             }
+            if (_builtWater) alpha.AddRange(WaterLight.Sprites(WaterLight.For(level), Pours(plan), trees, mapW, mapH));   // same mesh, same draw
             var add = new List<AmbientSprite>();
+            if (_builtWater) anchored.RemoveAll(s => s.Kind == 7);   // no wind streaks: they cross the fights, and what they cost pays for the softer clouds
             foreach (AmbientSprite s in anchored) (s.Kind == 1 || s.Kind == 5 || s.Kind == 7 || s.Kind == 8 ? alpha : add).Add(s);
             if (alpha.Count > 0 && _alphaMat != null) Layer("Clouds and Mist", SpriteMesh(alpha), _alphaMat);
             if (add.Count > 0 && _addMat != null) Layer("Night Lights", SpriteMesh(add), _addMat);
@@ -652,6 +655,22 @@ namespace CriticalMass.Runtime.View.Atmosphere
             m.bounds = Huge;
             m.UploadMeshData(true);
             return m;
+        }
+
+        /// <summary>The island's falls as the water and light sprites need them (world).</summary>
+        static List<WaterLight.Pour> Pours(WorldPlan plan)
+        {
+            var o = new List<WaterLight.Pour>();
+            if (plan == null) return o;
+            foreach (WorldPlacement p in plan.Placements)
+            {
+                if (p.Piece != WaterLight.Fall) continue;
+                Vector3 way = p.Matrix.MultiplyVector(Vector3.forward);
+                way.y = 0f;
+                way = way.sqrMagnitude > 1e-6f ? way.normalized : Vector3.forward;
+                o.Add(new WaterLight.Pour { Lip = p.Matrix.MultiplyPoint3x4(new Vector3(0f, 0f, 0.25f)), Out = new Vector2(way.x, way.z), Half = WaterLight.FallHalf });
+            }
+            return o;
         }
 
         /// <summary>Edge trees, waterfall lips and light heads / feet from the plan (world positions).</summary>

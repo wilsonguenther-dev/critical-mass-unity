@@ -264,7 +264,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     StringAssert.EndsWith(classes[cls].ToUpperInvariant(), board.Cell(team, r, 0).ToUpperInvariant());
                     StringAssert.DoesNotMatch("(?i)brawler|harvester|sapper|guard", board.Cell(team, r, 0));
                     StringAssert.StartsWith(id == 0 ? "YOU" : DepthNames.Name(id), board.Cell(team, r, 0).ToUpperInvariant());
-                    Assert.AreEqual(BoldLook.Figure((ClassId)cls), board.Portrait(team, r).name, "the class's own picture");
+                    Assert.AreEqual(BoldLook.Figure((ClassId)cls, team), board.Portrait(team, r).name, "the class's own picture");
                 }
             }
             // A change of class changes the word.

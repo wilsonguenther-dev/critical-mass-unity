@@ -265,8 +265,8 @@ namespace CriticalMass.Runtime.Game
         /// <summary>Where to stand to dig a square without standing on it.</summary>
         public static List<PointXZ> DigStand(World w, int cx, int cz) => Around(w, cx + 0.5, cz + 0.5, 1.3, 1.75);
 
-        /// <summary>The next bridge square to dig from where he stands: beside one already dug, in reach and allowed. False: none.</summary>
-        public static bool NextSquare(World w, int me, List<(int X, int Z)> dug, out int cx, out int cz)
+        /// <summary>The next bridge square (or square of this type) to dig from where he stands: beside one already dug, in reach and allowed. False: none.</summary>
+        public static bool NextSquare(World w, int me, List<(int X, int Z)> dug, out int cx, out int cz, byte type = Cell.Bridge)
         {
             double reach = w.Config.Abilities.MinerTerraform.Reach;
             foreach ((int X, int Z) d in dug)
@@ -274,7 +274,7 @@ namespace CriticalMass.Runtime.Game
                 {
                     cx = d.X + (k == 0 ? 1 : k == 1 ? -1 : 0);
                     cz = d.Z + (k == 2 ? 1 : k == 3 ? -1 : 0);
-                    if (cx < 0 || cz < 0 || cx >= w.Map.Width || cz >= w.Map.Height || w.Map.Cells[cz * w.Map.Width + cx] != Cell.Bridge) continue;
+                    if (cx < 0 || cz < 0 || cx >= w.Map.Width || cz >= w.Map.Height || w.Map.Cells[cz * w.Map.Width + cx] != type) continue;
                     if (Terraform.CircleHitsCell(w.X[me], w.Z[me], reach, cx, cz) && Terraform.DigRefusal(w, cx, cz) == 0) return true;
                 }
             cx = cz = -1;

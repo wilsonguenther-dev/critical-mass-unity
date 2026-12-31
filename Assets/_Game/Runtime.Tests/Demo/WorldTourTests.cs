@@ -34,6 +34,20 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(map.Shrine.Z, WorldTour.Spots[1].z, 0.01, "egg");
         }
 
+        /// <summary>The cameras never move: a picture is compared with the same one of an older build. Their names pair the two.</summary>
+        [Test]
+        public void TheFixedCamerasHaveTheirOwnNamesAndStandOnTheMap()
+        {
+            CollectionAssert.AllItemsAreUnique(WorldTour.FixedCams.Select(c => c.Name));
+            MapDef map = SkybreakBasinMap.BuildSkybreakBasin(CriticalMass.Sim.Config.GameConfig.CreateDefault());
+            foreach (WorldTour.Cam c in WorldTour.FixedCams)
+                Assert.IsTrue(c.X > 0 && c.Z > 0 && c.X < map.Width && c.Z < map.Height, c.Name);
+            WorldTour.Cam clouds = WorldTour.FixedCams.Single(c => c.Name == "cam-clouds-below");
+            for (int dx = -3; dx <= 3; dx++)
+                for (int dz = -3; dz <= 3; dz++)
+                    Assert.AreEqual(CriticalMass.Sim.Core.Cell.Void, MapGrid.CellAt(map, clouds.X + dx, clouds.Z + dz), "open sky under the clouds camera");
+        }
+
         [Test]
         public void TheTimingRowsAddOneSwitchAtATimeAndEndWhereTheyBegan()
         {
