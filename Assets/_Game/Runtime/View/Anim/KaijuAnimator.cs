@@ -32,6 +32,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// to Idle, full Walk from WalkFull (a slow creep plays the Walk slowly, not a half-weight shuffle that slides).</summary>
         public const double MinWalkRate = 0.25, MaxWalkRate = 3.2, WalkFrom = 0.08, WalkFull = 0.3;
         public const double HatchRoarDelay = 0.35, GetUpSeconds = 1.0;
+        /// <summary>Seconds into the Roar clip when the jaw opens (measured on the two models' Jaw bone).</summary>
+        const double HatchlingMouth = 0.3, AdultMouth = 0.42;
         public const float RoarWhileMoving = 0.4f;
         /// <summary>Procedural limits (degrees) and the yaw spring (1/s). The adult turns at most TurnRateDeg per second.</summary>
         public const float LookMaxDeg = 40f, LeanMaxDeg = 7f, TailMaxDeg = 28f, HitHeadDeg = 12f;
@@ -83,6 +85,7 @@ namespace CriticalMass.Runtime.View.Anim
         double _lastHp = double.NaN, _lastKo, _lastKoAt;
         KaijuState _lastState = KaijuState.Egg;
         bool _roarPending, _roarSoundPending;
+        double _roarSoundAt;
         float _roarPitch = 1f, _roarGain = 1f;
         ModelView _lastModel;
         int _lastTick = -1;
@@ -169,13 +172,15 @@ namespace CriticalMass.Runtime.View.Anim
                 {
                     if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; }
                     else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, false);   // the Berserk clip is the roar
-                    else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.3f : 1f, 1f, true);
+                    else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
                     _lastState = k.State;
                 }
-                if (_roarPending && simTime - _hatchAt >= HatchRoarDelay)
+                double mouth = isHatchling ? HatchlingMouth : AdultMouth;
+                if (_roarPending && simTime - _hatchAt >= HatchRoarDelay - mouth)
                 {
+                    // The clip starts early so that the mouth is open when the roar is heard, HatchRoarDelay after the break.
                     _roarPending = false;
-                    StartRoar(simTime, isHatchling ? 1.35f : 1f, isHatchling ? 0.75f : 1f, true);
+                    StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, Math.Max(0, _hatchAt + HatchRoarDelay - simTime));
                 }
             }
             if (_lastModel == hatchling && hatchling != null && m == adult) _growAt = simTime;
@@ -354,10 +359,10 @@ namespace CriticalMass.Runtime.View.Anim
             _lockWalkW = walkW;
             bool wrote = m.Evaluate(true);
 
-            if (_roarSoundPending)
+            if (_roarSoundPending && simTime >= _roarSoundAt)
             {
                 _roarSoundPending = false;
-                SoundDirector.PlayCueAt("kaiju_roar", k.X, k.Z, _roarGain, _roarPitch);
+                SoundDirector.PlayCueAt(k.State == KaijuState.Berserk ? "kaiju_roar_wild" : "kaiju_roar", k.X, k.Z, _roarGain, _roarPitch);
             }
 
             if (wrote) Procedural(m, w, k, dSim, flinch, isHatchling, drawn);
@@ -487,8 +492,9 @@ namespace CriticalMass.Runtime.View.Anim
             _lastTick = -1;
         }
 
-        void StartRoar(double simTime, float pitch, float gain, bool animate)
+        void StartRoar(double simTime, float pitch, float gain, bool animate, double soundIn = 0)
         {
+            _roarSoundAt = simTime + soundIn;
             if (animate) _roarAt = simTime;
             _roarPitch = pitch;
             _roarGain = gain;

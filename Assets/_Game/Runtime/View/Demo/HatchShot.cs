@@ -34,6 +34,16 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>The picture is on the egg or the new kaiju.</summary>
         public static bool On => _live != null && _live._active;
 
+        /// <summary>Seconds until a pressed hatch really happens; NaN when nobody pressed (the sound gets ready on this).</summary>
+        public static double SecondsLeft
+        {
+            get
+            {
+                if (_live == null || _live._hatch == null || _live.Driver == null || _live.Driver.World == null) return double.NaN;
+                return Math.Max(0, LeadSeconds - (_live.Clock(_live.Driver.World) - _live._from));
+            }
+        }
+
         public SimDriverBehaviour Driver;
         CameraFollowTarget _camera;
         HumanInputSource _input;

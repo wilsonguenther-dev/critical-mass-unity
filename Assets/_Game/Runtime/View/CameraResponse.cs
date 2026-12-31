@@ -80,14 +80,35 @@ namespace CriticalMass.Runtime.View.Reactions
             if (_instance == null) return;
             _instance.RumbleRequests++;
             float ms = heavy ? CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleHeavyMs : CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleLightMs;
-            _instance._rumbleUntil = Mathf.Max(_instance._rumbleUntil, Time.unscaledTime + ms / 1000f);
-            Gamepad pad = Gamepad.current;
-            if (pad == null || !CriticalMass.Runtime.Input.ControllerSettings.Vibration) return;
-            float scale = ReactionBudget.MotionScale < 1f ? 0.5f : 1f;
             float lo = heavy ? CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleHeavyLow : CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleLightLow;
             float hi = heavy ? CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleHeavyHigh : CriticalMass.Runtime.View.Anim.HitFeelTuning.RumbleLightHigh;
-            pad.SetMotorSpeeds(lo * scale, hi * scale);
-            _instance._rumbling = true;
+            _instance.Drive(lo, hi, ms);
+        }
+
+        /// <summary>A rumble for a big moment (the hatch, a heap landing), felt at any distance.</summary>
+        public static void Pulse(float low, float high, float ms)
+        {
+            if (_instance == null) return;
+            _instance.RumbleRequests++;
+            _instance.Drive(low, high, ms);
+        }
+
+        /// <summary>The strongest rumble wins: while one runs, a weaker one is dropped instead of cutting it down.</summary>
+        public static bool RumbleWins(float running, float asked) => asked >= running;
+
+        float _driven;
+
+        private void Drive(float low, float high, float ms)
+        {
+            float now = Time.unscaledTime, strength = Mathf.Max(low, high);
+            if (_rumbling && now < _rumbleUntil && !RumbleWins(_driven, strength)) return;
+            Gamepad pad = Gamepad.current;
+            if (pad == null || !CriticalMass.Runtime.Input.ControllerSettings.Vibration) return;   // controls-1: Settings, Controller, Vibration
+            float scale = ReactionBudget.MotionScale < 1f ? 0.5f : 1f;
+            pad.SetMotorSpeeds(Mathf.Clamp01(low) * scale, Mathf.Clamp01(high) * scale);
+            _driven = strength;
+            _rumbleUntil = now + ms / 1000f;
+            _rumbling = true;
         }
 
         private void Start()
@@ -183,13 +204,7 @@ namespace CriticalMass.Runtime.View.Reactions
         private void Rumble(float felt, bool big)
         {
             RumbleRequests++;
-            float ms = Mathf.Lerp(60f, 180f, felt);
-            _rumbleUntil = Mathf.Max(_rumbleUntil, Time.unscaledTime + ms / 1000f);
-            Gamepad pad = Gamepad.current;
-            if (pad == null || !CriticalMass.Runtime.Input.ControllerSettings.Vibration) return;   // controls-1: Settings, Controller, Vibration
-            float scale = ReactionBudget.MotionScale < 1f ? 0.5f : 1f;
-            pad.SetMotorSpeeds(Mathf.Clamp01(felt) * scale, (big ? 0.35f : 0.6f) * felt * scale);
-            _rumbling = true;
+            Drive(Mathf.Clamp01(felt), (big ? 0.35f : 0.6f) * felt, Mathf.Lerp(60f, 180f, felt));
         }
 
         private void StopRumble()

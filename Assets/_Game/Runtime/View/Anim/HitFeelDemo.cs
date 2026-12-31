@@ -49,22 +49,14 @@ namespace CriticalMass.Runtime.View.Anim
                 if (!a.Alive || !a.SwingPending) continue;
                 int strike = Math.Max(1, (int)Math.Round(FeelBeat.StrikeOf(a.SwingWindup / perSecond) * perSecond));
                 if (w.Tick != a.SwingTick + a.SwingWindup - strike) continue;
-                CombatSoundHooks.Play(Swish(a.Cls), w.X[i], w.Z[i], false, (float)FeelLook.SwishGain, SwishPitch(w, a.Cls));
+                SoundDirector.PlayCueAt(StrikeCue(a.Cls), w.X[i], w.Z[i], i == LocalSeat.Actor, 1f, 1f);
             }
         }
 
-        static CombatCue Swish(ClassId c) => c == ClassId.Builder || c == ClassId.Warrior ? CombatCue.SwingHeavy
-            : c == ClassId.Miner || c == ClassId.Farmer ? CombatCue.SwingMid : CombatCue.SwingLight;
+        static readonly string[] Strikes = { "strike_warrior", "strike_farmer", "strike_miner", "strike_demolitions", "strike_builder", "strike_healer" };
 
-        /// <summary>Slow classes swish low, quick ones high: the wind-up of this class between the slowest and the quickest.</summary>
-        static float SwishPitch(World w, ClassId c)
-        {
-            double lo = double.PositiveInfinity, hi = 0;
-            FeelSwing[] s = w.Config.Depth.Demo.Feel.Swings;
-            for (int k = 0; k < s.Length; k++) { lo = Math.Min(lo, s[k].WindupSeconds); hi = Math.Max(hi, s[k].WindupSeconds); }
-            double u = hi > lo ? (s[(int)c].WindupSeconds - lo) / (hi - lo) : 0.5;
-            return (float)(FeelLook.SwishPitchQuick + (FeelLook.SwishPitchSlow - FeelLook.SwishPitchQuick) * u);
-        }
+        /// <summary>The class's own strike: it starts FeelBeat.StrikeOf before the hit and is loudest on it.</summary>
+        public static string StrikeCue(ClassId c) => Strikes[(int)c];
 
         /// <summary>The row of FeelLook.Swings an action uses: the class's swing, the mend or the TNT throw.</summary>
         public static FeelSwingLook Look(ClassId cls, byte cast) =>

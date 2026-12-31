@@ -46,7 +46,6 @@ namespace CriticalMass.Runtime.View
         readonly Pile[] _piles = new Pile[BiomassDemoState.PileCapacity];
         Transform[] _beads;
         Transform _ring;
-        int _throws, _load;
 
         /// <summary>Piles drawn this frame (tests, captures).</summary>
         public int Shown { get; private set; }
@@ -77,7 +76,6 @@ namespace CriticalMass.Runtime.View
             Shown = 0;
             for (int k = 0; k < _piles.Length; k++) Draw(w, s, k, tick);
             Aim(w);
-            Sounds(w, s);
         }
 
         void Draw(World w, BiomassDemoState s, int k, double tick)
@@ -186,16 +184,6 @@ namespace CriticalMass.Runtime.View
             mr.shadowCastingMode = ShadowCastingMode.Off;
             ring.SetActive(false);
             _ring = ring.transform;
-        }
-
-        /// <summary>A throw anywhere, and my own load going up without a bush (a bush already has its sound): a pile picked up.</summary>
-        void Sounds(World w, BiomassDemoState s)
-        {
-            int me = LocalSeat.Actor, load = DemoHooks.CarryLoad(w, me);
-            if (s.Throws > _throws) SoundDirector.PlayCueAt("tnt_throw", w.X[me], w.Z[me], true);
-            if (load > _load + 1) SoundDirector.PlayCueAt("gather_done", w.X[me], w.Z[me], true);
-            _throws = s.Throws;
-            _load = load;
         }
     }
 }

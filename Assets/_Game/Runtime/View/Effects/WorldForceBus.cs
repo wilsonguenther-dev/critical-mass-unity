@@ -174,6 +174,11 @@ namespace CriticalMass.Runtime.View.Effects
                 {
                     _clipKaijuStepTick = w.Tick;
                     var f = Make(w, ForceSource.KaijuStep, ForceShape.Footfall, x, z, 0, 0, 0f, ExplosionKind.KaijuSlam);
+                    // A small Kaiju pushes less (a footfall with no strength given counts as a grown one).
+                    float size = ff.Strength > 0f ? Mathf.Min(1f, ff.Strength / CriticalMass.Runtime.View.Anim.Footfalls.KaijuStepStrength) : 1f;
+                    f.Strength *= size;
+                    f.Shock *= size;
+                    f.Radius *= Mathf.Lerp(0.6f, 1f, size);
                     f.Actor = -1;
                     f.Other = Damage.KaijuSource;
                     Push(f);
