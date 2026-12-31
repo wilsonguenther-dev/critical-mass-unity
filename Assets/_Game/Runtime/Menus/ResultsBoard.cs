@@ -59,6 +59,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (!_bold) return false;
             StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
+            _liveAt = default;
             StageImage.enabled = StageImage.texture != null;
             BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
             Ground(322f, 540f, 1f);
@@ -76,10 +77,19 @@ namespace CriticalMass.Runtime.Menus
                 Ground(0f, 0f, 0f);
                 return;
             }
-            MenuUi.Place(StageImage.rectTransform, at.x, at.y, at.width, at.height);
+            MoveLive(at);
             if (_panels != null) StageImage.transform.SetSiblingIndex(_panels.GetSiblingIndex());
         }
 
+        /// <summary>Every frame while he is live: his picture follows his swing. Only its corners change; no words are laid out again.</summary>
+        public void MoveLive(Rect at)
+        {
+            if (at == _liveAt) return;
+            _liveAt = at;
+            MenuUi.Place(StageImage.rectTransform, at.x, at.y, at.width, at.height);
+        }
+
+        Rect _liveAt;
         const float GroundW = 540f, GroundH = 48f, GroundY = 1016f;
 
         /// <summary>The soft shadow under the fighter. It has a canvas of its own, so that moving it leaves the page alone.</summary>
@@ -109,14 +119,16 @@ namespace CriticalMass.Runtime.Menus
         // the shadow under the fighter, and the last panel (a live fighter is drawn right after it)
         readonly BoldShape _ground;
         readonly RectTransform _panels;
-        // a team whose part of the bar is too narrow for its words has them on a tag of its colour over the bar
-        readonly Component _azureTag, _crimsonTag;
-        /// <summary>The least clear bar at each end of a team's words, and the tag's height.</summary>
-        public const float Clear = 20f;
-        const float TagH = 42f;
+        /// <summary>The least clear bar at each end of a team's words; a number that stands alone needs less.</summary>
+        public const float Clear = 20f, ClearNumber = 9f;
 
         /// <summary>A part of the bar this wide holds words this wide with clear room at both ends (pure).</summary>
-        public static bool Holds(float part, float words) => part >= words + 2f * Clear;
+        public static bool Holds(float part, float words, float clear = Clear) => part >= words + 2f * clear;
+
+        /// <summary>Azure's part of a bar this wide: its share, but a team that held the hill at all has room for its own number (pure).</summary>
+        public static float Part(float share, float bar, float azureNumber, float crimsonNumber) =>
+            share <= 0f || share >= 1f ? bar * Mathf.Clamp01(share)
+                : Mathf.Clamp(bar * share, azureNumber + 2f * ClearNumber, bar - crimsonNumber - 2f * ClearNumber);
 
         /// <summary>Azure's part of the bar, from the whole numbers that are shown (pure).</summary>
         public static float Share(double azure, double crimson)
@@ -125,50 +137,35 @@ namespace CriticalMass.Runtime.Menus
             return a + c > 0 ? a / (float)(a + c) : 0.5f;
         }
 
-        static Component Tag(RectTransform p, string name, bool bold, bool azure)
+        /// <summary>A team's words inside its own part of the bar.</summary>
+        void Place(Text t, string said, bool left, float part, Rect bar)
         {
-            if (!bold) return DemoHudUi.Shape(p, name, ShapeKind.RoundRect, 0f, 0f, 200f, TagH, azure ? CMTokens.Azure.Color : CMTokens.Crimson.Color, 10f);
-            BoldShape s = BoldLook.Plate(p, name, azure ? BoldLook.Azure : BoldLook.Crimson, 0f, 0f, 200f, TagH, 0f, 0f, 4f);
-            s.Edge = s.Shadow = false;
-            return s;
-        }
-
-        /// <summary>A team's words inside its own colour: in its part of the bar, or on its tag beside the heading.</summary>
-        void Place(Text t, string said, Component tag, bool left, float part, Rect bar)
-        {
-            float words = Width(t, said);
-            bool inside = Holds(part, words);
-            if (tag.gameObject.activeSelf == inside) tag.gameObject.SetActive(!inside);
-            float y = bar.y + (_bold ? 36f : 35f), edge = left ? bar.x + 20f : bar.xMax - 20f;
-            if (!inside)
-            {
-                float w = words + 2f * Clear, x = left ? bar.x + 220f : bar.xMax - w, top = bar.y - (_bold ? 118f : 122f);
-                MenuUi.Place((RectTransform)tag.transform, x, top, w, TagH);
-                y = top + TagH * 0.5f + 11f;
-                edge = left ? x + Clear : x + w - Clear;
-            }
-            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, edge, y, words + 8f);
+            float words = Width(t, said), clear = Holds(part, words) ? Clear : Mathf.Max(ClearNumber, (part - words) * 0.5f);
+            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, left ? bar.x + clear : bar.xMax - clear, bar.y + (_bold ? 36f : 35f), words + 8f);
             HudText.Set(t, said);   // after its box: words are cut to the box they are set in
         }
 
         float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
 
         /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137 sec".
-        /// When
-        /// the smaller part holds neither, it says "60 sec" in its colour; when even that is too wide, "Crimson 3 sec" goes on the tag.</summary>
+        /// When the smaller part holds neither, it says "60 sec" in its colour, and when even that is too wide, only the number.</summary>
         void Words(double azure, double crimson, float azurePart, float crimsonPart, out string a, out string c)
         {
-            a = "Azure " + ResultsWords.Seconds(azure);
-            c = "Crimson " + ResultsWords.Seconds(crimson);
-            if (!Holds(azurePart, Width(AzureSeconds, a)) || !Holds(crimsonPart, Width(CrimsonSeconds, c)))
-            {
-                a = Shorter(AzureSeconds, "Azure ", ResultsWords.Short(azure), azurePart);
-                c = Shorter(CrimsonSeconds, "Crimson ", ResultsWords.Short(crimson), crimsonPart);
-            }
+            // a team that never held the hill has no part and no words
+            a = azurePart > 0f ? "Azure " + ResultsWords.Seconds(azure) : "";
+            c = crimsonPart > 0f ? "Crimson " + ResultsWords.Seconds(crimson) : "";
+            if ((a == "" || Holds(azurePart, Width(AzureSeconds, a))) && (c == "" || Holds(crimsonPart, Width(CrimsonSeconds, c)))) return;
+            a = Shorter(AzureSeconds, "Azure ", azure, azurePart);
+            c = Shorter(CrimsonSeconds, "Crimson ", crimson, crimsonPart);
         }
 
-        string Shorter(Text t, string team, string seconds, float part) =>
-            !Holds(part, Width(t, team + seconds)) && Holds(part, Width(t, seconds)) ? seconds : team + seconds;
+        string Shorter(Text t, string team, double seconds, float part)
+        {
+            string brief = ResultsWords.Short(seconds);
+            return Holds(part, Width(t, team + brief)) ? team + brief : Holds(part, Width(t, brief)) ? brief : part > 0f ? Number(seconds) : "";
+        }
+
+        static string Number(double seconds) => ResultsWords.Whole(seconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         public ResultsBoard(RectTransform p)
         {
@@ -207,8 +204,6 @@ namespace CriticalMass.Runtime.Menus
                 BoldShape cut = BoldLook.Plate(p, "Hill Bar Cut", BoldPaint.Flat(BoldLook.Ink), b.x, b.y, 6f, b.height, 0f, 0f, 0f);
                 cut.Edge = cut.Shadow = false;
                 _cut = cut.rectTransform;
-                _azureTag = Tag(p, "Azure Tag", true, true);
-                _crimsonTag = Tag(p, "Crimson Tag", true, false);
                 AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleLeft, b.x + 20f, b.y + 36f, 400f);
                 CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleRight, b.xMax - 20f, b.y + 36f, 400f);
 
@@ -242,8 +237,6 @@ namespace CriticalMass.Runtime.Menus
             _bar.OutlinePx = 6f;
             _bar.RimPx = 0f;
             _cut = DemoHudUi.Shape(p, "Hill Bar Cut", ShapeKind.RoundRect, Bar.x, Bar.y, 7f, Bar.height, MenuLook.Ink, 0f).rectTransform;
-            _azureTag = Tag(p, "Azure Tag", false, true);
-            _crimsonTag = Tag(p, "Crimson Tag", false, false);
             AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleLeft, Bar.x + 20f, Bar.y + 35f, 440f);
             CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleRight, Bar.xMax - 20f, Bar.y + 35f, 440f);
 
@@ -289,16 +282,16 @@ namespace CriticalMass.Runtime.Menus
             }
             else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
-            float share = Share(azure, crimson);
             Rect bar = _bold ? BoldBar : Bar;
-            Words(azure, crimson, bar.width * share, bar.width * (1f - share), out string azureWords, out string crimsonWords);
-            Place(AzureSeconds, azureWords, _azureTag, true, bar.width * share, bar);
-            Place(CrimsonSeconds, crimsonWords, _crimsonTag, false, bar.width * (1f - share), bar);
-            if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, bar.width * share), bar.height);
-            else _bar.Fill01 = share;
-            bool cut = share > 0.02f && share < 0.98f;
+            float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, Number(azure)), Width(CrimsonSeconds, Number(crimson))), crimsonPart = bar.width - azurePart;
+            Words(azure, crimson, azurePart, crimsonPart, out string azureWords, out string crimsonWords);
+            Place(AzureSeconds, azureWords, true, azurePart, bar);
+            Place(CrimsonSeconds, crimsonWords, false, crimsonPart, bar);
+            if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, azurePart), bar.height);
+            else _bar.Fill01 = azurePart / bar.width;
+            bool cut = azurePart > 0f && crimsonPart > 0f;
             if (_cut.gameObject.activeSelf != cut) _cut.gameObject.SetActive(cut);
-            MenuUi.Place(_cut, bar.x + bar.width * share - 3f, bar.y, _bold ? 6f : 7f, bar.height);
+            MenuUi.Place(_cut, bar.x + azurePart - 3f, bar.y, _bold ? 6f : 7f, bar.height);
             HudText.Set(YouLine, ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");

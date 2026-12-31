@@ -1,0 +1,61 @@
+{
+ "model": "DemolitionsNew",
+ "bytes": 1690028,
+ "seconds": {
+  "Victory": 1.6,
+  "VictoryLoop": 3.2,
+  "Defeat": 1.8667,
+  "DefeatLoop": 3.2
+ },
+ "rest_joint_mm": 0.0,
+ "rest_turn_deg": 0.001,
+ "tool_leaves_hand_m": {
+  "Victory": 0.597,
+  "VictoryLoop": 0.542,
+  "Defeat": 0.0,
+  "DefeatLoop": 0.0
+ },
+ "worst_mm": 0.341,
+ "page": {
+  "win_in": [
+   -360,
+   272,
+   -7,
+   964
+  ],
+  "win_turn": [
+   -340,
+   339,
+   -10,
+   1024
+  ],
+  "loss": [
+   -440,
+   261,
+   -7,
+   759
+  ]
+ },
+ "stand": {
+  "win": {
+   "metre": 368,
+   "axis": 337,
+   "aside": 0.1,
+   "away": -0.3,
+   "small": 1.0,
+   "start": 374,
+   "hold": 0.0,
+   "until": 0.1
+  },
+  "loss": {
+   "metre": 350,
+   "axis": 375,
+   "aside": 0.0,
+   "away": 0.0,
+   "small": 0.96,
+   "start": 433,
+   "hold": 0.9,
+   "until": 1.5
+  }
+ }
+}

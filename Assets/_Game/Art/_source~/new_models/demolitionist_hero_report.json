@@ -1,0 +1,14 @@
+{
+ "model": "DemolitionsNew",
+ "triangles": {
+  "DemolitionsNew_Near": 19740,
+  "DemolitionsNewTool_Near": 628,
+  "DemolitionsNew_Face": 4496
+ },
+ "bytes": 1234812,
+ "shapes_mm": 0.0,
+ "point_mm": 0.0,
+ "normal_deg": 0.04,
+ "same_bones": true,
+ "rest_joint_mm": 0.0
+}

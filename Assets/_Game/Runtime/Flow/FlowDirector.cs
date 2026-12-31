@@ -504,6 +504,7 @@ namespace CriticalMass.Runtime.Flow
             if (w.Match.Phase != MatchPhase.Ended)
             {
                 EndedAt = -1f;
+                if (st == FlowState.Match) Results.Rehearse(w);
                 return;
             }
             if (st == FlowState.Off && SimDriverBehaviour.CaptureMode) return;
@@ -529,8 +530,11 @@ namespace CriticalMass.Runtime.Flow
             MatchStats stats = MatchStatsRecorder.Current;
             if (stats == null || stats.ActorCount != w.ActorCount) stats = MatchStats.Begin(w);
             stats.Finish(w);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             Results.Bind(w, stats, stats.Summarize(w));
+            double bound = clock.Elapsed.TotalMilliseconds;
             Results.Show();
+            Debug.Log("[CM.Results] page: filled in " + bound.ToString("0.0") + " ms, shown in " + (clock.Elapsed.TotalMilliseconds - bound).ToString("0.0") + " ms");
             _resultsAt = Time.unscaledTime;
         }
 

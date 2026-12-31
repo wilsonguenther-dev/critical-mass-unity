@@ -1,0 +1,14 @@
+{
+ "model": "BuilderNew",
+ "triangles": {
+  "BuilderNew_Near": 18352,
+  "BuilderNewTool_Near": 1992,
+  "BuilderNew_Face": 4388
+ },
+ "bytes": 1219756,
+ "shapes_mm": 0.0,
+ "point_mm": 0.0,
+ "normal_deg": 0.03,
+ "same_bones": true,
+ "rest_joint_mm": 0.0
+}

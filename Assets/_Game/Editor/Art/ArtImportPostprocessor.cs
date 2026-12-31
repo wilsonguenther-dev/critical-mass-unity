@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 21;   // 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 22;   // 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -46,7 +46,7 @@ namespace CriticalMass.Editor.Art
         {
             if (!IsArt(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            ModelSpec spec = SpecFor(assetPath);
+            ModelSpec spec = SpecFor(assetPath) ?? ArtMapping.ResultHeroOf(assetPath);   // the results page's detailed fighter: the same rig and face
             // rigs-2: a per-class baked clip pack (ModelSpec.ClipSource, e.g. Farmer/Farmer_Clips.fbx) imports as a rig too.
             bool rigged = (spec != null && spec.Rigged) || ArtMapping.Models.Any(m => m.Rigged && m.ClipSource == assetPath)
                 || ArtMapping.IsResultClips(assetPath);
@@ -90,7 +90,7 @@ namespace CriticalMass.Editor.Art
             mi.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             mi.avatarSetup = rigged ? ModelImporterAvatarSetup.CreateFromThisModel : ModelImporterAvatarSetup.NoAvatar;
             mi.optimizeGameObjects = false;
-            mi.importAnimation = rigged;
+            mi.importAnimation = rigged && ArtMapping.ResultHeroOf(assetPath) == null;
             // The grown kaiju brings 17 clips of up to 7 seconds: Optimal keeps each curve in its smaller form.
             mi.animationCompression = spec != null && spec.GlowMap != null ? ModelImporterAnimationCompression.Optimal
                 : ModelImporterAnimationCompression.KeyframeReduction;
@@ -121,10 +121,12 @@ namespace CriticalMass.Editor.Art
 
         /// <summary>Longest side of a base colour picture, in texels.</summary>
         public const int BaseMapMax = 1024;
+        /// <summary>The same for the results page's detailed fighter, a metre high on the screen: BC7, as many bytes as DXT5 and no colour steps.</summary>
+        public const int ResultPictureMax = 2048;
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
-        void BaseMapSettings(int max, bool colour = true)
+        void BaseMapSettings(int max, bool colour = true, bool fine = false)
         {
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
@@ -137,9 +139,10 @@ namespace CriticalMass.Editor.Art
             ti.maxTextureSize = max;
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.isReadable = false;
+            if (fine) ti.anisoLevel = 4;   // the results page shows bevels nearly edge on
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
-            s.format = colour ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not
+            s.format = colour && !fine ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not
             s.textureCompression = TextureImporterCompression.Compressed;
             s.maxTextureSize = max;
             ti.SetPlatformTextureSettings(s);
@@ -147,6 +150,7 @@ namespace CriticalMass.Editor.Art
 
         private void OnPreprocessTexture()
         {
+            if (ArtMapping.IsResultPicture(assetPath)) { BaseMapSettings(ResultPictureMax, fine: true); return; }
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsGlowMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsCorruptMap(assetPath)) { BaseMapSettings(BaseMapMax, false); return; }
@@ -471,9 +475,9 @@ namespace CriticalMass.Editor.Art
                 for (int i = 0; i < n; i++) mats[i] = mat;
                 r.sharedMaterials = mats;
             }
-            ModelSpec spec = SpecFor(assetPath);
+            ModelSpec hero = ArtMapping.ResultHeroOf(assetPath), spec = SpecFor(assetPath) ?? hero;
             if (spec != null && spec.BakesOutlineWeights) BakeOutlineWeights(root, spec);
-            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character) MeasureWeaponTip(root);
+            if (spec != null && spec.Rigged && spec.Kind == ArtKind.Character && hero == null) MeasureWeaponTip(root);
             if (spec != null && spec.LiveFace != null) MeasureFaceRig(root, spec);
             // Smoothed hull directions in the (skinned) tangent channel: no torn hull or inner crease lines on the
             // bevelled characters and Kaiju at the gameplay camera (CM/Toon _OutlineSource 3).

@@ -13,8 +13,8 @@ using UnityEngine.Rendering.Universal;
 namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
-    /// The results page's clips, loaded for that page alone: asked for when the match ends (never during it), let go when the page
-    /// closes, also when it closes before they arrived. The fighter's model and pictures are the ones the match has loaded already.
+    /// The results page's fighter, loaded for that page alone: his detailed model, its two pictures and four clips. Asked for in the last
+    /// seconds of the match, let go when the page closes, also when it closes before they arrived.
     /// </summary>
     public static class ResultFigure
     {
@@ -104,11 +104,17 @@ namespace CriticalMass.Runtime.Menus
         static void Unload(ArtCatalog pack)
         {
             if (pack == null || FilesForTests != null) return;
-            // the clips only: the model is the match's own
             if (pack.Entries != null)
                 foreach (ArtEntry e in pack.Entries)
-                    if (e != null && e.Clips != null)
-                        foreach (AnimationClip c in e.Clips) if (c != null) Resources.UnloadAsset(c);
+                {
+                    if (e == null) continue;
+                    if (e.Clips != null) foreach (AnimationClip c in e.Clips) if (c != null) Resources.UnloadAsset(c);
+                    if (e.Paint == null) continue;   // the model is the match's own
+                    Resources.UnloadAsset(e.Paint);
+                    if (e.Face != null) Resources.UnloadAsset(e.Face);
+                    if (e.Model != null)
+                        foreach (SkinnedMeshRenderer r in e.Model.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.sharedMesh != null) Resources.UnloadAsset(r.sharedMesh);
+                }
             Resources.UnloadAsset(pack);
         }
     }
@@ -116,7 +122,7 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>
     /// The player's own fighter on the demo's results page, drawn by one camera into one picture, on the class preview's layer and far
     /// below the map; all of it exists only while the page is open.
-    /// <para>The bold page (<see cref="Open"/>): the match's own model on a clear background, cheering once and then turning round slowly
+    /// <para>The bold page (<see cref="Open"/>): his detailed model in the page's own light (<see cref="ResultFigureLook"/>) on a clear background, cheering once and then turning round slowly
     /// after a win, beaten and facing us after a loss (<see cref="ResultFigure"/>). A class without those clips, and a draw, show the
     /// still picture.</para>
     /// <para>The wood page (<see cref="Show"/>): a stone plinth under a hanging cloth in the team colour, and a slow turn. The clips are
@@ -165,8 +171,6 @@ namespace CriticalMass.Runtime.Menus
         public const double StillSeconds = 0.6, TurnSeconds = 8.2, RampSeconds = 1.3, RoundSeconds = 9.6;
         /// <summary>The camera: this far from him, this high, looking at a point this far up his axis, and this far round to his left.</summary>
         public const float Away = 6.4f, EyeHeight = 0.3f, LookHeight = 1.42f, AsideDeg = 12f;
-        /// <summary>The light falls from this far to the left of the camera, seen from it.</summary>
-        const float KeyDeg = 45f;
         /// <summary>The page gives his files this long; after that it shows the still picture and stays with it.</summary>
         public const float PatienceSeconds = 1.5f;
 
@@ -190,14 +194,78 @@ namespace CriticalMass.Runtime.Menus
                 return new Spot(AxisX, GroundY, Metre, AxisX - from, Picture.xMax - AxisX, GroundY - Picture.yMin, Picture.yMax - GroundY);
             }
         }
-        public static readonly Spot Win = new Spot(326f, 1012f, 368f, 530f, 470f, 1000f, 48f), Loss = new Spot(375f, 1012f, 350f, 590f, 390f, 780f, 48f);
+        public static readonly Spot Win = new Spot(326f, 1012f, 368f, 530f, 470f, 1000f, 48f), Loss = new Spot(375f, 1012f, 350f, 590f, 390f, 800f, 48f);
         public static Spot SpotFor(bool won) => won ? Win : Loss;
-        /// <summary>Where his picture goes on the page, and his axis.</summary>
-        public Rect Place => _spot.Picture;
+
+        /// <summary>
+        /// Where a class stands on the page so that everything he swings or throws stays on it and off its boxes, all the way round. One row
+        /// a class and ending, copied from the "stand" part of the report build_victory.py leaves (page_room.py works it out; a test compares).
+        /// Page pixels and seconds. Metre: his size. Axis: the middle of his turn. Aside, Away: how far he stands from that middle, in metres,
+        /// to the page's right and into it, while he faces us. His entrance starts at the size Small with himself at Start, holds until Hold
+        /// and has moved in by Until, like a camera coming closer once the swing is over.
+        /// </summary>
+        public readonly struct Stand
+        {
+            public readonly float Metre, Axis, Aside, Away, Small, Start, Hold, Until;
+            public Stand(float metre, float axis, float aside, float away, float small, float start, float hold, float until)
+            {
+                Metre = metre;
+                Axis = axis;
+                Aside = aside;
+                Away = away;
+                Small = small;
+                Start = start;
+                Hold = hold;
+                Until = until;
+            }
+
+            /// <summary>His own axis on the page and his size against Metre, this long after the page opened and this far round (pure).</summary>
+            public void At(double seconds, float yaw, out float axis, out float size)
+            {
+                float y = -yaw * Mathf.Deg2Rad;   // the kit counts its turns the other way round from Unity
+                float x = Mathf.Clamp01(((float)seconds - Hold) / Mathf.Max(0.01f, Until - Hold)), e = x * x * (3f - 2f * x);
+                size = Small + (1f - Small) * e;
+                axis = Mathf.Lerp(Start, Axis + Metre * (Aside * Mathf.Cos(y) - Away * Mathf.Sin(y)), e);
+            }
+
+            /// <summary>The most page there ever is to the left of his axis, at his full size (pure).</summary>
+            public float Reach(float beside) => Mathf.Max((Start + beside) / Small, Axis + Metre * Mathf.Sqrt(Aside * Aside + Away * Away) + beside);
+        }
+
+        public static Stand StandOf(bool won, ClassId cls)
+        {
+            switch (cls)
+            {
+                case ClassId.Warrior: return won ? new Stand(364f, 328f, -0.1f, 0.15f, 0.72f, 356f, 0.5f, 1.2f) : new Stand(314f, 367f, 0f, 0f, 0.88f, 377f, 1.1f, 1.8f);
+                case ClassId.Miner: return won ? new Stand(352f, 346f, 0.25f, 0.05f, 0.88f, 438f, 0.8f, 1.4f) : new Stand(334f, 419f, 0f, 0f, 0.8f, 445f, 0.3f, 0.9f);
+                case ClassId.Farmer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 351f, 0f, 0.6f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
+                case ClassId.Demolitions: return won ? new Stand(368f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
+                case ClassId.Builder: return won ? new Stand(320f, 328f, 0.1f, 0.05f, 0.9f, 450f, 0.6f, 1.2f) : new Stand(320f, 375f, 0f, 0f, 0.92f, 449f, 0.3f, 0.9f);
+                // nobody's numbers yet: small enough for any swing so far
+                default: return won ? new Stand(280f, 340f, 0f, 0f, 0.85f, 380f, 0.6f, 1.2f) : new Stand(280f, 400f, 0f, 0f, 1f, 400f, 0f, 0.1f);
+            }
+        }
+
+        /// <summary>The part of him that is drawn, at his full size on this page.</summary>
+        public static Spot SpotFor(bool won, ClassId cls, float beside)
+        {
+            Spot s = SpotFor(won);
+            Stand at = StandOf(won, cls);
+            float left = Mathf.Min(s.AxisX - s.Picture.xMin, Mathf.Ceil(at.Reach(beside)));
+            return new Spot(s.AxisX, s.GroundY, at.Metre, left, s.Picture.xMax - s.AxisX, s.GroundY - s.Picture.yMin, s.Picture.yMax - s.GroundY);
+        }
+
+        /// <summary>Where a picture goes on the page when his axis is here and he is this size, feet on the ground line (pure).</summary>
+        public static Rect PlaceOf(in Spot s, float axis, float size) =>
+            new Rect(axis + (s.Picture.xMin - s.AxisX) * size, s.GroundY + (s.Picture.yMin - s.GroundY) * size, s.Picture.width * size, s.Picture.height * size);
+
+        /// <summary>Where his picture goes on the page now, his axis, and his size against the full one.</summary>
+        public Rect Place { get { Now(out float axis, out float size); return PlaceOf(_spot, axis, size); } }
+        public float AxisX { get { Now(out float axis, out _); return axis; } }
+        void Now(out float axis, out float size) => StandOf(_won, _cls).At(_seconds, _yaw, out axis, out size);
         /// <summary>How much of the screen lies beside the 1920 wide page, on each side, in page pixels: 0 but on a very wide screen.</summary>
         public float Beside;
         Spot _spot;
-        public float AxisX => SpotFor(_won).AxisX;
 
         /// <summary>He won, or his team lost; a draw is neither (pure).</summary>
         public static bool Decided(MatchResult r) => r == MatchResult.Azure || r == MatchResult.Crimson;
@@ -222,19 +290,21 @@ namespace CriticalMass.Runtime.Menus
             return new Vector4(s.Picture.xMin - s.AxisX, s.Picture.xMax - s.AxisX, s.GroundY - s.Picture.yMax - ground, s.GroundY - s.Picture.yMin - ground) / focal;
         }
 
-        /// <summary>His picture in real pixels: as sharp as the screen, and no bigger than a 4K screen needs (pure).</summary>
-        public const int TallestPx = 2200;
+        /// <summary>His picture in real pixels: twice as fine as the screen, so the page's own drawing averages four into one and every edge
+        /// and line is smooth. No quality level has smooth edges of its own (the pipelines draw one sample a pixel), and Low draws every
+        /// camera at three quarters of its size: this covers both. No taller than TallestPx, about 1.5 times a 4K screen (pure).</summary>
+        public const int TallestPx = 3200;
+        public const float Finer = 2f;
+        /// <summary>And no more pixels than this in all: 54 MB with their depth.</summary>
+        public const float MostPixels = 9400000f;
         public static Vector2Int PixelsFor(in Spot s, float scale)
         {
-            float k = Mathf.Min(Mathf.Max(scale, 0.25f), TallestPx / s.Picture.height);
+            float k = Mathf.Min(Mathf.Max(scale, 0.25f) * Finer, TallestPx / s.Picture.height, Mathf.Sqrt(MostPixels / (s.Picture.width * s.Picture.height)));
             return new Vector2Int(Mathf.CeilToInt(s.Picture.width * k), Mathf.CeilToInt(s.Picture.height * k));
         }
 
-        /// <summary>Smooth edges: 4 samples a pixel, 2 on Low and for a picture so fine that nobody sees the difference (pure).</summary>
-        public static int SamplesFor(int level, int tall) => level <= FramePolicy.LevelLow || tall > 1400 ? 2 : 4;
-
-        /// <summary>What the picture takes on the graphics card: colour and depth for every sample, and the finished picture (pure).</summary>
-        public static long PictureBytes(Vector2Int px, int samples) => (long)px.x * px.y * (samples * (4 + 2) + (samples > 1 ? 4 : 0));
+        /// <summary>What the picture takes on the graphics card: colour and depth (pure).</summary>
+        public static long PictureBytes(Vector2Int px) => (long)px.x * px.y * (4 + 2);
 
         /// <summary>Closed: nothing asked for. Waiting: his files are on their way. Live: he is there. Still: show the picture.</summary>
         public enum Showing { Closed, Waiting, Live, Still }
@@ -248,6 +318,70 @@ namespace CriticalMass.Runtime.Menus
         Transform _footL, _footR;
         float _footRest;
         LiveFaces.Mood _mood;
+        ResultFigureLook _look;
+
+        // ---- getting ready in the last seconds of the match, one small thing at a time
+
+        /// <summary>What is ready behind the match: nothing, his files asked for, then one part a step. Ready: the page only has to show him.</summary>
+        public enum Part { None, Files, Paint, Body, Light, Picture, Draw, Ready, Missing }
+        public Part Got { get; private set; }
+        /// <summary>Frames between two steps, so no two of them meet.</summary>
+        public const int StepFrames = 6;
+        int _wait;
+        readonly System.Text.StringBuilder _took = new System.Text.StringBuilder();
+
+        /// <summary>Called every frame of the last seconds: takes at most one step. Nothing of it is seen, and the match goes on.</summary>
+        public void Rehearse(ClassId cls, TeamId team, float scale, int every = StepFrames)
+        {
+            if (!Application.isPlaying || !HasGraphics || !ResultFigure.On || State != Showing.Closed) return;
+            if (Got != Part.None && (cls != _cls || team != _team)) Clear();   // he changed class: start again with the new one
+            if (Got == Part.Draw) _cam.enabled = false;   // it has drawn its one picture
+            if (Got >= Part.Ready || --_wait > 0) return;
+            _wait = every;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            Step(cls, team, scale);
+            if (Got == Part.Files && ResultFigure.Loading) return;
+            _took.Append(' ').Append(Got).Append(' ').Append(((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            if (Got >= Part.Ready) Debug.Log("[CM.Results] the page's fighter got ready behind the match, ms:" + _took);
+        }
+
+        void Step(ClassId cls, TeamId team, float scale)
+        {
+            switch (Got)
+            {
+                case Part.None:
+                    _cls = cls;
+                    _team = team;
+                    _won = true;   // the bigger of the two pictures
+                    _took.Clear();
+                    ResultFigure.Want(cls);
+                    Got = Part.Files;
+                    return;
+                case Part.Files:
+                    if (ResultFigure.Loading) return;
+                    Got = ResultFigure.Entry == null || !MakePaint(ResultFigure.Entry) ? Part.Missing : Part.Paint;
+                    return;
+                case Part.Paint:
+                    MakeBody(ResultFigure.Entry);
+                    Got = Part.Body;
+                    return;
+                case Part.Body:
+                    MakeLight();
+                    Got = Part.Light;
+                    return;
+                case Part.Light:
+                    FitPicture(scale);
+                    Got = Part.Picture;
+                    return;
+                case Part.Picture:
+                    _cam.enabled = true;   // one real picture: whatever the graphics card still has to build for him, it builds now
+                    Got = Part.Draw;
+                    return;
+                case Part.Draw:
+                    Got = Part.Ready;
+                    return;
+            }
+        }
 
         /// <summary>The match is over and the page comes next: his files start loading.</summary>
         public static void Prepare(ClassId cls, MatchResult winner)
@@ -258,7 +392,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The bold page opened. scale: screen pixels to a page pixel.</summary>
         public Showing Open(ClassId cls, TeamId team, MatchResult winner, float scale)
         {
-            Clear();   // not Release: the files Prepare asked for are for this
+            bool ready = Got == Part.Ready && _cls == cls && _team == team;
+            if (!ready) Clear();   // not Release: the files Prepare asked for are for this
             if (!Application.isPlaying || !HasGraphics || !ResultFigure.On || !Decided(winner))
             {
                 GiveUp();
@@ -271,6 +406,7 @@ namespace CriticalMass.Runtime.Menus
             State = Showing.Waiting;
             ResultFigure.Want(cls);
             Arrive(scale);
+            Debug.Log("[CM.Results] the page opened, its fighter " + (ready ? "ready" : "not ready") + " beforehand");
             return State;
         }
 
@@ -283,7 +419,20 @@ namespace CriticalMass.Runtime.Menus
                 GiveUp();
                 return;
             }
-            Build(e, scale);
+            if (Got != Part.Ready)
+            {
+                if (!MakePaint(e))
+                {
+                    GiveUp();
+                    return;
+                }
+                MakeBody(e);
+                MakeLight();
+            }
+            Got = Part.Ready;
+            Begin();
+            FitPicture(scale);
+            _cam.enabled = true;
             State = Showing.Live;
         }
 
@@ -293,55 +442,69 @@ namespace CriticalMass.Runtime.Menus
             State = Showing.Still;
         }
 
-        void Build(ArtEntry e, float scale)
+        bool MakePaint(ArtEntry e)
+        {
+            _look = new ResultFigureLook();
+            return _look.Paint(e, ArtMapping.Spec(e.Key), _team);
+        }
+
+        void MakeBody(ArtEntry e)
         {
             _rig = new GameObject("Result Figure");
             _rig.transform.position = Origin;
-            _rig.transform.rotation = Quaternion.Euler(0f, SunYaw() - KeyDeg + AsideDeg, 0f);
             _fighter = new ModelView(e, _rig.transform, "Result " + e.Key);
-            _fighter.SetMaterial(ArtMaterials.ForTeam(_fighter.Spec, _team));
+            _look.Dress(_fighter);
             _fighter.SetActive(true);
             _fighter.SetLiveFace(true);
             SetLayer(_fighter.Root.transform);
+            // what he throws leaves the box Unity keeps for a still model, and his shadows are drawn before any camera has looked at him
+            foreach (Renderer r in _fighter.Renderers) if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             _footL = _fighter.Bone("foot.l");
             _footR = _fighter.Bone("foot.r");
             _footRest = _footL != null && _footR != null ? Mathf.Min(_footL.position.y, _footR.position.y) - Origin.y : 0f;
+            Begin();
+        }
+
+        /// <summary>He stands at the first moment of his entrance.</summary>
+        void Begin()
+        {
             _clip = _won ? Victory : Defeat;
             _first = _fighter.ClipLength(_clip);
             _seconds = 0;
             _mood = default;
             PoseFigure(0f);
+        }
 
+        void MakeLight()
+        {
             var go = new GameObject("Result Figure Camera");
             go.transform.SetParent(_rig.transform, false);
             Vector3 from = Quaternion.Euler(0f, -AsideDeg, 0f) * new Vector3(0f, 0f, Away) + Vector3.up * EyeHeight;   // he faces +z; his left is -x
             go.transform.localPosition = from;
             go.transform.localRotation = Quaternion.LookRotation(Vector3.up * LookHeight - from, Vector3.up);
             _cam = go.AddComponent<UnityEngine.Camera>();
+            _cam.enabled = false;
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            // clear, in the colour of his outline: the half-covered pixels round him then blend into the page without a pale or a dark edge
-            Color edge = ArtMaterials.Hex(ArtMaterials.TeamOuter(_team));
-            edge.a = 0f;
-            _cam.backgroundColor = edge;
+            _cam.backgroundColor = ResultFigureLook.Ink;   // clear, in the colour of his line: the half-covered pixels round him blend into the page
             _cam.cullingMask = 1 << Layer;
             _cam.nearClipPlane = 2f;
             _cam.farClipPlane = 12f;
             _cam.allowHDR = false;   // the high-range colour buffer has no room for "clear"
-            CameraExtensions.GetUniversalAdditionalCameraData(_cam).renderShadows = false;   // no second shadow map
-            FitPicture(scale);
+            CameraExtensions.GetUniversalAdditionalCameraData(_cam).renderShadows = false;   // his shadows are his own (ResultFigureLook)
+            _look.Light(_fighter, _cam, Origin);
         }
 
         /// <summary>Gives the camera a picture of the size the screen needs now; nothing happens while it has one.</summary>
         void FitPicture(float scale)
         {
-            Spot spot = SpotFor(_won).Seen(Beside);
+            Spot spot = SpotFor(_won, _cls, Beside);
             Vector2Int px = PixelsFor(spot, scale);
             if (_rt != null && _rt.width == px.x && _rt.height == px.y && _spot.Picture == spot.Picture) return;
             DropPicture();
             _spot = spot;
             Vector4 w = Window(spot) * _cam.nearClipPlane;
             _cam.projectionMatrix = Matrix4x4.Frustum(w.x, w.y, w.z, w.w, _cam.nearClipPlane, _cam.farClipPlane);
-            _rt = new RenderTexture(px.x, px.y, 16, RenderTextureFormat.ARGB32) { name = "Result Figure", antiAliasing = SamplesFor(RenderTier.Level, px.y) };
+            _rt = new RenderTexture(px.x, px.y, 16, RenderTextureFormat.ARGB32) { name = "Result Figure", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             _rt.Create();
             _cam.targetTexture = _rt;
         }
@@ -401,8 +564,9 @@ namespace CriticalMass.Runtime.Menus
         {
             middle = width = strength = 0f;
             if (State != Showing.Live || _footL == null || _footR == null || _cam == null) return false;
+            Now(out _, out float size);
             Vector3 right = _cam.transform.right, l = _footL.position - _rig.transform.position, r = _footR.position - _rig.transform.position;
-            ShadowOf(Vector3.Dot(l, right), Vector3.Dot(r, right), Mathf.Min(l.y, r.y) - _footRest, SpotFor(_won).Metre, out middle, out width, out strength);
+            ShadowOf(Vector3.Dot(l, right), Vector3.Dot(r, right), Mathf.Min(l.y, r.y) - _footRest, StandOf(_won, _cls).Metre * size, out middle, out width, out strength);
             return true;
         }
 
@@ -551,8 +715,12 @@ namespace CriticalMass.Runtime.Menus
 
         void Clear()
         {
+            _look?.Release();
+            _look = null;
             if (_fighter != null) _fighter.Dispose();
             _fighter = null;
+            Got = Part.None;
+            _wait = 0;
             _clip = null;
             _seconds = 0;
             _footL = _footR = null;

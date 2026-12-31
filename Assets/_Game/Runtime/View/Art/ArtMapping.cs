@@ -387,6 +387,34 @@ namespace CriticalMass.Runtime.View.Art
             return false;
         }
 
+        /// <summary>
+        /// The detailed fighter for the results page (Art/_source~/new_models/build_hero.py: about 25,000 triangles, two 2048 pictures), three
+        /// files beside his model on the same skeleton. Only that page's pack points at them, so a match never loads them. Without them the
+        /// page shows the match's model.
+        /// </summary>
+        public const string ResultHeroEnd = "_Hero.fbx", ResultPaintEnd = "_HeroBase.png", ResultFaceEnd = "_HeroFace.png";
+        static string Beside(ModelSpec s, string end)
+        {
+            string clips = ResultClips(s);
+            return clips == null ? null : clips.Substring(0, clips.Length - ResultClipsEnd.Length) + end;
+        }
+        public static string ResultHero(ModelSpec s) => Beside(s, ResultHeroEnd);
+        public static string ResultPaint(ModelSpec s) => Beside(s, ResultPaintEnd);
+        public static string ResultFace(ModelSpec s) => Beside(s, ResultFaceEnd);
+        /// <summary>Whose detailed model this file is, or null.</summary>
+        public static ModelSpec ResultHeroOf(string path)
+        {
+            if (path == null || !path.EndsWith(ResultHeroEnd, System.StringComparison.Ordinal)) return null;
+            foreach (ModelSpec m in Models) if (m.LiveFace != null && ResultHero(m) == path) return m;
+            return null;
+        }
+        public static bool IsResultPicture(string path)
+        {
+            if (path == null || !(path.EndsWith(ResultPaintEnd, System.StringComparison.Ordinal) || path.EndsWith(ResultFaceEnd, System.StringComparison.Ordinal))) return false;
+            foreach (ModelSpec m in Models) if (ResultPaint(m) == path || ResultFace(m) == path) return true;
+            return false;
+        }
+
         /// <summary>Clips that loop (Loop Time on import).</summary>
         public static readonly string[] LoopingClips =
         {
