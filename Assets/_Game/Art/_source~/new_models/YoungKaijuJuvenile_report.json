@@ -1,0 +1,132 @@
+{
+ "lowest_mm": {
+  "Idle": [
+   -0.0,
+   0.0
+  ],
+  "Walk": [
+   -8.8,
+   -0.0
+  ],
+  "TurnLeft": [
+   -2.0,
+   0.0
+  ],
+  "TurnRight": [
+   -2.0,
+   0.0
+  ],
+  "LookAround": [
+   -0.0,
+   0.0
+  ],
+  "Roar": [
+   -0.0,
+   0.0
+  ]
+ },
+ "written_mm": 0.001,
+ "round_trip": {
+  "rig": "Rig",
+  "bones": 36,
+  "clips": {
+   "Idle": {
+    "seconds": 4.2,
+    "want": 4.2,
+    "worst_mm": 0.456
+   },
+   "Walk": {
+    "seconds": 1.4,
+    "want": 1.4,
+    "worst_mm": 0.241
+   },
+   "TurnLeft": {
+    "seconds": 1.4667,
+    "want": 1.4667,
+    "worst_mm": 0.002
+   },
+   "TurnRight": {
+    "seconds": 1.4667,
+    "want": 1.4667,
+    "worst_mm": 0.002
+   },
+   "LookAround": {
+    "seconds": 5.0,
+    "want": 5.0,
+    "worst_mm": 0.633
+   },
+   "Roar": {
+    "seconds": 2.8,
+    "want": 2.8,
+    "worst_mm": 0.423
+   }
+  },
+  "meshes": {
+   "YoungKaijuJuvenile_LOD0": {
+    "tris": 8002,
+    "lo": [
+     -1.8407000303268433,
+     -1.9401999711990356,
+     -0.0
+    ],
+    "hi": [
+     1.8407000303268433,
+     3.076900005340576,
+     3.6482999324798584
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "YoungKaijuJuvenile_LOD1": {
+    "tris": 1429,
+    "lo": [
+     -1.8169000148773193,
+     -1.948199987411499,
+     -0.026100000366568565
+    ],
+    "hi": [
+     1.8169000148773193,
+     3.080199956893921,
+     3.5885000228881836
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   },
+   "YoungKaijuJuvenile_Shadow": {
+    "tris": 1397,
+    "lo": [
+     -1.8169000148773193,
+     -1.948199987411499,
+     -0.026100000366568565
+    ],
+    "hi": [
+     1.8169000148773193,
+     3.080199956893921,
+     3.5885000228881836
+    ],
+    "uv": 1,
+    "col": 1,
+    "bones_per_point": 4
+   }
+  },
+  "joined_by_reader": [
+   "UArm_L",
+   "FArm_L",
+   "Hand_L",
+   "UArm_R",
+   "FArm_R",
+   "Hand_R",
+   "Shin_L",
+   "Foot_L",
+   "Toe_L",
+   "Shin_R",
+   "Foot_R",
+   "Toe_R"
+  ],
+  "rest_joint_mm": 0.0020000000949949026,
+  "worst_mm": 0.633
+ },
+ "bytes": 2199388
+}
