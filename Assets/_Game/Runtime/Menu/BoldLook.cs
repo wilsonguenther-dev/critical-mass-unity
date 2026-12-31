@@ -90,7 +90,7 @@ namespace CriticalMass.Runtime.Menu
         {
             if (bar == null) return;
             RectTransform rt = bar.rectTransform;
-            float left = rt.anchoredPosition.x - rt.sizeDelta.x * 0.5f, end = 62f + Mathf.Min(900f, t.preferredWidth) + 64f;
+            float left = rt.anchoredPosition.x - rt.sizeDelta.x * 0.5f, end = 62f + Mathf.Min(900f, TextFit.WidthOf(t, MenuWords.Sentence(t.text), t.fontSize)) + 64f;   // as it will be shown, not in capitals
             MenuUi.Place(rt, left, -rt.anchoredPosition.y - rt.sizeDelta.y * 0.5f, end - left, rt.sizeDelta.y);
         }
 
@@ -108,7 +108,14 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly string[] Slug = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };
         public static string Figure(ClassId c) => "bold-figure-" + Slug[(int)c];
-        public static string Face(ClassId c) => "bold-face-" + Slug[(int)c];
+        /// <summary>Where each fighter's head is in that same picture (BoldFace.Part). The picture is the only file a class has:
+        /// a new one goes in under the same name. docs/demo/MENU-STILLS.md says its size, crop and light.</summary>
+        static readonly Vector3[] Head =
+        {
+            new Vector3(0.56f, 0.2f, 0.37f), new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.64f, 0.215f, 0.42f),
+            new Vector3(0.57f, 0.195f, 0.37f), new Vector3(0.535f, 0.205f, 0.36f), new Vector3(0.48f, 0.18f, 0.35f),
+        };
+        public static Vector3 HeadOf(ClassId c) => Head[(int)c];
         public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", Hill = "bg-hill", SoftHill = "bg-hill-soft";
 
         /// <summary>Every picture of the look (tests).</summary>
@@ -118,11 +125,7 @@ namespace CriticalMass.Runtime.Menu
             yield return SoftHill;
             yield return Kaiju;
             yield return Hatchling;
-            for (int i = 0; i < Slug.Length; i++)
-            {
-                yield return Figure((ClassId)i);
-                yield return Face((ClassId)i);
-            }
+            for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
         }
 
         /// <summary>A picture standing on a floor line: cx is its middle, floor its lower edge, h its height.</summary>
@@ -239,6 +242,7 @@ namespace CriticalMass.Runtime.Menu
             s._side = h >= 130f ? 14f : h >= 96f ? 12f : h >= 66f ? 9f : h >= 40f ? 5f : 3f;
             s._plate = BoldLook.Plate(box, "Plate", BoldLook.Navy, 0f, 0f, box.rect.width, h, s._side, Mathf.Clamp(h * (s._main ? 0.31f : 0.27f), 9f, 40f), h >= 130f ? 6f : h >= 66f ? 5f : 3f);
             s._plate.Shard = part == "sign-play";
+            s._plate.Shadow = s._small >= 1f;   // the small ones stand on a navy panel, where it only smears into the next line
             s._plate.transform.SetAsFirstSibling();
             MenuUi.Stretch(s._plate.rectTransform);
             s.Redraw();
