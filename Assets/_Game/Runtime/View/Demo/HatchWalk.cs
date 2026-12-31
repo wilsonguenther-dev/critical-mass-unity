@@ -7,8 +7,8 @@ namespace CriticalMass.Runtime.View.Demo
     /// <summary>
     /// The new kaiju's first steps, view only (sandbox matches). The rules put him outside the shrine at once; the picture shows him
     /// break out of the shell where the egg stood, stand there facing the match camera, then jump down between the towers and bound to
-    /// the rules' place, wherever that has gone by then. When the rules let him strike, or he is knocked out, he hurries there: a
-    /// blow never comes from where he is not. Everything drawn at his feet or over his head asks Shown, so it stays with him.
+    /// the rules' place, wherever that has gone by then. When a blow of his is about to land, or he is knocked out, he hurries there: a
+    /// blow never comes from where he is not (but for one in his first 0.65 seconds, when he is still in the air). Everything drawn at his feet or over his head asks Shown, so it stays with him.
     /// </summary>
     public sealed class HatchWalk
     {
@@ -42,8 +42,8 @@ namespace CriticalMass.Runtime.View.Demo
         static double _shownX, _shownZ;
 
         /// <summary>One picture. since: seconds after the hatch; egg: the pedestal's top under the egg; rules: the rules' place on the
-        /// ground; ground: height of the ground at a world point; striking: the rules have him wind up, strike or lie down.</summary>
-        public void Step(World w, double hatchTime, double simTime, Vector3 egg, Vector3 rules, bool striking, Func<Vector3, float> ground)
+        /// ground; ground: height of the ground at a world point; hurry: MustBeThere.</summary>
+        public void Step(World w, double hatchTime, double simTime, Vector3 egg, Vector3 rules, bool hurry, Func<Vector3, float> ground)
         {
             double since = simTime - hatchTime;
             if (!hatchTime.Equals(_hatchTime))
@@ -55,7 +55,7 @@ namespace CriticalMass.Runtime.View.Demo
                 _gate = new Vector3(egg.x, rules.y, rules.z + Math.Sign(egg.z - rules.z));
             }
             if (since < _hurry && double.IsPositiveInfinity(_hurry) == false) _hurry = double.PositiveInfinity;   // the clock went back
-            if (striking && since >= 0 && since < ArrivesAt && double.IsPositiveInfinity(_hurry)) _hurry = since;
+            if (hurry && since >= 0 && since < ArrivesAt && double.IsPositiveInfinity(_hurry)) _hurry = since;
             Away = since >= 0 && since < Arrival(_hurry);
             if (!Away)
             {
@@ -85,6 +85,10 @@ namespace CriticalMass.Runtime.View.Demo
             _shownX = p.x;
             _shownZ = -p.z;
         }
+
+        /// <summary>He has to go now: a blow lands in this many seconds (infinity = none is coming), or he is down (pure). He is there a moment
+        /// before it lands, so it is seen to be his.</summary>
+        public static bool MustBeThere(bool down, double blowIn) => down || blowIn <= HurrySeconds + 0.15;
 
         /// <summary>When he is where the rules have him (pure). hurry: seconds after the hatch at which he had to, infinity = never.</summary>
         public static double Arrival(double hurry) =>

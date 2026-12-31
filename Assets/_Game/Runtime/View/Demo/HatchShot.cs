@@ -168,6 +168,8 @@ namespace CriticalMass.Runtime.View.Demo
             bool away = false;
             double x = w.Map.Shrine.X, z = w.Map.Shrine.Z;
             if (out_) away = HatchWalk.Shown(w, Driver.Alpha, out x, out z);
+            // This may run before the first picture of him: he is in the egg then, not where the rules have him.
+            if (out_ && !away && now - _hatchedAt < 0.1) { away = true; x = w.Map.Shrine.X; z = w.Map.Shrine.Z; }
             if (_near != null)
             {
                 Vector3 at = _near() + Vector3.up * NearUp;

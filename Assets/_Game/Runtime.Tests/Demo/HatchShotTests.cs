@@ -231,6 +231,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void ABlowNeverComesFromWhereHeIsNot([Values(0.0, 0.3, 0.65, 1.0, 1.8, 2.5)] double strikes)
         {
+            Assert.IsTrue(HatchWalk.MustBeThere(false, HatchWalk.HurrySeconds), "he sets off in time");
+            Assert.IsTrue(HatchWalk.MustBeThere(true, Never));
+            Assert.IsFalse(HatchWalk.MustBeThere(false, Never));
             double there = HatchWalk.Arrival(strikes);
             Assert.LessOrEqual(there, Math.Max(HatchWalk.OutSeconds, strikes + HatchWalk.HurrySeconds) + 1e-9);
             Assert.LessOrEqual(there, HatchWalk.ArrivesAt);

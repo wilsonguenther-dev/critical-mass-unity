@@ -807,7 +807,7 @@ namespace CriticalMass.Runtime.View
                     if (_groundUnder == null) _groundUnder = p => (float)GroundHeight(_groundMap, p.x, -p.z);
                     _groundMap = map;
                     _hatchWalk.Step(w, _hatchTime, simTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z),
-                        m.Transform.localPosition, telegraph || k.MeleeWindupIn > 0 || k.KoIn > 0 || Effects.Telegraphs.ClawPreWarning(w, 1) >= 0 || Effects.Telegraphs.SlamPreWarning(w, 1), _groundUnder);
+                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0, telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity), _groundUnder);
                     if (_hatchWalk.Away)
                     {
                         m.Transform.localPosition = _hatchWalk.At;
