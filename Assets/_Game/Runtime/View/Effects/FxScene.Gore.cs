@@ -263,15 +263,9 @@ namespace CriticalMass.Runtime.View.Effects
                 float sz = c.Size * Mathf.Clamp01(tail);
                 if (c.Land == 1 && age > c.TLand) sz *= Mathf.Clamp01(1f - (float)(age - c.TLand) * 3f);
                 Quaternion rot = Quaternion.AngleAxis(Mathf.Rad2Deg * c.Spin * spinAge, c.Axis);
-                Color32 l, m, dk;
-                switch (c.Mat)
-                {
-                    case 1: l = WoodLight; m = WoodMid; dk = WoodDark; break;
-                    case 2: l = DirtLight; m = DirtMid; dk = DirtDark; break;
-                    case 3: l = WoodDark; m = ScorchOuter; dk = ScorchInner; break;
-                    default: l = RockLight; m = RockMid; dk = RockDark; break;
-                }
-                solid.Chunk(p, rot, new Vector3(sz, sz * 0.8f, sz * 1.1f), 0.035f, l, m, dk, Navy);
+                ChunkColours(c.Mat, out Color32 l, out Color32 m, out Color32 dk);
+                Vector3 half = c.Mat == 1 ? new Vector3(sz * 0.5f, sz * 0.32f, sz * 1.9f) : new Vector3(sz, sz * 0.8f, sz * 1.1f);   // wood splinters
+                solid.Chunk(p, rot, half, 0.035f, l, m, dk, Navy);
             }
             // Gibs: chunky meat cubes (48 verts) and cartoon bones (144 verts). GORE Full only (hidden at once on a change).
             for (int i = 0; i < MaxGibs && Shows(GorePiece.GibMeat); i++)
