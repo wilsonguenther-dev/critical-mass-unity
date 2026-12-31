@@ -16,6 +16,7 @@
 #define CM_TILE_U 8.0          // one tile covers 8 x 8 u
 #define CM_TILE_TURN 0.70710678 // tiles lie turned on the diagonal, so grass grows up the screen of the match camera (Unity yaw 225)
 #include "CMStoneCentres.hlsl"
+#define CM_SICK float3(56.0, 64.0, 11.5)   // second polish: the corruption island, middle and reach, sim x and z
 #define CM_LANE 1.35          // second polish: half the width of a lane, u
 #define CM_CALM 0.28          // how much quieter the paving's own edges are where it is laid solid: the hill, the base yards, the bridge ends
 
@@ -107,7 +108,8 @@ CMGroundPaint CMPaintGround(float2 sim)
     col = lerp(col, Hex(0x7F, 0xA6, 0x45), 0.5h * saturate(-tone));
     half3 paint = grassT.rgb;
     float field = VNoise(sim * 0.27 + float2(41.0, 17.0));   // only read by the second polish; the same noise shapes its meadows and its moss
-    [branch] if (_Polish2 > 0.5h) CMMeadow(sim, broad, mid, field, blade, (half)F.r, paint);
+    // No meadow on the corruption island: nothing blooms there.
+    [branch] if (_Polish2 > 0.5h && dot(sim - CM_SICK.xy, sim - CM_SICK.xy) > CM_SICK.z * CM_SICK.z) CMMeadow(sim, broad, mid, field, blade, (half)F.r, paint);
 
     // Dirt grows in between the blades.
     half edgeOfDirt = step(0.02, F.b) * step(F.b, 0.98);
@@ -133,13 +135,13 @@ CMGroundPaint CMPaintGround(float2 sim)
     {
         // A yard is swept earth inside a kerb of old slabs, a track has only worn shoulders and a few slabs of an older road.
         half way = (half)F.r + (half)(mid - 0.5) * 0.7h + (blade - 0.5h) * 0.45h;
-        half reach = look == 1 ? (half)width + 0.9h : 2.15h;
+        half reach = look == 1 ? (half)width + 0.2h : 2.15h;
         half earth = 1.0h - smoothstep(reach - 0.22h, reach + 0.05h, way);
         // The yard is raked in rings.
         half3 soil = look == 1 ? half3(1.44h, 1.36h, 1.14h) * (1.0h + 0.05h * (half)sin(F.r * 8.0 + mid * 3.0) + 0.12h * (half)(field - 0.5)) : half3(1.16h, 1.05h, 0.86h);
         col = lerp(col, Hex(0xD0, 0xB0, 0x82), earth);
         paint = lerp(paint, dirtT * soil, earth);
-        laid = step(abs(path - (width + 0.75)), 0.42) * step(look == 1 ? 0.22 : 0.80, h);
+        laid = step(abs(path - (width + (look == 1 ? 0.15 : 0.75))), 0.42) * step(look == 1 ? 0.22 : 0.80, h);
     }
     laid = max(laid * (1.0 - lane), lane);
     float joint = smoothstep(0.02, 0.09, stoneT.a * 0.5 + (0.45 - blade) * 0.10);
@@ -156,7 +158,7 @@ CMGroundPaint CMPaintGround(float2 sim)
         // Where people fight the stone has a third less colour and is a little darker (WorldPolish2.Fight).
         half fight = (half)(max(1.0 - smoothstep(_P2Fight.z - 2.5, _P2Fight.z, length(sim - _P2Fight.xy)), 1.0 - smoothstep(_P2FightEgg.z - 2.0, _P2FightEgg.z, length(sim - _P2FightEgg.xy))));
         half light = dot(slab, half3(0.2126h, 0.7152h, 0.0722h));
-        slab = lerp(slab, lerp(half3(light, light, light), slab, 0.55h) * 0.92h, fight);
+        slab = lerp(slab, lerp(half3(light, light, light), slab, 0.55h) * 0.66h, fight);
     }
     stone = max(stone, calm * 1.3h);
     col = lerp(col, slab, stone);

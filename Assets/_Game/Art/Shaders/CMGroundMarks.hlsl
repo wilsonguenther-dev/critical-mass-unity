@@ -28,7 +28,7 @@ half3 CMCorruptGround(half3 col, float2 sim, half spoilt, half stain, float time
     col = lerp(col, dead, spoilt);
     half3 fill = light * half3(0.46h, 0.24h, 0.76h) + half3(0.024h, 0.007h, 0.055h);
     // Second polish: the stain's ground is a dull grey violet, and its thin veins carry the colour.
-    [branch] if (polish > 0.5h) fill = light * half3(0.53h, 0.43h, 0.64h) + half3(0.012h, 0.008h, 0.022h);
+    [branch] if (polish > 0.5h) fill = light * half3(0.52h, 0.37h, 0.70h) + half3(0.012h, 0.008h, 0.022h);
     col = lerp(col, fill, stain * 0.85h);
     float2 at = float2(sim.x, -sim.y);
     half2 root = CMRoots(sim, at - (stain > spoilt ? _CMStain.xy : _CMSpoilt.xy), stain > spoilt ? _CMStain.z : _CMSpoilt.z) * max(spoilt, stain);

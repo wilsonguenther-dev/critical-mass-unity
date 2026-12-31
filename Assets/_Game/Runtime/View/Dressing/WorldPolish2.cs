@@ -61,6 +61,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>They move in the wind and thin out on the lighter levels, like the kit's own tufts.</summary>
         public static bool Sways(string piece) => IsFlat(piece);
 
+        /// <summary>No plant this near a spring (its pool is open water), u.</summary>
+        public const double FromSpring = 1.3;
+
         /// <summary>Everything the polish adds, worked out from the finished plan; the plan itself is not touched. Always the same.</summary>
         public static List<WorldPlacement> Extras(WorldPlan plan, MapDef map)
         {
@@ -68,8 +71,11 @@ namespace CriticalMass.Runtime.View.Dressing
             int w = map.Width, h = map.Height;
             byte[] cells = plan.CellsAtPlan ?? map.Cells;
             var taken = new HashSet<int>();
+            var springs = new List<Vector2>();
+            bool InWater(double x, double z) => springs.Exists(s => (s.x - x) * (s.x - x) + (s.y - z) * (s.y - z) < FromSpring * FromSpring);
             foreach (WorldPlacement p in plan.Placements)
             {
+                if (p.Piece == "env_waterfall") springs.Add(new Vector2((float)p.SimX, (float)p.SimZ));
                 if (p.Cat == "ground" || p.Cat == "sky" || p.Cat == "cliff" || p.Cat == "ground_decal" || p.Cat == "water" || p.SimX < 0 || p.SimZ < 0 || p.SimX >= w || p.SimZ >= h) continue;
                 taken.Add((int)p.SimZ * w + (int)p.SimX);
             }
@@ -93,7 +99,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     {
                         uint r = WorldDresser.H32(cx * 7 + k, cz, 5209);
                         double x = cx + 0.12 + 0.76 * ((r & 255) / 255.0), z = cz + 0.12 + 0.76 * (((r >> 8) & 255) / 255.0);
-                        if (WorldDresser.PathDist(plan, x, z) < PlantsFromLane) continue;
+                        if (WorldDresser.PathDist(plan, x, z) < PlantsFromLane || InWater(x, z)) continue;
                         uint pick = (r >> 16) & 15;
                         string piece = look == Look.Track && pick < 5 ? "env_p2_fern"
                             : drift > 0.58 && pick < 9 ? (look == Look.Garden ? "env_p2_meadow_a" : look == Look.Track ? "env_p2_meadow_c" : "env_p2_meadow_b")
@@ -108,7 +114,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 uint r = WorldDresser.H32((long)(e.Px * 4 + e.Qx * 4), (long)(e.Pz * 4 + e.Qz * 4), 5303);
                 if ((r & 7) < 3) continue;
                 double f = 0.25 + 0.5 * ((r >> 8 & 255) / 255.0), x = e.Px + (e.Qx - e.Px) * f + e.Nx * 0.02, z = e.Pz + (e.Qz - e.Pz) * f + e.Nz * 0.02;
-                if ((x - 56) * (x - 56) + (z - 64) * (z - 64) < 144) continue;
+                if ((x - 56) * (x - 56) + (z - 64) * (z - 64) < 144 || InWater(x, z)) continue;
                 Plant(o, (r >> 16 & 3) == 0 ? "env_p2_grass_b" : "env_p2_grass_c", x, e.H - 0.03, z, (r >> 20) % 360, 1.15f);
             }
             return o;
@@ -241,18 +247,62 @@ namespace CriticalMass.Runtime.View.Dressing
                 c[i] = step == 0 ? new Color32((byte)(c[i].r * TrimValue), (byte)(c[i].g * TrimValue), (byte)(c[i].b * TrimValue), c[i].a) : step == 1 ? Tiles[0] : Tiles[1];
             }
         }
+        /// <summary>Tiles on the pointed square roofs of the gate posts: four slopes of the team's colour that meet in one point. Returns the roofs.</summary>
+        public static int Hips(Vector3[] v, Color32[] c, int[] tris, List<Vector3> oV, List<Vector3> oN, List<Color32> oC)
+        {
+            var tops = new Dictionary<Vector3Int, List<int>>();
+            for (int t = 0; t + 2 < tris.Length; t += 3)
+            {
+                if (!WorldView.IsCloth(c[tris[t]])) continue;
+                Vector3 x = Vector3.Cross(v[tris[t + 1]] - v[tris[t]], v[tris[t + 2]] - v[tris[t]]);
+                float m = x.magnitude;
+                if (m < 0.4f || x.y / m < 0.6f || x.y / m > 0.97f) continue;
+                Vector3 top = v[tris[t]];
+                for (int k = 1; k < 3; k++) if (v[tris[t + k]].y > top.y) top = v[tris[t + k]];
+                var key = new Vector3Int(Mathf.RoundToInt(top.x * 100f), Mathf.RoundToInt(top.y * 100f), Mathf.RoundToInt(top.z * 100f));
+                if (!tops.TryGetValue(key, out List<int> list)) tops[key] = list = new List<int>();
+                list.Add(t);
+            }
+            int roofs = 0;
+            foreach (List<int> four in tops.Values)
+            {
+                if (four.Count != 4) continue;
+                Vector3 top = v[tris[four[0]]];
+                foreach (int t in four) for (int k = 0; k < 3; k++) if (v[tris[t + k]].y > top.y) top = v[tris[t + k]];
+                var foot = new List<Vector3>();
+                foreach (int t in four)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector3 p = v[tris[t + k]];
+                        if (top.y - p.y > 0.1f && !foot.Exists(o => (o - p).sqrMagnitude < 0.01f)) foot.Add(p);
+                    }
+                if (foot.Count != 4) continue;
+                foot.Sort((a, b) => Mathf.Atan2(a.z - top.z, a.x - top.x).CompareTo(Mathf.Atan2(b.z - top.z, b.x - top.x)));
+                var q = new Vector2[4];
+                float low = 0f;
+                for (int k = 0; k < 4; k++) { q[k] = new Vector2(foot[k].x, foot[k].z); low += foot[k].y * 0.25f; }
+                Color32 own = c[tris[four[0]]];
+                foreach (int t in four)
+                    for (int k = 0; k < 3; k++) c[tris[t + k]] = new Color32((byte)(own.r * TrimValue), (byte)(own.g * TrimValue), (byte)(own.b * TrimValue), own.a);
+                Tile(q, low + CapDetail.Lift, own, oV, oN, oC, top.y - low);
+                roofs++;
+            }
+            return roofs;
+        }
+
         public const float RoofRise = 0.24f, RoofTrim = 0.80f, TrimValue = 0.74f;
         static readonly Color32[] Tiles = { new Color32(88, 92, 108, 0), new Color32(104, 104, 114, 0), new Color32(120, 110, 98, 0), new Color32(78, 80, 96, 0), new Color32(98, 90, 84, 0), new Color32(112, 126, 74, 0) };
 
         /// <summary>A low tiled hip roof on a flat square roof: two rows of tiles a side, a cap in the team's colour. The band outside
-        /// RoofTrim is the old roof, which stays the team's. q: the four corners in order, y the height. 50 triangles.</summary>
-        public static void Tile(Vector2[] q, float y, Color32 own, List<Vector3> oV, List<Vector3> oN, List<Color32> oC)
+        /// RoofTrim is the old roof, which stays the team's. q: the four corners in order, y the height. 46 triangles.</summary>
+        public static void Tile(Vector2[] q, float y, Color32 own, List<Vector3> oV, List<Vector3> oN, List<Color32> oC, float hip = 0f)
         {
-            float side = Mathf.Min((q[1] - q[0]).magnitude, (q[2] - q[1]).magnitude), rise = Mathf.Min(RoofRise, side * 0.2f);
+            // hip: the roof already rises that much to a point in the middle, so the tiles lie on it.
+            float side = Mathf.Min((q[1] - q[0]).magnitude, (q[2] - q[1]).magnitude), rise = hip > 0f ? hip : Mathf.Min(RoofRise, side * 0.2f), foot = hip > 0f ? 1f : RoofTrim;
             Vector3 P(float a, float b)
             {
                 Vector2 p = Vector2.Lerp(Vector2.Lerp(q[0], q[1], (a + 1f) * 0.5f), Vector2.Lerp(q[3], q[2], (a + 1f) * 0.5f), (b + 1f) * 0.5f);
-                return new Vector3(p.x, y + rise * (1f - Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)) / RoofTrim), p.y);
+                return new Vector3(p.x, y + rise * (1f - Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)) / foot), p.y);
             }
             void Tri(Vector3 a, Vector3 b, Vector3 c, Color32 col)
             {

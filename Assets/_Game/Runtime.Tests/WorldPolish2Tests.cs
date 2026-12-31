@@ -107,11 +107,24 @@ namespace CriticalMass.Runtime.Tests
             var c = new[] { team, team, team, team };
             var oV = new List<Vector3>(); var oN = new List<Vector3>(); var oC = new List<Color32>();
             Assert.AreEqual(1, CapDetail.Add(v, n, c, new[] { 0, 2, 1, 0, 3, 2 }, oV, oN, oC, "cm_gate_post"));
-            Assert.AreEqual(50, oV.Count / 3);
+            Assert.AreEqual(46, oV.Count / 3);
             Assert.IsTrue(c.All(x => x.a == 255 && x.g < team.g), "the band round the tiles is the team's, darker");
             Assert.AreEqual(2, oC.Count(x => x.a == 255) / 3, "the cap is the team's");
             Assert.IsTrue(oN.All(x => x.y > 0.5f));
             Assert.Less(oV.Max(x => x.y) - 3f, 0.35f, "low");
+        }
+
+        [Test]
+        public void ThePointedGateRoofsGetTilesToo()
+        {
+            Vector3 top = new Vector3(0, 3.75f, 0), a = new Vector3(-.61f, 3.36f, -.61f), b = new Vector3(.61f, 3.36f, -.61f), d = new Vector3(.61f, 3.36f, .61f), e = new Vector3(-.61f, 3.36f, .61f);
+            var v = new[] { a, top, b, b, top, d, d, top, e, e, top, a };
+            var c = Enumerable.Repeat(new Color32(22, 199, 217, 255), 12).ToArray();
+            var oV = new List<Vector3>(); var oN = new List<Vector3>(); var oC = new List<Color32>();
+            Assert.AreEqual(1, WorldPolish2.Hips(v, c, Enumerable.Range(0, 12).ToArray(), oV, oN, oC));
+            Assert.AreEqual(46, oV.Count / 3);
+            Assert.Less(oV.Max(x => x.y), 3.85f, "the tiles lie on the old roof");
+            Assert.IsTrue(c.All(x => x.a == 255), "still the team's");
         }
 
         [Test]

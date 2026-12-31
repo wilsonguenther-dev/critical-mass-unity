@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (!tops.TryGetValue(key, out List<int> list)) tops[key] = list = new List<int>();
                 list.Add(t);
             }
-            int roofs = 0;
+            int roofs = tiled != null && WorldPolish2.GatePost(tiled) ? WorldPolish2.Hips(v, cIn, tris, oV, oN, oC) : 0;
             var q = new Vector2[4];
             foreach (List<int> top in tops.Values)
             {
