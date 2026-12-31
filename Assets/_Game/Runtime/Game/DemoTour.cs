@@ -252,7 +252,7 @@ namespace CriticalMass.Runtime.Game
                 {
                     int hit = Me.SwingTick + Me.SwingWindup, t = World.Tick;
                     if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; heldTip = Tip(); }
-                    else if (!struck && t >= hit) { struck = true; still = "hit"; }
+                    else if (!struck && t >= hit) { struck = true; still = "hit"; CriticalMass.Runtime.View.Art.PoseDoctor.Hit(); }
                     else if (struck && !after && t >= hit + Math.Max(2, Me.SwingRecovery / 2)) { after = true; still = "follow-through"; }
                 }
                 if (wind) travel = Mathf.Max(travel, Vector3.Distance(heldTip, Tip()));

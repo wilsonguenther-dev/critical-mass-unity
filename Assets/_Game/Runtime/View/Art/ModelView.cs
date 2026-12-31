@@ -324,7 +324,6 @@ namespace CriticalMass.Runtime.View.Art
             Root.SetActive(on);
             if (!on) return;
             _justActivated = true;
-            if (PoseDoctor.On && PoseDoctor.OnShow != null) DoctorCure(PoseDoctor.OnShow);   // automated runs only: a remedy on trial
             // A pooled model comes back exactly as the game last chose (fix/fighters-always-visible): no LODGroup decides.
             if (Lod != null && Lod.enabled) Lod.enabled = false;
             if (_hasLod0 || _hasLod1) ApplyDraws();
