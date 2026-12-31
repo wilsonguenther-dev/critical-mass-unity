@@ -270,6 +270,10 @@ namespace CriticalMass.Runtime.View
 
         /// <summary>The Kaiju's animator (tests).</summary>
         public Anim.KaijuAnimator KaijuAnimator => _kaijuAnim;
+        /// <summary>The stage drawn now (ArtMapping.KaijuEgg, KaijuHatchling or KaijuAdult), and where it stands (tour).</summary>
+        public string KaijuStage { get; private set; }
+        public Vector3 KaijuDrawnAt => _kaijuDrawn != null ? _kaijuDrawn.Transform.position : Vector3.zero;
+        ModelView _kaijuDrawn;
         /// <summary>The grown kaiju's head (the film tour looks at its face), or null without a model.</summary>
         public Transform GrownKaijuHead => _adult?.Bone("Head");
 
@@ -763,6 +767,13 @@ namespace CriticalMass.Runtime.View
             string key = ArtMapping.KaijuModel(k.State, simTime - _hatchTime);
             ModelView m = key == ArtMapping.KaijuEgg ? _egg : key == ArtMapping.KaijuHatchling ? (_hatchling ?? _adult) : _adult;
             if (m == null && key != ArtMapping.KaijuEgg) m = _hatchling;
+            if (ArtMapping.NewKaijuHatchling && KaijuStage == ArtMapping.KaijuHatchling && key == ArtMapping.KaijuAdult)
+            {
+                if (_fx == null) _fx = GetComponent<Effects.CombatFx>();
+                if (_fx != null) _fx.HatchDust(x, z);
+            }
+            KaijuStage = key;
+            _kaijuDrawn = m;
             SetActive(_egg, m == _egg && m != null);
             SetActive(_hatchling, m == _hatchling && m != null);
             SetActive(_adult, m == _adult && m != null);

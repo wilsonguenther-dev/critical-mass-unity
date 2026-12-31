@@ -93,6 +93,12 @@ namespace CriticalMass.Runtime.Tests
                     Assert.IsNull(spec.Expressions, key + ": no expression atlases on a vertex-colour face");
                     continue;
                 }
+                if (spec.BaseMap != null)   // the new hatchling: its face is modelled and painted, and its clips move it
+                {
+                    Assert.IsNull(spec.FaceTexture, key + ": a painted face carries no decal");
+                    Assert.IsNull(spec.Expressions, key + ": no expression atlases on a painted face");
+                    continue;
+                }
                 Assert.AreEqual(ArtMapping.KaijuFace, spec.FaceTexture, key);
                 Assert.AreEqual(Enum.GetValues(typeof(KaijuExpression)).Length, spec.Expressions.Length, key + " expressions");
                 Assert.AreEqual(spec.FaceTexture, spec.Expressions[(int)KaijuExpression.Neutral], key + ": Neutral is the default face");
@@ -189,7 +195,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.IsNotNull(e, key);
                 Assert.IsNotNull(e.Clip(ArtMapping.Swipe), key + " Swipe clip");
                 // rig-kaiju-2: the green-crystal adult has no face UVs; its expressions play through jaw, head and eye glow.
-                if (ArtMapping.Spec(key).VertexColourFace)
+                if (ArtMapping.Spec(key).VertexColourFace || ArtMapping.Spec(key).BaseMap != null)
                 {
                     Assert.AreEqual(0, e.Expressions?.Length ?? 0, key + ": no face atlases on a vertex-colour face");
                     continue;

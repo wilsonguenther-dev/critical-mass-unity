@@ -7,6 +7,7 @@ using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
@@ -202,6 +203,36 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(HatchLeap.At(HatchLeap.Seconds * 0.4, from, to).y, from.y);
             Assert.AreEqual(to, HatchLeap.At(HatchLeap.Seconds, from, to));
             Assert.AreEqual(to, HatchLeap.At(double.PositiveInfinity, from, to), "never hatched in view");
+        }
+
+        [Test]
+        public void TheBabyIsClearOfTheShellBeforeItGoesForward()
+        {
+            Vector3 from = new Vector3(56, 3, -8), to = new Vector3(56.5f, 1, -14.5f);
+            Vector3 p = HatchLeap.At(HatchLeap.Seconds * 0.1, from, to);
+            Assert.Greater(p.y, from.y + 0.92f, "its feet are over the rim of the broken shell (0.92 u)");
+            Assert.Less(Vector3.Distance(new Vector3(p.x, 0, p.z), new Vector3(from.x, 0, from.z)), 0.2f, "still over the pedestal");
+        }
+
+        [Test]
+        public void TheClimbLandsWhenTheJumpDoesAndAtFullSize()
+        {
+            double lands = KaijuAnimator.HatchClipTime(HatchLeap.Seconds);
+            Assert.AreEqual(KaijuAnimator.HatchClipLands, lands, 1e-9);
+            Assert.AreEqual(KaijuAnimator.HatchClipFrom, KaijuAnimator.HatchClipTime(0), 1e-9);
+            Assert.AreEqual(KaijuAnimator.HatchClipFrom, KaijuAnimator.HatchClipTime(double.NaN), 1e-9);
+            Assert.AreEqual(lands + 1, KaijuAnimator.HatchClipTime(HatchLeap.Seconds + 1), 1e-9, "then at its own pace");
+            Assert.AreEqual(1f, KaijuAnimator.HatchGrowth(lands), 1e-6f);
+            float last = 0;
+            for (double t = 0; t < HatchLeap.Seconds; t += 0.01)
+            {
+                float size = KaijuAnimator.HatchGrowth(KaijuAnimator.HatchClipTime(t));
+                Assert.GreaterOrEqual(size, last);
+                last = size;
+            }
+            // the artist's numbers at frames 16, 24, 32 and 40 (YoungKaijuHatchling_report.json)
+            foreach ((int frame, float size) in new[] { (16, 0.5176f), (24, 0.6731f), (32, 0.8362f), (40, 0.9817f) })
+                Assert.AreEqual(size, KaijuAnimator.HatchGrowth(frame / 30.0), 0.015f, "frame " + frame);
         }
 
         // ---- the camera ----

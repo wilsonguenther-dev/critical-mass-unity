@@ -37,6 +37,12 @@ namespace CriticalMass.Runtime.Tests
             ArtMapping.Berserk, ArtMapping.KO,
         };
 
+        /// <summary>The new hatchling: it climbs and runs. Its SlamWindup, Slam, Berserk and KO are not made yet (KaijuAnimator fills in).</summary>
+        static readonly string[] YoungHatchlingTable =
+        {
+            ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch,
+        };
+
         static IEnumerable<(string key, string[] clips)> StateTables()
         {
             foreach (ClassId c in ClassIds.All)
@@ -49,7 +55,7 @@ namespace CriticalMass.Runtime.Tests
                 if (set.AbilityHold != null) need.Add(set.AbilityHold);
                 yield return (key, need.ToArray());
             }
-            yield return (ArtMapping.KaijuHatchling, KaijuTable);
+            yield return (ArtMapping.KaijuHatchling, ArtMapping.NewKaijuHatchling ? YoungHatchlingTable : KaijuTable);
             yield return (ArtMapping.KaijuAdult, KaijuTable);
             yield return (ArtMapping.KaijuEgg, new[] { ArtMapping.Idle, ArtMapping.Shake });
         }
