@@ -1,0 +1,143 @@
+# Demo tools: who owns what, and how to plug in
+
+The demo tools live behind one switch, `DepthConfig.Demo.On`, which is off by default. Only a sandbox match
+(`MatchMode.Sandbox`) turns it on, on that match's own config. While it is off, `World.Demo` is null, nothing is
+hashed, and every hook returns its input, so normal, online and recorded matches are unchanged.
+
+```
+panel button or key  ->  DemoHooks.Queue(world, command)      (between ticks)
+next tick            ->  DemoHooks.BeginTick                  (applies every waiting command, oldest first)
+                     ->  <Lane>Apply(world, command)          (your file)
+every tick           ->  <Lane>Step ... the game's systems ... <Lane>EndStep
+```
+
+Two rules keep the match repeatable:
+
+1. View code reads the `World` and never writes it. Ask through a command.
+2. Sim code uses no clock, no `UnityEngine`, and no random source except the world's own.
+
+## Files per lane
+
+Edit only your own. If you need a line in a shared file, ask the Foundation owner.
+
+| Lane | Sim file | Panel rows | View files |
+|---|---|---|---|
+| Foundation | `Sim/Demo/` (all but the lane files), every line ending `// demo-hook`, `Net/ConfigHash.cs`, `Net/StateHash.Generated.cs` | `Runtime/Demo/DemoPanelRows.cs` | `Runtime/Demo/DemoBuild.cs`, `Flow/PlayModes.cs`, `Flow/GameFlow.cs`, `Replay/ReplayCapture.cs`, `Editor/Build.cs`, `Hud/GameHud.cs` after landing |
+| 1 Roster | `DemoHooks.Roster.cs` | `Rows/RosterRows.cs` (Order 100 to 199) | `ActorViews.cs`, `Scoreboard.cs`, `KillFeed.cs`, minimap |
+| 2 Biomass | `DemoHooks.Biomass.cs` | `Rows/BiomassRows.cs` (200 to 299) | `Runtime/Input/*`, `CarryProp.cs`, `CargoView.cs`, `CarryWeightHud.cs` |
+| 3 Kaiju | `DemoHooks.Juvenile.cs` | `Rows/KaijuRows.cs` (300 to 399) | `JuvenileView.cs`, corruption readout, camera-follow button |
+| 4 Menus | none | `Rows/MatchRows.cs` (400 to 499) | `Runtime/Menu/*`, `Runtime/Menus/*` including `DemoPanel.cs`, `Hud/Style/*`, `Flow/OverlayRegistry.cs`, `TitleScreen.cs` |
+| 5 Feel | `DemoHooks.Feel.cs` | `Rows/FeelRows.cs` (500 to 599) | `View/Anim/ActorAnimator.cs`, `HitFeel*`, `CombatFx.cs`, clips |
+| 6 Proof | none | none | `.github/`, `tools/`, `docs/testing/`, existing test files |
+
+Paths are under `Assets/_Game/`. New sim tests go in `Sim.Tests/Demo/<YourLane>Tests.cs`; start from `DemoKit.Sandbox()`.
+
+## Hooks
+
+Each lane's sim file already has these as empty methods. Fill them in; the calls are in place.
+
+| Method | When it runs | For |
+|---|---|---|
+| `<Lane>Rules(cfg)` | once, last, when the sandbox config is built | switches your lane needs |
+| `<Lane>DemoState.Init` / `Reset` | world created / world reused | size arrays / clear them |
+| `<Lane>Apply(w, c)` | start of the tick after the press | your commands |
+| `<Lane>Step(w, dt)` | each tick, before every game system | timers, held states |
+| `<Lane>EndStep(w)` | each tick, after every game system | reacting to what just happened |
+| `RosterBotFrame(w, id, frame)` | after a bot has decided, before it acts | freeze: blank the frame |
+| `RosterHoldsKaiju(w)` | each tick | true = the kaiju does nothing and the egg cannot hatch |
+| `RosterHoldsClock(w)` | each tick | true = hill score, whistle and match time stand still |
+| `RosterHoldsRespawn(w, id)` | each tick for a fighter that is down | true = it stays down (a benched slot) |
+| `BiomassSpeedScale(w, id)` | movement | walk speed multiplier for the load; 1 = no change |
+| `FeelSpeedScale(w, id)` | movement | the same, during an attack; the two multiply |
+| `BiomassCarryCap(w, id, cap)` | gather, bank, hand-off, the "hands full" message | the cargo limit |
+| `BiomassMeatCap(w, id, cap)` | meat pickup and hand-off | the meat limit |
+| `BiomassNodeCost(w, id, node)` | one unit gathered | charges used; 0 = the bush never empties |
+
+## Add a command
+
+Kinds are in `Sim/Demo/DemoCommand.cs`, and most of yours are there already. The hundreds digit routes a kind to its
+lane. Add new ones at the end of your own hundred and never renumber: the values are part of the match fingerprint.
+`DemoCommand` carries `Actor`, `Class`, `Amount`, `X` and `Z`.
+
+## Add a panel row
+
+Call `DemoPanelRows.Add` in your own `Rows/*.cs` file, in `Register()`. A row is data: text, buttons, no styling. Rows
+with the same `Section` need neighbouring `Order` values to share one heading.
+
+## Worked example: HATCH NOW
+
+The sim side (`DemoHooks.cs`; yours goes in `<Lane>Apply`):
+
+```csharp
+if (c.Kind == DemoCommandKind.HatchNow && !w.Match.Hatched) w.ForceHatch = true;
+```
+
+The panel side (`Runtime/Demo/Rows/KaijuRows.cs`):
+
+```csharp
+DemoPanelRows.Add(new DemoPanelRow
+{
+    Id = "kaiju.hatch", Section = "KAIJU EGG", Order = 390,
+    Text = c => c.World.Match.Hatched ? "It has hatched. Restart to change this." : "The egg is waiting.",
+    Buttons = new[]
+    {
+        new DemoPanelButton("HATCH NOW", c => c.Send(new DemoCommand(DemoCommandKind.HatchNow)), c => !c.World.Match.Hatched),
+    },
+});
+```
+
+The test (`Sim.Tests/Demo/DemoFoundationTests.cs`, `ACommandWaitsForTheNextTickAndThenActsOnce`): queue it, check nothing
+changed, run one tick, check it hatched.
+
+## Add state
+
+Put public fields in your `<Lane>DemoState`. They join the match fingerprint, so regenerate the file; never hand-edit it:
+
+1. Run the no-Unity tests with the filter `StateHashCoverageTests`. It fails with "STALE" and writes
+   `Temp/ci/StateHash.Generated.cs`.
+2. Copy that file over `Assets/_Game/Net/StateHash.Generated.cs` and run it again. It passes.
+
+Two lanes adding state will conflict in the generated file. Do not merge it by hand: regenerate after the merge.
+
+## Run the tests
+
+- With dotnet: `tools/ci/sim-tests.sh`. On a Mac without it: `tools/ci/sim-tests-mac.sh --library <a Unity Library folder>`.
+  Add fixture names to filter; `--all` includes the slow ones.
+- These pins must never move: `SimVersionTests`, `BotDifficultyTests`, `CombatFeelTests`, `B15RulesTests`,
+  `SimPhysicsSoakTests`. If one does, a demo change leaked into the normal game: find it, do not re-pin.
+- `DemoSoakTests` plays whole sandbox matches with bots. Run it after any sim change.
+
+## Notes per lane
+
+- **Lane 1.** The world is built with a fixed number of fighters, so spawning means waking a benched slot. Raise the
+  *default* of `RosterDemoConfig.SpareSlotsPerTeam` (0 now) once you can bench them; setting it in `RosterRules` is too
+  late, because team size is read first. Until they are benched, spare slots play as normal bots, on both teams.
+- **Lane 2.** `CarryCap` must stay at or below `int.MaxValue`. A knocked-out fighter's load is in `Actor.LostCargo`.
+  `SimDriverBehaviour` clears attack and ability while the panel is open, so those two never fire from a panel click.
+- **Lane 3.** The full corruption system is off. The number on screen is `Match.Instability`. The egg still hatches at
+  the normal time.
+- **Lane 4.** Start a match with `PlayFlow.StartSandbox(classId)`. `DemoBuild.On` says whether this is the demo build.
+  To restyle the panel, replace `DemoPanelGui` only. Keep `DemoPanel.IsOpen`, `OwnsF1` and `KeepMouseOffTheFight`,
+  which the camera, the debug box and the driver read, and never set Paused from the panel.
+- **Lane 5.** Fighters already have combat feel and physics feel on; critical hits and hit-cancels are off.
+- **Lane 6.** `Build.cs` takes `-demoBuild`. In `.github/workflows/unity-ci.yml` add an input and extend the player
+  build's `customParameters`:
+
+  ```yaml
+      demo:
+        description: "Build the demo player (-demoBuild)"
+        type: boolean
+        default: false
+  ```
+  ```yaml
+          customParameters: -buildCommit ${{ steps.stamp.outputs.sha }} -buildCount ${{ steps.stamp.outputs.count }}${{ inputs.demo && ' -demoBuild' || '' }}
+  ```
+
+  The player's log says `[CriticalMass] demo build: on` when it worked.
+
+## What a sandbox match changes
+
+`Sim/Demo/DemoRules.cs` is the list. Off: hut and its choices, stations, coins and power-ups, wood and stone sources,
+events, comeback, kaiju types, full corruption, pings, hit-cancel, critical hits, class moves (except TNT on its own key),
+and both idle take-overs. The hut must stay off: with it on, the Miner can no longer place ground. Falling pillars have no
+switch and stay on. The clock is 20 minutes, five a side, and each team starts with 999 wall wood because gathering is off.
