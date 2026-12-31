@@ -1,0 +1,14 @@
+{
+ "model": "MinerNew",
+ "triangles": {
+  "MinerNew_Near": 17294,
+  "MinerNewTool_Near": 1788,
+  "MinerNew_Face": 5886
+ },
+ "bytes": 1283964,
+ "shapes_mm": 0.0,
+ "point_mm": 0.0,
+ "normal_deg": 0.03,
+ "same_bones": true,
+ "rest_joint_mm": 0.0
+}

@@ -90,6 +90,7 @@ namespace CriticalMass.Runtime.Menus
             m.SetColor("_TeamGlow", ArtMaterials.Hex(to.Glow));
             m.SetColor("_DefaultCloth", ArtMaterials.Hex(spec.Authored.Cloth));
             m.SetColor("_DefaultGlow", ArtMaterials.Hex(spec.Authored.Glow));
+            m.SetFloat("_Swap", team == TeamId.Azure ? 0f : 1f);   // he is painted in the blue team's colours: blue is the paint itself
             return m;
         }
 

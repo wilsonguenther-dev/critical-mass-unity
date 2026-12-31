@@ -225,6 +225,7 @@ namespace CriticalMass.Runtime.Menus
             if (live && _board.StageImage.texture != _stage.Texture) _board.ShowLive(_stage.Texture, _stage.Place);
             else if (!live && _stage.State != _shown && _stage.State == ResultStage.Showing.Still) _board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls);
             _shown = _stage.State;
+            if (live) _board.MoveLive(_stage.Place);
             if (live && _stage.Shadow(out float middle, out float width, out float strength)) _board.Ground(_stage.AxisX + middle, width, strength);
         }
 

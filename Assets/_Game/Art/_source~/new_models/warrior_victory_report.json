@@ -8,25 +8,54 @@
   "DefeatLoop": 3.2
  },
  "rest_joint_mm": 0.0010000000474974513,
- "worst_mm": 0.32,
+ "rest_turn_deg": 0.0,
+ "tool_leaves_hand_m": {
+  "Victory": 0.0,
+  "VictoryLoop": 0.0,
+  "Defeat": 0.0,
+  "DefeatLoop": 0.0
+ },
+ "worst_mm": 0.319,
  "page": {
   "win_in": [
-   -490,
-   395,
-   -9,
-   914
+   -489,
+   391,
+   -8,
+   912
   ],
   "win_turn": [
-   -382,
-   382,
+   -378,
+   377,
    -14,
-   966
+   969
   ],
   "loss": [
    -468,
-   372,
+   368,
    -8,
-   717
+   720
   ]
+ },
+ "stand": {
+  "win": {
+   "metre": 364,
+   "axis": 328,
+   "aside": -0.1,
+   "away": 0.15,
+   "small": 0.72,
+   "start": 356,
+   "hold": 0.5,
+   "until": 1.2
+  },
+  "loss": {
+   "metre": 314,
+   "axis": 367,
+   "aside": 0.0,
+   "away": 0.0,
+   "small": 0.88,
+   "start": 377,
+   "hold": 1.1,
+   "until": 1.8
+  }
  }
 }

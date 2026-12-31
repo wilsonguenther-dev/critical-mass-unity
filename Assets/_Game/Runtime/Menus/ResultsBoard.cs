@@ -59,6 +59,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (!_bold) return false;
             StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
+            _liveAt = default;
             StageImage.enabled = StageImage.texture != null;
             BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
             Ground(322f, 540f, 1f);
@@ -76,10 +77,19 @@ namespace CriticalMass.Runtime.Menus
                 Ground(0f, 0f, 0f);
                 return;
             }
-            MenuUi.Place(StageImage.rectTransform, at.x, at.y, at.width, at.height);
+            MoveLive(at);
             if (_panels != null) StageImage.transform.SetSiblingIndex(_panels.GetSiblingIndex());
         }
 
+        /// <summary>Every frame while he is live: his picture follows his swing. Only its corners change; no words are laid out again.</summary>
+        public void MoveLive(Rect at)
+        {
+            if (at == _liveAt) return;
+            _liveAt = at;
+            MenuUi.Place(StageImage.rectTransform, at.x, at.y, at.width, at.height);
+        }
+
+        Rect _liveAt;
         const float GroundW = 540f, GroundH = 48f, GroundY = 1016f;
 
         /// <summary>The soft shadow under the fighter. It has a canvas of its own, so that moving it leaves the page alone.</summary>

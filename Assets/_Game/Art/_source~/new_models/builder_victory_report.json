@@ -1,0 +1,61 @@
+{
+ "model": "BuilderNew",
+ "bytes": 1759420,
+ "seconds": {
+  "Victory": 1.6,
+  "VictoryLoop": 3.2,
+  "Defeat": 1.9333,
+  "DefeatLoop": 3.2
+ },
+ "rest_joint_mm": 0.0010000000474974513,
+ "rest_turn_deg": 0.0,
+ "tool_leaves_hand_m": {
+  "Victory": 0.271,
+  "VictoryLoop": 0.271,
+  "Defeat": 0.271,
+  "DefeatLoop": 0.271
+ },
+ "worst_mm": 0.314,
+ "page": {
+  "win_in": [
+   -565,
+   311,
+   -8,
+   941
+  ],
+  "win_turn": [
+   -390,
+   390,
+   -18,
+   784
+  ],
+  "loss": [
+   -524,
+   289,
+   -7,
+   754
+  ]
+ },
+ "stand": {
+  "win": {
+   "metre": 320,
+   "axis": 328,
+   "aside": 0.1,
+   "away": 0.05,
+   "small": 0.9,
+   "start": 450,
+   "hold": 0.6,
+   "until": 1.2
+  },
+  "loss": {
+   "metre": 320,
+   "axis": 375,
+   "aside": 0.0,
+   "away": 0.0,
+   "small": 0.92,
+   "start": 449,
+   "hold": 0.3,
+   "until": 0.9
+  }
+ }
+}

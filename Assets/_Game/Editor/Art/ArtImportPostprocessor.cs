@@ -139,6 +139,7 @@ namespace CriticalMass.Editor.Art
             ti.maxTextureSize = max;
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.isReadable = false;
+            if (fine) ti.anisoLevel = 4;   // the results page shows bevels nearly edge on
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
             s.format = colour && !fine ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not

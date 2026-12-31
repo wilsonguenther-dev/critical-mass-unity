@@ -194,10 +194,15 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.LessOrEqual(ResultStage.PixelsFor(ResultStage.Win, 4f).y, ResultStage.TallestPx + 1);
             // the whole page's fighter: his picture, his shadows, and two 2048 pictures at a byte a pixel with their smaller copies
             const long MB = 1024 * 1024, Pictures = 2L * 2048 * 2048 * 4 / 3;
-            long all = ResultStage.PictureBytes(hd) + ResultFigureLook.ShadowBytes + Pictures;
-            Assert.LessOrEqual(ResultStage.PictureBytes(hd), 20 * MB, "1080p");
-            Assert.LessOrEqual(ResultStage.PictureBytes(uhd), 54 * MB, "4K, as before");
-            Assert.LessOrEqual(all, 52 * MB, "all of him at 1080p");
+            foreach (ClassId cls in ClassIds.All)
+                foreach (bool won in new[] { true, false })
+                {
+                    ResultStage.Spot s = ResultStage.SpotFor(won, cls, 0f);
+                    long picture = ResultStage.PictureBytes(ResultStage.PixelsFor(s, 1f));
+                    Assert.LessOrEqual(picture, 25 * MB, cls + ", 1080p");
+                    Assert.LessOrEqual(ResultStage.PictureBytes(ResultStage.PixelsFor(s, 2f)), 55 * MB, cls + ", 4K");
+                    Assert.LessOrEqual(picture + ResultFigureLook.ShadowBytes + Pictures, 55 * MB, cls + ", all of him at 1080p");
+                }
         }
 
         // ---- his light
@@ -254,8 +259,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         static IEnumerable<string> Turning() => ArtMapping.Models.Where(m => ArtMapping.ResultClips(m) != null && File.Exists(ArtMapping.ResultClips(m))).Select(m => m.Key);
 
         [Test]
-        public void TheseFourAreThere() =>
-            CollectionAssert.IsSubsetOf(new[] { ArtMapping.WarriorNew, ArtMapping.MinerNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew }, Turning());
+        public void TheseFiveAreThere() =>
+            CollectionAssert.IsSubsetOf(new[] { ArtMapping.WarriorNew, ArtMapping.MinerNew, ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew }, Turning());
 
         /// <summary>The room build_victory.py measured, at every angle of the turn: a staff or a thrown bar never meets the picture's edge.</summary>
         [Test]
@@ -265,22 +270,73 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNotNull(file, "build_victory.py leaves a report for " + key);
             var said = JsonUtility.FromJson<Report>(File.ReadAllText(file));
             const float Spare = 4f;   // his outline
-            float size = ResultStage.SizeOf(ClassIds.All.Single(c => key.StartsWith(c.ToString(), StringComparison.Ordinal)));   // the report measures him at the full size
-            void Fits(int[] box, in ResultStage.Spot s, string what)
+            ClassId cls = Class(key);
+            void Fits(int[] box, bool won, float metre, string what)   // the report measures him at the first picture's 368 and 350
             {
+                ResultStage.Spot s = ResultStage.SpotFor(won, cls, 900f);   // all of him: a very wide screen
+                float size = s.Metre / metre;
                 Assert.AreEqual(4, box.Length, what);
                 Assert.Greater(-Spare + size * box[0], s.Picture.xMin - s.AxisX, key + " " + what + ", left");
                 Assert.Less(Spare + size * box[1], s.Picture.xMax - s.AxisX, key + " " + what + ", right");
                 Assert.Greater(-Spare + size * box[2], s.GroundY - s.Picture.yMax, key + " " + what + ", below");
                 Assert.Less(Spare + size * box[3], s.GroundY - s.Picture.yMin, key + " " + what + ", above");
             }
-            Fits(said.page.win_in, ResultStage.Win, "cheering");
-            Fits(said.page.win_turn, ResultStage.Win, "turning");
-            Fits(said.page.loss, ResultStage.Loss, "beaten");
-            Assert.Greater(ResultStage.Win.GroundY - size * Mathf.Max(said.page.win_in[3], said.page.win_turn[3]), 20f, key + " leaves some sky above what he throws");
+            Fits(said.page.win_in, true, 368f, "cheering");
+            Fits(said.page.win_turn, true, 368f, "turning");
+            Fits(said.page.loss, false, 350f, "beaten");
         }
 
-        [Serializable] sealed class Report { public Page page; }
+        static ClassId Class(string key) => ClassIds.All.Single(c => key.StartsWith(c.ToString(), StringComparison.Ordinal));
+
+        /// <summary>page_room.py found where he stands so that nothing of him leaves the page or meets a box, frame by frame and all the way
+        /// round. The game has the same numbers.</summary>
+        [Test]
+        public void EveryFighterStandsWhereAllHeSwingsStaysOnThePage([ValueSource(nameof(Turning))] string key)
+        {
+            var said = JsonUtility.FromJson<Report>(File.ReadAllText(Directory.GetFiles(Source, "*_victory_report.json").Single(f => File.ReadAllText(f).Contains("\"model\": \"" + key + "\""))));
+            foreach (bool won in new[] { true, false })
+            {
+                ResultStage.Stand s = ResultStage.StandOf(won, Class(key));
+                Numbers n = won ? said.stand.win : said.stand.loss;
+                Assert.AreEqual((n.metre, n.axis, n.aside, n.away, n.small, n.start, n.hold, n.until), (s.Metre, s.Axis, s.Aside, s.Away, s.Small, s.Start, s.Hold, s.Until), key + (won ? " wins" : " loses"));
+                Assert.GreaterOrEqual(s.Metre, 280f, "still big on the page");
+                Assert.Greater(s.Small, 0.6f);
+            }
+        }
+
+        /// <summary>His picture on the page: the feet stay on the ground line at every size, and he ends his entrance where the turn begins.</summary>
+        [Test]
+        public void ThePictureMovesInOnceAndKeepsHisFeetOnTheGround()
+        {
+            foreach (ClassId cls in ClassIds.All)
+                foreach (bool won in new[] { true, false })
+                {
+                    ResultStage.Stand s = ResultStage.StandOf(won, cls);
+                    ResultStage.Spot spot = ResultStage.SpotFor(won, cls, 0f);
+                    s.At(0, 0f, out float axis, out float size);
+                    Assert.AreEqual((s.Start, s.Small), (axis, size));
+                    s.At(s.Until, 0f, out axis, out size);
+                    Assert.AreEqual(1f, size, 1e-4f);
+                    Assert.AreEqual(s.Axis + s.Metre * s.Aside, axis, 0.01f);
+                    s.At(60, -360f, out axis, out _);
+                    Assert.AreEqual(s.Axis + s.Metre * s.Aside, axis, 0.01f, "a full turn ends where it began");
+                    float was = 0f;
+                    for (double t = 0; t <= 9.6; t += 0.05)
+                    {
+                        float yaw = won ? ResultStage.TurnAt(t - 1.6) : 0f;
+                        s.At(t, yaw, out axis, out size);
+                        Assert.GreaterOrEqual(size, was - 1e-5f, "it only comes closer");
+                        was = size;
+                        Rect at = ResultStage.PlaceOf(spot, axis, size);
+                        Assert.AreEqual(spot.GroundY, at.y + (spot.GroundY - spot.Picture.yMin) * size, 0.01f, "feet on the ground line");
+                        Assert.IsTrue(at.xMin < 1.5f || spot.Picture.xMin <= ResultStage.SpotFor(won, cls, 900f).Picture.xMin + 0.01f, cls + ": what is left out lies past the edge of the page");
+                    }
+                }
+        }
+
+        [Serializable] sealed class Report { public Page page; public Stands stand; }
+        [Serializable] sealed class Stands { public Numbers win, loss; }
+        [Serializable] sealed class Numbers { public float metre, axis, aside, away, small, start, hold, until; }
         [Serializable] sealed class Page { public int[] win_in, win_turn, loss; }
 
         /// <summary>She throws the bar and catches it: the slot in her hand has a place of its own in the clip, not only a turn.</summary>

@@ -196,20 +196,76 @@ namespace CriticalMass.Runtime.Menus
         }
         public static readonly Spot Win = new Spot(326f, 1012f, 368f, 530f, 470f, 1000f, 48f), Loss = new Spot(375f, 1012f, 350f, 590f, 390f, 800f, 48f);
         public static Spot SpotFor(bool won) => won ? Win : Loss;
-        /// <summary>The Demolitionist's bar flies past the top of the screen at the full size, so she stands a little smaller (pure).
-        /// Everybody else is 1; the room test says when somebody new needs a number here.</summary>
-        public static float SizeOf(ClassId cls) => cls == ClassId.Demolitions ? 0.95f : 1f;
-        public static Spot SpotFor(bool won, ClassId cls)
+
+        /// <summary>
+        /// Where a class stands on the page so that everything he swings or throws stays on it and off its boxes, all the way round. One row
+        /// a class and ending, copied from the "stand" part of the report build_victory.py leaves (page_room.py works it out; a test compares).
+        /// Page pixels and seconds. Metre: his size. Axis: the middle of his turn. Aside, Away: how far he stands from that middle, in metres,
+        /// to the page's right and into it, while he faces us. His entrance starts at the size Small with himself at Start, holds until Hold
+        /// and has moved in by Until, like a camera coming closer once the swing is over.
+        /// </summary>
+        public readonly struct Stand
+        {
+            public readonly float Metre, Axis, Aside, Away, Small, Start, Hold, Until;
+            public Stand(float metre, float axis, float aside, float away, float small, float start, float hold, float until)
+            {
+                Metre = metre;
+                Axis = axis;
+                Aside = aside;
+                Away = away;
+                Small = small;
+                Start = start;
+                Hold = hold;
+                Until = until;
+            }
+
+            /// <summary>His own axis on the page and his size against Metre, this long after the page opened and this far round (pure).</summary>
+            public void At(double seconds, float yaw, out float axis, out float size)
+            {
+                float y = -yaw * Mathf.Deg2Rad;   // the kit counts its turns the other way round from Unity
+                float x = Mathf.Clamp01(((float)seconds - Hold) / Mathf.Max(0.01f, Until - Hold)), e = x * x * (3f - 2f * x);
+                size = Small + (1f - Small) * e;
+                axis = Mathf.Lerp(Start, Axis + Metre * (Aside * Mathf.Cos(y) - Away * Mathf.Sin(y)), e);
+            }
+
+            /// <summary>The most page there ever is to the left of his axis, at his full size (pure).</summary>
+            public float Reach(float beside) => Mathf.Max((Start + beside) / Small, Axis + Metre * Mathf.Sqrt(Aside * Aside + Away * Away) + beside);
+        }
+
+        public static Stand StandOf(bool won, ClassId cls)
+        {
+            switch (cls)
+            {
+                case ClassId.Warrior: return won ? new Stand(364f, 328f, -0.1f, 0.15f, 0.72f, 356f, 0.5f, 1.2f) : new Stand(314f, 367f, 0f, 0f, 0.88f, 377f, 1.1f, 1.8f);
+                case ClassId.Miner: return won ? new Stand(352f, 346f, 0.25f, 0.05f, 0.88f, 438f, 0.8f, 1.4f) : new Stand(334f, 419f, 0f, 0f, 0.8f, 445f, 0.3f, 0.9f);
+                case ClassId.Farmer: return won ? new Stand(368f, 326f, 0f, 0f, 1f, 351f, 0f, 0.6f) : new Stand(350f, 375f, 0f, 0f, 1f, 375f, 0f, 0.1f);
+                case ClassId.Demolitions: return won ? new Stand(368f, 337f, 0.1f, -0.3f, 1f, 374f, 0f, 0.1f) : new Stand(350f, 375f, 0f, 0f, 0.96f, 433f, 0.9f, 1.5f);
+                case ClassId.Builder: return won ? new Stand(320f, 328f, 0.1f, 0.05f, 0.9f, 450f, 0.6f, 1.2f) : new Stand(320f, 375f, 0f, 0f, 0.92f, 449f, 0.3f, 0.9f);
+                // nobody's numbers yet: small enough for any swing so far
+                default: return won ? new Stand(280f, 340f, 0f, 0f, 0.85f, 380f, 0.6f, 1.2f) : new Stand(280f, 400f, 0f, 0f, 1f, 400f, 0f, 0.1f);
+            }
+        }
+
+        /// <summary>The part of him that is drawn, at his full size on this page.</summary>
+        public static Spot SpotFor(bool won, ClassId cls, float beside)
         {
             Spot s = SpotFor(won);
-            return new Spot(s.AxisX, s.GroundY, s.Metre * SizeOf(cls), s.AxisX - s.Picture.xMin, s.Picture.xMax - s.AxisX, s.GroundY - s.Picture.yMin, s.Picture.yMax - s.GroundY);
+            Stand at = StandOf(won, cls);
+            float left = Mathf.Min(s.AxisX - s.Picture.xMin, Mathf.Ceil(at.Reach(beside)));
+            return new Spot(s.AxisX, s.GroundY, at.Metre, left, s.Picture.xMax - s.AxisX, s.GroundY - s.Picture.yMin, s.Picture.yMax - s.GroundY);
         }
-        /// <summary>Where his picture goes on the page, and his axis.</summary>
-        public Rect Place => _spot.Picture;
+
+        /// <summary>Where a picture goes on the page when his axis is here and he is this size, feet on the ground line (pure).</summary>
+        public static Rect PlaceOf(in Spot s, float axis, float size) =>
+            new Rect(axis + (s.Picture.xMin - s.AxisX) * size, s.GroundY + (s.Picture.yMin - s.GroundY) * size, s.Picture.width * size, s.Picture.height * size);
+
+        /// <summary>Where his picture goes on the page now, his axis, and his size against the full one.</summary>
+        public Rect Place { get { Now(out float axis, out float size); return PlaceOf(_spot, axis, size); } }
+        public float AxisX { get { Now(out float axis, out _); return axis; } }
+        void Now(out float axis, out float size) => StandOf(_won, _cls).At(_seconds, _yaw, out axis, out size);
         /// <summary>How much of the screen lies beside the 1920 wide page, on each side, in page pixels: 0 but on a very wide screen.</summary>
         public float Beside;
         Spot _spot;
-        public float AxisX => SpotFor(_won).AxisX;
 
         /// <summary>He won, or his team lost; a draw is neither (pure).</summary>
         public static bool Decided(MatchResult r) => r == MatchResult.Azure || r == MatchResult.Crimson;
@@ -239,9 +295,11 @@ namespace CriticalMass.Runtime.Menus
         /// camera at three quarters of its size: this covers both. No taller than TallestPx, about 1.5 times a 4K screen (pure).</summary>
         public const int TallestPx = 3200;
         public const float Finer = 2f;
+        /// <summary>And no more pixels than this in all: 54 MB with their depth.</summary>
+        public const float MostPixels = 9400000f;
         public static Vector2Int PixelsFor(in Spot s, float scale)
         {
-            float k = Mathf.Min(Mathf.Max(scale, 0.25f) * Finer, TallestPx / s.Picture.height);
+            float k = Mathf.Min(Mathf.Max(scale, 0.25f) * Finer, TallestPx / s.Picture.height, Mathf.Sqrt(MostPixels / (s.Picture.width * s.Picture.height)));
             return new Vector2Int(Mathf.CeilToInt(s.Picture.width * k), Mathf.CeilToInt(s.Picture.height * k));
         }
 
@@ -439,7 +497,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>Gives the camera a picture of the size the screen needs now; nothing happens while it has one.</summary>
         void FitPicture(float scale)
         {
-            Spot spot = SpotFor(_won, _cls).Seen(Beside);
+            Spot spot = SpotFor(_won, _cls, Beside);
             Vector2Int px = PixelsFor(spot, scale);
             if (_rt != null && _rt.width == px.x && _rt.height == px.y && _spot.Picture == spot.Picture) return;
             DropPicture();
@@ -506,8 +564,9 @@ namespace CriticalMass.Runtime.Menus
         {
             middle = width = strength = 0f;
             if (State != Showing.Live || _footL == null || _footR == null || _cam == null) return false;
+            Now(out _, out float size);
             Vector3 right = _cam.transform.right, l = _footL.position - _rig.transform.position, r = _footR.position - _rig.transform.position;
-            ShadowOf(Vector3.Dot(l, right), Vector3.Dot(r, right), Mathf.Min(l.y, r.y) - _footRest, SpotFor(_won, _cls).Metre, out middle, out width, out strength);
+            ShadowOf(Vector3.Dot(l, right), Vector3.Dot(r, right), Mathf.Min(l.y, r.y) - _footRest, StandOf(_won, _cls).Metre * size, out middle, out width, out strength);
             return true;
         }
 

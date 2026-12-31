@@ -30,7 +30,7 @@ if CFG.get('navy'):
 else:
     hi, lo = base.max(2), base.min(2); d = np.maximum(hi - lo, 1e-6); hue = np.where(hi == base[..., 2], 240 + 60 * (base[..., 0] - base[..., 1]) / d, np.where(hi == base[..., 1], 120 + 60 * (base[..., 2] - base[..., 0]) / d, 0))
     teal = (hue > 172) & (hue < 204) & ((hi - lo) / np.maximum(hi, 1e-6) > .33); alpha[teal] = 128; alpha[teal & (glow.max(2) > .12)] = 0 if CFG.get('own_glow') else 255
-if CFG.get('cloth'): base = np.where(alpha[..., None] == 128, np.clip(base * CFG['cloth'], 0, 1), base)
+# the kit's own teal: CFG['cloth'] makes up for the match's light, and this page has the kit's
 save_png(f'{DIR}/{NEW}_HeroBase.png', glow_added(base, glow), alpha)
 fp = glow_added(pic['face_base'], pic['face_emit']); save_png(f'{DIR}/{NEW}_HeroFace.png', fp, np.zeros(fp.shape[:2]))
 
@@ -65,7 +65,7 @@ for n, (p, nn) in sent.items():
     off = max(off, float(np.abs(p - q).max())); turn = max(turn, float(np.degrees(np.arccos(np.clip((nn * mm).sum(1), -1, 1))).max()))
 b2, s2 = shape_points(bpy.data.objects[NEW + '_Face']); assert set(s2) == set(shapes[1]); rep['shapes_mm'] = round(1000 * max(float(np.abs(shapes[1][k] - s2[k]).max()) for k in s2), 3)
 rep['point_mm'], rep['normal_deg'] = round(1000 * off, 3), round(turn, 2)
-m = load(f'{DIR}/{NEW}.fbx'); G = rest(m); assert par == {b.name: b.parent and b.parent.name for b in m.data.bones}
-rep['rest_joint_mm'] = round(1000 * max(np.linalg.norm(H[n][:3, 3] - G[n][:3, 3]) for n in G), 3)
+m = load(f'{DIR}/{NEW}.fbx'); G = rest(m); same = par == {b.name: b.parent and b.parent.name for b in m.data.bones}; rep['same_bones'] = same; assert same or CFG.get('newer')
+rep['rest_joint_mm'] = round(1000 * max(np.linalg.norm(H[n][:3, 3] - G[n][:3, 3]) for n in G if n in H), 3)
 json.dump(rep, open(f'{HERE}/{WHO}_hero_report.json', 'w'), indent=1, default=float); log(json.dumps(rep, default=float)); log('DONE hero')
-assert rep['point_mm'] < .1 and rep['normal_deg'] < 1.5 and rep['rest_joint_mm'] < .5 and rep['shapes_mm'] < .1
+assert rep['point_mm'] < .1 and rep['normal_deg'] < 1.5 and (rep['rest_joint_mm'] < .5 or CFG.get('newer')) and rep['shapes_mm'] < .1

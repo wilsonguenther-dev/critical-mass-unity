@@ -15,6 +15,7 @@ Shader "CM/ResultFigure"
         _DefaultGlow ("Painted Glow", Color) = (0.309804, 0.890196, 0.941176, 1)
         _InkColor ("Line", Color) = (0.113725, 0.078431, 0.086275, 1)
         _InkMetres ("Line Width (metres)", Range(0, 0.02)) = 0.0055
+        _Swap ("Repaint In The Team Colours", Range(0, 1)) = 0
     }
 
     SubShader
@@ -32,6 +33,7 @@ Shader "CM/ResultFigure"
             half4 _DefaultGlow;
             half4 _InkColor;
             float _InkMetres;
+            half _Swap;
         CBUFFER_END
 
         #define CM_LIGHTS 4
@@ -133,8 +135,8 @@ Shader "CM/ResultFigure"
                 half4 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 srgb = LinearToSRGB(paint.rgb);
                 half cloth = saturate(paint.a * 2.0h), glow = saturate(paint.a * 2.0h - 1.0h);
-                half3 c = lerp(srgb, CMSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);
-                c = lerp(c, CMSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow);
+                half3 c = lerp(srgb, CMSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth * _Swap);
+                c = lerp(c, CMSwap(srgb, _TeamGlow.rgb, _DefaultGlow.rgb), glow * _Swap);
                 float3 albedo = SRGBToLinear(c);
 
                 float3 n = normalize(input.normalWS);
