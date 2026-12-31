@@ -103,6 +103,30 @@ namespace CriticalMass.Runtime.Tests
             return d > 180f ? 360f - d : d;
         }
 
+        /// <summary>World polish 1: inside lines are one dark navy brown for both teams (never black, never a team colour); the outer lines
+        /// carry the team's hue at equal weight; only fighters have them.</summary>
+        [Test]
+        public void OnlyTheOuterLineOfAFighterHasTheTeamsColour()
+        {
+            float inside = Luma(ArtMaterials.InkInside), a = Luma(ArtMaterials.OuterAzure), c = Luma(ArtMaterials.OuterCrimson);
+            Assert.That(inside, Is.InRange(0.01f, 0.04f), "dark, not black");
+            Assert.Less(Sat(ArtMaterials.InkInside), 0.45f);
+            Assert.LessOrEqual(Mathf.Max(a, c) / Mathf.Min(a, c), 1.6f);
+            Assert.LessOrEqual(HueDist(Hue(ArtMaterials.OuterAzure), Hue(Palette.Azure)), 20f);
+            Assert.LessOrEqual(HueDist(Hue(ArtMaterials.OuterCrimson), Hue(Palette.Crimson)), 20f);
+            foreach (ModelSpec spec in Characters())
+            {
+                if (!spec.Rigged || spec.OutlinePx <= 0f) continue;
+                Material az = ArtMaterials.ForTeam(spec, TeamId.Azure), cr = ArtMaterials.ForTeam(spec, TeamId.Crimson);
+                Assert.AreEqual(1f, az.GetColor("_LineInside").a, spec.Key);
+                Assert.AreEqual(az.GetColor("_LineInside"), cr.GetColor("_LineInside"), spec.Key);
+                Assert.AreNotEqual(az.GetColor("_OutlineColor"), cr.GetColor("_OutlineColor"), spec.Key);
+                Vector4 body = az.GetVector("_LineBody");
+                Assert.That(body.x, Is.InRange(-1.3f, 0.1f), spec.Key + " feet under its root bone");
+                Assert.AreEqual(1f, body.y - body.x, 1e-4f, spec.Key);
+            }
+        }
+
         [Test]
         public void BothTeamsInkAndClothCarryEqualWeight()
         {

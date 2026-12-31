@@ -72,6 +72,8 @@ Shader "CM/Toon"
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
+        _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
+        _LineBody ("Fighter Line: feet, middle over the root, behind, wider px", Vector) = (0, 1, 0, 0)
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
 
@@ -240,12 +242,15 @@ Shader "CM/Toon"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half3  ink        : TEXCOORD1;
+                half   outer      : TEXCOORD2;
             };
 
             CMToonOutlineVaryings CMToonOutlineVertex(CMToonAttributes input)
             {
                 CMToonOutlineVaryings output;
-                output.positionCS = CMToonOutlinePositionCS(input);
+                output.outer = 1.0h;
+                if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
+                else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 output.ink = _OutlineColor.rgb;
                 if (_Finish.w > 0.0h && _ColorMode > 0.5)   // world finish 6: scenery lines in a dark version of their own colour
@@ -262,6 +267,7 @@ Shader "CM/Toon"
             {
                 CMToonFadeClip(input.positionWS, input.positionCS);
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
+                if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;
             }
             ENDHLSL
