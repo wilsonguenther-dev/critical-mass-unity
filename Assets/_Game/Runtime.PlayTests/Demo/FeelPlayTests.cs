@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using CriticalMass.Runtime.Demo.Rows;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Input;
@@ -11,6 +12,7 @@ using CriticalMass.Sim.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using AnimLod = CriticalMass.Runtime.View.Anim.AnimLod;
 using CameraView = CriticalMass.Runtime.Camera.CameraView;
 using GroundView = CriticalMass.Runtime.Camera.GroundView;
 
@@ -97,6 +99,92 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             bool top = view == CameraView.TopDown;
             Assert.GreaterOrEqual(pa, top ? TopBefore : ThirdBefore, "into the hit (px)");
             Assert.GreaterOrEqual(pb, top ? TopAfter : ThirdAfter, "after the hit (px)");
+        }
+
+        /// <summary>
+        /// The class a player switches to in the middle of a match, standing still: his body idles, winds up, strikes and comes
+        /// back. The models keep the animator settings the game gave them (no SanityWorld.Tick here), because a second animator
+        /// rule once froze the switched-to Miner in the built game while every test that overrode it passed. Local turns of the
+        /// arms and legs are measured: the spine, chest and head also carry springs, and the arms of five classes a swing pose
+        /// on top of the clip, so the idle second is the part only a playing clip can pass.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AfterAClassSwitchAStandingBodyIdlesAndSwings(
+            [Values(ClassId.Warrior, ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer)] ClassId cls)
+        {
+            yield return Sandbox(cls == ClassId.Warrior ? ClassId.Farmer : ClassId.Warrior, CameraView.TopDown);
+            World w = _w.W;
+            Actor me = w.Actors[0];
+            bool was = AnimLod.Enabled;
+            AnimLod.Enabled = false;   // nothing is on screen without graphics: pose him anyway, with the game's own animator settings
+            try
+            {
+                Assert.IsTrue(RosterRows.Play(w, 0, cls), "the class switch was taken");
+                for (int t = 0; t < _w.Ticks(1.0); t++) Step();
+                Assert.AreEqual(cls, me.Cls, "the class changed");
+                for (int i = 1; i < w.ActorCount; i++) w.Actors[i].Hp = w.Actors[i].MaxHp;   // nobody to mend: the Healer swings
+                Transform body = _w.ActorModel(0);
+                Assert.IsNotNull(body, "a model is drawn");
+                Transform[] limbs = Limbs(body);
+                Assert.GreaterOrEqual(limbs.Length, 10, "arms and legs");
+
+                Quaternion[] first = Pose(limbs);
+                float idle = 0f;
+                for (int t = 0; t < _w.Ticks(1.0); t++) { Step(); idle = Mathf.Max(idle, Turned(limbs, first)); }
+                Assert.Less(_w.Speed(0), 0.05, "he stands still");
+
+                int before = me.SwingTick;
+                _w.HumanInput.ButtonDown(HumanInputState.HumanButton.Attack);
+                Step();
+                _w.HumanInput.ButtonUp(HumanInputState.HumanButton.Attack);
+                for (int t = 0; t < 4 && me.SwingTick == before; t++) Step();
+                Assert.AreNotEqual(before, me.SwingTick, "the press started a swing");
+                double perSecond = _w.Cfg.SimHz * w.Dur.Pace;
+                int hit = me.SwingTick + me.SwingWindup, strike = (int)Math.Ceiling(FeelBeat.StrikeOf(me.SwingWindup / perSecond) * perSecond) + 1;
+                while (w.Tick < hit - strike) Step();
+                Quaternion[] held = Pose(limbs);
+                Vector3 heldTip = Tip(body);
+                while (w.Tick < hit) Step();
+                float swing = Turned(limbs, held), travel = Vector3.Distance(heldTip, Tip(body)), back = 0f, after = 0f;
+                Quaternion[] struck = Pose(limbs);
+                Vector3 hitTip = Tip(body);
+                while (w.Tick < hit + me.SwingRecovery) { Step(); back = Mathf.Max(back, Turned(limbs, struck)); after = Mathf.Max(after, Vector3.Distance(hitTip, Tip(body))); }
+                Debug.Log($"[Feel] {cls} after a switch: idle turns {idle:0.0} deg; into the hit {swing:0.0} deg and {travel:0.00} u, after it {back:0.0} deg and {after:0.00} u");
+                Assert.AreSame(body, _w.ActorModel(0), "one body all along");
+                Assert.GreaterOrEqual(idle, 1f, "the idle moves within a second (deg)");
+                Assert.GreaterOrEqual(swing, 10f, "the body moves from the held wind-up to the hit (deg)");
+                Assert.GreaterOrEqual(travel, 0.3f, "the weapon moves from the held wind-up to the hit (u)");
+                Assert.GreaterOrEqual(back, 10f, "the body moves on after the hit (deg)");
+                Assert.GreaterOrEqual(after, 0.2f, "the weapon moves on after the hit (u)");
+            }
+            finally { AnimLod.Enabled = was; }
+
+            void Step() { _w.Driver.StepTicks(1); _w.Views.Sync(0f); }
+            Vector3 Tip(Transform body) => _w.Views.AnimatorOf(0).FarTipWorld - body.position;
+        }
+
+        static Transform[] Limbs(Transform body)
+        {
+            var found = new List<Transform>();
+            foreach (Transform t in body.GetComponentsInChildren<Transform>(true))
+                foreach (string bone in new[] { "upperarm.", "lowerarm.", "hand.", "upperleg.", "lowerleg.", "foot." })
+                    if (t.name == bone + "l" || t.name == bone + "r") found.Add(t);
+            return found.ToArray();
+        }
+
+        static Quaternion[] Pose(Transform[] bones)
+        {
+            var q = new Quaternion[bones.Length];
+            for (int i = 0; i < q.Length; i++) q[i] = bones[i].localRotation;
+            return q;
+        }
+
+        /// <summary>The largest turn of any of the bones since a pose, in degrees.</summary>
+        static float Turned(Transform[] bones, Quaternion[] since)
+        {
+            float most = 0f;
+            for (int i = 0; i < bones.Length; i++) most = Mathf.Max(most, Quaternion.Angle(bones[i].localRotation, since[i]));
+            return most;
         }
 
         [UnityTest]

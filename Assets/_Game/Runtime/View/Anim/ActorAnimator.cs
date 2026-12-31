@@ -498,7 +498,7 @@ namespace CriticalMass.Runtime.View.Anim
 
             bool fresh = _fresh > 0;
             if (_fresh > 0) _fresh--;
-            bool evaluate = AnimLod.ShouldEvaluate(m.AlwaysAnimate, fresh, m.AnyVisible, basePos, _id);
+            bool evaluate = AnimLod.ShouldEvaluate(false, fresh, m.AnyVisible, basePos, _id);
             bool evaluated = m.Evaluate(evaluate);
             if (evaluated) ApplyLegWarp(m);
             if (evaluated && !corpse && !air) ApplyClimb(m, w, i, simTime);

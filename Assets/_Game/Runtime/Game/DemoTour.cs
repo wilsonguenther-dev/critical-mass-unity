@@ -233,6 +233,8 @@ namespace CriticalMass.Runtime.Game
             double hpBefore = World.Actors[foe].Hp;
             int before = Me.SwingTick, frames = 0;
             bool wind = false, struck = false, after = false;
+            Vector3 heldTip = Vector3.zero;
+            float travel = 0f;
             Time.captureFramerate = FilmFps;
             MouseAt(World.X[foe], World.Z[foe]);
             yield return null;
@@ -246,10 +248,11 @@ namespace CriticalMass.Runtime.Game
                 if (Me.SwingTick != before)
                 {
                     int hit = Me.SwingTick + Me.SwingWindup, t = World.Tick;
-                    if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; }
+                    if (!wind && t < hit && t >= hit - Math.Max(1, Me.SwingWindup / 4)) { wind = true; still = "windup"; heldTip = Tip(); }
                     else if (!struck && t >= hit) { struck = true; still = "hit"; }
                     else if (struck && !after && t >= hit + Math.Max(2, Me.SwingRecovery / 2)) { after = true; still = "follow-through"; }
                 }
+                if (wind) travel = Mathf.Max(travel, Vector3.Distance(heldTip, Tip()));
                 Grab(still != null ? Path.Combine(GamePaths.DataDir, "tour-" + id + "-" + still + ".png") : null, Path.Combine(dir, "f" + f.ToString("000") + ".jpg"));
                 frames++;
                 if (still != null) Debug.Log($"{LogTag} {id} {still}: tick {World.Tick}, {Numbers()}");
@@ -257,8 +260,9 @@ namespace CriticalMass.Runtime.Game
             Mouse(false);
             Time.captureFramerate = 0;
             bool swung = Me.SwingTick != before;
-            Note(id, swung && wind && struck && after, swung ? $"wind-up {wind}, hit {struck}, follow-through {after}" : "the mouse button started no swing",
-                $"{frames} frames, enemy health {F(hpBefore)} -> {F(World.Actors[foe].Hp)}, {F(Distance(foe))} u away, wind-up {Me.SwingWindup} and recovery {Me.SwingRecovery} ticks");
+            bool moved = travel >= 0.3f;   // a body stuck in one pose reads under 0.05 u
+            Note(id, swung && wind && struck && after && moved, swung ? $"wind-up {wind}, hit {struck}, follow-through {after}, the weapon moved {F(travel)} u" : "the mouse button started no swing",
+                $"weapon travel {F(travel)} u, {frames} frames, enemy health {F(hpBefore)} -> {F(World.Actors[foe].Hp)}, {F(Distance(foe))} u away, wind-up {Me.SwingWindup} and recovery {Me.SwingRecovery} ticks");
             yield return Seconds(0.8f);
         }
 
@@ -547,13 +551,19 @@ namespace CriticalMass.Runtime.Game
             }
         }
 
+        /// <summary>The far end of the player's weapon, from his feet.</summary>
+        static Vector3 Tip()
+        {
+            var views = Driver.GetComponent<ActorViews>();
+            var anim = views != null ? views.AnimatorOf(0) : null;
+            return anim != null ? anim.FarTipWorld - SimSpace.ToWorld(World.X[0], GroundHeight.At(World.Map, World.X[0], World.Z[0]), World.Z[0]) : Vector3.zero;
+        }
+
         /// <summary>The match behind the picture, so a picture can be checked against the sim.</summary>
         static string Numbers()
         {
             if (World == null || World.ActorCount == 0) return "flow " + GameFlow.State;
-            var views = Driver.GetComponent<ActorViews>();
-            var anim = views != null ? views.AnimatorOf(0) : null;
-            Vector3 tip = anim != null ? anim.FarTipWorld - SimSpace.ToWorld(World.X[0], GroundHeight.At(World.Map, World.X[0], World.Z[0]), World.Z[0]) : Vector3.zero;
+            Vector3 tip = Tip();
             string load = DemoHooks.On(World) ? $", load {DemoHooks.CarryLoad(World, 0)}, corruption {DemoHooks.CorruptionNumber(World)}" : "";
             return $"flow {GameFlow.State}, tick {World.Tick}, {Me.Cls} health {F(Me.Hp)}/{F(Me.MaxHp)}{load}, weapon tip ({F(tip.x)}, {F(tip.y)}, {F(tip.z)}), screen {Screen.width}x{Screen.height}";
         }
