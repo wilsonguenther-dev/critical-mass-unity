@@ -79,6 +79,84 @@ namespace CriticalMass.Runtime.View.Dressing
             return px;
         }
 
+        // ------------------------------------------------------------------------------------------- the painted ground (world finish)
+        /// <summary>The flat ground plates of the layout that the painted ground draws itself (132 hard-edged discs before), and how
+        /// each is painted: radius (u), and into tone (+1 light grass, -1 dark or mossy) or into dirt.</summary>
+        static readonly (string piece, double radius, int tone)[] Plates =
+        {
+            ("env_ground_patch_light", 1.5, 1), ("env_ground_patch_dark", 1.4, -1), ("env_moss_patch", 0.8, -1),
+            ("env_dirt_patch", 1.15, 0), ("env_path_ruts", 0.95, 0),
+        };
+
+        /// <summary>True for a flat plate the painted ground replaces (WorldView leaves the model out).</summary>
+        public static bool IsPlate(string piece)
+        {
+            foreach (var p in Plates) if (p.piece == piece) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Turns the field into the painted ground's: G becomes the grass tone (the macro bands' feature distance is not used there)
+        /// and the dirt plates and wheel ruts join the dirt in B. Pure; runs on the worker after Compute. Returns the plates painted.
+        /// </summary>
+        public static int Paint(Color[] px, int cols, int rows, IEnumerable<WorldPlacement> plates)
+        {
+            for (int i = 0; i < px.Length; i++) px[i].g = 0f;
+            Collar(px, cols, rows);
+            int n = 0;
+            foreach (WorldPlacement p in plates)
+                foreach (var (piece, radius, tone) in Plates)
+                {
+                    if (p.Piece != piece) continue;
+                    n++;
+                    double reach = radius * 1.4;
+                    int i0 = Math.Max(0, (int)((p.SimX - reach) * TexelsPerUnit)), i1 = Math.Min(cols - 1, (int)((p.SimX + reach) * TexelsPerUnit) + 1);
+                    int j0 = Math.Max(0, (int)((p.SimZ - reach) * TexelsPerUnit)), j1 = Math.Min(rows - 1, (int)((p.SimZ + reach) * TexelsPerUnit) + 1);
+                    for (int j = j0; j <= j1; j++)
+                    for (int i = i0; i <= i1; i++)
+                    {
+                        double x = (i + 0.5) / TexelsPerUnit, z = (j + 0.5) / TexelsPerUnit;
+                        double d = Math.Sqrt((x - p.SimX) * (x - p.SimX) + (z - p.SimZ) * (z - p.SimZ)) + (Noise(x * 1.7, z * 1.7) - 0.5) * 0.9 * radius * 0.55;
+                        double t = Math.Max(0, Math.Min(1, (d - radius * 0.55) / (radius * 0.55)));
+                        float m = (float)(1 - t * t * (3 - 2 * t));
+                        int k = j * cols + i;
+                        if (tone == 0) px[k].b = Math.Max(px[k].b, m);
+                        else if (m > Math.Abs(px[k].g)) px[k].g = m * tone;
+                    }
+                }
+            return n;
+        }
+
+        /// <summary>The hill's ring: its middle, where its stone rim ends, and how wide the grass round it is (u).</summary>
+        public const double HillX = 56, HillZ = 40, RingEdge = 5.9, CollarWidth = 2.0;
+
+        /// <summary>No paving within two units of the ring, and darker grass there: the ring stands clear of the yard's own stones, so the
+        /// hill is the plainest shape in the picture. (A stone is laid as a whole, by its centre: the extra 0.4 u is half a stone.)</summary>
+        static void Collar(Color[] px, int cols, int rows)
+        {
+            const double reach = RingEdge + CollarWidth + 1.2;
+            for (int j = Math.Max(0, (int)((HillZ - reach) * TexelsPerUnit)); j <= Math.Min(rows - 1, (int)((HillZ + reach) * TexelsPerUnit)); j++)
+            for (int i = Math.Max(0, (int)((HillX - reach) * TexelsPerUnit)); i <= Math.Min(cols - 1, (int)((HillX + reach) * TexelsPerUnit)); i++)
+            {
+                double x = (i + 0.5) / TexelsPerUnit - HillX, z = (j + 0.5) / TexelsPerUnit - HillZ, r = Math.Sqrt(x * x + z * z);
+                int k = j * cols + i;
+                if (r <= RingEdge + CollarWidth + 0.4) px[k].r = 9f;
+                double t = Math.Max(0, Math.Min(1, (r - RingEdge - CollarWidth * 0.5) / (CollarWidth * 0.7)));
+                px[k].g = (float)Math.Min(px[k].g, -0.9 * (1 - t * t * (3 - 2 * t)));
+            }
+        }
+
+        /// <summary>Smooth value noise 0..1 on whole numbers (WorldDresser.H32).</summary>
+        static double Noise(double x, double z)
+        {
+            int i = (int)Math.Floor(x), j = (int)Math.Floor(z);
+            double a = x - i, b = z - j;
+            a = a * a * (3 - 2 * a);
+            b = b * b * (3 - 2 * b);
+            double H(int u, int v) => (WorldDresser.H32(u, v, 1201) % 1000) / 999.0;
+            return (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b;
+        }
+
         public static Texture2D Bake(WorldPlan plan)
         {
             Color[] px = Compute(plan, out int cols, out int rows);

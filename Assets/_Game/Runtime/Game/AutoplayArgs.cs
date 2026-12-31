@@ -48,6 +48,8 @@ namespace CriticalMass.Runtime.Game
     ///                            flag works as usual; alone, a person plays it. The match end adds "[CM.Autoplay] SANDBOX ok".
     ///                            With -batchmode there is no title: the sandbox match is the first one Boot builds
     ///   -demoTour                numbered pictures and short frame sequences of the whole sandbox match (DemoTour)
+    ///   -worldTour               with -autoplay: pictures of the world from the match camera, day and night, before and after; with
+    ///                            -stressHill too: the crowd on the hill and a timing table per world switch (WorldTour)
     ///   -poseDoctor              the tour's class switches and attacks with facts about the drawn body (DemoTour.Doctor)
     /// b12-t match-end lines (every recorded match): "[CM.Perf] scope=CM.KaijuHill mean=.. p95=.. max=.. frames=.." per CM
     /// frame-cost scope, "[CM.Perf] clearance full=.. patches=.. regions=.. perMin=.." and "[CM.KaijuOwn] egg=..s ..."

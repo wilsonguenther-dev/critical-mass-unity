@@ -108,6 +108,19 @@ namespace CriticalMass.Runtime.View.Dressing
             return 0;
         }
 
+        /// <summary>World finish: how finely a tree or bush is grown at a quality, or -1 for the kit's own model (every other piece, and
+        /// with the switch off). The same at every distance: the match camera is about 23 u away, past the point where Low and Medium
+        /// change to their lightest models, and that is where the crowns were five smooth balls.</summary>
+        public static int CrownAt(string piece, int quality, int level)
+        {
+            if (piece == null || !WorldSwitches.On(WorldSwitch.Crowns)) return -1;
+            if (piece != "env_bush" && piece != "env_bush_berry" && !piece.StartsWith("env_tree_", StringComparison.Ordinal)) return -1;
+            return (int)(quality <= FramePolicy.LevelLow ? CrownMesh.Detail.Light : quality == FramePolicy.LevelMedium ? CrownMesh.Detail.Middle : CrownMesh.Detail.Full);
+        }
+
+        /// <summary>Which of a kind's shapes stands at a place (always the same one).</summary>
+        public static int CrownShape(double x, double z) => (int)(((uint)Math.Floor(x * 4) * 73856093u ^ (uint)(int)Math.Floor(z * 4) * 19349663u) >> 7) % CrownMesh.Shapes;
+
         /// <summary>The small clutter pieces thinned by quality.</summary>
         public static bool IsClutter(string piece) =>
             piece == "env_grass_tuft" || piece == "env_flowers" || piece == "env_pebbles" || piece == "env_stump" || piece == "env_bush";

@@ -82,7 +82,20 @@ CBUFFER_START(UnityPerMaterial)
     // CombatFx flash copies). Applied UNSHADED after the bands, time of day, rim and base map in the main pass, so the
     // whole body reads as one flat bright silhouette on the impact frame whatever its texture or the light.
     half4 _HitFlash;
+    // World finish, step 3: how strongly the paint grain (_CMGrainTex) shows on this material. 0 on every material but the
+    // scenery's own copies (WorldFinish.AddGrain), so characters never read the sheet.
+    half _GrainAmount;
+    // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
+    half4 _Finish;
 CBUFFER_END
+
+// World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
+TEXTURE2D(_CMGrainTex);
+SAMPLER(sampler_CMGrainTex);
+float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of the grain its flat faces keep (never set: no effect)
+#include "CMGrain.hlsl"
+#include "CMFinish.hlsl"
+#include "CMCorrupt.hlsl"
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
 TEXTURE2D(_FaceTex);
@@ -103,6 +116,11 @@ float4 _CMForces[32];
 float _CMForceCount;
 float4 _CMWind;
 float4 _CMSwayParams;
+// World finish, step 7 (life): _CMLife 1 on / 0 off (WorldFinish.ApplyLife at every world build). _CMFeet: the fighters nearest the
+// camera, (world x, z, reach, strength), for the grass on Low, which has no force texture (ForceField.PickFeet).
+float _CMLife;
+float4 _CMFeet[8];
+float _CMFeetCount;
 
 // follow-camera-2: the low views' see-through line. Globals (set by GroundView once a frame, outside the per-material
 // buffer so the SRP batcher is untouched): _CMFadeCam.xyz = camera position, w = 1 on / 0 off; _CMFadeTarget.xyz = the
@@ -329,7 +347,8 @@ float CMToonHash12(float2 p)
 
 // The ONE sway function (world space offset). sway = UV5 baked by WorldView.MakeGroup: pivot x, pivot z (world), weight
 // (0 at the root, 1 at the free tip: height squared for foliage, sin along the span for bridge decks), kind:
-// 1 grass / flowers, 2 bush, 3 tree, 4 banner, 5 bridge deck, 6 lantern (pendulum), 7 water (no vertex motion).
+// 1 grass / flowers, 2 bush, 3 tree, 4 banner, 5 bridge deck, 6 lantern (pendulum), 7 water (no vertex motion),
+// 8 hung cloth (world finish 7: only the cloth of a banner that carries its own frame; the weight grows down from the rod).
 // Wind (2-octave sine, per-piece phase from the pivot hash) plus the force field read at the pivot (a whole tuft bends
 // together; bridge decks read it at the vertex so the deck dips under the walker). Clamped to 0.6 u (bounds grow 0.6).
 float3 CMToonSwayOffset(float3 positionWS, float4 sway)
@@ -338,18 +357,32 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
     float amp = _CMSwayParams.x;
     if (w <= 0.0 || amp <= 0.0) return float3(0.0, 0.0, 0.0);
     int kind = (int)round(sway.w);
-    if (kind <= 0 || kind >= 7) return float3(0.0, 0.0, 0.0);
+    if (kind <= 0 || kind == 7) return float3(0.0, 0.0, 0.0);
     float2 pivot = sway.xy;
     float t = _CMSwayParams.w;
     float phase = CMToonHash12(pivot);
     float windAmp = kind == 1 ? 0.10 : (kind == 2 ? 0.05 : (kind == 3 ? 0.06 : (kind == 4 ? 0.16 : (kind == 6 ? 0.05 : 0.0))));
     float pushAmp = kind == 1 ? 0.45 : (kind == 2 ? 0.22 : (kind == 3 ? 0.10 : (kind == 4 ? 0.30 : (kind == 6 ? 0.25 : 0.0))));
+    if (kind == 8) { windAmp = 0.14; pushAmp = 0.22; }
+    // World finish 7: enough to be seen from the match camera; trees and bushes lean with the same gusts as the grass. Low (no force map) keeps it small.
+    windAmp *= 1.0 + _CMLife * (kind == 3 ? (_CMSwayParams.z > 0.5 ? 2.4 : 0.0) : (kind == 2 ? (_CMSwayParams.z > 0.5 ? 1.4 : 0.0) : (kind == 1 ? 0.6 : 0.0)));
     float slow = kind == 4 ? 5.3 : 1.7;
     float fast = kind == 4 ? 9.1 : 3.9;
     float gust = 0.55 + 0.45 * sin(t * 6.2831853 * _CMWind.w + dot(pivot, float2(0.11, 0.07)));
     float wave = 0.65 * sin(t * slow + phase * 6.2831853) + 0.35 * sin(t * fast + phase * 11.0);
     float2 off = _CMWind.xy * (_CMWind.z * gust * (0.6 + 0.4 * wave)) * windAmp;
     float3 f = CMForceAt(kind == 5 ? positionWS.xz : pivot);
+    [branch] if (kind == 1 && _CMLife > 0.5 && _CMSwayParams.z < 0.5)   // Low: grass parts round the nearest fighters' feet
+    {
+        [unroll] for (int k = 0; k < 8; k++)
+        {
+            float2 d = pivot - _CMFeet[k].xy;
+            float r = length(d);
+            float push = saturate(1.0 - r / max(_CMFeet[k].z, 1e-3)) * _CMFeet[k].w * step((float)k, _CMFeetCount - 0.5);
+            f.xy += d / max(r, 1e-3) * push;
+            f.z += push * 0.5;
+        }
+    }
     off += f.xy * pushAmp;
     if (kind == 3 || kind == 6)
     {
@@ -358,6 +391,12 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
         float fl = length(f.xy);
         float2 axis = fl > 1e-3 ? f.xy / max(fl, 1e-3) : float2(0.7071, 0.7071);
         off += axis * (m * sin(t * (kind == 3 ? 21.0 : 7.0) + phase * 6.2831853) * (kind == 3 ? 0.06 : 0.12));
+    }
+    if (_CMLife > 0.5)
+    {
+        // Leaves tremble a little on their own; cloth carries a wave that runs down and out along it.
+        if (kind == 2 || kind == 3) off += float2(sin(t * 2.6 + dot(positionWS, float3(3.1, 2.3, 1.9))), sin(t * 3.3 + dot(positionWS, float3(1.7, 2.9, 3.7)))) * 0.022;
+        if (kind == 4 || kind == 8) off += _CMWind.xy * (0.05 * sin(t * 5.6 + positionWS.y * 5.0 - dot(positionWS.xz, _CMWind.xy) * 4.0));
     }
     off *= w * amp;
     float len = length(off);
@@ -403,7 +442,7 @@ half3 CMToonWater(half3 color, float3 positionWS, float3 normalWS)
                               : dot(positionWS.xz, float2(0.7071, 0.7071)) * 1.2 - t * 0.35 * _WaterFlow;
     float stripe = step(0.82, frac(coord + 0.15 * sin(positionWS.x * 1.3 + positionWS.z * 0.9)));
     half3 light = saturate(color * 1.18h + 0.04h);
-    color = lerp(color, light, stripe * 0.85h);
+    if (_Finish.z < 0.5h) color = lerp(color, light, stripe * 0.85h);   // world finish 6 paints its own streaks (CMFallingWater)
     float p = saturate(CMForceAt(positionWS.xz).z);
     float ring = step(0.7, frac(p * 3.0 - t * 2.0)) * step(0.05, p);
     return lerp(color, light, ring * 0.6 * (1.0 - steep));

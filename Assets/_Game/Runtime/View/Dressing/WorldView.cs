@@ -126,6 +126,11 @@ namespace CriticalMass.Runtime.View.Dressing
             m = new Material(src) { name = src.name + " (sway)" };
             m.SetFloat("_SwayOn", 1f);
             if (kind == 7 && m.HasProperty("_WaterFlow")) m.SetFloat("_WaterFlow", 1f);
+            if (!WorldSwitches.On(WorldSwitch.Leaves) && src.name.StartsWith("WorldFoliage", StringComparison.Ordinal))
+            {
+                m.SetColor("_MidRatio", WorldKit.LeafRatioOld(1));
+                m.SetColor("_ShadowRatio", WorldKit.LeafRatioOld(2));
+            }
             _swayMats[src] = m;
             return m;
         }
@@ -358,6 +363,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
             }
             if (_replanPending && Time.frameCount - _lastReplanFrame >= ReplanEveryFrames) RequestReplan();
+            if (_shadeTask != null) TakeShade();
+            else if (_shadeStale) StartShade();
             TerrainEdits.Sync(w);   // b14: pits, fills and placed cells (planning cells, ground chunk holes)
             if (w.GridVersion == _seenGridVersion) return;
             _seenGridVersion = w.GridVersion;
@@ -388,6 +395,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
             }
             foreach (int c in dirtyChunks) BuildGroundChunk(c);
+            if (breakables || dirtyChunks.Count > 0) _shadeStale = true;   // world finish 4: a block was dug, placed, built or broken
             if (dirtyChunks.Count > 0)
             {
                 if (Time.frameCount - _lastReplanFrame >= ReplanEveryFrames) RequestReplan();
@@ -443,10 +451,12 @@ namespace CriticalMass.Runtime.View.Dressing
             bool clutter = _clutterOn;
             BasesFile bases = _bases;
             WorldKitCatalog cat = _catalog;
+            double yaw = MatchYaw();
             var task = System.Threading.Tasks.Task.Run(() =>
             {
                 WorldPlan p = WorldDresser.Plan(snap, bases, cat.Centroid, cat.Body, clutter);
                 TerrainEdits.FilterPlan(p, edited, now);
+                WorldDresser.FaceCrown(p, yaw);
                 return (p, ChangedGroups(old, p));
             });
             while (!task.IsCompleted) yield return null;
@@ -457,6 +467,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 Debug.LogWarning("[CM.World] re-plan on a worker failed, planning on the main thread: " + task.Exception?.GetBaseException().Message);
                 next = WorldDresser.Plan(snap, bases, cat.Centroid, cat.Body, clutter);
                 TerrainEdits.FilterPlan(next, edited, now);
+                WorldDresser.FaceCrown(next, yaw);
                 changed = ChangedGroups(old, next);
             }
             else (next, changed) = task.Result;
@@ -474,6 +485,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (IslandSkirt.Signature(Plan.Rim) != _skirtSig) BuildSkirt();
             _dressed = Plan.Dressed;
             _dressedTypes = Plan.CellsAtPlan;
+            _shadeStale = true;
             DressVersion++;
             UpdateLods();
         }
@@ -493,6 +505,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (IslandSkirt.Signature(Plan.Rim) != _skirtSig) BuildSkirt();
             _dressed = Plan.Dressed;
             _dressedTypes = Plan.CellsAtPlan;
+            _shadeStale = true;
             DressVersion++;
         }
 
@@ -502,8 +515,12 @@ namespace CriticalMass.Runtime.View.Dressing
             MapDef planMap = _map.WithCells(TerrainEdits.PlanningCells(_map, out bool[] edited));
             WorldPlan p = WorldDresser.Plan(planMap, _bases, _catalog.Centroid, _catalog.Body, _clutterOn);
             TerrainEdits.FilterPlan(p, edited, _map.Cells);
+            WorldDresser.FaceCrown(p, MatchYaw());
             return p;
         }
+
+        private double MatchYaw() => _driver != null && _driver.Config != null
+            ? CriticalMass.Runtime.Camera.CameraHeading.UnityYaw(_driver.Config.Render.CameraYawDeg) : WorldDresser.MatchCameraYaw;
 
         /// <summary>The combined-group key of a sim position (sky placements: -1, one group for the whole sky).</summary>
         public static int GroupOf(double simX, double simZ)
@@ -636,6 +653,9 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
+                if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
+                if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
                 if (p.Cat == "decor" && CriticalMass.Runtime.View.DecorationView.DrawsKitColumn) continue;   // b15 W04: DecorationView draws (and topples) it
                 if (_catalog.Find(p.Piece) == null) continue;
@@ -650,7 +670,9 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (!SceneryLod.Builds(q, level)) continue;
                     int drawn = SceneryLod.Resolve(p.Piece, level, hasFile);
                     if (drawn < 0) continue; // tiny on screen: culled at the far level
-                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, drawn), chunk, layout, only, parts);
+                    int crown = SceneryLod.CrownAt(p.Piece, q, level);
+                    bool blocks = StoneBlocks.Draws(p.Piece, drawn);
+                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 || blocks ? 0 : drawn), chunk, layout, only, parts, crown, blocks);
                     foreach (var (pc, mat, d, sub, m) in parts)
                     {
                         Material look = SwayMaterial(mat, sw.Kind);
@@ -755,7 +777,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// material, mesh data, sub-mesh and world matrix per part. Layouts draw only their cm_district_* children, each in
         /// the chunk of its own centre.</summary>
         private void CollectParts(WorldPlacement p, string file, int chunk, bool layout, HashSet<int> only,
-            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into)
+            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into, int crown = -1, bool blocks = false)
         {
             into.Clear();
             GameObject model = _catalog.Find(file);
@@ -779,7 +801,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int s = 0; s < d.Subs.Length; s++)
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
-                    if (mat != null) into.Add((pieceChunk, mat, d, s, m));
+                    if (mat == null) continue;
+                    MeshData leaves = crown >= 0 && mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), p.Piece == "env_tree_pine") : null;
+                    MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
+                    if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
+                    else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
+                    else into.Add((pieceChunk, mat, d, s, m));
                 }
             }
         }
@@ -825,6 +852,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Clear();
             if (_field != null) Destroy(_field);
             _field = null;
+            if (_shadeTex != null) Destroy(_shadeTex);
+            _shadeTex = null;
         }
 
         /// <summary>
@@ -845,6 +874,9 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Material m in _mats.Values)
                 if (m != null) Destroy(m);
             _mats.Clear();
+            foreach (Material m in _swayMats.Values)
+                if (m != null) Destroy(m);
+            _swayMats.Clear();   // world finish 3: made from this build's copies, so they go with them
             _hillMats.Clear();
             _sceneryMats.Clear();
             if (_ground != null) Destroy(_ground);
@@ -867,6 +899,13 @@ namespace CriticalMass.Runtime.View.Dressing
             _dressed = null;
             _dressedTypes = null;
             DressVersion++;
+        }
+
+        /// <summary>Capture runs (WorldTour): makes the world again with the switches as they are now. The next LateUpdate starts the same
+        /// sliced build a new match gets; Building says when it is done.</summary>
+        public void Rebuild()
+        {
+            if (_building == null) _world = null;
         }
 
         private int ChunkOf(double simX, double simZ)
@@ -932,6 +971,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
             _catalog = WorldKitCatalog.Load();
             if (_catalog == null || _catalog.Names.Length == 0) yield break;
+            WorldFinish.ApplyLife();
             var st = System.Diagnostics.Stopwatch.StartNew();
             _bases = BasesFile.Load();
             BasesParses++;
@@ -945,6 +985,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (string.IsNullOrEmpty(piece)) continue;
                 _catalog.Centroid(piece);
                 _catalog.Body(piece);
+                if (WorldSwitches.On(WorldSwitch.Shade)) _catalog.Foot(piece);
                 _buildDone++;
                 yield return null;
             }
@@ -965,10 +1006,18 @@ namespace CriticalMass.Runtime.View.Dressing
             _field = null;
             // perf-smooth-1: the field texture's pixels (about 0.5 s of pure math) are computed on a worker thread while
             // the groups build; the texture is made on the main thread before the ground needs it.
+            // World finish 2: the painted ground takes the layout's flat plates into the map too. Only High's plan lists them; every
+            // level gets them painted, because painted they cost nothing (the extra plan is made on the worker as well).
             WorldPlan fieldPlan = Plan;
+            _groundPainted = WorldFinish.GroundPainted;
+            bool paint = _groundPainted, listed = _clutterOn;
+            MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
+            BasesFile paintBases = _bases;
+            StartShade();
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
+                if (paint) WorldField.Paint(fpx, fc, fr, (listed ? fieldPlan : WorldDresser.Plan(paintMap, paintBases, null, null, true)).Placements);
                 return (fpx, fc, fr);
             });
             double tField = st.Elapsed.TotalMilliseconds;
@@ -982,11 +1031,13 @@ namespace CriticalMass.Runtime.View.Dressing
             while (groupSteps.MoveNext()) yield return null;
             double tGroups = st.Elapsed.TotalMilliseconds;
             _stage = "field wait";
-            while (!fieldTask.IsCompleted) yield return null;
+            while (!fieldTask.IsCompleted || (_shadeTask != null && !_shadeTask.IsCompleted)) yield return null;
             _stage = "field apply";
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
+                BindField();
+                TakeShade();
             }
             double tFieldWait = st.Elapsed.TotalMilliseconds - tGroups;
             yield return null;
@@ -1144,13 +1195,110 @@ namespace CriticalMass.Runtime.View.Dressing
             var baseMat = Resources.Load<Material>(WorldKit.ResourcePath(WorldLook.Ground));
             if (baseMat == null) return null;
             _ground = new Material(baseMat) { name = "WorldGround (field)" };
-            _ground.SetTexture("_FieldTex", _field);
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
+            BindField();
+            if (_groundPainted) WorldFinish.BindGround(_ground);
             return _ground;
         }
 
-        /// <summary>The material for a kit slot and team: the look material, a team clone where the look swaps team.</summary>
+        /// <summary>This build's ground is the painted one (decided once a build, so the plates and the ground always agree).</summary>
+        private bool _groundPainted;
+        private bool PoolsPainted => _groundPainted && WorldSwitches.On(WorldSwitch.Water);
+
+        /// <summary>World finish, step 1: gives the ground its path and shade map. The corner triangles ask for the ground material
+        /// while the groups build, before the worker has finished the map; the material then kept an empty one for the whole match
+        /// (no roads, no worn edges), so the map is bound again when it arrives.</summary>
+        private void BindField()
+        {
+            if (_ground != null && _field != null && WorldSwitches.On(WorldSwitch.Paths)) _ground.SetTexture("_FieldTex", _field);
+            if (_ground == null || _shadeTex == null) return;
+            bool shade = WorldSwitches.On(WorldSwitch.Shade);
+            if (shade || PoolsPainted) _ground.SetTexture("_ContactTex", _shadeTex);
+            _ground.SetFloat("_ContactAmount", shade ? 1f : 0f);
+            _ground.SetFloat("_PoolAmount", PoolsPainted ? 1f : 0f);
+        }
+
+        // World finish 4: the contact shade. Worked out on a worker, again whenever a cell changes (a few milliseconds there; the main
+        // thread only uploads its 504 KB, the pools with it), so a dig, a placed block or a broken wall moves its seam within a few frames.
+        private readonly ContactShade _shade = new ContactShade();
+        private System.Threading.Tasks.Task<byte[]> _shadeTask;
+        private bool _shadeStale;
+        private Texture2D _shadeTex;
+        /// <summary>Seams worked out since the view was made (tests).</summary>
+        public int ShadeUpdates { get; private set; }
+        public Texture2D ShadeShown => _shadeTex;
+
+        private void StartShade()
+        {
+            bool shade = WorldSwitches.On(WorldSwitch.Shade), water = PoolsPainted;
+            if (!shade && !water) { _shadeStale = false; return; }
+            if (_shadeTask != null) { _shadeStale = true; return; }
+            _shadeStale = false;
+            WorldPlan plan = Plan;
+            byte[] cells = (byte[])_map.Cells.Clone();
+            sbyte[] lift = _map.Lift != null ? (sbyte[])_map.Lift.Clone() : null;
+            double[] height = _map.Height01;
+            WorldKitCatalog cat = _catalog;
+            int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
+            _shadeTask = System.Threading.Tasks.Task.Run(() => GroundMarks.Compute(plan, shade ? _shade.Compute(plan, cells, lift, height, cat.KnownFoot) : null, cols, rows, water));
+        }
+
+        /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
+        private void TakeShade()
+        {
+            if (_shadeTask == null || !_shadeTask.IsCompleted) return;
+            System.Threading.Tasks.Task<byte[]> done = _shadeTask;
+            _shadeTask = null;
+            if (done.IsFaulted)
+            {
+                Debug.LogWarning("[CM.World] contact shade failed: " + done.Exception?.GetBaseException().Message);
+                return;
+            }
+            int cols = _map.Width * ContactShade.TexelsPerUnit, rows = _map.Height * ContactShade.TexelsPerUnit;
+            if (done.Result.Length != cols * rows * 4) { _shadeStale = true; return; }   // of the map before this one
+            if (_shadeTex != null && (_shadeTex.width != cols || _shadeTex.height != rows)) { Destroy(_shadeTex); _shadeTex = null; }
+            if (_shadeTex == null) _shadeTex = new Texture2D(cols, rows, TextureFormat.RGBA32, false, true) { name = "ContactShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            _shadeTex.LoadRawTextureData(done.Result);
+            _shadeTex.Apply(false, false);
+            ShadeUpdates++;
+            BindField();
+        }
+
+        /// <summary>The ground material and its path map of the running view (tests).</summary>
+        public Material GroundShown => _ground;
+        public Texture2D FieldShown => _field;
+
+        /// <summary>The material for a kit slot and team, with the paint grain of its look (world finish 3). A look material is an
+        /// asset, so it is copied once a build; the copy is drawn instead of it, never as well, so no material is added.</summary>
         private Material Resolve(Material src, WorldTeam team)
+        {
+            Material m = ResolveTeam(src, team);
+            if (m == null || m == _ground) return m;
+            if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return m;
+            float amount = WorldSwitches.On(WorldSwitch.Grain) ? WorldFinish.GrainOf(look) : 0f;
+            Vector4 finish = WorldFinish.FinishOf(look);
+            if (amount <= 0f && finish == Vector4.zero) return m;
+            if (m != src)
+            {
+                WorldFinish.AddGrain(m, amount);   // a team copy: ours already
+                WorldFinish.AddFinish(m, finish);
+                return m;
+            }
+            string key = src.name + "|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(src) { name = src.name + " (grain)" };
+            bool grained = WorldFinish.AddGrain(own, amount), finished = WorldFinish.AddFinish(own, finish);
+            if (!grained && !finished)
+            {
+                Destroy(own);
+                return m;
+            }
+            _mats[key] = own;
+            return own;
+        }
+
+        /// <summary>The look material, a team clone where the look swaps team.</summary>
+        private Material ResolveTeam(Material src, WorldTeam team)
         {
             if (src == null) return null;
             if (!Enum.TryParse(src.name.StartsWith("World", StringComparison.Ordinal) ? src.name.Substring(5) : "", out WorldLook look)) return src;
@@ -1211,6 +1359,22 @@ namespace CriticalMass.Runtime.View.Dressing
             IslandSkirt.On && (piece.StartsWith("env_cliff_", StringComparison.Ordinal) || piece.StartsWith("env_lip_rim_", StringComparison.Ordinal));
 
         /// <summary>Builds the continuous island skirt from the plan's rim, one renderer per ground chunk it touches.</summary>
+        /// <summary>The rock of the island sides: the terrain-edit material (dug and placed blocks), with more grain on its big faces.</summary>
+        private Material SkirtMaterial()
+        {
+            Material blocks = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            WorldFinish.AddGrain(blocks, WorldFinish.BlockGrain);
+            WorldFinish.AddFinish(blocks, WorldFinish.RockFinish(false));
+            if (!WorldSwitches.On(WorldSwitch.Grain) && !WorldSwitches.On(WorldSwitch.Cliff)) return blocks;
+            const string key = "cliff|grain";
+            if (_mats.TryGetValue(key, out Material own) && own != null) return own;
+            own = new Material(blocks) { name = "Cliff (grain)" };
+            WorldFinish.AddGrain(own, WorldFinish.CliffGrain);
+            WorldFinish.AddFinish(own, WorldFinish.RockFinish(true));
+            _mats[key] = own;
+            return own;
+        }
+
         private void BuildSkirt()
         {
             DestroySkirt();
@@ -1218,7 +1382,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var sw = System.Diagnostics.Stopwatch.StartNew();
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
-            Material mat = CriticalMass.Runtime.View.TerrainEditMesh.Material();
+            Material mat = SkirtMaterial();
             ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             foreach (var kv in _skirt.Parts)
             {
@@ -1267,11 +1431,15 @@ namespace CriticalMass.Runtime.View.Dressing
             public int[][] Subs;
             /// <summary>Mesh-local bounds (sway weights are relative to the piece).</summary>
             public Vector3 Min, Max;
+            /// <summary>The box round the team cloth (sway kind 8): an emblem sewn on it is inside, the pole and rod are not.</summary>
+            public Vector3 ClothMin = Vector3.one * 1e9f, ClothMax = Vector3.one * -1e9f;
         }
 
         /// <summary>UV5 weight of one mesh-local vertex for a sway kind (0 root .. 1 free tip).</summary>
-        private static float SwayWeight(MeshData d, Vector3 v, in SwayInfo sw)
+        private static float SwayWeight(MeshData d, int i, in SwayInfo sw)
         {
+            Vector3 v = d.V[i];
+            if (sw.Kind == 8) return ClothWeight(d.ClothMin, d.ClothMax, v);
             switch (sw.Kind)
             {
                 case 1:
@@ -1294,13 +1462,61 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     if (sw.SpanB <= sw.SpanA) return 1f; // a deck cell not under a span: the local pressure alone shapes the dip
                     float a = Mathf.Clamp01((v.z - d.Min.z) / Mathf.Max(1e-3f, d.Max.z - d.Min.z));
+                    if (WorldDresser.FacesLayout) a = 1f - a;   // the tile's own +z now looks back along the deck
                     return Mathf.Sin(Mathf.PI * Mathf.Lerp(sw.SpanA, sw.SpanB, a));
                 }
                 case 7:
-                    return 1f;
+                    return Mathf.Clamp01((v.y - d.Min.y) / Mathf.Max(1e-3f, d.Max.y - d.Min.y));   // no motion: the foam reads the height
                 default:
                     return 0f;
             }
+        }
+
+        /// <summary>World finish 6: the bevels' corners marked in UV0 (WornEdges); only materials with worn edges read it.</summary>
+        private static void MarkWorn(MeshData d)
+        {
+            if (!WornEdges.Find(d.V, d.Subs, out List<int> from, out List<bool> marked)) return;
+            int n = d.V.Length;
+            var uv = new Vector2[from.Count];
+            for (int i = 0; i < uv.Length; i++) uv[i] = marked[i] ? new Vector2(WornEdges.Mark, 0f) : d.UV.Length > from[i] ? d.UV[from[i]] : Vector2.zero;
+            T[] Copy<T>(T[] a) { if (a.Length != n) return a; var b = new T[from.Count]; for (int i = 0; i < b.Length; i++) b[i] = a[from[i]]; return b; }
+            d.V = Copy(d.V); d.N = Copy(d.N); d.C = Copy(d.C); d.UV = uv;
+            if (d.UV2.Count == n) for (int i = n; i < from.Count; i++) d.UV2.Add(d.UV2[from[i]]);
+            if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
+        }
+
+        private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
+
+        /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
+        private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, bool cone)
+        {
+            var key = (mesh, sub, detail, shape);
+            if (_crowns.TryGetValue(key, out MeshData k)) return k;
+            CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, cone);
+            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max };
+            return _crowns[key] = k;
+        }
+
+        private readonly Dictionary<(Mesh, int), MeshData> _stones = new Dictionary<(Mesh, int), MeshData>();
+
+        /// <summary>World finish: one sub-mesh of a stone building as plain blocks (made once), or null when it has no stones.</summary>
+        private MeshData Stones(Mesh mesh, MeshData d, int sub)
+        {
+            if (_stones.TryGetValue((mesh, sub), out MeshData k)) return k;
+            CrownMesh.Shape s = StoneBlocks.Make(d.V, d.N, d.C, d.Subs[sub]);
+            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, ClothMin = d.ClothMin, ClothMax = d.ClothMax };
+            return _stones[(mesh, sub)] = k;
+        }
+
+        /// <summary>The team cloth of the bases kit, light and dark (vertex colour mask codes 8 and 4).</summary>
+        public static bool IsCloth(Color32 c) => c.a >= 240 || (c.a >= 112 && c.a <= 143);
+
+        /// <summary>World finish 7: 0 off the cloth and where it meets its rod .. 1 at its free foot.</summary>
+        public static float ClothWeight(Vector3 min, Vector3 max, Vector3 v)
+        {
+            const float slack = 0.015f;
+            if (max.y - min.y < 0.05f || v.x < min.x - slack || v.x > max.x + slack || v.y < min.y - slack || v.y > max.y + slack || v.z < min.z - slack || v.z > max.z + slack) return 0f;
+            return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
         }
 
         private MeshData Data(Mesh mesh)
@@ -1315,11 +1531,38 @@ namespace CriticalMass.Runtime.View.Dressing
             d = new MeshData { V = mesh.vertices, N = mesh.normals, C = mesh.colors32, UV = mesh.uv, Subs = new int[mesh.subMeshCount][] };
             d.Min = mesh.bounds.min;
             d.Max = mesh.bounds.max;
+            for (int i = 0; i < d.C.Length; i++)
+                if (IsCloth(d.C[i])) { d.ClothMin = Vector3.Min(d.ClothMin, d.V[i]); d.ClothMax = Vector3.Max(d.ClothMax, d.V[i]); }
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
+            if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
+            if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
+            if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             _meshData[mesh] = d;
             return d;
+        }
+
+        /// <summary>World finish: half the light of the start pad's glow (the shader scales the team's glow by the painted brightness), so
+        /// the brightest ring on the map is the hill's.</summary>
+        private static void CalmPad(Color32[] c)
+        {
+            const float half = 0.73f;   // of the painted value: half of it in light
+            for (int i = 0; i < c.Length; i++)
+                if (c[i].a >= 176 && c[i].a <= 207) c[i] = new Color32((byte)(c[i].r * half), (byte)(c[i].g * half), (byte)(c[i].b * half), c[i].a);
+        }
+
+        /// <summary>World finish: the shrine's flat blue disc and its white ring; the pool is painted into the ground there.</summary>
+        private static void DropOldPool(MeshData d)
+        {
+            for (int s = 0; s < d.Subs.Length; s++)
+            {
+                int[] t = d.Subs[s];
+                var keep = new List<int>(t.Length);
+                for (int k = 0; k + 2 < t.Length; k += 3)
+                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]])) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                if (keep.Count < t.Length) d.Subs[s] = keep.ToArray();
+            }
         }
 
         /// <summary>perf-smooth-1: one combined mesh's inputs and outputs. Prepare (main thread) fills the inputs, Compute
@@ -1394,7 +1637,7 @@ namespace CriticalMass.Runtime.View.Dressing
                             uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
                             if (uv5 != null)
                             {
-                                float wgt = SwayWeight(d, d.V[i], in sw);
+                                float wgt = SwayWeight(d, i, in sw);
                                 if (wgt > 0f) sways = true;
                                 uv5.Add(new Vector4(sw.PivotX, sw.PivotZ, wgt, sw.Kind));
                             }

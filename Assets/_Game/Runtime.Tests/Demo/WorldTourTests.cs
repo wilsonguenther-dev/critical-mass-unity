@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.View.Dressing;
+using CriticalMass.Sim.Grid;
+using CriticalMass.Sim.Maps;
+using NUnit.Framework;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>-worldTour: hidden like every capture flag, its camera spots are on the map, its timing rows add one switch at a time.</summary>
+    public sealed class WorldTourTests
+    {
+        [Test]
+        public void TheFlagIsAnAutomationFlag()
+        {
+            CollectionAssert.Contains(AutomationWindow.AutomationFlags, WorldTour.Flag);
+            Assert.IsTrue(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-worldTour" }, WorldTour.Flag));
+            Assert.IsFalse(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-demoTour" }, WorldTour.Flag));
+        }
+
+        [Test]
+        public void EverySpotButTheEggIsWalkableFloor()
+        {
+            MapDef map = SkybreakBasinMap.BuildSkybreakBasin(CriticalMass.Sim.Config.GameConfig.CreateDefault());
+            foreach (var (name, x, z) in WorldTour.Spots)
+            {
+                if (name == "egg") continue;   // it lies on the shrine's raised centre
+                Assert.IsTrue(MapGrid.IsWalkableType(map.Cells[(int)z * map.Width + (int)x]), name);
+            }
+            Assert.AreEqual(map.Hill.X, WorldTour.Spots[0].x, 0.01, "hill");
+            Assert.AreEqual(map.Hill.Z, WorldTour.Spots[0].z, 0.01, "hill");
+            Assert.AreEqual(map.Shrine.X, WorldTour.Spots[1].x, 0.01, "egg");
+            Assert.AreEqual(map.Shrine.Z, WorldTour.Spots[1].z, 0.01, "egg");
+        }
+
+        [Test]
+        public void TheTimingRowsAddOneSwitchAtATimeAndEndWhereTheyBegan()
+        {
+            List<(string label, WorldSwitch off)> rows = WorldTour.Rows();
+            Assert.AreEqual(WorldSwitch.All, rows[0].off);
+            Assert.AreEqual(rows[0].off, rows[rows.Count - 1].off, "drift row");
+            Assert.AreEqual(WorldSwitch.None, rows[rows.Count - 2].off);
+            Assert.AreEqual(WorldSwitch.None, rows[rows.Count - 3].off, "the last switch added turns everything on");
+            for (int i = 1; i < rows.Count - 2; i++)
+            {
+                int added = (int)(rows[i - 1].off & ~rows[i].off);
+                Assert.IsTrue(added != 0 && (added & (added - 1)) == 0, rows[i].label + " adds one switch");
+            }
+        }
+
+        [Test]
+        public void PercentilesAreNearestRank()
+        {
+            var s = Enumerable.Range(1, 100).Reverse().Select(i => (double)i).ToList();
+            Assert.AreEqual(50, WorldTour.Percentile(s, .5));
+            Assert.AreEqual(95, WorldTour.Percentile(s, .95));
+            Assert.AreEqual(0, WorldTour.Percentile(new List<double>(), .5));
+        }
+    }
+}

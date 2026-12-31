@@ -15,6 +15,25 @@ namespace CriticalMass.Runtime.View.Dressing
     /// <summary>Which look each kit piece and FBX material slot takes, and the outline width of each look.</summary>
     public static class WorldKit
     {
+        /// <summary>The three leaf tones: lit, middle, shade (kit README v3).</summary>
+        public static readonly string[] LeafTones = { "#86BD4E", "#5E9A45", "#3F6E36" };
+
+        /// <summary>Tone 1 (middle) or 2 (shade) over the lit leaf colour, in linear light: what the shader multiplies by.</summary>
+        public static UnityEngine.Color LeafRatioLinear(int tone)
+        {
+            UnityEngine.ColorUtility.TryParseHtmlString(LeafTones[0], out UnityEngine.Color a);
+            UnityEngine.ColorUtility.TryParseHtmlString(LeafTones[tone], out UnityEngine.Color b);
+            a = a.linear;
+            b = b.linear;
+            return new UnityEngine.Color(b.r / a.r, b.g / a.g, b.b / a.b, 1f);
+        }
+
+        /// <summary>The value to store in the material's colour property so that the shader reads LeafRatioLinear.</summary>
+        public static UnityEngine.Color LeafRatio(int tone) => LeafRatioLinear(tone).gamma;
+
+        /// <summary>What was stored before the world finish (-worldOff leaves).</summary>
+        public static UnityEngine.Color LeafRatioOld(int tone) => LeafRatioLinear(tone);
+
         public const string EnvDir = "Assets/_Game/Art/Environment/";
         public const string BasesDir = "Assets/_Game/Art/Bases/";
         public const string MaterialResourceDir = "Toon/World/";
@@ -105,7 +124,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>
         /// World reactions: how a piece moves in CMToonSwayOffset (UV5.w): 0 still, 1 grass and flowers, 2 bush, 3 tree,
         /// 4 banner, 5 bridge deck (sags under weight), 6 lantern (pendulum; no kit piece yet: art), 7 water (stripes and
-        /// ripples, no vertex motion).
+        /// ripples, no vertex motion), 8 a banner whose model carries its own frame (only the cloth moves).
         /// </summary>
         public static byte SwayKind(string piece)
         {
@@ -119,6 +138,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (piece == "env_lantern_post") return 0;          // a post stands still; only the hanging lantern swings
             if (piece.StartsWith("env_tree_", StringComparison.Ordinal)) return 3;
             if (piece == "env_banner") return 4;
+            if (piece == "cm_banner") return WorldSwitches.On(WorldSwitch.Life) ? (byte)8 : (byte)0;   // world finish 7: its frame stands, its cloth moves
             if (piece == "env_bridge_span" || piece == "env_bridge_cell") return 5;
             if (piece.StartsWith("env_lantern", StringComparison.Ordinal)) return 6;
             if (piece == "env_waterfall") return 7;

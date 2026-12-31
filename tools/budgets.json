@@ -60,5 +60,63 @@
     "player_log_mb": 5,
     "exceptions": 0
   },
-  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0)."
+  "_note_physics_audit": "Physics audit 2026-11-12 (PR feat/perf-and-feel): triangles, batches and shadow_casters are now the MATCH phase p95 (perf.json phases.match), not the run maximum. Triangle budgets come from the runtime seat's section 3 estimate after this PR's cuts (shadow distance 35/30/off, props never cast, no fighter shadows at Low) with today's 11k-triangle fighters: High about 1.9-2.4 M, Medium about 1.7-1.8 M, Low about 1.0-1.15 M, plus roughly 25% headroom for the p95. Tighten to 1.9 / 1.0 / 0.6 M when the art LOD chain (contract C4, DG-82) lands. gpu_p95_ms is gated on every profile (B2: frame timing must be measured); 16.0 at default is the 60 fps frame minus 0.7 ms. shadow_casters: the seat's 150 at High in the wide view; Low has no shadow map (10 allows stray casters, should read 0).",
+  "_world_finish": {
+    "_note": "World finish (branch demo/world-look), view only. Every step has an off switch for timing: -worldOff turn,paths,leaves,... (a bare -worldOff turns all of it off). Costs are counted from the files and shaders; milliseconds must come from the real game on the floor machine.",
+    "step_1_mistakes": {
+      "switches": "turn, paths, leaves",
+      "cost": "0 triangles, 0 draw calls, 0 textures, 0 shader work: the same models turned, a map that was already made now read, two numbers in one material",
+      "low": "all three", "medium": "all three", "high": "all three"
+    },
+    "step_2_painted_ground": {
+      "switches": "ground",
+      "gfx_mb": 4.3,
+      "cost": "4.3 MB (three 1024 BC7 tiles with mipmaps, one 512 byte tile); per ground pixel 5 tile reads, 2 map reads and 3 noises in place of up to 3 cell patterns (34 hashed cells each), 8 noises and 3 to 4 map reads; one extra shader variant; the layout's 132 flat plates are no longer drawn; one more layout plan on the loading worker below High",
+      "low": "same as High (Low never had the plates; painted in they cost nothing)", "medium": "same", "high": "same, minus 132 plates"
+    },
+    "step_3_grain": {
+      "switches": "grain",
+      "gfx_mb": 1.4,
+      "cost": "1.4 MB (one 1024 BC7 sheet with mipmaps, shared by all scenery; its other two channels are for steps 5 and 6); one texture read per scenery and cliff pixel; no draw call, no shader variant; characters skip it",
+      "low": "on, one read a pixel; the first thing to switch off if the floor machine needs time", "medium": "on", "high": "on"
+    },
+    "step_4_contact_shade": {
+      "switches": "shade",
+      "gfx_mb": 0.5,
+      "cost": "0.5 MB (four bytes a texel, 448x288: the seam in one, the pools' waterline in another); one texture read per ground pixel; no draw call, no shader variant. Worked out on a worker thread at load and again when a cell changes; the main thread only copies 504 KB",
+      "low": "on: it is Low's only ground shade, Low has no cast shadows",
+      "medium": "on",
+      "high": "on"
+    },
+    "step_5_crowns": {
+      "switches": "crowns",
+      "cost": "No files, no textures, no extra draw calls: trees and bushes grown at load from the kit's models, three shapes a kind, about 80 meshes at 0.2 to 2.5 ms each once. All 78 of the map drawn once, before culling: Low 43,000 triangles, Medium 87,000, High 160,000 (the kit's own models: 22,000). The same tree at every distance, so its mesh is held once per distance band: about 8 MB on Low and 31 MB on High. High draws them up to twice, fill and line; shadows still use the kit's light models. Sway: the wind the grass has, worked out per corner, as before",
+      "low": "about 260 triangles a bush and 270 to 1,220 a tree; the wind moves them about a third as far as on High",
+      "medium": "about 710 to 1,020 a bush, 480 to 2,300 a tree",
+      "high": "about 1,330 to 1,630 a bush, 1,400 to 4,160 a tree"
+    },
+    "step_6_edges_cliff_water_clouds_lines": {
+      "switches": "edges, cliff, water, clouds, lines",
+      "cost": "no new texture, triangle, draw call or shader variant. edges: a few sums per stone and wood pixel, corners shared with a bevel are doubled at load. cliff: one more read of the grain sheet per pixel of the island's sides. water: one read of the same sheet per waterfall pixel in place of the stripes. clouds: a few sines per pixel of the cloud sea. lines: nothing, the colour is worked out per corner",
+      "low": "edges, cliff, water, clouds; Low draws no scenery lines",
+      "medium": "all five",
+      "high": "all five"
+    },
+    "step_7_life": {
+      "switches": "life",
+      "cost": "no scripts on objects, no triangle, no texture: a few sines per corner of things that already sway (leaves, grass, cloth), one drift term in the clouds. The four bases banners join the swaying materials: up to 2 more materials and draws. Low only: one small list of the 8 nearest fighters a frame, read by the corners of the grass",
+      "low": "all of it; the grass bends for the 8 nearest fighters",
+      "medium": "all of it; the grass reads the force map it already had",
+      "high": "same as Medium",
+      "note": "reduced motion (ReactionBudget.MotionScale) still scales it"
+    },
+    "step_8_match_view": {
+      "switches": "clear, corrupt (pools and clouds follow ground, water and clouds)",
+      "gfx_mb": 0.0,
+      "cost": "Stones, arch, crystals, banners and start pad: the same models moved, turned or made smaller. Fade: up to 8 cylinders worked out once a frame from the fighters in view, no draw call. Pillar: 1,188 triangles each (was 126), two on the map; 14 dust lumps for 0.9 s when one lands. Clouds: 130 modelled puffs (up to 246 triangles each) no longer drawn; the cloud floor's pixels do 5 noises. Corruption: scenery pixels do one distance check, ground pixels on that island or in the egg's stain about 7 noises more; none elsewhere. Pools: 2 noises more inside a pool only",
+      "low": "same; far stone buildings are clean blocks there, about 23,000 triangles more over the whole map than the thinned models that showed zigzags, and three low far islands of about 150 triangles each",
+      "medium": "same; rim roots and cliff buttresses in place of the hanging spikes",
+      "high": "same"
+    }
+  }
 }

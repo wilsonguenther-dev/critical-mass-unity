@@ -9,6 +9,8 @@
 // The field texture (_FieldTex, 4 texels per unit, RGBA half: R path distance, G feature distance, B dirt, A ledge
 // shadow) is baked from the Sim grid by WorldField.Bake; _FieldRect = (x0, z0, width, height) in sim units.
 // World reactions (2026-11-12): the ground paint texture (_CMPaintTex, global) is mixed over the colour.
+// World finish (demo/world-look): keyword _PAINTED draws the ground from paint tiles (CMWorldGroundPaint.hlsl); without it the
+// ground is the one described above, to the pixel. WorldView sets the keyword and the tiles (WorldFinish.BindGround).
 Shader "CM/WorldGround"
 {
     Properties
@@ -16,6 +18,13 @@ Shader "CM/WorldGround"
         _FieldTex ("Field (R path, G feature, B dirt, A ledge shadow)", 2D) = "black" {}
         _FieldRect ("Field rect (sim x0, z0, w, h)", Vector) = (0, 0, 112, 72)
         _ShadowTint ("Shadow Tint (Void Navy)", Color) = (0.094118, 0.137255, 0.231373, 1)
+        [NoScaleOffset] _GrassTex ("Grass paint (a blade height)", 2D) = "gray" {}
+        [NoScaleOffset] _StoneTex ("Paving paint (a joint distance)", 2D) = "gray" {}
+        [NoScaleOffset] _StoneIdTex ("Paving stones (which of the 64)", 2D) = "gray" {}
+        [NoScaleOffset] _DirtTex ("Dirt paint", 2D) = "gray" {}
+        [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
+        _ContactAmount ("Contact shade on", Float) = 0
+        _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
     }
     SubShader
     {
@@ -26,6 +35,8 @@ Shader "CM/WorldGround"
             float4 _FieldRect;
             float4 _FieldTex_ST;
             half4 _ShadowTint;
+            half _ContactAmount;
+            half _PoolAmount;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -39,12 +50,16 @@ Shader "CM/WorldGround"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_local_fragment _ _PAINTED
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             // Arena night life 1: the time-of-day grade (all globals 0 = Day).
             #include "CMTimeOfDay.hlsl"
             TEXTURE2D(_FieldTex);
             SAMPLER(sampler_FieldTex);
+            // World finish 4: where things meet the ground, 0..1, on the same rectangle as the field (WorldView keeps it up to date).
+            TEXTURE2D(_ContactTex);
+            SAMPLER(sampler_ContactTex);
             // Ground paint (world reactions, GroundPaint.cs): blood, scorch, cracks and footprints stamped once into a
             // linear RGBA8 texture over the map. RGB colour, A remaining life (1 at the stamp, falling linearly to 0);
             // the mark is fully shown until 30% of its life is left, then fades. _CMPaintRect = (sim x0, z0, 1/w, 1/h),
@@ -104,11 +119,25 @@ Shader "CM/WorldGround"
                 return SAMPLE_TEXTURE2D_LOD(_FieldTex, sampler_FieldTex, uv, 0);
             }
             half3 Hex(float r, float g, float b) { return SRGBToLinear(half3(r, g, b) / 255.0); }
+        #if defined(_PAINTED)
+            TEXTURE2D(_GrassTex); SAMPLER(sampler_GrassTex);
+            TEXTURE2D(_StoneTex); SAMPLER(sampler_StoneTex);
+            TEXTURE2D(_StoneIdTex); SAMPLER(sampler_StoneIdTex);
+            TEXTURE2D(_DirtTex); SAMPLER(sampler_DirtTex);
+            #include "CMWorldGroundPaint.hlsl"
+        #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
+
+            #include "CMCorrupt.hlsl"
+            #include "CMGroundMarks.hlsl"
 
             half4 Frag(V i) : SV_Target
             {
                 float2 sim = float2(i.positionWS.x, -i.positionWS.z);
+            #if defined(_PAINTED)
+                CMGroundPaint painted = CMPaintGround(sim);
+                half3 col = painted.flatColor;
+            #else
                 float2 q = sim + (float2(VNoise(sim * 0.55), VNoise(sim * 0.55 + 31.7)) - 0.5) * 0.28;
                 float4 F = Field(q);
 
@@ -155,6 +184,8 @@ Shader "CM/WorldGround"
                     }
                 }
 
+            #endif
+
                 // Ground paint over the ground colour (before the shadow, so marks in shade darken with the ground).
                 if (_CMPaintRect.z > 0.0)
                 {
@@ -168,6 +199,22 @@ Shader "CM/WorldGround"
 
                 // b15 world look: the ground grade (paving and seams toward the grass value, the ground a band under the fighters).
                 col = CMTodGroundGrade(col);
+            #if defined(_PAINTED)
+                col *= painted.paint;
+            #endif
+
+                [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
+                {
+                    half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
+                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
+                }
+                [branch] if (_ContactAmount + _PoolAmount > 0.0h)
+                {
+                    half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);
+                    [branch] if (marks.g * _PoolAmount > 0.02h) col = CMPool(col, sim, marks.g, _Time.y);
+                    half contact = marks.r * _ContactAmount;
+                    col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.47h, 0.56h), contact);   // cooler as it darkens, never black
+                }
 
                 // Flat; cast shadows only.
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);

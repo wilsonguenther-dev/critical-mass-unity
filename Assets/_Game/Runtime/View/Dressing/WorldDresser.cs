@@ -222,6 +222,11 @@ namespace CriticalMass.Runtime.View.Dressing
         public static WorldPlan Plan(MapDef map, BasesFile bases, Func<string, Vector3> centroidOf = null, Func<string, Vector3[]> bodyOf = null,
             bool extraClutter = false)
         {
+            // The layout's rules below think in the kit's own frame; the model files arrive half a turn round from it (FacesLayout).
+            Func<string, Vector3> rawCentroid = centroidOf;
+            Func<string, Vector3[]> rawBody = bodyOf;
+            if (FacesLayout && rawCentroid != null) centroidOf = p => TurnsBack(p) ? HalfTurn(rawCentroid(p)) : rawCentroid(p);
+            if (FacesLayout && rawBody != null) bodyOf = p => TurnsBack(p) ? HalfTurn(rawBody(p)) : rawBody(p);
             var g = new G { M = map, W = map.Width, H = map.Height };
             var plan = new WorldPlan { Width = g.W, Height = g.H, Dressed = new bool[g.W * g.H], CellsAtPlan = (byte[])map.Cells.Clone() };
             List<int[]> fl = Fills(g);
@@ -281,7 +286,83 @@ namespace CriticalMass.Runtime.View.Dressing
             // Bases kit: districts, hill, shrine; their breakables; the Sim wall cells they cover.
             if (bases != null) Bases(g, map, bases, plan, centroidOf, bodyOf);
             if (extraClutter) Clutter(g, map, plan, fl, flH, spans);
+            if (FacesLayout) TurnModels(plan);
+            if (KeepsFloorClear) ClearFloor.Apply(plan, map, FacesLayout);
             return plan;
+        }
+
+        // ------------------------------------------------------------------------------------------- which way the models face
+        /// <summary>
+        /// World finish, step 1. The kit files import with Bake Axis Conversion, which lays Blender's (x, y, z) down as Unity's
+        /// (x, z, y). The layout rules (this file and bases_placements.json) were written for a kit that arrives as (-x, z, -y):
+        /// every model stood half a turn about its own pivot from where the layout meant it. Measured on this map: 0 of 134
+        /// corner triangles filled the corner they were cut for (134 of 134 turned), 39 % of the bases' wall points stood on
+        /// walkable floor (0 % turned), the shrine's walls only met their Sim cells with the whole site turned round. Plan works
+        /// in the layout's frame and turns each finished matrix once, so whoever draws "Matrix x model" is right. The importer
+        /// stays as it is. Off (-worldOff turn): the world as it was.
+        /// </summary>
+        public static bool FacesLayout = true;
+
+        /// <summary>World finish: tall pieces make room for the fighters behind them (ClearFloor). Off only for a before picture.</summary>
+        public static bool KeepsFloorClear = true;
+
+        /// <summary>The hill's floor is a disc: only the crown on it has a right way up, so it is turned to the camera (FaceCrown), not
+        /// half round like the rest.</summary>
+        public const string CrownPiece = "cm_hill_dais";
+        public static bool TurnsBack(string piece) => piece != CrownPiece;
+
+        /// <summary>The match camera's Unity yaw unless a setting says otherwise (CameraHeading: the creator's angle, 360 - 135).</summary>
+        public const double MatchCameraYaw = 225;
+
+        /// <summary>Turns the hill's crown upright for a camera that looks along unityYaw. Its points lie toward +z in the model, so the
+        /// camera's own yaw stands it up. Before, it lay 135 degrees round from the default match camera. Nothing when FacesLayout is off.</summary>
+        public static void FaceCrown(WorldPlan plan, double unityYaw)
+        {
+            if (!FacesLayout) return;
+            float s = (float)Math.Sin(unityYaw * Math.PI / 180), c = (float)Math.Cos(unityYaw * Math.PI / 180);
+            for (int i = 0; i < plan.Placements.Count; i++)
+            {
+                WorldPlacement p = plan.Placements[i];
+                if (p.Piece != CrownPiece) continue;
+                Matrix4x4 m = Matrix4x4.identity;
+                m.m00 = c; m.m02 = s; m.m20 = -s; m.m22 = c;
+                m.m03 = p.Matrix.m03; m.m13 = p.Matrix.m13; m.m23 = p.Matrix.m23;
+                p.Matrix = m;
+                plan.Placements[i] = p;
+            }
+        }
+
+        /// <summary>Half a turn about the pivot (exact: no rounding from a quaternion).</summary>
+        public static Vector3 HalfTurn(Vector3 v) => new Vector3(-v.x, v.y, -v.z);
+
+        static Vector3[] HalfTurn(Vector3[] body)
+        {
+            if (body == null) return null;
+            var o = new Vector3[body.Length];
+            for (int i = 0; i < o.Length; i++) o[i] = HalfTurn(body[i]);
+            return o;
+        }
+
+        /// <summary>m x half a turn about the model's own up axis.</summary>
+        public static Matrix4x4 HalfTurn(Matrix4x4 m)
+        {
+            Vector4 x = m.GetColumn(0), z = m.GetColumn(2);
+            m.SetColumn(0, new Vector4(-x.x, -x.y, -x.z, -x.w));
+            m.SetColumn(2, new Vector4(-z.x, -z.y, -z.z, -z.w));
+            return m;
+        }
+
+        static void TurnModels(WorldPlan plan)
+        {
+            for (int i = 0; i < plan.Placements.Count; i++)
+            {
+                WorldPlacement p = plan.Placements[i];
+                if (!TurnsBack(p.Piece)) continue;
+                p.Matrix = HalfTurn(p.Matrix);
+                plan.Placements[i] = p;
+            }
+            foreach (WorldBreakable b in plan.Breakables) b.Matrix = HalfTurn(b.Matrix);
+            FaceCrown(plan, MatchCameraYaw);
         }
 
         // ------------------------------------------------------------------------------------------- environment v4 clutter
@@ -1370,6 +1451,13 @@ namespace CriticalMass.Runtime.View.Dressing
                         {
                             plan.DroppedBases.Add($"{name}:{it.piece} at {p.x:0.0},{-p.z:0.0}");
                             continue;
+                        }
+                        if (how.Length == 0 && FacesLayout && it.piece == "cm_brazier" && name == "shrine")
+                        {
+                            // Two of the yard wall's braziers stand over a Sim floor cell beside their wall cell: on the ground, as they
+                            // always stood in the game (the wall's thickness hides the foot).
+                            int bx = (int)Math.Floor(p.x), bz = (int)Math.Floor(-p.z);
+                            if (bx >= 0 && bz >= 0 && bx < g.W && bz < g.H && MapGrid.IsWalkableType(g.T(bx, bz))) p.y = (float)g.Hh(bx, bz);
                         }
                         if (how.Length > 0)
                         {

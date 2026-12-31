@@ -242,6 +242,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 int j1 = (j + 1) % m;
                 Sample s = _s[j];
                 Part part = PartFor(r0[j].x, r0[j].z);
+                int from = part.V.Count;
                 Vector3 outN = new Vector3((float)s.Nx, 0f, (float)s.Nz);
                 Vector3 dirA = OutlineDir(_s[j]), dirB = OutlineDir(_s[j1]);
                 // Lip top (bevelled), lip front (with the ink band at its foot).
@@ -257,6 +258,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     Color32 col = BandColor(RingBand[k], s.X, s.Z);
                     Quad(part, up[j], up[j1], dn[j1], dn[j], k == 0 ? Vector3.down : outN, col, k == 0 ? 0f : 1f, dirA, dirB);
                 }
+                for (int k = from; k < part.V.Count; k++) part.W[k] = new Vector2(part.W[k].x, Math.Max(0f, (float)s.H - part.V[k].y));   // world finish 6: depth under the edge
             }
             if (closed) MaxSeam = Math.Max(MaxSeam, 0);   // rings index modulo m: the seam shares its points by construction
 
@@ -459,7 +461,7 @@ namespace CriticalMass.Runtime.View.Dressing
             n = (flip ? -n : n).normalized;
             int i0 = p.V.Count;
             p.V.Add(wa); p.V.Add(wb); p.V.Add(wc);
-            for (int k = 0; k < 3; k++) { p.N.Add(n); p.C.Add(col); p.W.Add(new Vector2(w, 0f)); p.Outline.Add(n); }
+            for (int k = 0; k < 3; k++) { p.N.Add(n); p.C.Add(col); p.W.Add(new Vector2(w, RingDepth[RingDepth.Length - 1])); p.Outline.Add(n); }
             if (!flip) { p.T.Add(i0); p.T.Add(i0 + 1); p.T.Add(i0 + 2); }
             else { p.T.Add(i0); p.T.Add(i0 + 2); p.T.Add(i0 + 1); }
         }
