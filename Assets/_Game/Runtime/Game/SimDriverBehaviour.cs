@@ -53,7 +53,32 @@ namespace CriticalMass.Runtime.Game
         /// Raised after every MatchTick.Advance with the world (view effects read the tick's events with an exact tick stamp).
         /// Subscribers read the world only; they never write it.
         /// </summary>
-        public event Action<World> Ticked;
+        public event Action<World> Ticked
+        {
+            add { _ticked += value; _listeners = null; }
+            remove { _ticked -= value; _listeners = null; }
+        }
+
+        private Action<World> _ticked;
+        private Delegate[] _listeners;
+        /// <summary>A Ticked listener that takes longer than this names itself in the log (the Windows check's 500 ms freeze sat in one of them).</summary>
+        public const double FreezeMs = 100;
+
+        /// <summary>Calls the listeners in their order, each one timed.</summary>
+        private void RaiseTicked(World w)
+        {
+            if (_ticked == null) return;
+            Delegate[] all = _listeners ?? (_listeners = _ticked.GetInvocationList());
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (int i = 0; i < all.Length; i++)
+            {
+                ((Action<World>)all[i])(w);
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                double ms = (now - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (ms > FreezeMs) Debug.LogWarning($"[CM.Freeze] {all[i].Method.DeclaringType?.Name}.{all[i].Method.Name} held the game for {ms:0} ms at tick {w.Tick}");
+                from = now;
+            }
+        }
 
         private double _dt;
         /// <summary>DG-60: the accumulator with its catch-up cap (at most 4 ticks per frame at the game's pace).</summary>
@@ -157,6 +182,8 @@ namespace CriticalMass.Runtime.Game
                 HumanClass = ClassId.Warrior,
                 Config = cfg,
             });
+            // The seed, so a match in a log can be played again (-autoplay -seed N).
+            if (req == null || !req.Backdrop) Debug.Log("[CM.Match] seed " + (req != null ? req.Seed : cfg.Seed));
             TimeScale = req != null && req.Pace > 0 ? req.Pace : cfg.DefaultSpeed;
             if (req != null && req.Backdrop) HumanAutopilot = true;
             if (CaptureMode)
@@ -200,7 +227,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (w != World) return;
             FrameCost.FrameTicks++;
-            Ticked?.Invoke(w);
+            RaiseTicked(w);
         }
 
         /// <summary>b13-replay: ReplayPlayback's interpolation fraction for this frame.</summary>
@@ -210,7 +237,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (w != World) return;
             FrameCost.FrameTicks++;
-            Ticked?.Invoke(w);
+            RaiseTicked(w);
         }
 
         /// <summary>online-rooms-2: this machine's player's frame for the next lockstep tick (neutral while a menu is open).</summary>
@@ -349,7 +376,7 @@ namespace CriticalMass.Runtime.Game
             FrameCost.Exit(FrameCost.Slot.Sim, c0);
             FrameCost.FrameTicks++;
             c0 = FrameCost.Enter();
-            Ticked?.Invoke(World);
+            RaiseTicked(World);
             FrameCost.Exit(FrameCost.Slot.Feeds, c0);
         }
     }

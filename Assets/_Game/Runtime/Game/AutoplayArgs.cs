@@ -33,6 +33,7 @@ namespace CriticalMass.Runtime.Game
     ///   -dataDir PATH            the game's files go to PATH, not the player's folder (GamePaths; smoke and soak isolation)
     ///   -quality NAME|N          this quality level for the run (FrameGovernor; the perf report has quality_requested)
     ///   -debugHangSeconds N      TEST ONLY: the main thread sleeps N s once, 3 s after the title (proves the hang watchdog)
+    ///   -debugHangAfter S        with it: S seconds after the title instead of 3 (proves windows-run.ps1's freeze check)
     ///   -seed N -simHashOut PATH sim-only run (no view): one 16v16 bot match on seed N, its end-state hash to PATH, quit (DG-66)
     ///   -stressHill              perf-60hz-32p: camera pinned on the hill, every living fighter drawn within 9 m of it (view only)
     ///   -seed N (with -autoplay, no -simHashOut) the match is played on seed N (camera grabs of the same moment, 2026-11-13)
@@ -86,6 +87,7 @@ namespace CriticalMass.Runtime.Game
             public int Matches;
             public double TitleSeconds;
             public double DebugHangSeconds;
+            public double DebugHangAfter;
             public string SimHashOut;
             public int Seed;
             public bool Shots;
@@ -169,6 +171,9 @@ namespace CriticalMass.Runtime.Game
                         break;
                     case "-autoplaytitleseconds":
                         if (TryNum(next, out double ts) && ts >= 0) { o.TitleSeconds = ts; i++; }
+                        break;
+                    case "-debughangafter":
+                        if (TryNum(next, out double ha) && ha > 0) { o.DebugHangAfter = ha; i++; }
                         break;
                     case "-debughangseconds":
                         if (TryNum(next, out double hs) && hs > 0) { o.DebugHangSeconds = Math.Min(hs, 120); i++; }
@@ -596,7 +601,7 @@ namespace CriticalMass.Runtime.Game
             }
 
             Options o = Current;
-            if (o.DebugHangSeconds > 0 && !_hangDone && _firstTitleAt >= 0 && now - _firstTitleAt > 3.0)
+            if (o.DebugHangSeconds > 0 && !_hangDone && _firstTitleAt >= 0 && now - _firstTitleAt > (o.DebugHangAfter > 0 ? o.DebugHangAfter : 3.0))
             {
                 _hangDone = true;
                 Debug.LogWarning($"{LogTag} -debugHangSeconds: the main thread sleeps {o.DebugHangSeconds} s (test only)");
