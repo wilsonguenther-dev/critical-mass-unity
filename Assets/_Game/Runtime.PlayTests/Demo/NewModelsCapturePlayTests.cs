@@ -126,11 +126,76 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam.transform.SetPositionAndRotation(at - q * Vector3.forward * far, q);
         }
 
+        /// <summary>One picture may take this long. A picture on GitHub's processor takes a second or two.</summary>
+        const double SlowSeconds = 20;
+
+        /// <summary>
+        /// The first picture of a set, small, one part at a time: a part that takes for ever is the last line in the log, and one that
+        /// is far too slow fails here, before the full size. (A frame cannot be stopped from inside, so the parts are named first.)
+        /// </summary>
+        void SmallFirst(string name, List<ModelView> row)
+        {
+            var parts = new List<Renderer>();
+            var lined = new List<Material>();
+            if (row != null)
+                foreach (ModelView m in row)
+                    foreach (Renderer r in m.Renderers)
+                    {
+                        if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || r.forceRenderingOff) continue;
+                        parts.Add(r);
+                        foreach (Material mat in r.sharedMaterials)
+                            if (mat != null && mat.GetShaderPassEnabled(FighterLod.OutlinePass) && !lined.Contains(mat)) lined.Add(mat);
+                    }
+            void Lines(bool on) { foreach (Material m in lined) m.SetShaderPassEnabled(FighterLod.OutlinePass, on); }
+            void Only(Func<Renderer, bool> which) { foreach (Renderer r in parts) r.forceRenderingOff = !which(r); }
+            bool Face(Renderer r) => FighterLod.RoleOf(r.name) == FighterLod.Role.Face;
+            var small = new RenderTexture(W / 6, H / 6, 24, RenderTextureFormat.ARGB32);
+            _cam.targetTexture = small;
+            try
+            {
+                if (parts.Count > 0)
+                {
+                    Lines(false);
+                    Only(r => false); Timed(name + ", small: floor and world");
+                    Only(r => !Face(r)); Timed(name + ", small: and the bodies, no lines");
+                    Only(Face); Timed(name + ", small: and the faces, no lines");
+                    Lines(true);
+                    Only(r => !Face(r)); Timed(name + ", small: and the bodies with lines");
+                    Only(r => true);
+                }
+                Timed(name + ", small: everything");
+            }
+            finally
+            {
+                Lines(true);
+                Only(r => true);
+                _cam.targetTexture = _rt;
+                _cam.aspect = W / (float)H;
+                small.Release();
+                Object.Destroy(small);
+            }
+        }
+
+        /// <summary>Draws, waits until it is really drawn (reading a pixel back does that), logs the time; far too slow fails.</summary>
+        void Timed(string what)
+        {
+            SanityWorld.Say("draw: " + what);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            _cam.Render();
+            RenderTexture old = RenderTexture.active;
+            RenderTexture.active = _cam.targetTexture;
+            var one = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            one.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+            RenderTexture.active = old;
+            Object.Destroy(one);
+            double s = clock.Elapsed.TotalSeconds;
+            Debug.Log("[NewModels] " + s.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " s: " + what);
+            Assert.Less(s, SlowSeconds, what + " takes far too long to draw");
+        }
+
         Color32[] Shoot(string name)
         {
-            SanityWorld.Say("draw: " + name + ", the picture");
-            _cam.Render();
-            SanityWorld.Say("draw: " + name + " drawn, reading it back");
+            Timed(name + ", the picture");
             RenderTexture old = RenderTexture.active;
             RenderTexture.active = _rt;
             var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
@@ -164,10 +229,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = Back;
-            SanityWorld.Say("draw: the floor alone");
             Aim(Stage, 10f);
-            _cam.Render();
-            SanityWorld.Say("draw: the floor is drawn");
+            Timed("the floor alone");
         }
 
         [UnityTest, Timeout(300000)]
@@ -234,7 +297,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             Aim(Stage + Vector3.up * (0.9f * scale), moments.Length * gap * H / W * 1.04f);
             foreach (ModelView m in row) InFrame(m, name);
-            SanityWorld.Say("draw: " + name);
+            SmallFirst(name, row);
             _cam.Render();       // thrown away: the first draw with a new base map can come before the map is on the graphics card (all black)
             yield return null;
             Shoot(name);
@@ -301,9 +364,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
                 }
                 yield return null;
                 Aim(Stage + Vector3.up * 1.55f, 2.9f, 8f);
-                _cam.Render();
+                string name = "sheet-face-" + key.ToLowerInvariant() + "-" + what;
+                SmallFirst(name, row);
                 yield return null;
-                Shoot("sheet-face-" + key.ToLowerInvariant() + "-" + what);
+                Shoot(name);
             }
         }
 
@@ -321,6 +385,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreEqual(model, _w.ActorModelKey(0), "the player's model");
             World w = _w.W;
             Actor me = w.Actors[0];
+            Aim(_w.WorldPos(0) + Vector3.up * 0.9f, 8f);
+            SmallFirst(pictures, null);
             yield return Shot(pictures + "-idle");
 
             _w.HumanInput.SetMove(0.7, -0.7);
