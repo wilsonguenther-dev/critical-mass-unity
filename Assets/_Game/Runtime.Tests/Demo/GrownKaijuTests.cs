@@ -4,6 +4,7 @@ using System.Linq;
 using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -322,24 +323,39 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ------------------------------------------------------------------------------------------- colours and cost
 
         [Test]
-        public void EverySideAndTypeHasItsOwnColours()
+        public void OnlyCrimsonsKaijuIsPaintedOver()
         {
             Assert.AreEqual("#F2563F", ArtMapping.GlowCrimson, "the shared crimson glow stays");
-            KaijuLook red = KaijuLook.Of(KaijuState.Crimson, KaijuType.Elder), blue = KaijuLook.Of(KaijuState.Azure, KaijuType.Mire);
+            KaijuLook red = KaijuLook.Of(KaijuState.Crimson);
             Assert.AreEqual(1f, red.Glow.w);
             Assert.AreEqual(1f, red.Light.w, "two colours");
             Assert.Greater(red.Glow.x, 3f * red.Glow.y);
-            Assert.AreEqual(0f, blue.Glow.w, "blue is as painted");
-            Assert.AreEqual(KaijuLook.Mire.Tone, blue.Tone, "and the type stays in the hide");
-            var glows = new List<Vector4>();
-            foreach (KaijuType t in Enum.GetValues(typeof(KaijuType)))
+            foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
             {
-                KaijuLook l = KaijuLook.Of(KaijuState.Neutral, t);
-                Color type = ArtMaterials.Hex(KaijuTypeLook.GlowHex(t));
-                Assert.AreEqual(new Vector4(type.r, type.g, type.b, 1f), l.Glow, t + " glows in the colour of its halo");
-                glows.Add(l.Glow);
+                Assert.AreEqual(Vector4.one, KaijuLook.Of(s).Tone, s + ": stone and hide as painted");
+                if (s != KaijuState.Crimson) Assert.AreEqual(0f, KaijuLook.Of(s).Glow.w, s + ": crystals as painted");
+                Assert.AreEqual(KaijuLook.Of(s).Glow, KaijuLook.OfGlow(ArtMapping.KaijuGlow(s)).Glow, s + ": the same without a match");
+                Assert.AreEqual(s == KaijuState.Crimson ? ArtMapping.GlowCrimson : ArtMapping.GlowNeutral, ArtMapping.HatchlingGlow(s), s + ": the hatchling");
             }
-            Assert.AreEqual(glows.Count, glows.Distinct().Count());
+        }
+
+        /// <summary>A light edge on flat plates is a wide band on each of them: the painted kaiju have none, and keep only the thin dark line.</summary>
+        [Test]
+        public void NoKaijuHasALightEdge()
+        {
+            foreach (string key in new[] { ArtMapping.KaijuAdult, ArtMapping.YoungKaijuJuvenile, ArtMapping.YoungKaijuHatchling, ArtMapping.KaijuHatchling })
+                foreach (string glow in new[] { ArtMapping.GlowNeutral, ArtMapping.GlowAzure, ArtMapping.GlowCrimson, ArtMapping.GlowBerserk, JuvenileModel.Glow })
+                {
+                    if (key == ArtMapping.KaijuAdult && !ArtMapping.NewKaijuAdult) continue;
+                    Material m = ArtMaterials.ForGlow(ArtMapping.Spec(key), glow);
+                    Assert.AreEqual(0f, m.GetFloat("_RimWidth"), key + ": the hard edge light");
+                    Assert.AreEqual(0f, m.GetColor("_KaijuGlow").a, key + ": the soft one");
+                    Assert.AreEqual(Vector4.one, m.GetVector(KaijuTypeLook.ToneProperty), key + ": not the fighters' extra light");
+                    Assert.Greater(m.GetFloat("_RimStrength"), 0f, key + ": still a character at night");
+                    Assert.Greater(m.GetFloat("_OutlinePx"), 0f, key + ": the dark line");
+                }
+            Assert.IsFalse(ArtMaterials.AsPainted(ArtMapping.KaijuAdultSpec(false)), "the old body keeps its look");
+            Assert.IsFalse(ArtMaterials.AsPainted(ArtMapping.Spec(ArtMapping.WarriorNew)), "and so do the fighters");
         }
 
         [Test]

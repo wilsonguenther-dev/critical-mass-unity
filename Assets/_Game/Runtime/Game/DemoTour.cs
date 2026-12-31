@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
@@ -13,8 +14,10 @@ using CriticalMass.Runtime.View;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.B13;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Sim;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -221,9 +224,9 @@ namespace CriticalMass.Runtime.Game
             yield return Biomass();
             yield return KaijuPart();
             yield return Restart();
-            foreach (int corruption in new[] { 0, 50 })
+            foreach ((int corruption, TeamId side) in new[] { (0, TeamId.Azure), (50, TeamId.Azure), (0, TeamId.Crimson) })
             {
-                yield return GrownKaijuMatch(corruption);
+                yield return GrownKaijuMatch(corruption, side);
                 yield return Restart();
             }
             yield return PlayTheBuilder();
@@ -460,23 +463,94 @@ namespace CriticalMass.Runtime.Game
         {
             for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) < want; guard++) yield return Press("kaiju.corruption", "+10");
             for (int guard = 0; guard < 20 && DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) > want; guard++) yield return Press("kaiju.corruption", "-10");
+            // Food adds a little corruption of its own, so steps of ten can miss the number.
+            if (DemoHooks.CorruptionOpen(World) && DemoHooks.CorruptionNumber(World) != want) DemoHooks.Queue(World, new DemoCommand(DemoCommandKind.SetCorruption, want));
+            yield return Frames(3);
         }
 
-        /// <summary>A fresh match with this much corruption, hatched once the bots have fed the egg: a kaiju without a side stays at home.</summary>
-        IEnumerator GrownKaijuMatch(int corruption)
+        /// <summary>Hands the egg food for this side, as a fighter who brings it does, until the side leads clearly (a kaiju without a
+        /// side stays at home).</summary>
+        public static void Feed(World w, TeamId side)
+        {
+            const double Lead = 300;
+            TeamId other = side == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            for (int k = 0; k < 40 && w.Match.Allegiance[side] - w.Match.Allegiance[other] < Lead; k++)
+                SimResources.ApplyDelivery(w, side, CarryKind.Biomass, 10);
+        }
+
+        /// <summary>For the film only: the kaiju back at a place he has walked through, so that he walks on from there. He is grown and awake
+        /// 16 s after the hatch, but reaches his post by the hill after 9 and stands there from then on.</summary>
+        public static void SetBack(World w, double x, double z)
+        {
+            w.Kaiju.X = w.Kaiju.PrevX = x;
+            w.Kaiju.Z = w.Kaiju.PrevZ = z;
+        }
+
+        /// <summary>The place on his way (points in walking order) from which the next `length` units have the least standing between him
+        /// and the lens; worst = the most at any one point of them. -1: the way is shorter than that (pure).</summary>
+        public static int ClearStretch(IReadOnlyList<PointXZ> way, double length, Func<double, double, int> inTheWay, out int worst)
+        {
+            int best = -1, bestSum = int.MaxValue;
+            worst = 0;
+            for (int i = 0; i < way.Count; i++)
+            {
+                double gone = 0;
+                int sum = inTheWay(way[i].X, way[i].Z), most = sum, j = i;
+                while (gone < length && ++j < way.Count)
+                {
+                    double dx = way[j].X - way[j - 1].X, dz = way[j].Z - way[j - 1].Z;
+                    gone += Math.Sqrt(dx * dx + dz * dz);
+                    int n = inTheWay(way[j].X, way[j].Z);
+                    sum += n;
+                    most = Math.Max(most, n);
+                }
+                if (gone < length) break;
+                if (sum >= bestSum) continue;
+                best = i;
+                bestSum = sum;
+                worst = most;
+            }
+            return best;
+        }
+
+        /// <summary>His steps since the hatch, about half a unit apart.</summary>
+        readonly List<PointXZ> _way = new List<PointXZ>();
+
+        void NoteWay(Kaiju k)
+        {
+            if (!World.Match.Hatched) return;
+            PointXZ last = _way.Count > 0 ? _way[_way.Count - 1] : default;
+            if (_way.Count == 0 || (k.X - last.X) * (k.X - last.X) + (k.Z - last.Z) * (k.Z - last.Z) >= 0.25) _way.Add(new PointXZ(k.X, k.Z));
+        }
+
+        /// <summary>Walls, rocks and pillars between the lens and him, were he at this place (the camera goes with him).</summary>
+        static int InTheWay(double x, double z)
+        {
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
+            if (cam == null || GroundView.Current == null) return 0;
+            Kaiju k = World.Kaiju;
+            Vector3 at(double px, double pz) => SimSpace.ToWorld(px, GroundHeight.At(World.Map, px, pz), pz);
+            return GroundView.Current.HardInWay(cam.transform.position - at(k.X, k.Z) + at(x, z), x, z, World.Config.Kaiju.Radius, World.Config.Render.KaijuHeight);
+        }
+
+        /// <summary>A fresh match with an owner and this much corruption: the match's bots away, the egg fed, HATCH NOW.</summary>
+        IEnumerator GrownKaijuMatch(int corruption, TeamId side)
         {
             if (!InSandbox() || !ArtMapping.NewKaijuAdult) { Miss("grown-kaiju-" + corruption, "no match, or the old body is switched on"); yield break; }
-            yield return WaitFor(() => World.Match.Allegiance.Azure != World.Match.Allegiance.Crimson, 60f);
+            yield return Press("roster.others", "CLEAR");
+            Feed(World, side);
+            yield return Frames(3);
             yield return Corrupt(corruption);
             HatchShot.Watch(true);
             if (DemoHooks.CorruptionOpen(World)) yield return Press("kaiju.hatch", "HATCH NOW");
             yield return WaitFor(() => World.Match.Hatched, 8f);
-            yield return GrownKaiju(corruption);
+            yield return GrownKaiju(corruption, side);
             HatchShot.Watch(false);
         }
 
-        /// <summary>The grown kaiju at the match camera: waking up (without corruption), then walking with this much of it; at 100 its face too.</summary>
-        IEnumerator GrownKaiju(int corruption)
+        /// <summary>The grown kaiju at the match camera: waking up (without corruption), then walking with this much of it; at 100 its face too.
+        /// With a side: he walks again the part of his way to the hill where nothing stands before the lens.</summary>
+        IEnumerator GrownKaiju(int corruption, TeamId? side = null)
         {
             var actors = UnityEngine.Object.FindAnyObjectByType<ActorViews>();
             if (!ArtMapping.NewKaijuAdult || actors == null) yield break;
@@ -484,20 +558,34 @@ namespace CriticalMass.Runtime.Game
             Kaiju k = World.Kaiju;
             var anim = actors.KaijuAnimator;
             bool walks() => Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * World.Config.SimHz > 1.5;
-            yield return WaitFor(() => anim.Awake < 1, 20f);
-            if (corruption == 0)
+            KaijuState owner = side == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson;
+            _way.Clear();
+            yield return WaitFor(() => { NoteWay(k); return anim.Awake < 1; }, 20f);
+            if (corruption == 0 && side != TeamId.Crimson)
             {
                 bool asleep = anim.Awake < 0.1;
                 yield return Film("grown-kaiju-waking", 8.5f, 2);
                 yield return Shoot("grown-kaiju-waking", () => asleep && anim.Awake >= 1, "awake " + F(anim.Awake));
             }
             yield return WaitFor(() => anim.Awake >= 1 && anim.ConfusedMoves > corruption / 100.0 - 0.03, 25f);
+            if (side != null)
+            {
+                const double Film5s = 18;   // 3 u a second, five seconds and the camera's cut before them
+                int from = ClearStretch(_way, Film5s, InTheWay, out int worst);
+                Debug.Log($"{LogTag} his way has {_way.Count} places; he starts again at {from}, with at most {worst} things before the lens");
+                if (_way.Count > 0) SetBack(World, _way[Math.Max(0, from)].X, _way[Math.Max(0, from)].Z);
+                yield return Seconds(0.6f);
+            }
             yield return WaitFor(walks, 25f);
-            string what = corruption == 0 ? "grown-kaiju-walk" : "grown-kaiju-corruption-" + corruption;
+            string what = side == TeamId.Crimson ? "grown-kaiju-for-crimson" : corruption == 0 ? "grown-kaiju-walk" : "grown-kaiju-corruption-" + corruption;
+            int hidden = side != null ? InTheWay(k.X, k.Z) : 0;
             double x = k.X, z = k.Z;
             yield return Film(what, 5f, 2);
             double gone = Math.Sqrt((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z));
-            yield return Shoot(what, () => gone > 3 && Math.Abs(anim.ConfusedMoves * 100 - corruption) < 5, $"it went {F(gone)} u, its moves show corruption {F(anim.ConfusedMoves * 100)}");
+            if (side != null) hidden += InTheWay(k.X, k.Z);
+            yield return Shoot(what, () => gone > 3 && Math.Abs(anim.ConfusedMoves * 100 - corruption) < 5 && hidden == 0 && (side == null || k.State == owner),
+                $"it went {F(gone)} u, its moves show corruption {F(anim.ConfusedMoves * 100)}, it is {k.State}, {hidden} things stood before it");
+            if (what == "grown-kaiju-walk") yield return Shoot("grown-kaiju-for-azure", () => k.State == KaijuState.Azure, "it is " + k.State);
             if (corruption < 100) yield break;
             HatchShot.Face(actors.GrownKaijuHead);
             yield return Seconds(0.3f);

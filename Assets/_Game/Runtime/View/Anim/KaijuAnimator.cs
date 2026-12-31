@@ -219,7 +219,8 @@ namespace CriticalMass.Runtime.View.Anim
             s *= KaijuTypeLook.Scale(type);
             DrawnType = type;
             if (m == adult) m.SetVariant(KaijuTypeLook.Variant(type));   // b15 Kaiju parts: the type's own part set (ELDER: default)
-            ApplyTypeLook(m, type, k.State, w.Match.Hatched);
+            // The hatchling keeps the look it has in the egg: no gold edge and no painted pattern of its type.
+            ApplyTypeLook(m, type, k.State, w.Match.Hatched && !isHatchling);
             Scale = s;
             m.Transform.localScale = m.BaseScale * s;   // fix/model-scale: set from the stored base, the Kaiju's own models only
 
@@ -466,26 +467,24 @@ namespace CriticalMass.Runtime.View.Anim
                 if (_gait.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], _gait.Seconds(i), walk * (float)_gait.Walk[i], true);
         }
 
-        // The new grown kaiju's colours: one block, written when its side, type or corruption changes.
+        // The new grown kaiju's colours: one block, written when its side or corruption changes.
         MaterialPropertyBlock _paint;
         int _paintKey = -1, _paintPurple = -1;
         /// <summary>The grown kaiju's worried look, driven by the same number as the purple.</summary>
         public readonly WorriedFace Worried = new WorriedFace();
 
-        void ApplyPainted(ModelView m, KaijuType type, KaijuState state)
+        void ApplyPainted(ModelView m, KaijuState state)
         {
-            int key = (int)type * 8 + (int)state, purple = Mathf.RoundToInt((float)_purple * 200f);
+            int key = (int)state, purple = Mathf.RoundToInt((float)_purple * 200f);
             if (key == _paintKey && purple == _paintPurple) return;
             if (_paint == null) _paint = new MaterialPropertyBlock();
             if (key != _paintKey)
             {
                 _paint.Clear();
-                _paint.SetVector(KaijuTypeLook.ToneProperty, Vector4.one);   // still a kaiju to CM/Toon; its tone comes from the look
-                Color g = ArtMaterials.Hex(KaijuTypeLook.GlowHex(type));
-                g.a = KaijuTypeLook.GlowStrength;
-                _paint.SetColor("_KaijuGlow", g);
-                _paint.SetFloat("_KaijuPattern", 0f);
-                KaijuLook.Of(state, type).Apply(_paint, purple / 200f);
+                // No _KaijuGlow here: it lays the type's gold over every facet that turns away from the lens, and on this body of flat
+                // plates that is a wide gold edge on each of them.
+                _paint.SetVector(KaijuTypeLook.ToneProperty, Vector4.one);
+                KaijuLook.Of(state).Apply(_paint, purple / 200f);
             }
             else KaijuLook.SetCorruption(_paint, purple / 200f);
             _paintKey = key;
@@ -515,7 +514,7 @@ namespace CriticalMass.Runtime.View.Anim
         void ApplyTypeLook(ModelView m, KaijuType type, KaijuState state, bool hatched)
         {
             if (m == null) return;
-            if (m.Spec?.GlowMap != null) { ApplyPainted(m, type, state); return; }
+            if (m.Spec?.GlowMap != null) { ApplyPainted(m, state); return; }
             int key = !hatched ? 0 : 10 + (int)type * 2 + (state == KaijuState.Neutral ? 1 : 0);
             // Two models take the look (hatchling and adult): remember the last key per model.
             if (m != _lookModelA && m != _lookModelB)

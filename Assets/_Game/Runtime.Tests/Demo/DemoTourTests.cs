@@ -1,4 +1,6 @@
+using System;
 using CriticalMass.Runtime.Game;
+using CriticalMass.Sim;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -105,6 +107,58 @@ namespace CriticalMass.Runtime.Tests.Demo
             route.Start(w, 0, new System.Collections.Generic.List<Sim.Grid.PointXZ>());
             Assert.IsFalse(route.Possible, "nowhere to go");
             Assert.AreEqual(tick, w.Tick, "it only reads");
+        }
+
+        /// <summary>The film's kaiju: fed for a side he hatches for it, and set back on his way he walks on for the whole film.</summary>
+        [Test]
+        public void TheFedKaijuWalksForItsSideWheneverTheFilmWantsIt([Values(TeamId.Azure, TeamId.Crimson)] TeamId side, [Values(0, 50)] int corruption)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 1, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Miner, Config = cfg });
+            void Run(double seconds) { for (int i = 0; i < seconds * cfg.SimHz; i++) SimStep.Step(w); }
+            Run(1);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.ClearOtherBots));
+            DemoTour.Feed(w, side);
+            Run(0.2);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetCorruption, corruption));
+            Run(1.3);
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.HatchNow));
+            Run(0.1);
+            Assert.AreEqual(side == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson, w.Kaiju.State);
+            Assert.AreEqual(corruption, DemoHooks.CorruptionNumber(w));
+            var way = new System.Collections.Generic.List<Sim.Grid.PointXZ>();
+            for (int i = 0; i < 80; i++) { way.Add(new Sim.Grid.PointXZ(w.Kaiju.X, w.Kaiju.Z)); Run(0.1); }
+            Run(10);   // awake at last
+            double x = w.Kaiju.X, z = w.Kaiju.Z;
+            Run(2);
+            Assert.Less(Math.Abs(w.Kaiju.X - x) + Math.Abs(w.Kaiju.Z - z), 0.1, "by then he has arrived and stands");
+            int from = DemoTour.ClearStretch(way, 18, (px, pz) => 0, out _);
+            Assert.AreEqual(0, from, "his way is long enough");
+            foreach (int start in new[] { 0, 8 })
+            {
+                DemoTour.SetBack(w, way[start].X, way[start].Z);
+                Run(0.6);
+                for (int second = 0; second < 5; second++)
+                {
+                    x = w.Kaiju.X;
+                    z = w.Kaiju.Z;
+                    Run(1);
+                    Assert.Greater(Math.Sqrt((w.Kaiju.X - x) * (w.Kaiju.X - x) + (w.Kaiju.Z - z) * (w.Kaiju.Z - z)), 1.5, $"from {start}, second {second}");
+                }
+            }
+        }
+
+        [Test]
+        public void TheFilmTakesTheClearPartOfHisWay()
+        {
+            var way = new System.Collections.Generic.List<Sim.Grid.PointXZ>();
+            for (int i = 0; i <= 20; i++) way.Add(new Sim.Grid.PointXZ(0, i));
+            Assert.AreEqual(4, DemoTour.ClearStretch(way, 10, (x, z) => z < 4 ? 2 : 0, out int worst), "past the pillars");
+            Assert.AreEqual(0, worst);
+            Assert.AreEqual(0, DemoTour.ClearStretch(way, 10, (x, z) => 1, out worst));
+            Assert.AreEqual(1, worst);
+            Assert.AreEqual(-1, DemoTour.ClearStretch(way, 30, (x, z) => 0, out _), "too short");
         }
 
         /// <summary>The Builder's film: on the open ground south of the base there is a spot for his wall, and the same spot takes the blocks.</summary>

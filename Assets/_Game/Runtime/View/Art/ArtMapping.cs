@@ -816,6 +816,9 @@ namespace CriticalMass.Runtime.View.Art
             }
         }
 
+        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson.</summary>
+        public static string HatchlingGlow(KaijuState state) => state == KaijuState.Crimson ? GlowCrimson : GlowNeutral;
+
         /// <summary>Resource node prop by kind and charges; null hides the node (a spent corruption node).</summary>
         public static string NodeModel(NodeKind kind, int charges)
         {
