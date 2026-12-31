@@ -123,7 +123,7 @@ namespace CriticalMass.Runtime.Hud
             RectTransform rt = MenuUi.Rt(_safe, b + " Box");
             rt.gameObject.AddComponent<Canvas>();   // its own batch
             _box[(int)b] = rt;
-            Put(rt, DemoHudLayout.Of(b, false, false));
+            Place(b, DemoHudLayout.Approved(b, false, false), false);
             HudZones.RegisterPanel(rt);
             HudKeepOut.Add(b == DemoBox.Prompt ? PromptSpace(rt) : rt);
             return rt;
@@ -141,6 +141,30 @@ namespace CriticalMass.Runtime.Hud
         }
 
         RectTransform _panelSpace;
+
+        /// <summary>A box of this size at its approved place, or where TV size has it.</summary>
+        void Place(DemoBox b, Rect r, bool panel)
+        {
+            RectTransform rt = _box[(int)b];
+            Put(rt, DemoHudLayout.Seat(b, r, panel));
+            rt.sizeDelta = r.size;
+            float z = DemoHudLayout.Zoom(b);
+            if (rt.localScale.x != z) rt.localScale = new Vector3(z, z, 1f);
+        }
+
+        bool _tv;
+
+        /// <summary>TV size was switched: every box again.</summary>
+        void Seat(bool panel)
+        {
+            if (_tv == TvSize.On) return;
+            _tv = TvSize.On;
+            foreach (DemoBox b in new[] { DemoBox.Score, DemoBox.Load, DemoBox.Player, DemoBox.Tag, DemoBox.Wood }) Place(b, DemoHudLayout.Approved(b, false, panel), panel);
+            Put(_panelSpace, DemoHudLayout.PanelBoard);
+            _messageSeen = -1;          // the line, the kaiju and the prompt are laid with their words
+            _kaijuMode = -1;
+            _promptKeysStale = true;
+        }
 
         /// <summary>Holds a reference rect to its nearest side of the screen, as HudEdgeMarkers.ToSpace does.</summary>
         static void Put(RectTransform rt, Rect r)
@@ -292,9 +316,9 @@ namespace CriticalMass.Runtime.Hud
             if (LineWords.Length == 0) return;
             Text t = news ? _message : _goal;
             HudText.Set(t, LineWords);
-            float max = panel ? DemoHudLayout.LineMaxPanel : DemoHudLayout.LineMax, room = !news ? 56f : icon != null ? 94f : 48f;
+            float max = DemoHudLayout.LineRoom(panel), room = !news ? 56f : icon != null ? 94f : 48f;
             float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
-            Put(_box[(int)DemoBox.Line], new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH));
+            Place(DemoBox.Line, new Rect((HudLayout.RefW - w) * 0.5f, 106f, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH), panel);
             if (!news)
             {
                 if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
@@ -358,8 +382,8 @@ namespace CriticalMass.Runtime.Hud
             {
                 _kaijuMode = mode;
                 Changes++;
-                Rect r = DemoHudLayout.Of(DemoBox.Kaiju, hot, panel);
-                Put(_box[(int)DemoBox.Kaiju], r);
+                Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, hot, panel);
+                Place(DemoBox.Kaiju, r, panel);
                 _kaijuTray.Fit(r.width, r.height, panel ? 14f : 18f);
                 bool alarm = hot || wild, big = hot && !panel;
                 _kaijuTray.Alarm(alarm);
@@ -722,7 +746,7 @@ namespace CriticalMass.Runtime.Hud
             for (; t < Words; t++) DemoHudUi.Show(_promptWords[t], false);
             for (; k < Keys; k++) DemoHudUi.Show(_promptKeys[k].Rt, false);
             float w = Mathf.Min(DemoHudLayout.PromptMax, x - Gap + Pad);
-            Put(_box[(int)DemoBox.Prompt], new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH));
+            Place(DemoBox.Prompt, new Rect((HudLayout.RefW - w) * 0.5f, 974f, w, DemoHudLayout.PromptH), false);
             _promptTray.Fit(w, DemoHudLayout.PromptH);
             MenuUi.Place(_progress.Rt, Pad, 45f, Mathf.Max(10f, w - 2f * Pad), 5f);
             _progress.Size(Mathf.Max(10f, w - 2f * Pad), 5f, 2f);
@@ -872,6 +896,7 @@ namespace CriticalMass.Runtime.Hud
                 _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);
                 _abilityKey.At(498f - _abilityKey.Width * 0.5f, 81f);
             }
+            Seat(panel);
             ApplyScore(s);
             ApplyLine(DemoHudWords.Line(DemoGuide.Step, s), panel, quiet);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);

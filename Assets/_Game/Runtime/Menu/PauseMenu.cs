@@ -804,6 +804,7 @@ namespace CriticalMass.Runtime.Menu
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(space);
             // 2026-11-12 (UI rough spots): the title used to sit on the HUD's score and clock (top 128 px). A solid title
             // band now covers that strip while the menu is open, so the title reads on calm space and never on the clock.
             using MenuLook.Scope look = MenuLook.BeginMenu();

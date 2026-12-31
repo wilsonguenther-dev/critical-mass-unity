@@ -35,6 +35,7 @@ namespace CriticalMass.Runtime.Menus
             space.anchorMin = space.anchorMax = new Vector2(0.5f, 0.5f);
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
+            TvSpace.Add(space);
             return c;
         }
 

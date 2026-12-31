@@ -461,7 +461,7 @@ namespace CriticalMass.Runtime.Hud.Ui
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
                 // fix/hud-containment-3: at the label's top size. Setting the words ran the rule, which may already have
                 // shrunk the label for its old box; measuring at that shrunk size made the new box too small and cut it.
-                float w = TextFit.WidthOf(t, full, Mathf.Max(t.fontSize, c.MaxSize));
+                float w = TextFit.WidthOf(t, full, Mathf.Max(t.fontSize, c.Top));
                 t.horizontalOverflow = mode;
                 return w;
             }
@@ -507,6 +507,23 @@ namespace CriticalMass.Runtime.Hud.Ui
             shown.Length < source.Length + 3 && (shown[shown.Length - 1] == TextFit.Ellipsis || shown.EndsWith("...")) &&
             source.StartsWith(shown.TrimEnd('.', TextFit.Ellipsis).TrimEnd());
 
+        /// <summary>TV SIZE: a label built smaller than this grows to it where its box has the room (0 = as built).</summary>
+        int _floor;
+        int Top => Mathf.Max(MaxSize, _floor);
+
+        public void SetFloor(int px)
+        {
+            if (_floor == px) return;
+            bool matters = px > MaxSize || _floor > MaxSize;
+            _floor = px;
+            if (!matters || _text == null) return;
+            TakeWords();
+            _shown = null;
+            _size = 0;   // the size on the label is the old rule's, not one the game asked for
+            _text.text = Source;
+            ApplyNow();
+        }
+
         /// <summary>Runs the rule again for the same words (after a size range change).</summary>
         public void Reapply()
         {
@@ -547,7 +564,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             _applying = true;
             try
             {
-                _shown = TextFit.Apply(_text, Words, MaxSize, MinSize, MaxLines);
+                _shown = TextFit.Apply(_text, Words, Top, MinSize, MaxLines);
                 _size = _text.fontSize;
                 _ppu = TextFit.PixelsPerUnit(_text);
                 Rect fr = _text.rectTransform.rect;

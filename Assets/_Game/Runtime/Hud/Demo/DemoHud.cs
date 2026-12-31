@@ -47,10 +47,55 @@ namespace CriticalMass.Runtime.Hud
         public const float LineMax = 1000f, LineMaxPanel = 780f, PromptMax = 736f;
         public const float GoalH = 40f, MessageH = 54f, PromptH = 54f, PromptAir = 28f;
         /// <summary>The demo controls board with the title that hangs over it: what may never be covered while it is open.</summary>
-        public static readonly Rect PanelBoard = new Rect(Menus.DemoPanelView.X - 14f, 0f, HudLayout.RefW - Menus.DemoPanelView.X + 14f, HudLayout.RefH);
+        public static Rect PanelBoard => TvSize.On ? new Rect(TvPanelX, 0f, HudLayout.RefW - TvPanelX, HudLayout.RefH) : Board;
+        static readonly Rect Board = new Rect(Menus.DemoPanelView.X - 14f, 0f, HudLayout.RefW - Menus.DemoPanelView.X + 14f, HudLayout.RefH);
+        const float TvPanelX = HudLayout.RefW - Menus.DemoPanelView.TvEdge - (HudLayout.RefW - Menus.DemoPanelView.X + 14f) * TvSize.Page;
 
-        /// <summary>The box at its largest. hot = the last seconds before the hatch; panel = the demo controls are open.</summary>
+        // ---- TV size: every box stands inside the edge and is drawn larger, the news and the prompt a little, the rest more
+
+        /// <summary>How much larger a box is drawn (1 = as approved).</summary>
+        public static float Zoom(DemoBox b) => !TvSize.On || b == DemoBox.Map ? 1f : b == DemoBox.Line || b == DemoBox.Prompt ? 1.1f : 1.3f;
+
+        /// <summary>Widest line of news, in the box's own units.</summary>
+        public static float LineRoom(bool panel) => TvSize.On ? (panel ? 620f : 745f) : panel ? LineMaxPanel : LineMax;
+
+        /// <summary>How far the map comes in from its corner at TV size (x left, y up).</summary>
+        public static Vector2 MapShift => TvSize.On ? new Vector2(24f - TvSize.EdgeX, TvSize.EdgeY - 24f) : Vector2.zero;
+
+        /// <summary>Where a box of this size and approved place is drawn, size and all.</summary>
+        public static Rect Seat(DemoBox b, Rect r, bool panel)
+        {
+            if (!TvSize.On) return r;
+            const float L = TvSize.EdgeX, T = TvSize.EdgeY, R = HudLayout.RefW - TvSize.EdgeX, B = HudLayout.RefH - TvSize.EdgeY, Air = 9f;
+            const float playerTop = B - 124f * 1.3f, loadTop = playerTop - Air - 64f * 1.3f, frozenEnd = T + 74f * 1.3f, mapTop = B - 248f;
+            float z = Zoom(b), w = r.width * z, h = r.height * z, mid = HudLayout.RefW * 0.5f;
+            switch (b)
+            {
+                case DemoBox.Score: return new Rect(mid - w * 0.5f, T, w, h);
+                case DemoBox.Line: return new Rect(mid - w * 0.5f, T + 80f * 1.3f + 12f, w, h);
+                case DemoBox.Kaiju: return panel ? new Rect(L, frozenEnd + 10f, w, h) : new Rect(R - w, T, w, h);
+                case DemoBox.Load: return new Rect(L, loadTop, w, h);
+                case DemoBox.Player: return new Rect(L, playerTop, w, h);
+                case DemoBox.Map: return new Rect(R - w, mapTop, w, h);
+                case DemoBox.Tag: return new Rect(R - w, mapTop - Air - h, w, h);
+                // in the middle, over the player's box; a wide one moves right, off the load
+                case DemoBox.Prompt: return new Rect(Mathf.Max(mid - w * 0.5f, L + 404f * 1.3f + PromptAir + 4f), playerTop - Air - h, w, h);
+                case DemoBox.Frozen: return new Rect(L, T, w, h);
+                default: return new Rect(L, loadTop - Air - h, w, h);
+            }
+        }
+
+        /// <summary>The box at its largest, where it is drawn. hot = the last seconds before the hatch; panel = the demo controls
+        /// are open.</summary>
         public static Rect Of(DemoBox b, bool hot, bool panel)
+        {
+            Rect r = Approved(b, hot, panel);
+            if (TvSize.On && b == DemoBox.Line) r.width = LineRoom(panel);
+            return Seat(b, r, panel);
+        }
+
+        /// <summary>The same in the approved layout.</summary>
+        public static Rect Approved(DemoBox b, bool hot, bool panel)
         {
             switch (b)
             {

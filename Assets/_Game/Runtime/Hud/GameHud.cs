@@ -769,6 +769,8 @@ namespace CriticalMass.Runtime.Hud
                 bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen);
                 GameObject m = Clusters[(int)HudCluster.Minimap].gameObject;
                 if (m.activeSelf != map) m.SetActive(map);
+                Vector2 at = HudLayout.AnchoredPosition(HudCluster.Minimap) + DemoHudLayout.MapShift;
+                if (Clusters[(int)HudCluster.Minimap].anchoredPosition != at) Clusters[(int)HudCluster.Minimap].anchoredPosition = at;
             }
             if (on == _demoWorn) return;
             _demoWorn = on;

@@ -168,6 +168,10 @@ namespace CriticalMass.Runtime.Demo.Rows
             }
             if (_canvas == null) BuildBadge();
             FeedUi.Refresh(_canvas);
+            var at = (RectTransform)_badge.transform;
+            Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
+            at.anchoredPosition = new Vector2(z.x, -z.y);
+            at.localScale = new Vector3(DemoHudLayout.Zoom(DemoBox.Frozen), DemoHudLayout.Zoom(DemoBox.Frozen), 1f);
             HudText.Set(_hint, RosterRows.Pad ? LetGoPad : LetGo);
             if (!_badge.activeSelf) _badge.SetActive(true);
         }
@@ -176,7 +180,7 @@ namespace CriticalMass.Runtime.Demo.Rows
         void BuildBadge()
         {
             _canvas = FeedUi.MakeCanvas(transform, "Bots Frozen Canvas", 21);
-            Rect z = DemoHudLayout.Of(DemoBox.Frozen, false, false);
+            Rect z = DemoHudLayout.Approved(DemoBox.Frozen, false, false);
             RectTransform rt = FeedUi.Anchored(_canvas.transform, "Bots Frozen", new Vector2(0f, 1f), z.x, -z.y, z.width, z.height);
             _badge = rt.gameObject;
             new DemoTray(rt, z.width, z.height, 14f).Ice();

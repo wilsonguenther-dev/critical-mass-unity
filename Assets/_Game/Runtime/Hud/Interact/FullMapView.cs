@@ -191,6 +191,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(_space, 1f);   // the panel is inside the edge as it is; only its small words grow
             BuildFrame();
 
             // viewport: sky behind, the masked map layer, then the marker layer (unscaled, centre origin)

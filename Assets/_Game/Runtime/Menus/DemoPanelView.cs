@@ -149,6 +149,8 @@ namespace CriticalMass.Runtime.Menus
     public sealed class DemoPanelView : MonoBehaviour
     {
         public const float X = 1378f, Width = 526f, Pad = 24f, Inner = Width - 2f * Pad;
+        /// <summary>How far the board comes in from the right at TV size.</summary>
+        public const float TvEdge = 86f;
         const float Top = 100f, Bottom = 1066f, RowH = 48f, Gap = 5f, Aside = 132f, HeadH = 38f, FootH = 78f;
         const float RefreshSeconds = 0.1f;
 
@@ -178,6 +180,8 @@ namespace CriticalMass.Runtime.Menus
             _side.sizeDelta = new Vector2(HudLayout.RefW - X, HudLayout.RefH);
             _side.anchoredPosition = Vector2.zero;
             space.gameObject.SetActive(false);
+            // at TV size it stands clear of the screen's edge
+            TvSpace.Add(_side).OnLaid(on => _side.anchoredPosition = new Vector2(on ? -TvEdge : 0f, 0f));
             using (MenuLook.Begin()) BuildAll();
             Refresh();
             Canvas.enabled = false;

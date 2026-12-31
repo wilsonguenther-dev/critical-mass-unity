@@ -115,6 +115,7 @@ namespace CriticalMass.Runtime.Flow
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
             Space = space;
+            TvSpace.Add(space);
             using (MenuLook.BeginMenu(Painted)) BuildContent(space);
             using (MenuLook.BeginMenu(Painted))
                 _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
