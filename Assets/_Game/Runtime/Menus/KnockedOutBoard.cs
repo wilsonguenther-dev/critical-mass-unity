@@ -64,6 +64,7 @@ namespace CriticalMass.Runtime.Menus
         public static bool Replaces(bool autopilot) => MenuLook.On && !autopilot;
 
         readonly RectTransform _root;
+        readonly Vector2 _home;
         readonly PictureSlot _face;
         readonly Text _who, _how, _seconds, _unit, _watching;
         readonly List<ClassTile> _tiles = new List<ClassTile>();
@@ -81,6 +82,7 @@ namespace CriticalMass.Runtime.Menus
         {
             _root = MenuUi.Rt(page, "Knocked Out");
             MenuUi.Place(_root, 0f, 0f, HudLayout.RefW, HudLayout.RefH);
+            _home = _root.anchoredPosition;
 
             RectTransform top = Box("Board", X, Y, W, 250f, "board-a");
             WoodSprites.Put(_root, "Title Plank", "wood-l", X + 190f, Y - 88f, 700f, 116f);
@@ -173,7 +175,7 @@ namespace CriticalMass.Runtime.Menus
                 HudText.Set(_unit, KnockedOutWords.Unit(s));
             }
             HudText.Set(_watching, watching);
-            var at = new Vector2(panel ? -PanelShift : 0f, 0f);
+            Vector2 at = _home + new Vector2(panel ? -PanelShift : 0f, 0f);
             if (_root.anchoredPosition != at) _root.anchoredPosition = at;
             Choose(next);
         }

@@ -291,6 +291,7 @@ namespace CriticalMass.Runtime.View
             _lodSelf = CriticalMass.Runtime.Camera.GroundView.LodActive ? CriticalMass.Runtime.Camera.GroundView.LodSelf : 0;
             if (CriticalMass.Runtime.Camera.GroundView.LodActive) _targetPos = CriticalMass.Runtime.Camera.GroundView.LodAnchor;
             else if (w.ActorCount > 0 && w.Actors[LocalSeat.Actor].Alive) _targetPos = SimSpace.ToWorld(Lerp(w.PrevX[LocalSeat.Actor], w.X[LocalSeat.Actor], a), 0, Lerp(w.PrevZ[LocalSeat.Actor], w.Z[LocalSeat.Actor], a));
+            else if (Demo.KnockOutWatch.On) _targetPos = Demo.KnockOutWatch.At;   // the camera is over the one they watch
             if (_stressHill) _targetPos = SimSpace.ToWorld(map.Hill.X, 0, map.Hill.Z);
             _lowView = CriticalMass.Runtime.Camera.GroundView.ActiveView != CriticalMass.Runtime.Camera.CameraView.TopDown;
             _lodCut = CrowdCutNow(w, map, a);

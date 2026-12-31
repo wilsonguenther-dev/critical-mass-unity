@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Menus
         }
 
         static void Heading(Transform p, string name, string s, float y) =>
-            DemoHudUi.Words(p, name, CMTokens.Chunky, 44, MenuLook.Heading, TextAnchor.MiddleLeft, TextX, y, 900f, s);
+            DemoHudUi.Words(p, name, CMTokens.Chunky, 44, MenuLook.Cream, TextAnchor.MiddleLeft, TextX, y, 900f, s).color = MenuLook.Heading;
 
         static Text Line(Transform p, string name, float y) =>
             DemoHudUi.Words(p, name, CMTokens.Ui, 44, MenuLook.Cream, TextAnchor.MiddleLeft, TextX, y, 940f);
@@ -110,6 +110,7 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(Title, ResultsWords.Title(winner));
             _crest.Set(UiIcons.Crest[won], 4);
             if (_crest.Rt.gameObject.activeSelf == draw) _crest.Rt.gameObject.SetActive(!draw);
+            DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);   // no crest to make room for
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
             HudText.Set(AzureSeconds, "Azure " + ResultsWords.Seconds(azure));
             HudText.Set(CrimsonSeconds, "Crimson " + ResultsWords.Seconds(crimson));

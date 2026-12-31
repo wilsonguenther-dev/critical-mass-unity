@@ -88,6 +88,8 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>The words for the board; empty when nobody is followed.</summary>
         public static string Line { get; private set; } = string.Empty;
         public static bool On { get; private set; }
+        /// <summary>The watched point on the ground (world space): the fighters round it are drawn in full.</summary>
+        public static Vector3 At { get; private set; }
 
         readonly WatchTarget _target = new WatchTarget();
         SimDriverBehaviour _driver;
@@ -118,6 +120,7 @@ namespace CriticalMass.Runtime.View.Demo
                 GroundView.KeepHigh = true;
             }
             _target.Step(w, _driver.Alpha);
+            At = SimSpace.ToWorld(_target.X, 0, _target.Z);
             _camera.Watch(_target.X, _target.Z);
         }
 
