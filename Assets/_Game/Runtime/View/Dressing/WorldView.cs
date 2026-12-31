@@ -507,6 +507,7 @@ namespace CriticalMass.Runtime.View.Dressing
             MapDef planMap = _map.WithCells(TerrainEdits.PlanningCells(_map, out bool[] edited));
             WorldPlan p = WorldDresser.Plan(planMap, _bases, _catalog.Centroid, _catalog.Body, _clutterOn);
             TerrainEdits.FilterPlan(p, edited, _map.Cells);
+            if (_driver != null && _driver.Config != null) WorldDresser.FaceCrown(p, CriticalMass.Runtime.Camera.CameraHeading.UnityYaw(_driver.Config.Render.CameraYawDeg));
             return p;
         }
 
@@ -876,6 +877,13 @@ namespace CriticalMass.Runtime.View.Dressing
             _dressed = null;
             _dressedTypes = null;
             DressVersion++;
+        }
+
+        /// <summary>Capture runs (WorldTour): makes the world again with the switches as they are now. The next LateUpdate starts the same
+        /// sliced build a new match gets; Building says when it is done.</summary>
+        public void Rebuild()
+        {
+            if (_building == null) _world = null;
         }
 
         private int ChunkOf(double simX, double simZ)

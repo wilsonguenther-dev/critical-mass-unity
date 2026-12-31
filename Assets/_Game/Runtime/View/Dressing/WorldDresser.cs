@@ -302,9 +302,31 @@ namespace CriticalMass.Runtime.View.Dressing
         /// </summary>
         public static bool FacesLayout = true;
 
-        /// <summary>The hill's floor is a disc: only its crown has a right way up, and as imported it already reads upright from
-        /// the play camera, so this one piece is not turned.</summary>
-        public static bool TurnsBack(string piece) => piece != "cm_hill_dais";
+        /// <summary>The hill's floor is a disc: only the crown on it has a right way up, so it is turned to the camera (FaceCrown), not
+        /// half round like the rest.</summary>
+        public const string CrownPiece = "cm_hill_dais";
+        public static bool TurnsBack(string piece) => piece != CrownPiece;
+
+        /// <summary>The match camera's Unity yaw unless a setting says otherwise (CameraHeading: the creator's angle, 360 - 135).</summary>
+        public const double MatchCameraYaw = 225;
+
+        /// <summary>Turns the hill's crown upright for a camera that looks along unityYaw. Its points lie toward +z in the model, so the
+        /// camera's own yaw stands it up. Before, it lay 135 degrees round from the default match camera. Nothing when FacesLayout is off.</summary>
+        public static void FaceCrown(WorldPlan plan, double unityYaw)
+        {
+            if (!FacesLayout) return;
+            float s = (float)Math.Sin(unityYaw * Math.PI / 180), c = (float)Math.Cos(unityYaw * Math.PI / 180);
+            for (int i = 0; i < plan.Placements.Count; i++)
+            {
+                WorldPlacement p = plan.Placements[i];
+                if (p.Piece != CrownPiece) continue;
+                Matrix4x4 m = Matrix4x4.identity;
+                m.m00 = c; m.m02 = s; m.m20 = -s; m.m22 = c;
+                m.m03 = p.Matrix.m03; m.m13 = p.Matrix.m13; m.m23 = p.Matrix.m23;
+                p.Matrix = m;
+                plan.Placements[i] = p;
+            }
+        }
 
         /// <summary>Half a turn about the pivot (exact: no rounding from a quaternion).</summary>
         public static Vector3 HalfTurn(Vector3 v) => new Vector3(-v.x, v.y, -v.z);
@@ -336,6 +358,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 plan.Placements[i] = p;
             }
             foreach (WorldBreakable b in plan.Breakables) b.Matrix = HalfTurn(b.Matrix);
+            FaceCrown(plan, MatchCameraYaw);
         }
 
         // ------------------------------------------------------------------------------------------- environment v4 clutter

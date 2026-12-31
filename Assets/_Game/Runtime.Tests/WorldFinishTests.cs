@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -92,17 +93,31 @@ namespace CriticalMass.Runtime.Tests
             foreach (WorldBreakable b in plan.Breakables) Assert.Greater(b.Cells.Count, 0, b.Family + " has Sim cells");
         }
 
-        /// <summary>The turn is a picture change only: same pieces, same places, and the hill's crown stays as it reads today.</summary>
+        /// <summary>Fails before the fix: the crown lay 135 degrees round from the default match camera, 45 from the classic one.</summary>
         [Test]
-        public void TheTurnMovesNoPivotAndLeavesTheCrown()
+        public void TheHillsCrownStandsUprightForTheMatchCamera()
+        {
+            Assert.AreEqual(CameraHeading.UnityYaw(CameraHeading.CreatorAngleIsDefault ? CameraHeading.Creator : CameraHeading.Classic), WorldDresser.MatchCameraYaw, "the default camera");
+            WorldPlan plan = PlanNow();
+            foreach (double yaw in new[] { WorldDresser.MatchCameraYaw, CameraHeading.UnityYaw(CameraHeading.Classic) })
+            {
+                if (yaw != WorldDresser.MatchCameraYaw) WorldDresser.FaceCrown(plan, yaw);
+                Matrix4x4 m = plan.Placements.Single(p => p.Piece == WorldDresser.CrownPiece).Matrix;
+                Vector3 points = m.MultiplyVector(Vector3.forward), up = Quaternion.Euler(0f, (float)yaw, 0f) * Vector3.forward;
+                Assert.Greater(Vector3.Dot(points, up), 0.999f, "the crown's points lie toward the top of the screen, camera yaw " + yaw);
+                Assert.AreEqual(1f, m.MultiplyVector(Vector3.up).y, 1e-5f, "flat on the hill");
+            }
+        }
+
+        /// <summary>The turn is a picture change only: same pieces, same places; the hill's crown turns on the spot.</summary>
+        [Test]
+        public void TheTurnMovesNoPivot()
         {
             WorldPlan on = PlanNow();
             WorldSwitches.Set(WorldSwitch.Turn);
             WorldPlan off = PlanNow();
             CollectionAssert.AreEqual(off.Counts(), on.Counts(), "pieces");
             CollectionAssert.AreEqual(off.Dressed, on.Dressed, "covered cells");
-            WorldPlacement a = on.Placements.Single(p => p.Piece == "cm_hill_dais"), b = off.Placements.Single(p => p.Piece == "cm_hill_dais");
-            Assert.AreEqual(b.Matrix, a.Matrix, "the crown");
             // By place, not by order: the ring's pieces are listed round the hill and swap names when turned.
             string Where(WorldPlacement p) => p.Piece + " " + Mathf.RoundToInt(p.Matrix.m03 * 50f) + " " + Mathf.RoundToInt(p.Matrix.m13 * 50f) + " " + Mathf.RoundToInt(p.Matrix.m23 * 50f);
             // The shrine's six floor glows are the one exception: they lay across the yard from their braziers, now beside them.
