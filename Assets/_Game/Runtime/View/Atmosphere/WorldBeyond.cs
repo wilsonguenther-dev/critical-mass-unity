@@ -441,6 +441,9 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
         /// <summary>Builds the whole world for one map into 'm'; returns what it placed. Tips of hanging roots (for the drip
         /// sprites) and waterfall feet (for the mist) are appended when the lists are given.</summary>
+        /// <summary>World finish: the three low islands: corner of the map (x, z: 0 or 1), radius, height of the top.</summary>
+        static readonly Vector4[] LowIslands = { new Vector4(0f, 1f, 8f, -8f), new Vector4(1f, 1f, 7f, -8.8f), new Vector4(1f, 0f, 7.5f, -8.3f) };
+
         public static List<BeyondFeature> Build(BeyondMesh m, in WorldBeyondBudget b, int mapW, int mapH, IList<WorldEdge> rim,
                                                 List<Vector3> rootTips = null, List<Vector3> fallFeet = null)
         {
@@ -627,6 +630,19 @@ namespace CriticalMass.Runtime.View.Atmosphere
                     if (k % 4 == 1) m.Box(c + new Vector3(-r * 0.3f, 0.3f, 0f), new Vector3(0.6f, 0.6f, 0.6f), 30f * k, BeyondMesh.WallStone, BeyondMesh.WallCap, 18f);
                     f.Add(new BeyondFeature { Name = "islet", Centre = c, Radius = r * 1.05f, Band = band });
                 }
+            }
+
+            // ---------------- world finish: three large far islands low in the clouds, in the open corners the match camera looks into ----
+            m.Band = 0.62f;
+            for (int k = 0; k < LowIslands.Length; k++)
+            {
+                Vector4 a = LowIslands[k];
+                var c = new Vector3(a.x < 0.5f ? -a.z * 0.45f : W + a.z * 0.45f, a.w, a.y < 0.5f ? a.z * 0.45f : -H - a.z * 0.45f);
+                m.Islet(c, a.z, 7f, low ? 9 : 14, 900u + (uint)k, 0, false, null, 0.8f);
+                m.Tree(c + new Vector3(a.z * 0.25f, 0f, a.z * 0.2f), 2.6f, BeyondMesh.Leaf, BeyondMesh.LeafDark);
+                m.Tree(c + new Vector3(-a.z * 0.3f, 0f, a.z * 0.05f), 3.2f, BeyondMesh.Leaf, BeyondMesh.LeafDark);
+                m.Tree(c + new Vector3(a.z * 0.05f, 0f, -a.z * 0.35f), 2.2f, BeyondMesh.Leaf, BeyondMesh.LeafDark);
+                f.Add(new BeyondFeature { Name = "low island", Centre = c, Radius = a.z * 0.6f, Band = 2 });
             }
 
             // ---------------- far band (2): silhouette islets almost fogged into the cloud sea ----------------

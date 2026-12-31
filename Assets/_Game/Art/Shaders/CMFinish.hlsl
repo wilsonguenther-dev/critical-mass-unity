@@ -47,13 +47,32 @@ half3 CMFallingWater(float3 p, float up, float time)
     return lerp(c, lerp(half3(0.672h, 0.847h, 0.939h), half3(0.956h, 0.991h, 1.0h), smoothstep(0.40h, 0.44h, f)), foam);
 }
 
-/// The sea of cloud far below: wide soft patches in place of one flat colour. c the fogged colour, so it follows the time of day.
+float CMCloudHash(float2 p)
+{
+    float3 a = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    a += dot(a, a.yzx + 33.33);
+    return frac((a.x + a.y) * a.z);
+}
+
+float CMCloudNoise(float2 p)
+{
+    float2 i = floor(p), f = p - i;
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return lerp(lerp(CMCloudHash(i), CMCloudHash(i + float2(1, 0)), f.x), lerp(CMCloudHash(i + float2(0, 1)), CMCloudHash(i + float2(1, 1)), f.x), f.y);
+}
+
+/// The sea of cloud far below, painted on its flat floor: soft-edged clouds, lit from one side, with blue between them. The blue is the
+/// drop. (The 130 modelled puffs had hard white edges; WorldView leaves them out.) c the fogged colour, so it follows the time of day.
 half3 CMQuietClouds(half3 c, float3 p)
 {
-    float2 q = p.xz * 0.075;
-    float a = sin(q.x * 1.3 + sin(q.y * 0.9) * 1.9) + sin(q.y * 1.7 + sin(q.x * 1.1 + 2.0) * 1.6) + 0.5 * sin((q.x + q.y) * 3.1 + sin(q.x * 2.3) * 1.3);
-    half deep = (half)smoothstep(-0.4, 1.6, a), pale = (half)smoothstep(0.3, 1.9, -a);
-    return lerp(c * lerp(1.0h, half3(0.80h, 0.89h, 0.96h), deep * 0.6h), min(1.0h, c * 1.08h), pale * 0.7h);
+    float2 q = p.xz * 0.085;
+    q += 0.22 * sin(q.yx * 2.3 + float2(0.7, 2.1));
+    float low = CMCloudNoise(q) * 0.56 + CMCloudNoise(q * 2.1 + float2(7, 3)) * 0.29, d = low + CMCloudNoise(q * 4.6 + float2(1, 9)) * 0.15;
+    float2 l = q - float2(0.16, 0.10);
+    float toLight = CMCloudNoise(l) * 0.56 + CMCloudNoise(l * 2.1 + float2(7, 3)) * 0.29;
+    half cover = (half)smoothstep(0.44, 0.68, d) * 0.78h, lit = (half)saturate((low - toLight) * 2.6 + 0.5);
+    half3 pale = min(1.0h, (c * 0.45h + dot(c, half3(0.2126h, 0.7152h, 0.0722h)) * 0.62h) * (0.97h + 0.20h * lit));
+    return lerp(c * half3(0.74h, 0.86h, 0.95h), pale, cover);
 }
 
 /// The line round scenery: a dark version of its own colour instead of full navy, so fighters keep the strongest line.

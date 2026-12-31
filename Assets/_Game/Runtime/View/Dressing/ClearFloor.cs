@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>A crystal is never cut below this share of its size.</summary>
         public const double SmallestCrystal = 0.45;
 
-        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r", Arch = "cm_shrine_core", HillBanner = "cm_gate_post_ring";
+        public const string StoneLeft = "cm_hill_horn_l", StoneRight = "cm_hill_horn_r", Arch = "cm_shrine_core", HillBanner = "cm_gate_post_ring", StartPad = "cm_respawn_pad";
         // The middle of each stone's foot in its own model (they stand on top of the hill's wall).
         static readonly Vector3 FootLeft = new Vector3(5.93f, 2.25f, -8.71f), FootRight = new Vector3(-5.93f, 2.25f, -8.71f);
 
@@ -40,6 +40,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     p.Matrix *= About(p.Piece == StoneLeft ? FootLeft : FootRight, StoneSize);
                 }
                 else if (p.Piece == Arch) p.Matrix = QuarterTurn(p.Matrix);
+                else if (p.Piece == StartPad) p.Matrix *= Matrix4x4.Rotate(Quaternion.Euler(0f, 45f, 0f));   // its cross stands upright on the screen, not as an X
                 else if (p.Piece == HillBanner)
                 {
                     if (CrestFacesCamera(p.Matrix)) continue;

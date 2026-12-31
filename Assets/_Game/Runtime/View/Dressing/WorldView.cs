@@ -653,6 +653,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
                 if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
                 if (SkirtDraws(p.Piece)) continue;          // b15: the continuous island skirt replaces the per-cell kit edge
@@ -1536,9 +1537,19 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
+            if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             _meshData[mesh] = d;
             return d;
+        }
+
+        /// <summary>World finish: half the light of the start pad's glow (the shader scales the team's glow by the painted brightness), so
+        /// the brightest ring on the map is the hill's.</summary>
+        private static void CalmPad(Color32[] c)
+        {
+            const float half = 0.73f;   // of the painted value: half of it in light
+            for (int i = 0; i < c.Length; i++)
+                if (c[i].a >= 176 && c[i].a <= 207) c[i] = new Color32((byte)(c[i].r * half), (byte)(c[i].g * half), (byte)(c[i].b * half), c[i].a);
         }
 
         /// <summary>World finish: the shrine's flat blue disc and its white ring; the pool is painted into the ground there.</summary>
