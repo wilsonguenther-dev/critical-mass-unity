@@ -49,6 +49,7 @@ namespace CriticalMass.Sim.Core
             Blacksmith.HutSystem(w);   // b13-hook: CM b13 [H]
             SimProfile.Begin?.Invoke(SimProfile.KaijuHill);   // fix/frame-cost-1: "CM.KaijuHill" in the player (timing only)
             if (!DemoHooks.HoldKaiju(w)) Kaiju.KaijuSystem(w, dt);   // demo-hook
+            DemoHooks.SteadyAtKaiju(w);   // demo-hook: nobody trembles between its body and a wall
             TerrainHeight.HeightSystem(w); // b15 terrain height: the Kaiju smashes stacks of 2+ under its body (no-op without the rule)
             SimProfile.End?.Invoke(SimProfile.KaijuHill);
             Stations.StationSystem(w); // U-065: upgrade purchases at the base station
