@@ -46,6 +46,21 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The cut rock of dug and placed blocks.</summary>
         public const float BlockGrain = 0.34f;
 
+        /// <summary>
+        /// The grain sheet, null when it is missing. A software renderer reads it without the sideways sharpness (anisotropic): the
+        /// sheet is read from the side a face looks to most, so where that side changes the place on the sheet jumps, by the world
+        /// position over the tile. A graphics chip goes by the steps CMGrain hands it. Mesa's llvmpipe works the steps out again from
+        /// the places, then adds up every texel in between, and it does so for fighters too, whose amount is 0. Measured with Mesa
+        /// 23.2.1: a ball 64 pixels wide took 0.16 s 50 u from the middle of the world and 10.7 s 4000 u from it; without, 0.04 s.
+        /// The picture runs on GitHub stood still on it. Players without a graphics chip play on Very Low, where it is off anyway.
+        /// </summary>
+        public static Texture2D GrainSheet()
+        {
+            Texture2D sheet = Tile(GrainTile);
+            if (sheet != null && sheet.anisoLevel != 0 && Game.FramePolicy.IsSoftwareRenderer(SystemInfo.graphicsDeviceName)) sheet.anisoLevel = 0;
+            return sheet;
+        }
+
         static readonly int GrainTexId = Shader.PropertyToID("_CMGrainTex"), GrainAmountId = Shader.PropertyToID("_GrainAmount"), HillFloorId = Shader.PropertyToID("_CMHillFloor");
         /// <summary>The hill's stone floor: Unity x, z, reach squared, and the share of the grain its flat faces keep.</summary>
         public static Vector4 HillFloor => new Vector4((float)WorldField.HillX, -(float)WorldField.HillZ, (float)(WorldField.RingEdge * WorldField.RingEdge), 0.33f);
@@ -89,7 +104,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public static bool AddFinish(Material m, Vector4 f)
         {
             if (m == null || !m.HasProperty(FinishId)) return false;
-            if (f.y > 0f || f.z == 1f) Shader.SetGlobalTexture(GrainTexId, Tile(GrainTile));   // these read the sheet too, grain on or off
+            if (f.y > 0f || f.z == 1f) Shader.SetGlobalTexture(GrainTexId, GrainSheet());   // these read the sheet too, grain on or off
             m.SetVector(FinishId, f);
             return f != Vector4.zero;
         }
@@ -103,7 +118,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public static bool AddGrain(Material m, float amount)
         {
             if (m == null || !m.HasProperty(GrainAmountId)) return false;
-            Texture2D sheet = amount > 0f && WorldSwitches.On(WorldSwitch.Grain) ? Tile(GrainTile) : null;
+            Texture2D sheet = amount > 0f && WorldSwitches.On(WorldSwitch.Grain) ? GrainSheet() : null;
             if (sheet != null)
             {
                 Shader.SetGlobalTexture(GrainTexId, sheet);
