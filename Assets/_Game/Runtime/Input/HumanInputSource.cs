@@ -321,9 +321,10 @@ namespace CriticalMass.Runtime.Input
                 if (active && !_switchWasActive && InputContext.DigSwitchOwnsWheel(InputContext.Current)) State.SwitchDigPlace(sv > 0f ? 1 : -1);
                 _switchWasActive = active;
             }
-            // b14: number keys 1 to 7 pick a Builder tool directly (BuilderTool order); ignored for every other class.
+            // b14: number keys 1 to 7 pick a Builder tool directly (BuilderTool order); ignored for every other class. In a sandbox
+            // match 1 to 6 change class (RosterKeys), so there the wheel alone picks the tool.
             Keyboard kbd = Keyboard.current;
-            if (kbd != null && !Online.OnlineChatHud.EatsKeys && !CriticalMass.Runtime.Hud.Mechanics.StationPanel.IsOpen && InputContext.DigSwitchOwnsWheel(InputContext.Current))
+            if (kbd != null && !(_driver != null && DemoHooks.On(_driver.World)) && !Online.OnlineChatHud.EatsKeys && !CriticalMass.Runtime.Hud.Mechanics.StationPanel.IsOpen && InputContext.DigSwitchOwnsWheel(InputContext.Current))
             {
                 if (kbd.digit1Key.wasPressedThisFrame) State.PickBuilderTool(0);
                 else if (kbd.digit2Key.wasPressedThisFrame) State.PickBuilderTool(1);

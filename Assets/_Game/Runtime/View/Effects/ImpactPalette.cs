@@ -127,6 +127,15 @@ namespace CriticalMass.Runtime.View.Effects
         public Color32 Fill, Grow, Lead;
         public float BaseIn, BaseOut, GrowIn, GrowOut, LeadA, InkA, EdgeA;
 
+        /// <summary>The same fan with its filling and its outline at these shares (1 = unchanged).</summary>
+        public SwingTelegraph Fainter(float fill, float edge)
+        {
+            SwingTelegraph t = this;
+            t.BaseIn *= fill; t.BaseOut *= fill; t.GrowIn *= fill; t.GrowOut *= fill;
+            t.LeadA *= edge; t.InkA *= edge; t.EdgeA *= edge;
+            return t;
+        }
+
         public static SwingTelegraph For(bool atMe, bool reduceFlashing)
         {
             float k = atMe ? 1f : 0.8f;

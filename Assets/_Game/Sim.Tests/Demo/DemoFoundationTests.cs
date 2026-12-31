@@ -155,7 +155,8 @@ namespace CriticalMass.Sim.Tests.Demo
             ulong[] a = Presentation(77, 600), b = Presentation(77, 600), later = Presentation(77, 660), other = Presentation(78, 600);
             CollectionAssert.AreEqual(a, b, "same seed, same commands: the same fingerprint at every mark");
             Assert.AreEqual(a[12], later[12], "identical up to the first different command");
-            Assert.AreNotEqual(a[a.Length - 1], later[later.Length - 1], "a command one moment later is a different match");
+            // Tick 630, between the two hatches. (By the end the script has frozen the match and emptied the field, so the two meet again.)
+            Assert.AreNotEqual(a[13], later[13], "a command one moment later is a different match");
             Assert.AreNotEqual(a[a.Length - 1], other[other.Length - 1], "a different seed is a different match");
             Console.WriteLine($"[demo] presentation seed 77: final fingerprint 0x{a[a.Length - 1]:X16} twice");
         }

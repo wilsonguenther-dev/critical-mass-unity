@@ -1446,7 +1446,7 @@ namespace CriticalMass.Runtime.View.Effects
                 // to the body, with a thicker inked rim and a thin bright LEADING EDGE on the growing fill. The outer edge
                 // stays the hit shape (reach exactly). Drawn in the ground layer (queue GroundFxQueue: after the world decals,
                 // depth-tested so characters stand over it). Reduced flashing caps the bright edge (SwingTelegraph.For).
-                SwingTelegraph st = SwingTelegraph.For(atMe, FeelGate.ReduceFlashing);
+                SwingTelegraph st = SwingTelegraph.For(atMe, FeelGate.ReduceFlashing).Fainter(CriticalMass.Runtime.View.Anim.HitFeelDemo.FanFill, atMe ? 1f : CriticalMass.Runtime.View.Anim.HitFeelDemo.FanEdge);   // demo tools: fainter in a sandbox match
                 int seg = Mathf.Clamp((int)((mvHeavy ? half * 2f * Mathf.Rad2Deg : (float)cc.AttackArcDeg) / 9), 6, mvHeavy ? 32 : 16);
                 float r0 = SwingTelegraph.Inner;
                 ground.Ring(c, gr, gu, r0, reach, ang - half, ang + half, seg, A(st.Fill, st.BaseIn), A(st.Fill, st.BaseOut));

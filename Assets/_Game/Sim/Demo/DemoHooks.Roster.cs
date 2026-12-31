@@ -271,6 +271,7 @@ namespace CriticalMass.Sim.Core
         static void ForgetOldClass(World w, int id)
         {
             Actor a = w.Actors[id];
+            DropCast(w, id);       // a mend or a TNT throw being wound up
             World.ClearSwing(a);   // the swing, the stagger and the push
             a.AttackCd = 0;
             a.AbilityCd = 0;
@@ -575,6 +576,7 @@ namespace CriticalMass.Sim.Core
             {
                 Actor a = w.Actors[id];
                 if (!a.Alive) continue;
+                DropCast(w, id);   // nor does a mend being wound up heal anybody
                 // The swing in flight never lands. A push in progress stays: a hit fighter still slides.
                 if (a.SwingPending)
                 {

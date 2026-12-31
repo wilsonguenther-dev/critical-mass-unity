@@ -415,7 +415,8 @@ namespace CriticalMass.Sim.Core
             s.PrevZ = s.Z;
             s.PrevFacing = s.Facing;
             // Frozen with the bots and the big kaiju: it stands, and the time does not count as a stop.
-            if (DemoHooks.HoldKaiju(w)) { s.Speed = s.TurnSpeed = 0; return; }
+            // (HoldKaiju lets go for the one tick a frozen egg is hatched by hand; that is not for this one.)
+            if (DemoHooks.BotsFrozen(w) || DemoHooks.HoldKaiju(w)) { s.Speed = s.TurnSpeed = 0; return; }
             KeepOnGround(w, s);
             s.ModeTicks++;
             switch (s.Mode)

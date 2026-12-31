@@ -240,7 +240,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>b14: the Builder's tool strip for a packed key: "LADDER   ·   2 WOOD   ·   WHEEL: BRIDGE   ·   1-7: PICK",
         /// "DIG   ·   BLOCKS 1/3   ·   LB: PLACE" (the switch key names the tool it moves to).</summary>
-        public static string BuilderLine(int key, ControlDevice device)
+        public static string BuilderLine(int key, ControlDevice device, bool numbersPick = true)
         {
             BuilderTool tool = (BuilderTool)((key >> 19) & 7);
             int tier = (key >> 22) & 3, n = (key >> 24) & 15, max = (key >> 28) & 7;
@@ -248,14 +248,14 @@ namespace CriticalMass.Runtime.Hud
             // this strip says only the state and the switch
             string line = tool == BuilderTool.Dig || tool == BuilderTool.Place ? "BLOCKS " + n + "/" + max : n > 0 ? n + " WOOD" : BuilderToolbelt.Word(tool, tier);
             line += "   ·   " + TrialText.Fill("{Switch}", device) + ": " + BuilderToolbelt.Word((BuilderTool)(key & 7), tier);
-            if (device != ControlDevice.Gamepad) line += "   ·   1-7: PICK";
+            if (numbersPick && device != ControlDevice.Gamepad) line += "   ·   1-7: PICK";
             return line;
         }
 
         static string Compose(World w, int key)
         {
             ControlDevice device = ControlBindings.ActiveDevice;
-            if ((key & (7 << 16)) == (3 << 16)) return BuilderLine(key, device);
+            if ((key & (7 << 16)) == (3 << 16)) return BuilderLine(key, device, !DemoHooks.On(w));   // demo tools: there the numbers change class
             if ((key & (7 << 16)) != 0)
             {
                 int v = (key >> 19) & 63, v12 = (key >> 19) & 4095;

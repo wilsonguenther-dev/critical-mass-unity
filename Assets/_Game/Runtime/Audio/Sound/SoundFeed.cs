@@ -183,7 +183,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                     ClassId c = w.Actors[a].Cls;
                     int k = (int)c;
                     int cue = k >= 0 && k < cues.Length ? cues[k] : cues[cues.Length - 1];
-                    Emit(sink, cue, w, w.X[a], w.Z[a], ownA, false, 1f, Weight(c), a);
+                    Emit(sink, cue, w, w.X[a], w.Z[a], ownA, false, View.Anim.HitFeelDemo.PressGain(w), Weight(c), a);
                     // feat/hit-feel-1: an effort voice on every other swing of an actor (deterministic, no RNG).
                     if (_effortCue == -2) _effortCue = SoundTable.IndexOf("effort");
                     if (_effortCue >= 0 && EffortOn(a, w.Tick)) Emit(sink, _effortCue, w, w.X[a], w.Z[a], ownA, false, 0.9f, Weight(c), a);

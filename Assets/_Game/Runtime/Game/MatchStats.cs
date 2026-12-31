@@ -99,7 +99,7 @@ namespace CriticalMass.Runtime.Game
             var s = new MatchStats
             {
                 Seed = w.Opts.Seed,
-                TeamSize = w.Opts.TeamSize,
+                TeamSize = w.Demo != null ? DemoRules.FightersPerTeam : w.Opts.TeamSize,   // demo tools: the spare slots are no team mates
                 StartTick = w.Tick,
                 StartTeam = w.ActorCount > 0 ? w.Actors[LocalSeat.Actor].Team : w.Opts.HumanTeam,
                 StartClass = w.ActorCount > 0 ? w.Actors[LocalSeat.Actor].Cls : w.Opts.HumanClass,

@@ -29,6 +29,10 @@ namespace CriticalMass.Runtime.View.Anim
         static void Clear() { Active = false; SteeringHelp = false; _seen = null; }
 
         public static float BurstSizeScale => Active ? (float)FeelLook.BurstSizeShare : 1f;
+        /// <summary>SoundFeed: the whoosh on the press. FxScene: the fan's filling and outline. All 1 in a normal match.</summary>
+        public static float PressGain(World w) => On(w) ? (float)FeelLook.PressGainShare : 1f;
+        public static float FanFill => Active ? (float)FeelLook.FanFillShare : 1f;
+        public static float FanEdge => Active ? (float)FeelLook.FanEdgeShare : 1f;
         public static double BurstLifeScale => Active ? FeelLook.BurstLifeShare : 1.0;
 
         /// <summary>Once per sim tick (CombatFx): the switch, and the swish of every weapon that starts forward on this tick.</summary>

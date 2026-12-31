@@ -9,7 +9,7 @@ namespace CriticalMass.Sim.Core
     public static partial class DemoHooks
     {
         /// <summary>This world is a sandbox match.</summary>
-        public static bool On(World w) => w.Demo != null;
+        public static bool On(World w) => w != null && w.Demo != null;
 
         /// <summary>The demo knobs of this world.</summary>
         public static DemoConfig Cfg(World w) => w.Config.Depth.Demo;

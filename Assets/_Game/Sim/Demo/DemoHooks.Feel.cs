@@ -211,6 +211,16 @@ namespace CriticalMass.Sim.Core
             a.AnimAction = 0;
         }
 
+        /// <summary>Lane 1 (freeze, class switch, bench): a mend or throw being wound up is dropped, with nothing spent.</summary>
+        internal static void DropCast(World w, int i)
+        {
+            FeelDemoState s = w.Demo.Feel;
+            if (s.CastKind[i] == FeelCast.None) return;
+            if (w.Actors[i].Alive) w.Actors[i].AttackCd = 0;
+            s.CastKind[i] = s.LastCast[i] = FeelCast.None;
+            s.CastStart[i] = s.CastAt[i] = FeelDemoState.Never;
+        }
+
         /// <summary>A hit that staggers, a fall or a class change ends the wind-up with nothing spent.</summary>
         static bool CastBroken(World w, FeelDemoState s, int i, Actor a, ClassId cls)
         {
@@ -321,6 +331,11 @@ namespace CriticalMass.Sim.Core
         public const double BrokenSwingSeconds = 0.10;
         /// <summary>Hit star: size and time on screen, as a share of the normal game's. Smaller = the fighters stay visible.</summary>
         public const double BurstSizeShare = 0.6, BurstLifeShare = 0.75;
+        /// <summary>Loudness of the game's own whoosh on the press, as a share of normal: the swish on the strike is the one to hear.</summary>
+        public const double PressGainShare = 0.35;
+        /// <summary>The fan on the ground that shows where a swing will land: how strong its filling and its outline are, as a share
+        /// of the normal game's. A fan that is about to hit the player keeps its full outline.</summary>
+        public const double FanFillShare = 0.45, FanEdgeShare = 0.75;
         /// <summary>Loudness of the swish as the weapon comes forward (0 = none), and its pitch for the slowest and the quickest class.</summary>
         public const double SwishGain = 0.8, SwishPitchSlow = 0.85, SwishPitchQuick = 1.25;
 
