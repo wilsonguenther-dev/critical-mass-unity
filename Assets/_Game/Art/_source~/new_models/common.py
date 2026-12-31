@@ -1,4 +1,4 @@
-"""Shared steps of build_miner.py and build_young_kaiju.py (headless Blender 5.2): clip baking, FBX export with the game's
+"""Shared steps of build_fighter.py and build_young_kaiju.py (headless Blender 5.2): clip baking, FBX export with the game's
 recipe (the same call as characters_hy/rig/bake_clips.py), and the round trip that opens the FBX again and compares it."""
 import bpy, json, math, os
 import numpy as np
@@ -111,7 +111,7 @@ def shell(ob, name, target, voxel):
        use_loop_data=True, data_types_loops={'UV'}, loop_mapping='POLYINTERP_NEAREST')
     return o
 
-def finish_mesh(ob, arm, smooth_deg=None):
+def finish_mesh(ob, arm, smooth_deg=None, face_part=None):
     """Four bones a point at most, a white colour with mask code 0 (the colour comes from the texture), no parent."""
     for v in ob.data.vertices:
         g = sorted(((x.weight, x.group) for x in v.groups), reverse=True); s = sum(a for a, _ in g[:4]) or 1
@@ -120,6 +120,8 @@ def finish_mesh(ob, arm, smooth_deg=None):
     me = ob.data
     for a in list(me.color_attributes): me.color_attributes.remove(a)
     c = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER'); c.data.foreach_set('color_srgb', [1., 1., 1., 0.] * len(me.loops))
+    if face_part:
+        from faces import ink_off; ink_off(ob, c)
     me.color_attributes.active_color = c
     if smooth_deg is not None:
         with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
@@ -142,6 +144,10 @@ def export(path, arm, meshes, clips):
     bpy.context.view_layer.objects.active = arm
     bpy.context.scene.frame_set(0)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # the writer would key every blend shape at 0 in every clip, and the clip would then fight the game for the face
+    from io_scene_fbx import export_fbx_bin as fx
+    if not hasattr(fx, 'cm_do'):
+        fx.cm_do = fx.fbx_animations_do; fx.fbx_animations_do = lambda data, *a, **k: fx.cm_do(data._replace(data_deformers_shape={}), *a, **k)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'}, apply_unit_scale=True,
         apply_scale_options='FBX_SCALE_ALL', global_scale=1.0, axis_forward='-Z', axis_up='Y', bake_space_transform=True,
         add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X', use_armature_deform_only=False, armature_nodetype='NULL',

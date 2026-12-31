@@ -5,21 +5,24 @@ using NUnit.Framework;
 
 namespace CriticalMass.Sim.Tests.Demo
 {
-    /// <summary>The new Miner's chop against the sim's attack times: the clip's own hit moment is on screen when the damage lands.</summary>
+    /// <summary>The new Miner's chop and the new Warrior's sweep against the sim's attack times: the clip's own hit moment is on screen when the damage lands.</summary>
     public sealed class NewModelsTests
     {
         const string MinerFile = "Assets/_Game/Art/MinerNew/MinerNew.fbx", OldMinerFile = "Assets/_Game/Art/Miner/Miner_Clips.fbx", Chop = "Attack2HChop";
         const double Frame = 1.0 / 60;
 
-        static FeelClip Named(string file) => FeelLook.ClipOf(file, Chop);
+        const string WarriorFile = "Assets/_Game/Art/WarriorNew/WarriorNew.fbx", OldWarriorFile = "Assets/_Game/Art/Characters/Warrior_Clips.fbx", Sweep = "AttackSlice";
 
-        [Test]
-        public void TheChopHitsWhenTheSimHits()
+        static FeelClip Named(string file, string clip = Chop) => FeelLook.ClipOf(file, clip);
+
+        [TestCase(ClassId.Miner, MinerFile, Chop)]
+        [TestCase(ClassId.Warrior, WarriorFile, Sweep)]
+        public void TheSwingHitsWhenTheSimHits(ClassId cls, string file, string clip)
         {
-            FeelClip c = Named(MinerFile);
-            Assert.IsNotNull(c, "the new Miner's chop names its own hit moment");
-            World w = DemoKit.Sandbox(77, ClassId.Miner);
-            FeelSwing s = w.Config.Depth.Demo.Feel.Swings[(int)ClassId.Miner];
+            FeelClip c = Named(file, clip);
+            Assert.IsNotNull(c, "the new fighter's swing names its own hit moment");
+            World w = DemoKit.Sandbox(77, cls);
+            FeelSwing s = w.Config.Depth.Demo.Feel.Swings[(int)cls];
             Assert.AreEqual(c.HitAt, s.WindupSeconds, 1e-9, "the clip was made for this wind-up");
             Assert.AreEqual(c.DoneAt - c.HitAt, s.RecoverySeconds, 0.05 + 1e-9, "and for this follow-through");
 
@@ -27,26 +30,31 @@ namespace CriticalMass.Sim.Tests.Demo
             double hz = w.Config.SimHz, wind = Math.Round(s.WindupSeconds * w.Dur.Pace * hz) / hz / w.Dur.Pace;
             Assert.AreEqual(s.WindupSeconds, wind, Frame, "the sim's hit is within a frame of the wind-up");
             Assert.AreEqual(c.HitAt, FeelBeat.ClipTime(wind, wind, s.RecoverySeconds, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "on the damage tick the clip shows its hit");
-            Assert.Less(FeelBeat.ClipTime(wind - Frame, wind, s.RecoverySeconds, c.HoldAt, c.HitAt, c.DoneAt), c.HitAt - Frame, "one frame earlier the pick is still coming");
+            Assert.Less(FeelBeat.ClipTime(wind - Frame, wind, s.RecoverySeconds, c.HoldAt, c.HitAt, c.DoneAt), c.HitAt - Frame, "one frame earlier the weapon is still coming");
         }
 
-        [Test]
-        public void ThePickIsHeldBeforeItFallsAndSettlesAfter()
+        [TestCase(ClassId.Miner, MinerFile, Chop, 0.35, 0.25)]
+        [TestCase(ClassId.Warrior, WarriorFile, Sweep, 0.40, 0.40)]
+        public void TheWeaponIsHeldBeforeItFallsAndSettlesAfter(ClassId cls, string file, string clip, double wind, double after)
         {
-            FeelClip c = Named(MinerFile);
+            FeelClip c = Named(file, clip);
             double before = -1;
-            for (double t = 0; t <= 0.75; t += Frame)
+            for (double t = 0; t <= wind + after + 0.15; t += Frame)
             {
-                double at = FeelBeat.ClipTime(t, 0.35, 0.25, c.HoldAt, c.HitAt, c.DoneAt);
-                Assert.GreaterOrEqual(at, before, "never runs backwards, at " + t);
+                double at = FeelBeat.ClipTime(t, wind, after, c.HoldAt, c.HitAt, c.DoneAt);
+                Assert.GreaterOrEqual(at, before, "never runs backwards, " + cls + " at " + t);
                 Assert.LessOrEqual(at, c.DoneAt + 1e-9);
                 before = at;
             }
-            Assert.AreEqual(c.HoldAt, FeelBeat.ClipTime(0.25, 0.35, 0.25, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "held over the shoulder");
+            Assert.AreEqual(c.HoldAt, FeelBeat.ClipTime(wind - 0.10, wind, after, c.HoldAt, c.HitAt, c.DoneAt), 1e-9, "held back");
             Assert.AreEqual(0, c.PoseShare, "the clip alone: no other wind-up on top of its own");
         }
 
         [Test]
-        public void TheOldMinerIsTimedAsBefore() => Assert.IsNull(Named(OldMinerFile), "no named row: measured on the model, as it was");
+        public void TheOldFightersAreTimedAsBefore()
+        {
+            Assert.IsNull(Named(OldMinerFile), "no named row: measured on the model, as it was");
+            Assert.IsNull(Named(OldWarriorFile, Sweep), "nor for the old Warrior");
+        }
     }
 }

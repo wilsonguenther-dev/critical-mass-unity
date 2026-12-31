@@ -29,15 +29,20 @@ namespace CriticalMass.Runtime.View.Art
     /// </summary>
     public static class FighterLod
     {
-        public const string HeroSuffix = "_Hero", Lod0Suffix = "_LOD0", Lod1Suffix = "_LOD1", ShadowSuffix = "_Shadow";
+        public const string HeroSuffix = "_Hero", Lod0Suffix = "_LOD0", Lod1Suffix = "_LOD1", ShadowSuffix = "_Shadow",
+            NearSuffix = "_Near", FaceSuffix = "_Face";
         /// <summary>Triangle budgets of the contract (the art builder's FBX scan and ArtImportTests read these).</summary>
         public const int HeroMinTriangles = 15000, HeroMaxTriangles = 25000, Lod0Triangles = 4500, Lod0TargetTriangles = 4000,
             Lod1Triangles = 1500, ShadowTriangles = 800, KaijuLod0Triangles = 12000, KaijuShadowTriangles = 1500;
+        /// <summary>A fighter with a moving face (the player and the nearest few, Demo.LiveFaces) is drawn as his LOD0 body without its
+        /// painted face, plus the face: at most 8,250 triangles together. Measured: Warrior 4,212 + 2,900, Miner 3,838 + 4,000 (his
+        /// beard is part of the face). Four of them add about 13,000 triangles to a frame, twice that with the outline.</summary>
+        public const int NearTriangles = 4250, FaceTriangles = 4000;
         /// <summary>The URP LightMode tag of CMToon's inverted-hull outline pass.</summary>
         public const string OutlinePass = "SRPDefaultUnlit";
 
         /// <summary>Shared: unsuffixed objects (weapons, today's single meshes) that belong to every in-match LOD.</summary>
-        public enum Role { Shared, Hero, Lod0, Lod1, Shadow }
+        public enum Role { Shared, Hero, Lod0, Lod1, Shadow, Near, Face }
 
         /// <summary>The role of a renderer by its object name (pure; tests).</summary>
         public static Role RoleOf(string objectName)
@@ -47,6 +52,8 @@ namespace CriticalMass.Runtime.View.Art
             if (objectName.EndsWith(Lod1Suffix, StringComparison.Ordinal)) return Role.Lod1;
             if (objectName.EndsWith(ShadowSuffix, StringComparison.Ordinal)) return Role.Shadow;
             if (objectName.EndsWith(HeroSuffix, StringComparison.Ordinal)) return Role.Hero;
+            if (objectName.EndsWith(NearSuffix, StringComparison.Ordinal)) return Role.Near;
+            if (objectName.EndsWith(FaceSuffix, StringComparison.Ordinal)) return Role.Face;
             return Role.Shared;
         }
 
@@ -59,6 +66,8 @@ namespace CriticalMass.Runtime.View.Art
                 case Role.Lod1: return objectName.Substring(0, objectName.Length - Lod1Suffix.Length);
                 case Role.Shadow: return objectName.Substring(0, objectName.Length - ShadowSuffix.Length);
                 case Role.Hero: return objectName.Substring(0, objectName.Length - HeroSuffix.Length);
+                case Role.Near: return objectName.Substring(0, objectName.Length - NearSuffix.Length);
+                case Role.Face: return objectName.Substring(0, objectName.Length - FaceSuffix.Length);
                 default: return objectName;
             }
         }
@@ -84,6 +93,8 @@ namespace CriticalMass.Runtime.View.Art
                 case Role.Lod0: return lod == 0 || !hasLod1;
                 case Role.Lod1: return lod == 1;
                 case Role.Shadow: return false;                // the proxy is switched by ShadowMode, never drawn lit
+                case Role.Near:
+                case Role.Face: return false;                  // only ModelView.SetLiveFace draws these
                 default: return true;
             }
         }

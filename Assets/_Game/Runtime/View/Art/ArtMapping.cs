@@ -71,6 +71,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Resources path of the model's base colour picture (with the team mask in its alpha), or null: the colour is
         /// in the vertices. A vertex of mask code 2 on such a model glows by itself in the picture's own colours.</summary>
         public string BaseMap;
+        /// <summary>The model's moving face (its _Near and _Face meshes), or null: its face is painted and still.</summary>
+        public LiveFaceSpec LiveFace;
         /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
         /// Lower for a painted model whose shirt already shows the team.</summary>
         public float TeamTopShare = 1f;
@@ -200,8 +202,8 @@ namespace CriticalMass.Runtime.View.Art
         public const string KaykitClips = "KayKit_Clips";
         public const string MinerBarricade = "MinerBarricade";
         /// <summary>
-        /// The new Miner (Art/_source~/new_models/build_miner.py): one painted 1024 picture, his own rig with extra bones for the
-        /// beard, helmet, pack, shoulder pad and belt bags, his own idle, look about, run, chop, hit and carry, and the old
+        /// The new Miner (Art/_source~/new_models/build_fighter.py): one painted 1024 picture, his own rig with extra bones for the
+        /// beard, helmet, pack, shoulder pad and belt bags, a moving face for close by, his own idle, look about, run, chop, hit and carry, and the old
         /// Miner's other clips moved onto his skeleton.
         /// </summary>
         public const string MinerNew = "MinerNew";
@@ -211,6 +213,23 @@ namespace CriticalMass.Runtime.View.Art
 
         static bool _sandboxOnScreen;
         static bool? _newMinerForTests;
+
+        /// <summary>
+        /// The new Warrior, made the same way (cleaver and shield, scarf, topknot and belt cloth on bones of their own): his own idle,
+        /// look about, run, sweep, hit and carry, the old Warrior's other clips moved onto his skeleton, the shield held in front to block.
+        /// </summary>
+        public const string WarriorNew = "WarriorNew";
+
+        /// <summary>THE SWITCH for the new Warrior, the same as the Miner's.</summary>
+        public const bool NewWarriorInSandbox = true;
+
+        static bool? _newWarriorForTests;
+
+        /// <summary>Tests and captures only: force the new Warrior on or off (null = the switch decides).</summary>
+        public static void SetNewWarriorForTests(bool? on) => _newWarriorForTests = on;
+
+        /// <summary>The new Warrior or the old one, from the switch and the kind of match (pure).</summary>
+        public static string WarriorModel(bool newWarrior, bool sandbox) => newWarrior && sandbox ? WarriorNew : Warrior;
 
         /// <summary>ActorViews says here whether the match on screen is a sandbox match, and clears it when the match goes.</summary>
         public static void SetSandboxOnScreen(bool on) => _sandboxOnScreen = on;
@@ -472,12 +491,23 @@ namespace CriticalMass.Runtime.View.Art
                 // is 2.0 m; the crest tops out at 2.07.
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.13f,
                 VertexColourFace = true, StrideScale = 0.796f, ArtYawDeg = 180f },   // rig-miner-3: scaled 0.9831, re-baked, hip-height ratio 0.796. rig-miner-1: HY Miner (art/characters-hy-rig), whole rig lifted 0.10 m (lift_rig_fbx.py), own clips baked with foot IK (Miner_Clips.fbx, bake_clips.py, leg ratio 0.809); pre-HY: FaceTexture MinerFace.png, FaceSlot 1, KayKit_Clips.fbx (Miner/_fallback~)
-            // The new Miner: 2.00 m from soles to lamp in his rest pose, pick in the right hand. Code 2 = the blue crystals.
+            // The new Miner: 2.00 m from soles to lamp in his rest pose, pick in the right hand. Code 2 = the blue crystals, code 3 =
+            // eyes, lids, lashes and brows: painted and lit like the rest, no outline.
             new ModelSpec { Key = MinerNew, AssetPath = "Assets/_Game/Art/MinerNew/MinerNew.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 46, ClipSource = "Assets/_Game/Art/MinerNew/MinerNew.fbx",
-                Meshes = new[] { "MinerNew_LOD0", "MinerNew_LOD1", "MinerNew_Shadow" }, MaskCodes = new[] { 0, 2 },
+                Bones = 55, ClipSource = "Assets/_Game/Art/MinerNew/MinerNew.fbx",
+                Meshes = new[] { "MinerNew_LOD0", "MinerNew_LOD1", "MinerNew_Shadow", "MinerNew_Near", "MinerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
                 BaseMap = "MinerNew/MinerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "MinerNew/MinerNew_FaceBase", UpperDeg = 80f, LowerDeg = 48f,
+                    Effort = new UnityEngine.Vector3(0.36f, 0.48f, 0.7f), Cheer = new UnityEngine.Vector3(0.10f, 0.42f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.0f, ArtYawDeg = 180f },
+            // The new Warrior: 2.00 m from soles to topknot in his rest pose, cleaver in the right hand, shield on the left arm.
+            new ModelSpec { Key = WarriorNew, AssetPath = "Assets/_Game/Art/WarriorNew/WarriorNew.fbx", Kind = ArtKind.Character, Rigged = true,
+                Bones = 59, ClipSource = "Assets/_Game/Art/WarriorNew/WarriorNew.fbx",
+                Meshes = new[] { "WarriorNew_LOD0", "WarriorNew_LOD1", "WarriorNew_Shadow", "WarriorNew_Near", "WarriorNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
+                BaseMap = "WarriorNew/WarriorNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
+                LiveFace = new LiveFaceSpec { Picture = "WarriorNew/WarriorNew_FaceBase", UpperDeg = 74f, LowerDeg = 38f,
+                    Effort = new UnityEngine.Vector3(0.32f, 0.46f, 0.8f), Cheer = new UnityEngine.Vector3(0.08f, 0.36f, 0f) },
+                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f },
             new ModelSpec { Key = Farmer, AssetPath = "Assets/_Game/Art/Farmer/Farmer.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Farmer/Farmer_Clips.fbx",
                 Meshes = new[] { "Farmer_Hero", "Farmer_LOD0", "Farmer_LOD1", "Farmer_Shadow" }, MaskCodes = new[] { 0, 2, 8 },
@@ -618,7 +648,7 @@ namespace CriticalMass.Runtime.View.Art
         {
             switch (cls)
             {
-                case ClassId.Warrior: return WarriorTexOn ? WarriorTex : Warrior;
+                case ClassId.Warrior: return WarriorTexOn ? WarriorTex : _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
                 case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
                 case ClassId.Farmer: return Farmer;
                 case ClassId.Demolitions: return Demolitions;

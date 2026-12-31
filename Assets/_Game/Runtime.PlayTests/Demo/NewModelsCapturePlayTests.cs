@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 namespace CriticalMass.Runtime.PlayTests.Demo
 {
     /// <summary>
-    /// Pictures of the new Miner and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
+    /// Pictures of the new Miner, the new Warrior and the young kaiju for a person to look at, 38 degrees down. Two sets: every model side by side
     /// at fixed moments (sheet-*.png), and the real sandbox match (match-*.png). Needs a graphics device, so it runs in the
     /// graphics leg on GitHub, and the files come back in that leg's results under new-models/. On a Mac:
     ///   Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter NewModelsCapturePlayTests
@@ -65,6 +65,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam = null;
             JuvenileModel.SetForTests(null);
             ArtMapping.SetNewMinerForTests(null);
+            ArtMapping.SetNewWarriorForTests(null);
             GroundView.ViewOverride = null;
             SanityWorld.Reset();
             _w = null;
@@ -77,7 +78,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             ArtCatalog cat = ArtCatalog.Load();
             Assert.IsNotNull(cat, "no art catalog");
             var all = new List<ArtEntry>(cat.Entries);
-            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
+            foreach (string key in new[] { ArtMapping.MinerNew, ArtMapping.WarriorNew, ArtMapping.YoungKaijuHatchling, ArtMapping.YoungKaijuJuvenile })
             {
                 if (cat.Find(key) != null) continue;
                 string path = ArtMapping.Spec(key).AssetPath;
@@ -90,13 +91,13 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 #endif
         }
 
-        IEnumerator Sandbox()
+        IEnumerator Sandbox(ClassId cls = ClassId.Miner)
         {
             Catalog();
             GroundView.ViewOverride = CameraView.TopDown;
             MatchSetupChoice c = MatchSetupChoice.Default;
             c.Team = TeamId.Azure;
-            c.Class = ClassId.Miner;
+            c.Class = cls;
             GameFlow.QueueMatch(PlayModes.ToChoice(MatchMode.Sandbox, c, 5), SanityWorld.SanitySeed);
             _w = new SanityWorld();
             yield return _w.Load();
@@ -115,11 +116,11 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             _cam.aspect = W / (float)H;
         }
 
-        /// <summary>Looks at a point from the game's side of the map, 38 degrees down, showing `tall` units from top to bottom.</summary>
-        void Aim(Vector3 at, float tall)
+        /// <summary>Looks at a point from the game's side of the map, 38 degrees down unless told otherwise, showing `tall` units from top to bottom.</summary>
+        void Aim(Vector3 at, float tall, float pitch = Pitch)
         {
             float yaw = UnityEngine.Camera.main != null ? UnityEngine.Camera.main.transform.eulerAngles.y : 0f;
-            Quaternion q = Quaternion.Euler(Pitch, yaw, 0f);
+            Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             float far = tall * 0.5f / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
             _cam.transform.SetPositionAndRotation(at - q * Vector3.forward * far, q);
         }
@@ -147,10 +148,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
 
         // ------------------------------------------------------------------------------------------------ side by side
 
-        [UnityTest]
-        public IEnumerator EveryModelAtFixedMoments()
+        void Floor()
         {
-            yield return Sandbox();
             GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             _made.Add(floor);
             floor.transform.position = Stage;
@@ -162,7 +161,13 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = Back;
+        }
 
+        [UnityTest]
+        public IEnumerator EveryModelAtFixedMoments()
+        {
+            yield return Sandbox();
+            Floor();
             FeelClip hit = FeelLook.ClipOf(ArtMapping.Spec(ArtMapping.MinerNew).ClipSource, ArtMapping.Attack2HChop);
             // idle, run, attack held, attack at the hit, hurt, carry; the old Miner's own chop hits at its shared moment
             var fighter = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.12f), (ArtMapping.Attack2HChop, (float)hit.HoldAt),
@@ -175,6 +180,15 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return Sheet("sheet-miner-new-blue", ArtMapping.MinerNew, TeamId.Azure, 1f, fighter, 2.6f);
             yield return Sheet("sheet-miner-new-red", ArtMapping.MinerNew, TeamId.Crimson, 1f, fighter, 2.6f);
             yield return Sheet("sheet-miner-old-blue", ArtMapping.Miner, TeamId.Azure, 1f, old, 2.6f);
+            // the same moments for the Warrior, then his shield up; his cleaver sticks out a long way, so they stand further apart
+            FeelClip sweep = FeelLook.ClipOf(ArtMapping.Spec(ArtMapping.WarriorNew).ClipSource, ArtMapping.AttackSlice);
+            var warrior = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.12f), (ArtMapping.AttackSlice, (float)sweep.HoldAt),
+                (ArtMapping.AttackSlice, (float)sweep.HitAt), (ArtMapping.Hit, 0.12f), (ArtMapping.Blocking, 0.2f) };
+            var oldWarrior = new (string, float)[] { (ArtMapping.Idle, 0.3f), (ArtMapping.Run, 0.2f), (ArtMapping.AttackSlice, 0.3f),
+                (ArtMapping.AttackSlice, ClipFacts.Contact(ArtMapping.AttackSlice, 0.5f)), (ArtMapping.Hit, 0.2f), (ArtMapping.Blocking, 0.2f) };
+            yield return Sheet("sheet-warrior-new-blue", ArtMapping.WarriorNew, TeamId.Azure, 1f, warrior, 3.2f);
+            yield return Sheet("sheet-warrior-new-red", ArtMapping.WarriorNew, TeamId.Crimson, 1f, warrior, 3.2f);
+            yield return Sheet("sheet-warrior-old-blue", ArtMapping.Warrior, TeamId.Azure, 1f, oldWarrior, 3.2f);
             foreach (YoungKaijuBody b in new[] { YoungKaijuBody.Current, YoungKaijuBody.Hatchling, YoungKaijuBody.Juvenile })
             {
                 string key = JuvenileModel.KeyOf(b);
@@ -212,26 +226,98 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             }
             yield return null;
             Aim(Stage + Vector3.up * (0.9f * scale), moments.Length * gap * H / W * 1.04f);
+            foreach (ModelView m in row) InFrame(m, name);
             _cam.Render();       // thrown away: the first draw with a new base map can come before the map is on the graphics card (all black)
             yield return null;
             Shoot(name);
             foreach (ModelView m in row) m.SetActive(false);
         }
 
+        /// <summary>The whole fighter and both ends of what he holds are inside the picture.</summary>
+        void InFrame(ModelView m, string name)
+        {
+            var points = new List<Vector3>();
+            foreach (string b in new[] { "head", "hand.l", "hand.r", "handslot.l", "handslot.r", "toes.l", "toes.r" }) if (m.Bone(b) != null) points.Add(m.Bone(b).position);
+            if (m.Bone("head") != null) points.Add(m.Bone("head").position + Vector3.up * 0.6f);
+            WeaponTip tip = m.Root.GetComponent<WeaponTip>();
+            if (tip != null && tip.Distance > 0f && m.Bone(tip.Bone) != null)
+            {
+                points.Add(m.Bone(tip.Bone).TransformPoint(tip.Local));
+                points.Add(m.Bone(tip.Bone).TransformPoint(tip.OtherEnd));
+            }
+            foreach (Vector3 p in points)
+            {
+                Vector3 v = _cam.WorldToViewportPoint(p);
+                Assert.IsTrue(v.z > 0f && v.x > 0.005f && v.x < 0.995f && v.y > 0.005f && v.y < 0.995f, name + ": part of " + m.Root.name + " is outside the picture, at " + v);
+            }
+        }
+
+        /// <summary>The moving faces from close by: still, blink, a look aside; then the swing, the wince and the cheer.</summary>
+        [UnityTest]
+        public IEnumerator EveryFaceUpClose([Values(ArtMapping.MinerNew, ArtMapping.WarriorNew)] string key)
+        {
+            yield return Sandbox();
+            Floor();
+            float yaw = UnityEngine.Camera.main.transform.eulerAngles.y;
+            Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            var row = new List<ModelView>();
+            for (int i = 0; i < 3; i++)
+            {
+                var m = new ModelView(ArtCatalog.Load().Find(key), null, "face " + key + " " + i);
+                _models.Add(m);
+                row.Add(m);
+                m.SetMaterial(ArtMaterials.ForTeam(m.Spec, TeamId.Azure));
+                m.SetActive(true);
+                m.Transform.position = Stage + right * ((i - 1) * 1.7f);
+                m.SetFacing(Quaternion.Euler(0f, yaw + 180f, 0f));
+                m.SetLiveFace(true);
+                Assert.IsTrue(m.LiveFaceDrawn, key + " has a moving face");
+            }
+            LiveFaceSpec f = row[0].Spec.LiveFace;
+            FacePose Mood(LiveFaces.Mood d) => new FacePose { Effort = d.Effort, Hurt = d.Hurt, Cheer = d.Cheer,
+                Upper = Vector3.Max(f.Effort * d.Effort, Vector3.Max(f.Hurt * d.Hurt, f.Cheer * d.Cheer)).x,
+                Lower = Vector3.Max(f.Effort * d.Effort, Vector3.Max(f.Hurt * d.Hurt, f.Cheer * d.Cheer)).y, Tilt = f.Effort.z * d.Effort };
+            var sets = new[]
+            {
+                ("still", new[] { default(FacePose), new FacePose { Upper = 1f, Lower = 1f }, new FacePose { LookRight = 16f } }),
+                ("moods", new[] { Mood(new LiveFaces.Mood { Effort = 1f }), Mood(new LiveFaces.Mood { Hurt = 1f }), Mood(new LiveFaces.Mood { Cheer = 1f }) }),
+            };
+            foreach ((string what, FacePose[] poses) in sets)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    row[i].BeginPose();
+                    row[i].Pose(ArtMapping.Idle, 0.3f, 1f, false);
+                    row[i].Evaluate(true);
+                    row[i].PoseFace(in poses[i]);
+                }
+                yield return null;
+                Aim(Stage + Vector3.up * 1.55f, 2.9f, 8f);
+                _cam.Render();
+                yield return null;
+                Shoot("sheet-face-" + key.ToLowerInvariant() + "-" + what);
+            }
+        }
+
         // -------------------------------------------------------------------------------------------------- in the match
 
         [UnityTest]
-        public IEnumerator TheNewMinerInASandboxMatch()
+        public IEnumerator TheNewMinerInASandboxMatch() => InTheMatch(ClassId.Miner, "match-miner", ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner);
+
+        [UnityTest]
+        public IEnumerator TheNewWarriorInASandboxMatch() => InTheMatch(ClassId.Warrior, "match-warrior", ArtMapping.NewWarriorInSandbox ? ArtMapping.WarriorNew : ArtMapping.Warrior);
+
+        IEnumerator InTheMatch(ClassId cls, string pictures, string model)
         {
-            yield return Sandbox();
-            Assert.AreEqual(ArtMapping.NewMinerInSandbox ? ArtMapping.MinerNew : ArtMapping.Miner, _w.ActorModelKey(0), "the player's model");
+            yield return Sandbox(cls);
+            Assert.AreEqual(model, _w.ActorModelKey(0), "the player's model");
             World w = _w.W;
             Actor me = w.Actors[0];
-            yield return Shot("match-miner-idle");
+            yield return Shot(pictures + "-idle");
 
             _w.HumanInput.SetMove(0.7, -0.7);
             _w.Tick(_w.Ticks(0.8));
-            yield return Shot("match-miner-run");
+            yield return Shot(pictures + "-run");
             _w.HumanInput.SetMove(0, 0);
             _w.Tick(_w.Ticks(0.5));
 
@@ -243,10 +329,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreNotEqual(before, me.SwingTick, "the press started a swing");
             int hit = me.SwingTick + me.SwingWindup;
             while (w.Tick < hit - Math.Max(1, me.SwingWindup / 4)) _w.Tick(1);
-            yield return Shot("match-miner-attack-held");
+            yield return Shot(pictures + "-attack-held");
             Color32[] held = _shot;
             while (w.Tick < hit) _w.Tick(1);
-            yield return Shot("match-miner-attack-hit");
+            yield return Shot(pictures + "-attack-hit");
             Color32[] struck = _shot;
             int moved = 0;
             for (int y = H / 4; y < H * 3 / 4; y++)
@@ -258,18 +344,18 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Debug.Log("[NewModels] held to hit: " + moved + " pixels changed");
             Assert.Greater(moved, 5000, "the two pictures show two poses");
             _w.Tick(_w.Ticks(0.2));
-            yield return Shot("match-miner-attack-after");
+            yield return Shot(pictures + "-attack-after");
             _w.Tick(_w.Ticks(0.8));
 
             Damage.ApplyDamage(w, 0, 10, -1, w.X[0], w.Z[0]);
             _w.Tick(3);
-            yield return Shot("match-miner-hurt");
+            yield return Shot(pictures + "-hurt");
             _w.Tick(_w.Ticks(1.0));
 
             me.Carry = CarryKind.Biomass;
             me.CarryAmount = 6;
             _w.Tick(_w.Ticks(0.4));
-            yield return Shot("match-miner-carry");
+            yield return Shot(pictures + "-carry");
             yield return null;
         }
 
