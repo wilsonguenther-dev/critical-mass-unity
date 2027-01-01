@@ -49,11 +49,17 @@ namespace CriticalMass.Runtime.Game
                 yield return Until(() => false, 0.3);
                 yield return Shoot(name + "-third", () => k.State == want && k.KoIn <= 0, "it is " + k.State);
 
-                World.Match.Time = World.Config.MatchSeconds - 65;
+                if (side == TeamId.Azure)   // ReadyEgg sent everybody off, and the blow has to come from the other side
+                {
+                    yield return Press("roster.enemy1", "+ WARRIOR");
+                    int foe = DemoHooks.EnemySlot(World, ClassId.Warrior);
+                    yield return Until(() => foe >= 0 && World.Actors[foe].Alive, 15);
+                }
                 int by = -1;
                 for (int i = 0; i < World.ActorCount; i++) if (World.Actors[i].Team != side && World.Actors[i].Alive && !DemoHooks.Benched(World, i)) by = i;
                 if (by < 0) { Miss(name + "-down", "nobody of the other side is there"); yield break; }
                 yield return BeginClip(name + "-down");
+                World.Match.Time = World.Config.MatchSeconds - 65;
                 Kaiju.DamageKaiju(World, by, k.MaxHp * 10);
                 yield return Until(() => false, 6);
                 yield return Shoot(name + "-down-third", () => k.KoIn > 0, "it is up");

@@ -61,10 +61,12 @@ namespace CriticalMass.Runtime.Hud
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
             LeadNews.Tick(w);
+            EggRace.Tick(w);
             bool egg = !w.Match.Hatched;
             if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
             DemoMessages.KeepFree = egg && until > GuidedMatch.EggWarning && until <= GuidedMatch.EggWarning + DemoMessages.BannerGap;
+            DemoMessages.KeepFree |= LastMinute.Tick(w);
             if (!egg || until < GuidedMatch.EggWarning - EggWarningSeconds) DemoMessages.Drop(EggWarning);   // the box counts on; "in 10" is only true now
             if (_egg && !egg) DemoMessages.DropTips();   // how to feed it is of no use any more
             _egg = egg;
@@ -204,7 +206,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Wall: return TrialText.FillPlain("Press {DigPlace} to build a wall", device);
                 case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
                 case GuideStep.Walls: return "Walls block them. Ladders climb up";
-                case GuideStep.BreakOwn: return "Swing at your wall to break it again";
+                case GuideStep.BreakOwn: return "Step up to your wall and swing";
                 case GuideStep.Friends: return "Stay close to your friends";
                 case GuideStep.Heal:
                     string key = TrialText.Glyph("Attack", device);

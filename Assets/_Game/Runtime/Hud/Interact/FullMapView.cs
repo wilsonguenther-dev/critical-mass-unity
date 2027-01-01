@@ -113,7 +113,7 @@ namespace CriticalMass.Runtime.Hud.Interact
         VectorShape _hillBar, _allyBar;
         readonly VectorShape[] _rage = new VectorShape[5];
         VectorShape _corruptBar;   // the demo has it in place of the five marks
-        Text _corruptWord;
+        Text _corruptWord, _corruptHead;
 
         // map tooltip (fixed fields, value strings from caches)
         RectTransform _tip;
@@ -390,7 +390,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             if (Demo.DemoBuild.On)
             {
                 // the same bar and number as in the kaiju's box of the match
-                Side("Corruption Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 240f, 150f, 26f, "CORRUPTION");
+                _corruptHead = Side("Corruption Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 240f, 150f, 26f, "CORRUPTION");
                 _corruptBar = MenuUi.Shape(_space, "Corruption Bar", ShapeKind.RoundRect, x + 160f, ViewY + 244f, w - 230f, 18f, CMTokens.Corruption.Color, -1f);
                 _corruptBar.EmptyColor = CMTokens.MeterEmpty.Color;
                 _corruptBar.Fill01 = 0f;
@@ -620,6 +620,10 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_allyC, NumberCache.Int(Mathf.RoundToInt(s.AllegianceCrimson)));
             if (_corruptBar != null)
             {
+                bool open = DemoHooks.CorruptionOpen(w);   // after the hatch it can change nothing any more
+                DemoHudUi.Show(_corruptBar, open);
+                DemoHudUi.Show(_corruptWord, open);
+                DemoHudUi.Show(_corruptHead, open);
                 int c = DemoHooks.CorruptionNumber(w);
                 _corruptBar.Fill01 = c / (float)DemoHooks.CorruptionMax;
                 HudText.Set(_corruptWord, NumberCache.Int(c));

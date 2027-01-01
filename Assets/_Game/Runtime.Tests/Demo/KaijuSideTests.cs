@@ -17,8 +17,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         static World Match(bool lastAct)
         {
             GameConfig c = GameConfig.CreateDefault();
-            LastAct.Override = lastAct;
-            new MatchRules { Sandbox = true }.ApplyTo(c);
+            DemoRules.ApplySandbox(c);
+            c.Depth.Demo.LastAct.On = lastAct;
             return World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = DemoRules.TeamSize(c), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = c });
         }
 
@@ -28,8 +28,17 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(KaijuSide.Default);
             Assert.IsFalse(LastAct.Default);
             Assert.IsTrue(FilmLooks.Asked(new[] { "Game", "-demoTour", "-kaijuSide" }, FilmLooks.Side));
-            Assert.IsFalse(Match(false).Config.Depth.Demo.LastAct.On);
-            Assert.IsTrue(Match(true).Config.Depth.Demo.LastAct.On);
+        }
+
+        /// <summary>The demo match reads the rule's switch once, when it is made.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheMatchTakesTheRuleFromTheSwitch(bool on)
+        {
+            LastAct.Override = on;
+            GameConfig c = GameConfig.CreateDefault();
+            new MatchRules { Sandbox = true }.ApplyTo(c);
+            Assert.AreEqual(on, c.Depth.Demo.LastAct.On);
         }
 
         [Test]

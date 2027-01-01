@@ -26,6 +26,17 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(60, DemoHooks.KoFor(DemoKit.Normal(4242, c => c.Depth.Demo.LastAct.On = true), 60));
         }
 
+        /// <summary>Free play has no whistle, so it has no last minute.</summary>
+        [Test]
+        public void FreePlayHasNoLastAct()
+        {
+            World w = DemoKit.Sandbox(4242, ClassId.Warrior, c => c.Depth.Demo.LastAct.On = true);
+            w.Match.Time = w.Config.MatchSeconds - 37;
+            Assert.AreEqual(15, DemoHooks.KoFor(w, 60));
+            w.Demo.BoardOpened = true;
+            Assert.AreEqual(60, DemoHooks.KoFor(w, 60));
+        }
+
         [TestCase(200, 60)]    // up by itself with 140 to go
         [TestCase(120, 60)]    // up by itself with exactly a minute to go
         [TestCase(100, 40)]    // up with a minute to go
