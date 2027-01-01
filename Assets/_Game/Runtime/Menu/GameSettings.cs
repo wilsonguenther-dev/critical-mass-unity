@@ -77,7 +77,7 @@ namespace CriticalMass.Runtime.Menu
         // feat/follow-camera-1: the play view (0 top-down, 1 third person, 2 first person), the follow mode (auto behind the
         // player by default, or manual orbit by mouse / right stick), its sensitivity (x100) and the low views' field of view.
         public const string CameraViewKey = "cm.camera.view", CameraManualKey = "cm.camera.manual",
-            CameraSensKey = "cm.camera.sens", CameraFovKey = "cm.camera.fov", CameraInvertYKey = "cm.camera.invertY";
+            CameraSensKey = "cm.camera.sens", CameraFovKey = "cm.camera.fov", ViewDistanceKey = "cm.camera.above", CameraInvertYKey = "cm.camera.invertY";
         /// <summary>fix/px-combat-camera: the third-person COMBAT CAMERA (over-the-shoulder framing in a melee fight, on by
         /// default) and its strength (0..1, default 1 = the designed framing).</summary>
         public const string CombatCameraKey = "cm.camera.combat", CombatCameraStrengthKey = "cm.camera.combatStrength";
@@ -91,7 +91,7 @@ namespace CriticalMass.Runtime.Menu
         public static readonly string[] AllKeys =
         {
             MasterKey, MusicKey, EffectsKey, MuteMusicKey, MuteEffectsKey, MuteInBackgroundKey, AnnouncerKey, LessSoundKey, ColourBlindTeamsKey, WidthKey, HeightKey, FullScreenKey, VSyncKey, QualityKey, ShakeKey,
-            DamageNumbersKey, GuideKey, BloodKey, GoreKey, FpsCapKey, BgThrottleKey, MoveAssistKey, KeysFollowMapKey, CancelButtonKey, GroundCameraKey, "cm.camera.heading", CameraViewKey, CameraManualKey, CameraSensKey, CameraFovKey, CameraInvertYKey, PrefsVersionKey,
+            DamageNumbersKey, GuideKey, BloodKey, GoreKey, FpsCapKey, BgThrottleKey, MoveAssistKey, KeysFollowMapKey, CancelButtonKey, GroundCameraKey, "cm.camera.heading", CameraViewKey, CameraManualKey, CameraSensKey, CameraFovKey, ViewDistanceKey, CameraInvertYKey, PrefsVersionKey,
             ShakeScaleKey, ReduceFlashingKey, IntenseFlashingKey, ReduceMotionKey, IntroAtLaunchKey, IntroSubtitlesKey, HitKickKey,
             CombatCameraKey, CombatCameraStrengthKey,
         };
@@ -298,6 +298,13 @@ namespace CriticalMass.Runtime.Menu
         {
             get => Mathf.Clamp(CmPrefs.GetInt(CameraSensKey, 100), 25, 300) / 100f;
             set { CmPrefs.SetInt(CameraSensKey, Mathf.Clamp(Mathf.RoundToInt(value * 100f), 25, 300)); CmPrefs.Save(); }
+        }
+
+        /// <summary>How far away the view from above is, -1 near to 1 far, 0 = the middle (Camera/ViewZoom).</summary>
+        public static double ViewDistance
+        {
+            get => Mathf.Clamp(CmPrefs.GetInt(ViewDistanceKey, 0), -100, 100) / 100.0;
+            set { CmPrefs.SetInt(ViewDistanceKey, Mathf.Clamp(Mathf.RoundToInt((float)value * 100f), -100, 100)); CmPrefs.Save(); }
         }
 
         /// <summary>Field of view of the third- and first-person views (degrees, 50 to 90, default 65).</summary>

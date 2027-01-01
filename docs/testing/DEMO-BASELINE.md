@@ -70,7 +70,8 @@ Settled on branch demo/old-failures (31 December). The tests that need Unity are
 ## Three tests that asked one match
 
 The old single match was over its limit, and still is. Both 16v16 questions moved to `CrowdSeenTests`: the same two minutes, 120 matches
-(seeds 1 to 120), every event counted for the players who have it on their screen (within 18 u; the camera shows about 13 u to each side).
+(seeds 1 to 120, in eight parts, `CrowdSeen1Tests` to `CrowdSeen8Tests`, one in every shard; `editmode_shards.py verify` judges
+their sum, and one part alone may reach twice the limit), every event counted for the players who have it on their screen (within 18 u; the camera shows about 13 u to each side).
 The limit: a player sees it at most once in two minutes, and the Kaiju, which everybody watches, at most once in ten.
 
 | Question | Old: one match | Now: 120 matches, a minute on one player's screen | With a known fault back in (12 matches) |

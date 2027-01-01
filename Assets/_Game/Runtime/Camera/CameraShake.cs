@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Camera
 
         /// <summary>The followed fighter's distance from the lens the kick is sized at: third person ThirdDistance, else the
         /// top-down rig's distance.</summary>
-        public static double FocusDistance() => GroundView.PlayActive ? FollowCamera.ThirdDistance : GameplayCamera.Distance;
+        public static double FocusDistance() => GroundView.PlayActive ? FollowCamera.ThirdDistance : GameplayCamera.Distance * ViewZoom.Now;
 
         void OnEnable() => _instance = this;
 
@@ -172,7 +172,7 @@ namespace CriticalMass.Runtime.Camera
             if (_trauma > 0f)
             {
                 _t += dt;
-                Vector2 o = Offset(_trauma, _t) * Limit;   // the slider shake: limited per view
+                Vector2 o = Offset(_trauma, _t) * Limit * (GroundView.IsActive ? 1f : ViewZoom.Now);   // the slider shake: limited per view
                 off += tr.right * o.x + tr.up * o.y;
                 _trauma = Mathf.Max(0f, _trauma - dt / DecaySeconds);
             }
