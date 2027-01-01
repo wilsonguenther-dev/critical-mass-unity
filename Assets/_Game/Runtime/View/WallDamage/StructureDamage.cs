@@ -69,6 +69,9 @@ namespace CriticalMass.Runtime.View.WallDamage
         /// <summary>Pieces alive now (tests and the capture log).</summary>
         public static int Alive => _inst != null ? _inst._alive : 0;
 
+        /// <summary>Makes the pieces before the first wall falls (they were made in the middle of the match).</summary>
+        public static void Warm() => Get();
+
         static RubblePool Get()
         {
             if (_inst != null) return _inst;
@@ -281,6 +284,11 @@ namespace CriticalMass.Runtime.View.WallDamage
                     // b15: a Builder wall chips like stone (sb_wall_hit); a barricade keeps its wood knock
                     CriticalMass.Runtime.Audio.Sound.SoundDirector.PlayStructureHit(i, x, z);
                 }
+            }
+            if (shake == 0f)
+            {
+                shake = StructureHits.ShakeAt(x, z, now, out Vector3 way);   // his own side's blow
+                if (shake != 0f) s.LastDir = way;
             }
             Transform t = m.Transform;
             if (shake != 0f) t.localPosition += s.LastDir * shake;
@@ -612,27 +620,30 @@ namespace CriticalMass.Runtime.View.WallDamage
                 for (int c = 0; c < set._shaking.Length; c++)
                     if (set._shaking[c]) { set._t[c].localPosition = set._basePos[c]; set._shaking[c] = false; }
             }
+            // a blow that did no harm (not a Miner's pick): the stone gives a little all the same
+            if (now - StructureHits.LastAt < DamageLook.ShakeSeconds)
+                for (int k = 0; k < StructureHits.Capacity; k++) ShakeCell(w, StructureHits.At(k), StructureHits.Knocked, 0.55f, now);
             if (rx == null) return;
             ReactPulse[] ps = rx.Pulses;
-            int width = w.Map.Width;
-            for (int k = 0; k < ps.Length; k++)
-            {
-                ReactPulse p = ps[k];
-                if (p.Kind != ReactKind.Wall || p.Phase != 0) continue;
-                float age = (float)(now - p.T0);
-                if (!(age >= 0f && age < DamageLook.ShakeSeconds)) continue;
-                int cx = (int)System.Math.Floor(p.X), cz = (int)System.Math.Floor(p.Z);
-                if (cx < 0 || cz < 0 || cx >= width || cz >= w.Map.Height) continue;
-                int i = cz * width + cx;
-                if (i >= _byCell.Length || _byCell[i] == null) continue;
-                BreakableCellSet set = _byCell[i];
-                int c = _localByCell[i];
-                Vector3 d = DamageHits.WorldDir(p, i);
-                // The section may be rotated: push along the blow in the section's own space.
-                Vector3 local = set._section.InverseTransformDirection(d);
-                set._t[c].localPosition = set._basePos[c] + local * DamageLook.Shake(age, (float)p.Strength);
-                set._shaking[c] = true;
-            }
+            for (int k = 0; k < ps.Length; k++) ShakeCell(w, ps[k], 0, 1f, now);
+        }
+
+        static void ShakeCell(World w, in ReactPulse p, byte phase, float much, double now)
+        {
+            if (p.Kind != ReactKind.Wall || p.Phase != phase) return;
+            float age = (float)(now - p.T0);
+            if (!(age >= 0f && age < DamageLook.ShakeSeconds)) return;
+            int cx = (int)System.Math.Floor(p.X), cz = (int)System.Math.Floor(p.Z), width = w.Map.Width;
+            if (cx < 0 || cz < 0 || cx >= width || cz >= w.Map.Height) return;
+            int i = cz * width + cx;
+            if (i >= _byCell.Length || _byCell[i] == null) return;
+            BreakableCellSet set = _byCell[i];
+            int c = _localByCell[i];
+            Vector3 d = DamageHits.WorldDir(p, i);
+            // The section may be rotated: push along the blow in the section's own space.
+            Vector3 local = set._section.InverseTransformDirection(d);
+            set._t[c].localPosition = set._basePos[c] + local * (DamageLook.Shake(age, (float)p.Strength) * much);
+            set._shaking[c] = true;
         }
     }
 }
