@@ -69,6 +69,10 @@ kaiju-side-on | 900 | 0 | -demoTour -tourPart kaiju-side -kaijuSide -lastAct -so
 # after the hatch; then "One minute left". Without and with EggRace, which waits for a yes: compare-films.py egg-race egg-race-on.
 egg-race | 1200 | 0 | -demoTour -tourPart egg-race -soundVolume 1 -noDynamicScale -quality High
 egg-race-on | 1200 | 0 | -demoTour -tourPart egg-race -eggRace -soundVolume 1 -noDynamicScale -quality High
+# All six classes in one knot on the hill, the same with the sides changed, and a pair, from above and in third person, everybody standing still; without the
+# switch also why-*: the same frame with one thing taken away. Without and with ClearKnot, which waits for a yes: compare-films.py clear-knot clear-knot-on.
+clear-knot | 900 | 0 | -demoTour -tourPart clear-knot -tourSize 1920x1080 -noDynamicScale -quality High
+clear-knot-on | 900 | 0 | -demoTour -tourPart clear-knot -clearKnot -tourSize 1920x1080 -noDynamicScale -quality High
 # What answers when something solid is struck, without the two settings of own-walls: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
 # On in the demo (-noOwnWalls, -noHitBlocks without): his own wall falls to his own swings, a raised block comes down swing by swing.

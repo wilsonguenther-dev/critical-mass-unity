@@ -173,6 +173,9 @@ wood because gathering is off.
   No line names F1, the demo tools or what they set.
 - **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
   for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
+- **A knot from above:** `ClearKnot` (off; `-clearKnot` in a film): no team colour over the hair, hat, weapon and pack of a painted fighter, which
+  from above say what he is; his cloth, line, ring and bar say his team, as before. From above the player's own fighter lies over those within
+  2.6 m (`_OwnNear` in `CMToon`), not beside the kaiju or behind a wall (`View/Demo/ClearKnot.cs`; film `-tourPart clear-knot`).
 - **Zoom from above:** `ViewZoom` (off; `-zoomAbove`; `Camera/ViewZoom.cs`): the player's own distance in the view from above, 0.77 to 1.3 of the usual one,
   which is the start and the middle. Wheel (the Builder keeps it for the tools), `-` and `=`, D-pad down in steps. Kept as `cm.camera.above`. With it on, the
   step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.
