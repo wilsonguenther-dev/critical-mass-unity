@@ -63,6 +63,8 @@ namespace CriticalMass.Sim.Core
         public const double StandWait = 40, GatherWait = 45;
         /// <summary>Without the first jobs: for this long there is one thing to do, for every class, and it is the one that wins: the hill.</summary>
         public const double OneThingFor = 30;
+        /// <summary>Then the goal of his own class has the line for this long, before the bulbs that everybody is told about: a Healer heard of bulbs first.</summary>
+        public const double OwnFor = 30;
         /// <summary>The pillar is worth a line this near to it, and for so long in a match.</summary>
         public const double PillarNear = 4.5, PillarFor = 8;
         /// <summary>A Warrior has felt the ring after this; this much scoring counts as having understood the hill.</summary>
@@ -102,15 +104,18 @@ namespace CriticalMass.Sim.Core
 
         World _world;
         GuideMemory _memory;
-        bool _fresh, _jobs;
+        bool _fresh, _jobs, _own;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
-        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt;
+        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt, _ownShown;
         bool _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
         double _spotX, _spotZ, _mineX, _mineZ;
         int _friend = -1;
+
+        /// <summary>He has fed the egg himself in this match.</summary>
+        public bool HasFed => _fed;
 
         /// <summary>True when w is not the match this guide is following (another one, or the same one started again).</summary>
         public bool IsNew(World w) => w != _world || w.Tick < _tick;
@@ -128,7 +133,7 @@ namespace CriticalMass.Sim.Core
             _since = _last;
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
-            _ring = _healShown = _breakShown = _pillarShown = 0;
+            _ring = _healShown = _breakShown = _pillarShown = _ownShown = 0;
             _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
@@ -136,10 +141,12 @@ namespace CriticalMass.Sim.Core
             Step = GuideStep.None;
         }
 
-        /// <summary>Looks at the match as it is now (any number of ticks later) and decides the step for fighter me.</summary>
-        public void Tick(World w, int me)
+        /// <summary>Looks at the match as it is now (any number of ticks later) and decides the step for fighter me. ownGoal: the goal of his class is not
+        /// done yet and can be done now, so without a step the line is that goal.</summary>
+        public void Tick(World w, int me, bool ownGoal = false)
         {
             _tick = w.Tick;
+            _own = ownGoal;
             if (me < 0 || me >= w.ActorCount) { Step = GuideStep.None; return; }
             Actor a = w.Actors[me];
             double now = w.Match.Time, dt = Math.Max(0, now - _last);
@@ -222,7 +229,7 @@ namespace CriticalMass.Sim.Core
             if (first != GuideStep.None) return first;
             bool one = !_jobs && now < OneThingFor;
             GuideStep aside = one ? GuideStep.None : TellBreak(w, me, dt) ? GuideStep.BreakOwn : TellPillar(w, me, dt) ? GuideStep.Pillar : GuideStep.None;
-            if (aside == GuideStep.None) return Common(w, me, now);
+            if (aside == GuideStep.None) return Common(w, me, now, dt);
             _since += dt;   // the step it stands in front of waits
             return aside;
         }
@@ -274,10 +281,16 @@ namespace CriticalMass.Sim.Core
             return GuideStep.None;
         }
 
-        GuideStep Common(World w, int me, double now)
+        GuideStep Common(World w, int me, double now, double dt)
         {
             for (; _at < Shared.Length && Passed(w, me, Shared[_at], now); _at++) _since = now;
             if (_at >= Shared.Length) return GuideStep.None;
+            if (_own && !_jobs && _cls != ClassId.Farmer && Shared[_at] == GuideStep.Gather && !Holds(w, me) && _ownShown < OwnFor)
+            {
+                _ownShown += dt;
+                _since += dt;   // the bulbs wait for it
+                return GuideStep.None;
+            }
             return Holds(w, me) && (Shared[_at] == GuideStep.Gather || Shared[_at] == GuideStep.Feed) ? GuideStep.Throw : Shared[_at];
         }
 

@@ -289,6 +289,12 @@ namespace CriticalMass.Runtime.Hud
         static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
             (s.GoalOpen || (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure));
 
+        /// <summary>The egg has not hatched and he is a Farmer: his line is the egg from the first second, not the way to the hill. (The first minutes have their own steps.)</summary>
+        static bool FarmersEgg(HudState s) => !FirstMinutes.On && s.Cls == ClassId.Farmer && s.HasPlayer && CanWinTheEgg(s);
+
+        /// <summary>At the bulb a Farmer is told to go on until he has this many: one piece is not worth the walk.</summary>
+        public const int WorthTheWalk = 3;
+
         /// <summary>What the goal line on the screen asks of his class, for the mark that leads there. None: the hill, the egg or nothing.</summary>
         public static DemoAsk AskOf(string line, ClassId cls)
         {
@@ -299,8 +305,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>
         /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
-        /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
-        /// guide's step, a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
+        /// who the kaiju has just chosen, a kaiju to keep away from, a Farmer at a bulb, what to do with what I carry, a score that stands still, the
+        /// guide's step (but before the hatch a Farmer has his egg instead of the way to the hill), a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
         /// first), and else the hill, for where I am.
         /// </summary>
         public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
@@ -309,15 +315,17 @@ namespace CriticalMass.Runtime.Hud
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
-            if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
-            if (!DemoGuide.OneThing && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
+            bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
+            if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return DemoGuide.FeedTheEgg;
+            if (!one && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
+            if (!one && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
+            if (farmer && bulb && FarmerFeeds(s) && (step == GuideStep.Follow || (step == GuideStep.Stand && s.OffHill))) return DemoGuide.FeedTheEgg;
             bool stand = step == GuideStep.Stand || step == GuideStep.Scores;
             if (step == GuideStep.Follow || (stand && (s.OffHill || s.BesideHill || Theirs(s) || (step == GuideStep.Stand && !FirstMinutes.On)))) return TheHill(s);
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
-            bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed;
             if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
             if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return DemoGuide.FeedTheEgg;
@@ -377,6 +385,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The last line of the egg's box: what somebody has to do for it, in the words of the goal line, and where the food is.</summary>
         public const string FeedIt = "Bring glowing bulbs", BringIt = "Bring it your biomass", NoFood = "All the food is eaten", WillBeWild = "It will hatch wild", WildWord = "Wild";
+        /// <summary>What "Wild 4%" is, in the place of that line while it is news (WildNews). Everybody who played asked.</summary>
+        public const string WildMeans = "At 100% it fights all";
         public static string ForTheEgg(HudState s) => s.BerserkLocked ? WillBeWild : s.CarryAmount > 0 && s.Carry == CarryKind.Biomass ? BringIt : s.NoBulb ? NoFood : FeedIt;
 
         /// <summary>How near the egg is to hatching wild. "35" beside a bar told nobody anything.</summary>
