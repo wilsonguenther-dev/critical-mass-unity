@@ -328,8 +328,8 @@
    "SkF2.R": 23.56
   },
   "StrafeL": {
-   "ToolRing": 39.24,
-   "ToolLantern": 2.63,
+   "ToolRing": 33.62,
+   "ToolLantern": 2.88,
    "Pouch.L": 3.12,
    "Pouch.R": 3.23,
    "ShoulderPad.L": 1.81,
@@ -348,8 +348,8 @@
    "SkF2.R": 24.13
   },
   "StrafeR": {
-   "ToolRing": 24.93,
-   "ToolLantern": 2.38,
+   "ToolRing": 31.84,
+   "ToolLantern": 2.59,
    "Pouch.L": 7.32,
    "Pouch.R": 5.35,
    "ShoulderPad.L": 1.65,
@@ -602,7 +602,7 @@
    "speed": 3.9294,
    "left_plant": 0.1875,
    "right_plant": 0.6875,
-   "lift": 0.168,
+   "lift": 0.271,
    "dir": [
     -0.0,
     3.93
@@ -792,10 +792,10 @@
   "Run": {
    "body": [
     -7.6,
-    43.0
+    45.2
    ],
-   "tool": 310.6,
-   "wings": 1205.5
+   "tool": 323.9,
+   "wings": 1208.0
   },
   "Carry": {
    "body": [
@@ -890,7 +890,7 @@
     -18.8,
     154.1
    ],
-   "tool": 220.4,
+   "tool": 249.8,
    "wings": 1152.8
   },
   "StrafeR": {
@@ -898,7 +898,7 @@
     -35.0,
     246.9
    ],
-   "tool": 321.5,
+   "tool": 360.1,
    "wings": 1207.9
   },
   "JumpStart": {
@@ -990,7 +990,7 @@
    "wings": 596.2
   }
  },
- "written_mm": 0.004,
+ "written_mm": 0.01,
  "round_trip": {
   "rig": "Rig",
   "bones": 70,
@@ -1068,12 +1068,12 @@
    "StrafeL": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.005
+    "worst_mm": 0.01
    },
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.005
+    "worst_mm": 0.02
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -1238,15 +1238,15 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 13389436,
+ "bytes": 13390604,
  "from": {
-  "Idle": "the kit, healer v4, Idle",
-  "IdleLook": "the kit, healer v4, IdleLook",
-  "Run": "the kit, healer v4, Run",
-  "Carry": "the kit, healer v4, Carry",
-  "Hit": "the kit, healer v4, Hit",
+  "Idle": "the kit, healer v5, Idle",
+  "IdleLook": "the kit, healer v5, IdleLook",
+  "Run": "the kit, healer v5, Run",
+  "Carry": "the kit, healer v5, Carry",
+  "Hit": "the kit, healer v5, Hit",
   "Attack": "the game, healer_swing.py",
-  "Mend": "the kit, healer v4, Mend",
+  "Mend": "the kit, healer v5, Mend",
   "KnockDown": "the kit, v3/healer_falls_v3.blend",
   "GetUp": "the kit, v3/healer_falls_v3.blend",
   "Death": "the kit, v3/healer_falls_v3.blend",
