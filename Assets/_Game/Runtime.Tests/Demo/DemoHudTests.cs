@@ -648,8 +648,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             WithView((v, w) =>
             {
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.StartsWith("You are on team Azure. Move with", v.PromptLine);
-                Assert.Greater(v.PromptLine.Length, "You are on team Azure. Move with".Length, "and the keys");
+                StringAssert.StartsWith("Move with", v.PromptLine, "the line at the top says who he is");
+                Assert.Greater(v.PromptLine.Length, "Move with".Length, "and the keys");
                 Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
                 w.Match.Time = 100;
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);

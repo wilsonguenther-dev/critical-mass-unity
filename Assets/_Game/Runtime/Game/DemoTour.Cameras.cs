@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "crowd", "camera-hands" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "crowd", "camera-hands", "first-minutes" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -97,6 +97,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "hatch") yield return HatchStops();
                     else if (parts[i] == "hits") yield return HitStops();
                     else if (parts[i] == "camera-hands") yield return CameraHandsStops();
+                    else if (parts[i] == "first-minutes") yield return FirstMinutesStops();
                     EndClip();
                     _slow = 1;
                 }
