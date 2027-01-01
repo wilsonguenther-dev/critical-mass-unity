@@ -64,10 +64,10 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>Lays a marker's words out f times as big.</summary>
-        public static void AtMark(Text t, float f, float y, float w)
+        public static void AtMark(Text t, float f, float y, float w, float x = 44f)
         {
             int size = Mathf.RoundToInt(DistancePx * f);
-            At(t, CMTokens.Ui, size, 44f * f, y * f, w * f);
+            At(t, CMTokens.Ui, size, x * f, y * f, w * f);
             ContainedText.Of(t)?.Configure(size, size / 2, 1);
         }
 
@@ -167,6 +167,8 @@ namespace CriticalMass.Runtime.Hud
         public const string Word = "HILL";
         public const double FirstSeconds = 60;
         public const float Big = 1.6f, Later = 1.2f;
+        /// <summary>Half of its box at size 1: the arrow reaches beyond the disc on every side, and never out of the box.</summary>
+        public static readonly Vector2 Half = new Vector2(62f, 72f);
 
         /// <summary>How much bigger than the other markers it is at this moment of the match: most until he has been there.</summary>
         public static float SizeAt(double matchTime, bool been = true) => matchTime < FirstSeconds || !been ? Big : Later;
@@ -253,15 +255,15 @@ namespace CriticalMass.Runtime.Hud
         {
             if (f == _size) return;
             _size = f;
-            _edge.sizeDelta = 2f * f * HudEdgeMarkers.MarkerHalf;
-            float top = _under ? 53f : 11f;
-            MenuUi.Place(_disc, 14f * f, top * f, 60f * f, 60f * f);
+            _edge.sizeDelta = 2f * f * Half;
+            float mid = _under ? 82f : 62f;
+            MenuUi.Place(_disc, 32f * f, (mid - 30f) * f, 60f * f, 60f * f);
             MenuUi.Place(_crown, 8f * f, 8f * f, 44f * f, 44f * f);
-            MenuUi.Place(_pivot, 44f * f, (top + 30f) * f, 0f, 0f);
+            MenuUi.Place(_pivot, 62f * f, mid * f, 0f, 0f);
             _arrow.sizeDelta = new Vector2(30f * f, 34f * f);
             _arrow.anchoredPosition = new Vector2(45f * f, 0f);
-            DemoHudUi.AtMark(_name, f, _under ? 12f : DemoHudUi.MarkNameY, 88f);
-            DemoHudUi.AtMark(_far, f, _under ? 37f : DemoHudUi.MarkFarY, 88f);
+            DemoHudUi.AtMark(_name, f, _under ? 14f : 105f, 124f, 62f);
+            DemoHudUi.AtMark(_far, f, _under ? 38f : 129f, 124f, 62f);
             _over.sizeDelta = new Vector2(120f * f, 76f * f);
             MenuUi.Place(_overDisc, 38f * f, 0f, 44f * f, 44f * f);
             MenuUi.Place(_overCrown, 4f * f, 4f * f, 36f * f, 36f * f);

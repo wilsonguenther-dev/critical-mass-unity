@@ -98,15 +98,19 @@ namespace CriticalMass.Runtime.Tests.Demo
                     for (int deg = 0; deg < 360; deg += 5)
                     {
                         var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
-                        Vector2 half = HudEdgeMarkers.MarkerHalf * size;
-                        Assert.IsTrue(HudEdgeMarkers.OnTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, out Vector2 at), deg + " degrees at size " + size);
-                        Assert.Less(Vector2.Angle(at - Me, dir), 0.5f, deg + " degrees: another side");
+                        Vector2 half = DemoHillMark.Half * size;
+                        bool ray = HudEdgeMarkers.OnTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, out Vector2 at);
+                        // at TV size there is no room between him and the line over him: then it stands as near to that side as there is room
+                        if (!ray) Assert.IsTrue(tv, deg + " degrees at size " + size);
+                        at = HudEdgeMarkers.NearTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n);
+                        Assert.Less(Vector2.Angle(at - Me, dir), ray ? 0.5f : 61f, deg + " degrees: another side");
                         Assert.Greater((at - Me).magnitude, 80f, deg + " degrees: on himself");
                         Rect mine = HudEdgeMarkers.Box(at, half, 1f);
                         Assert.IsTrue(mine.xMin >= 0f && mine.yMin >= 0f && mine.xMax <= 1920f && mine.yMax <= 1080f);
                         for (int i = 0; i < n; i++)
                         {
-                            Rect air = new Rect(boxes[i].x - 30f, boxes[i].y - 30f, boxes[i].width + 60f, boxes[i].height + 60f);
+                            float a = tv ? 10f : 30f;
+                            Rect air = new Rect(boxes[i].x - a, boxes[i].y - a, boxes[i].width + 2f * a, boxes[i].height + 2f * a);
                             Assert.IsFalse(mine.Overlaps(air), deg + " degrees at size " + size + ": at box " + i);
                         }
                     }

@@ -70,7 +70,9 @@ namespace CriticalMass.Runtime.Hud
         static float _cw, _ch, _ck, _cp;
 
         /// <summary>Clear space between the hill's mark and a box: beside the health box it read as a part of it.</summary>
-        public const float HillAir = 34f;
+        public const float HillAir = 34f, LeastAir = 12f;
+
+        static readonly float[] Airs = { HillAir, LeastAir };
 
         /// <summary>The hill's mark: as far out as it fits on the line from the fighter that his arrow points along, so that it always stands on the side to
         /// walk to. Where a box is in the way it comes further in instead of sliding along the edge to another side. Pure.</summary>
@@ -82,13 +84,28 @@ namespace CriticalMass.Runtime.Hud
             float tx = dir.x > 1e-4f ? (w - ix - from.x) / dir.x : dir.x < -1e-4f ? (ix - from.x) / dir.x : float.MaxValue;
             float ty = dir.y > 1e-4f ? (h - iy - from.y) / dir.y : dir.y < -1e-4f ? (iy - from.y) / dir.y : float.MaxValue;
             float full = Mathf.Min(tx, ty), least = Mathf.Min(full, hy * 1.2f);
-            for (float t = full; t >= least; t -= Step * k)
-            {
-                at = from + dir * t;
-                if (Free(at, hx, hy, HillAir * k, w, h, panels, n)) return true;
-            }
+            foreach (float air in Airs)   // between large boxes (TV size) there is not everywhere room for all of it
+                for (float t = full; t >= least; t -= Step * k)
+                {
+                    at = from + dir * t;
+                    if (Free(at, hx, hy, air * k, w, h, panels, n)) return true;
+                }
             at = from + dir * full;
             return false;
+        }
+
+        /// <summary>At TV size there is no room between him and the line over him: then the nearest direction that has some, up to 60 degrees to a side.
+        /// The arrow on it still shows the true way. Pure.</summary>
+        public static Vector2 NearTheRay(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n)
+        {
+            if (OnTheRay(from, dir, halfRef, w, h, k, inset, panels, n, out Vector2 first)) return first;
+            for (int turn = 5; turn <= 60; turn += 5)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float a = turn * side * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                    if (OnTheRay(from, new Vector2(dir.x * c - dir.y * s, dir.x * s + dir.y * c), halfRef, w, h, k, inset, panels, n, out Vector2 at)) return at;
+                }
+            return Place(first, halfRef, w, h, k, inset, panels, n);
         }
 
         /// <summary>The same on the screen as it is now, and the next marker keeps clear of it.</summary>
@@ -97,7 +114,7 @@ namespace CriticalMass.Runtime.Hud
             Gather(w, h, k, pxPerUnit);
             float free = DemoHud.PanelOpen ? FreeWidth(w, k) : w;
             if (Style.TvSize.On) inset = TvInset(inset, halfRef, k);
-            if (!OnTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN, out Vector2 at)) at = Place(at, halfRef, free, h, k, inset, Buf, _cacheN);
+            Vector2 at = NearTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN);
             Remember(at, halfRef, k, pxPerUnit, Time.frameCount);
             return at;
         }

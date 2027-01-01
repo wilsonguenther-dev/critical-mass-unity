@@ -1353,7 +1353,7 @@ namespace CriticalMass.Runtime.Hud
             float angle = HillGuide.Angle(cam, w, LocalSeat.Actor, alpha), rad = angle * Mathf.Deg2Rad;
             Vector3 me = cam.WorldToScreenPoint(SimSpace.ToWorld(s.PlayerX, GroundHeight.At(w.Map, s.PlayerX, s.PlayerZ) + 1.0, s.PlayerZ));
             Vector2 from = me.z > 0f ? new Vector2(me.x, me.y) : new Vector2(sw * 0.5f, sh * 0.5f);
-            Vector2 pos = HudEdgeMarkers.PlaceHill(from, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), HudEdgeMarkers.MarkerHalf * size, sw, sh, scale, 1f, 70f * scale);
+            Vector2 pos = HudEdgeMarkers.PlaceHill(from, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), DemoHillMark.Half * size, sw, sh, scale, 1f, 70f * scale);
             p.anchoredPosition = pos / scale;
             _hillMark.Point(angle, s.Hill);
             HudText.Set(_ptrDist[0], DemoHudWords.Metres(HillGuide.Metres));
