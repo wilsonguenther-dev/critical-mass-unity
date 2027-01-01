@@ -230,13 +230,15 @@ namespace CriticalMass.Runtime.Tests.Demo
                 for (int i = 0; i < w.ActorCount; i++) w.Actors[i].Cls = i == 0 ? third : ClassId.Farmer;
                 Call("ShowLegend", w, w.Actors[0].Team, false, false, false);
             }
-            bool[] Shown() => Enumerable.Range(0, 4).Select(hud.LegendRow).ToArray();   // to pick up, ladder or bridge, mine, TNT
+            bool[] Shown() => Enumerable.Range(0, hud.LegendRows).Select(hud.LegendRow).ToArray();   // ladder or bridge, mine, TNT
             Team(ClassId.Warrior);
-            CollectionAssert.AreEqual(new[] { true, false, false, false }, Shown());
+            CollectionAssert.AreEqual(new[] { false, false, false }, Shown());
             Team(ClassId.Builder);
-            CollectionAssert.AreEqual(new[] { true, true, false, false }, Shown());
+            CollectionAssert.AreEqual(new[] { true, false, false }, Shown());
             Team(ClassId.Demolitions);
-            CollectionAssert.AreEqual(new[] { true, false, true, true }, Shown());
+            CollectionAssert.AreEqual(new[] { false, true, true }, Shown());
+            Assert.IsFalse(hud.LegendRow(hud.LegendRows), "a row it does not have");
+            Assert.IsFalse(hud.LegendRow(-1));
             float bottom = -FullMapView.PanelH;
             foreach (RectTransform row in view.Panel)
                 if (row.name.StartsWith("Legend Row ") && row.gameObject.activeSelf)
