@@ -99,6 +99,15 @@ namespace CriticalMass.Sim.Config
         public int FirstLevel = 0;
         /// <summary>... and this many against a Farmer, whose first minute is the food and the egg, not the hill.</summary>
         public int FirstFarmer = 0;
+        /// <summary>A Farmer: this many seconds of the match an enemy lets him go when he runs (FarmerRuns) and a friend comes to help (FarmerHelp).</summary>
+        public double FarmerCare = 0;
+        /// <summary>Seconds he has to keep away from the enemy who is after him until that one gives up. 0 = never.</summary>
+        public double FarmerRuns = 0;
+        /// <summary>A friend within this distance comes when an enemy is at him, u. 0 = nobody.</summary>
+        public double FarmerHelp = 0;
+        /// <summary>Seconds after a knock-out in which the enemies leave him alone at the place where it happened (FarmerSpareNear, u), never at the hill. 0 = off.</summary>
+        public double FarmerSpare = 0;
+        public double FarmerSpareNear = 12;
         /// <summary>After his first knock-out the others come only this many seconds later.</summary>
         public double FirstBreath = 45;
         /// <summary>... and the limit of FirstLevel holds this much longer, s.</summary>
@@ -168,6 +177,10 @@ namespace CriticalMass.Sim.Config
             FirstLife = young ? 60 : 0;
             FirstFriends = young && mix == BotMix.Balanced ? 4 : 0;
             FirstFarmer = young && mix == BotMix.Balanced ? 3 : 0;
+            FarmerCare = young ? 150 : 0;
+            FarmerRuns = young ? 1.5 : 0;
+            FarmerHelp = young ? 35 : 0;
+            FarmerSpare = young ? 70 : 0;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -214,6 +227,13 @@ namespace CriticalMass.Sim.Core
         public bool Back;
         /// <summary>SeenX, SeenZ is a guess, and nobody has been there yet.</summary>
         public bool Guess;
+        /// <summary>Where and when he was knocked out last (NeverTick = not yet), and whether he is down now.</summary>
+        public double DownX, DownZ;
+        public int DownTick = World.NeverTick;
+        public bool Down;
+        /// <summary>A Farmer who runs: steps he has kept away from the one who is after him, and how far that one was a step ago.</summary>
+        public int Runs;
+        public double RunWay;
         /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
         public int[] DigTick = new int[0];
         /// <summary>Per fighter: steps he has fought the player away from the hill; below 0 the steps he still leaves him alone.</summary>
@@ -238,6 +258,10 @@ namespace CriticalMass.Sim.Core
             SeenTick = World.NeverTick;
             Unseen = StruckTick = EventsRead = DoneTick = KnockOuts = 0;
             One = Struck = -1;
+            DownX = DownZ = RunWay = 0;
+            DownTick = World.NeverTick;
+            Down = false;
+            Runs = 0;
             FirstDone = Back = Guess = false;
             Called[0] = Called[1] = false;
             Wave = false;

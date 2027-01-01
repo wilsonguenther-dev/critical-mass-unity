@@ -45,7 +45,7 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>This enemy looks for somebody else: another one is with the player.</summary>
         public static bool LeavesHim(World w, int id) =>
-            FirstLife(w) && w.Demo.Bots.One != id && w.Actors[id].Team != w.Actors[0].Team && (w.Demo.Bots.One > 0 || w.Demo.Bots.Sharp[id] > 0);
+            w.Actors[id].Team != w.Actors[0].Team && (Spared(w, id) || (FirstLife(w) && w.Demo.Bots.One != id && (w.Demo.Bots.One > 0 || w.Demo.Bots.Sharp[id] > 0)));
 
         static void FirstLifeStep(World w)
         {
@@ -53,12 +53,13 @@ namespace CriticalMass.Sim.Core
             if (!(k.FirstLife > 0)) return;
             BotsDemoState s = w.Demo.Bots;
             WakeFriends(w);
-            if (!FirstLife(w)) { s.One = -1; return; }
+            GardenStep(w);
+            bool first = FirstLife(w);
             for (int e = Math.Max(s.EventsRead, w.EventHead - World.EventCapacity); e < w.EventHead; e++)
             {
                 SimEvent ev = w.Events[e % World.EventCapacity];
                 if (ev.Type == SimEventType.Hit && ev.A == 0 && IsEnemy(w, ev.B)) { s.Struck = ev.B; s.StruckTick = w.Tick; }
-                if (ev.Type == SimEventType.Death && ev.B == 0 && IsEnemy(w, ev.A) && ++s.KnockOuts == 1) { s.FirstDone = true; s.DoneTick = w.Tick; }
+                if (first && ev.Type == SimEventType.Death && ev.B == 0 && IsEnemy(w, ev.A) && ++s.KnockOuts == 1) { s.FirstDone = true; s.DoneTick = w.Tick; }
             }
             s.EventsRead = w.EventHead;
             if (!FirstLife(w) || !w.Actors[0].Alive) { s.One = -1; return; }

@@ -68,6 +68,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(gentle.FirstLife, 0);
             Assert.AreEqual(0, hard.FirstLife, "Hard is hard from the first second");
             Assert.AreEqual((0, 0.0, 0.0), (hard.FirstFriends, hard.MeetBack, hard.ScoutFarmer));
+            foreach (BotsDemoConfig old in new[] { third, hard }) Assert.AreEqual((0.0, 0.0, 0.0, 0.0), (old.FarmerCare, old.FarmerRuns, old.FarmerHelp, old.FarmerSpare));
             now.Play(BotMix.BalancedThird);
             foreach (System.Reflection.FieldInfo f in typeof(BotsDemoConfig).GetFields()) Assert.AreEqual(f.GetValue(third), f.GetValue(now), f.Name + " after another setting");
         }
@@ -230,10 +231,135 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.GreaterOrEqual(soon[1], soon[0]);
         }
 
+        /// <summary>A Farmer stands at his bush from second 25 on; the first time somebody is at him he is knocked out there. Back at the same bush, he is
+        /// not knocked out again within a minute of it.</summary>
+        [Test]
+        public void NoSecondDefeatAtTheSameBushWithinAMinute()
+        {
+            int[] again = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 12; m++)
+                {
+                    WorldOptions o = Options(m, BotMix.Balanced, ClassId.Farmer);
+                    if (arm == 0) o.Config.Depth.Demo.Bots.FarmerSpare = 0;
+                    World w = World.CreateWorld(o);
+                    int down = -1;
+                    bool was = true;
+                    DemoKit.Run(w, 170 * Hz, DemoKit.Still(), x =>
+                    {
+                        bool up = x.Actors[0].Alive;
+                        if (was && !up)
+                        {
+                            if (down >= 0 && x.Tick - down <= 60 * Hz) again[arm]++;
+                            down = x.Tick;
+                        }
+                        was = up;
+                        if (!up || x.Match.Time < 25) return;
+                        x.X[0] = 31;
+                        x.Z[0] = 22.5f;
+                        if (down < 0 && x.Match.Time > 70) Damage.ApplyDamage(x, 0, 10000, 11, 32, 22.5f);
+                    });
+                }
+            Console.WriteLine($"[first life] a Farmer who stands at his bush, second knock-outs there within a minute, 12 matches, before | now: {again[0]} | {again[1]}");
+            Assert.AreEqual(0, again[1]);
+            Assert.Greater(again[0], 0);
+        }
+
+        /// <summary>It is his quarrel if he strikes: that one may strike back, until he is nearly beaten; the others stay away.</summary>
+        [Test]
+        public void WhomHeStrikesThereStrikesBack()
+        {
+            World w = Match(1, BotMix.Balanced, ClassId.Farmer);
+            DemoKit.Run(w, Hz, DemoKit.Still());
+            BotsDemoState s = w.Demo.Bots;
+            w.X[0] = 31; w.Z[0] = 22.5f;
+            Assert.IsFalse(DemoHooks.Spared(w, 11), "never knocked out");
+            s.DownX = 31; s.DownZ = 22.5; s.DownTick = w.Tick;
+            Assert.IsTrue(DemoHooks.Spared(w, 11));
+            s.Struck = 11; s.StruckTick = w.Tick;
+            Assert.IsFalse(DemoHooks.Spared(w, 11));
+            Assert.IsTrue(DemoHooks.Spared(w, 12));
+            w.Actors[0].Hp = w.Actors[0].MaxHp * 0.3f;
+            Assert.IsTrue(DemoHooks.Spared(w, 11));
+            w.X[0] = (float)w.Map.Hill.X; w.Z[0] = (float)w.Map.Hill.Z;
+            Assert.IsFalse(DemoHooks.Spared(w, 12), "never at the hill");
+            w.X[0] = 31; w.Z[0] = 22.5f;
+            s.DownTick = w.Tick - 71 * Hz;
+            Assert.IsFalse(DemoHooks.Spared(w, 12), "a minute and a bit");
+        }
+
+        /// <summary>The Farmer stands at the bushes before the egg. Within ten seconds of an enemy being at him: is a friend within 10 u?</summary>
+        [Test]
+        public void AFriendComesToHelpTheFarmer()
+        {
+            int[] came = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 15; m++)
+                {
+                    WorldOptions o = Options(m, BotMix.Balanced, ClassId.Farmer);
+                    if (arm == 0) o.Config.Depth.Demo.Bots.FarmerHelp = 0;
+                    World w = World.CreateWorld(o);
+                    double at = -1;
+                    bool friend = false;
+                    DemoKit.Run(w, 90 * Hz, DemoKit.Still(), x =>
+                    {
+                        if (x.Match.Time < 12 || !x.Actors[0].Alive) return;
+                        x.X[0] = 40;
+                        x.Z[0] = 22.5f;
+                        for (int i = 1; i < x.ActorCount; i++)
+                        {
+                            if (!x.Actors[i].Alive || DemoHooks.Benched(x, i)) continue;
+                            if (i >= x.ActorCount / 2) { if (at < 0 && Way2(x, i) <= 64) at = x.Match.Time; }
+                            else if (at >= 0 && x.Match.Time <= at + 10 && Way2(x, i) <= 100) friend = true;
+                        }
+                    });
+                    if (friend) came[arm]++;
+                }
+            Console.WriteLine($"[first life] an enemy at the Farmer, a friend with him within 10 s, before | now: {came[0]} | {came[1]} of 15");
+            Assert.Greater(came[1], came[0]);
+        }
+
+        /// <summary>He runs home as soon as an enemy is within 5 u: how often that one gives up, by the rule for runners alone.</summary>
+        [Test]
+        public void WhoRunsGetsAway()
+        {
+            int[] up = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 15; m++)
+                {
+                    WorldOptions o = Options(m, BotMix.Balanced, ClassId.Farmer);
+                    if (arm == 0) o.Config.Depth.Demo.Bots.FarmerRuns = 0;
+                    World w = World.CreateWorld(o);
+                    InputFrame me = DemoKit.Still();
+                    double at = -1;
+                    bool gave = false;
+                    BotFields ways = BotBrain.GetBotsState(w).Fields;
+                    DemoKit.Run(w, 90 * Hz, me, x =>
+                    {
+                        me.MoveX = me.MoveZ = 0;
+                        if (x.Match.Time < 12 || !x.Actors[0].Alive) return;
+                        if (at < 0) { x.X[0] = 40; x.Z[0] = 22.5f; }
+                        for (int i = x.ActorCount / 2; i < x.ActorCount; i++)
+                        {
+                            if (!x.Actors[i].Alive || DemoHooks.Benched(x, i)) continue;
+                            if (at < 0 && Way2(x, i) <= 25) at = x.Match.Time;
+                            if (at >= 0 && x.Match.Time <= at + 8 && DemoHooks.LetsGo(x, i)) gave = true;
+                        }
+                        if (at < 0) return;
+                        var pad = x.Map.Pads[0];
+                        double dx = pad.X - x.X[0], dz = pad.Z - x.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
+                        if (d > 2) { me.MoveX = (float)(dx / d); me.MoveZ = (float)(dz / d); }
+                    });
+                    if (gave) up[arm]++;
+                }
+            Console.WriteLine($"[first life] the Farmer runs: the one behind him gives up within 8 s, before | now: {up[0]} | {up[1]} of 15");
+            Assert.Greater(up[1], up[0]);
+        }
+
         [Test]
         public void TheSameMatchTwiceIsTheSameMatch()
         {
-            World a = Match(3, BotMix.Balanced), b = Match(3, BotMix.Balanced);
+            World a = Match(3, BotMix.Balanced, ClassId.Farmer), b = Match(3, BotMix.Balanced, ClassId.Farmer);
             DemoKit.Run(a, 120 * Hz);
             DemoKit.Run(b, 120 * Hz);
             Assert.AreEqual(StateHash.Of(a), StateHash.Of(b));
