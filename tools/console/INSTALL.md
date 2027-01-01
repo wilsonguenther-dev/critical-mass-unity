@@ -20,9 +20,10 @@ This folder has one big file (the game, ending in `.appx` or `.msix`), a folder 
 
 ## Each new build
 
-1. Download the artifact from the GitHub run and unzip it.
-2. In the web page, on **Home**, choose to add an app. Pick the big file, go on, then add every file from `Dependencies`.
-   Start the install and wait for "done".
+1. Download the artifact from the GitHub run and unzip it. On the console, sign a user in: without one nothing installs.
+2. In the web page, on **Home**, choose to add an app (the words on the buttons differ between versions). Pick the
+   big file, go on, then add every file from `Dependencies`. Start the install and wait until it says it is finished. It does
+   not need the certificate.
 3. In Dev Home on the console, the game is in the list. Highlight it, open its details, and check that its type is **Game**.
    Start it.
 4. A newer build installs over the older one and keeps your progress.
@@ -37,6 +38,6 @@ This folder has one big file (the game, ending in `.appx` or `.msix`), a folder 
 ## If something is wrong
 
 - **It closes at once or stays black:** check that its type is Game (step 7 above), then start it again.
-- **Getting the log:** in the web page open **File explorer**, then LocalAppData, the game's folder, `TempState`,
+- **Getting the log:** in the web page open the file explorer page, then LocalAppData, the game's folder, `TempState`,
   `UnityPlayer.log`. `LocalState` has `crash-log.txt`. Send both.
 - **Back to normal games:** in Dev Home choose **Leave Dev Mode**.
