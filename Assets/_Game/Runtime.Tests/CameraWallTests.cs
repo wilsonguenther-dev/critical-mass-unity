@@ -64,7 +64,61 @@ namespace CriticalMass.Runtime.Tests
             GroundFollow f = Settled(wall);
             Assert.Less(f.CamZ, Z + gap, "in front of the wall");
             Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.15));
-            Assert.LessOrEqual(f.Pitch, FollowCamera.ThirdPitch + GroundFollow.CloseDown + 4, "never down on his head");
+            Assert.LessOrEqual(f.Pitch, FollowCamera.ThirdPitch + GroundFollow.BodyPitch - FollowCamera.ThirdPitch, "never down on his head");
+        }
+
+        /// <summary>Head, both shoulders and the weapon hand of the fighter at (x, z) are inside the picture's edges, and the lens is not in his hair.</summary>
+        static string Missing(GroundFollow f, double x, double z)
+        {
+            double p = f.Pitch * Math.PI / 180, cp = Math.Cos(p), sp = Math.Sin(p);
+            GroundCamera.Basis(f.Yaw, out double ux, out double uz, out double rx, out double rz);
+            double lens = 1 / Math.Tan((65 + f.Widen) * Math.PI / 360), cx = f.CamX, cy = f.CamY, cz = f.CamZ;
+            string Out(string name, double right, double up, double ahead)
+            {
+                double dx = x + rx * right + ux * ahead - cx, dy = up - cy, dz = z + rz * right + uz * ahead - cz, flat = dx * ux + dz * uz;
+                double depth = flat * cp - dy * sp;
+                if (depth < 0.06) return name + " ";
+                double sx = (dx * rx + dz * rz) / depth * lens / (16 / 9.0), sy = (flat * sp + dy * cp) / depth * lens;
+                return Math.Abs(sx) < 1 && Math.Abs(sy) < 1 ? "" : name + " ";
+            }
+            double hair = Math.Sqrt((cx - x) * (cx - x) + (cy - 1.8) * (cy - 1.8) + (cz - z) * (cz - z));
+            return Out("head", 0, 1.95, 0) + Out("left shoulder", -0.32, 1.5, 0) + Out("right shoulder", 0.32, 1.5, 0) + Out("weapon", 0.4, 1.1, 0.35) + (hair < 0.62 ? "hair" : "");
+        }
+
+        [TestCase(0.5)]
+        [TestCase(0.8)]
+        [TestCase(1.1)]
+        [TestCase(1.5)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void WithHisBackToAWallHeIsStillInThePicture(double gap) =>
+            Assert.AreEqual("", Missing(Settled(Wall(5, Z + gap, 35, Z + gap + 3, 8)), X, Z));
+
+        [Test]
+        public void RunningFromAWallAndAlongItHeStaysInThePicture()
+        {
+            StoneShape wall = Wall(2, 21, 38, 24, 8);
+            foreach ((double vx, double vz) in new[] { (0.0, -5.5), (5.5, 0.0), (-5.5, 0.0) })
+            {
+                var f = new GroundFollow();
+                double x = X, z = 20.5;
+                for (int i = 0; i < 120; i++)
+                {
+                    if (i >= 30) { x += vx * Dt; z += vz * Dt; }
+                    f.SetYaw(0);
+                    f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                    GroundFollowInput g = At(wall, x, z, i == 0);
+                    if (i >= 30)
+                    {
+                        FollowCamera.Lead(vx, vz, false, out double lx, out double lz);
+                        g.TargetX += lx;
+                        g.TargetZ += lz;
+                    }
+                    f.Step(g);
+                    Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"in the stone, frame {i}");
+                    Assert.AreEqual("", Missing(f, x, z), $"frame {i}, running {vx}, {vz}: {f.Dist:0.00} behind him");
+                }
+            }
         }
 
         [Test]

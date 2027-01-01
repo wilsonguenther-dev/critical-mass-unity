@@ -13,10 +13,16 @@ namespace CriticalMass.Runtime.PlayTests
         [UnityTest]
         public IEnumerator The_devices_press_hold_and_let_go()
         {
-            Keyboard before = Keyboard.current;
+            // A keyboard of its own stands for the computer's: a machine without a screen has none, and one in the background has its own switched
+            // off by the engine whatever the hands do.
+            InputSettings.BackgroundBehavior rule = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Keyboard before = InputSystem.AddDevice<Keyboard>("Desk Keyboard");
+            Assert.IsTrue(before.enabled);
             var hands = new HandsDevices();
             try
             {
+                Assert.IsFalse(before.enabled, "the computer's own keyboard rests meanwhile");
                 HandsPiece p = HandsCommand.Parse("step\ndo w+lmb look:100,0 1").Pieces[0];
                 hands.Begin(p);
                 hands.Feed(0, 0.5, 960);
@@ -37,7 +43,10 @@ namespace CriticalMass.Runtime.PlayTests
                 Assert.IsFalse(Gamepad.current.buttonSouth.isPressed);
             }
             finally { hands.Dispose(); }
-            if (before != null) Assert.IsTrue(before.enabled, "the computer's own keyboard works again");
+            bool again = before.enabled;
+            InputSystem.RemoveDevice(before);
+            InputSystem.settings.backgroundBehavior = rule;
+            Assert.IsTrue(again, "the computer's own keyboard works again");
         }
 
         [UnityTest]
@@ -57,7 +66,7 @@ namespace CriticalMass.Runtime.PlayTests
                 Assert.AreEqual(game, Time.time, 0.001f);
                 PlayClock.Thaw();
                 PlayClock.Resume();
-                for (int i = 0; i < 5; i++) { yield return new WaitForEndOfFrame(); PlayClock.FrameDone(); }
+                for (int i = 0; i < 5; i++) { yield return Application.isBatchMode ? null : new WaitForEndOfFrame(); PlayClock.FrameDone(); }
                 Assert.Greater(PlayClock.Now, at);
                 Assert.Less(PlayClock.Now, at + 2);
                 Assert.Greater(Time.time, game);
