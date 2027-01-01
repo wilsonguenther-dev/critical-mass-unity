@@ -35,6 +35,9 @@ namespace CriticalMass.Runtime.View.Dressing
         public const float LeftHim = 0.1f, LeftNear = 0.7f, LeftWide = 1.6f;
         /// <summary>Beside the strip (and the disc) no stone is in the dark up to NearWide u from the line: what one looks into is no black hole.</summary>
         public const float NearWide = 4f;
+        /// <summary>As far beside the line stone is drawn with its insides: through the cut one looks across a whole tower, whose far stones would else
+        /// show the dark hull of their lines.</summary>
+        public const float InsideWide = 8f;
         /// <summary>The egg's stand: within EggFull u of its middle it goes with the egg, from EggSoft u on by itself. EggRound: how wide the egg is.</summary>
         public const float EggFull = 1.1f, EggSoft = 1.5f, EggRound = 0.85f;
         /// <summary>What is left of the stone, how fast it comes and goes (share a second), and how long it stays when nothing hides him any more (s).</summary>
@@ -65,6 +68,8 @@ namespace CriticalMass.Runtime.View.Dressing
         public static int Groups => Worn.Count;
         public static int Parts { get; private set; }
         public static int Triangles { get; private set; }
+        /// <summary>The first material it has when nothing is see-through.</summary>
+        public static Material OwnOf(Renderer r) => Worn.TryGetValue(r, out Clothes c) && r.sharedMaterial == c.First ? c.Own[0] : r.sharedMaterial;
         public static bool Wears(Renderer r) => r != null && Worn.ContainsKey(r);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -120,10 +125,11 @@ namespace CriticalMass.Runtime.View.Dressing
             side = Mathf.Abs(x * sz - z * sx);
         }
 
-        /// <summary>Does a strip, the disc or the egg's stand reach into this box on the ground plan? wide: how far beside the line. Never no where one does.</summary>
+        /// <summary>Does a strip, the disc or the egg's stand reach into this box on the ground plan? wide: how far beside the line (beyond NearWide also as
+        /// much further behind the lens and past him). Never no where one does.</summary>
         public static bool Reaches(float x0, float z0, float x1, float z1, float wide, Vector4[] a, Vector4[] b, Vector4 egg)
         {
-            float mx = 0.5f * (x0 + x1), mz = 0.5f * (z0 + z1), hx = 0.5f * (x1 - x0), hz = 0.5f * (z1 - z0);
+            float more = Mathf.Max(0f, wide - NearWide), mx = 0.5f * (x0 + x1), mz = 0.5f * (z0 + z1), hx = 0.5f * (x1 - x0), hz = 0.5f * (z1 - z0);
             if (b[0].z > 0f)
             {
                 float r = DiscSoft + wide - (Wide + Soft), gx = 0.5f * b[1].z, gz = 0.5f * b[1].w;   // the box of the disc's way
@@ -136,8 +142,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 float sx = (a[i].z - a[i].x) / far, sz = (a[i].w - a[i].y) / far;
                 if (side > wide + hx * Mathf.Abs(sz) + hz * Mathf.Abs(sx)) continue;
                 float half = hx * Mathf.Abs(sx) + hz * Mathf.Abs(sz);
-                if (along + half < -Behind || along - half > far) continue;
-                float ex = 0.5f * Mathf.Abs(sx) * (far + Behind) + Mathf.Abs(sz) * wide, ez = 0.5f * Mathf.Abs(sz) * (far + Behind) + Mathf.Abs(sx) * wide;   // the strip's own box
+                if (along + half < -Behind - more || along - half > far + more) continue;
+                float ex = (0.5f * (far + Behind) + more) * Mathf.Abs(sx) + Mathf.Abs(sz) * wide, ez = (0.5f * (far + Behind) + more) * Mathf.Abs(sz) + Mathf.Abs(sx) * wide;   // the strip's own box
                 float cx = a[i].x + sx * 0.5f * (far - Behind), cz = a[i].y + sz * 0.5f * (far - Behind);
                 if (Mathf.Abs(mx - cx) <= hx + ex && Mathf.Abs(mz - cz) <= hz + ez) return true;
             }
@@ -199,11 +205,11 @@ namespace CriticalMass.Runtime.View.Dressing
             Shader.SetGlobalVectorArray(BId, B);
             Shader.SetGlobalVector(EggId, _eggAt);
             Near.Clear();
-            var box = new Bounds(new Vector3(_lens.x, 4f, _lens.z), new Vector3(2f * NearWide, 24f, 2f * NearWide));
-            for (int i = 0; i < Most; i++) if (Amount[i] > 0f) box.Encapsulate(new Bounds(new Vector3(A[i].z, 4f, A[i].w), new Vector3(2f * NearWide, 24f, 2f * NearWide)));
+            var box = new Bounds(new Vector3(_lens.x, 4f, _lens.z), new Vector3(2f * InsideWide, 24f, 2f * InsideWide));
+            for (int i = 0; i < Most; i++) if (Amount[i] > 0f) box.Encapsulate(new Bounds(new Vector3(A[i].z, 4f, A[i].w), new Vector3(2f * InsideWide, 24f, 2f * InsideWide)));
             box.Encapsulate(new Vector3(_lens.x + _ahead.x, 4f, _lens.z + _ahead.y));
             view.ShownScenery(box, Near);
-            for (int i = Near.Count - 1; i >= 0; i--) if (!Reaches(Near[i].bounds, NearWide)) Near.RemoveAt(i);
+            for (int i = Near.Count - 1; i >= 0; i--) if (!Reaches(Near[i].bounds, InsideWide)) Near.RemoveAt(i);
             if (_egg <= 0f) EggParts.Clear();
             Done.Clear();
             foreach (KeyValuePair<Renderer, Clothes> w in Worn) if (!Near.Contains(w.Key) && !EggParts.Contains(w.Key)) Done.Add(w.Key);
@@ -232,7 +238,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int i = 0; i < c.Cells.All.Count;)
             {
                 StoneCells.Range q = c.Cells.All[i];
-                if (!Reaches(q.Box, NearWide)) Next[i] = c.Own[0];
+                if (!Reaches(q.Box, InsideWide)) Next[i] = c.Own[0];
                 else if (!q.IsLeaf(i)) { i++; continue; }
                 else
                 {
@@ -355,13 +361,14 @@ namespace CriticalMass.Runtime.View.Dressing
             return m;
         }
 
-        static void DepthOnly(Material m)
+        internal static void DepthOnly(Material m)
         {
             m.SetFloat(ModeId, 2f);
             m.SetFloat(CullId, (float)CullMode.Back);
             m.SetFloat(MaskId, 0f);
             m.renderQueue = Queue;
             m.SetShaderPassEnabled("UniversalForward", false);
+            m.SetShaderPassEnabled("SRPDefaultUnlit", true);   // the scenery has no lines on the lowest pictures
         }
 
         /// <summary>A piece of several materials has no room for a second set: its depth is drawn beside it, so that it too shows only its nearest surface.</summary>
@@ -381,7 +388,7 @@ namespace CriticalMass.Runtime.View.Dressing
             }
         }
 
-        static void Blended(Material m, float mode)
+        internal static void Blended(Material m, float mode)
         {
             m.SetFloat(ModeId, mode);
             m.SetFloat(SrcId, (float)BlendMode.SrcAlpha);
@@ -389,7 +396,7 @@ namespace CriticalMass.Runtime.View.Dressing
             m.renderQueue = Queue + 1;
         }
 
-        static void NoOtherPasses(Material m)
+        internal static void NoOtherPasses(Material m)
         {
             m.SetShaderPassEnabled("DepthOnly", false);
             m.SetShaderPassEnabled("DepthNormals", false);

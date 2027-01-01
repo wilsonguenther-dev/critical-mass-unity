@@ -837,6 +837,7 @@ namespace CriticalMass.Runtime.View
                 bool kaijuHurt = k.KoIn > 0 || simTime - _kaijuAnim.LastFlinchAt < ArtMapping.KaijuHurtSeconds;
                 KaijuExpression face = ArtMapping.KaijuExpressionFor(k.State, m == _hatchling ? simTime - _hatchTime : double.NegativeInfinity,
                     kaijuAttacking, kaijuHurt, false, simTime);
+                m.SeeThrough = m == _egg ? 0 : Dressing.BodyGhost.ModeOf(Dressing.BodyGhost.Hatched);
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
                 if (painted) { }   // ShrineEgg poses it

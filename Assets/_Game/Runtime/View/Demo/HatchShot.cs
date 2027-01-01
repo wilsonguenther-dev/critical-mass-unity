@@ -195,6 +195,8 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>The shot is over this long after the hatch; not a number (no hatch yet) is never over (pure).</summary>
         public static bool Over(double sinceHatch) => sinceHatch > AfterSeconds;
+        /// <summary>The hatch is still what everybody looks at, in every view.</summary>
+        public static bool Shows(double sinceHatch) => !Over(sinceHatch);
 
         void OnDestroy()
         {

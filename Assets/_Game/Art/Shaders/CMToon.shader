@@ -73,7 +73,7 @@ Shader "CM/Toon"
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
         _CarriedGear ("Carried By A Fighter (no see-through window in it)", Range(0, 1)) = 0
-        _Ghost ("See-Through Stone (0 none, 1 without the strip, 2 the strip, 3 both, 4 the egg; StoneGhost)", Range(0, 4)) = 0
+        _Ghost ("See-Through Stone (0 none, 1 without the strip, 2 the strip, 3 both, 4 the egg, 5 and 6 a kaiju, 7 a piece; StoneGhost, BodyGhost, PieceGhost)", Range(0, 7)) = 0
         _GhostSrc ("See-Through Stone: Blend Source", Float) = 1
         _GhostDst ("See-Through Stone: Blend Destination", Float) = 0
         _GhostCull ("Lit Pass: Cull (2 back; 0 beside a see-through strip, whose stones would show hollow)", Float) = 2
@@ -154,7 +154,7 @@ Shader "CM/Toon"
 
             half4 CMToonForwardFragment(CMToonForwardVaryings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                half ghost, opacity = CMToonGhost(input.positionWS, ghost);
+                half ghost, opacity = CMToonGhost(input.positionWS, input.owner, ghost);
                 bool stone = _Ghost > 0.5h && _Ghost < 3.5h;
                 bool inner = stone && IS_FRONT_VFACE(facing, false, true);   // the inside of a stone that is cut by the strip, else its lines' hull shows as dark slabs
                 if (inner) clip(0.004h - ghost);
@@ -294,7 +294,7 @@ Shader "CM/Toon"
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
                 if (stone) color = lerp(color, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, todLift), even);
-                [branch] if (_Ghost > 3.5h)   // the egg: what shines on it stays to be seen
+                [branch] if (_Ghost > 3.5h && _Ghost < 4.5h)   // the egg: what shines on it stays to be seen
                 {
                     half shines = selfLit;
                 #if defined(_CMTOON_BASEMAP)
@@ -347,7 +347,7 @@ Shader "CM/Toon"
                 CMToonOutlineVaryings output;
                 output.owner = input.outlineOS.w;
                 output.outer = 1.0h;
-                if (_Ghost > 1.5h && _Ghost < 2.5h) output.positionCS = CMToonPositionCS(input);   // the surface itself
+                if (_HullMask < 0.5h) output.positionCS = CMToonPositionCS(input);   // the surface itself
                 else if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
                 else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
@@ -365,11 +365,12 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFade(input.positionWS, _Ghost > 1.5h && _Ghost < 2.5h ? 0.0 : 3.0, input.owner);
+                CMToonFade(input.positionWS, _HullMask < 0.5h ? 0.0 : 3.0, input.owner);
                 half ghost;
-                CMToonGhost(input.positionWS, ghost);
+                CMToonGhost(input.positionWS, input.owner, ghost);
                 if (_Ghost > 2.5h && _Ghost < 3.5h) clip(0.004h - ghost);   // no line on see-through stone
-                if (_Ghost > 3.5h && input.outer < 0.5h) clip(0.5h - ghost);   // the egg keeps its outer line, so that one still sees where it is
+                if (_Ghost > 4.5h && _HullMask > 0.5h) clip(0.3h - ghost);   // a kaiju's line goes first: with the lens in it one would look at the hull's dark inside
+                if (_Ghost > 3.5h && _Ghost < 4.5h && input.outer < 0.5h) clip(0.5h - ghost);   // the egg keeps its outer line, so that one still sees where it is
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;

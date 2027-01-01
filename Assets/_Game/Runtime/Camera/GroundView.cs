@@ -6,6 +6,7 @@ using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Spectator;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -1374,11 +1375,12 @@ namespace CriticalMass.Runtime.Camera
                     // Beside the line, but so near the lens that it fills much of the picture: gone too, until it has shrunk well below that.
                     if (!lensIn && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
                     if (!lensIn && meIn && c.Soft && GroundCollision.AtHim(lx, lz, px, pz, c.X, c.Z, Gone(c.Id))) lensIn = way = true;
+                    if (c.Owner > 1.5f) lensIn |= way || foe;   // never cut open: a piece goes as a whole (PieceGhost)
                     WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
             EaseFades(dt, target >= 0);
-            if (target < 0) { StoneGhost.Off(); ClearVolumes(); return; }
+            if (target < 0) { ClearVolumes(); return; }
             {
                 bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
                 Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
@@ -1388,9 +1390,25 @@ namespace CriticalMass.Runtime.Camera
                 Vector3 foe = duel ? _duelChest : lens;
                 SimSpace.ToSim(foe, out double fx, out double fz);
                 StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz)), atLens, (float)dt);
+                _sinceHatch = w.Match.Hatched ? _sinceHatch + dt : 0.0;
+                bool shown = !HatchShot.On && !(w.Match.Hatched && HatchShot.Shows(_sinceHatch));   // never while the hatch is shown
+                BodyGhost.Want(BodyGhost.Young, shown && JuvenileView.Shown && BodyHides(w, BodyGhost.Young, JuvenileView.DrawnX, JuvenileView.DrawnZ, JuvenileFollow.BodyRadius, JuvenileModel.HeightU, px, py, pz), (float)dt);
+                bool there = shown && w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
+                double hx = 0, hz = 0;
+                if (there) HatchWalk.Shown(w, Driver.Alpha, out hx, out hz);
+                BodyGhost.Want(BodyGhost.Hatched, there && BodyHides(w, BodyGhost.Hatched, hx, hz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight, px, py, pz), (float)dt);
                 StoneGhost.Draw(_world, !w.Match.Hatched && w.Map.Shrine != null, (float)dt);
             }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU, true);
+        }
+
+        double _sinceHatch;
+
+        bool BodyHides(World w, int who, double x, double z, double radius, double height, double px, double py, double pz)
+        {
+            double y = GroundHeight.At(w.Map, x, z);
+            return BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
+                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, BodyGhost.AmountOf(who) > 0f);
         }
 
         /// <summary>The egg on its stand is between the lens and this body.</summary>
@@ -1517,11 +1535,14 @@ namespace CriticalMass.Runtime.Camera
             for (int who = 0; who < _windows.Length; who++)
             {
                 float open = 0f;
-                for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0) open = Mathf.Max(open, _fadeAmt[k]);
+                for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0 && !(owned && _fadeCyl[k].Owner > -0.5f)) open = Mathf.Max(open, _fadeAmt[k]);
                 if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++, owned);
             }
             for (int k = 0; k < _fadeCount && sent < ShaderFades; k++)
-                if (_fadeAmt[k] > FadeInWay) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
+                if (_fadeAmt[k] > FadeInWay && !(owned && _fadeCyl[k].Owner > -0.5f)) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
+            PieceGhost.Begin();
+            for (int k = 0; owned && k < _fadeCount; k++) PieceGhost.Add(_fadeCyl[k], _fadeAmt[k]);
+            PieceGhost.Draw(_world);
             for (int k = sent; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);
             Shader.SetGlobalVectorArray(VolYId, _volB);
@@ -1534,6 +1555,8 @@ namespace CriticalMass.Runtime.Camera
         void ClearVolumes()
         {
             StoneGhost.Off();
+            PieceGhost.Off();
+            BodyGhost.Off();
             if (!_volSet) return;
             for (int k = 0; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);

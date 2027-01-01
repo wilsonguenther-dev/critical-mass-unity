@@ -188,6 +188,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (_gesture != null && wGesture > 0f && _model.Pose(_gesture, _gestureT, wGesture, false)) rest -= wGesture;
             _model.Pose(JuvenileModel.Idle, _idleT, Mathf.Max(rest, 1e-4f), true);
             bool blink = sim % 3.7 < 0.12;
+            _model.SeeThrough = Dressing.BodyGhost.ModeOf(Dressing.BodyGhost.Young);
             _model.SetMaterial(ArtMaterials.ForGlow(_model.Spec, JuvenileModel.Glow,
                 grumble ? KaijuExpression.Angry : roar ? KaijuExpression.Happy : blink ? KaijuExpression.Blink : KaijuExpression.Neutral));
             if (!_model.Evaluate(true)) { _planter?.Reset(); return; }
