@@ -48,6 +48,10 @@ namespace CriticalMass.Runtime.Hud
         public static bool Due(double matchSeconds, double sinceChange, bool pad) =>
             !pad && (sinceChange < ChangeSeconds || (matchSeconds >= FirstAt && matchSeconds < FirstAt + FirstSeconds));
 
+        /// <summary>It is about to come: nothing else starts now that would stand in its place. Pure.</summary>
+        public static bool ComesSoon(double matchSeconds, bool pad) => !pad && matchSeconds >= FirstAt - SoonSeconds && matchSeconds < FirstAt;
+        const double SoonSeconds = 3;
+
         static int _view = -1;
         static float _changedAt = float.NegativeInfinity;
 

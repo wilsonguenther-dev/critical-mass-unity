@@ -79,6 +79,11 @@ namespace CriticalMass.Runtime.Game
             if (menus || parts.Count > 0)
             {
                 if (MenuUp() && D.MainMenu.PlayItem != null) D.MainMenu.PlayItem.Submitted?.Invoke();   // PLAY
+                if (menus)
+                {
+                    yield return WaitFor(() => LoadingScreen.IsOpen, 10f);
+                    yield return Shoot("loading", () => LoadingScreen.IsOpen, "no loading screen after PLAY");
+                }
                 yield return WaitFor(() => InSandbox() && World.Match.Time > 0.5, 90f);
                 yield return Shoot("match-start", InSandbox, "PLAY did not lead to a sandbox match");
                 if (!InSandbox()) yield break;

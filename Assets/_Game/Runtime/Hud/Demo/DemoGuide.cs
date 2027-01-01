@@ -113,6 +113,7 @@ namespace CriticalMass.Runtime.Hud
         {
             Memory.Forget();
             Camera.CameraTurnHint.Forget();
+            MoveHints.Forget();
             GuideHatch.NewPlayer();
         }
 
@@ -185,7 +186,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>For whoever holds biomass no egg can take any more.</summary>
         public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
-        public static string NoUseWords(string throwKey) => "Nothing eats this now. " + throwKey + " drops it";
+        public const string NothingEats = "Nothing eats this now";
+        public static string NoUseWords(string throwKey) => NothingEats + ". " + throwKey + " drops it";
 
         /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
         public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);

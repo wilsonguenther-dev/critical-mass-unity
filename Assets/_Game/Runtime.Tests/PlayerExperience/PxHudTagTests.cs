@@ -73,7 +73,7 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             // S2 (67b56400) adds these to PlayerReasons; the words exist by number before and after the combine
             Assert.AreEqual("UPGRADE", ActionTags.ButtonWords(8));
             Assert.AreEqual("STATION UPGRADES ARE OFF: THE HUT LEVELS THE TEAM", ActionTags.RefusalWords(8, 13, ClassId.Miner, 0));
-            Assert.AreEqual("CAN'T DODGE WHILE CARRYING", ActionTags.RefusalWords(PlayerReasons.ButtonDodge, 11, ClassId.Farmer, 0));
+            Assert.AreEqual("CAN'T DASH WHILE CARRYING", ActionTags.RefusalWords(PlayerReasons.ButtonDodge, 11, ClassId.Farmer, 0));
             Assert.AreEqual("ALREADY IN THE AIR", ActionTags.RefusalWords(PlayerReasons.ButtonJump, 12, ClassId.Warrior, 0));
             Assert.AreEqual("GATHERED", WorldPops.WorldWordsFor(10, 1));
             Assert.AreEqual("TOO CLOSE", ActionTags.BlockedWords(8, 4));

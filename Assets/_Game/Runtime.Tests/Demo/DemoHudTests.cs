@@ -649,6 +649,52 @@ namespace CriticalMass.Runtime.Tests.Demo
             });
         }
 
+        /// <summary>The jump and the dash stand on the one prompt like every other key, with the key of the device in his hand.</summary>
+        [Test]
+        public void AMoveIsNamedLikeEveryOtherKey([Values] bool tv)
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
+            try
+            {
+                WithView((v, w) =>
+                {
+                    v.SetPrompt(14, MoveHints.JumpWords, "Jump", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over it", v.PromptLine);
+                    v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash", v.PromptLine);
+                    Assert.Greater(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words.Length, 0);
+                    Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, 300f);
+                });
+            }
+            finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>The corner that waits for the owners: both keys from the first second, and the seconds until he can dash again.</summary>
+        [Test]
+        public void TheCornerShowsBothKeysAndCountsTheDash()
+        {
+            WithView((v, w) => Assert.IsNull(v.Box(DemoBox.Moves), "off: nothing new is even built"));
+            MovesCorner.Override = true;
+            try
+            {
+                WithView((v, w) =>
+                {
+                    HudState s = State(KaijuState.Egg, false);
+                    v.Apply(w, s, false, false, 0.016f);
+                    Assert.IsTrue(v.Box(DemoBox.Moves).gameObject.activeSelf);
+                    string At() => "|" + string.Join("|", System.Array.ConvertAll(v.Box(DemoBox.Moves).GetComponentsInChildren<Text>(false), t => t.text)) + "|";
+                    StringAssert.Contains("|Jump|", At());
+                    StringAssert.Contains("|Dash|", At());
+                    StringAssert.DoesNotContain("|3|", At());
+                    w.Dodges.Ensure(w);
+                    w.Dodges.Ready[0] = w.Tick + (int)(3 * w.Config.SimHz);
+                    v.Apply(w, s, false, false, 0.016f);
+                    StringAssert.Contains("|3|", At());
+                });
+            }
+            finally { MovesCorner.Override = null; }
+        }
+
         [Test]
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn([Values] bool look)
         {

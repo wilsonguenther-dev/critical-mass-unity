@@ -25,6 +25,8 @@ Go to the folder of this page first. Pick a name for yourself and put it first i
     python3 drive.py NAME hold left-button 0.2
     python3 drive.py NAME hold w+left-button 1
 
+You can walk on from one step to the next. Every other key or button is pressed anew each time you write it.
+
 **Click on something in the picture:** how far from the left, how far from the top. The picture is 960 wide and 540 high.
 
     python3 drive.py NAME click 480 270

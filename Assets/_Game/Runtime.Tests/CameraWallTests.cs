@@ -388,6 +388,35 @@ namespace CriticalMass.Runtime.Tests
             for (double z = -6; z < 6; z += 0.05) Assert.IsTrue(!hides(2.2, z, 1.3, 3.5) || hides(2.2, z, 1.3, 3.5, true), "it comes back later than it went, " + z);
         }
 
+        /// <summary>A young kaiju stood across the picture at the foot of the hill: its middle beside the line, its tail over him, and it stayed solid for a
+        /// second while he fought behind it.</summary>
+        [Test]
+        public void AKaijusTailAndArmsCountAsWellAsItsMiddle()
+        {
+            // the lens of a fight, 5.2 u back and 6.3 up; at = the angle it looks at, 0 = on along the view, 180 = at the lens
+            bool covers(int who, double x, double z, double at, bool gone = false) => BodyGhost.Covers(who, -5.2, 6.3, 0, 0, 0, 0, x, 0, z,
+                Math.Cos(at * Math.PI / 180), Math.Sin(at * Math.PI / 180), who == BodyGhost.Young ? 3.5 : 5.0, gone);
+            Assert.IsFalse(BodyGhost.Hides(-5.2, 6.3, 0, 0, 0, 0, new SeeThroughCylinder { X = -1.2, Z = 1.9, R = 1.3, Y0 = 0, Y1 = 3.5 }, 65, 16.0 / 9.0, true), "its middle alone hides nothing");
+            Assert.IsTrue(covers(BodyGhost.Young, -1.2, 1.9, 90), "its tail lies over him");
+            Assert.IsFalse(covers(BodyGhost.Young, -1.2, 4.6, 90), "further off it does not reach him");
+            Assert.IsTrue(covers(BodyGhost.Hatched, -1.2, 2.1, 90), "the grown one's");
+            Assert.IsTrue(covers(BodyGhost.Young, -1.3, 1.6, 0), "its arm");
+            Assert.IsFalse(covers(BodyGhost.Young, 1.9, 0, 180) || covers(BodyGhost.Hatched, 2.6, 0, 180), "they face each other: it stays");
+            Assert.IsFalse(covers(BodyGhost.Young, -1.2, 5, 0) || covers(BodyGhost.Hatched, -1.2, 6, 0), "beside the fight");
+            int over = 0;
+            foreach (int who in new[] { BodyGhost.Young, BodyGhost.Hatched })
+                for (double x = -4; x < 3; x += 0.5) for (double z = -4; z < 4; z += 0.5) for (double at = 0; at < 360; at += 30)
+                {
+                    if (!covers(who, x, z, at)) continue;
+                    over++;
+                    Assert.IsTrue(covers(who, x, z, at, true), $"it comes back later than it went, {who} {x} {z} {at}");
+                }
+            Assert.Greater(over, 100);
+            float amount = 1f, held = 0f, dt = 1f / 60f;
+            amount = StoneGhost.Ease(amount, ref held, true, dt, false);
+            for (float t = dt; t < 0.35f; t += dt) Assert.AreEqual(1f, amount = StoneGhost.Ease(amount, ref held, false, dt, false), "it stays a little after it last covered him");
+        }
+
         /// <summary>A little tree at our base's back wall: he stood in it, its trunk right before him, and only its leaves were opened.</summary>
         [Test]
         public void TheTreeHeStandsInGoesWithItsTrunk()
