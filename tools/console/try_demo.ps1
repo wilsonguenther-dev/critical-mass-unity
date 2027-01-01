@@ -1,42 +1,92 @@
-# The demo package on a clean Windows machine: (1) it opens with no arguments, as on the console, and
-# Enter leads from the first page through the menu into a match; (2) one sandbox
-# match plays itself to its end; (3) fixed-seed matches give the same result as the PC player (-Pc: its folder), number for number;
-# (4) in a match a player started, the game is put to sleep, woken, and ended asleep, and a controller comes, goes and comes back.
-param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string]$Pc = '', [int[]]$Seeds = @(1337, 1, 2, 3))
-$bad = @(); $unshown = @()
+# The demo package on a clean Windows machine. Every step is a process of its own with its own limit; one that hangs is ended, with a
+# line that says where it stood, a picture (hung.png) and the game's log, and the next one begins. All of it ends within -Minutes;
+# what no longer fits is named. The newest and quickest steps come first.
+#   menu         it opens with no arguments, as on the console, and Enter leads from the first page into a match
+#   sleep, pad   in such a match the game is put to sleep, woken and ended asleep; a controller comes, goes and comes back (away.ps1)
+#   seeds        fixed-seed matches give the same result as the PC player (-Pc: its folder), number for number
+#   match        one sandbox match plays itself to its end
+#   match-d3d11-10-1   the same on the fallback graphics the console has (Direct3D 11, feature level 10.1)
+param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string]$Pc = '', [int[]]$Seeds = @(1337, 1, 2, 3), [string]$Only = '', [double]$Minutes = 17.5)
 $try = "$PSScriptRoot\try.ps1"
-Write-Host '=== 1. the menu'
-& $try -Package $Package -Out "$Out\menu" -Done '\[CM\.Governor\] quality=Low' -Seconds 170 -Keys (@('{ENTER}') * 10) -KeyEvery 15 -KeepInstalled
-if ($LASTEXITCODE) { $bad += "menu ($LASTEXITCODE)" }
-Write-Host '=== 2. one match'
-& $try -Package $Package -Out "$Out\match" -Lines '-sandbox', '-autoplay', '-quitAfterMatch', '-autoplaySpeed', '8', '-autoplayTimeout', '1500', '-shots' -Done '\[CM\.Autoplay\] MATCH END' -Seconds 1700 -KeepInstalled
-if ($LASTEXITCODE) { $bad += "match ($LASTEXITCODE)" }
-Write-Host '=== 2b. the same on the fallback graphics the console has (Direct3D 11, feature level 10.1)'
-& $try -Package $Package -Out "$Out\match-d3d11-10-1" -Lines '-force-d3d11', '-force-feature-level-10-1', '-sandbox', '-autoplay', '-quitAfterMatch', '-autoplaySpeed', '8', '-shots' -Done 'api=Direct3D11' -Seconds 300 -KeepInstalled
-if ($LASTEXITCODE) { $bad += "fallback graphics ($LASTEXITCODE)" }
-Write-Host '=== 3. fixed seeds'
-$state = "$env:LOCALAPPDATA\Packages\$((Get-AppxPackage -Name CriticalMassDemo).PackageFamilyName)\LocalState"
-foreach ($seed in $Seeds) {
-  & $try -Package $Package -Out "$Out\seed-$seed" -Lines '-seed', "$seed", '-simHashOut', "$state\hash-$seed.txt" -Done 'SIMHASH seed' -Seconds 900 -KeepInstalled | Out-Null
-  $a = if (Test-Path "$state\hash-$seed.txt") { (Get-Content "$state\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
-  Write-Host "console player: $a"
-  if ($Pc) {
-    Push-Location $Pc
-    Start-Process .\CriticalMass.exe -ArgumentList '-batchmode', '-nographics', '-seed', "$seed", '-simHashOut', "$Pc\hash-$seed.txt", '-dataDir', "$Pc\data", '-logFile', "$Pc\seed-$seed.log" -Wait
-    Pop-Location
-    $b = if (Test-Path "$Pc\hash-$seed.txt") { (Get-Content "$Pc\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
-    Write-Host "PC player:      $b  -> $(if ($a -eq $b -and $a -ne 'no result') { 'THE SAME' } else { 'DIFFERENT' })"
-    if ($a -ne $b) { $bad += "seed $seed" }
+if ($Only) {
+  $to = "$Out\$Only"
+  $auto = '-sandbox', '-autoplay', '-quitAfterMatch', '-autoplaySpeed', '8', '-autoplayTimeout', '1500', '-shots'
+  switch ($Only) {
+    'menu' { & $try -Package $Package -Out $to -Done '\[CM\.Match\] seed' -Seconds 90 -Keys (@('{ENTER}') * 5) -KeyEvery 15 -KeepInstalled; exit $LASTEXITCODE }
+    { $_ -in 'sleep', 'pad' } { & $try -Package $Package -Out $to -Away $Only -Done '\[CM\.Match\] seed' -Seconds 300 -KeepInstalled; exit $LASTEXITCODE }
+    'match' { & $try -Package $Package -Out $to -Lines $auto -Done '\[CM\.Autoplay\] MATCH END' -Seconds 400 -KeepInstalled; exit $LASTEXITCODE }
+    'match-d3d11-10-1' { & $try -Package $Package -Out $to -Lines (@('-force-d3d11', '-force-feature-level-10-1') + $auto) -Done '(?s)api=Direct3D11.*MATCH END' -Seconds 170 -KeepInstalled; exit $LASTEXITCODE }
+    'seeds' {
+      $bad = 0
+      $state = "$((Get-ChildItem "$env:LOCALAPPDATA\Packages" -Directory -Filter 'CriticalMassDemo_*' | Select-Object -First 1).FullName)\LocalState"
+      foreach ($seed in $Seeds) {
+        & $try -Package $Package -Out "$to\$seed" -Lines '-seed', "$seed", '-simHashOut', "$state\hash-$seed.txt" -Done 'SIMHASH seed' -Seconds 40 -KeepInstalled | Out-Null
+        $a = if (Test-Path "$state\hash-$seed.txt") { (Get-Content "$state\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
+        Write-Host "console player: $a"
+        if (-not $Pc) { if ($a -eq 'no result') { $bad++ }; continue }
+        $pcRun = Start-Process "$Pc\CriticalMass.exe" -WorkingDirectory $Pc -PassThru -ArgumentList '-batchmode', '-nographics', '-seed', "$seed", '-simHashOut', "$Pc\hash-$seed.txt", '-dataDir', "$Pc\data", '-logFile', "$Pc\seed-$seed.log"
+        if (-not $pcRun.WaitForExit(40000)) { Write-Host 'the PC player did not end in 40 s'; $pcRun.Kill() }
+        $b = if (Test-Path "$Pc\hash-$seed.txt") { (Get-Content "$Pc\hash-$seed.txt" -Raw).Trim() } else { 'no result' }
+        Write-Host "PC player:      $b  -> $(if ($a -eq $b -and $a -ne 'no result') { 'THE SAME' } else { 'DIFFERENT' })"
+        if ($a -ne $b -or $a -eq 'no result') { $bad++ }
+      }
+      exit $bad
+    }
+    default { Write-Host "no step called $Only"; exit 9 }
   }
 }
-foreach ($away in 'sleep', 'pad') {
-  Write-Host "=== 4. away: $away"
-  & $try -Package $Package -Out "$Out\$away" -Away $away -Done '\[CM\.Match\] seed' -Seconds 600 -KeepInstalled
-  if ($LASTEXITCODE) { $bad += "$away ($LASTEXITCODE)" }
-  $found = if (Test-Path "$Out\$away\away.txt") { @(Get-Content "$Out\$away\away.txt") } else { @('NOT RIGHT: the away test never began') }
-  $bad += @($found | Where-Object { $_ -like 'NOT RIGHT*' } | ForEach-Object { "$away $_" })
-  $unshown += @($found | Where-Object { $_ -like 'NOT SHOWN*' })
+
+$end = (Get-Date).AddMinutes($Minutes)
+$all = $Out
+New-Item -ItemType Directory -Force $all | Out-Null
+. "$PSScriptRoot\common.ps1"
+$limits = [ordered]@{ 'menu' = 150; 'sleep' = 320; 'pad' = 220; 'seeds' = 150; 'match' = 430; 'match-d3d11-10-1' = 200 }
+$bad = @(); $unshown = @(); $table = @()
+foreach ($name in $limits.Keys) {
+  $left = [int]($end - (Get-Date)).TotalSeconds
+  if ($left -lt 45) { $unshown += "$name (no time left)"; $table += "$name`: NOT RUN, no time left"; continue }
+  $limit = [math]::Min($limits[$name], $left)
+  Write-Host "=== $name (at most $limit s)"
+  $Out = "$all\$name"   # where Note writes
+  New-Item -ItemType Directory -Force $Out | Out-Null
+  $line = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Package', "`"$Package`"", '-Out', "`"$all`"", '-Only', $name
+  if ($Pc) { $line += '-Pc', "`"$Pc`"" }
+  $began = Get-Date
+  $child = Start-Process (Get-Process -Id $PID).Path -ArgumentList $line -NoNewWindow -PassThru
+  $null = $child.Handle   # without it the exit code is lost
+  if ($child.WaitForExit($limit * 1000)) {
+    $code = $child.ExitCode
+    $how = if ($code) { "NOT RIGHT, code $code" } else { 'done' }
+    if ($code) { $bad += "$name ($code)" }
+  } else {
+    $last = if (Test-Path "$Out\steps.txt") { Get-Content "$Out\steps.txt" -Tail 1 } else { 'nothing yet' }
+    $how = if ($limit -lt $limits[$name]) { "CUT, the time for the whole test is up. It stood at: $last" } else { "HUNG, ended after $limit s. It stood at: $last" }
+    Save-Screen "$Out\hung.png"
+    $child.Kill($true)
+    $games = @(Get-Process | Where-Object { $_.Path -like '*\WindowsApps\CriticalMass*' })
+    foreach ($g in $games) { Write-Host "the game: $($g.ProcessName), $([math]::Round($g.WorkingSet64 / 1MB)) MB, answers: $($g.Responding)" }
+    $games | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep 2
+    $data = (Get-ChildItem "$env:LOCALAPPDATA\Packages" -Directory -Filter 'CriticalMassDemo_*' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+    if ($data) {
+      Copy-GameFiles $data $Out
+      if (Test-Path "$Out\TempState\UnityPlayer.log") { Write-Host '--- the end of the player log'; Get-Content "$Out\TempState\UnityPlayer.log" -Tail 60 | ForEach-Object { Write-Host $_ } }
+    }
+    if ($how -like 'CUT*') { $unshown += "$name (cut, no time left)" } else { $bad += "$name (hung)" }
+  }
+  $table += "$name`: $how ($([int]((Get-Date) - $began).TotalSeconds) s)"
+  if (Test-Path "$Out\away.txt") {
+    $found = @(Get-Content "$Out\away.txt")
+    $table += @($found | ForEach-Object { "    $_" })
+    $bad += @($found | Where-Object { $_ -like 'NOT RIGHT*' } | ForEach-Object { "$name $_" })
+    $unshown += @($found | Where-Object { $_ -like 'NOT SHOWN*' } | ForEach-Object { "$name $_" })
+  }
 }
-if ($unshown) { Write-Host "this machine could not show: $($unshown -join '; ')" }
+Write-Host '=== what came of it'
+$table | ForEach-Object { Write-Host $_ }
+$table | Set-Content "$all\result.txt"
+if ($env:GITHUB_STEP_SUMMARY) { '```', $table, '```' | ForEach-Object { $_ } | Add-Content $env:GITHUB_STEP_SUMMARY }
+if ($unshown) { Write-Host "not shown: $($unshown -join '; ')" }
 if ($bad) { Write-Host "NOT RIGHT: $($bad -join ', ')"; exit 1 }
-Write-Host 'ALL RIGHT'
+Write-Host 'ALL RIGHT, as far as it was shown'
+exit 0

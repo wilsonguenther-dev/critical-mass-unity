@@ -5,6 +5,7 @@
 param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string[]]$Lines = @(), [string]$Done = 'END', [int]$Seconds = 120, [string[]]$Keys = @(), [int]$KeyEvery = 10, [ValidateSet('', 'sleep', 'pad')][string]$Away = '', [switch]$KeepInstalled)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
+. "$PSScriptRoot\common.ps1"
 $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
 New-Item $k -Force | Out-Null
 Set-ItemProperty $k AllowAllTrustedApps 1 -Type DWord
@@ -17,6 +18,7 @@ $z = [IO.Compression.ZipFile]::OpenRead($main.FullName)
 $r = [IO.StreamReader]::new($z.GetEntry('AppxManifest.xml').Open()); [xml]$m = $r.ReadToEnd(); $r.Close(); $z.Dispose()
 $name = $m.Package.Identity.Name
 if (-not (Get-AppxPackage -Name $name)) {
+  Note 'install'
   $deps = @(Get-ChildItem "$Package\Dependencies\*" | ForEach-Object FullName)
   Add-AppxPackage -Path $main.FullName -DependencyPath $deps -ForceApplicationShutdown
 }
@@ -28,14 +30,9 @@ New-Item -ItemType Directory -Force "$data\LocalState" | Out-Null
 if ($Lines.Count) { [IO.File]::WriteAllLines("$data\LocalState\args.txt", $Lines) } elseif (Test-Path "$data\LocalState\args.txt") { Remove-Item "$data\LocalState\args.txt" }
 $app = $m.Package.Applications.Application.Id
 $exe = [IO.Path]::GetFileNameWithoutExtension($m.Package.Applications.Application.Executable)
+if (Test-Path "$data\TempState\UnityPlayer.log") { Remove-Item "$data\TempState\UnityPlayer.log" }   # the run before must not answer for this one
+Note "start $app"
 Start-Process explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!$app"
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-function Save-Screen([string]$File) {
-  try {
-    $b = [Windows.Forms.SystemInformation]::VirtualScreen
-    $bmp = [Drawing.Bitmap]::new($b.Width, $b.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $bmp.Save($File)
-  } catch { Write-Host "no picture of the screen: $_" }
-}
 $log = "$data\TempState\UnityPlayer.log"
 $start = Get-Date; $seen = $false; $peak = 0; $state = 'time is up'; $pressed = 0
 while (((Get-Date) - $start).TotalSeconds -lt $Seconds) {
@@ -44,9 +41,7 @@ while (((Get-Date) - $start).TotalSeconds -lt $Seconds) {
   if ($proc) { $seen = $true; $peak = [math]::Max($peak, $proc.PeakWorkingSet64) }
   if ($seen -and -not $proc) { $state = 'the app ended'; break }
   if ($proc -and $Away) {
-    $Results = [Collections.Generic.List[string]]::new()
-    try { . "$PSScriptRoot\away.ps1" } catch { $Results.Add("NOT RIGHT: the test itself broke: $_"); Write-Host "the test itself broke: $_ $($_.ScriptStackTrace)" }
-    $Results | Set-Content "$Out\away.txt"
+    try { . "$PSScriptRoot\away.ps1" } catch { Add-Content "$Out\away.txt" "NOT RIGHT: the test itself broke: $_"; Write-Host "the test itself broke: $_ $($_.ScriptStackTrace)" }
     $state = 'the away test is over'; break
   }
   if ($proc -and $pressed -lt $Keys.Count -and ((Get-Date) - $start).TotalSeconds -ge ($pressed + 1) * $KeyEvery) {
@@ -55,10 +50,11 @@ while (((Get-Date) - $start).TotalSeconds -lt $Seconds) {
   }
 }
 Write-Host "started: $seen; $state after $([int]((Get-Date) - $start).TotalSeconds) s; most memory $([math]::Round($peak / 1MB)) MB"
+Note 'end, pictures and files'
 Save-Screen "$Out\screen.png"
 Get-Process $exe -ErrorAction SilentlyContinue | Stop-Process -Force
 Get-ChildItem $data -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName.Substring($data.Length)) $($_.Length)" }
-foreach ($d in 'LocalState', 'TempState') { if (Test-Path "$data\$d") { Copy-Item "$data\$d" "$Out\$d" -Recurse -Force } }
+Copy-GameFiles $data $Out
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { $e = "event: $($_.ProviderName) $($_.Message -replace '\s+', ' ')"; Write-Host $e.Substring(0, [math]::Min(600, $e.Length)) }
 Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TWinUI/Operational'; Level = 1, 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object { Write-Host "activation: $($_.Message)" }
 $text = if (Test-Path $log) { Get-Content $log -Raw } else { '' }

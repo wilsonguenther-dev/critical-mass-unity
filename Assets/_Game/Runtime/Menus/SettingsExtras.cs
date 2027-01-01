@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.Menu
         public static bool CleanHud { get => GetB(CleanHudKey, false); set => SetB(CleanHudKey, value); }
         /// <summary>Show subtitles for spoken lines (default on).</summary>
         public static bool Subtitles { get => GetB(SubtitlesKey, true); set => SetB(SubtitlesKey, value); }
-        /// <summary>Bigger small words and an empty outer edge, for a television (default off).</summary>
+        /// <summary>Bigger small words and an empty outer edge, for a television (default off; on for the console, whose screen is one).</summary>
         public static bool TvSize { get => GetB(TvSizeKey, Game.ConsolePlayer.On); set => SetB(TvSizeKey, value); }
         /// <summary>Full-screen and HUD flashes limited to ReducedFlashesPerSecond, no invert frame (b15: the default; false
         /// only after the player turns INTENSE FLASHING on).</summary>

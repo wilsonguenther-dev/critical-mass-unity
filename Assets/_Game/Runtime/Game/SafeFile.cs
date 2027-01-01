@@ -323,9 +323,10 @@ namespace CriticalMass.Runtime.Game
         /// exactly as before. The Unity Editor: the sibling folder "NAME (Editor)" (EditorRoot), so opening the Editor or
         /// entering Play never reads, writes or prunes the owner's profile, replays, photos or logs. Main thread on first use.
         /// </summary>
-        public static string PersistentRoot => _root ?? (_root = RootFor(Demo.DemoBuild.On && !InEditor ? DemoRoot(PlayerRoot) : PlayerRoot, InEditor));
+        public static string PersistentRoot => _root ?? (_root = RootFor(Demo.DemoBuild.On && !InEditor && !ConsolePlayer.On ? DemoRoot(PlayerRoot) : PlayerRoot, InEditor));
 
-        /// <summary>The demo's own folder beside the other builds' folder, so it never touches their saved games.</summary>
+        /// <summary>The demo's own folder beside the other builds' folder, so it never touches their saved games. Not on a console: there
+        /// each package has a folder to itself and may write nowhere beside it (everything would land in the temp folder).</summary>
         public const string DemoSuffix = " (Demo)";
         /// <summary>The demo's sibling folder for a player root (pure; tests).</summary>
         public static string DemoRoot(string playerRoot) => Beside(playerRoot, DemoSuffix);
