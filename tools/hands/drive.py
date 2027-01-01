@@ -19,6 +19,8 @@ PICTURES = play.HOME / "pictures"
 MOUSE = {"left-button": "lmb", "right-button": "rmb", "middle-button": "mmb"}
 KEYS = set("abcdefghijklmnopqrstuvwxyz0123456789") | {f"f{i}" for i in range(3, 13)} | set(
     "space enter esc tab shift ctrl alt backspace up down left right comma dot slash minus equals".split())
+WALK = set("w a s d up down left right shift".split())   # held on from one step to the next
+LET_GO = 0.05
 LONGEST, FURTHEST = 20, 4000
 WIDE, HIGH = 960, 540
 HELP = """Write it like one of these, with your own name first:
@@ -86,7 +88,26 @@ def line_of(words):
             raise No(f"I do not understand '{rest[0]}'.")
     if seconds is None:
         raise No(f"Say for how many seconds, from 0.05 to {LONGEST}.")
-    return " ".join([*keys, look, f"{seconds:g}"]).strip(), seconds
+    return " ".join(w for w in [*keys, look, f"{seconds:g}"] if w), seconds
+
+
+def pressed(line):
+    """The keys and buttons of a list of one piece that are not for walking."""
+    out = set()
+    for w in line.split()[:-1]:
+        if w.startswith("click:"):
+            out.add("lmb")
+        elif ":" not in w and w not in WALK:
+            out.add(w)
+    return out
+
+
+def anew(line, last):
+    """A key that the last step held is still down. Pressed again, it is let go first, or the game would see one long press; walking goes on."""
+    if not pressed(line) & pressed(last):
+        return line, 0
+    on = [w for w in line.split()[:-1] if w in WALK]
+    return " ".join([*on, f"{LET_GO:g}"]) + "; " + line, LET_GO
 
 
 def session():
@@ -104,10 +125,12 @@ def picture(s, answer, name):
     return to
 
 
-def step(s, text, seconds):
+def step(s, text, seconds, line=""):
     n = s["step"] + 1
     answer = play.fetch(s, n, text.encode(), seconds)
     s["step"] = n
+    if line and not answer.get("problem"):
+        s["line"] = line
     play.save(s)
     if answer.get("problem"):
         raise No("The game did not take that. Nothing has happened.")
@@ -158,8 +181,10 @@ def run(argv, extra):
             sys.stdout.close()
             sys.stdout = real
         return "Ended. Thank you for playing."
-    text = "look\nwide 960\n" if what == "look" else f"step\nshots 0\nwide 960\ndo {line}\n"
-    return f"{picture(s, step(s, text, seconds), name)}"
+    if what == "look":
+        return str(picture(s, step(s, "look\nwide 960\n", 0), name))
+    todo, more = anew(line, s.get("line", ""))
+    return str(picture(s, step(s, "step\nshots 0\nwide 960\ndo " + todo + "\n", seconds + more, line), name))
 
 
 def main(argv=None, **extra):

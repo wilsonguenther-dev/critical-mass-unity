@@ -54,6 +54,21 @@ class Drive(unittest.TestCase):
         self.assertEqual(play.load()["step"], was)
         self.assertEqual(say("anna", "hold", "w", "0.2")[0], 0)
 
+    def test_a_key_held_by_the_last_step_is_pressed_again_and_walking_goes_on(self):
+        sent, real = [], play.fetch
+        play.fetch = lambda s, n, text, seconds: sent.append(text.decode()) or real(s, n, text, seconds)
+        self.addCleanup(setattr, play, "fetch", real)
+        todo = lambda: re.findall(r"(?m)^do (.*)$", sent[-1])[0]
+        for words, want in ((["hold", "m", "0.3"], "m 0.3"), (["hold", "m", "0.3"], "0.05; m 0.3"), (["hold", "w+m", "1"], "w 0.05; w m 1"), (["hold", "w+shift", "1"], "w shift 1"),
+                            (["hold", "w+shift", "1"], "w shift 1"), (["hold", "left-button", "0.2"], "lmb 0.2"), (["click", "10", "20"], "0.05; click:10,20 0.8"),
+                            (["hold", "w+left-button", "1", "mouse", "5", "0"], "w 0.05; w lmb look:5,0 1"), (["hold", "nothing", "1"], "1"), (["hold", "left-button", "1"], "lmb 1")):
+            self.assertEqual(say("anna", *words)[0], 0, words)
+            self.assertEqual(todo(), want, words)
+        say("anna", "hold", "m", "0.3")
+        say("anna", "look")
+        say("anna", "hold", "m", "0.3")
+        self.assertEqual(todo(), "0.05; m 0.3", "a look between lets nothing go")
+
     def test_only_one_plays(self):
         for words in (["start"], ["hold", "w", "1"], ["end"]):
             code, text, _ = say("ben", *words)
