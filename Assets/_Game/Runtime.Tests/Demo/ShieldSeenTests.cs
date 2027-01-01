@@ -74,6 +74,50 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>The eye this far round him, measured from his feet like a camera: in third person "beside him" is already behind the shield.</summary>
+        static Vector3 EyeFromHisFeet(float around, float above)
+        {
+            bool high = above > 50f;
+            return EyeAt(around, above) * (high ? 23.4f : 4.4f) + new Vector3(0f, (high ? 1.1f : 2.2f) - ShieldHold.FrontUp, -ShieldHold.FrontAhead);
+        }
+
+        /// <summary>The stone in the team's colour says shield, and whose: straight beside him he shows it, whichever side and whichever way he turned.</summary>
+        [Test]
+        public void StraightBesideHimItIsTheFrontAndBehindHimTheBack([Values(14f, 25f, 40f, 50f, 55f)] float above, [Values(1, -1)] int side)
+        {
+            ShieldHold.View v = default;
+            void To(float around) { for (int t = 0; t < 15; t++) ShieldHold.Look(ref v, EyeFromHisFeet(side * around, above), 1f / 30f); }
+            for (int around = 0; around <= 90; around += 5) { To(around); Assert.IsFalse(v.Inner, $"turning away, {around} round"); }
+            Assert.GreaterOrEqual(Round(v, EyeFromHisFeet(side * 90f, above).normalized), 0.6f, "a big round");
+            for (int around = 95; around <= 180; around += 5) To(around);
+            Assert.IsTrue(v.Inner, "the eye behind him");
+            for (int around = 175; around >= 90; around -= 5) To(around);
+            Assert.IsFalse(v.Inner, "turning back, straight beside him");
+            v = default;
+            ShieldHold.Look(ref v, EyeFromHisFeet(side * 90f, above), 0f);
+            Assert.IsFalse(v.Inner, "raised there");
+        }
+
+        [Test]
+        public void FromItsFrontToItsBackItTakesItsTime()
+        {
+            ShieldHold.View v = default;
+            ShieldHold.Look(ref v, EyeAt(60f, 14f), 0f);
+            float took = 0f, was = v.Yaw, most = 0f;
+            for (int t = 0; t < 30 && !v.Inner; t++) { was = v.Yaw; ShieldHold.Look(ref v, EyeAt(120f, 14f), 1f / 60f); took = 1f / 60f; }
+            Assert.IsTrue(v.Inner, "it began");
+            do
+            {
+                ShieldHold.Look(ref v, EyeAt(120f, 14f), 1f / 60f);
+                took += 1f / 60f;
+                most = Mathf.Max(most, Mathf.Abs(v.Yaw - was));
+                was = v.Yaw;
+            } while (v.Changing > 0f && took < 1f);
+            Assert.That(took, Is.InRange(0.25f, 0.301f));
+            Assert.AreEqual(-ShieldHold.MostYawBack, v.Yaw, 0.01f, "and is there then");
+            Assert.Less(most, 10f, "no jump in one frame");
+        }
+
         [Test]
         public void ItTurnsSmoothlyAndDoesNotFlutter()
         {

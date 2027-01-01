@@ -153,7 +153,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         }
 
         /// <summary>He turns once round and back with the shield up, the eye in third person: wherever he stops it is a big round. Straight beside
-        /// him he changes from its front to its back, and that place differs with the way he turns.</summary>
+        /// him it is the front with the stone; a little further behind him the back.</summary>
         [UnityTest]
         public IEnumerator TurningWithItUpLeavesABigRoundWhereverHeStops()
         {
@@ -168,9 +168,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
                 float a = around * Mathf.Deg2Rad, p = 14f * Mathf.Deg2Rad;
                 ShieldHold.EyeForTests = m.Transform.position + Vector3.up * 2.2f + new Vector3(Mathf.Cos(p) * Mathf.Cos(a), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Sin(a)) * 4.4f;
                 _w.W.Actors[0].AbilityActive = 2;   // it stays up for the whole turn
-                Run(12);
+                Run(15);
                 Assert.IsTrue(ShieldHold.Where(0, out Vector3 middle), "drawn");
                 float round = Mathf.Abs(Vector3.Dot(ShieldHold.Front(m) * ShieldHold.Face(anim.ShieldView), (ShieldHold.EyeForTests.Value - middle).normalized));
+                if (around % 180 == 90 && anim.ShieldView.Inner) bad.Add($"{around} round, {(step <= 36 ? "turning on" : "turning back")}: straight beside him he shows its plain back");
                 if (round < 0.55f) bad.Add($"{around} round, {(step <= 36 ? "turning on" : "turning back")}: {round:0.00} of the round is seen");
             }
             CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
