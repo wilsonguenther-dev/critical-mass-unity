@@ -193,7 +193,8 @@ wood because gathering is off.
   when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him nearly every piece
   goes up out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
-  too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the nearest face inside the arc, not at the middle of the square;
+  too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the face, not at the middle of the square. Only the nearest
+  square in the arc counts so; the others must be struck at the middle, as in a normal match, or a wall would fall all at once;
   nothing solid may stand between, and raised ground counts as solid here. Fighters, the egg, the kaiju and TNT are measured as before.
   To compare: `-noWallTouch`. Numbers: `WallTouchTests`, and `CM_TEST_METHOD=WholeMatchesTouch tools/ci/sim-tests-mac.sh --all WallNumbers`.
 - **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at

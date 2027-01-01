@@ -111,6 +111,42 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(1000, back.Hp, "a raised block is as good as a wall");
         }
 
+        /// <summary>From anywhere before a row of five: one square at most more than without the rule, never one fewer, and never none when
+        /// the weapon touches stone.</summary>
+        [Test]
+        public void OnlyTheNearestSquareCountsByItsFace([Values(ClassId.Warrior, ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer)] ClassId cls)
+        {
+            var rng = new Random(9);
+            int before = 0, now = 0, swings = 0, more = 0;
+            for (int k = 0; k < 120; k++)
+            {
+                double ax = Cx - 0.46 - 1.9 * rng.NextDouble(), az = Cz + 0.5 + 4 * (rng.NextDouble() - 0.5), dir = (rng.NextDouble() - 0.5) * 2.4;
+                var struck = new HashSet<double>[2];
+                bool touches = false;
+                for (int on = 0; on < 2; on++)
+                {
+                    Bare(cls, on == 1);
+                    for (int s = 0; s < 5; s++) Wall(s, Cx, Cz - 2 + s, k % 2 == 0 ? Theirs : _w.Actors[0].Team);
+                    _w.Demolitions.TntReadyTick[0] = int.MaxValue;
+                    Put(ax, az);
+                    _w.Actors[0].Facing = dir;
+                    List<SimEvent> got = Swing(dir);
+                    struck[on] = new HashSet<double>();
+                    foreach (SimEvent e in got) Assert.IsTrue(struck[on].Add(e.Z), "no square twice");
+                    double to = _w.Actors[0].SwingFacing;
+                    for (int s = 0; s < 5; s++) touches |= on == 1 && Touch(ax, az, to, Cx, Cz - 2 + s);
+                }
+                Assert.IsTrue(struck[1].IsSupersetOf(struck[0]), "case " + k);
+                Assert.LessOrEqual(struck[1].Count - struck[0].Count, 1, "case " + k);
+                if (touches) Assert.Greater(struck[1].Count, 0, "a touch is never a miss, case " + k);
+                if (struck[1].Count == 0) continue;
+                swings++; before += struck[0].Count; now += struck[1].Count;
+                if (struck[0].Count == 0) more++;
+            }
+            Console.WriteLine($"[wall touch] {cls}, row of five: {swings} swings that count now, {more} of them counted for nothing before; squares in all {before} before, {now} now");
+            Assert.Greater(more, 0);
+        }
+
         /// <summary>An enemy and the kaiju, before or behind a wall: hit, or not, exactly as without the setting.</summary>
         [Test]
         public void NobodyIsReachedFurtherThanBefore([Values(ClassId.Warrior, ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer)] ClassId cls)
@@ -284,6 +320,35 @@ namespace CriticalMass.Sim.Tests.Demo
                     if (miss <= 0.2) return true;
                 }
             return false;
+        }
+
+        /// <summary>To read, not to pass (run it alone): what the search costs. It runs once when a swing lands, never for a fighter who does not
+        /// swing. Here it is asked for every fighter in every tick of a whole sandbox match, to have enough of them to time.</summary>
+        [Test, Category("Slow")]
+        public void WhatTheSearchCosts()
+        {
+            World w = DemoKit.Sandbox(7, ClassId.Builder);
+            InputFrame scratch = SimInput.EmptyInput();
+            long tick = 0, asked = 0, bytes = 0; int calls = 0, lands = 0, ticks = 0, head = 0;
+            for (; ticks < 14000 && w.Match.Phase != MatchPhase.Ended; ticks++)
+            {
+                long a = System.Diagnostics.Stopwatch.GetTimestamp();
+                MatchTick.Advance(w, null, scratch);
+                long b = System.Diagnostics.Stopwatch.GetTimestamp(), b0 = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < w.ActorCount; i++)
+                {
+                    ClassConfig c = w.Config.Class(w.Actors[i].Cls);
+                    DemoHooks.NearestTouched(w, i, w.X[i], w.Z[i], Math.Cos(w.Actors[i].Facing), Math.Sin(w.Actors[i].Facing), c.AttackRange, 0.64, out _);
+                    calls++;
+                }
+                bytes += GC.GetAllocatedBytesForCurrentThread() - b0;
+                asked += System.Diagnostics.Stopwatch.GetTimestamp() - b;
+                tick += b - a;
+                for (; head < w.EventHead; head++) if (w.Events[head % w.Events.Length].Type == SimEventType.AttackContact) lands++;
+            }
+            double us = 1e6 / System.Diagnostics.Stopwatch.Frequency, one = asked * us / calls, whole = tick * us / ticks;
+            Console.WriteLine($"[wall touch] a tick {whole:F1} us; the search {one:F3} us each, {(double)lands / ticks:F3} swings land a tick: {100 * one * lands / ticks / whole:F3} % of a tick; {bytes} bytes");
+            Assert.AreEqual(0, bytes);
         }
 
         /// <summary>He walks at the wall with the button held until he stands three steps behind it. The base's own breakable wall is a Miner's;

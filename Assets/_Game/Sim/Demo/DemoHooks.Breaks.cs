@@ -19,7 +19,7 @@ namespace CriticalMass.Sim.Config
         public bool HitBlocks = false;
         /// <summary>Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once).</summary>
         public double BlockHits = 3;
-        /// <summary>A swing counts on a wall, a crate or a raised block as soon as it reaches the nearest face in its arc, not only its middle.
+        /// <summary>A swing counts on the nearest wall, crate or raised block as soon as it reaches its face, not only its middle; on others only at the middle.
         /// Everybody's: every class, both sides, computer players too. Fighters, the egg and the kaiju are measured as they always were.</summary>
         public bool TouchFaces = false;
 
@@ -42,7 +42,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>What such a blow does to them.</summary>
         public static double OwnWallDamage(World w, double damage) => damage * Cfg(w).Breaks.OwnWallShare;
 
-        /// <summary>Barricades.DamageBarricadesInArc, Abilities.MinerWallBreak, Demolitions.StructureInArc, ChipBlock: a swing counts where it touches.</summary>
+        /// <summary>Demolitions.StructureInArc, the aim help, NearestTouched: a swing counts where it touches.</summary>
         public static bool TouchesFaces(World w) => w.Demo != null && Cfg(w).Breaks.TouchFaces;
 
         /// <summary>The level of the ground at a place, never below 0: what rises above it stands in the way of a blow from there.</summary>
@@ -96,6 +96,51 @@ namespace CriticalMass.Sim.Core
             return free && SegmentClear.Clear(map, ax, az, px + (ax - px) * 1e-6, pz + (az - pz) * 1e-6, cx, cz, ground);
         }
 
+        /// <summary>
+        /// Combat, when a swing lands: the one square that counts by its face: of all that fighter id can damage, the nearest his swing touches
+        /// (a tie goes to the one he looks at). -1 = none. Every other square counts only when its middle is hit, as in a normal match, so a
+        /// blow at stone is never a miss and a wall does not fall all at once. ground = what may stand no higher between (see Touches).
+        /// Looks only at the few squares within reach and works out the rest only for those that are solid. No allocation.
+        /// </summary>
+        public static int NearestTouched(World w, int id, double ax, double az, double fx, double fz, double range, double cosHalf, out int ground)
+        {
+            ground = int.MaxValue;
+            if (!TouchesFaces(w)) return -1;
+            ground = GroundUnder(w, ax, az);
+            MapDef map = w.Map;
+            bool miner = w.Actors[id].Cls == ClassId.Miner, blocks = Cfg(w).Breaks.HitBlocks && TerrainHeight.On(w) && Person(w, id);
+            double pick = miner ? w.Config.Abilities.MinerWallBreak.Reach : 0, far = Math.Max(range, pick), best = double.PositiveInfinity, look = 0;
+            int x0 = Math.Max(0, JsMath.FloorToInt(ax - far)), x1 = Math.Min(map.Width - 1, JsMath.FloorToInt(ax + far));
+            int z0 = Math.Max(0, JsMath.FloorToInt(az - far)), z1 = Math.Min(map.Height - 1, JsMath.FloorToInt(az + far));
+            int at = -1;
+            for (int cz = z0; cz <= z1; cz++)
+            {
+                for (int cx = x0; cx <= x1; cx++)
+                {
+                    int i = cz * map.Width + cx;
+                    byte t = map.Cells[i];
+                    bool stone = t == Cell.BreakableIntact || t == Cell.BreakableCracked, wall = t == Cell.Barricade || t == Cell.LowWall;
+                    if (stone ? !miner : !wall && !(blocks && TerrainHeight.Raised(map, i) && map.Lift[i] > ground)) continue;
+                    if (!Touches(w, ax, az, fx, fz, stone ? pick : range, stone ? Abilities.WallBreakCos : cosHalf, cx, cz, ground, out double d) || d > best + 1e-9) continue;
+                    double ex = cx + 0.5 - ax, ez = cz + 0.5 - az, dot = (ex * fx + ez * fz) / Math.Sqrt(ex * ex + ez * ez);
+                    if (d > best - 1e-9 && dot <= look || wall && !Breakable(w, id, cx, cz)) continue;
+                    best = d;
+                    look = dot;
+                    at = i;
+                }
+            }
+            return at;
+        }
+
+        /// <summary>The wall or crate on that square is one fighter id's blows damage.</summary>
+        static bool Breakable(World w, int id, int cx, int cz)
+        {
+            Barricade[] list = w.Barricades;
+            for (int s = 0; s < list.Length; s++)
+                if (list[s].Active && list[s].Cx == cx && list[s].Cz == cz) return list[s].Hp > 0 && (list[s].Team != w.Actors[id].Team || BreaksOwnWalls(w, id));
+            return false;
+        }
+
         static bool Solid(MapDef map, int cx, int cz, int ground)
         {
             if (!MapGrid.InBounds(map, cx, cz)) return true;
@@ -105,18 +150,17 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>
         /// Combat, after the walls: a player's swing takes one hit off the nearest raised block whose centre is within reach (if there is none,
-        /// the nearest whose face is: TouchFaces), inside the arc, higher than the ground he stands on and not behind a wall. The last hit lowers it one level, as TNT does (a body on it
+        /// the one whose face is: touched, from NearestTouched), inside the arc, higher than the ground he stands on and not behind a wall. The last hit lowers it one level, as TNT does (a body on it
         /// drops, one Terraform Dug event, no team cooldown, nothing to carry), unless that would cut a route: then it stays at its last
         /// hit and says so. The hits left are kept in MapDef.WallHp, which is 0 on every cell that is not a breakable wall
         /// (0 = untouched); TerrainHeight.SetLift clears them. A ladder is no block.
         /// </summary>
-        public static void ChipBlock(World w, int id, double ax, double az, double fx, double fz, double range, double cosHalf)
+        public static void ChipBlock(World w, int id, double ax, double az, double fx, double fz, double range, double cosHalf, int ground = int.MaxValue, int touched = -1)
         {
             if (w.Demo == null || !Cfg(w).Breaks.HitBlocks || !TerrainHeight.On(w) || !Person(w, id)) return;
             MapDef map = w.Map;
-            int level = GroundUnder(w, ax, az), at = -1, near = -1;   // the ground under his middle
-            bool touch = TouchesFaces(w);
-            double best = range * range, nearest = double.PositiveInfinity;
+            int level = GroundUnder(w, ax, az), at = -1;   // the ground under his middle
+            double best = range * range;
             int x0 = Math.Max(0, JsMath.FloorToInt(ax - range)), x1 = Math.Min(map.Width - 1, JsMath.FloorToInt(ax + range));
             int z0 = Math.Max(0, JsMath.FloorToInt(az - range)), z1 = Math.Min(map.Height - 1, JsMath.FloorToInt(az + range));
             for (int cz = z0; cz <= z1; cz++)
@@ -126,15 +170,14 @@ namespace CriticalMass.Sim.Core
                     int i = cz * map.Width + cx;
                     if (!TerrainHeight.Raised(map, i) || map.Lift[i] <= level) continue;
                     double dx = cx + 0.5 - ax, dz = cz + 0.5 - az, d2 = dx * dx + dz * dz;
-                    if (touch && Touches(w, ax, az, fx, fz, range, cosHalf, cx, cz, level, out double d) && d < nearest) { nearest = d; near = i; }
                     if (d2 > best || at >= 0 && d2 >= best) continue;
                     if (d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9) continue;
-                    if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(map, ax, az, cx + 0.5, cz + 0.5, cx, cz, touch ? level : int.MaxValue)) continue;
+                    if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(map, ax, az, cx + 0.5, cz + 0.5, cx, cz, ground)) continue;
                     best = d2;
                     at = i;
                 }
             }
-            if (at < 0) at = near;
+            if (at < 0 && touched >= 0 && TerrainHeight.Raised(map, touched) && map.Lift[touched] > level) at = touched;
             if (at < 0) return;
 
             int full = Math.Max(1, Math.Min(255, (int)Cfg(w).Breaks.BlockHits));

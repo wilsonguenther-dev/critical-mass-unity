@@ -240,11 +240,12 @@ namespace CriticalMass.Sim.Core
             }
             // Structures (CM-05): the same swing chips enemy barricades in its arc; a Miner's pick also breaks breakables.
             int evBefore = w.EventHead; // b15: a swing that only hit a structure (it raised an event) is not a whiff
-            Barricades.DamageBarricadesInArc(w, i, ax, az, fx, fz, range, cosHalf, feel ? baseDmg * CombatFeel.StructureMul(w, a.Cls) : baseDmg, swing: true);
-            if (a.Cls == ClassId.Miner) Abilities.MinerWallBreak(w, i, ax, az, fx, fz);
+            int touched = DemoHooks.NearestTouched(w, i, ax, az, fx, fz, range, cosHalf, out int ground);   // demo-hook: -1 and no ground outside a sandbox match
+            Barricades.DamageBarricadesInArc(w, i, ax, az, fx, fz, range, cosHalf, feel ? baseDmg * CombatFeel.StructureMul(w, a.Cls) : baseDmg, false, ground, touched);
+            if (a.Cls == ClassId.Miner) Abilities.MinerWallBreak(w, i, ax, az, fx, fz, ground, touched);
             // CM-31: the same swing chips knock-down decorations in its arc (any class, bots included).
             Topple.ToppleInArc(w, i, ax, az, fx, fz, range, cosHalf);
-            DemoHooks.ChipBlock(w, i, ax, az, fx, fz, range, cosHalf);   // demo-hook: no-op outside a sandbox match
+            DemoHooks.ChipBlock(w, i, ax, az, fx, fz, range, cosHalf, ground, touched);   // demo-hook: no-op outside a sandbox match
 
             // CM-08: the same cleave hits the hatched Kaiju within attackRange + kaiju.radius, inside the arc.
             Kaiju kj = w.Kaiju;

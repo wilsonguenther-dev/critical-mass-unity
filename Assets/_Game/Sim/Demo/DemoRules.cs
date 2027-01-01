@@ -83,7 +83,7 @@ namespace CriticalMass.Sim.Core
             d.Build.ShortHp = ShortWallHp;
             d.Demo.Breaks.OwnWalls = true;    // a player's blows break his own side's walls too, at half damage
             d.Demo.Breaks.HitBlocks = true;   // and take raised blocks down
-            d.Demo.Breaks.TouchFaces = true;  // anybody's swing counts on a wall where it touches it, not only at its middle
+            d.Demo.Breaks.TouchFaces = true;  // anybody's swing counts on the nearest wall where it touches it, not only at its middle
             d.Demo.Slide.Players = true;      // a player slides along walls and round corners instead of running on the spot
             d.Demo.Slide.JumpStones = true; // a jump goes over the stones round the nest
 
