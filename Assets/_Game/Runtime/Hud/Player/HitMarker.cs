@@ -31,6 +31,7 @@ namespace CriticalMass.Runtime.Hud.Player
 
         public PxTicks Ticks => _ticks;
         public PxBracket HittableBracket => _hittable;
+        public PxBracket LockBracket => _lock;
         public bool Showing => _rt.gameObject.activeSelf;
 
         public HitMarker(RectTransform world)
@@ -187,7 +188,10 @@ namespace CriticalMass.Runtime.Hud.Player
             bool hitOn = Place(_hittable, w, hit, me, alpha, cam, scale);
             if (hitOn && hit != _hitShown) PlayerFeedback.Report(FeedbackChannel.HittableCue, hit, 1f, _hittable);
             _hitShown = hitOn ? hit : -1;
+            // the same target has one frame, and no target none: the thin frame is put away then too (it used to stay where it was last
+            // drawn, round nobody)
             bool lockOn = lk != hit && Place(_lock, w, lk, me, alpha, cam, scale);
+            if (lk == hit) PxUi.Show(_lock, false);
             if (lockOn && lk != _lockShown) PlayerFeedback.Report(FeedbackChannel.AimAssistLock, lk, AimAssist.Strength, _lock);
             _lockShown = lockOn ? lk : (lk == hit && hitOn ? lk : -1);
         }

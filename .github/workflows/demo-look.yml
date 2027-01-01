@@ -29,6 +29,7 @@ jobs:
           - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
           - { part: bridge, sets: 'bridge-give-off|bridge-give|water-close' }
           - { part: class-fun, sets: 'class-fun-off|class-fun' }
+          - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
           - { part: hatch-moment, sets: 'hatch-moment|hatch-moment-on' }
           - { part: hatch-moment-low, sets: 'hatch-moment-old-egg-low' }
           - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }

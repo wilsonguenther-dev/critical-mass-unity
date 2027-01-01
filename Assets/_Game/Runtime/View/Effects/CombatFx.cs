@@ -886,14 +886,14 @@ namespace CriticalMass.Runtime.View.Effects
             return m;
         }
 
-        /// <summary>HitLooks2: a copy that only lays a light in the team's own colour over the lit body, so shading, cloth and outline stay.
+        /// <summary>HitLooks2: a copy that only lays a warm white light over the lit body, so shading, cloth and outline stay.
         /// Same dictionaries as the white and the cream copy (one switch a run), so they are freed with them.</summary>
         private Material BlowMaterial(Material source, bool own, bool calm)
         {
             Dictionary<Material, Material> cache = !calm ? _flash : own ? _tint : _tintOther;
             if (cache.TryGetValue(source, out Material m)) return m;
             m = new Material(source) { name = source.name + " (Blow)" };
-            Color light = HitLooks2.FlashColour(m.HasProperty("_TeamGlow") ? m.GetColor("_TeamGlow") : HitFeelTuning.FlashCream);
+            Color light = HitLooks2.FlashLight;
             Color lin = light.linear;   // the shader mixes it in after the lighting
             if (m.HasProperty(HitFlashId)) m.SetVector(HitFlashId, new Vector4(lin.r, lin.g, lin.b, HitLooks2.FlashShareOf(calm, own)));
             if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", light);
