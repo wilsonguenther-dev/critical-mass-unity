@@ -560,7 +560,7 @@ namespace CriticalMass.Sim.Core
                 if (pushed && startBox && (lx != px || lz != pz) && !RailFirst(rs, px, pz, lx, lz, sx, sz, r))
                 {
                     // A box-legal start the plain rule still moves: keep the plain slide (walls, island edges).
-                    if (_round && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
+                    if (_round && AcrossRail(rs, sx, sz) && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
                     px = lx;
                     pz = lz;
                     continue;
@@ -595,7 +595,7 @@ namespace CriticalMass.Sim.Core
                 }
                 if (startBox)
                 {
-                    if (_round && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
+                    if (_round && AcrossRail(rs, sx, sz) && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
                     px = lx;
                     pz = lz;
                 }

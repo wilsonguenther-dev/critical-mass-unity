@@ -194,6 +194,27 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.GreaterOrEqual(over, tries * 0.95);
         }
 
+        /// <summary>A slanting bridge is crossed with the stick up to 60 degrees off its line, as in a normal match: there the rail leads, not this rule.</summary>
+        [Test]
+        public void ASlantingBridgeIsStillCrossedAtAnAngle([Values(-60, -45, 0, 45, 60)] int deg)
+        {
+            World w = Alone();
+            foreach (BridgeSpan s in BridgeSpans.Diagonal)
+                foreach (int way in new[] { 1, -1 })
+                {
+                    double c = Math.Cos(deg * Deg) * way, n = Math.Sin(deg * Deg) * way, ux = s.Ux * c - s.Uz * n, uz = s.Uz * c + s.Ux * n, at = way > 0 ? 1 : s.Len - 1;
+                    Put(w, s.X0 + s.Ux * at, s.Z0 + s.Uz * at, ux, uz);
+                    bool over = false;
+                    for (int t = 0; t < 40 && !over; t++)
+                    {
+                        Walk(w, ux, uz, 10);
+                        double along = BridgeSpans.Along(s, w.X[0], w.Z[0]);
+                        over = way > 0 ? along > s.Len - 1 : along < 1;
+                    }
+                    Assert.IsTrue(over, "bridge from " + s.X0 + ", " + s.Z0 + " way " + way + ": held up at " + w.X[0] + ", " + w.Z[0]);
+                }
+        }
+
         [Test]
         public void TheHillsWallIsNotJumped()
         {

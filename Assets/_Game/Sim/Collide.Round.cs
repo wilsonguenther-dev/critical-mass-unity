@@ -141,8 +141,9 @@ namespace CriticalMass.Sim.Core
             return false;
         }
 
-        /// <summary>The step heads more across the bridge than along it (more than 53 degrees off its line).</summary>
-        private static bool AcrossRail(BridgeSpan s, double sx, double sz) => Math.Abs(sx * s.Ux + sz * s.Uz) < 0.6 * Math.Sqrt(sx * sx + sz * sz);
+        /// <summary>The step does not head along the bridge (more than 65 degrees off its line, the rail's own measure): he is not crossing it.
+        /// Anyone who is keeps the rail rules untouched, or he stalls at its mouth (BridgeCrossingSweepTests under the sandbox rules).</summary>
+        private static bool AcrossRail(BridgeSpan s, double sx, double sz) => Math.Abs(sx * s.Ux + sz * s.Uz) < RailAlongFraction * Math.Sqrt(sx * sx + sz * sz);
 
         /// <summary>What stopped the sub-step is something that stands there (a wall, a crate, a raised block), not the land's edge.</summary>
         private static bool HitsSolid(World w, double px, double pz, double sx, double sz, double r, bool xHit, bool zHit)
