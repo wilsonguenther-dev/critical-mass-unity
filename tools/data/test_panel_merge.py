@@ -143,6 +143,18 @@ class Panel(unittest.TestCase):
             self.assertIn(say, why, name)
             self.assertNotIn("\n", why)
 
+    def test_a_seat_it_does_not_know_gets_the_names_it_knows(self):
+        seats = {i: {"name": n} for i, n in (("newcomer-student", "Student, 20"), ("newcomer-parent", "Parent"), ("newcomer-12", "Twelve years old"), ("speed", "Speed player"))}
+        for wrong, meant in (("student", "newcomer-student"), ("Newcomer Parent", "newcomer-parent"), ("newcomer_12", "newcomer-12"), ("12", "newcomer-12"), ("Twelve years old", "newcomer-12"),
+                             ("newcomer-studnet", "newcomer-student"), ("newcomer", None), ("zzz", None)):
+            self.assertEqual(p.no_seat(wrong, seats), f'who.hat "{wrong}" is not a seat of the panel' + (f" (did you mean {meant}?)" if meant else ""))
+        ok = rec("looker", "stuck", "wall", "fine", 1, 1)
+        bad = {**ok, "who": {**ok["who"], "hat": "the-looker"}}
+        why = p.read_answers(self.file("seats", [bad] * 6) / "findings.json", self.panel)[1]
+        self.assertIn("(did you mean looker?)", why)
+        self.assertTrue(why.endswith("The seats of this panel are: " + ", ".join(self.panel["seats"])), why)
+        self.assertEqual(why.count("The seats of this panel are"), 1, "said once, however many records")
+
     def test_one_broken_file_does_not_hide_and_does_not_stop_the_rest(self):
         self.file("looker", [rec("looker", "stuck", "wall", "stuck at the wall", 1, 1)])
         self.file("artist", "[{")
