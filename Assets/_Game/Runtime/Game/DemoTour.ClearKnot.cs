@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -demoTour -tourPart clear-knot: one of each class in a knot on the hill, then a pair, from above and in third person, everybody standing still, so
-    /// that the pictures without and with -clearKnot show the same moment. The knot comes twice, the second time with the sides changed round the
+    /// that the pictures without and with -clearKnot or -playerOnTop show the same moment. The knot comes twice, the second time with the sides changed round the
     /// player. Without the switch it also takes away one thing at a time in the same frame (why-*): what makes the knot hard to read?
     /// </summary>
     public sealed partial class DemoTour
@@ -62,7 +62,7 @@ namespace CriticalMass.Runtime.Game
                     if (third) yield return LookFromBehind(World.Map.Hill.X + HumanInputState.ScreenUpX * 4, World.Map.Hill.Z + HumanInputState.ScreenUpZ * 4);
                     else GroundView.ViewOverride = CameraView.TopDown;
                     yield return KnotPicture("knot-" + at + "-six", third, KnotPlaces.Length, false);
-                    if (!third && !ClearKnot.On) yield return KnotWhy();
+                    if (!third && !ClearKnot.On && !PlayerOnTop.On) yield return KnotWhy();
                     _slow = 1;
                     yield return KnotPicture("knot-" + at + "-six-changed", third, KnotPlaces.Length, true);
                     _slow = 1;
