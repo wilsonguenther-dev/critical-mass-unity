@@ -15,6 +15,7 @@ Shader "CM/CameraSeeThrough"
         _Fade ("Fade", Range(0, 1)) = 1
         _Solid ("How Solid The Fill Is", Range(0, 1)) = 0.62
         _StripePx ("Stripe Period (px)", Float) = 8
+        _OwnNear ("His Depth Is Laid Nearer (PlayerOnTop)", Float) = 0
     }
     SubShader
     {
@@ -30,7 +31,9 @@ Shader "CM/CameraSeeThrough"
             half _Fade;
             half _Solid;
             float _StripePx;
+            float _OwnNear;
         CBUFFER_END
+        #include "Assets/_Game/Art/Shaders/CMOwnNear.hlsl"
 
         struct Attributes
         {
@@ -43,7 +46,8 @@ Shader "CM/CameraSeeThrough"
         float4 Wider(Attributes input, float px)
         {
             UNITY_SETUP_INSTANCE_ID(input);
-            float4 cs = TransformWorldToHClip(TransformObjectToWorld(input.positionOS.xyz));
+            float3 ws = TransformObjectToWorld(input.positionOS.xyz);
+            float4 cs = CMOwnNear(TransformWorldToHClip(ws), ws, _OwnNear);   // where his body was drawn, or it would hide him from himself
             float2 n = mul((float3x3)UNITY_MATRIX_VP, TransformObjectToWorldNormal(input.normalOS)).xy;
             n.x *= _ScreenParams.x / _ScreenParams.y;
             n *= rcp(max(length(n), 1e-4));

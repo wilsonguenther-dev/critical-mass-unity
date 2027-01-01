@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -demoTour -tourPart clear-knot: one of each class in a knot on the hill, then a pair, from above and in third person, everybody standing still, so
-    /// that the pictures without and with -clearKnot show the same moment. The knot comes twice, the second time with the sides changed round the
+    /// that the pictures without and with -clearKnot or -playerOnTop show the same moment. The knot comes twice, the second time with the sides changed round the
     /// player. Without the switch it also takes away one thing at a time in the same frame (why-*): what makes the knot hard to read?
     /// </summary>
     public sealed partial class DemoTour
@@ -42,12 +42,12 @@ namespace CriticalMass.Runtime.Game
         {
             SimDriverBehaviour was = Driver;
             FogConfig.CaptureOverride = false;   // everybody is drawn
-            MatchSetupChoice c = PlayNow.Prepare();
-            c.TeamSize = 16;   // every class on both sides; the others stay at their bases
+            MatchSetupChoice c = PlayNow.SandboxChoice();   // the match the demo plays: its fighters, its rules, F2
+            (c.Team, c.Class) = (TeamId.Azure, ClassId.Warrior);
             GameFlow.BeginMatchWithSeed(c, 7, true);
             bool up() => Driver != null && Driver != was && World != null && GameFlow.State == FlowState.Match && !LoadingScreen.IsOpen && !WorldView.Building && World.Match.Time > 1;
             yield return WaitFor(up, 120f);
-            if (!up()) { Miss("clear-knot", "no match of 16 against 16"); yield break; }
+            if (!up()) { Miss("clear-knot", "no match began"); yield break; }
             if (!_recorderOn) StartRecorder();
             Follow(Driver);
             if (!DemoHooks.BotsFrozen(World)) yield return Tap(UnityEngine.InputSystem.Key.F2);
@@ -62,7 +62,7 @@ namespace CriticalMass.Runtime.Game
                     if (third) yield return LookFromBehind(World.Map.Hill.X + HumanInputState.ScreenUpX * 4, World.Map.Hill.Z + HumanInputState.ScreenUpZ * 4);
                     else GroundView.ViewOverride = CameraView.TopDown;
                     yield return KnotPicture("knot-" + at + "-six", third, KnotPlaces.Length, false);
-                    if (!third && !ClearKnot.On) yield return KnotWhy();
+                    if (!third && !ClearKnot.On && !PlayerOnTop.On) yield return KnotWhy();
                     _slow = 1;
                     yield return KnotPicture("knot-" + at + "-six-changed", third, KnotPlaces.Length, true);
                     _slow = 1;
@@ -91,8 +91,20 @@ namespace CriticalMass.Runtime.Game
                 who[k] = -1;
                 for (int id = 0; id < World.ActorCount && who[k] < 0; id++)
                     if (!taken.Contains(id) && World.Actors[id].Alive && World.Actors[id].Cls == KnotPlaces[k].Cls && (World.Actors[id].Team != mine) == foe) who[k] = id;
-                if (who[k] < 0) { Miss(name, "no " + KnotPlaces[k].Cls + " on that side"); yield break; }
-                taken.Add(who[k]);
+                if (who[k] >= 0) taken.Add(who[k]);
+            }
+            for (int k = 0; k < n; k++)   // five fight on each side and bots seldom build: one who is not needed changes his class
+            {
+                if (who[k] >= 0) continue;
+                bool foe = (k % 2 == 0) != changed;
+                for (int id = 0; id < World.ActorCount && who[k] < 0; id++)
+                    if (!taken.Contains(id) && World.Actors[id].Alive && !DemoHooks.IsSpare(World, id) && (World.Actors[id].Team != mine) == foe) who[k] = id;
+                int one = who[k];
+                if (one < 0) { Miss(name, "nobody left for the " + KnotPlaces[k].Cls); yield break; }
+                taken.Add(one);
+                DemoHooks.Queue(World, new DemoCommand(DemoCommandKind.SwitchClass, 0, KnotPlaces[k].Cls, one));
+                yield return WaitFor(() => World.Actors[one].Alive && World.Actors[one].Cls == KnotPlaces[k].Cls, 10f);
+                if (World.Actors[one].Cls != KnotPlaces[k].Cls) { Miss(name, "no " + KnotPlaces[k].Cls + " on that side"); yield break; }
             }
             for (int id = 0; id < World.ActorCount; id++)   // whoever stood in the picture before goes home
                 if (!taken.Contains(id) && id < _knotHome.Length) StandAt(id, _knotHome[id].X, _knotHome[id].Z);
@@ -105,7 +117,7 @@ namespace CriticalMass.Runtime.Game
                     StandAt(who[k], hill.X + rx * right + ux * ahead, hill.Z + rz * right + uz * ahead);
                 }
             }
-            float until = Time.realtimeSinceStartup + 1.5f;
+            float until = Time.realtimeSinceStartup + 3f;   // the camera has to arrive
             while (Time.realtimeSinceStartup < until) { Stand(); yield return Frames(2); }
             _slow = 0;
             Stand();
