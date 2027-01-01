@@ -110,7 +110,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             string box = Box(v, w, Egg(), 250, 120, 100);
             StringAssert.Contains("250|120|Azure leads|Crimson", box);
             StringAssert.DoesNotContain("fed it more", box, "said once");
-            StringAssert.Contains("Azure|Crimson leads", Box(v, w, Egg(), 250, 375.5, 130), "its name and a word, not only a longer colour");
+            StringAssert.Contains("Crimson in front!", Box(v, w, Egg(), 250, 375.5, 130), "for three seconds the change is the news");
+            StringAssert.Contains("Azure|Crimson leads", Box(v, w, Egg(), 250, 375.5, 130 + EggRace.FlipSeconds + 0.1), "its name and a word, not only a longer colour");
             foreach (string name in new[] { "Race Azure Number", "Race Crimson Number", "Race Azure Name", "Race Crimson Name" })
             {
                 Text t = Words(v, name);
