@@ -104,7 +104,7 @@ namespace CriticalMass.Sim.Core
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
         double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown;
-        bool _pillar, _arrived, _stood, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
+        bool _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
         double _spotX, _spotZ, _mineX, _mineZ;
@@ -127,7 +127,7 @@ namespace CriticalMass.Sim.Core
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
             _ring = _healShown = _breakShown = _pillarShown = 0;
-            _pillar = _arrived = _stood = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
+            _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
             _fresh = true;
@@ -200,6 +200,7 @@ namespace CriticalMass.Sim.Core
             _stood |= a.HillSeconds >= StandDone;
             if (a.Cls == ClassId.Demolitions && !_tnt)
                 foreach (Bomb b in w.Demolitions.Bombs) _tnt |= b.Active && b.Owner == me;
+            _had |= Holds(w, me);
             if (_pillar) Did(GuideStep.Pillar);
             if (_stood) Did(GuideStep.Stand);
             if (_fed) Did(GuideStep.Gather);
@@ -292,7 +293,7 @@ namespace CriticalMass.Sim.Core
                 case GuideStep.Bush: return Holds(w, me) || _fed || wait >= WalkWait;
                 case GuideStep.Throw:
                     if (_fed) Finished(s);
-                    return _fed || (!Holds(w, me) && wait >= WalkWait);
+                    return _fed || (!Holds(w, me) && (!_had || wait >= WalkWait));   // who never picked anything up is not sent a second time
                 case GuideStep.Bridge: return _dug || !_hasSpot || Terraform.CircleHitsCell(w.X[me], w.Z[me], w.Config.Abilities.MinerTerraform.Reach, (int)_spotX, (int)_spotZ) || wait >= WalkWait;
                 case GuideStep.Dig:
                     if (_dug) Finished(s);
