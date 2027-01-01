@@ -1047,7 +1047,7 @@ namespace CriticalMass.Runtime.View.Effects
             _vignetteCanvas.renderMode = RenderMode.ScreenSpaceCamera;
             _vignetteCanvas.worldCamera = UnityEngine.Camera.main;
             _vignetteCanvas.planeDistance = 0.6f;
-            _vignetteCanvas.sortingOrder = -50;
+            _vignetteCanvas.sortingOrder = Hud.ScreenFirst.UnderTheHud;   // over the world, under every bar
             var img = new GameObject("Vignette");
             img.transform.SetParent(go.transform, false);
             _vignette = img.AddComponent<RawImage>();
