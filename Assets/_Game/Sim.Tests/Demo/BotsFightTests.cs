@@ -25,10 +25,10 @@ namespace CriticalMass.Sim.Tests.Demo
             public double Hits;
         }
 
-        static Count Matches(bool stepIn, int n = 10)
+        static Count Matches(bool stepIn, int from, int n)
         {
             var c = new Count();
-            for (int m = 0; m < n; m++)
+            for (int m = from; m < from + n; m++)
             {
                 World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), k => k.Depth.Demo.Bots.StepIn = stepIn);
                 BotsState st = BotBrain.GetBotsState(w);
@@ -76,9 +76,9 @@ namespace CriticalMass.Sim.Tests.Demo
         static bool Errand(Actor a) => a.AiState == AiState.Gather || a.AiState == AiState.Deliver || a.AiState == AiState.Corrupt;
 
         [Test]
-        public void TwoEnemiesDoNotStandBesideEachOtherWithoutASwing()
+        public void TwoEnemiesDoNotStandBesideEachOtherWithoutASwing([Values(0, 5)] int from)
         {
-            Count off = Matches(false), on = Matches(true);
+            Count off = Matches(false, from, 5), on = Matches(true, from, 5);
             Console.WriteLine($"[bots fight] five minutes, before | now: both standing within 3 u past 2 s {off.Stood:0.0} | {on.Stood:0.0} s, holding beside an enemy {off.Beside:0} | {on.Beside:0} s, " +
                               $"on an errand with an enemy at his heels {off.Chased:0.0} | {on.Chased:0.0} s, hits {off.Hits:0} | {on.Hits:0}");
             Assert.LessOrEqual(on.Stood, 0.25);
@@ -170,7 +170,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             World on = DemoKit.Sandbox(1077, tweak: Follow), off = DemoKit.Sandbox(1077);
             on.Demo.Bots.Level = 5;
-            for (int i = 0; i < on.ActorCount; i++) on.Demo.Bots.Sharp[i] = 1;
+            for (int i = 0; i < on.ActorCount; i++) { on.Demo.Bots.Sharp[i] = 1; on.Demo.Bots.Awake[i] = true; }   // Awake: his friends, once the first life is over
             for (int i = 0; i < on.ActorCount; i++)
             {
                 Assert.AreEqual(off.Actors[i].MaxHp, on.Actors[i].MaxHp);
@@ -213,11 +213,11 @@ namespace CriticalMass.Sim.Tests.Demo
 
         /// <summary>Change 6: with the setting on, more blows fall at the egg before the hatch.</summary>
         [Test]
-        public void TheyFightForTheEgg()
+        public void TheyFightForTheEgg([Values(0, 5)] int from)
         {
             int[] carriersHit = new int[2];
             for (int arm = 0; arm < 2; arm++)
-                for (int m = 0; m < 10; m++)
+                for (int m = from; m < from + 5; m++)
                 {
                     World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), k => k.Depth.Demo.Bots.EggFights = arm == 1);
                     int head = w.EventHead;
@@ -230,7 +230,7 @@ namespace CriticalMass.Sim.Tests.Demo
                         }
                     });
                 }
-            Console.WriteLine($"[bots fight] blows on carriers before the hatch, 10 matches: {carriersHit[0]} | {carriersHit[1]}");
+            Console.WriteLine($"[bots fight] blows on carriers before the hatch, 5 matches from {from}: {carriersHit[0]} | {carriersHit[1]}");
             Assert.Greater(carriersHit[1], carriersHit[0] * 1.15);
         }
 
@@ -259,11 +259,11 @@ namespace CriticalMass.Sim.Tests.Demo
 
         /// <summary>Change 7: a computer Builder walls off the hill more often.</summary>
         [Test]
-        public void ComputerBuildersWallOffTheHill()
+        public void ComputerBuildersWallOffTheHill([Values(0, 5)] int from)
         {
             int[] walls = new int[2];
             for (int arm = 0; arm < 2; arm++)
-                for (int m = 0; m < 10; m++)
+                for (int m = from; m < from + 5; m++)
                 {
                     World w = DemoKit.Sandbox(1000 + 77 * m, ClassId.Builder, k => k.Depth.Demo.Bots.GroundWork = arm == 1, BotDifficulty.Normal);
                     w.Actors[0].IsHuman = false;
@@ -277,8 +277,8 @@ namespace CriticalMass.Sim.Tests.Demo
                         }
                     });
                 }
-            Console.WriteLine($"[bots fight] walls by a computer Builder, 10 matches: {walls[0]} | {walls[1]}");
-            Assert.Greater(walls[1], walls[0] + 5);
+            Console.WriteLine($"[bots fight] walls by a computer Builder, 5 matches from {from}: {walls[0]} | {walls[1]}");
+            Assert.Greater(walls[1], walls[0] + 2);   // in each half: together at least the 6 of before
         }
 
         [Test]

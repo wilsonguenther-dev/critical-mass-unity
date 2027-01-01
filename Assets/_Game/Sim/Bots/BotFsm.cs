@@ -51,6 +51,7 @@ namespace CriticalMass.Sim.Bots
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
                 if (t.CarryAmount <= 0 && t.CarryMeat <= 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window
                 double dx = w.X[j] - sx;
                 double dz = w.Z[j] - sz;
@@ -134,6 +135,7 @@ namespace CriticalMass.Sim.Bots
                 if (j >= w.ActorCount) continue;
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window: the human is not an enemy yet
                 double dx = w.X[j] - x;
                 double dz = w.Z[j] - z;

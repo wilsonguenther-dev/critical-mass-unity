@@ -1114,18 +1114,28 @@ namespace CriticalMass.Net
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
             M(ref h, o.Alone);
+            A(ref h, o.Awake);
+            M(ref h, o.Back ? 1 : 2);
             A(ref h, o.Called);
             A(ref h, o.Chase);
             A(ref h, o.DigTick);
+            M(ref h, o.DoneTick);
+            M(ref h, o.EventsRead);
+            M(ref h, o.FirstDone ? 1 : 2);
+            M(ref h, o.Guess ? 1 : 2);
+            M(ref h, o.KnockOuts);
             M(ref h, o.Level);
             M(ref h, o.LevelTick);
             M(ref h, o.LookAt);
+            M(ref h, o.One);
             M(ref h, o.Rest);
             M(ref h, o.SeenTick);
             D(ref h, o.SeenX);
             D(ref h, o.SeenZ);
             A(ref h, o.Sharp);
             M(ref h, o.Stay);
+            M(ref h, o.Struck);
+            M(ref h, o.StruckTick);
             M(ref h, o.Unseen);
             M(ref h, o.Wave ? 1 : 2);
         }

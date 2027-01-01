@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1179 fields.
+1193 fields.
 
 ## (top level)
 
@@ -1223,6 +1223,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.VisitRound` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he loses sight of him, and so to and fro. |
 | `Depth.Demo.Bots.LetGoAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never. |
 | `Depth.Demo.Bots.LetGoRest` | 6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.LetGoNear` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and only the time within this distance of him counts, not the way to him. 0 = all of it. |
 | `Depth.Demo.Bots.CallLeaves` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... except this many, who go on feeding the egg. |
 | `Depth.Demo.Bots.SharpEnemies` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off. |
 | `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost (once all of them play at Normal, one more at a time at... |
@@ -1242,6 +1243,19 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.SightRange` | 18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.SightMemory` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.ScoutAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | When none of them has seen him for this long after he came to life, one goes to look: at the egg, where the food goes, then at the bushes of his side. 0 = off. |
+| `Depth.Demo.Bots.FirstLife` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and easiest within FirstNear, or the one he strikes; the others keep to their own work and ... |
+| `Depth.Demo.Bots.FirstNear` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FirstLevel` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FirstBreath` | 45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | After his first knock-out the others come only this many seconds later. |
+| `Depth.Demo.Bots.FirstEasy` | 35 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and the limit of FirstLevel holds this much longer, s. |
+| `Depth.Demo.Bots.FirstEnough` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | With this many knock-outs he needs none of it any more: all of it ends at once. |
+| `Depth.Demo.Bots.FirstQuick` | 15 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | FirstBreath and FirstEasy in full for who needed FirstSlow seconds of the match for his first knock-out, nothing for who needed FirstQuick, in between by share. |
+| `Depth.Demo.Bots.FirstSlow` | 20 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | FirstBreath and FirstEasy in full for who needed FirstSlow seconds of the match for his first knock-out, nothing for who needed FirstQuick, in between by share. |
+| `Depth.Demo.Bots.FirstFriends` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | This many of his friends, the first in the line-up, start at Easy like the enemies, and go to their own level once that limit is over, each at a return or out of sight. |
+| `Depth.Demo.Bots.ScoutFarmer` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The player is a Farmer: the first look at the egg after this many seconds already. 0 = as ScoutAfter. |
+| `Depth.Demo.Bots.ScoutStays` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Who goes to look at a place by a guess goes all the way and waits there for SightMemory seconds. |
+| `Depth.Demo.Bots.MeetBack` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | He comes back after a knock-out: an enemy goes to meet him MeetBack u before the hill, on the way from his base. 0 = off. |
+| `Depth.Demo.Bots.MeetOwners` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... only while the hill is theirs, and somebody can be spared. |
 | `Depth.Demo.Bots.EggFights` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying food within HuntRange. |
 | `Depth.Demo.Bots.HuntRange` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.HuntLate` | 90 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
