@@ -89,6 +89,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             public Transform Upper, Middle, End;
             public Transform[] Carrier;
+            public Quaternion Kept;       // End as the clip had it (Keep)
             public Vector3[] Local, Now, Last, Thigh;
             public bool[] Low, WasLow;
             public bool Seen;             // Last and WasLow are from the picture before
@@ -210,6 +211,21 @@ namespace CriticalMass.Runtime.View.Anim
                 Bend(l, d);
                 if (l.Thigh.Length > 0) SwingOut(l, root.y + ThighClear * tall);
             }
+        }
+
+        /// <summary>The pose of the clip is on the bones: remember how each hand and foot is turned.</summary>
+        public void Keep() { foreach (State l in _limbs) l.Kept = l.End.rotation; }
+
+        /// <summary>The way the body faces.</summary>
+        public Quaternion Facing => Front;
+
+        /// <summary>After the body was moved over its limbs: limb i (left foot, right foot, left fist, right fist) goes to this place of the body's own
+        /// (left, up, forward; the model's own size), turned as it was at Keep. share 0..1: how much of the way.</summary>
+        public void Reach(int i, Vector3 place, float share)
+        {
+            State l = _limbs[i];
+            l.End.rotation = l.Kept;
+            Bend(l, (Place(place) - l.End.position) * share);
         }
 
         /// <summary>turned: degrees the body turned since the last picture.</summary>

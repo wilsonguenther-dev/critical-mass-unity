@@ -10,7 +10,7 @@ public static class WakingMatches
 {
     static readonly ClassId[] Classes = { ClassId.Warrior, ClassId.Farmer, ClassId.Builder, ClassId.Demolitions, ClassId.Miner, ClassId.Healer };
     // The picture (HatchStory, GrowingUp): he arrives, the light begins, how long all of it lasts, how long the picture waits for a blow.
-    const double Arrives = 5.2, Light = 6.7, Lasts = 5.1, Patience = 3, LandedAt = 1.15;
+    const double Arrives = 5.2, Light = 6.7, Lasts = 9.65, Patience = 3, LandedAt = 1.15;
 
     public static int Main(string[] a)   // out matches seed0 first step rules enemies
     {
