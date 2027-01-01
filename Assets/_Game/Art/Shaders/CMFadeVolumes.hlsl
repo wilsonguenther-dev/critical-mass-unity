@@ -6,7 +6,9 @@
 //       the screen, above both limits: so the ground, a ledge's side and whatever is behind him stay whole.
 //     1 a whole upright cylinder (the lens is inside a crown): Vol = x, z, radius ; VolY = bottom, top, what stays standing.
 //     Whose a pixel is (FadeOwner.cs): a whole cylinder (Vol.w = its piece's number) takes only that piece, a window with Vol.w 1 only
-//     things with a number of their own, never stone; owner 0 or 1 = nobody's, -1 = drawn with the effects' shader (the groves).
+//     the groves; owner 0 or 1 = nobody's, -1 = drawn with the effects' shader (the groves).
+//   _CMGone[i], _CMGoneCount (<= 16) : the pieces that go as a whole in third person (PieceGhost.cs): x the piece's number, y how far it has
+//     gone (0..1). Its own group leaves it out (CMToonPositionCS) and PieceGhost draws it see-through, so nothing is ever cut open.
 //   _CMFadeLens    : xyz = the lens, w = radius: any surface this close to the lens is not drawn
 //   _CMFadeSelf    : xyz = the local fighter's feet, w = radius of his keep capsule (2.6 u tall)
 //   _CMFadeCam / _CMFadeTarget / _CMFadeKeep : the low views' line from the lens to the followed fighter (GroundView.SetFade)
@@ -29,12 +31,26 @@ Texture2D<float> _CMGroundTex;
 float4 _CMGroundInfo;
 float4 _CMKeepWhole[16];
 float _CMKeepWholeCount;
+float4 _CMGone[16];
+float _CMGoneCount;
+float4 _CMGhostBody;   // BodyGhost.cs: how see-through the young kaiju (x) and the hatched one (y) are
 // Stone between the third-person lens and a body (StoneGhost.cs; all zero = off): A = world x, z of the lens, of the body; B = how far open, his feet's height,
 // [0]: 1 while stone is near the lens, [1]: how far the lens goes in the next moment (world x, z).
 float4 _CMGhostA[2];
 float4 _CMGhostB[2];
 // The egg and its stand go as one (StoneGhost.EggShare): world x, z of its middle, how see-through it is, 1 while it is there.
 float4 _CMGhostEgg;
+// Above 0 on the lowest pictures (StoneGhost.Plain): stone is simply not drawn where it would be at least this see-through, and nothing is drawn twice.
+float _CMGhostPlain;
+
+// How far the piece with this number has gone (0 = it is there).
+float CMGoneShare(float owner)
+{
+    if (_CMGoneCount < 0.5 || owner < 1.5) return 0.0;
+    int n = (int)min(_CMGoneCount, 16.0);
+    for (int i = 0; i < n; i++) if (abs(_CMGone[i].x - owner) < 0.5) return _CMGone[i].y;
+    return 0.0;
+}
 
 bool CMFadeInSelf(float3 p)
 {
@@ -150,7 +166,7 @@ float CMFadeWindows(float3 p, float isBody, float behind, float owner)
             if (dot(d, d) < v.z * v.z && p.y >= y.x && p.y <= y.y && CMAboveGround(p) > y.z) return -1.0;
             continue;
         }
-        if (p.y < y.y || (v.w > 0.5 && !owned)) continue;
+        if (p.y < y.y || (v.w > 0.5 && owner > -0.5)) continue;
         float3 a = _WorldSpaceCameraPos, s = float3(v.x, y.x, v.y) - a;
         float far = length(s);
         float t = dot(p - a, s) / max(far * far, 1e-4);

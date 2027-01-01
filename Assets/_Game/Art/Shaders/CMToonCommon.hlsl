@@ -174,20 +174,31 @@ float CMToonFade(float3 positionWS, float behind, float owner)
     return edge;
 }
 
+// Not drawn by this material: 1 draws what lies outside the strip, 2 what lies inside. Ask CMToonGhost first. Most of a strip near the lens is
+// stone behind stone that is all thrown away, so the lit pass asks before it works out any light.
+bool CMToonGhostCut(half share)
+{
+    if (_Ghost < 0.5h || _Ghost > 2.5h) return false;
+    return _Ghost < 1.5h ? share >= (_CMGhostPlain > 0.0 ? (half)_CMGhostPlain : 0.004h) : share < 0.004h;
+}
+
 // See-through stone is drawn once: by the group's own material outside the strip, by the see-through one inside. share: how see-through it
 // is here; what comes back is its opacity.
-half CMToonGhost(float3 positionWS, out half share)
+half CMToonGhost(float3 positionWS, float owner, out half share)
 {
     share = 0.0h;
     if (_Ghost < 0.5h) return 1.0h;
+    if (_Ghost > 4.5h)   // a kaiju (5 the young, 6 the hatched one) or a plant, a crystal, a prop (7): as a whole, and nothing of it right at the lens
+    {
+        share = _Ghost > 6.5h ? (half)CMGoneShare(owner) : _Ghost > 5.5h ? (half)_CMGhostBody.y : (half)_CMGhostBody.x;
+        return 1.0h - share * (1.0h - 0.2h * (half)smoothstep(1.5, 4.0, length(positionWS - _WorldSpaceCameraPos)));
+    }
     if (_Ghost > 3.5h)   // the egg, all of it alike; what shines on it keeps more (CMToon.shader)
     {
         share = (half)_CMGhostEgg.z;
         return 1.0h - share * (1.0h - 0.12h * (half)smoothstep(1.0, 2.5, length(positionWS - _WorldSpaceCameraPos)));
     }
-    share = (half)CMGhostShare(positionWS);
-    if (_Ghost < 1.5h) clip(0.004h - share);
-    else if (_Ghost < 2.5h) clip(share - 0.004h);
+    share = owner > 1.5 ? 0.0h : (half)CMGhostShare(positionWS);   // a piece with a number goes as a whole or not at all
     return _Ghost < 1.5h ? 1.0h : 1.0h - share * (1.0h - (half)CMGhostLeft(positionWS));
 }
 
@@ -195,7 +206,8 @@ void CMToonFadeClip(float3 positionWS, float4 positionCS, float owner)
 {
     CMToonFade(positionWS, 0.0, owner);
     half share;
-    CMToonGhost(positionWS, share);
+    CMToonGhost(positionWS, owner, share);
+    if (CMToonGhostCut(share)) discard;
 }
 
 // Shared vertex input. uv0 is read only when _DecalOn is set and outlineW (UV4.x, baked by ArtImportPostprocessor) only
@@ -646,8 +658,18 @@ half3 CMToonWater(half3 color, float3 positionWS, float3 normalWS)
 
 // Clip position of the lit, depth and normals passes: the displaced world position, plus the foam extrusion when the
 // material sets _ExtrudePx (only the water look; other meshes may carry no UV2, so it is never read for them).
+// A piece that goes as a whole (PieceGhost.cs) is not in its group's picture, and nothing else is in its own: all its corners lie in one
+// point outside the picture. Its shadow stays (the shadow pass does not ask).
+static const float4 CM_NOT_HERE = float4(2.0, 2.0, 2.0, 1.0);
+bool CMToonNotHere(CMToonAttributes input)
+{
+    bool gone = CMGoneShare(input.outlineOS.w) > 0.0;
+    return _Ghost > 6.5h ? !gone : gone;
+}
+
 float4 CMToonPositionCS(CMToonAttributes input)
 {
+    if (CMToonNotHere(input)) return CM_NOT_HERE;
     float4 positionCS = TransformWorldToHClip(CMToonWorldPos(input));
     if (_ExtrudePx > 0.0 && dot(input.extrudeOS, input.extrudeOS) > 0.25)
         positionCS = CMToonPushPx(positionCS, input.extrudeOS, _ExtrudePx);
@@ -808,12 +830,17 @@ half CMToonBand(float ndl)
 // offset is corrected by the aspect. Width does not change with distance or perspective.
 float4 CMToonOutlinePositionCS(CMToonAttributes input)
 {
+    if (CMToonNotHere(input)) return CM_NOT_HERE;
     // _OutlineSource: 0 the vertex normal (smooth meshes), 1 away from the pivot (convex primitives with split normals,
     // so the hull has no gaps at the corners), 2 the UV3 direction (chunk meshes write each box corner's direction).
     // 3 (art refresh 2): the smoothed direction in TANGENT.xyz, which skinning deforms (characters and Kaiju).
     float3 dirOS = _OutlineSource > 2.5 ? input.tangentOS.xyz
                  : _OutlineSource > 1.5 ? input.outlineOS.xyz : (_OutlineSource > 0.5 ? input.positionOS.xyz : input.normalOS);
-    float4 positionCS = TransformWorldToHClip(CMToonWorldPos(input));   // same displaced position as the fill
+    float3 at = CMToonWorldPos(input);   // same displaced position as the fill
+    // Beside a see-through strip one looks at stones from inside. There the hull lies in the very plane of the painted inside, and won by chance in
+    // whole dark triangles: it is laid a little behind it (straight away from the lens, so its place on the screen is the same).
+    if (_Ghost > 0.5h && _Ghost < 1.5h) at += (at - _WorldSpaceCameraPos) * 0.015;
+    float4 positionCS = TransformWorldToHClip(at);
     float3 dirWS = TransformObjectToWorldDir(dirOS, true);
     float2 dirCS = mul((float3x3)GetWorldToHClipMatrix(), dirWS).xy;
     float len = length(dirCS);

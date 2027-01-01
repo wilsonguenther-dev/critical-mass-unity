@@ -454,10 +454,28 @@ namespace CriticalMass.Runtime.View.Art
                 for (int i = 0; i < mats.Length; i++) same &= mats[i] == SlotMaterial(own, face, _isBody[k], i, lod1);
                 if (same) continue;
                 for (int i = 0; i < mats.Length; i++) mats[i] = SlotMaterial(own, face, _isBody[k], i, lod1);
-                if (mats.Length == 1) r.sharedMaterial = mats[0];
+                if (_seeThrough != 0) Wear(k);
+                else if (mats.Length == 1) r.sharedMaterial = mats[0];
                 else r.sharedMaterials = mats;
             }
         }
+
+        private int _seeThrough;
+
+        /// <summary>See-through as a whole (BodyGhost.ModeOf; 0 = as it is). It stays so whatever face or glow it is given meanwhile.</summary>
+        public int SeeThrough
+        {
+            get => _seeThrough;
+            set
+            {
+                if (_seeThrough == value) return;
+                _seeThrough = value;
+                for (int k = 0; k < Renderers.Length; k++) if (Renderers[k] != null) Wear(k);
+            }
+        }
+
+        private void Wear(int k) =>
+            Renderers[k].sharedMaterials = _seeThrough != 0 && _roles[k] != FighterLod.Role.Shadow ? Dressing.BodyGhost.SetOf(_slots[k], _seeThrough) : _slots[k];
 
         private Material SlotMaterial(Material m, Material face, bool body, int slot, bool lod1)
         {

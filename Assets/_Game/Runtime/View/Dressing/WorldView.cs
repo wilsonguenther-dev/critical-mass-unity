@@ -267,6 +267,16 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The ranges a big group's mesh is sorted in (StoneGhost).</summary>
         public bool CellsOf(Renderer r, out StoneCells cells) => _ranges.TryGetValue(r, out cells);
 
+        private readonly Dictionary<Renderer, HashSet<float>> _pieces = new Dictionary<Renderer, HashSet<float>>();
+        private readonly HashSet<Renderer> _onlyPieces = new HashSet<Renderer>();
+
+        /// <summary>The groups drawn now that hold the piece with this number (FadeOwner), added to a list (PieceGhost).</summary>
+        public void ShownWith(float owner, List<Renderer> into)
+        {
+            foreach (KeyValuePair<Renderer, HashSet<float>> g in _pieces)
+                if (g.Key != null && g.Key.enabled && g.Key.gameObject.activeInHierarchy && g.Value.Contains(owner) && !into.Contains(g.Key)) into.Add(g.Key);
+        }
+
         public void EggForTests(ShrineEgg egg) => _egg = egg;
 
         /// <summary>Whatever draws the egg: the old one is made of pieces, the painted one is a body with bones. False without an egg.</summary>
@@ -286,7 +296,8 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
         }
 
-        /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone.</summary>
+        /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone, nor is a
+        /// group of nothing but pieces that go as a whole (PieceGhost).</summary>
         public void ShownScenery(Bounds box, List<Renderer> into)
         {
             foreach (KeyValuePair<int, Chunk> g in _groups)
@@ -295,7 +306,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (g.Key >= SkyKeyBase || ch.Shown < 0 || !ch.HasBounds || !ch.Bounds.Intersects(box)) continue;
                 List<MeshRenderer> rs = ch.ByLevel[ch.Shown];
                 for (int i = 0; i < rs.Count; i++)
-                    if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !into.Contains(rs[i])) into.Add(rs[i]);
+                    if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !_onlyPieces.Contains(rs[i]) && !into.Contains(rs[i])) into.Add(rs[i]);
             }
             for (int k = 0; k < _breakables.Count; k++)
             {
@@ -683,7 +694,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (go == null) continue;
                 Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
                 Renderer r = go.GetComponent<Renderer>();
-                if (r != null) { Renderers--; _ranges.Remove(r); }
+                if (r != null) { Renderers--; _ranges.Remove(r); _pieces.Remove(r); _onlyPieces.Remove(r as MeshRenderer); }
                 if (mesh != null)
                 {
                     Triangles -= (int)(mesh.GetIndexCount(0) / 3);
@@ -1831,6 +1842,10 @@ namespace CriticalMass.Runtime.View.Dressing
             public GroupStreams S;
             /// <summary>A big still group's triangles sorted by place; null for the others.</summary>
             public StoneCells Cells;
+            /// <summary>The numbers of the pieces in it that may go (FadeOwner); null for none.</summary>
+            public HashSet<float> Pieces;
+            /// <summary>Something in it is nobody's: stone, ground.</summary>
+            public bool Stone;
             public volatile bool Done;
             public Exception Error;
         }
@@ -1876,6 +1891,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 foreach (var (d, sub, m, nm, sw) in job.Parts)
                 {
                     map.Clear();
+                    job.Stone |= sw.Owner < 1.5f;
+                    if (sw.Owner > 1.5f && job.Casting != ShadowCastingMode.ShadowsOnly) (job.Pieces ??= new HashSet<float>()).Add(sw.Owner);
                     foreach (int i in d.Subs[sub])
                     {
                         if (!map.TryGetValue(i, out int j))
@@ -1997,6 +2014,8 @@ namespace CriticalMass.Runtime.View.Dressing
             r.sharedMaterial = mat;
             bool casts = CastsShadows(mat) && RenderTier.Policy(RenderTier.Level).sceneryShadows;
             if (job.Cells != null) _ranges[r] = job.Cells;
+            if (job.Pieces != null) _pieces[r] = job.Pieces;
+            if (job.Pieces != null && !job.Stone) _onlyPieces.Add(r);
             r.shadowCastingMode = casting ?? (casts ? ShadowCastingMode.On : ShadowCastingMode.Off);
             if (mat != _ground && casting != ShadowCastingMode.ShadowsOnly && _sceneryMats.Add(mat) && !Application.isEditor)
                 mat.SetShaderPassEnabled("SRPDefaultUnlit", RenderTier.Policy(RenderTier.Level).sceneryOutline);

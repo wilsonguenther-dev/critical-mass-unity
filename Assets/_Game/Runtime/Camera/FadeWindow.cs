@@ -29,8 +29,8 @@ namespace CriticalMass.Runtime.Camera
             Middle = SimSpace.ToWorld(x, y + height * 0.5, z), Radius = Mathf.Max((float)radius, (float)height * 0.5f) * 1.2f, Lowest = (float)y + AboveFeet,
         };
 
-        /// <summary>open 0..1 (eased by the caller); keep: how much of a piece stays standing on the ground; owned: only things with a number of their
-        /// own are opened (trees, crystals, props), never stone (FadeOwner).</summary>
+        /// <summary>open 0..1 (eased by the caller); keep: how much of a piece stays standing on the ground; owned: only the groves are opened
+        /// (third person: stone is StoneGhost's, every other piece goes as a whole, PieceGhost).</summary>
         public void Write(float open, float keep, Vector4[] vol, Vector4[] volY, int slot, bool owned = false)
         {
             open = Mathf.Clamp01(open);
