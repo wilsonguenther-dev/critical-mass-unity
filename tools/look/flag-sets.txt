@@ -30,4 +30,7 @@ cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 world-cams | 300 | 0 | -worldTour -worldCams -autoplay -seed 7 -noDynamicScale -quality High
 world-cams-polish2 | 300 | 0 | -worldTour -worldCams -worldPolish2 -autoplay -seed 7 -noDynamicScale -quality High
 world-cams-water | 300 | 0 | -worldTour -worldCams -waterLight -autoplay -seed 7 -noDynamicScale -quality High
+# Everything that waits for a yes, switched on together, from the same cameras, and the hill with everybody on it (which stops the match at 14 s, not 4).
+world-cams-all | 300 | 0 | -worldTour -worldCams -worldPolish2 -waterLight -newEgg -limeCrystals -frightenedBaby -matchScreenTwo -stressHill -autoplay -seed 7 -noDynamicScale -quality High
+# Not played by any part now: nobody's crystals are not in these pictures, which came out equal to world-cams.
 world-cams-lime | 300 | 0 | -worldTour -worldCams -limeCrystals -autoplay -seed 7 -noDynamicScale -quality High

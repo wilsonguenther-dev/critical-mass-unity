@@ -49,14 +49,20 @@ half3 CMRockBlocks(half3 c, float3 p, float3 n, float px, float down, float tall
 /// depth: u below the ground's edge (IslandSkirt, UV4.y).
 half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 {
-    [branch] if (depth > 19.5) return lerp(c, half3(0.275h, 0.456h, 0.604h), (half)saturate((depth - 23.0) / 7.0) * 0.35h);   // IslandSkirt.FlatRock: plain facets, a little cooler far down
+    [branch] if (depth > 39.5) return lerp(c, half3(0.275h, 0.456h, 0.604h), (half)saturate((depth - 43.0) / 7.0) * 0.35h);   // IslandSkirt.PlainRock (Low): plain facets, nothing read
+    half deep = (half)step(19.5, depth);   // IslandSkirt.PaintedRock, the heavy rock of the second polish: the same courses, larger and rougher, and moss ledges of its own
+    depth -= 20.0 * deep;
     half3 d = CMSheet(p, n, dpx, dpy, 2.6);
     float slow = sin(p.x * 0.83 + sin(p.z * 0.61) * 1.7) * 0.5 + 0.5;
-    c = lerp(c, CMRockBlocks(c, p, n, length(dpx) + length(dpy), depth + 0.22 * slow + 0.10 * d.r, 0.56), (half)saturate((depth - 0.35) * 5.0) * (half)step(c.g, c.r * 1.12h));   // the moss ledge stays moss
+    c = lerp(c, CMRockBlocks(c, p, n, length(dpx) + length(dpy), depth + lerp(0.22, 0.75, deep) * slow + lerp(0.10, 0.30, deep) * d.r, lerp(0.56, 1.25, deep)), (half)saturate((depth - 0.35) * 5.0) * (half)step(c.g, c.r * 1.12h) * (1.0h - 0.35h * deep));   // the moss ledge stays moss
     float hang = 0.52 * d.g + 0.26 * slow - 0.06;
     half3 grass = lerp(half3(0.159h, 0.332h, 0.054h), half3(0.238h, 0.451h, 0.068h), smoothstep(0.45h, 0.55h, d.g));
     c = lerp(c, grass, (half)smoothstep(-0.02, 0.02, hang - depth) * (half)step(0.0, 0.6 - abs(n.y)));
-    return lerp(c, half3(0.275h, 0.456h, 0.604h), (half)saturate((depth - 0.5) / 6.0) * 0.55h);
+    // Moss lies along a ledge near every 2.4 u, in stretches, ragged below.
+    float at = (depth - 1.10 - 0.75 * slow) / 2.4, below = (at - floor(at)) * 2.4, stretch = sin(p.x * 0.47 + floor(at) * 2.1) + sin(p.z * 0.58 - floor(at) * 1.3);
+    half moss = deep * (half)(step(0.0, at) * smoothstep(-0.02, 0.02, 0.16 + 0.75 * d.g + 0.20 * slow - below) * smoothstep(-0.25, 0.05, stretch));
+    c = lerp(c, grass * (0.92h - 0.05h * (half)min(depth, 8.0)), moss);
+    return lerp(c, half3(0.275h, 0.456h, 0.604h), lerp((half)saturate((depth - 0.5) / 6.0) * 0.55h, (half)saturate((depth - 2.0) / 7.0) * 0.38h, deep));
 }
 
 /// Falling water: long pale streaks running down, and foam that churns at the foot. up: 0 at the foot .. 1 at the top of the fall.

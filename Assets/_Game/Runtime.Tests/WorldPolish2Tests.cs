@@ -15,10 +15,10 @@ namespace CriticalMass.Runtime.Tests
     public sealed class WorldPolish2Tests
     {
         [SetUp]
-        public void Off() { WorldPolish2.Set(false); IslandSkirt.Heavy = false; }
+        public void Off() { WorldPolish2.Set(false); IslandSkirt.Heavy = IslandSkirt.Plain = false; }
 
         [TearDown]
-        public void Reset() { WorldPolish2.Set(false); IslandSkirt.Heavy = false; }
+        public void Reset() { WorldPolish2.Set(false); IslandSkirt.Heavy = IslandSkirt.Plain = false; }
 
         static MapDef Map() => SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault());
         static WorldPlan PlanNow(MapDef map) => WorldDresser.Plan(map, BasesFile.Load(), WorldKitCatalog.Load().Centroid, WorldKitCatalog.Load().Body, true);
@@ -172,9 +172,61 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(old.MaxOverhang, rock.MaxOverhang, 1e-6, "the lip people walk up to is the same");
             float deepest = 0f;
             foreach (IslandSkirt.Part p in rock.Parts.Values)
-                for (int i = 0; i < p.V.Count; i++) if (p.W[i].y >= IslandSkirt.FlatRock) deepest = Mathf.Max(deepest, p.W[i].y - IslandSkirt.FlatRock);
+                for (int i = 0; i < p.V.Count; i++) if (p.W[i].y >= IslandSkirt.PaintedRock) deepest = Mathf.Max(deepest, p.W[i].y - IslandSkirt.PaintedRock);
             Assert.Greater(deepest, 6f);
             Assert.Less(deepest, 12f);
+            // Low: the same rock with the other mark, which the cliff paint leaves at once.
+            IslandSkirt.Plain = true;
+            var plain = new IslandSkirt();
+            plain.Build(plan);
+            Assert.AreEqual(rock.Tris, plain.Tris);
+            foreach (KeyValuePair<int, IslandSkirt.Part> kv in rock.Parts)
+            {
+                IslandSkirt.Part q = plain.Parts[kv.Key];
+                Assert.AreEqual(kv.Value.V.Count, q.V.Count);
+                for (int i = 0; i < q.V.Count; i++)
+                    Assert.AreEqual(kv.Value.W[i].y + (kv.Value.W[i].y >= IslandSkirt.PaintedRock ? IslandSkirt.PlainRock - IslandSkirt.PaintedRock : 0f), q.W[i].y, 1e-3f);
+            }
+        }
+
+        /// <summary>URP fills _MainLightShadowmapSize with the real map's size only where a level supports soft shadows. Otherwise it holds
+        /// the 1 x 1 of the last frame without shadows, and a read one "pixel" aside misses the map: no shadow fell on the ground.</summary>
+        [Test]
+        public void NoShaderStepsByTheShadowMapsSizeWhileSoftShadowsAreOff()
+        {
+            string[] levels = System.IO.Directory.GetFiles(Application.dataPath + "/_Game/Settings", "CriticalMass_URP*.asset").Select(System.IO.File.ReadAllText)
+                .Where(t => t.Contains("m_SoftShadowsSupported:")).ToArray();
+            Assert.AreEqual(3, levels.Length, "Low, Medium, High");
+            if (levels.All(t => t.Contains("m_SoftShadowsSupported: 1"))) return;
+            int read = 0;
+            foreach (string file in System.IO.Directory.GetFiles(Application.dataPath + "/_Game/Art/Shaders", "*.*", System.IO.SearchOption.AllDirectories))
+            {
+                if (!file.EndsWith(".shader") && !file.EndsWith(".hlsl")) continue;
+                read++;
+                string code = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText(file), @"//[^\n]*|/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+                StringAssert.DoesNotContain("_MainLightShadowmapSize", code, file);
+                StringAssert.DoesNotContain("_MainLightShadowOffset", code, file);
+            }
+            Assert.Greater(read, 5);
+        }
+
+        [Test]
+        public void NoPlantStandsInAPoolAndNoPuddleLiesOnALane()
+        {
+            MapDef map = Map();
+            WorldPlan plan = PlanNow(map);
+            int before = GroundMarks.Pools(plan).Count;
+            WorldPolish2.Set(true);
+            List<GroundMarks.Pool> pools = GroundMarks.Pools(plan), wide = GroundMarks.WidePools(plan);
+            Assert.Greater(pools.Count, 0);
+            Assert.Greater(wide.Count, 0);
+            Assert.LessOrEqual(pools.Count, before);
+            foreach (WorldPlacement p in WorldPolish2.Extras(plan, map))
+                foreach (GroundMarks.Pool pool in pools.Concat(wide))
+                    Assert.LessOrEqual(GroundMarks.Inside(pool, (float)p.SimX, (float)p.SimZ), 0f, p.Piece + " at " + p.SimX + ", " + p.SimZ);
+            foreach (GroundMarks.Pool pool in pools.Concat(wide))
+                if (pool.HalfLong > pool.HalfShort * 1.05f)   // the shrine's own round basin stays where it is
+                    Assert.GreaterOrEqual(WorldDresser.PathDist(plan, pool.X, pool.Z), WorldPolish2.LaneHalf, "pool at " + pool.X + ", " + pool.Z);
         }
 
         [Test]

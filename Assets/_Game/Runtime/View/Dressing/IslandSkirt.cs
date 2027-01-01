@@ -54,8 +54,10 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly int[] RockSmooth = { 0, 1, 1, 2, 4 };
         /// <summary>Facet width, u. Most of the rock anyone sees is the side that faces the match camera, about 2 to 4 u of it.</summary>
         public const float Facet = 1.45f;
-        /// <summary>Added to the depth in UV4.y: the cliff paint leaves these faces flat (CMCliff).</summary>
-        public const float FlatRock = 20f;
+        /// <summary>Added to the depth in UV4.y, for the cliff paint (CMCliff): large courses and moss ledges, or plain facets.</summary>
+        public const float PaintedRock = 20f, PlainRock = 40f;
+        /// <summary>The heavy rock stays plain facets, which cost a pixel nothing (Low; set by whoever builds the world).</summary>
+        public static bool Plain;
         public int RockTris;
 
         /// <summary>One chunk's mesh streams.</summary>
@@ -341,10 +343,10 @@ namespace CriticalMass.Runtime.View.Dressing
             n.Normalize();
             float lit = n.x * 0.35f + n.y * 0.80f - n.z * 0.45f + (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f;   // sim z runs south
             Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, 1.02f - 0.05f * k);
-            if (k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);
+            if (Plain && k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);   // the painted rock has its own moss
             int from = part.V.Count;
             Tri(part, a, b, c, facing, col, 0f);
-            for (int i = from; i < part.V.Count; i++) part.W[i] = new Vector2(0f, k == 0 ? Math.Max(0f, (float)s.H - part.V[i].y) : FlatRock + Math.Max(0f, (float)s.H - part.V[i].y));
+            for (int i = from; i < part.V.Count; i++) part.W[i] = new Vector2(0f, k == 0 ? Math.Max(0f, (float)s.H - part.V[i].y) : (Plain ? PlainRock : PaintedRock) + Math.Max(0f, (float)s.H - part.V[i].y));
             RockTris++;
         }
 

@@ -248,12 +248,14 @@ Shader "CM/WorldGround"
                 half lit = atten < 0.5 ? 0.0h : 1.0h;
             #if defined(MAIN_LIGHT_CALCULATE_SHADOWS) && !defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                 // Second polish: one hard cut through a coarse shadow map gives stairs. The mean of four reads around the point has a
-                // smooth outline, and the edge is a few pixels wide.
+                // smooth outline, and the edge is a few pixels wide. The reads are a fixed step apart on the ground, never one of the
+                // map's own pixels: URP sets _MainLightShadowmapSize only where soft shadows are supported (none of our levels) and
+                // leaves the size of its empty 1 x 1 map in it, a step of a whole map, which lost every shadow on the ground.
                 [branch] if (_Polish2 > 0.5h)
                 {
-                    float2 off = _MainLightShadowmapSize.xy;
-                    half sum = MainLightRealtimeShadow(shadowCoord + float4(off.x, off.y * 0.4, 0.0, 0.0)) + MainLightRealtimeShadow(shadowCoord + float4(-off.x, -off.y * 0.4, 0.0, 0.0))
-                             + MainLightRealtimeShadow(shadowCoord + float4(-off.x * 0.4, off.y, 0.0, 0.0)) + MainLightRealtimeShadow(shadowCoord + float4(off.x * 0.4, -off.y, 0.0, 0.0));
+                    float3 p = i.positionWS, e = float3(0.050, 0.0, 0.020), f = float3(-0.020, 0.0, 0.050);   // u
+                    half sum = MainLightRealtimeShadow(TransformWorldToShadowCoord(p + e)) + MainLightRealtimeShadow(TransformWorldToShadowCoord(p - e))
+                             + MainLightRealtimeShadow(TransformWorldToShadowCoord(p + f)) + MainLightRealtimeShadow(TransformWorldToShadowCoord(p - f));
                     lit = smoothstep(0.32h, 0.68h, sum * 0.25h);
                 }
             #endif

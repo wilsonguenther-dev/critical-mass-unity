@@ -14,7 +14,8 @@ namespace CriticalMass.Runtime.Game
     /// -worldTour -worldCams (with -autoplay): water, a fall, the clouds below the island, the base roofs and the egg, each from one camera
     /// that never moves between builds, day and night, and a short film of what flows. A second launch with a look's own flag
     /// (-worldPolish2, -waterLight, -limeCrystals) writes the same names, so tools/look/compare-films.py lays the two side by side. A build
-    /// without that look says SKIPPED and quits: it has nothing to compare.
+    /// without that look says SKIPPED and quits: it has nothing to compare. With -stressHill as well, the hill with everybody on it comes
+    /// after them; the match then stops some seconds later, so fighters stand elsewhere than in a run without it.
     /// </summary>
     public sealed partial class WorldTour
     {
@@ -44,11 +45,17 @@ namespace CriticalMass.Runtime.Game
             new Cam("cam-egg-near", 56f, 8f, false, 1.5f, 28f, 11f),
         };
 
+        /// <summary>After the others, so that their numbers stay: the hill, only with -stressHill, which draws every fighter there.</summary>
+        public static Cam CrowdCam => new Cam("cam-hill-crowd", Spots[0].x, Spots[0].z);
+
         /// <summary>Looks with a launch flag, and the class of this game that has them; a build without the class has no such look.</summary>
         public static readonly (string flag, string type)[] LookFlags =
         {
             ("-worldPolish2", "CriticalMass.Runtime.View.Dressing.WorldPolish2"),
             ("-waterLight", "CriticalMass.Runtime.View.Dressing.WaterLight"),
+            (Hud.MatchScreenTwo.Flag, "CriticalMass.Runtime.Hud.MatchScreenTwo"),
+            (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
+            (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
         };
@@ -84,7 +91,9 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator Cameras()
         {
-            foreach (Cam c in FixedCams)
+            var cams = new List<Cam>(FixedCams);
+            if (AutoplayArgs.Current.StressHill) cams.Add(CrowdCam);
+            foreach (Cam c in cams)
             {
                 Aim(c);
                 foreach (TimeOfDay t in Times)
