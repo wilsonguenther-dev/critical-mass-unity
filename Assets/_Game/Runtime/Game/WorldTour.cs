@@ -88,7 +88,6 @@ namespace CriticalMass.Runtime.Game
                 return;
             }
             StoryIntro.PlayOnFirstLaunch = false;
-            ControlsCardScreen.AutoFirstTime = false;
             if ((Cams || BackdropCams) && !SwitchesAreHere()) { Application.Quit(0); return; }
             Application.runInBackground = true;
             FogConfig.CaptureOverride = false;   // the whole map in clear sight, every fighter drawn
