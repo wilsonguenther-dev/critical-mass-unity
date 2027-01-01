@@ -36,9 +36,11 @@ namespace CriticalMass.Runtime.Tests
             MapDef map = Map();
             var covered = new bool[map.Cells.Length];
             for (int i = 0; i < covered.Length; i++) covered[i] = map.Cells[i] == Cell.Wall;
-            WallArchReport r = WallArchitectureLayout.Build(new ArchMesh(), map, WallArchBudget.For(FramePolicy.LevelHigh), covered);
+            var m = new ArchMesh();
+            WallArchReport r = WallArchitectureLayout.Build(m, map, WallArchBudget.For(FramePolicy.LevelHigh), covered);
             Assert.AreEqual(0, r.Coping + r.Merlons + r.Courses + r.Towers + r.Buttresses + r.Torches + r.Banners + r.Pillars);
-            Assert.AreEqual(2, r.Keeps, "the keeps behind the bases stay");
+            Assert.AreEqual(0, r.Keeps, "no plain keep behind the kit's own towers");
+            foreach (Vector3 v in m.V) Assert.That(v.x, Is.InRange(-1f, map.Width + 1f), "nothing is left off the island where one stood");
         }
 
         [Test]
@@ -53,7 +55,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.LessOrEqual(m.Tris, ceiling, $"wall architecture triangles on level {q}");
                 Assert.GreaterOrEqual(m.Tris, prev, "a higher level never has less");
                 prev = m.Tris;
-                Assert.AreEqual(2, r.Keeps, "a keep for each base on every level");
+                Assert.AreEqual(2, r.Keeps, "without the kit a keep for each base on every level");
                 Assert.Greater(r.Pillars, 0, "the hill's beacon pillars on every level");
                 TestContext.WriteLine($"wall architecture level {q}: {m.Tris} triangles, {m.V.Count} vertices, {WallArchBudget.Draws} draw, " +
                     $"{WallArchBudget.TextureBytes} texture bytes; {r.WallCells} wall cells, {r.Coping} coping, {r.Merlons} merlons, {r.Courses} courses, " +

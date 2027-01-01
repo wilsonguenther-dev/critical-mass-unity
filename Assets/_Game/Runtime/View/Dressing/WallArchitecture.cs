@@ -247,8 +247,9 @@ namespace CriticalMass.Runtime.View.Dressing
             if (b.Gates) Gates(m, map, T, Y, rep);
             if (b.BridgeRopes && covered == null) Ropes(m, map, T, Y, rep);   // the kit's bridges have rails of their own; on a slanting one these ran from cell to cell in a zigzag
             Hill(m, map, T, Y, Kit, rep);
-            if (azure != null) Keep(m, azure, true, Y((int)azure.X, (int)azure.Z), b.KeepDetail, W, rep);
-            if (crimson != null) Keep(m, crimson, false, Y((int)crimson.X, (int)crimson.Z), b.KeepDetail, W, rep);
+            // The base kit has towers of its own; behind them these plain ones stood as pale slabs. Only a world without the kit gets them.
+            if (azure != null && covered == null) Keep(m, azure, true, Y((int)azure.X, (int)azure.Z), b.KeepDetail, W, rep);
+            if (crimson != null && covered == null) Keep(m, crimson, false, Y((int)crimson.X, (int)crimson.Z), b.KeepDetail, W, rep);
             rep.Triangles = m.Tris;
             return rep;
         }
@@ -634,6 +635,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// Each base's keep stands off the island behind its pad, on its own floating rock, tied back by a snapped chain:
         /// Azure a square spire keep (corner turrets, teal roofs, a tall spire), Crimson a round crown keep (a ring of
         /// horn merlons, ember windows, two flanking drums). Outside every walkable cell, so it never covers a fighter.
+        /// Only where the kit does not draw the bases (see Build).
         /// </summary>
         static void Keep(ArchMesh m, PadDef pad, bool azure, double y0, bool detail, int mapW, WallArchReport rep)
         {
