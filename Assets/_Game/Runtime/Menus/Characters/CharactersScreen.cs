@@ -34,6 +34,8 @@ namespace CriticalMass.Runtime.Menus.Characters
         public static bool IsOpenNow => Instance != null && Instance._open;
         /// <summary>The frame the screen closed (a screen under it ignores that frame's Escape).</summary>
         public static int ClosedFrame { get; private set; } = -10;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlay() => ClosedFrame = -10;   // the frames count from 0 again
 
         public bool IsOpen => _open;
         public ShowcaseNav Nav => _nav;

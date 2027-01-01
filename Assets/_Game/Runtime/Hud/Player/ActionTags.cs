@@ -182,7 +182,7 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 case -1: return "OFF THE MAP";
                 case -2: return "CAN'T BUILD ON THIS GROUND";
-                case -3: return "TOO CLOSE TO A BASE";
+                case -3: return "KEEP THIS SPOT FREE";   // which place it is: WhyNot.Wall
                 case -4: return "SOMEONE IS IN THE WAY";
                 case -5: reason = PlayerReasons.RefusedNoResource; return "NEED WOOD";
                 case -7: return "WOULD BLOCK THE PATH";
@@ -412,7 +412,7 @@ namespace CriticalMass.Runtime.Hud.Player
             int cd = 0;
             if (why == PlayerReasons.RefusedCooldown)
                 cd = Mathf.CeilToInt((float)(button == PlayerReasons.ButtonAttack ? a.AttackCd : button == PlayerReasons.ButtonAbility ? a.AbilityCd : 0.0));
-            OnRefused(w, me, RefusalWords(button, why, a.Cls, cd), why, button * 32 + why);
+            OnRefused(w, me, (DemoHud.Active ? WhyNot.Press(w, me, button, why) : null) ?? RefusalWords(button, why, a.Cls, cd), why, button * 32 + why);
         }
 
         /// <summary>lane S3: the idle autopilot took my fighter (on) or handed it back (off): a short tag over my fighter.</summary>

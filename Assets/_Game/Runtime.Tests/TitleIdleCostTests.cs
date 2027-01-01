@@ -45,6 +45,16 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(1 << 5, mask, "the camera draws the UI layer only");
         }
 
+        /// <summary>Whether it is heard goes by the match, not by the page, so a page that is added later cannot forget it. All pages in the running game:
+        /// GameFlowPlayTests.TheMatchBehindTheMenuSaysNothingOnAnyPage.</summary>
+        [Test]
+        public void OnlyTheMatchBehindTheMenuIsSilent()
+        {
+            Assert.IsTrue(GameFlow.SaysNothing(new MatchRequest { Backdrop = true }));
+            Assert.IsFalse(GameFlow.SaysNothing(new MatchRequest()), "a real match is heard");
+            Assert.IsFalse(GameFlow.SaysNothing(null), "a match without a request is a real one");
+        }
+
         [Test]
         public void TheStillComesTwoSecondsIntoTheTitleOnceTheWorldIsBuilt()
         {

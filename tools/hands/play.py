@@ -233,12 +233,29 @@ def csharp(box, s, code, timeout=60):
     return box.need(UNITY + line, timeout=timeout)
 
 
+def reload_code(box, s):
+    """The project enters Play without reloading its code, so everything static would stay from the run before: the menu's "ignore presses until"
+    (a time of the old clock: no button worked for minutes), the art that was unloaded. A built game always starts clean; so does each run."""
+    csharp(box, s, "if (UnityEditor.EditorApplication.isPlaying) throw new System.Exception(\"the Editor is playing already\");"
+                   "System.AppDomain.CurrentDomain.SetData(\"cm.hands.old\", \"yes\"); UnityEditor.EditorUtility.RequestScriptReload(); return 0;")
+    until = time.time() + 120
+    while time.time() < until:
+        time.sleep(2)
+        try:
+            if "clean" in csharp(box, s, "return System.AppDomain.CurrentDomain.GetData(\"cm.hands.old\") == null && !UnityEditor.EditorApplication.isCompiling ? \"clean\" : \"old\";"):
+                return
+        except Trouble:   # it does not answer while it reloads
+            pass
+    raise Trouble("the Editor did not reload its code, and without that a run is not like a fresh start")
+
+
 def start_editor(box, s, a):
     s["project"] = str(pathlib.Path(a.project).expanduser().resolve()) if a.here else a.project.replace("~/cm-remote", s["base"], 1)
     s["folder"] = f"{s['base']}/runs/hands-{s['name']}/hands"
     ready = box.run(UNITY + f"unity status --until-ready --timeout 60 --project-path {shlex.quote(s['project'])}", timeout=90)
     if ready.returncode:
         raise Trouble("the Unity Editor does not answer; tools/hands/README.md says how to open it")
+    reload_code(box, s)
     box.need(f"mkdir -p {shlex.quote(s['folder'])}")
     csharp(box, s, "if (UnityEditor.EditorApplication.isPlaying) throw new System.Exception(\"the Editor is playing already\");"
                    "UnityEditor.EditorUtility.audioMasterMute = true;"

@@ -192,8 +192,13 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him every piece goes up out of his
-  hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him nearly every piece
+  goes up out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+- **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
+  too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the face, not at the middle of the square. Only the nearest
+  square in the arc counts so; the others must be struck at the middle, as in a normal match, or a wall would fall all at once;
+  nothing solid may stand between, and raised ground counts as solid here. Fighters, the egg, the kaiju and TNT are measured as before.
+  To compare: `-noWallTouch`. Numbers: `WallTouchTests`, and `CM_TEST_METHOD=WholeMatchesTouch tools/ci/sim-tests-mac.sh --all WallNumbers`.
 - **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at
   the press: no faster than the class walks, at most 0.6 further, the same for every fighter of both teams. Reach, arc, damage and timing stay.
   To feel it: tick Critical Mass, Demo, Swings land in the Editor, or start with `-swingsLand`; the panel then has a line to turn it on and
@@ -224,5 +229,8 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
   `GoalsDoableTests` who presses only what the screen names (`DemoAsks.KeyOf`: in the line, in the prompt, or beside his weapon). At the egg the
   button never passes the load to a Farmer. A throw at the egg goes into it (`DemoHooks.ThrowFeeds`: in reach, and the pointer on it or the line of the throw
   within `EggAimSlack` of its middle) and counts as fed when it lands. One that misses finishes no step: the line says "Missed" (`DemoHooks.Loose`) until it is picked up, for 12 seconds.
+- **The goal of a class.** While a player has not done it once, it is his goal line whenever the guide has no step for him and nothing is more urgent (`DemoGuide.GoalOpen`, `DemoHudWords.Line`), and a mark leads to the nearest thing it names: a bulb that has something, a cracked wall by the hill, a hurt friend (`GoalMark`; at the edge of the screen in `GameHud`, on the thing itself in `GuideGroundView`). The hill and, for whoever holds something, the egg have marks of their own. Bushes have no berries and duller leaves in the demo (`CrownMesh.InTheDemo`), so that only a bulb looks ripe.
+- **Refusals.** `WhyNot` says why a wall, a dig, a throw or a pick-up did not happen, from the place where it was tried; `KeepOuts` names the place, and `RefusalTests` holds it against the rules on every square of the map.
+- **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.

@@ -685,8 +685,8 @@ namespace CriticalMass.Sim.Core
                 Barricade b = list[s];
                 if (!b.Active || b.Team == team || b.Hp <= 0) continue;
                 double dx = b.Cx + 0.5 - w.X[id], dz = b.Cz + 0.5 - w.Z[id], d2 = dx * dx + dz * dz;
-                if (d2 > r * r) continue;
-                if (d2 <= 1e-12 || (dx * fx + dz * fz) / System.Math.Sqrt(d2) >= cosHalf - 1e-9) return true;
+                if (d2 <= r * r && (d2 <= 1e-12 || (dx * fx + dz * fz) / System.Math.Sqrt(d2) >= cosHalf - 1e-9)) return true;
+                if (DemoHooks.TouchesFaces(w) && DemoHooks.Touches(w, w.X[id], w.Z[id], fx, fz, r, cosHalf, b.Cx, b.Cz, DemoHooks.GroundUnder(w, w.X[id], w.Z[id]), out _)) return true;   // demo-hook
             }
             return false;
         }
