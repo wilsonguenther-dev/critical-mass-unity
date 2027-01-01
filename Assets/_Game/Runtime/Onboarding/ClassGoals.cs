@@ -31,7 +31,11 @@ namespace CriticalMass.Runtime.Onboarding
         public static string Tip(ClassId cls, ControlDevice device, bool hatched) => hatched && cls == ClassId.Farmer ? string.Empty : Line(cls, device);
 
         /// <summary>The line when it is done: it names what he did.</summary>
-        public static string DoneLine(ClassId cls) => (int)cls >= 0 && (int)cls < MatchWords.GoalsDone.Length ? MatchWords.GoalsDone[(int)cls] : string.Empty;
+        public static string DoneLine(ClassId cls)
+        {
+            string[] lines = CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoalsDone : MatchWords.GoalsDone;
+            return (int)cls >= 0 && (int)cls < lines.Length ? lines[(int)cls] : string.Empty;
+        }
 
         public static bool IsDone(PlayerProfile p, ClassId cls) => p != null && (p.ClassGoalsDone & (1 << (int)cls)) != 0;
 
@@ -51,6 +55,7 @@ namespace CriticalMass.Runtime.Onboarding
         public static bool Done(ClassId cls, SimEvent e, World w, int me)
         {
             if (e == null || w == null || me < 0) return false;
+            if (DemoHooks.On(w)) return DemoAsks.Did(DemoAsks.OfClass(cls), e, w, me);   // the sandbox has its own goals, without the hut
             switch (cls)
             {
                 case ClassId.Warrior:
@@ -121,7 +126,8 @@ namespace CriticalMass.Runtime.Onboarding
             PlayerProfile p = Profile.Current;
             ClassId cls = w.Actors[me].Cls;
             if (p == null || ClassGoals.IsDone(p, cls)) { _head = w.EventHead; return; }
-            if (fresh) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
+            bool can = !DemoHooks.On(w) || DemoAsks.CanDo(DemoAsks.OfClass(cls), w);   // no cracked wall left, no egg left: nothing to ask for
+            if (fresh && can) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
             int head = w.EventHead;
             if (head - _head > World.EventCapacity) _head = head - World.EventCapacity;
             for (; _head < head; _head++)
@@ -134,7 +140,7 @@ namespace CriticalMass.Runtime.Onboarding
                     _head = head;
                     return;
                 }
-                if (e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
+                if (can && e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
             }
         }
 
