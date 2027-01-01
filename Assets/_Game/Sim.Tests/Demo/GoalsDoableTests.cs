@@ -35,9 +35,19 @@ namespace CriticalMass.Sim.Tests.Demo
             public bool Reads;
             /// <summary>He reads, and the prompt offers the throw: he throws at the egg as soon as he is near enough.</summary>
             public bool Throws;
+            /// <summary>He knows nothing of the map: what the line names he finds only by the mark that leads to it (GoalMark), and without one he
+            /// goes to the hill, whose mark is always there. The egg has its own mark as soon as he holds something.</summary>
+            public bool Follows;
+            /// <summary>The screen as it was: a line, and no mark.</summary>
+            public bool NoMark;
+            /// <summary>For how many ticks a bulb has offered itself to him.</summary>
+            public int AtABulb;
+            readonly GoalMark _lead = new GoalMark();
             /// <summary>The screen as it was: at the egg it names only the throw.</summary>
             public bool NoEggPrompt;
             const int ReadTicks = 10;
+            /// <summary>An enemy this near is in the picture, u.</summary>
+            const double OnScreen = 11;
             HandJob _hand;
             int _handFor;
             DemoAsk _ask;
@@ -93,8 +103,24 @@ namespace CriticalMass.Sim.Tests.Demo
                 return best;
             }
 
+            /// <summary>Where the screen points for this ask.</summary>
+            bool Led(DemoAsk ask, out double x, out double z)
+            {
+                x = W.Map.Hill.X;
+                z = W.Map.Hill.Z;
+                if (NoMark || !_lead.Look(W, 0, ask, out double mx, out double mz)) return false;
+                x = mx;
+                z = mz;
+                return true;
+            }
+
             bool Node(NodeKind kind, out double x, out double z)
             {
+                if (Follows && kind == NodeKind.Biomass)
+                {
+                    Led(DemoAsk.FeedTheEgg, out x, out z);   // without a mark he goes to the hill
+                    return true;
+                }
                 ResourceNode n = W.Nodes.Where(k => k.Kind == kind && k.Charges > 0).OrderBy(k => To(k.X, k.Z)).FirstOrDefault();
                 x = n == null ? 0 : n.X;
                 z = n == null ? 0 : n.Z;
@@ -135,6 +161,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 if (NoEggPrompt && (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)) hand = HandJob.None;
                 _handFor = hand == _hand ? _handFor + 1 : 0;
                 _hand = hand;
+                if (hand == HandJob.PickUpBiomass) AtABulb++;
                 Act(ask);
                 if (!Reads) return;
                 bool pass = Me.CarryAmount > 0 && Me.Cls != ClassId.Farmer && Roles.HandoffTarget(W, 0) >= 0;   // the prompt "Pass to the Farmer"
@@ -199,6 +226,12 @@ namespace CriticalMass.Sim.Tests.Demo
                     }
                     case DemoAsk.OpenTheHillWall:
                     {
+                        if (Follows)
+                        {
+                            if (Led(ask, out double wx, out double wz)) Keys.Attack = Go(wx, wz, 1.2) && Tap;
+                            else Go(hill.X, hill.Z, 1.5);
+                            return;
+                        }
                         int best = -1, width = W.Map.Width;
                         for (int i = 0; i < W.Map.Cells.Length; i++)
                             if ((W.Map.Cells[i] == Cell.BreakableIntact || W.Map.Cells[i] == Cell.BreakableCracked) && Beside(i % width + 0.5, i / width + 0.5).Count > 0
@@ -207,8 +240,9 @@ namespace CriticalMass.Sim.Tests.Demo
                         return;
                     }
                     case DemoAsk.HitWithTnt:
-                        j = Nearest(Foe);
-                        if (j >= 0) Keys.Terraform = Go(W.X[j], W.Z[j], 5) && Tap;
+                        j = Nearest(k => Foe(k) && (!Follows || To(W.X[k], W.Z[k]) < OnScreen));
+                        if (j < 0) Go(hill.X, hill.Z, 1.5);
+                        else Keys.Terraform = Go(W.X[j], W.Z[j], 5) && Tap;
                         return;
                     case DemoAsk.ThrowTnt:
                     case DemoAsk.BlowAHole:
@@ -219,7 +253,8 @@ namespace CriticalMass.Sim.Tests.Demo
                         else { Go(hill.X, hill.Z, 1.5); Keys.Terraform = W.Tick % 20 < 2; }
                         return;
                     case DemoAsk.HealAFriend:
-                        j = Nearest(k => !Foe(k) && W.Actors[k].Hp < W.Actors[k].MaxHp - 1);
+                        if (Follows && Led(ask, out double fx, out double fz)) { Keys.Attack = Go(fx, fz, 1.8) && Tap; return; }
+                        j = Follows ? -1 : Nearest(k => !Foe(k) && W.Actors[k].Hp < W.Actors[k].MaxHp - 1);
                         if (j < 0) Go(hill.X, hill.Z, 1.5);   // where friends get hurt
                         else Keys.Attack = Go(W.X[j], W.Z[j], 1.8) && Tap;
                         return;
@@ -293,9 +328,72 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             foreach (ClassId c in ClassIds.All)
             {
-                double took = Play(DemoAsks.OfClass(c), c, seed, 235, null, false, reads);
+                double took = Play(DemoAsks.OfClass(c), c, seed, 235, null, false, reads, p => p.Follows = reads);   // who reads goes only where the screen points
                 Assert.Greater(took, 0, c + ": " + DemoAsks.OfClass(c) + " was never finished before the hatch");
                 Assert.Less(took, reads ? 200 : 180, c + " needed too long for a first goal");
+            }
+        }
+
+        /// <summary>The fault this was written for: "Hold E at a bush" and no mark. Who has only the words goes past every bulb on his way to the hill, and
+        /// the same player with the mark feeds the egg. The Miner needs his mark less: the walls stand round the hill he is sent to.</summary>
+        [Test]
+        public void WithoutTheMarkNobodyFindsTheBulb()
+        {
+            Player lost = null, led = null;   // biomass that somebody dropped on the hill may still come to him: so it is the bulb that is counted
+            Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => { lost = p; p.Follows = true; p.NoMark = true; });
+            Assert.AreEqual(0, lost.AtABulb, "this player knows something the screen did not say");
+            Assert.That(Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => { led = p; p.Follows = true; }), Is.InRange(0.01, 60), "with the mark");
+            Assert.Greater(led.AtABulb, 0);
+        }
+
+        /// <summary>The mark stands on a thing that can be used now, the nearest one; it stays there until that is used up.</summary>
+        [Test]
+        public void TheMarkLeadsToSomethingThatHasSomething()
+        {
+            World w = Demo(1, ClassId.Farmer);
+            var mark = new GoalMark();
+            var seen = new HashSet<(double, double)>();
+            int bulbs = w.Nodes.Count(n => n.Kind == NodeKind.Biomass && n.Charges > 0);
+            Assert.Greater(bulbs, 1);
+            for (int k = 0; k < bulbs; k++)
+            {
+                Assert.IsTrue(mark.Look(w, 0, DemoAsk.FeedTheEgg, out double x, out double z));
+                ResourceNode at = w.Nodes.Single(n => n.Kind == NodeKind.Biomass && n.X == x && n.Z == z);
+                Assert.Greater(at.Charges, 0);
+                Assert.IsTrue(seen.Add((x, z)));
+                double Far(ResourceNode n) => Math.Sqrt((n.X - w.X[0]) * (n.X - w.X[0]) + (n.Z - w.Z[0]) * (n.Z - w.Z[0]));
+                Assert.LessOrEqual(Far(at), w.Nodes.Where(n => n.Kind == NodeKind.Biomass && n.Charges > 0).Min(Far) + 1e-9, "the nearest");
+                at.Charges = 0;
+                w.Tick += GoalMark.EveryTicks;
+            }
+            Assert.IsFalse(mark.Look(w, 0, DemoAsk.FeedTheEgg, out _, out _), "nothing left: no mark");
+            Assert.IsFalse(DemoAsks.Now(DemoAsk.FeedTheEgg, w, 0), "and no line");
+
+            w = Demo(1, ClassId.Miner);
+            Assert.IsTrue(mark.Look(w, 0, DemoAsk.OpenTheHillWall, out double wx, out double wz));
+            int cell = (int)wz * w.Map.Width + (int)wx;
+            Assert.IsTrue(w.Map.Cells[cell] == Cell.BreakableIntact || w.Map.Cells[cell] == Cell.BreakableCracked);
+            Assert.Less(Math.Sqrt((wx - w.Map.Hill.X) * (wx - w.Map.Hill.X) + (wz - w.Map.Hill.Z) * (wz - w.Map.Hill.Z)), 12, "by the hill, as the line says, not at the egg");
+            Assert.IsFalse(mark.Look(w, 0, DemoAsk.StandOnTheHill, out _, out _), "the hill has its own mark");
+        }
+
+        [Test]
+        public void TheMarkDoesNotJumpBetweenTwoThatAreEquallyFar()
+        {
+            World w = Demo(1, ClassId.Farmer);
+            ResourceNode[] two = w.Nodes.Where(n => n.Kind == NodeKind.Biomass && n.Charges > 0).Take(2).ToArray();
+            foreach (ResourceNode n in w.Nodes) if (n.Kind == NodeKind.Biomass && Array.IndexOf(two, n) < 0) n.Charges = 0;
+            var mark = new GoalMark();
+            double mx = (two[0].X + two[1].X) / 2, mz = (two[0].Z + two[1].Z) / 2, dx = (two[1].X - two[0].X) * 0.03, dz = (two[1].Z - two[0].Z) * 0.03;
+            double first = double.NaN;
+            for (int k = 0; k < 10; k++)
+            {
+                w.X[0] = mx + (k % 2 == 0 ? dx : -dx);
+                w.Z[0] = mz + (k % 2 == 0 ? dz : -dz);
+                w.Tick += GoalMark.EveryTicks;
+                Assert.IsTrue(mark.Look(w, 0, DemoAsk.FeedTheEgg, out double x, out double z));
+                if (k == 0) first = x + z * 1000;
+                Assert.AreEqual(first, x + z * 1000, 1e-9, "step " + k);
             }
         }
 

@@ -84,7 +84,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             FirstMinutes.Override = jobs;
             var known = new Dictionary<string, DemoAsk>
             {
-                { DemoHudWords.StandOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
+                { DemoHudWords.GoToTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.HealingSpot, DemoAsk.StandOnTheHill }, { DemoHudWords.OnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.StayOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
                 { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
                 { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
                 { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.KeepOffAzure, DemoAsk.KeepAway }, { DemoHudWords.KeepOffCrimson, DemoAsk.KeepAway },
@@ -184,11 +184,11 @@ namespace CriticalMass.Runtime.Tests.Demo
                     s.OffHill = false;
                     Assert.AreEqual(DemoHudWords.PushCrimson, DemoHudWords.Line(step, s), step + " " + h);
                     s.OffHill = true;
-                    Assert.AreEqual(DemoHudWords.StandOnTheHill, DemoHudWords.Line(step, s), "on his way there is one wording");
+                    Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(step, s), "on his way there is one wording");
                 }
             s.OffHill = false;
             s.Hill = HillState.Azure;
-            Assert.AreEqual(DemoHudWords.StandOnTheHill, DemoHudWords.Line(GuideStep.Stand, s));
+            Assert.AreEqual(DemoHudWords.OnTheHill, DemoHudWords.Line(GuideStep.Stand, s));
         }
 
         [Test]

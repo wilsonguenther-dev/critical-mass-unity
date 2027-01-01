@@ -443,6 +443,7 @@ namespace CriticalMass.Runtime.View.Effects
                     bool held = DemoHooks.On(w);
                     double reach = held ? CriticalMass.Runtime.View.Anim.ShieldHold.Ahead : 0.7;
                     Vector3 p = W(e.X + fx * reach, h + (held ? CriticalMass.Runtime.View.Anim.ShieldHold.Up : 0.95), e.Z + fz * reach);
+                    if (held && CriticalMass.Runtime.View.Anim.ShieldHold.Where(e.A, out Vector3 drawn)) p = drawn;
                     // lane C fix round (defect 6): a block must read as a BLOCK in both cameras: a steel clang star, a wide
                     // shield-face ripple and a camera-facing steel ring, 0.3 s or longer (bigger when it is my block or my hit).
                     bool own = e.Local;

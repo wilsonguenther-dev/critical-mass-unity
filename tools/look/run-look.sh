@@ -19,14 +19,25 @@ while IFS='|' read -r name limit cls args; do
   defaults write "$DOMAIN" cm.flow.setup.class -int "$cls"; defaults write "$DOMAIN" cm.class -int "$cls"
   read -r -a argv <<< "${args//@OUT@/$dir}"
   echo "::group::$name"
-  start=$SECONDS; ended=""
-  "$EXE" "${argv[@]}" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -dataDir "$dir/data" -logFile "$log" < /dev/null &
-  pid=$!
-  while kill -0 "$pid" 2>/dev/null; do
-    sleep 2
-    if (( SECONDS - start > limit )); then ended="STOPPED after its ${limit} s limit"; kill "$pid" 2>/dev/null; sleep 5; kill -9 "$pid" 2>/dev/null; break; fi
+  # The runner draws with a virtual graphics card. Its driver now and then stops the game with a check of its own, on any picture; no real
+  # Mac has that driver. Such a run, and only such a run, is played once more; the report says so and keeps the first log.
+  again=""
+  while :; do
+    start=$SECONDS; ended=""
+    "$EXE" "${argv[@]}" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -dataDir "$dir/data" -logFile "$log" < /dev/null &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 2
+      if (( SECONDS - start > limit )); then ended="STOPPED after its ${limit} s limit"; kill "$pid" 2>/dev/null; sleep 5; kill -9 "$pid" 2>/dev/null; break; fi
+    done
+    wait "$pid"; code=$?
+    if [[ -z "$again" && -z "$ended" ]] && (( code == 134 )) && grep -a -q '^Assertion failed: .*file AppleParavirt' "$log"; then
+      again="$(grep -a -m1 -oE 'file AppleParavirt.*' "$log")"
+      mv "$log" "$dir/Player-first.log"; mv "$dir/data" "$RUNNER_TEMP/data-$name-first"; mkdir -p "$dir/data"
+      continue
+    fi
+    break
   done
-  wait "$pid"; code=$?
   [[ -n "$ended" ]] && bad=1 || ended="exit $code"
   (( code == 0 )) || bad=1
   took=$((SECONDS - start))
@@ -69,6 +80,7 @@ while IFS='|' read -r name limit cls args; do
   {
     echo; echo "## $name"
     echo "- ended: $ended, $took s; pictures: $(find "$dir" -name '*.jpg' | wc -l | xargs)"
+    [[ -n "$again" ]] && echo "- played twice: the runner's virtual graphics driver stopped the first run ($again); see Player-first.log"
     echo "- graphics device: ${gpu:-not named in the log}; $verdict"
     echo "- exception lines: $(grep -a -cE '^[A-Za-z.]*Exception(:|$)' "$log")"
     echo '```'

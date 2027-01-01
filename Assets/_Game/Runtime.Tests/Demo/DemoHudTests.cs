@@ -455,11 +455,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("HILL", DemoHillMark.Word);
             Assert.Greater(DemoHillMark.SizeAt(0), 1.3f);
             Assert.Greater(DemoHillMark.SizeAt(59.9), 1.3f);
-            Assert.AreEqual(1f, DemoHillMark.SizeAt(60));
+            Assert.AreEqual(DemoHillMark.Later, DemoHillMark.SizeAt(60));
+            Assert.Greater(DemoHillMark.Later, 1f, "it is the one mark everybody needs");
+            Assert.AreEqual(DemoHillMark.Big, DemoHillMark.SizeAt(200, false), "he has not been there yet");
             // Bigger or not, it finds a place on the edge that is clear of every box, and the next marker keeps clear of it.
             var boxes = new Rect[HudEdgeMarkers.MaxPanels];
             foreach (bool panel in new[] { false, true })
-            foreach (float size in new[] { DemoHillMark.Big, 1f })
+            foreach (float size in new[] { DemoHillMark.Big, DemoHillMark.Later, 1f })
             {
                 int n = 0;
                 foreach (DemoBox b in System.Enum.GetValues(typeof(DemoBox)))
@@ -555,7 +557,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.DoesNotContain("chose", box, "said once");
                 StringAssert.DoesNotContain("hatched", box, "said once");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
-                Assert.AreEqual("Stand on the hill", v.LineWords);
+                Assert.AreEqual(DemoHudWords.Goal(State(KaijuState.Azure, true).Hill, State(KaijuState.Azure, true).Team, false), v.LineWords);
 
                 HudState still = State(KaijuState.Azure, true);
                 v.Apply(w, still, false, false, 0.016f);
@@ -651,7 +653,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn([Values] bool look)
         {
             FirstMinutes.Override = look;
-            Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
+            Assert.IsTrue(DemoHudWords.MoveDue(0, DemoHudWords.GoToTheHill));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
             Assert.IsFalse(DemoHudWords.MoveDue(DemoHudWords.MoveSeconds, null));

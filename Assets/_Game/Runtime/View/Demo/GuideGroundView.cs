@@ -16,8 +16,8 @@ namespace CriticalMass.Runtime.View
     /// <summary>
     /// The guide in the world: one ring with an arrow over it where the job is, and, while he carries something the egg takes, dots
     /// on the ground from his feet along the way to the egg and a ring where he stands to feed it. Lime is biomass, purple is dark
-    /// crystals, cream is everything else, so no mark looks like a team or like his own gold ring. After the hatch there is nothing.
-    /// Everything is built at loading; it only reads the World. Part of FirstMinutes: without that switch nothing is built.
+    /// crystals, cream is everything else, so no mark looks like a team or like his own gold ring. Everything is built at loading; it only
+    /// reads the World. The dots and the ring round the hill are part of FirstMinutes; the mark on the thing a line names is always there.
     /// </summary>
     [GameOverlay(Order = 62, Scope = OverlayScope.MatchOnly)]
     [DefaultExecutionOrder(57)]
@@ -44,7 +44,7 @@ namespace CriticalMass.Runtime.View
         public bool PathShown { get; private set; }
 
         /// <summary>The size of the ring and the height of its arrow for a step. Pure.</summary>
-        public static float RingSize(GuideStep s) => s == GuideStep.ThrowTnt || s == GuideStep.LandTnt ? 1.3f : s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.PutBack || s == GuideStep.Wall || s == GuideStep.Stack ? 0.7f : 1.1f;
+        public static float RingSize(GuideStep s) => s == GuideStep.ThrowTnt || s == GuideStep.LandTnt || s == GuideStep.ThrowAgain ? 1.3f : s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.PutBack || s == GuideStep.Wall || s == GuideStep.Stack ? 0.7f : 1.1f;
         public static float ArrowHeight(GuideStep s) => s == GuideStep.Pillar ? 3.4f : s == GuideStep.Friends || s == GuideStep.Heal ? FirstMinutes.ArrowHeight : 2.2f;
 
         /// <summary>Does what he carries have somewhere to go? Pure.</summary>
@@ -55,7 +55,7 @@ namespace CriticalMass.Runtime.View
         {
             _driver = GetComponent<SimDriverBehaviour>();
             World w = _driver != null ? _driver.World : null;
-            if (w == null || !DemoHooks.On(w) || !FirstMinutes.On) { enabled = false; return; }
+            if (w == null || !DemoHooks.On(w)) { enabled = false; return; }
             _lime = ToonMaterials.Prop(Palette.Biomass, false);
             _purple = ToonMaterials.Prop(Palette.Corruption, false);
             _cream = ToonMaterials.Prop(Palette.Cream, false);
@@ -74,7 +74,7 @@ namespace CriticalMass.Runtime.View
                     double dx = x + 0.5 - egg.X, dz = z + 0.5 - egg.Z;
                     if (dx * dx + dz * dz <= r * r && MapGrid.IsWalkable(w.Map, x, z)) _egg.Add(new PointXZ(x + 0.5, z + 0.5));
                 }
-            FindTheWay(w);
+            if (FirstMinutes.On) FindTheWay(w);
         }
 
         static Transform Part(Transform root, string name, Mesh mesh, out Renderer look)
@@ -102,7 +102,7 @@ namespace CriticalMass.Runtime.View
             int me = LocalSeat.Actor;
             bool live = w != null && me >= 0 && me < w.ActorCount && w.Match.Phase == MatchPhase.Playing && DemoHud.Active;
             Mark(w, live && w.Actors[me].Alive);
-            Way(w, me, live);
+            if (FirstMinutes.On) Way(w, me, live);   // the dots to the egg belong to the first minutes; the mark of a goal is always there
         }
 
         void Mark(World w, bool live)
@@ -113,7 +113,7 @@ namespace CriticalMass.Runtime.View
             Show(_ring, on);
             Show(_arrow, on);
             if (!on) return;
-            GuideStep s = DemoGuide.Step;
+            GuideStep s = DemoGuide.MarkStep;
             Material look = s == GuideStep.Bush || s == GuideStep.Gather ? _lime : _cream;
             if (_ringLook.sharedMaterial != look) { _ringLook.sharedMaterial = look; _arrowLook.sharedMaterial = look; }
             float beat = FeelGate.ReduceMotion ? 0f : Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f);

@@ -86,9 +86,9 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsNotNull(GoalCheck.Impossible(DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure), f));
             Assert.IsNull(GoalCheck.Impossible(DemoHudWords.NoScoreOurs, f));
             Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.KeepOffCrimson, f));
-            Assert.IsNull(GoalCheck.Impossible(DemoHudWords.StandOnTheHill, f));
+            Assert.IsNull(GoalCheck.Impossible(DemoHudWords.GoToTheHill, f));
             f.Alive = false;
-            Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.StandOnTheHill, f));
+            Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.GoToTheHill, f));
         }
 
         [Test]

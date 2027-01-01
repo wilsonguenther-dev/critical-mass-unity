@@ -1,0 +1,126 @@
+using System;
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
+
+namespace CriticalMass.Runtime.Hud.Player
+{
+    /// <summary>
+    /// The true reason, in a few plain words, why a wall, a hole, a throw or a pick-up did not happen. ActionTags has a word for each code; but one
+    /// code can stand for several places (the Builder on the hill read "too close to a base", and no base was near), so this looks at the World
+    /// where he tried it. Capitals like the other tags; the demo's line writes them as a sentence. Pure, only reads.
+    /// </summary>
+    public static class WhyNot
+    {
+        static readonly string[] Places =
+        {
+            "CAN'T BUILD HERE", "TOO CLOSE TO A BASE", "TOO CLOSE TO THE EGG", "NOT ON THE HILL", "TOO CLOSE TO THE HILL", "TOO CLOSE TO A BULB", "TOO CLOSE TO THE CRYSTALS", "TOO CLOSE TO A SPRING",
+        };
+        static readonly string[] PlacesSmall = Array.ConvertAll(Places, s => s.ToLowerInvariant());
+
+        public static string Place(KeepOut k) => Places[(int)k];
+        /// <summary>The same for the prompt, which writes small.</summary>
+        public static string PlaceSmall(KeepOut k) => PlacesSmall[(int)k];
+
+        public const string StepBack = "STEP BACK, YOU'RE IN THE WAY", Wait = "WAIT A MOMENT", NoGroundThere = "NO GROUND THERE", NotOnABridge = "NOT ON A BRIDGE", SomethingThere = "SOMETHING STANDS THERE",
+            NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
+            SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
+            NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG",
+            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT";
+        /// <summary>The throw button with crystals in hand (a sentence already: it is the prompt's).</summary>
+        public const string CrystalsStay = "Dark crystals can't be thrown", NothingToThrow = "Nothing to throw yet";
+
+        /// <summary>A refused wall or block: code of BuilderWalls, tried at (x, z).</summary>
+        public static string Wall(World w, int me, int code, double x, double z, out int reason)
+        {
+            string plain = ActionTags.WallRefusal(code, out reason);
+            if (code == BuilderWalls.RefusedLock || code == BuilderWalls.RefusedRate) { reason = PlayerReasons.RefusedCooldown; return Wait; }
+            if (code == BuilderWalls.RefusedRoute) return ClosesTheWay;
+            if (!BuilderWalls.RefusingCell(w, me, x, z, code, out int cx, out int cz, out KeepOut place)) return plain;
+            switch (code)
+            {
+                case BuilderWalls.RefusedKeepOut: return Place(place);
+                case BuilderWalls.RefusedGround: return Under(w, cx, cz);
+                case BuilderWalls.RefusedOccupied:
+                case TerrainHeight.RefusedSomeone: return DemoHooks.OwnBodyInTheWay(w, me, cx, cz) ? StepBack : SomeoneThere;
+                default: return plain;
+            }
+        }
+
+        static string Under(World w, int cx, int cz)
+        {
+            byte t = w.Map.Cells[cz * w.Map.Width + cx];
+            return t == Cell.Void || t == Cell.Water ? NoGroundThere : t == Cell.Bridge ? NotOnABridge : SomethingThere;
+        }
+
+        /// <summary>A refused dig or a refused putting back: code of Terraform; cell -1 = it never got as far as a square.</summary>
+        public static string Dig(World w, int me, int code, int cell, out int reason)
+        {
+            reason = PlayerReasons.RefusedBlockedPlace;
+            bool puts = Terraform.ModeOf(w, me) == TerraformMode.Place;
+            switch (code)
+            {
+                case Terraform.RefusedOutside: reason = PlayerReasons.RefusedOutOfRange; return NoGroundInReach;
+                case Terraform.RefusedRate: reason = PlayerReasons.RefusedCooldown; return Wait;
+                case Terraform.RefusedRoute: return ClosesTheWay;
+                case Terraform.RefusedTarget:
+                    if (cell >= 0) return puts ? NoHole : NotGround;
+                    reason = PlayerReasons.RefusedCarryFull;
+                    return LoadFull;
+                case Terraform.RefusedOccupied:
+                    if (cell < 0) return SomeoneThere;
+                    KeepOut k = puts ? KeepOuts.ForAPiece(w, cell % w.Map.Width, cell / w.Map.Width, w.Config.Depth.Build.HillKeepout, true) : KeepOuts.ForAHole(w, cell % w.Map.Width, cell / w.Map.Width);
+                    return k == KeepOut.None ? SomeoneThere : Place(k);
+                default: return TerrainHeight.Word(code, w.Config) ?? ActionTags.RefusalWords(PlayerReasons.ButtonDigPlace, PlayerReasons.RefusedBlockedPlace, ClassId.Miner, 0);
+            }
+        }
+
+        /// <summary>A button that did nothing (ActionRefused), or null where the plain word of its code is already true.</summary>
+        public static string Press(World w, int me, int button, int why)
+        {
+            Actor a = w.Actors[me];
+            bool dig = button == PlayerReasons.ButtonDigPlace;
+            switch (why)
+            {
+                case PlayerReasons.RefusedCooldown: return ReadyIn(a.Cls == ClassId.Demolitions && dig ? "TNT READY" : "READY", Seconds(w, a, me, button));
+                case PlayerReasons.RefusedStaggered: return a.StandUp > 0 ? GettingUp : a.HitStunTicks > 0 ? JustHit : Wait;
+                case PlayerReasons.RefusedNotYourClass: return dig ? NoButton : null;
+                case PlayerReasons.RefusedOutOfRange: return dig && a.Cls == ClassId.Healer ? AtTheEgg : null;
+                case PlayerReasons.RefusedCarryFull: return HandsFull;
+                case PlayerReasons.RefusedNoTarget:
+                    if (dig && a.Cls == ClassId.Healer) return NothingToClean;
+                    return button == PlayerReasons.ButtonInteract ? PickUp(w, me) : null;
+                default: return null;
+            }
+        }
+
+        /// <summary>Why the bulb or the crystal beside him gives him nothing, or null when there is none.</summary>
+        public static string PickUp(World w, int me)
+        {
+            ResourceNode n = KeepOuts.NodeThatGivesNothing(w, me);
+            if (n == null) return null;
+            Actor a = w.Actors[me];
+            bool crystal = n.Kind == NodeKind.Corruption;
+            if (crystal && !Roles.MayCorrupt(w, a.Cls)) return NotForHim;
+            if (n.Charges <= 0) return NothingLeft;
+            if (a.CarryAmount > 0 && a.Carry == CarryKind.Biomass && crystal) return HoldsBiomass;
+            if (a.CarryAmount > 0 && a.Carry == CarryKind.Corruption && !crystal) return HoldsCrystals;
+            return HandsFull;
+        }
+
+        static double Seconds(World w, Actor a, int me, int button)
+        {
+            double s = button == PlayerReasons.ButtonAttack ? a.AttackCd : button == PlayerReasons.ButtonAbility ? a.AbilityCd : 0;
+            if (button == PlayerReasons.ButtonDigPlace && a.Cls == ClassId.Demolitions) s = (w.Demolitions.TntReadyTick[me] - w.Tick) / (double)w.Config.SimHz;
+            if (button == PlayerReasons.ButtonDigPlace && a.Cls == ClassId.Healer) s = (w.Healer.PurifyReadyTick[me] - w.Tick) / (double)w.Config.SimHz;
+            return MatchSpeed.ToReal(s);
+        }
+
+        static string ReadyIn(string what, double seconds)
+        {
+            int n = (int)Math.Ceiling(seconds);
+            return n <= 0 ? Wait : what + " IN " + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " s";
+        }
+    }
+}

@@ -28,6 +28,8 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>True while the hint is on screen.</summary>
         public bool IsOpen => _shown && _alpha > 0f;
         static int _upFrame = int.MinValue;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetUpFrame() => _upFrame = int.MinValue;   // the frames count from 0 again
         /// <summary>The hint is on the prompt row this frame or the last: the tool strip waits (they lay on each other in the first build).</summary>
         public static bool OnPromptRow => _upFrame >= Time.frameCount - 1;
 

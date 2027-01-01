@@ -163,6 +163,9 @@ namespace CriticalMass.Runtime.Flow
         public static bool LiveMatchView =>
             (State == FlowState.Match || State == FlowState.Off) && !Menus.LoadingScreen.IsOpen && !Online.OnlineMenuScreen.AnyOpen;
 
+        /// <summary>The match that runs behind the menus is only a picture: nothing it does may be heard, captioned or told on any page (pure).</summary>
+        public static bool SaysNothing(MatchRequest r) => r != null && r.Backdrop;
+
         /// <summary>
         /// Integration batch 4 (title idle CPU): true while a menu screen (title, menu, setup) shows over a backdrop match and
         /// no human match runs. The in-match HUD, the depth view and the ground paint skip their per-frame work then.

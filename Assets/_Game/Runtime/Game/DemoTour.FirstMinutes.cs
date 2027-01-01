@@ -53,7 +53,7 @@ namespace CriticalMass.Runtime.Game
             bool egg = step == GuideStep.Throw, mark = DemoGuide.Ground(World, out double mx, out double mz);
             if (mark && !egg) { x = mx; z = mz; }
             if (!Me.Alive || (!mark && !egg)) { yield return Until(() => DemoGuide.Step != step, 0.3); yield break; }
-            double far = egg ? World.Config.KaijuFeed.ShrineInteractRange - 0.3 : step == GuideStep.ThrowTnt || step == GuideStep.LandTnt ? 4.4
+            double far = egg ? World.Config.KaijuFeed.ShrineInteractRange - 0.3 : step == GuideStep.ThrowTnt || step == GuideStep.LandTnt || step == GuideStep.ThrowAgain ? 4.4
                 : step == GuideStep.Bush || step == GuideStep.Gather ? 1.6 : step == GuideStep.Bridge || step == GuideStep.Dig || step == GuideStep.PutBack ? 1.95 : step == GuideStep.Crown || step == GuideStep.Follow ? 0.8 : 2.2;
             double dx = x - World.X[0], dz = z - World.Z[0];
             if (dx * dx + dz * dz > far * far) yield return Go(Around(x, z, far), step == GuideStep.Friends || step == GuideStep.Heal ? 2 : 15);
@@ -74,6 +74,7 @@ namespace CriticalMass.Runtime.Game
                 case GuideStep.Dig:
                 case GuideStep.ThrowTnt:
                 case GuideStep.LandTnt:
+                case GuideStep.ThrowAgain:
                 case GuideStep.Wall:
                 case GuideStep.Stack:
                     yield return Until(() => false, 0.8);   // he reads it first

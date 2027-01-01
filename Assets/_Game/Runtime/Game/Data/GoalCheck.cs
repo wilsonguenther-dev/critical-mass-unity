@@ -13,6 +13,9 @@ namespace CriticalMass.Runtime.Game
         public CarryKind Carry;
         public int Load, Blocks;
         public double ToEgg;
+        /// <summary>Metres from the edge of the hill (0 = on it), and is he on the healing spot of his base?</summary>
+        public double ToHill;
+        public bool OnPad;
         public KaijuState Kaiju;
 
         public static GoalFacts Of(World w, int me)
@@ -31,6 +34,8 @@ namespace CriticalMass.Runtime.Game
             f.Kaiju = w.Kaiju != null ? w.Kaiju.State : KaijuState.Egg;
             f.KaijuDown = w.Kaiju != null && w.Kaiju.KoIn > 0;
             f.ToEgg = Distance(w, me, w.Map.Shrine.X, w.Map.Shrine.Z) - w.Map.Shrine.SolidR;
+            f.ToHill = Math.Max(0, Distance(w, me, w.Map.Hill.X, w.Map.Hill.Z) - w.Config.Hill.Radius);
+            f.OnPad = HillLead.OnPad(w, me);
             foreach (ResourceNode n in w.Nodes) f.BushLeft |= n.Kind == NodeKind.Biomass && n.Charges > 0;
             for (int i = 0; w.Topple != null && w.Topple.Fallen != null && i < w.Topple.Fallen.Length; i++) f.PillarStands |= w.Topple.Fallen[i] == 0;
             for (int i = 0; i < w.ActorCount; i++)
@@ -58,6 +63,8 @@ namespace CriticalMass.Runtime.Game
             if (string.IsNullOrEmpty(line)) return null;
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
+            if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
+            if (Says("healing spot")) return !f.OnPad ? "he is not on the healing spot" : null;
             if (Says("nothing eats this")) return f.Load == 0 ? "he carries nothing" : f.Egg ? "there is an egg to feed" : null;
             if (Says("it chose") || Says("the kaiju chose"))
                 return Says("nobody") ? null : Says("azure") && f.Kaiju != KaijuState.Azure || Says("crimson") && f.Kaiju != KaijuState.Crimson ? "the kaiju is not theirs" : null;
@@ -66,7 +73,7 @@ namespace CriticalMass.Runtime.Game
             if (Says("biomass") && Says("to the egg") && (f.Carry == CarryKind.Corruption || f.Load == 0)) return "he carries no biomass";
             if (Says("here to feed")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
             if (Says("to pick it up")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
-            if (Says("glowing bush") && !f.BushLeft) return "no bush has anything left";
+            if (Says("glowing bulb") && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
             if (Says("over the pillar") && !f.PillarStands) return "no pillar stands any more";
             if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;
             if (Says("dig it away") && f.Cls != ClassId.Miner) return "he is not a Miner";
