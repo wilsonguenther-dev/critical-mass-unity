@@ -577,7 +577,7 @@ namespace CriticalMass.Runtime.View.Anim
                 _shieldW = corpse ? 0f : ShieldHold.Weight(_shieldW, shieldUp, (float)Math.Max(0, dSim));
                 bool felt = feed != null && i < feed.BlockTick.Length;
                 if (was <= 0f) _shieldView = default;
-                if (_shieldW > 0f) ShieldHold.Look(ref _shieldView, ShieldHold.Eye(m), (float)Math.Max(0, dSim));
+                if (_shieldW > 0f) ShieldHold.Look(ref _shieldView, ShieldHold.Eye(m, Quaternion.Euler(0f, (float)_yaw, 0f)), (float)Math.Max(0, dSim));
                 if (_shieldW > 0f || was > 0f) ShieldHold.Apply(m, _shieldSlot, _shieldAt, _shieldW, felt ? ShieldHold.Kick((w.Tick + alpha - feed.BlockTick[i]) / w.Config.SimHz) : 0f, _shieldView, i);
             }
             {
@@ -1172,7 +1172,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 _actAge = age;
                 double since = rawAge - windup;
-                double ws = whiff && !_feinting ? HitFeelTuning.WhiffShape(since) : 0;
+                double ws = whiff && !_feinting ? HitFeelTuning.WhiffShape(since) * ShieldHold.Stumble(_shieldW) : 0;
                 float sign = actor.Cls == ClassId.Farmer ? -1f : 1f;
                 _whiffTwist = (float)(sign * HitFeelTuning.WhiffOverRotateDeg * ws);
                 _whiffPitch = (float)(HitFeelTuning.WhiffLeanDeg * ws);

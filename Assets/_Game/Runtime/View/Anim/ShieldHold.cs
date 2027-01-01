@@ -118,11 +118,12 @@ namespace CriticalMass.Runtime.View.Anim
         public static Vector3? EyeForTests;
 
         /// <summary>The way from the shield before him to the eye, in his own space (third person stands so near that his chest would tell
-        /// another angle). Inside his own eyes: against the look.</summary>
-        public static Vector3 Eye(ModelView m)
+        /// another angle). Inside his own eyes: against the look. aim: the turn of where he aims, upright. Not the turn of his body: that tips and
+        /// over-turns in a swing, a start or a blow, and the shield turned away from the body to make up for it (9 degrees on GitHub, 2027-01-01).</summary>
+        public static Vector3 Eye(ModelView m, Quaternion aim)
         {
-            Quaternion front = Front(m), own = Quaternion.Inverse(front);
-            Vector3 held = m.Transform.position + Vector3.up * FrontUp + front * Vector3.forward * FrontAhead;
+            Quaternion own = Quaternion.Inverse(aim);
+            Vector3 held = m.Transform.position + Vector3.up * FrontUp + aim * Vector3.forward * FrontAhead;
             if (EyeForTests.HasValue) return own * (EyeForTests.Value - held);
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             if (cam == null) return new Vector3(0f, 0.5f, 0.866f);
@@ -152,6 +153,10 @@ namespace CriticalMass.Runtime.View.Anim
             if (up) return Mathf.Min(1f, Mathf.Max(was + dSim / RiseSeconds, FirstFrame));
             return Mathf.Max(0f, was - dSim / FallSeconds);
         }
+
+        /// <summary>Behind the raised shield he stands braced: a swing at nothing neither over-turns nor tips him, or the shield went along with
+        /// his body, 22 degrees to the side and back. 1 = the whole stumble, 0 = none; it comes back softly as the shield goes down.</summary>
+        public static float Stumble(float weight) => 1f - Mathf.Clamp01(weight);
 
         /// <summary>How far a blocked blow has knocked it back, age sim seconds ago: at once, then out again.</summary>
         public static float Kick(double age) => age < 0 || age >= KickSeconds ? 0f : (1f - (float)(age / KickSeconds)) * (1f - (float)(age / KickSeconds));
