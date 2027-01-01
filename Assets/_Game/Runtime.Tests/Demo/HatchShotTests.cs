@@ -437,7 +437,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             if (!moves)   // the card the owners approved
             {
                 Assert.AreEqual(104f, papers.Single(p => p.name == "Keys Paper").rectTransform.sizeDelta.y, 0.01f);
-                foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false)) if (t.name.StartsWith("Key Word ")) Assert.AreEqual(34, t.fontSize, t.name);
+                foreach ((string action, string word) in LoadingScreen.DemoKeys) Assert.AreEqual(49.5f, s.Canvas.GetComponentsInChildren<RectTransform>(false).Single(t => t.name == "Key " + action).sizeDelta.y, 0.01f, word);
             }
             for (int i = 0; i < signs.Length; i++)
             {
