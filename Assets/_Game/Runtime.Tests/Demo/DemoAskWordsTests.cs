@@ -52,6 +52,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     Assert.LessOrEqual(ClassGoals.Line(c, d).Length, 56, ClassGoals.Line(c, d));
                     StringAssert.DoesNotContain("{", ClassGoals.Line(c, d));
+                    foreach (string sentence in Regex.Split(ClassGoals.Line(c, d), @"(?<=\.) ")) Assert.IsTrue(char.IsUpper(sentence[0]), ClassGoals.Line(c, d));   // a key's name in front would be small
                 }
             }
             DemoHud.Override = false;
