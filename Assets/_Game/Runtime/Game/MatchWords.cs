@@ -97,7 +97,16 @@ namespace CriticalMass.Runtime.Game
             "Pick a piece with {Switch}, build it with {DigPlace}",
             "Heal your friends with {Attack}",
         };
-        public static string GoalDone = "Goal done. Nice work.";
+        /// <summary>What he has just done, for each class (ClassGoals.Done): "goal done" alone made a player ask which goal.</summary>
+        public static string[] GoalsDone =
+        {
+            "Goal done: you knocked out an enemy on the hill",
+            "Goal done: you fed the egg",
+            "Goal done: you brought ore to your hut",
+            "Goal done: you hit something with TNT",
+            "Goal done: you built something for your team",
+            "Goal done: you healed a teammate",
+        };
 
         // ---------------------------------------------------------------- honest profile (Barracks, character panel)
 
@@ -157,13 +166,14 @@ namespace CriticalMass.Runtime.Game
             {
                 StoryTab, StoryHeading, AwardsHeading, AxisSeconds, LegendAzure, LegendCrimson, LegendHatch, LegendHut, LegendLead,
                 TeamAzure, TeamCrimson, TurnLedAndHeld, TurnRetook, TurnComeback, TurnLate, TurnDraw, TurnNobody, TurnNoMark,
-                AwardNobody, BestPrefix, BestRank, BestOnCard, BestKnockOuts, BestNothing, You, GoalDone, MinerAbility, MoreComing, TopLevelNothingNew,
+                AwardNobody, BestPrefix, BestRank, BestOnCard, BestKnockOuts, BestNothing, You, MinerAbility, MoreComing, TopLevelNothingNew,
                 NoLookYet, OutfitNote, OutfitNoteMore, HowSkill, HowSkillCoins,
             }) yield return s;
             foreach (string s in AwardTitles) yield return s;
             foreach (string s in AwardLines) yield return s;
             foreach (string s in BestLines) yield return s;
             foreach (string s in ClassGoals) yield return s;
+            foreach (string s in GoalsDone) yield return s;
         }
     }
 }

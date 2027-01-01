@@ -168,6 +168,8 @@ wood because gathering is off.
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
+  flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on

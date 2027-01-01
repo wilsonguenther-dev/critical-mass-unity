@@ -61,10 +61,12 @@ namespace CriticalMass.Runtime.Hud
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
             LeadNews.Tick(w);
+            EggRace.Tick(w);
             bool egg = !w.Match.Hatched;
             if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
             DemoMessages.KeepFree = egg && until > GuidedMatch.EggWarning && until <= GuidedMatch.EggWarning + DemoMessages.BannerGap;
+            DemoMessages.KeepFree |= LastMinute.Tick(w);
             if (!egg || until < GuidedMatch.EggWarning - EggWarningSeconds) DemoMessages.Drop(EggWarning);   // the box counts on; "in 10" is only true now
             if (_egg && !egg) DemoMessages.DropTips();   // how to feed it is of no use any more
             _egg = egg;
