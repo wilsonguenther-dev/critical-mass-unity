@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Sim.Core;
 using UnityEngine;
@@ -219,8 +220,28 @@ namespace CriticalMass.Runtime.View.Dressing
             if (w == null) return;
             double sim = (w.Tick + _driver.Alpha) / w.Config.SimHz;
             bool hatched = w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
-            if (_painted == null) { Show(hatched, sim, w.Config.HatchSeconds - w.Match.Time); return; }
-            ShowPainted(hatched, sim, w.Config.HatchSeconds - w.Match.Time, 1.0 / w.Config.SimHz, Meals(w.Match), DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax);
+            HatchMoment.See(w);
+            bool big = HatchMoment.Now;
+            double left = big && !hatched ? HatchMoment.Left(w, _driver.Alpha) : w.Config.HatchSeconds - w.Match.Time;
+            if (_painted == null) Show(hatched, sim, left);
+            else ShowPainted(hatched, sim, left, 1.0 / w.Config.SimHz, Meals(w.Match), DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax);
+            if (!big) return;
+            Rock(hatched ? double.NaN : left);
+            if (_painted == null) return;
+            double since = sim - _brokeAt;
+            if (!hatched || since < 1.5) _painted.Tint(HatchMoment.Leans(w), hatched ? HatchStory.LightAfter(since) : HatchStory.Light(left), Time.deltaTime);
+        }
+
+        Vector3? _restAt;
+
+        /// <summary>HatchMoment: the egg tips and rocks on its foot, the old one and the painted one alike. left: NaN = it stands still.</summary>
+        public void Rock(double left)
+        {
+            Vector3 at = _restAt ??= transform.localPosition;
+            float deg = 0f, side = 0f, hop = 0f;
+            if (!FeelGate.ReduceMotion) HatchStory.Rock(left, out deg, out side, out hop);
+            transform.localPosition = at + Vector3.up * hop;
+            transform.localRotation = Quaternion.AngleAxis(deg, new Vector3(Mathf.Cos(side * Mathf.Deg2Rad), 0f, Mathf.Sin(side * Mathf.Deg2Rad))) * Rest;
         }
 
         /// <summary>Everything both teams brought it so far.</summary>

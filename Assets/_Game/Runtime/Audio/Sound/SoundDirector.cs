@@ -14,6 +14,7 @@ using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Runtime.View.Moments;
 using CriticalMass.Runtime.View.Reactions;
 using CriticalMass.Sim.Config;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
 using UnityEngine;
@@ -566,14 +567,33 @@ namespace CriticalMass.Runtime.Audio.Sound
             return false;
         }
 
+        int _eggStir = -1, _eggBeat;
+
+        /// <summary>HatchMoment: a knock with every stir of the egg and its low heart, both louder and quicker to the end.</summary>
+        void EggSounds(World w)
+        {
+            double left = HatchMoment.Left(w, _driver != null ? _driver.Alpha : 0.0);
+            int stir = HatchStory.Stir(left), beat = (int)HatchStory.Beats(left);
+            bool knocks = stir > _eggStir, beats = beat > _eggBeat;
+            _eggStir = stir;
+            _eggBeat = beat;
+            if (_paused || _muted || _title) return;
+            double ex = w.Map.Shrine.X, ez = w.Map.Shrine.Z;
+            if (knocks) PlayCue(_heroCue[4] = SoundTable.IndexOf("egg_knock"), ex, ez, false, false, 0.45f + 0.55f * HatchStory.Strength(stir), 0.85f + 0.2f * HatchStory.Strength(stir), w.Tick);
+            if (beats) PlayCue(SoundTable.IndexOf("egg_heart"), ex, ez, false, false, 0.5f + 0.5f * (float)((HatchStory.StirFrom - left) / HatchStory.StirFrom), 0.62f, w.Tick);
+        }
+
         void UpdateHatch(World w)
         {
             _hatchT = HatchClock.Now(w, _driver != null ? _driver.Alpha : 0.0);
             double t = _hatchT, was = _hatchWas;
             _hatchWas = t;
+            bool big = HatchMoment.Now;
+            if (big) EggSounds(w);
             if (!HatchMix.Active(t)) { _nextKnock = double.NegativeInfinity; return; }
             if (_paused || _muted || _title) return;
             double ex = w.Map.Shrine.X, ez = w.Map.Shrine.Z;
+            if (big && t < 0) return;   // EggSounds knocks with the stirs that are seen
             if (t < HatchMix.Breath)
             {
                 if (t < _nextKnock) return;
@@ -848,10 +868,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             float worldGain = uiBus ? 1f : TitleWorldGain(_title, MusicDirector.CurrentState, CriticalMass.Runtime.Menus.StoryIntro.IsPlaying) * FilmWorldGain;
             if (worldGain <= 0f) { Refused++; return false; }
             float gain = Mathf.Clamp01(c.Gain * gainScale * g * (1f + vj) * worldGain * (own ? 1.1f : 1f));
+            CriticalMass.Runtime.Game.Shout about = _title || c.Range != SoundRange.Ui && !hero && dist > NearNews ? CriticalMass.Runtime.Game.Shout.None : CriticalMass.Runtime.Game.LoudOrder.Of(c.Id);
+            gain *= CriticalMass.Runtime.Game.LoudOrder.Level(about, now);
 
             _plan.BeginFrame(Time.frameCount);
             int slot = _plan.Request(cue, SoundSpace.Priority(c.Priority, g, own, threat), now, clip.length / pitch + delay, own);
             if (slot < 0) { Refused++; return false; }
+            CriticalMass.Runtime.Game.LoudOrder.Rings(about, now);
             _lastSlot = slot;
             _lastGain = gain;
             _base[slot] = gain;
@@ -864,6 +887,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (SoundSpace.BehindYou(threat, own, below, now, _lastBehind)) PlayBehindTick(pan, tick);
             return true;
         }
+
+        /// <summary>A kaiju's blow or fall farther away than this (sim units) is no news to this player: it stays a sound of the world.</summary>
+        private const float NearNews = 20f;
 
         private bool PlaySub(int cue, float intensity, bool shakeOff)
         {

@@ -40,7 +40,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             FirstMinutes.Override = null;
             Assert.IsFalse(FirstMinutes.Default, "the owners see pictures first");
             Assert.IsFalse(FirstMinutes.On);
-            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, UntilHatch = 100, AtEgg = true };
+            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, CarryAmount = 5, UntilHatch = 100, AtEgg = true };
             Assert.AreEqual("Take your biomass to the egg so it joins your team", DemoHudWords.Line(GuideStep.None, s));
             s.Carry = CarryKind.Corruption;
             Assert.AreEqual("Take the dark crystals to the egg to turn it wild", DemoHudWords.Line(GuideStep.None, s));
@@ -55,6 +55,34 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(GuideHatch.On);
         }
 
+        [Test]
+        public void TheHillOpensLateOnlyAfterAYesAndThenItIsSaid()
+        {
+            Assert.IsFalse(HillOpens.Default, "a rule of the match: the owners decide");
+            try
+            {
+                var rules = new CriticalMass.Runtime.Flow.MatchRules { Sandbox = true };
+                GameConfig cfg = GameConfig.CreateDefault();
+                HillOpens.Override = false;
+                rules.ApplyTo(cfg);
+                Assert.AreEqual(0, cfg.Depth.Demo.HillOpensAfter);
+                cfg = GameConfig.CreateDefault();
+                HillOpens.Override = true;
+                rules.ApplyTo(cfg);
+                Assert.AreEqual(DemoRules.HillOpensAfter, cfg.Depth.Demo.HillOpensAfter);
+            }
+            finally { HillOpens.Override = null; }
+            var s = new HudState { HasPlayer = true, Alive = true, UntilHatch = 100, HillOpensIn = 4, ClockRemaining = 400 };
+            Assert.AreEqual("The hill opens in 4", DemoHudWords.Line(GuideStep.Stand, s), "he is there and nothing counts yet");
+            Assert.AreEqual("The hill opens in 4", MatchScreenTwo.Chip(s));
+            Assert.AreSame(HillOpens.In(4), HillOpens.In(4), "built once");
+            s.OffHill = true;
+            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.Follow, s), "on his way there the line stays");
+            s.HillOpensIn = 0;
+            s.OffHill = false;
+            Assert.AreNotEqual("The hill opens in 4", DemoHudWords.Line(GuideStep.Stand, s));
+        }
+
         static string Say(GuideStep s) => DemoGuide.Words(s, ControlDevice.KeyboardMouse);
 
         [Test]
@@ -66,9 +94,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.Bush, "Hold E at the glowing bush"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.Crater, "Holes stop anyone walking through"),
-                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"),
+                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Swing at your wall to break it again"),
                 (GuideStep.Friends, "Stay close to your friends"), (GuideStep.Heal, "Left click a hurt friend to heal"), (GuideStep.KeepUp, "Keep them standing. That's your job"),
-                (GuideStep.Pillar, "Knock over the stone pillar"), (GuideStep.Follow, "Stand on the hill"), (GuideStep.Stand, "Standing in the ring scores"),
+                (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Stand on the hill"), (GuideStep.Stand, "Standing in the ring scores"),
                 (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Egg: whoever feeds it most gets it"),
                 (GuideStep.Gather, "Hold E at a bush, then feed the egg"), (GuideStep.Feed, "Hold E at a bush, then feed the egg"),
             })

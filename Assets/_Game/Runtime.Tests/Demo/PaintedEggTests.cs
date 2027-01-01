@@ -15,9 +15,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         const double None = double.NaN, Far = 100, Never = double.PositiveInfinity;
 
         [Test]
-        public void ItIsForSandboxMatchesAndWaitsForItsSwitch()
+        public void ItIsForSandboxMatchesAndFollowsItsSwitch()
         {
-            Assert.IsFalse(NewKaijuEgg.On);
+            Assert.IsTrue(NewKaijuEgg.On, "the owners said yes");
             Assert.IsNull(ArtMapping.PaintedEggFor(null));
             Assert.IsFalse(ArtMapping.PaintedEggIn(false, true), "off: the old egg");
             Assert.IsFalse(ArtMapping.PaintedEggIn(true, false), "a full match keeps the old egg");

@@ -60,6 +60,7 @@ namespace CriticalMass.Runtime.Game
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
+            ("-groundMarks", "CriticalMass.Runtime.View.Reactions.BattleMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
             ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
             (Backdrop2.Flag, "CriticalMass.Runtime.View.Atmosphere.Backdrop2"),
@@ -83,7 +84,12 @@ namespace CriticalMass.Runtime.Game
                 Debug.Log($"{LogTag} cameras SKIPPED: this build has no {flag}");
                 return false;
             }
-            if (!Asked(LimeFlag)) return true;
+            if (FilmLooks.Unknown(Environment.GetCommandLineArgs()).Count > 0)
+            {
+                Debug.Log($"{LogTag} cameras SKIPPED: {FilmLooks.WithoutFlag} names a look this build does not have");
+                return false;
+            }
+            if (!Asked(LimeFlag) || FilmLooks.Without(LimeFlag)) return true;
             MethodInfo lime = game.GetType(LimeType)?.GetMethod(LimeMethod, BindingFlags.Public | BindingFlags.Static);
             if (lime == null)
             {

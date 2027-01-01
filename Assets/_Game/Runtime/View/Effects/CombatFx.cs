@@ -440,7 +440,7 @@ namespace CriticalMass.Runtime.View.Effects
                     if (e.A == me && e.Value <= 0) PlayerFeedback.Report(FeedbackChannel.WhiffCue, me, 1f, FxSource);
                     return;
                 case FxKind.StructureHit:
-                    if (!SolidAhead.ViewOnly(e.B)) CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e, w);
+                    if (!SolidAhead.ViewOnly(e.B) && e.B != PlayerReasons.StructureBlock) CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e, w);
                     if (e.A == me) CriticalMass.Runtime.Camera.FightState.MarkCombat(Time.unscaledTimeAsDouble);
                     if (e.A == me && e.B > SolidAhead.Block)   // a block and a pillar have their sound from the sound feed
                         CriticalMass.Runtime.Audio.Sound.SoundDirector.PlayCueAt(e.B == SolidAhead.Tree || e.B == SolidAhead.Wood ? "hit_wood" : e.B == SolidAhead.Crystal ? "sb_ore_hit" : "structure_solid", e.X, e.Z, true);
@@ -886,14 +886,14 @@ namespace CriticalMass.Runtime.View.Effects
             return m;
         }
 
-        /// <summary>HitLooks2: a copy that only lays a light in the team's own colour over the lit body, so shading, cloth and outline stay.
+        /// <summary>HitLooks2: a copy that only lays a warm white light over the lit body, so shading, cloth and outline stay.
         /// Same dictionaries as the white and the cream copy (one switch a run), so they are freed with them.</summary>
         private Material BlowMaterial(Material source, bool own, bool calm)
         {
             Dictionary<Material, Material> cache = !calm ? _flash : own ? _tint : _tintOther;
             if (cache.TryGetValue(source, out Material m)) return m;
             m = new Material(source) { name = source.name + " (Blow)" };
-            Color light = HitLooks2.FlashColour(m.HasProperty("_TeamGlow") ? m.GetColor("_TeamGlow") : HitFeelTuning.FlashCream);
+            Color light = HitLooks2.FlashLight;
             Color lin = light.linear;   // the shader mixes it in after the lighting
             if (m.HasProperty(HitFlashId)) m.SetVector(HitFlashId, new Vector4(lin.r, lin.g, lin.b, HitLooks2.FlashShareOf(calm, own)));
             if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", light);
@@ -991,6 +991,9 @@ namespace CriticalMass.Runtime.View.Effects
             BuildVignetteCanvas(tex);
         }
 
+        /// <summary>How solid the edge is at r (1 about at the middle of the screen's sides): nothing before 0.72, 0.85 in the corners.</summary>
+        public static float EdgeAlpha(float r) => 0.85f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1.10f, r));
+
         private static Texture2D VignetteTexture(Color32 outer, Color32 inner, string name)
         {
             const int n = 128;
@@ -1001,9 +1004,9 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
                 float r = Mathf.Sqrt(u * u * 0.8f + v * v * 1.1f);
-                // Two hard steps (toon): an outer dark-red band and a thinner inner band.
-                float a = r > 1.02f ? 0.85f : r > 0.86f ? 0.55f : r > 0.76f ? 0.22f : 0f;
-                Color32 c = r > 1.02f ? outer : inner;
+                // One soft slope. It had hard steps, and a step in so small a picture is a staircase of blocks over the whole screen: rings in the clouds.
+                float a = EdgeAlpha(r);
+                Color32 c = Color32.Lerp(inner, outer, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.94f, 1.10f, r)));
                 c.a = (byte)(a * 255);
                 px[y * n + x] = c;
             }

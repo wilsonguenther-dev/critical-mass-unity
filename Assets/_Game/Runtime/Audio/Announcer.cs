@@ -170,7 +170,7 @@ namespace CriticalMass.Runtime.Audio
         /// <summary>Queues a trigger at time now; false when it was already waiting.</summary>
         public bool Enqueue(AnnouncerTrigger t, double now)
         {
-            if (IsPending(t)) return false;
+            if (Refresh(t, now)) return false;
             if (_count == Capacity)
             {
                 // Full: push out the lowest priority, oldest line.
@@ -187,6 +187,36 @@ namespace CriticalMass.Runtime.Audio
             _at[_count] = now;
             _count++;
             return true;
+        }
+
+        /// <summary>What this line says has stopped being true: it is dropped at the next look instead of being said.</summary>
+        public void NoLongerTrue(AnnouncerTrigger t)
+        {
+            if (LoudOrder.Off) return;
+            for (int i = 0; i < _count; i++) if (_trig[i] == t) _at[i] = double.NegativeInfinity;
+        }
+
+        /// <summary>Already waiting? One that had stopped being true is true again from now.</summary>
+        bool Refresh(AnnouncerTrigger t, double now)
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                if (_trig[i] != t) continue;
+                if (double.IsNegativeInfinity(_at[i])) _at[i] = now;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A line that has to be said (LoudOrder: Waits) stays fresh while something louder has the moment. "One minute left" comes
+        /// once a match and stays true: it waits for the end of the line before it too (one match in six went without it).</summary>
+        void KeepForTheirTurn(double now)
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                Shout s = LoudOrder.Of(_trig[i]);
+                if (now - _at[i] <= MaxAgeSeconds && LoudOrder.Waits(s) && (!LoudOrder.Free(s, now) || s == Shout.LastMinute && !LoudOrder.Off && !CooledDown(now))) _at[i] = now;
+            }
         }
 
         /// <summary>Drops lines older than MaxAgeSeconds.</summary>
@@ -212,14 +242,18 @@ namespace CriticalMass.Runtime.Audio
         public bool TryNext(double now, out AnnouncerLine line)
         {
             line = null;
+            KeepForTheirTurn(now);
             Expire(now);
             if (_count == 0 || now - _lastStart < CooldownSeconds) return false;
-            int best = 0;
-            for (int i = 1; i < _count; i++)
+            int best = -1;
+            for (int i = 0; i < _count; i++)
             {
+                if (!LoudOrder.MaySay(_trig[i], now - _at[i], now)) continue;   // something louder has the moment, or it may be over in a blink
+                if (best < 0) { best = i; continue; }
                 int pi = AnnouncerLines.For(_trig[i]).Priority, pb = AnnouncerLines.For(_trig[best]).Priority;
                 if (pi > pb || (pi == pb && _at[i] < _at[best])) best = i;
             }
+            if (best < 0) return false;
             AnnouncerTrigger t = _trig[best];
             RemoveAt(best);
             line = AnnouncerLines.For(t);
@@ -317,7 +351,7 @@ namespace CriticalMass.Runtime.Audio
             if (!ReferenceEquals(w, _world) || w.EventHead < _cursor) Reset(w);
             TeamId me = w.ActorCount > 0 ? w.Actors[LocalSeat.Actor].Team : TeamId.Azure;
             MatchState m = w.Match;
-            if (!_started)
+            if (!_started && !DemoHooks.HillClosed(w))   // his line says that the hill is open
             {
                 _started = true;
                 if (m.Phase == MatchPhase.Playing) q.Enqueue(AnnouncerTrigger.MatchStart, now);
@@ -400,6 +434,13 @@ namespace CriticalMass.Runtime.Audio
         void OnHill(int code, TeamId me, AnnouncerQueue q, double now)
         {
             int mine = me == TeamId.Azure ? 1 : 2;
+            if (code != 3) q.NoLongerTrue(AnnouncerTrigger.HillContested);
+            if (code != 3 && code != _owner)   // a turn that has been turned back is not news
+            {
+                q.NoLongerTrue(AnnouncerTrigger.HillTaken);
+                q.NoLongerTrue(AnnouncerTrigger.HillTakenByEnemy);
+                q.NoLongerTrue(AnnouncerTrigger.HillLost);
+            }
             if (code == 1 || code == 2)
             {
                 if (code != _owner) q.Enqueue(code == mine ? AnnouncerTrigger.HillTaken : AnnouncerTrigger.HillTakenByEnemy, now);
@@ -680,7 +721,9 @@ namespace CriticalMass.Runtime.Audio
         void Begin(AnnouncerLine line)
         {
             _current = line;
-            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(ScreenWords(line), CriticalMass.Runtime.Hud.Urgency.News, 3f);
+            Shout about = LoudOrder.Of(line.Trigger);
+            LoudOrder.Start(about, Time.unscaledTimeAsDouble);
+            if (CriticalMass.Runtime.Hud.DemoHud.Active && SubtitlesEnabled) CriticalMass.Runtime.Hud.DemoMessages.Say(ScreenWords(line), CriticalMass.Runtime.Hud.Urgency.News, 3f, null, about);
             float now = Time.unscaledTime;
             _lineStart = now;
             float len = line.Clip != null ? line.Clip.length : Mathf.Max(1.6f, line.Text.Length * 0.06f);

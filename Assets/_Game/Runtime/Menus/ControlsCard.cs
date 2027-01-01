@@ -355,10 +355,10 @@ namespace CriticalMass.Runtime.Menus
     }
 
     /// <summary>
-    /// The controls card on its own screen (DG-14). Three ways in: the pause menu's CONTROLS entry, the VIEW CONTROLS
-    /// button at the top of Settings, Controls (both call Show), and once, by itself, for about 6 seconds at the first
-    /// spawn of the first match ever played (ShowFirstTime; dismissed by any input; PlayerPrefs cm.controlsCardSeen
-    /// keeps it from coming back unless ResetSeen is called). Modal (Show): a Void Navy wash, the card and a BACK button
+    /// The controls card on its own screen (DG-14). It opens only when somebody asks for it: the pause menu's CONTROLS entry
+    /// and the VIEW CONTROLS button at the top of Settings, Controls (both call Show). It never opens by itself: until
+    /// 2026-12-31 it covered the first six seconds of the first match while the clock ran. What a first match needs is on the
+    /// loading screen in big signs (LoadingScreen.DemoKeys) and then on the prompt line. A Void Navy wash, the card and a BACK button
     /// with the focus; Escape / Start / B close it (while the pause menu is open, PauseMenu forwards those presses).
     /// Follows the device used last and every rebind live. Screen Space - Camera canvas, sorting order 45 (above the
     /// pause menu's 40).
@@ -371,18 +371,11 @@ namespace CriticalMass.Runtime.Menus
     [CriticalMass.Runtime.Flow.GameOverlay(Order = 31, Scope = CriticalMass.Runtime.Flow.OverlayScope.Always)]   // installed once by GameBootstrap through the overlay registry
     public sealed class ControlsCardScreen : MonoBehaviour
     {
-        public const string SeenKey = "cm.controlsCardSeen";
-        public const float FirstTimeSeconds = 6f;
-        /// <summary>Inputs in the first moments of the auto card do not dismiss it (the key that started the match).</summary>
-        public const float FirstTimeGraceSeconds = 0.35f;
         const float FadeSeconds = 0.18f;
 
-        public enum CardMode { Closed, Modal, FirstTime }
+        public enum CardMode { Closed, Modal }
 
         static ControlsCardScreen _instance;
-
-        /// <summary>The auto first-spawn card is allowed (the game flow can turn it off and call ShowFirstTime itself).</summary>
-        public static bool AutoFirstTime = true;
 
         public static bool IsOpen => _instance != null && _instance.Mode != CardMode.Closed;
         public static ControlsCardScreen Instance => _instance;
@@ -407,27 +400,12 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>The page shown: false = ALL CONTROLS, true = CONTROLLER.</summary>
         public bool ControllerPage { get; private set; }
-        VectorShape _timer;
         float _openedAt, _alpha;
         Action _onClosed;
         GameObject _restoreFocus;
         bool _dirty = true;
         SimDriverBehaviour _driver;
         HumanInputSource _input;
-        int _nextLook;
-
-        /// <summary>The player has seen the first-time card (or opened the card).</summary>
-        public static bool Seen
-        {
-            get => CmPrefs.GetInt(SeenKey, 0) == 1;
-            set
-            {
-                CmPrefs.SetInt(SeenKey, value ? 1 : 0);
-                CmPrefs.Save();
-            }
-        }
-
-        public static void ResetSeen() => Seen = false;
 
         /// <summary>The screen object (created on first use, in the active scene).</summary>
         public static ControlsCardScreen Ensure()
@@ -444,16 +422,7 @@ namespace CriticalMass.Runtime.Menus
         public static void Show(Action onClosed = null)
         {
             ControlsCardScreen s = Ensure();
-            s.Open(CardMode.Modal, onClosed);
-        }
-
-        /// <summary>The first-time card: shows (and returns true) only if it was never seen. Marks it seen.</summary>
-        public static bool ShowFirstTime()
-        {
-            if (Seen) return false;
-            Seen = true;
-            Ensure().Open(CardMode.FirstTime, null);
-            return true;
+            s.Open(onClosed);
         }
 
         public static void Hide()
@@ -542,10 +511,6 @@ namespace CriticalMass.Runtime.Menus
             tv.OnLaid(LayForTv);
             WireNavigation();
             _hint = MenuUi.Label(_space, "Hint", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 260f, 1020f, 1400f, 36f, "", 2f);
-            _timer = MenuUi.Shape(_space, "Timer", ShapeKind.RoundRect, x + 32f, y + h - 10f, w - 64f, 6f, CMTokens.ToolBrass.Color, -1f);
-            _timer.EmptyColor = CMTokens.WithAlpha(CMTokens.MeterEmpty.Color, 0.8f);
-            _timer.OutlinePx = 0f;
-            _timer.RimPx = 0f;
             _tabAll.AsTab().SetChosen(true);
             _tabPad.AsTab();
             Canvas.enabled = false;
@@ -845,57 +810,43 @@ namespace CriticalMass.Runtime.Menus
             if (Mathf.Abs(Canvas.scaleFactor - s) > 1e-4f) Canvas.scaleFactor = s;
         }
 
-        void Open(CardMode mode, Action onClosed)
+        void Open(Action onClosed)
         {
             Build();
-            Mode = mode;
+            Mode = CardMode.Modal;
             _onClosed = onClosed;
             _openedAt = Time.unscaledTime;
             _alpha = 0f;
             _group.alpha = 0f;
             Canvas.enabled = true;
-            bool modal = mode == CardMode.Modal;
-            if (_wall != null) _wall.gameObject.SetActive(modal);
-            if (_bars != null) _bars.SetActive(modal);
-            _wash.raycastTarget = modal;
-            _wash.color = CMTokens.WithAlpha(CMTokens.VoidNavy.Color, modal ? 0.72f : 0.35f);
-            _group.blocksRaycasts = modal;
-            _group.interactable = modal;
-            _back.gameObject.SetActive(modal);
-            _tabAll.gameObject.SetActive(modal);
-            _tabPad.gameObject.SetActive(modal);
-            ShowPresets(modal && !ControllerPage);
+            _wash.raycastTarget = true;
+            _group.blocksRaycasts = true;
+            _group.interactable = true;
+            ShowPresets(!ControllerPage);
             WireNavigation();
-            if (!modal && ControllerPage) SetPage(false);
-            _timer.gameObject.SetActive(!modal);
-            _timer.Fill01 = 1f;
             _dirty = true;
             ControlBindings.Sample();
             Card.Refresh(ControlBindings.ActiveDevice);
             UpdateHint();
             UpdateScale();
-            if (modal)
+            EventSystem es = EventSystem.current;
+            _restoreFocus = es != null ? es.currentSelectedGameObject : null;
+            if (es != null)
             {
-                EventSystem es = EventSystem.current;
-                _restoreFocus = es != null ? es.currentSelectedGameObject : null;
-                if (es != null)
-                {
-                    es.SetSelectedGameObject(null);
-                    _back.Select();
-                }
-                // controls-1: the controller page opens first when the player is on a controller.
-                if (ControlBindings.ActiveDevice == ControlDevice.Gamepad && !ControllerPage) SetPage(true);
+                es.SetSelectedGameObject(null);
+                _back.Select();
             }
+            // controls-1: the controller page opens first when the player is on a controller.
+            if (ControlBindings.ActiveDevice == ControlDevice.Gamepad && !ControllerPage) SetPage(true);
         }
 
         public void Close()
         {
             if (Mode == CardMode.Closed) return;
-            bool modal = Mode == CardMode.Modal;
             Mode = CardMode.Closed;
             if (Canvas != null) Canvas.enabled = false;
             EventSystem es = EventSystem.current;
-            if (modal && es != null && es.currentSelectedGameObject == _back.gameObject)
+            if (es != null && es.currentSelectedGameObject == _back.gameObject)
             {
                 es.SetSelectedGameObject(null);
                 if (_restoreFocus != null && _restoreFocus.activeInHierarchy) es.SetSelectedGameObject(_restoreFocus);
@@ -913,18 +864,13 @@ namespace CriticalMass.Runtime.Menus
         {
             if (_hint == null) return;
             bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
-            string s = Mode == CardMode.FirstTime ? (pad ? "PRESS ANY BUTTON TO PLAY" : "PRESS ANY KEY TO PLAY")
-                : pad ? "A SELECT   ·   LB / RB PAGE   ·   B BACK" : "ENTER SELECT   ·   TAB PAGE   ·   ESC BACK";
+            string s = pad ? "A SELECT   ·   LB / RB PAGE   ·   B BACK" : "ENTER SELECT   ·   TAB PAGE   ·   ESC BACK";
             HudText.Set(_hint, s);
         }
 
         void Update()
         {
-            if (Mode == CardMode.Closed)
-            {
-                WatchFirstSpawn();
-                return;
-            }
+            if (Mode == CardMode.Closed) return;
             ControlBindings.Sample();
             UpdateScale();
             if (_dirty)
@@ -938,12 +884,6 @@ namespace CriticalMass.Runtime.Menus
             _alpha = Mathf.Min(1f, age / FadeSeconds);
             if (Mathf.Abs(_group.alpha - _alpha) > 1e-3f) _group.alpha = _alpha;
 
-            if (Mode == CardMode.FirstTime)
-            {
-                _timer.Fill01 = 1f - Mathf.Clamp01(age / FirstTimeSeconds);
-                if (age >= FirstTimeSeconds || (age >= FirstTimeGraceSeconds && AnyInput())) Close();
-                return;
-            }
             // Modal: Escape / Start / B close, unless the open pause menu owns those presses (it forwards them).
             Keyboard kb = Keyboard.current;
             Gamepad gp = Gamepad.current;
@@ -980,34 +920,6 @@ namespace CriticalMass.Runtime.Menus
             return gp != null && (gp.dpad.up.wasPressedThisFrame || gp.dpad.down.wasPressedThisFrame);
         }
 
-        /// <summary>Any key, mouse button or controller button / stick this frame.</summary>
-        public static bool AnyInput()
-        {
-            Keyboard kb = Keyboard.current;
-            if (kb != null && kb.anyKey.wasPressedThisFrame) return true;
-            Mouse m = Mouse.current;
-            if (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame || m.middleButton.wasPressedThisFrame)) return true;
-            Gamepad gp = Gamepad.current;
-            return gp != null && ControlBindings.GamepadUsed(gp);
-        }
-
-        /// <summary>
-        /// First spawn of the first match ever: actor 0 alive and human-driven, ticking, no title, pause, loading or class
-        /// screen in the way. Player builds and the editor; never in batch mode, tests or the capture tool's matches.
-        /// </summary>
-        void WatchFirstSpawn()
-        {
-            if (!AutoFirstTime || Application.isBatchMode || SimDriverBehaviour.CaptureMode) return;
-            if (Time.frameCount < _nextLook) return;
-            _nextLook = Time.frameCount + 10;
-            if (Seen) return;
-            FindGame();
-            if (_driver == null || _driver.World == null || _input == null || _driver.HumanAutopilot) return;
-            if (_driver.GetComponent<TitleScreen>() != null || _input.State.Paused || LoadingScreen.IsOpen || ClassSelect.IsOpen) return;
-            CriticalMass.Sim.Core.World w = _driver.World;
-            if (w.Tick < 1 || w.ActorCount < 1 || !w.Actors[LocalSeat.Actor].Alive) return;
-            ShowFirstTime();
-        }
     }
 
     /// <summary>Creates the controls card screen with the game on boot and after every scene load (MenuInstaller pattern).</summary>

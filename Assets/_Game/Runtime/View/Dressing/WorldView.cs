@@ -593,7 +593,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Tints every hill-site material (ring, rim, arcs, horns, banners, breakables) for the hill state.</summary>
         public void ApplyHill(HillState s)
         {
-            bool blind = HitLooks2.On && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            bool blind = ContestedHill.Shown && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
             if (s == _hillShown && blind == _hillBlind) return;
             _hillShown = s;
             _hillBlind = blind;
@@ -608,7 +608,7 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColor("_TeamCloth", Hex(cloth));
             m.SetColor("_TeamGlow", Hex(glow));
             m.SetColor("_TeamDark", Hex(dark));
-            if (!HitLooks2.On) return;
+            if (!ContestedHill.Shown) return;
             // the ring's turns read the two marker colours (HitLooks2.InTurns); the same where one side holds it, both teams' while contested
             Color painted = m.GetColor("_DefaultGlow");
             (Color first, Color second) = HitLooks2.RingColours(s, Hex(glow));
@@ -681,6 +681,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
                 if (WaterLight.On && p.Piece == WaterLight.Fall) continue;   // poured by the ambient sprites (WaterLight.Pours)
+                if (WaterLight.On && _groundPainted && WaterLight.OldLight(p.Piece) && _map.Shrine != null && NearShrine(p)) continue;   // the ground is lit there
                 if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
                 if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
@@ -1705,10 +1706,10 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
-            if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
+            if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) { DropOldPool(d); if (WaterLight.On) WaterLight.CalmBasin(d.V, d.C); }
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
-            if (HitLooks2.On && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
+            if (ContestedHill.Shown && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
             if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
@@ -1723,6 +1724,13 @@ namespace CriticalMass.Runtime.View.Dressing
             const float half = 0.73f;   // of the painted value: half of it in light
             for (int i = 0; i < c.Length; i++)
                 if (c[i].a >= 176 && c[i].a <= 207) c[i] = new Color32((byte)(c[i].r * half), (byte)(c[i].g * half), (byte)(c[i].b * half), c[i].a);
+        }
+
+        private bool NearShrine(in WorldPlacement p)
+        {
+            Vector3 at = p.Matrix.GetColumn(3);
+            double dx = at.x - _map.Shrine.X, dz = -at.z - _map.Shrine.Z;
+            return dx * dx + dz * dz < WaterLight.OldLightReach * WaterLight.OldLightReach;
         }
 
         /// <summary>World finish: the shrine's flat blue disc and its white ring; the pool is painted into the ground there.</summary>

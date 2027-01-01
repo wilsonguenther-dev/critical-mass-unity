@@ -44,6 +44,33 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(3, SeeThrough.ShaderPasses);
         }
 
+        /// <summary>A crown beside the line to the fighter but near the lens fills the picture without covering him: it goes. One behind him, behind
+        /// the lens, far to the side or small stays, and it comes back later than it went, so it never flickers.</summary>
+        [Test]
+        public void ACrownThatFillsThePictureIsTakenAway()
+        {
+            double share(double x, double z, double r, double y0 = 0, double y1 = 4) => GroundCollision.ViewShare(0, 3, 0, 4.4, 1.8, 0, new SeeThroughCylinder { X = x, Z = z, R = r, Y0 = y0, Y1 = y1, Soft = true }, 50, 16.0 / 9.0);
+            Assert.Greater(share(2.0, 1.7, 1.3), GroundView.CrownFills, "beside the lens");
+            Assert.AreEqual(share(2.0, 1.7, 1.3), share(2.0, -1.7, 1.3), 1e-9, "on either side");
+            Assert.AreEqual(0, share(-2.5, 0, 1.3), "behind the lens");
+            Assert.AreEqual(0, share(8, 1, 1.3), "behind the fighter");
+            Assert.Less(share(2.0, 6, 1.3), GroundView.CrownClears, "far to the side");
+            Assert.Less(share(3.2, 0.9, 0.25, 0, 1), GroundView.CrownClears, "a post");
+            Assert.LessOrEqual(share(0.5, 0.2, 3), 1);
+            Assert.Less(GroundView.CrownClears, GroundView.CrownFills);
+        }
+
+        /// <summary>A step in the small picture of the hurt edge is a staircase of blocks on the screen.</summary>
+        [Test]
+        public void TheHurtEdgeHasNoSteps()
+        {
+            float most = 0f;
+            for (int i = 1; i < 64; i++) most = Mathf.Max(most, Mathf.Abs(CriticalMass.Runtime.View.Effects.CombatFx.EdgeAlpha(i / 48f) - CriticalMass.Runtime.View.Effects.CombatFx.EdgeAlpha((i - 1) / 48f)));
+            Assert.Less(most, 0.09f);
+            Assert.AreEqual(0f, CriticalMass.Runtime.View.Effects.CombatFx.EdgeAlpha(0.7f));
+            Assert.AreEqual(0.85f, CriticalMass.Runtime.View.Effects.CombatFx.EdgeAlpha(1.2f), 1e-4f);
+        }
+
         [Test]
         public void TheGroundKeptIsTheHighestBesideACell()
         {

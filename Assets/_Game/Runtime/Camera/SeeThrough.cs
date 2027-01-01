@@ -40,16 +40,34 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>Occluder dither hook: screen-space radius around the player in world units at his depth.</summary>
         public const float HookRadius = 2.2f;
 
+        /// <summary>How solid the shape is: in his team's colour, and over his own kaiju.</summary>
+        public const float Solid = 0.62f, SolidOnKaiju = 0.86f;
+
+        /// <summary>The kaiju that covers him fights for his side, so its crystals have his team's colour and a shape in that colour is
+        /// lost in them (pure; tests).</summary>
+        public static bool NeedsOwnColour(KaijuState kaiju, CriticalMass.Sim.Config.TeamId team, bool kaijuCovers) =>
+            kaijuCovers && kaiju == (team == CriticalMass.Sim.Config.TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson);
+
+        /// <summary>The shape's fill and edge, k of the way from the team's colour with a cream line to the YOU sign's with a dark line.</summary>
+        public static (Color fill, Color edge, float solid) Look(Color team, float k) =>
+            (Color.Lerp(team, CriticalMass.Runtime.Hud.DemoHudLook.You, k), Color.Lerp(CMTokens.WarmCream.Color, CriticalMass.Runtime.Hud.DemoHudLook.Ink, k), Mathf.Lerp(Solid, SolidOnKaiju, k));
+
+        private int _kaijuCylinder = -1;
+        private readonly SeeThroughCylinder[] _kaijuOnly = new SeeThroughCylinder[1];
+
         public SimDriverBehaviour Driver;
 
         /// <summary>True while the player is covered this frame (tests and the debug HUD read it).</summary>
         public bool Covered { get; private set; }
+        /// <summary>0..1: how far his shape has gone from his team's colour to the YOU sign's.</summary>
+        public float InOwnKaiju { get; private set; }
         /// <summary>0..1 silhouette strength.</summary>
         public float Fade { get; private set; }
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int RimId = Shader.PropertyToID("_RimColor");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
+        private static readonly int SolidId = Shader.PropertyToID("_Solid");
         private static readonly int HookPosId = Shader.PropertyToID("_CM_SeeThroughPos");
         private static readonly int HookRadiusId = Shader.PropertyToID("_CM_SeeThroughRadius");
 
@@ -125,8 +143,18 @@ namespace CriticalMass.Runtime.Camera
                     Material m = SeeThroughMaterial;
                     if (m != null)
                     {
-                        m.SetColor(ColorId, CMTokens.Team(w.Actors[LocalSeat.Actor].Team));
-                        m.SetColor(RimId, CMTokens.WarmCream.Color);
+                        bool mine = false;
+                        if (covered && _kaijuCylinder >= 0)
+                        {
+                            _kaijuOnly[0] = _cyl[_kaijuCylinder];
+                            mine = NeedsOwnColour(w.Kaiju.State, w.Actors[LocalSeat.Actor].Team, SeeThroughProbe.Covered(null, cx, cp.y, cz, px, py, pz, _kaijuOnly, 1));
+                        }
+                        // he comes into view in the right colour at once, and changes it softly while he is covered
+                        if (covered) InOwnKaiju = Fade <= 0f ? (mine ? 1f : 0f) : Mathf.MoveTowards(InOwnKaiju, mine ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
+                        (Color fill, Color edge, float solid) = Look(CMTokens.Team(w.Actors[LocalSeat.Actor].Team), InOwnKaiju);
+                        m.SetColor(ColorId, fill);
+                        m.SetColor(RimId, edge);
+                        m.SetFloat(SolidId, solid);
                     }
                 }
             }
@@ -154,11 +182,13 @@ namespace CriticalMass.Runtime.Camera
             }
             n = KeepWhole.Gather(cx, cz, px, py, pz, _cyl, n, MaxCylinders - 1);   // the pillar, the hill's stones, the egg's stand: whole, so he shows through
             Kaiju k = w.Kaiju;
+            _kaijuCylinder = -1;
             if (w.Match.Hatched && k.State != KaijuState.Egg)
             {
                 double a = Driver.Alpha;
                 bool away = View.Demo.HatchWalk.Shown(w, a, out double kx, out double kz);
                 double ky = away ? View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, kx, kz);
+                _kaijuCylinder = n;
                 _cyl[n++] = new SeeThroughCylinder { X = kx, Z = kz, R = w.Config.Kaiju.Radius, Y0 = ky, Y1 = ky + w.Config.Render.KaijuHeight };
             }
             return n;

@@ -113,9 +113,9 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
   Add fixture names to filter; `--all` includes the slow ones.
 - These pins must never move: `SimVersionTests`, `BotDifficultyTests`, `CombatFeelTests`, `B15RulesTests`,
   `SimPhysicsSoakTests`. If one does, a demo change leaked into the normal game: find it, do not re-pin.
-- Five tests failed on the starting commit (078b7648) on this Mac, before any demo work, with the same numbers since: three in
-  `MovementShiverTests`, `PhysicsFeelTests.Items3678...` and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed`. A sixth,
-  `SimTickCostTests.HeavyTicks...`, measures speed and comes and goes with the machine's load.
+- Three tests fail on this Mac with the same numbers since the starting commit (078b7648): `MovementShiverTests.NoShiver...`,
+  `PhysicsFeelTests.Items3678...` and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed`. A fourth, `SimTickCostTests.HeavyTicks...`,
+  measures speed: it fails on a busy machine, and its limits come from the CI runner. The release is no slower than the starting commit.
 - `DemoSoakTests` plays whole sandbox matches with bots. Run it after any sim change.
 
 ## Notes per lane
@@ -164,9 +164,15 @@ wood because gathering is off.
   until the hatch, whoever played before: the pillar, the hill, the egg. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
   three quiet seconds, who you are, one job of your class with a ring in the world, dots from a load to the egg, the loading words.
   What the player did in two matches is passed over until somebody goes back to the title. Off: pause page or Game settings
-  (`GameSettings.GuideOn`). `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
+  (`GameSettings.GuideOn`). `HillOpens` (off; `-hillOpens`): nobody holds the hill or
+  scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
+  `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
+- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
+  every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
+  the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
+  when his first wall stands (`GuideStep.BreakOwn`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 

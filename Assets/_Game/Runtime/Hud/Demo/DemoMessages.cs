@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Menu;
 using UnityEngine;
 
@@ -39,6 +40,7 @@ namespace CriticalMass.Runtime.Hud
         {
             public string Text, Icon;
             public Urgency Level;
+            public Shout About;
             public float Seconds, At;
             public bool Back;   // it was on the screen before: its place is paid for
         }
@@ -46,7 +48,7 @@ namespace CriticalMass.Runtime.Hud
         static float _bannerAt = float.NegativeInfinity;
         static string _bannerText;
         static bool IsBanner(Urgency l) => l == Urgency.News || l == Urgency.Alarm;
-        static bool Free(in Item it) => it.Back || !IsBanner(it.Level) || (!KeepFree && _clock - _bannerAt >= BannerGap);
+        static bool Free(in Item it) => it.Back || !IsBanner(it.Level) || (!KeepFree && _clock - _bannerAt >= BannerGap && LoudOrder.Free(it.About, _clock));
 
         static readonly Item[] Queue = new Item[Waiting];
         static int _n;
@@ -68,11 +70,11 @@ namespace CriticalMass.Runtime.Hud
             b.Style == BannerStyle.Corruption || b.Priority >= 5 || (b.Icon != null && b.Icon.StartsWith("kaiju", System.StringComparison.Ordinal)) ? Urgency.Alarm
             : b.Priority >= 3 ? Urgency.News : Urgency.Tip;
 
-        /// <summary>Asks for the line. Capital words become a sentence.</summary>
-        public static void Say(string text, Urgency level, float seconds, string icon = null)
+        /// <summary>Asks for the line. Capital words become a sentence. about: what a banner is news of (LoudOrder): it waits while something louder is said.</summary>
+        public static void Say(string text, Urgency level, float seconds, string icon = null, Shout about = Shout.None)
         {
             if (string.IsNullOrEmpty(text)) return;
-            var it = new Item { Text = MenuWords.Sentence(text), Icon = icon, Level = level, Seconds = Mathf.Clamp(seconds, MinSeconds, LongestSeconds), At = _clock };
+            var it = new Item { Text = MenuWords.Sentence(text), Icon = icon, Level = level, About = about, Seconds = Mathf.Clamp(seconds, MinSeconds, LongestSeconds), At = _clock };
             if (_up && it.Text == _now.Text)   // said again: it stays, it does not blink
             {
                 _now.Seconds = Mathf.Min(LongestSeconds, _clock - _shownAt + it.Seconds);
@@ -172,6 +174,7 @@ namespace CriticalMass.Runtime.Hud
             if (!IsBanner(it.Level) || it.Back) return;
             _bannerAt = _clock;
             _bannerText = it.Text;
+            LoudOrder.Start(it.About, _clock);
         }
 
         /// <summary>The most urgent that may come now, and among equals the one that has waited longest.</summary>

@@ -29,7 +29,7 @@ namespace CriticalMass.Runtime.View.Effects
             bool calm = FeelGate.ReduceMotion;
             AddRing(t, c, 0.4f, R, 0.62f, S(calm ? 0.5 : 0.36), DustOf(GroundKinds.At(_map, x, z)), RingOnGround);
             AddRing(t + S(0.05), c, 0.2f, R * 0.7f, 0.3f, S(0.3), Warn, RingOnGround);
-            AddMark(t, c, R, 0, seed, calm ? 0.0 : S(0.09), S(7.0));
+            AddMark(t, c, R, 0, seed, calm ? 0.0 : S(0.09), S(Dressing.GroundMarks.Kept ? HandedOver : 7.0));
             for (int k = 0; k < SlamPuffs; k++)
             {
                 float a = (k + R01(seed, (uint)k) * 0.6f) / SlamPuffs * Mathf.PI * 2f, d = R * (0.62f + 0.3f * R01(seed, (uint)k + 90));

@@ -74,6 +74,12 @@ namespace CriticalMass.Runtime.View.Anim
 
         /// <summary>Degrees past the pure-sideways line (90 or 270) before the legs flip to the other strafe.</summary>
         public const double SideHysteresisDeg = 15.0;
+        /// <summary>
+        /// With no history, this close to pure sideways (degrees) counts as pure sideways. The aim is set before the step and the body is a
+        /// step further when it is drawn, so who walks straight right with the aim straight up is 1 to 2 degrees past 270 (more with a
+        /// near aim): he always started on StrafeL reversed, heels first, which is the clip for walking backward to the right.
+        /// </summary>
+        public const double SideEvenDeg = 5.0;
         /// <summary>The side state before any sideways motion (or after leaving the sideways sectors).</summary>
         public const int NoSide = -1;
 
@@ -91,7 +97,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// Outside the sideways sectors: the two neighbours of the angle, linear in angle, warp 0. Inside (60..120,
         /// 240..300, open): one strafe at weight 1 and warp = angle - that strafe's angle (at most 45 degrees). side is the
         /// strafe index chosen last time (NoSide at first): it is kept until the angle passes 90 (270) by SideHysteresisDeg.
-        /// With no history, exactly sideways picks the strafe that runs toes-first (StrafeL going left, StrafeR going right).
+        /// With no history, sideways (within SideEvenDeg) picks the strafe that runs toes-first (StrafeL going left, StrafeR going right).
         /// </summary>
         public static double DirectionWeights(double leftDeg, float[] w6, ref int side)
         {
@@ -110,7 +116,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             int hi = lo + 1;
             double mid = (lo + 0.5) * DirStepDeg; // 90 or 270
-            if (side != lo && side != hi) side = lo == 1 ? (a <= mid ? lo : hi) : (a < mid ? lo : hi);
+            if (side != lo && side != hi) side = lo == 1 ? (a <= mid + SideEvenDeg ? lo : hi) : (a < mid - SideEvenDeg ? lo : hi);
             else if (side == lo && a >= mid + SideHysteresisDeg) side = hi;
             else if (side == hi && a <= mid - SideHysteresisDeg) side = lo;
             w6[side] = 1f;

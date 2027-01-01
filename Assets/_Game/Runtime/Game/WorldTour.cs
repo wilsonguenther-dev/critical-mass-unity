@@ -50,6 +50,9 @@ namespace CriticalMass.Runtime.Game
         /// <summary>Everything on and the second polish (WorldPolish2) too: compare it with "water and light off".</summary>
         public const string PolishRow = "everything on + second polish, water and light off";
 
+        /// <summary>What a player gets: both, unless the tour was made without one.</summary>
+        public const string GameRow = "as the game starts";
+
         /// <summary>The timing rows: everything off, each switch added on top of the ones before it, everything on once more, and the
         /// first row again (what it differs from the first by is drift, not cost).</summary>
         public static List<(string label, WorldSwitch off)> Rows()
@@ -88,7 +91,6 @@ namespace CriticalMass.Runtime.Game
                 return;
             }
             StoryIntro.PlayOnFirstLaunch = false;
-            ControlsCardScreen.AutoFirstTime = false;
             if ((Cams || BackdropCams) && !SwitchesAreHere()) { Application.Quit(0); return; }
             Application.runInBackground = true;
             FogConfig.CaptureOverride = false;   // the whole map in clear sight, every fighter drawn
@@ -171,17 +173,22 @@ namespace CriticalMass.Runtime.Game
             }
             CriticalMass.Runtime.View.DecorationView.PreviewFallen = 0;
             yield return WaterPictures();
+            bool water = WaterLight.On, polish = WorldPolish2.On;
+            WaterLight.Set(false);   // "before" is before all of them
+            WorldPolish2.Set(false);
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-before", Spots[0].x, Spots[0].z);
             yield return Shoot("egg-before", Spots[1].x, Spots[1].z);
             yield return Shoot("trees-before", 50f, 28f);
-            if (!WorldPolish2.On) yield return PolishPictures();   // asked for from the start: the pictures above have it
+            WaterLight.Set(water);
+            WorldPolish2.Set(polish);
+            if (!polish) yield return PolishPictures();   // else the pictures above have it
         }
 
         IEnumerator PolishPictures()
         {
-            // The second polish is off in a game started without its flag: every place once more with it on, same camera, so both can be
-            // laid side by side with the first round of pictures.
+            // Only a tour made without the second polish: every place once more with it on, same camera, so both can be laid side by
+            // side with the first round of pictures.
             yield return Polish(true);
             foreach (var s in Spots) yield return Shoot(s.name + "-polish2", s.x, s.z);
             SpoiltGround.Preview = 100;
@@ -202,7 +209,7 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator WaterPictures()
         {
-            if (WaterLight.On) yield break;   // it was asked for from the start: the pictures above have it
+            if (WaterLight.On) yield break;   // only a tour made without it: else the pictures above have it
             WaterLight.Set(true);
             yield return Switches(WorldSwitch.None);
             yield return new WaitForSecondsRealtime(2f);   // the clouds and the falls are under way
@@ -215,9 +222,14 @@ namespace CriticalMass.Runtime.Game
         IEnumerator Crowd()
         {
             yield return Shoot("hill-crowd", Spots[0].x, Spots[0].z);
+            bool water = WaterLight.On, polish = WorldPolish2.On;
+            WaterLight.Set(false);
+            WorldPolish2.Set(false);
             yield return Switches(WorldSwitch.All);
             yield return Shoot("hill-crowd-before", Spots[0].x, Spots[0].z);
-            if (WorldPolish2.On) yield break;
+            WaterLight.Set(water);
+            WorldPolish2.Set(polish);
+            if (polish) yield break;
             yield return Polish(true);
             yield return Shoot("hill-crowd-polish2", Spots[0].x, Spots[0].z);
             yield return Polish(false);
@@ -245,8 +257,8 @@ namespace CriticalMass.Runtime.Game
             if (TimeOfDayDirector.Current != null) TimeOfDayDirector.Current.SnapToTarget();
         }
 
-        /// <summary>What the match camera sees, drawn once more into a picture of its own: the match screen lies over the camera, so it is
-        /// not in it. Returns what went wrong, or null.</summary>
+        /// <summary>What the match camera sees, drawn once more into a picture of its own, without the match screen: names and bars are placed
+        /// for the window's size, so in a picture of another size they would float far from their fighters. Returns what went wrong, or null.</summary>
         static string Picture(string file)
         {
             UnityEngine.Camera cam = UnityEngine.Camera.main;
@@ -256,6 +268,9 @@ namespace CriticalMass.Runtime.Game
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             rt.antiAliasing = urp != null ? Mathf.Max(1, urp.msaaSampleCount) : 1;   // the smooth edges this quality level has on screen
             Texture2D tex = null;
+            var screens = new System.Collections.Generic.List<Canvas>();
+            foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                if (c.enabled && c.isRootCanvas && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; screens.Add(c); }
             try
             {
                 cam.targetTexture = rt;
@@ -273,6 +288,7 @@ namespace CriticalMass.Runtime.Game
             }
             finally
             {
+                foreach (Canvas c in screens) if (c != null) c.enabled = true;
                 cam.targetTexture = old;
                 RenderTexture.active = active;
                 Destroy(rt);
@@ -315,10 +331,12 @@ namespace CriticalMass.Runtime.Game
             List<double> ms = new List<double>(4096), gpu = new List<double>(4096), d = new List<double>(4096), p = new List<double>(4096), t = new List<double>(4096);
             var list = new List<(string label, WorldSwitch off, bool water, bool polish)>();
             bool asked = WaterLight.On, polished = WorldPolish2.On;
-            foreach ((string label, WorldSwitch off) in Rows()) list.Add((label, off, asked, polished));
+            // The first rows without water, light and the second polish, as in every table before; then those two alone and as the game is.
+            foreach ((string label, WorldSwitch off) in Rows()) list.Add((label, off, false, false));
             list.Add(("everything on, water and light off", WorldSwitch.None, false, false));
             list.Add(("everything on, water and light on", WorldSwitch.None, true, false));
             list.Add((PolishRow, WorldSwitch.None, false, true));
+            list.Add((GameRow, WorldSwitch.None, asked, polished));
             foreach ((string label, WorldSwitch off, bool water, bool polish) in list)
             {
                 WaterLight.Set(water);

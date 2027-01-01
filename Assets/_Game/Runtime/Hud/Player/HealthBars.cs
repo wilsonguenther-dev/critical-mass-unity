@@ -75,6 +75,8 @@ namespace CriticalMass.Runtime.Hud.Player
             public Text Word;
             public float Shown = -1f, Ghost, Hold, Glow, Scale = -1f;
             public bool Enemy, Focus, Visible;
+            public VectorShape Stripe;       // ClassFun: how long a wounded friend still takes less healing
+            public float Left, Glint;
             public int Team = -1, Look = -1, FillPx = -1, LostPx = -1;
         }
 
@@ -270,6 +272,44 @@ namespace CriticalMass.Runtime.Hud.Player
             if (n > 0) s.rectTransform.sizeDelta = new Vector2(Mathf.Max(n, h * 0.6f), h);
         }
 
+        static readonly float[] SavedAt = new float[MaxBars];
+
+        /// <summary>ClassFun: this fighter was healed when nearly gone: his bar flashes from red to green.</summary>
+        public static void FlashSaved(int actor) { if (actor >= 0 && actor < MaxBars) SavedAt[actor] = Time.time + 1e-3f; }
+
+        static readonly Color StripeGrey = new Color(0.78f, 0.8f, 0.84f, 1f);
+
+        /// <summary>ClassFun: the flash of a save, and for a Healer a thin grey line under the bar of a friend who takes less healing
+        /// after a blow. It runs out with that time; then one soft glint says: now.</summary>
+        static Color ClassLook(Bar b, World w, int me, int i, Color fill, bool focus)
+        {
+            float left = CriticalMass.Runtime.View.ClassFun.WoundLeft(w, me, i);
+            if (left <= 0f && b.Left > 0f && w.Tick > w.Depth.Feel.WoundedUntil[i]) b.Glint = Time.time + CriticalMass.Runtime.View.ClassFun.GlintSeconds;   // he healed again, he did not just walk away
+            b.Left = left;
+            float glint = Mathf.Clamp01((b.Glint - Time.time) / CriticalMass.Runtime.View.ClassFun.GlintSeconds);
+            bool show = left > 0f || glint > 0f;
+            if (show && b.Stripe == null)
+            {
+                b.Stripe = PxUi.Shape(b.Rt, "Less Healing", ShapeKind.RoundRect, DemoEdge, DemoH + 2f * DemoEdge + 1f, DemoW, 4f, StripeGrey, 1f, 0f, 0f);
+                b.Stripe.OwnFinish = true;
+                b.Stripe.OutlinePx = 1.5f;
+                b.Stripe.OutlineColor = DemoHudLook.Ink;
+            }
+            if (b.Stripe != null)
+            {
+                PxUi.Show(b.Stripe, show);
+                if (show)
+                {
+                    b.Stripe.Fill01 = left > 0f ? left : 1f;
+                    b.Stripe.SetFill(left > 0f ? StripeGrey : CMTokens.WithAlpha(DemoHudLook.Cream, glint));
+                }
+            }
+            float age = Time.time - SavedAt[i], flash = CriticalMass.Runtime.View.ClassFun.BarFlash;
+            if (SavedAt[i] <= 0f || age < 0f || age >= flash) return fill;
+            float t = age / flash;
+            return t < 0.5f ? Color.Lerp(DemoHudLook.Low, DemoHudLook.Heal, t * 2f) : Color.Lerp(DemoHudLook.Heal, fill, t * 2f - 1f);
+        }
+
         static void Hide(Bar b)
         {
             b.Visible = false;
@@ -329,6 +369,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 if (demo) { Tops[i] = b.Rt.anchoredPosition.y + half.y; Ends[i] = b.Rt.anchoredPosition + new Vector2(half.x, 0f); }
                 Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
+                if (demo && CriticalMass.Runtime.View.ClassFun.On) fill = ClassLook(b, w, me, i, fill, focus);
                 b.Fill.SetFill(fill);
                 if (demo)
                 {
@@ -367,11 +408,17 @@ namespace CriticalMass.Runtime.Hud.Player
                 int ev = Step(ref b.Shown, ref b.Ghost, ref b.Hold, _wallShare[i], dt);
                 float dist = (_wallAt[i] - cp).magnitude;
                 if (_wallAge[i] >= StructureSeconds || !PxProject.Screen(cam, _wallAt[i], 0f, out Vector2 p)) { Hide(b); continue; }
-                // the ledger counts the hit whichever of the two bars shows it
-                if (ev > 0 || _wallNew[i]) PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -1, b.Shown, b.Fill, _wallKind[i]);
-                _wallNew[i] = false;
+                _wallNew[i] |= ev > 0;
                 CriticalMass.Runtime.View.Affordance.TerrainAffordanceView other = CriticalMass.Runtime.View.Affordance.TerrainAffordanceView.Instance;
-                if (!StandsIn(other != null && CriticalMass.Runtime.Menu.WorldFeedbackSettings.Progress, other != null && other.BarAt(_wallX[i], _wallZ[i]), _wallAge[i])) { Hide(b); continue; }
+                bool there = other != null && other.BarAt(_wallX[i], _wallZ[i]);
+                bool own = StandsIn(other != null && CriticalMass.Runtime.Menu.WorldFeedbackSettings.Progress, there, _wallAge[i]);
+                // the ledger hears of a hit when a bar shows it, and which of the two that is
+                if (_wallNew[i] && (own || there))
+                {
+                    _wallNew[i] = false;
+                    PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -1, b.Shown, own ? b.Fill : other.BarFill, _wallKind[i]);
+                }
+                if (!own) { Hide(b); continue; }
                 if (!b.Rt.gameObject.activeSelf) b.Rt.gameObject.SetActive(true);
                 b.Visible = true;
                 float k = WidthFor(dist) / BaseW;

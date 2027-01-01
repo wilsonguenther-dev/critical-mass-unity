@@ -27,6 +27,8 @@ struct CMGroundPaint
 {
     half3 flatColor;   // before the day grade
     half3 paint;       // multiplier after it
+    half blade, earth; // the height of the grass here; 1 on grass and soil, 0 on a stone (CMBattleMarks.hlsl)
+    half3 soil;        // the earth under it, as paint
 };
 
 // Second polish of the world (WorldPolish2.cs, _Polish2): all of it works on the paint, after the day grade, which would wash the
@@ -189,6 +191,14 @@ CMGroundPaint CMPaintGround(float2 sim)
         slab = lerp(slab, lerp(half3(light, light, light), slab, 0.55h) * 0.66h, fight);
     }
     stone = max(stone, calm * 1.3h);
+    // A stone is cut out by its number, read point by point from a small picture: near the camera the outline of one without a neighbour came
+    // out as stairs. It fades over the last texel of its own soft height instead, before it gets there.
+    half clean = 1.0h;
+    [branch] if (_Polish2 > 0.5h)
+    {
+        clean = lerp(1.0h, (half)smoothstep(0.015, 0.060, stoneT.a), (half)lerp(smoothstep(width - 0.75, width - 0.25, path), smoothstep(CM_LANE - 0.45, CM_LANE - 0.25, path), (float)lane));
+        stone *= clean;
+    }
     [branch] if (bare > 0.5h)
     {
         half trod = 1.0h - smoothstep(CM_LANE - 0.1, CM_LANE + CM_KERB, F.r);   // darkest at the stones, then whatever lies beside the lane
@@ -209,7 +219,7 @@ CMGroundPaint CMPaintGround(float2 sim)
         half joined = 1.0h - smoothstep(reach * 0.7h + in2, reach * 1.7h + in2, stoneT.a);
         half rim = smoothstep(reach * 1.5h + in2, reach * 2.2h + in2, stoneT.a) * (1.0h - smoothstep(reach * 3.0h + in2, reach * 4.5h + in2, stoneT.a));
         stonePaint *= (1.0h - joined * lerp(0.52h, 0.32h, fightHere)) * (1.0h + rim * lerp(0.08h, 0.03h, fightHere));
-        stone = max(stone, joined * (half)laid * 0.85h);
+        stone = max(stone, joined * (half)laid * 0.85h * clean);
     }
     paint = lerp(paint, stonePaint, stone);
     // A soft kerb: the outermost cobbles are a touch paler; away from the hill, where old slabs begin, a seam that fades outwards.
@@ -220,6 +230,9 @@ CMGroundPaint CMPaintGround(float2 sim)
     CMGroundPaint o;
     o.flatColor = col;
     o.paint = paint * 2.0h;
+    o.blade = blade;
+    o.earth = 1.0h - saturate(stone);
+    o.soil = dirtT * 2.0h;
     return o;
 }
 

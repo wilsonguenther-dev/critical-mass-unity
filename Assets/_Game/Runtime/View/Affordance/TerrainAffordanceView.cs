@@ -1171,6 +1171,11 @@ namespace CriticalMass.Runtime.View.Affordance
             {
                 _barKey = key;
                 _barText = BarWords(Focus.HitsLeft, Focus.SecondsLeft, DemoHud.Active);
+                if (DemoHud.Active)   // plain letters: the heading face has capitals only
+                {
+                    _barLabel.rectTransform.sizeDelta = new Vector2(200f, 37f);
+                    DemoHudUi.AsDistance(_barLabel);
+                }
                 HudText.Set(_barLabel, _barText);
             }
             if (!_bar.gameObject.activeSelf) _bar.gameObject.SetActive(true);
@@ -1209,6 +1214,9 @@ namespace CriticalMass.Runtime.View.Affordance
         }
 
         public int MiniBarsShown { get; private set; }
+
+        /// <summary>What the bar with the hits left is drawn with: the ledger names it when it is the bar that shows a hit.</summary>
+        public UnityEngine.Object BarFill => _fill;
 
         /// <summary>The bar with the hits left stands at this place now (so no second bar does).</summary>
         public bool BarAt(double x, double z) => _barShown && !Focus.Filling && Math.Abs(Focus.X - x) < 0.75 && Math.Abs(Focus.Z - z) < 0.75;

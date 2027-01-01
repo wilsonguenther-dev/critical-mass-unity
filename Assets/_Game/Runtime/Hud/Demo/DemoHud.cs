@@ -129,8 +129,9 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        /// <summary>The map and its F1 tag lie behind the open board, so they are switched off with it.</summary>
-        public static bool Shown(DemoBox b, bool panel) => !panel || (b != DemoBox.Tag && b != DemoBox.Map);
+        /// <summary>The map lies behind the open board, so it is switched off with it. The F1 tag is a presenter's word: it is on no
+        /// player's screen, and the open board has its own title. The badge over the frozen bots belongs to the board.</summary>
+        public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
     }
 
     /// <summary>The words of the sandbox match screen (pure; no text is built per frame).</summary>
@@ -140,9 +141,16 @@ namespace CriticalMass.Runtime.Hud
         public const double HotSeconds = 10;
 
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
-        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string Carrying = "Carrying", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again";
+
+        /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
+        /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
+        public const string Slower = "Slower", MuchSlower = "Much slower";
+        public const double SlowerUnder = 0.9, MuchSlowerUnder = 0.6;
+        public static string Pace(double speed, bool brief = false) =>
+            speed >= SlowerUnder ? string.Empty : speed >= MuchSlowerUnder || brief ? Slower : MuchSlower;
 
         /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
         public const string Stunned = "Stunned", JumpNow = "Jump now: ";
@@ -226,6 +234,7 @@ namespace CriticalMass.Runtime.Hud
             if (Load(s) is string load) return load;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
+            if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
@@ -235,7 +244,8 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
-        /// player nothing, so only its sound plays.</summary>
+        /// player nothing, so only its sound plays. Nor is there a match point in a match that the clock ends: no single point wins
+        /// it, and the clock says how long is left.</summary>
         public static string Moment(View.Moments.MomentId id, KaijuState k, bool hatched = true)
         {
             switch (id)
@@ -244,7 +254,6 @@ namespace CriticalMass.Runtime.Hud
                 case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return KaijuDown;
-                case View.Moments.MomentId.MatchPoint: return "Match point";
                 default: return null;
             }
         }
@@ -309,7 +318,7 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return "Fights for Azure";
                 case KaijuState.Crimson: return "Fights for Crimson";
                 case KaijuState.Berserk: return "Fights everyone";
-                default: return "Fights for nobody";
+                default: return "Has no side";
             }
         }
 
@@ -355,11 +364,11 @@ namespace CriticalMass.Runtime.Hud
 
         static string NameOf(World w, int id) => View.Mechanics.DepthNames.OrFallback(id, TeamName(w.Actors[id].Team) + " " + KillWords.ClassName(w.Actors[id].Cls));
 
-        /// <summary>The line under the corruption bar.</summary>
+        /// <summary>The line under the corruption bar. None after the hatch: the head in the box and its first line say it.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
             if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
-            return "It has hatched";
+            return string.Empty;
         }
 
         /// <summary>hot: about to hatch; purple: the corruption has turned the egg (NewKaijuEgg.Purple).</summary>
