@@ -51,7 +51,7 @@ namespace CriticalMass.Runtime.Hud
             _tick = w.Tick;
             if (!View.Demo.HatchMoment.Now || w.Match.Phase != MatchPhase.Playing) return;
             TeamId? leads = _watch.Step(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, w.Match.Time);
-            if (leads.HasValue) DemoMessages.Say(Words(leads.Value), Urgency.News, Seconds);
+            if (leads.HasValue) DemoMessages.Say(Words(leads.Value), Urgency.News, Seconds, null, Game.Shout.LeadChange);
             if (_eggTold || w.Match.Hatched || !(View.Demo.HatchMoment.Left(w, 0) < View.Demo.HatchStory.StirFrom)) return;
             _eggTold = true;
             if (View.Demo.HatchMoment.Leans(w) == KaijuState.Berserk) return;   // it will be nobody's, and that has its own banner

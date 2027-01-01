@@ -123,12 +123,15 @@ Shader "CM/Backdrop"
                 half3 w = CMBdTime();
                 float3 l = GetMainLight().direction;
                 float side = dot(Bearing(vd), Bearing(l)), e = vd.y;
+                half3 c = 0.0h;
                 if (e < 0.0)
                 {
                     float dist = (_WorldSpaceCameraPos.y - _CMBackdrop.z) / max(0.002, -e);
-                    return CMBdSea(w, _WorldSpaceCameraPos.xz + vd.xz * dist, dist * length(vd.xz), side);
+                    c = CMBdSea(w, _WorldSpaceCameraPos.xz + vd.xz * dist, dist * length(vd.xz), side);
                 }
-                half3 c = CMBdSky(w, e, side);
+                else
+                {
+                c = CMBdSky(w, e, side);
                 // High thin cloud, combed by the wind.
                 float2 q = vd.xz / (e + 0.22) * float2(1.5, 1.5) + _CMAmbientTime * 0.0016;
                 q = float2(q.x * 0.9 + q.y * 0.5, q.y * 2.3 - q.x * 1.2);
@@ -151,6 +154,7 @@ Shader "CM/Backdrop"
                         float2 in01 = float2(CMBdHash(cell + 17.3), CMBdHash(cell + 41.9)) * 0.7 + 0.15;
                         c += half3(0.86h, 0.90h, 1.0h) * (half)(saturate(1.0 - length(g - cell - in01) / 0.09) * smoothstep(0.05, 0.30, e) * _CMTodSky.x * 0.8 * (1.0 - disc));
                     }
+                }
                 }
                 return c;
             }

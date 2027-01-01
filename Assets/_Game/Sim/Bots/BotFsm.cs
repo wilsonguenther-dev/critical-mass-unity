@@ -868,13 +868,15 @@ namespace CriticalMass.Sim.Bots
                     uCleanse = CleanseUtility;
             }
 
-            if (hpFrac >= lowHp && DemoHooks.GoesForPlayer(w, id)) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
+            if (hpFrac >= lowHp && (DemoHooks.GoesForPlayer(w, id) || DemoHooks.VisitsPlayer(w, id))) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
+            else if (hpFrac >= lowHp && DemoHooks.HuntsCarrier(w, id, out int carrier)) { uFight = 2; fightTarget = carrier; }   // demo-hook
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
 
             if (P.Enemy >= 0 && hpFrac >= lowHp && fightTarget == P.Enemy)   // demo-hook
             {
                 double going = cur == AiState.Gather ? uGather : cur == AiState.Deliver ? uDeliver : cur == AiState.Corrupt ? uCorrupt : cur == AiState.Escort ? uEscort : 0;
                 if (going > 0) uFight = DemoHooks.ErrandFight(w, P.EnemyD2, uFight, going + B.InertiaBonus);
+                else if (cur == AiState.Fight) uFight = DemoHooks.ErrandFight(w, P.EnemyD2, uFight, Math.Max(uGather, Math.Max(uDeliver, uCorrupt)) - B.InertiaBonus);
             }
 
             // --- current state's own utility (0 = its task is over) ---

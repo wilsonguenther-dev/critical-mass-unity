@@ -30,6 +30,9 @@ namespace CriticalMass.Runtime.Onboarding
         /// <summary>The line worth saying now: once the egg has hatched nobody can feed it.</summary>
         public static string Tip(ClassId cls, ControlDevice device, bool hatched) => hatched && cls == ClassId.Farmer ? string.Empty : Line(cls, device);
 
+        /// <summary>The line when it is done: it names what he did.</summary>
+        public static string DoneLine(ClassId cls) => (int)cls >= 0 && (int)cls < MatchWords.GoalsDone.Length ? MatchWords.GoalsDone[(int)cls] : string.Empty;
+
         public static bool IsDone(PlayerProfile p, ClassId cls) => p != null && (p.ClassGoalsDone & (1 << (int)cls)) != 0;
 
         /// <summary>Sets the class's bit; true when it was not set before.</summary>
@@ -73,7 +76,7 @@ namespace CriticalMass.Runtime.Onboarding
     /// <summary>
     /// b15 item 3: shows ClassGoals on the caption bar (the HUD's one-line slot under the middle, so it adds no new HUD
     /// panel): at the first tick of a match and on each of the player's respawns while the class goal is not done, then
-    /// "Goal done" once when it is. Never in a replay, the guided match (it teaches its own steps) or while spectating.
+    /// which goal is done, once, when it is. Never in a replay, the guided match (it teaches its own steps) or while spectating.
     /// Reads the world's event ring after each tick; writes only the profile. Added by FlowDirector.Install.
     /// </summary>
     public sealed class ClassGoalView : MonoBehaviour
@@ -127,7 +130,7 @@ namespace CriticalMass.Runtime.Onboarding
                 if (ClassGoals.Done(cls, e, w, me))
                 {
                     if (ClassGoals.MarkDone(p, cls)) Profile.Commit();
-                    Show(MatchWords.GoalDone, DoneSeconds);
+                    Show(ClassGoals.DoneLine(cls), DoneSeconds);
                     _head = head;
                     return;
                 }

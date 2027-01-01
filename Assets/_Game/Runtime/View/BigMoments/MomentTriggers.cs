@@ -393,7 +393,7 @@ namespace CriticalMass.Runtime.View.Moments
         {
             var r = new MomentRequest
             {
-                Id = id, Actor = -1, Victim = -1, Count = count, X = x, Z = z, Tick = w.Tick, Kaiju = s,
+                Id = id, Actor = -1, Victim = -1, Count = count, X = x, Z = z, Tick = w.Tick, Kaiju = s, OfTheEgg = !w.Match.Hatched,
                 Team = s == KaijuState.Crimson ? TeamId.Crimson : TeamId.Azure,
             };
             r.PlayerOwned = w.ActorCount > LocalActor && (s == KaijuState.Azure || s == KaijuState.Crimson) &&

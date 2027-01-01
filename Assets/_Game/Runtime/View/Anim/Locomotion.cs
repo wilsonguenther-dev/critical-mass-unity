@@ -39,11 +39,12 @@ namespace CriticalMass.Runtime.View.Anim
         public const int DirCount = 6;
         public const float DirStepDeg = 60f;
 
-        /// <summary>Run band, index k at k x 60 degrees to the left (0 forward, 3 back).</summary>
+        /// <summary>Run band, index k at k x 60 degrees to the left (0 forward, 3 back). Back is a run of its own, body upright and landing
+        /// behind him; a model without that clip plays its run reversed, as all did before (ActorAnimator.AddEntry).</summary>
         public static readonly Dir[] RunBand =
         {
             new Dir(ArtMapping.Run, false, 0f), new Dir(ArtMapping.StrafeL, false, 60f), new Dir(ArtMapping.StrafeR, true, 120f),
-            new Dir(ArtMapping.Run, true, 180f), new Dir(ArtMapping.StrafeL, true, 240f), new Dir(ArtMapping.StrafeR, false, 300f),
+            new Dir(ArtMapping.RunBack, false, 180f), new Dir(ArtMapping.StrafeL, true, 240f), new Dir(ArtMapping.StrafeR, false, 300f),
         };
 
         /// <summary>Walk band: forward Walk and backwards WalkBack; the sideways rows reuse the strafe runs (the pack has no walking strafe).</summary>
@@ -74,6 +75,12 @@ namespace CriticalMass.Runtime.View.Anim
 
         /// <summary>Degrees past the pure-sideways line (90 or 270) before the legs flip to the other strafe.</summary>
         public const double SideHysteresisDeg = 15.0;
+        /// <summary>
+        /// With no history, this close to pure sideways (degrees) counts as pure sideways. The aim is set before the step and the body is a
+        /// step further when it is drawn, so who walks straight right with the aim straight up is 1 to 2 degrees past 270 (more with a
+        /// near aim): he always started on StrafeL reversed, heels first, which is the clip for walking backward to the right.
+        /// </summary>
+        public const double SideEvenDeg = 5.0;
         /// <summary>The side state before any sideways motion (or after leaving the sideways sectors).</summary>
         public const int NoSide = -1;
 
@@ -91,7 +98,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// Outside the sideways sectors: the two neighbours of the angle, linear in angle, warp 0. Inside (60..120,
         /// 240..300, open): one strafe at weight 1 and warp = angle - that strafe's angle (at most 45 degrees). side is the
         /// strafe index chosen last time (NoSide at first): it is kept until the angle passes 90 (270) by SideHysteresisDeg.
-        /// With no history, exactly sideways picks the strafe that runs toes-first (StrafeL going left, StrafeR going right).
+        /// With no history, sideways (within SideEvenDeg) picks the strafe that runs toes-first (StrafeL going left, StrafeR going right).
         /// </summary>
         public static double DirectionWeights(double leftDeg, float[] w6, ref int side)
         {
@@ -110,7 +117,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             int hi = lo + 1;
             double mid = (lo + 0.5) * DirStepDeg; // 90 or 270
-            if (side != lo && side != hi) side = lo == 1 ? (a <= mid ? lo : hi) : (a < mid ? lo : hi);
+            if (side != lo && side != hi) side = lo == 1 ? (a <= mid + SideEvenDeg ? lo : hi) : (a < mid - SideEvenDeg ? lo : hi);
             else if (side == lo && a >= mid + SideHysteresisDeg) side = hi;
             else if (side == hi && a <= mid - SideHysteresisDeg) side = lo;
             w6[side] = 1f;

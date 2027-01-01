@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Player;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Runtime.View.WallDamage;
 using CriticalMass.Runtime.View.Affordance;
+using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
@@ -208,6 +210,29 @@ namespace CriticalMass.Runtime.Tests
                 Assert.IsFalse(normal.Depth.Demo.Breaks.AnyOn, "a normal match never gets them");
             }
             finally { BreakRules.Set(null, null); DemoPanelRows.Build(); }
+        }
+
+        /// <summary>The film of falling walls asked for a tall one by writing into the match, and his wheel turned it back to a short one
+        /// before he built. Asked on the wheel it is a tall one.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATallWallIsAskedForOnHisWheel(bool onTheWheel)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            cfg.Depth.Build.TierAtHutLevel = new[] { 1 };
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Builder, Config = cfg });
+            var belt = new BuilderToolbelt();
+            InputFrame f = SimInput.EmptyInput(), scratch = SimInput.EmptyInput();
+            void Run(int ticks)
+            {
+                for (int t = 0; t < ticks; t++) { belt.Step(w, 0, false, 1, -1, false, false, 0, 0, f); MatchTick.Advance(w, f, scratch); }
+            }
+            w.Walls.Tall[0] = 0;
+            Run(60);   // he builds short walls
+            if (onTheWheel) Assert.IsTrue(belt.Pick(w, 0, BuilderTool.TallWall)); else w.Walls.Tall[0] = 1;
+            Run(24);   // the film's 0.8 seconds
+            Assert.AreEqual(onTheWheel, BuilderWalls.TallSelected(w, 0));
         }
 
         [Test]

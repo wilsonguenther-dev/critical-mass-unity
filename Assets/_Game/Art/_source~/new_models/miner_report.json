@@ -371,18 +371,31 @@
   "MinerNew_Face": 4000
  },
  "run_shift_frames": 0,
+ "run_back_shift_frames": 30,
  "stride": {
   "Run": {
    "seconds": 0.5333,
    "speed": 3.8121,
    "left_plant": 0.1875,
    "right_plant": 0.6875,
-   "lift": 0.254,
+   "lift": 0.221,
    "dir": [
     0.0,
     3.81
    ],
    "share": 0.281
+  },
+  "RunBack": {
+   "seconds": 0.5333,
+   "speed": 3.0905,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.099,
+   "dir": [
+    -0.0,
+    -3.09
+   ],
+   "share": 0.406
   },
   "Walk": {
    "seconds": 1.05,
@@ -546,10 +559,17 @@
   },
   "Run": {
    "body": [
-    -8.4,
-    43.8
+    -8.8,
+    42.1
    ],
-   "tool": 552.1
+   "tool": 597.3
+  },
+  "RunBack": {
+   "body": [
+    -3.5,
+    36.9
+   ],
+   "tool": 586.4
   },
   "Carry": {
    "body": [
@@ -577,28 +597,28 @@
     -5.4,
     58.7
    ],
-   "tool": 423.3
+   "tool": 437.2
   },
   "WalkBack": {
    "body": [
     -13.2,
     58.4
    ],
-   "tool": 355.5
+   "tool": 369.5
   },
   "StrafeL": {
    "body": [
     -12.8,
     194.5
    ],
-   "tool": 452.5
+   "tool": 490.0
   },
   "StrafeR": {
    "body": [
     -14.6,
     223.1
    ],
-   "tool": 416.0
+   "tool": 387.8
   },
   "JumpStart": {
    "body": [
@@ -713,7 +733,7 @@
    "tool": 33.1
   }
  },
- "written_mm": 0.005,
+ "written_mm": 0.009,
  "round_trip": {
   "rig": "Rig",
   "bones": 55,
@@ -729,6 +749,11 @@
     "worst_mm": 0.203
    },
    "Run": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.002
+   },
+   "RunBack": {
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.002
@@ -751,7 +776,7 @@
    "Walk": {
     "seconds": 1.05,
     "want": 1.05,
-    "worst_mm": 0.001
+    "worst_mm": 0.003
    },
    "WalkBack": {
     "seconds": 1.05,
@@ -959,14 +984,15 @@
   "worst_mm": 0.214,
   "shape_mm": 0.0
  },
- "bytes": 10293388,
+ "bytes": 10596716,
  "from": {
-  "Idle": "the kit, miner v8, Idle",
-  "IdleLook": "the kit, miner v8, IdleLook",
-  "Run": "the kit, miner v8, Run",
-  "Carry": "the kit, miner v8, Carry",
-  "Hit": "the kit, miner v8, Hit",
-  "Attack2HChop": "the kit, miner v8, Chop",
+  "Idle": "the kit, miner v9, Idle",
+  "IdleLook": "the kit, miner v9, IdleLook",
+  "Run": "the kit, miner v9, Run",
+  "RunBack": "the kit, miner v9, RunBack",
+  "Carry": "the kit, miner v9, Carry",
+  "Hit": "the kit, miner v9, Hit",
+  "Attack2HChop": "the kit, miner v9, Chop",
   "Walk": "the game, Walk of Miner_Clips.fbx",
   "WalkBack": "the game, WalkBack of Miner_Clips.fbx",
   "StrafeL": "the game, StrafeL of Miner_Clips.fbx",

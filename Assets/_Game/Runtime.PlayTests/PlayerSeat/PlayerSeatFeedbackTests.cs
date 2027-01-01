@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
     {
         /// <summary>Fix round 7: every seat test fails after this long instead of hanging the shard (the slowest took 31 s).</summary>
         const int SeatTestTimeoutMs = 150000;
+        /// <summary>The long fights (AssistSwings): about 1,500 frames.</summary>
+        const int LongFightTimeoutMs = 300000;
 
         static readonly ClassId[] Classes = { ClassId.Warrior, ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder, ClassId.Healer };
         static readonly CameraView[] Views = { CameraView.TopDown, CameraView.ThirdPerson };
@@ -589,7 +591,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             AssertAtControls("the end");
         }
 
-        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        [UnityTest, Timeout(LongFightTimeoutMs)]
         public IEnumerator F31_StickOnly_LandsOnBot([ValueSource(nameof(Views))] CameraView v)
         {
             var c = new Chase();
@@ -598,7 +600,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Check("F31 StickOnly", "Warrior " + v + " vs a Normal Farmer bot", c.Landed + " of " + c.Swings + " swings landed (" + share.ToString("0.00") + ")" + (c.Died ? ", died" : ""), ">= " + T.AssistLandMin, c.Swings >= 4 && share >= T.AssistLandMin);
         }
 
-        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        [UnityTest, Timeout(LongFightTimeoutMs)]
         public IEnumerator F31_KeysOnly_LandsOnBot([ValueSource(nameof(Views))] CameraView v)
         {
             var c = new Chase();
@@ -622,7 +624,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Check("F05 Gamepad_RT_NoStick", x.ToString(), r.Hit ? "hit " + Math.Round(r.Dealt) : r.Note, "a Hit within wind-up + 3", r.Hit);
         }
 
-        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        [UnityTest, Timeout(LongFightTimeoutMs)]
         public IEnumerator F06_Gamepad_StrafingEnemy_AssistLands()
         {
             var c = new Chase();
@@ -631,7 +633,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Check("F06 Gamepad_StickOff20", "Warrior vs a Normal Farmer bot, stick 20 deg off", c.Landed + " of " + c.Swings + " (" + share.ToString("0.00") + ")", ">= " + T.AssistLandMin, c.Swings >= 4 && share >= T.AssistLandMin);
         }
 
-        [UnityTest, Timeout(SeatTestTimeoutMs)]
+        [UnityTest, Timeout(LongFightTimeoutMs)]
         public IEnumerator F07_Mouse_StrafingEnemy_AssistLands()
         {
             var c = new Chase();

@@ -431,18 +431,31 @@
   "BuilderNew_Face": 3200
  },
  "run_shift_frames": 0,
+ "run_back_shift_frames": 30,
  "stride": {
   "Run": {
    "seconds": 0.5333,
    "speed": 3.8208,
    "left_plant": 0.1875,
    "right_plant": 0.6875,
-   "lift": 0.254,
+   "lift": 0.2,
    "dir": [
     -0.0,
     3.82
    ],
    "share": 0.281
+  },
+  "RunBack": {
+   "seconds": 0.5333,
+   "speed": 3.0938,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.108,
+   "dir": [
+    0.0,
+    -3.09
+   ],
+   "share": 0.406
   },
   "Walk": {
    "seconds": 1.05,
@@ -636,10 +649,17 @@
   },
   "Run": {
    "body": [
-    -7.7,
-    45.0
+    -8.1,
+    41.9
    ],
-   "tool": 729.1
+   "tool": 816.1
+  },
+  "RunBack": {
+   "body": [
+    -3.1,
+    39.4
+   ],
+   "tool": 933.4
   },
   "Carry": {
    "body": [
@@ -667,28 +687,28 @@
     -4.9,
     54.9
    ],
-   "tool": 931.1
+   "tool": 947.3
   },
   "WalkBack": {
    "body": [
     -7.6,
     60.1
    ],
-   "tool": 882.9
+   "tool": 897.5
   },
   "StrafeL": {
    "body": [
     -8.2,
     165.2
    ],
-   "tool": 845.9
+   "tool": 859.1
   },
   "StrafeR": {
    "body": [
     -31.0,
     237.4
    ],
-   "tool": 688.7
+   "tool": 699.3
   },
   "JumpStart": {
    "body": [
@@ -823,6 +843,11 @@
     "want": 0.5333,
     "worst_mm": 0.004
    },
+   "RunBack": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.001
+   },
    "Carry": {
     "seconds": 0.8,
     "want": 0.8,
@@ -856,7 +881,7 @@
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.006
+    "worst_mm": 0.01
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -1047,14 +1072,15 @@
   "worst_mm": 0.256,
   "shape_mm": 0.0
  },
- "bytes": 10665356,
+ "bytes": 10985660,
  "from": {
-  "Idle": "the kit, builder v3, Idle",
-  "IdleLook": "the kit, builder v3, IdleLook",
-  "Run": "the kit, builder v3, Run",
-  "Carry": "the kit, builder v3, Carry",
-  "Hit": "the kit, builder v3, Hit",
-  "Attack": "the kit, builder v3, Chop",
+  "Idle": "the kit, builder v4, Idle",
+  "IdleLook": "the kit, builder v4, IdleLook",
+  "Run": "the kit, builder v4, Run",
+  "RunBack": "the kit, builder v4, RunBack",
+  "Carry": "the kit, builder v4, Carry",
+  "Hit": "the kit, builder v4, Hit",
+  "Attack": "the kit, builder v4, Chop",
   "Walk": "the game, Walk of Warrior_Clips.fbx",
   "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
   "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
