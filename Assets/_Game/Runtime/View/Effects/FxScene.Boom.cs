@@ -163,7 +163,7 @@ namespace CriticalMass.Runtime.View.Effects
                     Vector3 p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (0.6f * R) + up * 0.2f;
                     AddPuff(t + S(0.02 * (k % 3)), p, seed, (uint)(k + 70), Mathf.Min(0.5f + 0.1f * R, BlastPuffMax), kind == ExplosionKind.Mine ? DirtLight : DustMid, 1);
                 }
-                if (fire && IsGround(x, z)) AddMark(t, c, ScorchHalf(R), 1, seed, S(0.06), S(ScorchLife));
+                if (fire && IsGround(x, z)) AddMark(t, c, ScorchHalf(R), 1, seed, S(0.06), S(Dressing.GroundMarks.Kept ? HandedOver : ScorchLife));
             }
             GibRecentDeaths(t, x, z, R * 1.3);
             RustleArea(x, z, 1.6 * R, t, seed);
@@ -189,7 +189,7 @@ namespace CriticalMass.Runtime.View.Effects
                 // ground paint (a stamped mark lingers for good: the bridge looked like a hole); slam cracks still stamp.
                 if (m.Kind == 1) fade = (float)Math.Min(1.0, (m.Life - age) / (m.Life * ScorchFadeShare));
                 // Cracks that cross a bridge or a laid floor stay in the mesh: the paint is on the island's ground only.
-                bool still = m.Kind == 0 && age >= m.Grow && fade >= 1f && WholeOnPaint(m.P, m.Size);
+                bool still = m.Kind == 0 && !Dressing.GroundMarks.Kept && age >= m.Grow && fade >= 1f && WholeOnPaint(m.P, m.Size);
                 int before = _markStamp[i];
                 if (PaintedAway(ref _markStamp[i], m.P, still)) continue;
                 if (before == -1 && _markStamp[i] >= 0)
@@ -324,6 +324,8 @@ namespace CriticalMass.Runtime.View.Effects
 
         /// <summary>The whole scorch mark's width across (u) for a blast radius R.</summary>
         public static float ScorchAcross(float blastR) => 2f * ScorchRayReach * ScorchHalf(blastR);
+        /// <summary>Cracks and scorch are only the moment's own this long when the ground keeps them (BattleMarks).</summary>
+        public const double HandedOver = 1.5;
         public const double ScorchLife = 5.0, ScorchFadeShare = 0.6;
         public static readonly Color32 ScorchWarm = new Color32(92, 76, 64, 255), ScorchWarmDeep = new Color32(70, 56, 46, 255);
 

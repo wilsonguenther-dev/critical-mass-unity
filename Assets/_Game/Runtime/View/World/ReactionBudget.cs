@@ -25,6 +25,9 @@ namespace CriticalMass.Runtime.View.Reactions
         public int PaintSize;
         public float PaintSeconds;
         public bool Footprints;
+        /// <summary>What a match leaves (BattleMarks): texels a unit, big and small marks kept, seconds between two uploads.</summary>
+        public int WearTexels, MarksBig, MarksSmall;
+        public float WearUpload;
         /// <summary>Spring bones: Kaiju always; fighters on screen (Medium) or all (High).</summary>
         public bool FighterSprings;
         public bool OffscreenSprings;
@@ -41,21 +44,21 @@ namespace CriticalMass.Runtime.View.Reactions
                     return new ReactionBudget
                     {
                         Tier = t, ForceTexSize = 0, ForceWindow = 0f, Walkers = 0, PerTickCap = 48, PaintSize = 512,
-                        PaintSeconds = 8f, Footprints = false, FighterSprings = false, OffscreenSprings = false,
+                        PaintSeconds = 8f, WearTexels = 4, MarksBig = 8, MarksSmall = 16, WearUpload = 2f, Footprints = false, FighterSprings = false, OffscreenSprings = false,
                         MaxLaunches = 32, Ripples = false,
                     };
                 case ReactionTier.High:
                     return new ReactionBudget
                     {
                         Tier = t, ForceTexSize = 256, ForceWindow = 64f, Walkers = 33, PerTickCap = 128, PaintSize = 1024,
-                        PaintSeconds = 40f, Footprints = true, FighterSprings = true, OffscreenSprings = true,
+                        PaintSeconds = 40f, WearTexels = 6, MarksBig = 12, MarksSmall = 28, WearUpload = 1f, Footprints = true, FighterSprings = true, OffscreenSprings = true,
                         MaxLaunches = 32, Ripples = true,
                     };
                 default:
                     return new ReactionBudget
                     {
                         Tier = ReactionTier.Medium, ForceTexSize = 128, ForceWindow = 48f, Walkers = 33, PerTickCap = 96,
-                        PaintSize = 1024, PaintSeconds = 20f, Footprints = false, FighterSprings = true,
+                        PaintSize = 1024, PaintSeconds = 20f, WearTexels = 6, MarksBig = 12, MarksSmall = 28, WearUpload = 1f, Footprints = false, FighterSprings = true,
                         OffscreenSprings = false, MaxLaunches = 32, Ripples = true,
                     };
             }

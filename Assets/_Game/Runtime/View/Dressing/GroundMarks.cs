@@ -12,6 +12,19 @@ namespace CriticalMass.Runtime.View.Dressing
     /// </summary>
     public static class GroundMarks
     {
+        /// <summary>The owners' yes to what a match leaves on the ground (BattleMarks), and to the signs at the pillars' feet with it. False = as before.</summary>
+        public const bool Default = false;
+        /// <summary>Turns it on for one filmed run (an automation flag must be there too).</summary>
+        public const string Flag = "-groundmarks";
+        static bool? _on;
+        public static bool On => _on ?? (_on = Default || Game.AutoplayArgs.HasAutomationFlag(Flag)).Value;
+        /// <summary>Tests and pictures; counts from the next world on.</summary>
+        public static void Set(bool on) => _on = on;
+        /// <summary>The map is there and shown: the effects then hand their cracks and scorch over to it soon.</summary>
+        public static bool Kept { get; internal set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetForTests() { _on = null; Kept = false; }
+
         public const string Puddle = "env_puddle", Shrine = "cm_shrine_core";
         /// <summary>The puddle plate's half sizes, and the shrine's pool in its own model (under its little waterfall): middle and radius.</summary>
         public const float PuddleX = 0.72f, PuddleZ = 0.42f, ShrinePoolZ = 3.3f, ShrinePoolRadius = 0.92f;
