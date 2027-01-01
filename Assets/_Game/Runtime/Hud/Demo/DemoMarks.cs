@@ -76,7 +76,8 @@ namespace CriticalMass.Runtime.Hud
         public static bool Hides(World w, UnityEngine.Camera cam, Vector3 at)
         {
             if (w == null || cam == null || !w.Match.Hatched || w.Kaiju.State == KaijuState.Egg) return false;
-            Vector3 foot = SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z), w.Kaiju.Z);
+            bool away = View.Demo.HatchWalk.Shown(w, 1, out double x, out double z);   // the kaiju that is drawn
+            Vector3 foot = SimSpace.ToWorld(x, away ? View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z), z);
             return Hides(cam.transform.position, at, foot, (float)w.Config.Kaiju.Radius * Wide, (float)w.Config.Render.KaijuHeight);
         }
 

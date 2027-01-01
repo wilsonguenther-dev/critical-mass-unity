@@ -222,7 +222,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoHudWords.WildEgg, KaijuMomentTracker.BerserkLockBanner().Headline, "one wording for a corrupted egg");
             HudState s = State();
             s.Hill = HillState.Crimson;
-            Assert.AreEqual("Goal: push Crimson off the hill", DemoHudWords.Line(GuideStep.None, s), "who has the hill is on the goal line");
+            Assert.AreEqual("Push Crimson off the hill", DemoHudWords.Line(GuideStep.None, s), "what to do about it is on the goal line");
         }
 
         [Test]
@@ -342,14 +342,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void NobodyIsToldToHoldAHillFromFarAway()
         {
             HudState s = State();
-            Assert.AreEqual("Goal: hold the hill", DemoHudWords.Line(GuideStep.None, s));
+            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s));
             s.OffHill = true;
             foreach (HillState h in System.Enum.GetValues(typeof(HillState)))
             {
                 s.Hill = h;
-                string line = DemoHudWords.Line(GuideStep.None, s);
-                StringAssert.DoesNotContain("Goal: hold", line);
-                Assert.IsTrue(line.Contains("go ") || line.Contains("get "), line);
+                foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.HoldToTheEnd })
+                    Assert.AreEqual("Stand on the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
             }
         }
 
