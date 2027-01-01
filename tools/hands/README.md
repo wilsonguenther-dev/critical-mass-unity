@@ -27,6 +27,8 @@ Look at `sheet.jpg` of a step first: all its pictures in one, each with its seco
 
 `do --shots 8` takes more pictures a second (4), `--wide 1280` larger ones. `live` plays a list and lets the game run on.
 Camera: `at:` me, hill, kaiju, egg, fighter:N or x,height,z; `from:x,height,z` seen from the target, or `eye:x,height,z`; `fov:40`.
+`play.py code 'return UnityEngine.Time.timeScale;'` runs C# in the Editor: to turn a switch or a number while the game stands still,
+never to read where the others are while you play.
 Limits: 120 s and 480 pictures a command.
 
 ## Taking over the Editor on the other Mac

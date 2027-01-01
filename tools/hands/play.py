@@ -8,6 +8,7 @@
   play.py look                           one picture of this moment
   play.py still "at:kaiju from:6,4,6"    the free camera, while nothing moves
   play.py turn-round "at:me radius:4"    eight pictures all the way round
+  play.py code "C#"                      one line of C# in the Editor while the game stands still (a switch, a number)
   play.py end                            stop, and bring the truth file over
   play.py sheet PICTURES... --out X.jpg  many pictures in one, with their times
 
@@ -405,6 +406,7 @@ def main(argv=None):
         v.add_argument("view", nargs="?", default="at:me")
         v.add_argument("--wide", type=int, default=1280)
         v.add_argument("--pictures", type=int, default=8)
+    sub.add_parser("code").add_argument("csharp")
     sub.add_parser("end")
     sub.add_parser("status")
     sub.add_parser("free-wheel").add_argument("--host", default=HOST)
@@ -424,6 +426,11 @@ def main(argv=None):
         elif a.what in ("still", "turn-round"):
             turn = f" turn:{a.pictures}" if a.what == "turn-round" else ""
             send(load(), f"camera\nwide {a.wide}\nview {' '.join(a.view.split())}{turn}\n", 30)
+        elif a.what == "code":
+            s = load()
+            if s["kind"] != "editor":
+                raise Trouble("only in the Editor")
+            print(csharp(box_of(s), s, a.csharp))
         elif a.what == "end":
             end(a)
         elif a.what == "status":

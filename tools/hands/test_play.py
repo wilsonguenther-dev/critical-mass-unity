@@ -74,6 +74,9 @@ class Play(unittest.TestCase):
         self.assertIn("not running", err)
         self.assertLess(time.time() - t, 8)
 
+    def test_code_is_for_the_editor_only(self):
+        self.assertIn("only in the Editor", call("code", "return 1;")[2])
+
     def test_quit_in_the_games_own_menu(self):
         code, _, err = call("do", "closegame 1")
         self.assertEqual((code, "was closed" in err), (1, True))
