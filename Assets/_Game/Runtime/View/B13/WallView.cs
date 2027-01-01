@@ -248,6 +248,9 @@ namespace CriticalMass.Runtime.View.B13
             public MeshFilter Filter;
             public MeshRenderer Renderer;
             public int Cell = -1, Look = -1;
+            public Vector3 Home, Way;
+            public Quaternion Turn;
+            public bool Moved;
         }
 
         /// <summary>Wall objects made ahead of the first wall (one Builder may have this many cells standing).</summary>
@@ -347,15 +350,19 @@ namespace CriticalMass.Runtime.View.B13
                 PutAllAway();
                 _stones = new Stone[list.Length];
                 while (_spare.Count < Ready) _spare.Push(NewStone());
+                WallDamage.RubblePool.Warm();
             }
             ShadowCastingMode shadow = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             bool shade = shadow != _shadow;
             _shadow = shadow;
             CapsDrawn = CracksDrawn = WarnDrawn = 0;
             long sign = 17;
+            double now = Time.unscaledTimeAsDouble;
+            if (_kinds.Length != list.Length) _kinds = new byte[list.Length];
             for (int s = 0; s < list.Length; s++)
             {
                 byte kind = BuilderWalls.SlotKind(w, s);
+                if (kind != 0) _kinds[s] = kind;
                 Stone t = _stones[s];
                 if (kind != BuilderWalls.KindShort)
                 {
@@ -376,19 +383,41 @@ namespace CriticalMass.Runtime.View.B13
                     if (t.Cell != cell)
                     {
                         t.Cell = cell;
-                        t.Go.transform.position = SimSpace.ToWorld(b.Cx + 0.5, GroundHeight.At(w.Map, b.Cx + 0.5, b.Cz + 0.5), b.Cz + 0.5);
-                        t.Go.transform.rotation = BuilderBlocks.TurnOf(BuilderBlocks.WallTurn(w.Map.Cells, w.Map.Width, w.Map.Height, b.Cx, b.Cz));
+                        t.Home = SimSpace.ToWorld(b.Cx + 0.5, GroundHeight.At(w.Map, b.Cx + 0.5, b.Cz + 0.5), b.Cz + 0.5);
+                        t.Turn = BuilderBlocks.TurnOf(BuilderBlocks.WallTurn(w.Map.Cells, w.Map.Width, w.Map.Height, b.Cx, b.Cz));
+                        t.Way = Vector3.zero;
+                        t.Moved = true;
                     }
                     double max = BuilderWalls.SlotMaxHp(w, s);
                     int stage = BuilderBlocks.Stage(max > 0 ? b.Hp / max : 1), look = (int)b.Team * 3 + stage;
                     if (t.Look != look) { t.Look = look; t.Filter.sharedMesh = BuilderBlocks.Wall(b.Team, stage); }
                     if (shade) t.Renderer.shadowCastingMode = shadow;
+                    Rest(t, stage, b.Cx + 0.5, b.Cz + 0.5, now);
                     CapsDrawn++;
                     if (stage > 0) CracksDrawn++;
                 }
                 if (b.Ttl <= warn && blink) { WarnDrawn++; sign = Mix(sign, s + 1); }
             }
             return sign;
+        }
+
+        /// <summary>Degrees a wall leans away from the last blow once it is about to fall.</summary>
+        public const float LeanDeg = 5f;
+        /// <summary>The kind last seen in each slot; it stays after the wall is gone, so what falls can be told.</summary>
+        static byte[] _kinds = new byte[0];
+
+        /// <summary>That slot holds, or last held, a tall wall (drawn as a palisade).</summary>
+        public static bool WasTall(int slot) => slot >= 0 && slot < _kinds.Length && _kinds[slot] == BuilderWalls.KindTall;
+
+        /// <summary>Where the stone stands this frame: home, pushed along a blow, or leaning. Writes only when that changed.</summary>
+        static void Rest(Stone t, int stage, double x, double z, double now)
+        {
+            float push = WallDamage.StructureHits.ShakeAt(x, z, now, out Vector3 way);
+            if (push != 0f) t.Way = way;
+            if (push == 0f && !t.Moved) return;
+            t.Moved = push != 0f;
+            Quaternion lean = stage >= BuilderBlocks.Broken && t.Way != Vector3.zero ? Quaternion.AngleAxis(LeanDeg, Vector3.Cross(Vector3.up, t.Way)) : Quaternion.identity;
+            t.Go.transform.SetPositionAndRotation(t.Home + t.Way * push, lean * t.Turn);
         }
 
         Stone NewStone()

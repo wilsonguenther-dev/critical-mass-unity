@@ -53,6 +53,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         // px lane F: the tick each actor last landed a hit (for MY assists: index = victim, value = my last hit tick on them),
         // and the tick each attacker's swing was already answered (HitBlocked / StructureHit / a Kaiju hit): no whiff swish.
         private readonly int[] _myHitOn, _answered, _glancedAt;
+        private int _solid = -2, _stoneFalls = -2;   // cues, looked up once
         /// <summary>px lane F: one glancing-hit tap per target per this many seconds (it rides on every Farmer close hit).</summary>
         public const double GlanceSeconds = 2.0;
         /// <summary>px lane F: an assist is a kill by someone else on an enemy I hit within this many seconds.</summary>
@@ -326,6 +327,13 @@ namespace CriticalMass.Runtime.Audio.Sound
         private void Fixed(SimEvent ev, World w, ISoundSink sink, int cue)
         {
             bool ownA = ev.A == LocalSeat.Actor;
+            if (ev.Type == SimEventType.ToppleHit && ev.A >= 0 && ev.A < _capacity) _answered[ev.A] = w.Tick;   // a pillar that was struck is not a miss
+            if (ev.Type == SimEventType.BarricadeBroken && w.Walls != null && w.Walls.Kind != null && ev.B >= w.Walls.BaseSlots && !View.B13.WallView.WasTall(ev.B))
+            {
+                // the Builder's stone wall: it broke with the sound of planks
+                if (_stoneFalls == -2) _stoneFalls = SoundTable.IndexOf("sb_wall_break");
+                cue = _stoneFalls;
+            }
             switch (ev.Type)
             {
                 case SimEventType.KaijuMeleeWindup:
@@ -537,6 +545,13 @@ namespace CriticalMass.Runtime.Audio.Sound
                 Emit(sink, _youngHit, w, y.X, y.Z, ownA, false, ownA ? 1f : 0.7f, Weight(w.Actors[a].Cls), a, ownA ? Fb(FeedbackChannelImpact) : 0, a);
                 return;
             }
+            if (ownA && View.Effects.SolidAhead.Find(w, null, a, ev.DirX, ev.DirZ, View.Anim.HitFeelTuning.SimReach(w.Config, w.Actors[a].Cls), out double sx, out double sz) != View.Effects.SolidAhead.Nothing)
+            {
+                // a raised block: the rules call it a miss, the player has just struck stone
+                if (_solid == -2) _solid = SoundTable.IndexOf("structure_solid");
+                Emit(sink, _solid, w, sx, sz, true, false, 1.1f, 1f, a, Fb(FeedbackChannelImpact), a, PlayerReasons.StructureSolid);
+                return;
+            }
             Emit(sink, cue, w, ev.X, ev.Z, ownA, false, ownA ? 1f : 0.6f, Weight(w.Actors[a].Cls), a, ownA ? Fb(FeedbackChannelWhiff) : 0, a);
         }
 
@@ -601,10 +616,17 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (k < 0 || k >= cues.Length) { Silenced++; return; }
             bool ownA = ev.A == LocalSeat.Actor;
             if (ev.B == PlayerReasons.StructureSolid && !ownA) { Silenced++; return; }   // only ever raised for a human swing
+            if (ev.B == PlayerReasons.StructureSolid && CellOf(w, ev.X, ev.Z) == Cell.Barricade) k = PlayerReasons.StructurePiece - 1;   // his own side's crates: wood, not stone
             // px lane F (gate F27): MY swing on a structure is a landed hit like a body hit: its knock / clonk at own priority,
             // reported to the PlayerFeedback ledger as ImpactSound (actor = me, reason = the Structure* kind) when it starts.
             if (ownA) Emit(sink, cues[k], w, ev.X, ev.Z, true, false, 1.1f, 1f, ev.A, Fb(FeedbackChannelImpact), ev.A, ev.B);
             else Emit(sink, cues[k], w, ev.X, ev.Z, false, false, 0.7f, 1f, ev.A);
+        }
+
+        static byte CellOf(World w, double x, double z)
+        {
+            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
+            return w.Map == null || cx < 0 || cz < 0 || cx >= w.Map.Width || cz >= w.Map.Height ? Cell.Void : w.Map.Cells[cz * w.Map.Width + cx];
         }
 
         /// <summary>px lane F: a world action. Value 0 = a channel started (dig scrape, pick strike, gather rustle); else the

@@ -440,8 +440,11 @@ namespace CriticalMass.Runtime.View.Effects
                     if (e.A == me && e.Value <= 0) PlayerFeedback.Report(FeedbackChannel.WhiffCue, me, 1f, FxSource);
                     return;
                 case FxKind.StructureHit:
-                    CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e);
+                    if (!SolidAhead.ViewOnly(e.B)) CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e, w);
                     if (e.A == me) CriticalMass.Runtime.Camera.FightState.MarkCombat(Time.unscaledTimeAsDouble);
+                    if (e.A == me && e.B > SolidAhead.Block)   // a block and a pillar have their sound from the sound feed
+                        CriticalMass.Runtime.Audio.Sound.SoundDirector.PlayCueAt(e.B == SolidAhead.Tree || e.B == SolidAhead.Wood ? "hit_wood" : e.B == SolidAhead.Crystal ? "sb_ore_hit" : "structure_solid", e.X, e.Z, true);
+                    if (HitLooks2.On && _feed != null && e.A >= 0 && e.A < _feed.HoldTick.Length) { _feed.HoldTick[e.A] = w.Tick; _feed.HoldTier[e.A] = 0; }   // the weapon sticks for a moment
                     return;
             }
         }
@@ -659,6 +662,7 @@ namespace CriticalMass.Runtime.View.Effects
             if (view == null) view = FindAnyObjectByType<WorldView>();
             if (view == null || view.Plan == null) return;
             _scene.SetFoliage(FxScene.FoliageMask(view.Plan, _driver.World.Map));
+            if (_feed != null) _feed.Props = SolidAhead.Props(view.Plan, _driver.World.Map);
         }
 
         /// <summary>smoke-look-1 capture: one view-only explosion ageSeconds old at sim (x, z), every other effect cleared.</summary>
