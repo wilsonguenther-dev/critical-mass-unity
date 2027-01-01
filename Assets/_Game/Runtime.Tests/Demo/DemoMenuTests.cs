@@ -102,11 +102,11 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ThePauseMenuShowsOnlyTheSevenAllowedLines()
+        public void ThePauseMenuShowsOnlyTheEightAllowedLines()
         {
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
-            CollectionAssert.AreEqual(new[] { "Resume", "Change class", "Demo controls", "Guide: On", "Settings", "Restart", "Quit" },
+            CollectionAssert.AreEqual(new[] { "Resume", "Change class", "Demo controls", "Guide: On", "Controls", "Settings", "Restart", "Quit" },
                 p.RootItems.Select(i => i.Label.text).ToArray());
             Assert.IsNull(p.SpectateItem);
             Assert.IsNull(p.SwitchTeamItem);
@@ -123,6 +123,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 var above = (RectTransform)p.RootItems[i - 1].transform;
                 var below = (RectTransform)p.RootItems[i].transform;
                 Assert.Greater(above.anchoredPosition.y, below.anchoredPosition.y, "one under the other");
+                Assert.GreaterOrEqual(above.anchoredPosition.y - above.rect.height * 0.5f, below.anchoredPosition.y + below.rect.height * 0.5f, below.name + " does not touch the line over it");
             }
         }
 
