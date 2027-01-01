@@ -340,6 +340,8 @@ namespace CriticalMass.Runtime.Camera
         public double BodyRule;
         /// <summary>Which way he faces (sim; 0, 0: the way the view looks): his weapon is ahead of him, on his right.</summary>
         public double FaceX, FaceZ;
+        /// <summary>The player's own tilt (deg), without what a framed fight adds to it: his hand turns the view at once (StepRobust).</summary>
+        public double HandPitch;
     }
 
     /// <summary>
@@ -536,9 +538,12 @@ namespace CriticalMass.Runtime.Camera
         /// NearBack, and up to NearHigher u higher when it gets further back over the stone that way. Another height is taken when he stands NearBetter deg less steeply under it; the other
         /// shoulder only when there is hardly room at this one (SideGone) and he stands SideBetter deg less steeply there, and the side is kept for SideKept s after.</summary>
         public const double NearFrom = 3.2, NearFull = 1.8, NearSide = 0.45, NearSideRoomy = 0.32, NearUp = 2.3, NearHigher = 0.9, NearBack = 1.3, NearClear = 0.15, FlushClear = 0.05, NearTight = 0.35, NearBetter = 9, SideGone = 85, SideBetter = 30, SideKept = 1.5, SideOpen = 0.3, NearTau = 0.12, NearInTau = 0.05;
-        /// <summary>He is always in the picture from his head to the weapon in his hand: the view tips down for it, seldom past BodyPitch deg, and to at most
-        /// FlushPitch (the fight's own) with his back right against a stone. A wider picture there was tried and showed hardly more of him.</summary>
-        public const double BodyPitch = 28, FlushPitch = 40, BodyMargin = 2.5, ShouldersUp = 1.45, ShouldersWide = 0.32, WeaponUp = 1.05, WeaponAhead = 0.35, WeaponRight = 0.4;
+        /// <summary>The view tips only calmly: at most TiltSpeed deg a second (the player's own hand turns it at once). With a stone at his back (less than
+        /// NearFrom u of room) it stays between StonePitchLow and StonePitch, tips further down there when he needs it, and goes back only after
+        /// TiltHold s with room: the horizon used to nod up and down at every wall.</summary>
+        public const double TiltSpeed = 60, StonePitchLow = 14, StonePitch = 25, TiltHold = 1;
+        /// <summary>What the view shows of him from close behind: head, shoulders and the weapon in his hand, BodyMargin deg inside the picture.</summary>
+        public const double BodyMargin = 2.5, ShouldersUp = 1.45, ShouldersWide = 0.32, WeaponUp = 1.05, WeaponAhead = 0.35, WeaponRight = 0.4;
 
         /// <summary>However its place changes, the lens gets there over a few frames: never more than GlideShare of the way, or GlideSpeed u a second, in one.
         /// Steps under GlideFree u are taken whole. A stone in the way is passed by the smallest step over or past it.</summary>
@@ -634,6 +639,7 @@ namespace CriticalMass.Runtime.Camera
             OverHead = false;
             BoomSet(f, ox, oy, oz);
             want = Math.Max(RobustNear, want);
+            Pitch = CalmOwn(f, dt, snap);
             double pr = Pitch * Math.PI / 180, cp = Math.Cos(pr), sp = Math.Sin(pr);
             double behind = Free(f, ox, oy, oz, ux, uz, cp, sp, 0, want, GroundCollision.Step, 0, out _), sideWant = _sideWant;
             if (behind < SideBelow) { sideWant = Beside(f, ox, oy, oz, ux, uz, cp, sp, want, behind); _sideFree = 0; }
@@ -715,10 +721,26 @@ namespace CriticalMass.Runtime.Camera
             low *= 180 / Math.PI;
             double top = Math.Atan2(CamY - headY, ahead) * 180 / Math.PI, edge = Math.Max(10, fov * 0.5) - BodyMargin;
             double own = Pitch, look = own + _tilt;
-            if (_near > 0 && look > BodyPitch) look += (BodyPitch - look) * _near;
             look = Math.Min(look, top + edge);
-            look = Math.Max(look, Math.Min(low - edge, Math.Max(own, FlushPitch)));
-            Pitch = look;
+            look = Math.Max(look, Math.Min(low - edge, Math.Max(own, StonePitch)));
+            bool stone = likes < NearFrom || _near > 0;
+            _room = snap ? (stone ? 0 : TiltHold) : stone ? 0 : _room + dt;
+            if (_room < TiltHold) look = Math.Max(Math.Min(look, Math.Max(StonePitch, f.HandPitch)), Math.Min(_look + _handTurn, StonePitch));
+            Pitch = _look = snap ? look : Calm(_look + _handTurn, look, dt);
+        }
+
+        double _look, _own, _hand, _handTurn, _room = TiltHold;
+
+        static double Calm(double from, double to, double dt) => from + Clamp(to - from, -TiltSpeed * dt, TiltSpeed * dt);
+
+        /// <summary>The tilt the boom lies at: the player's own with what the framing of a fight adds, calmly, and level at a stone (TiltSpeed).</summary>
+        double CalmOwn(in GroundFollowInput f, double dt, bool snap)
+        {
+            _handTurn = snap ? 0 : f.HandPitch - _hand;
+            _hand = f.HandPitch;
+            double to = Pitch;
+            if (_room < TiltHold) to = Math.Max(Math.Min(to, Math.Max(StonePitch, f.HandPitch)), Math.Min(f.HandPitch, StonePitchLow));
+            return _own = snap ? to : Calm(_own + _handTurn, to, dt);
         }
 
         /// <summary>How far back (at most NearBack) the lens may stand, lateral u beside him and up u over his feet, and still see his shoulders; negative

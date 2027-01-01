@@ -64,7 +64,7 @@ namespace CriticalMass.Runtime.Tests
             GroundFollow f = Settled(wall);
             Assert.Less(f.CamZ, Z + gap, "in front of the wall");
             Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.15));
-            Assert.LessOrEqual(f.Pitch, FollowCamera.ThirdPitch + GroundFollow.BodyPitch - FollowCamera.ThirdPitch, "never down on his head");
+            Assert.LessOrEqual(f.Pitch, GroundFollow.StonePitch, "never down on his head");
         }
 
         /// <summary>Head, both shoulders and the weapon hand of the fighter at (x, z) are inside the picture's edges, and the lens is not in his hair.</summary>

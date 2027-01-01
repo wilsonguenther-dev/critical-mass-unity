@@ -517,6 +517,7 @@ namespace CriticalMass.Runtime.Camera
                 VFovDeg = _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault,
                 FaceX = Math.Cos(facing),
                 FaceZ = Math.Sin(facing),
+                HandPitch = _ownPitch,
                 Aspect = _cam != null ? _cam.aspect : 16.0 / 9.0,
             };
             _follow.Step(f);
