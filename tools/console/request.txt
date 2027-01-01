@@ -1,11 +1,11 @@
 # A push that changes this file starts .github/workflows/console-build.yml (one run at a time).
 # what: probe (the tiny proof package), demo (the game), or try (install and start the package of from_run again)
-what=try
-from_run=53081361857
+what=demo
+from_run=
 # pc_run: a unity-ci run whose Windows player the fixed seeds are compared with (same commit of the Sim)
-pc_run=53073158922
+pc_run=53147127806
 # graphics APIs in the order the player tries them
 apis=Direct3D12,Direct3D11
 # probe_run: a run whose tiny package is started again on the fallback graphics
 probe_run=
-note=the demo, fourth build: pause on sleep, controller signs from the start, first run of away and pad tests
+note=the demo, fifth build: the owners' version 56e91a27
