@@ -134,7 +134,6 @@ namespace CriticalMass.Sim.Core
             if (k.State == KaijuState.Crimson && src.Team != TeamId.Azure) return 0;
             if (k.State == KaijuState.Neutral) k.Threat[sourceId] = JsMath.F32(w.Config.Kaiju.NeutralThreatMemorySeconds);
             else if (Phys.On(w, w.Config.Physics.KaijuHillSiege)) w.KaijuNav.HitBy[sourceId] = w.Config.Physics.KaijuHitMemorySeconds; // fix/kaiju-hill-1
-            amount = DemoHooks.KaijuBlow(w, amount);   // demo-hook
             k.Hp -= amount;
             KaijuTypes.OnDamaged(w); // b13-k: a hit restarts the REGROWTH wait
             // DG-16 (view request): who hit the Kaiju and where, for effects: the point on its hit radius toward the attacker.
@@ -594,7 +593,6 @@ namespace CriticalMass.Sim.Core
                 if (m.Delivered[(int)TeamId.Azure].Biomass > m.Delivered[(int)TeamId.Crimson].Biomass) bigFeeder = 0;
                 else if (m.Delivered[(int)TeamId.Crimson].Biomass > m.Delivered[(int)TeamId.Azure].Biomass) bigFeeder = 1;
                 bigFeeder = Corruption.WildTargetTeam(w, bigFeeder);   // b13-hook
-                bigFeeder = DemoHooks.WildGrudge(w, bigFeeder);   // demo-hook
             }
             int best = -1;
             double bestScore = double.PositiveInfinity;

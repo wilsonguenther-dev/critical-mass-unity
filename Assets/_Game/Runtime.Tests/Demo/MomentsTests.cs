@@ -211,6 +211,27 @@ namespace CriticalMass.Runtime.Tests.Demo
             finally { ControlBindings.SetHand(was); }
         }
 
+        /// <summary>The owners' rule of the second half: the banner says what the knock-down was for, and only one of its three writers does.</summary>
+        [Test]
+        public void AKaijuThatWasKnockedDownIsToldAsNobodys()
+        {
+            try
+            {
+                foreach (bool on in new[] { false, true })
+                {
+                    SecondHalf.Override = on;
+                    foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson })
+                    {
+                        Assert.AreEqual(on ? "The kaiju is down. Now nobody has it" : "The kaiju is down", DemoHudWords.Fell(k));
+                        Assert.AreEqual(DemoHudWords.Fell(k), DemoHudWords.Moment(View.Moments.MomentId.KaijuDown, k), "the same words twice are one banner");
+                    }
+                    Assert.AreEqual("The kaiju is down", DemoHudWords.Fell(KaijuState.Berserk), "nobody had that one");
+                    Assert.AreEqual(on ? null : "The kaiju is down", DemoHudWords.Spoken(AnnouncerTrigger.KaijuKnockedOut, "said"));
+                }
+            }
+            finally { SecondHalf.Override = null; }
+        }
+
         [Test]
         public void TheVoiceKeepsHillNewsAndTheStartOffTheScreen()
         {

@@ -765,7 +765,7 @@ namespace CriticalMass.Runtime.View
                 if (on && _calloutAt != _calloutSaid && _calloutKind != KaijuMomentKind.HatchSoon)
                 {
                     _calloutSaid = _calloutAt;
-                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.KaijuDown : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State), Game.Shout.KaijuNews);
+                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.Fell(w.Kaiju.State) : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State), Game.Shout.KaijuNews);
                 }
                 on = false;
             }

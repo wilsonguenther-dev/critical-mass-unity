@@ -167,6 +167,9 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
+        /// <summary>The news that it was knocked out. With the owners' rule of the second half (SecondHalf) a side's kaiju is gone for most of the rest.</summary>
+        public const string NobodyHasIt = KaijuDown + ". Now nobody has it";
+        public static string Fell(KaijuState whose) => SecondHalf.On && (whose == KaijuState.Azure || whose == KaijuState.Crimson) ? NobodyHasIt : KaijuDown;
 
         /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
         /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
@@ -350,7 +353,7 @@ namespace CriticalMass.Runtime.Hud
                 case View.Moments.MomentId.Hatch: return News(k);
                 case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
-                case View.Moments.MomentId.KaijuDown: return KaijuDown;
+                case View.Moments.MomentId.KaijuDown: return Fell(k);
                 default: return null;
             }
         }
@@ -456,7 +459,7 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HatchAzure: return Chose(KaijuState.Azure);
                 case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
                 case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
-                case Audio.AnnouncerTrigger.KaijuKnockedOut: return KaijuDown;
+                case Audio.AnnouncerTrigger.KaijuKnockedOut: return SecondHalf.On ? null : KaijuDown;   // with the rule KaijuMoments writes it: it knows whose it was
                 case Audio.AnnouncerTrigger.KaijuRecovers: return KaijuUp;
                 case Audio.AnnouncerTrigger.MatchStart:
                 case Audio.AnnouncerTrigger.HillTaken:
