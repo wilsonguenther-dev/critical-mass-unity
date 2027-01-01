@@ -1298,6 +1298,7 @@ namespace CriticalMass.Runtime.Hud
                 hillMark = DemoHillMark.Over(Math.Sqrt(ax * ax + az * az), DemoHillMark.OnSomebody(w, cam,
                     HudEdgeMarkers.Box(hp, new Vector2(60f, 44f) * hill, scale), Driver != null ? Driver.Alpha : 1.0));
             }
+            if (DemoHud.Active) HudEdgeMarkers.Himself(DemoHillMark.MyBody(w, cam, LocalSeat.Actor, Driver != null ? Driver.Alpha : 1.0));
             bool quiet = DemoHud.Active && DemoGuide.Quiet;   // no mark at all in the first seconds
             hillMark &= !quiet;
             _hillMarker.transform.parent.gameObject.SetActive(hillMark);

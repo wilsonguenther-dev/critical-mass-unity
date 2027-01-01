@@ -103,18 +103,76 @@ namespace CriticalMass.Runtime.Hud
         /// true way. Pure.</summary>
         public static Vector2 NearTheRay(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n)
         {
-            if (Turned(from, dir, halfRef, w, h, k, inset, panels, n, 0, EdgeTurn, EdgeShare, 1, out Vector2 edge)) return edge;
-            if (OnTheRay(from, dir, halfRef, w, h, k, inset, panels, n, out Vector2 first)) return first;
-            return Turned(from, dir, halfRef, w, h, k, inset, panels, n, 0, 60, 0f, 2, out edge) ? edge : Place(first, halfRef, w, h, k, inset, panels, n);
+            int side = 0;
+            return NearTheRay(from, dir, halfRef, w, h, k, inset, panels, n, -1, ref side);
         }
 
-        static bool Turned(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int least, int most, float share, int airs, out Vector2 at)
+        /// <summary>The same, and never on the fighter himself: panels[body] is where his own body stands on the screen (-1 = not seen). In third person he fills
+        /// the line to a hill straight behind him, so the mark stands beside his legs then. side is the side of him it stood on last (-1 left, 1 right, 0 none yet):
+        /// while the hill is about straight behind him it stays there and does not jump from one side to the other. Pure.</summary>
+        public static Vector2 NearTheRay(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int body, ref int side)
+        {
+            dir = dir.sqrMagnitude < 1e-6f ? Vector2.up : dir.normalized;
+            Rect him = body >= 0 ? panels[body] : Nowhere;
+            Vector2 at = Near(from, dir, halfRef, w, h, k, inset, panels, n, him, Mathf.Abs(dir.x) < SideKeep ? side : 0, side);
+            if (body >= 0) side = at.x > him.xMax ? 1 : at.x < him.xMin ? -1 : side;
+            return at;
+        }
+
+        /// <summary>So far to the left or right (the sine of 15 degrees) the hill still counts as straight behind him.</summary>
+        public const float SideKeep = 0.26f;
+        /// <summary>The place of a body that is not on the screen.</summary>
+        public static readonly Rect Nowhere = new Rect(-1e6f, -1e6f, 0f, 0f);
+
+        static Vector2 Near(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, Rect him, int keep, int side)
+        {
+            bool line = OnTheRay(from, dir, halfRef, w, h, k, inset, panels, n, out Vector2 first);
+            // he fills the whole way to the edge: even out there the mark would be on him
+            if (!line && him.width > 0f && Box(first, halfRef + new Vector2(LeastAir, LeastAir), k).Overlaps(him) &&
+                Beside(him, from, dir, halfRef, w, h, k, inset, panels, n, side, keep != 0, out Vector2 at)) return at;
+            if (Turned(from, dir, halfRef, w, h, k, inset, panels, n, 0, EdgeTurn, EdgeShare, 1, out at, keep)) return at;
+            if (line) return first;
+            if (Turned(from, dir, halfRef, w, h, k, inset, panels, n, 0, 60, 0f, 2, out at, keep)) return at;
+            if (him.width > 0f && Beside(him, from, dir, halfRef, w, h, k, inset, panels, n, side, keep != 0, out at)) return at;
+            return Place(first, halfRef, w, h, k, inset, panels, n);
+        }
+
+        /// <summary>Right beside his body, at the height that is nearest to the way the arrow points; of his two sides the nearer one, and the side it stood on
+        /// last has the better claim.</summary>
+        static bool Beside(Rect him, Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int side, bool behind, out Vector2 at)
+        {
+            float hx = halfRef.x * k, hy = halfRef.y * k, low = Mathf.Max(inset, hy + 2f * k), best = float.MaxValue;
+            at = from;
+            for (int a = 0; a < Airs.Length; a++)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float air = Airs[a] * k + 1f, x = s > 0 ? him.xMax + air + hx : him.xMin - air - hx;
+                    for (float y = low; y <= h - low; y += Step * k)
+                    {
+                        var p = new Vector2(x, y);
+                        if (!Free(p, hx, hy, Airs[a] * k, w, h, panels, n)) continue;
+                        float off = Vector2.Angle(p - from, dir) + 15f * a - (s != side ? 0f : behind ? 40f : 10f);
+                        if (off < best) { best = off; at = p; }
+                    }
+                }
+            return best < float.MaxValue;
+        }
+
+        // ---- my own fighter on the sandbox match screen, in screen px: the first obstacle of the list, for every mark at the edge
+        static Rect _him = Nowhere;
+        static int _himFrame = -9, _hillSide;
+
+        /// <summary>Where my own body stands on the screen now, in px from the bottom left; Nowhere when it is not drawn.</summary>
+        public static void Himself(Rect px) { _him = px; _himFrame = Time.frameCount; }
+
+        static bool Turned(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int least, int most, float share, int airs, out Vector2 at, int keep)
         {
             for (int turn = least; turn <= most; turn += 5)
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float a = turn * side * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
-                    if (OnTheRay(from, new Vector2(dir.x * c - dir.y * s, dir.x * s + dir.y * c), halfRef, w, h, k, inset, panels, n, out at, share, airs)) return true;
+                    if (OnTheRay(from, new Vector2(dir.x * c - dir.y * s, dir.x * s + dir.y * c), halfRef, w, h, k, inset, panels, n, out at, share, airs) &&
+                        (turn == 0 || (at.x - from.x) * keep >= 0f)) return true;
                 }
             at = from;
             return false;
@@ -126,7 +184,7 @@ namespace CriticalMass.Runtime.Hud
             Gather(w, h, k, pxPerUnit);
             float free = DemoHud.PanelOpen ? FreeWidth(w, k) : w;
             if (Style.TvSize.On) inset = TvInset(inset, halfRef, k);
-            Vector2 at = NearTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN);
+            Vector2 at = NearTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN, DemoHud.Active ? 0 : -1, ref _hillSide);
             Remember(at, halfRef, k, pxPerUnit, Time.frameCount);
             return at;
         }
@@ -151,13 +209,18 @@ namespace CriticalMass.Runtime.Hud
             {
                 // the sandbox match screen registers every box it draws, so the old layout's fixed boxes are not there to avoid
                 bool demo = DemoHud.Active;
-                int n = demo ? 0 : LayoutPanels(w, h, k, Buf);
+                int n = demo ? 1 : LayoutPanels(w, h, k, Buf);   // the demo's first place is his own body, below
                 float inv = pxPerUnit > 1e-4f ? 1f / pxPerUnit : 1f;
                 for (int i = 0; i < HudKeepOut.Count && n < MaxPanels; i++)
                     if (HudKeepOut.ScreenRect(i, out Rect r)) Buf[n++] = new Rect(r.x * inv, r.y * inv, r.width * inv, r.height * inv);
                 if (demo && _markFrame == frame)   // the markers placed before this one, whatever canvas they are on
                     for (int i = 0; i < _markN && n < MaxPanels; i++) Buf[n++] = new Rect(Marks[i].x * inv, Marks[i].y * inv, Marks[i].width * inv, Marks[i].height * inv);
                 _cacheFrame = frame; _cw = w; _ch = h; _ck = k; _cp = pxPerUnit; _cacheN = n;
+            }
+            if (DemoHud.Active)
+            {
+                float to = pxPerUnit > 1e-4f ? 1f / pxPerUnit : 1f;
+                Buf[0] = frame - _himFrame > 1 || _him.width <= 0f ? Nowhere : new Rect(_him.x * to, _him.y * to, _him.width * to, _him.height * to);
             }
         }
 
