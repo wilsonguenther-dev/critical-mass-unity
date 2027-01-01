@@ -901,6 +901,7 @@ namespace CriticalMass.Runtime.View
         {
             int count = 0;
             int nodeCount = Math.Min(_nodes.Length, w.Nodes.Length);
+            bool demo = CriticalMass.Sim.Core.DemoHooks.On(w);
             for (int i = 0; i < nodeCount; i++)
             {
                 ResourceNode n = w.Nodes[i];
@@ -911,6 +912,7 @@ namespace CriticalMass.Runtime.View
                 {
                     shown = Make(key, "Node " + i + " " + key);
                     variants[key] = shown;
+                    if (demo && shown != null && n.Kind == NodeKind.Biomass) ArtMaterials.ForSleepingBush(shown.Spec);   // now, not at the hatch
                 }
                 foreach (KeyValuePair<string, ModelView> v in variants) SetActive(v.Value, v.Value != null && v.Value == shown);
                 double h = GroundHeight(map, n.X, n.Z);
@@ -922,7 +924,8 @@ namespace CriticalMass.Runtime.View
                     count++;
                     shown.Transform.localPosition = SimSpace.ToWorld(n.X, h, n.Z);
                     shown.Transform.localRotation = Quaternion.Euler(0f, (i * 137.5f) % 360f, 0f);
-                    shown.SetMaterial(ArtMaterials.ForTeam(shown.Spec, TeamId.Azure));
+                    bool asleep = demo && w.Match.Hatched && n.Kind == NodeKind.Biomass;   // nothing eats it any more: no glow
+                    shown.SetMaterial(asleep ? ArtMaterials.ForSleepingBush(shown.Spec) : ArtMaterials.ForTeam(shown.Spec, TeamId.Azure));
                 }
                 else if (cube)
                 {

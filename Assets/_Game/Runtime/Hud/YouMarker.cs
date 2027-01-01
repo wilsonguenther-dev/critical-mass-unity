@@ -15,6 +15,25 @@ namespace CriticalMass.Runtime.Hud
     /// </summary>
     public static class FirstMinutes
     {
+        /// <summary>
+        /// The owners' yes to the new first minutes of a demo match, which wait for real pictures: three quiet seconds, who you are,
+        /// a first job per class with a ring and an arrow in the world, the dots from a load to the egg, and the two lines on the
+        /// loading screen. Without it the guide says the pillar, the hill and the egg in the words of before, in every match.
+        /// </summary>
+        public const bool Default = false;
+        public const string Flag = "-firstMinutes";
+        /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
+        public static bool? Override;
+        static bool _asked = Default;
+        public static bool On => Override ?? _asked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Override = null;
+            _asked = Default || System.Array.Exists(System.Environment.GetCommandLineArgs(), a => string.Equals(a, Flag, System.StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>Sim seconds the YOU ring and arrow stay at full size after the match starts or the player respawns.</summary>
         public const float LingerSeconds = 5f;
         /// <summary>Sim seconds the marker then takes to shrink away.</summary>

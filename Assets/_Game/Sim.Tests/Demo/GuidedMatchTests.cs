@@ -7,22 +7,50 @@ using NUnit.Framework;
 
 namespace CriticalMass.Sim.Tests.Demo
 {
-    /// <summary>The goal line of the first match: what it says and when, that it never asks for what is done, and that it never locks.</summary>
+    /// <summary>The goal line of a match until the hatch: what it says and when, that every class has one job it can finish, that it
+    /// never asks for what is done, and that it never locks.</summary>
     public sealed class GuidedMatchTests
     {
         const int Hz = 30;
 
         World _w;
         GuidedMatch _g;
+        GuideMemory _m;
 
-        void Start(ClassId cls = ClassId.Warrior, bool second = false)
+        void Start(ClassId cls = ClassId.Warrior, GuideMemory memory = null, int seed = 4242)
         {
-            _w = DemoKit.Sandbox(cls: cls);
+            _w = DemoKit.Sandbox(seed, cls);
             _g = new GuidedMatch();
+            _m = memory ?? new GuideMemory();
             Assert.IsTrue(_g.IsNew(_w));
-            _g.Begin(_w, second);
+            _g.Begin(_w, _m);
             Assert.IsFalse(_g.IsNew(_w));
             _g.Tick(_w, 0);
+        }
+
+        [TestCase(ClassId.Warrior)]
+        [TestCase(ClassId.Farmer)]
+        [TestCase(ClassId.Miner)]
+        public void WithoutTheFirstJobsEveryClassStartsAtThePillarInEveryMatch(ClassId cls)
+        {
+            for (int match = 0; match < 2; match++)
+            {
+                _w = DemoKit.Sandbox(4242, cls);
+                _g = new GuidedMatch();
+                _g.Begin(_w, _m ??= new GuideMemory(), false);
+                Assert.AreEqual(GuideStep.Pillar, At(0), "no quiet, no who");
+                Assert.IsFalse(_g.OnTheJob);
+                Assert.AreEqual(GuideStep.Pillar, At(39));
+                Assert.AreEqual(GuideStep.Follow, At(40));
+                OnTheHill();
+                Assert.AreEqual(GuideStep.Stand, At(50));
+                Assert.AreEqual(GuideStep.Stand, At(89));
+                Assert.AreEqual(GuideStep.Gather, At(91), "without the two sentences in between");
+                Hatch();
+                Assert.AreEqual(GuideStep.Hatch, At(150));
+                Assert.AreEqual(GuideStep.None, At(171));
+                Assert.AreEqual(0, _g.JobsDone);
+            }
         }
 
         /// <summary>The step at a moment of the match, without playing up to it.</summary>
@@ -41,6 +69,7 @@ namespace CriticalMass.Sim.Tests.Demo
 
         void Stand(double x, double z) { _w.X[0] = x; _w.Z[0] = z; }
         void OnTheHill() => Stand(_w.Map.Hill.X, _w.Map.Hill.Z);
+        void OffTheHill() => Stand(_w.Map.Shrine.X, _w.Map.Shrine.Z);
         void Happens(SimEventType t, double value, int b = 0) => World.PushEvent(_w, t, 0, b, _w.X[0], _w.Z[0], value);
 
         void Command(DemoCommandKind kind, int amount = 0)
@@ -51,104 +80,198 @@ namespace CriticalMass.Sim.Tests.Demo
 
         // ---- the clock
 
-        [Test]
-        public void SomebodyWhoNeverTouchesAKeyIsLedThroughAWholeMatch()
+        [TestCase(ClassId.Warrior, "Quiet 0, Who 3, Crown 6, Follow 46, Hatch 240, None 260")]
+        [TestCase(ClassId.Farmer, "Quiet 0, Who 3, Bush 6, Follow 46, Hatch 240, None 260")]
+        [TestCase(ClassId.Miner, "Quiet 0, Who 3, Bridge 6, Dig 46, Follow 66, Hatch 240, None 260")]
+        [TestCase(ClassId.Demolitions, "Quiet 0, Who 3, ThrowTnt 6, LandTnt 46, Follow 86, Hatch 240, None 260")]
+        [TestCase(ClassId.Builder, "Quiet 0, Who 3, Wall 6, Pillar 46, Follow 55, Hatch 240, None 260")]
+        public void SomebodyWhoNeverTouchesAKeyIsLedThroughAWholeMatch(ClassId cls, string expected)
         {
-            Start();
+            Start(cls);
             var steps = new List<string>();
             GuideStep was = GuideStep.None;
             int warnedAt = -1;
             void Look(World w)
             {
+                w.Actors[0].Hp = w.Actors[0].MaxHp;   // nobody knocks him out: this is about the clock
                 _g.Tick(w, 0);
                 if (_g.Warnings > 0 && warnedAt < 0) warnedAt = (int)Math.Round(w.Match.Time);
-                if (_g.Step == was && steps.Count > 0) return;
+                if (_g.Step == was) return;
                 was = _g.Step;
                 steps.Add(_g.Step + " " + Math.Round(w.Match.Time));
             }
             DemoKit.Run(_w, 481 * Hz, DemoKit.Still(), Look);
-            Assert.AreEqual("Pillar 0, Follow 40, Hatch 240, None 260, Dig 300, None 360, HoldToTheEnd 390, None 480", string.Join(", ", steps));
+            Assert.AreEqual(expected, string.Join(", ", steps));
             Assert.AreEqual(230, warnedAt, 1, "the egg hatches in 10");
             Assert.AreEqual(1, _g.Warnings, "said once");
-            Assert.IsTrue(_g.Over);
+        }
+
+        // ---- who he is, and another class
+
+        [TestCase(ClassId.Warrior)]
+        [TestCase(ClassId.Farmer)]
+        [TestCase(ClassId.Miner)]
+        [TestCase(ClassId.Demolitions)]
+        [TestCase(ClassId.Builder)]
+        [TestCase(ClassId.Healer)]
+        public void ThreeQuietSecondsThenWhoHeIsThenHisJob(ClassId cls)
+        {
+            Start(cls);
+            Assert.AreEqual(GuideStep.Quiet, At(2.9));
+            Assert.AreEqual(GuideStep.Who, At(3));
+            Assert.AreEqual(GuideStep.Who, At(5.9));
+            GuideStep job = At(6);
+            Assert.AreEqual(new[] { GuideStep.Crown, GuideStep.Bush, GuideStep.Bridge, GuideStep.ThrowTnt, GuideStep.Wall, GuideStep.Friends }[(int)cls], job);
+            Assert.IsTrue(_g.OnTheJob);
+            Assert.IsTrue(_g.Ground(_w, 0, out _, out _), "a mark leads to it");
+            Assert.AreEqual(cls != ClassId.Warrior, _g.Place(_w, 0, out _, out _), "the crown has its own mark on screen");
         }
 
         [Test]
-        public void EachGoalMovesOnWhenItIsDone()
+        public void AnotherClassHearsWhoHeIsNowAndGetsItsOwnJob()
         {
-            Start();
-            Assert.AreEqual(GuideStep.Pillar, At(5));
-            Happens(SimEventType.Topple, Topple.RefusedRoute);
-            Assert.AreEqual(GuideStep.Pillar, At(6), "it did not fall");
-            Happens(SimEventType.Topple, Topple.Ramp);
-            Assert.AreEqual(GuideStep.Follow, At(12));
-            Assert.AreEqual(GuideStep.Follow, At(200), "until he arrives");
+            Start(ClassId.Warrior);
+            At(20);
+            DemoHooks.Queue(_w, new DemoCommand(DemoCommandKind.SwitchClass, cls: ClassId.Builder));
+            DemoHooks.BeginTick(_w);
+            Assert.AreEqual(GuideStep.Who, At(21));
+            Assert.AreEqual(GuideStep.Wall, At(24));
+        }
+
+        [Test]
+        public void SwitchedOnInTheMiddleOfAMatchItStartsWithWhoHeIs()
+        {
+            _w = DemoKit.Sandbox();
+            _w.Match.Time = 100;
+            _g = new GuidedMatch();
+            _g.Begin(_w, null);
+            _g.Tick(_w, 0);
+            Assert.AreEqual(GuideStep.Who, _g.Step);
+            Assert.AreEqual(GuideStep.Crown, At(103));
+        }
+
+        // ---- the six jobs, line by line
+
+        [Test]
+        public void TheWarriorWalksIntoTheRingAndHearsThatItScores()
+        {
+            Start(ClassId.Warrior);
+            At(15.9);
             OnTheHill();
-            Assert.AreEqual(GuideStep.Stand, At(201));
-            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
-            Assert.AreEqual(GuideStep.Gather, At(212));
+            Assert.AreEqual(GuideStep.Ring, At(16));
+            _w.Match.HillState = HillState.Azure;
+            Assert.AreEqual(GuideStep.Ring, At(18));
+            Assert.AreEqual(GuideStep.Scores, At(22));
+            Assert.AreEqual(1, _g.JobsDone);
+            Assert.AreEqual(GuideStep.HillWins, At(26), "no pillar, and he has stood on the hill");
+            Assert.AreEqual(GuideStep.EggNews, At(30));
+            Assert.AreEqual(GuideStep.Gather, At(34));
+        }
+
+        [Test]
+        public void TheWarriorIsNotToldThatHisTeamScoresWhileItDoesNot()
+        {
+            Start(ClassId.Warrior);
+            At(7);
+            OnTheHill();
+            At(10);
+            _w.Match.HillState = HillState.Contested;
+            Assert.AreEqual(GuideStep.Ring, At(16));
+            for (int t = 17; t < 40; t++) Assert.AreNotEqual(GuideStep.Scores, At(t));
+        }
+
+        [Test]
+        public void TheFarmerPicksUpAndFeeds()
+        {
+            Start(ClassId.Farmer);
+            Assert.AreEqual(GuideStep.Bush, At(7));
+            Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
+            Assert.IsTrue(Array.Exists(_w.Nodes, n => n.Kind == NodeKind.Biomass && n.X == x && n.Z == z));
             Command(DemoCommandKind.AddBiomass, 3);
-            Assert.AreEqual(GuideStep.Throw, At(214), "he has it in his arms: only the throw is left to say");
-            Command(DemoCommandKind.ThrowBiomass);
-            Assert.AreEqual(GuideStep.Feed, At(216));
-            Happens(SimEventType.DeliverBiomass, 2);
-            Assert.AreEqual(GuideStep.None, At(218));
+            Assert.AreEqual(GuideStep.Throw, At(15), "he has it: now the egg");
+            _w.Actors[0].CarryAmount = 0;
+            Happens(SimEventType.DeliverBiomass, 3);
+            Assert.AreEqual(GuideStep.Follow, At(30), "the pillar is behind him");
+            Assert.AreEqual(1, _g.JobsDone);
+            OnTheHill();
+            Assert.AreEqual(GuideStep.Stand, At(40));
+            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+            At(50); At(54);
+            Assert.AreEqual(GuideStep.None, At(58), "he knows the egg already");
         }
 
         [Test]
-        public void EachGoalMovesOnAfterItsWait()
+        public void TheMinerDigsAndPutsBack()
         {
-            Start();
-            Assert.AreEqual(GuideStep.Pillar, At(39.9));
-            Assert.AreEqual(GuideStep.Follow, At(40));
-            OnTheHill();
-            Assert.AreEqual(GuideStep.Stand, At(70));
-            Stand(_w.Map.Shrine.X, _w.Map.Shrine.Z);
-            Assert.AreEqual(GuideStep.Stand, At(109));
-            Assert.AreEqual(GuideStep.Gather, At(110));
-            Assert.AreEqual(GuideStep.Gather, At(154));
-            Assert.AreEqual(GuideStep.Feed, At(155));
-            Assert.AreEqual(GuideStep.Feed, At(239), "until the hatch");
-            Hatch();
-            Assert.AreEqual(GuideStep.Hatch, At(240));
-            Assert.AreEqual(GuideStep.None, At(260));
-            Assert.AreEqual(GuideStep.Dig, At(300));
-            Assert.AreEqual(GuideStep.None, At(360));
-            Assert.AreEqual(GuideStep.HoldToTheEnd, At(390));
+            Start(ClassId.Miner);
+            Assert.AreEqual(GuideStep.Bridge, At(7));
+            Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
+            Assert.AreEqual(Cell.Bridge, _w.Map.Cells[(int)z * _w.Map.Width + (int)x]);
+            Happens(SimEventType.Terraform, Terraform.RefusedTarget);
+            Stand(x + 1.2, z);
+            Assert.AreEqual(GuideStep.Dig, At(18));
+            Happens(SimEventType.Terraform, Terraform.Dug);
+            Assert.AreEqual(GuideStep.PutBack, At(20));
+            Assert.IsTrue(_g.Place(_w, 0, out x, out _));
+            Assert.AreEqual(_w.X[0], x, "the hole he made");
+            Happens(SimEventType.Terraform, Terraform.Placed);
+            Assert.AreEqual(GuideStep.Pillar, At(25));
+            Assert.AreEqual(1, _g.JobsDone);
+        }
+
+        [Test]
+        public void TheDemolitionistBlowsAHole()
+        {
+            Start(ClassId.Demolitions);
+            At(7);
+            _w.Demolitions.Bombs[0].Active = true;
+            _w.Demolitions.Bombs[0].Owner = 0;
+            Assert.AreEqual(GuideStep.LandTnt, At(9));
+            Happens(SimEventType.Terraform, Terraform.Dug);
+            Assert.AreEqual(GuideStep.Crater, At(12));
+            Assert.AreEqual(GuideStep.Pillar, At(16));
+        }
+
+        [Test]
+        public void TheBuilderBuildsAndStacks()
+        {
+            Start(ClassId.Builder);
+            At(7);
+            Happens(SimEventType.WallBuilt, -3);
+            Assert.AreEqual(GuideStep.Wall, At(8), "a refusal is no wall");
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Stack, At(9));
+            Happens(SimEventType.Terraform, Terraform.Placed);
+            Assert.AreEqual(GuideStep.Walls, At(12));
+            Assert.AreEqual(GuideStep.Pillar, At(16));
+        }
+
+        [Test]
+        public void TheHealerIsToldToHealWhenAFriendIsHurtAndNotByTheClock()
+        {
+            Start(ClassId.Healer);
+            Assert.AreEqual(GuideStep.Friends, At(7));
+            int friend = -1;
+            for (int i = 1; i < _w.ActorCount && friend < 0; i++) if (_w.Actors[i].Alive && _w.Actors[i].Team == _w.Actors[0].Team && !DemoHooks.Benched(_w, i)) friend = i;
+            Assert.GreaterOrEqual(friend, 0);
+            Assert.AreEqual(GuideStep.Pillar, At(47), "nobody was hurt: on with the match");
+            Stand(_w.X[friend] + 1, _w.Z[friend]);
+            _w.Actors[friend].Hp = _w.Actors[friend].MaxHp * 0.5;
+            Assert.AreEqual(GuideStep.Heal, At(50));
+            Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
+            Assert.AreEqual(_w.X[friend], x);
+            World.PushEvent(_w, SimEventType.HealLanded, friend, 0, x, z, 6);
+            Assert.AreNotEqual(GuideStep.Heal, At(52));
+            // and one who heals at once
+            Start(ClassId.Healer);
+            At(7);
+            World.PushEvent(_w, SimEventType.HealLanded, friend, 0, 0, 0, 6);
+            Assert.AreEqual(GuideStep.KeepUp, At(9));
+            Assert.AreEqual(1, _g.JobsDone);
+            Assert.AreEqual(GuideStep.Pillar, At(13));
         }
 
         // ---- skipping ahead
-
-        [Test]
-        public void NobodyIsToldToDoWhatIsDone()
-        {
-            Start();
-            OnTheHill();
-            At(3);
-            Stand(_w.Map.Shrine.X, _w.Map.Shrine.Z);
-            _w.Actors[0].HillSeconds = 30;
-            Happens(SimEventType.DeliverBiomass, 1);
-            Assert.AreEqual(GuideStep.Pillar, At(20), "the only one left");
-            Happens(SimEventType.Topple, Topple.Block);
-            Assert.AreEqual(GuideStep.None, At(21), "the ordinary goal line");
-            int bridge = Array.IndexOf(_w.Map.Cells, Cell.Bridge);
-            Assert.GreaterOrEqual(bridge, 0);
-            Happens(SimEventType.Terraform, Terraform.Dug, Array.IndexOf(_w.Map.Cells, Cell.Floor));
-            Happens(SimEventType.Terraform, Terraform.RefusedTarget, bridge);
-            Hatch();
-            At(240);
-            Assert.AreEqual(GuideStep.Dig, At(300), "ground is not a bridge, and a refusal is not a hole");
-            Happens(SimEventType.Terraform, Terraform.Dug, bridge);
-            Assert.AreEqual(GuideStep.None, At(301));
-        }
-
-        [Test]
-        public void WhatSomebodyElseDoesDoesNotCount()
-        {
-            Start();
-            World.PushEvent(_w, SimEventType.Topple, 1, 0, 0, 0, Topple.Ramp);
-            Assert.AreEqual(GuideStep.Pillar, At(5));
-        }
 
         [Test]
         public void TheEggIsNotOnTheListOnceItHatched()
@@ -159,94 +282,116 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Hatch, At(15), "hatched from the board while the first goal was up");
             Assert.AreEqual(0, _g.Warnings);
             Assert.AreEqual(GuideStep.None, At(36));
-            Assert.AreEqual(GuideStep.Dig, At(80));
+            Assert.AreEqual(GuideStep.None, At(80));
         }
 
         [Test]
-        public void FreePlayHasNoEndToHoldTheHillFor()
+        public void WhatSomebodyElseDoesDoesNotCount()
         {
-            Start();
-            Hatch();
-            At(240);
-            Command(DemoCommandKind.BoardOpened);
-            Assert.AreEqual(GuideStep.None, At(420));
-            Assert.AreEqual(GuideStep.None, At(900));
+            Start(ClassId.Builder);
+            At(7);
+            World.PushEvent(_w, SimEventType.WallBuilt, 1, -1, 0, 0, 3);
+            Assert.AreEqual(GuideStep.Wall, At(8));
         }
 
-        // ---- any class
+        // ---- the next matches
 
-        [TestCase(ClassId.Warrior)]
-        [TestCase(ClassId.Farmer)]
-        [TestCase(ClassId.Miner)]
-        [TestCase(ClassId.Demolitions)]
-        [TestCase(ClassId.Builder)]
-        [TestCase(ClassId.Healer)]
-        public void TheDiggingLineKnowsWhoIsAMinerAlready(ClassId cls)
+        /// <summary>The fault of Dec 31: the owner had played, so the next player got no guide at all.</summary>
+        [Test]
+        public void EveryMatchIsGuidedAndOnlyWhatHeHasDoneInTwoMatchesIsPassedOver()
         {
-            Start(cls);
-            Hatch();
-            At(240);
-            Assert.AreEqual(cls == ClassId.Miner ? GuideStep.DigNow : GuideStep.Dig, At(301));
-            DemoHooks.Queue(_w, new DemoCommand(DemoCommandKind.SwitchClass, cls: ClassId.Miner));
-            DemoHooks.BeginTick(_w);
-            Assert.AreEqual(GuideStep.DigNow, At(302), "3 was pressed: only F is left to say");
-            Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
-            Assert.AreEqual(Cell.Bridge, _w.Map.Cells[(int)z * _w.Map.Width + (int)x]);
-        }
-
-        /// <summary>Is the first goal a fair one? A player who walks straight to the nearest pillar and swings at it.</summary>
-        [TestCase(ClassId.Warrior)]
-        [TestCase(ClassId.Farmer)]
-        [TestCase(ClassId.Miner)]
-        [TestCase(ClassId.Demolitions)]
-        [TestCase(ClassId.Builder)]
-        [TestCase(ClassId.Healer)]
-        public void EveryClassKnocksThePillarOverInTime(ClassId cls)
-        {
-            for (int seed = 1; seed <= 2; seed++)
+            var m = new GuideMemory();
+            for (int match = 1; match <= 3; match++)
             {
-                _w = DemoKit.Sandbox(seed, cls);
-                _g = new GuidedMatch();
-                _g.Begin(_w, false);
-                _g.Tick(_w, 0);
-                InputFrame keys = DemoKit.Still();
-                FlowField way = null;
-                double from = -1;
-                int swings = 0, last = 0;
-                DemoKit.Run(_w, 40 * Hz, keys, w =>
+                Start(ClassId.Builder, m);
+                Assert.AreEqual(GuideStep.Quiet, At(1));
+                Assert.AreEqual(GuideStep.Who, At(3), "always: the next player may hold the controller");
+                GuideStep s = At(6);
+                if (match == 3)
                 {
-                    _g.Tick(w, 0);
-                    if (w.Actors[0].SwingTick != last) { last = w.Actors[0].SwingTick; swings++; }
-                    if (_g.Step != GuideStep.Pillar) return;
-                    Assert.IsTrue(_g.Place(w, 0, out double x, out double z));
-                    double dx = x - w.X[0], dz = z - w.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
-                    if (from < 0) from = d;
-                    way = FlowField.ComputeFlowField(w.Map, Beside(w, x, z), way);
-                    // the way there, then straight at it: he walks up to the thing he wants to hit
-                    if (d < 2.5 || !FlowField.SampleFlowDir(way, w.Map, w.X[0], w.Z[0], out double mx, out double mz)) { mx = dx / d; mz = dz / d; }
-                    keys.MoveX = d < 1.2 ? 0 : mx;
-                    keys.MoveZ = d < 1.2 ? 0 : mz;
-                    keys.AimX = x;
-                    keys.AimZ = z;
-                    keys.Attack = d < 2 && w.Tick % 4 < 2;
-                });
-                Console.WriteLine($"[guide] {cls} seed {seed}: pillar {from:F0} u away, line gone at {(_g.Step == GuideStep.Pillar ? -1 : FellAt(_w)):F1} s");
-                Assert.Greater(FellAt(_w), 0, $"{cls} seed {seed}: no pillar fell in 40 s, he stands at ({_w.X[0]:F1}, {_w.Z[0]:F1}), swings {swings}, pillar {Far(_w):F2} u away, hits left {string.Join(",", _w.Topple.Hp)}");
+                    Assert.AreEqual(GuideStep.Follow, s, "the wall and the pillar he can do; the hill he never stood on");
+                    break;
+                }
+                Assert.AreEqual(GuideStep.Wall, s, "match " + match);
+                Happens(SimEventType.WallBuilt, 3);
+                At(8);
+                Happens(SimEventType.Terraform, Terraform.Placed);
+                Happens(SimEventType.Topple, Topple.Ramp);
+                At(9);
             }
+            m.Forget();
+            Start(ClassId.Builder, m);
+            Assert.AreEqual(GuideStep.Wall, At(6), "back from the title everything is said again");
+            Start(ClassId.Farmer, m);
+            Assert.AreEqual(GuideStep.Bush, At(6));
         }
 
-        static double Far(World w)
-        {
-            double best = 1e9;
-            foreach (DecorationDef d in w.Map.Decorations) best = Math.Min(best, Math.Sqrt(Math.Pow(d.Cx + 0.5 - w.X[0], 2) + Math.Pow(d.Cz + 0.5 - w.Z[0], 2)));
-            return best;
-        }
+        // ---- is each first job a fair one?
 
-        static double FellAt(World w)
+        /// <summary>A player who walks the way the mark shows and does what the line says. The plan's pass mark is 30 s from the
+        /// start of the job, its kill mark 45 s. The Healer waits for a hurt friend, so nobody promises him a time.</summary>
+        [TestCase(ClassId.Warrior, 1)]
+        [TestCase(ClassId.Warrior, 2)]
+        [TestCase(ClassId.Warrior, 3)]
+        [TestCase(ClassId.Farmer, 1)]
+        [TestCase(ClassId.Farmer, 2)]
+        [TestCase(ClassId.Farmer, 3)]
+        [TestCase(ClassId.Miner, 1)]
+        [TestCase(ClassId.Miner, 2)]
+        [TestCase(ClassId.Miner, 3)]
+        [TestCase(ClassId.Demolitions, 1)]
+        [TestCase(ClassId.Demolitions, 2)]
+        [TestCase(ClassId.Demolitions, 3)]
+        [TestCase(ClassId.Builder, 1)]
+        [TestCase(ClassId.Builder, 2)]
+        [TestCase(ClassId.Builder, 3)]
+        [TestCase(ClassId.Healer, 1)]
+        [TestCase(ClassId.Healer, 2)]
+        [TestCase(ClassId.Healer, 3)]
+        public void EveryFirstJobCanBeDoneWhereItsMarkIs(ClassId cls, int seed)
         {
-            double at = -1;
-            for (int k = 0; k < w.Topple.Fallen.Length; k++) if (w.Topple.Fallen[k] != Topple.Standing) at = Math.Max(at, w.Topple.FallTick[k] / (double)Hz);
-            return at;
+            Start(cls, null, seed);
+            InputFrame keys = DemoKit.Still();
+            FlowField way = null;
+            double doneAt = -1, from = -1, stacked = -1;
+            string path = "";
+            GuideStep was = GuideStep.None;
+            DemoKit.Run(_w, 100 * Hz, keys, w =>
+            {
+                w.Actors[0].Hp = w.Actors[0].MaxHp;
+                _g.Tick(w, 0);
+                if (_g.Step != was) { was = _g.Step; path += $" {was} {w.Match.Time:F0}"; }
+                if (doneAt < 0 && _g.JobsDone > 0) doneAt = w.Match.Time;
+                if (stacked < 0 && doneAt > 0 && !_g.OnTheJob) stacked = w.Match.Time;
+                keys.MoveX = keys.MoveZ = 0;
+                keys.Terraform = keys.Interact = keys.Attack = keys.TerraformSwitch = false;
+                if (!_g.OnTheJob && _g.Step != GuideStep.Throw) return;
+                bool egg = _g.Step == GuideStep.Throw;
+                double x = w.Map.Shrine.X, z = w.Map.Shrine.Z;
+                if (!egg && !_g.Ground(w, 0, out x, out z)) return;
+                double dx = x - w.X[0], dz = z - w.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
+                if (from < 0) from = d;
+                double near = egg ? 2.6 : cls == ClassId.Warrior ? 0.5 : cls == ClassId.Farmer ? 1.5 : cls == ClassId.Miner ? 2 : cls == ClassId.Demolitions ? 4.5 : cls == ClassId.Healer ? 2 : 1.9;
+                keys.AimX = x;
+                keys.AimZ = z;
+                bool tap = w.Tick % 12 < 3;
+                if (d > near)
+                {
+                    way = FlowField.ComputeFlowField(w.Map, Beside(w, x, z), way);
+                    if (d < 1.5 || !FlowField.SampleFlowDir(way, w.Map, w.X[0], w.Z[0], out double mx, out double mz)) { mx = dx / d; mz = dz / d; }
+                    keys.MoveX = mx;
+                    keys.MoveZ = mz;
+                    return;
+                }
+                if (egg || _g.Step == GuideStep.Bush) keys.Interact = true;
+                else if (_g.Step == GuideStep.Heal) keys.Attack = tap;
+                else if (_g.Step == GuideStep.PutBack && Terraform.ModeOf(w, 0) != TerraformMode.Place) keys.TerraformSwitch = tap && w.Tick % 12 == 0;
+                else if (_g.Step != GuideStep.Friends && _g.Step != GuideStep.Crown) keys.Terraform = tap;
+            });
+            Console.WriteLine($"[first job] {cls} seed {seed}: {from:F0} u to the mark, job done {doneAt - 6:F0} s after its line, all lines over at {stacked:F0} s;{path}");
+            if (cls == ClassId.Healer) return;
+            Assert.Greater(doneAt, 0, cls + " never finished:" + path);
+            Assert.Less(doneAt - 6, 45, cls + " took too long:" + path);
         }
 
         static List<PointXZ> Beside(World w, double x, double z)
@@ -261,41 +406,39 @@ namespace CriticalMass.Sim.Tests.Demo
         // ---- where
 
         [Test]
-        public void ThePlaceIsTheNearestOneAndTheHillKeepsItsOwnMark()
+        public void AWarriorReallyCountsDoubleOnTheHill()
         {
-            Start();
+            _w = DemoKit.Sandbox();
+            Assert.AreEqual(2, MechRules.HillWeight(_w, 0));
+        }
+
+        [Test]
+        public void ThePillarAndTheHillAreShown()
+        {
+            Start(ClassId.Builder);
+            At(6);
+            Assert.AreEqual(GuideStep.Pillar, At(47));
             Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
             Assert.IsTrue(Array.Exists(_w.Map.Decorations, d => d.Cx + 0.5 == x && d.Cz + 0.5 == z));
-            At(41);
+            Assert.AreEqual(GuideStep.Follow, At(56));
             Assert.IsFalse(_g.Place(_w, 0, out _, out _), "the crown is on screen all match");
-            OnTheHill();
-            At(50);
-            Assert.AreEqual(GuideStep.Gather, At(91));
-            Assert.IsTrue(_g.Place(_w, 0, out x, out z));
-            Assert.IsTrue(Array.Exists(_w.Nodes, n => n.Kind == NodeKind.Biomass && n.X == x && n.Z == z));
+            Assert.IsTrue(_g.Ground(_w, 0, out x, out z));
+            double dx = x - _w.Map.Hill.X, dz = z - _w.Map.Hill.Z;
+            Assert.AreEqual(_w.Config.Hill.Radius - 1, Math.Sqrt(dx * dx + dz * dz), 1e-6, "just inside the ring, on his side");
         }
 
-        // ---- the second match
-
-        [Test]
-        public void TheSecondMatchOnlyTalksAboutTheBoard()
+        [TestCase(ClassId.Warrior)]
+        [TestCase(ClassId.Farmer)]
+        [TestCase(ClassId.Miner)]
+        [TestCase(ClassId.Demolitions)]
+        [TestCase(ClassId.Builder)]
+        [TestCase(ClassId.Healer)]
+        public void ItReadsTheMatchAndNeverChangesIt(ClassId cls)
         {
-            Start(second: true);
-            foreach (double t in new[] { 0.0, 41, 100, 231 }) Assert.AreEqual(GuideStep.Board, At(t));
-            Assert.AreEqual(0, _g.Warnings);
-            Command(DemoCommandKind.SetCorruption, 100);
-            Assert.AreEqual(GuideStep.BoardHatch, At(232), "the corruption is up: only the hatch is left to say");
-            Hatch(KaijuState.Berserk);
-            foreach (double t in new[] { 240.0, 300, 400 }) Assert.AreEqual(GuideStep.None, At(t));
-        }
-
-        [Test]
-        public void ItReadsTheMatchAndNeverChangesIt()
-        {
-            World a = DemoKit.Sandbox(), b = DemoKit.Sandbox();
+            World a = DemoKit.Sandbox(cls: cls), b = DemoKit.Sandbox(cls: cls);
             var g = new GuidedMatch();
-            g.Begin(a, false);
-            DemoKit.Run(a, 20 * Hz, null, w => { g.Tick(w, 0); g.Place(w, 0, out _, out _); });
+            g.Begin(a, new GuideMemory());
+            DemoKit.Run(a, 20 * Hz, null, w => { g.Tick(w, 0); g.Ground(w, 0, out _, out _); });
             DemoKit.Run(b, 20 * Hz);
             Assert.AreEqual(CriticalMass.Net.StateHash.Of(b), CriticalMass.Net.StateHash.Of(a));
         }
