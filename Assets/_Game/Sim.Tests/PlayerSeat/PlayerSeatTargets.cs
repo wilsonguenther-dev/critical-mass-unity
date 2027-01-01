@@ -65,6 +65,9 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
         public const int BeatsHealerWinsOf8Min = 5;
         /// <summary>S45: each middle class (lag-6 human vs the other three as Normal bots) wins a share in this band.</summary>
         public const double MiddleShareMin = 0.30, MiddleShareMax = 0.70;
+        /// <summary>S45: ... and within this of the four's own average (the half-width of the band above), over this many fights a pair.</summary>
+        public const double MiddleHalfWidth = 0.20;
+        public const int MiddleAngles = 48;
 
         /// <summary>PLAN P3: the share of all 30 non-mirror 1v1s a lag-6 human wins against Normal bots ("the deciding factor in a fight").</summary>
         public const double OverallDuelShareMin = 0.50;

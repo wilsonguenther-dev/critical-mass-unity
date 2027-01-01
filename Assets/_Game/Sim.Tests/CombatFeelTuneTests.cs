@@ -195,7 +195,7 @@ namespace CriticalMass.Sim.Tests
             s.Demo = 30 * Math.Max(0, s.DemoGateShare - 0.235);
         }
 
-        /// <summary>MovementShiverTests.NoShiverInTwoMinutesOfA16v16BotMatchWithTheKaijuOut, counted the gate's way.</summary>
+        /// <summary>MovementShiverTests.TwoMinutesOfA16v16BotMatchTheKaijuIsSteadyAndMildFlagsAreFew, counted the gate's way.</summary>
         internal static void ShiverGate(GameConfig cfg, out int kaiju, out int hard, out int mild, List<string> lines)
         {
             cfg.HatchSeconds = 30;
