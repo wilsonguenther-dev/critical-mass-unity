@@ -1284,7 +1284,7 @@ namespace CriticalMass.Runtime.Hud
             float sw = cam.pixelWidth, sh = cam.pixelHeight;
 
             float hill = 1f;
-            if (_hillMark != null && DemoHud.Active) _hillMark.Size(hill = DemoHillMark.SizeAt(w.Match.Time));
+            if (_hillMark != null && DemoHud.Active) _hillMark.Size(hill = DemoHillMark.SizeAt(w.Match.Time, HillGuide.Been));
 
             // hill marker or its edge pointer
             double hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
@@ -1307,12 +1307,13 @@ namespace CriticalMass.Runtime.Hud
                 hm.anchoredPosition = hp / scale;
                 // fix/hud-containment-5 (owner: "CRIMSON" over the hill bar and CRIMSON HOLDS): off the top band and its stack
                 HudZones.SlideOffPanels(hm, Canvas);
-                _hillMarker.SetFill(HillColour(s.Hill));
+                _hillMarker.SetFill(DemoHud.Active ? DemoHillMark.Strong(s.Hill) : HillColour(s.Hill));
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
             HillTag = hillMark && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
-            Pointer(0, cam, hillWorld, hillOn || quiet, s, hx, hz, scale, sw, sh, hill);
+            if (DemoHud.Active && _hillMark != null && HillGuide.Has) HillPointer(w, cam, s, !hillOn && !quiet && s.HasPlayer && s.OffHill, scale, sw, sh, hill);
+            else Pointer(0, cam, hillWorld, hillOn || quiet, s, hx, hz, scale, sw, sh, hill);
             CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
             Vector3 kWorld = SimSpace.ToWorld(kx, GroundHeight.At(w.Map, kx, kz) + 2.0, kz);
             bool kOn = Project(cam, kWorld, out _);
@@ -1339,6 +1340,23 @@ namespace CriticalMass.Runtime.Hud
             // tags and pops (Hud/Player); replaces the 3-second overhead hearts
             PlayerFeedback.CurrentTick = w.Tick;   // review fix round 2 (gate tier F): ledger entries carry the sim tick
             PlayerHud?.Tick(w, s, Driver != null ? Driver.Alpha : 1.0, cam, scale, dt, w.EventHead);   // GameHud is the allowed event reader
+        }
+
+        /// <summary>The hill's mark of the sandbox match: on the side he has to walk to, with the metres of the way, and never put away while the hill is out of
+        /// the picture.</summary>
+        void HillPointer(World w, UnityEngine.Camera cam, HudState s, bool on, float scale, float sw, float sh, float size)
+        {
+            RectTransform p = _ptr[0];
+            if (p.gameObject.activeSelf != on) p.gameObject.SetActive(on);
+            if (!on) return;
+            double alpha = Driver != null ? Driver.Alpha : 1.0;
+            float angle = HillGuide.Angle(cam, w, LocalSeat.Actor, alpha), rad = angle * Mathf.Deg2Rad;
+            Vector3 me = cam.WorldToScreenPoint(SimSpace.ToWorld(s.PlayerX, GroundHeight.At(w.Map, s.PlayerX, s.PlayerZ) + 1.0, s.PlayerZ));
+            Vector2 from = me.z > 0f ? new Vector2(me.x, me.y) : new Vector2(sw * 0.5f, sh * 0.5f);
+            Vector2 pos = HudEdgeMarkers.PlaceHill(from, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), DemoHillMark.Half * size, sw, sh, scale, 1f, 70f * scale);
+            p.anchoredPosition = pos / scale;
+            _hillMark.Point(angle, s.Hill);
+            HudText.Set(_ptrDist[0], DemoHudWords.Metres(HillGuide.Metres));
         }
 
         static readonly string[] Metres = BuildMetres();

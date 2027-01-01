@@ -38,7 +38,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The goal the mark is for; None = it is the guide's step that has the mark.</summary>
         public static DemoAsk MarkAsk => HasOwnMark(Step) ? DemoAsk.None : Goal;
 
-        static bool HasOwnMark(GuideStep s) => s == GuideStep.Pillar || s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.ThrowTnt || s == GuideStep.LandTnt ||
+        static bool HasOwnMark(GuideStep s) => s == GuideStep.Pillar || s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.ThrowTnt || s == GuideStep.LandTnt || s == GuideStep.ThrowAgain ||
             s == GuideStep.Wall || s == GuideStep.PutBack || s == GuideStep.Stack || s == GuideStep.Friends || s == GuideStep.Heal;
 
         /// <summary>The step whose ring, arrow and picture the mark has.</summary>
@@ -147,6 +147,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Friends:
                 case GuideStep.Heal: return GameHud.DemoAttackIcon((int)cls, t, false);
                 case GuideStep.ThrowTnt:
+                case GuideStep.ThrowAgain:
                 case GuideStep.LandTnt: return GameHud.DemoAttackIcon((int)cls, t, true);
                 default: return Ui.UiIcons.Ability[(int)cls, t];
             }
@@ -217,10 +218,10 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (k)
             {
-                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.StandOnTheHill : "It chose Azure. Keep away from it";
-                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.StandOnTheHill : "It chose Crimson. Keep away from it";
+                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.NowTheHill : "It chose Azure. Keep away from it";
+                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.NowTheHill : "It chose Crimson. Keep away from it";
                 case KaijuState.Berserk: return DemoHudWords.KeepOut;
-                default: return "It chose nobody. " + DemoHudWords.StandOnTheHill;
+                default: return "It chose nobody. " + DemoHudWords.NowTheHill;
             }
         }
 
@@ -238,6 +239,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);
                 case GuideStep.ThrowTnt: return TrialText.FillPlain("Press {DigPlace} to throw TNT", device);
                 case GuideStep.LandTnt: return "Land it on the marked ground";
+                case GuideStep.ThrowAgain: return TrialText.FillPlain("Press {DigPlace} to throw again at the mark", device);
                 case GuideStep.Crater: return "Holes stop anyone walking through";
                 case GuideStep.Wall: return TrialText.FillPlain("Press {DigPlace} to build a wall", device);
                 case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
@@ -249,8 +251,8 @@ namespace CriticalMass.Runtime.Hud
                     return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + TrialText.Plain(key) + " at a hurt friend to heal";
                 case GuideStep.KeepUp: return "Keep them standing. That's your job";
                 case GuideStep.Pillar: return "Knock over the pillar to make a ramp";
-                case GuideStep.Follow: return DemoHudWords.StandOnTheHill;   // the crown with its name shows the way
-                case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.StandOnTheHill;
+                case GuideStep.Follow: return DemoHudWords.GoToTheHill;
+                case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.OnTheHill;
                 case GuideStep.HillWins: return "Most hill time at the end wins";
                 case GuideStep.EggNews: return "Egg: whoever feeds it most gets it";
                 case GuideStep.Gather:

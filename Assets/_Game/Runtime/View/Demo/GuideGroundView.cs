@@ -44,7 +44,7 @@ namespace CriticalMass.Runtime.View
         public bool PathShown { get; private set; }
 
         /// <summary>The size of the ring and the height of its arrow for a step. Pure.</summary>
-        public static float RingSize(GuideStep s) => s == GuideStep.ThrowTnt || s == GuideStep.LandTnt ? 1.3f : s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.PutBack || s == GuideStep.Wall || s == GuideStep.Stack ? 0.7f : 1.1f;
+        public static float RingSize(GuideStep s) => s == GuideStep.ThrowTnt || s == GuideStep.LandTnt || s == GuideStep.ThrowAgain ? 1.3f : s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.PutBack || s == GuideStep.Wall || s == GuideStep.Stack ? 0.7f : 1.1f;
         public static float ArrowHeight(GuideStep s) => s == GuideStep.Pillar ? 3.4f : s == GuideStep.Friends || s == GuideStep.Heal ? FirstMinutes.ArrowHeight : 2.2f;
 
         /// <summary>Does what he carries have somewhere to go? Pure.</summary>

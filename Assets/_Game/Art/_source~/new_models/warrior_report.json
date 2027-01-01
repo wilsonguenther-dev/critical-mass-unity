@@ -14,20 +14,6 @@
     15.5
    ]
   },
-  "StrafeL": {
-   "frames": 49,
-   "lifted_mm": [
-    -14.2,
-    -14.2
-   ]
-  },
-  "StrafeR": {
-   "frames": 49,
-   "lifted_mm": [
-    -14.7,
-    -14.7
-   ]
-  },
   "JumpStart": {
    "frames": 36,
    "lifted_mm": [
@@ -192,36 +178,6 @@
    "TabF2": 10.92,
    "TabB1": 3.88,
    "TabB2": 49.91
-  },
-  "StrafeL": {
-   "Pouch.L": 0.33,
-   "Pouch.R": 1.83,
-   "ShoulderPad.L": 1.25,
-   "ShoulderPad.R": 0.92,
-   "Knot1": 3.61,
-   "Knot2": 5.85,
-   "Scarf1": 13.6,
-   "Scarf2": 15.9,
-   "Scarf3": 27.28,
-   "TabF1": 5.32,
-   "TabF2": 4.53,
-   "TabB1": 9.53,
-   "TabB2": 60.78
-  },
-  "StrafeR": {
-   "Pouch.L": 3.27,
-   "Pouch.R": 0.58,
-   "ShoulderPad.L": 1.04,
-   "ShoulderPad.R": 1.08,
-   "Knot1": 5.24,
-   "Knot2": 11.07,
-   "Scarf1": 12.34,
-   "Scarf2": 15.99,
-   "Scarf3": 29.84,
-   "TabF1": 10.77,
-   "TabF2": 8.54,
-   "TabB1": 10.24,
-   "TabB2": 53.59
   },
   "JumpStart": {
    "Pouch.L": 4.47,
@@ -517,7 +473,11 @@
   "WarriorNew_Face": 2900
  },
  "run_shift_frames": 0,
- "run_back_shift_frames": 30,
+ "other_shift_frames": {
+  "RunBack": 30,
+  "StrafeL": 31,
+  "StrafeR": 31
+ },
  "stride": {
   "Run": {
    "seconds": 0.5333,
@@ -540,6 +500,30 @@
    "dir": [
     0.0,
     -2.82
+   ],
+   "share": 0.438
+  },
+  "StrafeL": {
+   "seconds": 0.5333,
+   "speed": 2.4132,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.073,
+   "dir": [
+    -2.09,
+    1.21
+   ],
+   "share": 0.438
+  },
+  "StrafeR": {
+   "seconds": 0.5333,
+   "speed": 2.4132,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.073,
+   "dir": [
+    2.09,
+    1.21
    ],
    "share": 0.438
   },
@@ -566,30 +550,6 @@
     -1.2
    ],
    "share": 0.397
-  },
-  "StrafeL": {
-   "seconds": 0.8,
-   "speed": 1.8703,
-   "left_plant": 0.1771,
-   "right_plant": 0.6506,
-   "lift": 0.387,
-   "dir": [
-    -1.93,
-    1.2
-   ],
-   "share": 0.208
-  },
-  "StrafeR": {
-   "seconds": 0.8,
-   "speed": 1.1127,
-   "left_plant": 0.1771,
-   "right_plant": 0.6491,
-   "lift": 0.475,
-   "dir": [
-    0.3,
-    0.3
-   ],
-   "share": 0.208
   }
  },
  "chop": {
@@ -747,6 +707,20 @@
    ],
    "tool": 509.1
   },
+  "StrafeL": {
+   "body": [
+    -2.4,
+    22.5
+   ],
+   "tool": 436.4
+  },
+  "StrafeR": {
+   "body": [
+    -2.4,
+    22.5
+   ],
+   "tool": 355.1
+  },
   "Carry": {
    "body": [
     -5.4,
@@ -781,20 +755,6 @@
     54.8
    ],
    "tool": 296.7
-  },
-  "StrafeL": {
-   "body": [
-    -8.0,
-    152.2
-   ],
-   "tool": 253.3
-  },
-  "StrafeR": {
-   "body": [
-    -1.8,
-    204.9
-   ],
-   "tool": 114.1
   },
   "JumpStart": {
    "body": [
@@ -930,7 +890,7 @@
    "tool": 148.7
   }
  },
- "written_mm": 0.016,
+ "written_mm": 0.003,
  "round_trip": {
   "rig": "Rig",
   "bones": 59,
@@ -954,6 +914,16 @@
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.002
+   },
+   "StrafeL": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.008
+   },
+   "StrafeR": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.007
    },
    "Carry": {
     "seconds": 0.8,
@@ -979,16 +949,6 @@
     "seconds": 1.05,
     "want": 1.05,
     "worst_mm": 0.09
-   },
-   "StrafeL": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.034
-   },
-   "StrafeR": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.012
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -1195,19 +1155,19 @@
   "worst_mm": 0.263,
   "shape_mm": 0.0
  },
- "bytes": 12241644,
+ "bytes": 12209308,
  "from": {
-  "Idle": "the kit, warrior v6, Idle",
-  "IdleLook": "the kit, warrior v6, IdleLook",
-  "Run": "the kit, warrior v6, Run",
-  "RunBack": "the kit, warrior v6, RunBack",
-  "Carry": "the kit, warrior v6, Carry",
-  "Hit": "the kit, warrior v6, Hit",
-  "AttackSlice": "the kit, warrior v6, Chop",
+  "Idle": "the kit, warrior v7, Idle",
+  "IdleLook": "the kit, warrior v7, IdleLook",
+  "Run": "the kit, warrior v7, Run",
+  "RunBack": "the kit, warrior v7, RunBack",
+  "StrafeL": "the kit, warrior v7, StrafeL",
+  "StrafeR": "the kit, warrior v7, StrafeR",
+  "Carry": "the kit, warrior v7, Carry",
+  "Hit": "the kit, warrior v7, Hit",
+  "AttackSlice": "the kit, warrior v7, Chop",
   "Walk": "the game, Walk of Warrior_Clips.fbx",
   "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
-  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
-  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
   "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
   "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
   "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",
