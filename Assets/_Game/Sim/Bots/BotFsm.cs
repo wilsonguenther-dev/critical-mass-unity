@@ -755,6 +755,8 @@ namespace CriticalMass.Sim.Bots
             if (job == TeamBrain.JobCalled) uHill = Math.Max(uHill, CalledHillUtility);   // b15 bot brain: a Miner / Builder called to a lost hill
             bool holding = cur == AiState.HoldHill ? hillD < hill.R + 2 : hillD < hill.R - 1;
             AiState hillState = holding ? AiState.HoldHill : AiState.ToHill;
+            if (IsHillState(cur) && P.Enemy >= 0 && fightTarget == P.Enemy && hpFrac >= lowHp)   // demo-hook
+                uFight = DemoHooks.HillFight(w, id, P.Enemy, P.EnemyD2, cur == AiState.HoldHill, uFight, uHill + B.InertiaBonus);
 
             double uGather = 0;
             int gatherNode = -1;
@@ -868,6 +870,12 @@ namespace CriticalMass.Sim.Bots
 
             if (hpFrac >= lowHp && DemoHooks.GoesForPlayer(w, id)) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
+
+            if (P.Enemy >= 0 && hpFrac >= lowHp && fightTarget == P.Enemy)   // demo-hook
+            {
+                double going = cur == AiState.Gather ? uGather : cur == AiState.Deliver ? uDeliver : cur == AiState.Corrupt ? uCorrupt : cur == AiState.Escort ? uEscort : 0;
+                if (going > 0) uFight = DemoHooks.ErrandFight(w, P.EnemyD2, uFight, going + B.InertiaBonus);
+            }
 
             // --- current state's own utility (0 = its task is over) ---
             double curU;

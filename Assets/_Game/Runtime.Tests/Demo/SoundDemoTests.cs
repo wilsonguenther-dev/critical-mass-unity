@@ -650,6 +650,89 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(list.Take(2, out _), "a stopped sound never starts");
         }
 
+        // ---- the egg's sounds: no match yet, a fault, and the order of the great moment
+
+        const System.Reflection.BindingFlags Inside = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        /// <summary>A director without an engine: no voices, no clips; what is not set here is null or zero.</summary>
+        static SoundDirector BareDirector(params (string field, object value)[] set)
+        {
+            var d = (SoundDirector)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(SoundDirector));
+            foreach ((string field, object value) in set) typeof(SoundDirector).GetField(field, Inside).SetValue(d, value);
+            return d;
+        }
+
+        static void Call(SoundDirector d, string method, World w)
+        {
+            try { typeof(SoundDirector).GetMethod(method, Inside).Invoke(d, new object[] { w }); }
+            catch (System.Reflection.TargetInvocationException e) { throw e.InnerException; }
+        }
+
+        /// <summary>The director is awake before the first match is built: those frames have no world.</summary>
+        [TestCase(true)] [TestCase(false)]
+        public void BeforeTheFirstMatchThereIsNoEggAndNoFault(bool big)
+        {
+            try
+            {
+                HatchMoment.Set(big);
+                SoundDirector d = BareDirector(("_eggStir", 7), ("_eggBeat", 20));
+                Assert.DoesNotThrow(() => Call(d, "UpdateHatch", null));
+                Assert.AreEqual(-1, typeof(SoundDirector).GetField("_eggStir", Inside).GetValue(d), "the last egg's stirs are forgotten");
+                Assert.AreEqual(0, typeof(SoundDirector).GetField("_eggBeat", Inside).GetValue(d));
+            }
+            finally { HatchMoment.ResetForTests(); }
+        }
+
+        /// <summary>A fault in the egg's sounds is not hidden, and the tick's own sounds are still asked for.</summary>
+        [Test]
+        public void AFaultInTheEggsSoundsNeverCostsTheTickItsSounds()
+        {
+            try
+            {
+                HatchMoment.Set(true);
+                World w = Sandbox();
+                var feed = new SoundFeed(World.ActorCapacity(w.Config));
+                feed.OnTick(w, new Rec());
+                SoundDirector d = BareDirector(("_feed", feed), ("_berserkCue", -1), ("_fuseSlot", new[] { -1, -1, -1, -1 }));
+                w.Map.Shrine = null;
+                w.Tick++;
+                w.Kaiju.State = KaijuState.Berserk;
+                Assert.Throws<NullReferenceException>(() => Call(d, "OnTicked", w), "it is not swallowed");
+                Assert.AreEqual(SoundTable.EdgeCue(SoundEdge.BerserkLoop), typeof(SoundDirector).GetField("_berserkCue", Inside).GetValue(d), "the feed still had its tick");
+            }
+            finally { HatchMoment.ResetForTests(); }
+        }
+
+        /// <summary>A real hatch, tick by tick: one crack, at the break; then the feet and the roar, each once, in the order of its picture.</summary>
+        [TestCase(false)] [TestCase(true)]
+        public void TheCrackTheLandingAndTheRoarComeOnceEachAndInOrder(bool big)
+        {
+            try
+            {
+                HatchMoment.Set(big);
+                World w = Sandbox();
+                (SoundFeed feed, Rec rec) = Feed(w);
+                var clock = new HatchClock();
+                var order = new List<string>();
+                double was = double.NaN;
+                clock.Read(w, 0, double.NaN);   // it has seen the egg
+                DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.HatchNow));
+                for (int i = 0; i < 6 * (int)w.Config.SimHz; i++)
+                {
+                    SimStep.Step(w);
+                    double t = clock.Read(w, 0, double.NaN);
+                    rec.Plays.Clear();
+                    feed.OnTick(w, rec);
+                    foreach (SoundRequest r in rec.Of("kaiju_hatch")) { order.Add("crack"); Assert.AreEqual(0, t, 1e-9, "on the break itself"); }
+                    if (t >= HatchMix.Land && was < HatchMix.Land) order.Add("feet");
+                    if (t >= HatchMix.Roar && was < HatchMix.Roar) order.Add("roar");
+                    was = t;
+                }
+                CollectionAssert.AreEqual(big ? new[] { "crack", "feet", "roar" } : new[] { "crack", "roar", "feet" }, order);
+            }
+            finally { HatchMoment.ResetForTests(); }
+        }
+
         /// <summary>What runs inside a tick only writes down what starts; the audio engine is asked once a frame, in FlushStarts.</summary>
         [Test]
         public void NoTickTouchesTheAudioEngine()

@@ -1,6 +1,6 @@
 # World dresser plan for Skybreak Basin (Editor/Dressing/WorldBake.cs; regenerate with -executeMethod CriticalMass.Editor.Dressing.WorldBake.Bake)
-hash	215da168bbd92c12
-placements	5259
+hash	e1a774b245f73831
+placements	5257
 rim_edges	570
 ledge_edges	0
 fills	134
@@ -30,7 +30,6 @@ piece	cm_hill_rim_half	2
 piece	cm_layout_district_azure	1
 piece	cm_layout_district_crimson	1
 piece	cm_light_pool	24
-piece	cm_marker_diamond	2
 piece	cm_respawn_pad	2
 piece	cm_shrine_core	1
 piece	cm_shrine_egg	1

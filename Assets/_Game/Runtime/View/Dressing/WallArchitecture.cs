@@ -587,6 +587,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 Pillar(m, x, z, top, s % 3 == 0, (float)s);
                 rep.Pillars++;
             }
+            rep.Views.Add(("hill-beacon", (float)hx + 9f, (float)hz + 9f, 315f, -15f));   // the pillars stand there with or without the glass
             // The beacon: a sky-glass octahedron 7.5 u over the hill centre, folded to a point from the top-down camera.
             if (Dressing.WorldPolish2.On) return;   // it hung over the fight like a forgotten marker; the hill's own ring says where it is
             double cy = Y((int)hx, (int)hz) + 7.5;
@@ -599,7 +600,6 @@ namespace CriticalMass.Runtime.View.Dressing
             }
             int[,] f = { { 0, 2, 4 }, { 0, 4, 3 }, { 0, 3, 5 }, { 0, 5, 2 }, { 1, 4, 2 }, { 1, 3, 4 }, { 1, 5, 3 }, { 1, 2, 5 } };
             for (int i = 0; i < 8; i++) m.Tri(p[f[i, 0]], p[f[i, 2]], p[f[i, 1]]);
-            if (map.Hill != null) rep.Views.Add(("hill-beacon", (float)hx + 9f, (float)hz + 9f, 315f, -15f));
         }
 
         static void Pillar(ArchMesh m, double x, double z, double top, bool brazier, float seed)

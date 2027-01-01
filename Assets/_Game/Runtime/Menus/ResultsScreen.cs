@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.Menus
         {
             ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
             MatchState m = _world.Match;
-            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.YouLine(me), View.Art.NewKaijuEgg.Purple(_world));
+            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.BestLine(me), View.Art.NewKaijuEgg.Purple(_world), ResultsWords.TallyLine(me));
         }
 
         void OpenStage()

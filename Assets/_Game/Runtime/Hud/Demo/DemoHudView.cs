@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Hud
 
         void Set(Text t, string s)
         {
-            if (ReferenceEquals(ContainedText.Of(t)?.Source ?? t.text, s)) return;
+            if ((ContainedText.Of(t)?.Source ?? t.text) == s) return;
             HudText.Set(t, s);
             Changes++;
         }
@@ -276,7 +276,7 @@ namespace CriticalMass.Runtime.Hud
             if (_chip == null) return;
             DemoHudUi.Show(_chip, !s.NoHill);
             string words = MatchScreenTwo.Chip(s);
-            if (!ReferenceEquals(ContainedText.Of(_chipWords)?.Source ?? _chipWords.text, words))
+            if ((ContainedText.Of(_chipWords)?.Source ?? _chipWords.text) != words)
             {
                 Changes++;
                 HudText.Set(_chipWords, words);
@@ -364,6 +364,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The words on the line now ("" = none), for tests.</summary>
         public string LineWords { get; private set; } = string.Empty;
+        LeftoverTold _leftover;
 
         /// <summary>The goal and the prompt: no smaller than the smallest letters a player has to read.</summary>
         public const int LineWordsPx = 26;
@@ -472,14 +473,14 @@ namespace CriticalMass.Runtime.Hud
             _kaijuNote = Label(rt, "Note", CMTokens.Ui, BoxWordsPx, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
-        void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel)
+        void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
         {
             bool shows = !s.NoKaiju && (panel || _eggShows > 0f);
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], shows);
             if (!shows) return;
             MatchScreenTwo.Fade(_box[(int)DemoBox.Kaiju], panel ? 1f : _eggShows);
             bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg, hot = egg && s.UntilHatch <= DemoHudWords.HotSeconds, wild = s.Kaiju == KaijuState.Berserk, down = !egg && s.KaijuDownFor > 0, clock = egg || down;
-            int mode = (panel ? 1 : 0) | (hot ? 2 : 0) | (egg ? 4 : 0) | (wild ? 8 : 0) | (down ? 16 : 0);
+            int mode = (panel ? 1 : 0) | (hot ? 2 : 0) | (egg ? 4 : 0) | (wild ? 8 : 0) | (down ? 16 : 0) | (EggRace.On ? 32 : 0);
             if (mode != _kaijuMode)
             {
                 _kaijuMode = mode;
@@ -492,7 +493,7 @@ namespace CriticalMass.Runtime.Hud
                 Typeface time = big ? DemoHudLook.Letters : Head;
                 float right = At(322f, 324f);
                 bool told = clock;   // an egg, or a kaiju that is down: a second line and a last one. After that his head, his side and his corruption say it all
-                float line = panel ? 25f : hot ? 36f : told ? 31f : 43f, by = panel ? 59f : hot ? 82f : told ? 70f : 78f;
+                float line = !told ? (panel ? 55f : 78f) : panel ? 25f : hot ? 36f : 31f, by = panel ? 59f : hot ? 82f : told ? 70f : 78f;
                 MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 17f : hot ? 32f : 25f, panel ? 58f : 84f, panel ? 66f : 96f);
                 DemoHudUi.At(_fed, CMTokens.Ui, panel ? 18 : BoxWordsPx, 100f, line + (hot && !panel ? 30f : panel ? 25f : 26f), 230f);
                 DemoHudUi.At(_kaijuWords, Head, big ? Size(28, 22) : Size(26, 20), 100f, line + At(1f, 0f), clock ? 130f : 224f);
@@ -515,15 +516,19 @@ namespace CriticalMass.Runtime.Hud
                 _tugY = line + (hot && !panel ? 30f : 25f) + 12f;
                 _tugW = 222f;
                 _tugH = panel ? 4f : 6f;
+                // Once it has hatched its corruption can change nothing any more (DemoHooks.CorruptionOpen), so the number goes with the egg.
+                DemoHudUi.Show(_corruptBar.Rt, egg);
+                DemoHudUi.Show(_corruptNumber, egg);
                 if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
-                else { DemoHudUi.Show(_fed, told); DemoHudUi.Show(_corruptWord, true); }
+                else { DemoHudUi.Show(_fed, told); DemoHudUi.Show(_corruptWord, egg); }
             }
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
-            Set(_fed, MatchScreenTwo.On ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
-            Tug(egg && View.Demo.HatchMoment.Now, fed.Azure, fed.Crimson);
+            Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.EggLine(s.Kaiju, true)) : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
+            Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
+            Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
@@ -548,29 +553,96 @@ namespace CriticalMass.Runtime.Hud
         /// it fights for and its corruption. The number stands at the end of its bar.</summary>
         void TwoLines(bool egg, bool clock, bool panel)
         {
-            const float h = 118f;
+            bool race = egg && EggRace.On;
+            float h = race ? EggRace.BoxH : 118f;
             Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, false, panel);
             r.height = h;
             Place(DemoBox.Kaiju, r, panel);
             _kaijuTray.Fit(r.width, h, 18f);
-            MenuUi.Place(_kaijuIcon.Rt, 8f, 11f, 84f, 96f);
-            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, 38f, clock ? 134f : 224f);
-            DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(38, 30), At(322f, 324f), 41f, 96f);
-            DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 70f, 226f);
-            DemoHudUi.At(_corruptWord, CMTokens.Ui, 22, 100f, 70f, 160f);
-            DemoHudUi.Show(_fed, egg);
-            DemoHudUi.Show(_corruptWord, !egg);
+            MenuUi.Place(_kaijuIcon.Rt, 8f, (h - 96f) * 0.5f, 84f, 96f);
+            // after the hatch there is no bar under the words: one line stands in the middle, two share the box
+            float up = egg ? 38f : clock ? 48f : 69f;
+            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, up, clock ? 134f : 224f);
+            DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(38, 30), At(322f, 324f), up + 3f, 96f);
+            DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, up + 32f, 226f);
+            DemoHudUi.Show(_fed, clock && !race);   // the egg: who fed it more; a kaiju that is down: whose it is
+            DemoHudUi.Show(_corruptWord, false);
             DemoHudUi.Show(_kaijuNote, false);
-            DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, Size(34, 28), At(322f, 324f), 99f, 64f);
-            MenuUi.Place(_corruptBar.Rt, 100f, 84f, 158f, 14f);
+            DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, Size(34, 28), At(322f, 324f), race ? 131f : 99f, 64f);
+            MenuUi.Place(_corruptBar.Rt, 100f, race ? 116f : 84f, 158f, 14f);
             _corruptBar.Size(158f, 14f, 3f);
             for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 158f * (k + 1) / 10f - 1f, 0f, 2f, 14f);
-            if (!egg || !View.Demo.HatchMoment.Now) return;
+            if (!egg || race || !View.Demo.HatchMoment.Now) return;
             // Room for the two-colour bar between the words and the corruption.
             DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, 32f, clock ? 134f : 224f);
             DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 60f, 226f);
             MenuUi.Place(_corruptBar.Rt, 100f, 92f, 158f, 14f);
             _tugY = 77f;
+        }
+
+        // ---------------------------------------------------------------- the race round the egg (EggRace)
+
+        VectorShape _raceBack, _raceAzure, _raceCrimson;
+        readonly Text[] _raceNumber = new Text[2], _raceName = new Text[2];
+        Text _raceLine;
+        EggRace.Flip _flip;
+        double _raceA = -1, _raceC = -1;
+        bool _raceRing;
+
+        /// <summary>Built when it is first wanted: with the switch off the box has nothing new in it.</summary>
+        void BuildRace()
+        {
+            RectTransform rt = _box[(int)DemoBox.Kaiju];
+            const float x = EggRace.BarX, y = EggRace.BarY, w = EggRace.BarW, h = EggRace.BarH;
+            _raceBack = DemoHudUi.Shape(rt, "Race", ShapeKind.Chamfer, x, y, w, h, DemoHudLook.Ink, 0f, 3f);
+            _raceAzure = DemoHudUi.Shape(rt, "Race Azure", ShapeKind.Chamfer, x, y, w * 0.5f, h, CMTokens.Team(TeamId.Azure), 0f);
+            _raceCrimson = DemoHudUi.Shape(rt, "Race Crimson", ShapeKind.Chamfer, x + w * 0.5f, y, w * 0.5f, h, CMTokens.Team(TeamId.Crimson), 0f);
+            _raceNumber[0] = Label(rt, "Race Azure Number", DemoHudLook.Letters, 26, TextAnchor.MiddleLeft, x + 9f, y + 23f, 78f);
+            _raceNumber[1] = Label(rt, "Race Crimson Number", DemoHudLook.Letters, 26, TextAnchor.MiddleRight, x + w - 9f, y + 23f, 78f);
+            _raceName[0] = Label(rt, "Race Azure Name", CMTokens.Ui, 22, TextAnchor.MiddleLeft, x, y - 8f, 140f, "", 1.7f);
+            _raceName[1] = Label(rt, "Race Crimson Name", CMTokens.Ui, 22, TextAnchor.MiddleRight, x + w, y - 8f, 150f, "", 1.7f);
+            _raceLine = Label(rt, "Race Line", CMTokens.Ui, 24, TextAnchor.MiddleLeft, x, y - 8f, 226f, "", 1.8f);
+        }
+
+        void Race(bool on, HudState s, double azure, double crimson, bool last, double time)
+        {
+            TeamId? flipped = _flip.Step(azure, crimson, time);
+            if (_raceBack == null)
+            {
+                if (!on) return;
+                BuildRace();
+            }
+            KaijuState now = EggRace.Now(azure, crimson, s.BerserkLocked);
+            string line = EggRace.Line(now, last, flipped);
+            DemoHudUi.Show(_raceBack, on);
+            DemoHudUi.Show(_raceAzure, on);
+            DemoHudUi.Show(_raceCrimson, on);
+            DemoHudUi.Show(_raceLine, on && line != null);
+            for (int t = 0; t < 2; t++)
+            {
+                DemoHudUi.Show(_raceNumber[t], on);
+                DemoHudUi.Show(_raceName[t], on && line == null);
+            }
+            if (!on) return;
+            if (line != null) Set(_raceLine, line);
+            else for (int t = 0; t < 2; t++) Set(_raceName[t], EggRace.Name((TeamId)t, now));
+            bool ring = flipped.HasValue && now != KaijuState.Berserk;
+            if (ring != _raceRing)   // the whole bar is framed in light while the flip is news
+            {
+                _raceRing = ring;
+                _raceBack.OutlineColor = ring ? DemoHudLook.Cream : DemoHudLook.Ink;
+                _raceBack.SetVerticesDirty();
+                Changes++;
+            }
+            if (azure == _raceA && crimson == _raceC) return;
+            _raceA = azure;
+            _raceC = crimson;
+            Changes++;
+            HudText.Set(_raceNumber[0], EggRace.Number(azure, crimson));
+            HudText.Set(_raceNumber[1], EggRace.Number(crimson, azure));
+            float cut = EggRace.Part(azure, crimson);
+            MenuUi.Place(_raceAzure.rectTransform, EggRace.BarX, EggRace.BarY, cut - 2f, EggRace.BarH);
+            MenuUi.Place(_raceCrimson.rectTransform, EggRace.BarX + cut + 2f, EggRace.BarY, EggRace.BarW - cut - 2f, EggRace.BarH);
         }
 
         // ---------------------------------------------------------------- the load
@@ -1105,10 +1177,11 @@ namespace CriticalMass.Runtime.Hud
             Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
-            string line = DemoHudWords.Line(DemoGuide.Step, s);
+            string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
+            _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
             ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
-            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);
+            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
             DemoHudUi.Show(_box[(int)DemoBox.Player], s.Alive || !Menus.KnockedOutBoard.Shown);
