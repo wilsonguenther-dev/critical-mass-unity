@@ -379,7 +379,7 @@ namespace CriticalMass.Runtime.View.Affordance
             // 1. Timed work the Sim is counting for him right now.
             if (a.GatherNodeId >= 0 && a.GatherNodeId < w.Nodes.Length && a.GatherProgress > 0)
             {
-                double need = c.Class(a.Cls).GatherSeconds;
+                double need = DemoHooks.PickSeconds(w, me, c.Class(a.Cls).GatherSeconds);
                 Timed(w.Nodes[a.GatherNodeId].X, w.Nodes[a.GatherNodeId].Z, a.GatherProgress, need, ReactKind.Node);
                 return;
             }

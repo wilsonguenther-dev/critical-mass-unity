@@ -60,6 +60,9 @@ namespace CriticalMass.Runtime.Hud.Player
             PxUi.Show(_rt, false);
         }
 
+        /// <summary>The flash takes at most this share of a quick pick's time.</summary>
+        const float QuickFlash = 0.3f;
+
         /// <summary>The word over the bar; the sandbox screen has none, a bar that fills says it (tests).</summary>
         public static string WordFor(int kind) => DemoHud.Active ? string.Empty : kind == ActionTags.WorldGather ? HoldWord : MineWord;
 
@@ -109,6 +112,9 @@ namespace CriticalMass.Runtime.Hud.Player
             if (_kind == 0) return;
             if (me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) { Clear(); return; }
             _age += dt;
+            // in one go each pick may be quicker than the one before: then the bar fills as fast, and its flash leaves room for the next
+            float need = _kind == ActionTags.WorldGather ? (float)DemoHooks.PickSeconds(w, me, _seconds) : _seconds;
+            if (need < _seconds && _done > need * QuickFlash) _done = need * QuickFlash;
             float p;
             if (_kind == Feed) p = Mathf.Clamp01(w.Actors[me].DeliverTicks * _seconds);
             else if (_done > 0f)
@@ -124,7 +130,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 else _zeroFor += dt;
                 // released: the sim zeroed the progress and no unit arrived (or it never started)
                 if ((_sawProgress || _age > 0.5f) && _zeroFor > ZeroTolerance) { Clear(); return; }
-                p = Mathf.Clamp01(g / _seconds);
+                p = Mathf.Clamp01(g / need);
             }
             else
             {

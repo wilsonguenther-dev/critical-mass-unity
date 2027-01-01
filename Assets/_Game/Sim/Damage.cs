@@ -133,6 +133,7 @@ namespace CriticalMass.Sim.Core
             {
                 if (report) Blocked(w, targetId, sourceId, PlayerReasons.BlockedWard, 0);   // lane S2 (WardAbsorb is kept)
                 t.GatherProgress = 0;
+                DemoHooks.PickBreaks(w, targetId);   // demo-hook
                 t.LastAttacker = credit;
                 t.LastCause = cause;
                 Delivery.InterruptDelivery(w, targetId, credit);
@@ -141,6 +142,7 @@ namespace CriticalMass.Sim.Core
 
             t.Hp -= dmg;
             t.GatherProgress = 0;
+            DemoHooks.PickBreaks(w, targetId);   // demo-hook
             t.LastAttacker = credit;
             t.LastCause = cause;
             MovesHooks.Damaged(w, targetId, sourceId, cause, dmg);   // mv-hook: every lane hears a landed hit

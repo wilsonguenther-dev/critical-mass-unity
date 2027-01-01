@@ -292,9 +292,12 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The way to the egg, and the way to what he threw, can wait until the fight is over. Not at the egg itself: there one press is enough.</summary>
         public static bool LoadWaits(HudState s) => s.InAFight && !s.AtEgg && CanWinTheEgg(s) && (s.CarryAmount > 0 || s.Loose != DemoHooks.LooseLoad.None);
 
-        /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
-        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
-            (s.GoalOpen || (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure));
+        /// <summary>A Farmer's job is the egg, round after round, until it hatches. The hill calls him away from it only when the other side can no longer catch up at
+        /// the egg (HudState.EggSafe) or runs away with the hill (HudState.HillSlips); never before he has fed it himself once. While he fights on the hill the bulbs wait.</summary>
+        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer && (s.GoalOpen || (!s.EggSafe && !s.HillSlips)) && (s.OffHill || s.NoHill || !s.InAFight);
+
+        /// <summary>Empty hands and an egg to feed: what it is about the first time, and after that that it wants more.</summary>
+        static string ToTheBulb(HudState s) => s.Cls == ClassId.Farmer && s.HasFed ? DemoGuide.FetchMore : DemoGuide.FeedTheEgg;
 
         /// <summary>The egg has not hatched and he is a Farmer: his line is the egg from the first second, not the way to the hill. (The first minutes have their own steps.)</summary>
         static bool FarmersEgg(HudState s) => !FirstMinutes.On && s.Cls == ClassId.Farmer && s.HasPlayer && CanWinTheEgg(s);
@@ -306,7 +309,7 @@ namespace CriticalMass.Runtime.Hud
         public static DemoAsk AskOf(string line, ClassId cls)
         {
             if (string.IsNullOrEmpty(line)) return DemoAsk.None;
-            if (line == DemoGuide.FeedTheEgg) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
+            if (line == DemoGuide.FeedTheEgg || line == DemoGuide.FetchMore) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
             return line == DemoGuide.GoalLine(cls) ? DemoAsks.OfClass(cls) : DemoAsk.None;
         }
 
@@ -324,19 +327,19 @@ namespace CriticalMass.Runtime.Hud
             if (Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
             bool wait = LoadWaits(s), bulb = CanWinTheEgg(s) && !wait && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
-            if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return DemoGuide.FeedTheEgg;
+            if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return ToTheBulb(s);
             if (!one && !wait && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
             if (!one && !wait && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
-            if (farmer && bulb && FarmerFeeds(s) && (step == GuideStep.Follow || (step == GuideStep.Stand && s.OffHill))) return DemoGuide.FeedTheEgg;
+            if (farmer && bulb && FarmerFeeds(s) && (step == GuideStep.Follow || (step == GuideStep.Stand && s.OffHill))) return ToTheBulb(s);
             bool stand = step == GuideStep.Stand || step == GuideStep.Scores;
             if (step == GuideStep.Follow || (stand && (s.OffHill || s.BesideHill || Theirs(s) || (step == GuideStep.Stand && !FirstMinutes.On)))) return TheHill(s);
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
-            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return DemoGuide.FeedTheEgg;
+            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return ToTheBulb(s);
             // somebody who stands about in his base has not found out what to do: a goal without a mark of its own leads him nowhere, the hill does
             bool lead = s.Still && s.OffHill && !GoalMark.Has(DemoAsks.OfClass(s.Cls));
             if (step == GuideStep.None && s.GoalOpen && s.HasPlayer && !s.NoHill && s.Cls != ClassId.Farmer && !Theirs(s) && !lead) return DemoGuide.GoalLine(s.Cls);
