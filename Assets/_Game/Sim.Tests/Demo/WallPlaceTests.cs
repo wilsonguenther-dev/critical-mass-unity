@@ -9,7 +9,7 @@ namespace CriticalMass.Sim.Tests.Demo
     /// <summary>
     /// Where the Builder's pieces stand when the camera is behind him, and whether his hammer reaches them from there. That camera aims
     /// 2.5 to 22 units ahead (GroundCamera.AimPoint), which BuildConfig.Reach cuts to 3: so most walls stand out of his reach (all of them
-    /// while only a square's middle counted), and with the middle counting a nearer place would not have helped everywhere. Hence the guide's "Step up to your wall".
+    /// while only a square's middle counted), and with the middle counting a nearer place would not have helped everywhere. Hence the guide's "Step up and swing".
     /// </summary>
     public sealed class WallPlaceTests
     {

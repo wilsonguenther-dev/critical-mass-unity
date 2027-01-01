@@ -1125,11 +1125,11 @@ namespace CriticalMass.Runtime.Hud
 
         float _come = 1f;
 
-        /// <summary>The guide's quiet seconds: the map, the egg, the card and the load wait. While he does his first job only an answer
+        /// <summary>The guide's quiet seconds: the map, the egg, the card and the load wait. While he does his first job, or has the hill as his one thing to do, only an answer
         /// or an alarm may take the line from it.</summary>
         void ApplyGuide(World w)
         {
-            bool job = DemoGuide.OnTheJob;
+            bool job = DemoGuide.OnTheJob || DemoGuide.OneThing;
             if (!MatchScreenTwo.On) { _eggShows = _tagShows = 1f; _quietStart = false; }
             _jobStart = job;
             float come = DemoGuide.Shows(DemoGuide.Step, w.Match.Time);
