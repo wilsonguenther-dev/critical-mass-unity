@@ -184,8 +184,12 @@ wood because gathering is off.
 - **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
   at arm's length and turn on a chaser. How hard the other side plays: balanced; for the owners to choose with `-reds off`, `-reds gentle` or
   `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
-  behind, and both sides fight for the egg. Also off: `VisitAfter` (an enemy comes when the player has been alone), `GroundWork` (Builders and
-  Miners change the ground), `SharpEnemies` (a fixed number at Normal).
+  behind, and both sides fight for the egg. Gentle, Balanced and Hard also have: `FightOn` (nobody turns his back on an enemy beside him),
+  `Regroup` (the enemies come back to a lost hill together: up to three, waiting at most `RegroupSeconds` just outside it) and the visits
+  (`VisitAfter`, `VisitBySight`: one enemy comes when the player has been alone; he knows only what one of them has seen, and nobody is sent
+  to the player's base). While the player's side is behind, the first two rest (`EaseBehind`; not at Hard). At Balanced and Hard a lead can
+  raise them past Normal to Hard, one at a time. `-reds balancedBefore` is Balanced without all this, as the first newcomers played it.
+  Off: `GroundWork` (Builders and Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.

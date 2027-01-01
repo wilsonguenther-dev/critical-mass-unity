@@ -98,6 +98,7 @@ namespace CriticalMass.Sim.Core
             JuvenileStep(w, dt);
             FeelStep(w, dt);
             BotsStep(w);
+            SightStep(w);
             WaveStep(w);
             DigStep(w);
             SwingsStep(w, dt);
