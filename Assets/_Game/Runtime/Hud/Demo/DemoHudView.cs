@@ -390,6 +390,8 @@ namespace CriticalMass.Runtime.Hud
         // ---- beside "Go to the hill": how far, and an arrow that turns with the way
 
         const float WayFarW = 78f, WayArrowW = 46f;
+        /// <summary>The room the metres and the arrow take beside the words.</summary>
+        public const float WayRoom = WayFarW + WayArrowW + 4f;
         RectTransform _wayTurn;
         Text _wayFar;
         bool _wayAsked, _wayShown;
@@ -441,7 +443,7 @@ namespace CriticalMass.Runtime.Hud
             if (LineWords.Length == 0) return;
             Text t = news ? _message : _goal;
             HudText.Set(t, LineWords);
-            float max = DemoHudLayout.LineRoom(panel), beside = _wayShown ? WayFarW + WayArrowW + 8f : 0f, room = !news ? 56f + beside : icon != null ? 94f : 48f;
+            float max = DemoHudLayout.LineRoom(panel), beside = _wayShown ? WayRoom : 0f, room = !news ? 56f + beside : icon != null ? 94f : 48f;
             float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
             Place(DemoBox.Line, new Rect((HudLayout.RefW - w) * 0.5f, DemoHudLayout.LineY, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH), panel);
             if (!news)
