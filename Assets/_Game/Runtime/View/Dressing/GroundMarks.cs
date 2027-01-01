@@ -62,7 +62,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The half lengths a puddle may take with water and light on (u), largest first, and how wide it is against that. At the match
         /// camera a unit is about 73 pixels: the smallest is still about 150 by 80.</summary>
         static readonly float[] Lengths = { 1.40f, 1.25f, 1.10f, 0.98f };
-        const float Wide = 0.68f, Bend = 1.18f;
+        const float Wide = 0.68f, Bend = 1.18f, SpringBack = 0.62f;
 
         /// <summary>The pools with water and light on: large enough to read as water, with an uneven outline, moved up to a step aside so
         /// that they lie on level ground clear of trees, rocks and walls. One that finds no room is left out. Only paint: nothing in the
@@ -85,6 +85,9 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool puddle = small.HalfLong > small.HalfShort * 1.05f;
                 if (!puddle || Fit(ref p, ground, things, WorldPolish2.On ? plan : null)) o.Add(p);   // the shrine's pool has its own basin
             }
+            // Every fall runs out of a small pool behind its lip; the rim of the island cuts it off.
+            foreach (WaterLight.Pour f in WaterLight.Pours(plan, WaterLight.Yaw))
+                o.Add(new Pool { X = f.Lip.x - f.Out.x * SpringBack, Z = -f.Lip.z + f.Out.y * SpringBack, AlongX = f.Out.y, AlongZ = f.Out.x, HalfLong = f.Half * 1.12f, HalfShort = 0.72f, Uneven = 1f + Mathf.Repeat(f.Lip.x * 2.3f - f.Lip.z * 1.9f, 6f) });
             return o;
         }
 

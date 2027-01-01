@@ -90,30 +90,70 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(low.Sprites, mid.Sprites);
             Assert.Less(mid.Sprites, high.Sprites);
             Assert.LessOrEqual(low.Sprites, 60);
+            // The strips come on top: with the six falls the map shows, all of it together is lighter on Low than one kit fall was (756 triangles).
+            var six = new List<WaterLight.Pour>();
+            for (int i = 0; i < 6; i++) six.Add(new WaterLight.Pour { Lip = new Vector3(i * 9f, 0f, -5f), Out = new Vector2(1f, 0f), Half = WaterLight.FallHalf });
+            int all = WaterLight.Sprites(low, six, null, 112, 72).Count;
+            Assert.LessOrEqual(all, 60 + 6 * WaterLight.FallRows);
+            Assert.Less(all * 2, 756);
             Assert.LessOrEqual(high.Rings, WaterLight.MaxRings);
         }
 
-        [Test]
-        public void TheFallIsASmallSheetThatFacesOut()
+        static WorldPlacement FallAt(float x, float z, float yaw)
         {
-            WaterLight.FallSheet(out Vector3[] v, out Vector3[] n, out Vector2[] uv, out int[] tri);
-            Assert.AreEqual(104 * 3, tri.Length);
-            Assert.AreEqual(v.Length, n.Length);
-            Assert.AreEqual(v.Length, uv.Length);
-            for (int t = 0; t < tri.Length; t += 3)
-                Assert.Greater(Vector3.Dot(Vector3.Cross(v[tri[t + 1]] - v[tri[t]], v[tri[t + 2]] - v[tri[t]]), new Vector3(0f, 1f, 0.5f)), 0f, "triangle " + t / 3 + " is turned away");
-            foreach (Vector2 u in uv)
+            float a = yaw * Mathf.Deg2Rad;
+            Matrix4x4 m = Matrix4x4.identity;
+            m.m00 = Mathf.Cos(a); m.m02 = Mathf.Sin(a); m.m20 = -Mathf.Sin(a); m.m22 = Mathf.Cos(a);   // the model pours to its own +z
+            m.m03 = x; m.m23 = -z;
+            return new WorldPlacement { Piece = WaterLight.Fall, Cat = "water", Matrix = m };
+        }
+
+        [Test]
+        public void OnlyWaterThatPoursTowardsTheCameraIsShown()
+        {
+            var plan = new WorldPlan { Width = 20, Height = 20 };
+            plan.Placements.Add(FallAt(4f, 4f, 90f));    // to world +x
+            plan.Placements.Add(FallAt(8f, 8f, 180f));   // to world -z
+            List<WaterLight.Pour> now = WaterLight.Pours(plan, 225f), diamond = WaterLight.Pours(plan, 315f);
+            Assert.AreEqual(1, now.Count, "the other one hangs behind its own island");
+            Assert.AreEqual(1f, now[0].Out.x, 1e-4f);
+            Assert.AreEqual(4.25f, now[0].Lip.x, 1e-4f, "past the edge");
+            Assert.AreEqual(2, diamond.Count, "the other camera sees both");
+            Assert.AreEqual(0, WaterLight.Pours(null, 225f).Count);
+        }
+
+        [Test]
+        public void AFallIsOneStripFromItsPoolToItsEndAtEveryLevel()
+        {
+            var falls = new List<WaterLight.Pour>();
+            for (int i = 0; i < 30; i++) falls.Add(new WaterLight.Pour { Lip = new Vector3(i * 3f, 0f, -5f), Out = new Vector2(1f, 0f), Half = WaterLight.FallHalf });
+            foreach (int level in new[] { FramePolicy.LevelLow, FramePolicy.LevelMedium, High })
             {
-                Assert.That(u.x, Is.InRange(-1f, 1f));
-                Assert.That(u.y, Is.InRange(0f, 1.15f));
+                List<AmbientSprite> all = WaterLight.Sprites(WaterLight.For(level), falls, null, 112, 72);
+                for (int i = 0; i < falls.Count * WaterLight.FallRows; i++)
+                {
+                    Assert.AreEqual(12, all[i].Kind, "the water lies under its spray and its mist");
+                    Assert.AreEqual(i % WaterLight.FallRows, all[i].Seed, "pieces in order, none missing");
+                    Assert.AreEqual(falls[i / WaterLight.FallRows].Lip, all[i].Anchor);
+                }
+                Assert.AreNotEqual(12, all[falls.Count * WaterLight.FallRows].Kind);
             }
         }
 
         [Test]
-        public void EachFallHasItsOwnStretchOfThePaint()
+        public void AFallRunsOutOfAPoolThatReachesTheEdge()
         {
-            for (int i = -200; i < 200; i++) Assert.That(WaterLight.Which(i * 0.7f, -i * 1.3f), Is.InRange(0, 15));
-            Assert.AreNotEqual(WaterLight.Which(10f, -12f), WaterLight.Which(11f, -12f));
+            WorldPlan plan = Field(12);
+            plan.Placements.Add(FallAt(16f, 10f, 90f));
+            float yaw = WaterLight.Yaw;
+            WaterLight.Yaw = 225f;
+            List<GroundMarks.Pool> pools = GroundMarks.WidePools(plan);
+            WaterLight.Yaw = yaw;
+            Assert.AreEqual(2, pools.Count);
+            Assert.Greater(GroundMarks.Inside(pools[1], 15.9f, 10f), 0.1f, "water right up to the edge");
+            Assert.Greater(pools[1].HalfLong, WaterLight.FallHalf, "as wide as the fall");
+            Assert.AreEqual(1f, Mathf.Abs(pools[1].AlongZ), 1e-4f, "it lies along the edge");
+            Assert.AreEqual(1, GroundMarks.Pools(plan).Count, "none without the switch");
         }
 
         [Test]
@@ -134,7 +174,7 @@ namespace CriticalMass.Runtime.Tests
                     Assert.Greater(s.Params.x, 0f, "a leaf only sinks");
                 }
                 Assert.AreEqual(t.Leaves, leaves);
-                Assert.AreEqual(t.Leaves + t.Spray + t.Mist, all.Count);
+                Assert.AreEqual(t.Leaves + t.Spray + t.Mist + WaterLight.FallRows, all.Count);
             }
         }
 

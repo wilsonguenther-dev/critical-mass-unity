@@ -24,11 +24,12 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>What one quality level gets. The shaders read Detail; the sprites are made once, with the world.</summary>
         public readonly struct Tier
         {
-            /// <summary>0 one read for a fall and round soft clouds, 1 two reads and billows, 2 finer billows.</summary>
+            /// <summary>0 one noise for a fall and round soft clouds, 1 two and billows, 2 finer billows.</summary>
             public readonly int Detail;
             /// <summary>Rings on the water at once; spray and mist sprites for each fall, falls that get them; leaves and motes over the map.</summary>
             public readonly int Rings, Spray, Mist, Falls, Leaves;
             public Tier(int detail, int rings, int spray, int mist, int falls, int leaves) { Detail = detail; Rings = rings; Spray = spray; Mist = mist; Falls = falls; Leaves = leaves; }
+            /// <summary>At most, besides the falls' own strips (FallRows for each fall shown, the same at every level).</summary>
             public int Sprites => (Spray + Mist) * Falls + Leaves;
         }
 
@@ -52,47 +53,40 @@ namespace CriticalMass.Runtime.View.Dressing
 
         public static void ResetForTests() => _on = null;
 
-        // ------------------------------------------------------------------------------------------- the falls' own shape
+        // ------------------------------------------------------------------------------------------- the falls
 
-        /// <summary>Half the width of a fall where it pours over (u). The kit's model is a ribbon of 0.45 with blocks at its foot.</summary>
-        public const float FallHalf = 0.80f;
-        /// <summary>The model a fall takes the place of, and the height its water comes down (u).</summary>
+        /// <summary>Half the width of a fall, and how far it comes down before the last of it is gone in the mist (u).</summary>
+        public const float FallHalf = 0.95f, FallLength = 6.2f;
+        /// <summary>CM_WL_FALL_ROWS and CM_WL_FALL_LEAD of CMWaterLight.hlsl.</summary>
+        public const int FallRows = 10;
+        public const float FallLead = 0.2f;
+        /// <summary>The model whose place a fall takes.</summary>
         public const string Fall = "env_waterfall";
-        public const float FallHeight = 7.07f;
 
-        /// <summary>0..15: which stretch of the painted water a fall shows, so two beside each other differ.</summary>
-        public static int Which(float x, float z) => Mathf.Abs(Mathf.RoundToInt(x * 3f + z * 7f)) % 16;
+        /// <summary>The match camera's yaw in this world (Unity degrees). WorldView sets it before it builds.</summary>
+        public static float Yaw = (float)WorldDresser.MatchCameraYaw;
 
-        /// <summary>One bowed sheet of water: over the grass, round the lip and down (mesh space of the kit's fall: it pours to +z). 104
-        /// triangles where the kit's model has 756. uv: x -1..1 across, y the height (0 foot, 1 lip, above 1 the run-up on the grass).</summary>
-        public static void FallSheet(out Vector3[] v, out Vector3[] n, out Vector2[] uv, out int[] tri)
+        /// <summary>Whether the match camera sees water that pours this way (world x z). Water that pours away from it hangs behind its own
+        /// island: a sliver past the edge, never a fall. Those are left out, and their sound with them.</summary>
+        public static bool Faces(Vector2 way, float yaw) => way.x * Mathf.Sin(yaw * Mathf.Deg2Rad) + way.y * Mathf.Cos(yaw * Mathf.Deg2Rad) < -0.3f;
+
+        /// <summary>The falls of a plan that are shown with water and light on.</summary>
+        public static List<Pour> Pours(WorldPlan plan, float yaw)
         {
-            // height, how far out, half width against FallHalf
-            float[,] way = { { 0.03f, -0.72f, 0.62f }, { 0.035f, -0.36f, 0.80f }, { 0.035f, 0f, 0.95f }, { 0.01f, 0.22f, 1f }, { -0.09f, 0.40f, 1f }, { -0.28f, 0.53f, 0.99f }, { -0.60f, 0.63f, 0.97f },
-                { -1.10f, 0.73f, 0.95f }, { -1.80f, 0.83f, 0.93f }, { -2.70f, 0.94f, 0.93f }, { -3.80f, 1.04f, 0.95f }, { -4.90f, 1.13f, 0.99f }, { -6.00f, 1.21f, 1.05f }, { -FallHeight, 1.27f, 1.12f } };
-            int rows = way.GetLength(0);
-            const int cols = 5;   // corners across
-            v = new Vector3[rows * cols];
-            n = new Vector3[v.Length];
-            uv = new Vector2[v.Length];
-            tri = new int[(rows - 1) * (cols - 1) * 6];
-            for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
-            {
-                float across = c * 2f / (cols - 1) - 1f, y = way[r, 0], bow = 0.12f * (1f - across * across) * Mathf.Clamp01(-y * 4f);
-                int at = r * cols + c;
-                v[at] = new Vector3(across * FallHalf * way[r, 2], y, way[r, 1] + bow);
-                n[at] = new Vector3(across * 0.12f, 0.88f, 0.44f).normalized;   // falling water takes the light like a top: one calm value whichever way it pours
-                uv[at] = new Vector2(across, r < 2 ? 1f + (way[2, 1] - way[r, 1]) / FallHeight : Mathf.Clamp01(1f + y / FallHeight));
-            }
-            int t = 0;
-            for (int r = 0; r + 1 < rows; r++)
-            for (int c = 0; c + 1 < cols; c++)
-            {
-                int a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
-                tri[t++] = a; tri[t++] = d; tri[t++] = b;
-                tri[t++] = b; tri[t++] = d; tri[t++] = e;
-            }
+            var o = new List<Pour>();
+            if (plan == null) return o;
+            foreach (WorldPlacement p in plan.Placements)
+                if (p.Piece == Fall && Pouring(p, yaw, out Pour f)) o.Add(f);
+            return o;
+        }
+
+        public static bool Pouring(in WorldPlacement p, float yaw, out Pour f)
+        {
+            Vector3 way = p.Matrix.MultiplyVector(Vector3.forward);
+            way.y = 0f;
+            way = way.sqrMagnitude > 1e-6f ? way / Mathf.Sqrt(way.sqrMagnitude) : Vector3.forward;
+            f = new Pour { Lip = p.Matrix.MultiplyPoint3x4(new Vector3(0f, 0f, 0.25f)), Out = new Vector2(way.x, way.z), Half = FallHalf };
+            return Faces(f.Out, yaw);
         }
 
         /// <summary>How freely a point of a bridge tile swings (mesh space): 0 on the deck and at the posts, 1 half way along its side ropes.</summary>
@@ -145,13 +139,16 @@ namespace CriticalMass.Runtime.View.Dressing
         /// fighter, whoever stands where.</summary>
         public const float LeafTop = -0.2f;
 
-        /// <summary>Spray at the lips, mist at the feet, leaves beside the edge trees and motes over the drop (pure; its own seed).</summary>
+        /// <summary>The falls themselves (FallRows pieces each), spray at the lips, mist at the feet, leaves beside the edge trees and motes over the drop (pure; its own seed).</summary>
         public static List<AmbientSprite> Sprites(in Tier t, IList<Pour> falls, IList<Vector3> trees, int mapW, int mapH)
         {
             var o = new List<AmbientSprite>();
             uint s = 0x3A17u;
             float R() { unchecked { s ^= s << 13; s ^= s >> 17; s ^= s << 5; } return (s & 0xFFFFFF) / 16777216f; }
             int n = falls != null ? Math.Min(falls.Count, t.Falls) : 0;
+            for (int f = 0; falls != null && f < falls.Count; f++)   // the water first, at every level: its spray and its mist lie over it
+            for (int k = 0; k < FallRows; k++)
+                o.Add(new AmbientSprite { Kind = 12, Seed = k, Size = FallLength, Anchor = falls[f].Lip, Params = new Vector4(falls[f].Out.x, falls[f].Out.y, falls[f].Half, 0.37f * (f + 1)) });
             for (int f = 0; f < n; f++)
             {
                 Pour p = falls[f];
@@ -159,7 +156,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int k = 0; k < t.Spray; k++)
                     o.Add(new AmbientSprite { Kind = 9, Seed = (k + 0.2f + 0.6f * R()) / t.Spray, Size = 0.30f + 0.16f * R(), Anchor = p.Lip, Params = new Vector4(p.Out.x, p.Out.y, p.Half, 0f) });
                 for (int k = 0; k < t.Mist; k++)
-                    o.Add(new AmbientSprite { Kind = 10, Seed = (k + 0.2f + 0.6f * R()) / t.Mist, Size = 1.5f + 0.7f * R(), Anchor = p.Lip + way * 1.5f + Vector3.down * (5.2f + 0.8f * R()) });
+                    o.Add(new AmbientSprite { Kind = 10, Seed = (k + 0.2f + 0.6f * R()) / t.Mist, Size = 1.3f + 0.6f * R(), Anchor = p.Lip + way * 1.35f + Vector3.down * (FallLength * 0.66f + 0.8f * R()) });
             }
             for (int k = 0; k < t.Leaves; k++)
             {
