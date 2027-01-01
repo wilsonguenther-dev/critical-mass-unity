@@ -1,0 +1,18 @@
+# part | now: a set of flag-sets.txt | new: the same with the switch on, - = nothing new, only pictures | the moments on the sheet
+# A set may end in :word, then only its pictures whose names end so count, and the word is left out of the name (zoom-above:far).
+# Moments, in this order: names without their step number, * in them stands for anything; name@S = second S of that film; +films = the films side by side as well.
+find-the-hill | find-the-hill | find-the-hill-on | find-hill-*, +films
+heal-spot | heal-spot | heal-spot-on | heal-spot-*, +films
+class-first | class-first | class-first-on | class-first-*-menu, class-first-*-page, class-first-*-match, class-first-*-second
+zoom-above | zoom-above:middle | zoom-above:far | zoom-*
+zoom-above | zoom-above:middle | zoom-above:near | zoom-*
+zoom-above | zoom-above | - | zoom-by-hand@1, zoom-by-hand@3, +films
+water-bridges | water-close | - | water-*, +films
+water-bridges | bridge-give-off | - | bridge-walk-*@2, bridge-stand-*, bridge-landing-*@1, bridge-kaiju-*@2, bridge-slam-*-after
+bridge-give | bridge-give-off | bridge-give | bridge-walk-*@2, bridge-stand-*, bridge-landing-*@1, bridge-kaiju-*@2, bridge-slam-*-after, +films
+match | whole-match | - | match-start@1, pillar-ramp@2, gather-by-hand@2, throw@1, carry-crystal@2, feed-crystal@1, hill-score@3, egg-hatches-by-itself@4, bridge@2, pillar-wall@2, knocked-out@2, last-seconds@3
+match-third | film-third | - | film@10, film@40, film@80, film@120, film@160, film@200, film@245, film@300, film@360, film@420, film@470, film@483
+backdrop | backdrop | backdrop-on | rim-*-day, third-*-day, third-hill-*-dusk, third-hill-*-night
+ground-marks | ground-marks-parts-off | ground-marks-parts | attack-*, strike-*-after, slam-*-after, dig-*-put-back, crater-after, loads-*
+kaiju-side | kaiju-side | kaiju-side-on | side-*
+egg-race | egg-race | egg-race-on | race-*, last-minute
