@@ -260,7 +260,7 @@ namespace CriticalMass.Sim.Bots
         }
 
         /// <summary>(b) Steering: true when bot id should wait at the staging ring now (it has reached StageRadius).</summary>
-        internal static bool HoldsAtStage(World w, BotsState st, int id)
+        public static bool HoldsAtStage(World w, BotsState st, int id)
         {
             if (st.Rally[id] != RallyStage) return false;
             HillDef hill = w.Map.Hill;
