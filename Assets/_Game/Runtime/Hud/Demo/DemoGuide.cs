@@ -122,6 +122,7 @@ namespace CriticalMass.Runtime.Hud
             Memory.Forget();
             Camera.CameraTurnHint.Forget();
             MoveHints.Forget();
+            DigWords.Forget();
             GuideHatch.NewPlayer();
         }
 
