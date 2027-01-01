@@ -1120,6 +1120,10 @@ namespace CriticalMass.Net
             A(ref h, o.Chase);
             A(ref h, o.DigTick);
             M(ref h, o.DoneTick);
+            M(ref h, o.Down ? 1 : 2);
+            M(ref h, o.DownTick);
+            D(ref h, o.DownX);
+            D(ref h, o.DownZ);
             M(ref h, o.EventsRead);
             M(ref h, o.FirstDone ? 1 : 2);
             M(ref h, o.Guess ? 1 : 2);
@@ -1129,6 +1133,8 @@ namespace CriticalMass.Net
             M(ref h, o.LookAt);
             M(ref h, o.One);
             M(ref h, o.Rest);
+            D(ref h, o.RunWay);
+            M(ref h, o.Runs);
             M(ref h, o.SeenTick);
             D(ref h, o.SeenX);
             D(ref h, o.SeenZ);

@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1195 fields.
+1200 fields.
 
 ## (top level)
 
@@ -1247,6 +1247,11 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.FirstNear` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstLevel` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstFarmer` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and this many against a Farmer, whose first minute is the food and the egg, not the hill. |
+| `Depth.Demo.Bots.FarmerCare` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A Farmer: this many seconds of the match an enemy lets him go when he runs (FarmerRuns) and a friend comes to help (FarmerHelp). |
+| `Depth.Demo.Bots.FarmerRuns` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Seconds he has to keep away from the enemy who is after him until that one gives up. 0 = never. |
+| `Depth.Demo.Bots.FarmerHelp` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A friend within this distance comes when an enemy is at him, u. 0 = nobody. |
+| `Depth.Demo.Bots.FarmerSpare` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Seconds after a knock-out in which the enemies leave him alone at the place where it happened (FarmerSpareNear, u), never at the hill. 0 = off. |
+| `Depth.Demo.Bots.FarmerSpareNear` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstBreath` | 45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | After his first knock-out the others come only this many seconds later. |
 | `Depth.Demo.Bots.FirstEasy` | 35 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and the limit of FirstLevel holds this much longer, s. |
 | `Depth.Demo.Bots.FirstEnough` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | With this many knock-outs he needs none of it any more: all of it ends at once. |
