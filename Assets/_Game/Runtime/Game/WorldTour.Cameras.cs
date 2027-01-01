@@ -60,6 +60,7 @@ namespace CriticalMass.Runtime.Game
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
+            ("-groundMarks", "CriticalMass.Runtime.View.Reactions.BattleMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
             ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
             (Backdrop2.Flag, "CriticalMass.Runtime.View.Atmosphere.Backdrop2"),
