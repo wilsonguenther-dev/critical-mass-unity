@@ -261,14 +261,32 @@ namespace CriticalMass.Runtime.View.Dressing
         private readonly List<MeshRenderer> _wallParts = new List<MeshRenderer>();
         private ShrineEgg _egg;
 
-        private void Parts(Component of, List<MeshRenderer> into)
+        private readonly Dictionary<Renderer, StoneCells> _ranges = new Dictionary<Renderer, StoneCells>();
+
+        /// <summary>The ranges a big group's mesh is sorted in (StoneGhost).</summary>
+        public bool CellsOf(Renderer r, out StoneCells cells) => _ranges.TryGetValue(r, out cells);
+
+        public void EggForTests(ShrineEgg egg) => _egg = egg;
+
+        /// <summary>Whatever draws the egg: the old one is made of pieces, the painted one is a body with bones. False without an egg.</summary>
+        public bool ShownEgg(List<Renderer> into, out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (_egg == null || !_egg.isActiveAndEnabled) return false;
+            at = _egg.transform.position;
+            _egg.GetComponentsInChildren(false, into);
+            for (int i = into.Count - 1; i >= 0; i--) if (!into[i].enabled) into.RemoveAt(i);
+            return true;
+        }
+
+        private void Parts(Component of, List<Renderer> into)
         {
             of.GetComponentsInChildren(false, _wallParts);
             for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
         }
 
         /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone.</summary>
-        public void ShownScenery(Bounds box, List<MeshRenderer> into)
+        public void ShownScenery(Bounds box, List<Renderer> into)
         {
             foreach (KeyValuePair<int, Chunk> g in _groups)
             {
@@ -278,7 +296,6 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int i = 0; i < rs.Count; i++)
                     if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !into.Contains(rs[i])) into.Add(rs[i]);
             }
-            if (_egg != null && _egg.isActiveAndEnabled && box.Contains(new Vector3(_egg.transform.position.x, box.center.y, _egg.transform.position.z))) Parts(_egg, into);
             for (int k = 0; k < _breakables.Count; k++)
             {
                 MeshFilter mf = _breakables[k].mf;
@@ -665,7 +682,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (go == null) continue;
                 Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
                 Renderer r = go.GetComponent<Renderer>();
-                if (r != null) Renderers--;
+                if (r != null) { Renderers--; _ranges.Remove(r); }
                 if (mesh != null)
                 {
                     Triangles -= (int)(mesh.GetIndexCount(0) / 3);
@@ -1810,6 +1827,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
             /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
             public GroupStreams S;
+            /// <summary>A big still group's triangles sorted by place; null for the others.</summary>
+            public StoneCells Cells;
             public volatile bool Done;
             public Exception Error;
         }
@@ -1886,6 +1905,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     }
                 }
                 job.Sways = sways;
+                if (!job.SwayMat && job.Casting != ShadowCastingMode.ShadowsOnly) job.Cells = StoneCells.Sort(v, tri);
             }
             catch (Exception e) { job.Error = e; }
             finally { job.Done = true; }
@@ -1954,6 +1974,16 @@ namespace CriticalMass.Runtime.View.Dressing
                 b.Expand(1.2f); // the sway clamps at 0.6 u: never culled while bent
                 mesh.bounds = b;
             }
+            if (job.Cells != null)
+            {
+                const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+                mesh.subMeshCount = job.Cells.All.Count;
+                for (int i = 1; i < job.Cells.All.Count; i++)
+                {
+                    StoneCells.Range q = job.Cells.All[i];
+                    mesh.SetSubMesh(i, new SubMeshDescriptor(q.Start, q.Count) { bounds = q.Box, firstVertex = q.FirstVertex, vertexCount = q.Vertices }, asIs);
+                }
+            }
             mesh.UploadMeshData(true);
             var go = new GameObject(name);
             go.transform.SetParent(_makeParent != null ? _makeParent : _root, false);
@@ -1961,6 +1991,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             bool casts = CastsShadows(mat) && RenderTier.Policy(RenderTier.Level).sceneryShadows;
+            if (job.Cells != null) _ranges[r] = job.Cells;
             r.shadowCastingMode = casting ?? (casts ? ShadowCastingMode.On : ShadowCastingMode.Off);
             if (mat != _ground && casting != ShadowCastingMode.ShadowsOnly && _sceneryMats.Add(mat) && !Application.isEditor)
                 mat.SetShaderPassEnabled("SRPDefaultUnlit", RenderTier.Policy(RenderTier.Level).sceneryOutline);

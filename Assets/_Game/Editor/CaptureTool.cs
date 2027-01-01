@@ -460,11 +460,11 @@ namespace CriticalMass.Editor
                 renderers++;
                 Mesh m = r is SkinnedMeshRenderer smr ? smr.sharedMesh : (r.GetComponent<MeshFilter>() != null ? r.GetComponent<MeshFilter>().sharedMesh : null);
                 if (r is SkinnedMeshRenderer) skinned++;
-                if (m != null) for (int s = 0; s < m.subMeshCount; s++) tris += (long)m.GetIndexCount(s) / 3;
+                if (m != null) for (int s = 0; s < m.subMeshCount && s < r.sharedMaterials.Length; s++) tris += (long)m.GetIndexCount(s) / 3;
                 if (m == null || !GeometryUtility.TestPlanesAABB(frustum, r.bounds)) continue;
                 visible++;
                 Material[] mats = r.sharedMaterials;
-                for (int s = 0; s < m.subMeshCount; s++)
+                for (int s = 0; s < m.subMeshCount && s < mats.Length; s++)   // a scenery group's further ranges are not drawn (StoneCells)
                 {
                     visibleTris += (long)m.GetIndexCount(s) / 3;
                     Material mat = s < mats.Length ? mats[s] : null;

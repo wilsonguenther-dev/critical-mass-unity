@@ -1373,6 +1373,7 @@ namespace CriticalMass.Runtime.Camera
                     if (edge < AtLens && (way || GroundCollision.Crosses(lx, ly, lz, px, py + 0.3, pz, 0.0, c))) lensIn = way = true;
                     // Beside the line, but so near the lens that it fills much of the picture: gone too, until it has shrunk well below that.
                     if (!lensIn && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
+                    if (!lensIn && meIn && c.Soft && GroundCollision.AtHim(lx, lz, px, pz, c.X, c.Z, Gone(c.Id))) lensIn = way = true;
                     WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
@@ -1386,8 +1387,8 @@ namespace CriticalMass.Runtime.Camera
                 StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), egg || _follow.HiddenByStone(w.Map, _stone, px, py, pz), atLens, (float)dt);
                 Vector3 foe = duel ? _duelChest : lens;
                 SimSpace.ToSim(foe, out double fx, out double fz);
-                StoneGhost.Want(1, lens, foe, duel && _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz), atLens, (float)dt);
-                StoneGhost.Draw(_world);
+                StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz)), atLens, (float)dt);
+                StoneGhost.Draw(_world, !w.Match.Hatched && w.Map.Shrine != null, (float)dt);
             }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
         }

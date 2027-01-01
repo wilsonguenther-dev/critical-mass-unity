@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Grid;
@@ -237,6 +238,110 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0.22, StoneGhost.LeftAt(2, 3, 1), 1e-5, "beside him");
             Assert.AreEqual(0, StoneGhost.LeftAt(2, 0.9f, 1), 1e-5, "at the lens");
             Assert.AreEqual(0, StoneGhost.LeftAt(2, 3, 4.3f), 1e-5, "a roof");
+        }
+
+        /// <summary>Everybody who feeds the egg and turns round to the hill, and the other two places where it stood before him: (56, 9.5), (56, 10.6), (56, 5).</summary>
+        [TestCase(1.5, 90)]
+        [TestCase(1.5, 60)]
+        [TestCase(2.6, 90)]
+        [TestCase(3, 90)]
+        public void TheEggGoesAsOneWhenItStandsBeforeHim(double behind, double at)
+        {
+            double a = at * Math.PI / 180, ex = X + behind * Math.Cos(a), ez = Z + behind * Math.Sin(a);
+            var egg = new[] { new SeeThroughCylinder { X = ex, Z = ez, R = 1.7, Y0 = 0, Y1 = 4.8, Keep = KeepWhole.EggStand } };
+            var f = new GroundFollow();
+            for (int i = 0; i < 90; i++)
+            {
+                f.SetYaw(0);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                GroundFollowInput g = At(new StoneShape(40, 40), X, Z, i == 0);
+                g.Cylinders = egg;
+                g.CylinderCount = 1;
+                f.Step(g);
+            }
+            // does the egg itself (0.85 u round, 1.4 to 3.7 u over the ground) cover him?
+            bool covers = false;
+            var itself = new SeeThroughCylinder { X = ex, Z = ez, R = 0.85, Y0 = 1.4, Y1 = 3.7 };
+            for (double up = 0.3; up < 2; up += 0.4) covers |= GroundCollision.Crosses(f.CamX, f.CamY, f.CamZ, X, up, Z, 0.45, itself);
+            var line = new[] { new Vector4((float)f.CamX, -(float)f.CamZ, (float)X, -(float)Z), Vector4.zero };
+            float share = StoneGhost.EggShare((float)ex, -(float)ez, line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero });
+            if (covers) Assert.Greater(share, 0.9f, $"lens {f.CamX - X:0.00}, {f.CamY:0.00}, {f.CamZ - Z:0.00}");
+            Assert.AreEqual(0, StoneGhost.EggShare((float)X, -(float)(Z - 2), line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero }), 1e-6, "behind him it stays");
+            Assert.AreEqual(0, StoneGhost.EggShare((float)X + 4, -(float)Z, line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero }), 1e-6, "beside him too");
+        }
+
+        /// <summary>Only what is near the cut is drawn another way: never too little of it, and not a whole base.</summary>
+        [Test]
+        public void EveryPlaceTheStripCutsIsInAPartThatKnowsIt()
+        {
+            var rnd = new Random(7);
+            int yes = 0, boxes = 0;
+            for (int n = 0; n < 4000; n++)
+            {
+                float R(double lo, double hi) => (float)(lo + rnd.NextDouble() * (hi - lo));
+                var a = new[] { new Vector4(R(-3, 3), R(-3, 3), R(-3, 3), R(-3, 3)), new Vector4(R(-3, 3), R(-3, 3), R(-6, 6), R(-6, 6)) };
+                var b = new[] { new Vector4(n % 3 == 0 ? 0 : 1, 0, n % 2, 0), new Vector4(n % 5 == 0 ? 1 : 0, 0, R(-2, 2), R(-1, 1)) };
+                a[1].x = a[0].x;
+                a[1].y = a[0].y;
+                float x0 = R(-9, 9), z0 = R(-9, 9), x1 = x0 + R(0.1, 3), z1 = z0 + R(0.1, 3);
+                bool reaches = StoneGhost.Reaches(x0, z0, x1, z1, StoneGhost.Wide + StoneGhost.Soft, a, b, Vector4.zero);
+                boxes++;
+                if (reaches) { yes++; continue; }
+                for (int k = 0; k < 60; k++) Assert.AreEqual(0, StoneGhost.EggShare(R(x0, x1), R(z0, z1), a, Flat(b)), 1e-6, $"box {n}");
+            }
+            Assert.Less(yes, 0.75 * boxes);
+            Vector4[] Flat(Vector4[] b) => new[] { new Vector4(b[0].x, 0, 0, 0), b[1] };   // the disc counts the egg's own width, a point has none
+        }
+
+        [Test]
+        public void ABigGroupIsSortedByPlaceAndLosesNothing()
+        {
+            var rnd = new Random(3);
+            var v = new List<Vector3>();
+            var tri = new List<int>();
+            for (int i = 0; i < 12000; i++)
+            {
+                var at = new Vector3((float)rnd.NextDouble() * 16, (float)rnd.NextDouble() * 6, (float)rnd.NextDouble() * -16);
+                for (int k = 0; k < 3; k++) { tri.Add(v.Count); v.Add(at + new Vector3(k == 1 ? 0.2f : 0, 0, k == 2 ? 0.2f : 0)); }
+            }
+            StoneCells c = StoneCells.Sort(v, tri);
+            Assert.AreEqual(36000, tri.Count);
+            var seen = new bool[12000];
+            for (int i = 0; i < 12000; i++)
+            {
+                Assert.IsTrue(tri[3 * i] % 3 == 0 && tri[3 * i + 1] == tri[3 * i] + 1 && tri[3 * i + 2] == tri[3 * i] + 2, "a triangle stays one");
+                seen[tri[3 * i] / 3] = true;
+            }
+            Assert.IsFalse(Array.IndexOf(seen, false) >= 0, "every one is there");
+            Assert.AreEqual(36000, c.All[0].Count, "range 0 is the whole mesh");
+            int leaves = 0, covered = 0;
+            for (int i = 0; i < c.All.Count; i++)
+            {
+                StoneCells.Range q = c.All[i];
+                for (int k = q.Start; k < q.Start + q.Count; k++)
+                {
+                    Vector3 p = v[tri[k]], lo = q.Box.min, hi = q.Box.max;
+                    Assert.IsTrue(p.x > lo.x - 1e-3f && p.y > lo.y - 1e-3f && p.z > lo.z - 1e-3f && p.x < hi.x + 1e-3f && p.y < hi.y + 1e-3f && p.z < hi.z + 1e-3f, "its box holds it");
+                    Assert.IsTrue(tri[k] >= q.FirstVertex && tri[k] < q.FirstVertex + q.Vertices);
+                }
+                if (!q.IsLeaf(i)) continue;
+                Assert.AreEqual(covered, q.Start, "one after the other");
+                covered += q.Count;
+                leaves++;
+            }
+            Assert.AreEqual(36000, covered);
+            Assert.That(leaves, Is.InRange(8, 64));
+            Assert.IsNull(StoneCells.Sort(v, new List<int> { 0, 1, 2 }), "a small mesh stays as it is");
+        }
+
+        /// <summary>A little tree at our base's back wall: he stood in it, its trunk right before him, and only its leaves were opened.</summary>
+        [Test]
+        public void TheTreeHeStandsInGoesWithItsTrunk()
+        {
+            Assert.IsTrue(GroundCollision.AtHim(-3, 36, 1.2, 36, 0.9, 35.5, false));
+            Assert.IsFalse(GroundCollision.AtHim(-3, 36, 1.2, 36, 1.9, 35.8, false), "behind him it stays");
+            Assert.IsFalse(GroundCollision.AtHim(-3, 36, 1.2, 36, -0.5, 36, false), "further off the window is enough");
+            Assert.IsTrue(GroundCollision.AtHim(-3, 36, 1.2, 36, 0.35, 36, true) && !GroundCollision.AtHim(-3, 36, 1.2, 36, 0.35, 36, false), "no flicker at the edge");
         }
 
         /// <summary>Nobody steers while watching, so there the lens is never in anything, not for one frame, also not in a trunk.</summary>

@@ -180,6 +180,11 @@ half CMToonGhost(float3 positionWS, out half share)
 {
     share = 0.0h;
     if (_Ghost < 0.5h) return 1.0h;
+    if (_Ghost > 3.5h)   // the egg, all of it alike; what shines on it keeps more (CMToon.shader)
+    {
+        share = (half)_CMGhostEgg.z;
+        return 1.0h - share * (1.0h - 0.12h * (half)smoothstep(1.0, 2.5, length(positionWS - _WorldSpaceCameraPos)));
+    }
     share = (half)CMGhostShare(positionWS);
     if (_Ghost < 1.5h) clip(0.004h - share);
     else if (_Ghost < 2.5h) clip(share - 0.004h);

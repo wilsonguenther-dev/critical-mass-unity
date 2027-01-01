@@ -31,6 +31,8 @@ float _CMKeepWholeCount;
 // [0]: 1 while stone is near the lens, [1]: how far the lens goes in the next moment (world x, z).
 float4 _CMGhostA[2];
 float4 _CMGhostB[2];
+// The egg and its stand go as one (StoneGhost.EggShare): world x, z of its middle, how see-through it is, 1 while it is there.
+float4 _CMGhostEgg;
 
 bool CMFadeInSelf(float3 p)
 {
@@ -69,7 +71,27 @@ float CMGhostShare(float3 p)
         if (along < -1.2 || along > far) continue;
         most = max(most, _CMGhostB[i].x * (1.0 - smoothstep(1.5, 2.4, abs(d.x * s.y - d.y * s.x))) * smoothstep(0.2, 0.45, far - along));
     }
+    if (_CMGhostEgg.w > 0.5) most = lerp(_CMGhostEgg.z, most, smoothstep(1.1, 1.5, length(p.xz - _CMGhostEgg.xy)));
     return most > 0.0 ? most * smoothstep(0.2, 0.5, CMAboveGround(p)) : 0.0;
+}
+
+// How near a point is to where stone is cut (1 at the soft edge, 0 from 4 u beside the line on): what one looks into there is not left in the dark.
+// Nothing beyond StoneGhost.NearWide: the parts of a group further off are drawn without it.
+float CMGhostNear(float3 p)
+{
+    float most = _CMGhostB[0].z > 0.0 ? _CMGhostB[0].z * (1.0 - smoothstep(2.2, 3.8, length(p.xz - _CMGhostA[0].xy))) : 0.0;
+    for (int i = 0; i < 2; i++)
+    {
+        if (_CMGhostB[i].x <= 0.0) continue;
+        float2 a = _CMGhostA[i].xy, s = _CMGhostA[i].zw - a;
+        float far = max(length(s), 1e-3);
+        s /= far;
+        float2 d = p.xz - a;
+        float along = dot(d, s);
+        if (along < -1.2) continue;
+        most = max(most, _CMGhostB[i].x * (1.0 - smoothstep(2.4, 4.0, abs(d.x * s.y - d.y * s.x))) * smoothstep(0.0, 0.8, far - along));
+    }
+    return most;
 }
 
 // What is left of a stone where it is wholly see-through: least in front of the body, nothing right at the lens, nothing high over the

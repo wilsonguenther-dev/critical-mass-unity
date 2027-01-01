@@ -127,6 +127,17 @@ namespace CriticalMass.Runtime.Camera
     /// </summary>
     public static class GroundCollision
     {
+        /// <summary>He stands in this tree and its trunk is right before him as the lens sees it: a window opens only what is further from him than
+        /// half a step, so the trunk would stay on him. Then the whole tree goes. gone: it has; it comes back a little later than it went.</summary>
+        public static bool AtHim(double lx, double lz, double px, double pz, double x, double z, bool gone)
+        {
+            double sx = lx - px, sz = lz - pz, far = Math.Max(Math.Sqrt(sx * sx + sz * sz), 1e-3), more = gone ? 0.15 : 0.0;
+            x -= px;
+            z -= pz;
+            double before = (x * sx + z * sz) / far, side = Math.Abs(x * sz - z * sx) / far;
+            return before > -0.1 - more && before < 0.8 + more && side < 0.7 + more;
+        }
+
         public const double Radius = 0.3, Clearance = 0.15, MinDistance = 0.55, Step = 0.1;
         /// <summary>The drawn wall art stands a little above the grid's 1.5 u block: keep this much extra headroom.</summary>
         public const double WallMargin = 0.35;

@@ -74,9 +74,9 @@ half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 }
 
 /// Falling water: long pale streaks running down, and foam that churns at the foot. up: 0 at the foot .. 1 at the top of the fall.
-half3 CMFallingWater(float3 p, float up, float time)
+half3 CMFallingWater(float3 p, float up, float time, float3 dpx, float3 dpy)
 {
-    half f = SAMPLE_TEXTURE2D(_CMGrainTex, sampler_CMGrainTex, float2((p.x + p.z) * 0.22, p.y * 0.09 + time * 0.16)).b;
+    half f = SAMPLE_TEXTURE2D_GRAD(_CMGrainTex, sampler_CMGrainTex, float2((p.x + p.z) * 0.22, p.y * 0.09 + time * 0.16), float2((dpx.x + dpx.z) * 0.22, dpx.y * 0.09), float2((dpy.x + dpy.z) * 0.22, dpy.y * 0.09)).b;
     half3 c = lerp(half3(0.109h, 0.479h, 0.791h), half3(0.381h, 0.723h, 0.913h), smoothstep(0.47h, 0.53h, f));
     c = lerp(c, half3(0.888h, 0.965h, 1.0h), smoothstep(0.64h, 0.70h, f));
     half foam = 1.0h - (half)smoothstep(0.12, 0.26, up + f * 0.12);
