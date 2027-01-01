@@ -871,6 +871,12 @@ namespace CriticalMass.Sim.Bots
             if (hpFrac >= lowHp && (DemoHooks.GoesForPlayer(w, id) || DemoHooks.VisitsPlayer(w, id))) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
             else if (hpFrac >= lowHp && DemoHooks.HuntsCarrier(w, id, out int carrier)) { uFight = 2; fightTarget = carrier; }   // demo-hook
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
+            if (P.Enemy >= 0 && (fightTarget < 0 || fightTarget == P.Enemy) && DemoHooks.FightsOn(w, id, P.EnemyD2, cur == AiState.Fight))   // demo-hook
+            {
+                uRetreat = 0;
+                fightTarget = P.Enemy;
+                uFight = Math.Max(uFight, uHill + (cur == AiState.Fight ? 0.01 - B.InertiaBonus : B.InertiaBonus + 0.01));
+            }
 
             if (P.Enemy >= 0 && hpFrac >= lowHp && fightTarget == P.Enemy)   // demo-hook
             {

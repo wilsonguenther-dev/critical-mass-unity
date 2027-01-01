@@ -5,6 +5,7 @@ CriticalMass.Sim.Tests.PlayerSeat.MovesBotsTests   # 355 s
 CriticalMass.Sim.Tests.CombatFeelTests   # 73 s
 CriticalMass.Sim.Tests.DuelOrderTests   # 48 s
 CriticalMass.Runtime.Tests.PlayerExperience.PxInputAssistTests   # 24 s
+CriticalMass.Sim.Tests.CrowdSeen1Tests   # 180 s, estimated
 
 shard 2   # 499 s
 CriticalMass.Sim.Tests.PlayerSeat.PlayerSeatDefenceTests   # 297 s
@@ -12,6 +13,7 @@ CriticalMass.Sim.Tests.PhysicsFeelTests   # 83 s
 CriticalMass.Runtime.Tests.EffectsV2Tests   # 51 s
 CriticalMass.Sim.Tests.DemolitionsAttackThrowTests   # 46 s
 CriticalMass.Sim.Tests.DodgeTests   # 22 s
+CriticalMass.Sim.Tests.CrowdSeen2Tests   # 180 s, estimated
 
 shard 3   # 500 s
 CriticalMass.Sim.Tests.PlayerSeat.PlayerSeatDuelTests   # 293 s
@@ -19,6 +21,7 @@ CriticalMass.Sim.Tests.PlayerSeat.MovesGuardFixTests   # 85 s
 CriticalMass.Sim.Tests.KaijuClearanceCostTests   # 68 s
 CriticalMass.Sim.Tests.MovementShiverTests   # 32 s
 CriticalMass.Sim.Tests.BalanceReportTests   # 22 s
+CriticalMass.Sim.Tests.CrowdSeen3Tests   # 180 s, estimated
 
 shard 4   # 500 s
 CriticalMass.Sim.Tests.B13CombinedCostTests   # 275 s
@@ -26,6 +29,7 @@ CriticalMass.Runtime.Tests.CombatFxTests   # 90 s
 CriticalMass.Sim.Tests.PlayerSeat.MovesOffenceComboGrid   # 68 s
 CriticalMass.Sim.Tests.PlayerSeat.MovesOffenceBotIdentity   # 42 s
 CriticalMass.Sim.Tests.MapEventsTests   # 25 s
+CriticalMass.Sim.Tests.CrowdSeen4Tests   # 180 s, estimated
 
 shard 5   # 508 s
 CriticalMass.Sim.Tests.Net.ZeroCostOnlineTests   # 275 s
@@ -33,6 +37,7 @@ CriticalMass.Sim.Tests.RouteFieldPrebuildTests   # 133 s
 CriticalMass.Runtime.Tests.EasyMovementTests   # 50 s
 CriticalMass.Sim.Tests.BridgeCrossingSweepTests   # 29 s
 CriticalMass.Sim.Tests.TerrainHeightTests   # 21 s
+CriticalMass.Sim.Tests.CrowdSeen5Tests   # 100 s, estimated
 
 shard 6   # 501 s
 CriticalMass.Sim.Tests.PlayerSeat.MovesMovementTests   # 170 s
@@ -41,6 +46,7 @@ CriticalMass.Sim.Tests.PlayerSeat.MovesOffenceTradeNeutral   # 82 s
 CriticalMass.Sim.Tests.Net.OnlineRejoinTests   # 50 s
 CriticalMass.Sim.Tests.SimPhysicsSoakTests   # 33 s
 CriticalMass.Sim.Tests.PlayerSeat.MovesContractTests   # 27 s
+CriticalMass.Sim.Tests.CrowdSeen6Tests   # 100 s, estimated
 
 shard 7   # 496 s
 CriticalMass.Sim.Tests.B15RulesTests   # 149 s
@@ -49,5 +55,6 @@ CriticalMass.Sim.Tests.PlayerSeat.MovesDefenceTests   # 89 s
 CriticalMass.Sim.Tests.Net.ReplayTests   # 54 s
 CriticalMass.Sim.Tests.Net.OnlineLockstepTests   # 34 s
 CriticalMass.Sim.Tests.KaijuTypeTests   # 28 s
+CriticalMass.Sim.Tests.CrowdSeen7Tests   # 100 s, estimated
 
 shard rest   # 495 s in the measured run(s): every fixture not listed above
