@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Menu;
 using System;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud.Style;
@@ -371,8 +372,7 @@ namespace CriticalMass.Runtime.Menus
                     Got = Part.Light;
                     return;
                 case Part.Light:
-                    FitPicture(scale);
-                    Got = Part.Picture;
+                    Got = FitPicture(scale) ? Part.Picture : Part.Missing;
                     return;
                 case Part.Picture:
                     _cam.enabled = true;   // one real picture: whatever the graphics card still has to build for him, it builds now
@@ -432,7 +432,11 @@ namespace CriticalMass.Runtime.Menus
             }
             Got = Part.Ready;
             Begin();
-            FitPicture(scale);
+            if (!FitPicture(scale))
+            {
+                GiveUp();
+                return;
+            }
             _cam.enabled = true;
             State = Showing.Live;
             MeasuredLine.Log("[CM.Results] on the page: " + e.Key + ", " + (e.Paint != null ? "the detailed model" : "the match's model") + ", team " + _team + ", " + (_won ? "won" : "lost") +
@@ -498,29 +502,32 @@ namespace CriticalMass.Runtime.Menus
             _look.Light(_fighter, _cam, Origin);
         }
 
-        /// <summary>Gives the camera a picture of the size the screen needs now; nothing happens while it has one.</summary>
-        void FitPicture(float scale)
+        /// <summary>Gives the camera a picture of the size the screen needs now; nothing happens while it has one. False: it cannot be had.</summary>
+        bool FitPicture(float scale)
         {
             Spot spot = SpotFor(_won, _cls, Beside);
             Vector2Int px = PixelsFor(spot, scale);
-            if (_rt != null && _rt.width == px.x && _rt.height == px.y && _spot.Picture == spot.Picture) return;
+            if (_rt != null && _rt.width == px.x && _rt.height == px.y && _spot.Picture == spot.Picture) return true;
             DropPicture();
             _spot = spot;
             Vector4 w = Window(spot) * _cam.nearClipPlane;
             _cam.projectionMatrix = Matrix4x4.Frustum(w.x, w.y, w.z, w.w, _cam.nearClipPlane, _cam.farClipPlane);
-            _rt = new RenderTexture(px.x, px.y, 16, RenderTextureFormat.ARGB32) { name = "Result Figure", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            _rt.Create();
+            _rt = PagePicture.Make("Result Figure", px.x, px.y, 16, 1);
+            if (_rt == null)
+            {
+                _cam.enabled = false;   // without its picture it would draw over the screen
+                return false;
+            }
+            _rt.filterMode = FilterMode.Bilinear;
+            _rt.wrapMode = TextureWrapMode.Clamp;
             _cam.targetTexture = _rt;
+            return true;
         }
 
         void DropPicture()
         {
             if (_cam != null) _cam.targetTexture = null;
-            if (_rt != null)
-            {
-                _rt.Release();
-                UnityEngine.Object.Destroy(_rt);
-            }
+            PagePicture.Drop(_rt);
             _rt = null;
         }
 
@@ -535,7 +542,11 @@ namespace CriticalMass.Runtime.Menus
                 return;   // a long frame that built him is not taken off his entrance
             }
             if (State != Showing.Live || _fighter == null) return;
-            FitPicture(scale);
+            if (!FitPicture(scale))
+            {
+                GiveUp();   // the window changed its size and there is no room for the new picture
+                return;
+            }
             _seconds += Mathf.Min(dt, 0.1f);
             PoseFigure(Mathf.Min(dt, 0.1f));
         }
@@ -586,7 +597,7 @@ namespace CriticalMass.Runtime.Menus
 
         // ---- both pages
 
-        static bool HasGraphics => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+        static bool HasGraphics => PagePicture.HasGraphics;
 
         /// <summary>Builds the stage for this fighter; false when there is nothing to show. w, h: the size of its picture on the page.</summary>
         public bool Show(ClassId cls, TeamId team, MatchResult winner, float w, float h)
@@ -619,8 +630,12 @@ namespace CriticalMass.Runtime.Menus
             _yaw = -24f;
             Pose();
 
-            _rt = new RenderTexture(Mathf.RoundToInt(w * 1.5f), Mathf.RoundToInt(h * 1.5f), 24, RenderTextureFormat.ARGB32) { name = "Result Stage", antiAliasing = 4 };
-            _rt.Create();
+            _rt = PagePicture.Make("Result Stage", Mathf.RoundToInt(w * 1.5f), Mathf.RoundToInt(h * 1.5f), 24, 4);
+            if (_rt == null)
+            {
+                Release();
+                return false;
+            }
             var go = new GameObject("Result Stage Camera");
             go.transform.SetParent(_rig.transform, false);
             _cam = go.AddComponent<UnityEngine.Camera>();
