@@ -1,0 +1,122 @@
+using System;
+using CriticalMass.Runtime.Camera;
+using CriticalMass.Sim.Grid;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests
+{
+    /// <summary>
+    /// The third-person camera at walls (a whole match played, 2026-12-31: it tipped down on his head for seconds, stood inside towers, and
+    /// the egg's stand vanished): it comes forward or steps beside him, stays level, and is never in a stone.
+    /// </summary>
+    public sealed class CameraWallTests
+    {
+        const double Dt = 1 / 60.0;
+        const double X = 20, Z = 20;
+
+        static StoneShape Wall(double x0, double z0, double x1, double z1, double top)
+        {
+            var s = new StoneShape(40, 40);
+            for (double x = x0; x <= x1; x += 0.2)
+                for (double z = z0; z <= z1; z += 0.2)
+                    for (double y = 0; y <= top; y += 0.2) s.Mark(x, y, z);
+            return s;
+        }
+
+        /// <summary>Yaw 0 looks to smaller z, so behind him is larger z.</summary>
+        static GroundFollowInput At(StoneShape stone, double x = X, double z = Z, bool snap = false) => new GroundFollowInput
+        {
+            Dt = Dt, TargetX = x, TargetZ = z, Rig = FollowCamera.ThirdRig, Snap = snap, SlowOut = true, Robust = true, BodyRule = 1,
+            SightX = x, SightY = 1.2, SightZ = z, VFovDeg = 65, Aspect = 16 / 9.0, Stone = stone,
+        };
+
+        static GroundFollow Settled(StoneShape stone, double yaw = 0)
+        {
+            var f = new GroundFollow();
+            for (int i = 0; i < 180; i++)
+            {
+                f.SetYaw(yaw);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                f.Step(At(stone, X, Z, i == 0));
+            }
+            return f;
+        }
+
+        [Test]
+        public void InTheOpenItStandsAtItsFullLength()
+        {
+            GroundFollow f = Settled(new StoneShape(40, 40));
+            Assert.AreEqual(FollowCamera.ThirdDistance, f.Dist, 0.05);
+            Assert.AreEqual(FollowCamera.ThirdPitch, f.Pitch, 1);
+        }
+
+        [Test]
+        public void ALowWallBehindHimIsLookedOver() =>
+            Assert.AreEqual(FollowCamera.ThirdDistance, Settled(Wall(10, 21, 30, 22, 1.5)).Dist, 0.05);
+
+        [TestCase(0.8)]
+        [TestCase(1.5)]
+        [TestCase(3)]
+        public void AHighWallBehindHimBringsItForwardAndItStaysLevel(double gap)
+        {
+            StoneShape wall = Wall(5, Z + gap, 35, Z + gap + 3, 8);
+            GroundFollow f = Settled(wall);
+            Assert.Less(f.CamZ, Z + gap, "in front of the wall");
+            Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.15));
+            Assert.LessOrEqual(f.Pitch, FollowCamera.ThirdPitch + GroundFollow.CloseDown + 4, "never down on his head");
+        }
+
+        [Test]
+        public void APostBehindHimIsPassedAtTheSide()
+        {
+            GroundFollow f = Settled(Wall(19.6, 21.5, 20.4, 22.3, 5));
+            Assert.Greater(f.Dist, 3, "there is room beside it");
+            Assert.Greater(Math.Abs(f.CamX - X), 0.5);
+        }
+
+        [Test]
+        public void TurningPastACornerItIsNeverInTheStoneAndNeverLeaps()
+        {
+            StoneShape tower = Wall(17, 21.5, 19, 24, 9);
+            var f = new GroundFollow();
+            double last = -1;
+            for (int i = 0; i < 480; i++)
+            {
+                f.SetYaw(i * 1.5);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                f.Step(At(tower, X, Z, i == 0));
+                Assert.IsFalse(tower.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"frame {i}");
+                if (last >= 0) Assert.Less(Math.Abs(f.Dist - last), 2.2, $"frame {i}: over the stone at most");
+                last = f.Dist;
+            }
+        }
+
+        [Test]
+        public void ItIsBackInTheOpenWithinTwoSeconds()
+        {
+            StoneShape wall = Wall(5, 21, 35, 24, 8);
+            GroundFollow f = Settled(wall);
+            Assert.Less(f.Dist, 1.5);
+            var open = new StoneShape(40, 40);
+            for (int i = 0; i < 120; i++)
+            {
+                f.SetYaw(0);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                f.Step(At(open));
+            }
+            Assert.Greater(f.Dist, 4);
+        }
+
+        [Test]
+        public void ATriangleIsMarkedWithoutHoles()
+        {
+            var s = new StoneShape(40, 40);
+            s.Triangle(new Vector3(10, 0, -10), new Vector3(14, 0, -10), new Vector3(10, 6, -10));
+            for (double x = 10.1; x < 13.5; x += 0.3)
+                for (double y = 0.1; y < 6 * (1 - (x - 10) / 4) - 0.2; y += 0.3) Assert.IsTrue(s.Touches(x, y, 10, 0.05), $"{x:0.0} {y:0.0}");
+            Assert.IsFalse(s.Touches(13.5, 4, 10, 0.3));
+            Assert.IsFalse(s.Touches(11, 2, 11, 0.5));
+        }
+    }
+}
