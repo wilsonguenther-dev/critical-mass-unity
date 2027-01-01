@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Grid;
 using NUnit.Framework;
 using UnityEngine;
@@ -18,9 +20,9 @@ namespace CriticalMass.Runtime.Tests
         static StoneShape Wall(double x0, double z0, double x1, double z1, double top)
         {
             var s = new StoneShape(40, 40);
-            for (double x = x0; x <= x1; x += 0.2)
-                for (double z = z0; z <= z1; z += 0.2)
-                    for (double y = 0; y <= top; y += 0.2) s.Mark(x, y, z);
+            for (double x = x0; x <= x1; x += 0.1)
+                for (double z = z0; z <= z1; z += 0.1)
+                    for (double y = 0; y <= top; y += 0.1) s.Mark(x, y, z);
             return s;
         }
 
@@ -58,13 +60,14 @@ namespace CriticalMass.Runtime.Tests
         [TestCase(0.8)]
         [TestCase(1.5)]
         [TestCase(3)]
-        public void AHighWallBehindHimBringsItForwardAndItStaysLevel(double gap)
+        public void AHighWallBehindHimIsSeenThroughAndItStaysBackAndLevel(double gap)
         {
             StoneShape wall = Wall(5, Z + gap, 35, Z + gap + 3, 8);
             GroundFollow f = Settled(wall);
-            Assert.Less(f.CamZ, Z + gap, "in front of the wall");
+            Assert.Greater(f.CamZ - Z, 2.4, "not close behind him");
+            Assert.AreEqual(f.CamZ > Z + gap, f.HiddenByStone(null, wall, X, 0, Z), "what stands between is drawn see-through");
             Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.15));
-            Assert.LessOrEqual(f.Pitch, FollowCamera.ThirdPitch + GroundFollow.BodyPitch - FollowCamera.ThirdPitch, "never down on his head");
+            Assert.LessOrEqual(f.Pitch, GroundFollow.StonePitch, "never down on his head");
         }
 
         /// <summary>Head, both shoulders and the weapon hand of the fighter at (x, z) are inside the picture's edges, and the lens is not in his hair.</summary>
@@ -94,6 +97,9 @@ namespace CriticalMass.Runtime.Tests
         public void WithHisBackToAWallHeIsStillInThePicture(double gap) =>
             Assert.AreEqual("", Missing(Settled(Wall(5, Z + gap, 35, Z + gap + 3, 8)), X, Z));
 
+        /// <summary>When he walks on past a wall the lens goes through it (it is see-through then), and never stays in it.</summary>
+        const int PassingFrames = 12;
+
         [Test]
         public void RunningFromAWallAndAlongItHeStaysInThePicture()
         {
@@ -102,6 +108,7 @@ namespace CriticalMass.Runtime.Tests
             {
                 var f = new GroundFollow();
                 double x = X, z = 20.5;
+                int inside = 0;
                 for (int i = 0; i < 120; i++)
                 {
                     if (i >= 30) { x += vx * Dt; z += vz * Dt; }
@@ -115,7 +122,8 @@ namespace CriticalMass.Runtime.Tests
                         g.TargetZ += lz;
                     }
                     f.Step(g);
-                    Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"in the stone, frame {i}");
+                    inside = wall.Touches(f.CamX, f.CamY, f.CamZ, 0.05) ? inside + 1 : 0;
+                    Assert.LessOrEqual(inside, PassingFrames, $"stays in the stone, frame {i}");
                     Assert.AreEqual("", Missing(f, x, z), $"frame {i}, running {vx}, {vz}: {f.Dist:0.00} behind him");
                 }
             }
@@ -148,11 +156,277 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void APostBehindHimIsPassedAtTheSide()
+        public void APostBehindHimIsSeenThrough()
         {
-            GroundFollow f = Settled(Wall(19.6, 21.5, 20.4, 22.3, 5));
-            Assert.Greater(f.Dist, 3, "there is room beside it");
-            Assert.Greater(Math.Abs(f.CamX - X), 0.5);
+            StoneShape post = Wall(19.6, 21.5, 20.4, 22.3, 5);
+            GroundFollow f = Settled(post);
+            Assert.AreEqual(FollowCamera.ThirdDistance, f.Dist, 0.05);
+            Assert.AreEqual(X, f.CamX, 0.05, "straight behind him, as in the open");
+            Assert.IsTrue(f.HiddenByStone(null, post, X, 0, Z));
+            Assert.IsFalse(f.HiddenByStone(null, new StoneShape(40, 40), X, 0, Z));
+        }
+
+        [Test]
+        public void TheLensNeverStandsInAHollowTower()
+        {
+            var tower = new StoneShape(40, 40);   // four thin walls and a roof round the lens's own place
+            for (double a = 22.5; a <= 26; a += 0.1)
+                for (double b = 0; b <= 6; b += 0.1)
+                {
+                    tower.Mark(a - 4.25, b, 22.5); tower.Mark(a - 4.25, b, 26); tower.Mark(18.25, b, a); tower.Mark(21.75, b, a);
+                    for (double c = 18.25; b == 0 && c <= 21.75; c += 0.1) tower.Mark(c, 6, a);
+                }
+            Assert.IsTrue(tower.Encloses(20, 3, 24.2));
+            Assert.IsFalse(tower.Encloses(20, 3, 21));
+            GroundFollow f = Settled(tower);
+            Assert.IsFalse(tower.Encloses(f.CamX, f.CamY, f.CamZ), $"{f.CamX:0.0} {f.CamY:0.0} {f.CamZ:0.0}");
+            Assert.AreEqual("", Missing(f, X, Z));
+        }
+
+        /// <summary>The view turns at most TiltSpeed deg a second by itself, and the player's own hand at once.</summary>
+        [Test]
+        public void TheViewTipsCalmlyAndTheHandAtOnce()
+        {
+            StoneShape wall = Wall(5, 21.5, 35, 24.5, 8);
+            var f = new GroundFollow();
+            double last = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double framed = i / 100 % 2 * 26, hand = i >= 350 ? 24 : 14;
+                f.SetYaw(0);
+                f.SetPitch(hand + framed, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                GroundFollowInput g = At(wall, X + i * 0.05, Z - (i % 200) * 0.02, i == 0);
+                g.HandPitch = hand;
+                f.Step(g);
+                if (i == 350) Assert.Greater(f.Pitch - last, 8, "his hand");
+                else if (i > 0) Assert.LessOrEqual(Math.Abs(f.Pitch - last), GroundFollow.TiltSpeed * Dt + 1e-6, $"frame {i}");
+                last = f.Pitch;
+            }
+        }
+
+        [Test]
+        public void SeeThroughStoneIsAStripFromFootToTopThatEndsBeforeHim()
+        {
+            Assert.AreEqual(1, StoneGhost.Share(0, 2, 0, 3, 1), 1e-6);
+            Assert.AreEqual(1, StoneGhost.Share(1.4f, 2, 0, 9, 1), 1e-6, "as high as the stone is");
+            Assert.AreEqual(0, StoneGhost.Share(2.5f, 2, 0, 3, 1), 1e-6, "beside it the stone is whole");
+            Assert.AreEqual(0, StoneGhost.Share(0, 0.1f, 0, 3, 1), 1e-6, "not behind him");
+            Assert.AreEqual(0, StoneGhost.Share(0, 2, 0, 0.2f, 1), 1e-6, "its foot stays");
+            Assert.AreEqual(0, StoneGhost.Share(0, 2, 2, 3, 1), 1e-6);
+            float held = 0, amount = 0;
+            for (int i = 0; i < 15; i++) amount = StoneGhost.Ease(amount, ref held, true, 1 / 60f, false);
+            Assert.AreEqual(1, amount, 1e-6);
+            amount = StoneGhost.Ease(amount, ref held, false, 1 / 60f, false);
+            Assert.AreEqual(1, amount, 1e-6, "it stays a moment, so it does not flicker at an edge");
+        }
+
+        [Test]
+        public void WhatTheLensIsAboutToEnterIsGoneBefore()
+        {
+            Assert.AreEqual(1, StoneGhost.Disc(1.2f, 2), 1e-6);
+            Assert.AreEqual(0, StoneGhost.Disc(2.3f, 2), 1e-6, "further away it is whole");
+            Assert.AreEqual(0, StoneGhost.Disc(0, 0.2f), 1e-6, "its foot stays");
+            Assert.AreEqual(0.5, StoneGhost.OffWay(2, 0.5f, 2.2f, 0), 1e-5, "on its way");
+            Assert.AreEqual(2, StoneGhost.OffWay(-2, 0, 2.2f, 0), 1e-5, "behind it");
+            Assert.AreEqual(2, StoneGhost.OffWay(0, 2, 0, 0), 1e-5, "standing still");
+        }
+
+        [Test]
+        public void LeastOfTheStoneIsLeftBeforeHimAndNothingAtTheLensOrInTheSky()
+        {
+            Assert.AreEqual(0.1, StoneGhost.LeftAt(0.3f, 3, 1), 1e-5, "before him");
+            Assert.AreEqual(0.22, StoneGhost.LeftAt(2, 3, 1), 1e-5, "beside him");
+            Assert.AreEqual(0, StoneGhost.LeftAt(2, 0.9f, 1), 1e-5, "at the lens");
+            Assert.AreEqual(0, StoneGhost.LeftAt(2, 3, 4.3f), 1e-5, "a roof");
+        }
+
+        /// <summary>Everybody who feeds the egg and turns round to the hill, and the other two places where it stood before him: (56, 9.5), (56, 10.6), (56, 5).</summary>
+        [TestCase(1.5, 90)]
+        [TestCase(1.5, 60)]
+        [TestCase(2.6, 90)]
+        [TestCase(3, 90)]
+        public void TheEggGoesAsOneWhenItStandsBeforeHim(double behind, double at)
+        {
+            double a = at * Math.PI / 180, ex = X + behind * Math.Cos(a), ez = Z + behind * Math.Sin(a);
+            var egg = new[] { new SeeThroughCylinder { X = ex, Z = ez, R = 1.7, Y0 = 0, Y1 = 4.8, Keep = KeepWhole.EggStand } };
+            var f = new GroundFollow();
+            for (int i = 0; i < 90; i++)
+            {
+                f.SetYaw(0);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                GroundFollowInput g = At(new StoneShape(40, 40), X, Z, i == 0);
+                g.Cylinders = egg;
+                g.CylinderCount = 1;
+                f.Step(g);
+            }
+            // does the egg itself (0.85 u round, 1.4 to 3.7 u over the ground) cover him?
+            bool covers = false;
+            var itself = new SeeThroughCylinder { X = ex, Z = ez, R = 0.85, Y0 = 1.4, Y1 = 3.7 };
+            for (double up = 0.3; up < 2; up += 0.4) covers |= GroundCollision.Crosses(f.CamX, f.CamY, f.CamZ, X, up, Z, 0.45, itself);
+            var line = new[] { new Vector4((float)f.CamX, -(float)f.CamZ, (float)X, -(float)Z), Vector4.zero };
+            float share = StoneGhost.EggShare((float)ex, -(float)ez, line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero });
+            if (covers) Assert.Greater(share, 0.9f, $"lens {f.CamX - X:0.00}, {f.CamY:0.00}, {f.CamZ - Z:0.00}");
+            Assert.AreEqual(0, StoneGhost.EggShare((float)X, -(float)(Z - 2), line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero }), 1e-6, "behind him it stays");
+            Assert.AreEqual(0, StoneGhost.EggShare((float)X + 4, -(float)Z, line, new[] { new Vector4(1, 0, 0, 0), Vector4.zero }), 1e-6, "beside him too");
+        }
+
+        /// <summary>Only what is near the cut is drawn another way: never too little of it, and not a whole base.</summary>
+        [Test]
+        public void EveryPlaceTheStripCutsIsInAPartThatKnowsIt()
+        {
+            var rnd = new System.Random(7);
+            int yes = 0, boxes = 0;
+            for (int n = 0; n < 4000; n++)
+            {
+                float R(double lo, double hi) => (float)(lo + rnd.NextDouble() * (hi - lo));
+                var a = new[] { new Vector4(R(-3, 3), R(-3, 3), R(-3, 3), R(-3, 3)), new Vector4(R(-3, 3), R(-3, 3), R(-6, 6), R(-6, 6)) };
+                var b = new[] { new Vector4(n % 3 == 0 ? 0 : 1, 0, n % 2, 0), new Vector4(n % 5 == 0 ? 1 : 0, 0, R(-2, 2), R(-1, 1)) };
+                a[1].x = a[0].x;
+                a[1].y = a[0].y;
+                float x0 = R(-9, 9), z0 = R(-9, 9), x1 = x0 + R(0.1, 3), z1 = z0 + R(0.1, 3);
+                bool reaches = StoneGhost.Reaches(x0, z0, x1, z1, StoneGhost.Wide + StoneGhost.Soft, a, b, Vector4.zero);
+                boxes++;
+                if (reaches) { yes++; continue; }
+                for (int k = 0; k < 60; k++) Assert.AreEqual(0, StoneGhost.EggShare(R(x0, x1), R(z0, z1), a, Flat(b)), 1e-6, $"box {n}");
+            }
+            Assert.Less(yes, 0.75 * boxes);
+            Vector4[] Flat(Vector4[] b) => new[] { new Vector4(b[0].x, 0, 0, 0), b[1] };   // the disc counts the egg's own width, a point has none
+        }
+
+        [Test]
+        public void ABigGroupIsSortedByPlaceAndLosesNothing()
+        {
+            var rnd = new System.Random(3);
+            var v = new List<Vector3>();
+            var tri = new List<int>();
+            for (int i = 0; i < 12000; i++)
+            {
+                var at = new Vector3((float)rnd.NextDouble() * 16, (float)rnd.NextDouble() * 6, (float)rnd.NextDouble() * -16);
+                for (int k = 0; k < 3; k++) { tri.Add(v.Count); v.Add(at + new Vector3(k == 1 ? 0.2f : 0, 0, k == 2 ? 0.2f : 0)); }
+            }
+            StoneCells c = StoneCells.Sort(v, tri);
+            Assert.AreEqual(36000, tri.Count);
+            var seen = new bool[12000];
+            for (int i = 0; i < 12000; i++)
+            {
+                Assert.IsTrue(tri[3 * i] % 3 == 0 && tri[3 * i + 1] == tri[3 * i] + 1 && tri[3 * i + 2] == tri[3 * i] + 2, "a triangle stays one");
+                seen[tri[3 * i] / 3] = true;
+            }
+            Assert.IsFalse(Array.IndexOf(seen, false) >= 0, "every one is there");
+            Assert.AreEqual(36000, c.All[0].Count, "range 0 is the whole mesh");
+            int leaves = 0, covered = 0;
+            for (int i = 0; i < c.All.Count; i++)
+            {
+                StoneCells.Range q = c.All[i];
+                for (int k = q.Start; k < q.Start + q.Count; k++)
+                {
+                    Vector3 p = v[tri[k]], lo = q.Box.min, hi = q.Box.max;
+                    Assert.IsTrue(p.x > lo.x - 1e-3f && p.y > lo.y - 1e-3f && p.z > lo.z - 1e-3f && p.x < hi.x + 1e-3f && p.y < hi.y + 1e-3f && p.z < hi.z + 1e-3f, "its box holds it");
+                    Assert.IsTrue(tri[k] >= q.FirstVertex && tri[k] < q.FirstVertex + q.Vertices);
+                }
+                if (!q.IsLeaf(i)) continue;
+                Assert.AreEqual(covered, q.Start, "one after the other");
+                covered += q.Count;
+                leaves++;
+            }
+            Assert.AreEqual(36000, covered);
+            Assert.That(leaves, Is.InRange(8, 64));
+            Assert.IsNull(StoneCells.Sort(v, new List<int> { 0, 1, 2 }), "a small mesh stays as it is");
+        }
+
+        /// <summary>A crystal at our base's wall was taken away whole, and three units of the wall behind it with it.</summary>
+        [Test]
+        public void WhatIsTakenAwayForOnePieceTakesNothingElse()
+        {
+            WorldPlacement Piece(string name, string cat, float x, float z) => new WorldPlacement { Piece = name, Cat = cat, SimX = x, SimZ = z, Matrix = Matrix4x4.Translate(new Vector3(x, 0, -z)) };
+            WorldPlacement crystal = Piece("env_crystal_cluster_large", "crystal", 0.9f, 32.3f), wall = Piece("cm_wall_straight", "base", 0.5f, 32.5f), tree = Piece("env_tree_tall_s", "tree", 1.4f, 31.5f);
+            Assert.AreEqual(FadeOwner.None, FadeOwner.Of(wall), "stone is nobody's");
+            float own = FadeOwner.Of(crystal), other = FadeOwner.Of(tree);
+            Assert.IsTrue(FadeOwner.Has(own) && FadeOwner.Has(other));
+            Assert.AreNotEqual(own, other);
+            var a = new Vector4[2];
+            var b = new Vector4[2];
+            FadeWindow.WriteWhole(new SeeThroughCylinder { X = 0.92, Z = 32.25, R = 2.18, Y0 = 0, Y1 = 2.36, Soft = true, Owner = own }, 1f, a, b, 0);
+            FadeWindow.Fighter(0.9, 0, 32.3).Write(1f, FadeWindow.Foot, a, b, 1, true);
+            var at = new Vector3(0.9f, 1.2f, -32.3f);
+            Vector3 lens = at + new Vector3(4, 1, 0), before = at + new Vector3(1.2f, 0.2f, 0);
+            Assert.IsTrue(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "the crystal goes");
+            Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 0.3f, lens, own), "but for its foot");
+            foreach (float not in new[] { FadeOwner.None, 1f, other, FadeOwner.Grove }) Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, not), "owner " + not);
+            Assert.IsTrue(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, other), "a window opens what stands before him");
+            Assert.IsFalse(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, FadeOwner.None), "but never stone");
+            FadeWindow.WriteWhole(new SeeThroughCylinder { X = 0.92, Z = 32.25, R = 2.18, Y1 = 2.36 }, 1f, a, b, 0);
+            Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, FadeOwner.None) || FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "a piece without a number takes nothing");
+        }
+
+        /// <summary>A little tree at our base's back wall: he stood in it, its trunk right before him, and only its leaves were opened.</summary>
+        [Test]
+        public void TheTreeHeStandsInGoesWithItsTrunk()
+        {
+            Assert.IsTrue(GroundCollision.AtHim(-3, 36, 1.2, 36, 0.9, 35.5, false));
+            Assert.IsFalse(GroundCollision.AtHim(-3, 36, 1.2, 36, 1.9, 35.8, false), "behind him it stays");
+            Assert.IsFalse(GroundCollision.AtHim(-3, 36, 1.2, 36, -0.5, 36, false), "further off the window is enough");
+            Assert.IsTrue(GroundCollision.AtHim(-3, 36, 1.2, 36, 0.35, 36, true) && !GroundCollision.AtHim(-3, 36, 1.2, 36, 0.35, 36, false), "no flicker at the edge");
+        }
+
+        /// <summary>Nobody steers while watching, so there the lens is never in anything, not for one frame, also not in a trunk.</summary>
+        [Test]
+        public void WatchingOthersTheLensIsNeverInsideAnything()
+        {
+            StoneShape tower = Wall(19, 21.5, 21, 23.5, 9);
+            var trunk = new[] { new SeeThroughCylinder { X = 23, Z = 23.5, R = 0.6, Y0 = -1, Y1 = 4 } };
+            int loose = 0;
+            foreach (bool strict in new[] { false, true })
+            {
+                var f = new GroundFollow();
+                double lx = 0, ly = 0, lz = 0;
+                for (int i = 0; i < 720; i++)
+                {
+                    double x = 15 + i * 5.5 / 60 % 11;
+                    bool cut = i % 120 == 0;
+                    f.SetYaw(25 * Math.Sin(i * 0.02));
+                    f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                    GroundFollowInput at = At(tower, x, Z, cut);
+                    at.Strict = strict;
+                    at.Keep = trunk;
+                    at.KeepCount = 1;
+                    f.Step(at);
+                    bool inside = tower.Touches(f.CamX, f.CamY, f.CamZ, 0.2) || GroundCollision.Inside(null, f.CamX, f.CamY, f.CamZ, GroundCollision.Radius * 0.9, trunk, 1);
+                    if (!strict) { if (inside) loose++; continue; }
+                    Assert.IsFalse(inside, $"frame {i}: ({f.CamX:0.00}, {f.CamY:0.00}, {f.CamZ:0.00})");
+                    if (!cut) Assert.Less(Math.Sqrt((f.CamX - x - lx) * (f.CamX - x - lx) + (f.CamY - ly) * (f.CamY - ly) + (f.CamZ - lz) * (f.CamZ - lz)), 2, $"frame {i}: a leap");
+                    lx = f.CamX - x;
+                    ly = f.CamY;
+                    lz = f.CamZ;
+                }
+            }
+            Assert.Greater(loose, 0, "the walk does lead it through both");
+        }
+
+        /// <summary>The egg on its stand right behind him: the lens used to go so far to the side that only his head was left in a corner.</summary>
+        [TestCase(1.9)]
+        [TestCase(2.4)]
+        [TestCase(3)]
+        public void BesideTheEggHeIsNotInACorner(double behind)
+        {
+            for (double side = -1; side <= 1; side += 0.25)
+            {
+                var egg = new[] { new SeeThroughCylinder { X = X + side, Z = Z + behind, R = 1.7, Y0 = 0, Y1 = 4.8, Keep = KeepWhole.EggStand } };
+                var f = new GroundFollow();
+                for (int i = 0; i < 90; i++)
+                {
+                    f.SetYaw(0);
+                    f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                    GroundFollowInput at = At(new StoneShape(40, 40), X, Z, i == 0);
+                    at.Cylinders = egg;
+                    at.CylinderCount = 1;
+                    f.Step(at);
+                }
+                double back = f.CamZ - Z;
+                Assert.Greater(back, 1, $"{side}");
+                Assert.Less(Math.Abs(f.CamX - X) / (back * Math.Tan(65 * Math.PI / 360) * 16 / 9), 0.5, $"{side}: he stands in the outer half");
+                Assert.IsEmpty(Missing(f, X, Z), $"{side}");
+            }
         }
 
         [Test]
@@ -161,12 +435,14 @@ namespace CriticalMass.Runtime.Tests
             StoneShape tower = Wall(17, 21.5, 19, 24, 9);
             var f = new GroundFollow();
             double last = -1;
+            int inside = 0;
             for (int i = 0; i < 480; i++)
             {
                 f.SetYaw(i * 1.5);
                 f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
                 f.Step(At(tower, X, Z, i == 0));
-                Assert.IsFalse(tower.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"frame {i}");
+                inside = tower.Touches(f.CamX, f.CamY, f.CamZ, 0.05) ? inside + 1 : 0;
+                Assert.LessOrEqual(inside, PassingFrames, $"frame {i}");
                 if (last >= 0) Assert.Less(Math.Abs(f.Dist - last), 2.2, $"frame {i}: over the stone at most");
                 last = f.Dist;
             }
@@ -175,9 +451,9 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void ItIsBackInTheOpenWithinTwoSeconds()
         {
-            StoneShape wall = Wall(5, 21, 35, 24, 8);
+            StoneShape wall = Wall(5, 21.5, 35, 26.5, 8);
             GroundFollow f = Settled(wall);
-            Assert.Less(f.Dist, 1.5);
+            Assert.Greater(f.Off, 0.5);
             var open = new StoneShape(40, 40);
             for (int i = 0; i < 120; i++)
             {
@@ -186,6 +462,37 @@ namespace CriticalMass.Runtime.Tests
                 f.Step(At(open));
             }
             Assert.Greater(f.Dist, 4);
+            Assert.Less(f.Off, 0.05);
+        }
+
+        /// <summary>Close behind him the YOU tag floated up to two thirds of the picture over his head: now it is over the head itself, or away.</summary>
+        [Test]
+        public void MyOwnTagStaysAtMyHeadOrIsAway()
+        {
+            Assert.AreEqual(2.3, CombatFrame.TagHeadTop(2.3, 5), 1e-9, "from further off as before");
+            Assert.AreEqual(2.3 * CombatFrame.TagHeadShare, CombatFrame.TagHeadTop(2.3, 1.5), 1e-9);
+            Assert.AreEqual(0, CombatFrame.TagShown(0.8), 1e-9);
+            Assert.AreEqual(1, CombatFrame.TagShown(1.4), 1e-9);
+        }
+
+        /// <summary>A framed fight draws the enemy hardly smaller than the plain camera does (the limit in the drawn game is 0.78 of it). Here
+        /// they are sticks without any width, which from higher up look shorter than figures do: what was drawn at 0.73 to 0.77 is 0.54 to 0.62 here.</summary>
+        [TestCase(1.12)]
+        [TestCase(1.44)]
+        [TestCase(2.3)]
+        public void AFramedEnemyIsNotSmallerThanUnframed(double gap)
+        {
+            double[] x = { 0, 0 }, y = { 0, 0 }, z = { 0, -gap };
+            double Tall(double shoulder, double pivot, double ahead, double pitch)
+            {
+                double boom = CombatFrame.FitDistance(shoulder, pivot, -ahead, 0, pitch, 65, 16 / 9.0, FollowCamera.ThirdDistance, x, y, z, 2);
+                if (boom > FollowCamera.ThirdDistance + 0.05 && pitch == FollowCamera.ThirdPitch) boom += 0.35;
+                double p = pitch * Math.PI / 180, flat = gap - ahead + boom * Math.Cos(p), lens = pivot + boom * Math.Sin(p);
+                double At(double up) => Math.Tan(Math.Atan2(up - lens, flat) + p);
+                return At(2.1) - At(0);
+            }
+            double framed = Tall(-CombatFrame.NoTurnShoulderU, FollowCamera.ThirdPivotHeight + CombatFrame.NoTurnLiftU, Math.Min(CombatFrame.NoTurnFocus * gap, CombatFrame.NoTurnFocusMaxU), CombatFrame.NoTurnPitchDeg);
+            Assert.GreaterOrEqual(framed / Tall(0, FollowCamera.ThirdPivotHeight, 0, FollowCamera.ThirdPitch), 0.63);
         }
 
         /// <summary>The view from above (the default) is not the third-person one: on a fixed walk its look point and lens are where they were on 2026-12-31,

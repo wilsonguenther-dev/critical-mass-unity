@@ -36,8 +36,10 @@ namespace CriticalMass.Runtime.Camera
         /// behind my own fighter): the NO-TURN two-shot, the way third-person action games frame melee without rotating. While
         /// framed the lens shifts NoTurnShoulderU sideways (over one shoulder, the side picked once per fight), the pivot
         /// rises NoTurnLiftU and the view pitches down to NoTurnPitchDeg, and the look point moves NoTurnFocus of the way to
-        /// the enemy, all eased in by the framing weight. The camera's yaw stays the player's.</summary>
-        public const double NoTurnShoulderU = 1.2, NoTurnPitchDeg = 40, NoTurnLiftU = 1.4, NoTurnFocus = 0.6, NoTurnDistance = 4.4;
+        /// the enemy, all eased in by the framing weight. The camera's yaw stays the player's. The lift was 1.4 u: with the look
+        /// point that high my own feet pushed the lens back to 5.9 u (FitDistance) and the enemy was drawn at 0.73 to 0.77 of his unframed
+        /// height (limit 0.78); at 0.8 u it stands at 5.3 u, he is a tenth taller, and as much of him shows beside me.</summary>
+        public const double NoTurnShoulderU = 1.2, NoTurnPitchDeg = 40, NoTurnLiftU = 0.8, NoTurnFocus = 0.6, NoTurnDistance = 4.4;
         /// <summary>The look point never moves more than this toward the enemy (u): a long-reach duel (Farmer, 1.8 u apart) kept
         /// my own feet below the screen with the share alone.</summary>
         public const double NoTurnFocusMaxU = 0.75;
@@ -231,6 +233,19 @@ namespace CriticalMass.Runtime.Camera
             double y = Math.Min(liftY, headTopY + TagGapShare * screenH);
             return Math.Min(y, (1 - TagTopShare) * screenH);
         }
+
+        /// <summary>The height my own tag sits over, for a lens dist u from my head: from close behind, the room a hat or a helmet is given
+        /// (drawnTop) is a hand's breadth of screen, and the tag floated far above him. Near him it is the head itself.</summary>
+        public static double TagHeadTop(double drawnTop, double dist)
+        {
+            double t = Math.Max(0, Math.Min(1, (TagFarU - dist) / (TagFarU - TagNearU)));
+            return drawnTop + (drawnTop * TagHeadShare - drawnTop) * t;
+        }
+
+        /// <summary>My own tag nearer than TagGoneU to the lens is away, from TagBackU it is fully there.</summary>
+        public static double TagShown(double dist) => Math.Max(0, Math.Min(1, (dist - TagGoneU) / (TagBackU - TagGoneU)));
+
+        public const double TagFarU = 4, TagNearU = 2, TagHeadShare = 0.88, TagGoneU = 0.9, TagBackU = 1.2;
 
         // ---------------------------------------------------------------- the analytic model (tests, the report's numbers)
 

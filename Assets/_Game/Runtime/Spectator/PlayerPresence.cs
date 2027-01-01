@@ -411,7 +411,7 @@ namespace CriticalMass.Runtime.Spectator
             Vector2 local = CriticalMass.Runtime.Hud.Interact.InteractUi.PixelToCanvas(sp, cam.pixelRect, _canvas.scaleFactor);
             float bob = Mathf.Sin(now * 6f) * 4f;
             _marker.anchoredPosition = local + new Vector2(0f, 10f + bob);
-            _markerGroup.alpha = Fade(now, _markerUntil);
+            _markerGroup.alpha = Fade(now, _markerUntil) * CriticalMass.Runtime.Camera.GroundView.MyTagShown(SimSpace.ToWorld(x, y, z), MarkerHeight);
         }
     }
 }

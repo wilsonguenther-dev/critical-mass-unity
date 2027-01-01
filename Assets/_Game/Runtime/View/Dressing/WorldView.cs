@@ -121,6 +121,7 @@ namespace CriticalMass.Runtime.View.Dressing
             public float PivotX, PivotZ, SpanA, SpanB;
             public int Span;
             public byte Kind;
+            public float Owner;
             public WorldPolish2.Tone Tone;
         }
 
@@ -256,6 +257,52 @@ namespace CriticalMass.Runtime.View.Dressing
                 shown += ch.Tris[show];
             }
             LastTriangles = shown + _groundTris + SkirtTriangles;
+        }
+
+        private readonly List<MeshRenderer> _wallParts = new List<MeshRenderer>();
+        private ShrineEgg _egg;
+
+        private readonly Dictionary<Renderer, StoneCells> _ranges = new Dictionary<Renderer, StoneCells>();
+
+        /// <summary>The ranges a big group's mesh is sorted in (StoneGhost).</summary>
+        public bool CellsOf(Renderer r, out StoneCells cells) => _ranges.TryGetValue(r, out cells);
+
+        public void EggForTests(ShrineEgg egg) => _egg = egg;
+
+        /// <summary>Whatever draws the egg: the old one is made of pieces, the painted one is a body with bones. False without an egg.</summary>
+        public bool ShownEgg(List<Renderer> into, out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (_egg == null || !_egg.isActiveAndEnabled) return false;
+            at = _egg.transform.position;
+            _egg.GetComponentsInChildren(false, into);
+            for (int i = into.Count - 1; i >= 0; i--) if (!into[i].enabled) into.RemoveAt(i);
+            return true;
+        }
+
+        private void Parts(Component of, List<Renderer> into)
+        {
+            of.GetComponentsInChildren(false, _wallParts);
+            for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
+        }
+
+        /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone.</summary>
+        public void ShownScenery(Bounds box, List<Renderer> into)
+        {
+            foreach (KeyValuePair<int, Chunk> g in _groups)
+            {
+                Chunk ch = g.Value;
+                if (g.Key >= SkyKeyBase || ch.Shown < 0 || !ch.HasBounds || !ch.Bounds.Intersects(box)) continue;
+                List<MeshRenderer> rs = ch.ByLevel[ch.Shown];
+                for (int i = 0; i < rs.Count; i++)
+                    if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !into.Contains(rs[i])) into.Add(rs[i]);
+            }
+            for (int k = 0; k < _breakables.Count; k++)
+            {
+                MeshFilter mf = _breakables[k].mf;
+                if (mf == null || !box.Contains(new Vector3(mf.transform.position.x, box.center.y, mf.transform.position.z))) continue;
+                Parts(mf, into);
+            }
         }
 
         /// <summary>The nearest level to "want" that quality q builds (pure; tests).</summary>
@@ -636,7 +683,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (go == null) continue;
                 Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
                 Renderer r = go.GetComponent<Renderer>();
-                if (r != null) Renderers--;
+                if (r != null) { Renderers--; _ranges.Remove(r); }
                 if (mesh != null)
                 {
                     Triangles -= (int)(mesh.GetIndexCount(0) / 3);
@@ -694,7 +741,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool layout = p.Piece.StartsWith("cm_layout_", StringComparison.Ordinal);
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
-                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Owner = CriticalMass.Runtime.Camera.FadeOwner.Of(p), Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
                 if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
@@ -1120,7 +1167,7 @@ namespace CriticalMass.Runtime.View.Dressing
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
             foreach (WorldPlacement p in Plan.Placements)
-                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
+                if (p.Piece == ShrineEgg.Piece) _egg = ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);
@@ -1782,6 +1829,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
             /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
             public GroupStreams S;
+            /// <summary>A big still group's triangles sorted by place; null for the others.</summary>
+            public StoneCells Cells;
             public volatile bool Done;
             public Exception Error;
         }
@@ -1818,7 +1867,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 s.Begin(verts, indices, job.SwayMat);
                 List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
                 bool sways = false;
-                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+                List<Vector4> uv3 = s.UV3;
                 List<Color32> c = s.C;
                 List<Vector2> uv = s.UV;
                 List<int> tri = s.Tri;
@@ -1838,7 +1888,8 @@ namespace CriticalMass.Runtime.View.Dressing
                             c.Add(sw.Tone.Kind == 0 ? paintC : WorldPolish2.Shade(sw.Tone, d.Part != null ? d.Part[i] : 0, paintC, n[j].y));
                             uv.Add(d.UV.Length > i ? d.UV[i] : Vector2.zero);
                             uv2.Add(d.UV2.Count > i && d.UV2[i].sqrMagnitude > 0.25f ? nm.MultiplyVector(d.UV2[i]).normalized : Vector3.zero);
-                            uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
+                            Vector3 line = d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j];
+                            uv3.Add(new Vector4(line.x, line.y, line.z, sw.Owner));
                             if (uv5 != null)
                             {
                                 bool own = d.Sway != null && sw.Kind > 0;
@@ -1858,6 +1909,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     }
                 }
                 job.Sways = sways;
+                if (!job.SwayMat && job.Casting != ShadowCastingMode.ShadowsOnly) job.Cells = StoneCells.Sort(v, tri);
             }
             catch (Exception e) { job.Error = e; }
             finally { job.Done = true; }
@@ -1905,7 +1957,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Material mat = job.Mat;
             ShadowCastingMode? casting = job.Casting;
             GroupStreams s = job.S;
-            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+            List<Vector4> uv3 = s.UV3;
             List<Color32> c = s.C;
             List<Vector2> uv = s.UV;
             List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
@@ -1926,6 +1979,16 @@ namespace CriticalMass.Runtime.View.Dressing
                 b.Expand(1.2f); // the sway clamps at 0.6 u: never culled while bent
                 mesh.bounds = b;
             }
+            if (job.Cells != null)
+            {
+                const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+                mesh.subMeshCount = job.Cells.All.Count;
+                for (int i = 1; i < job.Cells.All.Count; i++)
+                {
+                    StoneCells.Range q = job.Cells.All[i];
+                    mesh.SetSubMesh(i, new SubMeshDescriptor(q.Start, q.Count) { bounds = q.Box, firstVertex = q.FirstVertex, vertexCount = q.Vertices }, asIs);
+                }
+            }
             mesh.UploadMeshData(true);
             var go = new GameObject(name);
             go.transform.SetParent(_makeParent != null ? _makeParent : _root, false);
@@ -1933,6 +1996,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             bool casts = CastsShadows(mat) && RenderTier.Policy(RenderTier.Level).sceneryShadows;
+            if (job.Cells != null) _ranges[r] = job.Cells;
             r.shadowCastingMode = casting ?? (casts ? ShadowCastingMode.On : ShadowCastingMode.Off);
             if (mat != _ground && casting != ShadowCastingMode.ShadowsOnly && _sceneryMats.Add(mat) && !Application.isEditor)
                 mat.SetShaderPassEnabled("SRPDefaultUnlit", RenderTier.Policy(RenderTier.Level).sceneryOutline);

@@ -120,8 +120,15 @@ Shader "CM/WallDress"
 
             void FadeClip(float3 positionWS, float4 positionCS)
             {
-                CMFadeVolumesClip(positionWS, positionCS, 0.0);
+                CMFadeVolumesClip(positionWS, positionCS, 0.0, 0.0);   // it hangs on stone
+                clip(0.5 - CMGhostShare(positionWS));   // what hangs on see-through stone is away
                 if (_CMFadeCam.w > 0.5 && CMFadeLine(positionWS)) discard;
+            }
+
+            // Towards see-through stone it takes that stone's even light tone first, so it has no hard edge there (CMToon.shader, _Ghost).
+            half3 IntoStone(half3 colour, float3 positionWS)
+            {
+                return lerp(colour, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, 0.0h), (half)saturate(2.0 * CMGhostShare(positionWS)));
             }
 
             half4 Frag(V i) : SV_Target
@@ -134,7 +141,7 @@ Shader "CM/WallDress"
                     float t = _Time.y * 9.0 + i.fx.y * 7.0;
                     half flick = 0.85h + 0.15h * (half)(sin(t) * sin(t * 0.37 + 1.3));
                     half glow = 1.0h + 0.6h * (half)saturate(_CMAmbient.w * 1.4);
-                    return half4(albedo * flick * glow, 1.0);
+                    return half4(IntoStone(albedo * flick * glow, i.positionWS), 1.0);
                 }
                 // Cull Off: every face lights from the side the camera sees (cards are single sheets, solids any winding).
                 float3 n = normalize(i.normalWS);
@@ -149,7 +156,7 @@ Shader "CM/WallDress"
                 half3 mid = albedo * _MidMultiplier;
                 half3 shadow = lerp(albedo * _ShadowMultiplier, _ShadowTint.rgb, _ShadowTintAmount);
                 half3 col = band <= 1.0h ? lerp(shadow, mid, band) : lerp(mid, albedo, band - 1.0h);
-                return half4(CMTodGrade(col, band * 0.5h, 0.0h), 1.0);
+                return half4(IntoStone(CMTodGrade(col, band * 0.5h, 0.0h), i.positionWS), 1.0);
             }
             ENDHLSL
         }
