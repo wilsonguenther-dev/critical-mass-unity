@@ -700,7 +700,7 @@ namespace CriticalMass.Runtime.View.Anim
             string gatherClip = m.HasClip(set.Gather) ? set.Gather : ArtMapping.Gather;
             float gatherRate = m.HasClip(set.Gather) ? set.GatherRate : 1f;
             bool gathering = actor.GatherProgress > 0 && speed < 0.3;
-            if (BodyMotion.On) _moveShown = BodyMotion.EaseMove(_moveShown, move, loopDt);
+            if (BodyMotion.On) _moveShown = BodyMotion.EaseMove(_moveShown, move, loopDt, _body.Turning || Math.Abs(_yawVel) > BodyMotion.FastTurn);
             else _moveShown = move;
             _gather = Approach(_gather, gathering ? 1f : 0f, loopDt, GatherFade);
             if (_gather > 0f) _gatherT += loopDt * gatherRate;
@@ -830,6 +830,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             Watch(w, i, _lastPoseT);
             float busy = Mathf.Max(_actClip != null ? _lastActW : 0f, Mathf.Max(_mvGuardW, hit ? 1f : 0f));
+            _body.Walking = _moveShown;
             _body.Apply(m, BodyFeel.Of(actor.Cls), _yaw, air ? 0f : 1f - Mathf.Clamp01(_legActW), air ? 0f : _settled, 1f - Mathf.Clamp01(busy), groundL, groundR, i, (float)dt);
             groundL = _body.GroundUnder(0);
             groundR = _body.GroundUnder(1);

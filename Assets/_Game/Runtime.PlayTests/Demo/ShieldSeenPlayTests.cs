@@ -113,6 +113,20 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.AreEqual(rest.x, slot.localScale.x, 1e-3f, "down again, its own size");
         }
 
+        /// <summary>What there was instead of the word: the blows the sim told of, the words up, the length of the last frame.</summary>
+        string Seen()
+        {
+            World w = _w.W;
+            var told = new List<string>();
+            for (int n = Math.Max(0, w.EventHead - 60); n < w.EventHead; n++)
+            {
+                SimEvent e = w.Events[n % World.EventCapacity];
+                if (e.Type == SimEventType.HitBlocked && e.A == 0) told.Add($"{e.B}:{e.Value:0}");
+            }
+            return $"blocked {string.Join(" ", told)}; {PlayerHud.Current.Tags.Words.ActiveCount} words up; last frame {Time.unscaledDeltaTime:0.00} s; "
+                + string.Join(", ", UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(t => t.isActiveAndEnabled && t.transform.parent != null && t.transform.parent.name.StartsWith("Action Tag")).Select(t => t.text));
+        }
+
         static Text Word(string s) => UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).FirstOrDefault(t => t.isActiveAndEnabled && t.text == s);
 
         IEnumerator Blow()
@@ -146,7 +160,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return Blow();
             Assert.IsNull(Word("Blocked!"), "once in a match");
             Text small = Word("Blocked");
-            Assert.IsNotNull(small, "the next one is the small word");
+            Assert.IsNotNull(small, "the next one is the small word: " + Seen());
             Assert.AreEqual(1f, small.transform.parent.localScale.x, 1e-3f);
         }
     }

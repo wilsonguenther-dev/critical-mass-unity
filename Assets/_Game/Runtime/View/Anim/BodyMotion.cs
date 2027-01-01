@@ -118,7 +118,10 @@ namespace CriticalMass.Runtime.View.Anim
         }
         Foot _l, _r;
         bool _standing;
-        float _quickFor;
+        float _quickFor, _restL, _restR;
+        bool _restKnown;
+        /// <summary>How much of a walk or run the clips still show, 0..1 (EaseMove). The animator says it before Apply.</summary>
+        public float Walking;
         double _stood, _nextShift;
         int _shifts;
         Vector2 _stanceL, _stanceR;
@@ -174,10 +177,13 @@ namespace CriticalMass.Runtime.View.Anim
         /// How much of the walking pose shows: it follows the speed, but takes UpSeconds to come and DownSeconds to go, so the
         /// legs grow out of the stand and back into it (they used to change in two frames, 40 to 110 degrees of thigh each).
         /// The body itself moves at once; only the pose eases.
+        /// turning: he stops and turns fast; then a fading side step would hold hips and feet off the way he aims, so it goes sooner.
         /// </summary>
-        public static float EaseMove(float shown, float want, double dt) =>
-            want > shown ? Mathf.Min(want, shown + (float)dt / UpSeconds) : Mathf.Max(want, shown - (float)dt / DownSeconds);
-        public const float UpSeconds = 0.1f, DownSeconds = 0.14f;
+        public static float EaseMove(float shown, float want, double dt, bool turning = false) =>
+            want > shown ? Mathf.Min(want, shown + (float)dt / UpSeconds) : Mathf.Max(want, shown - (float)dt / (turning ? DownTurning : DownSeconds));
+        public const float UpSeconds = 0.1f, DownSeconds = 0.14f, DownTurning = 0.07f;
+        /// <summary>He is in a fast turn on the spot, or has just been.</summary>
+        public bool Turning => _standing && _quickFor > 0f;
 
         /// <summary>One damped spring toward target, in small fixed pieces so every frame rate gives the same swing.</summary>
         public static void Swing(ref Vector2 x, ref Vector2 v, Vector2 target, float omega, float zeta, float dt)
@@ -345,6 +351,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (ReferenceEquals(_for, m)) return;
             _for = m;
+            _restKnown = false;
             _l.Has = _r.Has = _stoodFeet = false;   // another body: its feet are not where the last one's were
             _hips = m.Bone("hips"); _spine = m.Bone("spine"); _chest = m.Bone("chest"); _head = m.Bone("head");
             for (int s = 0; s < 2; s++)
@@ -445,6 +452,9 @@ namespace CriticalMass.Runtime.View.Anim
                 }
                 homeL += _stanceL - wide * _guard;
                 homeR += _stanceR + wide * _guard;
+                // A side step fading out still has the hips and toes 60 degrees round: the feet go where they will stand, not along with it.
+                if (Walking <= 0f && settled > 0.99f && legs > 0.99f) { _restL = Mathf.DeltaAngle(y, yawL); _restR = Mathf.DeltaAngle(y, yawR); _restKnown = true; }
+                float standL = _restKnown ? y + _restL : yawL, standR = _restKnown ? y + _restR : yawR;
                 // Both steps of one fast turn are quick, also when the body is round already.
                 _quickFor = Mathf.Abs(yawRate) > FastTurn ? QuickFor : _quickFor - dt;
                 float limit = _quickFor > 0f ? StepTurnFast : StepTurn;
@@ -454,20 +464,20 @@ namespace CriticalMass.Runtime.View.Anim
                 bool busyL = _l.Stepping && _l.T < Overlap, busyR = _r.Stepping && _r.T < Overlap;
                 bool guardStep = _guard > 0.5f && _still > 0.5f;
                 // The foot further off goes first.
-                bool leftFirst = Off(_l, homeL, yawL) >= Off(_r, homeR, yawR);
+                bool leftFirst = Off(_l, homeL, standL) >= Off(_r, homeR, standR);
                 bool fixL = shiftNow && (_shifts & 1) == 0 || guardStep && (homeL - _l.At).sqrMagnitude > 0.045f * 0.045f;
                 bool fixR = shiftNow && (_shifts & 1) != 0 || guardStep && (homeR - _r.At).sqrMagnitude > 0.045f * 0.045f;
                 if (leftFirst)
                 {
-                    StepFoot(ref _l, homeL, yawL, busyR, fixL, limit, pace, dt);
-                    StepFoot(ref _r, homeR, yawR, _l.Stepping && _l.T < Overlap, fixR, limit, pace, dt);
+                    StepFoot(ref _l, homeL, standL, busyR, fixL, limit, pace, dt);
+                    StepFoot(ref _r, homeR, standR, _l.Stepping && _l.T < Overlap, fixR, limit, pace, dt);
                 }
                 else
                 {
-                    StepFoot(ref _r, homeR, yawR, busyL, fixR, limit, pace, dt);
-                    StepFoot(ref _l, homeL, yawL, _r.Stepping && _r.T < Overlap, fixL, limit, pace, dt);
+                    StepFoot(ref _r, homeR, standR, busyL, fixR, limit, pace, dt);
+                    StepFoot(ref _l, homeL, standL, _r.Stepping && _r.T < Overlap, fixL, limit, pace, dt);
                 }
-                if (_quickFor > 0f) { Pivot(ref _l, yawL); Pivot(ref _r, yawR); }
+                if (_quickFor > 0f) { Pivot(ref _l, standL); Pivot(ref _r, standR); }
                 Hold(ref _l, toeL, yawL);
                 Hold(ref _r, toeR, yawR);
             }
