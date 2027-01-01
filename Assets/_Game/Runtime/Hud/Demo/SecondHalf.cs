@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
-    /// The side without the kaiju can take it out of the other side's hands (the rule and its numbers: SecondHalfDemoConfig). A rule of the
+    /// A kaiju that the other side knocks out stays down for longer, so that nobody has it (the rule and its numbers: SecondHalfDemoConfig). A rule of the
     /// match, so the owners and their client decide: <see cref="Default"/> = false. A game started with -secondHalf has it. The demo match reads
     /// it once, when it is made.
     /// </summary>

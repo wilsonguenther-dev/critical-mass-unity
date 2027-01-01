@@ -60,24 +60,38 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[] Tied = new string[4];
 
         /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
-        public static string Chip(HudState s)
+        public static string Chip(HudState s) => Chip(s, Say(s));
+
+        /// <summary>What the line says of the hill, without the words: who scores, and why. ChipHold holds it, so that the words stand long enough to be read.</summary>
+        public static ChipSay Say(HudState s)
         {
-            if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
             int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
             if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
-            if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Why(s, i) ?? Scoring[i];
+            bool late = Late(s);
+            return new ChipSay(i, late ? ChipWhy.None : i == 0 && s.KaijuBlocksHill >= 0 ? ChipWhy.Blocked : Why(s, i));
+        }
+
+        /// <summary>The last seconds: the line also says who leads.</summary>
+        public static bool Late(HudState s) => !s.FreePlay && s.ClockRemaining <= LastSeconds;
+
+        /// <summary>The words for it. The numbers in them (who leads by how much, when the hill opens) are always those of now.</summary>
+        public static string Chip(HudState s, ChipSay say)
+        {
+            if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
+            int i = say.Who;
+            if (!Late(s)) return say.Why == ChipWhy.Blocked ? "Nobody is scoring" : say.Why == ChipWhy.More ? More[i - 1] : say.Why == ChipWhy.Double ? Double[i - 1] : Scoring[i];
             int by = Mathf.Min(999, Mathf.Abs(s.ScoreAzure - s.ScoreCrimson));
             if (by == 0) return Tied[i] ??= "Tied. " + Holds[i];
             int t = s.ScoreAzure > s.ScoreCrimson ? 0 : 1;
             return Leads[i, t, by] ??= DemoHudWords.TeamName((TeamId)t) + " leads by " + NumberCache.Int(by) + ". " + Holds[i];
         }
 
-        static string Why(HudState s, int i)
+        static ChipWhy Why(HudState s, int i)
         {
-            if ((i != 1 && i != 2) || s.OnHillAzure <= 0 || s.OnHillCrimson <= 0) return null;
+            if ((i != 1 && i != 2) || s.OnHillAzure <= 0 || s.OnHillCrimson <= 0) return ChipWhy.None;
             int heads = s.OnHillAzure - s.OnHillCrimson, counted = s.CountedAzure - s.CountedCrimson;
             if (i == 2) { heads = -heads; counted = -counted; }
-            return heads > 0 ? More[i - 1] : counted > 0 ? Double[i - 1] : null;
+            return heads > 0 ? ChipWhy.More : counted > 0 ? ChipWhy.Double : ChipWhy.None;
         }
 
         /// <summary>The egg box's two lines.</summary>

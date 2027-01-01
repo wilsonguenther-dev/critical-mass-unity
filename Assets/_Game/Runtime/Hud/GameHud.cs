@@ -99,6 +99,7 @@ namespace CriticalMass.Runtime.Hud
             BuildDeath();
             // player-experience lane D: the local player's combat HUD (bars, hit marker, direction, kills, tags, tally)
             PlayerHud = new CriticalMass.Runtime.Hud.Player.PlayerHud(Root, _world, Clusters[(int)HudCluster.Player]);
+            HudText.KeepFonts(transform);
             UpdateScale();
             LoadTimer.Part("hud death and scale", t0);
         }

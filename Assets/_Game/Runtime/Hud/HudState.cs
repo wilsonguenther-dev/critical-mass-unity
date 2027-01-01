@@ -1,4 +1,6 @@
 using System;
+using CriticalMass.Runtime.Hud.Interact;
+using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 
@@ -43,6 +45,12 @@ namespace CriticalMass.Runtime.Hud
         public bool AtBulb;
         /// <summary>My hands are empty and what I threw lies on the ground: did it miss the egg?</summary>
         public DemoHooks.LooseLoad Loose;
+        /// <summary>No time to carry anything anywhere: an enemy I can see is near, or was a moment ago, or my health is low.</summary>
+        public bool InAFight;
+        /// <summary>From here an enemy is near; he must be this far off to count no more; and so long after the last one it is still a fight.</summary>
+        public const double FoeNear = 8, FoeGone = 10, FightSeconds = 2;
+        internal bool LowHealth, FoeBeside;
+        internal double FoeAt = double.NegativeInfinity;
         /// <summary>No bulb on the map has anything left to pick up.</summary>
         public bool NoBulb;
         /// <summary>He has not done the goal of his class yet, and it can be done now (DemoGuide.GoalOpen; the screen sets it).</summary>
@@ -100,7 +108,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
@@ -200,7 +208,7 @@ namespace CriticalMass.Runtime.Hud
             double r = s.NoHill ? 0 : w.Config.Hill.Radius, hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
             bool up = w.Match.Hatched && k.State != KaijuState.Egg && k.KoIn <= 0;
             s.WildOnHill = up && !s.NoHill && k.State == KaijuState.Berserk && Within(k.X - hx, k.Z - hz, r + (s.WildOnHill ? HudState.HillSlack : 2));
-            if (!s.HasPlayer) { s.OffHill = s.BesideHill = s.OnPad = s.KaijuNear = s.AtEgg = s.AtBulb = false; s.Loose = DemoHooks.LooseLoad.None; return; }
+            if (!s.HasPlayer) { s.OffHill = s.BesideHill = s.OnPad = s.KaijuNear = s.AtEgg = s.AtBulb = s.InAFight = s.LowHealth = s.FoeBeside = false; s.FoeAt = double.NegativeInfinity; s.Loose = DemoHooks.LooseLoad.None; return; }
             s.NoBulb = !DemoAsks.BulbLeft(w);
             s.AtEgg = !w.Match.Hatched && Within(w.X[me] - w.Map.Shrine.X, w.Z[me] - w.Map.Shrine.Z, w.Config.KaijuFeed.ShrineInteractRange);
             s.AtBulb = DemoAsks.AtHand(w, me) == HandJob.PickUpBiomass;
@@ -208,8 +216,22 @@ namespace CriticalMass.Runtime.Hud
             s.OffHill = !s.NoHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.OffHill ? 0 : HudState.HillSlack));
             s.BesideHill = !s.NoHill && !s.OffHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.BesideHill ? 0 : 0.6));
             s.OnPad = HillLead.OnPad(w, me);
+            Fight(w, me, s);
             bool foe = k.State == KaijuState.Berserk || k.State == (w.Actors[me].Team == TeamId.Azure ? KaijuState.Crimson : KaijuState.Azure);
             s.KaijuNear = up && foe && Within(w.X[me] - k.X, w.Z[me] - k.Z, s.KaijuNear ? HudState.NearLetsGo : HudState.NearMetres);
+        }
+
+        /// <summary>Is he in a fight? The health and the distance let go later than they take hold, so no line flickers.</summary>
+        static void Fight(World w, int me, HudState s)
+        {
+            Actor a = w.Actors[me];
+            s.LowHealth = HurtEdge.LowState(s.LowHealth, a.MaxHp > 0 ? (float)(a.Hp / a.MaxHp) : 0f, a.Alive);
+            double r = s.FoeBeside ? HudState.FoeGone : HudState.FoeNear, now = w.Match.Time;
+            s.FoeBeside = false;
+            for (int i = 0; i < w.ActorCount && !s.FoeBeside; i++)
+                s.FoeBeside = w.Actors[i].Alive && w.Actors[i].Team != a.Team && Within(w.X[i] - w.X[me], w.Z[i] - w.Z[me], r) && MapRules.Visible(w, i, me);
+            if (s.FoeBeside) s.FoeAt = now;
+            s.InAFight = a.Alive && (s.LowHealth || (now >= s.FoeAt && now - s.FoeAt < HudState.FightSeconds));
         }
 
         static bool Within(double dx, double dz, double r) => dx * dx + dz * dz <= r * r;

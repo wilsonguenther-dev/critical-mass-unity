@@ -311,6 +311,7 @@ namespace CriticalMass.Runtime.View
             // feat/follow-camera-1: frustum and distance culling for the low views, and the drawn / culled / triangle counts.
             CriticalMass.Runtime.Camera.ViewCull.Begin(_cam, CriticalMass.Runtime.Camera.GroundView.LodActive);
 
+            ReachLine(w);
             for (int i = 0; i < _actors.Length; i++) models += SyncActor(i, w, cfg, map, a, simTime, dSim) ? 1 : 0;
             models += SyncKaiju(w, cfg, map, a, simTime, dSim);
             models += SyncNodes(w, map);
@@ -714,6 +715,35 @@ namespace CriticalMass.Runtime.View
             }
             for (int r = 0; r < m.Renderers.Length; r++) if (m.Renderers[r] != null) m.Renderers[r].SetPropertyBlock(_rimBlock);
             _rimModel = m;
+        }
+
+        // InReach (off until the owners say yes): the same line round the one enemy my next blow would land on, in his team's colour made light. It comes
+        // thick and is thinner after a moment; with REDUCE MOTION it is simply there.
+        MaterialPropertyBlock _reachBlock;
+        ModelView _reachModel;
+        int _reachFoe = -1;
+        float _reachAge, _reachPx;
+
+        void ReachLine(World w)
+        {
+            int foe = Hud.InReach.Marked(w, LocalSeat.Actor);
+            ModelView m = foe >= 0 && foe < _actors.Length ? _actors[foe].Model : null;
+            if (_reachModel != null && _reachModel != m)
+            {
+                foreach (Renderer r in _reachModel.Renderers) if (r != null) r.SetPropertyBlock(null);
+                _reachModel = null;
+            }
+            if (m == null || m == _rimModel) { _reachFoe = -1; return; }
+            _reachAge = foe == _reachFoe ? _reachAge + Time.unscaledDeltaTime : 0f;
+            float px = Hud.InReach.LineAt(_reachAge, CriticalMass.Runtime.Menu.GameSettings.ReduceMotion);
+            if (m == _reachModel && foe == _reachFoe && px == _reachPx) return;
+            _reachFoe = foe;
+            _reachModel = m;
+            _reachPx = px;
+            if (_reachBlock == null) _reachBlock = new MaterialPropertyBlock();
+            _reachBlock.SetColor(OutlineColorId, Hud.InReach.LineColour(CriticalMass.Runtime.Hud.Style.CMTokens.Team(w.Actors[foe].Team)));
+            _reachBlock.SetFloat(OutlinePxId, px);
+            foreach (Renderer r in m.Renderers) if (r != null) r.SetPropertyBlock(_reachBlock);
         }
         private float[] _lodScratch = new float[64];
 
