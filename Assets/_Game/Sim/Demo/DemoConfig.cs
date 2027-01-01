@@ -57,6 +57,9 @@ namespace CriticalMass.Sim.Config
         /// Fingerprinted only while it is on.</summary>
         public SecondHalfDemoConfig SecondHalf = new SecondHalfDemoConfig();
 
+        /// <summary>Picking in one go gets faster: DemoHooks.QuickPicks.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public QuickPicksDemoConfig QuickPicks = new QuickPicksDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -72,6 +75,7 @@ namespace CriticalMass.Sim.Config
             c.Waking = Waking.Clone();
             c.KaijuSense = KaijuSense.Clone();
             c.SecondHalf = SecondHalf.Clone();
+            c.QuickPicks = QuickPicks.Clone();
             return c;
         }
     }

@@ -256,6 +256,7 @@ namespace CriticalMass.Sim.Core
                 if (liveOrbs > 0 && egg && a.Alive && a.MeatPickup && a.StandUp <= 0) PickUpMeat(w, id);
                 if (!a.Alive || a.StandUp > 0 || !w.Inputs[id].Interact)
                 {
+                    DemoHooks.PickBreaks(w, id);   // demo-hook
                     a.GatherProgress = 0;
                     a.GatherNodeId = -1;
                     Delivery.CancelDelivery(a);
@@ -269,6 +270,7 @@ namespace CriticalMass.Sim.Core
                     double dz = w.Z[id] - shrine.Z;
                     if (dx * dx + dz * dz <= shrineR * shrineR)
                     {
+                        DemoHooks.PickBreaks(w, id);   // demo-hook
                         a.GatherProgress = 0;
                         a.GatherNodeId = -1;
                         // U-063 class roles: only a feeder hands in biomass, only a raider corruption. A load the shrine will
@@ -317,7 +319,7 @@ namespace CriticalMass.Sim.Core
                     a.GatherNodeId = ni;
                 }
                 a.GatherProgress += dt;
-                double need = w.Config.Class(a.Cls).GatherSeconds;
+                double need = DemoHooks.PickSeconds(w, id, w.Config.Class(a.Cls).GatherSeconds);   // demo-hook: the class's own outside -quickPicks
                 if (a.GatherProgress >= need - Combat.TimerEps)
                 {
                     ResourceNode node = nodes[ni];
@@ -325,6 +327,7 @@ namespace CriticalMass.Sim.Core
                     a.Carry = CarryOf(node.Kind);
                     a.CarryAmount += 1;
                     a.GatherProgress = 0;
+                    DemoHooks.PickLanded(w, id);   // demo-hook
                     World.PushEvent(w, SimEventType.Gather, id, ni, node.X, node.Z, a.CarryAmount);
                 }
             }
