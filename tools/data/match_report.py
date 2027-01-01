@@ -71,7 +71,7 @@ class Plot:
         if pts:
             self.b.append(f'<path class="ln {css}" d="M' + "L".join(f"{self.x(t):.1f} {self.y(v):.1f}" for t, v in pts) + f'">{f"<title>{E(tip)}</title>" if tip else ""}</path>')
             if name:
-                self.b.append(f'<text class="name" x="{W - self.R - 4}" y="{self.y(pts[-1][1]) - 6:.1f}" text-anchor="end">{E(name)}</text>')
+                self.b.append(f'<text class="name" x="{W - self.R - 4}" y="{max(self.T + 10, self.y(pts[-1][1]) - 6):.1f}" text-anchor="end">{E(name)}</text>')
 
     def band(self, a, b, css, tip):
         self.b.append(f'<rect class="{css}" x="{self.x(a):.1f}" y="{self.T}" width="{max(1.5, self.x(b) - self.x(a)):.1f}" height="{self.h - self.T - self.B}"><title>{E(tip)}</title></rect>')
@@ -146,7 +146,7 @@ def seat(m):
 def part_score(ms):
     if len(ms) == 1:
         m = ms[0]
-        p = Plot(m.seconds, 0, max(max(r[2], r[3]) for r in m.now), 220)
+        p = Plot(m.seconds, 0, max(max(r[2], r[3]) for r in m.now) * 1.1, 220)
         for n, (t, team) in enumerate(m.lead_list):
             p.mark(t, "lead", f"{clock(t)}: {team} {'takes the lead' if n else 'is the first to lead'}", "lead changes" if n else "")
         az, cr = [(r[0], r[2]) for r in m.now], [(r[0], r[3]) for r in m.now]
@@ -193,12 +193,12 @@ def frames_svg(m, seconds):
 FORMULA = ("<p class='small'><b>The formula.</b> Everything that happens adds its worth, and that fades to half every {h:g} seconds: "
            "<b>excitement = sum of worth &times; nearness &times; own &times; 0.5<sup>age / {h:g} s</sup></b>. Nearness is 1 up to {n:g} m from the player, falls evenly to 0 at {f:g} m. "
            "Own is {o:g} when he does it or it is done to him, else 1. Worth: {w}. Wherever he stands: {e}. "
-           "A <b>dead stretch</b> is {s:g} seconds or more under {u:g}, which is less than half a hit beside him. The worths are a guess by us, the same for every match, so the line compares matches and moments; it does not measure fun.</p>")
+           "An ability counts only with an enemy within {m:g} m. A <b>dead stretch</b> is {s:g} seconds or more in which nothing worth {u:g} or more reaches him, which is half a hit beside him. The worths are a guess by us, the same for every match, so the line compares matches and moments; it does not measure fun.</p>")
 
 
 def formula():
     words = lambda t: ", ".join(f"{k} {v:g}" for k, v in sorted(t.items(), key=lambda x: -x[1]))
-    return FORMULA.format(h=d.HALF_LIFE, n=d.NEAR, f=d.FAR, o=d.OWN, s=d.DEAD_SECONDS, u=d.DEAD_UNDER, w=words(d.WEIGHT), e=words(d.EVERYWHERE))
+    return FORMULA.format(h=d.HALF_LIFE, n=d.NEAR, f=d.FAR, o=d.OWN, s=d.DEAD_SECONDS, u=d.FELT, m=d.DECIDE_METRES, w=words(d.WEIGHT), e=words(d.EVERYWHERE))
 
 
 def doing(m, a, b):
@@ -380,11 +380,11 @@ def glance(ms, ns):
              ("The lead is settled at", clock(middle([x["last lead change"] for x in ns]))), ("Hill: both teams on it", num(mean([x["hill contested"] for x in ns]), "%")),
              ("Player: nobody near, empty hands", num(mean([x["nothing near"] for x in ns]), "%")), ("Time spent standing still", num(mean([x["standing"] for x in ns]), "%")),
              ("Enemies beside each other, no swing", num(mean([x["stand-off seconds"] for x in ns]), "s")), ("First fight", clock(middle([x["first fight"] for x in ns])))]
-    who = "The player's fighter was played by a bot in every match: this is not how a person plays." if not hand else f"Played by hand: {hand} of {n}."
+    who = "The player's fighter was played by a bot: this is not how a person plays." if not hand else f"Played by hand: {hand} of {n}."
     left = sum(m.end is None or m.end[4] != "whistle" for m in ms)
     say = []
     no_change = sum(x["lead changes"] == 0 for x in ns)
-    say.append(f"In {no_change} of {n} matches the lead never changes after somebody has it." if n > 1 else f"The lead changes {int(ns[0]['lead changes'])} times.")
+    say.append(f"In {no_change} of {n} matches the lead never changes after somebody has it." if n > 1 else "The lead " + {0: "never changes", 1: "changes once"}.get(ns[0]["lead changes"], f"changes {ns[0]['lead changes']} times") + ".")
     dead = mean([x["dead seconds"] for x in ns])
     say.append(f"Dead stretches near the player take {dead:.1f} seconds a match ({sum(x['dead seconds'] > 0 for x in ns)} of {n} have one); for the other fighters it is {num(mean([x['dead seconds, other fighters'] for x in ns]), 's')}.")
     return (f'<p>{who}{f" {left} of {n} did not reach the whistle." if left else ""}</p><div class="tiles">' + "".join(f"<div><span>{E(a)}</span><b>{E(b)}</b></div>" for a, b in tiles) + "</div><ul>" + "".join(f"<li>{s}</li>" for s in say) + "</ul>")
@@ -479,7 +479,7 @@ def two_sets(a, na, b, nb, names):
     return page(f"Two sets of matches: {names[0]} and {names[1]}", f"{names[0]}: {about(a)}. {names[1]}: {about(b)}.", [
         ("What is different", isle + (("<ul>" + "".join(f"<li>{s}</li>" for s in sure) + "</ul>") if sure else "<p>Nothing differs by more than chance would do.</p>") + f"<p>Azure wins {wins[0]} of {len(a)} and {wins[1]} of {len(b)}.</p>"
          + table(["Average of a match", E(names[0]), E(names[1]), "The difference", "Chance"], rows) + f'<p class="small">{how}</p>'),
-        ("Over time", "".join(charts)), ("How fights end", f'<div class="pair"><div><h3>{E(names[0])}</h3>{part_fights(a)}</div><div><h3>{E(names[1])}</h3>{part_fights(b)}</div></div>'),
+        ("Over time", "".join(charts)), ("How fights end", f"<h3>{E(names[0])}</h3>{part_fights(a)}<h3>{E(names[1])}</h3>{part_fights(b)}"),
         ("Where it happens, on the same scale", f'<div class="pair">{side(a, names[0])}{side(b, names[1])}</div>')])
 
 

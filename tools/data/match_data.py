@@ -12,18 +12,18 @@ CLASS_NAMES = {"Demolitions": "Demolitionist"}
 WEIGHT = {"Hit": 1, "Death": 4, "KaijuSlam": 3, "KaijuTelegraph": 2, "KaijuDamaged": 0.3, "Explosion": 3, "TntThrown": 1, "MinePlaced": 0.5,
           "WallBreak": 1, "WallBuilt": 1, "WallBroken": 2, "BarricadePlaced": 1, "BarricadeBroken": 2, "PiecePlaced": 1, "Topple": 4,
           "Terraform": 1, "DeliverBiomass": 1.5, "DeliverCorruption": 1.5, "DeliverIntercepted": 2, "Throw": 1, "PickUp": 0.5,
-          "HillOwnerChange": 1, "Dodge": 0.5, "Ability": 0.5, "HealLanded": 0.3, "Respawn": 0.5}
+          "HillOwnerChange": 1, "Dodge": 0.5, "Ability": 0.5, "HealLanded": 0.2, "Respawn": 0.5}
 # What everybody feels wherever he stands.
 EVERYWHERE = {"Hatch": 6, "KaijuKO": 4, "KaijuRecover": 2, "BerserkLocked": 4, "LeadChange": 4}
 NEAR, FAR = 6.0, 18.0        # metres: full worth up to NEAR, nothing from FAR on, evenly less between
 HALF_LIFE = 3.0              # seconds until it counts half
 OWN = 2.0                    # he did it, or it was done to him
-DEAD_UNDER, DEAD_SECONDS = 0.5, 10.0
+FELT, DEAD_SECONDS = 0.5, 10.0 # a thing is felt when its worth, nearness and own counted, is this much
 STEP = 0.25
+DECIDE_METRES = 12.0         # an enemy this close is something to decide about
 REFUSED = {"Ability", "Terraform", "Topple", "WallBuilt", "BarricadePlaced", "PiecePlaced"}   # a negative amount: it did not happen
 
 STILL_SECONDS, STILL_METRES = 5.0, 0.75
-DECIDE_METRES = 12.0
 FIGHT_GAP, FIGHT_METRES = 4.0, 10.0
 LEAD_BY = 1.0                # a lead is a lead from one second on
 
@@ -167,42 +167,49 @@ def leads(now):
     return out
 
 
-def excitement(m, seat):
-    """[(time, value)] every STEP seconds. value = sum of weight x near(distance) x own x 0.5 ^ (age / HALF_LIFE)."""
+def felt(m, seat):
+    """[(time, worth x nearness x own)] of everything that reaches this fighter. His own ability counts only with an enemy within
+    DECIDE_METRES: a shield raised at nobody is not an event."""
+    team = m.teams()
     happened = [(t, k, a, b, x, z) for t, k, a, b, x, z, v, _ in m.events if (k in WEIGHT or k in EVERYWHERE) and not (k in REFUSED and v < 0)]
     happened += [(t, "LeadChange", -1, -1, 0, 0) for t, _ in leads(m.now)[1:]]
     happened.sort(key=lambda e: e[0])
+    times, out = [t for t, _ in m.pos], []
+    for t, kind, a, b, x, z in happened:
+        if kind in EVERYWHERE:
+            out.append((t, float(EVERYWHERE[kind])))
+            continue
+        here = m.pos[max(0, bisect.bisect_right(times, t + 1e-6) - 1)][1]
+        p = here.get(seat)
+        if not p:
+            continue
+        if kind == "Ability" and not any(team[i] != team[seat] and "x" not in q[5] and math.hypot(p[0] - q[0], p[1] - q[1]) <= DECIDE_METRES for i, q in here.items()):
+            continue
+        # The first number of a change on the hill is the side, not a fighter.
+        v = WEIGHT[kind] * OWN if seat in (a, b) and kind != "HillOwnerChange" else WEIGHT[kind] * near(math.hypot(p[0] - x, p[1] - z))
+        if v > 0:
+            out.append((t, v))
+    return out
+
+
+def excitement(m, seat, things=None):
+    """[(time, value)] every STEP seconds: the sum of everything felt, each fading to half every HALF_LIFE seconds."""
+    things = felt(m, seat) if things is None else things
     out, value, k, fade = [], 0.0, 0, 0.5 ** (STEP / HALF_LIFE)
-    times, last = [t for t, _ in m.pos], None
     for n in range(int(m.seconds / STEP) + 1):
         t = n * STEP
         value *= fade
-        p = m.pos[max(0, bisect.bisect_right(times, t + 1e-6) - 1)][1].get(seat, last)
-        last = p
-        while k < len(happened) and happened[k][0] <= t + 1e-6:
-            _, kind, a, b, x, z = happened[k]
+        while k < len(things) and things[k][0] <= t + 1e-6:
+            value += things[k][1]
             k += 1
-            if kind in EVERYWHERE:
-                value += EVERYWHERE[kind]
-            elif seat in (a, b) and kind != "HillOwnerChange":     # its first number is the side, not a fighter
-                value += WEIGHT[kind] * OWN
-            elif p:
-                value += WEIGHT[kind] * near(math.hypot(p[0] - x, p[1] - z))
         out.append((t, value))
     return out
 
 
-def dead_stretches(line):
-    """[(from, to)] where the line stays under DEAD_UNDER for DEAD_SECONDS or more."""
-    out, start = [], None
-    for t, v in line + [(line[-1][0] + STEP, DEAD_UNDER)] if line else []:
-        if v < DEAD_UNDER:
-            start = t if start is None else start
-        elif start is not None:
-            if t - start >= DEAD_SECONDS:
-                out.append((start, t))
-            start = None
-    return out
+def dead_stretches(things, seconds):
+    """[(from, to)]: DEAD_SECONDS or more in which nothing of worth FELT or more reaches him. The walk to the first fight counts."""
+    at = [0.0] + [t for t, v in things if v >= FELT] + [seconds]
+    return [(a, b) for a, b in zip(at, at[1:]) if b - a >= DEAD_SECONDS]
 
 
 def stills(m):
@@ -308,9 +315,9 @@ def first(m, test):
 def numbers(m):
     """The measures of one match: {name: number or None}. MEASURES says what each is called and whether more is better."""
     team, seat, lead, fs, still = m.teams(), m.player, leads(m.now), fights(m), stills(m)
-    line = excitement(m, seat)
-    dead = dead_stretches(line)
-    others = [excitement(m, i) for i in sorted(m.classes_at(0)) if i != seat]
+    things = felt(m, seat)
+    line, dead = excitement(m, seat, things), dead_stretches(things, m.seconds)
+    others = [dead_stretches(felt(m, i), m.seconds) for i in sorted(m.classes_at(0)) if i != seat]
     lived = {i: 0 for i in team}
     for _, here in m.pos:
         for i, p in here.items():
@@ -331,7 +338,7 @@ def numbers(m):
         "excitement": statistics.fmean(v for _, v in line),
         "dead seconds": sum(e - s for s, e in dead),
         "longest dead stretch": max((e - s for s, e in dead), default=0),
-        "dead seconds, other fighters": statistics.fmean(sum(e - s for s, e in dead_stretches(o)) for o in others) if others else None,
+        "dead seconds, other fighters": statistics.fmean(sum(e - s for s, e in o) for o in others) if others else None,
         "nothing near": nothing_near(m, seat),
         "standing": sum(e - s for l in still.values() for s, e, *_ in l) / lived_all,
         "standing off the hill": sum(e - s for l in still.values() for s, e, x, z in l if math.hypot(x - hx, z - hz) > hr) / lived_all,

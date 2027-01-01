@@ -29,6 +29,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/cm-match-data.XXXXXX")"; trap 'rm -rf "$T"' EXIT
   -target:exe -out:"$T/matches.exe" "$HERE/HeadlessMatches.cs" @"$T/files.txt" > "$T/csc.txt" 2>&1 \
   || { grep -E 'error CS' "$T/csc.txt" | sed "s#$ROOT/##" | head -20; echo "run-matches: it does not compile" >&2; exit 2; }
 BUILD="$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)"
+[[ -z "$(git -C "$ROOT" status --porcelain -- Assets/_Game/Sim 2>/dev/null)" ]] || BUILD="$BUILD+changes"
 pids=(); rc=0
 for ((j = 0; j < JOBS; j++)); do
   nice -n 10 "$S/MonoBleedingEdge/bin/mono" "$T/matches.exe" --seeds "$N" --first "$j" --step "$JOBS" --build "$BUILD" --out "$OUT" ${MORE[@]+"${MORE[@]}"} &
