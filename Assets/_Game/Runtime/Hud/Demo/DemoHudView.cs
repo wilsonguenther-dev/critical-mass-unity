@@ -601,7 +601,7 @@ namespace CriticalMass.Runtime.Hud
             _raceNumber[1] = Label(rt, "Race Crimson Number", DemoHudLook.Letters, 26, TextAnchor.MiddleRight, x + w - 9f, y + 23f, 78f);
             _raceName[0] = Label(rt, "Race Azure Name", CMTokens.Ui, 22, TextAnchor.MiddleLeft, x, y - 8f, 140f, "", 1.7f);
             _raceName[1] = Label(rt, "Race Crimson Name", CMTokens.Ui, 22, TextAnchor.MiddleRight, x + w, y - 8f, 150f, "", 1.7f);
-            _raceLine = Label(rt, "Race Line", CMTokens.Ui, 24, TextAnchor.MiddleLeft, x, y - 8f, 226f, "", 1.8f);
+            _raceLine = Label(rt, "Race Line", CMTokens.Ui, 24, TextAnchor.MiddleLeft, x, y - 8f, 234f, "", 1.8f);   // "Crimson gets it now" is 229 wide
         }
 
         void Race(bool on, HudState s, double azure, double crimson, bool last, double time)
@@ -967,7 +967,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (before.Length > 0) _pieces[_pieceN - 1].Words += before + "Tap"; else Say("Tap");
             Key(ThrowKey());
-            Say("throw " + n + "     Hold");
+            Say("throw " + n + "   Hold");
             Key(ThrowKey());
             Say("throw all");
         }
