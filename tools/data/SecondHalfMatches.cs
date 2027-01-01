@@ -79,7 +79,7 @@ public static class SecondHalfMatches
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
-        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double calmFrom = -1; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
+        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double held = 0, calmFrom = -1; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
         for (int t = 0; t < most && w.Match.Phase != MatchPhase.Ended; t++)
         {
@@ -118,6 +118,7 @@ public static class SecondHalfMatches
             }
             if (!done) { head = w.EventHead; wasA = w.Match.HillSeconds.Azure; wasC = w.Match.HillSeconds.Crimson; continue; }
             double dt = 1.0 / c.SimHz;
+            if (w.Kaiju.KoIn <= 0 && (w.Kaiju.State == KaijuState.Azure || w.Kaiju.State == KaijuState.Crimson)) held += dt;
             if (w.Kaiju.KoIn <= 0) { up += dt; off += dt * Math.Sqrt((w.Kaiju.X - w.Map.Hill.X) * (w.Kaiju.X - w.Map.Hill.X) + (w.Kaiju.Z - w.Map.Hill.Z) * (w.Kaiju.Z - w.Map.Hill.Z)); }
             int now = Math.Sign(Math.Round(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, 6));
             if (now != 0) { if (lead != 0 && now != lead) turns++; lead = now; }
@@ -159,6 +160,7 @@ public static class SecondHalfMatches
         for (int s = 0; s < 2; s++) row.AddRange(new[] { kos[s].ToString(), byKaiju[s].ToString(), F(down[s]), F(onHill[s]), F(kite[s]) });
         row.AddRange(new[] { F(kiteHill[0]), F(kiteHill[1]), F(up > 0 ? off / up : 0) });
         foreach (double v in phase) row.Add(F(v));
+        row.Add(F(held));
         o.WriteLine(string.Join("\t", row));
         o.Flush();
     }

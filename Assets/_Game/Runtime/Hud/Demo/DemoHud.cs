@@ -167,6 +167,11 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
+        /// <summary>The same under the owners' rule of the second half (SecondHalf): a side's kaiju gets up as nobody's.</summary>
+        public const string WildThen = "Then it gets up wild", UpWild = "It got up wild. Now nobody has it";
+        public static string AfterDown(KaijuState k) => SecondHalf.On && (k == KaijuState.Azure || k == KaijuState.Crimson) ? WildThen : WillBeBack;
+        /// <summary>It is back; fell: whose it was when it was knocked out.</summary>
+        public static string BackUp(KaijuState fell, KaijuState now) => fell != now && now == KaijuState.Berserk ? UpWild : KaijuUp;
 
         /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
         /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
@@ -344,7 +349,7 @@ namespace CriticalMass.Runtime.Hud
             switch (id)
             {
                 case View.Moments.MomentId.Hatch: return News(k);
-                case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
+                case View.Moments.MomentId.Berserk: return !hatched ? WildEgg : SecondHalf.On ? null : News(KaijuState.Berserk);   // with the rule BackUp says it: one event, one banner
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return KaijuDown;
                 default: return null;
@@ -453,7 +458,7 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HatchCrimson: return Chose(KaijuState.Crimson);
                 case Audio.AnnouncerTrigger.HatchNeutral: return Chose(KaijuState.Neutral);
                 case Audio.AnnouncerTrigger.KaijuKnockedOut: return KaijuDown;
-                case Audio.AnnouncerTrigger.KaijuRecovers: return KaijuUp;
+                case Audio.AnnouncerTrigger.KaijuRecovers: return SecondHalf.On ? null : KaijuUp;   // with the rule KaijuMoments writes it: it knows whose it was
                 case Audio.AnnouncerTrigger.MatchStart:
                 case Audio.AnnouncerTrigger.HillTaken:
                 case Audio.AnnouncerTrigger.HillTakenByEnemy:

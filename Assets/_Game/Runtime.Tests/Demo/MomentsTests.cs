@@ -211,6 +211,31 @@ namespace CriticalMass.Runtime.Tests.Demo
             finally { ControlBindings.SetHand(was); }
         }
 
+        /// <summary>The owners' rule of the second half: the box says beforehand what the knock-down is for, one banner says what happened.</summary>
+        [Test]
+        public void AKaijuThatWasKnockedDownIsToldAsNobodys()
+        {
+            try
+            {
+                foreach (bool on in new[] { false, true })
+                {
+                    SecondHalf.Override = on;
+                    foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson })
+                    {
+                        Assert.AreEqual(on ? "Then it gets up wild" : "Then it gets up again", DemoHudWords.AfterDown(k));
+                        Assert.AreEqual("The kaiju is back up", DemoHudWords.BackUp(k, k));
+                        Assert.AreEqual("It got up wild. Now nobody has it", DemoHudWords.BackUp(k, KaijuState.Berserk));
+                    }
+                    Assert.AreEqual("Then it gets up again", DemoHudWords.AfterDown(KaijuState.Berserk));
+                    Assert.AreEqual("The kaiju is back up", DemoHudWords.BackUp(KaijuState.Berserk, KaijuState.Berserk));
+                    Assert.AreEqual(on, DemoHudWords.Spoken(AnnouncerTrigger.KaijuRecovers, "said") == null, "one event, one banner");
+                    Assert.AreEqual(on, DemoHudWords.Moment(View.Moments.MomentId.Berserk, KaijuState.Berserk) == null);
+                    Assert.AreEqual(DemoHudWords.WentWild, DemoHudWords.Moment(View.Moments.MomentId.Hatch, KaijuState.Berserk), "one that hatches wild as before");
+                }
+            }
+            finally { SecondHalf.Override = null; }
+        }
+
         [Test]
         public void TheVoiceKeepsHillNewsAndTheStartOffTheScreen()
         {
