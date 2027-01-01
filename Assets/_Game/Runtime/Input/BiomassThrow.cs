@@ -1,4 +1,5 @@
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -64,6 +65,8 @@ namespace CriticalMass.Runtime.Input
         public static bool All { get; private set; }
         /// <summary>Units that letting go now would throw.</summary>
         public static int Units { get; private set; }
+        /// <summary>Letting go now throws it into the egg.</summary>
+        public static bool AtTheEgg { get; private set; }
         public static double LandX { get; private set; }
         public static double LandZ { get; private set; }
         /// <summary>Time.unscaledTime of the last press with nothing to throw.</summary>
@@ -85,7 +88,7 @@ namespace CriticalMass.Runtime.Input
         internal static void Step(World w, int me, bool mayThrow, bool pointer)
         {
             On = w != null && me >= 0 && me < w.ActorCount && DemoHooks.On(w);
-            Aiming = All = false;
+            Aiming = All = AtTheEgg = false;
             Units = 0;
             if (!On || !mayThrow || !w.Actors[me].Alive || w.Match.Phase == MatchPhase.Ended)
             {
@@ -113,6 +116,7 @@ namespace CriticalMass.Runtime.Input
                 if (Units <= 0) { Gesture.Cancel(); return; }   // handed in, or taken away, while aiming
                 Aiming = true;
                 DemoHooks.ThrowLanding(w, me, Units, x, z, out double lx, out double lz);
+                AtTheEgg = DemoHooks.ThrowFeeds(w, me, Units, x, z);
                 LandX = lx;
                 LandZ = lz;
             }
@@ -130,6 +134,29 @@ namespace CriticalMass.Runtime.Input
             double k = pointer ? 1 : DemoHooks.Cfg(w).Biomass.ThrowRange / d;
             x = w.X[me] + dx * k;
             z = w.Z[me] + dz * k;
+            UnityEngine.Camera cam = pointer ? UnityEngine.Camera.main : null;
+            if (cam == null || w.Match.Hatched) return;
+            ShrineDef egg = w.Map.Shrine;
+            SimSpace.ToSim(cam.transform.position, out double cx, out double cz);
+            double ground = GroundHeight.At(w.Map, w.X[me], w.Z[me]);
+            if (!OnTheEgg(x, z, cx, cz, cam.transform.position.y - ground, egg.X, egg.Z, GroundHeight.At(w.Map, egg.X, egg.Z) + View.KaijuMoments.RaisedTop(w.Map, egg.X, egg.Z) - ground + View.KaijuMoments.EggHeight)) return;
+            x = egg.X;
+            z = egg.Z;
+        }
+
+        /// <summary>How thick the egg is for the pointer, u.</summary>
+        const double EggThick = 1;
+
+        /// <summary>Is the pointer on the picture of the egg? The egg stands up, so what is seen behind it is ground further away: the line from the
+        /// pointer's place on the ground (x, z) to the camera (up over that ground) passes the egg somewhere under its top.</summary>
+        public static bool OnTheEgg(double x, double z, double camX, double camZ, double up, double eggX, double eggZ, double top)
+        {
+            if (!(up > 0) || !(top > 0)) return false;
+            double most = System.Math.Min(1, top / up), dx = camX - x, dz = camZ - z, l2 = dx * dx + dz * dz;
+            double t = l2 > 1e-9 ? ((eggX - x) * dx + (eggZ - z) * dz) / l2 : 0;
+            t = t < 0 ? 0 : t > most ? most : t;
+            double ox = x + dx * t - eggX, oz = z + dz * t - eggZ;
+            return ox * ox + oz * oz <= EggThick * EggThick;
         }
 
         /// <summary>Forget a half-made throw (focus lost).</summary>

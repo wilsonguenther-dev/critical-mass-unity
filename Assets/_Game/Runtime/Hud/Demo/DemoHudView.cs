@@ -870,7 +870,10 @@ namespace CriticalMass.Runtime.Hud
             _progress = new DemoBar(rt, "Progress", 22f, 45f, 100f, 5f, DemoHudLook.Bio, 2f);
         }
 
-        /// <summary>Which prompt there is, most useful first: a throw being aimed, a station, a bush, the load, how to walk (once), the ground.</summary>
+        int _feedTicks;
+        float _shortPressAt = -100f;
+
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a station, a bush, the load, how to walk (once), the ground.</summary>
         void ApplyPrompt(World w, HudState s, int load, bool hidden)
         {
             int kind = 0, count = -1;
@@ -878,15 +881,24 @@ namespace CriticalMass.Runtime.Hud
             float progress = -1f;
             int me = LocalSeat.Actor;
             bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            HandJob hand = s.HasPlayer ? DemoAsks.AtHand(w, me) : HandJob.None;
+            int feeding = s.HasPlayer ? w.Actors[me].DeliverTicks : 0;
+            if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or was hit: the egg got nothing
+            _feedTicks = feeding;
             if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet) kind = 0;
-            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }
-            else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && SimResources.GatherNode(w, me) < 0) { kind = 11; text = ViewHintGate.Words; }
+            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; if (BiomassThrow.AtTheEgg) text = DemoHudWords.ToFeed; }
+            else if (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)
+            {
+                kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
+                if (feeding > 0) progress = Mathf.Clamp01(feeding / (float)Delivery.WindupTicks(w.Config));
+            }
+            else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && hand == HandJob.None) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
             {
                 kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
-            else if (!s.Hatched && SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (hand != HandJob.None) { kind = 4; action = "Interact"; text = hand == HandJob.PickUpCrystals ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
             else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
@@ -915,14 +927,16 @@ namespace CriticalMass.Runtime.Hud
             string n = count >= 0 ? NumberCache.Int(count) : null;
             switch (kind)
             {
-                case 1: Say("Let go to throw all " + n); break;
-                case 2: Say("Let go to throw " + n); break;
+                case 1: Say(text != null ? "Let go " + text + ": " + n : "Let go to throw all " + n); break;
+                case 2: Say(text != null ? "Let go " + text + ": " + n : "Let go to throw " + n); break;
                 case 3:
                     if (action != null) Key(InputGlyphs.ForAction(action));
                     Say(MenuWords.Sentence(text));
                     if (count >= 0) ThrowWords(n, "     ");
                     break;
                 case 4: Say("Hold"); Key(InputGlyphs.ForAction(action)); Say(text ?? DemoHudWords.PickUpBiomass); break;
+                case 12:
+                case 13: Say(kind == 12 ? "Hold" : DemoHudWords.KeepHolding); Key(InputGlyphs.ForAction(action)); Say(text); break;
                 case 5: ThrowWords(n, ""); break;
                 case 6:
                 case 7:

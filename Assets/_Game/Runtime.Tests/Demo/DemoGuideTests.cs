@@ -40,10 +40,15 @@ namespace CriticalMass.Runtime.Tests.Demo
             FirstMinutes.Override = null;
             Assert.IsFalse(FirstMinutes.Default, "the owners see pictures first");
             Assert.IsFalse(FirstMinutes.On);
-            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, CarryAmount = 5, UntilHatch = 100, AtEgg = true };
+            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, CarryAmount = 5, UntilHatch = 100 };
             Assert.AreEqual("Take your biomass to the egg so it joins your team", DemoHudWords.Line(GuideStep.None, s));
             s.Carry = CarryKind.Corruption;
             Assert.AreEqual("Take the dark crystals to the egg to turn it wild", DemoHudWords.Line(GuideStep.None, s));
+            s.AtEgg = true;   // there the line has to name the button, switch or no switch: without it nobody found out how to feed the egg
+            Assert.AreEqual(DemoGuide.HoldToFeed, DemoHudWords.Line(GuideStep.None, s));
+            s.Carry = CarryKind.Biomass;
+            Assert.AreEqual(DemoGuide.HoldToFeed, DemoHudWords.Line(GuideStep.Throw, s));
+            s.AtEgg = false;
             s.Carry = CarryKind.Biomass;
             s.Hatched = true;
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s), "a repair, so it is there without the switch");
@@ -161,6 +166,19 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void AThrowThatLiesOnTheGroundIsTheLineUntilItIsPickedUp()
+        {
+            HudState s = State(false, -1, TeamId.Azure);
+            s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 100; s.Carry = CarryKind.None; s.CarryAmount = 0;
+            s.Loose = DemoHooks.LooseLoad.MissedTheEgg;
+            foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Stand, GuideStep.Gather }) Assert.AreEqual(DemoHudWords.Missed, DemoHudWords.Line(step, s));
+            s.Loose = DemoHooks.LooseLoad.OnTheGround;
+            Assert.AreEqual(DemoHudWords.OnTheGround, DemoHudWords.Line(GuideStep.None, s));
+            s.BerserkLocked = true;
+            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s), "nothing to win with it any more");
+        }
+
+        [Test]
         public void WhatIHoldIsExplained()
         {
             HudState s = State(false, -1, TeamId.Azure);
@@ -245,7 +263,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             try
             {
                 Text t = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, DemoHudView.LineWordsPx, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
-                var all = new System.Collections.Generic.List<string> { DemoGuide.HoldWords(d), DemoGuide.NoUseWords("X"), DemoGuide.PutBackWords(d, false), DemoHudWords.TakeCrystals };
+                var all = new System.Collections.Generic.List<string> { DemoGuide.HoldWords(d), DemoGuide.NoUseWords("X"), DemoGuide.PutBackWords(d, false), DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround };
                 foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep))) if (DemoGuide.Words(s, d) is string w) all.Add(w);
                 foreach (ClassId c in ClassIds.All) foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson }) all.Add(DemoGuide.Who(c, team));
                 foreach (bool panel in new[] { false, true })
@@ -298,7 +316,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 var goals = new System.Collections.Generic.HashSet<string>
                 {
                     DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.KeepOffAzure, DemoHudWords.KeepOffCrimson,
-                    DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
+                    DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
                 };
                 foreach (HudState s in Moments())
                     foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));
