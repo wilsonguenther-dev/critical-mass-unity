@@ -45,6 +45,16 @@ namespace CriticalMass.Runtime.Tests.Demo
             return go;
         }
 
+        /// <summary>A match under the demo's rules, without the game around it.</summary>
+        static World Match()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            return World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior });
+        }
+
+        static string Face(ClassId c) => KnockedOutWords.Says(c, KillWords.ClassNames[(int)c]);
+
         // ---- the switches
 
         [Test]
@@ -138,7 +148,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheCrossesRiseOnlyWhileItReallyHeals()
         {
-            World w = MenuLookTests.Sandbox();
+            World w = Match();
             Actor a = w.Actors[0];
             var pad = w.Map.Pads[(int)a.Team];
             w.X[0] = pad.X;
@@ -180,12 +190,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void EveryFaceHasItsNameAndOneShortSentence()
         {
-            Assert.AreEqual("Healer: keeps everyone standing", KnockedOutWords.Says(ClassId.Healer));
-            Assert.AreEqual("Warrior: holds the hill", KnockedOutWords.Says(ClassId.Warrior));
+            Assert.AreEqual("Healer: keeps everyone standing", Face(ClassId.Healer));
+            Assert.AreEqual("Warrior: holds the hill", Face(ClassId.Warrior));
             foreach (ClassId c in ClassIds.All)
             {
-                string s = KnockedOutWords.Says(c);
-                StringAssert.StartsWith(KillWords.ClassName(c) + ": ", s);
+                string s = Face(c);
+                StringAssert.StartsWith(KillWords.ClassNames[(int)c] + ": ", s);
                 StringAssert.DoesNotContain("\n", s);
                 StringAssert.DoesNotContain("  ", s);
                 Assert.LessOrEqual(s.Length, 45, s);
@@ -225,7 +235,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheMinersButtonIsTheBarricadeInTheDemo()
         {
-            World w = MenuLookTests.Sandbox();
+            World w = Match();
             Assert.IsFalse(w.Config.Depth.Hut.On, "with the hut his button would be the haul");
             Assert.IsTrue(w.Config.Depth.Build.On, "and the Builder builds with his");
             Assert.AreEqual("Barricade", ControlsCard.AbilityOf(ClassId.Miner));

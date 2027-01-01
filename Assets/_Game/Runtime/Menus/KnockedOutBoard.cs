@@ -45,10 +45,11 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>The face under the mouse, or the one the keys or a controller are on, by its name and what it does: "Healer: keeps everyone standing".</summary>
-        public static string Says(ClassId cls)
+        public static string Says(ClassId cls) => Says(cls, KillWords.ClassName(cls));
+        public static string Says(ClassId cls, string name)
         {
             string job = ClassRack.Jobs[(int)cls].Replace("\n", " ").TrimEnd('.');
-            return KillWords.ClassName(cls) + ": " + char.ToLowerInvariant(job[0]) + job.Substring(1);
+            return name + ": " + char.ToLowerInvariant(job[0]) + job.Substring(1);
         }
 
         /// <summary>The word under the number.</summary>
