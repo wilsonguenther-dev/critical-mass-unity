@@ -145,7 +145,7 @@ namespace CriticalMass.Runtime.Tests
             {
                 double p = Pace(loads[k]), walk = ActorAnimator.LoadLean(p, 4 * p), stand = ActorAnimator.LoadLean(p, 0);
                 Assert.Less(stand, walk);
-                Assert.LessOrEqual(walk, ActorAnimator.LoadLeanDeg);
+                Assert.LessOrEqual(walk, CarriedLoads.On ? ActorAnimator.LoadLeanDeg : ActorAnimator.PlainLeanDeg);
                 if (k > 0) Assert.Greater(walk, ActorAnimator.LoadLean(Pace(loads[k - 1]), 4 * Pace(loads[k - 1])), "a load of " + loads[k]);
             }
             for (int s = 0; s < CarriedLoads.Sizes.Length; s++)
