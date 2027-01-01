@@ -48,7 +48,7 @@ namespace CriticalMass.Runtime.View.Demo
         void Awake() => _live = this;
 
         /// <summary>How close a body is taken to be when the trees round it are tested (u).</summary>
-        const double BodyRadius = 1.3;
+        public const double BodyRadius = 1.3;
 
         /// <summary>
         /// The side to follow from, of the four quarter turns: how much of his face it sees (1 = he looks at the camera, -1 =

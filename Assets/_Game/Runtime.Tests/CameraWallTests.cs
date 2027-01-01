@@ -353,10 +353,27 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsTrue(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "the crystal goes");
             Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 0.3f, lens, own), "but for its foot");
             foreach (float not in new[] { FadeOwner.None, 1f, other, FadeOwner.Grove }) Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, not), "owner " + not);
-            Assert.IsTrue(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, other), "a window opens what stands before him");
+            Assert.IsTrue(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, FadeOwner.Grove), "a window opens a grove that stands before him");
             Assert.IsFalse(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, FadeOwner.None), "but never stone");
+            Assert.IsFalse(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, other), "nor a tree or a crystal: it goes as a whole, or one would see its inside");
             FadeWindow.WriteWhole(new SeeThroughCylinder { X = 0.92, Z = 32.25, R = 2.18, Y1 = 2.36 }, 1f, a, b, 0);
             Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, FadeOwner.None) || FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "a piece without a number takes nothing");
+        }
+
+        /// <summary>The young kaiju beside the hill stood right before the lens. One he fights, one behind him and one far to the side stay.</summary>
+        [Test]
+        public void AKaijuBeforeTheLensGoesAndOneHeFacesStays()
+        {
+            bool hides(double x, double z, double r, double h, bool gone = false) =>
+                BodyGhost.Hides(0, 3, 0, 4.4, 0, 0, new SeeThroughCylinder { X = x, Z = z, R = r, Y0 = 0, Y1 = h }, 65, 16.0 / 9.0, gone);
+            Assert.IsTrue(hides(0.4, 0.5, 1.3, 3.5), "the lens is in it");
+            Assert.IsTrue(hides(2.2, 0.2, 1.3, 3.5), "between the two");
+            Assert.IsTrue(hides(1.6, 2.0, 1.3, 3.5), "beside the line, but it fills the picture");
+            Assert.IsFalse(hides(6.0, 0.3, 1.3, 3.5) || hides(6.2, 0.5, 1.64, 5), "he faces it");
+            Assert.IsFalse(hides(4.6, 1.6, 1.64, 5), "beside him");
+            Assert.IsFalse(hides(2.2, 9, 1.3, 3.5), "far to the side");
+            Assert.IsFalse(hides(-3.5, 0, 1.3, 3.5), "behind the lens");
+            for (double z = -6; z < 6; z += 0.05) Assert.IsTrue(!hides(2.2, z, 1.3, 3.5) || hides(2.2, z, 1.3, 3.5, true), "it comes back later than it went, " + z);
         }
 
         /// <summary>A little tree at our base's back wall: he stood in it, its trunk right before him, and only its leaves were opened.</summary>

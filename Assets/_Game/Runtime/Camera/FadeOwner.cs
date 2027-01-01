@@ -5,9 +5,9 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Camera
 {
     /// <summary>
-    /// Whose a pixel is. A cut made for one tree, bush, crystal or barrel takes only what belongs to it: a whole piece that goes is known by its
-    /// number, which every vertex of the scenery groups carries (UV3.w, WorldView; read by CMToon.shader), and a third-person window opens only
-    /// things that have a number at all. Stone, ground, bridges and cliffs have none, so no cut ever reaches them (see-through stone is
+    /// Whose a pixel is. What goes for one tree, bush, crystal or barrel takes only what belongs to it: a piece that goes (PieceGhost) is known by its
+    /// number, which every vertex of the scenery groups carries (UV3.w, WorldView; read by CMToon.shader); a third-person window opens only the
+    /// groves. Stone, ground, bridges and cliffs have none, so no cut ever reaches them (see-through stone is
     /// StoneGhost). The number comes from the piece's place and name, so it is the same wherever it is asked for. Pure.
     /// </summary>
     public static class FadeOwner
@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Camera
                 float dx = p.x - vol.x, dz = p.z - vol.y;
                 return dx * dx + dz * dz < vol.z * vol.z && p.y >= volY.x && p.y <= volY.y && over > volY.z;
             }
-            if (vol.w > 0.5f && !Has(owner) || vol.z <= 0f || p.y < volY.y || over < volY.z) return false;
+            if (vol.w > 0.5f && owner > -0.5f || vol.z <= 0f || p.y < volY.y || over < volY.z) return false;
             Vector3 s = new Vector3(vol.x, volY.x, vol.y) - lens, d = p - lens;
             float far = s.magnitude, t = Vector3.Dot(d, s) / Math.Max(far * far, 1e-4f);
             return t > 0f && (1f - t) * far >= 0.55f && (lens + s * t - p).magnitude / t < vol.z;

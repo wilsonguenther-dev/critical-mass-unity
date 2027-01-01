@@ -41,6 +41,41 @@ namespace CriticalMass.Runtime.Tests
             return view;
         }
 
+        /// <summary>Every kaiju that walks: all that draws it is see-through, whatever face it is given meanwhile, and is as it was afterwards.</summary>
+        [Test]
+        public void AKaijuGoesAsAWholeAndComesBack([Values(ArtMapping.YoungKaijuJuvenile, ArtMapping.KaijuHatchling, ArtMapping.KaijuAdult)] string key)
+        {
+            ArtEntry entry = ArtCatalog.Load()?.Find(key);
+            if (entry == null) Assert.Ignore("no " + key + " in this project");
+            var root = new GameObject("Kaiju Fade Test");
+            _made.Add(root);
+            var m = new ModelView(entry, root.transform, key);
+            Material one = new Material(Shader.Find("CM/Toon")), two = new Material(one);
+            m.SetMaterial(one);
+            var own = new List<Material[]>();
+            foreach (Renderer r in m.Renderers) own.Add(r.sharedMaterials);
+            for (int mode = 5; mode <= 6; mode++)
+            {
+                m.SeeThrough = mode;
+                m.SetMaterial(two);
+                int worn = 0;
+                for (int i = 0; i < m.Renderers.Length; i++)
+                {
+                    if (FighterLod.RoleOf(m.Renderers[i].name) == FighterLod.Role.Shadow) continue;
+                    worn++;
+                    foreach (Material s in m.Renderers[i].sharedMaterials)
+                    {
+                        Assert.AreEqual((float)mode, s.GetFloat("_Ghost"), m.Renderers[i].name);
+                        Assert.Greater(s.renderQueue, 3000, m.Renderers[i].name);
+                    }
+                }
+                Assert.Greater(worn, 0);
+                m.SetMaterial(one);
+            }
+            m.SeeThrough = 0;
+            for (int i = 0; i < own.Count; i++) CollectionAssert.AreEqual(own[i], m.Renderers[i].sharedMaterials, m.Renderers[i].name + ": as it was");
+        }
+
         /// <summary>He stands at (56, 9.5), the lens beyond the egg: everything that draws the egg is see-through, keeps its line and its shadow, and is as it was afterwards.</summary>
         [Test]
         public void EverythingThatDrawsTheEggIsSeeThroughWhileItHidesHim([Values(true, false)] bool painted)

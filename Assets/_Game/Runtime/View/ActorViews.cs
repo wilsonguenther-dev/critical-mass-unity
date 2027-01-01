@@ -868,6 +868,7 @@ namespace CriticalMass.Runtime.View
                     kaijuAttacking, kaijuHurt, false, simTime);
                 if (grows && !kaijuAttacking && !kaijuHurt && _growing.U >= 0 && _growing.U < Demo.GrowingUp.RoarAt) face = KaijuExpression.Sleepy;
                 if (!DemoHooks.KaijuAwake(w) && !kaijuAttacking && !kaijuHurt) face = KaijuExpression.Sleepy;   // the waking rule: who looks at it sees that it is not awake yet
+                m.SeeThrough = m == _egg ? 0 : Dressing.BodyGhost.ModeOf(Dressing.BodyGhost.Hatched);
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
                 if (painted) { }   // ShrineEgg poses it
