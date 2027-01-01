@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.Game
     /// <item>hatch: ten seconds before to fifteen after, from two cameras, for a side and wild; then its face.</item>
     /// <item>hits: two swings of every class from one camera, a dug bridge, a hill held and contested, a slam of a kaiju who fights for the
     /// player and of one who fights against them (DemoTour.Hits); once as it is and once with -hitLooks2.</item>
+    /// <item>camera-hands: the third-person camera: turns of 45, 90 and 180 while walking, turned by hand, a strafe before an enemy, and
+    /// the top-down camera that stays as it is (DemoTour.CameraHands).</item>
     /// <item>crowd: 16 against 16 on the hill, one stopped moment on Low, Medium and High.</item>
     /// </list>
     /// The film puts people and the kaiju in place (as DemoTour.Walls does); what they then do comes from the keys and the rules. The camera
@@ -41,7 +43,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "crowd" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "crowd", "camera-hands" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -94,6 +96,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "slam") yield return SlamStops();
                     else if (parts[i] == "hatch") yield return HatchStops();
                     else if (parts[i] == "hits") yield return HitStops();
+                    else if (parts[i] == "camera-hands") yield return CameraHandsStops();
                     EndClip();
                     _slow = 1;
                 }

@@ -193,7 +193,24 @@ namespace CriticalMass.Runtime.Camera
         int _lodSelf;
         double _aimDistance = GroundCamera.AimDistance;
         readonly YawFollow _yawFollow = new YawFollow();
-        readonly InputLatch _latch = new InputLatch();
+        // demo/camera-hands: third person in AUTO: his hand first, then round behind his walk (CameraHands); what W means (MoveBasis)
+        readonly CameraHands _hands = new CameraHands();
+        readonly MoveBasis _basis = new MoveBasis();
+        bool _lookedNow;
+        int _lockFrame;
+        float _leftFrom = -1f, _rightFrom = -1f;
+        /// <summary>The two keys that turn the camera for hands that stay on the keyboard (they turn the model in the class menu too).</summary>
+        public const string TurnLeftPath = "<Keyboard>/comma", TurnRightPath = "<Keyboard>/period", BehindPath = "<Keyboard>/slash", BehindPadPath = "<Gamepad>/dpad/down";
+        bool _pitchHome;
+        /// <summary>Neither key is given to an action of his (the left-handed layout uses both).</summary>
+        public static bool TurnKeysFree { get; private set; } = true;
+        /// <summary>The camera behind him at once: middle click, the / key where it is free, and D-pad down in the demo, where it has no
+        /// other job (elsewhere it is the HUD cursor).</summary>
+        public static bool BehindKeyFree { get; private set; } = true;
+        public static bool BehindPadFree => ControlBindings.ActionLeftOut("HudCursor");
+        /// <summary>His hand turned the camera in the last frame, or has it still (the aim follows the camera, not the walk).</summary>
+        public static bool HandTurned => PlayActive && Current._lookedNow;
+        public static bool HandSteers => PlayActive && Current._sinceLook < CameraHands.AfterHand;
         readonly StrafeGate _strafe = new StrafeGate();
         Vector3 _chest;
         bool _fadeSet;
@@ -513,8 +530,8 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>
-        /// feat/follow-camera-1: the third / first person yaw and pitch. Auto (default): the yaw follows the character's
-        /// travel direction (its facing when standing) on YawFollow's critically damped spring after a short delay, and the
+        /// feat/follow-camera-1: the third / first person yaw and pitch. Auto (default), third person: HandsFollow. First person: the yaw
+        /// follows the character's travel direction (its facing when standing) on YawFollow's spring after a short delay, and the
         /// pitch eases to the view's own. Manual (Settings, Video, CAMERA FOLLOW): the mouse or right stick orbits; after
         /// RecenterSeconds without look input, or a middle click, it re-centres behind. Third person also looks a little
         /// ahead along the travel (none under reduce motion).
@@ -583,7 +600,7 @@ namespace CriticalMass.Runtime.Camera
             // fix/px-combat-camera-2: looking around = his look input lately (mouse look) or his own yaw turning fast (auto)
             double turnRate = dt > 0 && !double.IsNaN(_prevOwnYaw) ? Math.Abs(GroundCamera.DeltaAngle(_prevOwnYaw, _ownYaw)) / dt : 0;
             _prevOwnYaw = _ownYaw;
-            bool looking = (_manual && _sinceLook < CombatFrame.LookHoldSeconds) || turnRate > CombatFrame.LookRateDeg;
+            bool looking = _sinceLook < CombatFrame.LookHoldSeconds || turnRate > CombatFrame.LookRateDeg;
             var input = new CombatFrameInput
             {
                 Dt = dt,
@@ -727,13 +744,32 @@ namespace CriticalMass.Runtime.Camera
             if (snap)
             {
                 _yawFollow.Reset(GroundCamera.YawOfFacing(facing));
+                _hands.Reset(_yawFollow.Yaw);
+                _basis.Reset(_yawFollow.Yaw);
                 _ownPitch = Math.Max(rig.MinPitch, Math.Min(rig.MaxPitch, defPitch));
                 _sinceLook = 999;
             }
             Mouse mouse = Mouse.current;
             if (mouse != null && mouse.middleButton.wasPressedThisFrame) { _yawFollow.Recenter(behind); _sinceLook = 999; }
-            bool looked = _manual && (Math.Abs(orbitYaw) > 1e-6 || Math.Abs(orbitPitch) > 1e-6);
+            bool home = mouse != null && mouse.middleButton.wasPressedThisFrame;
+            home |= BehindKeyFree && Keyboard.current != null && Keyboard.current.slashKey.wasPressedThisFrame;
+            home |= BehindPadFree && Gamepad.current != null && Gamepad.current.dpad.down.wasPressedThisFrame;
+            if (home && dt > 0 && !snap && !HandIsBusy())
+            {
+                _hands.Behind();
+                _pitchHome = true;
+                _sinceLook = 999;
+            }
+            bool looked = Math.Abs(orbitYaw) > 1e-6 || Math.Abs(orbitPitch) > 1e-6;
+            _lookedNow = looked;
             if (looked)
+            {
+                _basis.Turn(orbitYaw);   // his path turns with his hand
+                CameraTurnHint.Note(orbitYaw);
+            }
+            if (!_manual && !rig.FirstPerson && !AimAt.HasValue && !(Driver != null && Driver.HumanAutopilot))
+                HandsFollow(w, id, dt, moving, behind, orbitYaw, orbitPitch, defPitch, rig, reduce);
+            else if (looked)
             {
                 _sinceLook = 0;
                 // fix/px-combat-camera: the look turns the player's OWN yaw and pitch (not the drawn camera, which may carry
@@ -779,13 +815,88 @@ namespace CriticalMass.Runtime.Camera
             _follow.SetPitch(_ownPitch, rig.MinPitch, rig.MaxPitch);
             bool held = _input != null && _input.State.MoveHeld;
             // the move keys stay relative to the player's own yaw (a framed fight never turns his W key)
-            _inputYaw = snap ? _ownYaw : _latch.Step(held, looked, _ownYaw);
+            if (snap || !held) _basis.Reset(_ownYaw);
+            _inputYaw = _basis.Yaw;
             if (!rig.FirstPerson)
             {
                 FollowCamera.Lead(vx, vz, reduce, out double lx, out double lz);
                 tx += lx;
                 tz += lz;
             }
+        }
+
+        /// <summary>
+        /// demo/camera-hands: third person in AUTO. The mouse, the trackpad, the right stick or the two keys turn it at once; else it
+        /// comes round behind the way he walks (CameraHands has the numbers). In a fight it stays his, as before: it drifts
+        /// at most FightDriftDegPerSec behind a long run.
+        /// </summary>
+        void HandsFollow(World w, int id, double dt, bool moving, double behind, double lookYaw, double lookPitch, double defPitch, GroundRig rig, bool reduce)
+        {
+            HumanInputState keys = _input != null ? _input.State : null;
+            bool held = keys != null ? keys.MoveHeld : moving;
+            double angle = keys != null ? MoveAngle(keys.MoveRight, keys.MoveUp) : GroundCamera.DeltaAngle(_yawFollow.Yaw, behind);
+            double want = keys != null ? GroundCamera.Normalize(_basis.Yaw + angle) : behind;
+            // a fight is over for the camera LeaveFightSeconds after its last sign: whoever runs on sees where he goes
+            bool fight = InFight(w, id) && Time.unscaledTimeAsDouble < _fightUntil - (FightAfterSeconds - LeaveFightSeconds);
+            _hands.Adopt(_yawFollow.Yaw);
+            _hands.Step(new HandsInput
+            {
+                Dt = dt,
+                LookYaw = lookYaw,
+                LookPitch = lookPitch,
+                MoveHeld = held,
+                MoveAngle = angle,
+                Want = want,
+                Going = moving && Math.Abs(GroundCamera.DeltaAngle(want, behind)) <= WallSlideDeg,
+                Hold = fight || BiomassThrow.Aiming || (keys != null && (keys.AttackIntent || keys.GuardIntent || keys.AbilityIntent)),
+                EnemyAhead = Math.Abs(GroundCamera.DeltaAngle(0, angle)) > CameraHands.SlantDeg && EnemyAhead(w, id, _yawFollow.Yaw),
+                Speed = _sens,
+                ReduceMotion = reduce,
+            });
+            _sinceLook = _hands.SinceHand;
+            _yawFollow.Reset(_hands.Yaw);
+            _runFor = moving ? _runFor + dt : 0;
+            if (lookYaw != 0 || lookPitch != 0) _ownPitch = Math.Max(rig.MinPitch, Math.Min(rig.MaxPitch, _ownPitch + lookPitch));
+            if (lookYaw != 0 || lookPitch != 0) _pitchHome = false;
+            else if (_pitchHome)
+            {
+                _ownPitch += (defPitch - _ownPitch) * (1 - Math.Exp(-dt / 0.12));
+                _pitchHome = Math.Abs(defPitch - _ownPitch) > 0.3;
+            }
+            else if (fight)
+            {
+                if (_hands.Rate == 0 && _runFor >= FightDriftAfterRunSeconds && _sinceLook >= FightLookQuietSeconds) CappedYaw(dt, behind, FightDriftDegPerSec, FightDriftDeadDeg);
+            }
+            else if (held && dt > 0 && _sinceLook >= CameraHands.AfterHandSide)
+                _ownPitch = Math.Max(rig.MinPitch, Math.Min(rig.MaxPitch, _ownPitch + (defPitch - _ownPitch) * (1 - Math.Exp(-dt / PitchHomeTau))));
+        }
+
+        /// <summary>A body that goes more than this far from where he points slides along a wall (degrees); how soon after a fight the
+        /// camera follows again, and how softly the height of the view comes back after his hand (s); how near and how far to the
+        /// side an enemy makes a sideways walk a strafe.</summary>
+        public const double WallSlideDeg = 60, LeaveFightSeconds = 0.8, PitchHomeTau = 0.6, StrafeRange = 8, StrafeConeDeg = 45;
+
+        /// <summary>Where a move points on the screen: 0 = ahead, 90 = right, 180 = back (pure).</summary>
+        public static double MoveAngle(double right, double up) => Math.Atan2(right, up) * 180 / Math.PI;
+
+        /// <summary>HumanInputSource asks before the keys become a move: a new direction is read from the screen as it is now.</summary>
+        public static void PressMove(HumanInputState s)
+        {
+            if (PlayActive) Current._inputYaw = Current._basis.Press(s.MoveHeld, MoveAngle(s.MoveRight, s.MoveUp), Current._ownYaw);
+        }
+
+        /// <summary>An enemy he can see (never one in the fog) stands ahead of this yaw, near.</summary>
+        static bool EnemyAhead(World w, int me, double yaw)
+        {
+            TeamId team = w.Actors[me].Team;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                if (i == me || !w.Actors[i].Alive || w.Actors[i].Team == team) continue;
+                double dx = w.X[i] - w.X[me], dz = w.Z[i] - w.Z[me];
+                if (dx * dx + dz * dz > StrafeRange * StrafeRange || CriticalMass.Runtime.View.Fog.FogOfWar.Hides(i)) continue;
+                if (Math.Abs(GroundCamera.DeltaAngle(yaw, GroundCamera.YawToward(0, 0, dx, dz, yaw))) <= StrafeConeDeg) return true;
+            }
+            return false;
         }
 
         /// <summary>fix/px-rough-spots (B): camera-caused yaw in a fight: drift cap (deg/s), dead band (deg), quiet time after his
@@ -936,10 +1047,15 @@ namespace CriticalMass.Runtime.Camera
                 _invertY = GameSettings.CameraInvertY;
                 _combatOn = GameSettings.CombatCamera;
                 _combatStrength = GameSettings.CombatCameraStrength;
+                TurnKeysFree = KeyFree(TurnLeftPath) && KeyFree(TurnRightPath);
+                BehindKeyFree = KeyFree(BehindPath);
             }
-            if (play && !_manual) return;
+            // demo/camera-hands: his hand always turns the third-person camera, AUTO or MANUAL. Not a bot's, and not while the mouse
+            // or the stick is choosing something on the screen.
+            if (play && ((!_manual && (_view == CameraView.FirstPerson || (Driver != null && Driver.HumanAutopilot))) || HandIsBusy())) return;
             float sens = play ? _sens : 1f;
-            if (mouse != null && (play ? _cursorLocked : mouse.rightButton.isPressed))
+            if (play) yaw += KeyTurn(dt) * sens;
+            if (mouse != null && (play ? _cursorLocked && Time.frameCount > _lockFrame + 2 : mouse.rightButton.isPressed))   // the jump of a cursor just caught is not his hand
             {
                 Vector2 d = mouse.delta.ReadValue();
                 yaw += d.x * MouseDegPerPx * sens;
@@ -968,6 +1084,38 @@ namespace CriticalMass.Runtime.Camera
                     pitch -= s.y * k * StickPitchDegPerSec * dt * (ControllerSettings.InvertAimY ? -1f : 1f);
                 }
             }
+        }
+
+        /// <summary>The comma and period keys, as degrees of this frame (third person; not while he types, nor where he gave them another job).</summary>
+        double KeyTurn(double dt)
+        {
+            Keyboard kb = Keyboard.current;
+            bool on = kb != null && TurnKeysFree && _view == CameraView.ThirdPerson;
+            return KeyHeld(on && kb.periodKey.isPressed, ref _rightFrom, dt) - KeyHeld(on && kb.commaKey.isPressed, ref _leftFrom, dt);
+        }
+
+        static double KeyHeld(bool down, ref float heldFor, double dt)
+        {
+            heldFor = down ? Mathf.Max(0f, heldFor) + (float)dt : -1f;
+            return down ? CameraHands.KeyRate(heldFor) * dt : 0;
+        }
+
+        static bool KeyFree(string path)
+        {
+            InputActionMap map = ControlBindings.Map(InputSystem.actions);
+            if (map == null) return true;
+            foreach (InputBinding b in map.bindings) if (b.effectivePath == path) return false;
+            return true;
+        }
+
+        /// <summary>A menu, the map, a wheel, the base's page or the chat has his mouse, stick or keys now.</summary>
+        static bool HandIsBusy()
+        {
+            if (InputContext.Current != InputContextKind.Play || CriticalMass.Runtime.Menus.MenuGate.AnyOpen || CriticalMass.Runtime.Hud.Mechanics.StationPanel.IsOpen) return true;
+            if (CriticalMass.Runtime.Online.OnlineChatHud.EatsKeys || CriticalMass.Runtime.Online.OnlineChatHud.WheelOpen) return true;
+            var emotes = CriticalMass.Runtime.Hud.Mechanics.EmoteWheel.Instance;
+            var hud = CriticalMass.Runtime.Hud.Interact.HudInteract.Instance;
+            return (emotes != null && emotes.IsOpen) || (hud != null && (hud.PadHudFocus || (hud.Reasons & ~CriticalMass.Runtime.Hud.Interact.GateReason.PointerOverHud) != 0));
         }
 
         /// <summary>The reticle (screen centre) to the ground: its distance from the fighter is the aim distance.</summary>
@@ -1005,6 +1153,7 @@ namespace CriticalMass.Runtime.Camera
             bool want = Mode == GroundViewMode.Play && !paused && !Menus.DemoPanel.IsOpen && Application.isFocused && !SimDriverBehaviour.CaptureMode;
             if (want == _cursorLocked) return;
             _cursorLocked = want;
+            _lockFrame = Time.frameCount;
             Cursor.lockState = want ? CursorLockMode.Locked : CursorLockMode.None;
             if (want) Cursor.visible = false;
         }
@@ -1733,7 +1882,7 @@ namespace CriticalMass.Runtime.Camera
             _lineView = _view;
             _lineManual = _manual;
             string next = FollowCamera.Label(FollowCamera.Next(_view));
-            _playLine = FollowCamera.Label(_view) + (_manual ? "   MOUSE LOOK   MIDDLE CLICK RE-CENTRE" : "   AUTO FOLLOW")
+            _playLine = FollowCamera.Label(_view) + (_manual ? "   MOUSE LOOK   MIDDLE CLICK RE-CENTRE" : "   MOUSE OR RIGHT STICK TURNS THE CAMERA")
                 + "   F5 " + next;
             return _playLine;
         }

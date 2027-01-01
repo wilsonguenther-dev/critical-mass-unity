@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
@@ -778,13 +779,17 @@ namespace CriticalMass.Runtime.Hud
             else if (!s.Hatched && SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
+            else if (CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {
                 kind = DemoPrompts.Ground.Action == null ? 3 : DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
             }
             else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) kind = 8;
+            else if (CameraTurnHint.Due) { kind = 10; text = TurnWords(); }
             SetPrompt(kind, text, action, count, progress);
         }
+
+        static string TurnWords() => CameraTurnHint.Words(ControlBindings.ActiveDevice, ControlBindings.KeyboardOnly, GroundView.TurnKeysFree);
 
         /// <summary>Draws the prompt again when it says something else (or the keys were changed).</summary>
         public void SetPrompt(int kind, string text, string action, int count, float progress)
@@ -820,6 +825,11 @@ namespace CriticalMass.Runtime.Hud
                     Say(text);
                     int moves = InputGlyphs.MoveGlyphs(ControlBindings.ActiveDevice, _move);
                     for (int i = 0; i < moves; i++) Key(_move[i]);
+                    break;
+                case 10:
+                    if (ReferenceEquals(text, CameraTurnHint.WithStick)) Key(InputGlyphs.ForPath("<Gamepad>/rightStick"));
+                    Say(text);
+                    if (ReferenceEquals(text, CameraTurnHint.WithKeys)) { Key(InputGlyphs.TurnLeft); Key(InputGlyphs.TurnRight); }
                     break;
             }
             LayPrompt();

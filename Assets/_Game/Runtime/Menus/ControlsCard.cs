@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
@@ -66,6 +67,10 @@ namespace CriticalMass.Runtime.Menus
         public static readonly string[] LineLabels = BuildLineLabels();
 
         const string GuardLine = "Guard / parry";
+        /// <summary>The third-person camera's lines (a first-time player asked how to turn it and this page did not say).</summary>
+        public const string LookLine = "Look around", BehindLine = "Camera behind you", ViewLine = "Change view";
+        const string OnlyInThird = " (3RD PERSON)";
+        static bool ThirdPerson => CriticalMass.Runtime.Menu.GameSettings.CameraView != CriticalMass.Runtime.Camera.CameraView.TopDown;
         /// <summary>The demo's match: X and B throw biomass there and nothing else, and Guard is off, so its line shows the throw.
         /// (In the demo build PLAY always starts that match.) Settable for tests; null = ask the game.</summary>
         public static bool? SandboxOverride;
@@ -79,7 +84,7 @@ namespace CriticalMass.Runtime.Menus
 
         static string[] BuildLineLabels()
         {
-            var l = new List<string> { "Move", "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
+            var l = new List<string> { "Move", LookLine, BehindLine, ViewLine, "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
             if (RowIndex("Dodge") >= 0) l.Add("Dodge");
             if (RowIndex("Guard / parry") >= 0) l.Add("Guard / parry");   // class moves T2-1
             if (CriticalMass.Runtime.View.B17.MovesHelp.CardOn) l.AddRange(CriticalMass.Runtime.View.B17.MovesHelp.CardLines);   // mv-6: heavy, combo, slide, glide, TNT (play build only)
@@ -101,6 +106,7 @@ namespace CriticalMass.Runtime.Menus
             string mvRow = CriticalMass.Runtime.View.B17.MovesHelp.CardRow(label);   // mv-6: a moves line borrows its button's row
             if (mvRow != null) return RowIndex(mvRow);
             if (label == "Build / mine") return FindRow("Dig / place");
+            if (label == ViewLine) return FindRow("Camera view");
             if (label == "Next tool") { int r = FindRow("Switch piece"); return r >= 0 ? r : FindRow("Switch dig / place"); }
             return -1;
         }
@@ -144,7 +150,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 float ly = top + i * lineH;
                 var line = new Line { Label = shown[i], Rows = RowsFor(shown[i]) };
-                line.Name = MenuUi.Label(rt, "Line " + line.Label, CMTokens.Ui, lineH >= 44f ? 22 : 18, Cream, TextAnchor.MiddleLeft, pad, ly, labelW, lineH - 4f,
+                line.Name = MenuUi.Label(rt, "Line " + line.Label, CMTokens.Ui, lineH >= 36f ? 22 : 18, Cream, TextAnchor.MiddleLeft, pad, ly, labelW, lineH - 4f,
                     line.Label.ToUpperInvariant(), 2f);
                 ClassCard.Fit(line.Name, 12);
                 for (int k = 0; k < cols; k++)
@@ -154,7 +160,7 @@ namespace CriticalMass.Runtime.Menus
                     chip.OutlinePx = 2f;
                     chip.RimPx = 2f;
                     line.Chips[k] = chip;
-                    line.Keys[k] = MenuUi.Label(chip.transform, "Key", CMTokens.Mono, lineH >= 44f ? 19 : 16, Cream, TextAnchor.MiddleCenter, 0f, 0f, chipW, lineH - 6f, "", 0f);
+                    line.Keys[k] = MenuUi.Label(chip.transform, "Key", CMTokens.Mono, lineH >= 36f ? 19 : 16, Cream, TextAnchor.MiddleCenter, 0f, 0f, chipW, lineH - 6f, "", 0f);
                     ClassCard.Fit(line.Keys[k], 10);
                 }
                 card._lines.Add(line);
@@ -183,6 +189,7 @@ namespace CriticalMass.Runtime.Menus
                     for (int c = 0; c < 4; c++)
                     {
                         string t = CellText(map, l.Label, l.Rows, (Col)c);
+                        if (!ThirdPerson && (l.Label == LookLine || l.Label == BehindLine)) t += OnlyInThird;   // the high camera never turns
                         SetChip(l, c, t.Length == 0 ? "-" : t);
                         l.Chips[c].OutlinePx = c == lit ? 3f : 2f;
                         l.Keys[c].color = c == lit ? Cream : CMTokens.WithAlpha(Cream, 0.8f);
@@ -218,7 +225,13 @@ namespace CriticalMass.Runtime.Menus
         /// </summary>
         static string CellText(InputActionMap map, string label, int[] rows, Col col)
         {
+            bool hands = col == Col.Wasd || col == Col.Arrows;
+            if (label == LookLine) return col == Col.Pad ? "R STICK" : hands && GroundView.TurnKeysFree ? "< >" : "MOUSE";
+            if (label == BehindLine)
+                return col == Col.Mouse ? "MIDDLE CLICK" : hands ? GroundView.BehindKeyFree ? "/" : "MIDDLE CLICK" : GroundView.BehindPadFree ? ControlBindings.DisplayPath(GroundView.BehindPadPath) : "BY ITSELF";
             if (map == null || rows.Length == 0 || rows[0] < 0) return "";
+            if (label == ViewLine && col == Col.Pad) return "IN SETTINGS";   // no button: a stick click changed the view in mid-run
+            if (label == "Aim" && ThirdPerson) return "WHERE THE CAMERA LOOKS";
             if (label == GuardLine && Sandbox) return ControlBindings.DisplayPath(col == Col.Pad ? BiomassThrow.PadPath : BiomassThrow.KeyPath);
             string mvRow = CriticalMass.Runtime.View.B17.MovesHelp.CardRow(label);   // mv-6: HOLD / AGAIN + the borrowed button
             if (mvRow != null) { string mt = CellText(map, mvRow, rows, col); return mt.Length > 0 ? CriticalMass.Runtime.View.B17.MovesHelp.CardPrefix(label) + mt : mt; }
@@ -717,6 +730,8 @@ namespace CriticalMass.Runtime.Menus
                 if (Demo.DemoBuild.On) names.Remove(Verb("HudCursor"));   // no pointer for a controller in the demo
                 if (Demo.DemoBuild.On && path == DemoPanel.PadPath) names.Add(DemoControlsName);
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
+                if (controls[c] == "rightStick") names.Add(ControlsCard.LookLine);
+                if (path == GroundView.BehindPadPath && GroundView.BehindPadFree) names.Add(ControlsCard.BehindLine);
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");
                 if (controls[c] == "buttonEast") names.Add("Menus: back");
                 if (names.Count == 0 && TvSize.On) continue;   // a button without a job costs a line
