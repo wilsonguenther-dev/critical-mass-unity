@@ -29,7 +29,7 @@ def num(v, unit=""):
         return clock(v)
     if unit == "%":
         return f"{100 * v:.1f}%" if abs(v) < 0.1 else f"{100 * v:.0f}%"
-    s = f"{v:.0f}" if abs(v) >= 20 else f"{v:.1f}"
+    s = f"{v:.0f}" if abs(v) >= 20 else f"{v:.2f}" if 0 < abs(v) < 0.095 else f"{v:.1f}"
     return s + (" " + unit if unit else "")
 
 
@@ -117,7 +117,8 @@ def island(m):
 
 def heat_map(title, cells, unit, size, note="", top=None):
     w, h = size
-    most = top or max(cells.values(), default=0)
+    own = max(cells.values(), default=0)
+    most = top or own   # the colours of two sets share one scale; the words name this set's own number
     b = [f'<use href="#isle" width="{w}" height="{h}"/>']
     for (x, z), v in sorted(cells.items()):
         k = min(5, int(5 * math.sqrt(v / most)) + 1) if most else 1
@@ -125,7 +126,7 @@ def heat_map(title, cells, unit, size, note="", top=None):
     for name, x, z, dy in (("hill", w / 2, 40, 9.5), ("egg", w / 2, 8, -3)):
         b.append(f'<text class="isn" x="{x}" y="{z + dy}" text-anchor="middle">{name}</text>')
     total = sum(cells.values())
-    return f'<figure><figcaption><b>{E(title)}</b> {E(note)}</figcaption><svg viewBox="0 0 {w} {h}" role="img" aria-label="{E(title)}">{"".join(b)}</svg><p class="small">{"Nothing in these matches." if not total else f"Darkest square: {num(most, unit)} a match. All: {num(total, unit)} a match."}</p></figure>'
+    return f'<figure><figcaption><b>{E(title)}</b> {E(note)}</figcaption><svg viewBox="0 0 {w} {h}" role="img" aria-label="{E(title)}">{"".join(b)}</svg><p class="small">{"Nothing in these matches." if not total else f"Darkest square: {num(own, unit)} a match. All: {num(total, unit)} a match."}</p></figure>'
 
 
 def table(head, rows, css=""):
@@ -161,9 +162,9 @@ def part_score(ms):
     seconds = range(0, int(max(m.seconds for m in ms)) + 1, 4)
     rows = [{int(r[0]): r[2] - r[3] for r in m.now} for m in ms]
     mid = [(t, middle([r.get(t) for r in rows])) for t in seconds]
-    p.line([(t, v) for t, v in mid if v is not None], "mid", "the middle match")
+    p.line([(t, v) for t, v in mid if v is not None], "mid", "the middle of all matches")
     return ('<p>Each thin line is a match: how many hill seconds Azure is ahead (above the line) or behind (below it). A match that is in doubt stays near the line and crosses it.</p>'
-            + legend(("az", "Azure won"), ("cr", "Crimson won"), ("mid", "the middle match")) + p.svg("Lead of Azure over time in every match", [["middle match, Azure ahead by", [[t, num(v)] for t, v in mid if v is not None]]]))
+            + legend(("az", "Azure won"), ("cr", "Crimson won"), ("mid", "the middle of all matches")) + p.svg("Lead of Azure over time in every match", [["middle match, Azure ahead by", [[t, num(v)] for t, v in mid if v is not None]]]))
 
 
 def frames_svg(m, seconds):
@@ -235,8 +236,8 @@ def part_excitement(ms):
         mid = [(s, middle(c)) for s, c in zip(seconds, cols)]
         lo = [(s, sorted(c)[len(c) // 10]) for s, c in zip(seconds, cols)]
         p = Plot(end, 0, max(v for _, v in mid) * 1.3, 200)
-        p.line(mid, "ex", "the middle match"), p.line(lo, "exlo", "one match in ten is under this")
-        b += [legend(("ex", "the middle match"), ("exlo", "one match in ten is under this")), p.svg("Excitement beside the player in all matches", [["middle match", [[t, f"{v:.1f}"] for t, v in mid]], ["one in ten under", [[t, f"{v:.1f}"] for t, v in lo]]])]
+        p.line(mid, "ex", "the middle of all matches"), p.line(lo, "exlo", "one match in ten is under this")
+        b += [legend(("ex", "the middle of all matches"), ("exlo", "one match in ten is under this")), p.svg("Excitement beside the player in all matches", [["middle match", [[t, f"{v:.1f}"] for t, v in mid]], ["one in ten under", [[t, f"{v:.1f}"] for t, v in lo]]])]
         share = [(s, 100 * sum(any(a <= s < e for a, e in m.dead) for m in ms) / len(ms)) for s in seconds]
         p = Plot(end, 0, max(10, max(v for _, v in share) * 1.15), 120)
         p.line(share, "ms")
@@ -387,7 +388,7 @@ def glance(ms, ns):
     say.append(f"In {no_change} of {n} matches the lead never changes after somebody has it." if n > 1 else "The lead " + {0: "never changes", 1: "changes once"}.get(ns[0]["lead changes"], f"changes {ns[0]['lead changes']} times") + ".")
     dead = mean([x["dead seconds"] for x in ns])
     say.append(f"Dead stretches near the player take {dead:.1f} seconds a match ({sum(x['dead seconds'] > 0 for x in ns)} of {n} have one); for the other fighters it is {num(mean([x['dead seconds, other fighters'] for x in ns]), 's')}.")
-    return (f'<p>{who}{f" {left} of {n} did not reach the whistle." if left else ""}</p><div class="tiles">' + "".join(f"<div><span>{E(a)}</span><b>{E(b)}</b></div>" for a, b in tiles) + "</div><ul>" + "".join(f"<li>{s}</li>" for s in say) + "</ul>")
+    return (f'<p>{who}{f" {left} of {n} did not reach the whistle." if left else ""}</p><div class="tiles">' + "".join(f"<div><span>{E(a)}</span><b>{E(b)}</b></div>" for a, b in tiles) + "</div>" + ('<p class="small">The gap and the two clock times are those of the middle match; the other numbers are averages.</p>' if n > 1 else "") + "<ul>" + "".join(f"<li>{s}</li>" for s in say) + "</ul>")
 
 
 def part_numbers(ns):
@@ -469,7 +470,7 @@ def two_sets(a, na, b, nb, names):
         r = [{int(x[0]): abs(x[2] - x[3]) for x in m.now} for m in s]
         lines.append(([(t, middle([m.line[int(t / d.STEP)][1] for m in s if int(t / d.STEP) < len(m.line)])) for t in range(0, int(end), 4)], [(t, v) for t in range(0, int(end), 4) if (v := middle([x.get(t) for x in r])) is not None]))
     charts = []
-    for which, what in ((1, "The gap between the teams, hill seconds, the middle match"), (0, "Excitement beside the player, the middle match")):
+    for which, what in ((1, "The gap between the teams, hill seconds, the middle of all matches"), (0, "Excitement beside the player, the middle of all matches")):
         p = Plot(end, 0, max(v for s in lines for _, v in s[which]) * 1.15, 190)
         p.line(lines[0][which], "ex"), p.line(lines[1][which], "ex setb")
         charts.append(f"<h3>{what}</h3>" + legend(("ex", names[0]), ("setb", names[1])) + p.svg(what, [[names[i], [[t, f"{v:.1f}"] for t, v in lines[i][which]]] for i in (0, 1)]))
