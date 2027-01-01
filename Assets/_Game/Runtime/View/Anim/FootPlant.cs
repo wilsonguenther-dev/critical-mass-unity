@@ -131,6 +131,8 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>The furthest a foot is held from where the clip puts it (u); a longer push drags it.</summary>
         public const float MaxHold = 0.3f;
         public const double ReleaseTau = 0.05;
+        /// <summary>The highest a toe bone can be and still be taken for the floor when nothing is known yet (u; it rests at 0.035 to 0.045).</summary>
+        public const float FirstFloor = 0.05f;
         /// <summary>A foot swinging past the other clears the ground by this much (u): several class clips scrape the toes there.</summary>
         public const float SwingClear = 0.06f;
         /// <summary>Above this speed the body is thrown or dodging, and its feet do slide (u/s; the fastest class runs 4.2).</summary>
@@ -152,12 +154,13 @@ namespace CriticalMass.Runtime.View.Anim
 
         public void Reset() { _l = default; _r = default; }
 
-        public void Apply(ModelView m, double phase, double refPlant, double speed, double dt)
+        /// <summary>groundL, groundR: the floor under each foot over the model's own height (a step in the floor; 0 on the flat).</summary>
+        public void Apply(ModelView m, double phase, double refPlant, double speed, double dt, float groundL = 0f, float groundR = 0f)
         {
             float rootY = m.Transform.position.y;
             bool walking = Locomotion.MoveWeight(speed) >= 0.5f && speed <= MaxSpeed;
-            Leg(m, ref _l, "upperleg.l", "lowerleg.l", "foot.l", "toes.l", phase - refPlant, walking, rootY, dt);
-            Leg(m, ref _r, "upperleg.r", "lowerleg.r", "foot.r", "toes.r", phase - refPlant - 0.5, walking, rootY, dt);
+            Leg(m, ref _l, "upperleg.l", "lowerleg.l", "foot.l", "toes.l", phase - refPlant, walking, rootY + groundL, dt);
+            Leg(m, ref _r, "upperleg.r", "lowerleg.r", "foot.r", "toes.r", phase - refPlant - 0.5, walking, rootY + groundR, dt);
         }
 
         static void Leg(ModelView m, ref Foot f, string upperName, string lowerName, string footName, string toesName, double fromStance,
@@ -188,7 +191,9 @@ namespace CriticalMass.Runtime.View.Anim
         public static void Step(ref bool down, ref bool hasFloor, ref float floor, ref Vector2 at, ref Vector2 off, ref float lift, Vector2 toe, float height, bool near, bool walking, double dt)
         {
             float gone = (float)Math.Exp(-Math.Max(0, dt) / ReleaseTau);
-            if (!hasFloor) { floor = height; hasFloor = true; }
+            // A foot that is in the air when he sets off is no floor: read as one, the other way through its swing lifted it 0.3 to
+            // 0.5 u too high for a few frames (the knee snapped up to 150 degrees just after a start, a stop or a landing).
+            if (!hasFloor) { floor = Mathf.Min(height, FirstFloor); hasFloor = true; }
             else if (near) floor = Mathf.Min(height, floor + FloorRise * (float)dt);
             if (!down)
             {
@@ -260,9 +265,32 @@ namespace CriticalMass.Runtime.View.Anim
             }
             newToe = wantToe;
             newAnkle = wantAnkle;
-            newKnee = Corner(hip, wantAnkle, a, b, wantAnkle + (knee - ankle));
+            newKnee = Corner(hip, wantAnkle, a, b, hip + Bend(knee - hip, ankle - hip, toe - ankle, wantAnkle - hip));
             return true;
         }
+
+        /// <summary>
+        /// Which way the knee bends once the leg points along `now` instead of `was` (pure): the clip's own bend, turned with the
+        /// leg, plus a little toward the toes. It used to be read off the shin alone: with the leg nearly straight a small move
+        /// of the foot put the shin on the other side of the line, and the knee flipped over for one frame (up to 110 degrees in
+        /// a start, by forward kinematics on the six new fighters).
+        /// </summary>
+        public static Vector3 Bend(Vector3 knee, Vector3 was, Vector3 foot, Vector3 now)
+        {
+            float w = was.magnitude, n = now.magnitude;
+            if (w < 1e-4f || n < 1e-4f) return knee;
+            Vector3 x = was / w, to = now / n;
+            Vector3 bend = knee - x * Vector3.Dot(knee, x), ahead = foot - x * Vector3.Dot(foot, x);
+            bend += ahead * ToeBend;
+            // The smallest turn that takes x to `to`, written out: v + c x v + c x (c x v) / (1 + cos).
+            float cos = Vector3.Dot(x, to);
+            if (cos < -0.99f) return bend;
+            Vector3 c = Vector3.Cross(x, to), cv = Vector3.Cross(c, bend);
+            return bend + cv + Vector3.Cross(c, cv) / (1f + cos);
+        }
+
+        /// <summary>How much the toes' direction says which way a straight knee gives (share of the foot's length).</summary>
+        public const float ToeBend = 0.15f;
 
         /// <summary>The corner of the triangle over from..to with sides near (at from) and far (at to), on the side of hint.</summary>
         static Vector3 Corner(Vector3 from, Vector3 to, float near, float far, Vector3 hint)
