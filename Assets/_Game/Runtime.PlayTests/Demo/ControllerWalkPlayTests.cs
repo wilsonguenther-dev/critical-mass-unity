@@ -255,7 +255,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return Send(new GamepadState().WithButton(GamepadButton.South));
             yield return null;
             yield return Send(new GamepadState());
-            Assert.IsTrue(gone && !PhotosensitivityNotice.IsShowing, "one press and it is gone");
+            yield return Until(() => gone && !PhotosensitivityNotice.IsShowing, 5f, "one press, even in its first second, and it goes by itself");
         }
 
         static IEnumerator WaitTicks(SimDriverBehaviour d, int ticks, Func<bool> done, string what)

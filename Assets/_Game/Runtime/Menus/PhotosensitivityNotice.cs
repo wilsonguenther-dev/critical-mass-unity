@@ -13,7 +13,7 @@ namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
     /// b15 safe defaults (blind-spot audit C1, owner-approved 2026-11-17): a one-time photosensitivity notice on the very first
-    /// launch, before the intro film. One screen, plain words, any new press dismisses it, from the first frame, and it never shows again on
+    /// launch, before the intro film. One screen, plain words, it stands for a second, any new press dismisses it, also one made in that second, and it never shows again on
     /// this profile (PlayerPrefs <see cref="SeenKey"/>). Started by StoryIntro's launch rule on the boot's title; never in
     /// autoplay, capture or other automation runs. While it is up the title reads no keys (OverlayGuard) and the Pause press
     /// is consumed. View only: nothing here reaches the sim.
@@ -22,8 +22,9 @@ namespace CriticalMass.Runtime.Menus
     {
         /// <summary>1 once the notice was dismissed on this profile.</summary>
         public const string SeenKey = "cm.access.photoNoticeSeen";
-        /// <summary>A new press counts at once (a key still held from the launch never does).</summary>
-        public const float DismissLockSeconds = 0f;
+        /// <summary>The warning stands at least this long (owner-approved 2026-11-17). A new press inside it is kept and counts
+        /// when it ends; a key still held from the launch never counts.</summary>
+        public const float DismissLockSeconds = 1f;
         public const int Sorting = 70;   // above the intro film's canvas (60)
 
         public const string Heading = "PHOTOSENSITIVITY WARNING";
@@ -92,7 +93,7 @@ namespace CriticalMass.Runtime.Menus
         double _t;
         SkipGate _gate;
         Action _then;
-        bool _drawn;
+        bool _drawn, _pressed;
 
         void Awake()
         {
@@ -110,10 +111,10 @@ namespace CriticalMass.Runtime.Menus
             Build();
             _then = then;
             _t = 0;
-            _gate = new SkipGate(DismissLockSeconds);
+            _gate = new SkipGate(0f);
             _showing = true;
             _canvas.enabled = true;
-            _drawn = false;
+            _drawn = _pressed = false;
             _prompt.color = _promptInk;
             Say();
             OverlayGuard.Begin(gameObject, () => true, true);
@@ -140,8 +141,9 @@ namespace CriticalMass.Runtime.Menus
             _t += Mathf.Min(0.1f, Time.unscaledDeltaTime);
             Say();
             bool press = _gate.Update(_t, StoryIntro.SkipAnyKeyDown());
-            if (press || (_drawn && StoryIntro.AnyKeyPressed())) Dismiss();
+            if (press || (_drawn && StoryIntro.AnyKeyPressed())) _pressed = true;
             _drawn = true;
+            if (_pressed && _t >= DismissLockSeconds) Dismiss();
         }
 
         void Say()
