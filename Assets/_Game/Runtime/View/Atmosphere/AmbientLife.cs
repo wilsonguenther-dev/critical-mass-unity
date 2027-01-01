@@ -457,7 +457,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         int _builtLevel = -1;
         CriticalMass.Sim.Core.World _waitWorld;
         int _waitFrames;
-        bool _builtShown = true, _builtWater;
+        bool _builtShown = true, _builtWater, _builtBackdrop;
         GameObject _root;
         Material _creatureMat, _alphaMat, _addMat;
         readonly List<Mesh> _meshes = new List<Mesh>();
@@ -508,7 +508,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             // the sky still gets its life.
             if (_driver.World != _waitWorld) { _waitWorld = _driver.World; _waitFrames = 0; }
             if (_view != null && _view.Plan == null && ++_waitFrames < 120) return;
-            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown && WaterLight.On == _builtWater) return;
+            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown && WaterLight.On == _builtWater && Backdrop2.On == _builtBackdrop) return;
             Build(_driver.World, _view != null ? _view.Plan : null, RenderTier.Level);
         }
 
@@ -546,6 +546,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             if (_addMat == null) _addMat = Make("CMAmbientSprite", true);
             _builtShown = WorldBeyond.Shown;
             _builtWater = WaterLight.On;
+            _builtBackdrop = Backdrop2.On;
             AmbientBudget b = AmbientBudget.For(level);
             if (!_builtShown) b = b.WithoutWorldExtras();
             int mapW = w.Map.Width, mapH = w.Map.Height;
@@ -573,7 +574,12 @@ namespace CriticalMass.Runtime.View.Atmosphere
             {
                 // The drip and mist anchors come from the world around the arena (same deterministic layout, scratch mesh).
                 var tips = new List<Vector3>(); var feetOfFalls = new List<Vector3>();
-                WorldBeyondLayout.Build(new BeyondMesh(), WorldBeyondBudget.For(level), mapW, mapH, plan != null ? plan.Rim : null, tips, feetOfFalls);
+                if (_builtBackdrop)
+                {
+                    Backdrop2Layout.Close(new BeyondMesh(), level, mapW, mapH, feetOfFalls);
+                    WorldBeyondLayout.Rim(new BeyondMesh(), WorldBeyondBudget.For(level), mapW, mapH, plan != null ? plan.Rim : null, new List<BeyondFeature>(), tips);
+                }
+                else WorldBeyondLayout.Build(new BeyondMesh(), WorldBeyondBudget.For(level), mapW, mapH, plan != null ? plan.Rim : null, tips, feetOfFalls);
                 anchored.AddRange(AmbientLayout.WorldExtras(b, mapW, mapH, tips, feetOfFalls));
             }
             if (_builtWater) alpha.AddRange(WaterLight.Sprites(WaterLight.For(level), WaterLight.Pours(plan, WaterLight.Yaw), trees, mapW, mapH));   // same mesh, same draw
