@@ -257,9 +257,9 @@ namespace CriticalMass.Runtime.PlayTests
                 Debug.Log($"[AnimationPass] {who} stood at {w.X[0]:0.0}, {w.Z[0]:0.0}; the middle of his pad is {x0:0.0}, {z0:0.0}");
                 for (int k = 0; k <= 8; k++)
                 {
-                    double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs);
+                    double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs, out double up, out double hang);
                     string what = $"{who} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
-                    Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs");
+                    Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs, both feet up {100 * up:0} percent of the time, at most {hang:0.00} s on end");
                     if (k == 0) first = slide;
                     planted += pairs;
                     if (k == 8)
@@ -270,6 +270,8 @@ namespace CriticalMass.Runtime.PlayTests
                     if (body < 3) continue; // blocked by the map this way (a free row is 8 u): nothing to judge
                     rows++;
                     if (slide > MotionSanityPlayTests.MaxSlide) _bad.Add($"{what}: the planted foot slides {slide:0.00} u/u");
+                    if (only.HasValue && !pushed && (up > MostBothUp || hang > LongestHang))
+                        _bad.Add($"{what}: he floats, both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
                 }
             }
             CollectionAssert.IsEmpty(_bad, string.Join("\n", _bad));
@@ -277,8 +279,13 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.GreaterOrEqual(planted, classes.Count * 18, "feet on the ground: with none there is nothing to judge");
         }
 
+        /// <summary>A foot is up when toe and heel are both this far above where they are as he stands, in units.</summary>
+        const float FeetUp = 0.08f;
+        /// <summary>The runs have both feet up for 0 to 3 percent of the time, one tick at a time; the side steps that were seen to float had 50 to 80 percent, 0.3 to 0.6 s on end.</summary>
+        const double MostBothUp = 0.06, LongestHang = 0.07;
+
         /// <summary>One 8.5 u row on open ground, centred on the spawn spot: 12 ticks to get going, 60 measured.</summary>
-        double Row(int k, bool pushed, Transform model, Transform tl, Transform tr, double x0, double z0, out double body, out int pairs)
+        double Row(int k, bool pushed, Transform model, Transform tl, Transform tr, double x0, double z0, out double body, out int pairs, out double up, out double hang)
         {
             // The spawn island is 17 u wide: from the spot itself the down-right row ended on the wall corner by the bridge.
             const double HalfRow = 4.2, Push = 0.1;
@@ -297,6 +304,10 @@ namespace CriticalMass.Runtime.PlayTests
             w.Vz[0] = 0;
             _w.Views.AnimatorOf(0).Reset();
             _w.Tick(2);
+            Transform fl = SanityRig.Find(model, "foot.l"), fr = SanityRig.Find(model, "foot.r");
+            float Above(Transform t) => t.position.y - model.position.y;
+            float tl0 = Above(tl), tr0 = Above(tr), fl0 = Above(fl), fr0 = Above(fr); // as he stands
+            int off = 0, run = 0, longest = 0;
             inp.SetMove(Math.Cos(ang), Math.Sin(ang));
             var pl = new Vector3[n];
             var pr = new Vector3[n];
@@ -315,7 +326,13 @@ namespace CriticalMass.Runtime.PlayTests
                 pl[t - warm] = tl.position;
                 pr[t - warm] = tr.position;
                 pb[t - warm] = model.position;
+                bool left = Mathf.Min(Above(tl) - tl0, Above(fl) - fl0) > FeetUp, right = Mathf.Min(Above(tr) - tr0, Above(fr) - fr0) > FeetUp;
+                run = left && right ? run + 1 : 0;
+                off += run > 0 ? 1 : 0;
+                longest = Math.Max(longest, run);
             }
+            up = off / (double)n;
+            hang = longest / 30.0;
             MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out double planted, out pairs);
             // Walked or blocked is a question for the whole way, not for the part of it with a foot down: a side step stands so short that
             // some rows have one or two such frames in two seconds.
