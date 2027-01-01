@@ -195,6 +195,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (tier == _tier) return;
             _tier = tier;
+            UiIcons.WarmKaiju(tier);
             foreach (HudIcon i in new[] { _crest[0], _crest[1], _crown, _messageIcon, _kaijuIcon, _loadIcon, _heart, _attack, _ability, _woodIcon }) i?.SetTier(tier);
         }
 

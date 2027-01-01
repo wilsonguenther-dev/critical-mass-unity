@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests
 {
-    /// <summary>The WaterLight switch: off unless asked for, what each quality level gets, and that nothing of it can hide a fight.</summary>
+    /// <summary>The WaterLight switch: on since the owners' yes, what each quality level gets, and that nothing of it can hide a fight.</summary>
     public class WaterLightTests
     {
         const int High = FramePolicy.LevelMedium + 1;

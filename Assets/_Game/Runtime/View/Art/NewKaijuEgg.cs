@@ -6,13 +6,13 @@ namespace CriticalMass.Runtime.View.Art
 {
     /// <summary>
     /// The switch for the egg on the shrine, sandbox matches only. On: the painted stone egg, which cracks, bursts and turns purple with
-    /// the corruption. Off: the blue one, exactly as it was; the painted one is then never built or drawn. It waits for the owners'
-    /// yes. A yes is one line: <see cref="Default"/> = true. Its small pictures (egg box, map, messages, results) go with it: NewMenuPictures.Uses.
+    /// the corruption. Off: the blue one, exactly as it was; the painted one is then never built or drawn. The owners said yes on
+    /// 2026-12-31; the blue one is <see cref="Default"/> = false, or a film started with -without newEgg. Its small pictures (egg box, map, messages, results) go with it: NewMenuPictures.Uses.
     /// </summary>
     public static class NewKaijuEgg
     {
         /// <summary>The owners' yes.</summary>
-        public const bool Default = false;
+        public const bool Default = true;
 
         /// <summary>The painted egg is in use. Changed by tests, and by a film's command line (FilmLooks), before the world is built.</summary>
         public static bool On
@@ -39,6 +39,6 @@ namespace CriticalMass.Runtime.View.Art
         public static bool Purple(int corruption) => _on && corruption >= PurpleFrom * DemoHooks.CorruptionMax;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => On = Default || FilmLooks.Asked(FilmLooks.Egg);
+        static void ResetOnPlay() => On = FilmLooks.InUse(Default, FilmLooks.Egg);
     }
 }

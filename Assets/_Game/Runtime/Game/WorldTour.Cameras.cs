@@ -82,7 +82,12 @@ namespace CriticalMass.Runtime.Game
                 Debug.Log($"{LogTag} cameras SKIPPED: this build has no {flag}");
                 return false;
             }
-            if (!Asked(LimeFlag)) return true;
+            if (FilmLooks.Unknown(Environment.GetCommandLineArgs()).Count > 0)
+            {
+                Debug.Log($"{LogTag} cameras SKIPPED: {FilmLooks.WithoutFlag} names a look this build does not have");
+                return false;
+            }
+            if (!Asked(LimeFlag) || FilmLooks.Without(LimeFlag)) return true;
             MethodInfo lime = game.GetType(LimeType)?.GetMethod(LimeMethod, BindingFlags.Public | BindingFlags.Static);
             if (lime == null)
             {

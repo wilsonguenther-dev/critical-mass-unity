@@ -40,6 +40,20 @@ namespace CriticalMass.Runtime.Hud.Ui
             return t;
         }
 
+        /// <summary>Reads every picture of the egg and the kaiju that a match may turn to, when its screen is first drawn behind the loading
+        /// screen: the purple egg, the lime and the frightened baby first came up in the middle of a fight, and were read from disk there.</summary>
+        public static void WarmKaiju(int tier)
+        {
+            foreach (string s in new[] { Egg, EggCracking, MapEgg })
+            {
+                Get(s, tier);
+                if (View.Art.NewKaijuEgg.On) Get(EggFor(s, true), tier);
+            }
+            foreach (string s in Adult) Get(s, tier);
+            Get(Young, tier);
+            Get(HatchlingFor(CriticalMass.Sim.Core.KaijuState.Berserk), tier);
+        }
+
         /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
         internal static void Forget() { foreach (Dictionary<string, Texture2D> d in Cache) d.Clear(); }
 
