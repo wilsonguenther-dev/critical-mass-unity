@@ -41,9 +41,10 @@ namespace CriticalMass.Runtime.Tests
         static bool OfTheOtherSet(string path)
         {
             path = path.Replace('\\', '/');
-            if (path.Contains("/" + NewMenuPictures.Sub)) return !NewMenuPictures.On;
+            bool used = NewMenuPictures.Uses(Path.GetFileNameWithoutExtension(path).Split('@')[0]);
+            if (path.Contains("/" + NewMenuPictures.Sub)) return !used;
             int cut = path.LastIndexOf('/') + 1;
-            return NewMenuPictures.On && File.Exists(path.Substring(0, cut) + NewMenuPictures.Sub + path.Substring(cut));
+            return used && File.Exists(path.Substring(0, cut) + NewMenuPictures.Sub + path.Substring(cut));
         }
 
         [Test]

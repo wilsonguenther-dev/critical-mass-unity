@@ -243,7 +243,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case SimEventType.KaijuDamaged:
                     if (e.A == me)
                     {
-                        Bars.OnMyKaijuHit(w.Match.Time);
+                        CriticalMass.Runtime.View.KaijuMoments.OnMyHit();
                         Marker.OnMyHitAt(PxProject.Point(w, e.X, e.Z, 1.6f), e.Value >= 20 ? 1 : 0);
                         Numbers.Add(-1, PxProject.Point(w, e.X, e.Z, 2.6f), (float)e.Value, DamageNumbers.Kind.Kaiju);
                     }

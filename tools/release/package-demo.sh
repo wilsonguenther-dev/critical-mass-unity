@@ -3,8 +3,8 @@
 # credential works, notarised and stapled) Mac DMG, plus a Windows zip with a READ-ME, optionally published as a
 # GitHub pre-release. Never touches the source .app: everything happens on copies under --scratch.
 #
-#   tools/release/package-demo.sh --app PATH.app --version 1.0.365 --commit a81efe4 [--windows-dir DIR]
-#       [--scratch DIR] [--identity "Developer ID Application: NAME (TEAM)"] [--notary-profile NAME]
+#   tools/release/package-demo.sh --version 1.0.365 --commit a81efe4 --private-words FILE [--app PATH.app] [--windows-dir DIR]
+#       [--self-test] [--scratch DIR] [--identity "Developer ID Application: NAME (TEAM)"] [--notary-profile NAME]
 #       [--notary-key PATH.p8 --notary-key-id ID [--notary-issuer UUID]] [--publish OWNER/REPO]
 #
 # Steps (see tools/release/README.md for the why of each):
@@ -18,9 +18,10 @@
 #      print notarytool log and stop.
 #   6. DMG: hdiutil UDZO, volume "Critical Mass Demo", the stapled app plus an /Applications symlink; sign the DMG,
 #      notarise and staple it too; spctl -a -t open --context context:primary-signature -vv.
-#   7. Windows: copy DIR minus *DoNotShip* folders, require CriticalMass.exe, *_Data and UnityPlayer.dll, add
-#      READ-ME.txt, zip -9 -X as CriticalMass-<version>-windows.zip (b12-w: the name crossplay.yml and tools/package.sh
-#      use) plus CriticalMass-<version>-windows.zip.sha256.
+#      Before the DMG is made, demo_package.py checks the Mac folder the same way as the Windows one.
+#   7. Windows (works without --app too): demo_package.py copies DIR minus *DoNotShip* folders, adds READ-ME.txt and the
+#      licence texts, refuses anything that is not the finished demo, and packs CriticalMass-<version>-windows.zip (b12-w:
+#      the name crossplay.yml and tools/package.sh use) plus .zip.sha256, .files.txt and .result.txt.
 #   8. SHA256SUMS.txt. With --publish: gh release create demo-v<version> --prerelease --target <full sha>.
 # Credentials are passed by reference only (keychain profile name or key file path); nothing secret is printed.
 # Exit: 0 ok, 1 a check failed, 2 notarisation was requested and failed, 64 usage.
@@ -28,7 +29,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 APP=""; VERSION=""; COMMIT=""; WINDIR=""; SCRATCH="$HOME/cm-release-scratch"
 IDENTITY="Developer ID Application: Wilson Guenther (VHYV8C2JNU)"
-NPROFILE=""; NKEY=""; NKEYID=""; NISSUER=""; PUBLISH=""
+NPROFILE=""; NKEY=""; NKEYID=""; NISSUER=""; PUBLISH=""; WORDS=""; CHECKER="$HERE/demo_package.py"
 usage() { sed -n '6,8p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 64; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -37,17 +38,23 @@ while [[ $# -gt 0 ]]; do
     --identity) IDENTITY="${2:?}"; shift 2 ;; --notary-profile) NPROFILE="${2:?}"; shift 2 ;;
     --notary-key) NKEY="${2:?}"; shift 2 ;; --notary-key-id) NKEYID="${2:?}"; shift 2 ;;
     --notary-issuer) NISSUER="${2:?}"; shift 2 ;; --publish) PUBLISH="${2:?}"; shift 2 ;;
+    --private-words) WORDS="${2:?}"; shift 2 ;; --self-test) exec python3 -I "$CHECKER" self-test ;;
     *) usage ;;
   esac
 done
-[[ -d "$APP" && -n "$VERSION" && -n "$COMMIT" ]] || usage
+[[ -n "$VERSION" && -n "$COMMIT" && ( -n "$APP" || -n "$WINDIR" ) ]] || usage
+[[ -z "$APP" || -d "$APP" ]] && [[ -z "$WINDIR" || -d "$WINDIR" ]] || usage
+[[ -f "$WORDS" ]] || { echo "refused: give the list of private words (--private-words FILE, kept outside this repository)" >&2; exit 1; }
 ENT="$HERE/CriticalMass.entitlements"; OUT="$SCRATCH/out"; STAGE="$SCRATCH/stage"
 DMG="$OUT/CriticalMass-Mac-$VERSION.dmg"; ZIP="$OUT/CriticalMass-$VERSION-windows.zip"
 mkdir -p "$OUT" "$STAGE"
 say() { printf '== %s\n' "$*"; }
 
+NOTARISED=0
+if [[ -n "$APP" ]]; then   # the Mac part, steps 1 to 6
 # 1-2. copy and check the stamp
 SAPP="$STAGE/Critical Mass.app"; rm -rf "$SAPP"; ditto "$APP" "$SAPP"; xattr -cr "$SAPP"; chmod -R a+rX "$SAPP"
+find "$SAPP/Contents/Resources/Data/StreamingAssets/Characters" -name README.txt -delete 2>/dev/null || true   # a note to ourselves
 stamp() { python3 -I -c 'import re,sys
 d=open(sys.argv[1],"rb").read(); m=re.search(rb"version=([^\n]*)\ncommit=([^\n]*)\ndirty=([^\n]*)\n(?:[^\n]*\n)*?development=([^\n]*)",d)
 print(" ".join(x.decode() for x in m.groups()) if m else "none")' "$1"; }
@@ -78,7 +85,7 @@ codesign -dvv "$SAPP" 2>&1 | grep -E '^(Authority|TeamIdentifier|Timestamp)|flag
 spctl -a -vv "$SAPP" 2>&1 || true   # rejected "Unnotarized Developer ID" is expected before stapling
 
 # 5. notarisation credential (only used when given AND accepted by Apple)
-NOTARISED=0; NARGS=(); CAN_NOTARISE=0
+NARGS=(); CAN_NOTARISE=0
 if [[ -n "$NPROFILE" ]]; then NARGS=(--keychain-profile "$NPROFILE")
 elif [[ -n "$NKEY" ]]; then NARGS=(--key "$NKEY" --key-id "$NKEYID"); [[ -n "$NISSUER" ]] && NARGS+=(--issuer "$NISSUER"); fi
 if [[ ${#NARGS[@]} -gt 0 ]]; then
@@ -102,22 +109,19 @@ fi
 # 6. DMG (built from the stapled app), signed, then notarised and stapled itself
 ROOTD="$SCRATCH/dmgroot"; rm -rf "$ROOTD"; mkdir -p "$ROOTD"; ditto "$SAPP" "$ROOTD/Critical Mass.app"
 ln -s /Applications "$ROOTD/Applications"
+python3 -I "$CHECKER" add-licences "$ROOTD"
+say "checking the Mac folder"; python3 -I "$CHECKER" check "$ROOTD" --kind mac --version "$VERSION" --commit "$COMMIT" --private-words "$WORDS"
 hdiutil create -volname "Critical Mass Demo" -srcfolder "$ROOTD" -ov -format UDZO -imagekey zlib-level=9 -fs HFS+ "$DMG"
 rm -rf "$ROOTD"; codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 if [[ $CAN_NOTARISE == 1 ]]; then notarise "$DMG"; xcrun stapler staple "$DMG"; xcrun stapler validate "$DMG"; NOTARISED=1; fi
 spctl -a -t open --context context:primary-signature -vv "$DMG" 2>&1 || true
 
-# 7. Windows zip
+fi
+
+# 7. Windows zip: demo_package.py copies, checks everything and only then packs
 if [[ -n "$WINDIR" ]]; then
-  WS="$SCRATCH/win/CriticalMass-Windows-$VERSION"; rm -rf "$WS"; mkdir -p "$WS"
-  rsync -a --exclude '*DoNotShip*' --exclude '*ButDontShip*' "$WINDIR"/ "$WS"/
-  [[ -f "$WS/CriticalMass.exe" && -f "$WS/UnityPlayer.dll" ]] && compgen -G "$WS/*_Data" >/dev/null || { echo "windows build incomplete" >&2; exit 1; }
-  WSTAMP="$(stamp "$WS/CriticalMass_Data/resources.assets")"; say "windows stamp: $WSTAMP"
-  [[ "$WSTAMP" == "$VERSION $COMMIT 0 0" ]] || { echo "windows stamp mismatch" >&2; exit 1; }
-  demo_only "$WS/CriticalMass_Data/resources.assets" Windows
-  sed "s/@VERSION@/$VERSION/" "$HERE/READ-ME-windows.txt" | awk '{ printf "%s\r\n", $0 }' > "$WS/READ-ME.txt"
-  rm -f "$ZIP"; (cd "$SCRATCH/win" && zip -r -q -9 -X "$ZIP" "CriticalMass-Windows-$VERSION")
-  (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" && cat "$(basename "$ZIP").sha256")
+  say "checking and packing the Windows folder"
+  python3 -I "$CHECKER" windows --from "$WINDIR" --version "$VERSION" --commit "$COMMIT" --private-words "$WORDS" --out "$OUT"
 fi
 
 # 8. checksums and optional publish
@@ -125,8 +129,8 @@ fi
 if [[ -n "$PUBLISH" ]]; then
   FULL="$(git -C "$ROOT" rev-parse "$COMMIT^{commit}")"
   NOTES="$SCRATCH/release-notes.md"; [[ -f "$NOTES" ]] || { echo "write $NOTES first (plain words, no tool names)" >&2; exit 1; }
-  ASSETS=("$DMG"); [[ -f "$ZIP" ]] && ASSETS+=("$ZIP"); ASSETS+=("$OUT/SHA256SUMS.txt")
+  ASSETS=(); [[ -f "$DMG" ]] && ASSETS+=("$DMG"); [[ -f "$ZIP" ]] && ASSETS+=("$ZIP"); ASSETS+=("$OUT/SHA256SUMS.txt")
   gh release create "demo-v$VERSION" -R "$PUBLISH" --prerelease --target "$FULL" \
     --title "Critical Mass demo build $VERSION (work in progress)" --notes-file "$NOTES" "${ASSETS[@]}"
 fi
-say "done: notarised=$NOTARISED dmg=$DMG"
+say "done: notarised=$NOTARISED, files in $OUT"

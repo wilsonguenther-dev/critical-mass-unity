@@ -943,8 +943,10 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         /// <summary>The rows of the demo's list: ladder or bridge, mine, TNT (what to pick up has the map's own biomass row).</summary>
         RectTransform[] _legendRows;
         const float PlainStep = 36f;
-        /// <summary>Whether a row of the demo's list is on show (tests).</summary>
-        public bool LegendRow(int r) => _legendRows != null && _legendRows[r].gameObject.activeSelf;
+        /// <summary>How many rows the demo's list has; 0 before it is built (tests).</summary>
+        public int LegendRows => _legendRows != null ? _legendRows.Length : 0;
+        /// <summary>Whether a row of the demo's list is on show; a row it does not have is not (tests).</summary>
+        public bool LegendRow(int r) => r >= 0 && r < LegendRows && _legendRows[r].gameObject.activeSelf;
 
         static void Place(RectTransform rt, VectorShape s, Vector2 at, float angleDeg, float w, float h, Color c, bool visible = true)
         {

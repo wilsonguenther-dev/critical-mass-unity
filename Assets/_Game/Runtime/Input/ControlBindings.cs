@@ -541,9 +541,9 @@ namespace CriticalMass.Runtime.Input
         public const float MouseIdleSeconds = 0.5f;
 
         /// <summary>
-        /// The keyboard player is playing without the mouse: true from boot until the mouse moves or clicks, and again when a
-        /// keyboard attack or ability key is pressed with the mouse resting MouseIdleSeconds (HumanInputSource). Prompts then
-        /// name keys, never clicks, and the fighter faces where it moves.
+        /// The keyboard player is playing without the mouse: true when a keyboard attack or ability key is pressed, or the arrows
+        /// walk, with the mouse resting (HumanInputSource), or a keyboard layout was picked, until a hand moves or clicks the
+        /// mouse. Walking on W A S D alone does not make it true. Prompts then name keys, never clicks.
         /// </summary>
         public static bool KeyboardOnly => _keyboardOnly;
 
@@ -633,7 +633,7 @@ namespace CriticalMass.Runtime.Input
             {
                 // controls-1: a real mouse move or click ends keyboard-only play (prompts show clicks, the mouse aims).
                 _lastMouseUse = Time.unscaledTime;
-                SetKeyboardOnly(false);
+                if (!_keyboardOnly || MouseClicked(mouse) || Nudge.Moved(mouse.delta.ReadValue(), Time.unscaledTime)) SetKeyboardOnly(false);   // not a bumped desk
             }
             if ((kb != null && kb.anyKey.wasPressedThisFrame) || mouseUsed)
                 SetActiveDevice(ControlDevice.KeyboardMouse);
