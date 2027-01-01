@@ -683,7 +683,7 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
             KaijuHatchlingSpec(NewKaijuHatchling),
-            KaijuEggPaintedSpec(),   // in the game whatever its switch says, so that a film can turn it on (NewKaijuEgg)
+            KaijuEggPaintedSpec(),   // in the game whatever its switch says, so that a film can be made with either egg (NewKaijuEgg)
             YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled"),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by

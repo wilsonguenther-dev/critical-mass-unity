@@ -13,6 +13,7 @@ Shader "CM/CameraSeeThrough"
         _Color ("Team Colour", Color) = (0.086, 0.78, 0.851, 1)
         _RimColor ("Rim Colour", Color) = (0.969, 0.941, 0.898, 1)
         _Fade ("Fade", Range(0, 1)) = 1
+        _Solid ("How Solid The Fill Is", Range(0, 1)) = 0.62
         _StripePx ("Stripe Period (px)", Float) = 8
     }
     SubShader
@@ -27,6 +28,7 @@ Shader "CM/CameraSeeThrough"
             half4 _Color;
             half4 _RimColor;
             half _Fade;
+            half _Solid;
             float _StripePx;
         CBUFFER_END
 
@@ -85,7 +87,7 @@ Shader "CM/CameraSeeThrough"
             half4 frag(float4 positionCS : SV_POSITION) : SV_Target
             {
                 half stripe = frac((positionCS.x + positionCS.y) / max(_StripePx, 2.0)) < 0.5 ? 1.0h : 0.86h;
-                return half4(_Color.rgb * stripe, 0.62h * _Fade);
+                return half4(_Color.rgb * stripe, _Solid * _Fade);
             }
             ENDHLSL
         }

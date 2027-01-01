@@ -7,8 +7,8 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// World polish 2: one switch for the whole round, OFF unless the game is started with <c>-worldPolish2</c> (the world tour turns it
-    /// on for its "after" pictures). Tiled roofs instead of flat bright slabs, four ground looks instead of one, lanes a stranger can
+    /// World polish 2: one switch for the whole round, ON since the owners' yes of 2026-12-31 (off: a film with
+    /// <c>-without worldPolish2</c>, and the world tour's "before" pictures). Tiled roofs instead of flat bright slabs, four ground looks instead of one, lanes a stranger can
     /// follow to the hill, plants in the meadows, along walls and over the edges, a heavy rock under every island, planks of different
     /// woods, trees of different greens, calmer stone where people fight. View only: no cell, height, path or rule is read back from
     /// here, nothing here reaches a checksum, and everything is worked out while the world is built.
@@ -17,8 +17,8 @@ namespace CriticalMass.Runtime.View.Dressing
     public static class WorldPolish2
     {
         public const string Flag = "-worldPolish2";
-        /// <summary>The owners' yes: true turns it on for everyone.</summary>
-        public const bool Default = false;
+        /// <summary>The owners' yes.</summary>
+        public const bool Default = true;
         public const float MostOnGround = 0.3f;
         /// <summary>Plants keep this far from the middle of a lane, u.</summary>
         public const double PlantsFromLane = 1.9;
@@ -28,13 +28,15 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             get
             {
-                if (!_parsed) { _on = Default || Parse(Environment.GetCommandLineArgs()); _parsed = true; }
+                if (!_parsed) { _on = (Default || Parse(Environment.GetCommandLineArgs())) && !Game.FilmLooks.Without(Flag); _parsed = true; }
                 return _on;
             }
         }
         public static bool Parse(string[] args) => args != null && Array.IndexOf(args, Flag) >= 0;
         /// <summary>The tour and the tests; the world must be built again afterwards.</summary>
         public static void Set(bool on) { _on = on; _parsed = true; }
+        /// <summary>Tests: what the game starts with is asked for again.</summary>
+        public static void ResetForTests() => _parsed = false;
 
         // ------------------------------------------------------------------------------------------------- the ground looks
         public enum Look { Road, Court, Track, Garden }

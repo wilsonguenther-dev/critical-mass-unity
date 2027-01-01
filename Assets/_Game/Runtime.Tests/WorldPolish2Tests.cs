@@ -11,21 +11,24 @@ using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests
 {
-    /// <summary>World polish 2 is off by default, adds only low plants off the lanes, and changes no team colour and no walkable edge.</summary>
+    /// <summary>World polish 2 is on since the owners' yes, adds only low plants off the lanes, and changes no team colour and no walkable edge.</summary>
     public sealed class WorldPolish2Tests
     {
         [SetUp]
         public void Off() { WorldPolish2.Set(false); IslandSkirt.Heavy = IslandSkirt.Plain = false; }
 
         [TearDown]
-        public void Reset() { WorldPolish2.Set(false); IslandSkirt.Heavy = IslandSkirt.Plain = false; }
+        public void Reset() { WorldPolish2.ResetForTests(); IslandSkirt.Heavy = IslandSkirt.Plain = false; }
 
         static MapDef Map() => SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault());
         static WorldPlan PlanNow(MapDef map) => WorldDresser.Plan(map, BasesFile.Load(), WorldKitCatalog.Load().Centroid, WorldKitCatalog.Load().Body, true);
 
         [Test]
-        public void OnlyTheFlagTurnsItOn()
+        public void ItIsOnWithAndWithoutItsOldFlag()
         {
+            WorldPolish2.ResetForTests();
+            Assert.IsTrue(WorldPolish2.Default, "the owners said yes");
+            Assert.IsTrue(WorldPolish2.On);
             Assert.IsFalse(WorldPolish2.Parse(null));
             Assert.IsFalse(WorldPolish2.Parse(new[] { "Game", "-worldTour" }));
             Assert.IsTrue(WorldPolish2.Parse(new[] { "Game", WorldPolish2.Flag }));

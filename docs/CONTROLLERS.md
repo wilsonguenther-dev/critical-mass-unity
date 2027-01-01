@@ -258,8 +258,8 @@ counts in the demo; where the table at the top differs, this one is right.
 | Knocked out: choose the class you come back as | D-pad or left stick, then A |
 
 - A controller player always sees which item is chosen: it has a cream ring, on the demo controls and the knocked-out board
-  too, also while the button is held down there. The look of it has a switch in the code, `BoldFocus.Default` (off until the
-  owners say yes). On: one 6 px cream outline for every device, the chosen item 4 % larger, open tabs underlined, not gold.
+  too, also while the button is held down there. The look of it has a switch in the code, `BoldFocus.Default` (on since the
+  owners' yes of 2026-12-31). On: one 6 px cream outline for every device, the chosen item 4 % larger, open tabs underlined, not gold.
 - Lists stop at their ends.
 - The prompts follow the device used last. While a controller is in use, the keyboard and mouse take over on a click, on
   a mouse move of more than 12 px in a tenth of a second, or on a key the game uses. A stick takes over past a quarter of
