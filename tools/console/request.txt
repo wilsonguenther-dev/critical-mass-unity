@@ -3,9 +3,9 @@
 what=demo
 from_run=
 # pc_run: a unity-ci run whose Windows player the fixed seeds are compared with (same commit of the Sim)
-pc_run=53050599413
+pc_run=53073158922
 # graphics APIs in the order the player tries them
 apis=Direct3D12,Direct3D11
 # probe_run: a run whose tiny package is started again on the fallback graphics
 probe_run=
-note=the demo, third build: menu by keys, match on the fallback graphics
+note=the demo, fourth build: pause on sleep, controller signs from the start, first run of away and pad tests
