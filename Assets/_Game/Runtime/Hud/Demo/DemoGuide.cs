@@ -203,6 +203,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Wall: return TrialText.Fill("Press {DigPlace} to build a wall", device);
                 case GuideStep.Stack: return TrialText.Fill("Press {DigPlace} again to stack it", device);
                 case GuideStep.Walls: return "Walls block them. Ladders climb up";
+                case GuideStep.BreakOwn: return "Swing at your wall to break it again";
                 case GuideStep.Friends: return "Stay close to your friends";
                 case GuideStep.Heal:
                     string key = TrialText.Glyph("Attack", device);

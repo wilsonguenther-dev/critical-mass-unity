@@ -169,9 +169,10 @@ wood because gathering is off.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
-- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both off; start
-  flags `-ownWalls` and `-hitBlocks`, and then a line for each on the panel. Computer players never do either. Numbers:
-  `tools/ci/sim-tests-mac.sh --all WallNumbers`.
+- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
+  every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
+  the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
+  when his first wall stands (`GuideStep.BreakOwn`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 

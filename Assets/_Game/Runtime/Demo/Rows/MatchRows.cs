@@ -21,7 +21,7 @@ namespace CriticalMass.Runtime.Demo.Rows
             });
         }
 
-        /// <summary>Trying out what a blow can take down (BreakRules): a line for each setting, there only when the game was started with one.</summary>
+        /// <summary>Comparing what a blow can take down (BreakRules): a line for each setting, there only when the game was started without one.</summary>
         static void BreakLines()
         {
             if (!BreakRules.Offered) return;

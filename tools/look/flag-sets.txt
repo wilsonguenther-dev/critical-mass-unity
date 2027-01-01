@@ -43,9 +43,9 @@ water-close | 600 | 0 | -demoTour -tourPart water -worldPolish2 -waterLight -noD
 class-fun-off | 900 | 0 | -demoTour -tourPart class-fun -soundVolume 1 -noDynamicScale -quality High
 class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
-break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
+break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
 # The two settings the owners decide on: his own wall falls to his own swings, a raised block comes down swing by swing.
-own-walls | 600 | 0 | -demoTour -tourPart own-walls -ownWalls -hitBlocks -soundVolume 1 -noDynamicScale -quality High
+own-walls | 600 | 0 | -demoTour -tourPart own-walls -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
 # The first 40 seconds of a match for each class, played by somebody who does what the line says; the log has the second of every line. First as the
 # build is, then with FirstMinutes, which waits for a yes (compare-films.py first-minutes-now first-minutes), then also with the hatchling in the corner.

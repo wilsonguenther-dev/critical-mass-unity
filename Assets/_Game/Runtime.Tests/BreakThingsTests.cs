@@ -185,21 +185,23 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void TheTwoSettingsComeFromTheirFlagsAndOnlyThenHaveALine()
+        public void EverySandboxMatchHasBothSettingsAndOnlyAFlagBringsTheirLines()
         {
             try
             {
+                BreakRules.Set(null, null);
+                Assert.IsTrue(BreakRules.OwnWalls && BreakRules.HitBlocks, "on without a flag");
                 foreach (bool on in new[] { false, true })
                 {
-                    BreakRules.Set(on, false);
+                    BreakRules.Set(on, true);
                     GameConfig cfg = GameConfig.CreateDefault();
                     new MatchRules { Sandbox = true }.ApplyTo(cfg);
                     Assert.AreEqual(on, cfg.Depth.Demo.Breaks.OwnWalls);
-                    Assert.IsFalse(cfg.Depth.Demo.Breaks.HitBlocks);
+                    Assert.IsTrue(cfg.Depth.Demo.Breaks.HitBlocks);
                     DemoPanelRows.Build();
                     int lines = 0;
                     foreach (DemoPanelRow r in DemoPanelRows.All) if (r.Id == "walls.own" || r.Id == "walls.blocks") lines++;
-                    Assert.AreEqual(on ? 2 : 0, lines, "the panel is as it was without a flag");
+                    Assert.AreEqual(on ? 0 : 2, lines, "the panel is as it was without a flag");
                 }
                 GameConfig normal = GameConfig.CreateDefault();
                 new MatchRules { MatchSeconds = 300 }.ApplyTo(normal);
