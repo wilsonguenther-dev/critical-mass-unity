@@ -334,6 +334,7 @@ namespace CriticalMass.Net
             M(ref h, o.Applied);
             H_BiomassDemoState(ref h, o.Biomass);
             M(ref h, o.BoardOpened ? 1 : 2);
+            H_BotsDemoState(ref h, o.Bots);
             M(ref h, o.Dropped);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);
@@ -1108,6 +1109,19 @@ namespace CriticalMass.Net
             A(ref h, o.WasAlive);
         }
 
+        private static void H_BotsDemoState(ref ulong h, global::CriticalMass.Sim.Core.BotsDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            M(ref h, o.Alone);
+            A(ref h, o.DigTick);
+            M(ref h, o.Level);
+            M(ref h, o.LevelTick);
+            M(ref h, o.Rest);
+            A(ref h, o.Sharp);
+            M(ref h, o.Stay);
+            M(ref h, o.Wave ? 1 : 2);
+        }
+
         private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
@@ -1118,6 +1132,8 @@ namespace CriticalMass.Net
             A(ref h, o.HoldCd);
             A(ref h, o.LastCast);
             A(ref h, o.RowDamage);
+            A(ref h, o.SwingAt);
+            A(ref h, o.SwingStep);
         }
 
         private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)

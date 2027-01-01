@@ -39,11 +39,12 @@ namespace CriticalMass.Runtime.View.Anim
         public const int DirCount = 6;
         public const float DirStepDeg = 60f;
 
-        /// <summary>Run band, index k at k x 60 degrees to the left (0 forward, 3 back).</summary>
+        /// <summary>Run band, index k at k x 60 degrees to the left (0 forward, 3 back). Back is a run of its own, body upright and landing
+        /// behind him; a model without that clip plays its run reversed, as all did before (ActorAnimator.AddEntry).</summary>
         public static readonly Dir[] RunBand =
         {
             new Dir(ArtMapping.Run, false, 0f), new Dir(ArtMapping.StrafeL, false, 60f), new Dir(ArtMapping.StrafeR, true, 120f),
-            new Dir(ArtMapping.Run, true, 180f), new Dir(ArtMapping.StrafeL, true, 240f), new Dir(ArtMapping.StrafeR, false, 300f),
+            new Dir(ArtMapping.RunBack, false, 180f), new Dir(ArtMapping.StrafeL, true, 240f), new Dir(ArtMapping.StrafeR, false, 300f),
         };
 
         /// <summary>Walk band: forward Walk and backwards WalkBack; the sideways rows reuse the strafe runs (the pack has no walking strafe).</summary>

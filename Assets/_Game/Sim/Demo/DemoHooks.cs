@@ -82,6 +82,7 @@ namespace CriticalMass.Sim.Core
             else if (c.Kind == DemoCommandKind.BoardOpened) w.Demo.BoardOpened = true;
             else if (c.Kind == DemoCommandKind.SetOwnWalls) Cfg(w).Breaks.OwnWalls = c.Amount != 0;
             else if (c.Kind == DemoCommandKind.SetHitBlocks) Cfg(w).Breaks.HitBlocks = c.Amount != 0;
+            else if (c.Kind == DemoCommandKind.SetSwingsLand) Cfg(w).Swings.SwingsLand = c.Amount != 0;
         }
 
         // ================================================================== step (SimStep.cs)
@@ -96,6 +97,10 @@ namespace CriticalMass.Sim.Core
             BiomassStep(w, dt);
             JuvenileStep(w, dt);
             FeelStep(w, dt);
+            BotsStep(w);
+            WaveStep(w);
+            DigStep(w);
+            SwingsStep(w, dt);
         }
 
         /// <summary>SimStep.Step, after every system, before the match time advances.</summary>
