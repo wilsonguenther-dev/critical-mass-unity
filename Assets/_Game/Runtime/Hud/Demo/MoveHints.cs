@@ -62,6 +62,17 @@ namespace CriticalMass.Runtime.Hud
             Waits = false;
         }
 
+        WatchGap _gap;
+
+        /// <summary>At the start of a frame. Nobody has asked for a while, or it is another match: what was on is over, and what helped then must help anew.</summary>
+        public void See(World w)
+        {
+            if (!_gap.Lost(w)) return;
+            Stop();
+            System.Array.Clear(_sure, 0, _sure.Length);
+            _room = _away = 0;
+        }
+
         /// <summary>One frame. dashReady: a dash pressed now has room. free: nothing with a better claim wants the prompt; start: and nothing is about to. hitLands: a blow pressed now lands on somebody.</summary>
         public MoveHint Step(bool free, bool start, bool jumpHelps, bool dashHelps, double dt, bool hitLands = false, bool dashReady = true)
         {
@@ -148,7 +159,8 @@ namespace CriticalMass.Runtime.Hud
                     if (CmPrefs.GetInt(HitKey, 0) != 0) Lessons.Did(MoveHint.Hit);
                 }
             }
-            if (w != _world) { _world = w; _tick = -1; Lessons.Stop(); }
+            Lessons.See(w);
+            if (w != _world) { _world = w; _tick = -1; }
             if (me < 0 || me >= w.ActorCount) { Lessons.Stop(); return MoveHint.None; }
             if (w.Tick != _tick)   // it only thinks when the match has moved on
             {

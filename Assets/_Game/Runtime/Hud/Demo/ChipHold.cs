@@ -35,14 +35,13 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>What the line says now.</summary>
         public ChipSay Shown { get; private set; }
 
-        World _match;
+        WatchGap _gap;
         bool _late, _opens;
 
-        /// <summary>One frame of a match. A new match, the hill that opens, the last seconds and the end do not wait.</summary>
+        /// <summary>One frame of a match. A new match, the first look after a pause, the hill that opens, the last seconds and the end do not wait.</summary>
         public ChipSay Step(World match, HudState s, float dt)
         {
-            bool late = MatchScreenTwo.Late(s), opens = s.HillOpensIn > 0, turn = match != _match || late != _late || opens != _opens;
-            _match = match;
+            bool late = MatchScreenTwo.Late(s), opens = s.HillOpensIn > 0, turn = _gap.Lost(match) || late != _late || opens != _opens;
             _late = late;
             _opens = opens;
             return Step(MatchScreenTwo.Say(s), turn || opens || s.Ended || s.NoHill, dt);
