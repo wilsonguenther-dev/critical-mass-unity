@@ -724,7 +724,10 @@ namespace CriticalMass.Runtime.View.Affordance
                     {
                         int gw = BuilderWalls.GhostWhy(w, id);
                         // b16: the hill keep-out (7 u) gets its own words, so "too close" never hides why
-                        if (gw == BuilderWalls.RefusedKeepOut && NearHillKeepout(w, gx, gz)) Refuse(p, HillKeepoutWord);
+                        bool aims = w.HasAim[id] == 1;
+                        if (gw == BuilderWalls.RefusedKeepOut && BuilderWalls.RefusingCell(w, id, aims ? w.Inputs[id].AimX : double.NaN, aims ? w.Inputs[id].AimZ : double.NaN, gw, out _, out _, out KeepOut near))
+                            Refuse(p, near == KeepOut.Hill ? HillKeepoutWord : CriticalMass.Runtime.Hud.Player.WhyNot.PlaceSmall(near));   // the place that is really in the way
+                        else if (gw == BuilderWalls.RefusedKeepOut && NearHillKeepout(w, gx, gz)) Refuse(p, HillKeepoutWord);
                         else if ((gw == TerrainHeight.RefusedSomeone || gw == BuilderWalls.RefusedOccupied) && DemoHooks.OwnBodyInTheWay(w, id, gx, gz)) Refuse(p, AffWords.StepBack);
                         else if (gw == BuilderWalls.RefusedGround && DemoHooks.On(w) && w.Map.Cells[gz * w.Map.Width + gx] == Cell.Bridge) Refuse(p, AffWords.LadderThere);
                         else Refuse(p, HeightWhy(gw, w.Config) ?? BuilderWalls.Word(gw).ToLowerInvariant());   // b15 words first

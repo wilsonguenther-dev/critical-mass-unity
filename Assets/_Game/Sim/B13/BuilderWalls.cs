@@ -391,6 +391,33 @@ namespace CriticalMass.Sim.Core
             return Plan(w, id, aimX, aimZ, out _, out _, out _, out _, out _, out _, out _);
         }
 
+        /// <summary>For the words on the screen: which square of the piece he aims is refused with code, the middle one first, and, for a keep-out, what
+        /// is too close. False: no single square is the reason. Reads only.</summary>
+        public static bool RefusingCell(World w, int id, double aimX, double aimZ, int code, out int cx, out int cz, out KeepOut place)
+        {
+            cx = cz = 0;
+            place = KeepOut.None;
+            if (!On(w) || !Valid(w, id)) return false;
+            Plan(w, id, aimX, aimZ, out int mx, out int mz, out int dx, out int dz, out int len, out _, out bool fill);
+            bool block = len == 1 && w.Walls.Piece[id] == (byte)BuildPiece.Block || _stackTo != NoStack, quick = !block && QuickWall(w, id);
+            double hill = quick ? MovesHooks.Cfg(w).QuickWallHillKeepOut : w.Config.Depth.Build.HillKeepout;
+            int plain = code == TerrainHeight.RefusedSomeone ? RefusedOccupied : code;
+            for (int n = 0; n <= len; n++)
+            {
+                int k = (n + 1) / 2 * (n % 2 == 0 ? 1 : -1);   // 0, -1, 1, -2, 2
+                if (k < -(len / 2) || k >= len - len / 2) continue;
+                int x = mx + k * dx, z = mz + k * dz;
+                if (!MapGrid.InBounds(w.Map, x, z)) continue;
+                int why = fill ? RefusedGround : CellRefusal(w, x, z, hill, quick ? id : -1);
+                if (code == RefusedKeepOut && (why == 0 || why == RefusedKeepOut)) place = KeepOuts.ForAPiece(w, x, z, hill, block);
+                if (code == RefusedKeepOut ? place == KeepOut.None : why != plain) continue;
+                cx = x;
+                cz = z;
+                return true;
+            }
+            return false;
+        }
+
         // -----------------------------------------------------------------------------------------------------------
         // Placement
 

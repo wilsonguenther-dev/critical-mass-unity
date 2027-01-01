@@ -40,6 +40,8 @@ namespace CriticalMass.Sim.Tests.Demo
             public bool Follows;
             /// <summary>The screen as it was: a line, and no mark.</summary>
             public bool NoMark;
+            /// <summary>For how many ticks a bulb has offered itself to him.</summary>
+            public int AtABulb;
             readonly GoalMark _lead = new GoalMark();
             /// <summary>The screen as it was: at the egg it names only the throw.</summary>
             public bool NoEggPrompt;
@@ -159,6 +161,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 if (NoEggPrompt && (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)) hand = HandJob.None;
                 _handFor = hand == _hand ? _handFor + 1 : 0;
                 _hand = hand;
+                if (hand == HandJob.PickUpBiomass) AtABulb++;
                 Act(ask);
                 if (!Reads) return;
                 bool pass = Me.CarryAmount > 0 && Me.Cls != ClassId.Farmer && Roles.HandoffTarget(W, 0) >= 0;   // the prompt "Pass to the Farmer"
@@ -336,8 +339,11 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void WithoutTheMarkNobodyFindsTheBulb()
         {
-            Assert.Less(Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => { p.Follows = true; p.NoMark = true; }), 0, "this player knows something the screen did not say");
-            Assert.That(Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => p.Follows = true), Is.InRange(0.01, 110), "with the mark");
+            Player lost = null, led = null;   // biomass that somebody dropped on the hill may still come to him: so it is the bulb that is counted
+            Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => { lost = p; p.Follows = true; p.NoMark = true; });
+            Assert.AreEqual(0, lost.AtABulb, "this player knows something the screen did not say");
+            Assert.That(Play(DemoAsk.FeedTheEgg, ClassId.Farmer, 1, 120, null, true, true, p => { led = p; p.Follows = true; }), Is.InRange(0.01, 60), "with the mark");
+            Assert.Greater(led.AtABulb, 0);
         }
 
         /// <summary>The mark stands on a thing that can be used now, the nearest one; it stays there until that is used up.</summary>
