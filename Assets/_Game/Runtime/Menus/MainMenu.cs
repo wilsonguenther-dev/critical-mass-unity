@@ -597,7 +597,7 @@ namespace CriticalMass.Runtime.Menus
             _stage.Tick(dt, pointer, px, stick);
             // Owner walk 1: the class portrait shows only while there is no 3D fighter (it was drawn over the model), and the
             // fighter's click target follows the model on the stage.
-            bool hasFighter = _stage.HasFighter;
+            bool hasFighter = _stage.HasFighter && _stage.Texture != null;
             if (_portrait.Image.enabled == hasFighter) _portrait.Image.enabled = !hasFighter;
             if (!_fighterPlaced) PlaceFighterHotspot();
 
