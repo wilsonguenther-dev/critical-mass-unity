@@ -341,6 +341,14 @@ namespace CriticalMass.Runtime.View.Effects
             _scene.OnFx(ref e, w);
         }
 
+        /// <summary>The grown kaiju breaks out of the light (HatchMoment): one wave of dust, stones that jump, and the camera gives a little.</summary>
+        internal void GrowDust(double x, double z)
+        {
+            if (_scene == null || !enabled) return;
+            _scene.GrowsUp(x, z, _driver.World);
+            if (FeelGate.ShakeScale > 0f && DistanceToLocal(_driver.World, x, z) <= 20) CriticalMass.Runtime.Camera.CameraShake.Impulse(0.4f);
+        }
+
         /// <summary>The baby shakes itself: dust off its back, no ring and no sound.</summary>
         internal void ShakeDust(double x, double z)
         {

@@ -1300,13 +1300,18 @@ namespace CriticalMass.Runtime.Hud
             }
             bool quiet = DemoHud.Active && DemoGuide.Quiet;   // no mark at all in the first seconds
             hillMark &= !quiet;
-            _hillMarker.transform.parent.gameObject.SetActive(hillMark);
+            var hm = (RectTransform)_hillMarker.transform.parent;
             if (hillMark)
             {
-                var hm = (RectTransform)_hillMarker.transform.parent;
                 hm.anchoredPosition = hp / scale;
                 // fix/hud-containment-5 (owner: "CRIMSON" over the hill bar and CRIMSON HOLDS): off the top band and its stack
                 HudZones.SlideOffPanels(hm, Canvas);
+                // ... and never written through the kaiju's own line, where it ends up after that
+                if (DemoHud.Active) hillMark = !DemoHillMark.UnderLine(HudEdgeMarkers.Box(hm.anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale), CriticalMass.Runtime.View.KaijuMoments.BarRect);
+            }
+            hm.gameObject.SetActive(hillMark);
+            if (hillMark)
+            {
                 _hillMarker.SetFill(HillColour(s.Hill));
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");

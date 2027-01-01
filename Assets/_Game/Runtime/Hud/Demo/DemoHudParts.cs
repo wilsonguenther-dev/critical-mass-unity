@@ -224,6 +224,9 @@ namespace CriticalMass.Runtime.Hud
             Size(1f);
         }
 
+        /// <summary>The mark over the hill would be written through the kaiju's line: that one goes first (pure).</summary>
+        public static bool UnderLine(Rect mark, Rect line) => line.width > 0f && mark.Overlaps(line);
+
         /// <summary>Lays both marks out f times as big; nothing happens while f stays the same.</summary>
         public void Size(float f)
         {

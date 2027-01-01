@@ -96,6 +96,10 @@ namespace CriticalMass.Runtime.View.Dressing
             return (float)(1 - u * u * (3 - 2 * u));
         }
 
+        /// <summary>1 on the pedestal, 0 before it reaches the paving: the size of a piece that falls while the egg is whole, by its height over
+        /// the pedestal's top (pure).</summary>
+        public static float CrumblesAt(float y) => Mathf.Clamp01((y - OffPedestal + 0.35f) / 0.35f);
+
         /// <summary>Nothing moves any more.</summary>
         public static bool Over(double sinceHatch) => sinceHatch + BurstEarly >= BurstSeconds + PiecesLie + PiecesGo;
 
@@ -117,7 +121,7 @@ namespace CriticalMass.Runtime.View.Dressing
         readonly Transform _heart;
         readonly Transform[] _pieces;
         readonly Vector3[] _size;
-        readonly bool[] _fell;
+        readonly bool[] _fell, _gone;   // off the pedestal after the burst; crumbled before it
         readonly Vector3 _heartSize;
         readonly MaterialPropertyBlock _paint = new MaterialPropertyBlock();
         double _purple = double.NaN, _lastSim = double.NaN, _left = double.NaN, _fedAt = double.NegativeInfinity;
@@ -156,6 +160,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _pieces = pieces.ToArray();
             _size = new Vector3[_pieces.Length];
             _fell = new bool[_pieces.Length];
+            _gone = new bool[_pieces.Length];
             for (int i = 0; i < _pieces.Length; i++) _size[i] = _pieces[i].localScale;
         }
 
@@ -185,7 +190,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (meals > _meals) _fedAt = sim;
                 _meals = meals;
                 _left = EggStory.Smooth(jumped ? double.NaN : _left, secondsLeft, dt, tick);
-                if (_still) { _still = false; for (int i = 0; i < _pieces.Length; i++) { _fell[i] = false; _pieces[i].localScale = _size[i]; } }
+                if (_still) { _still = false; for (int i = 0; i < _pieces.Length; i++) { _fell[i] = _gone[i] = false; _pieces[i].localScale = _size[i]; } }
                 Now = HatchMoment.Now ? HatchStory.Egg(_left, sim - _fedAt, FeelGate.ReduceMotion) : EggStory.Before(_left, stir, sim - _fedAt, FeelGate.ReduceMotion);
             }
             else
@@ -201,36 +206,62 @@ namespace CriticalMass.Runtime.View.Dressing
             if (!_model.Evaluate(!resting)) return;
             _posed = true;
             if (_heart != null) _heart.localScale = _heartSize * EggStory.HeartSize(Now);
-            if (!hatched || Now.Seconds < EggStory.BurstSeconds) return;
+            if (!hatched) { Crumble(); return; }
+            for (int i = 0; i < _pieces.Length; i++) if (_gone[i]) _pieces[i].localScale = Vector3.zero;
+            float wide = HatchMoment.Now ? HatchStory.ShardsOut(sinceHatch) : 1f;
+            if (wide > 1f)
+                for (int i = 0; i < _pieces.Length; i++)
+                {
+                    Vector3 p = _model.Transform.InverseTransformPoint(_pieces[i].position);
+                    if (p.x * p.x + p.z * p.z < 0.04f) continue;
+                    _pieces[i].position = _model.Transform.TransformPoint(new Vector3(p.x * wide, p.y, p.z * wide));
+                }
+            if (Now.Seconds < EggStory.BurstSeconds) return;
             float left = EggStory.FallenSize(sinceHatch);
             for (int i = 0; i < _pieces.Length; i++)
             {
                 if (!_fell[i]) _fell[i] = _model.Transform.InverseTransformPoint(_pieces[i].position).y < EggStory.OffPedestal;
-                if (_fell[i]) _pieces[i].localScale = _size[i] * left;
+                if (_fell[i] && !_gone[i]) _pieces[i].localScale = _size[i] * left;
             }
             _still = EggStory.Over(sinceHatch);
+        }
+
+        /// <summary>A piece that comes off before the hatch crumbles as it falls: it lay on the paving for four seconds, black on light stone,
+        /// and looked like a hole in it.</summary>
+        void Crumble()
+        {
+            for (int i = 0; i < _pieces.Length; i++)
+            {
+                float k = EggStory.CrumblesAt(_model.Transform.InverseTransformPoint(_pieces[i].position).y);
+                _gone[i] = k <= 0f;
+                _pieces[i].localScale = _gone[i] ? Vector3.zero : _size[i] * k;
+            }
         }
 
         /// <summary>The egg is painted lime and its picture has no mask: above 1.5 the shader (CMToonKaijuLook) colours its lime seams too.</summary>
         public const float SeamsToo = 2f;
         Vector4 _glow, _light, _glowSet;
         bool _tinted;
+        float _pale;
 
         /// <summary>HatchMoment: its crystals, seams and heart in the colours of whom it leans to, as bright as the light inside. The change from
         /// one side to the other takes about half a second.</summary>
         public void Tint(KaijuState leans, float light, float dt)
         {
-            // Purple climbs over it by itself (the corruption); until then a wild one is nobody's.
-            KaijuLook look = leans == KaijuState.Azure ? KaijuLook.Azures : leans == KaijuState.Crimson ? KaijuLook.Crimson : KaijuLook.Nobodys;
+            // Purple climbs over it by itself (the corruption); what it leaves free shines pale in one that will be wild.
+            KaijuLook look = leans == KaijuState.Azure ? KaijuLook.Azures : leans == KaijuState.Crimson ? KaijuLook.Crimson : leans == KaijuState.Berserk ? KaijuLook.Wilds : KaijuLook.Nobodys;
             float k = _tinted ? 1f - Mathf.Exp(-6f * Mathf.Max(0f, dt)) : 1f;
             _glow = Vector4.Lerp(_glow, look.Glow, k);
             _light = Vector4.Lerp(_light, look.Light, k);
+            _pale = Mathf.Lerp(_pale, leans == KaijuState.Berserk ? 1f : 0f, k);
+            float purple = Mathf.Min(_shown / 200f, 1f - 0.24f * _pale);   // its tip and top seams stay light: purple on purple ground could not be seen
             Vector4 set = _glow * (0.75f + 0.85f * light);
             set.w = SeamsToo;
             if (_tinted && (set - _glowSet).sqrMagnitude < 1e-5f) return;
             _tinted = true;
             _glowSet = set;
             KaijuLook.SetCrystals(_paint, set, _light);
+            KaijuLook.SetCorruption(_paint, purple);
             foreach (Renderer r in _model.Renderers) if (r != null) r.SetPropertyBlock(_paint);
         }
 

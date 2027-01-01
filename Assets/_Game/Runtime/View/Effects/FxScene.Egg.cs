@@ -81,14 +81,14 @@ namespace CriticalMass.Runtime.View.Effects
             }
         }
 
-        /// <summary>The break: a wall of dust that runs out along the ground, grit in the air, and later a puff where each heavy piece comes down.</summary>
+        /// <summary>The break: one soft wave of dust with the light in it runs out along the ground, grit in the air, and later a puff where each heavy piece comes down.</summary>
         void EggOpens(World w)
         {
             double t = T(w.Tick);
             Vector3 foot = EggFoot(w), low = W(w.Map.Shrine.X, Ground(w.Map.Shrine.X, w.Map.Shrine.Z) + 0.08, w.Map.Shrine.Z);
             uint seed = Hash((uint)w.Tick, 58u, 3u);
             bool calm = FeelGate.ReduceMotion;
-            AddRing(t, low, 1.3f, (float)HatchStory.AirReach, 0.8f, S(HatchStory.AirAt(HatchStory.AirReach) + 0.25), DustLight, RingOnGround);
+            AddRing(t, low, 1.3f, (float)HatchStory.AirReach, 3f, S(HatchStory.AirAt(HatchStory.AirReach) + 0.45), Lit(DustMid, EggLight(w.Kaiju.State), 0.35f, 130), RingOnGround);
             int n = calm ? 5 : 14;
             for (int k = 0; k < n; k++)
             {
@@ -115,18 +115,25 @@ namespace CriticalMass.Runtime.View.Effects
             if (whole ? !(left < HatchStory.StirFrom) : !(since < 1.3)) return;
             float light = whole ? HatchStory.Light(left) : HatchStory.LightAfter(since);
             if (FeelGate.ReduceFlashing) light = Mathf.Min(0.45f, whole ? 0.45f * (float)((HatchStory.StirFrom - left) / HatchStory.StirFrom) : light);
-            Color32 col = EggColour(HatchMoment.Leans(w));
+            KaijuState leans = HatchMoment.Leans(w);
+            Color32 col = EggLight(leans);
             Vector3 foot = EggFoot(w), low = W(w.Map.Shrine.X, Ground(w.Map.Shrine.X, w.Map.Shrine.Z) + EggPaving + 0.03, w.Map.Shrine.Z), mid = foot + Vector3.up * 0.95f;
             const float tau = Mathf.PI * 2f;
 
+            // A wild egg is purple on purple: the ground round it is dark, its light is pale.
+            if (leans == KaijuState.Berserk)
+                ground.Ring(low, Vector3.right, Vector3.forward, 0f, EggPool, 0f, tau, 28, A(WildShade, 0.62f * (whole ? Mathf.Clamp01((float)(HatchStory.StirFrom - left) * 0.5f) : 1f - Mathf.Clamp01((float)since - 0.3f))), A(WildShade, 0f));
+            // At the break it runs out over the ground with the dust, and falls on whoever stands there.
+            float pool = whole ? EggPool : Mathf.Lerp(EggPool, BreakLight, Mathf.Clamp01((float)since / 0.25f));
             ground.Add = 255;
-            ground.Ring(low, Vector3.right, Vector3.forward, 0f, EggPool, 0f, tau, 28, A(col, 0.6f * light), A(col, 0f));
+            ground.Ring(low, Vector3.right, Vector3.forward, 0f, pool, 0f, tau, 28, A(col, 0.6f * light), A(col, 0f));
             ground.Add = 0;
             if (whole) EggRingOn(w, ground, low + Vector3.up * 0.02f, right, Mathf.Clamp01((float)(HatchStory.StirFrom - left) * 2f));
 
             air.Add = 255;
             float big = 1.15f + 0.9f * light;
             air.Ring(mid, right, up, 0f, big, 0f, tau, 20, A(col, 0.5f * light), A(col, 0f));
+            LightOnPeople(w, air, mid, pool, light, col, right, up, Vector3.Cross(up, right).normalized);
             // Light between the plates as they lift, gone with them.
             float beams = whole ? left < HatchStory.Opens ? 1f - (float)(left / HatchStory.Opens) : 0f : 1f - Mathf.Clamp01((float)since / 0.55f);
             if (beams > 0f && !FeelGate.ReduceFlashing)
