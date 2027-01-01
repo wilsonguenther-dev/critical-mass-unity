@@ -1,4 +1,5 @@
 using CriticalMass.Runtime.Game;
+using CriticalMass.Sim.Core;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Art
@@ -26,6 +27,16 @@ namespace CriticalMass.Runtime.View.Art
         }
 
         static bool _on = Default;
+
+        /// <summary>The corruption (0..1) from which the egg's small pictures are the purple ones. The purple climbs up the egg on the shrine;
+        /// here it has covered half of what the match camera sees of it, and the glowing heart.</summary>
+        public const double PurpleFrom = 0.5;
+
+        /// <summary>The egg on the shrine of this match is more purple than green. Never with the old egg, which stays as it is.</summary>
+        public static bool Purple(World w) => _on && DemoHooks.On(w) && Purple(DemoHooks.CorruptionNumber(w));
+
+        /// <summary>The same for a corruption of 0 to 200, as the egg box counts it.</summary>
+        public static bool Purple(int corruption) => _on && corruption >= PurpleFrom * DemoHooks.CorruptionMax;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => On = Default || FilmLooks.Asked(FilmLooks.Egg);

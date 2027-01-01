@@ -67,7 +67,7 @@ namespace CriticalMass.Runtime.Hud
             _egg = egg;
             if (_told || !WarnNow(egg, until)) return;
             _told = true;
-            DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggCracking);
+            DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.EggCracking, View.Art.NewKaijuEgg.Purple(w)));
         }
 
         /// <summary>The banner for the egg's last ten seconds comes with the box's own 10, from the same timer, or not at all. Pure.</summary>

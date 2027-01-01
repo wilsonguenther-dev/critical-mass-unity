@@ -64,6 +64,13 @@ New pictures of all six fighters (both teams), the small faces, the kaiju and th
 follow the egg on the shrine (`NewKaijuEgg`). The frightened baby's follow `KaijuLook.FrightenedBaby`. Their head places and class page positions are `BoldLook.NewHead` and `ClassRack.NewOff`.
 After a yes, delete the old files and move the new ones up a folder.
 
+## The purple egg, and the kaiju with lime crystals
+
+They follow the looks in the match and are off with them. From a corruption of 100 of 200 the new egg (`NewKaijuEgg`) has purple pictures:
+`kaiju-egg-corrupt`, `kaiju-egg-cracking-corrupt`, `map-egg-corrupt` and `portrait-kaiju-egg-corrupt`. With `KaijuLook.LimeWhenNobodys` a kaiju on
+nobody's side is `bold-kaiju-lime` on the main menu and `bold-hatchling-lime` on the results page; `kaiju-hatchling-lime` is the young one on
+the map, for the new set. Each has the camera, light, crop and size of the picture it stands in for, so change them together.
+
 ## The Crimson Miner
 
 His crystals are red. `python3 tools/art/crystal_red.py` makes his own files (`<name>-miner-crimson.png`) from the shared ones by the game's

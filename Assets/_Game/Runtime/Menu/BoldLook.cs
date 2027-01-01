@@ -169,11 +169,16 @@ namespace CriticalMass.Runtime.Menu
             new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.555f, 0.185f, 0.36f), new Vector3(0.475f, 0.2f, 0.4f),
         };
         public static Vector3 HeadOf(ClassId c) => (NewMenuPictures.On ? NewHead : Head)[(int)c];
-        public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+        public const string Kaiju = "bold-kaiju", KaijuLime = "bold-kaiju-lime", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", HatchlingLime = "bold-hatchling-lime", Hill = "bg-hill", SoftHill = "bg-hill-soft";
 
-        /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on.</summary>
+        /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on,
+        /// and nobody's has only lime crystals once KaijuLook.LimeWhenNobodys is.</summary>
         public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
-            state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild : Hatchling;
+            state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild
+            : CriticalMass.Runtime.View.Art.KaijuLook.IsLime(state) ? HatchlingLime : Hatchling;
+
+        /// <summary>The kaiju of the main menu is on nobody's side.</summary>
+        public static string MenuKaiju => CriticalMass.Runtime.View.Art.KaijuLook.Lime ? KaijuLime : Kaiju;
 
         /// <summary>Every picture of the look (tests).</summary>
         public static IEnumerable<string> Pictures()
@@ -181,8 +186,10 @@ namespace CriticalMass.Runtime.Menu
             yield return Hill;
             yield return SoftHill;
             yield return Kaiju;
+            yield return KaijuLime;
             yield return Hatchling;
             yield return HatchlingWild;
+            yield return HatchlingLime;
             for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
             yield return Figure(ClassId.Miner, TeamId.Crimson);
         }
@@ -202,7 +209,7 @@ namespace CriticalMass.Runtime.Menu
         public static void Heroes(RectTransform space)
         {
             Ground(space, "Kaiju Ground", 1610f, 868f, 640f, 64f);
-            Stand(space, "Kaiju", Kaiju, 1635f, 882f, 790f);
+            Stand(space, "Kaiju", MenuKaiju, 1635f, 882f, 790f);
             Ground(space, "Warrior Ground", 1130f, 948f, 620f, 56f);
             Stand(space, "Warrior", Figure(ClassId.Warrior), 1138f, 952f, 900f);
         }
