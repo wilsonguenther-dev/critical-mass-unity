@@ -45,6 +45,10 @@ namespace CriticalMass.Runtime.Game
         public int StructuresBlown;
         /// <summary>Blasts that hurt two or more fighters (Explosion Value &gt;= 2).</summary>
         public int MultiHits;
+        /// <summary>The most knock-outs in one go: each within MomentLog.MultiWindowSeconds of the one before.</summary>
+        public int BestMulti;
+        internal int Multi;
+        internal double LastKillAt;
         /// <summary>The job points inside Points (RoleAwards.RolePoints).</summary>
         public int RolePoints;
     }
@@ -190,6 +194,13 @@ namespace CriticalMass.Runtime.Game
                         break;
                     case SimEventType.Death:
                         if (e.B == Damage.KaijuSource && Valid(w, e.A)) KaijuKillsOfTeam[(int)w.Actors[e.A].Team]++;
+                        if (Valid(w, e.B) && e.B < ActorCount && e.B != e.A)
+                        {
+                            ActorStats by = Actors[e.B];
+                            by.Multi = by.Multi > 0 && w.Match.Time - by.LastKillAt <= MomentLog.MultiWindowSeconds ? by.Multi + 1 : 1;
+                            by.LastKillAt = w.Match.Time;
+                            by.BestMulti = Math.Max(by.BestMulti, by.Multi);
+                        }
                         break;
                     case SimEventType.DeliverBiomass:
                         if (Valid(w, e.A) && e.A < ActorCount) Actors[e.A].Biomass += (int)Math.Round(e.Value);

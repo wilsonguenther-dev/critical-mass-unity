@@ -81,6 +81,13 @@ namespace CriticalMass.Runtime.Hud
             return false;
         }
 
+        /// <summary>A label this big (screen px, y up) would lie over a panel. Its point alone may be clear while its words are not.</summary>
+        public static bool Covers(Rect label)
+        {
+            for (int i = 0; i < _n; i++) if (ScreenRect(i, out Rect r) && r.Overlaps(label)) return true;
+            return false;
+        }
+
         /// <summary>
         /// Slides an edge point (screen px, y up) off every panel it lands on: up or down, toward the screen centre cy, to
         /// the panel's edge plus pad. Two passes (a panel below another).
