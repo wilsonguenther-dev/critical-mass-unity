@@ -121,6 +121,7 @@ Shader "CM/WallDress"
             void FadeClip(float3 positionWS, float4 positionCS)
             {
                 CMFadeVolumesClip(positionWS, positionCS, 0.0);
+                clip(0.5 - CMGhostShare(positionWS));   // what hangs on see-through stone is away
                 if (_CMFadeCam.w > 0.5 && CMFadeLine(positionWS)) discard;
             }
 

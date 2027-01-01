@@ -258,6 +258,28 @@ namespace CriticalMass.Runtime.View.Dressing
             LastTriangles = shown + _groundTris + SkirtTriangles;
         }
 
+        private readonly List<MeshRenderer> _wallParts = new List<MeshRenderer>();
+
+        /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone.</summary>
+        public void ShownScenery(Bounds box, List<MeshRenderer> into)
+        {
+            foreach (KeyValuePair<int, Chunk> g in _groups)
+            {
+                Chunk ch = g.Value;
+                if (g.Key >= SkyKeyBase || ch.Shown < 0 || !ch.HasBounds || !ch.Bounds.Intersects(box)) continue;
+                List<MeshRenderer> rs = ch.ByLevel[ch.Shown];
+                for (int i = 0; i < rs.Count; i++)
+                    if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !into.Contains(rs[i])) into.Add(rs[i]);
+            }
+            for (int k = 0; k < _breakables.Count; k++)
+            {
+                MeshFilter mf = _breakables[k].mf;
+                if (mf == null || !box.Contains(new Vector3(mf.transform.position.x, box.center.y, mf.transform.position.z))) continue;
+                mf.GetComponentsInChildren(false, _wallParts);
+                for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
+            }
+        }
+
         /// <summary>The nearest level to "want" that quality q builds (pure; tests).</summary>
         public static int BuiltLevel(int q, int want)
         {

@@ -73,6 +73,11 @@ Shader "CM/Toon"
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
         _CarriedGear ("Carried By A Fighter (no see-through window in it)", Range(0, 1)) = 0
+        _Ghost ("See-Through Stone (0 none, 1 without the strip, 2 the strip, 3 both; StoneGhost)", Range(0, 3)) = 0
+        _GhostSrc ("See-Through Stone: Blend Source", Float) = 1
+        _GhostDst ("See-Through Stone: Blend Destination", Float) = 0
+        _HullCull ("Outline Pass: Cull (1 front, 2 back)", Float) = 1
+        _HullMask ("Outline Pass: Colour Mask", Float) = 15
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
         [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
@@ -94,6 +99,7 @@ Shader "CM/Toon"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Blend [_GhostSrc] [_GhostDst]   // One Zero but on see-through stone
             Cull Back
             ZWrite On
 
@@ -145,6 +151,7 @@ Shader "CM/Toon"
 
             half4 CMToonForwardFragment(CMToonForwardVaryings input) : SV_Target
             {
+                half opacity = CMToonGhost(input.positionWS);
                 float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
                 // Handles cascades and screen-space shadows itself.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -279,7 +286,7 @@ Shader "CM/Toon"
                     else color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
                     [branch] if (_CMBackdrop.x > 0.5) color = CMBdFloor(color, input.positionWS, GetCameraPositionWS(), mainLight.direction);
                 }
-                return half4(color, 1.0);
+                return half4(color, opacity);
             }
             ENDHLSL
         }
@@ -289,7 +296,8 @@ Shader "CM/Toon"
         {
             Name "Outline"
             Tags { "LightMode" = "SRPDefaultUnlit" }
-            Cull Front
+            Cull [_HullCull]   // Front; see-through stone lays its depth with this pass first: Back, no colour
+            ColorMask [_HullMask]
             ZWrite On
 
             HLSLPROGRAM
@@ -312,6 +320,7 @@ Shader "CM/Toon"
                 CMToonOutlineVaryings output;
                 output.outer = 1.0h;
                 if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
+                else if (_Ghost > 1.5h && _Ghost < 2.5h) output.positionCS = CMToonPositionCS(input);   // the surface itself
                 else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 if (_Finish.y > 0.0h && input.outlineW.y > 19.5) output.positionWS.y *= 0.30;   // the heavy rock's line is as clear of the haze as the rock
@@ -328,7 +337,9 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFade(input.positionWS, 3.0);
+                CMToonFade(input.positionWS, _Ghost > 1.5h && _Ghost < 2.5h ? 0.0 : 3.0);
+                half opacity = CMToonGhost(input.positionWS);
+                if (_Ghost > 2.5h) clip(opacity - 0.996h);   // no line on see-through stone
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;

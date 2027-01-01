@@ -1,5 +1,6 @@
 using System;
 using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Grid;
 using NUnit.Framework;
 using UnityEngine;
@@ -58,11 +59,12 @@ namespace CriticalMass.Runtime.Tests
         [TestCase(0.8)]
         [TestCase(1.5)]
         [TestCase(3)]
-        public void AHighWallBehindHimBringsItForwardAndItStaysLevel(double gap)
+        public void AHighWallBehindHimIsSeenThroughAndItStaysBackAndLevel(double gap)
         {
             StoneShape wall = Wall(5, Z + gap, 35, Z + gap + 3, 8);
             GroundFollow f = Settled(wall);
-            Assert.Less(f.CamZ, Z + gap, "in front of the wall");
+            Assert.Greater(f.CamZ - Z, 2.4, "not close behind him");
+            Assert.AreEqual(f.CamZ > Z + gap, f.HiddenByStone(null, wall, X, 0, Z), "what stands between is drawn see-through");
             Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.15));
             Assert.LessOrEqual(f.Pitch, GroundFollow.StonePitch, "never down on his head");
         }
@@ -94,6 +96,9 @@ namespace CriticalMass.Runtime.Tests
         public void WithHisBackToAWallHeIsStillInThePicture(double gap) =>
             Assert.AreEqual("", Missing(Settled(Wall(5, Z + gap, 35, Z + gap + 3, 8)), X, Z));
 
+        /// <summary>When he walks on past a wall the lens goes through it (it is see-through then), and never stays in it.</summary>
+        const int PassingFrames = 12;
+
         [Test]
         public void RunningFromAWallAndAlongItHeStaysInThePicture()
         {
@@ -102,6 +107,7 @@ namespace CriticalMass.Runtime.Tests
             {
                 var f = new GroundFollow();
                 double x = X, z = 20.5;
+                int inside = 0;
                 for (int i = 0; i < 120; i++)
                 {
                     if (i >= 30) { x += vx * Dt; z += vz * Dt; }
@@ -115,7 +121,8 @@ namespace CriticalMass.Runtime.Tests
                         g.TargetZ += lz;
                     }
                     f.Step(g);
-                    Assert.IsFalse(wall.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"in the stone, frame {i}");
+                    inside = wall.Touches(f.CamX, f.CamY, f.CamZ, 0.05) ? inside + 1 : 0;
+                    Assert.LessOrEqual(inside, PassingFrames, $"stays in the stone, frame {i}");
                     Assert.AreEqual("", Missing(f, x, z), $"frame {i}, running {vx}, {vz}: {f.Dist:0.00} behind him");
                 }
             }
@@ -148,11 +155,68 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void APostBehindHimIsPassedAtTheSide()
+        public void APostBehindHimIsSeenThrough()
         {
-            GroundFollow f = Settled(Wall(19.6, 21.5, 20.4, 22.3, 5));
-            Assert.Greater(f.Dist, 3, "there is room beside it");
-            Assert.Greater(Math.Abs(f.CamX - X), 0.5);
+            StoneShape post = Wall(19.6, 21.5, 20.4, 22.3, 5);
+            GroundFollow f = Settled(post);
+            Assert.AreEqual(FollowCamera.ThirdDistance, f.Dist, 0.05);
+            Assert.AreEqual(X, f.CamX, 0.05, "straight behind him, as in the open");
+            Assert.IsTrue(f.HiddenByStone(null, post, X, 0, Z));
+            Assert.IsFalse(f.HiddenByStone(null, new StoneShape(40, 40), X, 0, Z));
+        }
+
+        [Test]
+        public void TheLensNeverStandsInAHollowTower()
+        {
+            var tower = new StoneShape(40, 40);   // four thin walls and a roof round the lens's own place
+            for (double a = 22.5; a <= 26; a += 0.1)
+                for (double b = 0; b <= 6; b += 0.1)
+                {
+                    tower.Mark(a - 4.25, b, 22.5); tower.Mark(a - 4.25, b, 26); tower.Mark(18.25, b, a); tower.Mark(21.75, b, a);
+                    for (double c = 18.25; b == 0 && c <= 21.75; c += 0.1) tower.Mark(c, 6, a);
+                }
+            Assert.IsTrue(tower.Encloses(20, 3, 24.2));
+            Assert.IsFalse(tower.Encloses(20, 3, 21));
+            GroundFollow f = Settled(tower);
+            Assert.IsFalse(tower.Encloses(f.CamX, f.CamY, f.CamZ), $"{f.CamX:0.0} {f.CamY:0.0} {f.CamZ:0.0}");
+            Assert.AreEqual("", Missing(f, X, Z));
+        }
+
+        /// <summary>The view turns at most TiltSpeed deg a second by itself, and the player's own hand at once.</summary>
+        [Test]
+        public void TheViewTipsCalmlyAndTheHandAtOnce()
+        {
+            StoneShape wall = Wall(5, 21.5, 35, 24.5, 8);
+            var f = new GroundFollow();
+            double last = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double framed = i / 100 % 2 * 26, hand = i >= 350 ? 24 : 14;
+                f.SetYaw(0);
+                f.SetPitch(hand + framed, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                GroundFollowInput g = At(wall, X + i * 0.05, Z - (i % 200) * 0.02, i == 0);
+                g.HandPitch = hand;
+                f.Step(g);
+                if (i == 350) Assert.Greater(f.Pitch - last, 8, "his hand");
+                else if (i > 0) Assert.LessOrEqual(Math.Abs(f.Pitch - last), GroundFollow.TiltSpeed * Dt + 1e-6, $"frame {i}");
+                last = f.Pitch;
+            }
+        }
+
+        [Test]
+        public void SeeThroughStoneIsAStripFromFootToTopThatEndsBeforeHim()
+        {
+            Assert.AreEqual(1, StoneGhost.Share(0, 2, 0, 3, 1), 1e-6);
+            Assert.AreEqual(1, StoneGhost.Share(1.4f, 2, 0, 9, 1), 1e-6, "as high as the stone is");
+            Assert.AreEqual(0, StoneGhost.Share(2.5f, 2, 0, 3, 1), 1e-6, "beside it the stone is whole");
+            Assert.AreEqual(0, StoneGhost.Share(0, 0.1f, 0, 3, 1), 1e-6, "not behind him");
+            Assert.AreEqual(0, StoneGhost.Share(0, 2, 0, 0.2f, 1), 1e-6, "its foot stays");
+            Assert.AreEqual(0, StoneGhost.Share(0, 2, 2, 3, 1), 1e-6);
+            float held = 0, amount = 0;
+            for (int i = 0; i < 15; i++) amount = StoneGhost.Ease(amount, ref held, true, 1 / 60f, false);
+            Assert.AreEqual(1, amount, 1e-6);
+            amount = StoneGhost.Ease(amount, ref held, false, 1 / 60f, false);
+            Assert.AreEqual(1, amount, 1e-6, "it stays a moment, so it does not flicker at an edge");
         }
 
         [Test]
@@ -161,12 +225,14 @@ namespace CriticalMass.Runtime.Tests
             StoneShape tower = Wall(17, 21.5, 19, 24, 9);
             var f = new GroundFollow();
             double last = -1;
+            int inside = 0;
             for (int i = 0; i < 480; i++)
             {
                 f.SetYaw(i * 1.5);
                 f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
                 f.Step(At(tower, X, Z, i == 0));
-                Assert.IsFalse(tower.Touches(f.CamX, f.CamY, f.CamZ, 0.05), $"frame {i}");
+                inside = tower.Touches(f.CamX, f.CamY, f.CamZ, 0.05) ? inside + 1 : 0;
+                Assert.LessOrEqual(inside, PassingFrames, $"frame {i}");
                 if (last >= 0) Assert.Less(Math.Abs(f.Dist - last), 2.2, $"frame {i}: over the stone at most");
                 last = f.Dist;
             }
@@ -175,9 +241,9 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void ItIsBackInTheOpenWithinTwoSeconds()
         {
-            StoneShape wall = Wall(5, 21, 35, 24, 8);
+            StoneShape wall = Wall(5, 21.5, 35, 26.5, 8);
             GroundFollow f = Settled(wall);
-            Assert.Less(f.Dist, 1.5);
+            Assert.Greater(f.Off, 0.5);
             var open = new StoneShape(40, 40);
             for (int i = 0; i < 120; i++)
             {
@@ -186,6 +252,7 @@ namespace CriticalMass.Runtime.Tests
                 f.Step(At(open));
             }
             Assert.Greater(f.Dist, 4);
+            Assert.Less(f.Off, 0.05);
         }
 
         /// <summary>Close behind him the YOU tag floated up to two thirds of the picture over his head: now it is over the head itself, or away.</summary>

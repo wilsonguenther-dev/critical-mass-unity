@@ -61,6 +61,25 @@ namespace CriticalMass.Runtime.Camera
             return false;
         }
 
+        bool At(int cx, int cy, int cz) => cx >= 0 && cz >= 0 && cx < _w && cz < _h && cy >= 0 && cy < Levels && (_stone[(cz * _w + cx) * 2 + (cy >> 6)] >> (cy & 63) & 1) != 0;
+
+        /// <summary>How far a wall may stand from a point inside a hollow building (boxes: 4 u).</summary>
+        const int Hollow = 32;
+
+        /// <summary>This point is inside a hollow tower or house: stone over it, and on three sides at least.</summary>
+        public bool Encloses(double x, double y, double z)
+        {
+            int cx = (int)Math.Floor(x / Box), cz = (int)Math.Floor(z / Box), cy = (int)Math.Floor((y - Bottom) / Box);
+            if (cx < 0 || cz < 0 || cx >= _w || cz >= _h || cy < 0 || cy >= Levels - 1) return false;
+            int at = (cz * _w + cx) * 2;
+            if (((_stone[at] & Bits(cy + 1, 63)) | (_stone[at + 1] & Bits(cy + 1 - 64, 63))) == 0) return false;
+            int sides = 0;
+            for (int d = 0; d < 4; d++)
+                for (int i = 1; i <= Hollow; i++)
+                    if (At(cx + (d == 0 ? i : d == 1 ? -i : 0), cy, cz + (d == 2 ? i : d == 3 ? -i : 0))) { sides++; break; }
+            return sides >= 3;
+        }
+
         /// <summary>The bits a to b of one word; what lies outside 0 to 63 is left out.</summary>
         static ulong Bits(int a, int b)
         {

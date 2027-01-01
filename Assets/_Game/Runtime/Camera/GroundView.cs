@@ -1358,7 +1358,7 @@ namespace CriticalMass.Runtime.Camera
                 {
                     SeeThroughCylinder c = _fol[i];
                     if (c.Id == 0) continue;   // the Kaiju is never faded
-                    if (_stone != null && c.Keep == KeepWhole.Stone) continue;   // nor is stone: the lens comes forward instead
+                    if (_stone != null && c.Keep == KeepWhole.Stone) continue;   // stone has its own rule: StoneGhost
                     double dlx = lx - c.X, dlz = lz - c.Z, dpx = px - c.X, dpz = pz - c.Z;
                     bool lensIn = dlx * dlx + dlz * dlz < (c.R + 0.35) * (c.R + 0.35) && ly > c.Y0 - 0.35 && ly < c.Y1 + 0.35;
                     bool meIn = dpx * dpx + dpz * dpz < (c.R + 0.2) * (c.R + 0.2) && c.Y1 > py + 1.0 && c.Y0 < py + 2.6;
@@ -1372,7 +1372,16 @@ namespace CriticalMass.Runtime.Camera
                 }
             }
             EaseFades(dt, target >= 0);
-            if (target < 0) { ClearVolumes(); return; }
+            if (target < 0) { StoneGhost.Off(); ClearVolumes(); return; }
+            {
+                bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
+                Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
+                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), _follow.HiddenByStone(w.Map, _stone, px, py, pz), (float)dt);
+                Vector3 foe = duel ? _duelChest : lens;
+                SimSpace.ToSim(foe, out double fx, out double fz);
+                StoneGhost.Want(1, lens, foe, duel && _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz), (float)dt);
+                StoneGhost.Draw(_world);
+            }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
         }
 
@@ -1504,6 +1513,7 @@ namespace CriticalMass.Runtime.Camera
 
         void ClearVolumes()
         {
+            StoneGhost.Off();
             if (!_volSet) return;
             for (int k = 0; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);

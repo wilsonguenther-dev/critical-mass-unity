@@ -27,6 +27,9 @@ Texture2D<float> _CMGroundTex;
 float4 _CMGroundInfo;
 float4 _CMKeepWhole[16];
 float _CMKeepWholeCount;
+// Stone between the third-person lens and a body (StoneGhost.cs; all zero = off): A = world x, z of the lens, of the body; B.x how far open.
+float4 _CMGhostA[2];
+float4 _CMGhostB[2];
 
 bool CMFadeInSelf(float3 p)
 {
@@ -41,6 +44,24 @@ float CMAboveGround(float3 p)
     float2 c = float2(p.x, -p.z);
     if (_CMGroundInfo.z < 0.5 || c.x < 0.0 || c.y < 0.0 || c.x >= _CMGroundInfo.x || c.y >= _CMGroundInfo.y) return 1000.0;
     return p.y - _CMGroundTex.Load(int3((int2)c, 0));
+}
+
+// How see-through stone is at this point (0..1): a strip from the lens to the body, soft at both sides, never the stone's foot. StoneGhost.Share.
+float CMGhostShare(float3 p)
+{
+    float most = 0.0;
+    for (int i = 0; i < 2; i++)
+    {
+        if (_CMGhostB[i].x <= 0.0) continue;
+        float2 a = _CMGhostA[i].xy, s = _CMGhostA[i].zw - a;
+        float far = max(length(s), 1e-3);
+        s /= far;
+        float2 d = p.xz - a;
+        float along = dot(d, s);
+        if (along < -1.2 || along > far) continue;
+        most = max(most, _CMGhostB[i].x * (1.0 - smoothstep(1.5, 2.4, abs(d.x * s.y - d.y * s.x))) * smoothstep(0.2, 0.45, far - along));
+    }
+    return most > 0.0 ? most * smoothstep(0.3, 0.8, CMAboveGround(p)) : 0.0;
 }
 
 // Asked only at a pixel that would be cut or rimmed.
