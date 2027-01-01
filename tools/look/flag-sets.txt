@@ -32,6 +32,8 @@ hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -no
 # world. compare-films.py bridge-give-off bridge-give.
 bridge-give-off | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -noDynamicScale -quality High
 bridge-give | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -bridgeGive -noDynamicScale -quality High
+# The water from as near as a player gets: streams, the egg's water, a bridge's rail and a tree beside the lens in third person, the foot of two falls.
+water-close | 600 | 0 | -demoTour -tourPart water -worldPolish2 -waterLight -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High

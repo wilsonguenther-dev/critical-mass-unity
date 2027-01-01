@@ -1343,7 +1343,7 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>
         /// The third-person camera never dodges scenery by moving in: what stands in the way is faded instead. A tree, a
         /// grove or a prop is faded (FadeInWay) while the line from the lens to my head or chest (or to the framed enemy's
-        /// chest) crosses it or I stand inside its crown; gone (1) while the lens is inside it. Each fade eases at
+        /// chest) crosses it or I stand inside its crown; gone (1) while the lens is inside it or it fills much of the picture from beside the line (CrownFills). Each fade eases at
         /// FadeRate per second. Sent to the toon shaders as up to eight cylinders (CMFadeVolumes.hlsl), with the lens
         /// sphere and my keep capsule. target &lt; 0: everything off (first person, watching).
         /// </summary>
@@ -1354,6 +1354,7 @@ namespace CriticalMass.Runtime.Camera
             if (target >= 0 && w != null)
             {
                 double lx = _follow.CamX, ly = _follow.CamY, lz = _follow.CamZ;
+                double vfov = _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, aspect = _cam != null ? _cam.aspect : 16.0 / 9.0;
                 bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
                 double ex = 0, ey = 0, ez = 0;
                 if (duel)
@@ -1375,12 +1376,23 @@ namespace CriticalMass.Runtime.Camera
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.0, pz, 0.0, c)
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c);
                     bool foe = duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c);
+                    // Beside the line, but so near the lens that it fills much of the picture: gone too, until it has shrunk well below that.
+                    if (!lensIn && c.Soft && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
                     WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
             EaseFades(dt, target >= 0);
             if (target < 0) { ClearVolumes(); return; }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
+        }
+
+        /// <summary>The share of the picture from which a crown beside the line is taken away whole, and the share below which it comes back.</summary>
+        public const double CrownFills = 0.18, CrownClears = 0.11;
+
+        bool Gone(int id)
+        {
+            for (int k = 0; k < _fadeCount; k++) if (_fadeCyl[k].Id == id) return _fadeAmt[k] > FadeInWay;
+            return false;
         }
 
         void WantFade(in SeeThroughCylinder c, float want, int hides)

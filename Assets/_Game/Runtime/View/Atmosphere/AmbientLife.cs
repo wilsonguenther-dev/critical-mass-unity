@@ -569,7 +569,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Creatures = cs.Count;
 
             var alpha = AmbientLayout.Clouds(b, mapW, mapH);
-            var anchored = AmbientLayout.Anchored(b, trees, falls, heads, feet);
+            var anchored = AmbientLayout.Anchored(b, trees, WaterLight.On ? null : falls, heads, feet);   // the new falls bring their own mist
             if (b.Banks + b.Streaks + b.Bolts + b.Drips > 0)
             {
                 // The drip and mist anchors come from the world around the arena (same deterministic layout, scratch mesh).
