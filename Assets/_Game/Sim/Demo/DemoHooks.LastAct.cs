@@ -30,7 +30,7 @@ namespace CriticalMass.Sim.Core
     {
         /// <summary>Kaiju.DamageKaiju, as it goes down: how long it stays down. Known from the start, so the clock on the screen never jumps.</summary>
         public static double KoFor(World w, double seconds) =>
-            w.Demo == null || w.Demo.BoardOpened ? seconds : LastActDown(Cfg(w).LastAct, seconds, w.Config.MatchSeconds - w.Match.Time);
+            w.Demo == null || w.Demo.BoardOpened ? seconds : LastActDown(Cfg(w).LastAct, SecondHalfDown(w, seconds), w.Config.MatchSeconds - w.Match.Time);
 
         /// <summary>Pure: seconds down for a knock-out that lasts seconds, with left seconds on the match clock.</summary>
         public static double LastActDown(LastActDemoConfig c, double seconds, double left)

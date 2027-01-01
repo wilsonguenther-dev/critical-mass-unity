@@ -1273,5 +1273,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.KaijuSense.Hitters` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | At most this many hit it at once; the others keep the hill. |
 | `Depth.Demo.KaijuSense.FromTheHill` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | They hit it from the hill's side, and from inside the circle when it can be reached from there. |
 | `Depth.Demo.KaijuSense.StepOut` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | Everybody steps out of its slam and its claw, not only who hunts it. |
-| `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out gets up wild: then nobody has it. |
-| `Depth.Demo.SecondHalf.Takes` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | Every blow takes this share of its damage off a side's kaiju, so losing it is not a matter of a moment. |
+| `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out stays down for most of what is left: then nobody has it. |
+| `Depth.Demo.SecondHalf.DownSeconds` | 105 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | For this long, instead of KaijuConfig.KoSeconds. |

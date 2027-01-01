@@ -6,7 +6,7 @@ Standard library only."""
 import glob, math, sys
 
 NAMES = ("seed cls enemies seat arm chosen fed_a fed_c hatch_a hatch_c a c winner time turns up kos first_ko hits_on state "
-         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split() + [f"{p}_{k}" for p in ("stands", "lies") for k in ("a", "c", "hill_a", "hill_c", "alive_a", "alive_c", "by_a", "by_c", "s", "level")] + ["held"]
+         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split() + [f"{p}_{k}" for p in ("stands", "lies") for k in ("a", "c", "hill_a", "hill_c", "alive_a", "alive_c", "by_a", "by_c", "s", "level")] + ["held", "first_fall"]
 TEXT = {"cls", "enemies", "seat", "arm", "chosen", "winner", "state"}
 
 
@@ -121,7 +121,7 @@ def shape(rows):
             sec = sum(r[p + "_s"] for r, _ in g)
             t = lambda k: [sum(r[f"{p}_{k}{e if s == 'Azure' else 'ca'['ac'.index(e)]}"] for r, s in g) / sec for e in "ac"]
             q, h, a, b = t(""), t("hill_"), t("alive_"), t("by_")
-            out.append(f"{p:6} {q[0]*60:3.0f}:{q[1]*60:<3.0f} hill {h[0]:.2f}:{h[1]:.2f} alive {a[0]:.2f}:{a[1]:.2f} at it {b[0]:.2f}:{b[1]:.2f} enemies' level {sum(r[p + '_level'] for r, _ in g) / sec:.2f}")
+            out.append(f"{p:6} {q[0]*60:3.0f}:{q[1]*60:<3.0f} hill {h[0]:.2f}:{h[1]:.2f} alive {a[0]:.2f}:{a[1]:.2f} at it {b[0]:.2f}:{b[1]:.2f} enemies (0 Easy, 1 Normal, 2 Hard) {sum(r[p + '_level'] for r, _ in g) / sum(r[p + '_alive_c'] for r, _ in g) * 5:.2f}")
         print(f"{key[0]:10}{key[1]:6}{key[2]:34}{len(g):4d}  " + " | ".join(out))
 
 

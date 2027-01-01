@@ -31,3 +31,39 @@ Before, the other side left the hill to hunt something that scores nothing, and 
 With the egg choosing for itself, three stand-in players, 720 matches: the side that is behind at the hatch and has no kaiju wins 14 to
 20 % (before 3 to 7 %), the lead changes about three times after the hatch (before 1.8), the player wins 56, 67 and 75 % (newcomer,
 middling, strong; before 58, 71, 90), and one match in 720 is a walkover (the winner has more than three times the points).
+
+## The shape of the second half
+
+While the kaiju stands, its side scores about 36 points a minute and the other 21; while it lies, about 22 and 35 (before: 43 to 14, and
+20 to 37). Its own side does not stay with it. The enemies follow the score, so by the time the player's kaiju falls they play mostly at
+Hard. Following more gently after the hatch was tried (100 seeds in every row) and is not worth it: held within one fighter's step of
+Normal, the kaiju's side wins 86 to 92 % and the lead changes 1.8 to 2.0 times instead of 3.1; no step for 30 seconds after a hatch or a
+fall gives 74 to 76 % and 2.4 to 2.8 changes.
+
+## The rule behind -secondHalf (off)
+
+A side's kaiju that the other side knocks out is down for 105 seconds instead of 60. Most often that is nearly all that is left of the
+match, so the knock-down takes it out of the other side's hands. 240 seeds in every row:
+
+| Player | Kaiju | Points | Its side wins | Without any kaiju |
+|---|---|---|---|---|
+| newcomer | Azure | +16 | 68 % | 47 % |
+| newcomer | Crimson | +13 | 72 % | 53 % |
+| middling | Azure | +18 | 68 % | 51 % |
+| middling | Crimson | +14 | 68 % | 49 % |
+| strong | Azure | +26 | 75 % | 60 % |
+| strong | Crimson | +16 | 67 % | 40 % |
+| autopilot | Azure | +40 | 83 % | 62 % |
+| autopilot | Crimson | +21 | 64 % | 38 % |
+
+With the egg choosing for itself (newcomer, middling, strong): the side that is behind and has no kaiju wins 34, 31 and 20 %, the player
+wins 56, 59 and 70 %, the lead changes about three times, 2 matches in 720 are walkovers. A side has its kaiju on its feet for about 2:20
+of the four minutes.
+
+What else was tried, and why not:
+
+- **It gets up wild.** Its side wins 51 to 60 %, and a kaiju of Crimson's is worth nothing (0 to 5 points).
+- **It gets up wild, and is twice as hard to knock down.** 70 % on average, but 78 to 93 % for Azure's and 41 to 65 % for Crimson's.
+- **It gets up for the other side.** Its own side wins 31 %.
+- **Wild only after the second fall.** 82 to 87 %: too few matches have a second fall.
+- **Down for 90 or 120 seconds.** 73 to 75 % and 60 to 64 %; 105 is between them.

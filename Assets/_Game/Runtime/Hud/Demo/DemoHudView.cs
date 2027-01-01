@@ -586,7 +586,7 @@ namespace CriticalMass.Runtime.Hud
             }
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
-            Set(_kaijuNote, down ? View.Demo.KaijuSide.On && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : s.FreePlay ? DemoHudWords.WillBeBack : DemoHudWords.AfterDown(s.Kaiju) : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            Set(_kaijuNote, down ? (View.Demo.KaijuSide.On || SecondHalf.On) && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
         }
 
         void Tug(bool on, double azure, double crimson)

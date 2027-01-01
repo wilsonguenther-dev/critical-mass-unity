@@ -17,7 +17,7 @@ namespace CriticalMass.Sim.Tests.Demo
 
         static void Numbers(SecondHalfDemoConfig c)
         {
-            c.Takes = 9;
+            c.DownSeconds = 5;
         }
 
         /// <summary>A whole match, tick by tick, with a knock-out of the kaiju in it: with the switch off the rule's numbers change nothing.</summary>
@@ -55,40 +55,32 @@ namespace CriticalMass.Sim.Tests.Demo
             return -1;
         }
 
-        /// <summary>Half of every blow counts, and the one that was knocked out gets up as nobody's, for both sides the same.</summary>
+        /// <summary>It is down for the rule's time and gets up as it was, for both sides the same.</summary>
         [TestCase(KaijuState.Azure, TeamId.Crimson)]
         [TestCase(KaijuState.Crimson, TeamId.Azure)]
-        public void ASidesKaijuIsHarderToKnockDownAndGetsUpWild(KaijuState whose, TeamId other)
+        public void ASidesKaijuStaysDownForLonger(KaijuState whose, TeamId other)
         {
-            World off = Hatched(false, whose), on = Hatched(true, whose);
-            foreach (World w in new[] { off, on })
+            foreach (bool on in new[] { false, true })
             {
-                double before = w.Kaiju.Hp;
-                Kaiju.DamageKaiju(w, OneOf(w, other), 100);
-                Assert.AreEqual(w == on ? 50 : 100, before - w.Kaiju.Hp, 1e-3);
+                World w = Hatched(on, whose);
                 w.Kaiju.Hp = 1;
                 Kaiju.DamageKaiju(w, OneOf(w, other), 100);
-                Assert.Greater(w.Kaiju.KoIn, 0);
-                Assert.AreEqual(whose, w.Kaiju.State, "while it lies there it is still theirs");
-                DemoKit.Run(w, 61 * 30);
-                Assert.LessOrEqual(w.Kaiju.KoIn, 0);
-                Assert.AreEqual(w == on ? KaijuState.Berserk : whose, w.Kaiju.State);
+                Assert.AreEqual(on ? w.Config.Depth.Demo.SecondHalf.DownSeconds : w.Config.Kaiju.KoSeconds, w.Kaiju.KoIn, 1e-3);
+                DemoKit.Run(w, (int)(w.Kaiju.KoIn * 30) + 15);
+                Assert.LessOrEqual(w.Kaiju.KoIn, 0, "it is back");
+                Assert.AreEqual(whose, w.Kaiju.State, "and still theirs");
             }
-            Assert.AreNotEqual(ConfigHash.Of(off.Config), ConfigHash.Of(on.Config));
+            Assert.AreNotEqual(ConfigHash.Of(Match(c => { }).Config), ConfigHash.Of(Match(c => c.On = true).Config));
         }
 
-        /// <summary>A wild one is nobody's already: full blows, and it stays wild.</summary>
+        /// <summary>A wild one was nobody's already.</summary>
         [Test]
         public void AWildOneIsAsBefore()
         {
             World w = Hatched(true, KaijuState.Berserk);
-            double before = w.Kaiju.Hp;
-            Kaiju.DamageKaiju(w, OneOf(w, TeamId.Azure), 100);
-            Assert.AreEqual(100, before - w.Kaiju.Hp, 1e-3);
             w.Kaiju.Hp = 1;
             Kaiju.DamageKaiju(w, OneOf(w, TeamId.Azure), 100);
-            DemoKit.Run(w, 61 * 30);
-            Assert.AreEqual(KaijuState.Berserk, w.Kaiju.State);
+            Assert.AreEqual(w.Config.Kaiju.KoSeconds, w.Kaiju.KoIn, 1e-3);
         }
     }
 }

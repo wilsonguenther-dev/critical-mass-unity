@@ -752,7 +752,6 @@ namespace CriticalMass.Runtime.View
         public const float CalloutCentre = HudZones.AlertTop + 41f;   // 27 half-height + the 14 px drop-in
 
         private double _calloutSaid = -1;
-        private KaijuState _fellAs;   // whose it was when it was knocked out
 
         private void ApplyCallout(World w, double simNow)
         {
@@ -766,8 +765,7 @@ namespace CriticalMass.Runtime.View
                 if (on && _calloutAt != _calloutSaid && _calloutKind != KaijuMomentKind.HatchSoon)
                 {
                     _calloutSaid = _calloutAt;
-                    if (_calloutKind == KaijuMomentKind.KnockedOut) _fellAs = w.Kaiju.State;
-                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.KaijuDown : DemoHudWords.BackUp(_fellAs, w.Kaiju.State), Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State), Game.Shout.KaijuNews);
+                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.Fell(w.Kaiju.State) : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State), Game.Shout.KaijuNews);
                 }
                 on = false;
             }

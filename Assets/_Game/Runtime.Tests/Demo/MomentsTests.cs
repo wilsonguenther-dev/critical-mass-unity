@@ -211,7 +211,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             finally { ControlBindings.SetHand(was); }
         }
 
-        /// <summary>The owners' rule of the second half: the box says beforehand what the knock-down is for, one banner says what happened.</summary>
+        /// <summary>The owners' rule of the second half: the banner says what the knock-down was for, and only one of its three writers does.</summary>
         [Test]
         public void AKaijuThatWasKnockedDownIsToldAsNobodys()
         {
@@ -222,15 +222,11 @@ namespace CriticalMass.Runtime.Tests.Demo
                     SecondHalf.Override = on;
                     foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson })
                     {
-                        Assert.AreEqual(on ? "Then it gets up wild" : "Then it gets up again", DemoHudWords.AfterDown(k));
-                        Assert.AreEqual("The kaiju is back up", DemoHudWords.BackUp(k, k));
-                        Assert.AreEqual("It got up wild. Now nobody has it", DemoHudWords.BackUp(k, KaijuState.Berserk));
+                        Assert.AreEqual(on ? "The kaiju is down. Now nobody has it" : "The kaiju is down", DemoHudWords.Fell(k));
+                        Assert.AreEqual(DemoHudWords.Fell(k), DemoHudWords.Moment(View.Moments.MomentId.KaijuDown, k), "the same words twice are one banner");
                     }
-                    Assert.AreEqual("Then it gets up again", DemoHudWords.AfterDown(KaijuState.Berserk));
-                    Assert.AreEqual("The kaiju is back up", DemoHudWords.BackUp(KaijuState.Berserk, KaijuState.Berserk));
-                    Assert.AreEqual(on, DemoHudWords.Spoken(AnnouncerTrigger.KaijuRecovers, "said") == null, "one event, one banner");
-                    Assert.AreEqual(on, DemoHudWords.Moment(View.Moments.MomentId.Berserk, KaijuState.Berserk) == null);
-                    Assert.AreEqual(DemoHudWords.WentWild, DemoHudWords.Moment(View.Moments.MomentId.Hatch, KaijuState.Berserk), "one that hatches wild as before");
+                    Assert.AreEqual("The kaiju is down", DemoHudWords.Fell(KaijuState.Berserk), "nobody had that one");
+                    Assert.AreEqual(on ? null : "The kaiju is down", DemoHudWords.Spoken(AnnouncerTrigger.KaijuKnockedOut, "said"));
                 }
             }
             finally { SecondHalf.Override = null; }
