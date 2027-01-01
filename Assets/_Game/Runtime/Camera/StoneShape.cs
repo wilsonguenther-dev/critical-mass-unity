@@ -8,17 +8,17 @@ namespace CriticalMass.Runtime.Camera
 {
     /// <summary>
     /// Where stone really is, for the camera: every triangle of the buildings, towers, arches, the egg's stand and the big rocks, marked
-    /// in a grid of quarter-unit boxes. The camera used to know them as round columns about their mesh boxes: too wide for a square
+    /// in a grid of eighth-unit boxes (quarter-unit ones kept the lens a hand too far from a wall at his back, and his shoulders slipped out of the picture). The camera used to know them as round columns about their mesh boxes: too wide for a square
     /// stone, and a whole base (one mesh) was left out, so the lens stood inside towers. Worked out from the drawn meshes a little
     /// each frame, and only again when a stone was added, moved or taken away. View only.
     /// </summary>
     public sealed class StoneShape
     {
-        public const double Box = 0.25, Bottom = -2;
-        /// <summary>Each column of the grid is 64 boxes: 16 u from Bottom up.</summary>
-        public const int Levels = 64;
+        public const double Box = 0.125, Bottom = -2;
+        /// <summary>Each column of the grid is 128 boxes, in two words: 16 u from Bottom up.</summary>
+        public const int Levels = 128;
         /// <summary>Points a triangle is sampled with lie at most this far apart (u); how many points one step of the work takes.</summary>
-        const float Apart = 0.2f;
+        const float Apart = 0.1f;
         const int PointsAStep = 6000;
 
         readonly int _w, _h;
@@ -28,7 +28,7 @@ namespace CriticalMass.Runtime.Camera
         {
             _w = Math.Max(1, (int)Math.Ceiling(cellsWide / Box));
             _h = Math.Max(1, (int)Math.Ceiling(cellsDeep / Box));
-            _stone = new ulong[_w * _h];
+            _stone = new ulong[_w * _h * 2];
         }
 
         /// <summary>Marks the box at sim (x, z), height y.</summary>
@@ -36,7 +36,7 @@ namespace CriticalMass.Runtime.Camera
         {
             int cx = (int)Math.Floor(x / Box), cz = (int)Math.Floor(z / Box), cy = (int)Math.Floor((y - Bottom) / Box);
             if (cx < 0 || cz < 0 || cx >= _w || cz >= _h || cy < 0 || cy >= Levels) return;
-            _stone[cz * _w + cx] |= 1ul << cy;
+            _stone[(cz * _w + cx) * 2 + (cy >> 6)] |= 1ul << (cy & 63);
         }
 
         /// <summary>A ball at sim (x, z), height y touches stone.</summary>
@@ -47,18 +47,26 @@ namespace CriticalMass.Runtime.Camera
             for (int cz = z0; cz <= z1; cz++)
                 for (int cx = x0; cx <= x1; cx++)
                 {
-                    ulong column = _stone[cz * _w + cx];
-                    if (column == 0) continue;
+                    int at = (cz * _w + cx) * 2;
+                    ulong low = _stone[at], high = _stone[at + 1];
+                    if ((low | high) == 0) continue;
                     double dx = Math.Max(0, Math.Max(cx * Box - x, x - (cx + 1) * Box)), dz = Math.Max(0, Math.Max(cz * Box - z, z - (cz + 1) * Box));
                     double left = r * r - dx * dx - dz * dz;
                     if (left < 0) continue;
                     double up = Math.Sqrt(left);
                     int y0 = Math.Max(0, (int)Math.Floor((y - up - Bottom) / Box)), y1 = Math.Min(Levels - 1, (int)Math.Floor((y + up - Bottom) / Box));
                     if (y1 < y0) continue;
-                    ulong mask = (y1 - y0 >= 63 ? ulong.MaxValue : (1ul << (y1 - y0 + 1)) - 1) << y0;
-                    if ((column & mask) != 0) return true;
+                    if (((low & Bits(y0, y1)) | (high & Bits(y0 - 64, y1 - 64))) != 0) return true;
                 }
             return false;
+        }
+
+        /// <summary>The bits a to b of one word; what lies outside 0 to 63 is left out.</summary>
+        static ulong Bits(int a, int b)
+        {
+            a = Math.Max(a, 0);
+            b = Math.Min(b, 63);
+            return b < a ? 0 : ulong.MaxValue >> (63 - b + a) << a;
         }
 
         // ------------------------------------------------------------------------------------------------ from the drawn world

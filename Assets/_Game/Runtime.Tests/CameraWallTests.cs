@@ -18,9 +18,9 @@ namespace CriticalMass.Runtime.Tests
         static StoneShape Wall(double x0, double z0, double x1, double z1, double top)
         {
             var s = new StoneShape(40, 40);
-            for (double x = x0; x <= x1; x += 0.2)
-                for (double z = z0; z <= z1; z += 0.2)
-                    for (double y = 0; y <= top; y += 0.2) s.Mark(x, y, z);
+            for (double x = x0; x <= x1; x += 0.1)
+                for (double z = z0; z <= z1; z += 0.1)
+                    for (double y = 0; y <= top; y += 0.1) s.Mark(x, y, z);
             return s;
         }
 
@@ -186,6 +186,36 @@ namespace CriticalMass.Runtime.Tests
                 f.Step(At(open));
             }
             Assert.Greater(f.Dist, 4);
+        }
+
+        /// <summary>Close behind him the YOU tag floated up to two thirds of the picture over his head: now it is over the head itself, or away.</summary>
+        [Test]
+        public void MyOwnTagStaysAtMyHeadOrIsAway()
+        {
+            Assert.AreEqual(2.3, CombatFrame.TagHeadTop(2.3, 5), 1e-9, "from further off as before");
+            Assert.AreEqual(2.3 * CombatFrame.TagHeadShare, CombatFrame.TagHeadTop(2.3, 1.5), 1e-9);
+            Assert.AreEqual(0, CombatFrame.TagShown(0.8), 1e-9);
+            Assert.AreEqual(1, CombatFrame.TagShown(1.4), 1e-9);
+        }
+
+        /// <summary>A framed fight draws the enemy hardly smaller than the plain camera does (the limit in the drawn game is 0.78 of it). Here
+        /// they are sticks without any width, which from higher up look shorter than figures do: what was drawn at 0.73 to 0.77 is 0.54 to 0.62 here.</summary>
+        [TestCase(1.12)]
+        [TestCase(1.44)]
+        [TestCase(2.3)]
+        public void AFramedEnemyIsNotSmallerThanUnframed(double gap)
+        {
+            double[] x = { 0, 0 }, y = { 0, 0 }, z = { 0, -gap };
+            double Tall(double shoulder, double pivot, double ahead, double pitch)
+            {
+                double boom = CombatFrame.FitDistance(shoulder, pivot, -ahead, 0, pitch, 65, 16 / 9.0, FollowCamera.ThirdDistance, x, y, z, 2);
+                if (boom > FollowCamera.ThirdDistance + 0.05 && pitch == FollowCamera.ThirdPitch) boom += 0.35;
+                double p = pitch * Math.PI / 180, flat = gap - ahead + boom * Math.Cos(p), lens = pivot + boom * Math.Sin(p);
+                double At(double up) => Math.Tan(Math.Atan2(up - lens, flat) + p);
+                return At(2.1) - At(0);
+            }
+            double framed = Tall(-CombatFrame.NoTurnShoulderU, FollowCamera.ThirdPivotHeight + CombatFrame.NoTurnLiftU, Math.Min(CombatFrame.NoTurnFocus * gap, CombatFrame.NoTurnFocusMaxU), CombatFrame.NoTurnPitchDeg);
+            Assert.GreaterOrEqual(framed / Tall(0, FollowCamera.ThirdPivotHeight, 0, FollowCamera.ThirdPitch), 0.63);
         }
 
         /// <summary>The view from above (the default) is not the third-person one: on a fixed walk its look point and lens are where they were on 2026-12-31,

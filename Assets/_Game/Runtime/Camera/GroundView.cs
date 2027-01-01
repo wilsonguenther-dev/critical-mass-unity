@@ -1806,11 +1806,23 @@ namespace CriticalMass.Runtime.Camera
             return g._cam.ScreenToWorldPoint(new Vector3(sh.x, y, sh.z));
         }
 
+        /// <summary>From the lens to my head (u), for a tag whose anchor is lift u over my feet.</summary>
+        static float MyHeadDistance(UnityEngine.Camera cam, Vector3 anchor, float lift) => (new Vector3(anchor.x, anchor.y - lift + 1.85f, anchor.z) - cam.transform.position).magnitude;
+
+        /// <summary>How much of my own tag shows (0..1): away while the third-person lens is right behind me (CombatFrame.TagShown).</summary>
+        public static float MyTagShown(Vector3 anchor, float lift)
+        {
+            GroundView g = Current;
+            if (g == null || g._cam == null || g.Mode != GroundViewMode.Play || g._view != CameraView.ThirdPerson) return 1f;
+            return (float)CombatFrame.TagShown(MyHeadDistance(g._cam, anchor, lift));
+        }
+
         /// <summary>The framed rule's screen y for fighter id's tag (CombatFrame.TagScreenY).</summary>
         static bool FitY(UnityEngine.Camera cam, World w, int id, Vector3 head, float lift, out float y)
         {
             y = 0f;
             FightFrame.Silhouette(w.Actors[id].Cls, 0, out _, out double h);
+            if (id == LocalSeat.Actor) h = CombatFrame.TagHeadTop(h, MyHeadDistance(cam, head, lift));
             Vector3 top = new Vector3(head.x, head.y - lift + (float)h, head.z);
             Vector3 sh = cam.WorldToScreenPoint(head), st = cam.WorldToScreenPoint(top);
             if (sh.z <= 0f || st.z <= 0f) return false;

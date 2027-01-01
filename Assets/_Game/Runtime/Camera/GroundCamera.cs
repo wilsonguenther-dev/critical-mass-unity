@@ -618,6 +618,10 @@ namespace CriticalMass.Runtime.Camera
                 for (int s = first; s == first || s == -first; s -= 2 * first)
                 {
                     double a = s * k * SideStep, there = Free(f, ox, oy, oz, ux, uz, cp, sp, a, want, FeelerCoarse, 0, out _);
+                    if (there < room) continue;
+                    // the feeler on the stone's own side will shorten it: count what is left after that
+                    const double least = 1 - FeelerStep / FeelerWide;
+                    there = Math.Min(there, want - (want - Free(f, ox, oy, oz, ux, uz, cp, sp, a - s * FeelerStep, want, FeelerCoarse, 0, out _)) * least * least);
                     if (there < room + (s != first && (_nearSideGoal != 0 || Math.Abs(_side) > 3) ? OtherSideGain : 0)) continue;
                     best = a;
                     room = there + SideGain;
