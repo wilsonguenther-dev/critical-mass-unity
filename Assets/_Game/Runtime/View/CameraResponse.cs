@@ -142,6 +142,7 @@ namespace CriticalMass.Runtime.View.Reactions
             float now = Time.unscaledTime;
             if (_rumbling && now >= _rumbleUntil) StopRumble();
             float t = now - _flashAt;
+            if (_canvas != null && _canvas.worldCamera == null) _canvas.worldCamera = UnityEngine.Camera.main;   // without one it would be an overlay again
             for (int i = 0; i < 4; i++)
             {
                 if (_edges[i] == null) continue;
@@ -221,8 +222,11 @@ namespace CriticalMass.Runtime.View.Reactions
             var go = new GameObject("Impact Edges");
             go.transform.SetParent(transform, false);
             _canvas = go.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = -40;
+            // over the world, under every bar, like the red edge: an overlay is drawn after every camera canvas, so it lay pale on the score, the health and the map
+            _canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            _canvas.worldCamera = UnityEngine.Camera.main;
+            _canvas.planeDistance = 0.6f;
+            _canvas.sortingOrder = Hud.ScreenFirst.UnderTheHud;
             Texture2D tex = EdgeTexture();
             for (int i = 0; i < 4; i++)
             {
