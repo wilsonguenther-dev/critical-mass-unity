@@ -260,7 +260,7 @@ namespace CriticalMass.Sim.Core
                 if (lt > band) lt = band;
                 else if (lt < -band) lt = -band;
                 dl = lt - l0;
-                da = _round && lt != l0 + lStep ? RailPace(w, aStep, dl, sx, sz) : aStep;   // demo-hook
+                da = _round && lt != l0 + lStep ? RailPace(w, s, x, z, aStep, dl, sx, sz) : aStep;   // demo-hook
             }
             else
             {
@@ -595,7 +595,9 @@ namespace CriticalMass.Sim.Core
                 }
                 if (startBox)
                 {
-                    if (_round && AcrossRail(rs, sx, sz) && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
+                    // demo-hook: beside the bridge's mouth, at the land's edge, where no rail rule has an answer: along the edge to the bridge.
+                    if (_round && !AcrossRail(rs, sx, sz) && BesideMouth(w, rs, px, pz, sx, sz, r, xHit, zHit, out rx, out rz)) { lx = rx; lz = rz; }
+                    else if (_round && (xHit || zHit) && (AcrossRail(rs, sx, sz) || (lx == px && lz == pz))) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);
                     px = lx;
                     pz = lz;
                 }

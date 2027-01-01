@@ -5,6 +5,7 @@ using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.Progression;
 using CriticalMass.Sim.Config;
 using NUnit.Framework;
 using UnityEngine;
@@ -197,6 +198,30 @@ namespace CriticalMass.Runtime.Tests
                 Object.DestroyImmediate(go);
                 MenuItem.SubmitBlockedUntil = 0f;
             }
+        }
+
+        /// <summary>The fighter's picture on a page: really there, or not at all (then the painted portrait stands in, and no camera draws).</summary>
+        [Test]
+        public void APagesPictureIsReallyThereOrThePortraitStandsIn()
+        {
+            RenderTexture rt = PagePicture.Make("OW1 Picture", 64, 80, 24, 2);
+            Assert.AreEqual(PagePicture.HasGraphics, rt != null);
+            if (rt != null) Assert.IsTrue(rt.IsCreated());
+            PagePicture.Drop(rt);
+            Assert.IsNull(PagePicture.Make("OW1 Nothing", 0, 80, 24, 2), "a page of no size");
+
+            var preview = new CharacterPreview();
+            try
+            {
+                bool live = preview.Show(ClassId.Warrior, TeamId.Azure, new PlayerProfile().Loadout(ClassId.Warrior), 1);
+                Assert.AreEqual(live, preview.Live);
+                if (live) Assert.IsNotNull(preview.Texture);
+                if (!PagePicture.HasGraphics) Assert.IsFalse(live, "no picture: the panel shows the portrait");
+                foreach (UnityEngine.Camera c in Object.FindObjectsByType<UnityEngine.Camera>(FindObjectsSortMode.None))
+                    if (c.name == "Preview Camera") Assert.IsTrue(live && c.targetTexture != null, "a camera without its picture would draw over the screen");
+            }
+            finally { preview.Release(); }
+            Assert.IsNull(GameObject.Find("Character Preview"));
         }
 
         // ---------------------------------------------------------------- pointer feedback

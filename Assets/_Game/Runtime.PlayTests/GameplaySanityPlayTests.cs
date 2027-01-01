@@ -132,7 +132,7 @@ namespace CriticalMass.Runtime.PlayTests
                     if (!float.IsInfinity(feet))
                     {
                         float lift = feet - g;
-                        if (lift > 0.35f) Fail($"{at}: its feet float {lift:0.00} u above the ground of its cell, he himself {model.position.y - g:0.00} {FacingSanityPlayTests.PoseDiag(_w, i)}");
+                        if (lift > 0.35f) Fail($"{at}: {_w.ActorModelKey(i)}'s feet float {lift:0.00} u above the ground of its cell, he himself {model.position.y - g:0.00} {FacingSanityPlayTests.PoseDiag(_w, i)}");
                         else if (lift < -0.2f) Fail($"{at}: its feet sink {-lift:0.00} u into the ground of its cell");
                     }
                     if (Vector3.Dot(model.up, Vector3.up) < Mathf.Cos(25f * Mathf.Deg2Rad))

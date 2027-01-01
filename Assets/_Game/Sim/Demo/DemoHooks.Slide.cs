@@ -27,6 +27,8 @@ namespace CriticalMass.Sim.Config
         public double KeepRound = 0.45;
         /// <summary>A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way.</summary>
         public double BrushReach = 0.55, BrushMaxLean = 0.342;
+        /// <summary>Straight at it (less lean than LeanFrom) a corner this near is gone round, the nearer one first: a post he runs at with the middle of his body.</summary>
+        public double StraightReach = 1.05;
         /// <summary>The longest stair of a round wall he is led out of against his lean.</summary>
         public double NotchReach = 2.05;
         /// <summary>How far along the wall he looks to judge where it leads.</summary>

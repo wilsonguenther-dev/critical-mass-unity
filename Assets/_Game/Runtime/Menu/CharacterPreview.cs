@@ -10,8 +10,8 @@ namespace CriticalMass.Runtime.Menu
     /// The character panel's turntable: one instance of the class model far below the map on its own layer, a second
     /// camera that sees only that layer, and one small render texture. Built when the panel opens, everything (texture,
     /// camera, model, cosmetic pieces) released when it closes; nothing is created per frame. The model idles (sim-free
-    /// view time) and turns 18 degrees a second. Returns false from Show when the class has no model yet (the panel then
-    /// shows the portrait).
+    /// view time) and turns 18 degrees a second. Returns false from Show when the class has no model yet or there is no picture to
+    /// draw it into (PagePicture); the panel then shows the portrait.
     /// </summary>
     public sealed class CharacterPreview
     {
@@ -55,6 +55,11 @@ namespace CriticalMass.Runtime.Menu
                 return false;
             }
             EnsureStage();
+            if (_rt == null)
+            {
+                DropModel();
+                return false;   // refused once: not asked for again until the panel is opened anew
+            }
             if (_model == null || _cls != cls || _team != team || _model.Entry != entry)
             {
                 DropModel();
@@ -81,8 +86,8 @@ namespace CriticalMass.Runtime.Menu
             _holder = holder.transform;
             _dresser = new CosmeticsDresser(_holder);
 
-            _rt = new RenderTexture(TexWidth, TexHeight, 24, RenderTextureFormat.ARGB32) { name = "Character Preview", antiAliasing = 2 };
-            _rt.Create();
+            _rt = PagePicture.Make("Character Preview", TexWidth, TexHeight, 24, 2);
+            if (_rt == null) return;   // no camera either
             var camGo = new GameObject("Preview Camera");
             camGo.transform.SetParent(_rig.transform, false);
             _cam = camGo.AddComponent<UnityEngine.Camera>();
@@ -143,11 +148,7 @@ namespace CriticalMass.Runtime.Menu
             _dresser?.Clear();
             _dresser = null;
             if (_cam != null) _cam.targetTexture = null;
-            if (_rt != null)
-            {
-                _rt.Release();
-                Kill(_rt);
-            }
+            PagePicture.Drop(_rt);
             _rt = null;
             if (_rig != null) Kill(_rig);
             _rig = null;
