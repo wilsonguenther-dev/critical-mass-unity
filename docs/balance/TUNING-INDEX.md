@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1172 fields.
+1174 fields.
 
 ## (top level)
 
@@ -1191,6 +1191,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Slide.KeepRound` | 0.45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The least he keeps on the short way round a corner or out of a stair of a round wall. |
 | `Depth.Demo.Slide.BrushReach` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
 | `Depth.Demo.Slide.BrushMaxLean` | 0.342 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
+| `Depth.Demo.Slide.StraightReach` | 1.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | Straight at it (less lean than LeanFrom) a corner this near is gone round, the nearer one first: a post he runs at with the middle of his body. |
 | `Depth.Demo.Slide.NotchReach` | 2.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The longest stair of a round wall he is led out of against his lean. |
 | `Depth.Demo.Slide.Look` | 3.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | How far along the wall he looks to judge where it leads. |
 | `Depth.Demo.Slide.ClimbLean` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | At a ledge he can climb he climbs unless he leans more than this (30 degrees). |
@@ -1253,7 +1254,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Waking.Stands` | 3.4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch in which it is calm; for the first Stands of them it does not leave its place. |
 | `Depth.Demo.Waking.Pace` | 0.5 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Share of its walking speed at which it stumbles along until then. |
 | `Depth.Demo.Waking.GrowsAt` | 6.7 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
-| `Depth.Demo.Waking.GrowSeconds` | 5.1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.GrowSeconds` | 5.65 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
 | `Depth.Demo.Waking.ChangesAt` | 1.3 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.Unsure` | 4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds after that in which it walks unsurely and still fights nobody: from Pace up to its full speed. |
 | `Depth.Demo.Waking.AfterBlow` | 0.6 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
 | `Depth.Demo.Waking.AfterKo` | 1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |

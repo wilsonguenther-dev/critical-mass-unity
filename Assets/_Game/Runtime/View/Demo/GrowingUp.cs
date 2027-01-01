@@ -8,7 +8,8 @@ namespace CriticalMass.Runtime.View.Demo
     /// <summary>
     /// How the young kaiju becomes the grown one while HatchMoment is on, view only. It stops and curls up, its crystals light up from the
     /// tail to the head, light breaks out between its plates, and in the brightest moment of that light the grown one lies there as it
-    /// did: curled, as big, turned the same way. It pushes itself up, sinks back, finds its feet and roars.
+    /// did: curled, as big, turned the same way. It is heavy and half asleep: it pushes itself up, puts one fist down wrong, the weight goes, it catches
+    /// itself on the other, gets its fists and feet under it one after the other, lifts its head last, and roars (Anim/HeavyRise).
     /// <para>The rules know nothing of this: for them it has walked and struck since the hatch. So a blow comes first. While it strikes, the
     /// change waits (up to Patience); a blow that comes in the middle is shown in full; and when the rules walk on while it is curled, it
     /// stays behind by no more than MostBehind and catches up, at once when a blow is about to land.</para>
@@ -19,7 +20,7 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>The crystals start; it stands still; it is curled.</summary>
         public const double Charge = 1.3, StopsAt = -0.95, CurledAt = -0.6;
         /// <summary>It is on its feet; its roar clip starts; that roar is heard so long after; the light and the dust are over.</summary>
-        public const double Up = 1.25, RoarAt = 1.25, RoarHeard = 1.0, Over = 3.8;
+        public const double Up = 1.8, RoarAt = 1.8, RoarHeard = 1.0, Over = 4.35;
         /// <summary>Seconds it waits for a blow of its own to be over.</summary>
         public const double Patience = 3;
         /// <summary>Metres it may be behind the rules' place; how long it takes to catch up, calmly and for a blow.</summary>
@@ -50,21 +51,20 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>0..1: how far it is curled up.</summary>
         public static float Curl(double u) => u >= 0 ? 0f : (float)Ease((u - StopsAt) / (CurledAt - StopsAt));
 
-        /// <summary>1 flat on its chest .. 0 on its feet: it pushes up, sinks back half the way, and gets there.</summary>
+        /// <summary>1 flat on its chest .. 0 on its feet: it pushes up half the way, its weight goes as the fist slips, and then it gets there.</summary>
         public static float Low(double u)
         {
             if (!(u > 0.12)) return 1f;
-            if (u < 0.55) return (float)(1 - 0.62 * Ease((u - 0.12) / 0.43));
-            if (u < 0.78) return (float)(0.38 + 0.2 * Ease((u - 0.55) / 0.23));
-            return (float)(0.58 * (1 - Ease((u - 0.78) / (Up - 0.78))));
+            if (u < Anim.HeavyRise.Slips) return (float)(1 - 0.55 * Ease((u - 0.12) / 0.5));
+            double slip = Clamp01((u - Anim.HeavyRise.Slips) / (Anim.HeavyRise.Caught - Anim.HeavyRise.Slips));
+            return (float)((0.45 + 0.11 * slip * slip) * (1 - Ease((u - Anim.HeavyRise.Lifts) / 0.56)));
         }
 
-        /// <summary>Its size from the young one's (share) to its own, 1: most of it inside the light, a little over at the end.</summary>
+        /// <summary>Its size from the young one's (share) to its own, 1, inside the light: nothing grows any more once its fists take the weight.</summary>
         public static float Size(double u, float young)
         {
             if (!(u > 0)) return young;
-            double k = Ease(u / 0.75);
-            return (float)(young + (1 - young) * k + 0.035 * Math.Sin(Math.PI * Clamp01((u - 0.6) / 0.5)));
+            return (float)(young + (1 - young) * Ease(u / 0.6));
         }
 
         static double Clamp01(double v) => v > 0 ? v < 1 ? v : 1 : 0;
