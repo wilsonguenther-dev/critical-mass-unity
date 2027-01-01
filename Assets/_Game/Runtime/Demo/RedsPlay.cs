@@ -5,12 +5,13 @@ using CriticalMass.Sim.Config;
 namespace CriticalMass.Runtime.Demo
 {
     /// <summary>
-    /// How hard the other side plays in a sandbox match (BotsDemoConfig.Play). Off unless the game is started with -reds gentle,
-    /// -reds balanced or -reds hard. Any other word leaves it off and says so in the log.
+    /// How hard the other side plays in a sandbox match (BotsDemoConfig.Play). Balanced unless the game is started with -reds gentle,
+    /// -reds hard or -reds off (always Easy, as before). Any other word means Balanced and says so in the log.
     /// </summary>
     public static class RedsPlay
     {
         public const string Flag = "-reds";
+        public const BotMix Usual = BotMix.Balanced;
 
         static BotMix? _mix;
         public static BotMix Mix => _mix ?? (_mix = Read(Environment.GetCommandLineArgs())).Value;
@@ -23,12 +24,12 @@ namespace CriticalMass.Runtime.Demo
         public static BotMix Read(string[] args)
         {
             int at = args == null ? -1 : Array.FindIndex(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
-            if (at < 0) return BotMix.Off;
+            if (at < 0) return Usual;
             string word = at + 1 < args.Length ? args[at + 1] : "";
             foreach (BotMix m in new[] { BotMix.Off, BotMix.Gentle, BotMix.Balanced, BotMix.Hard })
                 if (string.Equals(word, m.ToString(), StringComparison.OrdinalIgnoreCase)) return m;
-            UnityEngine.Debug.LogWarning("[RedsPlay] " + Flag + " needs gentle, balanced or hard, not '" + word + "': left off");
-            return BotMix.Off;
+            UnityEngine.Debug.LogWarning("[RedsPlay] " + Flag + " needs off, gentle, balanced or hard, not '" + word + "': " + Usual);
+            return Usual;
         }
 
         /// <summary>Into a sandbox match's own config, after its rules.</summary>

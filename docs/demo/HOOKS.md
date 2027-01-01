@@ -169,7 +169,7 @@ wood because gathering is off.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
 - **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
-  at arm's length and turn on a chaser. Off, and for the owners to choose: how hard the other side plays, `-reds gentle`, `-reds balanced` or
+  at arm's length and turn on a chaser. How hard the other side plays: balanced; for the owners to choose with `-reds off`, `-reds gentle` or
   `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
   behind, and both sides fight for the egg. Also off: `VisitAfter` (an enemy comes when the player has been alone), `GroundWork` (Builders and
   Miners change the ground), `SharpEnemies` (a fixed number at Normal).
