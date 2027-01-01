@@ -490,7 +490,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             if (_muted || _paused) return;
             World w = _driver != null ? _driver.World : null;
-            if (w == null) return;
+            if (w == null || CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver.Request)) return;
             int cue = SoundTable.ForceCue(f.Source, out Pick pick);
             if (cue >= 0)
             {
@@ -622,6 +622,9 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private void OnTicked(World w)
         {
+            // "Hill lost" and "Hut levelled up" stood on the menu: they were the match behind it. Its events are never read at all.
+            if (CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver != null ? _driver.Request : null)) { _skipped = true; return; }
+            if (_skipped) { _skipped = false; _feed.Reset(); }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             _captionMs = 0;
             long t1 = t0;
@@ -650,6 +653,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         // ticks in one frame ask it once for each voice and not once for each tick, and a slow answer never sits inside a tick.
 
         private double _captionMs, _slowMs;
+        private bool _skipped;
         private string _slowWhat;
 
         static double Ms(long from, long to) => (to - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -977,7 +981,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 bus?.Subscribe(this);
             }
             World w = _driver != null ? _driver.World : null;
-            _title = _driver != null && _driver.TryGetComponent(out TitleScreen _);
+            _title = _driver != null && (CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver.Request) || _driver.TryGetComponent(out TitleScreen _));   // the home and class pages too, not only the title
 
             bool paused = _input != null && _input.State.Paused;
             if (paused != _paused)
