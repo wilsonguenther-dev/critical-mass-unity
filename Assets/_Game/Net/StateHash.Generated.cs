@@ -1113,6 +1113,7 @@ namespace CriticalMass.Net
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
             M(ref h, o.Alone);
+            A(ref h, o.Called);
             A(ref h, o.DigTick);
             M(ref h, o.Level);
             M(ref h, o.LevelTick);
@@ -1123,6 +1124,7 @@ namespace CriticalMass.Net
             D(ref h, o.SeenZ);
             A(ref h, o.Sharp);
             M(ref h, o.Stay);
+            M(ref h, o.Unseen);
             M(ref h, o.Wave ? 1 : 2);
         }
 

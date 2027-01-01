@@ -26,6 +26,8 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual((0.0, 0.0, 60.0), (second.CallBehind, second.ScoutAfter, second.FollowAfter));
             Assert.AreEqual((10, 10.0, 2.5, 6.0, 5.0, 4.0, 3.0, 6.0), (second.FollowMost, second.FollowFrom, second.FollowStep, second.FollowBack, second.FollowEvery, second.VisitAfter, second.VisitRest, second.VisitStay));
             Assert.IsTrue(second.FightOn && second.Regroup && second.VisitBySight);
+            Assert.IsFalse(first.VisitRound || second.VisitRound);
+            Assert.IsTrue(now.VisitRound);
             Assert.Greater(now.CallBehind, 0);
             Assert.Greater(now.ScoutAfter, 0);
             now.Play(BotMix.BalancedBefore);
@@ -67,34 +69,34 @@ namespace CriticalMass.Sim.Tests.Demo
             return n;
         }
 
-        /// <summary>A person who fetches food at the bush and carries it to the egg, as the guide asks of a Farmer: the red one who looks for him
-        /// has not seen him. First enemy within 8 u.</summary>
+        /// <summary>A person who stands at the bush nearest the egg from the fifth second on, and whom nobody has seen: one of them comes to look.
+        /// Nobody came before.</summary>
         [Test]
-        public void TheOneWhoFeedsTheEggMeetsSomebodySoon()
+        public void TheOneNobodyHasSeenIsLookedFor()
         {
-            double[] mid = new double[2];
+            var met = new List<double>[] { new List<double>(), new List<double>() };
             for (int arm = 0; arm < 2; arm++)
-            {
-                var first = new List<double>();
-                for (int m = 0; m < 21; m++)
+                for (int m = 0; m < 15; m++)
                 {
                     World w = DemoKit.Sandbox(1000 + 77 * m, ClassId.Farmer, As(arm == 0 ? BotMix.BalancedSecond : BotMix.Balanced));
-                    double met = 99;
-                    DemoKit.Run(w, 90 * Hz, null, x =>
+                    double first = 99;
+                    DemoKit.Run(w, 60 * Hz, DemoKit.Still(), x =>
                     {
-                        for (int i = x.ActorCount / 2; i < x.ActorCount && met > 90; i++)
+                        if (x.Match.Time < 5) return;
+                        if (first > 90 && x.Actors[0].Alive) { x.X[0] = 31; x.Z[0] = 22.5f; }
+                        for (int i = x.ActorCount / 2; i < x.ActorCount && first > 90; i++)
                         {
                             double dx = x.X[i] - x.X[0], dz = x.Z[i] - x.Z[0];
-                            if (x.Actors[i].Alive && !DemoHooks.Benched(x, i) && dx * dx + dz * dz <= 64) met = x.Match.Time;
+                            if (x.Actors[i].Alive && !DemoHooks.Benched(x, i) && dx * dx + dz * dz <= 64) first = x.Match.Time;
                         }
                     });
-                    first.Add(met);
+                    met[arm].Add(first);
                 }
-                first.Sort();
-                mid[arm] = first[10];
-            }
-            Console.WriteLine($"[first two minutes] a Farmer meets the first enemy after, before | now: {mid[0]:0} | {mid[1]:0} s (the middle one of 21)");
-            Assert.LessOrEqual(mid[1], 25);
+            met[0].Sort();
+            met[1].Sort();
+            Console.WriteLine($"[first two minutes] alone at a bush, the first enemy after, before | now: {met[0][7]:0} | {met[1][7]:0} s (the middle one of 15; 99 = nobody within a minute)");
+            Assert.Less(met[1][7], met[0][7]);
+            Assert.LessOrEqual(met[1][7], 32);
         }
 
         /// <summary>A start of 35 points ahead after a minute and a half: the rule before, now the exception. And nobody is faster or tougher.</summary>

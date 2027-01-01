@@ -51,6 +51,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>A side, either one, that is this many points behind before the hatch leaves the bushes and the egg and comes to the hill,
         /// everybody, until it is less than half as far behind. 0 = off.</summary>
         public double CallBehind = 0;
+        /// <summary>A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he
+        /// loses sight of him, and so to and fro.</summary>
+        public bool VisitRound = false;
         /// <summary>... except this many, who go on feeding the egg.</summary>
         public int CallLeaves = 0;
 
@@ -117,8 +120,9 @@ namespace CriticalMass.Sim.Config
             VisitStay = present && mix != BotMix.Hard ? 6 : usual.VisitStay;
             VisitRest = present && mix != BotMix.Hard ? 4 : usual.VisitRest;
             bool awake = present && mix != BotMix.BalancedSecond;
-            ScoutAfter = awake ? 12 : 0;
+            ScoutAfter = awake ? 8 : 0;
             CallBehind = awake ? 15 : 0;
+            VisitRound = awake;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -353,6 +357,14 @@ namespace CriticalMass.Sim.Core
             if (w.Demo == null || !Cfg(w).Bots.VisitBySight || w.Actors[id].Team == w.Actors[0].Team || w.Demo.Bots.SeenTick == w.Tick || !VisitsPlayer(w, id)) return false;
             LooksFor(w, out x, out z, out field);
             return true;
+        }
+
+        /// <summary>BotSteer: he sees the player, and the straight way is blocked: the field to walk along.</summary>
+        internal static int WayRound(World w, int id, int normal)
+        {
+            if (w.Demo == null || !Cfg(w).Bots.VisitRound || !Cfg(w).Bots.VisitBySight || w.Actors[id].Team == w.Actors[0].Team || !VisitsPlayer(w, id)) return normal;
+            LooksFor(w, out _, out _, out int field);
+            return field;
         }
 
         /// <summary>TeamBrain: the hill is lost and this side comes back together.</summary>
