@@ -27,7 +27,7 @@ jobs:
           - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
           - { part: moments, sets: 'cams-ground|cams-kaiju' }
           - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
-          - { part: bridge, sets: 'bridge-give-off|bridge-give' }
+          - { part: bridge, sets: 'bridge-give-off|bridge-give|water-close' }
           - { part: class-fun, sets: 'class-fun-off|class-fun' }
           - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }
     timeout-minutes: 45

@@ -245,7 +245,7 @@ namespace CriticalMass.Runtime.View.Dressing
             else if (fbFound) rep.Views.Add(("wall-run", fbView.x, fbView.z, fbView.yaw, 4f));
 
             if (b.Gates) Gates(m, map, T, Y, rep);
-            if (b.BridgeRopes) Ropes(m, map, T, Y, rep);
+            if (b.BridgeRopes && covered == null) Ropes(m, map, T, Y, rep);   // the kit's bridges have rails of their own; on a slanting one these ran from cell to cell in a zigzag
             Hill(m, map, T, Y, Kit, rep);
             if (azure != null) Keep(m, azure, true, Y((int)azure.X, (int)azure.Z), b.KeepDetail, W, rep);
             if (crimson != null) Keep(m, crimson, false, Y((int)crimson.X, (int)crimson.Z), b.KeepDetail, W, rep);

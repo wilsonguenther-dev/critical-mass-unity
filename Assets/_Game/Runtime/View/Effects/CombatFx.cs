@@ -991,6 +991,9 @@ namespace CriticalMass.Runtime.View.Effects
             BuildVignetteCanvas(tex);
         }
 
+        /// <summary>How solid the edge is at r (1 about at the middle of the screen's sides): nothing before 0.72, 0.85 in the corners.</summary>
+        public static float EdgeAlpha(float r) => 0.85f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1.10f, r));
+
         private static Texture2D VignetteTexture(Color32 outer, Color32 inner, string name)
         {
             const int n = 128;
@@ -1001,9 +1004,9 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
                 float r = Mathf.Sqrt(u * u * 0.8f + v * v * 1.1f);
-                // Two hard steps (toon): an outer dark-red band and a thinner inner band.
-                float a = r > 1.02f ? 0.85f : r > 0.86f ? 0.55f : r > 0.76f ? 0.22f : 0f;
-                Color32 c = r > 1.02f ? outer : inner;
+                // One soft slope. It had hard steps, and a step in so small a picture is a staircase of blocks over the whole screen: rings in the clouds.
+                float a = EdgeAlpha(r);
+                Color32 c = Color32.Lerp(inner, outer, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.94f, 1.10f, r)));
                 c.a = (byte)(a * 255);
                 px[y * n + x] = c;
             }

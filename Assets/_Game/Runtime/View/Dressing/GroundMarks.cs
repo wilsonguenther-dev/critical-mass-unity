@@ -75,7 +75,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The half lengths a puddle may take with water and light on (u), largest first, and how wide it is against that. At the match
         /// camera a unit is about 73 pixels: the smallest is still about 150 by 80.</summary>
         static readonly float[] Lengths = { 1.40f, 1.25f, 1.10f, 0.98f };
-        const float Wide = 0.68f, Bend = 1.18f, SpringBack = 0.62f;
+        const float Wide = 0.68f, Bend = 1.18f;
 
         /// <summary>The pools with water and light on: large enough to read as water, with an uneven outline, moved up to a step aside so
         /// that they lie on level ground clear of trees, rocks and walls. One that finds no room is left out. Only paint: nothing in the
@@ -84,11 +84,16 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             var ground = new Dictionary<long, float>();
             var things = new List<Vector3>();   // sim x, z, how near a waterline may come
+            var banks = new List<Vector3>();    // the same for a stream
             foreach (WorldPlacement p in plan.Placements)
             {
                 Vector3 at = p.Matrix.MultiplyPoint3x4(Vector3.zero);
                 if (p.Piece == "env_ground_cell") ground[Cell(at.x, -at.z)] = at.y;
-                else if (Clear(p) > 0f) things.Add(new Vector3(at.x, -at.z, Clear(p)));
+                else if (Clear(p) > 0f)
+                {
+                    things.Add(new Vector3(at.x, -at.z, Clear(p)));
+                    banks.Add(p.Piece == "env_reeds" || p.Piece == "env_stump" ? new Vector3(at.x, -at.z, Small) : things[things.Count - 1]);   // reeds and an old stump may stand at its edge
+                }
             }
             var o = new List<Pool>();
             foreach (Pool small in Placed(plan))
@@ -98,10 +103,87 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool puddle = small.HalfLong > small.HalfShort * 1.05f;
                 if (!puddle || Fit(ref p, ground, things, WorldPolish2.On ? plan : null)) o.Add(p);   // the shrine's pool has its own basin
             }
-            // Every fall runs out of a small pool behind its lip; the rim of the island cuts it off.
-            foreach (WaterLight.Pour f in WaterLight.Pours(plan, WaterLight.Yaw))
-                o.Add(new Pool { X = f.Lip.x - f.Out.x * SpringBack, Z = -f.Lip.z + f.Out.y * SpringBack, AlongX = f.Out.y, AlongZ = f.Out.x, HalfLong = f.Half * 1.12f, HalfShort = 0.72f, Uneven = 1f + Mathf.Repeat(f.Lip.x * 2.3f - f.Lip.z * 1.9f, 6f) });
+            int ponds = o.Count;
+            foreach (WaterLight.Pour f in WaterLight.Pours(plan, WaterLight.Yaw)) Feed(o, f, ponds, ground, things, banks, WorldPolish2.On ? plan : null);
             return o;
+        }
+
+        /// <summary>The stream of a fall: half its width, how far apart the rounds lie that it is painted with, how far from the lip it may bend (u).</summary>
+        const float StreamHalf = 0.50f, Round = 0.26f, Straight = 0.75f, Small = 0.15f;
+        static readonly float[] Sizes = { 1f, 0.8f }, Springs = { 3.8f, 3.2f, 2.7f, 2.2f, 1.8f }, Bends = { 0.30f, -0.30f, 0.15f, -0.15f, 0.07f, -0.07f, 0f, 0.5f, -0.5f };
+
+        /// <summary>What feeds a fall: a stream that runs to the lip and widens there, out of a pool that lies near or else out of a spring of its
+        /// own, in a slow bend round whatever stands about. Where there is no room for one, a small spring right behind the lip.</summary>
+        static void Feed(List<Pool> o, in WaterLight.Pour f, int ponds, Dictionary<long, float> ground, List<Vector3> things, List<Vector3> banks, WorldPlan lanes)
+        {
+            Vector2 lip = new Vector2(f.Lip.x, -f.Lip.z), way = new Vector2(f.Out.x, -f.Out.y), side = new Vector2(-way.y, way.x);
+            o.Add(new Pool { X = lip.x - way.x * 0.45f, Z = lip.y - way.y * 0.45f, AlongX = side.x, AlongZ = side.y, HalfLong = f.Half * 1.06f, HalfShort = 0.50f });
+            banks = banks.FindAll(b => Mathf.Abs(b.x - lip.x) < 8f && Mathf.Abs(b.y - lip.y) < 8f);
+            List<Vector3> big = things.FindAll(b => b.z > Small && Mathf.Abs(b.x - lip.x) < 8f && Mathf.Abs(b.y - lip.y) < 8f);
+            float uneven = 1f + Mathf.Repeat(f.Lip.x * 2.3f - f.Lip.z * 1.9f, 6f);
+            var run = new List<Pool>();
+            int best = -1;
+            float near = 5.5f;
+            for (int i = 0; i < ponds; i++)
+            {
+                if (o[i].HalfLong <= o[i].HalfShort * 1.05f) continue;   // the egg's
+                var v = new Vector2(lip.x - o[i].X, lip.y - o[i].Z);
+                float back = Vector2.Dot(v, way), off = Mathf.Abs(Vector2.Dot(v, side));
+                if (back < 1.4f || off > back * 1.1f || v.magnitude >= near || !Runs(run, lip, way, new Vector2(o[i].X, o[i].Z), ground, banks, lanes)) continue;
+                near = v.magnitude;
+                best = i;
+            }
+            if (best >= 0)
+            {
+                Runs(run, lip, way, new Vector2(o[best].X, o[best].Z), ground, banks, lanes);
+                o.AddRange(run);
+                return;
+            }
+            foreach (float size in Sizes)
+            foreach (float back in Springs)
+            foreach (float bend in Bends)
+            {
+                Vector2 at = lip - way * back + side * (bend * back);
+                float a = uneven * 1.7f;
+                var spring = new Pool { X = at.x, Z = at.y, AlongX = Mathf.Cos(a), AlongZ = Mathf.Sin(a), HalfLong = 0.92f * size, HalfShort = 0.66f * size, Uneven = uneven };
+                if (!ground.TryGetValue(Cell(at.x, at.y), out float level) || !Lies(spring, ground, level, big) || banks.Exists(b => b.z <= Small && Inside(spring, b.x, b.y) > 0.05f) || (lanes != null && OnLane(lanes, spring))) continue;
+                if (!Runs(run, lip, way, at, ground, banks, lanes)) continue;
+                o.AddRange(run);
+                o.Add(spring);
+                return;
+            }
+            o.Add(new Pool { X = lip.x - way.x * 1.05f, Z = lip.y - way.y * 1.05f, AlongX = side.x, AlongZ = side.y, HalfLong = 0.72f, HalfShort = 0.56f, Uneven = uneven });
+        }
+
+        /// <summary>The rounds of a stream from the lip back to a pool; false when it would leave the level, cross a lane or run through something.</summary>
+        static bool Runs(List<Pool> run, Vector2 lip, Vector2 way, Vector2 from, Dictionary<long, float> ground, List<Vector3> things, WorldPlan lanes)
+        {
+            run.Clear();
+            Vector2 a = lip - way * Straight;
+            float far = (from - a).magnitude;
+            Vector2 b = a - way * (far * 0.50f), c = from + way * (far * 0.20f);
+            if (!ground.TryGetValue(Cell(lip.x - way.x * 0.8f, lip.y - way.y * 0.8f), out float level)) return false;
+            int n = Mathf.Max(2, Mathf.CeilToInt(far * 1.12f / Round));
+            for (int i = 0; i <= n; i++)
+            {
+                float t = (float)i / n, u = 1f - t;
+                Vector2 at = a * (u * u * u) + b * (3f * u * u * t) + c * (3f * u * t * t) + from * (t * t * t);
+                float flare = Mathf.Clamp01(1f - t * far / 1.3f);
+                float half = StreamHalf * (1f + 0.75f * flare * flare * (3f - 2f * flare) + 0.10f * Mathf.Sin(t * far * 2.6f + lip.x));
+                var p = new Pool { X = at.x, Z = at.y, AlongX = 1f, AlongZ = 0f, HalfLong = half, HalfShort = half };
+                if (lanes != null && WorldDresser.PathDist(lanes, at.x, at.y) < WorldPolish2.LaneHalf + half) return false;
+                for (int k = 0; k < 8; k++)
+                {
+                    float w = k * Mathf.PI / 4f, x = at.x + Mathf.Cos(w) * (half + 0.1f), z = at.y + Mathf.Sin(w) * (half + 0.1f);
+                    bool land = ground.TryGetValue(Cell(x, z), out float y);
+                    if (!land && t * far < 0.9f) continue;   // by the lip the rim of the island may cut it off
+                    if (!land || Mathf.Abs(y - level) > 0.05f) return false;
+                }
+                if (t * far > 0.9f) foreach (Vector3 s in things)   // what stands at the lip stood in the water there before
+                    if (Mathf.Abs(s.x - at.x) < 2f && Mathf.Abs(s.y - at.y) < 2f && Inside(p, s.x, s.y) > (s.z <= Small ? 0.24f : -0.3f * s.z)) return false;   // a tuft may stand in the edge of it, a tree on its bank
+                run.Add(p);
+            }
+            return true;
         }
 
         static long Cell(float x, float z) => (long)Mathf.FloorToInt(x) * 4096 + Mathf.FloorToInt(z);
