@@ -623,6 +623,21 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void HowToLookAroundIsSaidForTheDeviceInHisHand()
+        {
+            WithView((v, w) =>
+            {
+                foreach (string words in new[] { CriticalMass.Runtime.Camera.CameraTurnHint.WithMouse, CriticalMass.Runtime.Camera.CameraTurnHint.WithStick, CriticalMass.Runtime.Camera.CameraTurnHint.WithKeys })
+                {
+                    v.SetPrompt(10, words, null, -1, -1f);
+                    StringAssert.Contains(words, v.PromptLine);
+                    Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
+                }
+                Assert.AreEqual("Look around with Comma Period", v.PromptLine);
+            });
+        }
+
+        [Test]
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
         {
             Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));

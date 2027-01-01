@@ -70,4 +70,5 @@ import page_room as room                                                    # an
 WANT, MOST = CFG.get('page', (326, 368)); every = [(int(t * 60) % (len(pts['VictoryLoop']) - 1), room.turn(t)) for t in np.arange(0, 9.6, 1 / 20)]
 rep['stand'] = room.stand(dict({c: [seen(V, 0, 1) for V in pts[c]] for c in ('Victory', 'Defeat', 'DefeatLoop')},
                                VictoryLoop=[seen(pts['VictoryLoop'][k], y, 1) for k, y in every], yaw=[y for _, y in every]), WANT, MOST)
+if 'most' in CFG: rep['stand']['win']['metre'] = min(CFG['most'], rep['stand']['win']['metre'])
 json.dump(rep, open(os.path.dirname(os.path.abspath(__file__)) + f'/{WHO}_victory_report.json', 'w'), indent=1, default=float); log(json.dumps(rep, default=float)); log('DONE clips')

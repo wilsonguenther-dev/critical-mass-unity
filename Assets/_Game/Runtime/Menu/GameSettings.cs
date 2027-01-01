@@ -267,7 +267,8 @@ namespace CriticalMass.Runtime.Menu
             }
         }
 
-        /// <summary>Manual camera (off by default): the mouse or right stick orbits the low views' camera.</summary>
+        /// <summary>Manual camera (off by default): nothing but his hand turns the third-person camera (it re-centres after 3 s). Off =
+        /// AUTO: his hand turns it just the same, and it comes round behind the way he walks.</summary>
         public static bool CameraManual { get => GetB(CameraManualKey, false); set => SetB(CameraManualKey, value); }
 
         /// <summary>fix/px-combat-camera: COMBAT CAMERA on (default) / off; tests may pin it with CombatCameraOverride.</summary>
@@ -286,10 +287,10 @@ namespace CriticalMass.Runtime.Menu
         }
         public static float? CombatCameraStrengthOverride;
 
-        /// <summary>Manual orbit: mouse / stick up looks down (off by default).</summary>
+        /// <summary>Mouse / stick up looks down in the low views (off by default).</summary>
         public static bool CameraInvertY { get => GetB(CameraInvertYKey, false); set => SetB(CameraInvertYKey, value); }
 
-        /// <summary>Manual orbit sensitivity, 0.25 to 3 (default 1).</summary>
+        /// <summary>Camera speed in the low views, 0.25 to 3 (default 1): the hand's own turning, and a little of the follow's.</summary>
         public static float CameraSensitivity
         {
             get => Mathf.Clamp(CmPrefs.GetInt(CameraSensKey, 100), 25, 300) / 100f;

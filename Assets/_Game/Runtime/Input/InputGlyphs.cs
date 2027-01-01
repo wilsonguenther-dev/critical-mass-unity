@@ -329,6 +329,10 @@ namespace CriticalMass.Runtime.Input
             return Key(s, s);
         }
 
+        /// <summary>The comma and period keys as the keys that turn the camera: the arrowheads printed on them say more than two dots.</summary>
+        public static readonly GlyphSpec TurnLeft = new GlyphSpec(GlyphKind.Key, GlyphMark.None, "<", "Comma", CMTokens.WarmCream.Color),
+            TurnRight = new GlyphSpec(GlyphKind.Key, GlyphMark.None, ">", "Period", CMTokens.WarmCream.Color);
+
         static GlyphSpec Key(string cap, string words) => new GlyphSpec(GlyphKind.Key, GlyphMark.None, cap, words, Cream);
 
         // controls-1: the shape family's face colours (cross blue, circle red, square pink, triangle green).
