@@ -85,8 +85,8 @@ namespace CriticalMass.Runtime.View.Anim
         public static void Apply(ModelView m, double[] p, float k, Transform slot, Vector3 tip)
         {
             if (k <= 0.001f) return;
-            Transform root = m.Transform;
-            Vector3 f = root.forward, u = root.up, r = root.right;
+            Quaternion front = ShieldHold.Front(m);   // where he looks: the root itself looks out of his back (ModelSpec.ArtYawDeg)
+            Vector3 f = front * Vector3.forward, u = front * Vector3.up, r = front * Vector3.right;
             Turn(m.Bone(ModelView.UpperBodyRootBone), 0.5f);
             Turn(m.Bone("chest"), 0.5f);
             Transform head = m.Bone("head");
