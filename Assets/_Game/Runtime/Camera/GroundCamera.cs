@@ -181,6 +181,27 @@ namespace CriticalMass.Runtime.Camera
             return w * h;
         }
 
+        /// <summary>The share of the picture (0..1) a cylinder fills for a lens that looks at a point, what lies outside the picture left out; 0 for
+        /// one further off than that point: it hides nothing of the fight.</summary>
+        public static double ViewShare(double lx, double ly, double lz, double atX, double atY, double atZ, in SeeThroughCylinder c, double vfovDeg, double aspect)
+        {
+            double ax = atX - lx, az = atZ - lz, far = Math.Sqrt(ax * ax + az * az), dx = c.X - lx, dz = c.Z - lz, dc = Math.Sqrt(dx * dx + dz * dz);
+            if (far < 1e-3) return 0;
+            if (dc <= c.R) return ly >= c.Y0 && ly <= c.Y1 ? 1 : 0;
+            if (dc - c.R >= far) return 0;
+            double tv = Math.Tan(Math.Max(10, vfovDeg) * Math.PI / 360), th = tv * Math.Max(0.5, aspect);
+            double off = Math.Atan2(ax * dz - az * dx, ax * dx + az * dz), half = Math.Asin(c.R / dc), up = Math.Atan2(atY - ly, far), near = Math.Max(0.05, dc - c.R);
+            return Within(off - half, off + half, th) * Within(Math.Atan((c.Y0 - ly) / near) - up, Math.Atan((c.Y1 - ly) / near) - up, tv);
+        }
+
+        /// <summary>How much of a picture that reaches from -edge to edge lies between two angles (0..1).</summary>
+        static double Within(double a, double b, double edge)
+        {
+            double ta = a <= -1.5 ? -edge : a >= 1.5 ? edge : Math.Max(-edge, Math.Min(edge, Math.Tan(a)));
+            double tb = b <= -1.5 ? -edge : b >= 1.5 ? edge : Math.Max(-edge, Math.Min(edge, Math.Tan(b)));
+            return Math.Max(0, tb - ta) / (2 * edge);
+        }
+
         /// <summary>fix/px-combat-camera-3: true when the segment a-b passes through the cylinder (in plan and in height),
         /// ignoring its last stopShort u.</summary>
         public static bool Crosses(double ax, double ay, double az, double bx, double by, double bz, double stopShort, in SeeThroughCylinder c)

@@ -14,9 +14,9 @@ float4 _CMWaterEgg;        // x z the egg, z reach (u), w strength (0 once it ha
 float4 _CMWaterTier;       // x 0 Low, 1 Medium, 2 High; y rings in use
 float4 _CMWaterRings[8];   // x z where, z when (on the same seconds), w strength
 
-#define CM_WL_FALL_ROWS 10.0   // pieces of a fall's strip, top to bottom (WaterLight.FallRows)
-#define CM_WL_FALL_LEAD 0.2    // the part of it, on tau's scale, that runs over the lip (WaterLight.FallLead)
-#define CM_WL_FALL_RUN 2.9     // u on tau's scale there: the run is 0.58 u long
+#define CM_WL_FALL_ROWS 11.0   // pieces of a fall's strip, top to bottom (WaterLight.FallRows)
+#define CM_WL_FALL_LEAD 0.4    // the part of it, on tau's scale, that is still the stream on the ground (WaterLight.FallLead)
+#define CM_WL_FALL_RUN 3.0     // u on tau's scale there: the run is 1.2 u long
 
 float CMWlHash(float2 p)
 {
@@ -151,24 +151,27 @@ float3 CMWlFallAt(float3 lip, float2 way, float halfWide, float len, float acros
     float reach = tau < 0.0 ? tau * CM_WL_FALL_RUN : 0.95 * t;
     reach += turn * halfWide * abs(dot(flat, way));   // clear of the rock on the side that turns back
     float2 xz = way * reach + wide * (across * halfWide * (0.96 + 0.10 * t * t));
+    xz -= wide * (across * halfWide * 0.40 * smoothstep(0.15, 1.0, -tau / CM_WL_FALL_LEAD));   // as narrow as the stream it comes from (GroundMarks.Feed)
     return float3(lip.x + xz.x, lip.y - len * t * t + 0.03 * (1.0 - smoothstep(0.0, 0.3, t)), lip.z + xz.y);
 }
 
 /// Its colour (x y z) and how solid it is (w). One calm blue, a little deeper at the sides so it looks round; long soft streaks that run with
-/// the water; a soft crest at the lip; the foot thins out and is gone before the strip ends. place: which fall. Low takes one noise, others two.
+/// the water; a soft crest at the lip; the foot pales into the cloud and is gone before the strip ends. On the ground it has the stream's own
+/// slate, and it pales as it bends over. Its body is no brighter than a fighter in the sun. place: which fall. Low takes one noise, others two.
 half4 CMWlFall(float across, float tau, float place)
 {
     float t = _CMWaterClock.x, a = CMWlNoise(float2(across * 3.1 + place * 17.0, tau * 1.25 - t * 0.62)), b = a;
     if (_CMWaterTier.x > 0.5) b = CMWlNoise(float2(across * 7.5 + place * 31.0 + 5.0, tau * 1.9 - t * 0.95));
     float n = a * 0.55 + b * 0.45, side = abs(across), edge = 1.0 - side;
-    half3 c = lerp(half3(0.200h, 0.400h, 0.740h), half3(0.310h, 0.540h, 0.865h), (half)smoothstep(0.34, 0.48, n));
-    c = lerp(c, half3(0.530h, 0.725h, 0.975h), (half)(smoothstep(0.55, 0.66, n + 0.10 * (1.0 - side)) * 0.85));
-    c = lerp(c, half3(0.148h, 0.315h, 0.635h), (half)(smoothstep(0.58, 0.90, side + (a - 0.5) * 0.30) * 0.70));   // the sides turn away
-    c = lerp(c, half3(0.690h, 0.860h, 0.985h), (half)(smoothstep(0.13, 0.03, abs(tau - 0.07 - 0.05 * b)) * (0.35 + 0.55 * b)));   // where it bends over the lip
-    c = lerp(c, half3(0.560h, 0.735h, 0.950h), (half)smoothstep(0.55, 1.0, tau + (b - 0.5) * 0.3) * 0.5h);                // white as it breaks up
+    half3 c = lerp(half3(0.135h, 0.275h, 0.520h), half3(0.205h, 0.370h, 0.620h), (half)smoothstep(0.34, 0.48, n));
+    c = lerp(c, half3(0.360h, 0.535h, 0.750h), (half)(smoothstep(0.55, 0.66, n + 0.10 * (1.0 - side)) * 0.85));
+    c = lerp(c, half3(0.100h, 0.215h, 0.440h), (half)(smoothstep(0.58, 0.90, side + (a - 0.5) * 0.30) * 0.70));   // the sides turn away
+    c = lerp(c, half3(0.560h, 0.720h, 0.860h), (half)(smoothstep(0.13, 0.03, abs(tau - 0.07 - 0.05 * b)) * (0.25 + 0.55 * b)));   // where it bends over the lip
+    c = lerp(c, half3(0.560h, 0.735h, 0.900h), (half)smoothstep(0.62, 1.0, tau + (b - 0.5) * 0.3) * 0.7h);                // white as it breaks up
+    c = lerp(lerp(half3(0.075h, 0.158h, 0.325h), half3(0.230h, 0.360h, 0.550h), (half)smoothstep(0.55, 0.68, n)), c, (half)smoothstep(-0.16, 0.10, tau));   // the stream
     float solid = smoothstep(0.03, 0.13, edge - 0.17 * (1.0 - a) - 0.10 * tau * b);
     solid *= smoothstep(-1.0, -0.45, tau / CM_WL_FALL_LEAD - 0.5 * across * across);
-    solid *= smoothstep(0.0, 0.42, n * 0.9 + 0.20 - 1.15 * smoothstep(0.50, 1.0, tau));                                  // strands, then mist, then nothing
+    solid *= smoothstep(0.0, 0.42, n * 0.9 + 0.20 + 0.45 * smoothstep(0.55, 0.30, tau) - 1.15 * smoothstep(0.50, 1.0, tau));                                  // strands, then mist, then nothing
     return half4(c, (half)(solid * 0.97));
 }
 
@@ -190,7 +193,9 @@ half3 CMWlClouds(half3 c, float3 p, float3 toEye)
     if (more) n = low * 0.86 + CMWlNoise(q * 4.7 + float2(1.0, 9.0)) * 0.14;
     half cover = (half)smoothstep(0.51, 0.66, n) * 0.92h, lit = (half)saturate((low - l) * 1.6 + 0.5);
     half3 pale = min(half3(1.0h, 1.0h, 1.0h), (c * 0.62h + dot(c, half3(0.2126h, 0.7152h, 0.0722h)) * half3(0.44h, 0.46h, 0.48h)) * (0.82h + 0.38h * lit));
-    return lerp(sea, pale, cover);
+    half3 o = lerp(sea, pale, cover);
+    if (more) o += (half)((CMWlHash(p.xz * 61.7) - 0.5) * 0.007);   // under one step of the screen's: no rings where the blue changes slowly
+    return o;
 }
 
 /// How far the mist climbs the rock here (u): the fog's own heights stay, it only reaches up in slow tongues.
