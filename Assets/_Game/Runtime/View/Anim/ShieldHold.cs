@@ -19,6 +19,9 @@ namespace CriticalMass.Runtime.View.Anim
         public const float FirstFrame = 0.8f, RiseSeconds = 0.06f, FallSeconds = 0.16f, KickSeconds = 0.22f;
         /// <summary>Where the held shield's middle is, ahead of his feet and above them (u), while nobody has drawn it (see Where).</summary>
         public const float Ahead = 1.1f, Up = 1.3f;
+        /// <summary>Where it really is while he shows its front, on average (u): the eye is measured from there. So far ahead that in third person
+        /// an eye straight beside him already stands 17 degrees behind the shield.</summary>
+        public const float FrontAhead = 1.35f, FrontUp = 1.45f;
 
         /// <summary>In his own space (x right, y up, z ahead): the upper arm, the forearm, the face of the shield.</summary>
         static readonly Vector3 Elbow = new Vector3(0.25f, -0.25f, 0.93f).normalized, Fore = new Vector3(0.30f, 0.20f, 0.93f).normalized;
@@ -32,27 +35,35 @@ namespace CriticalMass.Runtime.View.Anim
         public const string Slot = "handslot.l";
 
         /// <summary>How far the face may turn aside, lean back and tip forward to be seen (degrees): it still stands between him and the blow.</summary>
-        public const float MostYaw = 34f, MostLean = 36f, LeastLean = -12f;
-        /// <summary>The share of the whole round an eye sees: he shows its front while that is at least Leave, and again from Back on; else its back.</summary>
-        public const float Leave = 0.47f, Back = 0.57f;
+        public const float MostYaw = 52f, MostLean = 36f, LeastLean = -12f;
+        /// <summary>The same aside while its back shows: farther, and the sword arm of a swing went through it.</summary>
+        public const float MostYawBack = 25f;
+        /// <summary>The share of the whole round an eye sees. Its front (the stone in the team's colour) is shown as long as it has at least Leave, and
+        /// again from Return on; only then its plain back. Straight beside him, whichever way he turns, it is the front.</summary>
+        public const float Leave = 0.58f, Return = 0.61f;
         /// <summary>The eye this far (degrees) behind his right shoulder: the arm goes across him; nearer to straight behind him by Near: out again.</summary>
         public const float Over = 18f, Near = 8f;
         /// <summary>It turns to a new place in about three times this (sim seconds).</summary>
         public const float TurnSeconds = 0.07f;
-        /// <summary>The disc (half its width at Larger), his head with the hair (its middle over the head bone, its size) and the most the shield goes out from the hand to clear it: model units.</summary>
-        const float Radius = 0.64f, HeadUp = 0.22f, HeadClear = 0.52f, MostOut = 0.25f;
+        /// <summary>From its front to its back the face swings far: that takes this long (sim seconds), softly at both ends.</summary>
+        public const float ChangeSeconds = 0.28f;
+        /// <summary>And it only begins when the eye has asked for it this long without a break: a trembling camera never makes it flicker.</summary>
+        public const float SureSeconds = 0.07f;
+        /// <summary>The disc (half its width at Larger), his head with the hair (its middle over the head bone, its size), the thickness of his sword arm and the most the shield goes out from the hand to clear them: model units.</summary>
+        const float Radius = 0.64f, HeadUp = 0.22f, HeadClear = 0.52f, ArmClear = 0.28f, MostOut = 0.30f;
         /// <summary>The shield's middle from the hand slot in the clip's first pose, in his own space, at its own size.</summary>
         static readonly Vector3 MiddleInClip = new Vector3(-0.082f, -0.135f, 0.273f);
 
         /// <summary>How he holds it for the eye that looks at him: side 0 in front of him, 1 out on his shield side, -1 across him.</summary>
-        public struct View { public bool Set, Inner; public float Side, Yaw, Lean; }
+        public struct View { public bool Set, Inner; public float Side, Yaw, Lean, Asked, Changing, FromSide, FromYaw, FromLean; }
 
         /// <summary>The turn of the face for an eye (a direction from him, in his own space) that sees its front (+1) or its back (-1), and the share of the round that eye sees.</summary>
         public static float Best(Vector3 eye, float side, out float yaw, out float lean)
         {
             eye *= side;
             float level = Mathf.Sqrt(eye.x * eye.x + eye.z * eye.z), at = Mathf.Atan2(eye.x, eye.z) * Mathf.Rad2Deg;
-            yaw = Mathf.Clamp(at, -MostYaw, MostYaw);
+            float most = side > 0f ? MostYaw : MostYawBack;
+            yaw = Mathf.Clamp(at, -most, most);
             float along = level * Mathf.Cos((at - yaw) * Mathf.Deg2Rad);
             lean = Mathf.Clamp(Mathf.Atan2(eye.y, along) * Mathf.Rad2Deg, LeastLean, MostLean);
             return eye.y * Mathf.Sin(lean * Mathf.Deg2Rad) + along * Mathf.Cos(lean * Mathf.Deg2Rad);
@@ -67,18 +78,33 @@ namespace CriticalMass.Runtime.View.Anim
         {
             eye = eye.normalized;
             float front = Best(eye, 1f, out float fy, out float fl), back = Best(eye, -1f, out float by, out float bl);
-            v.Inner = front < (v.Inner || !v.Set ? Back : Leave) && back > front;
+            bool inner = front < (v.Inner ? Return : Leave) && back > front;
+            v.Asked = v.Set && inner != v.Inner ? v.Asked + Mathf.Max(0f, dt) : 0f;
+            if (v.Set && inner != v.Inner && v.Asked < SureSeconds) inner = v.Inner;
+            if (v.Set && inner != v.Inner) { v.Asked = 0f; v.Changing = ChangeSeconds; v.FromSide = v.Side; v.FromYaw = v.Yaw; v.FromLean = v.Lean; }
+            v.Inner = inner;
             float side = 0f;
             if (v.Inner)
             {
                 float at = Mathf.Atan2(eye.x, eye.z) * Mathf.Rad2Deg;
                 side = at > 0f && 180f - at > (v.Set && v.Side < 0f ? Near : Over) ? -1f : 1f;
             }
+            float yaw = inner ? by : fy, lean = inner ? bl : fl;
+            if (v.Changing > 0f)
+            {
+                v.Changing = Mathf.Max(0f, v.Changing - Mathf.Max(0f, dt));
+                float s = 1f - v.Changing / ChangeSeconds;
+                s = s * s * (3f - 2f * s);
+                v.Side = Mathf.Lerp(v.FromSide, side, s);
+                v.Yaw = Mathf.Lerp(v.FromYaw, yaw, s);
+                v.Lean = Mathf.Lerp(v.FromLean, lean, s);
+                return;
+            }
             float k = v.Set ? 1f - Mathf.Exp(-Mathf.Max(0f, dt) / TurnSeconds) : 1f;
             v.Set = true;
             v.Side += (side - v.Side) * k;
-            v.Yaw += ((v.Inner ? by : fy) - v.Yaw) * k;
-            v.Lean += ((v.Inner ? bl : fl) - v.Lean) * k;
+            v.Yaw += (yaw - v.Yaw) * k;
+            v.Lean += (lean - v.Lean) * k;
         }
 
         /// <summary>Where the face points, in his own space.</summary>
@@ -96,7 +122,7 @@ namespace CriticalMass.Runtime.View.Anim
         public static Vector3 Eye(ModelView m)
         {
             Quaternion front = Front(m), own = Quaternion.Inverse(front);
-            Vector3 held = m.Transform.position + Vector3.up * Up + front * Vector3.forward * Ahead;
+            Vector3 held = m.Transform.position + Vector3.up * FrontUp + front * Vector3.forward * FrontAhead;
             if (EyeForTests.HasValue) return own * (EyeForTests.Value - held);
             UnityEngine.Camera cam = UnityEngine.Camera.main;
             if (cam == null) return new Vector3(0f, 0.5f, 0.866f);
@@ -154,19 +180,24 @@ namespace CriticalMass.Runtime.View.Anim
             Quaternion turn = Quaternion.FromToRotation(FaceInClip, face);
             slot.rotation = Quaternion.Slerp(slot.rotation, front * (turn * slotInClip), k);
 
-            // out from the hand as far as his head needs, leaning into a run or a swing
+            // out from the hand as far as his head needs, leaning into a run or a swing; and his sword arm, which swings across behind its back
             float size = m.Transform.lossyScale.y;
             Vector3 n = front * face, middle = slot.position + front * (turn * MiddleInClip) * (Larger * size);
-            Transform head = m.Bone("head");
-            if (head != null)
-            {
-                Vector3 from = middle - head.position - Vector3.up * (HeadUp * size);
-                float ahead = Vector3.Dot(from, n), past = Mathf.Max(0f, (from - n * ahead).magnitude - Radius * size), clear = HeadClear * size;
-                float most = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, clear * clear - past * past)) - ahead, 0f, MostOut * size) * k;
-                slot.position += n * most;
-                middle += n * most;
-            }
+            float most = Mathf.Max(Out(m.Bone("head"), HeadUp, HeadClear, middle, n, size),
+                side * Mathf.Max(Out(m.Bone("hand.r"), 0f, ArmClear, middle, n, size), Out(m.Bone("lowerarm.r"), 0f, ArmClear, middle, n, size))) * k;
+            slot.position += n * most;
+            middle += n * most;
             if (actor >= 0 && actor < Middles.Length) { Middles[actor] = middle; DrawnAt[actor] = Time.frameCount + 1; }
+        }
+
+        /// <summary>How far out along its face the disc at middle has to go to keep clear of a ball around a bone.</summary>
+        static float Out(Transform bone, float up, float clear, Vector3 middle, Vector3 n, float size)
+        {
+            if (bone == null) return 0f;
+            Vector3 from = middle - bone.position - Vector3.up * (up * size);
+            float ahead = Vector3.Dot(from, n), past = Mathf.Max(0f, (from - n * ahead).magnitude - Radius * size);
+            clear *= size;
+            return past >= clear ? 0f : Mathf.Clamp(Mathf.Sqrt(clear * clear - past * past) - ahead, 0f, MostOut * size);
         }
 
         static void Aim(Transform bone, Transform child, Vector3 want, float k)
