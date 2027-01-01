@@ -36,6 +36,10 @@ bridge-give | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -br
 # gone, 3 and 20 pieces into the egg, a Builder by his wall and away from it. compare-films.py class-fun-off class-fun.
 class-fun-off | 900 | 0 | -demoTour -tourPart class-fun -soundVolume 1 -noDynamicScale -quality High
 class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -noDynamicScale -quality High
+# One picture for each thing that was in a player's way on the match screen; then with the sign for a contested hill (ContestedHill, which waits
+# for a yes): compare-films.py clear-screen clear-screen-hill. The light of a hit is in hit-looks-on.
+clear-screen | 900 | 0 | -demoTour -tourPart clear-screen -noDynamicScale -quality High
+clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High

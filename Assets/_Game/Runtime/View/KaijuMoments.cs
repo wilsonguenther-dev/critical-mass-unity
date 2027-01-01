@@ -310,6 +310,7 @@ namespace CriticalMass.Runtime.View
         private VectorShape _barPlate, _barChip, _barFill, _barDisc;
         private HudIcon _barIcon;
         private Text _barWord;
+        private bool _barWordDemo;
         private readonly VectorShape[] _notches = new VectorShape[5];
         private RectTransform _callout;
         private VectorShape _calloutPill;
@@ -611,7 +612,7 @@ namespace CriticalMass.Runtime.View
             }
             else if (simNow >= _chipHoldUntil) _chip = Mathf.Max(shown, _chip - 0.6f * (float)dSim);
             if (!on) return;
-            _bar.anchoredPosition = p / scale;
+            _bar.anchoredPosition = DemoHud.Active ? ClearOfYou(p / scale, DemoHudView.YouRect) : p / scale;
             // fix/hud-containment-5 (owner: the bar and portrait sat under and touching the WOOD / WATER / FOOD chips):
             // slide off the HUD's panels and dim while displaced
             bool displaced = CriticalMass.Runtime.Hud.HudZones.SlideOffPanels(_bar, _worldCanvas);
@@ -641,8 +642,28 @@ namespace CriticalMass.Runtime.View
             if (!DemoHud.Active) return;
             HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
+            if (!_barWordDemo)
+            {
+                _barWordDemo = true;
+                Centre(_barWord.rectTransform, new Vector2(22f, DemoWordY), new Vector2(BarWidth + 30f, 37f));
+                ContainedText.Of(_barWord)?.Configure(DemoWordPx, 16, 1);
+            }
             _barPlate.SetFill(DemoHudLook.Tray);
             _barDisc.SetFill(DemoHudLook.Tray);
+        }
+
+        /// <summary>His word on the sandbox screen: its letters, and how far under the middle of the bar it stands and ends.</summary>
+        const int DemoWordPx = 26;
+        const float DemoWordY = -35f, DemoWordEnd = 54f;
+
+        /// <summary>The bar steps up over my own tag when I stand in him: neither his word nor mine is written over the other. Both in the same
+        /// units, y up; at is the middle of the bar (pure; tests).</summary>
+        public static Vector2 ClearOfYou(Vector2 at, UnityEngine.Rect you)
+        {
+            if (you.width <= 0f) return at;
+            float half = (BarWidth + 70f) * 0.5f;
+            if (!UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f).Overlaps(you)) return at;
+            return new Vector2(at.x, you.yMax + DemoWordEnd + 4f);
         }
 
         public const string WordDown = "DOWN";

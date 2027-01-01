@@ -10,8 +10,8 @@ namespace CriticalMass.Runtime.View
     /// <summary>
     /// Four looks behind one switch that waits for the owners' yes. A yes is one line: <see cref="Default"/> = true.
     /// <list type="bullet">
-    /// <item>A HIT: a splash that opens the way the blow goes (FxScene.Blow) and a short light in the victim's own team colour that leaves
-    /// his shading and outline (CombatFx). Seen from above there is no X on him, and no frame round the enemy a press would hit: his ring
+    /// <item>A HIT: a splash that opens the way the blow goes (FxScene.Blow) and a short warm white light that leaves
+    /// his team's colours, his shading and his outline (CombatFx). Seen from above there is no X on him, and no frame round the enemy a press would hit: his ring
     /// on the ground closes, thickens and points at him instead (UnitRings).</item>
     /// <item>A HOLE IN A BRIDGE: open to the sky, with a narrow cut edge and the torn boards (TerrainEditMesh.Bridge).</item>
     /// <item>A SLAM THAT SPARES YOU: a thin broken ring of the kaiju's side. Nothing filled, no safe line, no arrow. Whoever it can hit, and
@@ -39,10 +39,8 @@ namespace CriticalMass.Runtime.View
         /// <summary>How much of a struck body the light covers: all effects, and with reduced flashing (my own hits, others'). The rest is
         /// the body's own shading, so he keeps his shape.</summary>
         public const float FlashShare = 0.45f, FlashShareSafe = 0.22f, FlashShareSafeOther = 0.18f;
-        /// <summary>How far the light goes from the team's colour toward cream.</summary>
-        public const float FlashTowardCream = 0.3f;
-
-        public static Color FlashColour(Color teamGlow) => Color.Lerp(teamGlow, new Color(1f, 0.97f, 0.9f, 1f), FlashTowardCream);
+        /// <summary>Warm white, whoever is struck: a light in his team's colour made a struck fighter a red one, and red is Crimson.</summary>
+        public static readonly Color FlashLight = new Color(1f, 0.95f, 0.84f, 1f);
 
         public static float FlashShareOf(bool reduceFlashing, bool own) => !reduceFlashing ? FlashShare : own ? FlashShareSafe : FlashShareSafeOther;
 

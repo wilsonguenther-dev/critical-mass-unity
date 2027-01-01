@@ -249,7 +249,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Map, false));
             Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Map, true));
-            Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Tag, true));
+            foreach (bool panel in new[] { false, true }) Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Tag, panel), "a presenter's key is on no player's screen");
+            Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Frozen, false));
+            Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Frozen, true));
             Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Kaiju, true));
         }
 
@@ -504,7 +506,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("It has hatched", DemoHudWords.Note(KaijuState.Berserk, true, 100));
+            Assert.AreEqual("Has no side", DemoHudWords.Kaiju(KaijuState.Neutral, true));
+            Assert.AreEqual("", DemoHudWords.Note(KaijuState.Berserk, true, 100), "its first line says it");
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));
             Assert.AreEqual("0:09", DemoHudWords.Clock(8.2));
@@ -545,6 +548,8 @@ namespace CriticalMass.Runtime.Tests.Demo
                 string box = Shown(v.Box(DemoBox.Kaiju));
                 StringAssert.Contains("Fights for Azure", box);
                 StringAssert.Contains("35", box, "the corruption number stays");
+                StringAssert.DoesNotContain("chose", box, "said once");
+                StringAssert.DoesNotContain("hatched", box, "said once");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
                 Assert.AreEqual("Stand on the hill", v.LineWords);
 

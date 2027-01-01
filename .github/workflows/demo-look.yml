@@ -29,6 +29,7 @@ jobs:
           - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things' }
           - { part: bridge, sets: 'bridge-give-off|bridge-give' }
           - { part: class-fun, sets: 'class-fun-off|class-fun' }
+          - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
           - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }
     timeout-minutes: 45
     steps:

@@ -364,10 +364,13 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The words on the line now ("" = none), for tests.</summary>
         public string LineWords { get; private set; } = string.Empty;
 
+        /// <summary>The goal and the prompt: no smaller than the smallest letters a player has to read.</summary>
+        public const int LineWordsPx = 26;
+
         void BuildLine(RectTransform rt)
         {
             _ribbon = DemoHudUi.Plate(rt, "Ribbon", 0f, 0f, 100f, DemoHudLayout.GoalH, At(0.8f, 0.72f), 9f, 0f);
-            _goal = Label(rt, "Goal", CMTokens.Ui, 24, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
+            _goal = Label(rt, "Goal", CMTokens.Ui, LineWordsPx, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
             if (Bold) _paper = BoldLook.Flat(rt, "Paper", BoldLook.Gold, 0f, 0f, 200f, 46f, 14f, 4f);
             else _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
             _messageIcon = HudIcon.Make(rt, "Picture", 16f, 5f, 40f, 44f);
@@ -410,7 +413,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
                 else MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
-                DemoHudUi.At(_goal, CMTokens.Ui, 24, w * 0.5f, 28f, words);
+                DemoHudUi.At(_goal, CMTokens.Ui, LineWordsPx, w * 0.5f, 28.5f, words);
                 return;
             }
             if (_paper is BoldShape plate) WearNews(plate, w, _levelSeen >= Urgency.Alarm);
@@ -444,19 +447,22 @@ namespace CriticalMass.Runtime.Hud
         readonly VectorShape[] _notch = new VectorShape[9];
         int _kaijuMode = -1;
 
+        /// <summary>The second and the last line of the egg box: as large as its width lets the longest of them be.</summary>
+        const int BoxWordsPx = 22;
+
         void BuildKaiju(RectTransform rt)
         {
             _kaijuTray = new DemoTray(rt, 340f, 146f, 18f);
             _kaijuIcon = HudIcon.Make(rt, "Kaiju", 8f, 13f, 84f, 96f);
             _kaijuWords = Label(rt, "When", Head, 20, TextAnchor.MiddleLeft, 100f, 31f, 220f);
             _kaijuTime = Label(rt, "Time", Head, 24, TextAnchor.MiddleRight, 324f, 31f, 110f);
-            _fed = Label(rt, "Fed", CMTokens.Ui, 18, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
+            _fed = Label(rt, "Fed", CMTokens.Ui, BoxWordsPx, TextAnchor.MiddleLeft, 100f, 56f, 230f, "", 1.7f);
             _corruptWord = Label(rt, "Corruption", Head, Size(27, 22), TextAnchor.MiddleLeft, 100f, 66f, 136f, DemoHudWords.Corruption);
             _corruptNumber = Label(rt, "Number", DemoHudLook.Letters, 34, TextAnchor.MiddleRight, 324f, 68f, 90f);
             _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
             _corruptBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex("#E3B8FF"), 0.7f));
             for (int k = 0; k < _notch.Length; k++) _notch[k] = DemoHudUi.Shape(_corruptBar.Rt, "Notch " + k, ShapeKind.Chamfer, 222f * (k + 1) / 10f - 1f, 0f, 2f, 14f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.75f), 0f);
-            _kaijuNote = Label(rt, "Note", CMTokens.Ui, 18, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
+            _kaijuNote = Label(rt, "Note", CMTokens.Ui, BoxWordsPx, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel)
@@ -478,9 +484,10 @@ namespace CriticalMass.Runtime.Hud
                 _kaijuTray.Alarm(alarm);
                 Typeface time = big ? DemoHudLook.Letters : Head;
                 float right = At(322f, 324f);
-                float line = panel ? 25f : hot ? 36f : 31f, by = panel ? 59f : hot ? 82f : 70f;
+                bool told = clock;   // an egg, or a kaiju that is down: a second line and a last one. After that his head, his side and his corruption say it all
+                float line = panel ? 25f : hot ? 36f : told ? 31f : 43f, by = panel ? 59f : hot ? 82f : told ? 70f : 78f;
                 MenuUi.Place(_kaijuIcon.Rt, panel ? 18f : 8f, panel ? 17f : hot ? 32f : 25f, panel ? 58f : 84f, panel ? 66f : 96f);
-                DemoHudUi.At(_fed, CMTokens.Ui, 18, 100f, line + (hot && !panel ? 30f : 25f), 230f);
+                DemoHudUi.At(_fed, CMTokens.Ui, panel ? 18 : BoxWordsPx, 100f, line + (hot && !panel ? 30f : panel ? 25f : 26f), 230f);
                 DemoHudUi.At(_kaijuWords, Head, big ? Size(28, 22) : Size(26, 20), 100f, line + At(1f, 0f), clock ? 130f : 224f);
                 _kaijuTime.font = CMTokens.Font(time);
                 DemoHudUi.At(_kaijuTime, time, big ? Size(44, 36) : Size(32, 24), right, big ? At(42f, 40f) : line + At(2f, 0f), 120f);
@@ -490,8 +497,8 @@ namespace CriticalMass.Runtime.Hud
                 MenuUi.Place(_corruptBar.Rt, 100f, by + (panel ? 25f : 30f), 222f, bh);
                 _corruptBar.Size(222f, bh, 3f);
                 for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 222f * (k + 1) / 10f - 1f, 0f, 2f, bh);
-                DemoHudUi.At(_kaijuNote, CMTokens.Ui, 18, right, by + 66f, 240f);
-                DemoHudUi.Show(_kaijuNote, !panel);
+                DemoHudUi.At(_kaijuNote, CMTokens.Ui, BoxWordsPx, right, by + 67f, 240f);
+                DemoHudUi.Show(_kaijuNote, !panel && told);
                 DemoHudUi.Show(_kaijuTime, clock);
                 DemoHudUi.Colour(_kaijuWords, hot ? DemoHudLook.Low : DemoHudLook.Cream);
                 DemoHudUi.Colour(_kaijuTime, hot ? DemoHudLook.Low : DemoHudLook.Cream);
@@ -499,13 +506,13 @@ namespace CriticalMass.Runtime.Hud
                 DemoHudUi.Colour(_corruptNumber, alarm ? DemoHudLook.CorruptNumber : DemoHudLook.Cream);
                 _corruptBar.Fill.SetFill(alarm ? DemoHudLook.CorruptHot : DemoHudLook.Corrupt);
                 if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
-                else { DemoHudUi.Show(_fed, true); DemoHudUi.Show(_corruptWord, true); }
+                else { DemoHudUi.Show(_fed, told); DemoHudUi.Show(_corruptWord, true); }
             }
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
-            Set(_fed, MatchScreenTwo.On ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
+            Set(_fed, MatchScreenTwo.On ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
@@ -539,7 +546,7 @@ namespace CriticalMass.Runtime.Hud
         // ---------------------------------------------------------------- the load
 
         HudIcon _loadIcon;
-        Text _loadNumber, _speed, _speedWord;
+        Text _loadNumber, _speed;
         DemoBar _loadBar;
         int _loadSeen = -1;
         ClassId _loadClass;
@@ -552,8 +559,7 @@ namespace CriticalMass.Runtime.Hud
             _loadIcon = HudIcon.Make(rt, "Biomass", 10f, 7f, 44f, 50f);
             _loadWord = Label(rt, "Carrying", Head, Size(25, 20), TextAnchor.MiddleLeft, 62f, At(35f, 33f), At(96f, 90f), DemoHudWords.Carrying);
             _loadNumber = Label(rt, "Load", DemoHudLook.Letters, Size(44, 36), TextAnchor.MiddleLeft, At(160f, 154f), At(38f, 36f), 84f);
-            _speedWord = Label(rt, "Speed Word", Head, Size(25, 20), TextAnchor.MiddleRight, 306f, At(35f, 33f), 70f, DemoHudWords.Speed);
-            _speed = Label(rt, "Speed", Head, Size(34, 24), TextAnchor.MiddleRight, At(389f, 388f), At(36f, 33f), 80f);
+            _speed = Label(rt, "Pace", Head, Size(26, 21), TextAnchor.MiddleRight, At(389f, 388f), At(35f, 33f), 150f);
             _loadBar = new DemoBar(rt, "Load Bar", 62f, 44f, 326f, 10f, DemoHudLook.Bio, 3f);
         }
 
@@ -563,21 +569,18 @@ namespace CriticalMass.Runtime.Hud
             bool dark = s.Carry == CarryKind.Corruption;
             if (load <= 0 || (load == _loadSeen && s.Cls == _loadClass && dark == _loadDark)) return;
             _loadSeen = load;
-            if (dark != _loadDark)   // dark crystals say what they are; the longer words take the place of "Speed"
+            if (dark != _loadDark)   // dark crystals say what they are, in longer words
             {
                 _loadDark = dark;
                 DemoHudUi.At(_loadWord, Head, Size(25, 20), 62f, At(35f, 33f), dark ? At(150f, 146f) : At(96f, 90f));
                 HudText.Set(_loadWord, dark ? DemoHudWords.DarkCrystals : DemoHudWords.Carrying);
                 DemoHudUi.At(_loadNumber, DemoHudLook.Letters, Size(44, 36), At(dark ? 220f : 160f, dark ? 214f : 154f), At(38f, 36f), 84f);
-                DemoHudUi.Show(_speedWord, !dark);
             }
             _loadClass = s.Cls;
             Changes++;
             Icon(_loadIcon, dark ? UiIcons.DarkCrystal : UiIcons.Biomass);
             HudText.Set(_loadNumber, NumberCache.Int(load));
-            HudText.Set(_speed, CarryWeightHud.SpeedText(w, LocalSeat.Actor));
-            // it stands beside the number, however long that is
-            DemoHudUi.At(_speedWord, Head, Size(25, 20), 388f - Mathf.Min(80f, ContainedText.NaturalWidth(_speed)) - At(12f, 9f), At(35f, 33f), 70f);
+            HudText.Set(_speed, DemoHudWords.Pace(DemoHooks.CarrySpeed(w, LocalSeat.Actor), dark));
             bool heavy = load >= 20;
             DemoHudUi.Colour(_speed, heavy ? DemoHudLook.Low : DemoHudLook.Cream);
             _loadBar.Fill.SetFill(heavy ? DemoHudLook.Low : DemoHudLook.Bio);
@@ -760,7 +763,7 @@ namespace CriticalMass.Runtime.Hud
         void BuildPrompt(RectTransform rt)
         {
             _promptTray = new DemoTray(rt, DemoHudLayout.PromptMax, DemoHudLayout.PromptH, 12f);
-            for (int i = 0; i < Words; i++) _promptWords[i] = Label(rt, "Words " + i, CMTokens.Ui, 24, TextAnchor.MiddleLeft, 0f, 36f, DemoHudLayout.PromptMax, "", 2f);
+            for (int i = 0; i < Words; i++) _promptWords[i] = Label(rt, "Words " + i, CMTokens.Ui, LineWordsPx, TextAnchor.MiddleLeft, 0f, 36f, DemoHudLayout.PromptMax, "", 2f);
             for (int i = 0; i < Keys; i++) _promptKeys[i] = new DemoKey(rt, "Key " + i);
             _progress = new DemoBar(rt, "Progress", 22f, 45f, 100f, 5f, DemoHudLook.Bio, 2f);
         }
@@ -874,7 +877,7 @@ namespace CriticalMass.Runtime.Hud
                     DemoHudUi.Show(label, true);
                     HudText.Set(label, _pieces[i].Words);
                     float wide = Mathf.Min(ContainedText.NaturalWidth(label) + 2f, DemoHudLayout.PromptMax - Pad - x);
-                    DemoHudUi.At(label, CMTokens.Ui, 24, x, 36f, wide);
+                    DemoHudUi.At(label, CMTokens.Ui, LineWordsPx, x, 36.5f, wide);
                     x += wide + Gap;
                     PromptLine += (i > 0 ? " " : "") + _pieces[i].Words;
                     continue;

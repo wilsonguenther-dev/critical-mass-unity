@@ -69,8 +69,8 @@ namespace CriticalMass.Runtime.Hud
             arrow.sizeDelta = new Vector2(18f, 24f);
             arrow.anchoredPosition = new Vector2(37f, 0f);
             DemoHudUi.AsDistance(far);
-            DemoHudUi.At(far, CMTokens.Ui, DemoHudUi.DistancePx, 44f, 114f, 88f);
-            _name = DemoHudUi.Words(edge, "Name", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 90f, 92f, "", 2f);
+            DemoHudUi.AtMark(far, 1f, DemoHudUi.MarkFarY, 88f);
+            _name = DemoHudUi.MarkName(edge, "");
         }
 
         public string Name => _name.text;
