@@ -430,6 +430,7 @@ THINGS = [
     ("Warrior: shield", "Ability", 1, "Warrior"), ("Farmer: roots", "Ability", 1, "Farmer"), ("Miner: dig a hole", "Terraform", 1, "Miner"),
     ("Miner: put ground back", "Terraform", 2, "Miner"), ("Miner: barricade", "BarricadePlaced", 1, "Miner"), ("Builder: wall", "WallBuilt", 1, "Builder"),
     ("Builder: ladder or rope bridge", "PiecePlaced", None, "Builder"), ("Demolitionist: TNT", "TntThrown", None, "Demolitions"),
+    ("Demolitionist: a hole blown in the ground", "Terraform", 1, "Demolitions"),
     ("Demolitionist: land mine", "MinePlaced", None, "Demolitions"), ("Healer: heal", "HealCast", 1, "Healer"), ("Healer: calm the egg", "Purify", None, "Healer"),
 ]
 
