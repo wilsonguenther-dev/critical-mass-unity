@@ -42,12 +42,12 @@ namespace CriticalMass.Runtime.Game
         {
             SimDriverBehaviour was = Driver;
             FogConfig.CaptureOverride = false;   // everybody is drawn
-            MatchSetupChoice c = PlayNow.Prepare();
-            c.TeamSize = 16;
+            MatchSetupChoice c = PlayNow.SandboxChoice();   // the match the demo plays: its fighters, its rules, F2
+            (c.Team, c.Class) = (TeamId.Azure, ClassId.Warrior);
             GameFlow.BeginMatchWithSeed(c, 7, true);
             bool up() => Driver != null && Driver != was && World != null && GameFlow.State == FlowState.Match && !LoadingScreen.IsOpen && !WorldView.Building && World.Match.Time > 1;
             yield return WaitFor(up, 120f);
-            if (!up()) { Miss("clear-knot", "no match of 16 against 16"); yield break; }
+            if (!up()) { Miss("clear-knot", "no match began"); yield break; }
             if (!_recorderOn) StartRecorder();
             Follow(Driver);
             if (!DemoHooks.BotsFrozen(World)) yield return Tap(UnityEngine.InputSystem.Key.F2);
