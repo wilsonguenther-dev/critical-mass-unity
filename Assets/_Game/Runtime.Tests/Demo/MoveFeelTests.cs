@@ -133,6 +133,32 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void InAFastTurnAFootNeverPointsFarFromHimAndKeepsItsPlace()
+        {
+            var f = new BodyMotion.Foot { Has = true, At = new Vector2(0.2f, 0.1f), Yaw = 10f, FromYaw = 10f };
+            BodyMotion.Pivot(ref f, 20f);
+            Assert.AreEqual(10f, f.Yaw, 1e-4f, "a small turn leaves it alone");
+            BodyMotion.Pivot(ref f, 100f);
+            Assert.AreEqual(BodyMotion.MostTwist, Mathf.Abs(Mathf.DeltaAngle(f.Yaw, 100f)), 1e-3f, "a quarter turn brings it round on its ball");
+            Assert.AreEqual(0.2f, f.At.x, 1e-6f); Assert.AreEqual(0.1f, f.At.y, 1e-6f);
+            BodyMotion.Pivot(ref f, -100f);
+            Assert.AreEqual(BodyMotion.MostTwist, Mathf.Abs(Mathf.DeltaAngle(f.Yaw, -100f)), 1e-3f, "and the short way round the back");
+        }
+
+        [Test]
+        public void TheHeadFollowsAnEnemyAheadAndNeverLooksAwayFromTheAim()
+        {
+            Assert.AreEqual(30f, BodyMotion.WatchTurn(30f), 1e-4f);
+            Assert.AreEqual(-BodyMotion.WatchFull, BodyMotion.WatchTurn(-BodyMotion.WatchFull), 1e-4f);
+            for (int a = -180; a <= 180; a += 5)
+            {
+                float turn = BodyMotion.WatchTurn(a);
+                Assert.LessOrEqual(Mathf.Abs(turn), BodyMotion.WatchMost + 1e-4f);
+                if (Mathf.Abs(a) >= BodyMotion.WatchNone) Assert.AreEqual(0f, turn, 1e-4f, a + " degrees: he faces elsewhere");
+            }
+        }
+
+        [Test]
         public void AFootInTheAirIsNoFloor()
         {
             bool down = false, has = false;

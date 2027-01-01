@@ -127,6 +127,42 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(own, SwingsToBreak(Wall(mine)), "his own short wall");
         }
 
+        /// <summary>A tall wall (120 health). The demo has no way to one: it needs a hut of level 2 and the hut is off. So the team's tier is
+        /// set here. The blows a player needs for the other side's and for his own.</summary>
+        [TestCase(ClassId.Warrior, 4, 7)]
+        [TestCase(ClassId.Farmer, 4, 8)]
+        [TestCase(ClassId.Miner, 3, 5)]
+        [TestCase(ClassId.Demolitions, 5, 9)]
+        [TestCase(ClassId.Builder, 4, 7)]
+        [TestCase(ClassId.Healer, 6, 12)]
+        public void BlowsOnATallWall(ClassId cls, int wall, int own)
+        {
+            Field(cls, true, true);
+            _w.Config.Depth.Build.TierAtHutLevel = new[] { 1 };
+            _w.Walls.Tall[1] = 1;
+            TeamId mine = _w.Actors[0].Team, theirs = mine == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            int Count(TeamId team)
+            {
+                Barricade b = Wall(team);
+                Assert.AreEqual(120, b.Hp);
+                Assert.AreEqual(Cell.Barricade, _w.Map.Cells[_cell], "the kind nobody jumps over");
+                return SwingsToBreak(b, 20);
+            }
+            int enemy = Count(theirs), his = Count(mine);
+            Console.WriteLine($"[breaks] tall wall, {cls}: enemy {enemy}, own {his}");
+            Assert.AreEqual(wall, enemy, "the other side's");
+            Assert.AreEqual(own, his, "his own");
+        }
+
+        [Test]
+        public void TheDemoHasNoTallWallAsLongAsTheHutIsOff()
+        {
+            World w = DemoKit.Sandbox(5, ClassId.Builder);
+            w.Walls.Tall[0] = 1;
+            Assert.AreEqual(0, BuilderWalls.Tier(w, w.Actors[0].Team));
+            Assert.IsFalse(BuilderWalls.TallSelected(w, 0));
+        }
+
         // ---------------------------------------------------------------- off
 
         [Test]
