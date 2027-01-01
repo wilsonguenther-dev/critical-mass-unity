@@ -1,0 +1,263 @@
+using System.Collections.Generic;
+using System.Linq;
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Flow;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.View;
+using CriticalMass.Sim;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>The first start: the class page before the first match and the healing spot's own look (both wait for the owners), and the two places where a newcomer
+    /// looked for words and found none: the six faces on the knocked-out board and the pause page.</summary>
+    public sealed class FirstStartTests
+    {
+        readonly List<GameObject> _made = new List<GameObject>();
+        bool _demo;
+
+        [SetUp]
+        public void SetUp() => _demo = DemoBuild.On;
+
+        [TearDown]
+        public void TearDown()
+        {
+            HealSpot.Override = ClassFirst.Override = ClassFirst.First = null;
+            TvSize.Override = null;
+            DemoBuild.On = _demo;
+            foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
+            _made.Clear();
+        }
+
+        GameObject Host()
+        {
+            var go = new GameObject("First Start");
+            _made.Add(go);
+            return go;
+        }
+
+        // ---- the switches
+
+        [Test]
+        public void BothWaitForTheOwners()
+        {
+            Assert.IsFalse(HealSpot.Default);
+            Assert.IsFalse(ClassFirst.Default);
+            Assert.AreEqual("-healSpot", HealSpot.Flag);
+            Assert.AreEqual("-classFirst", ClassFirst.Flag);
+        }
+
+        [Test]
+        public void OnlyTheVeryFirstPlayStopsAtThePageAndNeverAStartByItself()
+        {
+            foreach (bool on in new[] { false, true })
+                foreach (bool first in new[] { false, true })
+                    foreach (bool byItself in new[] { false, true })
+                        Assert.AreEqual(on && first && !byItself, ClassFirst.IsDue(on, first, byItself), on + " " + first + " " + byItself);
+        }
+
+        // ---- the healing spot
+
+        static readonly Color32 Glow = new Color32(127, 240, 250, 191), Dark = new Color32(14, 142, 158, 128), Slab = new Color32(63, 74, 74, 0);
+
+        /// <summary>A few points of every part of the pad, at the distances they have in the model, in any size.</summary>
+        static void Pad(float size, out Vector3[] v, out Color32[] c)
+        {
+            var at = new List<Vector3>();
+            var col = new List<Color32>();
+            void put(float r, float y, Color32 k)
+            {
+                for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4f; at.Add(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r) * size); col.Add(k); }
+            }
+            put(0.868f, 0.13f, Glow); put(0.98f, 0.1f, Dark);                          // the cross
+            put(1.9f, 0.11f, Dark); put(1.98f, 0.12f, Glow); put(2.4f, 0.12f, Glow); put(2.456f, 0.11f, Dark);   // the ring
+            put(3.8f, 0.1f, Glow); put(4.53f, 0.2f, Dark);                              // the crystals at the rim
+            put(1.87f, 0.1f, Slab);
+            v = at.ToArray();
+            c = col.ToArray();
+        }
+
+        [TestCase(1f)]
+        [TestCase(0.01f)]
+        [TestCase(1.4f)]
+        public void TheRingIsStoneTheCrossIsGreenAndTheCrystalsKeepTheTeam(float size)
+        {
+            Pad(size, out Vector3[] v, out Color32[] c);
+            var was = (Vector3[])v.Clone();
+            HealSpot.Paint(v, c);
+            for (int i = 0; i < v.Length; i++)
+            {
+                int part = i / 8;
+                float r = new Vector2(v[i].x, v[i].z).magnitude / size;
+                if (part < 2)
+                {
+                    Assert.IsFalse(HealSpot.IsTeams(c[i]), "the cross is the same on both sides");
+                    Assert.Less(r, 1.87f, "it stays on the dark slabs, inside the ring");
+                    Assert.Greater(v[i].y, was[i].y, "and lies on them");
+                }
+                else if (part < 6)
+                {
+                    Assert.IsFalse(HealSpot.IsTeams(c[i]), "no ring in a team's colour");
+                    Assert.AreEqual(0, c[i].a, "and it does not shine");
+                    Assert.AreEqual(was[i], v[i]);
+                }
+                else
+                {
+                    Assert.AreEqual(part == 6 ? Glow : part == 7 ? Dark : Slab, c[i]);
+                    Assert.AreEqual(was[i], v[i]);
+                }
+            }
+            Assert.AreEqual(64, c[0].a, "the cross shines by itself");
+            Color32 green = CMTokens.ParseHex(HealSpot.Green);
+            Assert.AreEqual((green.r, green.g, green.b), (c[0].r, c[0].g, c[0].b));
+        }
+
+        static float Hue(string hex)
+        {
+            Color.RGBToHSV(CMTokens.ParseHex(hex), out float h, out _, out _);
+            return h * 360f;
+        }
+
+        [Test]
+        public void TheGreenIsNeitherTheLimeOfTheEggNorATeam()
+        {
+            foreach (string other in new[] { Palette.Biomass, Palette.Corruption, Palette.Azure, Palette.Crimson })
+                Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Hue(HealSpot.Green), Hue(other))), 30f, other);
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Hue(HealSpot.Green), Hue(Palette.Biomass))), 60f, "the lime is as far away as yellow is from red");
+        }
+
+        [Test]
+        public void TheCrossesRiseOnlyWhileItReallyHeals()
+        {
+            World w = MenuLookTests.Sandbox();
+            Actor a = w.Actors[0];
+            var pad = w.Map.Pads[(int)a.Team];
+            w.X[0] = pad.X;
+            w.Z[0] = pad.Z;
+            a.Hp = a.MaxHp;
+            Assert.IsFalse(HealSpot.Heals(w, 0), "he is well");
+            a.Hp = a.MaxHp * 0.5;
+            Assert.IsTrue(HealSpot.Heals(w, 0));
+            double hp = a.Hp;
+            Heal.HealSystem(w);
+            Assert.Greater(a.Hp, hp, "and the rule says so too");
+            var theirs = w.Map.Pads[1 - (int)a.Team];
+            w.X[0] = theirs.X;
+            w.Z[0] = theirs.Z;
+            Assert.IsFalse(HealSpot.Heals(w, 0), "the other team's spot heals nobody of his");
+            w.X[0] = pad.X + w.Config.Heal.ZoneRadius + 0.5;
+            w.Z[0] = pad.Z;
+            Assert.IsFalse(HealSpot.Heals(w, 0), "beside it");
+            w.X[0] = pad.X;
+            a.Alive = false;
+            Assert.IsFalse(HealSpot.Heals(w, 0));
+        }
+
+        [Test]
+        public void TheCrossesRiseGrowAndShrink()
+        {
+            for (int k = 0; k < HealSpotView.Each; k++)
+            {
+                Assert.Greater(HealSpotView.Spot(0.9f, k).y, HealSpotView.Spot(0.1f, k).y);
+                Assert.Greater(HealSpotView.Full(HealSpotView.Way(0f, k)), 0f, "with less motion every one of them still stands there");
+                for (int j = 0; j < k; j++) Assert.AreNotEqual(HealSpotView.Way(0.3f, k), HealSpotView.Way(0.3f, j));
+            }
+            Assert.AreEqual(0f, HealSpotView.Full(0f));
+            Assert.AreEqual(0f, HealSpotView.Full(1f));
+        }
+
+        // ---- the six faces
+
+        [Test]
+        public void EveryFaceHasItsNameAndOneShortSentence()
+        {
+            Assert.AreEqual("Healer: keeps everyone standing", KnockedOutWords.Says(ClassId.Healer));
+            Assert.AreEqual("Warrior: holds the hill", KnockedOutWords.Says(ClassId.Warrior));
+            foreach (ClassId c in ClassIds.All)
+            {
+                string s = KnockedOutWords.Says(c);
+                StringAssert.StartsWith(KillWords.ClassName(c) + ": ", s);
+                StringAssert.DoesNotContain("\n", s);
+                StringAssert.DoesNotContain("  ", s);
+                Assert.LessOrEqual(s.Length, 45, s);
+            }
+            Assert.LessOrEqual(36f + KnockedOutBoard.PickW + KnockedOutBoard.KeysW + 36f, KnockedOutBoard.W, "the two lines do not meet");
+        }
+
+        [Test]
+        public void TheFaceUnderTheMouseSaysWhoItIs([Values] bool tv)
+        {
+            DemoBuild.On = true;
+            TvSize.Override = tv;
+            ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject page = MenuLookTests.RespawnPage(c);
+            page.SetActive(true);
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            c.Board.Tick(4, ClassId.Warrior, "", false);
+            Text line = page.GetComponentsInChildren<Text>(true).First(t => t.name == "Pick");
+            string opens = line.text;
+            Assert.AreEqual(tv ? "Back as: Warrior" : KnockedOutWords.Pick, opens);
+            c.Board.Tiles[0].Painted(true);
+            Assert.AreEqual(opens, line.text, "the page opens with the invitation, not with the class he has");
+            foreach (ClassTile t in c.Board.Tiles.Skip(1))
+            {
+                t.Painted(true);
+                Assert.AreEqual(KnockedOutWords.Says(t.Class), line.text);
+            }
+            c.Board.Tiles[0].Pointed();
+            Assert.AreEqual(KnockedOutWords.Says(ClassId.Warrior), line.text, "his own face too");
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            Assert.AreEqual(opens, line.text, "the next time it starts again");
+            c.Board.Close();
+        }
+
+        [Test]
+        public void TheMinersButtonIsTheBarricadeInTheDemo()
+        {
+            World w = MenuLookTests.Sandbox();
+            Assert.IsFalse(w.Config.Depth.Hut.On, "with the hut his button would be the haul");
+            Assert.IsTrue(w.Config.Depth.Build.On, "and the Builder builds with his");
+            Assert.AreEqual("Barricade", ControlsCard.AbilityOf(ClassId.Miner));
+            Assert.AreEqual("Build", ControlsCard.AbilityOf(ClassId.Builder));
+        }
+
+        // ---- the pause page and the page behind it
+
+        [Test]
+        public void TheEightLinesOfThePausePageHaveRoom()
+        {
+            CollectionAssert.Contains(PauseMenu.DemoRoot, "CONTROLS");
+            Assert.GreaterOrEqual(PauseMenu.DemoStride, PauseMenu.DemoHigh + 8f);
+            Assert.GreaterOrEqual(PauseMenu.DemoTop + PauseMenu.DemoStride, 226f + 122f + 8f, "under RESUME");
+            Assert.LessOrEqual(PauseMenu.DemoTop + (PauseMenu.DemoRoot.Length - 1) * PauseMenu.DemoStride + PauseMenu.DemoHigh, 990f, "over the note");
+        }
+
+        [Test]
+        public void TheControlsPageNamesWhatHisOwnButtonDoes()
+        {
+            System.Func<ClassId?> was = ControlsCard.Plays;
+            try
+            {
+                ControlsCard.Plays = () => null;
+                Assert.AreEqual("Class ability", ControlsCard.Words("Class ability"), "no match, no class");
+                ControlsCard.Plays = () => ClassId.Warrior;
+                Assert.AreEqual("Shield up", ControlsCard.Words("Class ability"));
+                Assert.AreEqual("Jump", ControlsCard.Words("Jump"));
+                CollectionAssert.AllItemsAreUnique(ClassIds.All.Select(ControlsCard.AbilityOf).ToArray());
+                foreach (ClassId c in ClassIds.All) Assert.LessOrEqual(ControlsCard.AbilityOf(c).Length, 14, c + ": it fits the column");
+            }
+            finally { ControlsCard.Plays = was; }
+        }
+    }
+}
