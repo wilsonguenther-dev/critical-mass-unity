@@ -11,45 +11,82 @@ concurrency:
   group: demo-look
   cancel-in-progress: true
 jobs:
+  check:
+    name: every switch is one the build knows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.build.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            tools/look
+            .github/workflows
+      - name: Which build, and from which commit
+        id: build
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          run=$(grep -m1 -oE '^[0-9]+$' tools/look/build-run.txt)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
+          echo "the build of run $run was made from $sha"
+          echo "run=$run" >> "$GITHUB_OUTPUT"; echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.build.outputs.sha }}", path: built, sparse-checkout: Assets/_Game/Runtime, lfs: false }
+      - name: Check the command lines
+        shell: bash
+        run: |
+          set -euo pipefail
+          parts=()
+          while IFS= read -r p; do parts+=("$p"); done < <(sed -nE "s/^ +- \{ part: ([a-z0-9-]+), sets: '([^']+)'.*/\1=\2/p" .github/workflows/demo-look.yml)
+          (( ${#parts[@]} > 0 ))
+          python3 tools/look/check-sets.py built/Assets/_Game/Runtime "${parts[@]}"
   look:
     name: look (${{ matrix.part }})
+    needs: check
     runs-on: macos-latest
     strategy:
       fail-fast: false
+      max-parallel: 5   # the limit for macOS runners; the parts start in this order
       matrix:
-        # side by side, five at a time at most, the sixth waits for a free place; every set of flag-sets.txt that should play is named in one part
+        # every set of flag-sets.txt that should play is named in one part; pairs.txt says what the part's sheet shows
         include:
+          - { part: find-the-hill, sets: 'find-the-hill|find-the-hill-on' }
+          - { part: heal-spot, sets: 'heal-spot|heal-spot-on' }
+          - { part: class-first, sets: 'class-first|class-first-on' }
+          - { part: zoom-above, sets: 'zoom-above' }
+          - { part: water-bridges, sets: 'water-close|bridge-give-off' }
           - { part: match, sets: 'whole-match' }
-          - { part: match-two, sets: 'whole-match-before' }
-          - { part: tour, sets: 'smoke|demo-tour-720' }
-          - { part: signs, sets: 'demo-tour-signs' }
-          - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-no-polish2|world-cams-no-water|world-cams-before|world-cams-all' }
-          - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
-          - { part: moments, sets: 'cams-ground|cams-kaiju' }
-          - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
-          - { part: bridge, sets: 'bridge-give-off|bridge-give|water-close' }
-          - { part: class-fun, sets: 'class-fun-off|class-fun' }
-          - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
-          - { part: egg-race, sets: 'egg-race|egg-race-on' }
-          - { part: hatch-moment, sets: 'hatch-moment|hatch-moment-on' }
+          - { part: match-third, sets: 'film-third', view: third, width: 960, height: 540 }   # a window over 1024x768 is squeezed there
+          - { part: bridge-give, sets: 'bridge-give-off|bridge-give' }
+          - { part: backdrop, sets: 'backdrop|backdrop-on' }
+          - { part: ground-marks, sets: 'ground-marks-parts-off|ground-marks-parts' }
           - { part: kaiju-side, sets: 'kaiju-side|kaiju-side-on' }
-          - { part: hatch-moment-low, sets: 'hatch-moment-old-egg-low' }
-          - { part: new-egg, sets: 'cams-kaiju-old-egg|cams-kaiju-before|cams-loads-heavy' }
+          - { part: egg-race, sets: 'egg-race|egg-race-on' }
+          # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
+          # - { part: match-two, sets: 'whole-match-before' }
+          # - { part: tour, sets: 'smoke|demo-tour-720' }
+          # - { part: signs, sets: 'demo-tour-signs' }
+          # - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-no-polish2|world-cams-no-water|world-cams-before|world-cams-all' }
+          # - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
+          # - { part: moments, sets: 'cams-ground|cams-kaiju' }
+          # - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
+          # - { part: class-fun, sets: 'class-fun-off|class-fun' }
+          # - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
+          # - { part: hatch-moment, sets: 'hatch-moment|hatch-moment-on' }
+          # - { part: hatch-moment-low, sets: 'hatch-moment-old-egg-low' }
+          # - { part: new-egg, sets: 'cams-kaiju-old-egg|cams-kaiju-before|cams-loads-heavy' }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/look, lfs: false }
-      - name: Which build
-        id: build
-        shell: bash
-        run: |
-          set -euo pipefail
-          run=$(grep -m1 -oE '^[0-9]+$' tools/look/build-run.txt)
-          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: player-StandaloneOSX
-          run-id: ${{ steps.build.outputs.run }}
+          run-id: ${{ needs.check.outputs.run }}
           github-token: ${{ github.token }}
       - name: Unpack, sign ad hoc if needed
         shell: bash
@@ -66,8 +103,13 @@ jobs:
       - name: Play every flag set
         shell: bash
         timeout-minutes: 40   # a part takes 5 to 15 minutes
+        env: { LOOK_WIDTH: "${{ matrix.width }}", LOOK_HEIGHT: "${{ matrix.height }}" }
         run: |
           set -euo pipefail
+          if [[ "${{ matrix.view }}" == third ]]; then   # the player's own setting, under the name the demo keeps it
+            id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
+            defaults write "$id" demo.cm.camera.ground -int 1; defaults write "$id" demo.cm.camera.view -int 1
+          fi
           grep -E "^(${{ matrix.sets }}) *[|]" tools/look/flag-sets.txt > part.txt
           cat part.txt; mv part.txt tools/look/flag-sets.txt
           bash tools/look/run-look.sh "$APP" look
@@ -78,3 +120,18 @@ jobs:
           path: look
           retention-days: 7
           if-no-files-found: error
+      - name: Lay now and new side by side
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/sheets"
+          "$RUNNER_TEMP/sheets/bin/pip" install --quiet pillow==12.2.0
+          "$RUNNER_TEMP/sheets/bin/python" tools/look/pair-sheets.py look pairs "${{ matrix.part }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pairs-${{ matrix.part }}
+          path: pairs
+          retention-days: 14
+          if-no-files-found: warn

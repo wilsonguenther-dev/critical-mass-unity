@@ -15,7 +15,8 @@ whole-match-before | 2200 | 0 | -demoTour -wholeMatch -without matchScreenTwo -s
 # The same film with the marks a match leaves on the ground, and the pillar's signs with them: compare-films.py whole-match ground-marks, and look at hill-score,
 # knocked-out and last-seconds. ground-marks-parts: every kind of mark from near (blows, walls, slams, holes, loads); beside hit-looks, break-things, cams-kaiju.
 ground-marks | 2200 | 0 | -demoTour -wholeMatch -groundMarks -soundVolume 1 -fastClock 4 -quality High
-ground-marks-parts | 1800 | 2 | -demoTour -tourPart hits,breaks,slam,loads,dig -groundMarks -noDynamicScale -quality High
+ground-marks-parts-off | 1100 | 2 | -demoTour -tourPart hits,breaks,slam,loads,dig -noDynamicScale -quality High
+ground-marks-parts | 1100 | 2 | -demoTour -tourPart hits,breaks,slam,loads,dig -groundMarks -noDynamicScale -quality High
 flow | 500 | 0 | -flowShots
 # The world finish. Pictures: every spot day and night, and the hill, the egg and the trees before all of it, water, light and the second polish too. Timing (needs
 # -stressHill, the 32 fighters): one table in the log; its rows are without water, light and polish unless they say so, the last is the game as it starts.
@@ -98,3 +99,16 @@ world-timing-low-backdrop | 1500 | 0 | -worldTour -backdrop2 -autoplay -stressHi
 world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 # Not played by any part now: the menus with the mark of the chosen item before BoldFocus. compare-films.py menus-before cams-ground.
 menus-before | 600 | 2 | -demoTour -tourPart menus -without boldFocus -noDynamicScale -quality High
+# The owners' choices, each without and with its switch, the same places and names: the way to the hill in the world, the healing spot, the class page before the very
+# first match. pair-sheets.py lays every two side by side (tools/look/pairs.txt says which pictures).
+find-the-hill | 700 | 0 | -demoTour -tourPart find-the-hill -noDynamicScale -quality High
+find-the-hill-on | 700 | 0 | -demoTour -tourPart find-the-hill -hillTrail -noDynamicScale -quality High
+heal-spot | 600 | 0 | -demoTour -tourPart heal-spot -noDynamicScale -quality High
+heal-spot-on | 600 | 0 | -demoTour -tourPart heal-spot -healSpot -noDynamicScale -quality High
+class-first | 600 | 0 | -demoTour -tourPart class-first -noDynamicScale -quality High
+class-first-on | 600 | 0 | -demoTour -tourPart class-first -classFirst -noDynamicScale -quality High
+# The view from above near, in the middle (as it is) and far, at the same places, and the wheel and the keys that change it. One run has all three.
+zoom-above | 1500 | 0 | -demoTour -tourPart zoom-above -zoomAbove -noDynamicScale -quality High
+# One match from its first second to its results in one film, played by the autopilot. The view is the player's setting: demo-look.yml sets third person for the part
+# match-third. whole-match walks with the keys as they lie from above, so it cannot be played in third person.
+film-third | 2300 | 0 | -sandbox -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 2200 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 960x540 -matchVideoMaxSeconds 540 -soundVolume 1 -quality High
