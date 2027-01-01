@@ -789,7 +789,7 @@ namespace CriticalMass.Runtime.Camera
                 InFight(w, id);
                 FilmYaw(dt, behind);
             }
-            else if (!rig.FirstPerson && InFight(w, id))
+            else if (!rig.FirstPerson && !AimAt.HasValue && InFight(w, id))
             {
                 // fix/px-rough-spots (B): in a fight (and FightAfterSeconds after) the view belongs to the player: the camera does
                 // not turn by itself at all (the fighter turns, the camera stays).

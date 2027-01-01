@@ -42,11 +42,8 @@ namespace CriticalMass.Runtime.Game
                 StandAt(0, k.X + 4.5, k.Z + 4.5);
                 yield return Until(() => false, 1);
                 yield return Shoot(name + "-above", () => k.State == want && k.KoIn <= 0, "it is " + k.State);
-                GroundView.ViewOverride = CameraView.ThirdPerson;
-                yield return Until(() => GroundView.ActiveView == CameraView.ThirdPerson, 3);
                 StandAt(0, k.X + 1, k.Z + 8);
-                if (GroundView.Current != null) GroundView.Current.Aim(GroundCamera.YawToward(World.X[0], World.Z[0], k.X, k.Z, 0), 8);
-                yield return Until(() => false, 0.3);
+                yield return LookFromBehind(k.X, k.Z);
                 yield return Shoot(name + "-third", () => k.State == want && k.KoIn <= 0, "it is " + k.State);
 
                 if (side == TeamId.Azure)   // ReadyEgg sent everybody off, and the blow has to come from the other side
@@ -61,16 +58,16 @@ namespace CriticalMass.Runtime.Game
                 yield return BeginClip(name + "-down");
                 World.Match.Time = World.Config.MatchSeconds - 65;
                 Kaiju.DamageKaiju(World, by, k.MaxHp * 10);
-                yield return Until(() => false, 6);
+                yield return Until(() => LookAlong(false), 6);
                 yield return Shoot(name + "-down-third", () => k.KoIn > 0, "it is up");
-                GroundView.ViewOverride = was;
+                LetLookGo(was);
                 yield return Until(() => false, 2);
                 yield return Shoot(name + "-down-above", () => k.KoIn > 0, "it is up");
                 yield return Until(() => false, 11);   // with the last act he gets up in here and roars; without it he lies there
                 yield return Shoot(name + "-last-minute", () => true, "");
                 EndClip();
             }
-            finally { GroundView.ViewOverride = was; }
+            finally { LetLookGo(was); }
         }
     }
 }
