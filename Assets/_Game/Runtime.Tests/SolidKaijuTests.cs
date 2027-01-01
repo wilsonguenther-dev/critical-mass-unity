@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.View.Dressing;
 using NUnit.Framework;
 using UnityEngine;
@@ -91,6 +92,45 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(1f, at(1f, 1.4f, 0.5f), 1e-4, "beside him it is there");
             Assert.AreEqual(1f, at(1f, 0f, 1.2f), 1e-4, "behind him too");
             Assert.IsTrue(BodyGhost.LensInIt(BodyGhost.Hatched, 0, 2, 0, 1.5, 0, 0, 1, 0, H) && !BodyGhost.LensInIt(BodyGhost.Hatched, 0, 2, 0, 5, 0, 0, 1, 0, H));
+        }
+
+        /// <summary>The lens 60 times a second behind a fighter at 20, 20 who looks to smaller z, the grown kaiju stands back behind him and aside. Its biggest move in a frame, too.</summary>
+        static GroundFollow Follow(Func<double, double> back, double aside, out double leap)
+        {
+            var f = new GroundFollow();
+            var stone = new StoneShape(40, 40);
+            leap = 0;
+            for (int i = 0; i < 360; i++)
+            {
+                double x = f.CamX, y = f.CamY, z = f.CamZ;
+                f.SetYaw(0);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                f.Step(new GroundFollowInput
+                {
+                    Dt = 1 / 60.0, TargetX = 20, TargetZ = 20, Rig = FollowCamera.ThirdRig, Snap = i == 0, SlowOut = true, Robust = true, BodyRule = 1,
+                    SightX = 20, SightY = 1.2, SightZ = 20, VFovDeg = 65, Aspect = 16 / 9.0, Stone = stone, CylinderCount = 1,
+                    Cylinders = new[] { new SeeThroughCylinder { X = 20 + aside, Z = 20 + back(i / 60.0), R = 1.64, Y0 = 0, Y1 = 5 } },
+                });
+                if (i > 0) leap = Math.Max(leap, Math.Sqrt((f.CamX - x) * (f.CamX - x) + (f.CamY - y) * (f.CamY - y) + (f.CamZ - z) * (f.CamZ - z)));
+            }
+            return f;
+        }
+
+        /// <summary>Where the lens would stand in its body it goes back until the kaiju is before it, without a leap. One beside the fight moves nothing.</summary>
+        [Test]
+        public void TheLensIsNotInItsBody()
+        {
+            GroundFollow open = Follow(t => -30, 0, out _);
+            double own = open.CamZ - 20;
+            foreach (double aside in new[] { 0.0, 0.5, 0.9 })
+            {
+                GroundFollow f = Follow(t => own - 0.2, aside, out _);
+                double dx = f.CamX - 20 - aside, dz = f.CamZ - 20 - (own - 0.2);
+                Assert.Greater(Math.Sqrt(dx * dx + dz * dz), 1.64 + 1.2, $"{aside} beside the lens");
+            }
+            Assert.AreEqual(open.CamZ, Follow(t => 0.9, 2.9, out _).CamZ, 0.05, "it stands beside him");
+            Follow(t => own + 6 - 2 * t, 0.9, out double leap);   // it walks through the place of the lens
+            Assert.Less(leap, 0.35, "u in a frame");
         }
     }
 }
