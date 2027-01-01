@@ -54,6 +54,7 @@ namespace CriticalMass.Runtime.Game
         {
             ("-worldPolish2", "CriticalMass.Runtime.View.Dressing.WorldPolish2"),
             ("-waterLight", "CriticalMass.Runtime.View.Dressing.WaterLight"),
+            ("-bridgeGive", "CriticalMass.Runtime.View.BridgeGive"),
             (Hud.MatchScreenTwo.Flag, "CriticalMass.Runtime.Hud.MatchScreenTwo"),
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),

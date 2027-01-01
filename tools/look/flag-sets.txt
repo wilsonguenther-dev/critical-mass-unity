@@ -28,6 +28,10 @@ cams-loads-heavy | 600 | 2 | -demoTour -tourPart loads -heavyLoads -noDynamicSca
 # of theirs. compare-films.py hit-looks hit-looks-on.
 hit-looks | 1300 | 0 | -demoTour -tourPart hits -soundVolume 1 -noDynamicScale -quality High
 hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -noDynamicScale -quality High
+# How a wooden bridge gives under three who walk, a landing and the kaiju, from above and from behind, without and with -bridgeGive, both with the new
+# world. compare-films.py bridge-give-off bridge-give.
+bridge-give-off | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -noDynamicScale -quality High
+bridge-give | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -bridgeGive -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
