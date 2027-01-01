@@ -61,7 +61,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.That(v.Yaw, Is.InRange(-ShieldHold.MostYaw, ShieldHold.MostYaw));
                 Assert.That(v.Lean, Is.InRange(ShieldHold.LeastLean, ShieldHold.MostLean), "never flat over his head, never tipped on its face");
             }
-            // turning all the way round with it up, both ways, slowly: where he comes to rest it is never near its rim
+            // turning all the way round with it up, both ways, slowly: where he comes to rest it is as big as when it is raised there
             foreach (int way in new[] { 1, -1 })
             {
                 ShieldHold.View v = default;
@@ -69,7 +69,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     Vector3 eye = EyeAt(way * step, above);
                     for (int t = 0; t < 12; t++) ShieldHold.Look(ref v, eye, 1f / 30f);
-                    Assert.GreaterOrEqual(Round(v, eye), 0.45f, $"turned to {way * step} degrees, {above} up");
+                    Assert.GreaterOrEqual(Round(v, eye), 0.55f, $"turned to {way * step} degrees, {above} up");
                 }
             }
         }

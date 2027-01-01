@@ -32,9 +32,10 @@ namespace CriticalMass.Runtime.View.Anim
         public const string Slot = "handslot.l";
 
         /// <summary>How far the face may turn aside, lean back and tip forward to be seen (degrees): it still stands between him and the blow.</summary>
-        public const float MostYaw = 34f, MostLean = 36f, LeastLean = -12f;
-        /// <summary>The share of the whole round an eye sees: he shows its front while that is at least Leave, and again from Back on; else its back.</summary>
-        public const float Leave = 0.47f, Back = 0.57f;
+        public const float MostYaw = 42f, MostLean = 36f, LeastLean = -12f;
+        /// <summary>He changes between its front and its back when the other one shows the eye this much more of the whole round. (Fixed shares, 0.47
+        /// and 0.57, kept its front to an eye beside him when its back was the far bigger round: 0.50 of it was seen on GitHub, 2027-01-01.)</summary>
+        public const float Better = 0.08f;
         /// <summary>The eye this far (degrees) behind his right shoulder: the arm goes across him; nearer to straight behind him by Near: out again.</summary>
         public const float Over = 18f, Near = 8f;
         /// <summary>It turns to a new place in about three times this (sim seconds).</summary>
@@ -67,7 +68,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             eye = eye.normalized;
             float front = Best(eye, 1f, out float fy, out float fl), back = Best(eye, -1f, out float by, out float bl);
-            v.Inner = front < (v.Inner || !v.Set ? Back : Leave) && back > front;
+            v.Inner = v.Set ? (v.Inner ? front < back + Better : back > front + Better) : back > front;
             float side = 0f;
             if (v.Inner)
             {

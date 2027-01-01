@@ -6,6 +6,7 @@ using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
@@ -151,6 +152,30 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
         }
 
+        /// <summary>He turns once round and back with the shield up, the eye in third person: wherever he stops it is a big round. Straight beside
+        /// him he changes from its front to its back, and that place differs with the way he turns.</summary>
+        [UnityTest]
+        public IEnumerator TurningWithItUpLeavesABigRoundWhereverHeStops()
+        {
+            yield return Demo();
+            ModelView m = _w.Views.ModelOf(0);
+            ActorAnimator anim = _w.Views.AnimatorOf(0);
+            var bad = new List<string>();
+            RaiseShield();
+            for (int step = 0; step <= 72; step++)
+            {
+                int around = (step <= 36 ? step : 72 - step) * 10;
+                float a = around * Mathf.Deg2Rad, p = 14f * Mathf.Deg2Rad;
+                ShieldHold.EyeForTests = m.Transform.position + Vector3.up * 2.2f + new Vector3(Mathf.Cos(p) * Mathf.Cos(a), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Sin(a)) * 4.4f;
+                _w.W.Actors[0].AbilityActive = 2;   // it stays up for the whole turn
+                Run(12);
+                Assert.IsTrue(ShieldHold.Where(0, out Vector3 middle), "drawn");
+                float round = Mathf.Abs(Vector3.Dot(ShieldHold.Front(m) * ShieldHold.Face(anim.ShieldView), (ShieldHold.EyeForTests.Value - middle).normalized));
+                if (round < 0.55f) bad.Add($"{around} round, {(step <= 36 ? "turning on" : "turning back")}: {round:0.00} of the round is seen");
+            }
+            CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
         /// <summary>What there was instead of the word: the blows the sim told of, the words up, the length of the last frame.</summary>
         string Seen()
         {
@@ -197,7 +222,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.Greater(_w.W.Actors[0].AbilityActive, 0, "still up");
             yield return Blow();
             Assert.IsNull(Word("Blocked!"), "once in a match");
-            Text small = Word("Blocked");
+            Text small = Word(MenuWords.Sentence(ActionTags.IBlocked));   // the demo says who blocked
             Assert.IsNotNull(small, "the next one is the small word: " + Seen());
             Assert.AreEqual(1f, small.transform.parent.localScale.x, 1e-3f);
         }
