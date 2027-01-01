@@ -28,29 +28,88 @@ namespace CriticalMass.Sim.Tests.Demo
             _g.Tick(_w, 0);
         }
 
+        /// <summary>The fault of Dec 31: the first line sent a newcomer to a pillar 10 m away, with a mark of its own, and not to the hill
+        /// that wins the match.</summary>
         [TestCase(ClassId.Warrior)]
         [TestCase(ClassId.Farmer)]
         [TestCase(ClassId.Miner)]
-        public void WithoutTheFirstJobsEveryClassStartsAtThePillarInEveryMatch(ClassId cls)
+        [TestCase(ClassId.Demolitions)]
+        [TestCase(ClassId.Builder)]
+        [TestCase(ClassId.Healer)]
+        public void WithoutTheFirstJobsEveryClassIsSentToTheHillAndNowhereElse(ClassId cls)
         {
-            for (int match = 0; match < 2; match++)
+            _m = new GuideMemory();
+            for (int match = 0; match < 3; match++)
             {
                 _w = DemoKit.Sandbox(4242, cls);
                 _g = new GuidedMatch();
-                _g.Begin(_w, _m ??= new GuideMemory(), false);
-                Assert.AreEqual(GuideStep.Pillar, At(0), "no quiet, no who");
+                _g.Begin(_w, _m, false);
+                for (double t = 0; t < GuidedMatch.OneThingFor; t += 0.5)
+                {
+                    Assert.AreEqual(match < 2 ? GuideStep.Follow : GuideStep.Stand, At(t), "no quiet, no who; the same words, whatever he knows");
+                    Assert.IsTrue(_g.OneThing);
+                    Assert.IsFalse(_g.Place(_w, 0, out _, out _), "the hill has the one mark there is");
+                }
                 Assert.IsFalse(_g.OnTheJob);
-                Assert.AreEqual(GuideStep.Pillar, At(39));
-                Assert.AreEqual(GuideStep.Follow, At(40));
+                if (match == 2) break;   // he has stood on the hill in two matches: after the half minute it goes on without him
+                Assert.AreEqual(GuideStep.Follow, At(70), "it waits for him");
                 OnTheHill();
-                Assert.AreEqual(GuideStep.Stand, At(50));
-                Assert.AreEqual(GuideStep.Stand, At(89));
-                Assert.AreEqual(GuideStep.Gather, At(91), "without the two sentences in between");
+                Assert.AreEqual(GuideStep.Stand, At(80));
+                Assert.AreEqual(GuideStep.Stand, At(109));
+                _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+                Assert.AreEqual(GuideStep.Gather, At(111), "without the two sentences in between");
                 Hatch();
                 Assert.AreEqual(GuideStep.Hatch, At(150));
                 Assert.AreEqual(GuideStep.None, At(171));
                 Assert.AreEqual(0, _g.JobsDone);
             }
+        }
+
+        /// <summary>He runs there at once and stands: still one thing, until the first half minute is over.</summary>
+        [Test]
+        public void WhoIsQuickOnTheHillHearsNothingNewInTheFirstHalfMinute()
+        {
+            _w = DemoKit.Sandbox(4242, ClassId.Farmer);
+            _g = new GuidedMatch();
+            _g.Begin(_w, _m = new GuideMemory(), false);
+            At(0);
+            OnTheHill();
+            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+            Happens(SimEventType.WallBuilt, 3);
+            for (double t = 11; t < GuidedMatch.OneThingFor; t += 0.5) Assert.AreEqual(GuideStep.Stand, At(t));
+            Assert.AreEqual(GuideStep.Gather, At(GuidedMatch.OneThingFor));
+            Assert.IsFalse(_g.OneThing);
+        }
+
+        /// <summary>The pillar: beside it, where his blow makes a ramp, after he has been on the hill; for a few seconds, and the step behind it waits.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ThePillarIsForWhoStandsBesideItAndKnowsTheHill(bool jobs)
+        {
+            _w = DemoKit.Sandbox(4242, ClassId.Miner);
+            _g = new GuidedMatch();
+            _g.Begin(_w, _m = new GuideMemory(), jobs);
+            DecorationDef d = _w.Map.Decorations[0];
+            double x = d.Cx + 0.5 - 2 * d.Ramp.Dx, z = d.Cz + 0.5 - 2 * d.Ramp.Dz;
+            Stand(x, z);
+            At(0);
+            for (int t = 1; t < 120; t++) Assert.AreNotEqual(GuideStep.Pillar, At(t), "first the hill");
+            OnTheHill();
+            At(120);
+            Stand(x, z);
+            Assert.AreEqual(GuideStep.Pillar, At(121));
+            Assert.IsTrue(_g.Place(_w, 0, out double px, out double pz));
+            Assert.AreEqual(d.Cx + 0.5, px);
+            Assert.AreEqual(d.Cz + 0.5, pz);
+            Stand(d.Cx + 0.5 - 2 * d.Block.Dx, d.Cz + 0.5 - 2 * d.Block.Dz);
+            Assert.AreNotEqual(GuideStep.Pillar, At(122), "from here it would fall as a wall, and the line says ramp");
+            Stand(x, z - 10 * d.Ramp.Dz);
+            Assert.AreNotEqual(GuideStep.Pillar, At(123), "too far off");
+            Stand(x, z);
+            int shown = 0;
+            for (int t = 124; t < 150; t++) if (At(t) == GuideStep.Pillar) shown++;
+            Assert.LessOrEqual(shown, (int)GuidedMatch.PillarFor, "and then it lets go");
+            Assert.Greater(shown, 2);
         }
 
         /// <summary>The step at a moment of the match, without playing up to it.</summary>
@@ -84,7 +143,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [TestCase(ClassId.Farmer, "Quiet 0, Who 3, Bush 6, Follow 46, Hatch 240, None 260")]
         [TestCase(ClassId.Miner, "Quiet 0, Who 3, Bridge 6, Dig 46, Follow 66, Hatch 240, None 260")]
         [TestCase(ClassId.Demolitions, "Quiet 0, Who 3, ThrowTnt 6, LandTnt 46, Follow 86, Hatch 240, None 260")]
-        [TestCase(ClassId.Builder, "Quiet 0, Who 3, Wall 6, Pillar 46, Follow 55, Hatch 240, None 260")]
+        [TestCase(ClassId.Builder, "Quiet 0, Who 3, Wall 6, Follow 46, Hatch 240, None 260")]
         public void SomebodyWhoNeverTouchesAKeyIsLedThroughAWholeMatch(ClassId cls, string expected)
         {
             Start(cls);
@@ -163,7 +222,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Ring, At(18));
             Assert.AreEqual(GuideStep.Scores, At(22));
             Assert.AreEqual(1, _g.JobsDone);
-            Assert.AreEqual(GuideStep.HillWins, At(26), "no pillar, and he has stood on the hill");
+            Assert.AreEqual(GuideStep.HillWins, At(26), "he has stood on the hill");
             Assert.AreEqual(GuideStep.EggNews, At(30));
             Assert.AreEqual(GuideStep.Gather, At(34));
         }
@@ -191,7 +250,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Throw, At(15), "he has it: now the egg");
             _w.Actors[0].CarryAmount = 0;
             Happens(SimEventType.DeliverBiomass, 3);
-            Assert.AreEqual(GuideStep.Follow, At(30), "the pillar is behind him");
+            Assert.AreEqual(GuideStep.Follow, At(30));
             Assert.AreEqual(1, _g.JobsDone);
             OnTheHill();
             Assert.AreEqual(GuideStep.Stand, At(40));
@@ -215,7 +274,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.IsTrue(_g.Place(_w, 0, out x, out _));
             Assert.AreEqual(_w.X[0], x, "the hole he made");
             Happens(SimEventType.Terraform, Terraform.Placed);
-            Assert.AreEqual(GuideStep.Pillar, At(25));
+            Assert.AreEqual(GuideStep.Follow, At(25), "and now the hill");
             Assert.AreEqual(1, _g.JobsDone);
         }
 
@@ -229,7 +288,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.LandTnt, At(9));
             Happens(SimEventType.Terraform, Terraform.Dug);
             Assert.AreEqual(GuideStep.Crater, At(12));
-            Assert.AreEqual(GuideStep.Pillar, At(16));
+            Assert.AreEqual(GuideStep.Follow, At(16));
         }
 
         [Test]
@@ -243,8 +302,8 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Stack, At(9));
             Happens(SimEventType.Terraform, Terraform.Placed);
             Assert.AreEqual(GuideStep.Walls, At(12));
-            Assert.AreEqual(GuideStep.BreakOwn, At(16), "his blows break his walls again in every sandbox match: said once, before the pillar");
-            Assert.AreEqual(GuideStep.Pillar, At(20.5));
+            Assert.AreEqual(GuideStep.BreakOwn, At(16), "his blows break his walls again in every sandbox match: said once, before the hill");
+            Assert.AreEqual(GuideStep.Follow, At(20.5));
             Happens(SimEventType.WallBuilt, 3);
             Assert.AreNotEqual(GuideStep.BreakOwn, At(21), "not for his second wall");
         }
@@ -277,16 +336,16 @@ namespace CriticalMass.Sim.Tests.Demo
 
             Begin(ClassId.Builder);
             Happens(SimEventType.WallBuilt, 3);
-            Assert.AreEqual(GuideStep.Pillar, At(5), "he knows it from two matches");
+            Assert.AreEqual(GuideStep.Follow, At(35), "he knows it from two matches");
 
             _m = null;
             Begin(ClassId.Miner);
             Happens(SimEventType.WallBuilt, 3);
-            Assert.AreEqual(GuideStep.Pillar, At(5));
+            Assert.AreEqual(GuideStep.Follow, At(35));
             Begin(ClassId.Builder);
             _w.Config.Depth.Demo.Breaks.OwnWalls = false;
             Happens(SimEventType.WallBuilt, 3);
-            Assert.AreEqual(GuideStep.Pillar, At(5), "there it would be a lie");
+            Assert.AreEqual(GuideStep.Follow, At(35), "there it would be a lie");
         }
 
         [Test]
@@ -297,7 +356,7 @@ namespace CriticalMass.Sim.Tests.Demo
             int friend = -1;
             for (int i = 1; i < _w.ActorCount && friend < 0; i++) if (_w.Actors[i].Alive && _w.Actors[i].Team == _w.Actors[0].Team && !DemoHooks.Benched(_w, i)) friend = i;
             Assert.GreaterOrEqual(friend, 0);
-            Assert.AreEqual(GuideStep.Pillar, At(47), "nobody was hurt: on with the match");
+            Assert.AreEqual(GuideStep.Follow, At(47), "nobody was hurt: on with the match");
             Stand(_w.X[friend] + 1, _w.Z[friend]);
             _w.Actors[friend].Hp = _w.Actors[friend].MaxHp * 0.5;
             Assert.AreEqual(GuideStep.Heal, At(50));
@@ -311,7 +370,7 @@ namespace CriticalMass.Sim.Tests.Demo
             World.PushEvent(_w, SimEventType.HealLanded, friend, 0, 0, 0, 6);
             Assert.AreEqual(GuideStep.KeepUp, At(9));
             Assert.AreEqual(1, _g.JobsDone);
-            Assert.AreEqual(GuideStep.Pillar, At(13));
+            Assert.AreEqual(GuideStep.Follow, At(13));
         }
 
         // ---- skipping ahead
@@ -352,7 +411,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 GuideStep s = At(6);
                 if (match == 3)
                 {
-                    Assert.AreEqual(GuideStep.Follow, s, "the wall and the pillar he can do; the hill he never stood on");
+                    Assert.AreEqual(GuideStep.Follow, s, "the wall he can do; the hill he never stood on");
                     break;
                 }
                 Assert.AreEqual(GuideStep.Wall, s, "match " + match);
@@ -456,16 +515,13 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         [Test]
-        public void ThePillarAndTheHillAreShown()
+        public void TheHillIsShown()
         {
             Start(ClassId.Builder);
             At(6);
-            Assert.AreEqual(GuideStep.Pillar, At(47));
-            Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
-            Assert.IsTrue(Array.Exists(_w.Map.Decorations, d => d.Cx + 0.5 == x && d.Cz + 0.5 == z));
             Assert.AreEqual(GuideStep.Follow, At(56));
             Assert.IsFalse(_g.Place(_w, 0, out _, out _), "the crown is on screen all match");
-            Assert.IsTrue(_g.Ground(_w, 0, out x, out z));
+            Assert.IsTrue(_g.Ground(_w, 0, out double x, out double z));
             double dx = x - _w.Map.Hill.X, dz = z - _w.Map.Hill.Z;
             Assert.AreEqual(_w.Config.Hill.Radius - 1, Math.Sqrt(dx * dx + dz * dz), 1e-6, "just inside the ring, on his side");
         }
