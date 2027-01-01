@@ -68,7 +68,6 @@ namespace CriticalMass.Runtime.Camera
         private static readonly int RimId = Shader.PropertyToID("_RimColor");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int SolidId = Shader.PropertyToID("_Solid");
-        private static readonly int OwnNearId = Shader.PropertyToID(View.Demo.PlayerOnTop.Property);
         private static readonly int HookPosId = Shader.PropertyToID("_CM_SeeThroughPos");
         private static readonly int HookRadiusId = Shader.PropertyToID("_CM_SeeThroughRadius");
 
@@ -276,7 +275,6 @@ namespace CriticalMass.Runtime.Camera
             if (m == null) return;
             UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
             if (data == null || data.scriptableRenderer == null) return;
-            m.SetFloat(OwnNearId, View.Demo.PlayerOnTop.Worn);   // now, when nothing moves him any more in this frame
             if (_pass == null) _pass = new SilhouettePass();
             _pass.Set(m, _renderers, _submeshes, _rendererCount);
             data.scriptableRenderer.EnqueuePass(_pass);

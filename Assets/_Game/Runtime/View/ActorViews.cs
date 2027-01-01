@@ -734,7 +734,6 @@ namespace CriticalMass.Runtime.View
             if (over && _overModel == m) return;
             if (_overModel != null) Wear(_overModel, null);
             _overModel = over ? m : null;
-            Demo.PlayerOnTop.Worn = over ? Demo.PlayerOnTop.Nearer : 0f;
             if (over) Wear(m, _overBlock);
         }
 

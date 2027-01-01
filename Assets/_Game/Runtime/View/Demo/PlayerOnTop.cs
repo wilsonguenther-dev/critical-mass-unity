@@ -13,6 +13,7 @@ namespace CriticalMass.Runtime.View.Demo
     {
         /// <summary>The owners' yes.</summary>
         public const bool Default = false;
+        /// <summary>On the block his renderers wear (ActorViews), so every shader that draws them and has the property gets the same number.</summary>
         public const string Property = "_OwnNear";
 
         static bool? _on;
@@ -20,11 +21,8 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>Tests and pictures.</summary>
         public static void Set(bool on) => _on = on;
 
-        /// <summary>How much nearer his renderers are laid now (ActorViews says it). Whoever draws them again asks here.</summary>
-        public static float Worn;
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void ResetForTests() { _on = null; Worn = 0f; }
+        public static void ResetForTests() => _on = null;
 
         /// <summary>So much nearer to the lens his depth is laid (u): more than a fighter's height and a raised weapon from above.</summary>
         public const float Nearer = 2.5f;

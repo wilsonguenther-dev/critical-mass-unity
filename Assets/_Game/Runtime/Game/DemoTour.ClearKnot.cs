@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Game
             SimDriverBehaviour was = Driver;
             FogConfig.CaptureOverride = false;   // everybody is drawn
             MatchSetupChoice c = PlayNow.Prepare();
-            c.TeamSize = 16;   // every class on both sides; the others stay at their bases
+            c.TeamSize = 16;
             GameFlow.BeginMatchWithSeed(c, 7, true);
             bool up() => Driver != null && Driver != was && World != null && GameFlow.State == FlowState.Match && !LoadingScreen.IsOpen && !WorldView.Building && World.Match.Time > 1;
             yield return WaitFor(up, 120f);
@@ -91,8 +91,20 @@ namespace CriticalMass.Runtime.Game
                 who[k] = -1;
                 for (int id = 0; id < World.ActorCount && who[k] < 0; id++)
                     if (!taken.Contains(id) && World.Actors[id].Alive && World.Actors[id].Cls == KnotPlaces[k].Cls && (World.Actors[id].Team != mine) == foe) who[k] = id;
-                if (who[k] < 0) { Miss(name, "no " + KnotPlaces[k].Cls + " on that side"); yield break; }
-                taken.Add(who[k]);
+                if (who[k] >= 0) taken.Add(who[k]);
+            }
+            for (int k = 0; k < n; k++)   // five fight on each side and bots seldom build: one who is not needed changes his class
+            {
+                if (who[k] >= 0) continue;
+                bool foe = (k % 2 == 0) != changed;
+                for (int id = 0; id < World.ActorCount && who[k] < 0; id++)
+                    if (!taken.Contains(id) && World.Actors[id].Alive && !DemoHooks.IsSpare(World, id) && (World.Actors[id].Team != mine) == foe) who[k] = id;
+                int one = who[k];
+                if (one < 0) { Miss(name, "nobody left for the " + KnotPlaces[k].Cls); yield break; }
+                taken.Add(one);
+                DemoHooks.Queue(World, new DemoCommand(DemoCommandKind.SwitchClass, 0, KnotPlaces[k].Cls, one));
+                yield return WaitFor(() => World.Actors[one].Alive && World.Actors[one].Cls == KnotPlaces[k].Cls, 10f);
+                if (World.Actors[one].Cls != KnotPlaces[k].Cls) { Miss(name, "no " + KnotPlaces[k].Cls + " on that side"); yield break; }
             }
             for (int id = 0; id < World.ActorCount; id++)   // whoever stood in the picture before goes home
                 if (!taken.Contains(id) && id < _knotHome.Length) StandAt(id, _knotHome[id].X, _knotHome[id].Z);

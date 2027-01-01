@@ -65,7 +65,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void WhoeverDrawsHimLaysHimEquallyNear()
         {
             string common = File.ReadAllText("Assets/_Game/Art/Shaders/CMToonCommon.hlsl"), shader = File.ReadAllText("Assets/_Game/Art/Shaders/CMToon.shader");
-            string shape = File.ReadAllText("Assets/_Game/Runtime/Camera/Resources/CMCameraSeeThrough.shader"), draws = File.ReadAllText("Assets/_Game/Runtime/Camera/SeeThrough.cs");
+            string shape = File.ReadAllText("Assets/_Game/Runtime/Camera/Resources/CMCameraSeeThrough.shader");
             foreach (string s in new[] { shader, shape }) StringAssert.Contains(PlayerOnTop.Property + " (", s);
             foreach (string s in new[] { common, shape })
             {
@@ -76,7 +76,6 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(4, Regex.Matches(shader, @"output\.positionCS = CMToonPositionCS\(input\)").Count, "lit, the line's own surface, depth, normals");
             Assert.AreEqual(1, Regex.Matches(shape, @"TransformWorldToHClip\(").Count, "no pass of the shape finds its place alone");
             StringAssert.Contains("CMOwnNear(TransformWorldToHClip(ws), ws, _OwnNear)", shape);
-            StringAssert.Contains("m.SetFloat(OwnNearId, View.Demo.PlayerOnTop.Worn)", draws);
         }
     }
 }
