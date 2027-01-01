@@ -23,6 +23,9 @@ namespace CriticalMass.Sim.Core
         Wall, Stack, Walls,
         Friends, Heal, KeepUp,
 
+        /// <summary>A Builder's first wall of the match stands: a wrong one can be broken again. Said once, with the first jobs or without.</summary>
+        BreakOwn,
+
         // for everybody
         Pillar, Follow, Stand, HillWins, EggNews, Gather, Throw, Feed,
         /// <summary>Who the kaiju chose.</summary>
@@ -91,8 +94,8 @@ namespace CriticalMass.Sim.Core
         bool _fresh, _jobs;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
-        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown;
-        bool _pillar, _arrived, _stood, _thrown, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here;
+        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown;
+        bool _pillar, _arrived, _stood, _thrown, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
         double _spotX, _spotZ, _mineX, _mineZ;
@@ -114,8 +117,8 @@ namespace CriticalMass.Sim.Core
             _since = _last;
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
-            _ring = _healShown = 0;
-            _pillar = _arrived = _stood = _thrown = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = false;
+            _ring = _healShown = _breakShown = 0;
+            _pillar = _arrived = _stood = _thrown = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
             _fresh = true;
@@ -142,7 +145,7 @@ namespace CriticalMass.Sim.Core
             if (!a.Alive) _since += dt;
             if (w.Match.Hatched && _hatchedAt < 0) _hatchedAt = now;
             if (w.Match.Phase == MatchPhase.Ended) Step = GuideStep.None;
-            else if (w.Match.Hatched) Step = now - _hatchedAt < HatchShown ? GuideStep.Hatch : GuideStep.None;
+            else if (w.Match.Hatched) Step = now - _hatchedAt < HatchShown ? GuideStep.Hatch : TellBreak(w, me, dt) ? GuideStep.BreakOwn : GuideStep.None;
             else Step = BeforeTheHatch(w, me, now, dt);
         }
 
@@ -208,7 +211,22 @@ namespace CriticalMass.Sim.Core
                 _warned = true;
                 Warnings++;
             }
-            return (_jobs ? FirstJob(w, me, now, dt) : GuideStep.None) is GuideStep first && first != GuideStep.None ? first : Common(w, me, now);
+            GuideStep first = _jobs ? FirstJob(w, me, now, dt) : GuideStep.None;
+            if (first != GuideStep.None) return first;
+            if (!TellBreak(w, me, dt)) return Common(w, me, now);
+            _since += dt;   // the step it stands in front of waits
+            return GuideStep.BreakOwn;
+        }
+
+        /// <summary>He is a Builder, has built, and his blows break it again (DemoHooks.Breaks): true for ReadFor seconds of the match, once.</summary>
+        bool TellBreak(World w, int me, double dt)
+        {
+            if (_breakTold || !_wall || _cls != ClassId.Builder || w.Demo == null || !DemoHooks.Cfg(w).Breaks.OwnWalls) return false;
+            _breakTold = Is(_known, GuideStep.BreakOwn) || _breakShown >= ReadFor;
+            if (_breakTold) return false;
+            if (w.Actors[me].Alive) _breakShown += dt;
+            Did(GuideStep.BreakOwn);
+            return true;
         }
 
         /// <summary>The quiet seconds, who he is and his class's job; None when that is over.</summary>

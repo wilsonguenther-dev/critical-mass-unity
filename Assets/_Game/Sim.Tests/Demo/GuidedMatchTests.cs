@@ -243,7 +243,50 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Stack, At(9));
             Happens(SimEventType.Terraform, Terraform.Placed);
             Assert.AreEqual(GuideStep.Walls, At(12));
-            Assert.AreEqual(GuideStep.Pillar, At(16));
+            Assert.AreEqual(GuideStep.BreakOwn, At(16), "his blows break his walls again in every sandbox match: said once, before the pillar");
+            Assert.AreEqual(GuideStep.Pillar, At(20.5));
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(21), "not for his second wall");
+        }
+
+        /// <summary>As the demo starts today, without the first jobs: the line comes when his first wall stands, for four seconds, and the step
+        /// it stood in front of waits. After the hatch too, once the kaiju's line is over. Never for a class that builds nothing, never
+        /// where his blows do not break it, and no more once he was told in two matches.</summary>
+        [Test]
+        public void ABuilderIsToldOnceThatHisWallCanBeBrokenAgain()
+        {
+            void Begin(ClassId cls) { _w = DemoKit.Sandbox(4242, cls); _g = new GuidedMatch(); _g.Begin(_w, _m ??= new GuideMemory(), false); At(0); }
+            Begin(ClassId.Builder);
+            OnTheHill();
+            Assert.AreEqual(GuideStep.Stand, At(41));
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.BreakOwn, At(42));
+            Assert.AreEqual(GuideStep.BreakOwn, At(45));
+            Assert.AreEqual(GuideStep.Stand, At(47));
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Stand, At(48), "once a match");
+            Assert.AreEqual(GuideStep.Stand, At(84), "the line before it lost no time");
+
+            Begin(ClassId.Builder);
+            Hatch();
+            Assert.AreEqual(GuideStep.Hatch, At(150));
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Hatch, At(160));
+            Assert.AreEqual(GuideStep.BreakOwn, At(171));
+            Assert.AreEqual(GuideStep.None, At(176));
+
+            Begin(ClassId.Builder);
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Pillar, At(5), "he knows it from two matches");
+
+            _m = null;
+            Begin(ClassId.Miner);
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Pillar, At(5));
+            Begin(ClassId.Builder);
+            _w.Config.Depth.Demo.Breaks.OwnWalls = false;
+            Happens(SimEventType.WallBuilt, 3);
+            Assert.AreEqual(GuideStep.Pillar, At(5), "there it would be a lie");
         }
 
         [Test]

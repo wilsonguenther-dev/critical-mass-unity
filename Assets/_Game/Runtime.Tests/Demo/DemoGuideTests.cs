@@ -94,7 +94,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.Bush, "Hold E at the glowing bush"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.Crater, "Holes stop anyone walking through"),
-                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"),
+                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Swing at your wall to break it again"),
                 (GuideStep.Friends, "Stay close to your friends"), (GuideStep.Heal, "Left click a hurt friend to heal"), (GuideStep.KeepUp, "Keep them standing. That's your job"),
                 (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Stand on the hill"), (GuideStep.Stand, "Standing in the ring scores"),
                 (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Egg: whoever feeds it most gets it"),

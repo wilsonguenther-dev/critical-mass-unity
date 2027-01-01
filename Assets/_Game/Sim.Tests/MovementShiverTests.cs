@@ -561,8 +561,10 @@ namespace CriticalMass.Sim.Tests
         // px S4: on the px S3 rules 2024's Kaiju is never owned (0.0 s owned, data/s4-rig/shiver-before.txt), the precondition
         // again, not the rule. 4242 (240 s owned, idle 0.0 s; data/s4-rig/kaiju-seeds.txt) replaces it; the six-seed mean tests
         // still play 2024. Same checks. Seen in the same scan, not chased here: seed 42 idles 7.3 s off the hill at 365 s.
+        // Demo release: 4242's Kaiju is never owned again (0.0 s, as on the demo's starting commit 078b7648), the precondition once more.
+        // 2024 is owned 240 s (idle 0.5 s). Same checks; the six-seed mean tests still play 4242.
         [TestCase(7)]
-        [TestCase(4242, Category = "Slow")]
+        [TestCase(2024, Category = "Slow")]
         public void InAWholeMatchTheKaijuGetsOntoTheHillAndNeverIdlesOffItWithNoTarget(int seed)
         {
             KaijuHillRun r = MeasureKaijuHill(seed);
