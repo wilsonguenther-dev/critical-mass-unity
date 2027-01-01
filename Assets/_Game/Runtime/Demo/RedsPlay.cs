@@ -6,7 +6,8 @@ namespace CriticalMass.Runtime.Demo
 {
     /// <summary>
     /// How hard the other side plays in a sandbox match (BotsDemoConfig.Play). Balanced unless the game is started with -reds gentle,
-    /// -reds hard, -reds off (always Easy) or -reds balancedBefore (Balanced as the first newcomers played it). Any other word means Balanced and says so in the log.
+    /// -reds hard, -reds off (always Easy) or -reds balancedBefore (Balanced as the first newcomers played it)
+    /// or -reds balancedSecond (the one after it). Any other word means Balanced and says so in the log.
     /// </summary>
     public static class RedsPlay
     {
@@ -26,9 +27,9 @@ namespace CriticalMass.Runtime.Demo
             int at = args == null ? -1 : Array.FindIndex(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
             if (at < 0) return Usual;
             string word = at + 1 < args.Length ? args[at + 1] : "";
-            foreach (BotMix m in new[] { BotMix.Off, BotMix.Gentle, BotMix.Balanced, BotMix.Hard, BotMix.BalancedBefore })
+            foreach (BotMix m in new[] { BotMix.Off, BotMix.Gentle, BotMix.Balanced, BotMix.Hard, BotMix.BalancedBefore, BotMix.BalancedSecond })
                 if (string.Equals(word, m.ToString(), StringComparison.OrdinalIgnoreCase)) return m;
-            UnityEngine.Debug.LogWarning("[RedsPlay] " + Flag + " needs off, gentle, balanced, hard or balancedBefore, not '" + word + "': " + Usual);
+            UnityEngine.Debug.LogWarning("[RedsPlay] " + Flag + " needs off, gentle, balanced, hard, balancedBefore or balancedSecond, not '" + word + "': " + Usual);
             return Usual;
         }
 

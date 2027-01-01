@@ -189,6 +189,9 @@ wood because gathering is off.
   (`VisitAfter`, `VisitBySight`: one enemy comes when the player has been alone; he knows only what one of them has seen, and nobody is sent
   to the player's base). While the player's side is behind, the first two rest (`EaseBehind`; not at Hard). At Balanced and Hard a lead can
   raise them past Normal to Hard, one at a time. `-reds balancedBefore` is Balanced without all this, as the first newcomers played it.
+  For the first minutes: `CallBehind` (before the hatch the side that is 15 points behind, either one, comes to the hill with everybody until
+  it is half as far behind), `ScoutAfter` (nobody has seen the player for 12 s: one enemy looks at the egg, then at the bushes), and the
+  enemies follow the score from the start instead of after a minute. `-reds balancedSecond` is Balanced without these.
   Off: `GroundWork` (Builders and Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
