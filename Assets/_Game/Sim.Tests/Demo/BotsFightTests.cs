@@ -257,6 +257,30 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(dug[1], dug[0] + 6);
         }
 
+        /// <summary>Change 7: a computer Builder walls off the hill more often.</summary>
+        [Test]
+        public void ComputerBuildersWallOffTheHill()
+        {
+            int[] walls = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 10; m++)
+                {
+                    World w = DemoKit.Sandbox(1000 + 77 * m, ClassId.Builder, k => k.Depth.Demo.Bots.GroundWork = arm == 1, BotDifficulty.Normal);
+                    w.Actors[0].IsHuman = false;
+                    int head = w.EventHead;
+                    DemoKit.Run(w, 300 * Hz, null, x =>
+                    {
+                        for (; head < x.EventHead; head++)
+                        {
+                            SimEvent e = x.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.WallBuilt && e.B >= 0) walls[arm]++;
+                        }
+                    });
+                }
+            Console.WriteLine($"[bots fight] walls by a computer Builder, 10 matches: {walls[0]} | {walls[1]}");
+            Assert.Greater(walls[1], walls[0] + 5);
+        }
+
         [Test]
         public void TheSameMatchTwiceIsTheSameMatchAndTheSettingIsACopy()
         {
