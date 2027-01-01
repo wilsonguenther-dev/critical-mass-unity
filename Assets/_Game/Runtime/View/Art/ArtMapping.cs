@@ -133,70 +133,6 @@ namespace CriticalMass.Runtime.View.Art
     public static class ArtMapping
     {
         public const string Warrior = "Warrior";
-        /// <summary>
-        /// Batch 12 AB textured Warrior pilot: the Warrior rebuilt from the generator's original 4K download with UVs and a
-        /// 1024 base colour (team mask in its alpha), on the Warrior's own 41-bone rig and clips. Selected by
-        /// <c>-warriorTex 1</c>; the old Warrior stays the default until the owner sees the side by side.
-        /// </summary>
-        public const string WarriorTex = "WarriorTex";
-        public const string WarriorTexFlag = "-warriorTex";
-        /// <summary>Resources path of the pilot's base map (Art/Characters/WarriorTex/Resources/WarriorTex/WarriorTex_Base.png).</summary>
-        public const string WarriorTexBaseMap = "WarriorTex/WarriorTex_Base";
-        static int _warriorTex = -1;
-
-        /// <summary>True when the command line says <c>-warriorTex 1</c> (read once).</summary>
-        public static bool WarriorTexOn
-        {
-            get
-            {
-                if (_warriorTex < 0) _warriorTex = WarriorTexArg(Environment.GetCommandLineArgs()) ? 1 : 0;
-                return _warriorTex == 1;
-            }
-        }
-
-        /// <summary><c>-warriorTex 1</c> anywhere in the arguments (pure; tests). Anything else, or no flag: the old Warrior.</summary>
-        public static bool WarriorTexArg(string[] args)
-        {
-            if (args == null) return false;
-            int i = Array.IndexOf(args, WarriorTexFlag);
-            return i >= 0 && i + 1 < args.Length && args[i + 1].Trim() == "1";
-        }
-
-        /// <summary>Tests only: force the pilot on or off (null reads the command line again).</summary>
-        public static void SetWarriorTexForTests(bool? on) => _warriorTex = on == null ? -1 : on.Value ? 1 : 0;
-        /// <summary>
-        /// Batch 12 textured Builder pilot (art/builder-tex-1): the Builder rebuilt from the generator's textured download
-        /// (290k triangles, 2048 base colour) by _source~/builder_tex/build_char_tex.py: collapse-decimated LODs that keep the
-        /// arm, glove and leg shells off the torso, a 1024 base colour baked from the original texture (team mask in its
-        /// alpha), weights limited per limb, the back pack rigid on the chest, on the Builder's 41-bone rig and
-        /// Builder_Clips. Selected by <c>-builderTex 1</c>; the old Builder stays the default until the owner sees it in game.
-        /// </summary>
-        public const string BuilderTex = "BuilderTex";
-        public const string BuilderTexFlag = "-builderTex";
-        /// <summary>Resources path of the pilot's base map (Art/Characters/BuilderTex/Resources/BuilderTex/BuilderTex_Base.png).</summary>
-        public const string BuilderTexBaseMap = "BuilderTex/BuilderTex_Base";
-        static int _builderTex = -1;
-
-        /// <summary>True when the command line says <c>-builderTex 1</c> (read once).</summary>
-        public static bool BuilderTexOn
-        {
-            get
-            {
-                if (_builderTex < 0) _builderTex = BuilderTexArg(Environment.GetCommandLineArgs()) ? 1 : 0;
-                return _builderTex == 1;
-            }
-        }
-
-        /// <summary><c>-builderTex 1</c> anywhere in the arguments (pure; tests). Anything else, or no flag: the old Builder.</summary>
-        public static bool BuilderTexArg(string[] args)
-        {
-            if (args == null) return false;
-            int i = Array.IndexOf(args, BuilderTexFlag);
-            return i >= 0 && i + 1 < args.Length && args[i + 1].Trim() == "1";
-        }
-
-        /// <summary>Tests only: force the pilot on or off (null reads the command line again).</summary>
-        public static void SetBuilderTexForTests(bool? on) => _builderTex = on == null ? -1 : on.Value ? 1 : 0;
         public const string Miner = "Miner";
         public const string Farmer = "Farmer";
         public const string Demolitions = "Demolitions";
@@ -625,13 +561,6 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Warrior_Hero", "Warrior_LOD0", "Warrior_LOD1", "Warrior_Shadow" }, MaskCodes = new[] { 0, 6, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.16f,
                 VertexColourFace = true, StrideScale = 1.118f, ArtYawDeg = 180f },   // art/parts-characters: rebuilt from clean parts (cm-art-trial parts-game-ready), same 41-bone rig, Hero bind-pose height 2.161 m (spiked hair). rig-warrior-1: HY Warrior (art/characters-hy-rig ef9d2eb, shins +0.06 m so the ankles sit at KayKit height above his soles; StrideScale = the bake motion scale, hip height over KayKit 0.519 m) on its own clips baked with foot IK (Warrior_Clips.fbx, bake_clips.py); pre-HY: FaceTexture Warrior_Face.png, KayKit_Clips.fbx (Characters/_fallback~)
-            // Batch 12 AB textured Warrior pilot (-warriorTex 1): UV-mapped LOD0 (~6,000 tris) and LOD1 with a 1024 base colour, the
-            // old Warrior_Shadow proxy, the Warrior's skeleton, clips, swatches, stride and facing (build_warrior_tex.py).
-            new ModelSpec { Key = WarriorTex, AssetPath = "Assets/_Game/Art/Characters/WarriorTex/WarriorTex.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
-                Meshes = new[] { "WarriorTex_LOD0", "WarriorTex_LOD1", "WarriorTex_Shadow" }, MaskCodes = new[] { 0 },
-                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f,
-                StrideScale = 1.118f, ArtYawDeg = 180f },
             new ModelSpec { Key = Miner, AssetPath = "Assets/_Game/Art/Miner/Miner.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Miner/Miner_Clips.fbx",
                 Meshes = new[] { "Miner_Hero", "Miner_LOD0", "Miner_LOD1", "Miner_Shadow" }, MaskCodes = new[] { 0, 2, 8 },   // parts r2: the helmet lamp is a fixed glow (2), never team glow (6) inside the face
@@ -711,7 +640,7 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Demolitions_Hero", "Demolitions_LOD0", "Demolitions_LOD1", "Demolitions_Shadow" }, MaskCodes = new[] { 0, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.0f,
                 VertexColourFace = true, StrideScale = 1.271f, ArtYawDeg = 180f, HeldWeaponInMesh = true },   // art/parts-characters: the pry bar (handslot.r) and the barrel are modelled
-            // art/parts-characters: rebuilt from clean parts on the BuilderTex skeleton (rig-builder-4), so it plays that rig's own
+            // art/parts-characters: rebuilt from clean parts on the rig-builder-4 skeleton, so it plays that rig's own
             // Builder_Clips (hip-height ratio 1.31) instead of KayKit_Clips; the face is painted in the vertex colour (no decal
             // slot). Height: the Hero bind-pose top, the ladder on his back (2.392 m). Pre-parts: KayKit_Clips, BuilderFace.png
             // on FaceSlot 1, Height 2.33 (git history).
@@ -720,17 +649,6 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Builder_Hero", "Builder_LOD0", "Builder_LOD1", "Builder_Shadow" }, MaskCodes = new[] { 0, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = BuilderAzure, Crimson = BuilderCrimson, Height = 2.39f,
                 StrideScale = 1.31f, FaceTexture = null, FaceSlot = -1, VertexColourFace = true, ArtYawDeg = 180f, HeldWeaponInMesh = true },
-            // Batch 12 textured Builder pilot (-builderTex 1, build_char_tex.py): UV-mapped LOD0 (~7,000 tris), LOD1 (~1,800) and Shadow
-            // (<800) with a 1024 base colour (team cloth in its alpha), on the rig-builder-4 skeleton and its Builder_Clips (baked per
-            // class with foot IK, hip-height ratio 1.31 = StrideScale). Empty hands: the game hangs the mallet on handslot.r
-            // (HeldWeaponInMesh false). Height: the bind-pose LOD0 top, the chair on his back (2.3143 m).
-            // EXPERIMENTAL: weights at the inner thigh above the knee, the front of the shin and the right armpit are imperfect
-            // (see _source~/builder_tex/README.md); selected only by -builderTex 1.
-            new ModelSpec { Key = BuilderTex, AssetPath = "Assets/_Game/Art/Characters/BuilderTex/BuilderTex.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 41, ClipSource = "Assets/_Game/Art/Builder/Builder_Clips.fbx",
-                Meshes = new[] { "BuilderTex_LOD0", "BuilderTex_LOD1", "BuilderTex_Shadow" }, MaskCodes = new[] { 0 },
-                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = BuilderAzure, Crimson = BuilderCrimson, Height = 2.3143f,
-                StrideScale = 1.31f, ArtYawDeg = 180f },
             // rig-healer-1 (2026-11-14): the generated Healer body (octree shell; Hero 21.6k, LOD0 3.9k, LOD1 1.5k, Shadow 0.7k
             // tris) on the shared 41 skeleton names, whole-hand weights, leaf wings rigid on the chest (rig_body.py), clips baked
             // per class with foot IK (Healer_Clips.fbx; hip-height ratio = StrideScale). Empty hands: the game hangs the
@@ -866,11 +784,11 @@ namespace CriticalMass.Runtime.View.Art
         {
             switch (cls)
             {
-                case ClassId.Warrior: return WarriorTexOn ? WarriorTex : _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
+                case ClassId.Warrior: return _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
                 case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
                 case ClassId.Farmer: return _newFarmerForTests != null ? (_newFarmerForTests.Value ? FarmerNew : Farmer) : FarmerModel(NewFarmerInSandbox, _sandboxOnScreen);
                 case ClassId.Demolitions: return _newDemolitionsForTests != null ? (_newDemolitionsForTests.Value ? DemolitionsNew : Demolitions) : DemolitionsModel(NewDemolitionsInSandbox, _sandboxOnScreen);
-                case ClassId.Builder: return BuilderTexOn ? BuilderTex : _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
+                case ClassId.Builder: return _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
                 case ClassId.Healer: return _newHealerForTests != null ? (_newHealerForTests.Value ? HealerNew : Healer) : HealerModel(NewHealerInSandbox, _sandboxOnScreen);
                 default: return null;
             }
