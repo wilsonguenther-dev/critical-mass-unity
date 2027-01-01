@@ -117,7 +117,7 @@ namespace CriticalMass.Runtime.Game
                     StandAt(who[k], hill.X + rx * right + ux * ahead, hill.Z + rz * right + uz * ahead);
                 }
             }
-            float until = Time.realtimeSinceStartup + 1.5f;
+            float until = Time.realtimeSinceStartup + 3f;   // the camera has to arrive
             while (Time.realtimeSinceStartup < until) { Stand(); yield return Frames(2); }
             _slow = 0;
             Stand();
