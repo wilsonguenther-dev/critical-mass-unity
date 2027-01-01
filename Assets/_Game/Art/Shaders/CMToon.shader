@@ -291,6 +291,7 @@ Shader "CM/Toon"
                 color += kaijuLight;
             #endif
                 color = CMToonWater(color, input.positionWS, normalWS);
+                [branch] if (_CMHatchGlow.w > 0.0 && selfLit < 0.5h) color += CMToonHatchLight(albedo, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
                 if (stone) color = lerp(color, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, todLift), even);

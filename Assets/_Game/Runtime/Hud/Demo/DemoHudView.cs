@@ -595,6 +595,10 @@ namespace CriticalMass.Runtime.Hud
 
         float _eggShows = 1f, _tagShows = 1f;
 
+        /// <summary>"Hatches in" and "10 sec" side by side in 222: the widths of their boxes, which do not touch, and letters that fill them.</summary>
+        public const int EggWordsPx = 27, EggTimePx = 34, EggNumberPx = 30;
+        public const float EggWordsW = 124f, EggTimeW = 92f, EggNumberY = 109f, TugTop = 77f;
+
         /// <summary>MatchScreenTwo: a picture, two lines and one bar. The egg: when it hatches and who fed it more; the kaiju: whom
         /// it fights for and its corruption. The number stands at the end of its bar.</summary>
         void TwoLines(bool egg, bool clock, bool panel)
@@ -609,8 +613,8 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Place(_kaijuIcon.Rt, 8f, (h - 96f) * 0.5f, 84f, 96f);
             // after the hatch there is no bar under the words: one line stands in the middle, two share the box
             float up = egg ? 38f : clock ? 48f : 69f;
-            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, up, clock ? 134f : 224f);
-            DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(38, 30), At(322f, 324f), up + 3f, 96f);
+            DemoHudUi.At(_kaijuWords, Head, clock ? Size(EggWordsPx, 23) : Size(29, 21), 100f, up, clock ? EggWordsW : 224f);
+            DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(EggTimePx, 26), At(322f, 324f), up + 3f, EggTimeW);
             DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, up + 32f, 226f);
             DemoHudUi.Show(_fed, clock && !race);   // the egg: who fed it more; a kaiju that is down: whose it is
             DemoHudUi.Show(_corruptWord, false);
@@ -624,10 +628,11 @@ namespace CriticalMass.Runtime.Hud
             if (more) { ThreeLines(View.Demo.HatchMoment.Now); return; }
             if (!egg || race || !View.Demo.HatchMoment.Now) return;
             // Room for the two-colour bar between the words and the corruption.
-            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, 32f, clock ? 134f : 224f);
+            DemoHudUi.At(_kaijuWords, Head, clock ? Size(EggWordsPx, 23) : Size(29, 21), 100f, 32f, clock ? EggWordsW : 224f);
             DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 60f, 226f);
             MenuUi.Place(_corruptBar.Rt, 100f, 92f, 158f, 14f);
-            _tugY = 77f;
+            DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, Size(EggNumberPx, 26), At(322f, 324f), EggNumberY, 64f);   // under the two-colour bar: it covered the top of a "100"
+            _tugY = TugTop;
         }
 
         Text _eggAsk, _wildWord;
@@ -949,6 +954,7 @@ namespace CriticalMass.Runtime.Hud
             float progress = -1f;
             int me = LocalSeat.Actor;
             bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            bool turn = CameraTurnHint.Due && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             HandJob hand = s.HasPlayer ? DemoAsks.AtHand(w, me) : HandJob.None;
             int feeding = s.HasPlayer ? w.Actors[me].DeliverTicks : 0;
             if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or was hit: the egg got nothing
@@ -970,13 +976,14 @@ namespace CriticalMass.Runtime.Hud
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
             else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
-            else if (CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
+            else if (turn && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {
                 kind = DemoPrompts.Ground.Action == null ? 3 : DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
             }
             else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) { kind = 8; text = load > 0 && s.Carry == CarryKind.Corruption ? Player.WhyNot.CrystalsStay : Player.WhyNot.NothingToThrow; }
-            else if (CameraTurnHint.Due) { kind = 10; text = TurnWords(); }
+            else if (turn) { kind = 10; text = TurnWords(); }
+            if (kind == 10) CameraTurnHint.Showed(Time.deltaTime);
             SetPrompt(kind, text, action, count, progress);
         }
 
@@ -1161,6 +1168,7 @@ namespace CriticalMass.Runtime.Hud
             if (!on) { YouRect = default; return; }
             if (size != _youSize) { _youSize = size; _youTag.localScale = new Vector3(size, size, 1f); }
             bool state = ApplyState(size);
+            px = UnderLine(px, (YouH + (state ? StateAir + StateH : 0f)) * size, 46f * size, _lineArea);
             float half = Mathf.Max(46f * size, state ? _stateW * 0.5f : 0f);
             YouRect = new Rect(px.x - half, px.y - 18f * size, 2f * half, (YouH + 18f) * size + (state ? StateAir + StateH : 0f));
             YouBarEnd = new Vector2(px.x + 49f * size, px.y - 8.5f * size);
@@ -1168,6 +1176,17 @@ namespace CriticalMass.Runtime.Hud
             _youFill.SetFill(low ? DemoHudLook.Low : MatchScreenTwo.On ? BoldLook.Gold.Face : CMTokens.Team(team));   // gold is me
             _youBar.Set(_hpShown);
             _youBar.SetLost(_hpLost);
+        }
+
+        Rect _lineArea;
+
+        /// <summary>The message line and my own tag are never written over each other: while the line stands over his head the tag hangs under
+        /// it, at most its own height lower. at: the tag's tip; high: how far it reaches over it; line: what the line covers; y up (pure).</summary>
+        public static Vector2 UnderLine(Vector2 at, float high, float half, Rect line)
+        {
+            if (line.width <= 0f || at.x + half <= line.xMin || at.x - half >= line.xMax || at.y >= line.yMax || at.y + high <= line.yMin) return at;
+            float y = line.yMin - high - 4f;
+            return at.y - y > high + 20f ? at : new Vector2(at.x, y);
         }
 
         /// <summary>The chip sits over the tag, so it is never on the fighter.</summary>
@@ -1198,6 +1217,14 @@ namespace CriticalMass.Runtime.Hud
             int me = LocalSeat.Actor;
             UnityEngine.Camera cam = _canvas.worldCamera;
             Vector2 px = default;
+            RectTransform line = _box[(int)DemoBox.Line];
+            float fit = Mathf.Max(1e-4f, _canvas.scaleFactor);
+            _lineArea = default;
+            if (line != null && line.gameObject.activeInHierarchy)
+            {
+                Rect r = HudZones.ScreenRectOf(line, _canvas);
+                _lineArea = new Rect(r.x / fit, r.y / fit, r.width / fit, r.height / fit);
+            }
             bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
             PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, YouSizeAt(w.Match.Time));

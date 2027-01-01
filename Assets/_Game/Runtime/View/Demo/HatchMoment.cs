@@ -44,6 +44,12 @@ namespace CriticalMass.Runtime.View.Demo
             return double.IsNaN(button) ? left : Math.Min(left, HatchStory.Pressed(button));
         }
 
+        /// <summary>Everybody looks at the kaiju now: from the held breath until it has grown up and roared.</summary>
+        public static bool OnStage(World w, double alpha) => HatchStory.OnStage(HatchClock.Now(w, alpha), HatchStory.Breath) || GrowingUp.Shining(w, out _, out _, out _);
+
+        /// <summary>The same with the last ten seconds before it: no hint stands on the screen then.</summary>
+        public static bool NoHints(World w, double alpha) => HatchStory.OnStage(HatchClock.Now(w, alpha), HatchStory.CountFrom) || GrowingUp.Shining(w, out _, out _, out _);
+
         /// <summary>Whose the egg would be now: the rules' own answer.</summary>
         public static KaijuState Leans(World w) => w.Match.Hatched ? w.Kaiju.State : Kaiju.ResolveHatch(w.Match);
 
@@ -56,6 +62,22 @@ namespace CriticalMass.Runtime.View.Demo
             double dx = w.X[me] - w.Map.Shrine.X, dz = w.Z[me] - w.Map.Shrine.Z, d = dx * dx + dz * dz;
             return d < 1 || d > 20 * 20 ? HatchWalk.FaceYaw : SimSpace.YawDeg(Math.Atan2(dz, dx));
         }
+
+        /// <summary>The way from this place to the player's own fighter (Unity yaw); false when he is not there to be looked at.</summary>
+        public static bool ToPlayer(World w, double x, double z, out double yaw)
+        {
+            int me = LocalSeat.Actor;
+            yaw = 0;
+            if (me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) return false;
+            double dx = w.X[me] - x, dz = w.Z[me] - z, d = dx * dx + dz * dz;
+            if (d < 1 || d > 25 * 25) return false;
+            yaw = SimSpace.YawDeg(Math.Atan2(dz, dx));
+            return true;
+        }
+
+        /// <summary>Where the grown one turns for its roar: to the player when he sees the match from behind his fighter, else to the camera above.</summary>
+        public static double RoarYaw(World w, double x, double z) =>
+            Camera.GroundView.IsActive && !HatchShot.On && ToPlayer(w, x, z, out double yaw) ? yaw : HatchWalk.FaceYaw;
 
         /// <summary>Fighter i stops to look: where the egg or the new kaiju is from him (rules' coordinates). brace: he bends his knees.</summary>
         public static bool Calls(World w, int i, double alpha, out double dx, out double dz, out bool brace)
@@ -167,7 +189,9 @@ namespace CriticalMass.Runtime.View.Demo
         {
             if (!(left < StirFrom) || left <= Breath) return 0f;
             double b = Beats(left), f = b - Math.Floor(b);
-            return (float)(Math.Exp(-7 * f) + (f > 0.28 ? 0.55 * Math.Exp(-9 * (f - 0.28)) : 0));
+            // The second, weaker light goes as the heart gets faster: there are never more than three brightenings in a second.
+            double t = StirFrom - left, second = 0.55 * Clamp01((1.4 - (0.85 + 0.0015 * t * t)) / 0.3);
+            return (float)(Math.Exp(-7 * f) + (f > 0.28 ? second * Math.Exp(-9 * (f - 0.28)) : 0));
         }
 
         /// <summary>0..1: the light from inside. It grows over the half minute, beats with the heart, flares with a stir, all but goes out with
@@ -188,6 +212,14 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>After the hatch the light goes with him, over a second.</summary>
         public static float LightAfter(double since) => since < 0 ? 1f : (float)((1 - Ease(since / 1.1)) * (1 - 0.35 * Clamp01(since / 0.2)));
+
+        /// <summary>The light that is drawn: for who asked for no flashes it only grows, to less than half, and does not beat.</summary>
+        public static float Shown(double left, double since, bool flat)
+        {
+            bool whole = !double.IsNaN(left);
+            float light = whole ? Light(left) : LightAfter(since);
+            return flat ? Mathf.Min(0.45f, whole ? left < StirFrom ? 0.45f * (float)((StirFrom - left) / StirFrom) : 0f : light) : light;
+        }
 
         /// <summary>The egg's story seconds for a button pressed this long before the hatch: six seconds of stirring in the first part, the
         /// breath at its own pace.</summary>
@@ -220,13 +252,28 @@ namespace CriticalMass.Runtime.View.Demo
         public const double Lifted = 0.1;
 
         public static Dressing.EggStory.Moment EggAfter(double since) =>
-            new Dressing.EggStory.Moment(Dressing.EggStory.Burst, Math.Min(Dressing.EggStory.BurstSeconds, Lifted + Math.Max(0, since)));
+            new Dressing.EggStory.Moment(Dressing.EggStory.Burst, Math.Min(Dressing.EggStory.BurstSeconds, Lifted + ShardPace * Math.Max(0, since)));
+
+        /// <summary>The pieces fly and fall this much faster than the artist's clip, so that they lie on the ground when he moves.</summary>
+        public const double ShardPace = 1.6;
+
+        /// <summary>How much further out from the middle a piece is than in the clip while it flies: nothing hangs in front of him. 1 again
+        /// when it lands.</summary>
+        public static float ShardsOut(double since)
+        {
+            if (!(since > 0) || since >= 0.8) return 1f;
+            return 1f + 0.55f * (float)(Ease(since / 0.14) * (1 - Ease((since - 0.3) / 0.5)));
+        }
 
         // ---------------------------------------------------------------- the young kaiju
 
         /// <summary>He is out and down on the stone; the roar is heard; he leaves; he is where the rules have him; he is awake (the grown one
         /// takes over then and goes on waking in its own way).</summary>
-        public const double Landed = 1.15, Roars = 1.8, Leaves = 2.45, Arrives = 4.15, Awake = 8;
+        public const double Landed = 1.15, Roars = 1.8, Leaves = 3.4, Arrives = 5.2, Awake = 8;
+        /// <summary>He has found the player and looks at him, from when to when.</summary>
+        public const double FindsYou = 2.5, LeavesYou = 3.3;
+        /// <summary>His first sound is small; the roar belongs to the grown one.</summary>
+        public const float SmallVoice = 0.7f;
         /// <summary>He lies curled in the light this long before he moves.</summary>
         public const double Curled = 0.15;
 
@@ -260,7 +307,8 @@ namespace CriticalMass.Runtime.View.Demo
         {
             side = ahead = 0f;
             if (!(since > Landed) || since >= Awake) return;
-            double k = (1 - Ease((since - Arrives - 0.45) / (Awake - Arrives - 0.75))) * Clamp01((since - Landed) / 0.3) * (0.35 + 0.65 * Clamp01(moving));
+            double k = (1 - Ease((since - 4.6) / (Awake + GrowingUp.StopsAt - 4.6)))   // steady when he stops to curl up
+                 * Clamp01((since - Landed) / 0.3) * (0.35 + 0.65 * Clamp01(moving));
             double f = (since - Leaves) % 1.55, trip = since > Leaves && f < 0.5 ? Math.Sin(Math.PI * f / 0.5) : 0;
             side = (float)(k * (13 * Math.Sin(2 * Math.PI * since / 1.05) + 5 * Math.Sin(2 * Math.PI * since / 0.67 + 1)));
             ahead = (float)(k * 24 * trip * Clamp01(moving));
@@ -276,6 +324,8 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>t: seconds from the break, negative before. From the breath until he has roared.</summary>
         public static bool Looked(double t) => t >= -Breath && t < Roars + 0.7;
+        /// <summary>t: seconds from the break; lead: from so long before it. Until the growing up, which says for itself how long it lasts.</summary>
+        public static bool OnStage(double t, double lead) => t >= -lead && t < Awake + 1;
         public static double AirAt(double metres) => metres / AirSpeed;
         /// <summary>Degrees a second a body is tipped with.</summary>
         public static float AirTip(double metres) => (float)(130 * (1 - Clamp01(metres / AirReach)));

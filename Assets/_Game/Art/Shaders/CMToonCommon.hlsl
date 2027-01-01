@@ -377,7 +377,9 @@ half3 CMToonKaijuCrystals(half3 albedo)
 #else
     half3 c = LinearToSRGB(albedo);
 #endif
-    c = lerp(c, CMToonKaijuCrystal(dot(c, half3(0.3h, 0.59h, 0.11h))), CMToonKaijuCyan(c));
+    half k = CMToonKaijuCyan(c);
+    if (_KaijuLookGlow.a > 1.5h) k = max(k, CMToonKaijuLime(c));   // while it grows up (GrowingUp) the lime ones turn too
+    c = lerp(c, CMToonKaijuCrystal(dot(c, half3(0.3h, 0.59h, 0.11h))), k);
 #if defined(UNITY_COLORSPACE_GAMMA)
     return c;
 #else
@@ -650,6 +652,20 @@ float4 CMToonPositionCS(CMToonAttributes input)
     if (_ExtrudePx > 0.0 && dot(input.extrudeOS, input.extrudeOS) > 0.25)
         positionCS = CMToonPushPx(positionCS, input.extrudeOS, _ExtrudePx);
     return positionCS;
+}
+
+// The light of the hatch (FxScene.HatchLightAt / HatchLightGlow, set by CombatFx): one soft lamp where the egg breaks and where the young
+// kaiju grows up. It falls on stones, paving and fighters, strongest on the sides turned to it. Strength 0 = none (every other moment).
+float4 _CMHatchAt;     // xyz where it is, w how far it reaches (u)
+float4 _CMHatchGlow;   // rgb its colour (linear), w its strength
+
+half3 CMToonHatchLight(half3 albedo, float3 positionWS, float3 normalWS)
+{
+    float3 to = _CMHatchAt.xyz - positionWS;
+    float d2 = dot(to, to);
+    float fall = saturate(1.0 - d2 / max(0.01, _CMHatchAt.w * _CMHatchAt.w));
+    float turned = saturate(0.3 + 0.7 * dot(normalWS, to) / sqrt(max(1e-4, d2)));
+    return (albedo * 0.75h + 0.1h) * (half3)_CMHatchGlow.rgb * (half)(fall * fall * turned * _CMHatchGlow.w);
 }
 
 // Height fog below the islands (environment kit v3: starts at y -3.5): 0 above _FogTop, _FogAmount at _FogBottom.

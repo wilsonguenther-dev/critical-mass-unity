@@ -510,7 +510,8 @@ namespace CriticalMass.Runtime.View
         private void ApplySpotlight(World w, UnityEngine.Camera cam, float scale)
         {
             // M11: reduce motion turns the full-screen spotlight dim off (FeelGate table: Motion | Flashing).
-            bool on = Tracker.SpotlightActive(w.Tick) && Effects.FeelGate.Allowed(Effects.FeelEffect.KaijuSpotlight);
+            Demo.HatchMoment.See(w);
+            bool on = Tracker.SpotlightActive(w.Tick) && !Demo.HatchMoment.Now && Effects.FeelGate.Allowed(Effects.FeelEffect.KaijuSpotlight);
             SpotlightOn = on;
             if (_spot.gameObject.activeSelf != on) _spot.gameObject.SetActive(on);
             if (!on) return;
@@ -618,8 +619,15 @@ namespace CriticalMass.Runtime.View
         public static Vector3 BarPoint(World w, double alpha)
         {
             bool away = Demo.HatchWalk.Shown(w, alpha, out double x, out double z);
-            return SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + w.Config.Render.KaijuHeight + 0.9, z);
+            return SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + (DemoHud.Active && DrawnHeight > 0f ? DrawnHeight + CrestAir : w.Config.Render.KaijuHeight + 0.9), z);
         }
+
+        /// <summary>How tall the kaiju is drawn now (ActorViews): the young one is not half as tall as the grown one.</summary>
+        public static float DrawnHeight;
+        /// <summary>Metres between its crest and the lowest thing of its name line on the sandbox screen.</summary>
+        public const float CrestAir = 0.35f;
+        /// <summary>His bar with his word, in pixels, y up; empty while it is not shown. The hill's mark keeps off it.</summary>
+        public static UnityEngine.Rect BarRect { get; private set; }
 
         private void ApplyHealthBar(World w, UnityEngine.Camera cam, float scale, double simNow)
         {
@@ -631,6 +639,7 @@ namespace CriticalMass.Runtime.View
             bool mine = _myHit;
             _myHit = false;
             if (_bar.gameObject.activeSelf != on) _bar.gameObject.SetActive(on);
+            BarRect = default;
             if (!hatched) { _chip = 1f; return; }
 
             bool ko = k.KoIn > 0;
@@ -647,10 +656,11 @@ namespace CriticalMass.Runtime.View
             }
             else if (simNow >= _chipHoldUntil) _chip = Mathf.Max(shown, _chip - 0.6f * (float)dSim);
             if (!on) return;
-            _bar.anchoredPosition = DemoHud.Active ? ClearOfBoxes(ClearOfYou(p / scale, DemoHudView.YouRect), scale, cam.pixelHeight / scale) : p / scale;
+            _bar.anchoredPosition = DemoHud.Active ? ClearOfBoxes(ClearOfYou(OverCrest(p / scale), DemoHudView.YouRect), scale, cam.pixelHeight / scale) : p / scale;
             // fix/hud-containment-5 (owner: the bar and portrait sat under and touching the WOOD / WATER / FOOD chips):
             // slide off the HUD's panels and dim while displaced
             bool displaced = CriticalMass.Runtime.Hud.HudZones.SlideOffPanels(_bar, _worldCanvas);
+            if (DemoHud.Active) BarRect = BarArea(_bar.anchoredPosition, scale);
             CanvasGroup bg = _bar.GetComponent<CanvasGroup>();
             if (bg == null) bg = _bar.gameObject.AddComponent<CanvasGroup>();
             float ba = displaced ? 0.7f : 1f;
@@ -690,6 +700,16 @@ namespace CriticalMass.Runtime.View
         /// <summary>His word on the sandbox screen: its letters, and how far under the middle of the bar it stands and ends.</summary>
         const int DemoWordPx = 26;
         const float DemoWordY = -35f, DemoWordEnd = 54f;
+
+        /// <summary>The word hangs under the bar: its foot, not the bar, stands on the point over the crest (pure).</summary>
+        public static Vector2 OverCrest(Vector2 at) => new Vector2(at.x, at.y + DemoWordEnd);
+
+        /// <summary>What bar, picture and word cover when the middle of the bar is here, in pixels (pure).</summary>
+        public static UnityEngine.Rect BarArea(Vector2 at, float scale)
+        {
+            float half = (BarWidth + 70f) * 0.5f;
+            return UnityEngine.Rect.MinMaxRect((at.x - half) * scale, (at.y - DemoWordEnd) * scale, (at.x + half) * scale, (at.y + 28f) * scale);
+        }
 
         /// <summary>The bar steps up over my own tag when I stand in him: neither his word nor mine is written over the other. Both in the same
         /// units, y up; at is the middle of the bar (pure; tests).</summary>

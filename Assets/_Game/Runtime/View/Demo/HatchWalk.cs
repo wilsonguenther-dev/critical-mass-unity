@@ -75,9 +75,10 @@ namespace CriticalMass.Runtime.View.Demo
             }
             double way = Way(since, _hurry);
             Vector3 p = Along(egg, _gate, rules, (float)way);
-            p.y = way <= 0 ? egg.y : Mathf.Lerp(egg.y, ground(p), Mathf.Clamp01((float)way * Bounds));
-            p.y += Lift(since, _hurry);
             double dt = since - _was;
+            p += Around(w, egg, rules, p, (float)way, dt, out float over);
+            p.y = way <= 0 ? egg.y : Mathf.Lerp(egg.y, ground(p), Mathf.Clamp01((float)way * Bounds));
+            p.y += Lift(since, _hurry) + over;
             if (dt > 0)
             {
                 Vector3 d = p - At;
@@ -94,6 +95,7 @@ namespace CriticalMass.Runtime.View.Demo
             _shownAt = p;
             _shownX = p.x;
             _shownZ = -p.z;
+            _still = way <= 0;
         }
 
         /// <summary>He has to go now: a blow lands in this many seconds (infinity = none is coming), or he is down (pure). He is there a moment
@@ -194,6 +196,97 @@ namespace CriticalMass.Runtime.View.Demo
         static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
 
         static float Flat(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+
+        // ---------------------------------------------------------------- round the people on his way
+
+        /// <summary>Metres his middle keeps from a fighter's, and from the lens of who stands behind his fighter; he begins to swing out this far
+        /// before them. Where there is no ground beside somebody (the bridge) he goes over him.</summary>
+        public const float RoomForOne = 1.9f, RoomForLens = 2.6f, SwingsOut = 3.6f, OverHim = 1.8f;
+        const int Most = 64;
+        const float Swing = 9f;   // how fast he takes the side, per second
+        readonly sbyte[] _pass = new sbyte[Most + 1];
+        Vector3 _aside;
+        float _over;
+
+        Vector3 Around(World w, Vector3 egg, Vector3 rules, Vector3 p, float way, double dt, out float over)
+        {
+            over = 0f;
+            if (way <= 0f || way >= 1f || double.IsNaN(dt))
+            {
+                Array.Clear(_pass, 0, _pass.Length);
+                _aside = Vector3.zero;
+                _over = 0f;
+                return Vector3.zero;
+            }
+            Vector3 dir = Along(egg, _gate, rules, Mathf.Min(1f, way + 0.02f)) - Along(egg, _gate, rules, Mathf.Max(0f, way - 0.02f));
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-8f) return Vector3.zero;
+            dir.Normalize();
+            p += dir * Mathf.Min(1.6f, (float)Speed / Swing);   // he follows a moment later, so he looks as far ahead as he goes in it
+            var side = new Vector3(dir.z, 0f, -dir.x);
+            float want = 0f;
+            int n = Math.Min(w.ActorCount, Most);
+            for (int i = 0; i < n; i++)
+            {
+                if (!w.Actors[i].Alive) { _pass[i] = 0; continue; }
+                Further(ref want, Aside(w, ref _pass[i], p, dir, side, SimSpace.ToWorld(w.X[i], 0, w.Z[i]), RoomForOne));
+            }
+            if (Camera.GroundView.IsActive && !HatchShot.On)
+            {
+                UnityEngine.Camera lens = UnityEngine.Camera.main;
+                if (lens != null) Further(ref want, Aside(w, ref _pass[Most], p, dir, side, lens.transform.position, RoomForLens));
+            }
+            // Free of the arch before he swings out, and at the rules' place in the end.
+            want *= Mathf.Clamp01(Flat(egg, p) - 1.2f) * Mathf.Clamp01((1f - way) / 0.1f);
+            float can = want;
+            for (int k = 0; k < 4 && Mathf.Abs(can) > 0.05f && !Ground(w, p + side * can); k++) can *= 0.6f;
+            float ease = 1f - Mathf.Exp(-Swing * Mathf.Max(0f, (float)dt));
+            float most = 13f * Mathf.Max(0f, (float)dt);
+            _aside += Vector3.ClampMagnitude((side * can - _aside) * ease, most);   // a swerve, not a jump, also where his way bends
+            _over += Mathf.Clamp(((Mathf.Abs(want) < 0.05f ? 0f : OverHim * Mathf.Clamp01(3f * (1f - can / want))) - _over) * ease, -0.65f * most, 0.65f * most);
+            over = _over;
+            return _aside;
+        }
+
+        static void Further(ref float want, float this_) { if (Mathf.Abs(this_) > Mathf.Abs(want)) want = this_; }
+
+        static bool Ground(World w, Vector3 p) => Terraform.WalkableAt(w.Map, p.x, -p.z);
+
+        /// <summary>How far to the side (along `side`) he has to be here to get past somebody at q. pass: the side he chose, kept until he is past.</summary>
+        static float Aside(World w, ref sbyte pass, Vector3 p, Vector3 dir, Vector3 side, Vector3 q, float room)
+        {
+            Vector3 r = q - p;
+            float ahead = r.x * dir.x + r.z * dir.z, off = r.x * side.x + r.z * side.z;
+            if (Mathf.Abs(ahead) >= SwingsOut || Mathf.Abs(off) >= room + 1f) { pass = 0; return 0f; }
+            if (pass == 0)
+            {
+                int s = off > 0f ? -1 : 1;
+                if (!Ground(w, q + side * (s * room)) && Ground(w, q - side * (s * room))) s = -s;
+                pass = (sbyte)s;
+            }
+            return pass * Mathf.Max(0f, pass * off + RoomAt(ahead, room));
+        }
+
+        /// <summary>The room he keeps, this far before or past somebody (pure): all of it beside him, none SwingsOut away.</summary>
+        public static float RoomAt(float ahead, float room)
+        {
+            float u = Mathf.Clamp01((SwingsOut - Mathf.Abs(ahead)) / (SwingsOut - 1.2f));
+            return room * (u * u * (3f - 2f * u));
+        }
+
+        /// <summary>He still stands where the egg stood.</summary>
+        public static bool OnPedestal(World w) => ReferenceEquals(_shownIn, w) && w != null && _still;
+        static bool _still;
+
+        /// <summary>He is drawn at this place, which is not the rules' (GrowingUp: it stayed behind for a moment).</summary>
+        public static void Stays(World w, Vector3 at)
+        {
+            _shownIn = w;
+            _shownAt = at;
+            _shownX = at.x;
+            _shownZ = -at.z;
+            _still = false;
+        }
 
         /// <summary>The kaiju's place in the picture (rules' coordinates): the rules' own, but while he is on his way the place he is
         /// drawn at. True while he is on his way.</summary>

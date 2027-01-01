@@ -47,6 +47,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju is on its feet for the last minute: DemoHooks.LastAct.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public LastActDemoConfig LastAct = new LastActDemoConfig();
 
+        /// <summary>The kaiju wakes up before it fights: Kaiju.Waking.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public WakingDemoConfig Waking = new WakingDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -59,6 +62,7 @@ namespace CriticalMass.Sim.Config
             c.Swings = Swings.Clone();
             c.Bots = Bots.Clone();
             c.LastAct = LastAct.Clone();
+            c.Waking = Waking.Clone();
             return c;
         }
     }

@@ -682,6 +682,7 @@ namespace CriticalMass.Sim.Core
             nav.SiegeIn = Combat.TickDown(nav.SiegeIn, dt);
             if (Phys.On(w, pc.KaijuHillSiege)) for (int id = 0; id < n; id++) if (nav.HitBy[id] > 0) nav.HitBy[id] = Combat.TickDown(nav.HitBy[id], dt);
 
+            DemoHooks.WakingClock(w);   // demo-hook
             if (k.KoIn > 0)
             {
                 k.KoIn = Combat.TickDown(k.KoIn, dt);
@@ -715,6 +716,8 @@ namespace CriticalMass.Sim.Core
                 if (k.MeleeWindupIn == 0) ResolveMelee(w);
                 return;
             }
+
+            if (Wakes(w, dt)) return;   // demo-hook
 
             if (nav.RetargetIn <= 0 || k.TargetId < 0)
             {

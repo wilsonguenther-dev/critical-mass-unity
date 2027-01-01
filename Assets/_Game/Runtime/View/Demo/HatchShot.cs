@@ -26,6 +26,8 @@ namespace CriticalMass.Runtime.View.Demo
         public const float UnityYaw = 225f;
         /// <summary>Seconds (match clock) of the shaking egg before it breaks, and on the kaiju after.</summary>
         public const double LeadSeconds = 1.3, AfterSeconds = 6.0;
+        /// <summary>HatchMoment: until the grown one has roared. Who walks has his own picture back at once, as ever.</summary>
+        public static double After => HatchMoment.Now ? Art.ArtMapping.HatchlingSeconds + GrowingUp.RoarAt + GrowingUp.RoarHeard + 1.5 : AfterSeconds;
 
         static HatchShot _live;
         static bool _watch;
@@ -194,7 +196,7 @@ namespace CriticalMass.Runtime.View.Demo
         }
 
         /// <summary>The shot is over this long after the hatch; not a number (no hatch yet) is never over (pure).</summary>
-        public static bool Over(double sinceHatch) => sinceHatch > AfterSeconds;
+        public static bool Over(double sinceHatch) => sinceHatch > After;
 
         void OnDestroy()
         {

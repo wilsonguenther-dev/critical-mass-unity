@@ -164,7 +164,7 @@ namespace CriticalMass.Runtime.View.Effects
         private void DrawDustRing(FxMeshBuilder g, in Ring r, float t, float lift)
         {
             float e = FeelGate.ReduceMotion ? 1f : 1f - (1f - t) * (1f - t) * (1f - t);
-            float outer = Mathf.Lerp(r.R0, r.R1, e), wd = Mathf.Min(outer, r.Width * (1f - 0.45f * t)), fade = (1f - t * t) * 0.85f;
+            float outer = Mathf.Lerp(r.R0, r.R1, e), wd = Mathf.Min(outer, r.Width * (1f - 0.45f * t)), fade = (1f - t * t) * 0.85f * (r.Col.a / 255f);
             const int seg = SlamRingSegments;
             if (!g.Room((seg + 1) * 3, seg * 12)) return;
             double x = SimX(r.P), z = SimZ(r.P);

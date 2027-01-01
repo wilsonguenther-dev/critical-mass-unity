@@ -221,6 +221,67 @@ namespace CriticalMass.Runtime.Tests.Demo
             return true;
         }
 
+        /// <summary>The kaiju anywhere round him, small, grown and as large as it is from behind him, and the hill on every side: in its moment the mark is never on its
+        /// head or chest, and off all of it wherever that leaves a place; after the moment never on head and chest while there is a place.</summary>
+        [Test]
+        public void TheMarkIsNeverOnTheKaijusHeadAndChest([Values] bool strict, [Values(150, 320, 620)] int wide, [Values(-500, -200, 0, 300, 600)] int beside, [Values(-250, 0, 200)] int up)
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = false;
+            try
+            {
+                var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+                Vector2 me = new Vector2(960f, 540f);
+                boxes[0] = DemoHillMark.BodyBox(new Vector2(960f, 505f), new Vector2(960f, 575f), 28f, 0.8f);
+                int n = 2;
+                foreach (DemoBox b in Enum.GetValues(typeof(DemoBox)))
+                    if (DemoHudLayout.Shown(b, false) && b != DemoBox.Prompt) boxes[n++] = HudEdgeMarkers.ToSpace(DemoHudLayout.Of(b, true, false), 1920f, 1080f, 1f);
+                var whole = new Rect(960f + beside - wide * 0.5f, 540f + up - wide * 0.6f, wide, wide * 1.2f);
+                var face = Rect.MinMaxRect(whole.xMin, whole.yMin + whole.height * DemoHillMark.ChestFrom, whole.xMax, whole.yMax);
+                Vector2 half = DemoHillMark.Half * DemoHillMark.Later;
+                int hidden = 0, onLegs = 0;
+                for (int deg = 0; deg < 360; deg += 3)
+                {
+                    var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
+                    int side = 0;
+                    Vector2? last = null;
+                    bool shown = HudEdgeMarkers.OffTheKaiju(me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, 0, 1, whole, face, strict, ref side, ref last, out Vector2 at);
+                    Assert.AreEqual(face, boxes[1], "the other marks keep off head and chest");
+                    if (!shown) { hidden++; continue; }
+                    Rect mine = HudEdgeMarkers.Box(at, half, 1f);
+                    Assert.IsFalse(mine.Overlaps(face), deg + " degrees: on head or chest");
+                    if (strict && mine.Overlaps(whole)) onLegs++;
+                }
+                Assert.AreEqual(0, hidden, "there is room for it beside the kaiju");
+                Assert.AreEqual(0, onLegs, "and off its legs as well");
+            }
+            finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>It fills the picture: in its moment the mark is put away, later it may stand there. And while it sways the mark does not leap from one side to the other.</summary>
+        [Test]
+        public void TheMarkGivesWayToAKaijuThatFillsThePictureAndDoesNotLeap()
+        {
+            var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+            boxes[0] = HudEdgeMarkers.Nowhere;
+            Vector2 half = DemoHillMark.Half * DemoHillMark.Later, me = new Vector2(960f, 540f);
+            var all = new Rect(0f, 0f, 1920f, 1080f);
+            int side = 0;
+            Vector2? last = null;
+            Assert.IsFalse(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, all, all, true, ref side, ref last, out _));
+            Assert.IsTrue(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, all, all, false, ref side, ref last, out _));
+            last = null;
+            Vector2 before = Vector2.zero;
+            for (int f = 0; f < 240; f++)
+            {
+                float sway = 25f * Mathf.Sin(f * 0.2f);
+                var kaiju = new Rect(760f + sway, 640f, 400f, 440f);
+                Assert.IsTrue(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, kaiju, kaiju, true, ref side, ref last, out Vector2 at));
+                Assert.IsFalse(HudEdgeMarkers.Box(at, half, 1f).Overlaps(kaiju));
+                if (f > 0) Assert.Less((at - before).magnitude, 200f, "frame " + f);
+                before = at;
+            }
+        }
+
         /// <summary>The hill straight behind him in third person: beside his legs, low, and it does not jump from side to side while he sways.</summary>
         [Test]
         public void BehindHimTheMarkKeepsItsSide()

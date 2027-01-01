@@ -193,8 +193,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (w.Match.Hatched && w.Kaiju.State != KaijuState.Egg)
             {
-                float r = (float)w.Config.Kaiju.Radius * KaijuCover.Wide, high = (float)w.Config.Render.KaijuHeight + 1f;
-                if (On(cam, mark, SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z), w.Kaiju.Z), high, r)) return true;
+                float r = (float)w.Config.Kaiju.Radius * KaijuCover.Wide;
+                if (On(cam, mark, KaijuFoot(w, alpha), KaijuHigh(w) + 1f, r)) return true;
             }
             for (int i = 0; i < w.ActorCount; i++)
                 if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), BodyHigh, BodyWide)) return true;
@@ -225,6 +225,32 @@ namespace CriticalMass.Runtime.Hud
             Vector3 foot = CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, me, alpha, 0f);
             Vector3 a = cam.WorldToScreenPoint(foot), b = cam.WorldToScreenPoint(foot + Vector3.up * BodyHigh), c = cam.WorldToScreenPoint(foot + cam.transform.right * BodyWide);
             return a.z > 0.1f && b.z > 0.1f ? BodyBox(a, b, Mathf.Abs(c.x - a.x), cam.transform.forward.y) : HudEdgeMarkers.Nowhere;
+        }
+
+        /// <summary>Head and chest of the kaiju begin at this share of its height.</summary>
+        public const float ChestFrom = 0.45f;
+
+        static float KaijuHigh(World w) => CriticalMass.Runtime.View.KaijuMoments.DrawnHeight > 0f ? CriticalMass.Runtime.View.KaijuMoments.DrawnHeight : (float)w.Config.Render.KaijuHeight;
+
+        /// <summary>Under the kaiju that is drawn: on its way from the egg the rules have it somewhere else.</summary>
+        static Vector3 KaijuFoot(World w, double alpha)
+        {
+            bool away = CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, alpha, out double x, out double z);
+            return SimSpace.ToWorld(x, away ? CriticalMass.Runtime.View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z), z);
+        }
+
+        /// <summary>The hatched kaiju on the screen, as large as it is drawn now, and its head and chest alone; Nowhere when there is none before the camera.</summary>
+        public static Rect KaijuBody(World w, UnityEngine.Camera cam, double alpha, out Rect face)
+        {
+            face = HudEdgeMarkers.Nowhere;
+            if (!w.Match.Hatched || w.Kaiju.State == KaijuState.Egg) return face;
+            float high = KaijuHigh(w), half = (float)w.Config.Kaiju.Radius * KaijuCover.Wide * Mathf.Clamp(high / (float)w.Config.Render.KaijuHeight, 0.3f, 1.2f);
+            Vector3 foot = KaijuFoot(w, alpha), a = cam.WorldToScreenPoint(foot), m = cam.WorldToScreenPoint(foot + Vector3.up * (high * ChestFrom)),
+                b = cam.WorldToScreenPoint(foot + Vector3.up * high), c = cam.WorldToScreenPoint(foot + cam.transform.right * half);
+            if (a.z <= 0.1f || b.z <= 0.1f) return face;
+            float wide = Mathf.Abs(c.x - a.x), flat = cam.transform.forward.y;
+            face = BodyBox(m, b, wide, flat);
+            return BodyBox(a, b, wide, flat);
         }
 
         readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;
@@ -269,6 +295,9 @@ namespace CriticalMass.Runtime.Hud
             _overName = DemoHudUi.Words(over, "Name", CMTokens.Ui, DemoHudUi.DistancePx, DemoHudLook.Cream, TextAnchor.MiddleCenter, 60f, 70f, 110f, Word, 2.2f);
             Size(1f);
         }
+
+        /// <summary>The mark over the hill would be written through the kaiju's line: that one goes first (pure).</summary>
+        public static bool UnderLine(Rect mark, Rect line) => line.width > 0f && mark.Overlaps(line);
 
         /// <summary>Lays both marks out f times as big; nothing happens while f stays the same.</summary>
         public void Size(float f)

@@ -502,6 +502,7 @@ namespace CriticalMass.Runtime.View.Effects
                     Vector3 c = W(e.X, h + 0.08, e.Z);
                     Color32 col = e.Kind == FxKind.BerserkLock ? Berserk : e.Kind == FxKind.Hatch ? DustLight : Warn;
                     float big = e.Kind == FxKind.KaijuRoar ? 1f : 1.6f;
+                    if (e.Kind == FxKind.Hatch && Demo.HatchMoment.Now) { RustleArea(e.X, e.Z, 4.0, t, seed); break; }   // light and one wave of dust instead (EggOpens)
                     AddRing(t, c, 1.2f, 4.5f * big, 0.22f, S(0.45), col, 1);
                     AddRing(t + S(0.12), c, 1.2f, 3.4f * big, 0.16f, S(0.4), col, 1);
                     if (e.Kind != FxKind.KaijuRoar) AddRing(t + S(0.24), c, 1.0f, 6.5f, 0.3f, S(0.6), col, 1);
@@ -990,7 +991,9 @@ namespace CriticalMass.Runtime.View.Effects
                 if (r.Kind == 0) ground.Ring(c, gr, gu, rad - wd * 0.5f, rad - wd * 0.1f, 0, Mathf.PI * 2f, seg, A(SparkWhite, fade * 0.8f));
             }
 
+            HatchLightGlow = Color.clear;
             DrawEgg(w, ground, air, now, camRight, camUp);
+            DrawGrowingUp(w, ground, air, camRight, camUp);
             DrawKaijuSide(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
