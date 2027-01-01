@@ -167,7 +167,15 @@ namespace CriticalMass.Runtime.View.Anim
         /// foot by up to 150 degrees for a few frames; past the limit the foot lets go and follows.</summary>
         public const float SideTwist = 0.2f, ToesAhead = 0.1f;
 
-        struct Foot { public bool Down, HasFloor; public float Floor, Lift; public Vector2 At, Off; }
+        /// <summary>A standing foot that the leg cannot keep to within this of its place (u), because he was shoved away from it, is not
+        /// dragged there: it lifts by SwingClear and steps after him, and may come down again once it is back within StepDone.</summary>
+        public const float GiveUp = 0.05f, StepDone = 0.02f;
+
+        /// <summary>The foot cannot stay (pure). wanted: how far it must be held from the clip to stand still; got: how far the leg could hold it.</summary>
+        public static bool GivesUp(Vector2 wanted, Vector2 got) =>
+            (got - wanted).sqrMagnitude > GiveUp * GiveUp || wanted.sqrMagnitude >= MaxHold * MaxHold * 0.998f;
+
+        struct Foot { public bool Down, HasFloor, Stepping; public float Floor, Lift; public Vector2 At, Off; }
 
         Foot _l, _r;
 
@@ -192,12 +200,27 @@ namespace CriticalMass.Runtime.View.Anim
             if (upper == null || lower == null || foot == null || toes == null) return;
             Vector3 toe = toes.position;
             bool near = walking && Math.Abs(fromStance - Math.Round(fromStance)) < NearStance;
-            Step(ref f.Down, ref f.HasFloor, ref f.Floor, ref f.At, ref f.Off, ref f.Lift, new Vector2(toe.x, toe.z), toe.y - rootY,
+            if (f.Stepping)
+            {
+                float gone = (float)Math.Exp(-Math.Max(0, dt) / ReleaseTau);
+                f.Off *= gone; f.Lift *= gone;
+                f.Stepping = walking && f.Lift > StepDone;
+            }
+            else Step(ref f.Down, ref f.HasFloor, ref f.Floor, ref f.At, ref f.Off, ref f.Lift, new Vector2(toe.x, toe.z), toe.y - rootY,
                 near, walking, dt);
             if (f.Off.sqrMagnitude < 1e-8f && f.Lift < 1e-4f) return;
 
             Vector3 hip = upper.position, knee = lower.position, ankle = foot.position;
             if (!Solve(hip, knee, ankle, toe, new Vector3(f.Off.x, f.Lift, f.Off.y), out Vector3 newKnee, out Vector3 newAnkle, out Vector3 newToe)) return;
+            Vector2 got = new Vector2(newToe.x - toe.x, newToe.z - toe.z);
+            if (f.Down && GivesUp(f.Off, got))
+            {
+                f.Down = false;
+                f.Stepping = true;
+                f.Off = got;
+                f.Lift = Mathf.Max(0f, f.Floor + SwingClear - (toe.y - rootY));
+                if (!Solve(hip, knee, ankle, toe, new Vector3(f.Off.x, f.Lift, f.Off.y), out newKnee, out newAnkle, out newToe)) return;
+            }
             f.Off = new Vector2(newToe.x - toe.x, newToe.z - toe.z);
             Quaternion footRot = Quaternion.FromToRotation(toe - ankle, newToe - newAnkle) * foot.rotation;
             upper.rotation = Quaternion.FromToRotation(knee - hip, newKnee - hip) * upper.rotation;

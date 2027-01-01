@@ -21,6 +21,17 @@ namespace CriticalMass.Runtime.Tests
             return h;
         }
 
+        /// <summary>Shoved away from a foot the leg cannot keep there, he steps; he does not drag it. A walk never gets there.</summary>
+        [Test]
+        public void AFootTheLegCannotKeepStepsInsteadOfDragging()
+        {
+            Assert.IsFalse(FootPlant.GivesUp(Vector2.zero, Vector2.zero));
+            Assert.IsFalse(FootPlant.GivesUp(new Vector2(0.15f, 0f), new Vector2(0.15f, 0f)), "held where it stands");
+            Assert.IsFalse(FootPlant.GivesUp(new Vector2(0.15f, 0f), new Vector2(0.12f, 0f)), "three centimetres are the clip's own unevenness");
+            Assert.IsTrue(FootPlant.GivesUp(new Vector2(0.19f, 0f), new Vector2(0.08f, 0f)), "the new Demolitions, shoved while moving down-left");
+            Assert.IsTrue(FootPlant.GivesUp(new Vector2(0f, FootPlant.MaxHold), new Vector2(0f, FootPlant.MaxHold)), "the furthest a foot is held");
+        }
+
         /// <summary>After a Reset the legs know nothing of the way he went before it: the same start picks the same strafe.</summary>
         [Test]
         public void AResetForgetsTheWayHeWentBefore()
