@@ -16,7 +16,7 @@ namespace CriticalMass.Runtime.View.Effects
     {
         /// <summary>Metres: how far the light of the break and of the growing up reaches on the ground.</summary>
         public const float BreakLight = 7.5f, GrowLight = 6.5f;
-        const int GrowBeams = 7, MostLit = 8;
+        const int GrowBeams = 7;
 
         /// <summary>The light itself: its side's colour; a wild one's is pale violet, lighter than the purple ground, its purple shell and its
         /// body, so that the three can be told apart by brightness alone.</summary>
@@ -98,26 +98,23 @@ namespace CriticalMass.Runtime.View.Effects
                 air.Ring(c, right, up, 0f, 1.5f * near, 0f, tau, 20, A(core, 0.95f * peak), A(core, 0.8f * peak));
                 air.Ring(c, right, up, 1.5f * near, 3.1f * near, 0f, tau, 20, A(core, 0.8f * peak), A(col, 0f));
             }
-            LightOnPeople(w, air, mid, GrowLight, light, col, right, up, to);
+            ShineFrom(mid + Vector3.up * 0.6f, GrowLight, light, col);
             air.Add = 0;
         }
 
-        /// <summary>The light on whoever stands near: a soft shine on the side of the body that is turned to it. Weak enough to see who it is.</summary>
-        void LightOnPeople(World w, FxMeshBuilder air, Vector3 from, float reach, float light, Color32 col, Vector3 right, Vector3 up, Vector3 to)
+        /// <summary>The same light for the shaders (CMToonHatchLight): where it is and how far it reaches; its colour (not linear) and, in a, its
+        /// strength. CombatFx hands it over; strength 0 = none.</summary>
+        public Vector4 HatchLightAt { get; private set; }
+        public Color HatchLightGlow { get; private set; }
+        /// <summary>The most it adds: who stands in it keeps his own colours.</summary>
+        public const float HatchLightMost = 0.85f;
+
+        void ShineFrom(Vector3 at, float reach, float light, Color32 col)
         {
-            int lit = 0;
-            for (int i = 0; i < w.ActorCount && lit < MostLit; i++)
-            {
-                if (!w.Actors[i].Alive) continue;
-                double x = w.PrevX[i] + (w.X[i] - w.PrevX[i]) * Alpha, z = w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * Alpha;
-                Vector3 chest = W(x, Ground(x, z) + 1.05, z), way = from - chest;
-                way.y = 0f;
-                float d = way.magnitude;
-                if (d >= reach || d < 0.3f) continue;
-                lit++;
-                float k = light * (1f - d / reach);
-                air.Ring(chest + way / d * 0.34f + to * 0.3f, right, up, 0f, 0.62f, 0f, Mathf.PI * 2f, 8, A(col, 0.42f * k), A(col, 0f));
-            }
+            HatchLightAt = new Vector4(at.x, at.y, at.z, reach);
+            Color c = col;
+            c.a = HatchLightMost * light;
+            HatchLightGlow = c;
         }
     }
 }

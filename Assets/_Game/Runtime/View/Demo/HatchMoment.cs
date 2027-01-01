@@ -207,6 +207,14 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>After the hatch the light goes with him, over a second.</summary>
         public static float LightAfter(double since) => since < 0 ? 1f : (float)((1 - Ease(since / 1.1)) * (1 - 0.35 * Clamp01(since / 0.2)));
 
+        /// <summary>The light that is drawn: for who asked for no flashes it only grows, to less than half, and does not beat.</summary>
+        public static float Shown(double left, double since, bool flat)
+        {
+            bool whole = !double.IsNaN(left);
+            float light = whole ? Light(left) : LightAfter(since);
+            return flat ? Mathf.Min(0.45f, whole ? left < StirFrom ? 0.45f * (float)((StirFrom - left) / StirFrom) : 0f : light) : light;
+        }
+
         /// <summary>The egg's story seconds for a button pressed this long before the hatch: six seconds of stirring in the first part, the
         /// breath at its own pace.</summary>
         public static double Pressed(double real)

@@ -227,6 +227,7 @@ namespace CriticalMass.Runtime.View.Effects
         {
             if (_groundGo != null) { _groundGo.SetActive(false); _airGo.SetActive(false); _solidGo.SetActive(false); }
             if (_vignetteCanvas != null) _vignetteCanvas.gameObject.SetActive(false);
+            HandOverLight(Vector4.zero, Color.clear);
         }
 
         private void OnEnable()
@@ -693,6 +694,21 @@ namespace CriticalMass.Runtime.View.Effects
             _air.Upload();
             _solid.Upload();
             _builtAt = now;
+            HandOverLight(_scene.HatchLightAt, _scene.HatchLightGlow);
+        }
+
+        static readonly int HatchAtId = Shader.PropertyToID("_CMHatchAt"), HatchGlowId = Shader.PropertyToID("_CMHatchGlow");
+        bool _hatchLit;
+
+        /// <summary>The light of the hatch for the toon shader; nothing is set while there is none.</summary>
+        void HandOverLight(Vector4 at, Color glow)
+        {
+            bool lit = glow.a > 0f;
+            if (!lit && !_hatchLit) return;
+            _hatchLit = lit;
+            Color c = glow.linear;   // the strength stays as it is
+            Shader.SetGlobalVector(HatchAtId, at);
+            Shader.SetGlobalVector(HatchGlowId, new Vector4(c.r, c.g, c.b, lit ? glow.a : 0f));
         }
 
         /// <summary>Vertices written in the last rebuild (budget report).</summary>

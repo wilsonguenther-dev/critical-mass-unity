@@ -55,6 +55,33 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void WhoAskedForNoFlashesSeesTheEggGlowWithoutABeat()
+        {
+            float was = 0;
+            for (double left = HatchStory.StirFrom; left > 0; left -= Frame)
+            {
+                float l = HatchStory.Shown(left, double.NaN, true);
+                Assert.GreaterOrEqual(l, was);
+                Assert.LessOrEqual(l, 0.45f);
+                was = l;
+            }
+            Assert.LessOrEqual(HatchStory.Shown(double.NaN, 0, true), 0.45f);
+            Assert.AreEqual(1f, HatchStory.Shown(double.NaN, 0, false), 1e-6f);
+        }
+
+        /// <summary>The names the code sets are the names the shader reads, and the light is off without a hatch.</summary>
+        [Test]
+        public void TheShaderTakesTheLightOfTheHatch()
+        {
+            string dir = System.IO.Path.Combine(Application.dataPath, "_Game", "Art", "Shaders");
+            string common = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "CMToonCommon.hlsl"));
+            StringAssert.Contains("float4 _CMHatchAt;", common);
+            StringAssert.Contains("float4 _CMHatchGlow;", common);
+            StringAssert.Contains("if (_KaijuLookGlow.a > 1.5h) k = max(k, CMToonKaijuLime(c));", common);
+            StringAssert.Contains("if (_CMHatchGlow.w > 0.0 && selfLit < 0.5h)", System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "CMToon.shader")));
+        }
+
+        [Test]
         public void TheOneBodyTakesOverFromTheOtherInTheBrightestFrame()
         {
             float most = 0;

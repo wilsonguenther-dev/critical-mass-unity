@@ -991,6 +991,7 @@ namespace CriticalMass.Runtime.View.Effects
                 if (r.Kind == 0) ground.Ring(c, gr, gu, rad - wd * 0.5f, rad - wd * 0.1f, 0, Mathf.PI * 2f, seg, A(SparkWhite, fade * 0.8f));
             }
 
+            HatchLightGlow = Color.clear;
             DrawEgg(w, ground, air, now, camRight, camUp);
             DrawGrowingUp(w, ground, air, camRight, camUp);
             DrawKaijuSide(w, ground, air, now, camRight, camUp);
