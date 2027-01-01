@@ -23,7 +23,7 @@ namespace CriticalMass.Runtime.Menu
     public static class NewMenuPictures
     {
         /// <summary>The owners' yes.</summary>
-        public const bool Default = false;
+        public const bool Default = true;
 
         public const string Sub = "New/";
 

@@ -70,7 +70,7 @@ namespace CriticalMass.Runtime.Tests
             foreach (string s in new[] { "SAVE POWER IN BACKGROUND", "MUTE WHEN IN BACKGROUND", "PLAY INTRO AT EVERY LAUNCH", "INTENSE FLASHING", "COLOUR-BLIND TEAMS",
                          "LOOK SENSITIVITY", "FIELD OF VIEW", "CAMERA FOLLOW", "GORE", "CAMERA" })
                 yield return new Spec("settings row label", disp, UiScale.TypeButton, UiScale.TypeMin, lw, lh, s);
-            foreach (string s in new[] { "MANUAL, MOUSE OR STICK", "THIRD PERSON, AUTO FOLLOW", "AUTO, BEHIND YOU", "MANUAL, INVERT Y", "BLUE / AMBER",
+            foreach (string s in new[] { "MANUAL, MOUSE OR STICK", "THIRD PERSON, AUTO FOLLOW", "AUTO, BEHIND YOU", "AUTO, INVERT Y", "MANUAL, INVERT Y", "BLUE / AMBER",
                          "FIRST PERSON", "THIRD PERSON", "120 DEGREES", "3.00x" })
                 yield return new Spec("settings row value", ui, UiScale.TypeButton, UiScale.TypeMin, vw, lh, s);
             foreach (CriticalMass.Runtime.View.Effects.GoreLevel g in (CriticalMass.Runtime.View.Effects.GoreLevel[])System.Enum.GetValues(typeof(CriticalMass.Runtime.View.Effects.GoreLevel)))

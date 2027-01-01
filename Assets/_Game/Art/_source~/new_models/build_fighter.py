@@ -6,37 +6,38 @@ Out: Art/<Name>New/<Name>New.fbx with five meshes on one skeleton, two pictures,
 Bones and clips get the names the game's animator asks for. Clips the new set does not have are the old fighter's, moved to the
 new skeleton (rotations carried over in world space, hips scaled, feet put on the floor), with beard, hair and cloth swung by the
 kit's own springs."""
-import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, math, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import *
 import wings, healer_swing
 WHO, KIT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 CFG = {
- 'miner': dict(name='Miner', version='v5', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
+ 'miner': dict(name='Miner', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
                lod=dict(body1=1330, tool1=150, body2=690, tool2=90, voxel=.03), repaint='#3E78C6'),
- 'warrior': dict(name='Warrior', version='v2', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
+ 'warrior': dict(name='Warrior', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
                block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None),
  # The old Farmer's legs were half as long: her walk hopped 16 cm on these. The old fighters all play one set of clips, so hers come from the
  # Warrior's file, whose legs are the right length. staff: clips in which the staff arm stays in her stance and the other one works.
  # her tank is lime on both teams and keeps its ink line: it is half her back, and the line is what says whose she is from above
- 'farmer': dict(name='Farmer', version='v1', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
+ 'farmer': dict(name='Farmer', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
                block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2,
                staff=['PickUp', 'Gather', 'UseItem']),
  # the kit calls her the Demolitionist, the game's class is Demolitions
- 'demolitionist': dict(name='Demolitionist', game='Demolitions', version='v1', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
+ 'demolitionist': dict(name='Demolitionist', game='Demolitions', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
                block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4),
  # the stone in his mallet is lime on both teams; the cap band, cuffs, straps, apron edge, ladder ties and mallet wrap are the team's
  # his old strafe drops a foot 14 cm through the floor for a frame and his old jump starts 5 cm up: his clips come from the Warrior's file too
- 'builder': dict(name='Builder', version='v1', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
+ 'builder': dict(name='Builder', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
                block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True),
  # her lantern hangs from her LEFT fist on two bones of its own (hang): a pendulum, so it hangs straight down in every clip, and lies down where the ground is too close.
  # sweep: her attack is made in healer_swing.py, not taken from the kit, whose flick moved the lantern 0.2 m into the hit.
  # its cream light and the lime gems are the same on both teams. staff_arm: which arm keeps her stance in the staff clips. Mend: her own clip, for every heal
  # whole: clips the kit made for her from the older fighter's, body, cloth, lantern and wings, taken as they are
  # her leaf wings (six bones, wings.py) are kept apart on the distance models: from above they are what says who she is
- 'healer': dict(name='Healer', version='v3', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, sweep=True, more=['Mend'],
+ 'healer': dict(name='Healer', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, sweep=True, more=['Mend'],
                block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
                staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
+CFG['version'] = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/versions.json'))[WHO]      # which of the kit's files: put_in.py sets it
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
 NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
 FPS = 60
@@ -375,6 +376,8 @@ bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{WHO}_game.blend', compress=True)
 path = f'{GAME}/Art/{NEW}/{NEW}.fbx'; names = [o.name for o in MESHES]; shapes = shape_points(live); export(path, arm, MESHES, clips)
 rep['round_trip'] = round_trip(path, FPS, poses, W, R, names)
 rep['round_trip']['shape_mm'] = shape_check(NEW + '_Face', shapes); assert rep['round_trip']['shape_mm'] < 1, 'a face shape came back different'; rep['bytes'] = os.path.getsize(path)
+kitfile = f'the kit, {WHO} {CFG["version"]}'; rep['from'] = {**{g: f'{kitfile}, {k}' for g, k in OWN.items()}, **{n: 'the kit, ' + CFG['whole'][0] for n in given},
+    **{n: f'the game, {n} of {os.path.basename(CFG["old_clips"])}' for n in rep['moved']}, **({CFG['attack']: 'the game, healer_swing.py'} if CFG.get('sweep') else {})}; assert set(rep['from']) == set(poses)
 json.dump(rep, open(os.path.dirname(os.path.abspath(__file__)) + f'/{WHO}_report.json', 'w'), indent=1, default=float)
 log(json.dumps({k: rep[k] for k in rep if k != 'round_trip'}, default=float)); log(json.dumps(rep['round_trip'], default=float))
 assert rep['round_trip']['worst_mm'] < 3, 'round trip'

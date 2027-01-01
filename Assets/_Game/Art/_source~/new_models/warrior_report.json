@@ -669,33 +669,33 @@
    ],
    [
     0.65,
-    1.2,
-    0.08,
-    0.61
+    1.17,
+    -0.12,
+    0.6
    ],
    [
     0.7,
-    1.19,
-    -0.04,
-    0.61
+    0.92,
+    -0.65,
+    0.57
    ],
    [
     0.75,
-    0.97,
-    -0.59,
-    0.58
+    0.31,
+    -1.05,
+    0.51
    ],
    [
     0.8,
-    0.15,
-    -1.08,
-    0.49
+    -0.46,
+    -0.96,
+    0.34
    ],
    [
     0.85,
-    -1.07,
-    -0.27,
-    0.24
+    -0.97,
+    -0.48,
+    0.25
    ],
    [
     0.9,
@@ -933,7 +933,7 @@
    "Carry": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.038
+    "worst_mm": 0.035
    },
    "Hit": {
     "seconds": 0.6,
@@ -943,7 +943,7 @@
    "AttackSlice": {
     "seconds": 0.9,
     "want": 0.9,
-    "worst_mm": 0.004
+    "worst_mm": 0.005
    },
    "Walk": {
     "seconds": 1.05,
@@ -978,7 +978,7 @@
    "JumpLand": {
     "seconds": 0.6667,
     "want": 0.6667,
-    "worst_mm": 0.005
+    "worst_mm": 0.009
    },
    "Block": {
     "seconds": 1.05,
@@ -1028,7 +1028,7 @@
    "UseItem": {
     "seconds": 1.5833,
     "want": 1.5833,
-    "worst_mm": 0.148
+    "worst_mm": 0.141
    },
    "Cast": {
     "seconds": 0.9167,
@@ -1065,7 +1065,7 @@
    "WarriorNew_LOD0": {
     "tris": 4470,
     "lo": [
-     -0.8486999869346619,
+     -0.8495000004768372,
      -0.8291000127792358,
      -0.0
     ],
@@ -1081,7 +1081,7 @@
    "WarriorNew_LOD1": {
     "tris": 1480,
     "lo": [
-     -0.866100013256073,
+     -0.8654999732971191,
      -0.8291000127792358,
      -0.007499999832361937
     ],
@@ -1097,9 +1097,9 @@
    "WarriorNew_Shadow": {
     "tris": 769,
     "lo": [
-     -0.8389999866485596,
+     -0.8440999984741211,
      -0.8291000127792358,
-     0.00019999999494757503
+     0.0003000000142492354
     ],
     "hi": [
      1.167799949645996,
@@ -1113,7 +1113,7 @@
    "WarriorNew_Near": {
     "tris": 4212,
     "lo": [
-     -0.8486999869346619,
+     -0.8495000004768372,
      -0.8291000127792358,
      -0.0
     ],
@@ -1170,5 +1170,36 @@
   "worst_mm": 0.263,
   "shape_mm": 0.0
  },
- "bytes": 11911164
+ "bytes": 11911388,
+ "from": {
+  "Idle": "the kit, warrior v5, Idle",
+  "IdleLook": "the kit, warrior v5, IdleLook",
+  "Run": "the kit, warrior v5, Run",
+  "Carry": "the kit, warrior v5, Carry",
+  "Hit": "the kit, warrior v5, Hit",
+  "AttackSlice": "the kit, warrior v5, Chop",
+  "Walk": "the game, Walk of Warrior_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",
+  "Block": "the game, Block of Warrior_Clips.fbx",
+  "Blocking": "the game, Blocking of Warrior_Clips.fbx",
+  "BlockHit": "the game, BlockHit of Warrior_Clips.fbx",
+  "KnockDown": "the game, KnockDown of Warrior_Clips.fbx",
+  "GetUp": "the game, GetUp of Warrior_Clips.fbx",
+  "HitHeavy": "the game, HitHeavy of Warrior_Clips.fbx",
+  "Death": "the game, Death of Warrior_Clips.fbx",
+  "DeathB": "the game, DeathB of Warrior_Clips.fbx",
+  "Cheer": "the game, Cheer of Warrior_Clips.fbx",
+  "UseItem": "the game, UseItem of Warrior_Clips.fbx",
+  "Cast": "the game, Cast of Warrior_Clips.fbx",
+  "Throw": "the game, Throw of Warrior_Clips.fbx",
+  "PickUp": "the game, PickUp of Warrior_Clips.fbx",
+  "Gather": "the game, Gather of Warrior_Clips.fbx",
+  "SitDown": "the game, SitDown of Warrior_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Warrior_Clips.fbx"
+ }
 }

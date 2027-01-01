@@ -80,7 +80,7 @@
   "DeathB": {
    "frames": 159,
    "lifted_mm": [
-    -201.3,
+    -204.7,
     111.9
    ]
   },
@@ -279,9 +279,9 @@
    "Pouch.R": 4.58,
    "Pack": 2.45,
    "Tail1.L": 15.6,
-   "Tail1.R": 18.14,
+   "Tail1.R": 18.13,
    "Tail2.L": 21.43,
-   "Tail2.R": 23.16,
+   "Tail2.R": 23.15,
    "Flap.L": 6.8,
    "Flap.R": 6.8,
    "Fuse": 15.59
@@ -674,7 +674,7 @@
     -0.0,
     0.0
    ],
-   "tool": 175.4
+   "tool": 174.1
   },
   "Cheer": {
    "body": [
@@ -873,7 +873,7 @@
    "DemolitionsNew_LOD0": {
     "tris": 3582,
     "lo": [
-     -0.7020000219345093,
+     -0.7014999985694885,
      -0.6330000162124634,
      0.0
     ],
@@ -889,7 +889,7 @@
    "DemolitionsNew_LOD1": {
     "tris": 1480,
     "lo": [
-     -0.7156000137329102,
+     -0.7272999882698059,
      -0.6330000162124634,
      -9.999999747378752e-05
     ],
@@ -905,9 +905,9 @@
    "DemolitionsNew_Shadow": {
     "tris": 775,
     "lo": [
-     -0.6970000267028809,
+     -0.6953999996185303,
      -0.6470000147819519,
-     0.0019000000320374966
+     0.0012000000569969416
     ],
     "hi": [
      0.6929000020027161,
@@ -921,7 +921,7 @@
    "DemolitionsNew_Near": {
     "tris": 3324,
     "lo": [
-     -0.7020000219345093,
+     -0.7014999985694885,
      -0.6330000162124634,
      0.0
     ],
@@ -975,5 +975,33 @@
   "worst_mm": 0.29,
   "shape_mm": 0.0
  },
- "bytes": 10280860
+ "bytes": 10281964,
+ "from": {
+  "Idle": "the kit, demolitionist v3, Idle",
+  "IdleLook": "the kit, demolitionist v3, IdleLook",
+  "Run": "the kit, demolitionist v3, Run",
+  "Carry": "the kit, demolitionist v3, Carry",
+  "Hit": "the kit, demolitionist v3, Hit",
+  "Attack": "the kit, demolitionist v3, Chop",
+  "Walk": "the game, Walk of Demolitions_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Demolitions_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Demolitions_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Demolitions_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Demolitions_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Demolitions_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Demolitions_Clips.fbx",
+  "KnockDown": "the game, KnockDown of Demolitions_Clips.fbx",
+  "GetUp": "the game, GetUp of Demolitions_Clips.fbx",
+  "HitHeavy": "the game, HitHeavy of Demolitions_Clips.fbx",
+  "Death": "the game, Death of Demolitions_Clips.fbx",
+  "DeathB": "the game, DeathB of Demolitions_Clips.fbx",
+  "Cheer": "the game, Cheer of Demolitions_Clips.fbx",
+  "UseItem": "the game, UseItem of Demolitions_Clips.fbx",
+  "Cast": "the game, Cast of Demolitions_Clips.fbx",
+  "Throw": "the game, Throw of Demolitions_Clips.fbx",
+  "PickUp": "the game, PickUp of Demolitions_Clips.fbx",
+  "Gather": "the game, Gather of Demolitions_Clips.fbx",
+  "SitDown": "the game, SitDown of Demolitions_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Demolitions_Clips.fbx"
+ }
 }
