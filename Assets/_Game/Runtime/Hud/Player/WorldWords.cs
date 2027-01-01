@@ -84,6 +84,8 @@ namespace CriticalMass.Runtime.Hud.Player
         /// (UnitStack), whatever lift is passed; a word on a point keeps its lift.</summary>
         public Text Show(string text, int key, int actor, Vector3 point, float lift, Color ink, Color rim, bool strong, float seconds, float repeat)
         {
+            float bigger = NextScale;
+            NextScale = 1f;
             if (string.IsNullOrEmpty(text) || !Allow(key, Time.unscaledTime, repeat)) return null;
             Slot s = null;
             float oldest = -1f;
@@ -142,6 +144,7 @@ namespace CriticalMass.Runtime.Hud.Player
             s.Text.rectTransform.sizeDelta = new Vector2(w, PillH);
             s.Text.rectTransform.anchoredPosition = new Vector2(w * 0.5f, -PillH * 0.5f);
             s.Plate.SetRim(rim);
+            s.Rt.localScale = new Vector3(bigger, bigger, 1f);
             HudText.Set(s.Text, shown);
             s.Word = text;
             ContainedText.Of(s.Text)?.SetSource(shown);
@@ -282,6 +285,9 @@ namespace CriticalMass.Runtime.Hud.Player
             for (int k = 0; k < _near.Length; k++) _near[k] = null;
             return true;
         }
+
+        /// <summary>One-shot: how much bigger the next word is drawn, plate and all (ClassFun: a big load into the egg).</summary>
+        public float NextScale = 1f;
 
         /// <summary>One-shot font size for the next Show (0 = the strong / soft size).</summary>
         public int NextSize;

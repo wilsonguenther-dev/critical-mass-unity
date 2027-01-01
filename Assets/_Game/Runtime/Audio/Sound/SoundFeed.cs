@@ -612,7 +612,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             if (ev.A >= 0 && ev.A < _capacity) _answered[ev.A] = w.Tick;
             LastStructureTick = w.Tick;
-            int k = ev.B - 1;
+            int k = (ev.B == PlayerReasons.StructureBlock ? PlayerReasons.StructureBuiltWall : ev.B) - 1;   // a raised block is the Builder's stone too
             if (k < 0 || k >= cues.Length) { Silenced++; return; }
             bool ownA = ev.A == LocalSeat.Actor;
             if (ev.B == PlayerReasons.StructureSolid && !ownA) { Silenced++; return; }   // only ever raised for a human swing

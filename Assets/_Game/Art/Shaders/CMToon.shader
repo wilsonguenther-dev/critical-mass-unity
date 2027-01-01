@@ -202,6 +202,19 @@ Shader "CM/Toon"
                     albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);   // (not drawn with water and light: the sprites pour instead)
                 }
 
+                // What the match has left on the floors that are models: the hill's stone, the bridges' planks. Scenery's flat tops at the
+                // height of the ground only; a team's colour keeps most of itself, leaves and bodies all.
+                [branch] if (_CMWearRect.z > 0.0 && normalWS.y > 0.7 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && _SwayOn < 0.5 && selfLit < 0.5h)
+                {
+                    float2 floorAt = float2(input.positionWS.x, -input.positionWS.z);
+                    half4 left = SAMPLE_TEXTURE2D_LOD(_CMWearTex, sampler_CMWearTex, (floorAt - _CMWearRect.xy) * _CMWearRect.zw, 0);
+                    [branch] if (CMAnyMark(left) && abs(CMAboveGround(input.positionWS)) < 0.30)
+                    {
+                        half grass = step(max(albedo.r, albedo.b) * 1.25h, albedo.g), planks = (1.0h - grass) * step(albedo.b * 3.4h, albedo.r);
+                        albedo = CMBattleGround(albedo, floorAt, left, 0.5h, grass, half3(1.0h, 1.0h, 1.0h), planks, CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.35h);
+                    }
+                }
+
                 // The corruption island and the stain round the egg (CMCorrupt.hlsl): scenery only, team colours and glows keep theirs.
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && selfLit < 0.5h && CMToonMaskCode(input.color.a) == 0)
                 {

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using CriticalMass.Runtime.Demo;
+using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Effects;
@@ -180,6 +182,50 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(ActionTags.MinerBreaks, Word(Cell.BreakableIntact));
             Assert.AreEqual(ActionTags.CantBreak, Word(Cell.Wall));
             Assert.AreEqual(ActionTags.CantBreak, ActionTags.SolidWord(w, -5, 1000));
+        }
+
+        [Test]
+        public void TheTwoSettingsComeFromTheirFlagsAndOnlyThenHaveALine()
+        {
+            try
+            {
+                foreach (bool on in new[] { false, true })
+                {
+                    BreakRules.Set(on, false);
+                    GameConfig cfg = GameConfig.CreateDefault();
+                    new MatchRules { Sandbox = true }.ApplyTo(cfg);
+                    Assert.AreEqual(on, cfg.Depth.Demo.Breaks.OwnWalls);
+                    Assert.IsFalse(cfg.Depth.Demo.Breaks.HitBlocks);
+                    DemoPanelRows.Build();
+                    int lines = 0;
+                    foreach (DemoPanelRow r in DemoPanelRows.All) if (r.Id == "walls.own" || r.Id == "walls.blocks") lines++;
+                    Assert.AreEqual(on ? 2 : 0, lines, "the panel is as it was without a flag");
+                }
+                GameConfig normal = GameConfig.CreateDefault();
+                new MatchRules { MatchSeconds = 300 }.ApplyTo(normal);
+                Assert.IsFalse(normal.Depth.Demo.Breaks.AnyOn, "a normal match never gets them");
+            }
+            finally { BreakRules.Set(null, null); DemoPanelRows.Build(); }
+        }
+
+        [Test]
+        public void ABlockCracksAndComesDownAwayFromTheBlow()
+        {
+            World w = OnFloor(out int cell);
+            var on = new FxScene(w.Config, w.Map);
+            w.Map.Lift[cell] = 1;
+            double now = w.Tick / (double)w.Config.SimHz + 0.01;
+            var e = new FxEvent { Kind = FxKind.StructureHit, Tick = w.Tick, A = 0, B = PlayerReasons.StructureBlock, X = cell % w.Map.Width + 0.5, Z = cell / w.Map.Width + 0.5, DirX = 1, Value = 1, Extra = 2 / 3.0 };
+            on.OnFx(ref e, w);
+            Assert.AreEqual(1, on.ScarCount(now), "cracked");
+            e.Extra = 1 / 3.0;
+            on.OnFx(ref e, w);
+            Assert.AreEqual(3, on.ScarCount(now), "about to fall: one more, and one through its middle");
+            w.Map.Lift[cell] = 0;
+            e.Extra = 0;
+            on.OnFx(ref e, w);
+            Assert.AreEqual(0, on.ScarCount(now), "down");
+            Assert.AreEqual("BLOCK", WorldPops.StructureWordsFor(PlayerReasons.StructureBlock));
         }
 
         [Test]

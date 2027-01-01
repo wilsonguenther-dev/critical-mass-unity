@@ -264,6 +264,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
             // ---- egg, corruption, shrine, gathering
             C("egg_feed", F("confirmation_002"), S("egg_feed"), 0.45f, 1f, 0.03f, 2, 0.2f, 30, Mid),
+            C("feed_note", F("confirmation_002"), null, 0.3f, 1f, 0f, 4, 0f, 45, Mid),   // ClassFun: one note a piece of the load, rising (no pitch of chance)
             // Fed by amount (SoundFeed.FeedNotes): one note for a leaf, five for a heap.
             C("feed_1", null, S("feed_1"), 0.42f, 1f, 0f, 1, 0.08f, 34, Mid, variants: 1),
             C("feed_2", null, S("feed_2"), 0.44f, 1f, 0f, 1, 0.08f, 35, Mid, variants: 1),
