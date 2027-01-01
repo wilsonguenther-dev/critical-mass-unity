@@ -24,7 +24,7 @@ while IFS='|' read -r name limit cls args; do
   again=""
   while :; do
     start=$SECONDS; ended=""
-    "$EXE" "${argv[@]}" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -dataDir "$dir/data" -logFile "$log" < /dev/null &
+    "$EXE" "${argv[@]}" -screen-fullscreen 0 -screen-width "${LOOK_WIDTH:-1920}" -screen-height "${LOOK_HEIGHT:-1080}" -dataDir "$dir/data" -logFile "$log" < /dev/null &
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do
       sleep 2

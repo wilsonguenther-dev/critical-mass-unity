@@ -85,8 +85,8 @@ namespace CriticalMass.Runtime.Hud
                 // in the middle, over the player's box; a wide one moves right, off the load, or stands over it beside the board
                 case DemoBox.Prompt: return panel ? new Rect(Mathf.Min(mid - w * 0.5f, TvPanelX - Air - w), loadTop - Air - h, w, h) : new Rect(Mathf.Max(mid - w * 0.5f, L + 404f * 1.3f + PromptAir + 4f), playerTop - Air - h, w, h);
                 case DemoBox.Frozen: return new Rect(L, T, w, h);
-                // beside the wood, over the prompt; with the board open the prompt stands there, and it goes over both
-                case DemoBox.Moves: return panel ? new Rect(L, loadTop - 2f * Air - PromptH * 1.3f - h, w, h) : new Rect(L + 236f * 1.3f + Air, loadTop - Air - h, w, h);
+                // over the left end of the prompt, under the guide's seat and beside the load; with the board open the prompt stands there, and it goes over both
+                case DemoBox.Moves: return panel ? new Rect(L, loadTop - 2f * Air - PromptH * 1.3f - h, w, h) : new Rect(L + 404f * 1.3f + Air, playerTop - 2f * Air - PromptH * 1.1f - h, w, h);
                 default: return new Rect(L, loadTop - Air - h, w, h);
             }
         }

@@ -171,10 +171,16 @@ namespace CriticalMass.Sim.Tests.Demo
                             if (!DemoHooks.VisitsPlayer(x, i)) continue;
                             if (at < 0)   // not since he came to life: after a while one looks at the egg, a guess that has nothing to do with where he is
                             {
-                                Assert.Greater(x.Tick - born, k.ScoutAfter * Hz - 3, "nobody has seen him yet");
-                                at = born + (int)(k.ScoutAfter * Hz);
-                                lastX = x.Map.Shrine.X;
-                                lastZ = x.Map.Shrine.Z;
+                                // ... or, after a knock-out, at the place before the hill where everybody comes along who comes back
+                                double wx = pad.X - x.Map.Hill.X, wz = pad.Z - x.Map.Hill.Z, wd = Math.Sqrt(wx * wx + wz * wz);
+                                bool looked = DemoHooks.LooksForPlayer(x, i, out double gx, out double gz, out _);
+                                bool way = born > 0 && looked && Math.Abs(gx - x.Map.Hill.X - wx / wd * k.MeetBack) + Math.Abs(gz - x.Map.Hill.Z - wz / wd * k.MeetBack) < 0.01;
+                                double wait = x.Actors[0].Cls == ClassId.Farmer ? k.ScoutFarmer : k.ScoutAfter;
+                                if (!way) Assert.Greater(x.Tick - born, wait * Hz - 3, "nobody has seen him yet");
+                                at = way ? born : born + (int)(wait * Hz);
+                                if (!way && born == 0 && x.Actors[0].Cls == ClassId.Farmer) at -= (int)(k.SightMemory * Hz);   // his first food: from the egg on to the bushes at once; after a knock-out never
+                                lastX = way ? gx : x.Map.Shrine.X;
+                                lastZ = way ? gz : x.Map.Shrine.Z;
                             }
                             Assert.Greater(Math.Sqrt(hx * hx + hz * hz), pad.R + 5, "he is at home");
                             bool looks = DemoHooks.LooksForPlayer(x, i, out double lx, out double lz, out _);
@@ -204,11 +210,11 @@ namespace CriticalMass.Sim.Tests.Demo
         /// <summary>A person who walks to the hill, stays there and swings at whoever is near: a computer in his seat would look for the enemy.
         /// Seconds on his feet and out of his base without an enemy within 8 u: the longest of each match, the middle one of
         /// them; and how many stretches of more than 15 s there are in a match.</summary>
-        static (double longest, double over) Alone(BotMix mix, int n = 30)
+        static (double longest, double over) Alone(BotMix mix, int from, int n)
         {
             var longest = new List<double>();
             int over = 0;
-            for (int m = 0; m < n; m++)
+            for (int m = from; m < from + n; m++)
             {
                 World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), As(mix));
                 PadDef pad = w.Map.Pads[0];
@@ -255,11 +261,12 @@ namespace CriticalMass.Sim.Tests.Demo
             return (longest[n / 2], over / (double)n);
         }
 
+        /// <summary>Thirty whole matches in three parts, for the slow machines; every part has to hold by itself.</summary>
         [Test]
-        public void ThePlayerIsNotAloneForLong()
+        public void ThePlayerIsNotAloneForLong([Values(0, 10, 20)] int from)
         {
-            (double longest, double over) before = Alone(BotMix.BalancedBefore), now = Alone(BotMix.Balanced);
-            Console.WriteLine($"[reds present] without an enemy near, 30 matches, before | now: longest of the middle match {before.longest:0.0} | {now.longest:0.0} s, " +
+            (double longest, double over) before = Alone(BotMix.BalancedBefore, from, 10), now = Alone(BotMix.Balanced, from, 10);
+            Console.WriteLine($"[reds present] without an enemy near, 10 matches from {from}, before | now: longest of the middle match {before.longest:0.0} | {now.longest:0.0} s, " +
                               $"stretches over 15 s a match {before.over:0.00} | {now.over:0.00}");
             Assert.Less(now.over, before.over * 0.8);
             Assert.LessOrEqual(now.longest, before.longest);

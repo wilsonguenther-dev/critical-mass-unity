@@ -422,41 +422,38 @@ namespace CriticalMass.Sim.Tests.Demo
         // ---------------------------------------------------------------- what everybody is asked
 
         [Test]
-        public void WhatTheGoalLineAsksEverybodyCanBeDoneByEveryClass()
+        public void WhatTheGoalLineAsksEverybodyCanBeDoneByEveryClass([Values] ClassId c)   // one class at a time: all six are longer than a test may take on GitHub
         {
-            foreach (ClassId c in ClassIds.All)
+            double hill = Play(DemoAsk.StandOnTheHill, c, 1, 120);
+            Assert.Greater(hill, 0, c + " never scored on the hill");
+            Assert.Greater(Play(DemoAsk.FeedTheEgg, c, 1, 180), 0, c + " never fed the egg");
+            World start = Demo(1, c);
+            if (Roles.MayCorrupt(start, c)) Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
+            else   // a Healer: no crystal offers itself to him, and a change of class takes the load away, so the line never comes up
             {
-                double hill = Play(DemoAsk.StandOnTheHill, c, 1, 120);
-                Assert.Greater(hill, 0, c + " never scored on the hill");
-                Assert.Greater(Play(DemoAsk.FeedTheEgg, c, 1, 180), 0, c + " never fed the egg");
-                World start = Demo(1, c);
-                if (Roles.MayCorrupt(start, c)) Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
-                else   // a Healer: no crystal offers itself to him, and a change of class takes the load away, so the line never comes up
-                {
-                    foreach (ResourceNode n in start.Nodes) if (n.Kind == NodeKind.Corruption) Assert.IsFalse(SimResources.NodeTakes(start, start.Actors[0], n), c + " is offered a crystal he cannot bring");
-                    DemoKit.Run(start, 2, DemoKit.Still());
-                    start.Actors[0].Cls = ClassId.Warrior;
-                    start.Actors[0].Carry = CarryKind.Corruption;
-                    start.Actors[0].CarryAmount = 1;
-                    DemoHooks.Queue(start, new DemoCommand(DemoCommandKind.SwitchClass, cls: c, actor: 0));
-                    DemoHooks.BeginTick(start);
-                    Assert.AreEqual(c, start.Actors[0].Cls);
-                    Assert.AreEqual(0, start.Actors[0].CarryAmount, c + " keeps a load he cannot bring");
-                }
-                Assert.Greater(Play(DemoAsk.DropTheLoad, c, 1, 20, w => Hatched(w, KaijuState.Azure, 5)), 0, c + " never got rid of his load");
-                Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 8); }, true), 0, c + " never got away");
-                Assert.Greater(Play(DemoAsk.KnockItDown, c, 1, 150, w => { Hatched(w, KaijuState.Crimson, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 4); }), 0, c + " and his friends never knocked it down");
-                Assert.Greater(Play(DemoAsk.PushThemOff, c, 2, 200, w => Enemy(w, 60)), 0, c + " never took the hill back");
-                Assert.Greater(Play(DemoAsk.KnockThePillar, c, 1, 60, null, true), 0, c + " never made the ramp");
-                if (c != ClassId.Farmer)
-                    Assert.Greater(Play(DemoAsk.HandOver, c, 1, 60, w =>
-                    {
-                        int friend = Enumerable.Range(1, w.ActorCount - 1).First(j => w.Actors[j].Team == TeamId.Azure && !DemoHooks.Benched(w, j));
-                        DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SwitchClass, cls: ClassId.Farmer, actor: friend));
-                        DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.AddBiomass, 3, actor: 0));
-                        DemoHooks.BeginTick(w);
-                    }, true), 0, c + " never handed it over");
+                foreach (ResourceNode n in start.Nodes) if (n.Kind == NodeKind.Corruption) Assert.IsFalse(SimResources.NodeTakes(start, start.Actors[0], n), c + " is offered a crystal he cannot bring");
+                DemoKit.Run(start, 2, DemoKit.Still());
+                start.Actors[0].Cls = ClassId.Warrior;
+                start.Actors[0].Carry = CarryKind.Corruption;
+                start.Actors[0].CarryAmount = 1;
+                DemoHooks.Queue(start, new DemoCommand(DemoCommandKind.SwitchClass, cls: c, actor: 0));
+                DemoHooks.BeginTick(start);
+                Assert.AreEqual(c, start.Actors[0].Cls);
+                Assert.AreEqual(0, start.Actors[0].CarryAmount, c + " keeps a load he cannot bring");
             }
+            Assert.Greater(Play(DemoAsk.DropTheLoad, c, 1, 20, w => Hatched(w, KaijuState.Azure, 5)), 0, c + " never got rid of his load");
+            Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 8); }, true), 0, c + " never got away");
+            Assert.Greater(Play(DemoAsk.KnockItDown, c, 1, 150, w => { Hatched(w, KaijuState.Crimson, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 4); }), 0, c + " and his friends never knocked it down");
+            Assert.Greater(Play(DemoAsk.PushThemOff, c, 2, 200, w => Enemy(w, 60)), 0, c + " never took the hill back");
+            Assert.Greater(Play(DemoAsk.KnockThePillar, c, 1, 60, null, true), 0, c + " never made the ramp");
+            if (c != ClassId.Farmer)
+                Assert.Greater(Play(DemoAsk.HandOver, c, 1, 60, w =>
+                {
+                    int friend = Enumerable.Range(1, w.ActorCount - 1).First(j => w.Actors[j].Team == TeamId.Azure && !DemoHooks.Benched(w, j));
+                    DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SwitchClass, cls: ClassId.Farmer, actor: friend));
+                    DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.AddBiomass, 3, actor: 0));
+                    DemoHooks.BeginTick(w);
+                }, true), 0, c + " never handed it over");
         }
 
         /// <summary>Puts him on the free square nearest to a place.</summary>
@@ -498,48 +495,45 @@ namespace CriticalMass.Sim.Tests.Demo
         /// <summary>He does what the guide says, step by step. No step may go away undone, and with the demo as it starts today he stands on the
         /// hill, scoring, in the first half minute.</summary>
         [Test]
-        public void WhoeverDoesWhatTheGuideSaysFinishesEveryStep([Values] bool jobs, [Values(1, 2)] int seed, [Values] bool reads)
+        public void WhoeverDoesWhatTheGuideSaysFinishesEveryStep([Values] bool jobs, [Values(1, 2)] int seed, [Values] bool reads, [Values] ClassId c)
         {
-            foreach (ClassId c in ClassIds.All)
+            World w = Demo(seed, c);
+            var g = new GuidedMatch();
+            g.Begin(w, new GuideMemory(), jobs);
+            g.Tick(w, 0);
+            var p = new Player(w) { Safe = true, Reads = reads };
+            var asked = new Dictionary<DemoAsk, double>();
+            var done = new Dictionary<DemoAsk, double>();
+            var marks = new Dictionary<DemoAsk, PointXZ>();
+            string path = "";
+            GuideStep was = GuideStep.None;
+            double here = -1;
+            int head = w.EventHead;
+            DemoKit.Run(w, 238 * Hz, p.Keys, _ =>
             {
-                World w = Demo(seed, c);
-                var g = new GuidedMatch();
-                g.Begin(w, new GuideMemory(), jobs);
                 g.Tick(w, 0);
-                var p = new Player(w) { Safe = true, Reads = reads };
-                var asked = new Dictionary<DemoAsk, double>();
-                var done = new Dictionary<DemoAsk, double>();
-                var marks = new Dictionary<DemoAsk, PointXZ>();
-                string path = "";
-                GuideStep was = GuideStep.None;
-                double here = -1;
-                int head = w.EventHead;
-                DemoKit.Run(w, 238 * Hz, p.Keys, _ =>
-                {
-                    g.Tick(w, 0);
-                    if (g.Step != was) { was = g.Step; path += $" {was} {w.Match.Time:F0}"; }
-                    DemoAsk ask = DemoAsks.OfStep(g.Step);
-                    if (ask != DemoAsk.None && !asked.ContainsKey(ask)) asked[ask] = w.Match.Time;
-                    bool mark = g.Ground(w, 0, out double x, out double z);
-                    p.MarkX = mark ? x : double.NaN;
-                    p.MarkZ = z;
-                    for (; head < w.EventHead; head++)
-                        foreach (DemoAsk a in asked.Keys) if (!done.ContainsKey(a) && DemoAsks.Did(a, w.Events[head % World.EventCapacity], w, 0)) done[a] = w.Match.Time;
-                    if (ask != DemoAsk.None && mark) marks[ask] = new PointXZ(x, z);
-                    foreach (DemoAsk a in asked.Keys)   // the earlier ones too: the guide goes on in the tick he gets there
-                        if (!done.ContainsKey(a) && Stands(a, p, marks.TryGetValue(a, out PointXZ m) ? m.X : double.NaN, m.Z)) done[a] = w.Match.Time;
-                    double hx = w.X[0] - w.Map.Hill.X, hz = w.Z[0] - w.Map.Hill.Z;
-                    if (here < 0 && hx * hx + hz * hz < w.Config.Hill.Radius * w.Config.Hill.Radius) here = w.Match.Time;
-                    p.Do(g.Step == GuideStep.None ? DemoAsk.StandOnTheHill : ask);   // without a step the line is the hill
-                });
-                Console.WriteLine($"[guide] {c} jobs {jobs} seed {seed}{(reads ? ", reading" : "")}: on the hill at {here:F0} s;{path}");
-                foreach (DemoAsk a in asked.Keys)
-                {
-                    Assert.IsTrue(done.ContainsKey(a), $"{c}: asked for {a} at {asked[a]:F0} s and it was never done;{path}");
-                }
-                Assert.Contains(DemoAsk.StandOnTheHill, asked.Keys);
-                if (!jobs) Assert.That(here, Is.InRange(0, GuidedMatch.OneThingFor), c + " is on the hill in the first half minute");
+                if (g.Step != was) { was = g.Step; path += $" {was} {w.Match.Time:F0}"; }
+                DemoAsk ask = DemoAsks.OfStep(g.Step);
+                if (ask != DemoAsk.None && !asked.ContainsKey(ask)) asked[ask] = w.Match.Time;
+                bool mark = g.Ground(w, 0, out double x, out double z);
+                p.MarkX = mark ? x : double.NaN;
+                p.MarkZ = z;
+                for (; head < w.EventHead; head++)
+                    foreach (DemoAsk a in asked.Keys) if (!done.ContainsKey(a) && DemoAsks.Did(a, w.Events[head % World.EventCapacity], w, 0)) done[a] = w.Match.Time;
+                if (ask != DemoAsk.None && mark) marks[ask] = new PointXZ(x, z);
+                foreach (DemoAsk a in asked.Keys)   // the earlier ones too: the guide goes on in the tick he gets there
+                    if (!done.ContainsKey(a) && Stands(a, p, marks.TryGetValue(a, out PointXZ m) ? m.X : double.NaN, m.Z)) done[a] = w.Match.Time;
+                double hx = w.X[0] - w.Map.Hill.X, hz = w.Z[0] - w.Map.Hill.Z;
+                if (here < 0 && hx * hx + hz * hz < w.Config.Hill.Radius * w.Config.Hill.Radius) here = w.Match.Time;
+                p.Do(g.Step == GuideStep.None ? DemoAsk.StandOnTheHill : ask);   // without a step the line is the hill
+            });
+            Console.WriteLine($"[guide] {c} jobs {jobs} seed {seed}{(reads ? ", reading" : "")}: on the hill at {here:F0} s;{path}");
+            foreach (DemoAsk a in asked.Keys)
+            {
+                Assert.IsTrue(done.ContainsKey(a), $"{c}: asked for {a} at {asked[a]:F0} s and it was never done;{path}");
             }
+            Assert.Contains(DemoAsk.StandOnTheHill, asked.Keys);
+            if (!jobs) Assert.That(here, Is.InRange(0, GuidedMatch.OneThingFor), c + " is on the hill in the first half minute");
         }
 
         // ---------------------------------------------------------------- the egg, by a player who only reads

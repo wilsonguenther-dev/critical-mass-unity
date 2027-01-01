@@ -440,8 +440,9 @@ namespace CriticalMass.Runtime.Menus
         // ---- the demo's keys ----
 
         const float KeysLeft = 84f, KeysW = 760f, KeyGap = 14f, KeyGroupGap = 44f, KeyRow = 50f;
-        float KeysTop => _twoRows ? 622f : 634f;
-        float KeysH => _twoRows ? 128f : 104f;
+        /// <summary>Two rows: as tall as the sheets over and under it leave room for, with the torn edge of the painted ones (8 over, 20 under).</summary>
+        float KeysTop => _twoRows ? 631f : 634f;
+        float KeysH => _twoRows ? 110f : 104f;
         float KeyScale => _twoRows ? 1.2f : 1.5f;
         int KeyWordSize => _twoRows ? 30 : 34;
         bool _twoRows;

@@ -371,7 +371,7 @@ namespace CriticalMass.Sim.Bots
         private static int WayTo(World w, BotsState st, int id, int t)
         {
             int way = st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill;
-            return t == 0 ? DemoHooks.WayRound(w, id, way) : way;
+            return t == 0 ? DemoHooks.WayRound(w, id, way) : DemoHooks.WayToHelp(w, id, t, way);
         }
 
         private static bool Toward(World w, int id, double tx, double tz, double stopDist)

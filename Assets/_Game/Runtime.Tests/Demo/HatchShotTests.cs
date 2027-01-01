@@ -417,7 +417,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             string[] words = s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0).Select(t => t.text).ToArray();
             Assert.AreEqual("Two teams. One hill. One egg.", LoadingScreen.DemoStory);
             foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up" }.Concat(LoadingScreen.DemoKeys.Select(k => k.word))) CollectionAssert.Contains(words, must);
-            Assert.LessOrEqual(words.Length, 5 + LoadingScreen.DemoKeys.Length, "nothing else but the letters on the key caps");
+            Assert.LessOrEqual(words.Length, moves ? 11 : 8, "nothing else but the letters on the key caps");
             // Readable on a 768-line laptop, inside the left column (the fighters stand on the right), and nothing overlaps.
             foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0)) Assert.GreaterOrEqual(t.fontSize * 768f / 1080f, 16f, t.name);
             Graphic[] drawn = s.Canvas.GetComponentsInChildren<Graphic>(false).Where(g => g.enabled).ToArray();
@@ -436,7 +436,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(2 * LoadingScreen.DemoKeys.Length, signs.Length);
             if (!moves)   // the card the owners approved
             {
-                Assert.AreEqual(104f, papers.Single(p => p.name == "Keys Paper").rectTransform.sizeDelta.y, 0.01f);
+                // 104 as always; the painted sheet has its torn edge round that, like the two other sheets
+                WoodSprites.Part sheet = WoodSprites.Parts["paper"];
+                Assert.AreEqual(wood ? 104f + sheet.T + sheet.B : 104f, papers.Single(p => p.name == "Keys Paper").rectTransform.sizeDelta.y, 0.01f);
                 foreach ((string action, string word) in LoadingScreen.DemoKeys) Assert.AreEqual(49.5f, s.Canvas.GetComponentsInChildren<RectTransform>(false).Single(t => t.name == "Key " + action).sizeDelta.y, 0.01f, word);
             }
             for (int i = 0; i < signs.Length; i++)

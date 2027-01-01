@@ -14,6 +14,7 @@ namespace CriticalMass.Runtime.Tests
         [TestCase("game -reds hard", ExpectedResult = BotMix.Hard)]
         [TestCase("game -reds balancedBefore", ExpectedResult = BotMix.BalancedBefore)]
         [TestCase("game -reds balancedSecond", ExpectedResult = BotMix.BalancedSecond)]
+        [TestCase("game -reds balancedThird", ExpectedResult = BotMix.BalancedThird)]
         public BotMix TheStartLineChooses(string line) => RedsPlay.Read(line.Split(' '));
 
         [Test]
