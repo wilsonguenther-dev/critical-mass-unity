@@ -757,6 +757,8 @@ namespace CriticalMass.Runtime.Menus
             return true;
         }
 
+        protected override bool KeepsEarlyPresses => false;   // it comes up in the middle of a fight
+
         protected override void OnShow()
         {
             HideStrayOverlays();

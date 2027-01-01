@@ -156,7 +156,11 @@ namespace CriticalMass.Runtime.Hud.Ui
             if (!string.IsNullOrEmpty(s.Cap) && (s.Kind == GlyphKind.Key || s.Kind == GlyphKind.SmallButton) && cr.width > 0.01f)
                 GlyphWidth = Mathf.Max(GlyphWidth, Mathf.Ceil(TextFit.WidthOf(Cap, s.Cap, capPx) / cr.width) + h * 0.3f);
             ContainedText fit = ContainedText.Of(Cap);
-            if (fit != null) fit.Configure(capPx, capPx, 1);
+            if (fit != null)
+            {
+                fit.GrowTo = 1;   // the key is made for letters of this size: it grows as a whole (PromptStrip.SetFloor), never they alone
+                fit.Configure(capPx, capPx, 1);
+            }
             RectTransform g = Graphic.rectTransform;
             g.sizeDelta = new Vector2(GlyphWidth, h);
             g.anchoredPosition = Vector2.zero;

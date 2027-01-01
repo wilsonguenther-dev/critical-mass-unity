@@ -571,18 +571,28 @@ namespace CriticalMass.Runtime.View
 
         // ---------------------------------------------------------------- health bar
 
+        private bool _myHit;
+
+        /// <summary>I hit the kaiju: his bar reports the drop this frame (the feedback ledger).</summary>
+        public static void OnMyHit() { if (Instance != null) Instance._myHit = true; }
+
+        /// <summary>Where his one bar hangs: over the kaiju that is drawn, also on his way from the egg, when the rules already
+        /// have him somewhere else.</summary>
+        public static Vector3 BarPoint(World w, double alpha)
+        {
+            bool away = Demo.HatchWalk.Shown(w, alpha, out double x, out double z);
+            return SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + w.Config.Render.KaijuHeight + 0.9, z);
+        }
+
         private void ApplyHealthBar(World w, UnityEngine.Camera cam, float scale, double simNow)
         {
             Kaiju k = w.Kaiju;
             bool hatched = w.Match.Hatched && k.State != KaijuState.Egg;
             bool on = false;
             Vector2 p = Vector2.zero;
-            if (hatched)
-            {
-                double a = Driver.Alpha;
-                bool away = Demo.HatchWalk.Shown(w, a, out double x, out double z);   // over his head on his way from the egg too
-                on = Project(cam, SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + w.Config.Render.KaijuHeight + 0.9, z), out p);
-            }
+            if (hatched) on = Project(cam, BarPoint(w, Driver.Alpha), out p);
+            bool mine = _myHit;
+            _myHit = false;
             if (_bar.gameObject.activeSelf != on) _bar.gameObject.SetActive(on);
             if (!hatched) { _chip = 1f; return; }
 
@@ -612,6 +622,7 @@ namespace CriticalMass.Runtime.View
             _barFill.SetFill(c);
             _barFill.Fill01 = shown;
             _barChip.Fill01 = _chip;
+            if (mine) PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -2, shown, _barFill);
             _barDisc.SetRim(c);
             _barIcon.Set(KaijuIcon(k.State), _tier);
             bool berserk = k.State == KaijuState.Berserk && !ko;

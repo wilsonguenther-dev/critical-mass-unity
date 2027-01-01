@@ -270,6 +270,27 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("38!", DemoHudWords.HardHit(38));
         }
 
+        /// <summary>A swing of 20 and one of 23 are both plain swings: one look. The big pink one means something: from behind or on an
+        /// opening, 40 or more, or the knock-out. It is the same letters, bigger.</summary>
+        [Test]
+        public void TwoPlainSwingsLookTheSameAndAHardHitMeansSomething()
+        {
+            DemoHud.Override = true;
+            try
+            {
+                Assert.AreEqual(DamageNumbers.ColourFor(DamageNumbers.Kind.Hit), DamageNumbers.ColourFor(DamageNumbers.Kind.Heavy));
+                Assert.AreEqual(DamageNumbers.SizeFor(DamageNumbers.Kind.Hit, false), DamageNumbers.SizeFor(DamageNumbers.Kind.Heavy, false));
+                Assert.IsFalse(DamageNumbers.Hard(DamageNumbers.Kind.Heavy), "heavy starts at 20, in the middle of everybody's swing");
+                foreach (DamageNumbers.Kind k in new[] { DamageNumbers.Kind.Crit, DamageNumbers.Kind.Critical })
+                {
+                    Assert.IsTrue(DamageNumbers.Hard(k), k.ToString());
+                    Assert.AreEqual(DemoHudLook.Hard, DamageNumbers.ColourFor(k));
+                    Assert.Greater(DamageNumbers.SizeFor(k, false), DamageNumbers.SizeFor(DamageNumbers.Kind.Hit, false));
+                }
+            }
+            finally { DemoHud.Override = null; }
+        }
+
         [Test]
         public void BarsTellTheTeamsApartByShapeToo()
         {
@@ -524,7 +545,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.Contains("Fights for Azure", box);
                 StringAssert.Contains("35", box, "the corruption number stays");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
-                Assert.AreEqual("Goal: hold the hill", v.LineWords);
+                Assert.AreEqual("Stand on the hill", v.LineWords);
 
                 HudState still = State(KaijuState.Azure, true);
                 v.Apply(w, still, false, false, 0.016f);
@@ -604,7 +625,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
         {
-            Assert.IsTrue(DemoHudWords.MoveDue(0, "Goal: take the hill"));
+            Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
             Assert.IsFalse(DemoHudWords.MoveDue(DemoHudWords.MoveSeconds, null));

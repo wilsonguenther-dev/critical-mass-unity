@@ -26,6 +26,7 @@ LICENCES = {
     "Font-Skranji.txt": FONTS / "Skranji-Bold-OFL.txt",
     "glTFast.txt": HERE / "licences/glTFast.txt",
     "Maths-fdlibm-V8.txt": HERE / "licences/Maths-fdlibm-V8.txt",
+    "KayKit-Adventurers.txt": HERE / "licences/KayKit-Adventurers.txt",   # CC0 asks for nothing; kept as proof of it
     "Mathematics-noise.txt": HERE / "licences/Mathematics-noise.txt",
     "Mono.txt": HERE / "licences/Mono.txt",
     "Render-core-notices.txt": HERE / "licences/Render-core-notices.txt",
@@ -56,6 +57,11 @@ WINDOWS_ALLOWED = WINDOWS_NEEDED + (
 MAC_NEEDED = ("Critical Mass.app/Contents/Info.plist", "Critical Mass.app/Contents/Resources/Data/globalgamemanagers",
               "Critical Mass.app/Contents/Resources/Data/resources.assets",
               "Critical Mass.app/Contents/Resources/Data/Managed/CriticalMass.Runtime.dll")
+
+# Art that may not ship in this game: two old test models that did not come from us. The engine keeps the names of models and
+# pictures readable in its data files. Add a name here when a piece of art is taken out for good.
+BANNED_ART = ("WarriorTex_", "WarriorTex/", "BuilderTex_", "BuilderTex/")
+BANNED_RX = re.compile(b"|".join(re.escape(n.encode()) for n in BANNED_ART), re.I)
 
 SOURCE = {".cs", ".csproj", ".sln", ".asmdef", ".meta", ".unity", ".prefab", ".asset", ".mat", ".shader", ".hlsl", ".cginc",
           ".compute", ".py", ".sh", ".ps1", ".bat", ".cmd", ".js", ".ts", ".c", ".cpp", ".h", ".fbx", ".blend", ".glb", ".psd",
@@ -150,6 +156,13 @@ def check(root, kind, version, commit, words):
             no("dirty", "built from files that were never saved to the repository")
     if re.search(r"^player-connection-debug=1", read_text(root / data / "boot.config") or "" if f"{data}/boot.config" in have else "", re.M):
         no("development", "boot.config opens the developer connection")
+
+    for n in names:
+        p = root / n
+        if n.startswith(data + "/") and "/" not in n[len(data) + 1:] and not p.is_symlink():
+            found = sorted({m.group(0).decode().lower() for m in BANNED_RX.finditer(p.read_bytes())})
+            if found:
+                no("art", f"{n} holds art that was taken out of the game: {', '.join(found)}")
 
     for n, src in LICENCES.items():
         p = root / LICENCE_DIR / n
@@ -342,6 +355,9 @@ def self_test():
         ("no licence text", "licence", cut(lic)),
         ("changed licence text", "licence", put(lic, b"something else\n")),
         ("read-me of another version", "readme", put("READ-ME.txt", b"Version 0\n")),
+        ("the old Warrior test model", "art", put("CriticalMass_Data/sharedassets0.assets", b"\0\x0eWarriorTex_LOD0\0")),
+        ("the old Builder test picture", "art", put("CriticalMass_Data/globalgamemanagers", b"\0buildertex/buildertex_base\0")),
+        ("our own new Warrior's picture", None, put("CriticalMass_Data/globalgamemanagers", b"\0warriornew/warriornew_base toon/cmtoonarttex\0")),
         ("source code", "source", put("CriticalMass_Data/Managed/Player.cs")),
         ("a script", "source", put("tools/run.ps1")),
         ("debug symbols", "symbols", put("CriticalMass_Data/Managed/CriticalMass.Runtime.pdb")),

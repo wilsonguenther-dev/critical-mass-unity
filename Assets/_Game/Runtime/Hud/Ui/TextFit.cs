@@ -512,8 +512,13 @@ namespace CriticalMass.Runtime.Hud.Ui
         float _taller;
         int Top => Mathf.Max(MaxSize, _floor);
 
+        /// <summary>How far that growth may go (0 = all the way): letters whose place is made for their own size, like a key's
+        /// name on its cap.</summary>
+        public int GrowTo;
+
         public void SetFloor(int px)
         {
+            if (GrowTo > 0) px = Mathf.Min(px, GrowTo);
             if (_floor == px) return;
             bool matters = px > MaxSize || _floor > MaxSize;
             _floor = px;

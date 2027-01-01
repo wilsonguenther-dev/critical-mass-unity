@@ -35,6 +35,7 @@ when nothing is wrong. Without `--app` the script does the Windows part alone. I
 
 - not the demo (`demo=1`), a development build, another version or commit, unsaved files, no stamp or two stamps
 - no program, no data folder, an empty data file, a read-me for another version
+- art that was taken out of the game for good (`BANNED_ART`: two old test models, found by name in the engine's data files)
 - a licence text missing or changed (the list `LICENCES` in the script; texts are in `licences/` and beside the fonts)
 - source files, debug symbols, logs, loose pictures, test code, and any file that is not on the allowed list
 - a private word, an e-mail address, a price, a key or a folder of somebody's computer in a file name or a text file
