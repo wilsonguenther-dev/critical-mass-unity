@@ -857,7 +857,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
                     if (mat == null) continue;
-                    MeshData leaves = crown >= 0 && (mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) || p.Piece == "env_stump") ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), CrownMesh.KindOf(p.Piece).Value) : null;
+                    MeshData leaves = crown >= 0 && (mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) || p.Piece == "env_stump") ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), Sim.Core.DemoHooks.On(_world) ? CrownMesh.InTheDemo(CrownMesh.KindOf(p.Piece).Value) : CrownMesh.KindOf(p.Piece).Value) : null;
                     MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
                     if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
                     else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
@@ -1668,12 +1668,12 @@ namespace CriticalMass.Runtime.View.Dressing
             d.V = Join(was, v);
         }
 
-        private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
+        private readonly Dictionary<(Mesh, int, int, int, CrownMesh.Kind), MeshData> _crowns = new Dictionary<(Mesh, int, int, int, CrownMesh.Kind), MeshData>();
 
         /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
         private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, CrownMesh.Kind kind)
         {
-            var key = (mesh, sub, detail, shape);
+            var key = (mesh, sub, detail, shape, kind);
             if (_crowns.TryGetValue(key, out MeshData k)) return k;
             CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, kind);
             if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, Sway = s.Sway };

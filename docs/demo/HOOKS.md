@@ -229,5 +229,8 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
   `GoalsDoableTests` who presses only what the screen names (`DemoAsks.KeyOf`: in the line, in the prompt, or beside his weapon). At the egg the
   button never passes the load to a Farmer. A throw at the egg goes into it (`DemoHooks.ThrowFeeds`: in reach, and the pointer on it or the line of the throw
   within `EggAimSlack` of its middle) and counts as fed when it lands. One that misses finishes no step: the line says "Missed" (`DemoHooks.Loose`) until it is picked up, for 12 seconds.
+- **The goal of a class.** While a player has not done it once, it is his goal line whenever the guide has no step for him and nothing is more urgent (`DemoGuide.GoalOpen`, `DemoHudWords.Line`), and a mark leads to the nearest thing it names: a bulb that has something, a cracked wall by the hill, a hurt friend (`GoalMark`; at the edge of the screen in `GameHud`, on the thing itself in `GuideGroundView`). The hill and, for whoever holds something, the egg have marks of their own. Bushes have no berries and duller leaves in the demo (`CrownMesh.InTheDemo`), so that only a bulb looks ripe.
+- **Refusals.** `WhyNot` says why a wall, a dig, a throw or a pick-up did not happen, from the place where it was tried; `KeepOuts` names the place, and `RefusalTests` holds it against the rules on every square of the map.
+- **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.

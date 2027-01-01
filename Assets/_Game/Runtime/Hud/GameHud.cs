@@ -1326,7 +1326,7 @@ namespace CriticalMass.Runtime.Hud
             if (DemoHud.Active && DemoGuide.Place(w, out double gx, out double gz))
             {
                 string picture = DemoGuide.Picture(s.Cls, s.Team);
-                _marks[2]?.Call(DemoMarks.GoalName(DemoGuide.Step));
+                _marks[2]?.Call(DemoGuide.MarkName);
                 if (!ReferenceEquals(_guideIcon.Name, picture)) _guideIcon.Set(picture, _tier);
                 Vector3 goalWorld = SimSpace.ToWorld(gx, GroundHeight.At(w.Map, gx, gz) + 1.0, gz);
                 Pointer(2, cam, goalWorld, Project(cam, goalWorld, out _), s, gx, gz, scale, sw, sh);

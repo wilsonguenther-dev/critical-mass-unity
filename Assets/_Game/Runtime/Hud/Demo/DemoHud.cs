@@ -249,12 +249,21 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
         static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
-            (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure);
+            (s.GoalOpen || (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure));
+
+        /// <summary>What the goal line on the screen asks of his class, for the mark that leads there. None: the hill, the egg or nothing.</summary>
+        public static DemoAsk AskOf(string line, ClassId cls)
+        {
+            if (string.IsNullOrEmpty(line)) return DemoAsk.None;
+            if (line == DemoGuide.FeedTheEgg) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
+            return line == DemoGuide.GoalLine(cls) ? DemoAsks.OfClass(cls) : DemoAsk.None;
+        }
 
         /// <summary>
         /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
         /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
-        /// guide's step, a Farmer's egg, and else the hill, for where I am.
+        /// guide's step, a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
+        /// first), and else the hill, for where I am.
         /// </summary>
         public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
@@ -270,9 +279,11 @@ namespace CriticalMass.Runtime.Hud
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && Goal(s.Hill, s.Team, s.NoHill) is string push && push != StandOnTheHill && push.Length > 0)
                 return push;   // he stands there and it does not count: they have as many on it or more
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
-            if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
+            bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed;
+            if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
-            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.FeedTheEgg;
+            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return DemoGuide.FeedTheEgg;
+            if (step == GuideStep.None && s.GoalOpen && s.HasPlayer && !s.NoHill && s.Cls != ClassId.Farmer && Goal(s.Hill, s.Team, false, s.OffHill) == StandOnTheHill) return DemoGuide.GoalLine(s.Cls);
             return (feed || step == GuideStep.Throw ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 

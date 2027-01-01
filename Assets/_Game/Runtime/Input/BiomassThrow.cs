@@ -176,6 +176,10 @@ namespace CriticalMass.Runtime.Input
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => Clear();
+        static void ResetOnPlay()
+        {
+            Clear();
+            EmptyPressAt = -100f;   // the clock begins again at 0
+        }
     }
 }
