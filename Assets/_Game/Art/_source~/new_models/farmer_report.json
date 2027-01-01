@@ -80,7 +80,7 @@
   "DeathB": {
    "frames": 159,
    "lifted_mm": [
-    -369.7,
+    -367.5,
     86.3
    ]
   },
@@ -521,14 +521,14 @@
     -0.0,
     0.0
    ],
-   "tool": 298.2
+   "tool": 296.7
   },
   "IdleLook": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 298.2
+   "tool": 296.7
   },
   "Run": {
    "body": [
@@ -640,7 +640,7 @@
     -0.0,
     0.0
    ],
-   "tool": 103.0
+   "tool": 105.2
   },
   "Cheer": {
    "body": [
@@ -727,7 +727,7 @@
    "Hit": {
     "seconds": 0.6,
     "want": 0.6,
-    "worst_mm": 0.024
+    "worst_mm": 0.028
    },
    "Attack2HSlice": {
     "seconds": 0.7,
@@ -792,7 +792,7 @@
    "DeathB": {
     "seconds": 2.6333,
     "want": 2.6333,
-    "worst_mm": 0.011
+    "worst_mm": 0.01
    },
    "Cheer": {
     "seconds": 1.6667,
@@ -839,7 +839,7 @@
    "FarmerNew_LOD0": {
     "tris": 4276,
     "lo": [
-     -0.6888999938964844,
+     -0.6877999901771545,
      -0.907800018787384,
      -0.0
     ],
@@ -855,7 +855,7 @@
    "FarmerNew_LOD1": {
     "tris": 1480,
     "lo": [
-     -0.7031999826431274,
+     -0.7095999717712402,
      -0.9254999756813049,
      -0.0008999999845400453
     ],
@@ -873,7 +873,7 @@
     "lo": [
      -0.6883000135421753,
      -0.9627000093460083,
-     -0.002199999988079071
+     -0.003700000001117587
     ],
     "hi": [
      0.6833000183105469,
@@ -887,7 +887,7 @@
    "FarmerNew_Near": {
     "tris": 4034,
     "lo": [
-     -0.6888999938964844,
+     -0.6877999901771545,
      -0.907800018787384,
      -0.0
     ],
@@ -942,5 +942,33 @@
   "worst_mm": 0.328,
   "shape_mm": 0.0
  },
- "bytes": 10027340
+ "bytes": 10028812,
+ "from": {
+  "Idle": "the kit, farmer v3, Idle",
+  "IdleLook": "the kit, farmer v3, IdleLook",
+  "Run": "the kit, farmer v3, Run",
+  "Carry": "the kit, farmer v3, Carry",
+  "Hit": "the kit, farmer v3, Hit",
+  "Attack2HSlice": "the kit, farmer v3, Chop",
+  "Walk": "the game, Walk of Warrior_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",
+  "KnockDown": "the game, KnockDown of Warrior_Clips.fbx",
+  "GetUp": "the game, GetUp of Warrior_Clips.fbx",
+  "HitHeavy": "the game, HitHeavy of Warrior_Clips.fbx",
+  "Death": "the game, Death of Warrior_Clips.fbx",
+  "DeathB": "the game, DeathB of Warrior_Clips.fbx",
+  "Cheer": "the game, Cheer of Warrior_Clips.fbx",
+  "UseItem": "the game, UseItem of Warrior_Clips.fbx",
+  "Cast": "the game, Cast of Warrior_Clips.fbx",
+  "Throw": "the game, Throw of Warrior_Clips.fbx",
+  "PickUp": "the game, PickUp of Warrior_Clips.fbx",
+  "Gather": "the game, Gather of Warrior_Clips.fbx",
+  "SitDown": "the game, SitDown of Warrior_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Warrior_Clips.fbx"
+ }
 }
