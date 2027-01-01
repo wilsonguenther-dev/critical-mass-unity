@@ -38,44 +38,6 @@
     "lifted_mm": 0.0
    }
   },
-  "StrafeL": {
-   "frames": 49,
-   "lifted_mm": [
-    -61.1,
-    -61.1
-   ],
-   "hangs": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "StrafeR": {
-   "frames": 49,
-   "lifted_mm": [
-    -65.6,
-    -65.6
-   ],
-   "hangs": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.L": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   },
-   "wing.R": {
-    "laid_deg": 0.0,
-    "lifted_mm": 0.0
-   }
-  },
   "JumpStart": {
    "frames": 36,
    "lifted_mm": [
@@ -327,46 +289,6 @@
    "SkF1.R": 77.17,
    "SkF2.R": 23.56
   },
-  "StrafeL": {
-   "ToolRing": 69.89,
-   "ToolLantern": 2.68,
-   "Pouch.L": 3.12,
-   "Pouch.R": 3.23,
-   "ShoulderPad.L": 1.81,
-   "ShoulderPad.R": 1.75,
-   "Braid1": 12.96,
-   "Braid2": 2.99,
-   "Ribbon.L": 9.33,
-   "Ribbon.R": 8.08,
-   "TabF1": 40.06,
-   "TabF2": 32.11,
-   "SkB1": 12.96,
-   "SkB2": 20.89,
-   "SkF1.L": 59.37,
-   "SkF2.L": 31.82,
-   "SkF1.R": 81.26,
-   "SkF2.R": 24.13
-  },
-  "StrafeR": {
-   "ToolRing": 31.84,
-   "ToolLantern": 2.59,
-   "Pouch.L": 7.32,
-   "Pouch.R": 5.35,
-   "ShoulderPad.L": 1.65,
-   "ShoulderPad.R": 1.83,
-   "Braid1": 21.57,
-   "Braid2": 5.11,
-   "Ribbon.L": 11.2,
-   "Ribbon.R": 14.1,
-   "TabF1": 47.75,
-   "TabF2": 33.86,
-   "SkB1": 13.97,
-   "SkB2": 21.62,
-   "SkF1.L": 79.39,
-   "SkF2.L": 27.72,
-   "SkF1.R": 72.96,
-   "SkF2.R": 47.82
-  },
   "JumpStart": {
    "ToolRing": 54.75,
    "ToolLantern": 0.5,
@@ -596,7 +518,11 @@
   "HealerNew_Face": 3200
  },
  "run_shift_frames": 0,
- "run_back_shift_frames": 30,
+ "other_shift_frames": {
+  "RunBack": 30,
+  "StrafeL": 31,
+  "StrafeR": 31
+ },
  "stride": {
   "Run": {
    "seconds": 0.5333,
@@ -622,6 +548,30 @@
    ],
    "share": 0.375
   },
+  "StrafeL": {
+   "seconds": 0.5333,
+   "speed": 2.7369,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.091,
+   "dir": [
+    -2.37,
+    1.37
+   ],
+   "share": 0.438
+  },
+  "StrafeR": {
+   "seconds": 0.5333,
+   "speed": 2.7369,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.091,
+   "dir": [
+    2.37,
+    1.37
+   ],
+   "share": 0.438
+  },
   "Walk": {
    "seconds": 1.05,
    "speed": 1.3158,
@@ -645,30 +595,6 @@
     -1.32
    ],
    "share": 0.397
-  },
-  "StrafeL": {
-   "seconds": 0.8,
-   "speed": 1.8766,
-   "left_plant": 0.1491,
-   "right_plant": 0.6506,
-   "lift": 0.413,
-   "dir": [
-    -1.78,
-    1.16
-   ],
-   "share": 0.188
-  },
-  "StrafeR": {
-   "seconds": 0.8,
-   "speed": 1.5745,
-   "left_plant": 0.9688,
-   "right_plant": 0.6491,
-   "lift": 0.535,
-   "dir": [
-    -1.13,
-    -0.56
-   ],
-   "share": 0.167
   }
  },
  "chop": {
@@ -818,6 +744,22 @@
    "tool": 575.8,
    "wings": 1019.0
   },
+  "StrafeL": {
+   "body": [
+    -1.6,
+    29.4
+   ],
+   "tool": 524.1,
+   "wings": 1130.3
+  },
+  "StrafeR": {
+   "body": [
+    -1.6,
+    29.4
+   ],
+   "tool": 566.4,
+   "wings": 1130.3
+  },
   "Carry": {
    "body": [
     -4.6,
@@ -905,22 +847,6 @@
    ],
    "tool": 589.9,
    "wings": 1031.0
-  },
-  "StrafeL": {
-   "body": [
-    -18.8,
-    154.1
-   ],
-   "tool": 553.0,
-   "wings": 1152.8
-  },
-  "StrafeR": {
-   "body": [
-    -35.0,
-    246.9
-   ],
-   "tool": 360.1,
-   "wings": 1207.9
   },
   "JumpStart": {
    "body": [
@@ -1011,7 +937,7 @@
    "wings": 596.2
   }
  },
- "written_mm": 0.008,
+ "written_mm": 0.004,
  "round_trip": {
   "rig": "Rig",
   "bones": 70,
@@ -1035,6 +961,16 @@
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.002
+   },
+   "StrafeL": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.007
+   },
+   "StrafeR": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.007
    },
    "Carry": {
     "seconds": 0.8,
@@ -1090,16 +1026,6 @@
     "seconds": 1.05,
     "want": 1.05,
     "worst_mm": 0.004
-   },
-   "StrafeL": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.01
-   },
-   "StrafeR": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.02
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -1264,16 +1190,18 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 13779500,
+ "bytes": 13739548,
  "from": {
-  "Idle": "the kit, healer v6, Idle",
-  "IdleLook": "the kit, healer v6, IdleLook",
-  "Run": "the kit, healer v6, Run",
-  "RunBack": "the kit, healer v6, RunBack",
-  "Carry": "the kit, healer v6, Carry",
-  "Hit": "the kit, healer v6, Hit",
+  "Idle": "the kit, healer v7, Idle",
+  "IdleLook": "the kit, healer v7, IdleLook",
+  "Run": "the kit, healer v7, Run",
+  "RunBack": "the kit, healer v7, RunBack",
+  "StrafeL": "the kit, healer v7, StrafeL",
+  "StrafeR": "the kit, healer v7, StrafeR",
+  "Carry": "the kit, healer v7, Carry",
+  "Hit": "the kit, healer v7, Hit",
   "Attack": "the game, healer_swing.py",
-  "Mend": "the kit, healer v6, Mend",
+  "Mend": "the kit, healer v7, Mend",
   "KnockDown": "the kit, v3/healer_falls_v3.blend",
   "GetUp": "the kit, v3/healer_falls_v3.blend",
   "Death": "the kit, v3/healer_falls_v3.blend",
@@ -1281,8 +1209,6 @@
   "HitHeavy": "the kit, v3/healer_falls_v3.blend",
   "Walk": "the game, Walk of Warrior_Clips.fbx",
   "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
-  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
-  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
   "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
   "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
   "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",

@@ -14,20 +14,6 @@
     70.2
    ]
   },
-  "StrafeL": {
-   "frames": 49,
-   "lifted_mm": [
-    48.4,
-    48.4
-   ]
-  },
-  "StrafeR": {
-   "frames": 49,
-   "lifted_mm": [
-    48.8,
-    48.8
-   ]
-  },
   "JumpStart": {
    "frames": 36,
    "lifted_mm": [
@@ -163,28 +149,6 @@
    "BeardEnd": 22.28,
    "BeardSide.L": 5.34,
    "BeardSide.R": 10.88
-  },
-  "StrafeL": {
-   "Helmet": 0.64,
-   "Pack": 0.39,
-   "Pouch.L": 0.65,
-   "Pouch.R": 1.48,
-   "ShoulderPad.L": 1.15,
-   "BeardTip": 11.95,
-   "BeardEnd": 15.77,
-   "BeardSide.L": 4.9,
-   "BeardSide.R": 4.2
-  },
-  "StrafeR": {
-   "Helmet": 1.06,
-   "Pack": 0.32,
-   "Pouch.L": 4.26,
-   "Pouch.R": 2.01,
-   "ShoulderPad.L": 1.67,
-   "BeardTip": 20.52,
-   "BeardEnd": 28.21,
-   "BeardSide.L": 7.47,
-   "BeardSide.R": 7.55
   },
   "JumpStart": {
    "Helmet": 2.23,
@@ -371,7 +335,11 @@
   "MinerNew_Face": 4000
  },
  "run_shift_frames": 0,
- "run_back_shift_frames": 30,
+ "other_shift_frames": {
+  "RunBack": 30,
+  "StrafeL": 31,
+  "StrafeR": 31
+ },
  "stride": {
   "Run": {
    "seconds": 0.5333,
@@ -397,6 +365,30 @@
    ],
    "share": 0.406
   },
+  "StrafeL": {
+   "seconds": 0.5333,
+   "speed": 2.6633,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.077,
+   "dir": [
+    -2.31,
+    1.33
+   ],
+   "share": 0.438
+  },
+  "StrafeR": {
+   "seconds": 0.5333,
+   "speed": 2.6633,
+   "left_plant": 0.2031,
+   "right_plant": 0.7031,
+   "lift": 0.077,
+   "dir": [
+    2.31,
+    1.33
+   ],
+   "share": 0.438
+  },
   "Walk": {
    "seconds": 1.05,
    "speed": 1.2736,
@@ -420,30 +412,6 @@
     -1.39
    ],
    "share": 0.365
-  },
-  "StrafeL": {
-   "seconds": 0.8,
-   "speed": 2.2565,
-   "left_plant": 0.1679,
-   "right_plant": 0.5861,
-   "lift": 0.434,
-   "dir": [
-    -2.94,
-    1.71
-   ],
-   "share": 0.167
-  },
-  "StrafeR": {
-   "seconds": 0.8,
-   "speed": 7.1346,
-   "left_plant": 0.7906,
-   "right_plant": 0.6353,
-   "lift": 0.57,
-   "dir": [
-    -12.01,
-    -0.95
-   ],
-   "share": 0.062
   }
  },
  "chop": {
@@ -571,6 +539,20 @@
    ],
    "tool": 586.4
   },
+  "StrafeL": {
+   "body": [
+    -2.1,
+    23.8
+   ],
+   "tool": 569.8
+  },
+  "StrafeR": {
+   "body": [
+    -2.1,
+    23.8
+   ],
+   "tool": 569.8
+  },
   "Carry": {
    "body": [
     -5.8,
@@ -605,20 +587,6 @@
     58.4
    ],
    "tool": 369.5
-  },
-  "StrafeL": {
-   "body": [
-    -12.8,
-    194.5
-   ],
-   "tool": 490.0
-  },
-  "StrafeR": {
-   "body": [
-    -14.6,
-    223.1
-   ],
-   "tool": 387.8
   },
   "JumpStart": {
    "body": [
@@ -733,7 +701,7 @@
    "tool": 33.1
   }
  },
- "written_mm": 0.009,
+ "written_mm": 0.007,
  "round_trip": {
   "rig": "Rig",
   "bones": 55,
@@ -757,6 +725,16 @@
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.002
+   },
+   "StrafeL": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.025
+   },
+   "StrafeR": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.041
    },
    "Carry": {
     "seconds": 0.8,
@@ -782,16 +760,6 @@
     "seconds": 1.05,
     "want": 1.05,
     "worst_mm": 0.011
-   },
-   "StrafeL": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.09
-   },
-   "StrafeR": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.038
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -984,19 +952,19 @@
   "worst_mm": 0.214,
   "shape_mm": 0.0
  },
- "bytes": 10596716,
+ "bytes": 10570204,
  "from": {
-  "Idle": "the kit, miner v9, Idle",
-  "IdleLook": "the kit, miner v9, IdleLook",
-  "Run": "the kit, miner v9, Run",
-  "RunBack": "the kit, miner v9, RunBack",
-  "Carry": "the kit, miner v9, Carry",
-  "Hit": "the kit, miner v9, Hit",
-  "Attack2HChop": "the kit, miner v9, Chop",
+  "Idle": "the kit, miner v10, Idle",
+  "IdleLook": "the kit, miner v10, IdleLook",
+  "Run": "the kit, miner v10, Run",
+  "RunBack": "the kit, miner v10, RunBack",
+  "StrafeL": "the kit, miner v10, StrafeL",
+  "StrafeR": "the kit, miner v10, StrafeR",
+  "Carry": "the kit, miner v10, Carry",
+  "Hit": "the kit, miner v10, Hit",
+  "Attack2HChop": "the kit, miner v10, Chop",
   "Walk": "the game, Walk of Miner_Clips.fbx",
   "WalkBack": "the game, WalkBack of Miner_Clips.fbx",
-  "StrafeL": "the game, StrafeL of Miner_Clips.fbx",
-  "StrafeR": "the game, StrafeR of Miner_Clips.fbx",
   "JumpStart": "the game, JumpStart of Miner_Clips.fbx",
   "JumpAir": "the game, JumpAir of Miner_Clips.fbx",
   "JumpLand": "the game, JumpLand of Miner_Clips.fbx",

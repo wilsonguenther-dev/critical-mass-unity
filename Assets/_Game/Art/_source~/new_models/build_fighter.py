@@ -13,14 +13,14 @@ import wings, healer_swing
 WHO, KIT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 CFG = {
  'miner': dict(name='Miner', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
-               lod=dict(body1=1330, tool1=150, body2=690, tool2=90, voxel=.03), repaint='#3E78C6', strafe_arms=1.),
+               lod=dict(body1=1330, tool1=150, body2=690, tool2=90, voxel=.03), repaint='#3E78C6'),
  'warrior': dict(name='Warrior', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
-               block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None, strafe_arms=1.),
+               block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None),
  # The old Farmer's legs were half as long: her walk hopped 16 cm on these. The old fighters all play one set of clips, so hers come from the
  # Warrior's file, whose legs are the right length. staff: clips in which the staff arm stays in her stance and the other one works.
  # her tank is lime on both teams and keeps its ink line: it is half her back, and the line is what says whose she is from above
  'farmer': dict(name='Farmer', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
-               block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2, strafe_arms=1., walk_carry=True,
+               block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2, walk_carry=True,
                staff=['PickUp', 'Gather', 'UseItem']),
  # the kit calls her the Demolitionist, the game's class is Demolitions
  'demolitionist': dict(name='Demolitionist', game='Demolitions', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
@@ -35,7 +35,7 @@ CFG = {
  # whole: clips the kit made for her from the older fighter's, body, cloth, lantern and wings, taken as they are
  # her leaf wings (six bones, wings.py) are kept apart on the distance models: from above they are what says who she is
  'healer': dict(name='Healer', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, sweep=True, more=['Mend'],
-               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, strafe_arms=1., lift=dict(StrafeL=38), wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
                staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
 CFG['version'] = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/versions.json'))[WHO]      # which of the kit's files: put_in.py sets it
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
@@ -47,8 +47,8 @@ for a, b in SIDE.items():
     RENAME.update({'UpperArm' + a: 'upperarm' + b, 'LowerArm' + a: 'lowerarm' + b, 'Hand' + a: 'hand' + b, 'Tool' + a: 'handslot' + b,
                    'UpperLeg' + a: 'upperleg' + b, 'LowerLeg' + a: 'lowerleg' + b, 'Foot' + a: 'foot' + b, 'Toe' + a: 'toes' + b})
 EYES = [n + s for n in ('Eye', 'LidUp', 'LidLow') for s in SIDE]           # only the moving face uses them; the game turns them, so every clip holds them still
-OWN = {'Idle': 'Idle', 'IdleLook': 'IdleLook', 'Run': 'Run', 'RunBack': 'RunBack', 'Carry': 'Carry', 'Hit': 'Hit', CFG['attack']: 'Chop', **{c: c for c in CFG.get('more', [])}}   # game name: kit name
-LOCO = ['Walk', 'WalkBack', 'StrafeL', 'StrafeR']
+OWN = {'Idle': 'Idle', 'IdleLook': 'IdleLook', 'Run': 'Run', 'RunBack': 'RunBack', 'StrafeL': 'StrafeL', 'StrafeR': 'StrafeR', 'Carry': 'Carry', 'Hit': 'Hit', CFG['attack']: 'Chop', **{c: c for c in CFG.get('more', [])}}   # game name: kit name
+LOCO = ['Walk', 'WalkBack']
 AIR = ['JumpStart', 'JumpAir', 'JumpLand']
 FROM_OLD = LOCO + AIR + CFG['block'] + ['KnockDown', 'GetUp', 'HitHeavy', 'Death', 'DeathB', 'Cheer', 'UseItem', 'Cast', 'Throw', 'PickUp', 'Gather', 'SitDown', 'SitIdle']
 RUN_PLANT = 0.2031                                                          # clip_facts.json: where every run has its left foot planted
@@ -186,7 +186,6 @@ def stride(P):
         idx = np.array([W[1][i, W[0].index('toes' + s)] > .5 for i in range(len(V))])
         T = np.array([skin((W[0], W[1][idx], V[idx]), P, R, k) for k in range(n)]); c = T.mean(1); low = T[:, :, 2].min(1)
         down = low < low.min() + .02
-        if down.mean() < .12: down = low < low.min() + .06                 # a strafe leaps: count the whole touch
         v = np.roll(c, -1, 0) - c; on = down & np.roll(down, -1)
         ang = np.exp(2j * np.pi * np.arange(n) / n)[down].sum(); plant = (np.angle(ang) / (2 * np.pi)) % 1
         sp = v[on][:, :2].sum(0) / max(1, on.sum()) * FPS
@@ -194,12 +193,14 @@ def stride(P):
     return r
 n = len(own['Run']['hips']) - 1; st = stride(own['Run']); shift = int(round((st['.l']['plant'] - RUN_PLANT) * n)) % n
 own['Run'] = {b: M[(np.arange(n + 1) + shift) % n] for b, M in own['Run'].items()}
-back = int(round((stride(own['RunBack'])['.l']['plant'] - RUN_PLANT) * n)) % n; assert len(own['RunBack']['hips']) == n + 1      # the run backwards, its left foot down at the same moment
-own['RunBack'] = {b: M[(np.arange(n + 1) + back) % n] for b, M in own['RunBack'].items()}
+back = {}
+for c in ('RunBack', 'StrafeL', 'StrafeR'):                                 # the run backwards and the side steps, their left foot down at the same moment
+    back[c] = int(round((stride(own[c])['.l']['plant'] - RUN_PLANT) * n)) % n; assert len(own[c]['hips']) == n + 1
+    own[c] = {b: M[(np.arange(n + 1) + back[c]) % n] for b, M in own[c].items()}
 # ---- arms that hold things: the old fighter carried no shield on his forearm and no two-hand pick
 UNDER = ('Shoulder', 'ArmHalf', 'upperarm', 'lowerarm', 'hand', 'Index', 'Middle', 'Thumb')   # ShoulderPad starts with Shoulder
 ARMS = {s: [b for b in ORDER if b.startswith(UNDER) and b.lower().endswith(s)] for s in ('.l', '.r')}
-PLANT_OF = {'Walk': .259, 'WalkBack': .734, 'StrafeL': .168, 'StrafeR': .237} if WHO in ('miner', 'warrior') else {}     # where these clips have the left foot planted (the report's left_plant); the others are measured as they are moved
+PLANT_OF = {'Walk': .259, 'WalkBack': .734} if WHO in ('miner', 'warrior') else {}     # where these clips have the left foot planted (the report's left_plant); the others are measured as they are moved
 def local_of(P, b, u, loop):
     """Bone b against its parent at frame u (a fraction) of clip P: (turn, place)."""
     n = len(P['hips']) - 1; u = u % n if loop else min(max(u, 0), n); i = int(u); f = u - i; q = []
@@ -231,21 +232,13 @@ def middle(P, b):
     """Where bone b is on average in clip P, against its parent."""
     L = [local_of(P, b, k, True) for k in range(len(P['hips']) - 1)]; q = np.array([np.array(a[0]) * (1 if a[0].dot(L[0][0]) >= 0 else -1) for a in L]).mean(0)
     return Quaternion(q.tolist()).normalized(), np.mean([a[1] for a in L], 0)
-# The side steps are runs: with strafe_arms=1 the arms do all of what they do in the run, not half of it. Half way between stance and run a long
-# weapon stands in neither's place, and it went through the near leg (staff: 17 of 48 frames, pick: 12); in the run's own carry it touches nothing.
 # walk_carry: her staff is carried in the walk where the run carries it, and swings half as far, for the same reason (36 of 63 frames).
 REST = {b: middle(own['Run'], b) for s in ARMS for b in ARMS[s]} if CFG.get('walk_carry') else {b: local_of(own['Idle'], b, 0, False) for s in ARMS for b in ARMS[s]}
-SHARE = {'StrafeL': CFG.get('strafe_arms', .5), 'StrafeR': CFG.get('strafe_arms', .5)}
 def arms(name, out, n):
     if name in LOCO: plant = PLANT_OF.get(name) or stride(out)['.l']['plant']
     for k in range(n):
         if name in LOCO:                                                    # between his stance and his own run, at the same moment of the stride
-            u = (k / (n - 1) + RUN_PLANT - plant) * (len(own['Run']['hips']) - 1); pose_arms(out, k, ('.l', '.r'), lambda b: half(REST[b], local_of(own['Run'], b, u, True), SHARE.get(name, .5)))
-            if name in CFG.get('lift', {}):                                 # the arm that holds it raised forward by so many degrees, all through the clip: the crossing feet of the side step pass under it
-                SA = CFG.get('staff_arm', '.r'); ax = (rot(out['chest'][k]) @ rot(R['chest']).inverted()) @ Vector((-1, 0, 0)); c = out['upperarm' + SA][k][:3, 3].copy()
-                T = np.eye(4); T[:3, :3] = np.array(Matrix.Rotation(math.radians(CFG['lift'][name]), 3, ax)); T[:3, 3] = c - T[:3, :3] @ c
-                for b in ARMS[SA]:
-                    if b.startswith(('upperarm', 'lowerarm', 'hand', 'Index', 'Middle', 'Thumb')): out[b][k] = T @ out[b][k]
+            u = (k / (n - 1) + RUN_PLANT - plant) * (len(own['Run']['hips']) - 1); pose_arms(out, k, ('.l', '.r'), lambda b: half(REST[b], local_of(own['Run'], b, u, True), .5))
         elif name in IDLE_ARMS + SHIELD_ARM: pose_arms(out, k, ('.l', '.r') if name in IDLE_ARMS else ('.l',), lambda b: local_of(own['Idle'], b, 0, False))
         elif name in CFG['block']:
             t = min(1, k / 9) if name == 'Block' else 1; t = t * t * (3 - 2 * t)
@@ -368,8 +361,8 @@ for n in [n for n in FROM_OLD if n not in given]:
     for s_ in ('.L', '.R') if WINGS else ():                               # and no leaf under the ground
         rep['moved'][n]['wing' + s_] = lie_down(P, len(up), [b + s_ for b in wings.NAMES], wingv & (W[1][:, [W[0].index(b + s_) for b in wings.NAMES]].sum(1) > .9))
 
-rep['run_shift_frames'] = shift; rep['run_back_shift_frames'] = back; rep['stride'] = {}
-for c in ['Run', 'RunBack'] + LOCO:
+rep['run_shift_frames'] = shift; rep['other_shift_frames'] = back; rep['stride'] = {}
+for c in ['Run', 'RunBack', 'StrafeL', 'StrafeR'] + LOCO:
     s = stride(poses[c]); rep['stride'][c] = dict(seconds=round((len(poses[c]['hips']) - 1) / FPS, 4), speed=round((s['.l']['speed'] + s['.r']['speed']) / 2, 4), left_plant=round(s['.l']['plant'], 4), right_plant=round(s['.r']['plant'], 4), lift=round(max(s['.l']['lift'], s['.r']['lift']), 3), dir=s['.l']['dir'], share=s['.l']['share'])
 
 # ---- where the chop hits: the pick's head furthest forward (Blender -Y) and low

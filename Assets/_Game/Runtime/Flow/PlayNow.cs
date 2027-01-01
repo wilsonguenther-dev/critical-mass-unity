@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.Flow
         {
             OfferThenPlay = false;
             if (!GameFlow.Enabled) return false;
-            if (DemoBuild.On) return GoSandbox();
+            if (DemoBuild.On) return (ClassFirst.Due && ClassFirst.Show()) || GoSandbox();
             // px lane F: the first PLAY NOW of a profile picks a class first (three recommended starters); its card calls GoNow.
             if (StarterPick.ShouldShow && FlowDirector.Current.ShowStarterPick()) return true;
             return GoNow();

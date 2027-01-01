@@ -64,10 +64,10 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>Lays a marker's words out f times as big.</summary>
-        public static void AtMark(Text t, float f, float y, float w)
+        public static void AtMark(Text t, float f, float y, float w, float x = 44f)
         {
             int size = Mathf.RoundToInt(DistancePx * f);
-            At(t, CMTokens.Ui, size, 44f * f, y * f, w * f);
+            At(t, CMTokens.Ui, size, x * f, y * f, w * f);
             ContainedText.Of(t)?.Configure(size, size / 2, 1);
         }
 
@@ -166,10 +166,16 @@ namespace CriticalMass.Runtime.Hud
     {
         public const string Word = "HILL";
         public const double FirstSeconds = 60;
-        public const float Big = 1.4f;
+        public const float Big = 1.6f, Later = 1.2f;
+        /// <summary>Half of its box at size 1: the arrow reaches beyond the disc on every side, and never out of the box.</summary>
+        public static readonly Vector2 Half = new Vector2(62f, 72f);
 
-        /// <summary>How much bigger than the other markers it is at this moment of the match.</summary>
-        public static float SizeAt(double matchTime) => matchTime < FirstSeconds ? Big : 1f;
+        /// <summary>How much bigger than the other markers it is at this moment of the match: most until he has been there.</summary>
+        public static float SizeAt(double matchTime, bool been = true) => matchTime < FirstSeconds || !been ? Big : Later;
+
+        /// <summary>Its colour: whose hill it is, and gold while it is nobody's. Grey was taken for a part of the box beside it.</summary>
+        public static Color Strong(HillState h) => h == HillState.Azure ? CMTokens.Team(CriticalMass.Sim.Config.TeamId.Azure) : h == HillState.Crimson ? CMTokens.Team(CriticalMass.Sim.Config.TeamId.Crimson) : Gold;
+        static readonly Color Gold = CMTokens.ParseHex("#F2A20C");
 
         /// <summary>Nearer than this to the middle of the hill (u) the painted floor says it, and the mark over it is put away.</summary>
         public const double NearU = 14;
@@ -204,6 +210,20 @@ namespace CriticalMass.Runtime.Hud
         readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;
         readonly Text _name, _far, _overName;
         float _size;
+        bool _under;
+        readonly VectorShape _discLook, _arrowLook;
+
+        /// <summary>Turns the arrow outwards and paints the mark for who holds the hill. An arrow that points down has the words over it, not under it.</summary>
+        public void Point(float degrees, HillState hill)
+        {
+            _pivot.localRotation = Quaternion.Euler(0f, 0f, degrees);
+            float down = -Mathf.Sin(degrees * Mathf.Deg2Rad);
+            bool under = down > (_under ? 0.2f : 0.35f);
+            if (under != _under) { _under = under; float f = _size; _size = 0f; Size(f); }
+            Color c = Strong(hill);
+            _discLook.SetFill(c);
+            _arrowLook.SetFill(c);
+        }
 
         /// <summary>edge = the pointer on the screen's edge, over = the mark above the hill, as GameHud builds them.</summary>
         public DemoHillMark(RectTransform edge, RectTransform over)
@@ -213,6 +233,12 @@ namespace CriticalMass.Runtime.Hud
             _crown = (RectTransform)_disc.Find("Crown");
             _pivot = (RectTransform)edge.Find("Arrow Pivot");
             _arrow = (RectTransform)_pivot.Find("Arrow");
+            _discLook = _disc.GetComponent<VectorShape>();
+            _arrowLook = _arrow.GetComponent<VectorShape>();
+            _arrowLook.RimPx = 2.5f;
+            _arrowLook.OutlineColor = DemoHudLook.Ink;
+            _arrowLook.OutlinePx = 4f;
+            _discLook.RimPx = 4f;
             _far = edge.Find("Distance").GetComponent<Text>();
             DemoHudUi.AsDistance(_far);
             _name = DemoHudUi.MarkName(edge, Word);
@@ -229,14 +255,15 @@ namespace CriticalMass.Runtime.Hud
         {
             if (f == _size) return;
             _size = f;
-            _edge.sizeDelta = 2f * f * HudEdgeMarkers.MarkerHalf;
-            MenuUi.Place(_disc, 14f * f, 11f * f, 60f * f, 60f * f);
+            _edge.sizeDelta = 2f * f * Half;
+            float mid = _under ? 82f : 62f;
+            MenuUi.Place(_disc, 32f * f, (mid - 30f) * f, 60f * f, 60f * f);
             MenuUi.Place(_crown, 8f * f, 8f * f, 44f * f, 44f * f);
-            MenuUi.Place(_pivot, 44f * f, 41f * f, 0f, 0f);
-            _arrow.sizeDelta = new Vector2(18f * f, 24f * f);
-            _arrow.anchoredPosition = new Vector2(37f * f, 0f);
-            DemoHudUi.AtMark(_name, f, DemoHudUi.MarkNameY, 88f);
-            DemoHudUi.AtMark(_far, f, DemoHudUi.MarkFarY, 88f);
+            MenuUi.Place(_pivot, 62f * f, mid * f, 0f, 0f);
+            _arrow.sizeDelta = new Vector2(30f * f, 34f * f);
+            _arrow.anchoredPosition = new Vector2(45f * f, 0f);
+            DemoHudUi.AtMark(_name, f, _under ? 14f : 105f, 124f, 62f);
+            DemoHudUi.AtMark(_far, f, _under ? 38f : 129f, 124f, 62f);
             _over.sizeDelta = new Vector2(120f * f, 76f * f);
             MenuUi.Place(_overDisc, 38f * f, 0f, 44f * f, 44f * f);
             MenuUi.Place(_overCrown, 4f * f, 4f * f, 36f * f, 36f * f);

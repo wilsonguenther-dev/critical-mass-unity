@@ -97,7 +97,8 @@ namespace CriticalMass.Sim.Core
                 case GuideStep.Dig: return DemoAsk.Dig;
                 case GuideStep.PutBack: return DemoAsk.PutBack;
                 case GuideStep.ThrowTnt: return DemoAsk.ThrowTnt;
-                case GuideStep.LandTnt: return DemoAsk.BlowAHole;
+                case GuideStep.LandTnt:
+                case GuideStep.ThrowAgain: return DemoAsk.BlowAHole;
                 case GuideStep.Wall: return DemoAsk.BuildAWall;
                 case GuideStep.Stack: return DemoAsk.StackIt;
                 case GuideStep.BreakOwn: return DemoAsk.BreakMyWall;
