@@ -40,6 +40,11 @@ namespace CriticalMass.Runtime.Camera
         /// point that high my own feet pushed the lens back to 5.9 u (FitDistance) and the enemy was drawn at 0.73 to 0.77 of his unframed
         /// height (limit 0.78); at 0.8 u it stands at 5.3 u, he is a tenth taller, and as much of him shows beside me.</summary>
         public const double NoTurnShoulderU = 1.2, NoTurnPitchDeg = 40, NoTurnLiftU = 0.8, NoTurnFocus = 0.6, NoTurnDistance = 4.4;
+        /// <summary>Over a fighter taller than PlainTallU the view looks down TallPitchDeg more for each u: the Builder's hat (2.7 u) hid four fifths of
+        /// the man before him. More shift to the side shows hardly more of him, and a higher look point only draws him smaller.</summary>
+        public const double PlainTallU = 2.3, TallPitchDeg = 20;
+        /// <summary>How far down the no-turn two-shot looks (deg) for my own height (FightFrame.Silhouette; 0 = not known).</summary>
+        public static double NoTurnPitch(double tall) => NoTurnPitchDeg + TallPitchDeg * Math.Max(0, Math.Min(0.4, tall - PlainTallU));
         /// <summary>The look point never moves more than this toward the enemy (u): a long-reach duel (Farmer, 1.8 u apart) kept
         /// my own feet below the screen with the share alone.</summary>
         public const double NoTurnFocusMaxU = 0.75;
@@ -55,9 +60,9 @@ namespace CriticalMass.Runtime.Camera
         /// none) at the player's own yaw: 1 = the lens shift and the pull-back fit, less = pulled in (share), 0 = a fighter's
         /// chest is hidden from the lens.</summary>
         public static double NoTurnClear(CriticalMass.Sim.Grid.MapDef map, double fx, double fy, double fz, double ownYaw, int side, double strength,
-            double mx, double my, double mz, double ex, double ey, double ez, SeeThroughCylinder[] cyl, int n)
+            double mx, double my, double mz, double ex, double ey, double ez, SeeThroughCylinder[] cyl, int n, double tall = 0)
         {
-            double pitch = FollowCamera.ThirdPitch + (NoTurnPitchDeg - FollowCamera.ThirdPitch) * strength;
+            double pitch = FollowCamera.ThirdPitch + (NoTurnPitch(tall) - FollowCamera.ThirdPitch) * strength;
             double sh = side * NoTurnShoulderU * strength, dist = FollowCamera.ThirdDistance;
             GroundCamera.Basis(ownYaw, out double ux, out double uz, out double rx, out double rz);
             double pr = pitch * Math.PI / 180, cp = Math.Cos(pr), sp = Math.Sin(pr);
@@ -351,6 +356,8 @@ namespace CriticalMass.Runtime.Camera
         public double ClearPlusHalf, ClearMinusHalf, ClearPlusQuarter, ClearMinusQuarter;
         /// <summary>fix/px-combat-camera-3: the player steers the yaw himself (manual look mode): the framing respects it.</summary>
         public bool Manual;
+        /// <summary>My own fighter's height (u, FightFrame.Silhouette): over a tall one the view looks further down. 0 = a plain one.</summary>
+        public double Tall;
     }
 
     /// <summary>
@@ -486,7 +493,7 @@ namespace CriticalMass.Runtime.Camera
                 }
                 _fold += YawOffset;   // never a yaw of its own (an Orbit-era offset left over is his)
                 YawOffset = 0;
-                PitchOffset = (CombatFrame.NoTurnPitchDeg - FollowCamera.ThirdPitch) * K;
+                PitchOffset = (CombatFrame.NoTurnPitch(f.Tall) - FollowCamera.ThirdPitch) * K;
                 Lift = CombatFrame.NoTurnLiftU * K;
                 Focus = CombatFrame.NoTurnFocus * K;
                 return;

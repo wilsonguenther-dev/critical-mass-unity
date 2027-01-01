@@ -179,7 +179,8 @@ wood because gathering is off.
 - **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
   minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **It wakes up first:** `KaijuWakes` (off; `-kaijuWakes`): for its first 5 seconds and while it grows up the hatched kaiju neither strikes nor chases
-  (`DemoConfig.Waking`, `Sim/Demo/Kaiju.Waking.cs`). Its face is sleepy as long. With `HatchMoment` the picture keeps the rule's time. Measured with `tools/data/waking.sh`.
+  (`DemoConfig.Waking`, `Sim/Demo/Kaiju.Waking.cs`). Its face is sleepy as long. When the grown one has roared it walks unsurely for `Unsure` seconds, from `Pace` up to its full speed, and still fights
+  nobody; the picture's walk is made of the same number (`DemoHooks.KaijuFirm`), so it can strike from the moment it walks firmly. With `HatchMoment` the picture keeps the rule's time. Measured with `tools/data/waking.sh`.
 - **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
   shows that it is done; the demo has its own class goals (`MatchWords.ShortGoals`), because the hut is off. `GoalsDoableTests` plays every ask in real
   matches (no Unity needed), `DemoAskWordsTests` holds the words against the list. A new line without an ask, or one nobody can finish, fails.
@@ -191,6 +192,11 @@ wood because gathering is off.
   (`VisitAfter`, `VisitBySight`: one enemy comes when the player has been alone; he knows only what one of them has seen, and nobody is sent
   to the player's base). While the player's side is behind, the first two rest (`EaseBehind`; not at Hard). At Balanced and Hard a lead can
   raise them past Normal to Hard, one at a time. `-reds balancedBefore` is Balanced without all this, as the first newcomers played it.
+  For the first minutes: `CallBehind` (before the hatch the side that is 15 points behind, either one, comes to the hill with everybody until
+  it is half as far behind), `ScoutAfter` (nobody has seen the player in the first 8 s of his life: one enemy looks at the egg, then at the bushes), `VisitRound` (a visitor
+  who sees him past the end of a wall walks round it instead of to and fro), `LetGoAfter` (away from the hill nobody
+  fights him longer than 12 s on end, then leaves him for 6 s), and the
+  enemies follow the score from the start instead of after a minute. `-reds balancedSecond` is Balanced without these.
   Off: `GroundWork` (Builders and Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.

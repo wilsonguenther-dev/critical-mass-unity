@@ -403,7 +403,7 @@ namespace CriticalMass.Runtime.View.Anim
 
             m.BeginPose();
             ShookNow = false;
-            float walkW = 0f;
+            float walkW = 0f, held = 0f;
             double since = simTime - slamAt, strike = simTime - _strikeAt, roar = simTime - _roarAt, getUp = simTime - _getUpAt;
             float slamLen = m.ClipLength(ArtMapping.Slam), berserkLen = m.ClipLength(ArtMapping.Berserk), roarLen = m.ClipLength(ArtMapping.Roar);
             float koLen = m.ClipLength(ArtMapping.KO);
@@ -486,8 +486,8 @@ namespace CriticalMass.Runtime.View.Anim
             }
             else if (rises)
             {
-                // The fall of the knock-out backwards: on its chest between its fists, up, half back down, and on its feet.
-                float held = _risesW * (float)Math.Min(1, (Demo.GrowingUp.Up - grows) / 0.15);
+                // The fall of the knock-out backwards: on its chest between its fists, up, half back down, and on its feet. HeavyRise does the stumble.
+                held = _risesW * (float)Math.Min(1, (Demo.GrowingUp.Up - grows) / 0.15);
                 walkW = (float)_walkShare * (1f - held);
                 m.Pose(ArtMapping.KO, koLen * (RisenShare + (DownShare - RisenShare) * Demo.GrowingUp.Low(grows)), held, false);
                 PoseGait(m, (1f - held) - walkW, walkW);
@@ -567,6 +567,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 bool climbing = curl > 0f || (climbs && hatched < Demo.HatchWalk.Out) || (OnHisWay != null && OnHisWay.Bounding), claw = dom == ArtMapping.Swipe;
                 bool own = down <= 0f && !climbing && (dom == ArtMapping.Idle || dom == ArtMapping.Walk || dom == ArtMapping.Run || dom == ArtMapping.Roar || dom == ArtMapping.Hatch);
+                if (held > 0f) HeavyRise.Apply(m, planter, grows, held);
                 planter.Apply(own || (claw && down <= 0f), own, speed < 1e-3 && _walkShare < 0.02, dSim);
             }
             if (wrote && down > 0f) DownPose(m, down, drawn, s);
@@ -601,16 +602,16 @@ namespace CriticalMass.Runtime.View.Anim
         const float RisenShare = 0.22f, DownShare = 0.56f;
         float _risesW = 1f;
 
-        /// <summary>The grown one's own first moments: both fists set down hard as it pushes itself up, then its one roar, unless it strikes.</summary>
+        /// <summary>The grown one's own first moments: each fist that takes the weight is heard, then its one roar, unless it strikes.</summary>
         void GrownRoar(bool grown, Kaiju k, World w, bool telegraph, double simTime, double slamAt, double u)
         {
             if (!grown || !(u >= 0)) { _grewRoared = false; _setDown = 0; return; }
-            int down = u >= 1.1 ? 2 : u >= 0.35 ? 1 : 0;
+            int down = HeavyRise.Thuds(u);
             if (down > _setDown)
             {
                 _setDown = down;
                 Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = -2, Kind = FootfallKind.KaijuStep, Position = Growing.At,
-                    Strength = Footfalls.KaijuStepStrength, Radius = Footfalls.KaijuStepRadius, Left = down == 1, Team = TeamId.Azure });
+                    Strength = Footfalls.KaijuStepStrength * (down > 2 ? 0.5f : 1f), Radius = Footfalls.KaijuStepRadius * (down > 2 ? 0.5f : 1f), Left = (down & 1) == 1, Team = TeamId.Azure });
             }
             if (_grewRoared || u < Demo.GrowingUp.RoarAt) return;
             if (telegraph || k.MeleeWindupIn > 0 || k.KoIn > 0 || simTime - slamAt < StrikeSeconds || simTime - _strikeAt < StrikeSeconds) return;   // as soon as its hands are free
@@ -702,8 +703,13 @@ namespace CriticalMass.Runtime.View.Anim
                 _purple = number;
                 _confused = 0;
                 _gait.Reset();
+                _struck = false;
             }
-            Awake = KaijuGait.Awake(simTime - _adultSeenAt);
+            double firm = DemoHooks.KaijuFirm(w, simTime);
+            _struck |= w.Kaiju.TelegraphIn > 0 || w.Kaiju.MeleeWindupIn > 0;
+            if (!double.IsNaN(firm)) Awake = firm;   // the waking rule says when it can strike, and the walk says the same
+            else if (!Demo.HatchMoment.Now) Awake = KaijuGait.Awake(simTime - _adultSeenAt);
+            else Awake = _struck ? Toward(Awake, 1, dSim / RousedSeconds) : KaijuGait.Firm(simTime - _adultSeenAt - Demo.GrowingUp.Over);
             if (dSim > 0)
             {
                 _purple = Toward(_purple, number, dSim / PurpleSeconds);
@@ -711,6 +717,10 @@ namespace CriticalMass.Runtime.View.Anim
             }
             _gait.Choose(Awake, _confused);
         }
+
+        /// <summary>Without the waking rule it may strike at any time: a blow of its own wakes it, this fast.</summary>
+        const double RousedSeconds = 0.5;
+        bool _struck;
 
         ModelView _baby;
         double _babyFear;
@@ -764,7 +774,7 @@ namespace CriticalMass.Runtime.View.Anim
         static void GlowUp(MaterialPropertyBlock b, KaijuState state, int glow, bool fromNobodys)
         {
             float k = glow / 100f;
-            KaijuLook side = state == KaijuState.Azure ? KaijuLook.Azures : state == KaijuState.Crimson ? KaijuLook.Crimson : KaijuLook.Nobodys;
+            KaijuLook side = state == KaijuState.Azure ? KaijuLook.Azures : state == KaijuState.Crimson ? KaijuLook.Crimson : state == KaijuState.Berserk ? KaijuLook.Wild : KaijuLook.Nobodys;
             float turned = fromNobodys ? Mathf.Clamp01(k / 0.45f) : 1f;
             Vector4 c = Vector4.Lerp(KaijuLook.Nobodys.Glow, side.Glow, turned) * (1f + 0.9f * k);
             c.w = Dressing.PaintedEgg.SeamsToo;

@@ -242,10 +242,13 @@ def results(path):
     root = ET.parse(path).getroot()
     top = root.find("test-suite")
     fx = {s.get("fullname"): int(s.get("testcasecount") or 0) for s in root.iter("test-suite") if s.get("type") == "TestFixture"}
+    # A test inherited from an abstract base carries the BASE as its class name; the fixture it ran in is the suite around it.
+    inside = {id(c): s.get("fullname").split("(")[0] for s in root.iter("test-suite") if s.get("type") == "TestFixture" and s.get("fullname")
+              for c in s.iter("test-case")}
     cases = []
     for c in root.iter("test-case"):
         m = c.find("failure/message")
-        cases.append((c.get("fullname"), c.get("classname"), c.get("result"), float(c.get("duration") or 0),
+        cases.append((c.get("fullname"), inside.get(id(c), c.get("classname")), c.get("result"), float(c.get("duration") or 0),
                       " ".join((m.text or "").split())[:300] if m is not None else ""))
     return int(top.get("testcasecount") if top is not None else 0), fx, cases
 
@@ -318,7 +321,9 @@ def verify(shards, fx, d, category):
         elif full != ran + skipped:
             bad.append(f"full list {full}, but {ran} ran and {skipped} are left out by category: {full - ran - skipped} unaccounted for")
     if any(re.search(r"\.CrowdSeen\d+Tests$", f) for f in fx):
-        b, lines = crowd(open(p, encoding="utf-8", errors="replace").read() for p in paths)
+        # Unity writes what a test prints to the console into the log beside the results, not into the XML.
+        logs = sorted(glob.glob(os.path.join(d, "**", "*.log"), recursive=True))
+        b, lines = crowd(open(p, encoding="utf-8", errors="replace").read() for p in paths + logs)
         bad += b
         out += lines
     kinds = collections.Counter(c[2] for r in runs for c in r[3])

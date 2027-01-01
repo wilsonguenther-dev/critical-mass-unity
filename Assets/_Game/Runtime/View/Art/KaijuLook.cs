@@ -43,7 +43,8 @@ namespace CriticalMass.Runtime.View.Art
 
         static bool? _limeForTests;
         public static bool Lime => _limeForTests ?? LimeWhenNobodys;
-        /// <summary>A kaiju in this state has lime crystals, and so has its picture: it is on nobody's side and the switch is on.</summary>
+        /// <summary>A baby in this state has lime crystals, and so has its picture: it is on nobody's side and the switch is on. (The fear of a wild one turns
+        /// them purple; the grown wild one is purple by itself, see Of.)</summary>
         public static bool IsLime(KaijuState state) => Lime && state != KaijuState.Azure && state != KaijuState.Crimson;
         /// <summary>Tests and captures only (null = the switch decides).</summary>
         public static void SetLimeForTests(bool? on) => _limeForTests = on;
@@ -74,11 +75,15 @@ namespace CriticalMass.Runtime.View.Art
         public const string NobodysGlow = ArtMapping.GlowNeutral, NobodysLight = "#F4FF9E";
         public static readonly KaijuLook Nobodys = new KaijuLook(NobodysGlow, NobodysLight);
 
+        /// <summary>The wild one's crystals: purple, as its baby's, its bar and its picture. Lime is food in this game, and nobody's.</summary>
+        public const string WildGlow = "#9A35F0", WildLight = "#E3B4FF";
+        public static readonly KaijuLook Wild = new KaijuLook(WildGlow, WildLight);
+
         /// <summary>What it wears. Its type does not show in its colours.</summary>
-        public static KaijuLook Of(KaijuState state) => state == KaijuState.Crimson ? Crimson : Lime && state != KaijuState.Azure ? Nobodys : Painted;
+        public static KaijuLook Of(KaijuState state) => state == KaijuState.Crimson ? Crimson : !Lime || state == KaijuState.Azure ? Painted : state == KaijuState.Berserk ? Wild : Nobodys;
 
         /// <summary>The look of a glow colour (ArtMapping.KaijuGlow), for pictures that have no match behind them.</summary>
-        public static KaijuLook OfGlow(string glowHex) => glowHex == ArtMapping.GlowCrimson ? Crimson : Lime && glowHex != ArtMapping.GlowAzure ? Nobodys : Painted;
+        public static KaijuLook OfGlow(string glowHex) => glowHex == ArtMapping.GlowCrimson ? Crimson : !Lime || glowHex == ArtMapping.GlowAzure ? Painted : glowHex == ArtMapping.GlowBerserk ? Wild : Nobodys;
 
         /// <summary>The light in the egg while it leans to Azure (HatchMoment): the painted cyan, said as two colours so it can change into another look.</summary>
         public static readonly KaijuLook Azures = new KaijuLook("#27B6F5", "#E2F8FF");

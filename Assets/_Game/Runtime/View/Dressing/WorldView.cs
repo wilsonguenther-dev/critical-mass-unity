@@ -1966,6 +1966,22 @@ namespace CriticalMass.Runtime.View.Dressing
             return FinishGroup(job);
         }
 
+        /// <summary>Gives the mesh, whose sub-mesh 0 is already all of its triangles, the leaves of its ranges as sub-meshes of their own (StoneCells).
+        /// The only place that sets a sub-mesh beyond the first by hand: at no moment do two of them share an index.</summary>
+        public static void LayParts(Mesh mesh, List<int> tri, StoneCells cells)
+        {
+            const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+            List<(int start, int count)> at = cells.Layout();
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tri, 1, false);   // the second copy, as one; the first leaf then shrinks it, the others lie behind that one
+            mesh.subMeshCount = cells.Parts;
+            for (int i = 0; i < cells.All.Count; i++)
+            {
+                StoneCells.Range q = cells.All[i];
+                if (q.Part > 0) mesh.SetSubMesh(q.Part, new SubMeshDescriptor(at[q.Part].start, at[q.Part].count) { bounds = q.Box, firstVertex = q.FirstVertex, vertexCount = q.Vertices }, asIs);
+            }
+        }
+
         /// <summary>The mesh and GameObject of a computed group (main thread).</summary>
         private GameObject FinishGroup(GroupJob job)
         {
@@ -1996,16 +2012,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 b.Expand(1.2f); // the sway clamps at 0.6 u: never culled while bent
                 mesh.bounds = b;
             }
-            if (job.Cells != null)
-            {
-                const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
-                mesh.subMeshCount = job.Cells.All.Count;
-                for (int i = 1; i < job.Cells.All.Count; i++)
-                {
-                    StoneCells.Range q = job.Cells.All[i];
-                    mesh.SetSubMesh(i, new SubMeshDescriptor(q.Start, q.Count) { bounds = q.Box, firstVertex = q.FirstVertex, vertexCount = q.Vertices }, asIs);
-                }
-            }
+            if (job.Cells != null) LayParts(mesh, tri, job.Cells);
             mesh.UploadMeshData(true);
             var go = new GameObject(name);
             go.transform.SetParent(_makeParent != null ? _makeParent : _root, false);

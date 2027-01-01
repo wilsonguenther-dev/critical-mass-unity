@@ -635,7 +635,7 @@ namespace CriticalMass.Runtime.View
             bool hatched = w.Match.Hatched && k.State != KaijuState.Egg;
             bool on = false;
             Vector2 p = Vector2.zero;
-            if (hatched) on = Project(cam, BarPoint(w, Driver.Alpha), out p);
+            if (hatched) on = Project(cam, BarPoint(w, Driver.Alpha), out p) && !Demo.HatchMoment.FaceToFace(w, Driver.Alpha);
             bool mine = _myHit;
             _myHit = false;
             if (_bar.gameObject.activeSelf != on) _bar.gameObject.SetActive(on);

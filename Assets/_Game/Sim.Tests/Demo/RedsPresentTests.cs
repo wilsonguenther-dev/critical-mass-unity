@@ -153,31 +153,29 @@ namespace CriticalMass.Sim.Tests.Demo
                 BotsDemoConfig k = DemoHooks.Cfg(w).Bots;
                 PadDef pad = w.Map.Pads[0];
                 double lastX = 0, lastZ = 0;
-                int at = -1;
+                int at = -1, born = 0;
                 // BeginStep looks before anybody moves: the places of the step before
                 var px = new double[w.ActorCount];
                 var pz = new double[w.ActorCount];
                 var up = new bool[w.ActorCount];
-                bool had = false;
+                bool had = false, sees = false;   // judged with the walls of that moment too
                 DemoKit.Run(w, 300 * Hz, null, x =>
                 {
                     if (had)
                     {
-                        if (!up[0]) at = -1;
-                        for (int i = x.ActorCount / 2; i < x.ActorCount && up[0]; i++)
-                        {
-                            double dx = px[i] - px[0], dz = pz[i] - pz[0];
-                            if (!up[i] || DemoHooks.Benched(x, i) || dx * dx + dz * dz > k.SightRange * k.SightRange || !SegmentClear.Clear(x.Map, px[i], pz[i], px[0], pz[0])) continue;
-                            lastX = px[0];
-                            lastZ = pz[0];
-                            at = x.Tick;
-                            break;
-                        }
+                        if (!up[0]) { at = -1; born = x.Tick; }
+                        if (sees) { lastX = px[0]; lastZ = pz[0]; at = x.Tick; }
                         double hx = px[0] - pad.X, hz = pz[0] - pad.Z;
                         for (int i = x.ActorCount / 2; i < x.ActorCount; i++)
                         {
                             if (!DemoHooks.VisitsPlayer(x, i)) continue;
-                            Assert.AreNotEqual(-1, at, "nobody has seen him yet");
+                            if (at < 0)   // not since he came to life: after a while one looks at the egg, a guess that has nothing to do with where he is
+                            {
+                                Assert.Greater(x.Tick - born, k.ScoutAfter * Hz - 3, "nobody has seen him yet");
+                                at = born + (int)(k.ScoutAfter * Hz);
+                                lastX = x.Map.Shrine.X;
+                                lastZ = x.Map.Shrine.Z;
+                            }
                             Assert.Greater(Math.Sqrt(hx * hx + hz * hz), pad.R + 5, "he is at home");
                             bool looks = DemoHooks.LooksForPlayer(x, i, out double lx, out double lz, out _);
                             if (!looks) { seen++; Assert.LessOrEqual(x.Tick - at, 1, "only while one of them sees him"); continue; }
@@ -189,6 +187,12 @@ namespace CriticalMass.Sim.Tests.Demo
                         }
                     }
                     for (int i = 0; i < x.ActorCount; i++) { px[i] = x.X[i]; pz[i] = x.Z[i]; up[i] = x.Actors[i].Alive; }
+                    sees = false;
+                    for (int i = x.ActorCount / 2; i < x.ActorCount && up[0] && !sees; i++)
+                    {
+                        double dx = px[i] - px[0], dz = pz[i] - pz[0];
+                        sees = up[i] && !DemoHooks.Benched(x, i) && dx * dx + dz * dz <= k.SightRange * k.SightRange && SegmentClear.Clear(x.Map, px[i], pz[i], px[0], pz[0]);
+                    }
                     had = true;
                 });
             }
