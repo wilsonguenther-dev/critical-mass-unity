@@ -371,10 +371,12 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             yield return Expect(() => World.PushEvent(W, SimEventType.FeintBaited, 0, e, W.X[0], W.Z[0], 0), ActionTags.BaitedWord);
 
             yield return Expect(() => World.PushEvent(W, SimEventType.HitBlocked, e, 0, W.X[e], W.Z[e], PlayerReasons.BlockedParried), ActionTags.ParryWord);
-            double now = Time.unscaledTimeAsDouble;
+            double now = _shownAt;   // the frame that drew it: one frame of a slow machine is longer than the whole hold
             Assert.IsTrue(MovesPoses.Holding(e, now), "parry hold (80 ms) latched on the parrier, same frame");
             Assert.IsTrue(MovesPoses.Holding(0, now), "parry hold (80 ms) latched on the attacker, same frame");
         }
+
+        double _shownAt;
 
         IEnumerator Expect(Action push, string word)
         {
@@ -383,6 +385,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             // event, just as a sim event decoded in a frame's Update is drawn in that frame's LateUpdate. The old rig read the
             // frame number after a yield (N + 1).
             int pushed = Time.frameCount;
+            _shownAt = Time.unscaledTimeAsDouble;
             push();
             yield return null;
             yield return EndOfFrame();
