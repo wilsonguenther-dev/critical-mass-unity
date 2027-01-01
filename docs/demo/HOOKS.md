@@ -219,5 +219,10 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **Restart** builds or resets the whole world; lane state must be cleared in its own `Reset`.
 - **Biomass is never lost.** A fighter who leaves the field (removed, cleared) or is stood up again by a class pick drops his load
   first: call `DemoHooks.LeaveLoad` before emptying his arms. `BiomassTests.BiomassIsNeverLostWhileFightersComeAndGo` keeps the books.
+- **The egg.** Who stands at it with a load reads "Hold E to feed the egg" in the prompt and in the goal line, with a bar that fills; after a press that
+  was too short "Keep holding". `DemoAsks.AtHand` is the one rule for what holding the button does, for the prompt and for the player in
+  `GoalsDoableTests` who presses only what the screen names (`DemoAsks.KeyOf`: in the line, in the prompt, or beside his weapon). At the egg the
+  button never passes the load to a Farmer. A throw at the egg goes into it (`DemoHooks.ThrowFeeds`: in reach, and the pointer on it or the line of the throw
+  within `EggAimSlack` of its middle) and counts as fed when it lands. One that misses finishes no step: the line says "Missed" (`DemoHooks.Loose`) until it is picked up, for 12 seconds.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.

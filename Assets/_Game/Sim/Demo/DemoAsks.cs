@@ -13,7 +13,7 @@ namespace CriticalMass.Sim.Core
         None,
 
         // everybody
-        StandOnTheHill, PushThemOff, FeedTheEgg, FeedCrystals, DropTheLoad, KeepAway, HandOver, KnockThePillar,
+        StandOnTheHill, PushThemOff, FeedTheEgg, FeedCrystals, PickItUp, DropTheLoad, KeepAway, HandOver, KnockThePillar,
 
         // the goal of each class (the Farmer's is FeedTheEgg)
         KnockOutOnTheHill, OpenTheHillWall, HitWithTnt, BuildAWall, HealAFriend,
@@ -25,8 +25,44 @@ namespace CriticalMass.Sim.Core
     /// <summary>What he presses for it. Walk = only his feet.</summary>
     public enum AskButton { Walk, Attack, DigPlace, Interact, Throw }
 
+    /// <summary>What holding the button does where he stands now; the prompt names the button for it (DemoHudView.ApplyPrompt).</summary>
+    public enum HandJob { None, FeedBiomass, FeedCrystals, PickUpBiomass, PickUpCrystals }
+
+    /// <summary>Where the screen names the button of an ask: in the line itself, in the prompt under the fighter once he is there, or
+    /// beside the picture of his weapon, which is always on. Feet = no button.</summary>
+    public enum KeyPlace { Feet, Line, Prompt, Weapon }
+
     public static class DemoAsks
     {
+        /// <summary>The one rule for the prompt and for the player in the tests who presses only what the screen names. The egg comes before
+        /// everything else he could do there.</summary>
+        public static HandJob AtHand(World w, int me)
+        {
+            Actor a = w.Actors[me];
+            if (w.Match.Hatched || !a.Alive) return HandJob.None;
+            if (DemoHooks.FeedsHere(w, me))
+            {
+                if (a.Carry == CarryKind.Corruption) return HandJob.FeedCrystals;
+                if (!w.Match.BerserkLocked) return HandJob.FeedBiomass;   // a wild one is nobody's: then the line says how to put it down
+            }
+            int node = SimResources.GatherNode(w, me);
+            return node < 0 ? HandJob.None : w.Nodes[node].Kind == NodeKind.Corruption ? HandJob.PickUpCrystals : HandJob.PickUpBiomass;
+        }
+
+        public static KeyPlace KeyOf(DemoAsk a)
+        {
+            switch (a)
+            {
+                case DemoAsk.FeedTheEgg:
+                case DemoAsk.FeedCrystals:
+                case DemoAsk.HandOver: return KeyPlace.Prompt;
+                case DemoAsk.PushThemOff:
+                case DemoAsk.KnockThePillar:
+                case DemoAsk.BreakMyWall: return KeyPlace.Weapon;
+                default: return ButtonOf(a) == AskButton.Walk ? KeyPlace.Feet : KeyPlace.Line;
+            }
+        }
+
         /// <summary>The goal of a class in the demo's rules. The hut and its levels are off there, so a Miner cannot bank ore; the cracked walls
         /// round the hill are real, his blows open them, and every one is a new way in for his team.</summary>
         public static DemoAsk OfClass(ClassId c)

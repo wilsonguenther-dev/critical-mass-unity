@@ -10,6 +10,7 @@ using CriticalMass.Runtime.View.B17;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests.Demo
 {
@@ -85,6 +86,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 { DemoHudWords.StandOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
                 { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
+                { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
                 { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.KeepOffAzure, DemoAsk.KeepAway }, { DemoHudWords.KeepOffCrimson, DemoAsk.KeepAway },
                 { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.KeepAway }, { DemoHudWords.NoScoreCrimson, DemoAsk.KeepAway },
                 { "", DemoAsk.None },
@@ -100,17 +102,75 @@ namespace CriticalMass.Runtime.Tests.Demo
                     foreach (HillState h in Enum.GetValues(typeof(HillState)))
                         foreach (KaijuState k in Enum.GetValues(typeof(KaijuState)))
                             foreach (CarryKind carry in new[] { CarryKind.None, CarryKind.Biomass, CarryKind.Corruption })
-                                for (int bits = 0; bits < 16; bits++)
+                                for (int bits = 0; bits < (carry == CarryKind.None ? 48 : 16); bits++)
                                 {
                                     var s = new HudState
                                     {
                                         HasPlayer = true, Alive = true, Hp = 80, MaxHp = 100, Team = TeamId.Azure, Cls = c, Hill = h, Kaiju = k, Hatched = k != KaijuState.Egg, UntilHatch = k == KaijuState.Egg ? 120 : 0,
                                         Carry = carry, CarryAmount = carry == CarryKind.None ? 0 : 5, ClockRemaining = 200,
-                                        OffHill = (bits & 1) != 0, AtEgg = (bits & 2) != 0, KaijuNear = (bits & 4) != 0, KaijuBlocksHill = (bits & 8) != 0 ? 0 : -1,
+                                        OffHill = (bits & 1) != 0, AtEgg = (bits & 2) != 0, KaijuNear = (bits & 4) != 0, KaijuBlocksHill = (bits & 8) != 0 ? 0 : -1, Loose = (DemoHooks.LooseLoad)(bits >> 4),
                                     };
                                     string line = DemoHudWords.Line(step, s);
                                     Assert.IsTrue(known.ContainsKey(line), "nobody has said what this line asks for: " + line);
                                 }
+        }
+
+        /// <summary>The player in GoalsDoableTests who only reads believes DemoAsks.KeyOf. So where it says the line names the button, the line has to; where it
+        /// says the prompt does, there has to be one with the button in it; and the picture of the weapon has its button always.</summary>
+        [Test]
+        public void TheButtonOfEveryAskIsOnTheScreenWhereTheReaderLooks()
+        {
+            var lines = new Dictionary<DemoAsk, List<string>>();
+            void Add(DemoAsk a, string line) { if (!lines.TryGetValue(a, out List<string> l)) lines[a] = l = new List<string>(); l.Add(line); }
+            foreach (GuideStep s in Enum.GetValues(typeof(GuideStep))) if (DemoGuide.Words(s, ControlDevice.KeyboardMouse) is string w) Add(DemoAsks.OfStep(s), w);
+            foreach (ClassId c in ClassIds.All) Add(DemoAsks.OfClass(c), ClassGoals.Line(c, ControlDevice.KeyboardMouse));
+            foreach (DemoAsk a in Enum.GetValues(typeof(DemoAsk)))
+            {
+                AskButton b = DemoAsks.ButtonOf(a);
+                switch (DemoAsks.KeyOf(a))
+                {
+                    case KeyPlace.Feet: Assert.AreEqual(AskButton.Walk, b, a.ToString()); break;
+                    case KeyPlace.Weapon: Assert.AreEqual(AskButton.Attack, b, a.ToString()); break;
+                    case KeyPlace.Prompt: Assert.AreEqual(AskButton.Interact, b, a.ToString()); break;
+                    case KeyPlace.Line:
+                        if (b == AskButton.Throw) { StringAssert.Contains("X", DemoGuide.NoUseWords("X")); break; }
+                        Assert.IsTrue(lines[a].Any(l => Named(l).Contains(Token(b))), a + ": no line names its button");
+                        break;
+                }
+            }
+            var root = new GameObject("Root", typeof(RectTransform));
+            try
+            {
+                var go = new GameObject("View");
+                go.transform.SetParent(root.transform, false);
+                DemoHudView v = go.AddComponent<DemoHudView>();
+                v.Build(root.transform);
+                string key = InputGlyphs.ForAction("Interact").Words;
+                v.SetPrompt(12, DemoHudWords.ToFeed, "Interact", -1, -1f);
+                Assert.AreEqual("Hold " + key + " to feed the egg", v.PromptLine);
+                v.SetPrompt(13, DemoHudWords.ToFeed, "Interact", -1, -1f);
+                Assert.AreEqual("Keep holding " + key + " to feed the egg", v.PromptLine);
+                foreach (string what in new[] { DemoHudWords.PickUpBiomass, DemoHudWords.PickUpCrystals })
+                {
+                    v.SetPrompt(4, what, "Interact", -1, -1f);
+                    Assert.AreEqual("Hold " + key + " " + what, v.PromptLine);
+                }
+                v.SetPrompt(1, DemoHudWords.ToFeed, null, 8, -1f);
+                Assert.AreEqual("Let go to feed the egg: 8", v.PromptLine);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        /// <summary>The egg is higher than the ground under it, so a pointer on its picture stands on ground behind it.</summary>
+        [Test]
+        public void ThePointerOnThePictureOfTheEggIsOnTheEgg()
+        {
+            const double camX = 0, camZ = 12, up = 16, top = 1.7;   // the egg at 0, 0
+            Assert.IsTrue(BiomassThrow.OnTheEgg(0, 0, camX, camZ, up, 0, 0, top));
+            Assert.IsTrue(BiomassThrow.OnTheEgg(0, -1.9, camX, camZ, up, 0, 0, top), "its top, seen against the ground behind");
+            Assert.IsFalse(BiomassThrow.OnTheEgg(0, -3, camX, camZ, up, 0, 0, top), "the ground behind it");
+            Assert.IsFalse(BiomassThrow.OnTheEgg(0, 2, camX, camZ, up, 0, 0, top), "in front of it");
+            Assert.IsFalse(BiomassThrow.OnTheEgg(2, -1, camX, camZ, up, 0, 0, top), "beside it");
         }
 
         [Test]

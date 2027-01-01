@@ -115,7 +115,7 @@ namespace CriticalMass.Runtime.View
             if (air)
             {
                 double dx = s.PileX[k] - s.PileFromX[k], dz = s.PileZ[k] - s.PileFromZ[k];
-                lift = TntArc.Height(at, Mathf.Sqrt((float)(dx * dx + dz * dz))) + Mathf.Lerp(GrenadeTuning.HandLift, 0f, at);
+                lift = TntArc.Height(at, Mathf.Sqrt((float)(dx * dx + dz * dz))) + Mathf.Lerp(GrenadeTuning.HandLift, s.PileX[k] == w.Map.Shrine.X && s.PileZ[k] == w.Map.Shrine.Z ? EggMiddle(w) : 0f, at);
                 spin += at * 220f;
             }
             float age = (Time.time - p.PopAt) / PopSeconds, squash = age >= 0f && age < 1f ? 0.25f * (1f - age) : 0f, size = HeapSize(units);
@@ -140,6 +140,9 @@ namespace CriticalMass.Runtime.View
             return p;
         }
 
+        /// <summary>The egg stands on a raised stone: a throw that goes into it ends at its middle, not under the stone.</summary>
+        static float EggMiddle(World w) => (float)(KaijuMoments.RaisedTop(w.Map, w.Map.Shrine.X, w.Map.Shrine.Z) + KaijuMoments.EggHeight * 0.5);
+
         void Aim(World w)
         {
             bool on = BiomassThrow.Aiming;
@@ -156,15 +159,15 @@ namespace CriticalMass.Runtime.View
             if (!on) return;
             int me = LocalSeat.Actor;
             double ox = w.PrevX[me] + (w.X[me] - w.PrevX[me]) * _driver.Alpha, oz = w.PrevZ[me] + (w.Z[me] - w.PrevZ[me]) * _driver.Alpha;
-            float big = BiomassThrow.All ? 1.5f : 1f;
+            float big = BiomassThrow.All ? 1.5f : 1f, egg = BiomassThrow.AtTheEgg ? EggMiddle(w) : 0f;
             for (int i = 0; i < Beads; i++)
             {
                 GrenadeRead.ArcPoint(i + 1, Beads + 1, ox, oz, BiomassThrow.LandX, BiomassThrow.LandZ, out double x, out double z, out float lift);
-                _beads[i].position = SimSpace.ToWorld(x, GroundHeight.At(w.Map, x, z) + lift, z);
+                _beads[i].position = SimSpace.ToWorld(x, GroundHeight.At(w.Map, x, z) + lift + egg * (i + 1) / (Beads + 1), z);
                 _beads[i].localScale = Vector3.one * (0.14f * big);
             }
-            _ring.position = SimSpace.ToWorld(BiomassThrow.LandX, GroundHeight.At(w.Map, BiomassThrow.LandX, BiomassThrow.LandZ) + 0.06f, BiomassThrow.LandZ);
-            _ring.localScale = Vector3.one * (RingScale * big);
+            _ring.position = SimSpace.ToWorld(BiomassThrow.LandX, GroundHeight.At(w.Map, BiomassThrow.LandX, BiomassThrow.LandZ) + 0.06f + (BiomassThrow.AtTheEgg ? (float)KaijuMoments.RaisedTop(w.Map, BiomassThrow.LandX, BiomassThrow.LandZ) : 0f), BiomassThrow.LandZ);
+            _ring.localScale = Vector3.one * (RingScale * (BiomassThrow.AtTheEgg ? 2f : big));   // round the egg, on the stone it stands on
         }
 
         void MakeAim()

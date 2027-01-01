@@ -153,7 +153,7 @@ namespace CriticalMass.Sim.Core
             for (int id = 0; id < n; id++)
             {
                 Actor a = w.Actors[id];
-                if (!a.Alive || a.StandUp > 0 || !w.Inputs[id].Interact || w.Depth.PrevInteract[id] != 0 || IsBestFeeder(w, a.Cls)) continue; // U-070: a Farmer never hands off
+                if (!a.Alive || a.StandUp > 0 || !w.Inputs[id].Interact || w.Depth.PrevInteract[id] != 0 || IsBestFeeder(w, a.Cls) || DemoHooks.FeedsHere(w, id)) continue; // U-070: a Farmer never hands off; demo-hook: at the egg the button feeds it
                 int j = HandoffTarget(w, id);
                 if (j < 0) continue;
                 Actor r = w.Actors[j];
