@@ -341,7 +341,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void ABoldButtonShowsARingForTheKeysAndNoneForTheMouse()
         {
-            Assert.IsFalse(BoldFocus.Default, "the new outline waits for the owners' yes");
+            Assert.IsTrue(BoldFocus.Default, "the owners said yes to the new outline; this is the look before it");
+            BoldFocus.On = false;
             bool was = MenuItem.PointerNavigated;
             ControlDevice device = ControlBindings.ActiveDevice;
             try

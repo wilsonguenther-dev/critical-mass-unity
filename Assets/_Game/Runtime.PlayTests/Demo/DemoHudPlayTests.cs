@@ -29,6 +29,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         public void TearDown()
         {
             DemoHud.Override = null;
+            MatchScreenTwo.Override = null;
             DemoMessages.Clear();
             Object.Destroy(_root);
         }
@@ -52,14 +53,21 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         }
 
         [UnityTest]
-        public IEnumerator EveryBoxKeepsItsWordsAfterTheCanvasIsRebuilt()
+        public IEnumerator EveryBoxKeepsItsWordsAfterTheCanvasIsRebuilt() => BoxesKeepTheirWords(true);
+
+        [UnityTest]
+        public IEnumerator EveryBoxOfTheScreenBeforeItKeepsItsWords() => BoxesKeepTheirWords(false);
+
+        IEnumerator BoxesKeepTheirWords(bool two)
         {
+            MatchScreenTwo.Override = two;
             GameConfig cfg = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(cfg);
             World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2 });
             DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetBiomass, 3, actor: 0));
             DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetCorruption, 35));
             SimStep.Step(w);
+            w.Match.Time = MatchScreenTwo.QuietSeconds + 2;   // the egg box, the tag and the news are all there
             var go = new GameObject("View");
             go.transform.SetParent(_root.transform, false);
             DemoHudView v = go.AddComponent<DemoHudView>();
@@ -69,15 +77,24 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             v.SetPrompt(5, null, null, 5, -1f);
             yield return null;
             yield return null;
-            Has(Shown(), "41", "58", "17:12", "Push Crimson off the hill", "Hatches in", "1:12", "Nobody has fed it yet", "Corruption", "35", "At 100 it goes wild",
-                "Carrying", "3", "Speed", "84", "Tap", "throw all", "Demo tools");
+            Has(Shown(), "41", "58", "17:12", "Push Crimson off the hill", "Hatches in", "1:12", "Nobody has fed it yet", "35",
+                "Carrying", "3", "84", "Tap", "throw all");
+            string pace = DemoHudWords.Pace(DemoHooks.CarrySpeed(w, LocalSeat.Actor));
+            if (pace.Length > 0) Has(Shown(), pace);
+            StringAssert.DoesNotContain("Demo tools", Shown(), "a presenter's key is on no player's screen");
+
+            if (two) Has(Shown(), "Crimson is scoring");
+            else Has(Shown(), "Corruption", "At 100 it goes wild");
 
             DemoMessages.Say("CRIMSON TOOK THE HILL", Urgency.News, 4f);
             v.Apply(w, State(true), false, false, 0.016f);
             yield return null;
             yield return null;
             string all = Shown();
-            Has(all, "Crimson took the hill", "Fights for Azure", "The kaiju chose Azure", "It has hatched");
+            Has(all, "Crimson took the hill", two ? "It fights for Azure" : "Fights for Azure");
+            if (two) Has(all, "Corruption");
+            else Has(all, "The kaiju chose Azure");
+            StringAssert.DoesNotContain("It has hatched", all, "its first line says it");
             StringAssert.DoesNotContain("Goal:", all, "one message at a time");
         }
     }

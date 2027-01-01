@@ -34,6 +34,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoMessages.Clear();
             DemoHud.Override = null;
+            MatchScreenTwo.Override = null;
             FirstMinutes.Override = null;
             MenuLook.WoodMatch = false;
         }
@@ -528,8 +529,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheBuiltScreenShowsTheHatchedKaijuAndDrawsNothingTwice()
+        public void TheBuiltScreenShowsTheHatchedKaijuAndDrawsNothingTwice([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             GameConfig cfg = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(cfg);
             World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2 });
@@ -542,11 +544,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 go.transform.SetParent(root.transform, false);
                 DemoHudView v = go.AddComponent<DemoHudView>();
                 v.Build(root.transform);
+                w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // the egg box and the news are there
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
                 StringAssert.Contains("Hatches in|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
-                StringAssert.Contains("Fights for Azure", box);
+                StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
                 StringAssert.Contains("35", box, "the corruption number stays");
                 StringAssert.DoesNotContain("chose", box, "said once");
                 StringAssert.DoesNotContain("hatched", box, "said once");
@@ -692,8 +695,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void DangerIsAnOrangeRingRoundABoxAndNewsIsGold()
+        public void DangerIsAnOrangeRingRoundABoxAndNewsIsGold([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             var root = new GameObject("Root", typeof(RectTransform));
             try
             {
@@ -713,6 +717,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 DemoMessages.Say("LOOK HERE", level, 3f);
                 WithView((v, w) =>
                 {
+                    w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // before that only an alarm is shown
                     v.Apply(w, State(KaijuState.Egg, true), false, false, 0.016f);
                     BoldShape paper = null;
                     foreach (BoldShape s in v.Box(DemoBox.Score).parent.GetComponentsInChildren<BoldShape>(true)) if (s.name == "Paper") paper = s;

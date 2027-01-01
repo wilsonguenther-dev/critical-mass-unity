@@ -93,6 +93,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             NewMenuPictures.On = menus;
             KaijuLook.SetFearForTests(fear);
+            KaijuLook.SetLimeForTests(false);
             string moment = NewMenuPictures.Moment(KaijuState.Berserk), result = NewMenuPictures.Result(KaijuState.Berserk);
             Assert.AreEqual(fear ? UiIcons.HatchlingWild : menus ? UiIcons.Adult[3] : UiIcons.Hatchling, moment);
             Assert.AreEqual(fear ? BoldLook.HatchlingWild : menus ? "portrait-kaiju-wild" : BoldLook.Hatchling, result);
@@ -117,13 +118,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         /// <summary>The egg on the shrine turns purple from its foot up; from the half on, its pictures are purple too, in the egg box, on the
         /// map, in the messages and on the results page. The old egg never turns, so its pictures do not either.</summary>
         [Test]
-        public void ACorruptedEggHasPurplePictures([Values] bool menus, [Values] bool egg, [Values(0, 90, 100, 200)] int number)
+        public void ACorruptedEggHasPurplePictures([Values] bool menus, [Values] bool egg, [Values(0, 49, 50, 100)] int number)
         {
             NewMenuPictures.On = menus;
             NewKaijuEgg.On = egg;
             World w = Corrupted(number);
             bool purple = NewKaijuEgg.Purple(w);
-            Assert.AreEqual(egg && number >= 100, purple);
+            Assert.AreEqual(egg && number >= DemoHooks.CorruptionMax / 2, purple);
             Assert.AreEqual(purple, NewKaijuEgg.Purple(number));
             Assert.AreEqual(purple ? UiIcons.EggCorrupt : UiIcons.Egg, DemoHudWords.KaijuIcon(KaijuState.Egg, false, false, purple));
             Assert.AreEqual(purple ? UiIcons.EggCrackingCorrupt : UiIcons.EggCracking, DemoHudWords.KaijuIcon(KaijuState.Egg, false, true, purple));
@@ -152,6 +153,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Alike(BoldLook.Load(EggCard + "-corrupt"), BoldLook.Load(EggCard), "results, egg");
             Alike(BoldLook.Load(BoldLook.KaijuLime), BoldLook.Load(BoldLook.Kaiju), "main menu");
             Alike(BoldLook.Load(BoldLook.HatchlingLime), BoldLook.Load(BoldLook.Hatchling), "results, baby");
+            Alike(BoldLook.Load(BoldLook.HatchlingCrimson), BoldLook.Load(BoldLook.Hatchling), "results, Crimson's baby");
         }
 
         static void Alike(Texture2D a, Texture2D b, string what)
@@ -161,7 +163,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(new Vector3(b.width, b.height, b.mipmapCount), new Vector3(a.width, a.height, a.mipmapCount), what);
         }
 
-        /// <summary>Blue is Azure's: with the switch on, a kaiju on nobody's side has lime crystals in its pictures too. Azure's and Crimson's stay as they are.</summary>
+        /// <summary>Blue is Azure's: with the switch on, a kaiju on nobody's side has lime crystals in its pictures too, and
+        /// Crimson's baby has its one cyan crystal red. Azure's stays as it is.</summary>
         [Test]
         public void TheLimeCrystalsAreInThePicturesOfNobodysKaiju([Values] bool menus, [Values] bool lime, [Values] bool fear)
         {
@@ -171,7 +174,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(menus ? UiIcons.Adult[0] : UiIcons.Hatchling, NewMenuPictures.NoSide);
             Assert.AreEqual(menus, IsNew(UiIcons.Get(NewMenuPictures.NoSide, 2), "nobody's"));
             Assert.AreEqual(lime ? BoldLook.HatchlingLime : BoldLook.Hatchling, NewMenuPictures.Result(KaijuState.Neutral));
-            foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson }) Assert.AreEqual(BoldLook.Hatchling, NewMenuPictures.Result(k), k.ToString());
+            Assert.AreEqual(BoldLook.Hatchling, NewMenuPictures.Result(KaijuState.Azure));
+            Assert.AreEqual(lime ? BoldLook.HatchlingCrimson : BoldLook.Hatchling, NewMenuPictures.Result(KaijuState.Crimson));
             Assert.AreEqual(fear ? BoldLook.HatchlingWild : lime ? BoldLook.HatchlingLime : BoldLook.Hatchling, BoldLook.HatchlingFor(KaijuState.Berserk), "a wild one is nobody's; fear goes first");
             Assert.AreEqual(menus && lime ? UiIcons.HatchlingLime : UiIcons.Hatchling, UiIcons.Young, "today's drawing is lime already");
 
@@ -181,14 +185,19 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(lime ? BoldLook.KaijuLime : BoldLook.Kaiju, kaiju.texture.name);
         }
 
-        /// <summary>The owners have not said yes yet.</summary>
+        /// <summary>The owners said yes: this is what a player's own start shows.</summary>
         [Test]
-        public void BothSwitchesAreOff()
+        public void AllThreeSwitchesAreOn()
         {
-            Assert.IsFalse(NewKaijuEgg.Default);
-            Assert.IsFalse(KaijuLook.LimeWhenNobodys);
-            Assert.IsFalse(NewKaijuEgg.Purple(Corrupted(200)));
-            Assert.AreEqual(BoldLook.Kaiju, BoldLook.MenuKaiju);
+            Assert.IsTrue(NewKaijuEgg.Default);
+            Assert.IsTrue(KaijuLook.LimeWhenNobodys);
+            Assert.IsTrue(KaijuLook.FrightenedBaby);
+            Assert.IsTrue(NewKaijuEgg.Purple(Corrupted(DemoHooks.CorruptionMax)));
+            Assert.AreEqual(BoldLook.KaijuLime, BoldLook.MenuKaiju);
+            Assert.AreEqual(BoldLook.HatchlingWild, BoldLook.HatchlingFor(KaijuState.Berserk));
+            Assert.AreEqual(BoldLook.HatchlingLime, BoldLook.HatchlingFor(KaijuState.Neutral));
+            Assert.AreEqual(BoldLook.HatchlingCrimson, BoldLook.HatchlingFor(KaijuState.Crimson));
+            Assert.AreEqual(BoldLook.Hatchling, BoldLook.HatchlingFor(KaijuState.Azure), "the cyan crystal is Azure's");
         }
     }
 }

@@ -2,7 +2,7 @@
 """compare-films.py BEFORE AFTER [-o PAGE.html] : one page of pairs, before and after, by name.
 
 BEFORE and AFTER are two film folders of the demo-look run: whole ones (match/, tour/, world/ ... inside), or one set of each
-(world-cams and world-cams-water, to see one switch off and on). Pictures and films pair up by set and name; the step number in front
+(world-cams-no-water and world-cams, to see one look off and on). Pictures and films pair up by set and name; the step number in front
 of a name does not count, so a stop added in between moves nothing. The same name twice in a set pairs in its order. What only one
 side has is listed at the end. The page links to the files where they lie: keep it on the Mac that has both folders.
 Click a pair to see it large; space or a click changes between before and after, Escape closes."""
