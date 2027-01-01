@@ -768,6 +768,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 World w = Driver != null ? Driver.World : null;
                 float shows = MatchScreenTwo.On && w != null ? MatchScreenTwo.Shows(DemoBox.Map, w.Match.Time, DemoHooks.FreePlay(w)) : 1f;
+                if (w != null) shows = Mathf.Min(shows, DemoGuide.Shows(DemoGuide.Step, w.Match.Time));
                 bool map = DemoHudLayout.Shown(DemoBox.Map, DemoHud.PanelOpen) && (shows > 0f || !_demoWorn);
                 GameObject m = Clusters[(int)HudCluster.Minimap].gameObject;
                 if (m.activeSelf != map) m.SetActive(map);
@@ -1297,6 +1298,8 @@ namespace CriticalMass.Runtime.Hud
                 hillMark = DemoHillMark.Over(Math.Sqrt(ax * ax + az * az), DemoHillMark.OnSomebody(w, cam,
                     HudEdgeMarkers.Box(hp, new Vector2(60f, 44f) * hill, scale), Driver != null ? Driver.Alpha : 1.0));
             }
+            bool quiet = DemoHud.Active && DemoGuide.Quiet;   // no mark at all in the first seconds
+            hillMark &= !quiet;
             _hillMarker.transform.parent.gameObject.SetActive(hillMark);
             if (hillMark)
             {
@@ -1309,7 +1312,7 @@ namespace CriticalMass.Runtime.Hud
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
             HillTag = hillMark && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
-            Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
+            Pointer(0, cam, hillWorld, hillOn || quiet, s, hx, hz, scale, sw, sh, hill);
             CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
             Vector3 kWorld = SimSpace.ToWorld(kx, GroundHeight.At(w.Map, kx, kz) + 2.0, kz);
             bool kOn = Project(cam, kWorld, out _);
@@ -1318,7 +1321,7 @@ namespace CriticalMass.Runtime.Hud
                 kOn |= !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((kx - s.PlayerX) * (kx - s.PlayerX) + (kz - s.PlayerZ) * (kz - s.PlayerZ)));
                 _marks[1].Call(DemoMarks.KaijuName(s));
             }
-            Pointer(1, cam, kWorld, kOn, s, kx, kz, scale, sw, sh);
+            Pointer(1, cam, kWorld, kOn || quiet, s, kx, kz, scale, sw, sh);
             // the guided first match: the way to the pillar, the bush or the bridge, by the same kind of mark
             if (DemoHud.Active && DemoGuide.Place(w, out double gx, out double gz))
             {

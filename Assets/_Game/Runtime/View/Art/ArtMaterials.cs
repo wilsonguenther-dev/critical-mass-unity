@@ -137,6 +137,19 @@ namespace CriticalMass.Runtime.View.Art
         }
 
         /// <summary>A character or prop in its team's colours, rim in the team core colour (characters only).</summary>
+        static readonly Dictionary<string, Material> Asleep = new Dictionary<string, Material>();
+
+        /// <summary>A bush nothing wants any more (the demo after the hatch): its own material pulled to a dull leaf green, so that its
+        /// fruit, which is painted to light itself, calls nobody. Made once per bush model, when the bush is (ActorViews.SyncNodes).</summary>
+        public static Material ForSleepingBush(ModelSpec spec)
+        {
+            if (Asleep.TryGetValue(spec.Key, out Material m) && m != null) return m;
+            m = new Material(ForTeam(spec, TeamId.Azure)) { name = "CMToonArt " + spec.Key + " asleep" };
+            m.SetVector("_HitFlash", new Vector4(0.05f, 0.15f, 0.035f, 0.65f));   // linear; the shader's last mix, over the self-lit parts too
+            Asleep[spec.Key] = m;
+            return m;
+        }
+
         public static Material ForTeam(ModelSpec spec, TeamId team)
         {
             Material m = For(spec, ArtMapping.Swatch(spec, team), team == TeamId.Azure ? Palette.Azure : Palette.Crimson);

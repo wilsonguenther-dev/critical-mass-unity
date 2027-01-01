@@ -125,8 +125,9 @@ namespace CriticalMass.Runtime.Menus
             _instance._stepStart = Time.unscaledTime;
         }
 
-        /// <summary>The demo build's words: the whole game in one line, and what the bar is doing.</summary>
-        public const string DemoStory = "Two teams. One hill. One egg.", DemoLine = "Getting the island ready";
+        /// <summary>The demo build's words: how to win and why there is an egg, and what the bar is doing.</summary>
+        public const string DemoLine = "Getting the island ready";
+        public static string DemoStory => Hud.FirstMinutes.On ? "Hold the hill to win.\nFeed the egg. It fights for you." : "Two teams. One hill. One egg.";
         /// <summary>The only keys a first match needs (action, word). The caps follow the player's own keys or pad.</summary>
         public static readonly (string action, string word)[] DemoKeys = { ("Move", "Move"), ("Attack", "Swing"), ("Interact", "Pick up") };
 
@@ -387,7 +388,7 @@ namespace CriticalMass.Runtime.Menus
                 shade.enabled = false;                    // the words sit on paper and wood instead
                 if (MenuLook.Bold) BoldLook.Heroes(space);
                 MenuLook.Put(space, "Story Paper", "paper", 84f, 498f, 760f, 104f);
-                MenuUi.Label(space, "Story", CMTokens.Display, 44, MenuLook.OnPaper, TextAnchor.MiddleCenter, 108f, 498f, 712f, 100f, DemoStory);
+                MenuUi.Label(space, "Story", CMTokens.Display, Hud.FirstMinutes.On ? 36 : 44, MenuLook.OnPaper, TextAnchor.MiddleCenter, 108f, 498f, 712f, 100f, DemoStory);
                 BuildKeys(space);
                 float x = 84f + MenuLook.Slide(770f, 498f);
                 MenuLook.Put(space, "Line Paper", "paper", x, 770f, 760f, 104f);

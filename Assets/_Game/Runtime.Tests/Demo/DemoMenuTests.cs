@@ -102,15 +102,28 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ThePauseMenuShowsOnlyTheSixAllowedLines()
+        public void ThePauseMenuShowsOnlyTheSevenAllowedLines()
         {
             PauseMenu p = Host().AddComponent<PauseMenu>();
             p.Build();
-            CollectionAssert.AreEqual(new[] { "Resume", "Change class", "Demo controls", "Settings", "Restart", "Quit" },
+            CollectionAssert.AreEqual(new[] { "Resume", "Change class", "Demo controls", "Guide: On", "Settings", "Restart", "Quit" },
                 p.RootItems.Select(i => i.Label.text).ToArray());
             Assert.IsNull(p.SpectateItem);
             Assert.IsNull(p.SwitchTeamItem);
             Assert.AreSame(p.RootItems[1], p.ChangeClassItem);
+            try
+            {
+                p.RootItems[3].Submitted();
+                Assert.IsFalse(GameSettings.GuideOn);
+                Assert.AreEqual("Guide: Off", p.RootItems[3].Label.text);
+            }
+            finally { GameSettings.GuideOn = true; }
+            for (int i = 1; i < p.RootItems.Count; i++)
+            {
+                var above = (RectTransform)p.RootItems[i - 1].transform;
+                var below = (RectTransform)p.RootItems[i].transform;
+                Assert.Greater(above.anchoredPosition.y, below.anchoredPosition.y, "one under the other");
+            }
         }
 
         [Test]
