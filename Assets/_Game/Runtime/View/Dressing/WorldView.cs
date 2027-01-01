@@ -140,6 +140,7 @@ namespace CriticalMass.Runtime.View.Dressing
             return m;
         }
         private HillState _hillShown = (HillState)(-1);
+        private bool _hillBlind;
         // DG-58: the bases file is parsed once per world build (it was re-read and re-parsed on every dig), the dirty-chunk
         // set is reused, and digs are merged into at most one re-plan every ReplanEveryFrames frames.
         public const int ReplanEveryFrames = 6;
@@ -591,8 +592,10 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Tints every hill-site material (ring, rim, arcs, horns, banners, breakables) for the hill state.</summary>
         public void ApplyHill(HillState s)
         {
-            if (s == _hillShown) return;
+            bool blind = HitLooks2.On && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            if (s == _hillShown && blind == _hillBlind) return;
             _hillShown = s;
+            _hillBlind = blind;
             foreach (Material m in _hillMats) TintHill(m, s);
         }
 
@@ -604,6 +607,14 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColor("_TeamCloth", Hex(cloth));
             m.SetColor("_TeamGlow", Hex(glow));
             m.SetColor("_TeamDark", Hex(dark));
+            if (!HitLooks2.On) return;
+            // the ring's turns read the two marker colours (HitLooks2.InTurns); the same where one side holds it, both teams' while contested
+            Color painted = m.GetColor("_DefaultGlow");
+            (Color first, Color second) = HitLooks2.RingColours(s, Hex(glow));
+            m.SetColor("_DefaultMarker", painted);
+            m.SetColor("_DefaultMarkerDark", painted);
+            m.SetColor("_TeamMarker", first);
+            m.SetColor("_TeamMarkerDark", second);
         }
 
         /// <summary>The hill-site materials ApplyHill tints (tests read them).</summary>
@@ -1687,6 +1698,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d);
+            if (HitLooks2.On && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
             if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);

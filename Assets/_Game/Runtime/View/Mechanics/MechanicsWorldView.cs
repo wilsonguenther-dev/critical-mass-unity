@@ -467,6 +467,7 @@ namespace CriticalMass.Runtime.View.Mechanics
         {
             Kaiju k = w.Kaiju;
             if (k == null || k.State == KaijuState.Egg || k.TelegraphIn <= 0) return;
+            if (HitLooks2.On && HitLooks2.SlamSpares(w, me)) return;   // nothing to run from: FxScene draws the quiet ring
             double r = w.Config.Kaiju.SlamRadius;
             Vector3 c = P(k.TelegraphX, k.TelegraphZ, 0.04f);
             // falloff: five bands, strongest at the centre (DG-85: 45 at the centre, at most 22 at the edge)

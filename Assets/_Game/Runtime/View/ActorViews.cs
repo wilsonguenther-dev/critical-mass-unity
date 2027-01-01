@@ -866,7 +866,7 @@ namespace CriticalMass.Runtime.View
             SetActive(_shards, shards);
             if (shards) _shards.SetMaterial(ArtMaterials.ForGlow(_shards.Spec, ArtMapping.GlowBerserk));
 
-            bool spikes = _spikes != null && k.TelegraphIn > 0 && k.State != KaijuState.Egg;
+            bool spikes = _spikes != null && k.TelegraphIn > 0 && k.State != KaijuState.Egg && !(HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor));   // no spikes round a slam that cannot hit the viewer
             SetActive(_spikes, spikes);
             if (spikes)
             {

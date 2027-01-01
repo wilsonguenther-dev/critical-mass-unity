@@ -58,6 +58,7 @@ namespace CriticalMass.Runtime.Game
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
+            ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
         };
 
         /// <summary>The kaiju's lime crystals while nobody owns him have a switch for tests only: this flag turns it for the pictures.</summary>
