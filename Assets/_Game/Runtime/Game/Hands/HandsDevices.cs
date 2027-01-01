@@ -19,6 +19,9 @@ namespace CriticalMass.Runtime.Game
 
         readonly List<InputDevice> _off = new List<InputDevice>();
         readonly InputSettings.BackgroundBehavior _background;
+#if UNITY_EDITOR
+        readonly InputSettings.EditorInputBehaviorInPlayMode _editorRule;
+#endif
         Keyboard _keys;
         Mouse _mouse;
         Gamepad _pad;
@@ -36,6 +39,10 @@ namespace CriticalMass.Runtime.Game
         {
             _background = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            _editorRule = InputSystem.settings.editorInputBehaviorInPlayMode;   // or keys would go to whichever Editor panel is in front
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
             foreach (InputDevice d in InputSystem.devices.ToArray()) SwitchOff(d);
             _keys = InputSystem.AddDevice<Keyboard>(Tag + "Keyboard");
             _mouse = InputSystem.AddDevice<Mouse>(Tag + "Mouse");
@@ -73,6 +80,9 @@ namespace CriticalMass.Runtime.Game
             foreach (InputDevice d in _off) if (d.added) InputSystem.EnableDevice(d);
             _off.Clear();
             InputSystem.settings.backgroundBehavior = _background;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode = _editorRule;
+#endif
         }
 
         /// <summary>The next piece of the list; what stays held is not pressed again.</summary>
