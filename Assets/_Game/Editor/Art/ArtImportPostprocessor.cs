@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 23;   // 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 24;   // 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -95,8 +95,14 @@ namespace CriticalMass.Editor.Art
             mi.animationCompression = spec != null && spec.GlowMap != null ? ModelImporterAnimationCompression.Optimal
                 : ModelImporterAnimationCompression.KeyframeReduction;
             mi.resampleCurves = true;
+            // Unity leaves out keys it can guess within half a degree a bone. Down a long arm that put a resting hand up to 6 cm in the
+            // ground (Art/_source~/new_models/check_ground.py). A tenth of a degree keeps it within 2 cm for about half as many keys again.
+            bool painted = spec != null && spec.Kind == ArtKind.Kaiju && spec.BaseMap != null;
+            mi.animationRotationError = mi.animationPositionError = painted ? PaintedKaijuKeyError : 0.5f;
         }
 
+        /// <summary>Degrees, and percent of a bone's place: KEEP in Art/_source~/new_models/landings.py is the same number.</summary>
+        public const float PaintedKaijuKeyError = 0.1f;
         public const float OutlineMatchMetres = 0.002f;
 
         /// <summary>True for a face decal PNG some ModelSpec names.</summary>

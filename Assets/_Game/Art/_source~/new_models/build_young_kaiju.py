@@ -1,10 +1,11 @@
 """The young kaiju for the game: blender -b --factory-startup -P build_young_kaiju.py -- KIT_BLEND NAME SCRATCH_DIR ASSETS_GAME_DIR
 NAME is YoungKaijuHatchling or YoungKaijuJuvenile. Out: Art/YoungKaiju/NAME.fbx, its texture and a report.
-Bones get the names the game's kaiju use (Foot.L becomes Foot_L); the clips are the kit's own, untouched. The hatchling
+Bones get the names the game's kaiju use (Foot.L becomes Foot_L); the clips are the kit's own, but for the frame a fist lands on (landings.py). The hatchling
 also carries the hatch's clips, two of them under the names the game's kaiju use: Attack is Swipe and Hit is Flinch."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import shape_points, shape_check
+from landings import soft_landings, played
 SRC, NAME, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.fps
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
@@ -45,8 +46,10 @@ for o in (lod0, lod1, shadow): o.data.materials.clear(); o.data.materials.append
 for o in [o for o in bpy.data.objects if o not in (arm, lod0, lod1, shadow)]: bpy.data.objects.remove(o)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
 W = weights(lod0); rep = {}
-def low(P, k): return skin(W, P, R, k)[:, 2].min()
-rep['lowest_mm'] = {c: [round(1000 * f(low(P, k) for k in range(0, len(P['Root']), 6)), 1) for f in (min, max)] for c, P in poses.items()}
+# landings.py: a fist that stops dead on the ground would be drawn 7 cm in it between two frames
+parent = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
+rep['soft_landings'] = {c: d for c, P in poses.items() for d in [soft_landings(c, P, parent, W, R, ends[c])] if d}; log('soft landings', rep['soft_landings'])
+rep['lowest_mm'] = {c: played(P, parent, W, R, ends[c]) for c, P in poses.items()}; assert min(r['low'] for r in rep['lowest_mm'].values()) > -45, rep['lowest_mm']
 clips = {c: write_action(arm, c, P) for c, P in poses.items()}
 for c, a in clips.items():
     if ends[c] % 1: a.use_frame_range = True; a.frame_start = 0; a.frame_end = ends[c]

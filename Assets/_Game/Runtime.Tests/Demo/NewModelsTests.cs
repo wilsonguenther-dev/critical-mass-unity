@@ -352,6 +352,44 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>The engine draws a curve through the frames of a clip: a fist that stops dead on the ground can be right on every frame and
+        /// still go through the ground between two of them. So: every quarter of a frame, at the size the game draws.</summary>
+        [TestCase(ArtMapping.KaijuHatchling)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuAdult)]
+        public void NoKaijuGoesIntoTheGroundBetweenTwoFrames(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            float size = key == ArtMapping.KaijuHatchling ? ArtMapping.HatchlingHeight / spec.Height : 1f;
+            GameObject go = Stand(key);
+            SkinnedMeshRenderer r = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == spec.Meshes[0]);
+            var baked = new Mesh();
+            _made.Add(baked);
+            var points = new List<Vector3>();
+            var under = new List<string>();
+            foreach (AnimationClip c in Entry(key).Clips)
+            {
+                float low = float.PositiveInfinity, when = 0f;
+                int steps = Mathf.CeilToInt(c.length * 120f);
+                for (int k = 0; k <= steps; k++)
+                {
+                    float t = Mathf.Min(k / 120f, c.length);
+                    c.SampleAnimation(go, t);
+                    r.BakeMesh(baked, true);
+                    baked.GetVertices(points);
+                    Matrix4x4 m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, r.transform.lossyScale);
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        float y = (m.m10 * points[i].x + m.m11 * points[i].y + m.m12 * points[i].z + m.m13) * size;
+                        if (y < low) { low = y; when = t; }
+                    }
+                }
+                Debug.Log($"[NewModels] {key} {c.name}, every quarter frame: lowest point {low:F3} u at {when:F3} s");
+                if (low < -0.05f) under.Add($"{c.name} {low:F3} u at {when:F3} s");
+            }
+            Assert.IsEmpty(under, key + " goes into the ground");
+        }
+
         [TestCaseSource(nameof(Keys))]
         public void TheFaceLeads(string key)
         {
