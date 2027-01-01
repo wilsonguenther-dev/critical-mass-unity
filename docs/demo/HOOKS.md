@@ -168,6 +168,11 @@ wood because gathering is off.
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
+  at arm's length and turn on a chaser. Off, and for the owners to choose: how hard the other side plays, `-reds gentle`, `-reds balanced` or
+  `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
+  behind, and both sides fight for the egg. Also off: `VisitAfter` (an enemy comes when the player has been alone), `GroundWork` (Builders and
+  Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on

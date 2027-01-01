@@ -30,6 +30,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>Lane 5.</summary>
         public FeelDemoState Feel = new FeelDemoState();
 
+        /// <summary>The computer fighters.</summary>
+        public BotsDemoState Bots = new BotsDemoState();
+
         /// <summary>The world's demo state, or null when the switch is off or the rules are not Full.</summary>
         public static DemoState Create(GameConfig cfg)
         {
@@ -45,6 +48,7 @@ namespace CriticalMass.Sim.Core
             Biomass.Init(w);
             Juvenile.Init(w);
             Feel.Init(w);
+            Bots.Init(w);
         }
 
         /// <summary>World.InitWorld (CreateWorld and ResetWorld), after every fighter stands at its spawn: back to the match start.</summary>
@@ -59,6 +63,7 @@ namespace CriticalMass.Sim.Core
             Biomass.Reset(w);
             Juvenile.Reset(w);
             Feel.Reset(w);
+            Bots.Reset();
         }
     }
 }
