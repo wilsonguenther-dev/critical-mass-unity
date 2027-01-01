@@ -222,6 +222,12 @@ namespace CriticalMass.Runtime.Hud
         public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
         public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
 
+        /// <summary>He threw it and it lies on the ground (HudState.Loose): a throw that missed the egg, and any other.</summary>
+        public const string Missed = "Missed. Walk over the biomass to pick it up", OnTheGround = "Walk over your biomass to pick it up";
+
+        /// <summary>The prompt at the egg, behind "Hold" and the button; after a press that was too short it starts with "Keep holding".</summary>
+        public const string ToFeed = "to feed the egg", KeepHolding = "Keep holding";
+
         /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
         public const double TooLateToFeed = 15;
 
@@ -237,8 +243,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
-            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
+            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
         /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
@@ -256,6 +262,7 @@ namespace CriticalMass.Runtime.Hud
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
             if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
+            if (!DemoGuide.OneThing && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
