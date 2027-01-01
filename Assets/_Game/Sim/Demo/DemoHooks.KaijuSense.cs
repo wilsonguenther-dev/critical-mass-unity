@@ -10,7 +10,7 @@ namespace CriticalMass.Sim.Config
     public sealed class KaijuSenseDemoConfig
     {
         public bool On = false;
-        /// <summary>It is worth hitting when this many of them are within NearIt of it ...</summary>
+        /// <summary>It is worth hitting while no enemy stands on the hill and this many of them are within NearIt of it ...</summary>
         public int Enough = 3;
         public double NearIt = 8;
         /// <summary>... or it has no more than this share of its health left ...</summary>
@@ -51,6 +51,7 @@ namespace CriticalMass.Sim.Core
                 if (ToKaiju(w, i) <= c.NearIt) near++;
                 if (a.IsHuman && w.KaijuNav.HitBy[i] > 0) person = true;
             }
+            if (Bots.TeamBrain.HillBodies(Bots.BotBrain.GetBotsState(w), team == 0 ? TeamId.Crimson : TeamId.Azure) > 0) near = 0;
             bool falling = w.Kaiju.Hp <= w.Kaiju.MaxHp * c.NearlyDown;
             if (!person && !falling && near < c.Enough) return true;
             double within = person || falling ? c.Join : c.NearIt;
@@ -70,6 +71,9 @@ namespace CriticalMass.Sim.Core
             }
             return true;
         }
+
+        /// <summary>BotFsm: from how far somebody who was sent to it still goes there. One who comes back to life at home goes to the hill.</summary>
+        internal static double GoesForItFrom(World w, double normal) => KaijuSense(w) ? Math.Min(normal, Cfg(w).KaijuSense.Join) : normal;
 
         static double ToKaiju(World w, int id)
         {

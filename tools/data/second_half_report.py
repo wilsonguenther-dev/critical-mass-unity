@@ -6,7 +6,7 @@ Standard library only."""
 import glob, math, sys
 
 NAMES = ("seed cls enemies seat arm chosen fed_a fed_c hatch_a hatch_c a c winner time turns up kos first_ko hits_on state "
-         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c").split()
+         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split()
 TEXT = {"cls", "enemies", "seat", "arm", "chosen", "winner", "state"}
 
 
@@ -16,6 +16,7 @@ def read(dirs):
         for f in sorted(glob.glob(d + "/part-*.tsv")):
             for line in open(f, encoding="utf-8"):
                 v = line.rstrip("\n").split("\t")
+                v += ["0"] * (len(NAMES) - len(v)) if len(v) >= 30 else []   # the first runs had three columns fewer
                 if line.endswith("\n") and len(v) == len(NAMES):
                     rows.append({k: x if k in TEXT else float(x) for k, x in zip(NAMES, v)})
     return rows
@@ -55,7 +56,7 @@ def kaiju_side(r):
 
 
 def worth(rows):
-    none = {(r["enemies"], r["seat"], r["seed"]): r for r in rows if r["arm"] == "none"}
+    none = {(r["enemies"], r["seat"], r["seed"]): r for r in rows if r["arm"].split("+")[0] == "none"}
     groups = {}
     for r in rows:
         s = side_of(r["arm"])
@@ -66,7 +67,7 @@ def worth(rows):
         return
     print("\nWhat the kaiju is worth: the same matches, with it and without any")
     print(f"{'enemies':10}{'seat':6}{'arm':44}{'n':>4} {'points':>14} {'wins without':>13}{'with':>6} {'enemy KOs +':>12}{'by kaiju':>9}{'enemy s down +':>15}"
-          f"{'enemy on hill':>14}{'own on hill':>12}{'hunting it':>11}{'up s':>6}")
+          f"{'enemy on hill':>14}{'own on hill':>12}{'hunting it':>11}{'on hill':>8}{'its way off':>12}{'up s':>6}")
     for key in sorted(groups):
         g = groups[key]
         e = ("c" if g[0][2] == "Azure" else "a")
@@ -74,7 +75,7 @@ def worth(rows):
         pts = [margin(r, s) - margin(b, s) for r, b, s in g]
         d = lambda k: mean(r[k] - b[k] for r, b, _ in g)
         print(f"{key[0]:10}{key[1]:6}{key[2]:44}{len(g):4d} {mean(pts):+7.0f} ± {error(pts):<4.0f} {100*mean(won(b, s) for _, b, s in g):12.0f}%{100*mean(won(r, s) for r, _, s in g):5.0f}%"
-              f" {d('kos_' + e):+12.1f}{mean(r['by_' + e] for r, _, _ in g):9.1f}{d('down_' + e):+15.0f}{d('hill_' + e):+14.0f}{d('hill_' + own):+12.0f}{mean(r['kite_' + e] for r, _, _ in g):11.0f}{mean(r['up'] for r, _, _ in g):6.0f}")
+              f" {d('kos_' + e):+12.1f}{mean(r['by_' + e] for r, _, _ in g):9.1f}{d('down_' + e):+15.0f}{d('hill_' + e):+14.0f}{d('hill_' + own):+12.0f}{mean(r['kite_' + e] for r, _, _ in g):11.0f}{mean(r['hunt_' + e] for r, _, _ in g):8.0f}{mean(r['far'] for r, _, _ in g):12.1f}{mean(r['up'] for r, _, _ in g):6.0f}")
 
 
 def aims(rows):

@@ -75,7 +75,7 @@ public static class SecondHalfMatches
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
-        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var hillNear = new double[2];
+        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double off = 0;
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
         for (int t = 0; t < most && w.Match.Phase != MatchPhase.Ended; t++)
         {
@@ -96,7 +96,7 @@ public static class SecondHalfMatches
             }
             if (!done) { head = w.EventHead; continue; }
             double dt = 1.0 / c.SimHz;
-            if (w.Kaiju.KoIn <= 0) up += dt;
+            if (w.Kaiju.KoIn <= 0) { up += dt; off += dt * Math.Sqrt((w.Kaiju.X - w.Map.Hill.X) * (w.Kaiju.X - w.Map.Hill.X) + (w.Kaiju.Z - w.Map.Hill.Z) * (w.Kaiju.Z - w.Map.Hill.Z)); }
             int now = Math.Sign(Math.Round(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, 6));
             if (now != 0) { if (lead != 0 && now != lead) turns++; lead = now; }
             BotsState st = BotBrain.GetBotsState(w);
@@ -107,7 +107,9 @@ public static class SecondHalfMatches
                 if (!w.Actors[i].Alive) { down[s] += dt; continue; }
                 double dx = w.X[i] - w.Map.Hill.X, dz = w.Z[i] - w.Map.Hill.Z, d2 = dx * dx + dz * dz;
                 if (d2 < c.Hill.Radius * c.Hill.Radius) onHill[s] += dt;
-                if (st.Role[i] == BotsState.RoleFightKaiju) kite[s] += dt;
+                if (st.Role[i] != BotsState.RoleFightKaiju) continue;
+                kite[s] += dt;
+                if (d2 < c.Hill.Radius * c.Hill.Radius) kiteHill[s] += dt;
             }
             for (; head < w.EventHead; head++)
             {
@@ -125,6 +127,7 @@ public static class SecondHalfMatches
         var row = new List<string> { seed.ToString(), cls.ToString(), enemies, seat, arm, chosen, F(fedA), F(fedC), F(a240), F(c240), F(w.Match.HillSeconds.Azure), F(w.Match.HillSeconds.Crimson), w.Match.Winner.ToString(), F(w.Match.Time),
             turns.ToString(), F(up), kaijuKos.ToString(), firstKo.ToString(), hitsOnKaiju.ToString(), w.Kaiju.State.ToString() };
         for (int s = 0; s < 2; s++) row.AddRange(new[] { kos[s].ToString(), byKaiju[s].ToString(), F(down[s]), F(onHill[s]), F(kite[s]) });
+        row.AddRange(new[] { F(kiteHill[0]), F(kiteHill[1]), F(up > 0 ? off / up : 0) });
         o.WriteLine(string.Join("\t", row));
         o.Flush();
     }

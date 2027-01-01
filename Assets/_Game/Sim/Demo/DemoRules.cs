@@ -85,6 +85,7 @@ namespace CriticalMass.Sim.Core
             d.Demo.Breaks.HitBlocks = true;   // and take raised blocks down
             d.Demo.Breaks.TouchFaces = true;  // anybody's swing counts on the nearest wall where it touches it, not only at its middle
             d.Demo.Slide.Players = true;      // a player slides along walls and round corners instead of running on the spot
+            d.Demo.KaijuSense.On = true;      // the computer fighters keep the hill when the other side has the kaiju
             d.Demo.Slide.JumpStones = true; // a jump goes over the stones round the nest
 
             DemoHooks.LaneRules(cfg);
