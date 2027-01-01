@@ -58,6 +58,10 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsTrue(FarBodyPostprocessor.Covers(ArtMapping.Spec(key)));
             CollectionAssert.AreEqual(near.bones, far.bones);
             Assert.AreSame(near.rootBone, far.rootBone);
+            Assert.Greater(far.sharedMesh.vertexCount, 1000, "an empty far body is nobody at all from afar and on Low");
+            Assert.AreEqual(key == ArtMapping.HealerNew ? 1580 : 1480, far.sharedMesh.GetIndexCount(0) / 3, "triangles: as many as the file's own far body has");
+            Assert.AreEqual(far.sharedMesh.vertexCount, far.sharedMesh.GetBonesPerVertex().Length, "every point hangs on bones, or it stays behind when he moves");
+            Assert.AreEqual(near.sharedMesh.bindposeCount, far.sharedMesh.bindposeCount);
             Assert.Less(far.sharedMesh.vertexCount, 3000, "corners to move for each far fighter");
             Assert.Less(far.sharedMesh.vertexCount, near.sharedMesh.vertexCount);
             using Mesh.MeshDataArray a = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(near.sharedMesh), b = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(far.sharedMesh);
@@ -67,6 +71,32 @@ namespace CriticalMass.Runtime.Tests
             b[0].GetVertices(fv);
             var have = new HashSet<Vector3>(nv.ToArray());
             Assert.IsTrue(fv.ToArray().All(have.Contains), "every corner is one of the match body's");
+        }
+
+        [Test]
+        public void APartOfABodyKeepsItsPointsAndTheirBones()
+        {
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            Box(v, t, Vector3.up, 0.5f);
+            var body = new Mesh { vertices = v.ToArray(), triangles = t.ToArray(), bindposes = new[] { Matrix4x4.identity, Matrix4x4.identity } };
+            body.normals = v.Select(p => (p - Vector3.up).normalized).ToArray();
+            body.boneWeights = v.Select((_, i) => new BoneWeight { boneIndex0 = i < 4 ? 0 : 1, weight0 = 1f }).ToArray();
+            Mesh part = FarBodyPostprocessor.Part(body, t.Skip(3).Take(6).ToArray());
+            try
+            {
+                int[] used = t.Skip(3).Take(6).Distinct().OrderBy(i => i).ToArray();
+                CollectionAssert.AreEqual(used.Select(i => v[i]).ToArray(), part.vertices);
+                CollectionAssert.AreEqual(t.Skip(3).Take(6).Select(i => v[i]).ToArray(), part.triangles.Select(i => part.vertices[i]).ToArray());
+                CollectionAssert.AreEqual(used.Select(i => i < 4 ? 0 : 1).ToArray(), part.boneWeights.Select(w => w.boneIndex0).ToArray());
+                Assert.AreEqual(used.Length, part.normals.Length);
+                Assert.AreEqual(2, part.bindposes.Length);
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+                Object.DestroyImmediate(part);
+            }
         }
 
         [Test]

@@ -755,6 +755,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 int i = Array.IndexOf(spec.Meshes, r.name), tris = (int)(r.sharedMesh.GetIndexCount(0) / 3);
                 Assert.LessOrEqual(tris, limit[i], r.name);
+                Assert.Greater(tris, 0, r.name + " is empty: nobody is drawn with it");
+                Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.GetBonesPerVertex().Length, r.name + ": every point hangs on bones");
                 Assert.AreEqual(1, r.sharedMesh.subMeshCount, r.name + " is one draw");
                 Assert.LessOrEqual(r.sharedMesh.GetBonesPerVertex().ToArray().Max(b => (int)b), 4, r.name + " bones a point");
             }
