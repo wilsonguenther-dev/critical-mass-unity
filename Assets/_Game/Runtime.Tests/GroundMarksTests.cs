@@ -24,9 +24,17 @@ namespace CriticalMass.Runtime.Tests
             WorldPolish2.Set(polish);
             WorldPlan plan = PlanNow();
             List<GroundMarks.Pool> pools = GroundMarks.Pools(plan);
-            int all = plan.Placements.Count(p => p.Piece == GroundMarks.Puddle) + 1;
-            if (polish) Assert.That(pools.Count, Is.InRange(2, all), "none on a lane: WorldPolish2Tests");
-            else Assert.AreEqual(all, pools.Count);
+            WorldPolish2.Set(false);
+            List<GroundMarks.Pool> all = GroundMarks.Pools(plan);
+            WorldPolish2.Set(polish);
+            Assert.AreEqual(plan.Placements.Count(p => p.Piece == GroundMarks.Puddle) + 1, all.Count, "every puddle there is (today's map has none) and the shrine's pool");
+            Assert.AreEqual(1, pools.Count(p => p.HalfLong <= p.HalfShort * 1.05f), "the shrine's round pool is always there");
+            foreach (GroundMarks.Pool p in all)
+                if (!pools.Any(o => o.X == p.X && o.Z == p.Z))
+                {
+                    Assert.IsTrue(polish, "only the polish leaves one out");
+                    Assert.Less(WorldDresser.PathDist(plan, p.X, p.Z), WorldPolish2.LaneHalf + p.HalfLong * 1.2f, "and only where a lane runs");
+                }
             int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
             byte[] px = GroundMarks.Compute(plan, null, cols, rows, true), dry = GroundMarks.Compute(plan, null, cols, rows, false);
             int At(byte[] b, float x, float z) => b[((int)(z * ContactShade.TexelsPerUnit) * cols + (int)(x * ContactShade.TexelsPerUnit)) * 4 + 1];

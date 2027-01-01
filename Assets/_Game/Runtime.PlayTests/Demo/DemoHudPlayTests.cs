@@ -38,6 +38,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         {
             ClockRemaining = 1032, ScoreAzure = 41, ScoreCrimson = 58, Hill = HillState.Crimson, HillShareAzure = 0.25f, UntilHatch = hatched ? 0 : 72,
             HasPlayer = true, Alive = true, Team = TeamId.Azure, Cls = ClassId.Farmer, Hp = 84, MaxHp = 100, Kaiju = hatched ? KaijuState.Azure : KaijuState.Egg, Hatched = hatched,
+            Carry = CarryKind.Biomass, CarryAmount = 3,   // what he carries in the match below
         };
 
         string Shown()
@@ -77,7 +78,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             v.SetPrompt(5, null, null, 5, -1f);
             yield return null;
             yield return null;
-            Has(Shown(), "41", "58", "17:12", "Push Crimson off the hill", "Hatches in", "1:12", "Nobody has fed it yet", "35",
+            // The goal line is the one thing to do now: with biomass in his arms that is the egg, whoever has the hill.
+            Has(Shown(), "41", "58", "17:12", DemoHudWords.TakeToTheEgg, "Hatches in", "1:12", "Nobody has fed it yet", "35",
                 "Carrying", "3", "84", "Tap", "throw all");
             string pace = DemoHudWords.Pace(DemoHooks.CarrySpeed(w, LocalSeat.Actor));
             if (pace.Length > 0) Has(Shown(), pace);
@@ -86,14 +88,28 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             if (two) Has(Shown(), "Crimson is scoring");
             else Has(Shown(), "Corruption", "At 100 it goes wild");
 
+            // A Farmer with empty hands and an egg to win is sent to a bush, everybody else to the hill that Crimson holds.
+            HudState free = State(false);
+            free.Carry = CarryKind.None;
+            free.CarryAmount = 0;
+            v.Apply(w, free, false, false, 0.016f);
+            yield return null;
+            yield return null;
+            Has(Shown(), DemoGuide.FeedTheEgg);
+            free.Cls = ClassId.Warrior;
+            v.Apply(w, free, false, false, 0.016f);
+            yield return null;
+            yield return null;
+            Has(Shown(), "Push Crimson off the hill");
+
             DemoMessages.Say("CRIMSON TOOK THE HILL", Urgency.News, 4f);
             v.Apply(w, State(true), false, false, 0.016f);
             yield return null;
             yield return null;
             string all = Shown();
             Has(all, "Crimson took the hill", two ? "It fights for Azure" : "Fights for Azure");
-            if (two) Has(all, "Corruption");
-            else Has(all, "The kaiju chose Azure");
+            Has(all, "Corruption");
+            StringAssert.DoesNotContain("The kaiju chose Azure", all, "its first line says whom it fights for, once");
             StringAssert.DoesNotContain("It has hatched", all, "its first line says it");
             StringAssert.DoesNotContain("Goal:", all, "one message at a time");
         }

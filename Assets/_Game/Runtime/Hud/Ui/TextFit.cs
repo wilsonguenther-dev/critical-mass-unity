@@ -406,6 +406,11 @@ namespace CriticalMass.Runtime.Hud.Ui
             ApplyNow();
         }
 
+        /// <summary>The game has just put s on the label. Unity tells the rule nothing when a label is emptied or is hidden, so until it
+        /// next runs the Source would still be the words before: whoever compares with it set a hidden label again every frame, and left
+        /// a label that was emptied empty when the same words came back.</summary>
+        internal void Told(string s) => Source = s ?? string.Empty;
+
         /// <summary>The source words of a contained label, or null if t is not contained (HudText.Set reads it).</summary>
         public static string SourceOf(Text t) => t != null && ByText.TryGetValue(t, out ContainedText c) && c != null ? c.Source : null;
 
@@ -515,6 +520,9 @@ namespace CriticalMass.Runtime.Hud.Ui
         /// <summary>How far that growth may go (0 = all the way): letters whose place is made for their own size, like a key's
         /// name on its cap.</summary>
         public int GrowTo;
+
+        /// <summary>The game has just given the label its box again: what SetFloor added to the old one is gone with it.</summary>
+        internal void BoxPlaced() => _taller = 0f;
 
         public void SetFloor(int px)
         {
