@@ -1841,6 +1841,13 @@ namespace CriticalMass.Runtime.Camera
 
         void Toast(string s)
         {
+            // The demo match has one voice and one look for words: a change of view is seen by itself (and the prompt says which key
+            // did it), what the watcher of a match switches goes on the line of news.
+            if (CriticalMass.Runtime.Hud.DemoHud.Active)
+            {
+                if (!s.StartsWith("VIEW: ", StringComparison.Ordinal)) CriticalMass.Runtime.Hud.DemoMessages.Say(s, CriticalMass.Runtime.Hud.Urgency.Answer, 1.8f);
+                return;
+            }
             // hud-containment-2: the notice goes to the toast lane (a cap and a queue; it waits behind an achievement toast).
             ToastLane.Post(s, Time.unscaledTime);
         }

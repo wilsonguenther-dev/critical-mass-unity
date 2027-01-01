@@ -27,6 +27,8 @@ struct CMGroundPaint
 {
     half3 flatColor;   // before the day grade
     half3 paint;       // multiplier after it
+    half blade, earth; // the height of the grass here; 1 on grass and soil, 0 on a stone (CMBattleMarks.hlsl)
+    half3 soil;        // the earth under it, as paint
 };
 
 // Second polish of the world (WorldPolish2.cs, _Polish2): all of it works on the paint, after the day grade, which would wash the
@@ -228,6 +230,9 @@ CMGroundPaint CMPaintGround(float2 sim)
     CMGroundPaint o;
     o.flatColor = col;
     o.paint = paint * 2.0h;
+    o.blade = blade;
+    o.earth = 1.0h - saturate(stone);
+    o.soil = dirtT * 2.0h;
     return o;
 }
 
