@@ -9,7 +9,7 @@
 #    1 frame-control  control then candidate smoke (Medium, 1 match, -seed 4242), then the candidate with -sharpOff all;
 #                     one run per AB switch off only when the candidate is over budget. Writes OUT/1-frame-control/compare.txt:
 #                     the [CM.Perf] scope and clearance lines, idle CPU, worst hitch, frames over 33 ms (counter AND recorder).
-#    2 ab-stills      -characterShots with and without -sharpOff all; Warrior -warriorTex 0 and 1
+#    2 ab-stills      -characterShots with and without -sharpOff all
 #    3 fog            -fogShots (P stages fog on and off stills itself), then one smoke with -fog off
 #    4 kaiju-types    -kaijuTypeShots (GROVE, BRUTE, standard at hatch)
 #    5 grenade        --affordance-shots (-affordanceShots) and -grenadeShots
@@ -22,7 +22,7 @@
 # Player flags and who adds them in batch 12 (existing = already in c1f3bff):
 #   existing: -seed -characterShots -characterShotsOnly -affordanceShots -goreShots -hitFeelShots -flowShots
 #   added by T: -kaijuKoShots, the goreShots aftermath scene, the [CM.Perf] / [CM.KaijuOwn] lines
-#   added by AB: -sharpOff <normals,rim,upscale,msaa,lod0|all>, -warriorTex 1 (anything else = old Warrior)
+#   added by AB: -sharpOff <normals,rim,upscale,msaa,lod0|all>
 #   added by P: -fogShots [dir] (stills with fog on and off), -fog on|off (pin)    added by R: -kaijuTypeShots [dir]
 #   added by JK: -grenadeShots, -affordanceShots (existing, extended)    T: -kaijuKoShots [dir], -goreShots
 #   added by C2: the hitFeelShots fixes (dummy at sim reach, Builder side strip)    added by X1: the results / idle / load lines
@@ -178,8 +178,6 @@ step2() {
   begin 2
   run chars-default "$APP" 1 --mode smoke --player-args "-characterShots"
   run chars-sharpoff-all "$APP" 1 --mode smoke --player-args "-characterShots -sharpOff all"   # added by AB
-  run warrior-tex0 "$APP" 1 --mode smoke --player-args "-characterShotsOnly warrior -warriorTex 0"   # added by AB
-  run warrior-tex1 "$APP" 1 --mode smoke --player-args "-characterShotsOnly warrior -warriorTex 1"   # added by AB
   done_step 2
 }
 

@@ -24,6 +24,8 @@ namespace CriticalMass.Runtime.View
         public const float StubLeast = 0.08f, StubMost = 0.25f, BoardWide = 0.25f, StubRoot = 0.14f;
         /// <summary>The drop: deep in the middle of a bridge, shallow at its open side (a deep one would show under the deck from outside).</summary>
         public const float DropDeep = 0.9f, DropShallow = 0.36f;
+        /// <summary>HitLooks2: no drop and no floor, only the cut edge of the deck, this deep (5 pixels at 1080 from the match camera).</summary>
+        public const float CutEdge = 0.12f;
         public const int MaxTrisPerBridgeHole = 420, MaxTrisPerMendedSquare = 170;
 
         /// <summary>Bridge squares drawn as a hole, their torn boards, and the squares mended, in the last Build.</summary>
@@ -167,12 +169,20 @@ namespace CriticalMass.Runtime.View
             // An open side has no wall, and the floor stays back from it, so nothing hangs out under the bridge.
             double x0 = cx + (w ? -e : OpenBack(cx, cz, 0)), x1 = cx + 1 - (o ? -e : OpenBack(cx, cz, 1));
             double z0 = cz + (n ? -e : OpenBack(cx, cz, 2)), z1 = cz + 1 - (s ? -e : OpenBack(cx, cz, 3));
-            QuadSim(x0, yf, z0, x1, yf, z0, x1, yf, z1, x0, yf, z1, 0, 1, 0, Bottom, 0f, default);
+            bool open = HitLooks2.On;   // through a bridge one sees the sky
+            if (!open) QuadSim(x0, yf, z0, x1, yf, z0, x1, yf, z1, x0, yf, z1, 0, 1, 0, Bottom, 0f, default);
             for (int k = 0; k < 4; k++)
             {
                 if (!Holds(cx, cz, k)) continue;
                 double ax = k == 1 ? x1 : x0, bx = k == 0 ? x0 : x1, az = k == 3 ? z1 : z0, bz = k == 2 ? z0 : z1;
                 double y = top - 0.015;
+                if (open)
+                {
+                    double ym = top - 0.07, ye = top - CutEdge;
+                    QuadSim(ax, y, az, bx, y, bz, bx, ym, bz, ax, ym, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, CutDeck, 0f, default);
+                    QuadSim(ax, ym, az, bx, ym, bz, bx, ye, bz, ax, ye, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, Dark, 0f, default);
+                    continue;
+                }
                 for (int band = 0; band < 3; band++)
                 {
                     double d = band == 0 ? 0.13 : band == 1 ? System.Math.Min(0.3, deep) : deep, yb = top - d;

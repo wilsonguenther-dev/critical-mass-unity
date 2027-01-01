@@ -495,7 +495,7 @@ namespace CriticalMass.Runtime.Hud
                 if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
                 else { DemoHudUi.Show(_fed, true); DemoHudUi.Show(_corruptWord, true); }
             }
-            Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
+            Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
@@ -922,6 +922,8 @@ namespace CriticalMass.Runtime.Hud
         }
 
         public static Rect YouRect { get; private set; }
+        /// <summary>The middle of the right end of my own bar, in the same units; only while YouRect has a size.</summary>
+        public static Vector2 YouBarEnd { get; private set; }
 
         void BuildYou()
         {
@@ -955,6 +957,7 @@ namespace CriticalMass.Runtime.Hud
             bool state = ApplyState(size);
             float half = Mathf.Max(46f * size, state ? _stateW * 0.5f : 0f);
             YouRect = new Rect(px.x - half, px.y - 18f * size, 2f * half, (YouH + 18f) * size + (state ? StateAir + StateH : 0f));
+            YouBarEnd = new Vector2(px.x + 49f * size, px.y - 8.5f * size);
             if ((px - _youAt).sqrMagnitude > 0.01f) { _youAt = px; _you.anchoredPosition = px; }
             _youFill.SetFill(low ? DemoHudLook.Low : MatchScreenTwo.On ? BoldLook.Gold.Face : CMTokens.Team(team));   // gold is me
             _youBar.Set(_hpShown);

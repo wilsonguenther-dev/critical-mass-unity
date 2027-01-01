@@ -72,6 +72,7 @@ Shader "CM/Toon"
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
+        _CarriedGear ("Carried By A Fighter (no see-through window in it)", Range(0, 1)) = 0
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
         [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
@@ -103,8 +104,8 @@ Shader "CM/Toon"
 
             // Main light shadow attenuation feeds the ramp test.
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            // Textured pilot (batch 12 AB): only materials with a base map enable it; the variant is kept in players by
-            // Art/Characters/WarriorTex/Resources/WarriorTex/CMToonArtTex.mat.
+            // Only materials with a base map enable it (the new fighters and kaiju); the variant is kept in players by
+            // Resources/Toon/CMToonArtTex.mat. Without that file they lose their picture in a build, not in the Editor.
             #pragma shader_feature_local _CMTOON_BASEMAP
 
             #include "CMToonCommon.hlsl"

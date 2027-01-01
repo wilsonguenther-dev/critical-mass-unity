@@ -39,6 +39,21 @@ namespace CriticalMass.Runtime.Hud.Ui
         float _pendingGap;
         string _hint;
         ControlDevice _hintDevice;
+        int _floor;
+        bool _large;
+        float GlyphH => _large ? Mathf.Max(_glyphH, _floor * 1.4f) : _glyphH;
+        int FontSize => _large ? Mathf.Max(_fontSize, _floor) : _fontSize;
+
+        /// <summary>TV SIZE: a hint line is laid again with words of at least this size and keys to match (0 = as built).</summary>
+        public void SetFloor(int px)
+        {
+            if (_floor == px) return;
+            _floor = px;
+            string hint = _hint;
+            if (string.IsNullOrEmpty(hint)) return;
+            _hint = null;
+            SetHint(hint, _hintDevice);
+        }
         readonly System.Text.StringBuilder _plain = new System.Text.StringBuilder(64);
 
         /// <summary>A strip stretched over parent's rect (or placed by the caller afterwards).</summary>
@@ -90,7 +105,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             }
             _usedGlyphs++;
             v.gameObject.SetActive(true);
-            v.SetHeight(_glyphH);
+            v.SetHeight(GlyphH);
             v.Set(spec);
             Push(v.Rect, 6f);
             if (_plain.Length > 0) _plain.Append(' ');
@@ -113,11 +128,13 @@ namespace CriticalMass.Runtime.Hud.Ui
             }
             _usedTexts++;
             t.gameObject.SetActive(true);
-            t.fontSize = _fontSize;
+            t.fontSize = FontSize;
+            ContainedText rule = ContainedText.Of(t);
+            if (rule != null && rule.MaxSize != FontSize) rule.Configure(FontSize, ContainedText.FloorFor(FontSize));   // the box below is measured at this size
             if (Sentences) ContainedText.Of(t).Sentences = true;
             HudText.Set(t, s);
             float w = Mathf.Ceil(ContainedText.NaturalWidth(t)) + 4f;
-            t.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(_glyphH, _fontSize * 1.4f));
+            t.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(GlyphH, FontSize * 1.4f));
             Push(t.rectTransform, 6f);
             if (_plain.Length > 0) _plain.Append(' ');
             _plain.Append(s);
@@ -171,6 +188,18 @@ namespace CriticalMass.Runtime.Hud.Ui
         {
             if (ReferenceEquals(hint, _hint) && device == _hintDevice) return;
             if (hint == _hint && device == _hintDevice && hint != null) return;
+            _large = _floor > 0;
+            LayHint(hint, device);
+            if (_large && Width > Rect.rect.width && Rect.rect.width > 1f)   // no room for it: as built
+            {
+                _large = false;
+                LayHint(hint, device);
+            }
+            _large = false;
+        }
+
+        void LayHint(string hint, ControlDevice device)
+        {
             Begin();
             _hint = hint;
             _hintDevice = device;

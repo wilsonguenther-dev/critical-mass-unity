@@ -98,12 +98,14 @@ Shader "CM/UnitRing"
                 float upp = max(fwidth(r), 1e-5);
                 float pxScale = _ScreenParams.y / 1080.0;
                 bool self = style < 0.5;
-                float width = self ? _SelfWidth : _TeamWidth;
-                width = max(width, (self ? _SelfMinPx : _MinPx) * pxScale * upp);
+                bool inReach = style > 2.5;   // an enemy a press would hit: closed, thicker, four points toward the middle
+                bool thick = self || inReach;
+                float width = thick ? _SelfWidth : _TeamWidth;
+                width = max(width, (thick ? _SelfMinPx : _MinPx) * pxScale * upp);
 
                 // Ring band.
                 float d = abs(r - _Radius) - 0.5 * width;
-                if (style > 1.5)
+                if (style > 1.5 && !inReach)
                 {
                     // Dashes: intersect the band with angular segments (arc length in u, so the AA is per pixel too).
                     float t = frac(atan2(i.p.y, i.p.x) / TWO_PI * _Dashes);
@@ -117,6 +119,9 @@ Shader "CM/UnitRing"
                     float tick = TickSdf(i.p, i.info.z, _Radius, _Radius + 0.5 * width + _TickLength, 0.5 * tw);
                     d = min(d, tick);
                 }
+
+                if (inReach)
+                    d = min(d, TickSdf(i.p, i.info.z + 0.25 * PI, _Radius - 0.5 * width - _TickLength, _Radius, 0.5 * max(_TickWidth, _SelfMinPx * pxScale * upp)));
 
                 float outline = _OutlinePx * pxScale * upp;
                 half fill = saturate(0.5 - d / upp);

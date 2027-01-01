@@ -272,7 +272,7 @@ namespace CriticalMass.Runtime.Menus
             foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
         }
 
-        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null)
+        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false)
         {
             _close = ResultsWords.Close(winner, azure, crimson);
             bool draw = winner != MatchResult.Azure && winner != MatchResult.Crimson;
@@ -302,7 +302,7 @@ namespace CriticalMass.Runtime.Menus
             if (_bold) YouPicture.ShowHead(team, cls);
             else YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
-                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? NewMenuPictures.Result(kaiju) : PictureSlot.ForKaiju(kaiju));
+                PictureSlot.KaijuIcon(kaiju, purpleEgg), _bold && kaiju != KaijuState.Egg ? NewMenuPictures.Result(kaiju) : PictureSlot.ForKaiju(kaiju, purpleEgg));
         }
     }
 }

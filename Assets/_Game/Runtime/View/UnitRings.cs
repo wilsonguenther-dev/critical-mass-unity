@@ -28,6 +28,9 @@ namespace CriticalMass.Runtime.View
         /// <summary>Ring styles, written to the shader as uv1.x.</summary>
         public enum Style { Hidden = -1, Self = 0, Ally = 1, Enemy = 2 }
 
+        /// <summary>The shader's fourth ring: an enemy within reach of a press (HitLooks2).</summary>
+        public const float InReach = 3f;
+
         /// <summary>Art direction 6.4 sizes, world units.</summary>
         public const float Radius = 0.55f, SelfWidth = 0.06f, TeamWidth = 0.04f, TickLength = 0.13f, TickWidth = 0.06f;
         /// <summary>Dash count of an enemy ring and the share of each period that is drawn.</summary>
@@ -243,7 +246,9 @@ namespace CriticalMass.Runtime.View
                 _vertices[v + 1] = new Vector3(c.x - q, c.y, c.z + q);
                 _vertices[v + 2] = new Vector3(c.x + q, c.y, c.z + q);
                 _vertices[v + 3] = new Vector3(c.x + q, c.y, c.z - q);
-                var info = new Vector4((float)s, a.Team == TeamId.Azure ? 0f : 1f, tickAngle, 0f);
+                // HitLooks2: the enemy a press would hit has a closed, thicker ring with four points toward him (it took a white frame before)
+                float look = s == Style.Enemy && i == hittable && HitLooks2.On ? InReach : (float)s;
+                var info = new Vector4(look, a.Team == TeamId.Azure ? 0f : 1f, tickAngle, 0f);
                 _uv1[v] = _uv1[v + 1] = _uv1[v + 2] = _uv1[v + 3] = info;
             }
             _visible = visible;

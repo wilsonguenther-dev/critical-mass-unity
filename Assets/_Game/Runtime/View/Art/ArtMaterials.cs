@@ -86,17 +86,16 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>CM/Toon's base-map keyword (shader_feature_local in the lit pass).</summary>
         public const string BaseMapKeyword = "_CMTOON_BASEMAP";
 
-        /// <summary>The model's base colour texture (the textured Warrior and Builder pilots have one), or null.</summary>
+        /// <summary>The model's base colour texture (ModelSpec.BaseMap), or null.</summary>
         public static Texture2D BaseMapOf(ModelSpec spec)
         {
             string path = BaseMapPathOf(spec);
             return path == null ? null : Resources.Load<Texture2D>(path);
         }
 
-        /// <summary>Resources path of a textured pilot's base map, or null for every vertex-colour model.</summary>
+        /// <summary>Resources path of the model's base map, or null for every vertex-colour model.</summary>
         public static string BaseMapPathOf(ModelSpec spec) =>
-            spec == null ? null : spec.BaseMap != null ? spec.BaseMap : spec.Key == ArtMapping.WarriorTex ? ArtMapping.WarriorTexBaseMap
-                : spec.Key == ArtMapping.BuilderTex ? ArtMapping.BuilderTexBaseMap : null;
+            spec?.BaseMap;
 
         static Texture2D FaceOf(ModelSpec spec) => spec.FaceTexture == null ? null : ArtCatalog.Load()?.Find(spec.Key)?.Face;
 
@@ -148,6 +147,7 @@ namespace CriticalMass.Runtime.View.Art
             // their top-facing fixed colours (headgear, shoulders). b14 final look (seen in engine, 16v16 at night): Azure lays
             // more cloth (TeamTopTintAzure) because cyan over the warm brown hair and hats mixes toward grey while red over
             // brown stays red: at the same share Crimson read clearly and Azure read as brown with teal ink.
+            m.SetFloat(CarriedGear, IsCarriedGear(spec) ? 1f : 0f);
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
@@ -164,6 +164,12 @@ namespace CriticalMass.Runtime.View.Art
             }
             return m;
         }
+
+        /// <summary>A load is part of the fighter under it. Without this the round window that shows a hidden fighter was cut into his own load
+        /// as well: the camera saw his empty hands and the back half of the pile (film 18, the loads of 10 and 100).</summary>
+        public const string CarriedGear = "_CarriedGear";
+        public static bool IsCarriedGear(ModelSpec spec) =>
+            spec.Key == ArtMapping.CarriedLoads || spec.Key == ArtMapping.CarriedBundle || spec.Key == ArtMapping.BlacksmithOreLump;
 
         /// <summary>The new Miner's crystals are painted blue on his picture; on the red team the shader turns them red.</summary>
         public const string CrystalRed = "_CrystalRed";
