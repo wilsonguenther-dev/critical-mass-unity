@@ -35,12 +35,12 @@ namespace CriticalMass.Runtime.Hud
     }
 
     /// <summary>The boxes of the sandbox match screen.</summary>
-    public enum DemoBox { Score, Line, Kaiju, Load, Player, Map, Tag, Prompt, Frozen, Wood }
+    public enum DemoBox { Score, Line, Kaiju, Load, Player, Map, Tag, Prompt, Frozen, Wood, Moves }
 
     /// <summary>Where each box sits, in the 1920 x 1080 reference (top-left origin). Every box keeps to its nearest screen side.</summary>
     public static class DemoHudLayout
     {
-        public const int Boxes = 10;
+        public const int Boxes = 11;
         /// <summary>How far a wooden rim is painted outside its box.</summary>
         public const float Rim = 9.5f;
         /// <summary>Widest line of news and widest prompt (they grow with their words up to this).</summary>
@@ -85,6 +85,8 @@ namespace CriticalMass.Runtime.Hud
                 // in the middle, over the player's box; a wide one moves right, off the load, or stands over it beside the board
                 case DemoBox.Prompt: return panel ? new Rect(Mathf.Min(mid - w * 0.5f, TvPanelX - Air - w), loadTop - Air - h, w, h) : new Rect(Mathf.Max(mid - w * 0.5f, L + 404f * 1.3f + PromptAir + 4f), playerTop - Air - h, w, h);
                 case DemoBox.Frozen: return new Rect(L, T, w, h);
+                // beside the wood, over the prompt; with the board open the prompt stands there, and it goes over both
+                case DemoBox.Moves: return panel ? new Rect(L, loadTop - 2f * Air - PromptH * 1.3f - h, w, h) : new Rect(L + 236f * 1.3f + Air, loadTop - Air - h, w, h);
                 default: return new Rect(L, loadTop - Air - h, w, h);
             }
         }
@@ -125,13 +127,14 @@ namespace CriticalMass.Runtime.Hud
                 case DemoBox.Tag: return new Rect(1712f, 764f, 184f, 34f);
                 case DemoBox.Prompt: return new Rect((HudLayout.RefW - PromptMax) * 0.5f, 974f, PromptMax, PromptH);
                 case DemoBox.Frozen: return new Rect(24f, 20f, 300f, 74f);
+                case DemoBox.Moves: return new Rect(438f, 852f, 200f, 72f);   // over the swing and the skill, beside the load
                 default: return new Rect(24f, 798f, 236f, 48f);
             }
         }
 
         /// <summary>The map lies behind the open board, so it is switched off with it. The F1 tag is a presenter's word: it is on no
         /// player's screen, and the open board has its own title. The badge over the frozen bots belongs to the board.</summary>
-        public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
+        public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b != DemoBox.Moves || MovesCorner.On) && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
     }
 
     /// <summary>

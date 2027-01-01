@@ -204,7 +204,7 @@ namespace CriticalMass.Runtime.View.B17
         }
 
         /// <summary>The dodge chip's word: SLIDE while a Dodge press would slide (TRAVEL lit), else null (the chip's own
-        /// "DODGE key"). The slide and the dodge never both apply: travel only exists with no enemy within 8 u.</summary>
+        /// "DASH key"). The slide and the dodge never both apply: travel only exists with no enemy within 8 u.</summary>
         public static string DodgeSlotWord(bool slideArmed, string key) => slideArmed ? (string.IsNullOrEmpty(key) ? SlideWord : SlideWord + " " + key) : null;
 
         /// <summary>The local fighter's dodge chip word for this world (null = keep the chip's word).</summary>
