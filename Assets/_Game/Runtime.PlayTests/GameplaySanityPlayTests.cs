@@ -132,10 +132,7 @@ namespace CriticalMass.Runtime.PlayTests
                     if (!float.IsInfinity(feet))
                     {
                         float lift = feet - g;
-                        // A side step and a run have a moment with both feet up (0.36 on the plain match's Warrior, himself exactly on the
-                        // ground): who moves may have them a hand higher, as long as he himself stands where he should.
-                        float most = _w.Speed(i) > 1 && Mathf.Abs(model.position.y - g) < 0.05f ? 0.45f : 0.35f;
-                        if (lift > most) Fail($"{at}: its feet float {lift:0.00} u above the ground of its cell, he himself {model.position.y - g:0.00} {FacingSanityPlayTests.PoseDiag(_w, i)}");
+                        if (lift > 0.35f) Fail($"{at}: its feet float {lift:0.00} u above the ground of its cell, he himself {model.position.y - g:0.00} {FacingSanityPlayTests.PoseDiag(_w, i)}");
                         else if (lift < -0.2f) Fail($"{at}: its feet sink {-lift:0.00} u into the ground of its cell");
                     }
                     if (Vector3.Dot(model.up, Vector3.up) < Mathf.Cos(25f * Mathf.Deg2Rad))

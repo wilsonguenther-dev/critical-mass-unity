@@ -52,7 +52,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.Carry = CarryKind.Biomass;
             s.Hatched = true;
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s), "a repair, so it is there without the switch");
-            Assert.AreEqual("Stand on the hill", Say(GuideStep.Stand));
+            Assert.AreEqual("You are on the hill: your team scores", Say(GuideStep.Stand));
             Assert.AreEqual("Two teams. One hill. One egg.", CriticalMass.Runtime.Menus.LoadingScreen.DemoStory);
             GuideHatch.Override = true;
             Assert.IsFalse(GuideHatch.On, "he speaks the new first minutes");
@@ -82,7 +82,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("The hill opens in 4", MatchScreenTwo.Chip(s));
             Assert.AreSame(HillOpens.In(4), HillOpens.In(4), "built once");
             s.OffHill = true;
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.Follow, s), "on his way there the line stays");
+            Assert.AreEqual("Go to the hill", DemoHudWords.Line(GuideStep.Follow, s), "on his way there the line stays");
             s.HillOpensIn = 0;
             s.OffHill = false;
             Assert.AreNotEqual("The hill opens in 4", DemoHudWords.Line(GuideStep.Stand, s));
@@ -98,10 +98,10 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.Crown, "Follow the crown to the hill"), (GuideStep.Ring, "Stand in the ring. You count double"), (GuideStep.Scores, "Your team scores every second here"),
                 (GuideStep.Bush, "Hold E at the glowing bulb"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
-                (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.Crater, "Holes stop anyone walking through"),
+                (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),
                 (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your friends"), (GuideStep.Heal, "Left click a hurt friend to heal"), (GuideStep.KeepUp, "Keep them standing. That's your job"),
-                (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Stand on the hill"), (GuideStep.Stand, "Standing in the ring scores"),
+                (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing in the ring scores"),
                 (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Egg: whoever feeds it most gets it"),
                 (GuideStep.Gather, "Hold E at a glowing bulb, then feed the egg"), (GuideStep.Feed, "Hold E at a glowing bulb, then feed the egg"),
             })
@@ -110,9 +110,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("You're the Warrior, on Crimson", DemoGuide.Who(ClassId.Warrior, TeamId.Crimson));
             Assert.AreEqual("Hold E here to feed it", DemoGuide.HoldWords(ControlDevice.KeyboardMouse));
             Assert.AreEqual("Turn the wheel, then F puts it back", DemoGuide.PutBackWords(ControlDevice.KeyboardMouse, false), "after one square his tool still digs");
-            Assert.AreEqual("It chose Azure. Stand on the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
+            Assert.AreEqual("It chose Azure. Now hold the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
             Assert.AreEqual("It chose Crimson. Keep away from it", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
-            Assert.AreEqual("It chose nobody. Stand on the hill", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
+            Assert.AreEqual("It chose nobody. Now hold the hill", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
             Assert.AreEqual("The kaiju is wild. Keep away from it", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
             Assert.AreEqual("It chose Azure. Keep away from it", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
         }
@@ -178,8 +178,8 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual(goal, DemoHudWords.Line(GuideStep.None, s), c.ToString());
                 Assert.AreEqual(DemoAsks.OfClass(c), DemoHudWords.AskOf(DemoHudWords.Line(GuideStep.None, s), c), c + ": the mark is for what the line says");
                 s.GoalOpen = false;
-                Assert.AreEqual(DemoHudWords.StandOnTheHill, DemoHudWords.Line(GuideStep.None, s), c + ", done");
-                Assert.AreEqual(DemoAsk.None, DemoHudWords.AskOf(DemoHudWords.StandOnTheHill, c));
+                Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(GuideStep.None, s), c + ", done");
+                Assert.AreEqual(DemoAsk.None, DemoHudWords.AskOf(DemoHudWords.GoToTheHill, c));
                 s.GoalOpen = true;
                 s.Carry = CarryKind.Biomass; s.CarryAmount = 3;
                 Assert.AreEqual(DemoHudWords.TakeToTheEgg, DemoHudWords.Line(GuideStep.None, s), c + " holds something: that first");
@@ -195,7 +195,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             HudState s = State(false, -1, TeamId.Azure);
             s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 100; s.Cls = ClassId.Farmer; s.GoalOpen = true; s.NoBulb = true;
-            foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Bush, GuideStep.Gather, GuideStep.Feed }) Assert.AreEqual(DemoHudWords.StandOnTheHill, DemoHudWords.Line(step, s), step.ToString());
+            foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Bush, GuideStep.Gather, GuideStep.Feed }) Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(step, s), step.ToString());
         }
 
         /// <summary>The word in the line, the name of the mark and the picture on it are of the same thing.</summary>
@@ -219,7 +219,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.Loose = DemoHooks.LooseLoad.OnTheGround;
             Assert.AreEqual(DemoHudWords.OnTheGround, DemoHudWords.Line(GuideStep.None, s));
             s.BerserkLocked = true;
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s), "nothing to win with it any more");
+            Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(GuideStep.None, s), "nothing to win with it any more");
         }
 
         [Test]
@@ -238,7 +238,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.AtEgg = false;
             s.Carry = CarryKind.Corruption;
             s.BerserkLocked = true;
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s), "it is wild already, and crystals cannot be put down");
+            Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(GuideStep.None, s), "it is wild already, and crystals cannot be put down");
             s.Carry = CarryKind.Biomass;
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s), "nobody wins a wild one with food");
             s.BerserkLocked = false; s.Hatched = true; s.Kaiju = KaijuState.Azure;
@@ -257,7 +257,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 100; s.Cls = ClassId.Farmer;
             Assert.AreEqual(DemoGuide.FeedTheEgg, DemoHudWords.Line(GuideStep.None, s));
             s.AllegianceAzure = 5;
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s), "fed more than they did");
+            Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(GuideStep.None, s), "fed more than they did");
             s.Team = TeamId.Crimson;
             Assert.AreEqual(DemoGuide.FeedTheEgg, DemoHudWords.Line(GuideStep.None, s));
             s.UntilHatch = DemoHudWords.TooLateToFeed;
@@ -333,7 +333,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 FirstMinutes.Override = true;
                 Assert.AreEqual("Standing in the ring scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
                 FirstMinutes.Override = false;
-                Assert.AreEqual("Stand on the hill", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                Assert.AreEqual("You are on the hill: your team scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
                 Assert.AreSame(DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), "nothing is built per frame");
             }
         }
@@ -361,7 +361,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.KeepOffAzure, DemoHudWords.KeepOffCrimson,
                     DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
+                    DemoHudWords.StayOnTheHill, DemoHudWords.OnTheHill, DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Crimson, 900),
                 };
+                foreach (string line in new[] { DemoHudWords.GoToTheHill, DemoHudWords.HealingSpot, "It chose Crimson. " + DemoHudWords.NowTheHill }) Fits(goal, line, GoalAir + DemoHudView.WayRoom);
                 foreach (HudState s in Moments())
                     foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));
                 foreach (string line in goals) Fits(goal, line, GoalAir);
@@ -431,8 +433,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("No score: your kaiju is on the hill. Guard the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
             Assert.AreEqual("No score for Azure: its kaiju is on the hill. Keep away", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
             Assert.AreEqual("No score for Crimson: its kaiju is on the hill. Keep away", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
-            Assert.AreEqual("It chose Azure. Stand on the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
+            Assert.AreEqual("It chose Azure. Now hold the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
+            Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
         }
 
         [Test]
