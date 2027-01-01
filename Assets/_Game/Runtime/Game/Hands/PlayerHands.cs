@@ -41,11 +41,26 @@ namespace CriticalMass.Runtime.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
-            if (Application.isEditor || Application.isBatchMode) return;
+#if UNITY_EDITOR
+            string asked = UnityEditor.SessionState.GetString(EditorKey, "");   // tools/hands/play.py sets it before it presses Play
+            if (asked.Length == 0 || !Directory.Exists(asked)) return;
+            Flow.GameFlow.ForceEnabled = true;   // from the title page, as the built game starts
+            CriticalMass.Sim.Core.MatchTick.Tap = null;   // a test match is nobody's replay
+            Begin(asked);
+            return;
+#else
+            if (Application.isBatchMode) return;
             string folder = FolderOf(Environment.GetCommandLineArgs(), Directory.Exists, out string why);
             if (folder != null) Begin(Path.GetFullPath(folder));
             else if (why != null) Debug.LogWarning($"{LogTag} {why}: a person plays as always");
+#endif
         }
+
+        /// <summary>In the Unity Editor: the run's folder, kept for the session (SessionState), empty for ordinary Play.</summary>
+        public const string EditorKey = "cm.hands.folder";
+
+        /// <summary>In the Editor the main loop must not stand still, or nobody could look around in it: still frames go on instead, slowly.</summary>
+        static bool Soft => Application.isEditor;
 
         /// <summary>The folder after -hands, or null: no flag, no folder after it, or one that does not exist (why). Pure (tests).</summary>
         public static string FolderOf(string[] args, Func<string, bool> exists, out string why)
@@ -109,6 +124,13 @@ namespace CriticalMass.Runtime.Game
                 catch (Exception e) { Debug.LogException(e); _truth.Note("fault", PlayClock.Now, "what", HandsTruth.Quote(e.Message)); stop = true; if (_playing) Answer("the run had a fault: " + e.Message); }
                 while (stop && !_quitting)
                 {
+                    StandStill();
+                    if (Soft)
+                    {
+                        PlayClock.Freeze();
+                        while (!File.Exists(CommandFile(_step + 1)) && !_quitting) { yield return drawn; Thread.Sleep(25); }
+                        if (_quitting) break;
+                    }
                     HandsCommand next = Wait();
                     if (next == null) break;
                     if (next.Problem != null) { BeginAnswer(next); Answer(next.Problem); continue; }
@@ -218,6 +240,7 @@ namespace CriticalMass.Runtime.Game
             _films.Clear();
             AudioListener.pause = false;
             _afterStop = true;
+            PlayClock.Thaw();
             PlayClock.Resume();
         }
 
@@ -377,8 +400,7 @@ namespace CriticalMass.Runtime.Game
                             "turned", Quaternion.Angle(body.rotation, turn).ToString("0.####", CultureInfo.InvariantCulture));
                 }
             }
-            PlayClock.Thaw();
-            PlayClock.Stop();
+            if (!Soft) { PlayClock.Thaw(); PlayClock.Stop(); }
             if (_truth.Tick != tick) _truth.Note("fault", PlayClock.Now, "what", HandsTruth.Quote("the match moved while it was frozen, from tick " + tick));
             Answer(problem);
         }
