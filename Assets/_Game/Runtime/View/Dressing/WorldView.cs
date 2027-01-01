@@ -1568,7 +1568,7 @@ namespace CriticalMass.Runtime.View.Dressing
             src.GetUVs(3, d.UV3);
             for (int k = 0; k < d.Subs.Length; k++) d.Subs[k] = src.GetTriangles(k);
             int old = d.V.Length;
-            bool seated = WorldPolish2.On && WorldPolish2.HasWalk(src.name) && SeatBlocks(d);
+            bool seated = WorldPolish2.On && WorldPolish2.HasWalk(src.name) && SeatBlocks(d, src.name);
             DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(src.name) ? src.name : null);
             if (d.V.Length == old && !seated) return _roofed[src] = src;
             made = new Mesh { name = src.name, indexFormat = d.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : src.indexFormat };
@@ -1584,11 +1584,14 @@ namespace CriticalMass.Runtime.View.Dressing
             return _roofed[src] = made;
         }
 
-        private static bool SeatBlocks(MeshData d)
+        private static bool SeatBlocks(MeshData d, string name)
         {
             var all = new List<int>();
             foreach (int[] s in d.Subs) all.AddRange(s);
-            return WorldPolish2.Seat(d.V, d.C, all.ToArray()) > 0;
+            int[] tris = all.ToArray();
+            bool changed = WorldPolish2.Seat(d.V, d.C, tris) > 0;
+            if (WorldPolish2.IsRound(name)) changed |= WorldPolish2.LayRound(d.V, d.N, d.UV3, d.C, tris) > 0;
+            return changed;
         }
 
         /// <summary>Which loose part (a plank, a post) each point of a model belongs to.</summary>
@@ -1596,7 +1599,9 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             var all = new List<int>();
             foreach (int[] s in d.Subs) all.AddRange(s);
-            return ShrineEgg.Islands(d.V, all.ToArray(), out _);
+            int[] of = ShrineEgg.Islands(d.V, all.ToArray(), out _);
+            WorldPolish2.MarkDeck(d.V, of);
+            return of;
         }
 
         private static void DetailRoofs(MeshData d, string tiled = null)
@@ -1608,7 +1613,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int s = 0; s < d.Subs.Length; s++)
             {
                 int from = v.Count;
-                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c, tiled) == 0) continue;
+                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c, tiled, RenderTier.Level > FramePolicy.LevelLow) == 0) continue;
                 var t = new List<int>(d.Subs[s]);
                 for (int k = from; k < v.Count; k++) t.Add(old + k);
                 d.Subs[s] = t.ToArray();
@@ -1686,7 +1691,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (WaterLight.On && mesh.name.StartsWith(WaterLight.Fall, StringComparison.Ordinal)) PaintedFall(d);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
-            if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d);
+            if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
             if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);

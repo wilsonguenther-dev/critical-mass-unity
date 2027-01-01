@@ -49,7 +49,7 @@ half3 CMRockBlocks(half3 c, float3 p, float3 n, float px, float down, float tall
 /// depth: u below the ground's edge (IslandSkirt, UV4.y).
 half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 {
-    [branch] if (depth > 39.5) return lerp(c, half3(0.275h, 0.456h, 0.604h), (half)saturate((depth - 43.0) / 7.0) * 0.35h);   // IslandSkirt.PlainRock (Low): plain facets, nothing read
+    [branch] if (depth > 39.5) return lerp(c, half3(0.016h, 0.024h, 0.044h), (half)saturate((depth - 41.0) / 7.0) * 0.55h);   // IslandSkirt.PlainRock (Low): plain facets, nothing read
     half deep = (half)step(19.5, depth);   // IslandSkirt.PaintedRock, the heavy rock of the second polish: the same courses, larger and rougher, and moss ledges of its own
     depth -= 20.0 * deep;
     half3 d = CMSheet(p, n, dpx, dpy, 2.6);
@@ -62,7 +62,8 @@ half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
     float at = (depth - 1.10 - 0.75 * slow) / 2.4, below = (at - floor(at)) * 2.4, stretch = sin(p.x * 0.47 + floor(at) * 2.1) + sin(p.z * 0.58 - floor(at) * 1.3);
     half moss = deep * (half)(step(0.0, at) * smoothstep(-0.02, 0.02, 0.16 + 0.75 * d.g + 0.20 * slow - below) * smoothstep(-0.25, 0.05, stretch));
     c = lerp(c, grass * (0.92h - 0.05h * (half)min(depth, 8.0)), moss);
-    return lerp(c, half3(0.275h, 0.456h, 0.604h), lerp((half)saturate((depth - 0.5) / 6.0) * 0.55h, (half)saturate((depth - 2.0) / 7.0) * 0.38h, deep));
+    // The old rings pale into the sky; the heavy rock goes dark and cool, so the drop reads.
+    return lerp(c, lerp(half3(0.275h, 0.456h, 0.604h), half3(0.016h, 0.024h, 0.044h), deep), (half)saturate((depth - lerp(0.5, 1.0, deep)) / lerp(6.0, 7.0, deep)) * 0.55h);
 }
 
 /// Falling water: long pale streaks running down, and foam that churns at the foot. up: 0 at the foot .. 1 at the top of the fall.
