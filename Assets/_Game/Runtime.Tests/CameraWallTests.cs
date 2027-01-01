@@ -331,6 +331,17 @@ namespace CriticalMass.Runtime.Tests
             }
             Assert.AreEqual(36000, covered);
             Assert.That(leaves, Is.InRange(8, 64));
+            List<(int start, int count)> parts = c.Layout();
+            Assert.AreEqual(leaves + 1, c.Parts);
+            Assert.AreEqual(c.Parts, parts.Count);
+            Assert.AreEqual((0, 36000), parts[0], "sub-mesh 0 is the whole mesh");
+            Assert.AreEqual((-1, -1), StoneCells.Shared(parts), "no two sub-meshes share an index: Unity warns of each such pair in every match");
+            for (int i = 0; i < c.All.Count; i++)
+                if (c.All[i].IsLeaf(i)) Assert.AreEqual((36000 + c.All[i].Start, c.All[i].Count), parts[c.All[i].Part], "a leaf is drawn by its own sub-mesh, out of the second copy");
+                else Assert.AreEqual(0, c.All[i].Part);
+            Assert.AreEqual((0, 1), StoneCells.Shared(new[] { (0, 30), (27, 3) }), "the check itself finds one");
+            Assert.AreEqual((1, 2), StoneCells.Shared(new[] { (0, 30), (30, 30), (57, 6) }));
+            Assert.AreEqual((-1, -1), StoneCells.Shared(new[] { (0, 30), (30, 30), (60, 6), (10, 0) }));
             Assert.IsNull(StoneCells.Sort(v, new List<int> { 0, 1, 2 }), "a small mesh stays as it is");
         }
 

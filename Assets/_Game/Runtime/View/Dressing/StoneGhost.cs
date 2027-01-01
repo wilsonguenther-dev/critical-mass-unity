@@ -231,7 +231,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 view.CellsOf(Near[i], out StoneCells cells);
                 Dress(Near[i], cells, false);
                 if (!Worn.TryGetValue(Near[i], out Clothes c)) continue;
-                if (c.Own.Length == 1 && c.Own[0].HasProperty(TeamId) && c.Own[0].GetColor(TeamId) != Sets[c.Own[0]][1].GetColor(TeamId)) SetOf(c.Own[0]);   // the hill changed hands meanwhile
+                if (c.Own.Length == 1 && c.Own[0].HasProperty(TeamId) && c.Own[0].GetColor(TeamId) != Sets[c.Own[0]][0].GetColor(TeamId)) SetOf(c.Own[0]);   // the hill changed hands meanwhile
                 if (c.Cells != null) Cells(Near[i], c);
                 else if (c.Own.Length > 1) DrawDepth(Near[i], c.Own);
             }
@@ -239,7 +239,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
         static readonly List<Material> Next = new List<Material>();
 
-        /// <summary>A big group: what is out of reach as always, in as few ranges as that takes; what is near without the strip; what the strip cuts a second time.</summary>
+        /// <summary>A big group: what is out of reach as always; what is near without the strip; what the strip cuts a second time.</summary>
         static void Cells(Renderer r, Clothes c)
         {
             Material[] s = Sets[c.Own[0]];
@@ -249,15 +249,18 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int i = 0; i < c.Cells.All.Count;)
             {
                 StoneCells.Range q = c.Cells.All[i];
-                if (!Reaches(q.Box, InsideWide)) Next[i] = c.Own[0];
+                if (!Reaches(q.Box, InsideWide))
+                {
+                    for (int k = i; k < q.Next; k++) if (c.Cells.All[k].Part > 0) Next[c.Cells.All[k].Part] = c.Own[0];
+                }
                 else if (!q.IsLeaf(i)) { i++; continue; }
                 else
                 {
-                    Next[i] = s[0];
+                    Next[q.Part] = s[0];
                     if (!_plain && Reaches(q.Box, Wide + Soft))
                     {
                         for (int k = 1; k < 3; k++)
-                            Graphics.RenderMesh(new RenderParams(s[k]) { layer = r.gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = k == 2 }, c.Mesh, i, where);
+                            Graphics.RenderMesh(new RenderParams(s[k]) { layer = r.gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = k == 2 }, c.Mesh, q.Part, where);
                         Parts++;
                         Triangles += q.Count / 3;
                     }
@@ -304,11 +307,11 @@ namespace CriticalMass.Runtime.View.Dressing
             else
             {
                 Material[] s = SetOf(own[0]);
-                if (cells != null && r.TryGetComponent(out MeshFilter f) && f.sharedMesh != null && f.sharedMesh.subMeshCount == cells.All.Count)
+                if (cells != null && r.TryGetComponent(out MeshFilter f) && f.sharedMesh != null && f.sharedMesh.subMeshCount == cells.Parts)
                 {
                     c.Cells = cells;
                     c.Mesh = f.sharedMesh;
-                    c.Now = new Material[cells.All.Count];
+                    c.Now = new Material[cells.Parts];
                     for (int i = 0; i < c.Now.Length; i++) c.Now[i] = s[3];
                 }
                 else c.Now = _plain ? new[] { s[0] } : new[] { s[0], s[1], s[2] };
@@ -346,19 +349,31 @@ namespace CriticalMass.Runtime.View.Dressing
         /// hill's colours change with its holder).</summary>
         static Material[] SetOf(Material own)
         {
-            if (!Sets.TryGetValue(own, out Material[] s) || s[0] == null) Sets[own] = s = new[] { new Material(own), new Material(own), new Material(own), new Material(own) };
-            else for (int i = 0; i < 4; i++) s[i].CopyPropertiesFromMaterial(own);
+            if (!Sets.TryGetValue(own, out Material[] s) || s[0] == null) Sets[own] = s = new[] { new Material(own), StoneDepth(own), new Material(own), new Material(own) };
+            else for (int i = 0; i < 4; i++) if (i != 1) s[i].CopyPropertiesFromMaterial(own);
             s[0].SetFloat(ModeId, 1f);
             s[0].SetFloat(InsideId, (float)CullMode.Off);
-            DepthOnly(s[1]);
             Blended(s[2], 2f);
             s[2].SetShaderPassEnabled("SRPDefaultUnlit", false);
-            NoOtherPasses(s[1]);
             NoOtherPasses(s[2]);
             NoOtherPasses(s[3]);
             s[3].SetShaderPassEnabled("UniversalForward", false);
             s[3].SetShaderPassEnabled("SRPDefaultUnlit", false);
             return s;
+        }
+
+        static Shader _depthShader;
+
+        /// <summary>The strip's depth: the whole of the near stone without asking where the strip is (CMStoneDepth.shader). Outside the strip the same
+        /// stone is already there, so nothing changes, and a pass that throws nothing away costs next to nothing.</summary>
+        static Material StoneDepth(Material own)
+        {
+            if (_depthShader == null) _depthShader = Resources.Load<Shader>("CMStoneDepth");
+            if (_depthShader != null) return new Material(_depthShader) { name = own.name + " (depth)", renderQueue = Queue };
+            var m = new Material(own);
+            DepthOnly(m);
+            NoOtherPasses(m);
+            return m;
         }
 
         /// <summary>For a piece of several materials (a wall that can be broken): whole and see-through in one.</summary>

@@ -7,8 +7,9 @@ namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
     /// A scenery group is one big mesh, up to a whole base. So that StoneGhost can draw a part of it in another way, its triangles lie
-    /// sorted by place: a tree of ranges, each half of the one above it. Range 0 is the whole mesh and is all that is drawn otherwise;
-    /// the others are further sub-meshes over the same triangles and cost nothing until a renderer is given materials for them.
+    /// sorted by place: a tree of ranges, each half of the one above it. Sub-mesh 0 is the whole mesh and is all that is drawn otherwise.
+    /// The smallest ranges (the leaves) are further sub-meshes, in a second copy of the indices behind the first: Unity allows no two sub-meshes
+    /// over the same indices. They cost that memory, and no time until a renderer is given materials for them.
     /// Made on the worker that builds the group; only reads and writes the lists it is given.
     /// </summary>
     public sealed class StoneCells
@@ -24,10 +25,32 @@ namespace CriticalMass.Runtime.View.Dressing
             public int Start, Count, Next;
             public int FirstVertex, Vertices;
             public Bounds Box;
+            /// <summary>The sub-mesh that draws it: 1 and up for a leaf, 0 for a range that only holds others.</summary>
+            public int Part;
             public bool IsLeaf(int i) => Next == i + 1;
         }
 
         public readonly List<Range> All = new List<Range>();
+        /// <summary>How many sub-meshes the mesh has: the whole and every leaf.</summary>
+        public int Parts { get; private set; } = 1;
+
+        /// <summary>Where each sub-mesh lies in the index buffer (first index, how many): the whole in the first copy, the leaves side by side in the
+        /// second. This is all that SetSubMesh is ever told.</summary>
+        public List<(int start, int count)> Layout()
+        {
+            var l = new List<(int, int)> { (0, All[0].Count) };
+            for (int i = 0; i < All.Count; i++) if (All[i].Part > 0) l.Add((All[0].Count + All[i].Start, All[i].Count));
+            return l;
+        }
+
+        /// <summary>The first two of these ranges that share an index, or (-1, -1). Unity warns of every such pair, and will refuse them.</summary>
+        public static (int a, int b) Shared(IReadOnlyList<(int start, int count)> parts)
+        {
+            for (int a = 0; a < parts.Count; a++)
+                for (int b = a + 1; b < parts.Count; b++)
+                    if (parts[a].count > 0 && parts[b].count > 0 && parts[a].start < parts[b].start + parts[b].count && parts[b].start < parts[a].start + parts[a].count) return (a, b);
+            return (-1, -1);
+        }
 
         /// <summary>Sorts the triangles in place; null for a small mesh. Triangles of one range keep their order.</summary>
         public static StoneCells Sort(List<Vector3> v, List<int> tri)
@@ -91,6 +114,7 @@ namespace CriticalMass.Runtime.View.Dressing
             }
             Range r = All[me];
             r.Next = All.Count;
+            if (r.IsLeaf(me)) r.Part = Parts++;
             All[me] = r;
         }
 

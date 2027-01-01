@@ -90,7 +90,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     bool near = false;
                     for (int k = 0; k < _count && !near; k++) near = Boxes[k].Intersects(q.Box);
                     if (near && !q.IsLeaf(i)) { i++; continue; }
-                    if (near) Again(r, f.sharedMesh, i, s);
+                    if (near) Again(r, f.sharedMesh, q.Part, s);
                     i = q.Next;
                 }
             }
