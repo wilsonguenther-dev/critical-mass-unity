@@ -50,7 +50,10 @@ def run(part, out, switches, limit):
     before = {p.name for p in DATA.iterdir()}
     if playing():
         raise SystemExit("tour.py: the Editor is playing already")
+    fresh = DATA.parent / "empty-settings.txt"      # as on a computer that never ran the game; the Editor's own file stays as it is
+    fresh.unlink(missing_ok=True)
     code("UnityEditor.EditorUtility.audioMasterMute = true; UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, \"hands\");"
+         f"CriticalMass.Runtime.Game.CmPrefs.SetFileForTests(\"{fresh}\");"
          "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(UnityEditor.EditorBuildSettings.scenes[0].path);"
          f"UnityEditor.SessionState.SetString(\"cm.tour.parts\", \"{part}\"); return 0;")
     unity("command", "--project-path", str(ROOT), "editor", "set_auto_tick")
@@ -70,7 +73,7 @@ def run(part, out, switches, limit):
             unity("command", "--project-path", str(ROOT), "editor.playmode", "stop")
         except SystemExit as e:
             print(e, file=sys.stderr)
-        code("UnityEditor.SessionState.EraseString(\"cm.tour.parts\"); return 0;")
+        code("UnityEditor.SessionState.EraseString(\"cm.tour.parts\"); CriticalMass.Runtime.Game.CmPrefs.SetFileForTests(null); return 0;")
     for p in sorted(DATA.iterdir()):
         if p.name not in before or p.name.startswith("tour-") or p.name == "match-frames.csv":
             shutil.move(str(p), str(out / p.name))
