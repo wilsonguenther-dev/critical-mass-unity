@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The egg on the shrine of this match is more purple than green. Never with the old egg, which stays as it is.</summary>
         public static bool Purple(World w) => _on && DemoHooks.On(w) && Purple(DemoHooks.CorruptionNumber(w));
 
-        /// <summary>The same for a corruption of 0 to 200, as the egg box counts it.</summary>
+        /// <summary>The same for a corruption of 0 to 100 (CorruptionMax), as the egg box counts it.</summary>
         public static bool Purple(int corruption) => _on && corruption >= PurpleFrom * DemoHooks.CorruptionMax;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

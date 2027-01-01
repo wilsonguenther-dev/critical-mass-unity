@@ -498,8 +498,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual("1", BuildInfo.Parse(BuildInfo.Serialize("1.0.1", "abc", false, "now", "x", false, true))["demo"]);
             Assert.AreEqual("0", BuildInfo.Parse(BuildInfo.Serialize("1.0.1", "abc", false, "now", "x", false))["demo"]);
-            string sh = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/release/package-demo.sh"));
-            Assert.AreEqual(3, sh.Split(new[] { "demo_only" }, System.StringSplitOptions.None).Length - 1, "made once, asked for the Mac and for Windows");
+            string release = Path.Combine(Application.dataPath, "../tools/release/"), sh = File.ReadAllText(release + "package-demo.sh"), py = File.ReadAllText(release + "demo_package.py");
+            // the Mac's stamp is read before anything is signed; both folders go through demo_package.py, which reads it again
+            StringAssert.Contains("demo_only \"$SAPP/Contents/Resources/Data/resources.assets\" Mac", sh);
+            StringAssert.Contains("\"$CHECKER\" check \"$ROOTD\" --kind mac", sh);
+            StringAssert.Contains("\"$CHECKER\" windows --from \"$WINDIR\"", sh);
+            StringAssert.Contains("if s.get(\"demo\") != \"1\":", py);
         }
 
         // ---- the switch

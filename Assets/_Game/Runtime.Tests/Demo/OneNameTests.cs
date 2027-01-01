@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
@@ -38,7 +39,33 @@ namespace CriticalMass.Runtime.Tests.Demo
         static void NoOldName(string page, GameObject host, List<string> bad)
         {
             foreach (Text t in host.GetComponentsInChildren<Text>(true))
-                if (Old.IsMatch(t.text)) bad.Add(page + ": " + t.name + " '" + t.text + "'");
+                if (Old.IsMatch(t.text) && !IsLicence(t)) bad.Add(page + ": " + t.name + " '" + t.text + "'");
+        }
+
+        /// <summary>A paragraph of a font's licence, word for word as it ships, on the licences page: those are not our words and must
+        /// not be changed ("any designer, engineer, programmer"). Everything else on that page is read like any other page.</summary>
+        static bool IsLicence(Text t) => t.transform.parent != null && t.transform.parent.name == "Licences Text" && LicenceBody.Contains(t.text);
+
+        static readonly HashSet<string> LicenceBody = new HashSet<string>(CreditsContent.Fonts.SelectMany(f => CreditsContent.Paragraphs(CreditsContent.FontLicenceText(f.Role))));
+
+        [Test]
+        public void OnlyTheLicencesOwnWordsAreLeftAlone()
+        {
+            CollectionAssert.IsNotEmpty(LicenceBody, "the licence ships");
+            var body = new GameObject("Licences Text", typeof(RectTransform));
+            _made.Add(body);
+            var line = new GameObject("Part 1", typeof(RectTransform)).AddComponent<Text>();
+            line.transform.SetParent(body.transform, false);
+            var bad = new List<string>();
+            foreach (string own in LicenceBody) { line.text = own; NoOldName("licences", body, bad); }
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+            line.text = "Engineer, by somebody";
+            NoOldName("licences", body, bad);
+            Assert.AreEqual(1, bad.Count, "a line of ours on the same page is read");
+            line.text = LicenceBody.First(Old.IsMatch);
+            body.name = "People";
+            NoOldName("people", body, bad);
+            Assert.AreEqual(2, bad.Count, "and a licence anywhere else is too");
         }
 
         [Test]
