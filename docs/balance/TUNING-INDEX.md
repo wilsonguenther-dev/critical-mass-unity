@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1149 fields.
+1158 fields.
 
 ## (top level)
 
@@ -1179,7 +1179,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
 | `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
 | `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |
-| `Depth.Demo.Breaks.TouchFaces` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A swing counts on a wall, a crate or a raised block as soon as it reaches the nearest face in its arc, not only its middle. |
+| `Depth.Demo.Breaks.TouchFaces` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A swing counts on the nearest wall, crate or raised block as soon as it reaches its face, not only its middle; on others only at the middle. |
 | `Depth.Demo.Slide.Players` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A walking player slides along every wall he does not run straight at, and round the corners he brushes (Collide.RoundWall). |
 | `Depth.Demo.Slide.Computers` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The same for computer players. Off: they find their way round walls already. |
 | `Depth.Demo.Slide.JumpStones` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A jump goes over the hip-high stones round the egg's nest. |
@@ -1234,3 +1234,12 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.LastAct.Seconds` | 60 | double | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | Seconds before the whistle at which it is on its feet again. |
 | `Depth.Demo.LastAct.LeastDown` | 15 | double | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | It is down at least this long, so that knocking it out is always worth something. |
 | `Depth.Demo.LastAct.Inside` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | Knocked out inside the last act it is down for LeastDown too; false: for as long as ever, which is past the whistle. |
+| `Depth.Demo.Waking.On` | false | bool | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | A young kaiju neither strikes nor chases while it wakes and while it grows up. |
+| `Depth.Demo.Waking.Seconds` | 5 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch in which it is calm; for the first Stands of them it does not leave its place. |
+| `Depth.Demo.Waking.Stands` | 3.4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch in which it is calm; for the first Stands of them it does not leave its place. |
+| `Depth.Demo.Waking.Pace` | 0.5 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Share of its walking speed at which it stumbles along until then. |
+| `Depth.Demo.Waking.GrowsAt` | 6.7 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.GrowSeconds` | 5.1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.ChangesAt` | 1.3 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.AfterBlow` | 0.6 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
+| `Depth.Demo.Waking.AfterKo` | 1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
