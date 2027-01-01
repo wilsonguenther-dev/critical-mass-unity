@@ -218,6 +218,7 @@ namespace CriticalMass.Runtime.Game
         /// </summary>
         static void ConsoleAway(bool away)
         {
+            if (away && !GamePaths.IsolatedRun) CmPrefs.Save();   // ended asleep, it never hears "quitting", where settings are saved
             if (_dir == null || ToolRun || SecondInstance) return;
             if (!away) { WriteMarker(); return; }
             try { File.Delete(Path.Combine(_dir, MarkerFile)); }

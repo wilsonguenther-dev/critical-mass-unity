@@ -84,7 +84,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: >
           ./tools/console/unity.ps1 run -Project '${{ steps.project.outputs.path }}' -Method '${{ steps.project.outputs.method }}'
-          -Log "$env:RUNNER_TEMP\logs\unity.log" -More @('-buildOutput', "$env:RUNNER_TEMP\export", '-buildCommit', '${{ steps.project.outputs.sha }}',
+          -Log "$env:RUNNER_TEMP\logs\unity.log" -More @('-demoBuild', '-buildOutput', "$env:RUNNER_TEMP\export", '-buildCommit', '${{ steps.project.outputs.sha }}',
           '-buildCount', '${{ steps.project.outputs.count }}', '-consoleApis', '${{ steps.ask.outputs.apis }}')
       - name: Give the Unity licence back
         if: always() && steps.ask.outputs.what != 'try'

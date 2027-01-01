@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.Menu
         public const string CleanHudKey = "cm.access.cleanHud";
         public const string SubtitlesKey = "cm.access.subtitles";
         public const string UiScaleKey = "cm.access.uiScale";
-        /// <summary>For a television seen from a sofa (Hud.Style.TvSize; default off).</summary>
+        /// <summary>For a television seen from a sofa (Hud.Style.TvSize; default off, on a console on).</summary>
         public const string TvSizeKey = "cm.access.tvSize";
         /// <summary>Legacy key of the old opt-in "reduce flashing" switch (no longer read; see IntenseFlashingKey).</summary>
         public const string ReduceFlashingKey = GameSettings.ReduceFlashingKey;
@@ -61,7 +61,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Show subtitles for spoken lines (default on).</summary>
         public static bool Subtitles { get => GetB(SubtitlesKey, true); set => SetB(SubtitlesKey, value); }
         /// <summary>Bigger small words and an empty outer edge, for a television (default off).</summary>
-        public static bool TvSize { get => GetB(TvSizeKey, false); set => SetB(TvSizeKey, value); }
+        public static bool TvSize { get => GetB(TvSizeKey, Game.ConsolePlayer.On); set => SetB(TvSizeKey, value); }
         /// <summary>Full-screen and HUD flashes limited to ReducedFlashesPerSecond, no invert frame (b15: the default; false
         /// only after the player turns INTENSE FLASHING on).</summary>
         public static bool ReduceFlashing { get => GameSettings.ReduceFlashing; set { GameSettings.ReduceFlashing = value; Changed?.Invoke(); } }
