@@ -231,6 +231,9 @@ namespace CriticalMass.Runtime.Tests
                 // the class signs (ClassFun, sandbox only, behind its switch): once per tick a heal on a friend who was nearly gone, a
                 // load into the egg, who a blast hurt. HealLanded and DeliverBiomass carry no WorldForce, and nothing is pushed
                 "View/ClassFun/ClassFunCore.cs",
+                // the truth file of a -hands run (a tool, started from the command line only): it writes every event down for the review,
+                // whatever its kind, and most kinds carry no WorldForce. Nothing is drawn or pushed from it
+                "Game/Hands/HandsTruth.cs",
             };
             var readers = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\.EventHead\b"))
