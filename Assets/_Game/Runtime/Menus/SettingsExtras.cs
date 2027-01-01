@@ -54,8 +54,8 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Raised after any of these options changes.</summary>
         public static event Action Changed;
 
-        /// <summary>Hide player and bot names wherever the game shows them (default off).</summary>
-        public static bool HideNames { get => GetB(HideNamesKey, Hud.MatchScreenTwo.On); set => SetB(HideNamesKey, value); }
+        /// <summary>Hide player and bot names wherever the game shows them (default off; on in the demo, whose match screen shows none until asked).</summary>
+        public static bool HideNames { get => GetB(HideNamesKey, Demo.DemoBuild.On && Hud.MatchScreenTwo.On); set => SetB(HideNamesKey, value); }
         /// <summary>Hide the match HUD for clean footage (default off; this settings row only, no key in a match).</summary>
         public static bool CleanHud { get => GetB(CleanHudKey, false); set => SetB(CleanHudKey, value); }
         /// <summary>Show subtitles for spoken lines (default on).</summary>

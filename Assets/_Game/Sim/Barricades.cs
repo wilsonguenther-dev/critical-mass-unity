@@ -292,12 +292,13 @@ namespace CriticalMass.Sim.Core
         public static void DamageBarricadesInArc(World w, int attackerId, double ax, double az, double fx, double fz, double range, double cosHalf, double damage, bool skipWalls = false)
         {
             TeamId team = w.Actors[attackerId].Team;
+            bool ownToo = DemoHooks.BreaksOwnWalls(w, attackerId);   // demo-hook: false outside a sandbox match
             double r2 = range * range;
             Barricade[] list = w.Barricades;
             for (int s = 0; s < list.Length; s++)
             {
                 Barricade b = list[s];
-                if (!b.Active || b.Team == team || b.Hp <= 0) continue;
+                if (!b.Active || b.Team == team && !ownToo || b.Hp <= 0) continue;
                 if (skipWalls && BuilderWalls.IsWallSlot(w, s)) continue; // CM b13 B: TNT takes BuildConfig.TntDamage off wall cells (BuilderWalls.BlastWalls)
                 double dx = b.Cx + 0.5 - ax;
                 double dz = b.Cz + 0.5 - az;
@@ -306,9 +307,10 @@ namespace CriticalMass.Sim.Core
                 if (d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9) continue;
                 // DG-83: no chip through another wall or barricade (its own cell excepted).
                 if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(w.Map, ax, az, b.Cx + 0.5, b.Cz + 0.5, b.Cx, b.Cz)) continue;
-                b.Hp -= damage;
+                double harm = b.Team == team ? DemoHooks.OwnWallDamage(w, damage) : damage;   // demo-hook
+                b.Hp -= harm;
                 // lane S2: the structure answers (and the swing is no longer a whiff: Combat counts the event)
-                if (PlayerSeat.On(w)) StructureHit(w, attackerId, s, damage);
+                if (PlayerSeat.On(w)) StructureHit(w, attackerId, s, harm);
             }
         }
 

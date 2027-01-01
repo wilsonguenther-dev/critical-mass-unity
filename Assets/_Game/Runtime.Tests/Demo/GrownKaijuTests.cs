@@ -32,6 +32,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             foreach (ModelView m in _views) { GameObject root = m.Root; m.Dispose(); if (root != null) Object.DestroyImmediate(root); }
             _views.Clear();
+            KaijuLook.SetLimeForTests(null);
+            KaijuLook.SetFearForTests(null);
         }
 
         static KaijuGait Gait()
@@ -518,9 +520,11 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         /// <summary>Off, a wild hatch shows the baby and the pictures of before; on, only a wild one changes its picture.</summary>
         [Test]
-        public void TheFrightenedBabyWaitsForItsSwitch()
+        public void TheFrightenedBabyFollowsItsSwitch()
         {
-            Assert.IsFalse(KaijuLook.Fear);
+            Assert.IsTrue(KaijuLook.Fear, "the owners said yes");
+            KaijuLook.SetLimeForTests(false);   // the crystals have a switch of their own
+            KaijuLook.SetFearForTests(false);
             foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
             {
                 Assert.AreEqual(UiIcons.Hatchling, UiIcons.HatchlingFor(s));
@@ -542,11 +546,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1f, KaijuLook.Purple(1));
         }
 
-        /// <summary>Blue is Azure's on every other part of the screen: with the switch on, nobody's and a wild kaiju have lime crystals.</summary>
+        /// <summary>Blue is Azure's on every other part of the screen: nobody's and a wild kaiju have lime crystals.</summary>
         [Test]
-        public void OnlyAzuresCrystalsAreBlueOnceTheSwitchIsOn()
+        public void OnlyAzuresCrystalsAreBlue()
         {
-            Assert.IsFalse(KaijuLook.Lime);
+            Assert.IsTrue(KaijuLook.Lime, "the owners said yes");
             try
             {
                 KaijuLook.SetLimeForTests(true);
@@ -572,8 +576,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ------------------------------------------------------------------------------------------- colours and cost
 
         [Test]
-        public void OnlyCrimsonsKaijuIsPaintedOver()
+        public void WithoutLimeOnlyCrimsonsKaijuIsPaintedOver()
         {
+            KaijuLook.SetLimeForTests(false);
             Assert.AreEqual("#F2563F", ArtMapping.GlowCrimson, "the shared crimson glow stays");
             KaijuLook red = KaijuLook.Of(KaijuState.Crimson);
             Assert.AreEqual(1f, red.Glow.w);

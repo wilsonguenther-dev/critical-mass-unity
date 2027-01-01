@@ -81,6 +81,7 @@ namespace CriticalMass.Runtime.Flow
             if (NoHill && cfg.Hill != null) cfg.Hill.Radius = 0;
             if (!Sandbox) return;
             CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
+            CriticalMass.Runtime.Demo.BreakRules.ApplyTo(cfg);   // -ownWalls, -hitBlocks: both off without their flag
             if (Hud.HillOpens.On) cfg.Depth.Demo.HillOpensAfter = CriticalMass.Sim.Core.DemoRules.HillOpensAfter;
         }
 

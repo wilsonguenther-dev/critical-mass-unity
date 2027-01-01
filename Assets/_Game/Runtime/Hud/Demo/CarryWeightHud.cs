@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.Hud
     {
         const int Labels = 16;
         /// <summary>The letters of a number on the ground and of one beside a fighter's bar, px.</summary>
-        public const int NumberPx = 28, CarriedPx = 22;
+        public const int NumberPx = 28, CarriedPx = 26;
 
         GameHud _hud;
         SimDriverBehaviour _driver;

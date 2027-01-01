@@ -50,8 +50,26 @@ namespace CriticalMass.Runtime.Hud
             return s;
         }
 
-        /// <summary>The size of every distance on the screen's edge.</summary>
-        public const int DistancePx = 20;
+        /// <summary>The size of every distance on the screen's edge, and of the name over it: the smallest letters of the match screen.</summary>
+        public const int DistancePx = 26;
+        /// <summary>Their baselines in a marker's box (88 x 120).</summary>
+        public const float MarkNameY = 92f, MarkFarY = 117f;
+
+        /// <summary>The name in a marker's box. A long one ("Wild kaiju") is written smaller, it never runs into the next marker.</summary>
+        public static Text MarkName(Transform edge, string s)
+        {
+            Text t = Words(edge, "Name", CMTokens.Ui, DistancePx, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, MarkNameY, 92f, s, 2f);
+            AtMark(t, 1f, MarkNameY, 92f);
+            return t;
+        }
+
+        /// <summary>Lays a marker's words out f times as big.</summary>
+        public static void AtMark(Text t, float f, float y, float w)
+        {
+            int size = Mathf.RoundToInt(DistancePx * f);
+            At(t, CMTokens.Ui, size, 44f * f, y * f, w * f);
+            ContainedText.Of(t)?.Configure(size, size / 2, 1);
+        }
 
         /// <summary>Every distance beside a marker wears the same letters, whichever helper drew the marker.</summary>
         public static void AsDistance(Text t)
@@ -197,12 +215,12 @@ namespace CriticalMass.Runtime.Hud
             _arrow = (RectTransform)_pivot.Find("Arrow");
             _far = edge.Find("Distance").GetComponent<Text>();
             DemoHudUi.AsDistance(_far);
-            _name = DemoHudUi.Words(edge, "Name", CMTokens.Ui, 18, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 90f, 88f, Word, 2f);
+            _name = DemoHudUi.MarkName(edge, Word);
             _over = over;
             _overDisc = (RectTransform)over.Find("Medallion");
             _overCrown = (RectTransform)_overDisc.Find("Crown");
             over.Find("Word").gameObject.SetActive(false);
-            _overName = DemoHudUi.Words(over, "Name", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 60f, 66f, 110f, Word, 2.2f);
+            _overName = DemoHudUi.Words(over, "Name", CMTokens.Ui, DemoHudUi.DistancePx, DemoHudLook.Cream, TextAnchor.MiddleCenter, 60f, 70f, 110f, Word, 2.2f);
             Size(1f);
         }
 
@@ -217,12 +235,12 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Place(_pivot, 44f * f, 41f * f, 0f, 0f);
             _arrow.sizeDelta = new Vector2(18f * f, 24f * f);
             _arrow.anchoredPosition = new Vector2(37f * f, 0f);
-            DemoHudUi.At(_name, CMTokens.Ui, Mathf.RoundToInt(18f * f), 44f * f, 90f * f, 88f * f);
-            DemoHudUi.At(_far, CMTokens.Ui, Mathf.RoundToInt(DemoHudUi.DistancePx * f), 44f * f, 114f * f, 88f * f);
+            DemoHudUi.AtMark(_name, f, DemoHudUi.MarkNameY, 88f);
+            DemoHudUi.AtMark(_far, f, DemoHudUi.MarkFarY, 88f);
             _over.sizeDelta = new Vector2(120f * f, 76f * f);
             MenuUi.Place(_overDisc, 38f * f, 0f, 44f * f, 44f * f);
             MenuUi.Place(_overCrown, 4f * f, 4f * f, 36f * f, 36f * f);
-            DemoHudUi.At(_overName, CMTokens.Ui, Mathf.RoundToInt(20f * f), 60f * f, 66f * f, 110f * f);
+            DemoHudUi.At(_overName, CMTokens.Ui, Mathf.RoundToInt(DemoHudUi.DistancePx * f), 60f * f, 70f * f, 110f * f);
         }
     }
 

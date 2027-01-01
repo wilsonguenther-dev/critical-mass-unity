@@ -410,6 +410,7 @@ namespace CriticalMass.Sim.Core
         public static void SetLift(World w, int i, int v)
         {
             w.Map.Lift[i] = (sbyte)v;
+            if (w.Demo != null && IsLiftType(w.Map.Cells[i])) w.Map.WallHp[i] = 0;   // demo-hook: the hits on its old top block (DemoHooks.ChipBlock)
             w.GridVersion++;
             w.WallVersion++;
             w.WallChangeTick = w.Tick;

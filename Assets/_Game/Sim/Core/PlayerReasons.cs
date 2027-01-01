@@ -29,6 +29,7 @@ namespace CriticalMass.Sim.Core
         public const int StructureBreakable = 3;
         public const int StructurePiece = 4;        // ladder / bridge piece
         public const int StructureSolid = 5;        // rock or a wall nobody can damage (Value 0: "cannot be broken")
+        public const int StructureBlock = 6;        // a raised block (sandbox setting; Value 1 = one hit, 0 = it holds a route open)
 
         // ---- ActionRefused.B (which button)
         public const int ButtonAttack = 1;

@@ -244,6 +244,7 @@ namespace CriticalMass.Sim.Core
             if (a.Cls == ClassId.Miner) Abilities.MinerWallBreak(w, i, ax, az, fx, fz);
             // CM-31: the same swing chips knock-down decorations in its arc (any class, bots included).
             Topple.ToppleInArc(w, i, ax, az, fx, fz, range, cosHalf);
+            DemoHooks.ChipBlock(w, i, ax, az, fx, fz, range, cosHalf);   // demo-hook: no-op outside a sandbox match
 
             // CM-08: the same cleave hits the hatched Kaiju within attackRange + kaiju.radius, inside the arc.
             Kaiju kj = w.Kaiju;
@@ -283,13 +284,13 @@ namespace CriticalMass.Sim.Core
             Grid.MapDef map = w.Map;
             int x0 = Math.Max(0, JsMath.FloorToInt(ax - range)), x1 = Math.Min(map.Width - 1, JsMath.FloorToInt(ax + range));
             int z0 = Math.Max(0, JsMath.FloorToInt(az - range)), z1 = Math.Min(map.Height - 1, JsMath.FloorToInt(az + range));
-            bool miner = w.Actors[i].Cls == ClassId.Miner;
+            bool miner = w.Actors[i].Cls == ClassId.Miner, ownToo = DemoHooks.BreaksOwnWalls(w, i);   // demo-hook
             for (int cz = z0; cz <= z1; cz++)
             {
                 for (int cx = x0; cx <= x1; cx++)
                 {
                     byte t = map.Cells[cz * map.Width + cx];
-                    bool solid = t == Cell.Wall || t == Cell.Barricade || t == Cell.LowWall || (!miner && (t == Cell.BreakableIntact || t == Cell.BreakableCracked));
+                    bool solid = t == Cell.Wall || (!ownToo && (t == Cell.Barricade || t == Cell.LowWall)) || (!miner && (t == Cell.BreakableIntact || t == Cell.BreakableCracked));
                     if (!solid) continue;
                     double dx = cx + 0.5 - ax, dz = cz + 0.5 - az, d2 = dx * dx + dz * dz;
                     if (d2 > range * range) continue;

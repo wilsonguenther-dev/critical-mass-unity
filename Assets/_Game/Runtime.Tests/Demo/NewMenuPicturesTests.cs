@@ -32,6 +32,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoBuild.On = true;
             NewMenuPictures.On = NewKaijuEgg.On = true;   // the egg has a switch of its own: EggPicturesTests
+            KaijuLook.SetLimeForTests(false);   // and so have the crystals and the frightened baby, whose pictures stand for none of today's
+            KaijuLook.SetFearForTests(false);
             MomentArt.ResetLoader();
         }
 
@@ -42,6 +44,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             _made.Clear();
             NewMenuPictures.On = NewMenuPictures.Default;
             NewKaijuEgg.On = NewKaijuEgg.Default;
+            KaijuLook.SetLimeForTests(null);
+            KaijuLook.SetFearForTests(null);
             DemoBuild.On = false;
         }
 
