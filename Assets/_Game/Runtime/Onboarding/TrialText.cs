@@ -142,6 +142,33 @@ namespace CriticalMass.Runtime.Onboarding
             return Sb.ToString();
         }
 
+        /// <summary>The same for a line that is a sentence, as on the sandbox match screen: a key keeps its letters ("F", "RT"), a word is
+        /// written as a word ("left click", "Space").</summary>
+        public static string FillPlain(string text, ControlDevice device)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text ?? string.Empty;
+            var sb = new StringBuilder(text.Length + 16);
+            int i = 0;
+            while (i < text.Length)
+            {
+                int close = text[i] == '{' ? text.IndexOf('}', i + 1) : -1;
+                string glyph = close < 0 ? null : Glyph(text.Substring(i + 1, close - i - 1), device);
+                if (close < 0) { sb.Append(text[i]); i++; continue; }
+                if (glyph == null) sb.Append(text, i, close - i + 1); else sb.Append(Plain(glyph));
+                i = close + 1;
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>"LEFT CLICK" is "left click", "SPACE" is "Space", "D-PAD UP" is "D-pad up"; "F", "RT" and "F1" stay (pure; tests).</summary>
+        public static string Plain(string key)
+        {
+            if (string.IsNullOrEmpty(key) || key.Length < 4) return key;
+            string low = key.ToLowerInvariant();
+            bool mouse = low.EndsWith("click", System.StringComparison.Ordinal) || low.StartsWith("mouse", System.StringComparison.Ordinal) || low == "wheel" || low == "scroll";
+            return mouse ? low : char.ToUpperInvariant(low[0]) + low.Substring(1);
+        }
+
         /// <summary>The glyph text of a token (null = not a token, left as written).</summary>
         public static string Glyph(string token, ControlDevice device)
         {

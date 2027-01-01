@@ -93,7 +93,7 @@ namespace CriticalMass.Runtime.Demo.Rows
 
     /// <summary>
     /// Sandbox matches only: 1 to 6 change class and F2 freezes the bots, with the panel open or closed, and a BOTS FROZEN
-    /// badge stays on screen while they are frozen so nobody thinks the game has stopped. It only asks (DemoHooks.Queue)
+    /// badge stands beside the open demo controls while they are frozen; a player never sees it. It only asks (DemoHooks.Queue)
     /// and reads; it never writes the World.
     /// </summary>
     [GameOverlay(Order = 98, Scope = OverlayScope.MatchOnly)]
@@ -111,6 +111,9 @@ namespace CriticalMass.Runtime.Demo.Rows
         /// <summary>How to let them go: a controller has no F2 and does it on the demo controls.</summary>
         public const string LetGo = "F2 lets them move", LetGoPad = "Demo tools: pick Moving";
 
+        /// <summary>A presenter's word with a presenter's key in it: only beside the open demo controls (pure; tests).</summary>
+        public static bool BadgeDue(bool frozen, bool toolsOpen, bool loading) => frozen && toolsOpen && !loading;
+
         /// <summary>The badge is on screen (tests).</summary>
         public bool BadgeVisible => _badge != null && _badge.activeSelf;
 
@@ -125,7 +128,7 @@ namespace CriticalMass.Runtime.Demo.Rows
         {
             World w = _driver.World;
             if (w == null || !DemoHooks.On(w)) { ShowBadge(false); return; }
-            ShowBadge(DemoHooks.BotsFrozen(w) && !LoadingScreen.IsOpen);
+            ShowBadge(BadgeDue(DemoHooks.BotsFrozen(w), DemoPanel.IsOpen, LoadingScreen.IsOpen));
             if ((_input != null && _input.State.Paused) || LoadingScreen.IsOpen || w.Match.Phase == MatchPhase.Ended || Typing()) return;
             Keyboard kb = Keyboard.current;
             if (kb == null) return;

@@ -63,7 +63,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Young kaiju. It has no side yet.", KaijuRows.YoungOne(c));
             w.Match.Hatched = true;
             StringAssert.Contains("Egg hatched", KaijuRows.YoungOne(c));
-            foreach (string s in new[] { KaijuRows.YoungOne(c), JuvenileHud.EdgeName, JuvenileHud.HeadName })
+            foreach (string s in new[] { KaijuRows.YoungOne(c), JuvenileHud.Name })
             {
                 StringAssert.Contains("Young kaiju", s);
                 StringAssert.DoesNotContain("wild", s.ToLowerInvariant());

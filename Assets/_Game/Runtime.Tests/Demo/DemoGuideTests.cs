@@ -40,7 +40,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             FirstMinutes.Override = null;
             Assert.IsFalse(FirstMinutes.Default, "the owners see pictures first");
             Assert.IsFalse(FirstMinutes.On);
-            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, UntilHatch = 100, AtEgg = true };
+            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, CarryAmount = 5, UntilHatch = 100, AtEgg = true };
             Assert.AreEqual("Take your biomass to the egg so it joins your team", DemoHudWords.Line(GuideStep.None, s));
             s.Carry = CarryKind.Corruption;
             Assert.AreEqual("Take the dark crystals to the egg to turn it wild", DemoHudWords.Line(GuideStep.None, s));
