@@ -41,8 +41,12 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>How far a blocked blow has knocked it back, age sim seconds ago: at once, then out again.</summary>
         public static float Kick(double age) => age < 0 || age >= KickSeconds ? 0f : (1f - (float)(age / KickSeconds)) * (1f - (float)(age / KickSeconds));
 
+        /// <summary>Where he looks. The fighters are modelled looking along their root's -Z (ModelSpec.ArtYawDeg): the root's own turn
+        /// put the shield behind his back (first full run in Unity, 2027-01-01: the hand 0.6 u behind him).</summary>
+        public static Quaternion Front(ModelView m) => m.Transform.rotation * Quaternion.Inverse(Quaternion.Euler(0f, m.Spec != null ? m.Spec.ArtYawDeg : 0f, 0f));
+
         /// <summary>The hand slot's turn in his own space in the clip's first pose (the model stands in that pose now).</summary>
-        public static Quaternion Measure(ModelView m) => Quaternion.Inverse(m.Transform.rotation) * m.Bone(Slot).rotation;
+        public static Quaternion Measure(ModelView m) => Quaternion.Inverse(Front(m)) * m.Bone(Slot).rotation;
 
         /// <summary>After the clips and everything else that turns the arms. Absolute, so nothing adds up.</summary>
         public static void Apply(ModelView m, Quaternion slotInClip, float k, float kick)
@@ -51,11 +55,11 @@ namespace CriticalMass.Runtime.View.Anim
             if (slot == null) return;
             slot.localScale = m.RestScale(slot) * Mathf.Lerp(1f, Larger, k);
             if (k <= 0f || ul == null || ll == null || hl == null) return;
-            Quaternion root = m.Transform.rotation;
+            Quaternion front = Front(m);
             var back = new Vector3(0f, 0.15f * kick, -0.45f * kick);
-            Aim(ul, ll, root * (Elbow + back).normalized, k);
-            Aim(ll, hl, root * (Fore + back).normalized, k);
-            Quaternion want = root * (Quaternion.FromToRotation(FaceInClip, Face) * slotInClip);
+            Aim(ul, ll, front * (Elbow + back).normalized, k);
+            Aim(ll, hl, front * (Fore + back).normalized, k);
+            Quaternion want = front * (Quaternion.FromToRotation(FaceInClip, Face) * slotInClip);
             slot.rotation = Quaternion.Slerp(slot.rotation, want, k);
         }
 

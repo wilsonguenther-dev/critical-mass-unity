@@ -305,6 +305,10 @@ namespace CriticalMass.Runtime.Hud.Player
             for (int i = 0; i < Keys; i++) _keyAt[i] = 0f;
         }
 
+        /// <summary>One frame of a word's life counts at most this much (s): a word raised next to a long frame was over before anybody saw it.</summary>
+        public const float LongestFrame = 0.1f;
+        public static float Aged(float age, float dt) => age + Mathf.Min(dt, LongestFrame);
+
         public void Tick(World w, double alpha, UnityEngine.Camera cam, float scale, float dt)
         {
             bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion;
@@ -312,7 +316,7 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 Slot s = _slots[i];
                 if (!s.Active) continue;
-                s.Age += dt;
+                s.Age = Aged(s.Age, dt);
                 if (s.Age >= s.Life) { s.Active = false; PxUi.Show(s.Rt, false); continue; }
                 float t = s.Age / s.Life;
                 if (s.Row && s.Actor < w.ActorCount)
