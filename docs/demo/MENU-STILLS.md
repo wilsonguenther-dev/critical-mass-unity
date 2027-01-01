@@ -60,7 +60,8 @@ The Healer's file is still a drawing, not a render of a model. It is 700 px high
 
 New pictures of all six fighters (both teams), the small faces, the kaiju and the egg are in `New` folders beside today's
 (`UI/Menu/New`, `UI/Icons/New`, `UI/BigMoments/New`), under the same names. They are off. A yes is one line:
-`NewMenuPictures.Default = true`. Their head places and class page positions are `BoldLook.NewHead` and `ClassRack.NewOff`.
+`NewMenuPictures.Default = true`. The egg's four pictures are not part of that yes: they
+follow the egg on the shrine (`NewKaijuEgg`). The frightened baby's follow `KaijuLook.FrightenedBaby`. Their head places and class page positions are `BoldLook.NewHead` and `ClassRack.NewOff`.
 After a yes, delete the old files and move the new ones up a folder.
 
 ## The Crimson Miner
