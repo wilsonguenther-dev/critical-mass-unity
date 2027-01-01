@@ -25,8 +25,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The box is this much taller than the approved 118: the race has a row of its own.</summary>
         public const float BoxH = 150f;
         public const float BarX = 100f, BarY = 74f, BarW = 222f, BarH = 28f;
-        /// <summary>The shorter part always has room for its own number.</summary>
-        public const float Least = 62f;
+        /// <summary>The shorter part always has room for its own number (one load of food counts 10, so there are three figures).</summary>
+        public const float Least = 66f;
         /// <summary>How long the box says that the lead has flipped (match seconds).</summary>
         public const double FlipSeconds = 3;
         public const float NewsSeconds = 2.5f;

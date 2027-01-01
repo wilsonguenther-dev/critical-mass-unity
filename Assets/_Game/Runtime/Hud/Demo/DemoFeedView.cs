@@ -98,7 +98,8 @@ namespace CriticalMass.Runtime.Hud
         public static Vector2 RowAt(int i)
         {
             Rect box = DemoHudLayout.Of(DemoBox.Kaiju, false, false);
-            float y = TvSize.On ? DemoHudLayout.Of(DemoBox.Line, false, false).yMax + 10f : box.y + (EggRace.On ? EggRace.BoxH : 118f) + 10f;
+            float y = TvSize.On ? DemoHudLayout.Of(DemoBox.Line, false, false).yMax + 10f : box.y + 128f;
+            if (EggRace.On) y = Mathf.Max(y, box.yMax + 10f);
             return new Vector2(box.xMax - HudLayout.RefW, -(y + i * Pitch));
         }
 

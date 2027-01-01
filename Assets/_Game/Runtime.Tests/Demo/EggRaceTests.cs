@@ -107,10 +107,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             EggRace.Override = true;
             DemoHudView v = View();
             World w = NewWorld();
-            string box = Box(v, w, Egg(), 50, 25, 100);
-            StringAssert.Contains("50|25|Azure leads|Crimson", box);
+            string box = Box(v, w, Egg(), 250, 120, 100);
+            StringAssert.Contains("250|120|Azure leads|Crimson", box);
             StringAssert.DoesNotContain("fed it more", box, "said once");
-            StringAssert.Contains("Azure|Crimson leads", Box(v, w, Egg(), 50, 75, 130), "its name and a word, not only a longer colour");
+            StringAssert.Contains("Azure|Crimson leads", Box(v, w, Egg(), 250, 375.5, 130), "its name and a word, not only a longer colour");
             foreach (string name in new[] { "Race Azure Number", "Race Crimson Number", "Race Azure Name", "Race Crimson Name" })
             {
                 Text t = Words(v, name);
@@ -125,8 +125,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual(EggRace.BarW * 0.5f, EggRace.Part(0, 0));
             Assert.AreEqual(EggRace.BarW * 0.6f, EggRace.Part(60, 40), 0.01f);
-            Assert.AreEqual(EggRace.Least, EggRace.Part(0, 300));
-            Assert.AreEqual(EggRace.BarW - EggRace.Least, EggRace.Part(300, 0));
+            Assert.AreEqual(EggRace.Least, EggRace.Part(0, 900));
+            Assert.AreEqual(EggRace.BarW - EggRace.Least, EggRace.Part(900, 0));
             Assert.AreEqual("50", EggRace.Number(50, 25));
             Assert.AreEqual("50.4", EggRace.Number(50.4, 50.2), "one leads, so they are not the same number");
             Assert.AreEqual("50", EggRace.Number(50, 50));
@@ -286,7 +286,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 w.Match.Time = end - left;
                 float now = (float)(5000 - left);
-                DemoMessages.KeepFree = LastMinute.Tick(w);
+                DemoMessages.KeepFree = false;   // as the guide does, once a frame
+                DemoMessages.KeepFree |= LastMinute.Tick(w);
                 if (busy) DemoMessages.Say("News " + (int)(left / 3), Urgency.News, 3f, null, Shout.LeadChange);
                 DemoMessages.Tick(now, false);
                 bool up = DemoMessages.Text == LastMinute.Words;

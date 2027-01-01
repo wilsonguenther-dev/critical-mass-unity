@@ -597,8 +597,8 @@ namespace CriticalMass.Runtime.Hud
             _raceBack = DemoHudUi.Shape(rt, "Race", ShapeKind.Chamfer, x, y, w, h, DemoHudLook.Ink, 0f, 3f);
             _raceAzure = DemoHudUi.Shape(rt, "Race Azure", ShapeKind.Chamfer, x, y, w * 0.5f, h, CMTokens.Team(TeamId.Azure), 0f);
             _raceCrimson = DemoHudUi.Shape(rt, "Race Crimson", ShapeKind.Chamfer, x + w * 0.5f, y, w * 0.5f, h, CMTokens.Team(TeamId.Crimson), 0f);
-            _raceNumber[0] = Label(rt, "Race Azure Number", DemoHudLook.Letters, 26, TextAnchor.MiddleLeft, x + 9f, y + 23f, EggRace.Least - 12f);
-            _raceNumber[1] = Label(rt, "Race Crimson Number", DemoHudLook.Letters, 26, TextAnchor.MiddleRight, x + w - 9f, y + 23f, EggRace.Least - 12f);
+            _raceNumber[0] = Label(rt, "Race Azure Number", DemoHudLook.Letters, 26, TextAnchor.MiddleLeft, x + 9f, y + 23f, 78f);
+            _raceNumber[1] = Label(rt, "Race Crimson Number", DemoHudLook.Letters, 26, TextAnchor.MiddleRight, x + w - 9f, y + 23f, 78f);
             _raceName[0] = Label(rt, "Race Azure Name", CMTokens.Ui, 22, TextAnchor.MiddleLeft, x, y - 8f, 140f, "", 1.7f);
             _raceName[1] = Label(rt, "Race Crimson Name", CMTokens.Ui, 22, TextAnchor.MiddleRight, x + w, y - 8f, 150f, "", 1.7f);
             _raceLine = Label(rt, "Race Line", CMTokens.Ui, 24, TextAnchor.MiddleLeft, x, y - 8f, 226f, "", 1.8f);

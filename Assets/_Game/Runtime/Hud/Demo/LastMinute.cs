@@ -27,7 +27,7 @@ namespace CriticalMass.Runtime.Hud
             double left = MatchSpeed.ToReal(w.Config.MatchSeconds - w.Match.Time);
             if (!ReferenceEquals(w, _for) || left > From + 1) { _for = w; _told = false; }
             if (left <= Gone) DemoMessages.Drop(Words);
-            if (left > From) return left <= From + DemoMessages.BannerGap;
+            if (left > From) return left <= From + DemoMessages.BannerGap + 0.5;   // a little more, so that the gap is surely over at 1:00
             if (_told || left <= Gone) return false;
             _told = true;
             DemoMessages.Say(Words, Urgency.Alarm, Seconds, null, Shout.LastMinute);
