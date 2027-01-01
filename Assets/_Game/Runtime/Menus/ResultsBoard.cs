@@ -50,6 +50,15 @@ namespace CriticalMass.Runtime.Menus
         public static string YouLine(ActorStats me)
         {
             if (me == null) return YouLine(0);
+            string deed = Deed(me);
+            if (deed != null || Whole(me.HillSeconds) > 0) return deed ?? YouLine(me.HillSeconds);
+            if (me.Kills > 0) return me.Kills == 1 ? "You knocked out 1 fighter." : "You knocked out " + NumberCache.Int(me.Kills) + " fighters.";
+            return YouLine(0);
+        }
+
+        /// <summary>The job of his own class, or null when it came to nothing (a Warrior's is the fight and the hill).</summary>
+        static string Deed(ActorStats me)
+        {
             string deed = null;
             switch (me.Cls)
             {
@@ -60,9 +69,32 @@ namespace CriticalMass.Runtime.Menus
                 case ClassId.Builder: if (me.StructuresBuilt > 0) deed = me.StructuresBuilt == 1 ? "You built 1 thing." : "You built " + NumberCache.Int(me.StructuresBuilt) + " things."; break;
                 case ClassId.Demolitions: if (me.StructuresBlown > 0) deed = me.StructuresBlown == 1 ? "You blew up 1 thing." : "You blew up " + NumberCache.Int(me.StructuresBlown) + " things."; break;
             }
-            if (deed != null || Whole(me.HillSeconds) > 0) return deed ?? YouLine(me.HillSeconds);
-            if (me.Kills > 0) return me.Kills == 1 ? "You knocked out 1 fighter." : "You knocked out " + NumberCache.Int(me.Kills) + " fighters.";
-            return YouLine(0);
+            return deed;
+        }
+
+        /// <summary>His best moment, the first thing said about him: several knocked out in one go, else what he did best (YouLine).
+        /// A job that the numbers under it do not name (healing, building, blowing up) is said beside it.</summary>
+        public static string BestLine(ActorStats me)
+        {
+            if (me == null || me.BestMulti < 2) return YouLine(me);
+            string many = me.BestMulti == 2 ? "Double knock-out!" : me.BestMulti == 3 ? "Triple knock-out!" : NumberCache.Int(me.BestMulti) + " knock-outs in a row!";
+            return me.Cls != ClassId.Farmer && Deed(me) is string deed ? many + " " + deed : many;
+        }
+
+        /// <summary>The rest in numbers: knock-outs, biomass fed, time on the hill. What came to nothing, and what the best line
+        /// has just said, is left out; null when nothing is left.</summary>
+        public static string TallyLine(ActorStats me)
+        {
+            if (me == null) return null;
+            string best = BestLine(me), line = null;
+            bool many = me.BestMulti >= 2;
+            int hill = Whole(me.HillSeconds);
+            if (me.Kills > 0 && (many || Deed(me) != null || hill > 0)) Add(me.Kills == 1 ? "1 knock-out" : NumberCache.Int(me.Kills) + " knock-outs");
+            if (me.Biomass > 0 && (many || me.Cls != ClassId.Farmer)) Add(NumberCache.Int(me.Biomass) + " biomass fed");
+            if (hill > 0 && best != YouLine(me.HillSeconds)) Add(Seconds(hill) + " on the hill");
+            return line;
+
+            void Add(string s) => line = line == null ? s : line + ", " + s;
         }
 
         public static string KaijuLine(KaijuState k) => k == KaijuState.Egg ? "The egg did not hatch." : DemoHudWords.Chose(k) + ".";
@@ -132,7 +164,8 @@ namespace CriticalMass.Runtime.Menus
             _ground.canvasRenderer.SetAlpha(strength);
         }
 
-        public readonly Text Title, HillLine, AzureSeconds, CrimsonSeconds, YouLine, KaijuLine;
+        public readonly Text Title, HillLine, AzureSeconds, CrimsonSeconds, YouLine, YouTally, KaijuLine;
+        readonly Text _youHeading;
         public readonly RawImage StageImage;
         public readonly PictureSlot HillPicture, YouPicture, KaijuPicture;
         readonly bool _bold;
@@ -215,8 +248,9 @@ namespace CriticalMass.Runtime.Menus
                 CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleRight, b.xMax - 20f, b.y + 36f, 400f);
 
                 YouPicture = new PictureSlot(p, "You Picture", BoldX(1) + 30f, BoldY(1) + 28f, 150f);
-                Heading(p, "You Heading", ResultsWords.You, 54, BoldX(1) + 222f, BoldY(1) + 86f);
+                _youHeading = Heading(p, "You Heading", ResultsWords.You, 54, BoldX(1) + 222f, BoldY(1) + 86f);
                 YouLine = Line(p, "You Line", 44, BoldX(1) + 222f, BoldY(1) + 148f);
+                YouTally = Line(p, "You Tally", TallyPx, BoldX(1) + 222f, BoldY(1) + 168f);
 
                 KaijuPicture = new PictureSlot(p, "Kaiju Picture", BoldX(2) + 30f, BoldY(2) + 28f, 150f);
                 Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
@@ -248,8 +282,9 @@ namespace CriticalMass.Runtime.Menus
             CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleRight, Bar.xMax - 20f, Bar.y + 35f, 440f);
 
             YouPicture = new PictureSlot(p, "You Picture", X + 30f, top[1] + 33f, 150f);
-            Heading(p, "You Heading", ResultsWords.You, 44, TextX, top[1] + 88f);
-            YouLine = Line(p, "You Line", 44, TextX, top[1] + 146f);
+            _youHeading = Heading(p, "You Heading", ResultsWords.You, 44, TextX, WoodYou + 88f);
+            YouLine = Line(p, "You Line", 44, TextX, WoodYou + 146f);
+            YouTally = Line(p, "You Tally", TallyPx, TextX, WoodYou + 176f);
 
             KaijuPicture = new PictureSlot(p, "Kaiju Picture", X + 30f, top[2] + 33f, 150f);
             Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 44, TextX, top[2] + 88f);
@@ -261,8 +296,29 @@ namespace CriticalMass.Runtime.Menus
         static float BoldX(int i) => 752f - i * 222f * BoldShape.Lean;
         static Rect BoldBar => new Rect(BoldX(0) + 222f, BoldY(0) + 134f, 846f, 50f);
 
-        static void Heading(Transform p, string name, string s, int size, float x, float y) =>
-            DemoHudUi.Words(p, name, MenuLook.Letters, size, MenuLook.Cream, TextAnchor.MiddleLeft, x, y, 900f, s).color = MenuLook.Bold ? BoldLook.Heading : MenuLook.Heading;
+        static Text Heading(Transform p, string name, string s, int size, float x, float y)
+        {
+            Text t = DemoHudUi.Words(p, name, MenuLook.Letters, size, MenuLook.Cream, TextAnchor.MiddleLeft, x, y, 900f, s);
+            t.color = MenuLook.Bold ? BoldLook.Heading : MenuLook.Heading;
+            return t;
+        }
+
+        /// <summary>The wood page's second board, and the letters of the numbers under his best moment (those of the hill's bar).</summary>
+        const float WoodYou = 430f;
+        const int TallyPx = 31;
+
+        /// <summary>His panel: a heading and a line, or with his numbers under them the three rows of the hill's panel.</summary>
+        void You(string best, string tally)
+        {
+            bool three = !string.IsNullOrEmpty(tally);
+            float x = _bold ? BoldX(1) + 222f : TextX, y = _bold ? BoldY(1) : WoodYou, w = _bold ? 850f : 940f;
+            DemoHudUi.At(_youHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, x, y + (three ? (_bold ? 60f : 66f) : _bold ? 86f : 88f), 900f);
+            DemoHudUi.At(YouLine, CMTokens.Ui, three && _bold ? 42 : 44, x, y + (three ? (_bold ? 112f : 122f) : _bold ? 148f : 146f), w);
+            DemoHudUi.Show(YouTally, three);
+            HudText.Set(_youHeading, ResultsWords.You);
+            HudText.Set(YouLine, best);
+            if (three) HudText.Set(YouTally, tally);
+        }
 
         static Text Line(Transform p, string name, int size, float x, float y) =>
             DemoHudUi.Words(p, name, CMTokens.Ui, size, MenuLook.Cream, TextAnchor.MiddleLeft, x, y, MenuLook.Bold ? 850f : 940f);
@@ -274,7 +330,7 @@ namespace CriticalMass.Runtime.Menus
             foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
         }
 
-        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false)
+        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false, string tally = null)
         {
             _close = ResultsWords.Close(winner, azure, crimson);
             bool draw = winner != MatchResult.Azure && winner != MatchResult.Crimson;
@@ -298,7 +354,7 @@ namespace CriticalMass.Runtime.Menus
             if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, azurePart), bar.height);
             else _bar.Fill01 = azurePart / bar.width;
             MenuUi.Place(_cut, bar.x + azurePart - 3f, bar.y, _bold ? 6f : 7f, bar.height);
-            HudText.Set(YouLine, you ?? ResultsWords.YouLine(myHillSeconds));
+            You(you ?? ResultsWords.YouLine(myHillSeconds), tally);
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");
             if (_bold) YouPicture.ShowHead(team, cls);

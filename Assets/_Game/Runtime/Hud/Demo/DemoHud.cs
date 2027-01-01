@@ -134,6 +134,25 @@ namespace CriticalMass.Runtime.Hud
         public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
     }
 
+    /// <summary>
+    /// "Nothing eats this now" is news for a moment, not a goal: once it has been read for Seconds the goal line is given back, until
+    /// his hands have been empty. The prompt under the fight goes on naming the key that drops it.
+    /// </summary>
+    public struct LeftoverTold
+    {
+        public const float Seconds = 3f;
+        float _read;
+
+        public bool Done => _read >= Seconds;
+
+        /// <summary>carries: he still holds the leftover. reads: the line is on the screen now (no message lies over it).</summary>
+        public void Step(bool carries, bool reads, float dt)
+        {
+            if (!carries) _read = 0f;
+            else if (reads) _read += dt;
+        }
+    }
+
     /// <summary>The words of the sandbox match screen (pure; no text is built per frame).</summary>
     public static class DemoHudWords
     {
@@ -208,12 +227,16 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Is there an egg that food still wins? One that will hatch wild belongs to nobody, whoever fed it.</summary>
         static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
 
-        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill).</summary>
-        public static string Load(HudState s)
+        /// <summary>I carry food and there is no egg left that it could win.</summary>
+        public static bool Leftover(HudState s) => s.CarryAmount > 0 && s.Carry == CarryKind.Biomass && !CanWinTheEgg(s);
+
+        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill), or a
+        /// leftover that he has been told about (LeftoverTold).</summary>
+        public static string Load(HudState s, bool told = false)
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? DemoGuide.NoUse : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
             return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
@@ -226,12 +249,12 @@ namespace CriticalMass.Runtime.Hud
         /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
         /// guide's step, a Farmer's egg, and else the hill, for where I am.
         /// </summary>
-        public static string Line(GuideStep step, HudState s)
+        public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
-            if (Load(s) is string load) return load;
+            if (Load(s, leftoverTold) is string load) return load;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
@@ -257,6 +280,13 @@ namespace CriticalMass.Runtime.Hud
                 default: return null;
             }
         }
+
+        /// <summary>
+        /// What a moment says when its turn to speak comes, or null. It may have waited behind other news, so it is held against the
+        /// kaiju as it is now. An egg has no side to change: that the other team has fed it more stands in the egg's own box.
+        /// </summary>
+        public static string Moment(in View.Moments.MomentRequest q, KaijuState now, bool hatched) =>
+            q.Id == View.Moments.MomentId.AllegianceTurns && (q.OfTheEgg || !hatched || now != q.Kaiju) ? null : Moment(q.Id, q.Kaiju, hatched);
 
         public const string WildEgg = "Too much corruption. It's hearing voices.", WentWild = "It's wild and frightened. Get clear!";   // word for word what the voice says, so one event has one banner
 
