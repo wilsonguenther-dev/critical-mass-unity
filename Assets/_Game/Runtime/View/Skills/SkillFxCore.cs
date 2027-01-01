@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Runtime.View.Mechanics;
@@ -26,12 +27,13 @@ namespace CriticalMass.Runtime.View.Skills
         struct Cast { public bool On; public int Actor; public SkillId Id; public TeamId Team; public double T0; public float Reach; }
         struct Seed { public bool On; public TeamId Team; public double FromX, FromZ, ToX, ToZ, T0; public float Radius, Patch; }
         struct Lift { public bool On; public bool Dug; public int Actor; public double X, Z, T0; }
-        struct Spark { public bool On; public TeamId Team; public double X, Z, T0; }
+        struct Spark { public bool On; public TeamId Team; public double X, Z, T0; public float Up, Size; }
 
         readonly Cast[] _casts = new Cast[MaxCasts];
         readonly Seed[] _seeds = new Seed[MaxSeeds];
         readonly Lift[] _lifts = new Lift[MaxLifts];
         readonly Spark[] _sparks = new Spark[MaxSparks];
+        readonly double[] _blockT0 = new double[MaxActors];
         readonly double[] _healT0 = new double[MaxActors];
         int _castNext, _seedNext, _liftNext, _sparkNext;
         int _cursor, _epoch = int.MinValue;
@@ -74,7 +76,7 @@ namespace CriticalMass.Runtime.View.Skills
             for (int i = 0; i < MaxSeeds; i++) _seeds[i].On = false;
             for (int i = 0; i < MaxLifts; i++) _lifts[i].On = false;
             for (int i = 0; i < MaxSparks; i++) _sparks[i].On = false;
-            for (int i = 0; i < MaxActors; i++) _healT0[i] = double.NegativeInfinity;
+            for (int i = 0; i < MaxActors; i++) _healT0[i] = _blockT0[i] = double.NegativeInfinity;
             for (int i = 0; i < Fired.Length; i++) Fired[i] = 0;
             KaijuClawTick = KaijuSlamTelegraphTick = KaijuSlamTick = int.MinValue;
             LastAbilityCode0 = int.MinValue;
@@ -190,6 +192,15 @@ namespace CriticalMass.Runtime.View.Skills
             s.X = w.X[e.A] + dx / d * 0.8;
             s.Z = w.Z[e.A] + dz / d * 0.8;
             s.T0 = now;
+            s.Up = 0.9f;
+            s.Size = 1f;
+            if (e.A < MaxActors) _blockT0[e.A] = now;
+            if (!DemoHooks.On(w)) return;
+            // the demo: on the shield he holds out (ShieldHold), not beside him
+            s.X = w.X[e.A] + Math.Cos(v.Facing) * ShieldHold.Ahead;
+            s.Z = w.Z[e.A] + Math.Sin(v.Facing) * ShieldHold.Ahead;
+            s.Up = ShieldHold.Up;
+            s.Size = 1.6f;
         }
 
         void AddCast(World w, int actor, SkillId id, double now, float reach)
@@ -513,6 +524,7 @@ namespace CriticalMass.Runtime.View.Skills
                 Actor a = w.Actors[i];
                 if (!a.Alive || a.Cls != ClassId.Warrior || !(a.AbilityActive > 0)) continue;
                 ShieldsDrawn++;
+                if (DemoHooks.On(w)) { DrawRaisedShield(w, i, a, alpha, now); continue; }
                 Color32 team = TeamColor(a.Team);
                 Vector3 c = ActorAt(i, alpha, 0.03f);
                 float centre = (float)-a.Facing;
@@ -533,6 +545,41 @@ namespace CriticalMass.Runtime.View.Skills
             }
         }
 
+        /// <summary>
+        /// The demo's shield: the ground he covers and a low wall of light along its edge, outside the shield itself. Up within a tenth of a
+        /// second, white as it rises and at every blow it stops, sinking in the last third of a second.
+        /// </summary>
+        void DrawRaisedShield(World w, int i, Actor a, double alpha, double now)
+        {
+            float half = (float)(Damage.ShieldHalfArcDeg * Math.PI / 180.0);
+            double left = a.AbilityActive, age = w.Config.Abilities.WarriorShield.DurationSeconds - left + alpha / w.Config.SimHz;
+            float rise = RaisedShare(age, left), flash = RaisedFlash(age, now - _blockT0[i], FeelGate.ReduceFlashing);
+            Color32 col = Color32.Lerp(TeamColor(a.Team), SparkWhite, flash);
+            Vector3 c = ActorAt(i, alpha, 0.03f);
+            float centre = (float)-a.Facing, a0 = centre - half, a1 = centre + half;
+            _g.Ring(c, Vector3.right, Vector3.forward, 0.35f, RaisedR, a0, a1, 12, A(col, 0.08f), A(col, 0.38f));
+            _g.Ring(c, Vector3.right, Vector3.forward, RaisedR - 0.07f, RaisedR + 0.07f, a0, a1, 12, A(col, 0.95f));
+            const int seg = 8;
+            float y = RaisedH * rise;
+            for (int k = 0; k < seg; k++)
+            {
+                float s0 = a0 + (a1 - a0) * k / seg, s1 = a0 + (a1 - a0) * (k + 1) / seg;
+                Vector3 p0 = new Vector3(Mathf.Cos(s0), 0f, Mathf.Sin(s0)) * RaisedR, p1 = new Vector3(Mathf.Cos(s1), 0f, Mathf.Sin(s1)) * RaisedR;
+                _a.Quad(c + (p0 + p1) * 0.5f + Vector3.up * (y * 0.5f), (p1 - p0) * 0.5f, Vector3.up * (y * 0.5f), A(col, 0.6f), A(col, 0.08f + 0.3f * flash));
+            }
+        }
+
+        /// <summary>The edge of the covered ground and the wall's height (u).</summary>
+        public const float RaisedR = 1.4f, RaisedH = 0.85f;
+        /// <summary>Pure: how high the wall stands, age seconds after the press with left seconds to go.</summary>
+        public static float RaisedShare(double age, double left) => Mathf.Clamp01(0.5f + (float)age / 0.12f) * Mathf.Clamp01((float)left / 0.3f);
+        /// <summary>Pure: how white it is: as it rises, and when it stops a blow (block = seconds since). Calmer with less flashing.</summary>
+        public static float RaisedFlash(double age, double block, bool calm)
+        {
+            float up = 0.7f * Mathf.Clamp01(1f - (float)age / 0.16f), hit = block < 0 || block > 0.25 ? 0f : 1f - (float)block / 0.25f;
+            return Mathf.Max(up, hit) * (calm ? 0.35f : 1f);
+        }
+
         // the block spark: a burst on the shield where a frontal hit was stopped
         void DrawSparks(double now)
         {
@@ -544,10 +591,10 @@ namespace CriticalMass.Runtime.View.Skills
                 if (age > SparkSeconds) { s.On = false; continue; }
                 if (age < 0) continue;
                 float k = (float)(age / SparkSeconds);
-                Vector3 c = P(s.X, s.Z, 0.9f);
+                Vector3 c = P(s.X, s.Z, s.Up);
                 _a.Add = 255;
-                _a.Star(c, _camR, _camU, 0.16f + 0.28f * (1f - k), 0.35f, 6, k * 2f, A(SparkGold, 1f - k));
-                _a.Star(c, _camR, _camU, 0.08f + 0.12f * (1f - k), 0.5f, 4, -k * 3f, A(SparkWhite, 1f - k));
+                _a.Star(c, _camR, _camU, s.Size * (0.16f + 0.28f * (1f - k)), 0.35f, 6, k * 2f, A(SparkGold, 1f - k));
+                _a.Star(c, _camR, _camU, s.Size * (0.08f + 0.12f * (1f - k)), 0.5f, 4, -k * 3f, A(SparkWhite, 1f - k));
                 _a.Add = 0;
                 SparksDrawn++;
             }
