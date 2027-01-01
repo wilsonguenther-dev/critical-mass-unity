@@ -220,6 +220,7 @@ namespace CriticalMass.Runtime.View
             float tickAngle = up.sqrMagnitude > 1e-8f ? Mathf.Atan2(up.y, up.x) : 0f;
             TeamId selfTeam = w.ActorCount > SelfId ? w.Actors[SelfId].Team : TeamId.Azure;
             int visible = 0;
+            BridgeGive.Step(w, alpha);
             int hittable = CriticalMass.Runtime.Input.AimAssist.HittableTarget, lockT = CriticalMass.Runtime.Input.AimAssist.LockTarget;
             bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion;
             float now = Time.unscaledTime;
@@ -238,7 +239,7 @@ namespace CriticalMass.Runtime.View
                 visible++;
                 double x = w.PrevX[i] + (w.X[i] - w.PrevX[i]) * alpha;
                 double z = w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * alpha;
-                double gh = map != null ? GroundHeight.At(map, x, z) : 0;
+                double gh = map != null ? GroundHeight.At(map, x, z) - BridgeGive.Dip(map, x, z) : 0;
                 Vector3 c = SimSpace.ToWorld(x, gh + Lift, z);
                 _centres[i] = c;
                 float q = s == Style.Enemy ? QuadHalf * RingScale(i, hittable, lockT, now, calm) : QuadHalf;

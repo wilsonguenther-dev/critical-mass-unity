@@ -292,6 +292,7 @@ namespace CriticalMass.Runtime.View
             double simTime = (w.Tick + a) / cfg.SimHz;
             double dSim = double.IsNaN(_lastSimTime) ? 0 : Math.Max(0, simTime - _lastSimTime);
             _lastSimTime = simTime;
+            BridgeGive.Step(w, a);
             if (_cam == null || !_cam.isActiveAndEnabled) _cam = UnityEngine.Camera.main;
             _camPos = _cam != null ? _cam.transform.position : Vector3.zero;
             // Contract C4: LOD by distance to the camera target (the local player, whom the camera follows).
@@ -436,6 +437,7 @@ namespace CriticalMass.Runtime.View
                 if (i == 0) d *= HumanScale;
                 slot.Capsule.localScale = new Vector3(d, (float)(charHeight / 2), d);
                 slot.Capsule.localPosition += JumpLift.Offset(w, map, i, a, x, z) + Vector3.up * B17.MovesPoses.GlideLift(w, i, a) + B16.JumpRefusedView.Offset(w, i, a); // DG-02 jump arc; b16 [11] stumble
+                if (BridgeGive.Count > 0) slot.Capsule.localPosition += Vector3.down * BridgeGive.Feet(map, x, z, JumpLift.Offset(w, map, i, a, x, z).y + B17.MovesPoses.GlideLift(w, i, a));
                 SetMaterial(slot.CapsuleRenderer, ToonMaterials.Character(actor.Team == TeamId.Azure ? Palette.Azure : Palette.Crimson));
                 return false;
             }
@@ -495,10 +497,17 @@ namespace CriticalMass.Runtime.View
                 drawnOff = ClampDrawn(drawnOff + shift) - shift;
             }
             if (knockCheck) knockDrawn = KnockDrawnNow(i, x, z, drawnOff);
-            m.Transform.localPosition = basePos + drawnOff
-                + JumpLift.Offset(w, map, i, a, x, z) // DG-02 jump arc
-                + Vector3.up * B17.MovesPoses.GlideLift(w, i, a) // class moves T2-6 glide apex hold (lane 6, integrator)
+            Vector3 lift = JumpLift.Offset(w, map, i, a, x, z) // DG-02 jump arc
+                + Vector3.up * B17.MovesPoses.GlideLift(w, i, a); // class moves T2-6 glide apex hold (lane 6, integrator)
+            Vector3 feet = basePos + drawnOff + lift
                 + B16.JumpRefusedView.Offset(w, i, a); // b16 [11]: the refused-jump stumble
+            if (BridgeGive.Count > 0 && !onLadder)   // the deck is down here: so are the feet, where they are drawn
+            {
+                float give = BridgeGive.Feet(map, feet.x, -feet.z, lift.y);
+                feet.y -= give;
+                basePos.y -= give;
+            }
+            m.Transform.localPosition = feet;
             Material teamMat = CriticalMass.Runtime.Progression.TrimMaterials.ForActor(ArtMaterials.ForTeam(m.Spec, actor.Team), i);   // b15 profile: colour trim (fixed colours only; cached, no allocation)
             m.SetMaterial(hasFx && fx.Flash ? _fx.FlashMaterial(teamMat, fx.FlashOwn) : teamMat);
             if (i == LocalSeat.Actor) PredictPress(i, w, cfg, m, slot, actor, simTime);
@@ -817,6 +826,7 @@ namespace CriticalMass.Runtime.View
                         speed = _hatchWalk.Speed;
                     }
                 }
+                if (m != _egg && !_hatchWalk.Away && BridgeGive.Count > 0) m.Transform.localPosition += Vector3.down * BridgeGive.Dip(map, x, z);
                 _kaijuAnim.OnHisWay = m == _egg ? null : _hatchWalk;
                 m.SetFacing(facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
@@ -941,7 +951,7 @@ namespace CriticalMass.Runtime.View
                 if (!on) { CriticalMass.Runtime.View.WallDamage.BarricadeDamage.Sync(i, m, b, cfg.Abilities.MinerBarricade.MaxHp, false); continue; }
                 count++;
                 double x = b.Cx + 0.5, z = b.Cz + 0.5;
-                m.Transform.localPosition = SimSpace.ToWorld(x, GroundHeight(map, x, z), z);
+                m.Transform.localPosition = SimSpace.ToWorld(x, GroundHeight(map, x, z) - BridgeGive.Dip(map, x, z), z);
                 m.Transform.localRotation = Quaternion.identity;
                 string state = ArtMapping.BarricadeState(b.Hp, cfg.Abilities.MinerBarricade.MaxHp);
                 for (int k = 0; k < m.Renderers.Length; k++)

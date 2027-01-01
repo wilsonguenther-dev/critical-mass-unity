@@ -54,12 +54,14 @@ namespace CriticalMass.Runtime.Game
         {
             ("-worldPolish2", "CriticalMass.Runtime.View.Dressing.WorldPolish2"),
             ("-waterLight", "CriticalMass.Runtime.View.Dressing.WaterLight"),
+            ("-bridgeGive", "CriticalMass.Runtime.View.BridgeGive"),
             (Hud.MatchScreenTwo.Flag, "CriticalMass.Runtime.Hud.MatchScreenTwo"),
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
             ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
+            (Backdrop2.Flag, "CriticalMass.Runtime.View.Atmosphere.Backdrop2"),
         };
 
         /// <summary>The kaiju's lime crystals while nobody owns him have a switch for tests only: this flag turns it for the pictures.</summary>

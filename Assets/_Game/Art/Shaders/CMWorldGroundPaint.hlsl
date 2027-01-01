@@ -20,6 +20,7 @@
 #define CM_HILL_RING 8.88      // second polish: where the lane round the hill begins, u from its middle
 #define CM_LANE 1.35          // second polish: half the width of a lane, u
 #define CM_KERB 0.36          // second polish: how far beyond that its outermost stones may reach
+#define CM_HILL_FOOT 5.0      // second polish: this far out from there the hill's walls stand: laid stone to their feet, no bare earth
 #define CM_CALM 0.28          // how much quieter the paving's own edges are where it is laid solid: the hill, the base yards, the bridge ends
 
 struct CMGroundPaint
@@ -67,7 +68,7 @@ void CMOldRoad(float2 centre, float h, float path, float width, float field, hal
     half value = 0.80h + 0.26h * (half)frac(h * 37.1);
     // The lane: pale, close in tone, hardly any moss.
     tint = lerp(tint, half3(1.17h, 1.12h, 1.02h), lane * 0.8h);
-    value = lerp(value, 1.28h + 0.10h * (half)frac(h * 37.1), lane);
+    value = lerp(value, 1.38h + 0.10h * (half)frac(h * 37.1), lane);
     stonePaint *= lerp(half3(1.0h, 1.0h, 1.0h), tint * value, 1.0h - calm);
     // Moss creeps over the slabs beside it, along the blades.
     half moss = saturate((half)(field * 1.5 - 0.62) + (blade - 0.5h) * 0.7h) * (1.0h - lane) * (1.0h - calm);
@@ -85,6 +86,15 @@ int CMLook(float2 sim)
     return dot(a, a) < _P2Court.z * _P2Court.z ? 1 : dot(b, b) < _P2Garden.z * _P2Garden.z ? 3 : (dot(c, c) < _P2TrackN.z * _P2TrackN.z || dot(d, d) < _P2TrackS.z * _P2TrackS.z) ? 2 : 0;
 }
 
+// The middle of the stone a point lies in (sim), from the stone's number in the tile.
+float2 CMStoneMiddle(float2 t, float fine, int no, inout float2 tile)
+{
+    float2 own = CM_STONE_CENTRES[no];
+    tile = floor((t * fine - own) / CM_TILE_U + 0.5);
+    float2 c = (own + tile * CM_TILE_U) / fine;
+    return float2(c.y - c.x, -c.x - c.y) * CM_TILE_TURN;
+}
+
 CMGroundPaint CMPaintGround(float2 sim)
 {
     float broad = VNoise(sim * 0.16 + float2(3.0, 9.0));
@@ -100,13 +110,25 @@ CMGroundPaint CMPaintGround(float2 sim)
     half4 grassT = SAMPLE_TEXTURE2D(_GrassTex, sampler_GrassTex, uv);
     // Cobbles are the same stones, about half as big. A cobble belongs to the lane or not as a whole (below, by its own middle), so the
     // lane ends in the round edges of stones, not in a ruled line; the strip they end in is CM_KERB wide.
-    half strip = _Polish2 > 0.5h ? (half)(step(F.r, CM_LANE + CM_KERB) * step(0.0, ring)) : 0.0h;
+    half strip = _Polish2 > 0.5h ? (half)(step(F.r, CM_LANE + CM_KERB) * step(-CM_KERB, ring)) : 0.0h;
     float fine = look == 3 || strip > 0.5h ? 1.9 : 1.0;
+    int stoneNo = (int)(SAMPLE_TEXTURE2D_LOD(_StoneIdTex, sampler_StoneIdTex, uv * fine, 0).r * 255.0 + 0.5);
+    float2 tile = float2(0.0, 0.0);
+    float2 centre = CMStoneMiddle(t, fine, stoneNo, tile);
+    float path = Field(centre).r;
+    // Round the hill the lane's inner side is made of whole cobbles too, and what is no cobble of it is the big old slabs, not bare earth.
+    [branch] if (strip > 0.5h && look != 3 && ring < CM_HILL_FOOT && (path > CM_LANE || length(centre - _P2Fight.xy) < CM_HILL_RING))
+    {
+        strip = 0.0h;
+        fine = 1.0;
+        stoneNo = (int)(SAMPLE_TEXTURE2D_LOD(_StoneIdTex, sampler_StoneIdTex, uv, 0).r * 255.0 + 0.5);
+        centre = CMStoneMiddle(t, fine, stoneNo, tile);
+        path = Field(centre).r;
+    }
     float px = CMPixel(sim);
     half4 stoneT = SAMPLE_TEXTURE2D_BIAS(_StoneTex, sampler_StoneTex, uv * fine, -0.7 * _Polish2);   // the second polish reads the stones a little sharper
     half3 dirtT = SAMPLE_TEXTURE2D_BIAS(_DirtTex, sampler_DirtTex, uv, -0.9 * _Polish2).rgb;
     dirtT = lerp(dirtT, (dirtT - 0.5h) * 1.5h + 0.5h, _Polish2);   // and the earth beside them as crisp: its pebbles and cracks are painted fainter than the stones
-    int stoneNo = (int)(SAMPLE_TEXTURE2D_LOD(_StoneIdTex, sampler_StoneIdTex, uv * fine, 0).r * 255.0 + 0.5);
     half blade = grassT.a;
 
     // Grass: two greens in broad soft patches, then the light and the dark patches of the layout with a leafy edge.
@@ -127,11 +149,6 @@ CMGroundPaint CMPaintGround(float2 sim)
 
     // Paving: a stone is laid or not as a whole, by the path distance at its own centre; loose ones run out into the grass.
     // The centre comes from a table, not from the pixel, so every pixel of a stone agrees.
-    float2 own = CM_STONE_CENTRES[stoneNo];
-    float2 tile = floor((t * fine - own) / CM_TILE_U + 0.5);
-    float2 c = (own + tile * CM_TILE_U) / fine;
-    float2 centre = float2(c.y - c.x, -c.x - c.y) * CM_TILE_TURN;
-    float path = Field(centre).r;
     half lane = strip * (half)step(path, CM_LANE), bare = look == 3 ? 0.0h : strip - lane;   // bare: the trodden earth between the last cobbles
     float width = 2.25 + 0.7 * VNoise(centre * 0.18);
     // Second polish: the old slabs beside the lane swell and pinch more, so more meadow shows between them.
@@ -195,10 +212,10 @@ CMGroundPaint CMPaintGround(float2 sim)
         stone = max(stone, joined * (half)laid * 0.85h);
     }
     paint = lerp(paint, stonePaint, stone);
-    // A soft kerb: the outermost cobbles are a touch paler; where old slabs or the hill's paving begin, a seam that fades outwards.
+    // A soft kerb: the outermost cobbles are a touch paler; away from the hill, where old slabs begin, a seam that fades outwards.
     [branch] if (_Polish2 > 0.5h && look != 3)
         paint *= 1.0h + 0.08h * lane * (half)smoothstep(CM_LANE - 0.45, CM_LANE - 0.30, path)
-            - 0.45h * (1.0h - smoothstep(0.02h, 0.14h, (half)min(F.r < CM_LANE + CM_KERB ? abs(ring) : 1.0, ring > 0.0 && F.r > CM_LANE + CM_KERB && laid > 0.5 ? F.r - CM_LANE - CM_KERB : 1.0)));
+            - 0.45h * (1.0h - smoothstep(0.02h, 0.14h, (half)(ring > CM_HILL_FOOT && F.r > CM_LANE + CM_KERB && laid > 0.5 ? F.r - CM_LANE - CM_KERB : 1.0)));
 
     CMGroundPaint o;
     o.flatColor = col;

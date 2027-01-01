@@ -27,6 +27,8 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>World reactions: a bridge deck tile's start and end along its deck (0..1, piers at 0 and 1), else 0.
         /// WorldView bakes the sag weight sin(pi t) from them.</summary>
         public float SpanA, SpanB;
+        /// <summary>A bridge's deck tile: which of WorldPlan.Spans it belongs to, counted from 1 (0 = none).</summary>
+        public int Span;
     }
 
     /// <summary>A unit edge of the island outline (rim) or of a step down inside an island (ledge), sim coordinates.</summary>
@@ -73,6 +75,8 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Environment v4 placements added by WorldDresser.Clutter (0 unless the plan was made with extraClutter), and
         /// how many bridge deck tiles it swapped to the damaged tile.</summary>
         public int ClutterCount, DamagedSpans;
+        /// <summary>The planked bridges: x0, z0, x1, z1, the heights at both ends, length, where on that line the deck starts and ends (0 to 1), half its width.</summary>
+        public List<double[]> Spans = new List<double[]>();
         /// <summary>b15 dead space: signposts at side-route bridge mouths, and the light hooks beside them (sim x, z, ground
         /// y, facing x, z) the lighting layer may light; the dresser places no light there.</summary>
         public int RouteSigns;
@@ -241,6 +245,7 @@ namespace CriticalMass.Runtime.View.Dressing
             MapPaths(map, plan);
             List<double[]> spans = Spans(g);
             plan.SpanCount = spans.Count;
+            plan.Spans = spans;
 
             // 1. Ground cells, bridge cells not under a deck.
             for (int cz = 0; cz < g.H; cz++)
@@ -1190,6 +1195,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     WorldPlacement tile = SpanTile(a, b, w);
                     tile.SpanA = (float)k / n;
                     tile.SpanB = (float)(k + 1) / n;
+                    tile.Span = spans.IndexOf(sp) + 1;
                     o.Add(tile);
                 }
                 double ang = Math.Atan2(z1 - z0, x1 - x0), ox = -Math.Sin(ang), oz = Math.Cos(ang);
