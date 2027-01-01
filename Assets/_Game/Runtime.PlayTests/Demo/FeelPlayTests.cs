@@ -300,6 +300,33 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             Assert.Greater(w.Actors[friend].Hp, 20);
         }
 
+        /// <summary>The pose over the throw was laid on along the model root's own forward, which is his back (2027-01-01).</summary>
+        [UnityTest]
+        public IEnumerator TheTntIsThrownForward()
+        {
+            yield return Sandbox(ClassId.Demolitions, CameraView.TopDown);
+            World w = _w.W;
+            HumanInputState inp = _w.HumanInput;
+            for (int t = 0; t < 20; t++) { inp.SetAim(w.X[0] + 4, w.Z[0]); _w.Tick(1); }
+            inp.ButtonDown(HumanInputState.HumanButton.DigPlace);
+            _w.Tick(2);
+            inp.ButtonUp(HumanInputState.HumanButton.DigPlace);
+            Assert.AreEqual(FeelCast.Throw, w.Demo.Feel.LastCast[0], "a throw is being wound up");
+            CriticalMass.Runtime.View.Art.ModelView m = _w.Views.ModelOf(0);
+            Transform hand = m.Bone("hand.r"), shoulder = m.Bone("upperarm.r");
+            int at = w.Demo.Feel.CastAt[0];
+            float ahead = float.NegativeInfinity, posed = 0f;
+            while (w.Tick < at + 3)
+            {
+                inp.SetAim(w.X[0] + 4, w.Z[0]);
+                _w.Tick(1);
+                posed = Mathf.Max(posed, _w.Views.AnimatorOf(0).DemoPoseWeight);
+                if (w.Tick >= at - 1) ahead = Mathf.Max(ahead, Vector3.Dot(hand.position - shoulder.position, SanityRig.SimDir(w.Actors[0].Facing)));
+            }
+            Assert.Greater(posed, 0.5f, "the throw's pose is on the body");
+            Assert.Greater(ahead, 0.2f, "the throwing hand is before the shoulder as the TNT leaves it");
+        }
+
         [UnityTest]
         public IEnumerator ANormalMatchNeverUsesTheSandboxPoses()
         {
