@@ -83,15 +83,11 @@ namespace CriticalMass.Runtime.Hud
             {
                 _guide ??= new GuidedMatch();
                 if (_guide.IsNew(w)) _guide.Begin(w, Memory, FirstMinutes.On);
-                _guide.Tick(w, LocalSeat.Actor);
+                _guide.Tick(w, LocalSeat.Actor, GoalDue(w, LocalSeat.Actor));
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
             int me = LocalSeat.Actor;
-            if (on && me >= 0 && me < w.ActorCount)
-            {
-                ClassId cls = w.Actors[me].Cls;
-                GoalOpen = !CriticalMass.Runtime.Onboarding.ClassGoals.IsDone(CriticalMass.Runtime.Progression.Profile.Current, cls) && DemoAsks.Now(DemoAsks.OfClass(cls), w, me);
-            }
+            GoalOpen = on && GoalDue(w, me);
             LeadNews.Tick(w);
             EggRace.Tick(w);
             SelfNews.Tick(w, me);
@@ -106,6 +102,16 @@ namespace CriticalMass.Runtime.Hud
             if (_told || !WarnNow(egg, until)) return;
             _told = true;
             DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.EggCracking, View.Art.NewKaijuEgg.Purple(w)), Shout.EggWarning);
+        }
+
+        /// <summary>The goal of his class: not done yet, and there is something to do it with. A Farmer's is open in every match until he has fed the egg himself:
+        /// that another Farmer has fed it is no reason to call him away from the bulb.</summary>
+        static bool GoalDue(World w, int me)
+        {
+            if (me < 0 || me >= w.ActorCount) return false;
+            ClassId cls = w.Actors[me].Cls;
+            bool open = cls == ClassId.Farmer ? !_guide.HasFed : !CriticalMass.Runtime.Onboarding.ClassGoals.IsDone(CriticalMass.Runtime.Progression.Profile.Current, cls);
+            return open && DemoAsks.Now(DemoAsks.OfClass(cls), w, me);
         }
 
         /// <summary>Back at the title: the next player has done nothing yet, and may not know how to look around.</summary>

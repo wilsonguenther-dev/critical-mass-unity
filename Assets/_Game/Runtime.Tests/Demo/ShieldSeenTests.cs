@@ -29,6 +29,15 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void BehindItHeStandsBraced()
+        {
+            Assert.AreEqual(0f, ShieldHold.Stumble(1f), 1e-4f, "up: a missed swing does not turn him and the shield round");
+            Assert.AreEqual(1f, ShieldHold.Stumble(0f), 1e-4f, "down: the whole stumble");
+            Assert.Less(ShieldHold.Stumble(ShieldHold.FirstFrame), 0.25f);
+            Assert.AreEqual(0.5f, ShieldHold.Stumble(0.5f), 1e-4f, "softly in between");
+        }
+
+        [Test]
         public void TheWallStandsAtOnceFlashesAtABlowAndSinksAtTheEnd()
         {
             Assert.GreaterOrEqual(SkillFxCore.RaisedShare(0, 2.5), 0.5f);

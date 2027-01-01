@@ -177,6 +177,50 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
         }
 
+        /// <summary>With the button held a swing at nothing leaves the shield where it is, for an eye from anywhere: its face does not turn on his
+        /// body, it does not change between front and back (two of these eyes stand right behind that place), and his body does not swing round with it.</summary>
+        [UnityTest]
+        public IEnumerator ASwingAtNothingLeavesTheShieldWhereItIs()
+        {
+            yield return Demo();
+            ModelView m = _w.Views.ModelOf(0);
+            ActorAnimator anim = _w.Views.AnimatorOf(0);
+            Actor me = _w.W.Actors[0];
+            var bad = new List<string>();
+            RaiseShield();
+            foreach ((float above, float around) in new[] { (55f, 30f), (55f, 130f), (14f, 90f), (14f, 100f), (14f, 180f), (14f, 260f) })
+            {
+                float a = around * Mathf.Deg2Rad, p = above * Mathf.Deg2Rad;
+                Vector3 from = Vector3.up * (above > 50f ? 1.1f : 2.2f) + new Vector3(Mathf.Cos(p) * Mathf.Cos(a), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Sin(a)) * (above > 50f ? 23.4f : 4.4f);
+                void Tick()
+                {
+                    ShieldHold.EyeForTests = m.Transform.position + from;   // the camera goes along with him
+                    me.AbilityActive = 2;
+                    Run(1);
+                }
+                for (int t = 0; t < 40; t++) Tick();
+                Vector3 face = ShieldHold.Face(anim.ShieldView), ahead = ShieldHold.Front(m) * Vector3.forward;
+                bool inner = anim.ShieldView.Inner;
+                int swing = me.SwingTick;
+                me.AttackCd = 0;
+                _w.HumanInput.ButtonDown(HumanInputState.HumanButton.Attack);
+                Tick();
+                _w.HumanInput.ButtonUp(HumanInputState.HumanButton.Attack);
+                for (int t = 0; t < 40; t++)
+                {
+                    Tick();
+                    Vector3 now = ShieldHold.Front(m) * Vector3.forward;
+                    float turned = Vector3.Angle(face, ShieldHold.Face(anim.ShieldView)), body = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg, Mathf.Atan2(now.x, now.z) * Mathf.Rad2Deg));
+                    string where = $"{above:0} up, {around:0} round, tick {t}: ";
+                    if (turned > 5f) bad.Add(where + $"its face turned {turned:0} degrees on his body");
+                    if (body > 5f) bad.Add(where + $"his body turned {body:0} degrees with it");
+                    if (inner != anim.ShieldView.Inner) bad.Add(where + "it changed between front and back");
+                }
+                Assert.AreNotEqual(swing, me.SwingTick, "he swung");
+            }
+            CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
         /// <summary>What there was instead of the word: the blows the sim told of, the words up, the length of the last frame.</summary>
         string Seen()
         {

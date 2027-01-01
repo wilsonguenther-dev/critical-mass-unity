@@ -97,6 +97,31 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1, l.Shown(MoveHint.Jump), "it was there: it counts");
         }
 
+        /// <summary>Low things lie only at the nest, so most players never ran at one and never heard of the jump.</summary>
+        [Test]
+        public void OnAFreeRunTheJumpIsNamedOnceAndTheSecondTimeWhereItHelps()
+        {
+            var l = new MoveLessons();
+            Assert.AreEqual(MoveHint.None, l.Step(true, false, false, false, 1, true), "another hint is about to come");
+            Assert.AreEqual(MoveHint.Jump, l.Step(true, true, false, false, Dt, true));
+            Assert.IsTrue(l.InPassing);
+            Assert.AreEqual(MoveLessons.ReadSeconds, Play(l, 30, false, false), 0.1, "he may stop running and still read it");
+            int n = 0;
+            for (double t = 0; t < 200; t += Dt) if (l.Step(true, true, false, false, Dt, true) != MoveHint.None) n++;
+            Assert.AreEqual(0, n, "a free run is no reason for a second time");
+            Assert.Greater(Play(l, 5, true, false), 1, "a low wall is");
+            Assert.IsFalse(l.InPassing);
+
+            l.Forget();
+            l.Step(true, true, false, false, 1, true);
+            Assert.IsTrue(l.InPassing);
+            l.Step(true, true, true, false, Dt, true);
+            Assert.AreEqual(MoveHint.Jump, l.Now);
+            Assert.IsFalse(l.InPassing, "now there is one before him, and the words say: over it");
+            l.Forget();
+            Assert.AreEqual(MoveHint.Dash, l.Step(true, true, false, true, 1, true), "the dash helps now, the jump can wait");
+        }
+
         [Test]
         public void ItGoesSoonAfterTheWallIsBehindHimAndBrushingPastIsNoMoment()
         {

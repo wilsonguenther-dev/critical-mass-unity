@@ -105,11 +105,37 @@ namespace CriticalMass.Runtime.Hud.Player
             return by >= 0 && by < w.ActorCount && w.Actors[by].Team != a.Team ? HitByClass[(int)w.Actors[by].Cls] : JustHit;
         }
 
-        /// <summary>Why the bulb or the crystal beside him gives him nothing, or null when there is none.</summary>
+        /// <summary>He pressed before he was there: how far past the reach it is still one step, and how far it is worth a word.</summary>
+        public const double AStep = 1.3, InSight = 4;
+        static readonly string[] Step = { "ONE STEP CLOSER TO THE EGG", "ONE STEP CLOSER TO THE BULB", "ONE STEP CLOSER TO THE CRYSTALS" }, Closer = { "CLOSER TO THE EGG", "CLOSER TO THE BULB", "CLOSER TO THE CRYSTALS" };
+
+        /// <summary>The nearest thing a little too far off that would take his load or give him something, or null. What he carries goes before what he could pick up.</summary>
+        static string TooFar(World w, int me)
+        {
+            if (DemoAsks.NothingEats(w)) return null;
+            Actor a = w.Actors[me];
+            int what = -1;
+            double gap = InSight;
+            if (a.CarryAmount > 0 && Roles.MayDeliver(w, a, a.Carry)) Nearer(w, me, w.Map.Shrine.X, w.Map.Shrine.Z, w.Config.KaijuFeed.ShrineInteractRange, 0, ref what, ref gap);
+            if (what < 0)
+                foreach (ResourceNode n in w.Nodes)
+                    if (SimResources.NodeTakes(w, a, n)) Nearer(w, me, n.X, n.Z, w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, me), n.Kind == NodeKind.Corruption ? 2 : 1, ref what, ref gap);
+            return what < 0 ? null : (gap <= AStep ? Step : Closer)[what];
+        }
+
+        static void Nearer(World w, int me, double x, double z, double reach, int kind, ref int what, ref double gap)
+        {
+            double dx = x - w.X[me], dz = z - w.Z[me], g = Math.Sqrt(dx * dx + dz * dz) - reach;
+            if (g > gap) return;
+            gap = g;
+            what = kind;
+        }
+
+        /// <summary>Why the bulb or the crystal beside him gives him nothing, or that he is not there yet; null when there is none.</summary>
         public static string PickUp(World w, int me)
         {
             ResourceNode n = KeepOuts.NodeThatGivesNothing(w, me);
-            if (n == null) return null;
+            if (n == null) return TooFar(w, me);
             if (DemoAsks.NothingEats(w)) return NothingEats;   // there is no egg to take anything to
             Actor a = w.Actors[me];
             bool crystal = n.Kind == NodeKind.Corruption;
