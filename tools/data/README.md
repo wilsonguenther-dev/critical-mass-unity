@@ -40,6 +40,14 @@ Every match: stuck for 5 s, two enemies within 3 m for 2 s without a swing, a fi
 drawn: no visible body, empty mesh, missing or pink material, below the ground or floating, a goal line that cannot be done now
 (`GoalCheck.cs` goes by the words: change a goal line, change it there), a text that does not fit.
 
+**Many testers, one list.** `panel_merge.py RUNS --panel PLAYTEST-PANEL.json --out DIR` reads the answer files of a play-test panel
+(`findings.json`, one folder a seat), joins the records that are the same fault, ranks them by the panel's own formula and writes
+`RANKED-<build>.html` for people, `RANKED-<build>.md` for builders and `SCORECARDS-<build>.md`. Same fault: same kind, same subject, and
+one screen or within the kind's radius. The words never count, so each card shows everybody's; two kinds for one thing in one place are
+listed as "maybe one fault", not joined. A newcomer's match second becomes a place through `truth.jsonl` in the seat's folder. A file that breaks the
+form is left out whole, with a line that says what to mend, on the screen and on the page; the exit code is then 1. Tests:
+`test_panel_merge.py`. `island.tsv` is the plan for the map: the `map` and `place` lines of a headless record; renew it when the island changes.
+
 **What else there is.** Unity's own tools answer "why is this frame slow": Profiler (the game's frame recorder already reads its
 counters), Frame Debugger, Memory Profiler, Profile Analyzer for two captures. Worth a try one day: Project Auditor, a package for this
 version, which reads the project for costly code and settings. The Performance Testing package measures frames in Play Mode tests. None
