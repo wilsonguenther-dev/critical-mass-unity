@@ -58,6 +58,7 @@ namespace CriticalMass.Runtime.Input
         private InputAction _walk;
         private InputAction _lock;
         private bool _keyAimPressed;
+        private bool _arrowsMoved;
         // Tier F31 / F34: the aiming device follows the most recent real input; untouched frames resend the held raw aim.
         private readonly AimDeviceArbiter _devices = new AimDeviceArbiter();
         private readonly AimHold _hold = new AimHold();
@@ -134,6 +135,7 @@ namespace CriticalMass.Runtime.Input
             _walk = map.FindAction("MoveToPointer", false);
             _lock = map.FindAction("LockFacing", false);
             _keyAimPressed = false;
+            _arrowsMoved = false;
             // controls-1: the match starts with the scheme the player used last (keyboard only until the mouse is used).
             // Every match starts in the remembered layout's scheme (keys and mouse when none was picked).
             ControlPresets.StartOfMatch();
@@ -393,14 +395,14 @@ namespace CriticalMass.Runtime.Input
             bool mouseHeld = attackHeld || (cursorView && HeldByMouse(_actions[AbilityAction]));
             // The walk-to-pointer KEY (Y) follows the mouse-button rule: it takes the aim only when the mouse has moved this match.
             if (mousePressed || mouseHeld || walkPressed) _devices.NotePointerPressed(nowT);
-            if (fromKeys || keyAim) _devices.NoteKeys(nowT, keyAim);
+            if (fromKeys || keyAim) _devices.NoteKeys(nowT, keyAim, arrowsMove);
             AimResolver.Mode aimWas = Aim.Current;
             AimResolver.Mode aimNow = _devices.Decide(nowT, aimWas);
-            if (aimNow != aimWas)
-            {
-                Aim.SetMode(aimNow);
-                if (aimNow == AimResolver.Mode.Keys) ControlBindings.SetKeyboardOnly(true);
-            }
+            if (aimNow != aimWas) Aim.SetMode(aimNow);
+            // The prompts change to the keyboard's own layout only when he chose it, not when the mouse just lay still for a while.
+            if (aimNow == AimResolver.Mode.Keys && _devices.KeysChosen && (aimNow != aimWas || keyAim || (arrowsMove && !_arrowsMoved)))
+                ControlBindings.SetKeyboardOnly(true);
+            _arrowsMoved = arrowsMove;
             // Tier F34: a frame is "touched" only when the player moved a device or pressed something this frame, or holds an
             // attack at the cursor (a held attack is input to the idle rule already): his swings follow the cursor while the camera catches up.
             Gamepad padNow = Gamepad.current;

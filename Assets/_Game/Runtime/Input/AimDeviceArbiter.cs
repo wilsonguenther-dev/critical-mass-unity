@@ -24,6 +24,7 @@ namespace CriticalMass.Runtime.Input
         double _stickAt = double.NegativeInfinity;
         double _keysAt = double.NegativeInfinity;
         double _keyAttackAt = double.NegativeInfinity;
+        double _arrowsAt = double.NegativeInfinity;
         bool _pointerEverMoved;
         float _travelX, _travelY;
         /// <summary>fix/px-base-seat-reds (pass 5: F31 keys-only top-down 0 of 7 with switches off): the never-moved-mouse rule
@@ -34,7 +35,7 @@ namespace CriticalMass.Runtime.Input
         /// <summary>Forget every device (match start: the player has touched nothing yet).</summary>
         public void Reset()
         {
-            _pointerAt = _stickAt = _keysAt = _keyAttackAt = double.NegativeInfinity;
+            _pointerAt = _stickAt = _keysAt = _keyAttackAt = _arrowsAt = double.NegativeInfinity;
             _pointerEverMoved = false;
             _travelX = _travelY = 0;
         }
@@ -58,12 +59,18 @@ namespace CriticalMass.Runtime.Input
             if (_pointerEverMoved || !ClickNeedsMovedMouse) _pointerAt = now;
         }
         public void NoteStick(double now) => _stickAt = now;
-        /// <summary>The move keys were used (attack: a keyboard attack or ability key was pressed).</summary>
-        public void NoteKeys(double now, bool attack = false)
+        /// <summary>The move keys were used (attack: a keyboard attack or ability key was pressed; arrows: on the arrow keys).</summary>
+        public void NoteKeys(double now, bool attack = false, bool arrows = false)
         {
             _keysAt = now;
             if (attack) _keyAttackAt = now;
+            if (arrows) _arrowsAt = now;
         }
+
+        /// <summary>The player chose to play without the mouse: since it was last used he pressed a keyboard attack or ability key,
+        /// or walked on the arrows, where the mouse hand is. Walking on W A S D says nothing about the mouse: the keys may aim then,
+        /// but the prompts keep naming the same keys (E stays E, and does not become H because the mouse lay still).</summary>
+        public bool KeysChosen => _keyAttackAt > _pointerAt || _arrowsAt > _pointerAt;
 
         /// <summary>True when a mouse delta (pixels) is real aim input.</summary>
         public static bool PointerMoved(float dx, float dy) => dx * dx + dy * dy > PointerMovePixels * PointerMovePixels;

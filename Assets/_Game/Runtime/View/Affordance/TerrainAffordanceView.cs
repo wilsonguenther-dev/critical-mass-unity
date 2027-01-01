@@ -1210,6 +1210,9 @@ namespace CriticalMass.Runtime.View.Affordance
 
         public int MiniBarsShown { get; private set; }
 
+        /// <summary>The bar with the hits left stands at this place now (so no second bar does).</summary>
+        public bool BarAt(double x, double z) => _barShown && !Focus.Filling && Math.Abs(Focus.X - x) < 0.75 && Math.Abs(Focus.Z - z) < 0.75;
+
         // ------------------------------------------------------------------ atlas
 
         /// <summary>

@@ -199,6 +199,33 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.AreEqual("J", ControlBindings.PromptLabel(InputSystem.actions.FindAction("Player/Attack"), ControlDevice.KeyboardMouse));
         }
 
+        /// <summary>A player with a hand on W A S D and one on the mouse walks with the mouse lying still: E stays E, F stays F.</summary>
+        [UnityTest]
+        public IEnumerator AMousePlayerWhoWalksKeepsTheSameKeysInEveryPrompt()
+        {
+            TakeControl();
+            InputAction use = InputSystem.actions.FindAction("Player/Interact"), dig = InputSystem.actions.FindAction("Player/DigPlace");
+            void Same(string when)
+            {
+                Assert.AreEqual("E", ControlBindings.PromptLabel(use, ControlDevice.KeyboardMouse), when);
+                Assert.AreEqual("F", ControlBindings.PromptLabel(dig, ControlDevice.KeyboardMouse), when);
+            }
+            Same("at the start");
+            yield return Send(_kb, new KeyboardState(Key.D));
+            yield return null;
+            Same("after the first step");
+            yield return Send(_mouse, new MouseState { delta = new Vector2(20f, 0f), position = new Vector2(400f, 300f) });
+            yield return Send(_mouse, new MouseState { position = new Vector2(400f, 300f) });
+            yield return new WaitForSecondsRealtime((float)AimDeviceArbiter.PointerHoldSeconds + 0.3f);
+            Assert.AreEqual(AimResolver.Mode.Keys, _input.Aim.Current, "the keys aim by now");
+            Same("after a long walk");
+            yield return Send(_kb, new KeyboardState());
+            yield return Tap(Key.J);
+            Assert.AreEqual("H", ControlBindings.PromptLabel(use, ControlDevice.KeyboardMouse), "J is the keyboard's own layout, and he chose it");
+            yield return Send(_mouse, new MouseState { delta = new Vector2(4f, 0f), position = new Vector2(404f, 300f) });
+            Assert.AreEqual("H", ControlBindings.PromptLabel(use, ControlDevice.KeyboardMouse), "a bumped desk is not a hand on the mouse");
+        }
+
         [UnityTest]
         public IEnumerator LeftCtrlLocksFacingOnTheKeysAndYWalksToThePointerOnlyWithTheMouse()
         {
