@@ -136,6 +136,11 @@ namespace CriticalMass.Runtime.Tests
         public void TheLowerFootIsNeverFurtherOffTheGroundThanAStride(float left, float right, float over) =>
             Assert.AreEqual(over, FootPlant.Over(left, right), 1e-5f);
 
+        /// <summary>The flight of a run: the nearer foot decides, a foot on the ground means no drop, and a leap is not pulled flat.</summary>
+        [TestCase(0f, 0.2f, 0f)] [TestCase(0.02f, 0.02f, 0f)] [TestCase(0.08f, 0.2f, 0.03f)] [TestCase(0.2f, 0.08f, 0.03f)] [TestCase(0.3f, 0.3f, 0.035f)]
+        public void TheHipsComeDownALittleInTheFlightOfAStep(float left, float right, float down) =>
+            Assert.AreEqual(down, FootPlant.Hop(left, right), 1e-5f);
+
         [Test]
         public void ASwingingFootClearsTheGroundAndNeverCountsAsDown()
         {
