@@ -313,6 +313,7 @@ namespace CriticalMass.Runtime.Flow
                 Backdrop = true,
             };
             State = screen;
+            Hud.DemoGuide.NewPlayer();
         }
 
         /// <summary>Play / Play again / Change class then Start: a new world with a new seed.</summary>

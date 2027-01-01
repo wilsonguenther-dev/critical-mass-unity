@@ -22,13 +22,14 @@ namespace CriticalMass.Runtime.Tests
     {
         const int Me = 0;
 
-        static World Field(ClassId cls)
+        static World Field(ClassId cls, bool demo = false)
         {
             GameConfig cfg = GameConfig.CreateDefault();
+            if (demo) CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
             // b13 r2: with the hut rule the Builder owns dig / place (Terraform.OwnerClass); the Miner's dig and barricade affordance
             // is exercised where he still owns them (no hut rule, as in Classic / PhysicsOnly).
             if (cls == ClassId.Miner) cfg.Depth.Hut.On = false;
-            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = 16, HumanTeam = TeamId.Azure, HumanClass = cls, Config = cfg });
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = demo ? CriticalMass.Sim.Core.DemoRules.TeamSize(cfg) : 16, HumanTeam = TeamId.Azure, HumanClass = cls, Config = cfg });
             for (int j = 1; j < w.ActorCount; j++)
             {
                 w.Actors[j].Alive = false;
@@ -336,6 +337,18 @@ namespace CriticalMass.Runtime.Tests
             a.Carry = CarryKind.Biomass;
             scan.Scan(w, Me, false, double.NaN, double.NaN, false);
             Assert.AreEqual(0, CountOf(scan, AffAction.Gather), "full hands: no gather markers");
+        }
+
+        [Test]
+        public void InTheDemoNoBushIsMarkedAfterTheHatch()
+        {
+            World w = Field(ClassId.Farmer, true);
+            var scan = new AffordanceScan();
+            Assert.IsTrue(FindSpot(w, scan, s => CountOf(s, AffAction.Gather) > 0, 60), "a bush nearby");
+            w.Match.Hatched = true;
+            scan.Scan(w, Me, false, double.NaN, double.NaN, false);
+            Assert.AreEqual(0, CountOf(scan, AffAction.Gather));
+            Assert.AreNotEqual(AffAction.Gather, scan.Primary.Has ? scan.Primary.Action : AffAction.Deliver, "and nothing asks him to gather");
         }
 
         static int CountOf(AffordanceScan s, AffAction act)
