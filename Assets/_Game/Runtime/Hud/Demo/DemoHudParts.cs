@@ -197,7 +197,7 @@ namespace CriticalMass.Runtime.Hud
                 if (On(cam, mark, SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z), w.Kaiju.Z), high, r)) return true;
             }
             for (int i = 0; i < w.ActorCount; i++)
-                if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), 2.1f, 0.6f)) return true;
+                if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), BodyHigh, BodyWide)) return true;
             return false;
         }
 
@@ -205,6 +205,26 @@ namespace CriticalMass.Runtime.Hud
         {
             Vector3 a = cam.WorldToScreenPoint(foot), b = cam.WorldToScreenPoint(foot + Vector3.up * high), c = cam.WorldToScreenPoint(foot + cam.transform.right * radius);
             return a.z > 0.1f && b.z > 0.1f && Covers(mark, a, b, Mathf.Abs(c.x - a.x));
+        }
+
+        /// <summary>How high and how wide (half) a fighter is for the marks (u).</summary>
+        public const float BodyHigh = 2.1f, BodyWide = 0.6f;
+
+        /// <summary>Where his body stands on the screen, in px: from under his feet to the top of his head. flat = how much of the ground's depth the camera sees
+        /// (0 = level, 1 = straight down). Pure.</summary>
+        public static Rect BodyBox(Vector2 feet, Vector2 head, float wide, float flat)
+        {
+            float deep = wide * Mathf.Clamp01(Mathf.Abs(flat));
+            return Rect.MinMaxRect(Mathf.Min(feet.x, head.x) - wide, Mathf.Min(feet.y, head.y) - deep, Mathf.Max(feet.x, head.x) + wide, Mathf.Max(feet.y, head.y) + deep);
+        }
+
+        /// <summary>My own body on the screen, for the marks at the edge: none when it is not drawn (out of his own eyes) or not before the camera.</summary>
+        public static Rect MyBody(World w, UnityEngine.Camera cam, int me, double alpha)
+        {
+            if (me < 0 || me >= w.ActorCount || CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.FirstPerson) return HudEdgeMarkers.Nowhere;
+            Vector3 foot = CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, me, alpha, 0f);
+            Vector3 a = cam.WorldToScreenPoint(foot), b = cam.WorldToScreenPoint(foot + Vector3.up * BodyHigh), c = cam.WorldToScreenPoint(foot + cam.transform.right * BodyWide);
+            return a.z > 0.1f && b.z > 0.1f ? BodyBox(a, b, Mathf.Abs(c.x - a.x), cam.transform.forward.y) : HudEdgeMarkers.Nowhere;
         }
 
         readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;

@@ -344,7 +344,7 @@ namespace CriticalMass.Sim.Bots
                 double d = Math.Sqrt(d2);
                 if (d == 0 || double.IsNaN(d)) d = 1;
                 double side = (id & 1) == 0 ? 1 : -1;
-                double want = reach * 0.7;
+                double want = reach * 0.7, circle = DemoHooks.Footing(w, id, cc.AttackRange, ref want);   // demo-hook
                 double pull = (d - want) / reach;
                 if (PhysicsFeel.On(w))
                 {
@@ -353,8 +353,8 @@ namespace CriticalMass.Sim.Bots
                     double off = d - want, db = PhysicsFeel.Cfg(w).BotPullDeadband;
                     pull = off > db ? (off - db) / reach : off < -db ? (off + db) / reach : 0;
                 }
-                Mv.X = (-dz / d) * side * 0.6 + (dx / d) * pull;
-                Mv.Z = (dx / d) * side * 0.6 + (dz / d) * pull;
+                Mv.X = (-dz / d) * side * circle + (dx / d) * pull;
+                Mv.Z = (dx / d) * side * circle + (dz / d) * pull;
             }
             else if (mode == 1) Toward(w, id, tx, tz, 0);
             else if (!Follow(w, st, id, st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill))
@@ -663,6 +663,13 @@ namespace CriticalMass.Sim.Bots
                             Toward(w, id, kpx, kpz, 0.3);
                             break;
                         }
+                    }
+                    if (t == 0 && DemoHooks.LooksForPlayer(w, id, out double lookX, out double lookZ, out int lookField))   // demo-hook: nobody sees him
+                    {
+                        aimX = lookX;
+                        aimZ = lookZ;
+                        if (WideLineClear(map, x, z, lookX, lookZ, cc.Radius * 0.9, 1) || !Follow(w, st, id, lookField)) Toward(w, id, lookX, lookZ, 0.5);
+                        break;
                     }
                     if (calm)
                     {

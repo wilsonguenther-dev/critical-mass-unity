@@ -647,7 +647,7 @@ namespace CriticalMass.Runtime.View
             }
             else if (simNow >= _chipHoldUntil) _chip = Mathf.Max(shown, _chip - 0.6f * (float)dSim);
             if (!on) return;
-            _bar.anchoredPosition = DemoHud.Active ? ClearOfYou(p / scale, DemoHudView.YouRect) : p / scale;
+            _bar.anchoredPosition = DemoHud.Active ? ClearOfBoxes(ClearOfYou(p / scale, DemoHudView.YouRect), scale, cam.pixelHeight / scale) : p / scale;
             // fix/hud-containment-5 (owner: the bar and portrait sat under and touching the WOOD / WATER / FOOD chips):
             // slide off the HUD's panels and dim while displaced
             bool displaced = CriticalMass.Runtime.Hud.HudZones.SlideOffPanels(_bar, _worldCanvas);
@@ -696,9 +696,29 @@ namespace CriticalMass.Runtime.View
         public static Vector2 ClearOfYou(Vector2 at, UnityEngine.Rect you)
         {
             if (you.width <= 0f) return at;
-            float half = (BarWidth + 70f) * 0.5f;
-            if (!UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f).Overlaps(you)) return at;
-            return new Vector2(at.x, you.yMax + DemoWordEnd + 4f);
+            return BarBox(at).Overlaps(you) ? new Vector2(at.x, you.yMax + DemoWordEnd + 4f) : at;
+        }
+
+        /// <summary>The bar with the word under it.</summary>
+        static UnityEngine.Rect BarBox(Vector2 at)
+        {
+            const float half = (BarWidth + 70f) * 0.5f;
+            return UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f);
+        }
+
+        /// <summary>Off a box of the match's screen, with its word: over one in the lower half (my health, the map), under one in the upper half (the clock, his own box).
+        /// high = the height of the screen (pure; tests).</summary>
+        public static Vector2 ClearOfBox(Vector2 at, UnityEngine.Rect box, float high)
+        {
+            if (box.width <= 0f || !BarBox(at).Overlaps(box)) return at;
+            return new Vector2(at.x, box.center.y < high * 0.5f ? box.yMax + DemoWordEnd + 4f : box.yMin - 32f);
+        }
+
+        static Vector2 ClearOfBoxes(Vector2 at, float scale, float high)
+        {
+            for (int i = 0; i < HudKeepOut.Count; i++)
+                if (HudKeepOut.ScreenRect(i, out UnityEngine.Rect r)) at = ClearOfBox(at, new UnityEngine.Rect(r.position / scale, r.size / scale), high);
+            return at;
         }
 
         public const string WordDown = "DOWN";
