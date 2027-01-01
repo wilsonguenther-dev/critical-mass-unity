@@ -1,5 +1,5 @@
-// Demo tools: what a PLAYER's blow can take down in a sandbox match that it cannot in a normal one. Two settings, both off. While both
-// are off this block is not in the config fingerprint and no rule reads past the switch, so every match is what it was.
+// Demo tools: what a PLAYER's blow can take down in a sandbox match that it cannot in a normal one. Two settings, off here and
+// switched on by DemoRules.ApplySandbox. While both are off this block is not in the config fingerprint and no rule reads past the switch.
 // Measured: tools/ci/sim-tests-mac.sh --all WallNumbers.
 using System;
 using CriticalMass.Sim.Bots;

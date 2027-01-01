@@ -66,12 +66,63 @@ namespace CriticalMass.Runtime.View
 
         static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 0);
 
-        public readonly List<Vector3> Verts = new List<Vector3>(4096);
-        public readonly List<Vector3> Normals = new List<Vector3>(4096);
-        public readonly List<Vector3> Outline = new List<Vector3>(4096);
-        public readonly List<Color32> Colors = new List<Color32>(4096);
-        public readonly List<Vector2> Weights = new List<Vector2>(4096);
-        public readonly List<int> Tris = new List<int>(6144);
+        // Plain arrays with a count, not lists: a chunk has up to 30,000 corners, and a call for each number was half the rebuild.
+        public readonly Buffer<Vector3> Verts = new Buffer<Vector3>(4096);
+        public readonly Buffer<Vector3> Normals = new Buffer<Vector3>(4096);
+        public readonly Buffer<Vector3> Outline = new Buffer<Vector3>(4096);
+        public readonly Buffer<Color32> Colors = new Buffer<Color32>(4096);
+        public readonly Buffer<Vector2> Weights = new Buffer<Vector2>(4096);
+        public readonly Buffer<int> Tris = new Buffer<int>(6144);
+
+        /// <summary>A growing array that the builder writes to directly; it never shrinks, so a warm rebuild allocates nothing.</summary>
+        public sealed class Buffer<T> : IReadOnlyList<T>
+        {
+            internal T[] Items;
+            public int Count { get; internal set; }
+
+            public Buffer(int room) => Items = new T[room];
+
+            public T this[int i] => i < Count ? Items[i] : throw new System.ArgumentOutOfRangeException(nameof(i));
+
+            public void Clear() => Count = 0;
+
+            public void Add(T v)
+            {
+                if (Count == Items.Length) Room(Count + 1);
+                Items[Count++] = v;
+            }
+
+            internal void Room(int n) { if (n > Items.Length) System.Array.Resize(ref Items, System.Math.Max(n, Items.Length * 2)); }
+
+            public Enumerator GetEnumerator() => new Enumerator(this);
+            IEnumerator<T> IEnumerable<T>.GetEnumerator() => GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+            public struct Enumerator : IEnumerator<T>
+            {
+                readonly Buffer<T> _of;
+                int _i;
+                internal Enumerator(Buffer<T> of) { _of = of; _i = -1; }
+                public T Current => _of.Items[_i];
+                object System.Collections.IEnumerator.Current => Current;
+                public bool MoveNext() => ++_i < _of.Count;
+                public void Reset() => _i = -1;
+                public void Dispose() { }
+            }
+        }
+
+        /// <summary>Room for n more corners and t more triangle numbers; returns the first new corner's place.</summary>
+        int Take(int n, int t)
+        {
+            int i0 = Verts.Count, end = i0 + n;
+            if (end > Verts.Items.Length || end > Normals.Items.Length || end > Outline.Items.Length || end > Colors.Items.Length || end > Weights.Items.Length)
+            {
+                Verts.Room(end); Normals.Room(end); Outline.Room(end); Colors.Room(end); Weights.Room(end);
+            }
+            if (Tris.Count + t > Tris.Items.Length) Tris.Room(Tris.Count + t);
+            Verts.Count = Normals.Count = Outline.Count = Colors.Count = Weights.Count = end;
+            return i0;
+        }
 
         // Stats of the last Build (tests and the capture print them).
         public int PitCells, PitWallFaces, PitFloorFaces, StepWallFaces, Pebbles, SpoilLumps;
@@ -159,11 +210,12 @@ namespace CriticalMass.Runtime.View
             mesh.Clear();
             if (Tris.Count == 0) return false;
             mesh.indexFormat = Verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            mesh.SetVertices(Verts);
-            mesh.SetNormals(Normals);
-            mesh.SetColors(Colors);
-            mesh.SetUVs(3, Outline);
-            mesh.SetUVs(4, Weights);
+            int n = Verts.Count;
+            mesh.SetVertices(Verts.Items, 0, n);
+            mesh.SetNormals(Normals.Items, 0, n);
+            mesh.SetColors(Colors.Items, 0, n);
+            mesh.SetUVs(3, Outline.Items, 0, n);
+            mesh.SetUVs(4, Weights.Items, 0, n);
             if (BridgeGive.On)
             {
                 // Torn and mended boards go with the deck they are part of.
@@ -171,7 +223,7 @@ namespace CriticalMass.Runtime.View
                 foreach (Vector3 v in Verts) _sway.Add(new Vector4(v.x, v.z, BridgeGive.Weight(BridgeGive.SpanAt(v.x, -v.z, 0.6f), v.x, -v.z), 5f));
                 mesh.SetUVs(5, _sway);
             }
-            mesh.SetTriangles(Tris, 0, false);
+            mesh.SetTriangles(Tris.Items, 0, Tris.Count, 0, false);
             mesh.RecalculateBounds();
             return true;
         }
@@ -255,8 +307,9 @@ namespace CriticalMass.Runtime.View
 
         static Color32 Jit(Color32 c, int cx, int cz, int salt)
         {
-            float k = 0.94f + 0.12f * Hash01(cx, cz, salt);
-            return new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 0);
+            float k = 0.94f + 0.12f * Hash01(cx, cz, salt), r = c.r * k, g = c.g * k, b = c.b * k;
+            c.r = (byte)(r < 255f ? r : 255f); c.g = (byte)(g < 255f ? g : 255f); c.b = (byte)(b < 255f ? b : 255f); c.a = 0;
+            return c;
         }
 
         // ------------------------------------------------------------------------------------------------ pit
@@ -398,11 +451,12 @@ namespace CriticalMass.Runtime.View
             Vector3 centre = SimSpace.ToWorld(x, y - 0.05, z);
             Color32 side = Jit(Spoil, cx, cz, salt), top = Jit(SpoilTop, cx, cz, salt + 1);
             const double k = 0.5;   // top ring scale
-            double yt = y + t;
+            double yt = y + t, first = 0.85 + 0.3 * Hash01(cx * 8, cz, salt + 3), j1 = first;
             for (int s = 0; s < 6; s++)
             {
                 int s1 = (s + 1) % 6;
-                double j0 = 0.85 + 0.3 * Hash01(cx * 8 + s, cz, salt + 3), j1 = 0.85 + 0.3 * Hash01(cx * 8 + s1, cz, salt + 3);
+                double j0 = j1;
+                j1 = s1 == 0 ? first : 0.85 + 0.3 * Hash01(cx * 8 + s1, cz, salt + 3);
                 double px0 = x + HexC[s] * rx * j0, pz0 = z + HexS[s] * rz * j0, px1 = x + HexC[s1] * rx * j1, pz1 = z + HexS[s1] * rz * j1;
                 _hx[s] = x + HexC[s] * rx * k * j0; _hz[s] = z + HexS[s] * rz * k * j0;
                 double qx1 = x + HexC[s1] * rx * k * j1, qz1 = z + HexS[s1] * rz * k * j1;
@@ -646,38 +700,40 @@ namespace CriticalMass.Runtime.View
         void QuadSim(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz,
             double dx, double dy, double dz, double nx, double ny, double nz, Color32 col, float w, Vector3 centre)
         {
-            Vector3 a = SimSpace.ToWorld(ax, ay, az), b = SimSpace.ToWorld(bx, by, bz), c = SimSpace.ToWorld(cx, cy, cz), d = SimSpace.ToWorld(dx, dy, dz);
-            Vector3 n = SimSpace.ToWorld(nx, ny, nz);
-            int i0 = Verts.Count;
-            Verts.Add(a); Verts.Add(b); Verts.Add(c); Verts.Add(d);
-            Normals.Add(n); Normals.Add(n); Normals.Add(n); Normals.Add(n);
-            Colors.Add(col); Colors.Add(col); Colors.Add(col); Colors.Add(col);
-            var wv = new Vector2(w, 0f);
-            Weights.Add(wv); Weights.Add(wv); Weights.Add(wv); Weights.Add(wv);
+            // Written out (SimSpace.ToWorld, Cross, Dot), not called: this runs five thousand times for a full chunk.
+            Vector3 a, b, c, d, n;
+            a.x = (float)ax; a.y = (float)ay; a.z = (float)-az;
+            b.x = (float)bx; b.y = (float)by; b.z = (float)-bz;
+            c.x = (float)cx; c.y = (float)cy; c.z = (float)-cz;
+            d.x = (float)dx; d.y = (float)dy; d.z = (float)-dz;
+            n.x = (float)nx; n.y = (float)ny; n.z = (float)-nz;
+            int i0 = Take(4, 6), i1 = i0 + 1, i2 = i0 + 2, i3 = i0 + 3;
+            Vector3[] vs = Verts.Items, ns = Normals.Items, os = Outline.Items;
+            vs[i0] = a; vs[i1] = b; vs[i2] = c; vs[i3] = d;
+            ns[i0] = n; ns[i1] = n; ns[i2] = n; ns[i3] = n;
+            Color32[] cs = Colors.Items;
+            cs[i0] = col; cs[i1] = col; cs[i2] = col; cs[i3] = col;
+            Vector2 wv;
+            wv.x = w; wv.y = 0f;
+            Vector2[] ws = Weights.Items;
+            ws[i0] = wv; ws[i1] = wv; ws[i2] = wv; ws[i3] = wv;
             if (w > 0f)
-            {
-                Outline.Add(Dir(a - centre, n)); Outline.Add(Dir(b - centre, n)); Outline.Add(Dir(c - centre, n)); Outline.Add(Dir(d - centre, n));
-            }
-            else
-            {
-                Outline.Add(n); Outline.Add(n); Outline.Add(n); Outline.Add(n);
-            }
-            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0)
-            {
-                Tris.Add(i0); Tris.Add(i0 + 1); Tris.Add(i0 + 2);
-                Tris.Add(i0); Tris.Add(i0 + 2); Tris.Add(i0 + 3);
-            }
-            else
-            {
-                Tris.Add(i0); Tris.Add(i0 + 2); Tris.Add(i0 + 1);
-                Tris.Add(i0); Tris.Add(i0 + 3); Tris.Add(i0 + 2);
-            }
-        }
-
-        static Vector3 Dir(Vector3 v, Vector3 fallback)
-        {
-            float m = v.magnitude;
-            return m > 1e-5f ? v / m : fallback;
+                for (int i = i0; i <= i3; i++)
+                {
+                    Vector3 v = vs[i];
+                    v.x -= centre.x; v.y -= centre.y; v.z -= centre.z;
+                    float m = (float)System.Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+                    if (m > 1e-5f) { v.x /= m; v.y /= m; v.z /= m; os[i] = v; }
+                    else os[i] = n;
+                }
+            else { os[i0] = n; os[i1] = n; os[i2] = n; os[i3] = n; }
+            int[] ts = Tris.Items;
+            int t = Tris.Count;
+            float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = c.x - a.x, wy = c.y - a.y, wz = c.z - a.z;
+            bool front = (uy * wz - uz * wy) * n.x + (uz * wx - ux * wz) * n.y + (ux * wy - uy * wx) * n.z > 0;
+            ts[t] = i0; ts[t + 1] = front ? i1 : i2; ts[t + 2] = front ? i2 : i1;
+            ts[t + 3] = i0; ts[t + 4] = front ? i2 : i3; ts[t + 5] = front ? i3 : i2;
+            Tris.Count = t + 6;
         }
     }
 }

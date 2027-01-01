@@ -1133,6 +1133,11 @@ namespace CriticalMass.Sim.Bots
                 output.AimX = aimX;
                 output.AimZ = aimZ;
             }
+            else if (a.AiState == AiState.HoldHill && HillWatch.Look(w, id, st.WantMove[id] == 1, out double lookX, out double lookZ))
+            {
+                output.AimX = lookX;
+                output.AimZ = lookZ;
+            }
             else if (st.WantMove[id] == 1)
             {
                 output.AimX = x + output.MoveX * AimAhead;
