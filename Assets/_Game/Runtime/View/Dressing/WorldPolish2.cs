@@ -201,9 +201,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Set in a part's number when it is a board of the deck.</summary>
         public const int Deck = 1 << 24;
         /// <summary>How much of its colour a deck board keeps, and how bright it is: the model's own warm honey brown, a step darker than who walks on it.</summary>
-        public const float DeckColour = 0.90f, DeckValue = 0.865f;
-        /// <summary>The model's boards are light and dark in turn, which drew stripes across the deck: each goes DeckEven of the way to their
-        /// middle brightness, DeckGrey (0 to 255).</summary>
+        public const float DeckColour = 0.95f, DeckValue = 0.84f;
+        /// <summary>The model's boards are light and dark in turn, which drew stripes across the deck: the top of each goes DeckEven of the way
+        /// to their middle brightness, DeckGrey (0 to 255); its sides stay dark, so the gaps between the boards are still seen.</summary>
         public const float DeckEven = 0.90f, DeckGrey = 140f;
 
         /// <summary>Marks the boards people walk on in a bridge model's parts: long, flat and low. of is changed in place.</summary>
@@ -239,7 +239,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 h ^= h >> 13;
                 bool deck = (part & Deck) != 0;
                 float grey = 0.30f * r + 0.59f * g + 0.11f * b, own = deck ? DeckColour : 0.90f, v = (deck ? DeckValue : 0.97f) * (0.96f + 0.08f * ((h >> 8 & 255) / 255f));
-                if (deck && grey > 1f) v *= 1f + (DeckGrey / grey - 1f) * DeckEven;
+                if (deck && up > 0.5f && grey > 1f) v *= 1f + (DeckGrey / grey - 1f) * DeckEven;
                 r = (grey + (r - grey) * own) * v; g = (grey + (g - grey) * own) * v; b = (grey + (b - grey) * own) * v;
                 if (deck && t.End && (h >> 16 & 255) < 90)
                 {

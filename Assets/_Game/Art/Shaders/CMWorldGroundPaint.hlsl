@@ -68,7 +68,7 @@ void CMOldRoad(float2 centre, float h, float path, float width, float field, hal
     half value = 0.80h + 0.26h * (half)frac(h * 37.1);
     // The lane: pale, close in tone, hardly any moss.
     tint = lerp(tint, half3(1.17h, 1.12h, 1.02h), lane * 0.8h);
-    value = lerp(value, 1.36h + 0.10h * (half)frac(h * 37.1), lane);
+    value = lerp(value, 1.38h + 0.10h * (half)frac(h * 37.1), lane);
     stonePaint *= lerp(half3(1.0h, 1.0h, 1.0h), tint * value, 1.0h - calm);
     // Moss creeps over the slabs beside it, along the blades.
     half moss = saturate((half)(field * 1.5 - 0.62) + (blade - 0.5h) * 0.7h) * (1.0h - lane) * (1.0h - calm);
@@ -212,10 +212,10 @@ CMGroundPaint CMPaintGround(float2 sim)
         stone = max(stone, joined * (half)laid * 0.85h);
     }
     paint = lerp(paint, stonePaint, stone);
-    // A soft kerb: the outermost cobbles are a touch paler; where old slabs or the hill's paving begin, a seam that fades outwards.
+    // A soft kerb: the outermost cobbles are a touch paler; away from the hill, where old slabs begin, a seam that fades outwards.
     [branch] if (_Polish2 > 0.5h && look != 3)
         paint *= 1.0h + 0.08h * lane * (half)smoothstep(CM_LANE - 0.45, CM_LANE - 0.30, path)
-            - 0.45h * (1.0h - smoothstep(0.02h, 0.14h, (half)(ring > 0.0 && F.r > CM_LANE + CM_KERB && laid > 0.5 ? F.r - CM_LANE - CM_KERB : 1.0)));
+            - 0.45h * (1.0h - smoothstep(0.02h, 0.14h, (half)(ring > CM_HILL_FOOT && F.r > CM_LANE + CM_KERB && laid > 0.5 ? F.r - CM_LANE - CM_KERB : 1.0)));
 
     CMGroundPaint o;
     o.flatColor = col;
