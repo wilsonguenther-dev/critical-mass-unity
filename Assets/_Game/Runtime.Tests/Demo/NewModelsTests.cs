@@ -686,11 +686,11 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         /// <summary>The wings came inside the files she already had: the same five meshes and the same two pictures at the same sizes are all
-        /// that is loaded for her, so a match starts no later.</summary>
+        /// that is loaded for her, so a match starts no later. The third one, Back, is the small mask of -clearKnot (every fighter has one).</summary>
         [Test]
         public void TheWingsBringNothingNewToLoad()
         {
-            CollectionAssert.AreEquivalent(new[] { "HealerNew_Base.png", "HealerNew_FaceBase.png" },
+            CollectionAssert.AreEquivalent(new[] { "HealerNew_Back.png", "HealerNew_Base.png", "HealerNew_FaceBase.png" },
                 System.IO.Directory.GetFiles("Assets/_Game/Art/HealerNew/Resources", "*", System.IO.SearchOption.AllDirectories).Where(f => !f.EndsWith(".meta", StringComparison.Ordinal)).Select(System.IO.Path.GetFileName));
             Assert.AreEqual(5, Entry(ArtMapping.HealerNew).Model.GetComponentsInChildren<Renderer>(true).Length);
             foreach (string p in new[] { "Base", "FaceBase" })
