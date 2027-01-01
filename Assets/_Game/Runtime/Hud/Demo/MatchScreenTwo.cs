@@ -56,6 +56,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
         public static string Chip(HudState s)
         {
+            if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
             int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
             if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
             if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Scoring[i];

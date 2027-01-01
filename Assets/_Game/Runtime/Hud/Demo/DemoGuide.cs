@@ -208,7 +208,7 @@ namespace CriticalMass.Runtime.Hud
                     string key = TrialText.Glyph("Attack", device);
                     return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + key + " at a hurt friend to heal";
                 case GuideStep.KeepUp: return "Keep them standing. That's your job";
-                case GuideStep.Pillar: return "Knock over the stone pillar";
+                case GuideStep.Pillar: return "Knock over the pillar to make a ramp";
                 case GuideStep.Follow: return DemoHudWords.StandOnTheHill;   // the crown with its name shows the way
                 case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.StandOnTheHill;
                 case GuideStep.HillWins: return "Most hill time at the end wins";

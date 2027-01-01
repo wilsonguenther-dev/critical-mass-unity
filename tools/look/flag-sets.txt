@@ -42,6 +42,7 @@ camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quali
 # The first 40 seconds of a match for each class, played by somebody who does what the line says; the log has the second of every line. First as the
 # build is, then with FirstMinutes, which waits for a yes (compare-films.py first-minutes-now first-minutes), then also with the hatchling in the corner.
 first-minutes-now | 1500 | 0 | -demoTour -tourPart first-minutes -soundVolume 1 -noDynamicScale -quality High
+hill-opens | 1500 | 0 | -demoTour -tourPart first-minutes -hillOpens -soundVolume 1 -noDynamicScale -quality High
 first-minutes | 1500 | 0 | -demoTour -tourPart first-minutes -firstMinutes -soundVolume 1 -noDynamicScale -quality High
 first-minutes-hatch | 1500 | 0 | -demoTour -tourPart first-minutes -firstMinutes -guideHatch -soundVolume 1 -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
