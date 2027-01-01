@@ -868,10 +868,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             float worldGain = uiBus ? 1f : TitleWorldGain(_title, MusicDirector.CurrentState, CriticalMass.Runtime.Menus.StoryIntro.IsPlaying) * FilmWorldGain;
             if (worldGain <= 0f) { Refused++; return false; }
             float gain = Mathf.Clamp01(c.Gain * gainScale * g * (1f + vj) * worldGain * (own ? 1.1f : 1f));
+            CriticalMass.Runtime.Game.Shout about = _title || c.Range != SoundRange.Ui && !hero && dist > NearNews ? CriticalMass.Runtime.Game.Shout.None : CriticalMass.Runtime.Game.LoudOrder.Of(c.Id);
+            gain *= CriticalMass.Runtime.Game.LoudOrder.Level(about, now);
 
             _plan.BeginFrame(Time.frameCount);
             int slot = _plan.Request(cue, SoundSpace.Priority(c.Priority, g, own, threat), now, clip.length / pitch + delay, own);
             if (slot < 0) { Refused++; return false; }
+            CriticalMass.Runtime.Game.LoudOrder.Rings(about, now);
             _lastSlot = slot;
             _lastGain = gain;
             _base[slot] = gain;
@@ -884,6 +887,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (SoundSpace.BehindYou(threat, own, below, now, _lastBehind)) PlayBehindTick(pan, tick);
             return true;
         }
+
+        /// <summary>A kaiju's blow or fall farther away than this (sim units) is no news to this player: it stays a sound of the world.</summary>
+        private const float NearNews = 20f;
 
         private bool PlaySub(int cue, float intensity, bool shakeOff)
         {

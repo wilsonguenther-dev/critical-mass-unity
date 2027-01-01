@@ -231,7 +231,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (DemoHud.Active)   // the sandbox match screen: one line, one place
             {
-                DemoMessages.Say(spec.Headline, DemoMessages.UrgencyOf(spec), 4f, spec.Icon);
+                Urgency u = DemoMessages.UrgencyOf(spec);
+                DemoMessages.Say(spec.Headline, u, 4f, spec.Icon, u == Urgency.Alarm ? Game.Shout.KaijuNews : u == Urgency.News ? Game.Shout.Rule : Game.Shout.None);
                 return;
             }
             Queue.Show(spec, Now());
