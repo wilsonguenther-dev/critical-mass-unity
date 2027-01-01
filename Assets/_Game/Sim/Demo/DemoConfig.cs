@@ -39,6 +39,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>How the computer fighters carry themselves at five a side: DemoHooks.Bots.cs.</summary>
         public BotsDemoConfig Bots = new BotsDemoConfig();
 
+        /// <summary>The kaiju is on its feet for the last minute: DemoHooks.LastAct.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public LastActDemoConfig LastAct = new LastActDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -48,6 +51,7 @@ namespace CriticalMass.Sim.Config
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
             c.Bots = Bots.Clone();
+            c.LastAct = LastAct.Clone();
             return c;
         }
     }

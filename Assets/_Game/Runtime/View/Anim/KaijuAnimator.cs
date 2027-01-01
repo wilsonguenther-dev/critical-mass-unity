@@ -243,7 +243,17 @@ namespace CriticalMass.Runtime.View.Anim
                 // b12 r3: the get-up starts when the sim recovered (last seen KO time left added to when it was seen), not
                 // when a view frame first notices it: a capture that steps many ticks between frames (KaijuKoShots) or a
                 // catch-up frame saw it late, so the "recovered" still showed it still flat on its belly (weight 1.0).
-                if (_lastKo > 0 && k.KoIn <= 0) _getUpAt = Math.Min(simTime, _lastKoAt + _lastKo);
+                if (_lastKo > 0 && k.KoIn <= 0)
+                {
+                    _getUpAt = Math.Min(simTime, _lastKoAt + _lastKo);
+                    _upRoar = w.Demo != null && cfg.Depth.Demo.LastAct.On;   // the last act: everybody hears that it is back
+                }
+                if (k.KoIn > 0) _upRoar = false;
+                if (_upRoar && simTime - _getUpAt >= GetUpSeconds)
+                {
+                    _upRoar = false;
+                    StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
+                }
                 _lastKo = k.KoIn;
                 _lastKoAt = simTime;
                 // Roars: the hatch, a side chosen (or switched), berserk.
@@ -323,7 +333,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (dSim > 0) _lean += (leanTarget - _lean) * (1 - Math.Exp(-8 * dSim));
             // b11-eh: knocked out = down on its belly. The root tips forward (KaijuDownPose) and slides back so the lying body
             // stays over the sim position; DownPose below rests the belly and chin on the ground and splays the limbs.
-            float down = m.Spec != null && m.Spec.FallsByItself ? 0f : KaijuDownPose.Weight(k.KoIn, cfg.Kaiju.KoSeconds, simTime - _getUpAt, GetUpSeconds);
+            float down = m.Spec != null && m.Spec.FallsByItself ? 0f : KaijuDownPose.Weight(k.KoIn, Demo.KaijuSide.KoLength(w), simTime - _getUpAt, GetUpSeconds);
             DownWeight = down;
             DownRootPitchDeg = KaijuDownPose.RootPitchDeg * down;
             m.SetFacing(drawn * Quaternion.Euler((float)(-FlinchDeg * flinch) + DownRootPitchDeg, 0f, (float)_lean));
@@ -395,7 +405,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (clawSlam) strike = strike >= 0 ? Math.Min(strike, since) : since;
             if (k.KoIn > 0 && koLen <= 0f) { PoseGait(m, 1f, 0f); dom = ArtMapping.KO; }
             else if (climbs && hatched < Demo.HatchWalk.Out && k.KoIn <= 0) { m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), 1f, false); dom = ArtMapping.Hatch; }
-            else if (k.KoIn > 0) { m.Pose(ArtMapping.KO, cfg.Kaiju.KoSeconds - k.KoIn, 1f, false); dom = ArtMapping.KO; }
+            else if (k.KoIn > 0) { m.Pose(ArtMapping.KO, Demo.KaijuSide.KoLength(w) - k.KoIn, 1f, false); dom = ArtMapping.KO; }
             else if (telegraph)
             {
                 double total = _teleTotal > 0 ? _teleTotal : cfg.Kaiju.SlamTelegraphSeconds;
@@ -570,7 +580,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (baby == null || baby.Spec == null || !baby.Spec.FallsByItself) return false;
             double up = _lastKo > 0 && w.Kaiju.KoIn <= 0 ? 0 : simTime - _getUpAt;
-            return BabyStays(w.Kaiju.KoIn, w.Config.Kaiju.KoSeconds, baby.ClipLength(ArtMapping.KO), up);
+            return BabyStays(w.Kaiju.KoIn, Demo.KaijuSide.KoLength(w), baby.ClipLength(ArtMapping.KO), up);
         }
 
         /// <summary>The corrupted roar, as high as a baby has it.</summary>
@@ -807,6 +817,7 @@ namespace CriticalMass.Runtime.View.Anim
             _adultSeenAt = double.NaN;
             _purple = _confused = 0;
             _lookKeyA = _lookKeyB = -1;   // b12-r: rewrite the type look on the next pose
+            _upRoar = false;
             _strikeAt = _flinchAt = _growAt = _roarAt = _getUpAt = _hatchAt = double.NegativeInfinity;
             _teleTotal = _lastTeleIn = 0;
             _lastWindup = _windupLen = 0;
@@ -823,6 +834,8 @@ namespace CriticalMass.Runtime.View.Anim
             foreach (Measured r in _measured.Values) r.Planter?.Reset();
             _lastTick = -1;
         }
+
+        bool _upRoar;
 
         void StartRoar(double simTime, float pitch, float gain, bool animate, double soundIn = 0)
         {

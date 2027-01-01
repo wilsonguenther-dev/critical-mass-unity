@@ -16,6 +16,9 @@ in the Editor, menu Critical Mass / Dev / Match record (files in `Logs/match-rec
 played with `tools/hands` writes one into its own run folder. The demo build never does: its start is compiled out and the packager
 refuses the switch, so a film made with the demo build has no record. Nothing is sent anywhere; no name of a person or computer is in it.
 
+**The last act.** `tools/data/last-act.sh OUT 240` plays the same seeds without and with the rule that has the kaiju on its feet for the last
+minute (`-lastAct`), against easy and even computer enemies; `last_act_report.py OUT` says who wins, how often the lead changes and who is knocked out.
+
 **The format** (`Assets/_Game/Sim/Diagnostics/MatchRecord.cs`): lines of text, tabs between the fields, about 700 KB a match.
 
 | Line | Fields |

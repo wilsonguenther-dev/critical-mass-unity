@@ -31,6 +31,7 @@ jobs:
           - { part: class-fun, sets: 'class-fun-off|class-fun' }
           - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
           - { part: hatch-moment, sets: 'hatch-moment|hatch-moment-on' }
+          - { part: kaiju-side, sets: 'kaiju-side|kaiju-side-on' }
           - { part: hatch-moment-low, sets: 'hatch-moment-old-egg-low' }
           - { part: new-egg, sets: 'cams-kaiju-old-egg|cams-kaiju-before|cams-loads-heavy' }
     timeout-minutes: 45

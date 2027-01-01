@@ -635,7 +635,7 @@ namespace CriticalMass.Runtime.View
 
             bool ko = k.KoIn > 0;
             float hp = k.MaxHp > 0 ? Mathf.Clamp01((float)(k.Hp / k.MaxHp)) : 0f;
-            float shown = ko ? Mathf.Clamp01(1f - (float)(k.KoIn / Math.Max(1e-6, w.Config.Kaiju.KoSeconds))) : hp;
+            float shown = ko ? Mathf.Clamp01(1f - (float)(k.KoIn / Math.Max(1e-6, Demo.KaijuSide.KoLength(w)))) : hp;
             // damage chip: holds 0.4 sim s after the last full frame, then drains at 60% per sim second (sim time, so a
             // capture replays it)
             double dSim = Math.Max(0, simNow - _chipLast);
@@ -655,7 +655,7 @@ namespace CriticalMass.Runtime.View
             if (bg == null) bg = _bar.gameObject.AddComponent<CanvasGroup>();
             float ba = displaced ? 0.7f : 1f;
             if (Mathf.Abs(bg.alpha - ba) > 1e-3f) bg.alpha = ba;
-            Color c = ko ? CMTokens.Stone.Color : KaijuColour(k.State);
+            Color c = ko && !(Demo.KaijuSide.In(w) && k.State != KaijuState.Neutral) ? CMTokens.Stone.Color : KaijuColour(k.State);   // whose it is also while it lies there
             _barFill.SetFill(c);
             _barFill.Fill01 = shown;
             _barChip.Fill01 = _chip;
@@ -675,7 +675,7 @@ namespace CriticalMass.Runtime.View
             HudText.Set(_barWord, ko ? WordDown : StateWord(k.State));
             _barWord.color = ko || k.State == KaijuState.Neutral ? CMTokens.WarmCream.Color : c;
             if (!DemoHud.Active) return;
-            HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
+            HudText.Set(_barWord, ko ? Demo.KaijuSide.In(w) ? Demo.KaijuSide.Word(w) : DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
             if (!_barWordDemo)
             {
