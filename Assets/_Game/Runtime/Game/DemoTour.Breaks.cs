@@ -59,12 +59,12 @@ namespace CriticalMass.Runtime.Game
             yield return DigStop("dig-and-step-in", Cell.Floor, null, null);
         }
 
-        /// <summary>-tourPart own-walls, with -ownWalls and -hitBlocks: his own wall struck until it falls, then a block on a wall, swing by
-        /// swing down to the ground. Without the flags the two are SKIPPED.</summary>
+        /// <summary>-tourPart own-walls: his own wall struck until it falls, then a block on a wall, swing by swing down to the ground.
+        /// With -noOwnWalls or -noHitBlocks the two are SKIPPED.</summary>
         IEnumerator OwnWallStops()
         {
             BreaksDemoConfig on = DemoHooks.Cfg(World).Breaks;
-            if (!on.OwnWalls || !on.HitBlocks) { Debug.Log("[DemoTour] SKIPPED own-walls: started without -ownWalls and -hitBlocks"); yield break; }
+            if (!on.OwnWalls || !on.HitBlocks) { Debug.Log("[DemoTour] SKIPPED own-walls: started with -noOwnWalls or -noHitBlocks"); yield break; }
             yield return Press("roster.others", "CLEAR");
             yield return Become(ClassId.Builder);
             _wallCamera = FindAnyObjectByType<CameraFollowTarget>();

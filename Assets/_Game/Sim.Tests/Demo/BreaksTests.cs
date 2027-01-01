@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace CriticalMass.Sim.Tests.Demo
 {
-    /// <summary>The two settings of DemoHooks.Breaks: off they are not there; on, only a person's blows count.</summary>
+    /// <summary>The two settings of DemoHooks.Breaks: on in every sandbox match and nowhere else; off they are not there; on, only a person's blows count.</summary>
     public sealed class BreaksTests
     {
         World _w;
@@ -96,6 +96,37 @@ namespace CriticalMass.Sim.Tests.Demo
             return 0;
         }
 
+        // ---------------------------------------------------------------- on in the demo, and only there
+
+        [Test]
+        public void ASandboxMatchHasBothAndANormalOneNeither()
+        {
+            GameConfig demo = GameConfig.CreateDefault(), plain = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(demo);
+            Assert.IsTrue(demo.Depth.Demo.Breaks.OwnWalls && demo.Depth.Demo.Breaks.HitBlocks);
+            Assert.AreEqual(57, demo.Depth.Build.ShortHp);
+            Assert.IsFalse(plain.Depth.Demo.Breaks.AnyOn, "off by default");
+            Assert.AreEqual(60, plain.Depth.Build.ShortHp, "a normal match's wall");
+            Assert.AreEqual(plain.Depth.Build.TallHp, demo.Depth.Build.TallHp);
+        }
+
+        /// <summary>The blows a short wall and a crate of the other side, and his own short wall, take from a player in a sandbox match. Only
+        /// the Miner breaks an enemy's short wall in one.</summary>
+        [TestCase(ClassId.Warrior, 2, 4, 4)]
+        [TestCase(ClassId.Farmer, 2, 4, 4)]
+        [TestCase(ClassId.Miner, 1, 3, 2)]
+        [TestCase(ClassId.Demolitions, 3, 5, 5)]
+        [TestCase(ClassId.Builder, 2, 4, 3)]
+        [TestCase(ClassId.Healer, 3, 6, 6)]
+        public void BlowsInASandboxMatch(ClassId cls, int wall, int crate, int own)
+        {
+            Field(cls, true, true);
+            TeamId mine = _w.Actors[0].Team, theirs = mine == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            Assert.AreEqual(wall, SwingsToBreak(Wall(theirs)), "an enemy's short wall");
+            Assert.AreEqual(crate, SwingsToBreak(Wall(theirs, true)), "an enemy's crate");
+            Assert.AreEqual(own, SwingsToBreak(Wall(mine)), "his own short wall");
+        }
+
         // ---------------------------------------------------------------- off
 
         [Test]
@@ -104,12 +135,12 @@ namespace CriticalMass.Sim.Tests.Demo
             GameConfig a = GameConfig.CreateDefault(), b = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(a);
             DemoRules.ApplySandbox(b);
+            foreach (GameConfig c in new[] { a, b }) c.Depth.Demo.Breaks.OwnWalls = c.Depth.Demo.Breaks.HitBlocks = false;
             b.Depth.Demo.Breaks.OwnWallShare = 0.9;
             b.Depth.Demo.Breaks.BlockHits = 7;
             Assert.AreEqual(ConfigHash.Of(a), ConfigHash.Of(b), "numbers of a switched-off setting");
             b.Depth.Demo.Breaks.OwnWalls = true;
             Assert.AreNotEqual(ConfigHash.Of(a), ConfigHash.Of(b));
-            Assert.IsFalse(a.Depth.Demo.Breaks.AnyOn, "both off by default");
         }
 
         [Test]
@@ -117,7 +148,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             foreach (int seed in new[] { 3, 8 })
             {
-                World off = DemoKit.Sandbox(seed), on = DemoKit.Sandbox(seed, tweak: c => c.Depth.Demo.Breaks.OwnWalls = c.Depth.Demo.Breaks.HitBlocks = true);
+                World on = DemoKit.Sandbox(seed), off = DemoKit.Sandbox(seed, tweak: c => c.Depth.Demo.Breaks.OwnWalls = c.Depth.Demo.Breaks.HitBlocks = false);
                 DemoKit.Run(off, 14500);
                 DemoKit.Run(on, 14500);
                 Assert.AreEqual(StateHash.Of(off), StateHash.Of(on), "seed " + seed);
@@ -158,6 +189,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             Field(cls, true, false);
             TeamId mine = _w.Actors[0].Team, theirs = mine == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            _w.Config.Depth.Build.ShortHp = 60;   // one blow of the strongest must leave something to measure
             Barricade b = Wall(theirs);
             Swing();
             double full = 60 - b.Hp;
@@ -221,7 +253,7 @@ namespace CriticalMass.Sim.Tests.Demo
             int before = _w.Actors[1].SwingTick;
             _f[1].Attack = true; Step(2); _f[1].Attack = false; Step(30);
             Assert.AreNotEqual(before, _w.Actors[1].SwingTick, "he did swing");
-            Assert.AreEqual(60, b.Hp);
+            Assert.AreEqual(DemoRules.ShortWallHp, b.Hp);
         }
 
         [TestCase(true)]
@@ -233,7 +265,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Barricade b = Wall(_w.Actors[0].Team);
             _f[0].Terraform = true; Step(2); _f[0].Terraform = false; Step(150);
             Assert.Greater(_w.Demolitions.Stats.TntBlasts, 0, "it went off");
-            Assert.AreEqual(on ? 60 - _w.Config.Depth.Build.TntDamage / 2 : 60, b.Hp, 1e-9);
+            Assert.AreEqual(DemoRules.ShortWallHp - (on ? _w.Config.Depth.Build.TntDamage / 2 : 0), b.Hp, 1e-9);
         }
 
         // ---------------------------------------------------------------- raised blocks
