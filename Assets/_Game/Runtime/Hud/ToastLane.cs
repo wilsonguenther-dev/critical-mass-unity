@@ -58,7 +58,8 @@ namespace CriticalMass.Runtime.Hud
             return _shown;
         }
 
-        /// <summary>Empties the lane (a new match, tests).</summary>
+        /// <summary>Empties the lane (a new match, tests, and a new run: statics outlive one in the Editor).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Clear()
         {
             for (int i = 0; i < Cap; i++) _queue[i] = null;

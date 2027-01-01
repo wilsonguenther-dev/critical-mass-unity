@@ -197,17 +197,40 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(last, 300);
         }
 
-        /// <summary>Seconds on his feet and out of his base without an enemy within 8 u: the longest of each match, the middle one of them.</summary>
-        static double LongestAlone(BotMix mix, int n = 30)
+        /// <summary>A person who walks to the hill, stays there and swings at whoever is near: a computer in his seat would look for the enemy.
+        /// Seconds on his feet and out of his base without an enemy within 8 u: the longest of each match, the middle one of
+        /// them; and how many stretches of more than 15 s there are in a match.</summary>
+        static (double longest, double over) Alone(BotMix mix, int n = 30)
         {
             var longest = new List<double>();
+            int over = 0;
             for (int m = 0; m < n; m++)
             {
                 World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), As(mix));
                 PadDef pad = w.Map.Pads[0];
                 double alone = 0, most = 0;
-                DemoKit.Run(w, 480 * Hz, null, x =>
+                InputFrame me = DemoKit.Still();
+                BotFields ways = BotBrain.GetBotsState(w).Fields;
+                DemoKit.Run(w, 480 * Hz, me, x =>
                 {
+                    double tx = x.Map.Hill.X - x.X[0], tz = x.Map.Hill.Z - x.Z[0];
+                    me.MoveX = me.MoveZ = 0;
+                    if (tx * tx + tz * tz > 9 && BotFields.FlowStepAt(ways, x, BotFields.FieldHill, x.X[0], x.Z[0], out FlowStep step))
+                    {
+                        me.MoveX = step.X;
+                        me.MoveZ = step.Z;
+                    }
+                    double closest = 16;
+                    me.Attack = false;
+                    for (int i = x.ActorCount / 2; i < x.ActorCount; i++)
+                    {
+                        double ex = x.X[i] - x.X[0], ez = x.Z[i] - x.Z[0], e2 = ex * ex + ez * ez;
+                        if (!x.Actors[i].Alive || DemoHooks.Benched(x, i) || e2 > closest) continue;
+                        closest = e2;
+                        me.AimX = x.X[i];
+                        me.AimZ = x.Z[i];
+                        me.Attack = x.Tick % 15 < 2;
+                    }
                     bool near = !x.Actors[0].Alive;
                     for (int i = x.ActorCount / 2; i < x.ActorCount && !near; i++)
                     {
@@ -216,20 +239,26 @@ namespace CriticalMass.Sim.Tests.Demo
                     }
                     double hx = x.X[0] - pad.X, hz = x.Z[0] - pad.Z;
                     if (near) alone = 0;
-                    else if (hx * hx + hz * hz > 144) most = Math.Max(most, alone += 1.0 / Hz);
+                    else if (hx * hx + hz * hz > 144)
+                    {
+                        if (alone <= 15 && alone + 1.0 / Hz > 15) over++;
+                        most = Math.Max(most, alone += 1.0 / Hz);
+                    }
                 });
                 longest.Add(most);
             }
             longest.Sort();
-            return longest[n / 2];
+            return (longest[n / 2], over / (double)n);
         }
 
         [Test]
         public void ThePlayerIsNotAloneForLong()
         {
-            double before = LongestAlone(BotMix.BalancedBefore), now = LongestAlone(BotMix.Balanced);
-            Console.WriteLine($"[reds present] longest time without an enemy near, the middle match of 30, before | now: {before:0} | {now:0} s");
-            Assert.LessOrEqual(now, before - 2);
+            (double longest, double over) before = Alone(BotMix.BalancedBefore), now = Alone(BotMix.Balanced);
+            Console.WriteLine($"[reds present] without an enemy near, 30 matches, before | now: longest of the middle match {before.longest:0.0} | {now.longest:0.0} s, " +
+                              $"stretches over 15 s a match {before.over:0.00} | {now.over:0.00}");
+            Assert.Less(now.over, before.over * 0.8);
+            Assert.LessOrEqual(now.longest, before.longest);
         }
 
         [Test]

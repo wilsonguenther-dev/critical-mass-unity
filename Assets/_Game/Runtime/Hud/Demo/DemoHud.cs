@@ -222,6 +222,12 @@ namespace CriticalMass.Runtime.Hud
         public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
         public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
 
+        /// <summary>He threw it and it lies on the ground (HudState.Loose): a throw that missed the egg, and any other.</summary>
+        public const string Missed = "Missed. Walk over the biomass to pick it up", OnTheGround = "Walk over your biomass to pick it up";
+
+        /// <summary>The prompt at the egg, behind "Hold" and the button; after a press that was too short it starts with "Keep holding".</summary>
+        public const string ToFeed = "to feed the egg", KeepHolding = "Keep holding";
+
         /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
         public const double TooLateToFeed = 15;
 
@@ -237,18 +243,27 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
-            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
+            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
         /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
         static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
-            (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure);
+            (s.GoalOpen || (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure));
+
+        /// <summary>What the goal line on the screen asks of his class, for the mark that leads there. None: the hill, the egg or nothing.</summary>
+        public static DemoAsk AskOf(string line, ClassId cls)
+        {
+            if (string.IsNullOrEmpty(line)) return DemoAsk.None;
+            if (line == DemoGuide.FeedTheEgg) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
+            return line == DemoGuide.GoalLine(cls) ? DemoAsks.OfClass(cls) : DemoAsk.None;
+        }
 
         /// <summary>
         /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
         /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
-        /// guide's step, a Farmer's egg, and else the hill, for where I am.
+        /// guide's step, a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
+        /// first), and else the hill, for where I am.
         /// </summary>
         public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
@@ -256,6 +271,7 @@ namespace CriticalMass.Runtime.Hud
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
             if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
+            if (!DemoGuide.OneThing && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
@@ -263,9 +279,11 @@ namespace CriticalMass.Runtime.Hud
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && Goal(s.Hill, s.Team, s.NoHill) is string push && push != StandOnTheHill && push.Length > 0)
                 return push;   // he stands there and it does not count: they have as many on it or more
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
-            if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
+            bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed;
+            if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
-            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.FeedTheEgg;
+            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return DemoGuide.FeedTheEgg;
+            if (step == GuideStep.None && s.GoalOpen && s.HasPlayer && !s.NoHill && s.Cls != ClassId.Farmer && Goal(s.Hill, s.Team, false, s.OffHill) == StandOnTheHill) return DemoGuide.GoalLine(s.Cls);
             return (feed || step == GuideStep.Throw ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 

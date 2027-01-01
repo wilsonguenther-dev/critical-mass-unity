@@ -92,8 +92,8 @@ namespace CriticalMass.Sim.Config
         {
             BotMix old = mix == BotMix.BalancedBefore ? BotMix.Balanced : mix;
             FollowMost = old == BotMix.Off ? 0 : old == BotMix.Gentle ? 3 : 5;
-            FollowFrom = old == BotMix.Gentle ? 0 : old == BotMix.Balanced ? -20 : old == BotMix.Hard ? -60 : 10;
-            FollowStep = old == BotMix.Gentle ? 10 : old == BotMix.Balanced ? 5 : old == BotMix.Hard ? 8 : 20;
+            FollowFrom = old == BotMix.Gentle ? 0 : old == BotMix.Balanced ? -20 : 10;
+            FollowStep = old == BotMix.Gentle ? 10 : old == BotMix.Balanced ? 5 : 20;
             FollowBack = old == BotMix.Off ? 10 : 6;
             FollowEvery = old == BotMix.Balanced || old == BotMix.Hard ? 8 : 15;
             EggFights = old != BotMix.Off;
@@ -106,10 +106,17 @@ namespace CriticalMass.Sim.Config
             VisitAfter = present ? 5 : 0;
             VisitStay = present && mix != BotMix.Hard ? 6 : usual.VisitStay;
             VisitRest = present && mix != BotMix.Hard ? 4 : usual.VisitRest;
-            if (mix == BotMix.Hard) FollowMost = 10;
+            if (mix == BotMix.Hard)
+            {
+                FollowMost = 10;
+                FollowFrom = -20;
+                FollowStep = 5;
+            }
             if (mix != BotMix.Balanced) return;
+            VisitAfter = 4;
+            VisitRest = 3;
             FollowMost = 10;
-            FollowFrom = 5;
+            FollowFrom = 10;
             FollowStep = 2.5;
             FollowEvery = 5;
         }
@@ -525,7 +532,7 @@ namespace CriticalMass.Sim.Core
         static bool SeesItThrough(World w, Actor a) => w.Demo != null && Cfg(w).Bots.FightOn && (a.Team == w.Actors[0].Team ? !Cfg(w).Bots.FightOnEnemiesOnly : !Eased(w));
 
         /// <summary>BotFsm: this fighter goes on fighting the enemy he has beside him.</summary>
-        internal static bool FightsOn(World w, int id, double enemyD2, bool fighting)
+        public static bool FightsOn(World w, int id, double enemyD2, bool fighting)
         {
             Actor a = w.Actors[id];
             if (!SeesItThrough(w, a)) return false;

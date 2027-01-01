@@ -310,6 +310,24 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        /// <summary>In the demo only a bulb looks as if there were something to pick up: no bush has berries, and none is as bright a yellow-green.</summary>
+        [Test]
+        public void InTheDemoABushLooksLikeNothingToUse()
+        {
+            WorldKitCatalog kit = WorldKitCatalog.Load();
+            if (kit == null || kit.Find("env_bush_berry") == null) Assert.Ignore("kit not imported");
+            foreach (string piece in new[] { "env_bush", "env_bush_berry" })
+            {
+                Mesh m = kit.Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                CrownMesh.Kind own = CrownMesh.KindOf(piece).Value, demo = CrownMesh.InTheDemo(own);
+                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Middle, 0, own);
+                CrownMesh.Shape b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Middle, 0, demo);
+                Assert.IsFalse(b.C.Any(c => c.b > c.g), piece + " has berries");
+                Assert.Less(b.C.Max(c => c.r + c.g), a.C.Max(c => c.r + c.g) * 0.85f, piece + " is duller than in the full game");
+            }
+            foreach (CrownMesh.Kind k in new[] { CrownMesh.Kind.Round, CrownMesh.Kind.Tall, CrownMesh.Kind.Oak, CrownMesh.Kind.Bent, CrownMesh.Kind.Pine, CrownMesh.Kind.Stump }) Assert.AreEqual(k, CrownMesh.InTheDemo(k), "the trees stay");
+        }
+
         static Bounds BoundsOf(Vector3[] v, int[] tri)
         {
             var b = new Bounds(v[tri[0]], Vector3.zero);

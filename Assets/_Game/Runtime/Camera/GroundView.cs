@@ -466,7 +466,7 @@ namespace CriticalMass.Runtime.Camera
                     GroundCamera.Basis(_follow.Yaw, out _, out _, out double frx, out double frz);
                     double piv = gy + rig.PivotHeight + lift;
                     double fitD = CombatFrame.FitDistance(tx + frx * rig.Shoulder, piv, tz + frz * rig.Shoulder, _follow.Yaw, _follow.Pitch,
-                        OwnFov, _cam != null ? _cam.aspect : 16.0 / 9.0, rig.Distance + extra, _fitX, _fitY, _fitZ, 2);
+                        _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, rig.Distance + extra, _fitX, _fitY, _fitZ, 2);
                     // going out, overshoot a little so the next small step of the fight needs no new move (item 3: reversals)
                     double fx2 = fitD - rig.Distance;
                     if (fx2 > _extraSm + 0.05) fx2 += FitOvershoot;
@@ -514,7 +514,7 @@ namespace CriticalMass.Runtime.Camera
                 SightX = tx0,
                 SightY = gy0 + 1.2,
                 SightZ = tz0,
-                VFovDeg = OwnFov,
+                VFovDeg = _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault,
                 FaceX = Math.Cos(facing),
                 FaceZ = Math.Sin(facing),
                 Aspect = _cam != null ? _cam.aspect : 16.0 / 9.0,
@@ -1259,9 +1259,6 @@ namespace CriticalMass.Runtime.Camera
             }
         }
 
-        /// <summary>The picture's height (deg) as the player set it; the camera may be a little wider for a moment (GroundFollow.Widen).</summary>
-        float OwnFov => Mode == GroundViewMode.Play ? _fov : GroundCamera.FovDeg;
-
         void ApplyCamera()
         {
             if (_cam == null || !_cam.isActiveAndEnabled)
@@ -1274,7 +1271,7 @@ namespace CriticalMass.Runtime.Camera
             Vector3 pos = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
             _cam.transform.SetPositionAndRotation(pos, Quaternion.Euler((float)_follow.Pitch, (float)_follow.Yaw, 0f));
             // fix/px-combat-camera: the old +3 degree fight widening is retired (the combat framing comes closer instead)
-            float fov = OwnFov + (float)_follow.Widen;   // wider only with no room behind him (GroundFollow.Widen)
+            float fov = Mode == GroundViewMode.Play ? _fov : GroundCamera.FovDeg;
             if (_cam.fieldOfView != fov) _cam.fieldOfView = fov;
             if (_cam.nearClipPlane != GroundCamera.NearClip) _cam.nearClipPlane = GroundCamera.NearClip;
             if (_cam.farClipPlane != GroundCamera.FarClip) _cam.farClipPlane = GroundCamera.FarClip;

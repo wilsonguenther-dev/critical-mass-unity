@@ -88,13 +88,30 @@ namespace CriticalMass.Runtime.Hud.Player
             _zeroFor = 0f;
         }
 
+        /// <summary>He holds the button at the egg: the same bar, filled by the sim's own wind-up (Actor.DeliverTicks). Sandbox screen only.</summary>
+        const int Feed = -1;
+
+        void Feeding(Actor a, World w)
+        {
+            if (!a.Alive || a.DeliverTicks <= 0) { if (_kind == Feed) Clear(); return; }
+            if (_kind == Feed) return;
+            _kind = Feed;
+            _seconds = 1f / Delivery.WindupTicks(w.Config);
+            _done = -1f;
+            HudText.Set(_word, string.Empty);
+            _group.alpha = 1f;
+            if (!_rt.gameObject.activeSelf) _rt.gameObject.SetActive(true);
+        }
+
         public void Tick(World w, int me, double alpha, UnityEngine.Camera cam, float scale, float dt)
         {
+            if (DemoHud.Active && me >= 0 && me < w.ActorCount) Feeding(w.Actors[me], w);
             if (_kind == 0) return;
             if (me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) { Clear(); return; }
             _age += dt;
             float p;
-            if (_done > 0f)
+            if (_kind == Feed) p = Mathf.Clamp01(w.Actors[me].DeliverTicks * _seconds);
+            else if (_done > 0f)
             {
                 _done -= dt;
                 p = 1f;

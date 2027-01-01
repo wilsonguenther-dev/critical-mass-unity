@@ -149,6 +149,13 @@ namespace CriticalMass.Runtime.Audio
 
         static bool _menuMusic;
         static float _duckUntil;
+        /// <summary>The clock begins again at 0 with each run.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetDuck()
+        {
+            _duckUntil = 0f;
+            LowHealthDuck = 1f;
+        }
 
         /// <summary>Game flow: menus are up with no match running (title music). Off when the match starts.</summary>
         public static void SetMenuMusic(bool on) => _menuMusic = on;
@@ -517,7 +524,7 @@ namespace CriticalMass.Runtime.Audio
             // the score makes room for the break; the sting itself is never lowered by a spoken line or low health
             float room = Sound.HatchMix.Music(Sound.HatchClock.Now(w, _driver != null ? _driver.Alpha : 0.0));
             float duck = Mathf.Min(room, ScoreMix.HatchDuck(now, _hatchAt, _hatchLen));
-            _hatch.volume = stingGain;
+            _hatch.volume = stingGain * Sound.HatchMix.StingLevel;
 
             // gains: toward the target, up over a beat and down over a bar and a half
             for (int l = 0; l < Layers; l++)

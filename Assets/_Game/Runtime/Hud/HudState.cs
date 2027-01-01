@@ -34,6 +34,12 @@ namespace CriticalMass.Runtime.Hud
         public bool OffHill, KaijuNear, WildOnHill;
         /// <summary>I stand where the egg takes what I carry.</summary>
         public bool AtEgg;
+        /// <summary>My hands are empty and what I threw lies on the ground: did it miss the egg?</summary>
+        public DemoHooks.LooseLoad Loose;
+        /// <summary>No bulb on the map has anything left to pick up.</summary>
+        public bool NoBulb;
+        /// <summary>He has not done the goal of his class yet, and it can be done now (DemoGuide.GoalOpen; the screen sets it).</summary>
+        public bool GoalOpen;
         /// <summary>Seconds on the clock until the hill opens, 0 = it is open (DemoConfig.HillOpensAfter).</summary>
         public int HillOpensIn;
         public const double HillSlack = 4, NearMetres = 12, NearLetsGo = 16;
@@ -87,7 +93,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; Loose = o.Loose; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
@@ -187,8 +193,10 @@ namespace CriticalMass.Runtime.Hud
             double r = s.NoHill ? 0 : w.Config.Hill.Radius, hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
             bool up = w.Match.Hatched && k.State != KaijuState.Egg && k.KoIn <= 0;
             s.WildOnHill = up && !s.NoHill && k.State == KaijuState.Berserk && Within(k.X - hx, k.Z - hz, r + (s.WildOnHill ? HudState.HillSlack : 2));
-            if (!s.HasPlayer) { s.OffHill = s.KaijuNear = s.AtEgg = false; return; }
+            if (!s.HasPlayer) { s.OffHill = s.KaijuNear = s.AtEgg = false; s.Loose = DemoHooks.LooseLoad.None; return; }
+            s.NoBulb = !DemoAsks.BulbLeft(w);
             s.AtEgg = !w.Match.Hatched && Within(w.X[me] - w.Map.Shrine.X, w.Z[me] - w.Map.Shrine.Z, w.Config.KaijuFeed.ShrineInteractRange);
+            s.Loose = w.Actors[me].CarryAmount > 0 ? DemoHooks.LooseLoad.None : DemoHooks.Loose(w, me);
             s.OffHill = !s.NoHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.OffHill ? 0 : HudState.HillSlack));
             bool foe = k.State == KaijuState.Berserk || k.State == (w.Actors[me].Team == TeamId.Azure ? KaijuState.Crimson : KaijuState.Azure);
             s.KaijuNear = up && foe && Within(w.X[me] - k.X, w.Z[me] - k.Z, s.KaijuNear ? HudState.NearLetsGo : HudState.NearMetres);

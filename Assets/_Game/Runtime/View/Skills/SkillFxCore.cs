@@ -201,6 +201,9 @@ namespace CriticalMass.Runtime.View.Skills
             s.Z = w.Z[e.A] + Math.Sin(v.Facing) * ShieldHold.Ahead;
             s.Up = ShieldHold.Up;
             s.Size = 1.6f;
+            if (!ShieldHold.Where(e.A, out Vector3 drawn)) return;
+            SimSpace.ToSim(drawn, out s.X, out s.Z);
+            s.Up = drawn.y - (float)H(s.X, s.Z);
         }
 
         void AddCast(World w, int actor, SkillId id, double now, float reach)

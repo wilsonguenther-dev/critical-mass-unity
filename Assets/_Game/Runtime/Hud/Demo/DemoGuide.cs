@@ -28,6 +28,27 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[,] Lines = new string[2, (int)GuideStep.Hatch + 1];
         static readonly string[,] WhoLines = new string[6, 2];
         static World _seen;
+        static readonly GoalMark Way = new GoalMark();
+        static readonly string[] GoalLines = new string[6];
+
+        /// <summary>He has not done the goal of his class yet and can do it now: then it is his line whenever nothing is more urgent.</summary>
+        public static bool GoalOpen { get; private set; }
+        /// <summary>The goal the line on the screen names now; the screen sets it with the line, so the mark never leads elsewhere than the words.</summary>
+        public static DemoAsk Goal { get; internal set; }
+        /// <summary>The goal the mark is for; None = it is the guide's step that has the mark.</summary>
+        public static DemoAsk MarkAsk => HasOwnMark(Step) ? DemoAsk.None : Goal;
+
+        static bool HasOwnMark(GuideStep s) => s == GuideStep.Pillar || s == GuideStep.Bridge || s == GuideStep.Dig || s == GuideStep.ThrowTnt || s == GuideStep.LandTnt ||
+            s == GuideStep.Wall || s == GuideStep.PutBack || s == GuideStep.Stack || s == GuideStep.Friends || s == GuideStep.Heal;
+
+        /// <summary>The step whose ring, arrow and picture the mark has.</summary>
+        public static GuideStep MarkStep => MarkAsk == DemoAsk.FeedTheEgg ? GuideStep.Gather : MarkAsk == DemoAsk.OpenTheHillWall ? GuideStep.Pillar : MarkAsk == DemoAsk.HealAFriend ? GuideStep.Heal : Step;
+
+        /// <summary>What the mark is called at the edge of the screen.</summary>
+        public static string MarkName => MarkAsk != DemoAsk.None ? DemoMarks.GoalName(MarkAsk) : DemoMarks.GoalName(Step);
+
+        /// <summary>The goal of a class in the words of its tip.</summary>
+        public static string GoalLine(ClassId cls) => GoalLines[(int)cls] ??= CriticalMass.Runtime.Onboarding.ClassGoals.Line(cls, ControlBindings.ActiveDevice);
 
         /// <summary>What the goal line should talk about; None = the ordinary goal.</summary>
         public static GuideStep Step => _guide == null ? GuideStep.None : _guide.Step;
@@ -52,6 +73,7 @@ namespace CriticalMass.Runtime.Hud
         internal static void Tick(SimDriverBehaviour d, World w)
         {
             DemoMessages.KeepFree = false;
+            GoalOpen = false;
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
             bool on = GameSettings.GuideOn;
             if (on && !_wasOn) Memory.Forget();   // switched on again: somebody wants to be shown everything
@@ -63,6 +85,12 @@ namespace CriticalMass.Runtime.Hud
                 if (_guide.IsNew(w)) _guide.Begin(w, Memory, FirstMinutes.On);
                 _guide.Tick(w, LocalSeat.Actor);
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
+            }
+            int me = LocalSeat.Actor;
+            if (on && me >= 0 && me < w.ActorCount)
+            {
+                ClassId cls = w.Actors[me].Cls;
+                GoalOpen = !CriticalMass.Runtime.Onboarding.ClassGoals.IsDone(CriticalMass.Runtime.Progression.Profile.Current, cls) && DemoAsks.Now(DemoAsks.OfClass(cls), w, me);
             }
             LeadNews.Tick(w);
             EggRace.Tick(w);
@@ -94,18 +122,19 @@ namespace CriticalMass.Runtime.Hud
         public static bool Place(World w, out double x, out double z)
         {
             x = z = 0;
+            if (MarkAsk != DemoAsk.None) return Way.Look(w, LocalSeat.Actor, MarkAsk, out x, out z);
             return Step != GuideStep.None && !_guide.IsNew(w) && _guide.Place(w, LocalSeat.Actor, out x, out z);
         }
 
         /// <summary>The same for the ring on the ground, where the hill's edge counts too.</summary>
         public static bool Ground(World w, out double x, out double z)
         {
-            x = z = 0;
-            return Step != GuideStep.None && !_guide.IsNew(w) && _guide.Ground(w, LocalSeat.Actor, out x, out z);
+            if (Place(w, out x, out z)) return true;
+            return FirstMinutes.On && Step != GuideStep.None && !_guide.IsNew(w) && _guide.Ground(w, LocalSeat.Actor, out x, out z);
         }
 
         /// <summary>The mark's picture: the tool for it.</summary>
-        public static string Picture(ClassId cls, TeamId team) => Picture(Step, cls, team);
+        public static string Picture(ClassId cls, TeamId team) => Picture(MarkStep, cls, team);
 
         public static string Picture(GuideStep step, ClassId cls, TeamId team)
         {
@@ -124,12 +153,13 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The match is gone: nothing is left on the line.</summary>
-        internal static void Leave() { _guide = null; _egg = DemoMessages.KeepFree = false; }
+        internal static void Leave() { _guide = null; Goal = DemoAsk.None; GoalOpen = false; _egg = DemoMessages.KeepFree = false; }
 
         /// <summary>The keys were changed or another device is in use.</summary>
         internal static void KeysChanged()
         {
             System.Array.Clear(Lines, 0, Lines.Length);
+            System.Array.Clear(GoalLines, 0, GoalLines.Length);
             _noUse = _feed = _hold = _putBack = null;
         }
 
@@ -138,6 +168,8 @@ namespace CriticalMass.Runtime.Hud
         {
             _guide = null;
             _seen = null;
+            Goal = DemoAsk.None;
+            GoalOpen = false;
             _egg = _told = _wasOn = _switchFirst = false;
             Memory.Forget();
             KeysChanged();
@@ -200,7 +232,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Crown: return "Follow the crown to the hill";
                 case GuideStep.Ring: return "Stand in the ring. You count double";
                 case GuideStep.Scores: return "Your team scores every second here";
-                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at the glowing bush", device);
+                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at the glowing bulb", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
                 case GuideStep.Dig: return TrialText.FillPlain("Press {DigPlace} to dig it away", device);
                 case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);

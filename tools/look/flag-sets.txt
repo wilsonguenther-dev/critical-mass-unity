@@ -62,8 +62,8 @@ kaiju-side | 900 | 0 | -demoTour -tourPart kaiju-side -soundVolume 1 -noDynamicS
 kaiju-side-on | 900 | 0 | -demoTour -tourPart kaiju-side -kaijuSide -lastAct -soundVolume 1 -noDynamicScale -quality High
 # The race for the egg from above and in third person: nobody has fed it, early, the lead flipping and flipped, the last ten seconds, a flip in them, and the box
 # after the hatch; then "One minute left". Without and with EggRace, which waits for a yes: compare-films.py egg-race egg-race-on.
-egg-race | 1200 | 0 | -demoTour -tourPart egg-race -noDynamicScale -quality High
-egg-race-on | 1200 | 0 | -demoTour -tourPart egg-race -eggRace -noDynamicScale -quality High
+egg-race | 1200 | 0 | -demoTour -tourPart egg-race -soundVolume 1 -noDynamicScale -quality High
+egg-race-on | 1200 | 0 | -demoTour -tourPart egg-race -eggRace -soundVolume 1 -noDynamicScale -quality High
 # What answers when something solid is struck, without the two settings of own-walls: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
 # On in the demo (-noOwnWalls, -noHitBlocks without): his own wall falls to his own swings, a raised block comes down swing by swing.

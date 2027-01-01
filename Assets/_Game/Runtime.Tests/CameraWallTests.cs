@@ -72,7 +72,7 @@ namespace CriticalMass.Runtime.Tests
         {
             double p = f.Pitch * Math.PI / 180, cp = Math.Cos(p), sp = Math.Sin(p);
             GroundCamera.Basis(f.Yaw, out double ux, out double uz, out double rx, out double rz);
-            double lens = 1 / Math.Tan((65 + f.Widen) * Math.PI / 360), cx = f.CamX, cy = f.CamY, cz = f.CamZ;
+            double lens = 1 / Math.Tan(65.0 * Math.PI / 360), cx = f.CamX, cy = f.CamY, cz = f.CamZ;
             string Out(string name, double right, double up, double ahead)
             {
                 double dx = x + rx * right + ux * ahead - cx, dy = up - cy, dz = z + rz * right + uz * ahead - cz, flat = dx * ux + dz * uz;
@@ -122,6 +122,32 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void AroundATowerTheLensNeverLeapsNorChangesShoulderTwice()
+        {
+            StoneShape tower = Wall(19, 20.9, 21, 23, 9);
+            var f = new GroundFollow();
+            double lx = 0, ly = 0, lz = 0, side = 0;
+            int changes = 0;
+            for (int i = 0; i < 360; i++)
+            {
+                double x = 17.5 + i * 5 / 360.0;   // past the tower, his back to it
+                f.SetYaw(0);
+                f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                f.Step(At(tower, x, Z, i == 0));
+                double dx = f.CamX - x, dy = f.CamY - ly, dz = f.CamZ - lz;
+                if (i > 0) Assert.Less(Math.Sqrt((dx - lx) * (dx - lx) + dy * dy + dz * dz), 1, $"frame {i}");
+                lx = dx;
+                ly = f.CamY;
+                lz = f.CamZ;
+                Assert.IsFalse(tower.Touches(f.CamX, f.CamY, f.CamZ, 0.02), $"in the stone, frame {i}");
+                if (f.Dist > 2.5 || Math.Abs(dx) < 0.2 || Math.Sign(dx) == side) continue;
+                if (side != 0) changes++;
+                side = Math.Sign(dx);
+            }
+            Assert.LessOrEqual(changes, 1);
+        }
+
+        [Test]
         public void APostBehindHimIsPassedAtTheSide()
         {
             GroundFollow f = Settled(Wall(19.6, 21.5, 20.4, 22.3, 5));
@@ -160,6 +186,23 @@ namespace CriticalMass.Runtime.Tests
                 f.Step(At(open));
             }
             Assert.Greater(f.Dist, 4);
+        }
+
+        /// <summary>The view from above (the default) is not the third-person one: on a fixed walk its look point and lens are where they were on 2026-12-31,
+        /// before this camera learned to keep him in the picture.</summary>
+        [Test]
+        public void TheViewFromAboveIsTheSameAsBefore()
+        {
+            var follow = new CameraFollow(-Math.Sqrt(0.5), -Math.Sqrt(0.5));
+            var seen = new System.Text.StringBuilder();
+            for (int i = 0; i <= 240; i++)
+            {
+                double t = i * Dt;
+                follow.Step(new CameraFollowInput { Dt = Dt, HumanX = 20 + 5 * Math.Sin(t), HumanZ = 20 + 4 * t, HumanY = t > 2 ? 0.75 : 0, HasAim = t > 1, AimX = 30, AimZ = 25, MinX = 2, MaxX = 110, MinZ = 2, MaxZ = 70, Epoch = 1 });
+                if (i % 80 == 0) seen.Append(FormattableString.Invariant($"{follow.SX.X:0.0000} {follow.SY.X:0.0000} {follow.SZ.X:0.0000}; "));
+            }
+            Assert.AreEqual("18.5858 0.0000 18.5858; 23.8582 0.0000 24.0771; 21.1037 0.7370 29.2298; 14.8015 0.7500 34.5463; ", seen.ToString());
+            Assert.AreEqual("55 35 23.4 2 3 0.3 200", FormattableString.Invariant($"{GameplayCamera.PitchDeg} {GameplayCamera.FovDeg} {GameplayCamera.Distance} {GameplayCamera.ScreenUpOffset} {GameplayCamera.LookAheadMax} {GameplayCamera.NearClip} {GameplayCamera.FarClip}"));
         }
 
         [Test]

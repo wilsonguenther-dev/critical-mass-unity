@@ -226,7 +226,14 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (e.A == me && e.Value < 0) { int code = (int)e.Value; Tags.OnRefused(w, me, ActionTags.OreRefusal(code, out int why), why, 900 - code); }
                     break;
                 case SimEventType.WallBuilt:
-                    if (e.A == me && e.Value < 0) { int code = (int)e.Value; Tags.OnRefused(w, me, ActionTags.WallRefusal(code, out int why), why, 920 - code); }
+                    if (e.A == me && e.Value < 0) { int code = (int)e.Value; Tags.OnRefused(w, me, WhyNot.Wall(w, me, code, e.X, e.Z, out int why), why, 920 - code); }
+                    break;
+                case SimEventType.Terraform:   // the Miner's press that dug nothing said nothing at all; a blast or a blow that opens no ground is no press
+                    if (e.A == me && e.Value < 0 && DemoHud.Active && PlayerSeat.Pressed(w, me, PlayerReasons.ButtonDigPlace) && w.Actors[me].Cls != Sim.Config.ClassId.Demolitions)
+                    {
+                        int code = (int)e.Value;
+                        Tags.OnRefused(w, me, WhyNot.Dig(w, me, code, e.B, out int why), why, 980 - code);
+                    }
                     break;
                 case SimEventType.DeliverRefused:
                     if (e.A == me) Tags.OnRefused(w, me, ActionTags.DeliverRefusal(e.B), PlayerReasons.RefusedNotYourClass, 940 + e.B);

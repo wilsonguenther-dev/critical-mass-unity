@@ -20,7 +20,11 @@ namespace CriticalMass.Runtime.Menu
         static float _giveUp;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => _who = null;
+        static void ResetOnPlay()
+        {
+            _who = null;
+            _giveUp = 0f;
+        }
 
         /// <summary>Whether a press in this frame is a new one, and not the one that opened the page (pure; tests).
         /// since = the frame the block began in, int.MaxValue = a page that came by itself.</summary>
