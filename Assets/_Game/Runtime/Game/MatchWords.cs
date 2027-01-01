@@ -91,7 +91,7 @@ namespace CriticalMass.Runtime.Game
         /// Miner opens a wall. Each can be finished in the demo's rules by doing just this: GoalsDoableTests plays them.</summary>
         public static string[] ShortGoals =
         {
-            "Knock out an enemy on the hill. {Attack} swings your blade",
+            "Knock them out on the hill. Your blade is on {Attack}",
             "Hold {Interact} at a bush, then feed the egg",
             "Break a cracked wall by the hill with {Attack}",
             "Hit an enemy with TNT. Throw it with {DigPlace}",

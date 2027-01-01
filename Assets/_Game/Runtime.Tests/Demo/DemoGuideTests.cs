@@ -244,7 +244,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var go = new GameObject("Line", typeof(RectTransform));
             try
             {
-                Text t = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, 24, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                Text t = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, DemoHudView.LineWordsPx, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
                 var all = new System.Collections.Generic.List<string> { DemoGuide.HoldWords(d), DemoGuide.NoUseWords("X"), DemoGuide.PutBackWords(d, false), DemoHudWords.TakeCrystals };
                 foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep))) if (DemoGuide.Words(s, d) is string w) all.Add(w);
                 foreach (ClassId c in ClassIds.All) foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson }) all.Add(DemoGuide.Who(c, team));
@@ -254,6 +254,60 @@ namespace CriticalMass.Runtime.Tests.Demo
                         HudText.Set(t, w);
                         Assert.LessOrEqual(t.preferredWidth + 60f, DemoHudLayout.LineRoom(panel), w);
                     }
+            }
+            finally
+            {
+                CriticalMass.Runtime.Hud.Style.TvSize.Override = null;
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>The lines are built once each. One built with the switch on must not stay when it goes off, or the other way round.</summary>
+        [Test]
+        public void TheLineFollowsTheSwitchOfTheFirstMinutes()
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                FirstMinutes.Override = true;
+                Assert.AreEqual("Standing in the ring scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                FirstMinutes.Override = false;
+                Assert.AreEqual("Stand on the hill", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                Assert.AreSame(DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), "nothing is built per frame");
+            }
+        }
+
+        /// <summary>Words too wide for their box are drawn smaller, down to 70 %, and cut after that. On the normal screen every line stands at its
+        /// full size; at TV size and beside the demo board none may be cut.</summary>
+        [Test]
+        public void NoGoalAndNoClassGoalIsCutInItsBox([Values] bool tv, [Values] bool panel, [Values] bool jobs)
+        {
+            const float GoalAir = 60f, NewsAir = 52f, Smallest = 0.7f;
+            FirstMinutes.Override = jobs;
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
+            var go = new GameObject("Line", typeof(RectTransform));
+            try
+            {
+                Text goal = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, DemoHudView.LineWordsPx, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                Text news = DemoHudUi.Words(go.transform, "News", CMTokens.Lean, 34, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                float room = DemoHudLayout.LineRoom(panel), share = tv || panel ? Smallest : 1f;
+                void Fits(Text t, string line, float air)
+                {
+                    HudText.Set(t, line);
+                    Assert.LessOrEqual(t.preferredWidth * share + air, room, line);
+                }
+                var goals = new System.Collections.Generic.HashSet<string>
+                {
+                    DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.KeepOffAzure, DemoHudWords.KeepOffCrimson,
+                    DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
+                };
+                foreach (HudState s in Moments())
+                    foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));
+                foreach (string line in goals) Fits(goal, line, GoalAir);
+                foreach (ClassId c in ClassIds.All)
+                {
+                    foreach (ControlDevice d in System.Enum.GetValues(typeof(ControlDevice))) Fits(news, CriticalMass.Runtime.Onboarding.ClassGoals.Line(c, d), NewsAir);
+                    Fits(news, CriticalMass.Runtime.Onboarding.ClassGoals.DoneLine(c), NewsAir);
+                }
             }
             finally
             {

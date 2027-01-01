@@ -24,7 +24,8 @@ namespace CriticalMass.Runtime.Hud
         public const float EggWarningSeconds = 2f;
         /// <summary>The map, the boxes and the player's card come in over this long after the quiet seconds.</summary>
         public const double ComeIn = 0.4;
-        static readonly string[] Lines = new string[(int)GuideStep.Hatch + 1];
+        /// <summary>Each built once; a set for FirstMinutes off and one for on, because some of the words differ.</summary>
+        static readonly string[,] Lines = new string[2, (int)GuideStep.Hatch + 1];
         static readonly string[,] WhoLines = new string[6, 2];
         static World _seen;
 
@@ -171,7 +172,7 @@ namespace CriticalMass.Runtime.Hud
             if (s == GuideStep.Hatch) return Chose(kaiju, mine);
             if (s == GuideStep.Who) return Who(cls, mine);
             if (s == GuideStep.PutBack && _switchFirst) return _putBack ??= PutBackWords(ControlBindings.ActiveDevice, ControlBindings.KeyboardOnly);
-            return Lines[(int)s] ??= Words(s, ControlBindings.ActiveDevice);
+            return Lines[FirstMinutes.On ? 1 : 0, (int)s] ??= Words(s, ControlBindings.ActiveDevice);
         }
 
         /// <summary>A Miner can carry three squares, so after the first one his tool still digs: he has to turn it round first.</summary>
