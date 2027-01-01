@@ -1,8 +1,9 @@
 # Installs the package on this Windows machine the way the console does (package plus its dependencies), starts it and brings
 # back its log, its own files and a picture of the screen. -Lines are the player's arguments (args.txt, see CMConsole.h). -Keys are
-# pressed one after another, KeyEvery seconds apart, with a picture before each. -Away sleep or pad: away.ps1 takes over once the game
-# is open, and what it found is in away.txt.
-param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string[]]$Lines = @(), [string]$Done = 'END', [int]$Seconds = 120, [string[]]$Keys = @(), [int]$KeyEvery = 10, [ValidateSet('', 'sleep', 'pad')][string]$Away = '', [switch]$KeepInstalled)
+# pressed one after another, KeyEvery seconds apart, with a picture before each. -Away: away.ps1 takes over once the game is
+# open, and what it found is in away.txt. Exit code: 0 right, 2 it never started, 3 it ended without the line -Done, 4 it was still
+# running without that line when -Seconds were over (too slow or stuck: screen.png shows which).
+param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string[]]$Lines = @(), [string]$Done = 'END', [int]$Seconds = 120, [string[]]$Keys = @(), [int]$KeyEvery = 10, [switch]$Away, [switch]$KeepInstalled)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 . "$PSScriptRoot\common.ps1"
@@ -31,6 +32,11 @@ if ($Lines.Count) { [IO.File]::WriteAllLines("$data\LocalState\args.txt", $Lines
 $app = $m.Package.Applications.Application.Id
 $exe = [IO.Path]::GetFileNameWithoutExtension($m.Package.Applications.Application.Executable)
 if (Test-Path "$data\TempState\UnityPlayer.log") { Remove-Item "$data\TempState\UnityPlayer.log" }   # the run before must not answer for this one
+# Every step starts like the first evening. This script ends the game the hard way, the game takes that for a crash, and after two of
+# them it would start the next step in safe mode, with other pictures and another speed.
+foreach ($d in "$data\LocalState", "$data\AC\Temp\CriticalMass") {
+  foreach ($f in 'session.running', 'session.flag', 'session-history.txt') { if (Test-Path "$d\$f") { Remove-Item "$d\$f" } }
+}
 Note "start $app"
 Start-Process explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!$app"
 $log = "$data\TempState\UnityPlayer.log"
@@ -61,5 +67,8 @@ $text = if (Test-Path $log) { Get-Content $log -Raw } else { '' }
 if ($text) { Write-Host '--- player log'; ($text -split "`n") | Select-Object -First 150 | ForEach-Object { Write-Host $_ } }
 if (-not $KeepInstalled) { Remove-AppxPackage $p.PackageFullName }
 if (-not $seen) { Write-Host 'NOT STARTED'; exit 2 }
-if ($text -notmatch $Done) { Write-Host "the log never said '$Done'"; exit 3 }
+if ($text -notmatch $Done) {
+  if ($state -eq 'time is up') { Write-Host "TOO SLOW OR STUCK: still running after $Seconds s without '$Done'; screen.png shows how far it was"; exit 4 }
+  Write-Host "ENDED EARLY: the log never said '$Done'"; exit 3
+}
 exit 0
