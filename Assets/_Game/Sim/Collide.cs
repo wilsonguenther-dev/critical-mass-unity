@@ -18,7 +18,7 @@ namespace CriticalMass.Sim.Core
     /// rail capture zone, and for any step the box rule does not block from a box-legal start, the result is bit-identical
     /// to the plain push-out.</para>
     /// </summary>
-    public static class Collide
+    public static partial class Collide
     {
         /// <summary>Push-out margin so a resting actor sits strictly clear of blocked cells (far above the Float32 ulp).</summary>
         private const double Skin = 1e-3;
@@ -59,7 +59,8 @@ namespace CriticalMass.Sim.Core
             // b15 terrain height: a walkable cell too far above the mover blocks it (TerrainHeight.SweepStep set the mover).
             if (MapGrid.IsWalkable(map, cx, cz)) return map.Lift != null && TerrainHeight.BlocksMover(map, cz * map.Width + cx);
             // CM-32: airborne actors pass over in-map VOID. CM b13: and over a short wall (Cell.LowWall); walking does not.
-            return !(air && MapGrid.InBounds(map, cx, cz) && (map.Cells[cz * map.Width + cx] == Cell.Void || map.Cells[cz * map.Width + cx] == Cell.LowWall));   // b13-hook
+            return !(air && MapGrid.InBounds(map, cx, cz) && (map.Cells[cz * map.Width + cx] == Cell.Void || map.Cells[cz * map.Width + cx] == Cell.LowWall   // b13-hook
+                || DemoHooks.JumpsStone(w, cx, cz)));   // demo-hook
         }
 
         private static bool RowBlocked(World w, int cx, double z, double r, bool air)
@@ -243,7 +244,7 @@ namespace CriticalMass.Sim.Core
         /// pulled toward it by at most the step's length, keeping as much of the along-axis part as the rest of that length
         /// allows (keepAlong false: the pull alone).
         /// </summary>
-        private static bool RailTarget(BridgeSpan s, double x, double z, double sx, double sz, double r, bool keepAlong, out double ox, out double oz)
+        private static bool RailTarget(World w, BridgeSpan s, double x, double z, double sx, double sz, double r, bool keepAlong, out double ox, out double oz)
         {
             ox = x;
             oz = z;
@@ -259,7 +260,7 @@ namespace CriticalMass.Sim.Core
                 if (lt > band) lt = band;
                 else if (lt < -band) lt = -band;
                 dl = lt - l0;
-                da = aStep;
+                da = _round && lt != l0 + lStep ? RailPace(w, aStep, dl, sx, sz) : aStep;   // demo-hook
             }
             else
             {
@@ -432,8 +433,10 @@ namespace CriticalMass.Sim.Core
             if (!(dx == dx) || !(dz == dz)) return; // NaN guard
             TerrainHeight.ClimbSeen = false;   // b15: did this move meet a climbable ledge?
             _walkSlide = walk && !air && PhysicsFeel.On(w);
+            _round = _walkSlide && DemoHooks.SlidesRound(w, id);   // demo-hook
             SweepActor(w, id, w.X[id], w.Z[id], dx, dz, air, out double x, out double z);
             _walkSlide = false;
+            _round = false;
             if (TerrainHeight.ClimbSeen) TerrainHeight.NoteClimb(w, id);
             w.X[id] = JsMath.F32(x);
             w.Z[id] = JsMath.F32(z);
@@ -460,7 +463,7 @@ namespace CriticalMass.Sim.Core
                 // The plain axis-separated push-out (resolve X, then Z): bit-identical to the pre-CM-33 sweep.
                 double lx = px;
                 double lz = pz;
-                bool corners = !air && Phys.On(w, w.Config.Physics.CornerRounding); // DG-97 (S10): slide round convex corners
+                bool corners = !air && !_round && Phys.On(w, w.Config.Physics.CornerRounding); // DG-97 (S10): slide round convex corners
                 bool steered = corners && w.Actors[id].IsHuman && !Bots.BotBrain.ActorZeroOnAutopilot(w);   // b16 combine: bridge-mouth rounding
                 bool xHit = false, zHit = false;   // b16 [12]: which axis the wall stopped
                 if (sx != 0)
@@ -510,7 +513,8 @@ namespace CriticalMass.Sim.Core
                         continue;
                     }
                     // b16 [12]: an own walking step along a wall keeps most of its speed (the projection kept cos of the angle).
-                    if (_walkSlide && xHit != zHit) SlideAlongWall(w, px, pz, sx, sz, r, xHit, ref lx, ref lz);
+                    if (_round && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
+                    else if (_walkSlide && xHit != zHit) SlideAlongWall(w, px, pz, sx, sz, r, xHit, ref lx, ref lz);
                     px = lx;
                     pz = lz;
                     continue;
@@ -545,20 +549,36 @@ namespace CriticalMass.Sim.Core
                     pz = tz;
                     continue;
                 }
-                if (pushed && startBox && (lx != px || lz != pz) && !RailFirst(rs, px, pz, lx, lz, sx, sz, r))
+                // demo-hook: beside a bridge a wall is still a wall (the hill's gate towers); and so is the land's edge to one who
+                // is not on his way over the bridge; who is keeps the rail rules below.
+                if (_round && startBox && (xHit || zHit) && (AcrossRail(rs, sx, sz) || HitsSolid(w, px, pz, sx, sz, r, xHit, zHit)) && RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz))
                 {
-                    // A box-legal start the plain rule still moves: keep the plain slide (walls, island edges).
                     px = lx;
                     pz = lz;
                     continue;
                 }
-                if (RailTarget(rs, px, pz, sx, sz, r, true, out double rx, out double rz) && ActorFits(w, rx, rz, r))
+                if (pushed && startBox && (lx != px || lz != pz) && !RailFirst(rs, px, pz, lx, lz, sx, sz, r))
+                {
+                    // A box-legal start the plain rule still moves: keep the plain slide (walls, island edges).
+                    if (_round && AcrossRail(rs, sx, sz) && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
+                    px = lx;
+                    pz = lz;
+                    continue;
+                }
+                double rx, rz;
+                if (_round && AcrossRail(rs, sx, sz) && StepAside(w, px, pz, sx, sz, r, out rx, out rz))   // demo-hook
                 {
                     px = rx;
                     pz = rz;
                     continue;
                 }
-                if (RailTarget(rs, px, pz, sx, sz, r, false, out rx, out rz) && ActorFits(w, rx, rz, r))
+                if (RailTarget(w, rs, px, pz, sx, sz, r, true, out rx, out rz) && ActorFits(w, rx, rz, r))
+                {
+                    px = rx;
+                    pz = rz;
+                    continue;
+                }
+                if (RailTarget(w, rs, px, pz, sx, sz, r, false, out rx, out rz) && ActorFits(w, rx, rz, r))
                 {
                     px = rx;
                     pz = rz;
@@ -575,8 +595,14 @@ namespace CriticalMass.Sim.Core
                 }
                 if (startBox)
                 {
+                    if (_round && AcrossRail(rs, sx, sz) && (xHit || zHit)) RoundWall(w, px, pz, sx, sz, r, xHit, zHit, ref lx, ref lz);   // demo-hook
                     px = lx;
                     pz = lz;
+                }
+                else if (_round && StepAside(w, px, pz, sx, sz, r, out rx, out rz))   // demo-hook
+                {
+                    px = rx;
+                    pz = rz;
                 }
                 // else: a deck-standing actor whose step and rail slide are both blocked (a wall or barricade on the deck) stays.
             }

@@ -7,7 +7,8 @@ namespace CriticalMass.Runtime.Tests
 {
     public sealed class RedsPlayTests
     {
-        [TestCase("game", ExpectedResult = BotMix.Off)]
+        [TestCase("game", ExpectedResult = BotMix.Balanced)]
+        [TestCase("game -reds off", ExpectedResult = BotMix.Off)]
         [TestCase("game -reds balanced", ExpectedResult = BotMix.Balanced)]
         [TestCase("game -reds Gentle -firstMinutes", ExpectedResult = BotMix.Gentle)]
         [TestCase("game -reds hard", ExpectedResult = BotMix.Hard)]
