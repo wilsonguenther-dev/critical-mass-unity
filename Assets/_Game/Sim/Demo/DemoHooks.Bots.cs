@@ -25,6 +25,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>In reach of each other they circle at this share of a full run, so that blows line up.</summary>
         public double CirclePace = 0.6;
 
+        /// <summary>Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off.</summary>
+        public int SharpEnemies = 0;
+
         public BotsDemoConfig Clone() => (BotsDemoConfig)MemberwiseClone();
     }
 }
@@ -62,6 +65,14 @@ namespace CriticalMass.Sim.Core
         /// <summary>BotFsm: the same for one who gathers, carries or walks with a carrier (going = how much he wants to go on).</summary>
         internal static double ErrandFight(World w, double enemyD2, double fight, double going) =>
             StepsIn(w) && fight <= going && enemyD2 <= Cfg(w).Bots.TurnOnChaser * Cfg(w).Bots.TurnOnChaser ? going + 0.01 : fight;
+
+        /// <summary>BotSkill: a few sharper fighters among Easy enemies.</summary>
+        internal static BotDifficulty EnemySkill(World w, int id, BotDifficulty d)
+        {
+            if (d != BotDifficulty.Easy || w.Demo == null || Cfg(w).Bots.SharpEnemies <= 0) return d;
+            int first = w.Opts.HumanTeam == TeamId.Azure ? w.ActorCount / 2 : 0;
+            return id - first < Cfg(w).Bots.SharpEnemies ? BotDifficulty.Normal : d;
+        }
 
         /// <summary>BotSteer: the step of a fighter who has his enemy in reach, as a share of a full run.</summary>
         internal static double CirclePace(World w, bool inReach) => inReach && StepsIn(w) ? Cfg(w).Bots.CirclePace : 1.0;

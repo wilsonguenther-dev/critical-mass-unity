@@ -103,6 +103,22 @@ namespace CriticalMass.Sim.Tests.Demo
             }
         }
 
+        [TestCase(TeamId.Azure)]
+        [TestCase(TeamId.Crimson)]
+        public void SharperEnemiesAreOffAndOnlyTouchTheFirstOfAnEasyTeam(TeamId me)
+        {
+            Assert.AreEqual(0, GameConfig.CreateDefault().Depth.Demo.Bots.SharpEnemies);
+            World w = DemoKit.Sandbox(1000, tweak: k => k.Depth.Demo.Bots.SharpEnemies = 2);
+            w.Opts.HumanTeam = me;
+            w.Opts.AllyBotDifficulty = BotDifficulty.Hard;
+            w.Opts.BotDifficulty = BotDifficulty.Easy;
+            int half = w.ActorCount / 2, first = me == TeamId.Azure ? half : 0;
+            for (int i = 0; i < w.ActorCount; i++)
+                Assert.AreEqual(w.Actors[i].Team == me ? BotDifficulty.Hard : i < first + 2 ? BotDifficulty.Normal : BotDifficulty.Easy, BotSkill.Of(w, i), "actor " + i);
+            w.Opts.BotDifficulty = BotDifficulty.Hard;
+            Assert.AreEqual(BotDifficulty.Hard, BotSkill.Of(w, first), "a harder team stays as it is");
+        }
+
         [Test]
         public void TheSameMatchTwiceIsTheSameMatchAndTheSettingIsACopy()
         {
