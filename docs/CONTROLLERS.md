@@ -103,7 +103,14 @@ pairing. If nothing happens, try another cable: many charge-only cables carry no
 
 Unplug the controller or let it switch off during a match and the game pauses with a "controller disconnected" notice.
 Connect it again and the match carries on where it was; you keep control of your fighter. With two controllers
-connected, the one used last plays.
+connected, the one used last plays; if that one goes, the match stops too, and the other one can carry on with it. A
+controller that goes behind the loading screen stops the match as soon as that screen is gone.
+
+### Presses while a page opens
+
+A page does not listen for its first 0.3 seconds, so that one press never counts twice. A new press in that time is kept
+and counts as soon as the page listens. The end page is the exception: it comes up in the middle of a fight, so presses
+in its first 0.3 seconds are dropped. The very first page of the game takes a press from its first frame.
 
 ## Known limits (check these before telling a player it "should work")
 

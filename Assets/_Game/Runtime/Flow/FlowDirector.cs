@@ -475,7 +475,10 @@ namespace CriticalMass.Runtime.Flow
                     // The backdrop is about to run out: a fresh one on the same screen (never a frozen, finished world).
                     if (Driver.Request != null && Driver.Request.Backdrop && !_settingsBridge && _external == null &&
                         (w.Match.Phase == MatchPhase.Ended || w.Match.Time >= w.Config.MatchSeconds - 3))
-                        GameFlow.RenewBackdrop();
+                    {
+                        if (HoldsBackdrop(MenuLook.On, st)) Driver.TimeScale = 0;
+                        else GameFlow.RenewBackdrop();
+                    }
                     break;
                 case FlowState.Results:
                     if (GameFlow.Autoplay && !CriticalMass.Runtime.Game.MatchVideo.Active && Time.unscaledTime - _resultsAt >= GameFlow.AutoplayResultsSeconds) PlayAgain();   // b13: the match video holds the results
@@ -483,6 +486,13 @@ namespace CriticalMass.Runtime.Flow
                     break;
             }
         }
+
+        /// <summary>
+        /// Whether a backdrop match that runs out just stands still (pure; tests). The demo's pages are whole pictures: nobody
+        /// sees the match behind them, and the load of a new one took the page, the chosen line and every press of that moment
+        /// away from a player who had left the menu or the class page open for a quarter of an hour.
+        /// </summary>
+        public static bool HoldsBackdrop(bool paintedPages, FlowState st) => paintedPages && (st == FlowState.Menu || st == FlowState.Setup);
 
         /// <summary>
         /// Who takes the Pause press (pure; tests): the flow (its screens' Back) outside a match, and also while the

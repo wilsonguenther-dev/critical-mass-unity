@@ -13,7 +13,7 @@ namespace CriticalMass.Runtime.Menus
 {
     /// <summary>
     /// b15 safe defaults (blind-spot audit C1, owner-approved 2026-11-17): a one-time photosensitivity notice on the very first
-    /// launch, before the intro film. One screen, plain words, any key (after 1 s) dismisses it, and it never shows again on
+    /// launch, before the intro film. One screen, plain words, any new press dismisses it, from the first frame, and it never shows again on
     /// this profile (PlayerPrefs <see cref="SeenKey"/>). Started by StoryIntro's launch rule on the boot's title; never in
     /// autoplay, capture or other automation runs. While it is up the title reads no keys (OverlayGuard) and the Pause press
     /// is consumed. View only: nothing here reaches the sim.
@@ -22,8 +22,8 @@ namespace CriticalMass.Runtime.Menus
     {
         /// <summary>1 once the notice was dismissed on this profile.</summary>
         public const string SeenKey = "cm.access.photoNoticeSeen";
-        /// <summary>Nothing dismisses the notice before this (a key still held from the launch never does).</summary>
-        public const float DismissLockSeconds = 1f;
+        /// <summary>A new press counts at once (a key still held from the launch never does).</summary>
+        public const float DismissLockSeconds = 0f;
         public const int Sorting = 70;   // above the intro film's canvas (60)
 
         public const string Heading = "PHOTOSENSITIVITY WARNING";
@@ -36,6 +36,12 @@ namespace CriticalMass.Runtime.Menus
             "You can change this in Settings, Access, Intense flashing.";
         public const string PromptKeyboard = "PRESS ANY KEY TO CONTINUE";
         public const string PromptPad = "PRESS ANY BUTTON TO CONTINUE";
+        public const string PromptEither = "PRESS ANY KEY OR BUTTON";
+
+        /// <summary>The words for what is in the player's hands (pure; tests). Nothing was pressed yet on this page, so a controller
+        /// without a keyboard is a controller player, and with one it may be either.</summary>
+        public static string PromptFor(ControlDevice active, bool pad, bool keys) =>
+            active == ControlDevice.Gamepad || (pad && !keys) ? PromptPad : pad ? PromptEither : PromptKeyboard;
 
         public static PhotosensitivityNotice Instance { get; private set; }
         /// <summary>The notice is on screen.</summary>
@@ -86,7 +92,7 @@ namespace CriticalMass.Runtime.Menus
         double _t;
         SkipGate _gate;
         Action _then;
-        ControlDevice _device = (ControlDevice)(-1);
+        bool _drawn;
 
         void Awake()
         {
@@ -107,7 +113,9 @@ namespace CriticalMass.Runtime.Menus
             _gate = new SkipGate(DismissLockSeconds);
             _showing = true;
             _canvas.enabled = true;
-            _prompt.color = CMTokens.WithAlpha(_promptInk, 0f);
+            _drawn = false;
+            _prompt.color = _promptInk;
+            Say();
             OverlayGuard.Begin(gameObject, () => true, true);
         }
 
@@ -130,15 +138,16 @@ namespace CriticalMass.Runtime.Menus
             if (!_showing) return;
             MenuCanvas.UpdateScale(_canvas);
             _t += Mathf.Min(0.1f, Time.unscaledDeltaTime);
+            Say();
+            bool press = _gate.Update(_t, StoryIntro.SkipAnyKeyDown());
+            if (press || (_drawn && StoryIntro.AnyKeyPressed())) Dismiss();
+            _drawn = true;
+        }
+
+        void Say()
+        {
             ControlBindings.Sample();
-            ControlDevice d = ControlBindings.ActiveDevice;
-            if (d != _device)
-            {
-                _device = d;
-                HudText.Set(_prompt, d == ControlDevice.Gamepad ? PromptPad : PromptKeyboard);
-            }
-            _prompt.color = CMTokens.WithAlpha(_promptInk, MotionComic.SkipPromptAlpha(_t, DismissLockSeconds));
-            if (_gate.Update(_t, StoryIntro.SkipAnyKeyDown())) Dismiss();
+            HudText.Set(_prompt, PromptFor(ControlBindings.ActiveDevice, UnityEngine.InputSystem.Gamepad.current != null, UnityEngine.InputSystem.Keyboard.current != null));
         }
 
         /// <summary>The demo's page: the menus' still hill and plates, the same words, and the way on as a gold plate.</summary>
@@ -184,7 +193,7 @@ namespace CriticalMass.Runtime.Menus
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.lineSpacing = 1.1f;
             MenuUi.Fit(body, UiScale.TypeBody);
-            _prompt = MenuUi.Label(panel.transform, "Prompt", CMTokens.Display, UiScale.TypeBody, CMTokens.ToolBrass.Color,
+            _prompt = MenuUi.Label(panel.transform, "Prompt", CMTokens.Display, UiScale.TypeHeading, CMTokens.ToolBrass.Color,
                 TextAnchor.MiddleLeft, pad, h - 84f, w - 2f * pad, 44f, PromptKeyboard, 2f);
             _canvas.enabled = false;
             MenuCanvas.UpdateScale(_canvas);

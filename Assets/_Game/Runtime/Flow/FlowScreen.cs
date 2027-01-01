@@ -68,6 +68,10 @@ namespace CriticalMass.Runtime.Flow
         protected virtual string HintKeys => "ENTER SELECT   ·   ESC BACK";
         protected virtual string HintPad => "A SELECT   ·   B BACK";
         protected virtual float WashAlpha => 0.55f;
+        /// <summary>A new press while the page is still opening counts once it listens (EarlyPress). Not on a page that comes by
+        /// itself while the player is still pressing things.</summary>
+        protected virtual bool KeepsEarlyPresses => true;
+        bool _backWaits;
         /// <summary>The painted picture behind the screen in the demo build's look (WoodSprites.Backdrops); null = this screen
         /// does not wear the look.</summary>
         protected virtual string Backdrop => null;
@@ -138,6 +142,8 @@ namespace CriticalMass.Runtime.Flow
             _group.alpha = 0f;
             _rise.anchoredPosition = new Vector2(0f, -UiMotion.Rise);
             MenuItem.SubmitBlockedUntil = Mathf.Max(MenuItem.SubmitBlockedUntil, Time.unscaledTime + SubmitGuardSeconds);
+            if (!KeepsEarlyPresses) MenuItem.DropEarlyPresses();
+            _backWaits = false;
             OnShow();
             _lastFocus = null;
             Focus(DefaultFocus);
@@ -273,7 +279,17 @@ namespace CriticalMass.Runtime.Flow
             else if (!OwnSelectableFocused()) Focus(_lastFocus);
 
             Gamepad pad = Gamepad.current;
-            if (pad != null && pad.buttonEast.wasPressedThisFrame && Time.unscaledTime >= MenuItem.SubmitBlockedUntil) Back();
+            bool back = pad != null && pad.buttonEast.wasPressedThisFrame;
+            if (Time.unscaledTime < MenuItem.SubmitBlockedUntil)
+            {
+                if (back && EarlyPress.KeepsNow) _backWaits = true;
+                Tick();
+            }
+            else if (back || _backWaits)
+            {
+                _backWaits = false;
+                Back();
+            }
             else Tick();
         }
 
