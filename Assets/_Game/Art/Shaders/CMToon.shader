@@ -210,7 +210,7 @@ Shader "CM/Toon"
                     half4 left = SAMPLE_TEXTURE2D_LOD(_CMWearTex, sampler_CMWearTex, (floorAt - _CMWearRect.xy) * _CMWearRect.zw, 0);
                     [branch] if (CMAnyMark(left) && abs(CMAboveGround(input.positionWS)) < 0.30)
                     {
-                        half grass = step(albedo.r * 1.25h, albedo.g), planks = (1.0h - grass) * step(albedo.b * 1.9h, albedo.r);
+                        half grass = step(max(albedo.r, albedo.b) * 1.25h, albedo.g), planks = (1.0h - grass) * step(albedo.b * 3.4h, albedo.r);
                         albedo = CMBattleGround(albedo, floorAt, left, 0.5h, grass, half3(1.0h, 1.0h, 1.0h), planks, CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.35h);
                     }
                 }

@@ -54,10 +54,12 @@ half3 CMBattleGround(half3 c, float2 sim, half4 m, half blade, half earth, half3
     g = lerp(g, soil, bare);
     g *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.66h, 0.62h, 0.62h), deep);
 
-    // Stone: pale scuffs, more of them the more it was fought on, and a little earth trodden over it.
-    half scuff = smoothstep(0.50h, 0.56h, m.r * 0.62h + fine * 0.42h);
-    half3 s = lerp(c, c * 0.72h + half3(0.060h, 0.040h, 0.022h), 0.75h * smoothstep(0.24h, 0.34h, m.r * 0.80h + (coarse - 0.5h) * 0.34h));
-    s = lerp(s, c * 1.10h + 0.030h, scuff);
+    // Stone: short pale scratches, each patch of them its own way, more the more it was fought on; much fought on, a breath of earth too.
+    float2 along = CMMarkNoise(sim * 1.3 + 7.0) > 0.5 ? float2(sim.x * 0.92 + sim.y * 0.39, sim.y * 0.92 - sim.x * 0.39)
+                                                      : float2(sim.y * 0.77 - sim.x * 0.64, sim.x * 0.77 + sim.y * 0.64);
+    half scuff = smoothstep(0.66h, 0.71h, m.r * 0.30h + (half)CMMarkNoise(along * float2(1.9, 11.0)) * 0.62h);
+    half3 s = lerp(c, c * half3(0.89h, 0.85h, 0.79h), smoothstep(0.50h, 0.58h, m.r * 0.90h + (coarse - 0.5h) * 0.36h));
+    s = lerp(s, c * 1.13h + 0.022h, scuff);
 
     // Planks: pale scratches along the way people walk.
     half scratch = smoothstep(0.60h, 0.66h, m.r * 0.50h + (half)CMMarkNoise(float2((sim.x + sim.y) * 1.3, (sim.x - sim.y) * 11.0)) * 0.62h);
