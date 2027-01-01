@@ -422,7 +422,8 @@ namespace CriticalMass.Runtime.Game
         }
 
         /// <summary>Two swings in a row at a standing enemy: of each the held wind-up, the hit and the follow-through, and both as one film.</summary>
-        IEnumerator Attack(ClassId cls)
+        /// <param name="place">Puts the player and this enemy where a fixed camera looks; null: he walks to the enemy.</param>
+        IEnumerator Attack(ClassId cls, Action<int> place = null)
         {
             string name = "attack-" + Name(cls);
             yield return Alive();
@@ -435,6 +436,7 @@ namespace CriticalMass.Runtime.Game
             yield return Tap(Key.F2);
             yield return Press("roster.health", "REFILL");
             if (foe < 0 || !World.Actors[foe].Alive) { Miss(name, "no enemy to hit"); yield break; }
+            place?.Invoke(foe);
             double reach = World.Config.Class(cls).AttackRange;
             yield return WalkTo(() => (World.X[foe], World.Z[foe]), Math.Max(1.1, reach * 0.8), 8f);
             yield return Seconds(0.3f);
