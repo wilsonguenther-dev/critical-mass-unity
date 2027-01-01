@@ -1225,7 +1225,7 @@ namespace CriticalMass.Runtime.Hud
                 Rect r = HudZones.ScreenRectOf(line, _canvas);
                 _lineArea = new Rect(r.x / fit, r.y / fit, r.width / fit, r.height / fit);
             }
-            bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing &&
+            bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing && !CriticalMass.Runtime.View.Demo.HatchMoment.FaceToFace(w, _driver.Alpha) &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
             PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, YouSizeAt(w.Match.Time));
         }

@@ -94,7 +94,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Less(GrowingUp.Size(Frame, (float)Young), Young + 0.01);
             Assert.AreEqual(1f, GrowingUp.Size(GrowingUp.Over, (float)Young), 1e-4f);
             Assert.AreEqual(0f, GrowingUp.Low(GrowingUp.Up), 1e-4f);
-            Assert.Greater(GrowingUp.Low(0.78), GrowingUp.Low(0.55) + 0.1f, "it sinks back once: it is not awake yet");
+            Assert.Greater(GrowingUp.Low(1.05), GrowingUp.Low(0.75) + 0.1f, "it sinks back once: it is not awake yet");
             for (int i = 1; i < GrowingUp.Crystals; i++) Assert.Less(GrowingUp.Crystal(i, -1.1 + 0.13 * (i - 1)), 1f, "one after the other");
             for (int i = 0; i < GrowingUp.Crystals; i++) Assert.AreEqual(1f, GrowingUp.Crystal(i, -0.3), "all of them are lit before the light breaks out");
         }

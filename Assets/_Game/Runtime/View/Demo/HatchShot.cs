@@ -115,6 +115,7 @@ namespace CriticalMass.Runtime.View.Demo
             _lastTick = w.Tick;
             _hatchedAt = double.NaN;
             _sent = _letGo = false;
+            _framed = _both = false;
             if (_active) return;
             _active = true;
             _viewBefore = GroundView.ViewOverride;
@@ -187,12 +188,38 @@ namespace CriticalMass.Runtime.View.Demo
                 _camera.SetShot(x, z, _faceYaw);
                 _camera.SetCloseShot(_face.position, FacePitch, FaceReach);
             }
-            else _camera.SetShot(x, z, UnityYaw);
+            else
+            {
+                Frame(w, x, z);
+                _camera.SetShot(x + _aside.x, z + _aside.y, UnityYaw);
+            }
             if (GroundView.Current != null)
             {
                 if (out_) GroundView.Current.ClearView(x, z, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight);
                 else GroundView.Current.EndClearView();
             }
+        }
+
+        bool _framed, _both;
+        Vector2 _aside;
+
+        /// <summary>HatchMoment: a player who stands near is in the picture with the kaiju, clear of every box of the screen, until the shot ends; the
+        /// kaiju may have to give up the middle for it. Who is too far away for one picture sees the kaiju alone, as before.</summary>
+        void Frame(World w, double x, double z)
+        {
+            Vector2 want = Vector2.zero;
+            int me = LocalSeat.Actor;
+            if (HatchMoment.Now && !_watch && me >= 0 && me < w.ActorCount && w.Actors[me].Alive)
+            {
+                double a = Driver.Alpha, px = w.PrevX[me] + (w.X[me] - w.PrevX[me]) * a, pz = w.PrevZ[me] + (w.Z[me] - w.PrevZ[me]) * a;
+                Vector3 it = SimSpace.ToWorld(x, GroundHeight.At(w.Map, x, z), z), him = SimSpace.ToWorld(px, GroundHeight.At(w.Map, px, pz), pz);
+                float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f, share = HatchFrame.Share(it, him, UnityYaw, aspect);
+                _both = HatchFrame.Keeps(_both, it, him, share, UnityYaw, aspect);
+                if (_both) want = new Vector2((float)(px - x), (float)(pz - z)) * share;
+            }
+            else _both = false;
+            _aside = _framed ? Vector2.Lerp(_aside, want, 1f - Mathf.Exp(-HatchFrame.Follow * (float)Driver.FrameDt)) : want;
+            _framed = true;
         }
 
         /// <summary>The shot is over this long after the hatch; not a number (no hatch yet) is never over (pure).</summary>
