@@ -189,7 +189,7 @@ Shader "CM/WorldBeyond"
                     // World polish 1: the stone of the far islands and towers in the walls' painted stone (one read, no draw).
                     half most = max(albedo.r, max(albedo.g, albedo.b)), least = min(albedo.r, min(albedo.g, albedo.b));
                     float3 dpx = ddx(i.positionWS), dpy = ddy(i.positionWS);
-                    [branch] if (_CMHillFloor.w > 0.0 && glow < 0.5h && least > most * 0.42h && albedo.g < albedo.r * 1.12h && band < 0.9h)
+                    [branch] if (_CMHillFloor.w > 0.0 && i.color.a < 0.1h && least > most * 0.42h && albedo.g < albedo.r * 1.12h && band < 0.9h)
                     {
                         half g = CMGrain(i.positionWS, n, dpx, dpy, 0.5h);
                         if (abs(n.y) < 0.75) albedo = CMRockBlocks(albedo, i.positionWS, n, length(dpx) + length(dpy), 40.0 - i.positionWS.y + (g - 1.0) * 0.25, 0.92);
@@ -203,7 +203,7 @@ Shader "CM/WorldBeyond"
                     col *= 1.0h + 0.06h * step(0.8h, (half)n.y);
                     col = CMTodGrade(col, bandL * 0.5h, 0.0h);
                     float3 viewDir = _WorldSpaceCameraPos - i.positionWS;
-                    col = CMTodRim(col, n, viewDir, L.direction, 0.0h);
+                    if (_CMBackdrop.x < 0.5) col = CMTodRim(col, n, viewDir, L.direction, 0.0h);   // on carved, flat faces the rim would fill whole faces
                     if (team > 0.5)
                     {
                         // The homelands stand in their banner's light: a soft wash on the lit side, stronger at dusk and night.

@@ -32,15 +32,14 @@ namespace CriticalMass.Runtime.View.Atmosphere
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetForTests() => _on = null;
 
-        static readonly int SwitchId = Shader.PropertyToID("_CMBackdrop");
         /// <summary>What the shaders read (CMBackdrop.hlsl): x on, y detail, z the cloud floor.</summary>
         public static Vector4 ForShaders(bool on, int level) => new Vector4(on ? 1f : 0f, level <= FramePolicy.LevelLow ? 0f : level == FramePolicy.LevelMedium ? 1f : 2f, SeaY, 0f);
-        public static void Tell(int level) => Shader.SetGlobalVector(SwitchId, ForShaders(On, level));
+        public static void Tell(int level) => Shader.SetGlobalVector("_CMBackdrop", ForShaders(On, level));
 
         /// <summary>How much of it a quality level gets.</summary>
         public readonly struct Tier
         {
-            /// <summary>Corners round an island, rings under it; the roundness of a cloud's lumps (0..2); trees on an island.</summary>
+            /// <summary>Corners round an island, rings under it; the roundness of a cloud's lumps; trees on an island.</summary>
             public readonly int Spokes, Rings, Round, Trees;
             /// <summary>Plain islands at each depth; swells on the sea, clouds in the air, banks on the horizon, birds.</summary>
             public readonly int First, Second, Third, Swells, Drifts, Banks, Birds;
@@ -53,10 +52,10 @@ namespace CriticalMass.Runtime.View.Atmosphere
         }
 
         public static Tier For(int level) => level <= FramePolicy.LevelLow ? new Tier(8, 2, 0, 2, 3, 5, 6, 8, 5, 8, 0)
-            : level == FramePolicy.LevelMedium ? new Tier(11, 3, 1, 4, 6, 8, 10, 16, 10, 11, 5) : new Tier(14, 4, 2, 6, 8, 10, 13, 22, 14, 13, 10);
+            : level == FramePolicy.LevelMedium ? new Tier(11, 3, 1, 3, 6, 8, 10, 12, 9, 9, 5) : new Tier(14, 4, 1, 6, 8, 10, 13, 20, 14, 12, 10);
 
         /// <summary>The air in front of each depth: three clear steps, and the clouds of the horizon behind them.</summary>
-        public const float AirFirst = 0.24f, AirSecond = 0.50f, AirThird = 0.72f, AirBanks = 0.66f;
+        public const float AirFirst = 0.16f, AirSecond = 0.40f, AirThird = 0.62f, AirBanks = 0.60f;
     }
 
     /// <summary>The shapes the world beyond is made of, on <see cref="BeyondMesh"/>: carved, flat-faced rock; round clouds and trees.</summary>
@@ -81,7 +80,10 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Facet(m, a, c, d, col, inside);
         }
 
-        static Color Shade(Color c, float k) => new Color(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), c.a);
+        /// <summary>Alpha that says: raw rock, no set stones on it (glowing things have 1).</summary>
+        public const float Raw = 0.25f;
+
+        public static Color Shade(Color c, float k) => new Color(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), c.a);
 
         /// <summary>The height of an island's grass over its edge, from the middle (0) to the rim (1), as a share of its radius.</summary>
         public static float Mound(float from) => from < 0.62f ? Mathf.Lerp(0.060f, 0.037f, from / 0.62f) : Mathf.Lerp(0.037f, 0f, (from - 0.62f) / 0.38f);
@@ -111,10 +113,10 @@ namespace CriticalMass.Runtime.View.Atmosphere
             {
                 float d = k == 0 ? 0.18f : 0.42f + 0.14f * R(ref s), t = c + k * 2.2f;
                 at[k] = new Vector2(Mathf.Cos(t) * d, Mathf.Sin(t) * d);
-                len[k] = k == 0 ? 0.62f : 0.20f + 0.26f * R(ref s);
-                wide[k] = k == 0 ? 0.34f : 0.20f + 0.06f * R(ref s);
+                len[k] = k == 0 ? 0.56f : 0.28f + 0.26f * R(ref s);
+                wide[k] = k == 0 ? 0.40f : 0.22f + 0.08f * R(ref s);
             }
-            float lip = Mathf.Min(0.07f * r, 0.45f), cliff = lip + depth * 0.13f;
+            float lip = Mathf.Min(0.10f * r, 1.5f), cliff = lip + depth * 0.13f;
             float Under(Vector2 p)
             {
                 float q = p.magnitude, u = 0.38f * Mathf.Pow(Mathf.Max(0f, 1f - q), 0.7f);
@@ -137,7 +139,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 Facet(m, P(j, 0.62f, y), P(j, 1f, 0f), P(j + 1, 1f, 0f), P(j + 1, 0.62f, y), Shade(grass, 0.94f + 0.08f * R(ref s)), inside);
                 int n = (j + 1) % spokes;
                 Facet(m, P(j, 1f, 0f), P(j, 1.03f, -hang[j]), P(n, 1.03f, -hang[n]), P(n, 1f, 0f), grassDark, inside);
-                Facet(m, P(j, 0.96f, -hang[j] * 0.9f), P(j, 0.90f, -cliff), P(n, 0.90f, -cliff), P(n, 0.96f, -hang[n] * 0.9f), Shade(BeyondMesh.Rock, 0.94f + 0.14f * R(ref s)), inside);
+                Facet(m, P(j, 0.96f, -hang[j] * 0.9f), P(j, 0.90f, -cliff), P(n, 0.90f, -cliff), P(n, 0.96f, -hang[n] * 0.9f), Shade(Backdrop2Layout.Cliff, 0.94f + 0.14f * R(ref s)), inside);
             }
             // The underside, ring by ring toward the middle. Each corner moves a little on its own, so no two faces are alike.
             var grid = new Vector3[rings + 1, spokes];
@@ -154,7 +156,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Color Rocky(float y, ref uint h)
             {
                 float d = Mathf.Clamp01((top.y - y) / depth);
-                Color base0 = d < 0.45f ? Color.Lerp(BeyondMesh.Rock, BeyondMesh.RockBand, d / 0.45f) : Color.Lerp(BeyondMesh.RockBand, BeyondMesh.RockDark, (d - 0.45f) / 0.55f);
+                Color base0 = d < 0.45f ? Color.Lerp(Backdrop2Layout.Cliff, Backdrop2Layout.Deep, d / 0.45f) : Color.Lerp(Backdrop2Layout.Deep, Backdrop2Layout.Deepest, (d - 0.45f) / 0.55f);
                 return Shade(base0, 0.92f + 0.16f * R(ref h));
             }
             for (int i = 0; i < rings; i++)
@@ -275,12 +277,12 @@ namespace CriticalMass.Runtime.View.Atmosphere
         public static void Tree(BeyondMesh m, Vector3 foot, float h, int balls, int round, uint seed, Color leaf, Color leafDark)
         {
             uint s = seed * 2654435761u | 1u;
-            Column(m, foot + Vector3.down * h * 0.04f, h * 0.06f, h * 0.45f, 4, seed, BeyondMesh.WoodDark, BeyondMesh.WoodDark);
+            Column(m, foot + Vector3.down * h * 0.04f, h * (balls == 1 ? 0.085f : 0.06f), h * 0.45f, 4, seed, BeyondMesh.WoodDark, BeyondMesh.WoodDark);
             Ball(round, out Vector3[] v, out int[] t);
             for (int k = 0; k < balls; k++)
             {
                 float a = seed + k * 2.4f, w = h * (k == 0 ? 0.34f : 0.24f);
-                Vector3 c = foot + new Vector3(Mathf.Cos(a) * h * 0.2f * k * 0.7f, h * (k == 0 ? 0.68f : 0.50f + 0.1f * R(ref s)), Mathf.Sin(a) * h * 0.2f * k * 0.7f);
+                Vector3 c = foot + new Vector3(Mathf.Cos(a) * h * 0.2f * k * 0.7f, h * (k == 0 ? balls == 1 ? 0.58f : 0.68f : 0.50f + 0.1f * R(ref s)), Mathf.Sin(a) * h * 0.2f * k * 0.7f);
                 int first = m.V.Count;
                 foreach (Vector3 n in v) m.Add(c + Vector3.Scale(n, new Vector3(w, w * 0.86f, w)), n, Color.Lerp(leafDark, leaf, Mathf.Clamp01(n.y * 0.8f + 0.45f)));
                 for (int i = 0; i < t.Length; i += 3) m.Tri(first + t[i], first + t[i + 1], first + t[i + 2]);
@@ -298,11 +300,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Vector3 heart = foot + Vector3.up * (high * 0.25f);
             float crest = R(ref s) * 0.6f - 0.3f, random = R(ref s);
             Ball(round, out Vector3[] v, out int[] t);
-            for (int k = 0; k < lumps; k++)
+            void Lump(Vector3 c, float rx, float r)
             {
-                float q = lumps == 1 ? 0f : k / (lumps - 1f) * 2f - 1f, tall = Mathf.Clamp01(1f - Mathf.Abs(q - crest) / 1.25f);
-                float r = high * (0.26f + 0.30f * tall + 0.06f * R(ref s)), rx = Mathf.Max(r * 1.15f, wide / lumps * 0.95f);
-                Vector3 c = foot + x * (q * (wide * 0.5f - rx * 0.7f)) + z * ((R(ref s) - 0.5f) * high * 0.5f) + Vector3.up * (high * 0.42f * tall * (0.7f + 0.5f * R(ref s)));
                 int first = m.V.Count;
                 foreach (Vector3 n in v)
                 {
@@ -313,6 +312,19 @@ namespace CriticalMass.Runtime.View.Atmosphere
                     m.U1[i] = new Vector4(m.Band, random, Cloud, turn);
                 }
                 for (int i = 0; i < t.Length; i += 3) m.Tri(first + t[i], first + t[i + 1], first + t[i + 2]);
+            }
+            for (int k = 0; k < lumps; k++)
+            {
+                float q = lumps == 1 ? 0f : k / (lumps - 1f) * 2f - 1f, tall = Mathf.Clamp01(1f - Mathf.Abs(q - crest) / 1.25f);
+                float r = high * (0.24f + 0.26f * tall + 0.06f * R(ref s)), rx = Mathf.Max(r * 1.10f, wide / lumps * 0.90f);
+                Vector3 c = foot + x * (q * (wide * 0.5f - rx * 0.7f)) + z * ((R(ref s) - 0.5f) * high * 0.5f) + Vector3.up * (high * 0.38f * tall * (0.7f + 0.5f * R(ref s)));
+                Lump(c, rx, r);
+                // Smaller heads that well up out of it, or a large cloud is an egg.
+                for (int b = 0; b < (round > 0 ? 2 : 1) && lumps > 2; b++)
+                {
+                    float side = (b == 0 ? 1f : -1f) * (0.25f + 0.45f * R(ref s)), w = r * (0.42f + 0.16f * R(ref s));
+                    Lump(c + x * (side * rx) + Vector3.up * (r * Mathf.Sqrt(1f - side * side) * 0.82f) + z * ((R(ref s) - 0.5f) * rx * 0.9f), w * 1.15f, w);
+                }
             }
         }
 

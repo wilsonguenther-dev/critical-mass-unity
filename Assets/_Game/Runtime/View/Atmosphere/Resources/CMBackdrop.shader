@@ -110,8 +110,9 @@ Shader "CM/Backdrop"
                 o.color = half4(SRGBToLinear(i.color.rgb), i.color.a);
                 half3 w = CMBdTime();
                 float3 vd = normalize(rel);
-                o.air = CMBdSky(w, vd.y, dot(Bearing(vd), Bearing(GetMainLight().direction)));
                 bool cloud = kind > 1.5 && kind < 2.5;
+                float side = dot(Bearing(vd), Bearing(GetMainLight().direction));
+                o.air = cloud ? CMBdSky(w, vd.y, side) : CMBdAir(w, vd.y, side);
                 o.lit = cloud ? CMBdCloudLit(w) : CMBdSun(w);
                 o.shade = cloud ? CMBdCloudShade(w) : CMBdShadow(w);
                 return o;
@@ -133,7 +134,7 @@ Shader "CM/Backdrop"
                 q = float2(q.x * 0.9 + q.y * 0.5, q.y * 2.3 - q.x * 1.2);
                 float n = CMBdNoise(q);
                 if (_CMBackdrop.y > 0.5) n = n * 0.66 + CMBdNoise(q * 2.6 + 9.0) * 0.34;
-                c = lerp(c, CMBdCloudLit(w), (half)(smoothstep(0.50, 0.86, n) * smoothstep(0.06, 0.30, e) * 0.42));
+                c = lerp(c, CMBdCloudLit(w), (half)(smoothstep(0.50, 0.86, n) * smoothstep(0.06, 0.30, e) * 0.30));
                 // The light itself: no higher than 30 degrees, so that a standing player can find it. The sun by day, the moon by night.
                 float up = radians(min(degrees(asin(saturate(l.y))), 30.0));
                 float3 at = float3(Bearing(l) * cos(up), sin(up)).xzy;
@@ -178,7 +179,7 @@ Shader "CM/Backdrop"
                 else if (kind > 0.5 && kind < 1.5)
                 {
                     float s = CMBdNoise(float2(i.uv.x * 5.0 + i.data.y * 31.0, sqrt(i.uv.y + 0.3) * 1.6 - _CMAmbientTime * 0.9));
-                    c = lerp(half3(0.34h, 0.50h, 0.72h), half3(0.78h, 0.87h, 0.95h), (half)smoothstep(0.30, 0.70, s)) * lerp(i.shade, i.lit, 0.8h);
+                    c = lerp(half3(0.34h, 0.50h, 0.72h), half3(0.78h, 0.87h, 0.95h), (half)smoothstep(0.30, 0.70, s)) * lerp(i.shade, i.lit, 0.8h) * (1.0h - 0.5h * (half)smoothstep(0.5, 1.0, _CMAmbient.w));   // no beacon at night
                 }
                 else
                 {
@@ -188,7 +189,7 @@ Shader "CM/Backdrop"
                     c *= lerp(i.shade, i.lit, (half)(smoothstep(-0.10, 0.10, turn) * 0.5 + smoothstep(0.28, 0.46, turn) * 0.5));
                     c += i.color.rgb * i.shade * (half)(saturate(-n.y) * 0.30);   // the clouds throw light up at it
                     half grey = dot(c, half3(0.2126h, 0.7152h, 0.0722h));
-                    c = lerp(half3(grey, grey, grey), c, 0.74h);
+                    c = lerp(half3(grey, grey, grey), c, 0.94h);
                     half night = (half)smoothstep(0.2, 0.7, _CMAmbient.w);
                     c = lerp(c, i.color.rgb, step(0.5h, i.color.a) * (0.25h + 0.60h * night));   // windows and crystals, when it gets dark
                 }

@@ -880,7 +880,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         bool _builtBackdrop;
         GameObject _root;
         Mesh _mesh, _hMesh, _wMesh;
-        Material _mat, _hMat, _wMat, _bMat;
+        Material _mat, _hMat, _wMat;
         static readonly int CentreId = Shader.PropertyToID("_Centre");
 
         public int Triangles { get; private set; }
@@ -910,7 +910,6 @@ namespace CriticalMass.Runtime.View.Atmosphere
             if (_mat != null) Destroy(_mat);
             if (_hMat != null) Destroy(_hMat);
             if (_wMat != null) Destroy(_wMat);
-            if (_bMat != null) Destroy(_bMat);
         }
 
         void LateUpdate()
@@ -995,48 +994,35 @@ namespace CriticalMass.Runtime.View.Atmosphere
         {
             HorizonTriangles = 0;
             HorizonDraws = 0;
-            if (_builtBackdrop) { BuildBackdrop(level, (int)mapW, (int)mapH); return; }
-            if (_hMat == null)
+            // The second backdrop (Backdrop2) takes the place, the name, the material and the one draw of the horizon it stands in for.
+            string name = _builtBackdrop ? "CMBackdrop" : "CMWorldHorizon";
+            Shader sh = Resources.Load<Shader>(name);
+            if (sh == null) sh = Shader.Find(_builtBackdrop ? "CM/Backdrop" : "CM/WorldHorizon");
+            if (sh == null) return;
+            if (_hMat != null && _hMat.shader != sh) { Destroy(_hMat); _hMat = null; }
+            if (_hMat == null) _hMat = new Material(sh) { name = _builtBackdrop ? "Backdrop" : "World Horizon" };
+            if (_builtBackdrop)
             {
-                Shader sh = Resources.Load<Shader>("CMWorldHorizon");
-                if (sh == null) sh = Shader.Find("CM/WorldHorizon");
-                if (sh == null) return;
-                _hMat = new Material(sh) { name = "World Horizon" };
+                var far = new BeyondMesh();
+                _features.AddRange(Backdrop2Layout.Far(far, level, (int)mapW, (int)mapH));
+                Features = _features.Count;
+                _hMesh = ToMesh(far);
+                _hMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);   // the sky goes with the camera
+                HorizonTriangles = far.Tris;
             }
-            var hm = new HorizonMesh();
-            WorldHorizonLayout.Build(hm, WorldHorizonBudget.For(level));
-            _hMesh = WorldHorizonLayout.ToMesh(hm);
-            HorizonTriangles = hm.Tris;
-            ShowHorizon(_hMat, mapW, mapH);
-        }
-
-        /// <summary>The second backdrop (Backdrop2): the same place, name and number of draws as the horizon it stands in for.</summary>
-        void BuildBackdrop(int level, int mapW, int mapH)
-        {
-            if (_bMat == null)
+            else
             {
-                Shader sh = Resources.Load<Shader>("CMBackdrop");
-                if (sh == null) sh = Shader.Find("CM/Backdrop");
-                if (sh == null) return;
-                _bMat = new Material(sh) { name = "Backdrop" };
+                var hm = new HorizonMesh();
+                WorldHorizonLayout.Build(hm, WorldHorizonBudget.For(level));
+                _hMesh = WorldHorizonLayout.ToMesh(hm);
+                HorizonTriangles = hm.Tris;
             }
-            var far = new BeyondMesh();
-            _features.AddRange(Backdrop2Layout.Far(far, level, mapW, mapH));
-            Features = _features.Count;
-            _hMesh = ToMesh(far);
-            _hMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);   // the sky goes with the camera
-            HorizonTriangles = far.Tris;
-            ShowHorizon(_bMat, mapW, mapH);
-        }
-
-        void ShowHorizon(Material mat, float mapW, float mapH)
-        {
-            mat.SetVector(CentreId, new Vector4(mapW * 0.5f, 0f, -mapH * 0.5f, 0f));
+            _hMat.SetVector(CentreId, new Vector4(mapW * 0.5f, 0f, -mapH * 0.5f, 0f));
             var go = new GameObject("World Horizon");
             go.transform.SetParent(_root.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = _hMesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
+            r.sharedMaterial = _hMat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off;

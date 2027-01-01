@@ -18,15 +18,15 @@ half3 CMBdTime()
     return half3(d, 1.0h - d - n, n);
 }
 
-half3 CMBdZenith(half3 w) { return half3(0.150h, 0.323h, 0.597h) * w.x + half3(0.102h, 0.098h, 0.305h) * w.y + half3(0.004h, 0.007h, 0.037h) * w.z; }   // the top of the sky
-half3 CMBdMiddle(half3 w) { return half3(0.366h, 0.552h, 0.753h) * w.x + half3(0.462h, 0.262h, 0.392h) * w.y + half3(0.013h, 0.023h, 0.098h) * w.z; }
-half3 CMBdHorizon(half3 w) { return half3(0.723h, 0.799h, 0.823h) * w.x + half3(0.871h, 0.497h, 0.352h) * w.y + half3(0.036h, 0.063h, 0.195h) * w.z; }   // where sky and sea meet: the lightest thing out there
+half3 CMBdZenith(half3 w) { return half3(0.102h, 0.323h, 0.708h) * w.x + half3(0.102h, 0.098h, 0.305h) * w.y + half3(0.004h, 0.007h, 0.037h) * w.z; }   // the top of the sky
+half3 CMBdMiddle(half3 w) { return half3(0.347h, 0.597h, 0.855h) * w.x + half3(0.462h, 0.262h, 0.392h) * w.y + half3(0.013h, 0.023h, 0.098h) * w.z; }
+half3 CMBdHorizon(half3 w) { return half3(0.672h, 0.815h, 0.905h) * w.x + half3(0.871h, 0.497h, 0.352h) * w.y + half3(0.036h, 0.063h, 0.195h) * w.z; }   // where sky and sea meet: the lightest thing out there
 half3 CMBdGlow(half3 w) { return half3(1.000h, 0.871h, 0.644h) * w.x + half3(1.000h, 0.597h, 0.314h) * w.y + half3(0.127h, 0.188h, 0.347h) * w.z; }   // round the sun, or the moon
-half3 CMBdCloudLit(half3 w) { return half3(0.965h, 0.947h, 0.905h) * w.x + half3(0.965h, 0.672h, 0.521h) * w.y + half3(0.144h, 0.212h, 0.429h) * w.z; }
-half3 CMBdCloudShade(half3 w) { return half3(0.397h, 0.509h, 0.672h) * w.x + half3(0.275h, 0.205h, 0.407h) * w.y + half3(0.023h, 0.040h, 0.144h) * w.z; }
-half3 CMBdSeaGap(half3 w) { return half3(0.429h, 0.578h, 0.738h) * w.x + half3(0.287h, 0.198h, 0.381h) * w.y + half3(0.014h, 0.025h, 0.107h) * w.z; }   // between the clouds of the sea
+half3 CMBdCloudLit(half3 w) { return half3(1.000h, 0.973h, 0.905h) * w.x + half3(0.965h, 0.672h, 0.521h) * w.y + half3(0.144h, 0.212h, 0.429h) * w.z; }
+half3 CMBdCloudShade(half3 w) { return half3(0.397h, 0.552h, 0.776h) * w.x + half3(0.275h, 0.205h, 0.407h) * w.y + half3(0.023h, 0.040h, 0.144h) * w.z; }
+half3 CMBdSeaGap(half3 w) { return half3(0.266h, 0.497h, 0.776h) * w.x + half3(0.231h, 0.159h, 0.361h) * w.y + half3(0.010h, 0.020h, 0.091h) * w.z; }   // between the clouds of the sea
 half3 CMBdSun(half3 w) { return half3(1.000h, 0.965h, 0.888h) * w.x + half3(1.000h, 0.745h, 0.552h) * w.y + half3(0.323h, 0.423h, 0.672h) * w.z; }   // what light does to a surface
-half3 CMBdShadow(half3 w) { return half3(0.429h, 0.503h, 0.624h) * w.x + half3(0.361h, 0.305h, 0.479h) * w.y + half3(0.091h, 0.127h, 0.275h) * w.z; }
+half3 CMBdShadow(half3 w) { return half3(0.565h, 0.521h, 0.597h) * w.x + half3(0.386h, 0.275h, 0.423h) * w.y + half3(0.102h, 0.136h, 0.305h) * w.z; }
 
 float CMBdHash(float2 p)
 {
@@ -52,16 +52,20 @@ half3 CMBdSky(half3 w, float e, float side)
     return lerp(c, CMBdGlow(w), close * close * 0.55h);
 }
 
+/// The air in front of something far: the sky behind it, a little bluer, so land stands out from the pale horizon.
+half3 CMBdAir(half3 w, float e, float side) { return lerp(CMBdSky(w, e, side), CMBdMiddle(w), 0.45h); }
+
 /// The sea of cloud, painted on its flat floor: broad soft swells with blue between them that calm down with distance and end in exactly
 /// the colour the sky has at the horizon. p: on the floor (x z). far: u from the camera.
 half3 CMBdSea(half3 w, float2 p, float dist, float side)
 {
     float2 q = p + float2(1.1, 0.5) * _CMAmbientTime;
-    float n = CMBdNoise(q * 0.022);
-    if (_CMBackdrop.y > 0.5) n = n * 0.70 + CMBdNoise(q * 0.061 + 7.0) * 0.30;
-    half swell = (half)smoothstep(0.30, 0.70, lerp(n, 0.56, smoothstep(90.0, 420.0, dist)));
-    half3 c = lerp(CMBdSeaGap(w), CMBdCloudLit(w) * 0.94h, swell);
-    return lerp(c, CMBdSky(w, 0.0, side), (half)(1.0 - exp(-dist / 150.0)));
+    float n = CMBdNoise(q * 0.034);
+    if (_CMBackdrop.y > 0.5) n = n * 0.70 + CMBdNoise(q * 0.097 + 7.0) * 0.30;
+    n = lerp(n, 0.55, smoothstep(120.0, 420.0, dist));
+    half3 c = lerp(CMBdSeaGap(w), CMBdCloudShade(w), (half)smoothstep(0.26, 0.44, n));
+    c = lerp(c, CMBdCloudLit(w), (half)smoothstep(0.50, 0.80, n) * 0.85h);
+    return lerp(c, CMBdSky(w, 0.0, side), (half)(1.0 - exp(-dist / 210.0)));
 }
 
 /// The cloud floor of the map: as it is for a camera high above, this sea for one that stands on the ground and for what lies far off.

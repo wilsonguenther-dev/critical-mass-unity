@@ -68,6 +68,7 @@ Shader "CM/AmbientSprite"
 
             float4 _CMAmbient;
             float _CMAmbientTime;
+            float4 _CMBackdrop;   // Backdrop2: x 1 = on
 
             struct A
             {
@@ -102,6 +103,7 @@ Shader "CM/AmbientSprite"
                     float u = frac((P.x - i.uv3.x + t * i.uv3.z) / max(1.0, i.uv3.y));
                     P.x = i.uv3.x + u * i.uv3.y;
                     intensity = saturate(min(u, 1.0 - u) * i.uv3.y / 14.0);
+                    if (_CMBackdrop.x > 0.5) intensity *= smoothstep(9.0, 16.0, _WorldSpaceCameraPos.y);   // flat cards: only for a camera high above (Backdrop2)
                     w = P + float3(q.x * size, 0.0, q.y * size * 0.62);
                 }
                 else if (kind < 1.5)

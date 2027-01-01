@@ -15,7 +15,9 @@ namespace CriticalMass.Runtime.View.Atmosphere
         public const float FarFrom = 24f;
 
         public static readonly Color Window = BeyondMesh.Hex("#FFD79A", 1f), Brook = BeyondMesh.Hex("#A9C4D6"), Quartz = BeyondMesh.Hex("#EDE3C4", 1f),
-            Meadow = BeyondMesh.Hex("#A9BE62"), MeadowDark = BeyondMesh.Hex("#74964A"), Dry = BeyondMesh.Hex("#B4B57A"), DryDark = BeyondMesh.Hex("#8C9058"),
+            Cliff = BeyondMesh.Hex("#C0AC8C", BackdropShapes.Raw), Deep = BeyondMesh.Hex("#A08C78", BackdropShapes.Raw), Deepest = BeyondMesh.Hex("#7E7272", BackdropShapes.Raw),
+            Basalt = BeyondMesh.Hex("#8E8284"), BasaltTop = BeyondMesh.Hex("#AEA3A0"),
+            Meadow = BeyondMesh.Hex("#A6C65C"), MeadowDark = BeyondMesh.Hex("#78A04A"), Dry = BeyondMesh.Hex("#B4B57A"), DryDark = BeyondMesh.Hex("#8C9058"),
             Crown = BeyondMesh.Hex("#7FA659"), CrownDark = BeyondMesh.Hex("#5B8548"), Autumn = BeyondMesh.Hex("#C7A45E"), AutumnDark = BeyondMesh.Hex("#A07F48"),
             OldStone = BeyondMesh.Hex("#BDB39C"), OldStoneTop = BeyondMesh.Hex("#D3CAB3"), Slate = BeyondMesh.Hex("#8A90A0"), Clay = BeyondMesh.Hex("#AD8F78"),
             Plaster = BeyondMesh.Hex("#D2C9B5"), PlasterWarm = BeyondMesh.Hex("#C2B4A2");
@@ -75,7 +77,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             var east = new Vector3(W - 8f, -3.8f, 12.8f);
             Land("eastern terraces", east, 5.6f, 9f, 51, 0.85f, true);
             for (int k = 0; k < (b.Low ? 3 : 6); k++)
-                BackdropShapes.Column(m, east + new Vector3(-2.6f + (k % 3) * 1.15f, 0f, 1.1f + (k / 3) * 1.05f), 0.66f, 3.4f - 0.7f * (k % 3) - 0.5f * (k / 3), 6, 52u + (uint)k, BeyondMesh.Basalt, BeyondMesh.BasaltCap);
+                BackdropShapes.Column(m, east + new Vector3(-2.6f + (k % 3) * 1.15f, 0f, 1.1f + (k / 3) * 1.05f), 0.66f, 3.4f - 0.7f * (k % 3) - 0.5f * (k / 3), 6, 52u + (uint)k, Basalt, BasaltTop);
             BackdropShapes.House(m, east + new Vector3(1.5f, 0.15f, -1.0f), 25f, 1.8f, 1.4f, 2.4f, PlasterWarm, Clay);
             Tree(east, 5.0f, 0.5f, 0.62f, 2.4f, 58, true);
             if (!b.Low) Tree(east, 5.0f, 4.2f, 0.60f, 1.9f, 59, true);
@@ -99,7 +101,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 if (x < 0f) x -= r + 2f; else if (x > W) x += r + 2f;
                 if (z > 0f) z += r + 2f; else if (z < -H) z -= r + 2f;
                 var c = new Vector3(x, a.z, z);
-                Land("islet", c, r, r * 2.1f, 100u + (uint)k);
+                Land("islet", c, r, r * (1.5f + 0.2f * (k % 3)), 100u + (uint)k);
                 if (k % 2 == 0) Tree(c, r, k * 1.7f, 0.30f, 1.5f + 0.25f * (k % 3), 110u + (uint)k);
                 else BackdropShapes.Column(m, BackdropShapes.On(c, r, 1f, k, 0.35f), 0.28f, 0.9f, 5, 120u + (uint)k, OldStone, OldStoneTop);
             }
@@ -136,10 +138,10 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
             // One landmark for each side of the sky: whoever looks up knows which way they face.
             m.Band = Backdrop2.AirFirst;
-            Ring(m, b, At(92f, 124f, -1f), mid); Note("the great ring", At(92f, 124f, -1f), 19f, 1);
-            Bowl(m, b, At(268f, 122f, -1f), mid); Note("the running bowl", At(268f, 122f, -1f), 16f, 1);
-            WestTown(m, b, At(178f, 126f, 1f)); Note("the western town", At(178f, 126f, 1f), 18f, 1);
-            EastTown(m, b, At(2f, 126f, 1f)); Note("the eastern town", At(2f, 126f, 1f), 18f, 1);
+            Ring(m, b, At(92f, 124f, -1f), mid); Note("the great ring", At(92f, 124f, -1f), 19f, 0);
+            Bowl(m, b, At(268f, 122f, -1f), mid); Note("the running bowl", At(268f, 122f, -1f), 16f, 0);
+            WestTown(m, b, At(178f, 126f, 1f)); Note("the western town", At(178f, 126f, 1f), 18f, 0);
+            EastTown(m, b, At(2f, 126f, 1f)); Note("the eastern town", At(2f, 126f, 1f), 18f, 0);
 
             // Bearing, distance, height of the grass, radius; what stands on it: 0 trees, 1 a fall, 2 stones, 3 a peak, 4 an arch.
             Plain(m, b, f, First, b.First, 1, Backdrop2.AirFirst, At);
@@ -153,7 +155,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             for (int k = 0; k < b.Swells; k++)
             {
                 float a = (k + 0.7f * R(ref s)) * 360f / b.Swells, wide = 34f + 40f * R(ref s), d = 105f + wide * 0.5f + 190f * (k % 3) / 3f + 40f * R(ref s);
-                Cloud(m, At(a, d, -12.6f), mid, wide, 7f + 6f * R(ref s), b.Low ? 2 : 4, Mathf.Min(1, b.Round), 300u + (uint)k, 0.0011f + 0.0004f * (k % 3), Mathf.Lerp(0.18f, 0.55f, (d - 120f) / 220f));
+                Cloud(m, At(a, d, -12.6f), mid, wide, 7f + 6f * R(ref s), 2 + b.Round, b.Round, 300u + (uint)k, 0.0011f + 0.0004f * (k % 3), Mathf.Lerp(0.18f, 0.55f, (d - 120f) / 220f));
             }
             for (int k = 0; k < b.Drifts; k++)
             {
@@ -162,8 +164,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             }
             for (int k = 0; k < b.Banks; k++)
             {
-                float a = (k + 0.6f * R(ref s)) * 360f / b.Banks, wide = 120f + 90f * R(ref s);
-                Cloud(m, At(a, 375f, -20f), mid, wide, 44f + 46f * R(ref s), b.Low ? 4 : 7, Mathf.Max(1, b.Round - 1), 500u + (uint)k, 0.0007f, Backdrop2.AirBanks);
+                float a = (k + 0.6f * R(ref s)) * 360f / b.Banks, wide = 130f + 90f * R(ref s);
+                Cloud(m, At(a, 375f, -20f), mid, wide, 38f + 44f * R(ref s), b.Low ? 4 : 7, 1, 500u + (uint)k, 0.0007f, Backdrop2.AirBanks);
             }
             m.Band = 0.45f;
             for (int k = 0; k * 5 < b.Birds; k++)
@@ -175,20 +177,20 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
         static readonly float[][] First =
         {
-            new[] { 47f, 118f, -3f, 9f, 0f }, new[] { 137f, 122f, 6f, 9.5f, 1f }, new[] { 318f, 118f, 5f, 9f, 0f }, new[] { 212f, 124f, -4f, 10f, 2f },
-            new[] { 66f, 138f, 11f, 7.5f, 2f }, new[] { 292f, 142f, 13f, 8f, 4f }, new[] { 158f, 145f, -5f, 9f, 0f }, new[] { 24f, 148f, 15f, 7f, 0f },
+            new[] { 47f, 118f, -4f, 12f, 3f }, new[] { 137f, 122f, 1f, 12f, 1f }, new[] { 318f, 118f, 0f, 12f, 1f }, new[] { 212f, 124f, -5f, 13f, 2f },
+            new[] { 66f, 142f, 7f, 8f, 0f }, new[] { 292f, 145f, 6f, 9f, 4f }, new[] { 158f, 150f, -5f, 11f, 0f }, new[] { 24f, 150f, 9f, 8f, 0f },
         };
 
         static readonly float[][] Second =
         {
-            new[] { 34f, 205f, 24f, 17f, 0f }, new[] { 110f, 200f, 9f, 18f, 1f }, new[] { 152f, 215f, 31f, 16f, 2f }, new[] { 196f, 208f, 14f, 19f, 0f }, new[] { 306f, 210f, 26f, 18f, 1f },
-            new[] { 75f, 218f, 36f, 13f, 3f }, new[] { 343f, 200f, 7f, 16f, 2f }, new[] { 255f, 222f, 33f, 14f, 0f }, new[] { 12f, 226f, 41f, 12f, 3f }, new[] { 282f, 196f, 4f, 15f, 4f },
+            new[] { 34f, 205f, 6f, 21f, 3f }, new[] { 110f, 200f, 2f, 22f, 1f }, new[] { 152f, 215f, 17f, 18f, 2f }, new[] { 196f, 212f, 4f, 22f, 3f }, new[] { 306f, 210f, 9f, 21f, 1f },
+            new[] { 75f, 222f, 20f, 15f, 0f }, new[] { 343f, 200f, 1f, 19f, 2f }, new[] { 255f, 224f, 21f, 15f, 0f }, new[] { 12f, 228f, 24f, 14f, 3f }, new[] { 282f, 200f, 0f, 18f, 4f },
         };
 
         static readonly float[][] Third =
         {
-            new[] { 20f, 325f, 30f, 34f, 3f }, new[] { 84f, 335f, 16f, 40f, 3f }, new[] { 145f, 330f, 46f, 30f, 3f }, new[] { 187f, 340f, 20f, 38f, 0f }, new[] { 246f, 335f, 48f, 28f, 3f }, new[] { 301f, 330f, 18f, 40f, 3f },
-            new[] { 56f, 350f, 58f, 24f, 0f }, new[] { 118f, 345f, 12f, 30f, 4f }, new[] { 168f, 350f, 62f, 22f, 3f }, new[] { 221f, 350f, 14f, 33f, 3f }, new[] { 274f, 345f, 66f, 20f, 0f }, new[] { 332f, 350f, 44f, 27f, 3f }, new[] { 354f, 345f, 10f, 30f, 2f },
+            new[] { 20f, 325f, 10f, 44f, 3f }, new[] { 84f, 335f, 4f, 50f, 3f }, new[] { 145f, 330f, 24f, 36f, 3f }, new[] { 187f, 340f, 6f, 46f, 3f }, new[] { 246f, 335f, 26f, 34f, 3f }, new[] { 301f, 330f, 5f, 48f, 3f },
+            new[] { 56f, 350f, 36f, 26f, 0f }, new[] { 118f, 345f, 2f, 36f, 4f }, new[] { 168f, 350f, 40f, 24f, 0f }, new[] { 221f, 350f, 3f, 42f, 3f }, new[] { 274f, 345f, 42f, 24f, 0f }, new[] { 332f, 350f, 22f, 32f, 3f }, new[] { 354f, 345f, 2f, 36f, 2f },
         };
 
         static void Plain(BeyondMesh m, in Backdrop2.Tier b, List<BeyondFeature> f, float[][] table, int count, int depth, float air, System.Func<float, float, float, Vector3> at)
@@ -202,7 +204,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 uint seed = (uint)(depth * 1000 + k);
                 bool dry = k % 4 == 3;
                 int spokes = Mathf.Max(8, b.Spokes - (depth == 3 ? 2 : 0));
-                BackdropShapes.Isle(m, c, r, r * (1.45f - 0.15f * depth + 0.25f * (k % 3)), spokes, b.Rings, seed, squash, dry ? Dry : Meadow, dry ? DryDark : MeadowDark);
+                BackdropShapes.Isle(m, c, r, r * (1.05f + 0.16f * (k % 3)), spokes, b.Rings, seed, squash, dry ? Dry : Meadow, dry ? DryDark : MeadowDark);
                 f.Add(new BeyondFeature { Name = "island", Centre = c, Radius = r * 1.1f, Band = depth - 1 });
                 int trees = depth == 3 ? b.Trees / 2 : b.Trees;
                 bool plain = b.Low || depth == 3;   // the far trees are one plain ball
@@ -222,8 +224,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
                         Grove(m, c, r, squash, trees / 2, seed, dry, plain, default);
                         break;
                     case 3:
-                        Peak(m, BackdropShapes.On(c, r, squash, k * 2f, 0.16f) + Vector3.down * r * 0.05f, r * 0.50f, r * (0.95f + 0.25f * (k % 3)), b.Low ? 6 : 8, seed);
-                        Peak(m, BackdropShapes.On(c, r, squash, k * 2f + 2.6f, 0.42f) + Vector3.down * r * 0.05f, r * 0.30f, r * 0.55f, b.Low ? 5 : 7, seed + 7u);
+                        Peak(m, BackdropShapes.On(c, r, squash, k * 2f, 0.16f) + Vector3.down * r * 0.05f, r * 0.56f, r * (0.44f + 0.12f * (k % 3)), b.Low ? 6 : 9, seed, dry ? Dry : Meadow);
+                        Peak(m, BackdropShapes.On(c, r, squash, k * 2f + 2.6f, 0.42f) + Vector3.down * r * 0.05f, r * 0.34f, r * 0.30f, b.Low ? 5 : 7, seed + 7u, dry ? Dry : Meadow);
                         Grove(m, c, r, squash, trees / 2, seed, dry, plain, default);
                         break;
                     case 4:
@@ -261,18 +263,18 @@ namespace CriticalMass.Runtime.View.Atmosphere
             }
         }
 
-        /// <summary>A rock peak: three uneven rings and a tip a little off its middle.</summary>
-        static void Peak(BeyondMesh m, Vector3 foot, float r, float h, int n, uint seed)
+        /// <summary>A broad hill: grass on its foot, rock above, a blunt top a little off its middle.</summary>
+        static void Peak(BeyondMesh m, Vector3 foot, float r, float h, int n, uint seed, Color grass)
         {
             uint s = seed * 2654435761u | 1u;
-            float[] up = { 0f, 0.34f, 0.70f }, wide = { 1f, 0.66f, 0.30f };
+            float[] up = { 0f, 0.42f, 0.80f }, wide = { 1f, 0.72f, 0.40f };
             var g = new Vector3[3, n];
-            var lean = new Vector3(R(ref s) - 0.5f, 0f, R(ref s) - 0.5f) * r * 0.5f;
+            var lean = new Vector3(R(ref s) - 0.5f, 0f, R(ref s) - 0.5f) * r * 0.6f;
             for (int i = 0; i < 3; i++)
                 for (int j = 0; j < n; j++)
                 {
-                    float a = (j + 0.35f * (i % 2)) * Mathf.PI * 2f / n, w = r * wide[i] * (0.82f + 0.36f * R(ref s));
-                    g[i, j] = foot + lean * up[i] + new Vector3(Mathf.Cos(a) * w, h * up[i] * (0.90f + 0.2f * R(ref s)), Mathf.Sin(a) * w);
+                    float a = (j + 0.35f * (i % 2)) * Mathf.PI * 2f / n, w = r * wide[i] * (0.78f + 0.44f * R(ref s));
+                    g[i, j] = foot + lean * up[i] + new Vector3(Mathf.Cos(a) * w, h * up[i] * (0.84f + 0.32f * R(ref s)), Mathf.Sin(a) * w);
                 }
             Vector3 tip = foot + lean + Vector3.up * h, inside = foot + Vector3.up * h * 0.2f;
             for (int j = 0; j < n; j++)
@@ -280,11 +282,11 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 int k = (j + 1) % n;
                 for (int i = 0; i < 2; i++)
                 {
-                    Color c = Color.Lerp(i == 0 ? BeyondMesh.RockBand : BeyondMesh.Rock, BeyondMesh.WallCap, 0.12f * i + 0.12f * R(ref s));
+                    Color c = i == 0 ? Color.Lerp(grass, Cliff, 0.15f + 0.35f * R(ref s)) : Color.Lerp(Deep, Cliff, 0.4f + 0.5f * R(ref s));
                     BackdropShapes.Facet(m, g[i, j], g[i, k], g[i + 1, k], c, inside);
-                    BackdropShapes.Facet(m, g[i, j], g[i + 1, k], g[i + 1, j], Color.Lerp(c, BeyondMesh.RockDark, 0.12f), inside);
+                    BackdropShapes.Facet(m, g[i, j], g[i + 1, k], g[i + 1, j], Color.Lerp(c, Deep, 0.12f), inside);
                 }
-                BackdropShapes.Facet(m, g[2, j], g[2, k], tip, BeyondMesh.WallCap, inside);
+                BackdropShapes.Facet(m, g[2, j], g[2, k], tip, OldStoneTop, inside);
             }
         }
 
@@ -303,7 +305,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 if ((k + 1f) / stones > done) break;
                 float a = Mathf.PI * (1f - (k + 0.5f) / stones);
                 Vector3 o = along * Mathf.Cos(a) + up * Mathf.Sin(a), t = along * -Mathf.Sin(a) + up * Mathf.Cos(a);
-                BackdropShapes.Block(m, foot + up * post + o * mid, o * (thick * (k % 2 == 0 ? 1.05f : 0.95f)), t * (Mathf.PI * mid / stones * 0.49f), deep * (thick * 1.2f), OldStone, OldStoneTop);
+                BackdropShapes.Block(m, foot + up * post + o * mid, o * (thick * (k % 2 == 0 ? 1.05f : 0.95f)), t * (Mathf.PI * (mid + thick) / stones * 0.49f), deep * (thick * 1.2f), BackdropShapes.Shade(OldStone, k % 2 == 0 ? 1.06f : 0.90f), OldStoneTop);
             }
         }
 
@@ -329,7 +331,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 if (deg > 28f && deg < 76f) continue;   // the piece that is gone
                 Vector3 o = side * Mathf.Cos(a) + up * Mathf.Sin(a), t = side * -Mathf.Sin(a) + up * Mathf.Cos(a);
                 float thick = Big * (k % 4 == 0 ? 0.19f : 0.15f) * (0.96f + 0.08f * R(ref s));
-                BackdropShapes.Block(m, heart + o * Big, o * thick, t * (Mathf.PI * Big / n * 0.965f), way * (Big * (k % 4 == 0 ? 0.17f : 0.13f)), OldStone, o.y > 0.55f ? Meadow : OldStoneTop);
+                BackdropShapes.Block(m, heart + o * Big, o * thick, t * (Mathf.PI * (Big + thick) / n * 0.985f), way * (Big * (k % 4 == 0 ? 0.17f : 0.13f)), BackdropShapes.Shade(OldStone, k % 4 == 0 ? 1.10f : 0.86f + 0.16f * R(ref s)), o.y > 0.55f ? Meadow : OldStoneTop);
             }
             BackdropShapes.Stone(m, c + side * 10.5f + way * 5f, 30f, 4.0f, 2.6f, 3.0f, OldStone, OldStoneTop, 16f);
             BackdropShapes.Stone(m, c + side * 6.5f + way * 9f, -20f, 2.6f, 1.5f, 2.0f, OldStone, OldStoneTop, -10f);
@@ -356,10 +358,11 @@ namespace CriticalMass.Runtime.View.Atmosphere
             int seg = b.Low ? 10 : 18;
             m.Lathe(c + up * (Leg + Big * 0.62f), new[] { 0f, 0.55f, 0.35f, -0.9f, -Big * 0.34f, -Big * 0.56f }, new[] { Big * 0.86f, Big * 0.90f, Big, Big * 0.97f, Big * 0.74f, Big * 0.40f },
                 new[] { Brook, OldStoneTop, OldStoneTop, OldStone, OldStone, BeyondMesh.RockBand }, seg, 719u, 0.015f, true, -Big * 0.60f, BeyondMesh.RockBand);
+            m.Fall(c + way * (Wide * 0.88f), way, side, 3.2f, Backdrop2.SeaY - 1f, b.Low ? 4 : 7);
             foreach (float turn in new[] { -0.42f, 0.95f })
             {
                 Vector3 o = (way * Mathf.Cos(turn) + side * Mathf.Sin(turn)).normalized;
-                m.Fall(c + up * (Leg + Big * 0.66f) + o * (Big * 0.99f), o, new Vector3(-o.z, 0f, o.x), turn < 0f ? 2.6f : 1.6f, turn < 0f ? Backdrop2.SeaY - 1f : c.y, b.Low ? 5 : 9);
+                m.Fall(c + up * (Leg + Big * 0.66f) + o * (Big * 0.99f), o, new Vector3(-o.z, 0f, o.x), turn < 0f ? 2.6f : 1.6f, c.y, b.Low ? 5 : 9);
             }
             Grove(m, c, Wide, 0.95f, b.Trees, 720u, false, b.Low, way);
         }
@@ -389,7 +392,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             for (int k = 0; k < n; k++)
             {
                 float a = k * 2.4f, d = 1.55f * Mathf.Sqrt(k) * 1.25f, h = 17f - 1.25f * k * (b.Low ? 1.7f : 1f);
-                BackdropShapes.Column(m, c + new Vector3(4.2f + Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), b.Low ? 2.0f : 1.6f, Mathf.Max(1.6f, h), 6, 742u + (uint)k, BeyondMesh.Basalt, BeyondMesh.BasaltCap);
+                BackdropShapes.Column(m, c + new Vector3(4.2f + Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), b.Low ? 2.0f : 1.6f, Mathf.Max(1.6f, h), 6, 742u + (uint)k, Basalt, BasaltTop);
             }
             Vector3[] homes = { new Vector3(-6.5f, 0.5f, -3.5f), new Vector3(-7.5f, 0.5f, 3.5f), new Vector3(-2.5f, 0.6f, 8.0f), new Vector3(-1.5f, 0.6f, -8.5f), new Vector3(-10.8f, 0.3f, 0.4f) };
             for (int k = 0; k < homes.Length && (!b.Low || k < 3); k++)
@@ -397,8 +400,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Grove(m, c, Wide, 0.95f, b.Trees, 756u, true, b.Low, Vector3.left);
             Vector3 small = c + new Vector3(-5f, 7f, 27f);
             BackdropShapes.Isle(m, small, 6.5f, 12f, b.Spokes, b.Rings, 757u, 0.9f, Dry, DryDark);
-            BackdropShapes.Column(m, small + new Vector3(0.6f, 0.1f, 0f), 1.5f, 6.5f, 6, 758u, BeyondMesh.Basalt, BeyondMesh.BasaltCap);
-            BackdropShapes.Column(m, small + new Vector3(-1.9f, 0.1f, 1.1f), 1.3f, 4.0f, 6, 759u, BeyondMesh.Basalt, BeyondMesh.BasaltCap);
+            BackdropShapes.Column(m, small + new Vector3(0.6f, 0.1f, 0f), 1.5f, 6.5f, 6, 758u, Basalt, BasaltTop);
+            BackdropShapes.Column(m, small + new Vector3(-1.9f, 0.1f, 1.1f), 1.3f, 4.0f, 6, 759u, Basalt, BasaltTop);
         }
 
         /// <summary>South-west, further out: a bridge that carried water from one island to the next. Its middle is down, and the water that
@@ -408,8 +411,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Vector3 way = Facing(c, mid), side = new Vector3(-way.z, 0f, way.x), up = Vector3.up;
             const float Step = 12f, Post = 11f, Thick = 1.5f;
             foreach (float sd in new[] { -1f, 1f })
-                BackdropShapes.Isle(m, c + side * (sd * 29f), 19f, 24f + 4f * sd, b.Spokes, b.Rings, sd < 0f ? 761u : 762u, 0.8f, Meadow, MeadowDark);
-            for (int k = -4; k < 4; k++)
+                BackdropShapes.Isle(m, c + side * (sd * 28f), 21f, 24f + 4f * sd, b.Spokes, b.Rings, sd < 0f ? 761u : 762u, 0.8f, Meadow, MeadowDark);
+            for (int k = -3; k < 3; k++)
             {
                 if (k == -1 || k == 0) continue;   // down
                 OldArch(m, c + side * ((k + 0.5f) * Step) + up * 0.3f, side, Step * 0.5f - Thick, Post, Thick * 0.62f, b.Low ? 3 : 6, 1f);
@@ -417,8 +420,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             }
             m.Fall(c - side * Step + up * (Post + Step * 0.5f + 1.6f), side, way, 3.0f, Backdrop2.SeaY - 1f, b.Low ? 6 : 12);
             for (int k = 0; k < 3; k++) BackdropShapes.Stone(m, c + side * (14.5f + 2.6f * k) + way * (5f - 1.5f * k), 35f * k, 3f, 1.8f, 2.2f, OldStone, OldStoneTop, 12f - 9f * k);
-            Grove(m, c - side * 29f, 19f, 0.8f, b.Trees / 2, 763u, false, b.Low, way);
-            Grove(m, c + side * 29f, 19f, 0.8f, b.Trees / 2, 764u, false, b.Low, way);
+            Grove(m, c - side * 28f, 21f, 0.8f, b.Trees / 2, 763u, false, b.Low, way);
+            Grove(m, c + side * 28f, 21f, 0.8f, b.Trees / 2, 764u, false, b.Low, way);
         }
     }
 }
