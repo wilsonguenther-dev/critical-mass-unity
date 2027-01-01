@@ -11,6 +11,7 @@ namespace CriticalMass.Editor
 
         public static void Run() => ConsoleBuild.Guard(() =>
         {
+            Build.WriteStamp(BuildTarget.WSAPlayer, false);   // first: the settings below are changes git would call "dirty"
             ConsoleBuild.Configure("Critical Mass", "CriticalMassDemo", "Assets/_Game/Settings/CriticalMass_URP_Low.asset");
             // The game finds its screens and some fields by name (OverlayRegistry, ClassSwitch, MomentServices), which the
             // code stripper cannot see. Written for this build only: a link.xml in the project would change the PC players too.
@@ -18,7 +19,6 @@ namespace CriticalMass.Editor
                 .Select(a => $"  <assembly fullname=\"{a}\" preserve=\"all\"/>\n")) + "</linker>\n");
             AssetDatabase.ImportAsset(LinkXml, ImportAssetOptions.ForceSynchronousImport);
             Art.ArtCatalogBuilder.Build();
-            Build.WriteStamp(BuildTarget.WSAPlayer, false);
             try
             {
                 ConsoleBuild.Export(EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),

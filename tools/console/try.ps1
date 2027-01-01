@@ -1,6 +1,7 @@
 # Installs the package on this Windows machine the way the console does (package plus its dependencies), starts it and brings
-# back its log, its own files and a picture of the screen. -Lines are the player's arguments (args.txt, see CMConsole.h).
-param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string[]]$Lines = @(), [string]$Done = 'END', [int]$Seconds = 120, [switch]$KeepInstalled)
+# back its log, its own files and a picture of the screen. -Lines are the player's arguments (args.txt, see CMConsole.h). -Keys are
+# pressed one after another, KeyEvery seconds apart, with a picture before each.
+param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Out, [string[]]$Lines = @(), [string]$Done = 'END', [int]$Seconds = 120, [string[]]$Keys = @(), [int]$KeyEvery = 10, [switch]$KeepInstalled)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
@@ -27,20 +28,27 @@ if ($Lines.Count) { [IO.File]::WriteAllLines("$data\LocalState\args.txt", $Lines
 $app = $m.Package.Applications.Application.Id
 $exe = [IO.Path]::GetFileNameWithoutExtension($m.Package.Applications.Application.Executable)
 Start-Process explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!$app"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+function Save-Screen([string]$File) {
+  try {
+    $b = [Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = [Drawing.Bitmap]::new($b.Width, $b.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $bmp.Save($File)
+  } catch { Write-Host "no picture of the screen: $_" }
+}
 $log = "$data\TempState\UnityPlayer.log"
-$start = Get-Date; $seen = $false; $peak = 0; $state = 'time is up'
+$start = Get-Date; $seen = $false; $peak = 0; $state = 'time is up'; $pressed = 0
 while (((Get-Date) - $start).TotalSeconds -lt $Seconds) {
   Start-Sleep 2
   $proc = Get-Process $exe -ErrorAction SilentlyContinue
   if ($proc) { $seen = $true; $peak = [math]::Max($peak, $proc.PeakWorkingSet64) }
   if ($seen -and -not $proc) { $state = 'the app ended'; break }
+  if ($proc -and $pressed -lt $Keys.Count -and ((Get-Date) - $start).TotalSeconds -ge ($pressed + 1) * $KeyEvery) {
+    Save-Screen "$Out\key-$($pressed + 1).png"
+    [Windows.Forms.SendKeys]::SendWait($Keys[$pressed]); Write-Host "pressed $($Keys[$pressed])"; $pressed++
+  }
 }
 Write-Host "started: $seen; $state after $([int]((Get-Date) - $start).TotalSeconds) s; most memory $([math]::Round($peak / 1MB)) MB"
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-try {
-  $b = [Windows.Forms.SystemInformation]::VirtualScreen
-  $bmp = [Drawing.Bitmap]::new($b.Width, $b.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $bmp.Save("$Out\screen.png")
-} catch { Write-Host "no picture of the screen: $_" }
+Save-Screen "$Out\screen.png"
 Get-Process $exe -ErrorAction SilentlyContinue | Stop-Process -Force
 Get-ChildItem $data -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName.Substring($data.Length)) $($_.Length)" }
 foreach ($d in 'LocalState', 'TempState') { if (Test-Path "$data\$d") { Copy-Item "$data\$d" "$Out\$d" -Recurse -Force } }

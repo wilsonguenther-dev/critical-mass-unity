@@ -7,5 +7,5 @@ pc_run=53050599413
 # graphics APIs in the order the player tries them
 apis=Direct3D12,Direct3D11
 # probe_run: a run whose tiny package is started again on the fallback graphics
-probe_run=53052019126
-note=the demo, second try
+probe_run=
+note=the demo, third build: menu by keys, match on the fallback graphics
