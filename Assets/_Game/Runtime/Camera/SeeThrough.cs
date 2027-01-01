@@ -137,6 +137,12 @@ namespace CriticalMass.Runtime.Camera
                 SimSpace.ToSim(cp, out double cx, out double cz);
                 int n = GatherCylinders(w, cx, cz, px, py, pz);
                 covered = SeeThroughProbe.Covered(map, cx, cp.y, cz, px, py, pz, _cyl, n);
+                // Behind see-through stone he is seen as he is: his shape is only for what is really solid, and for the kaiju.
+                if (covered && StoneGhost.AmountOf(0) > 0f)
+                {
+                    if (_kaijuCylinder >= 0) _kaijuOnly[0] = _cyl[_kaijuCylinder];
+                    covered = _kaijuCylinder >= 0 && SeeThroughProbe.Covered(null, cx, cp.y, cz, px, py, pz, _kaijuOnly, 1);
+                }
                 chest = SimSpace.ToWorld(px, py + 1.0, pz);
                 if (_material != null || covered)
                 {
