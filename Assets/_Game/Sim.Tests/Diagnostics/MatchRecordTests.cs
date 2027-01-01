@@ -52,7 +52,7 @@ namespace CriticalMass.Sim.Tests.Diagnostics
             List<string[]> lines = Record(DemoKit.Sandbox(7001), 3600, out _);
             var fields = new Dictionary<string, int>
             {
-                { "cm-match", 2 }, { "head", 3 }, { "map", 3 }, { "place", 6 }, { "who", 6 }, { "ev", 9 }, { "now", 12 }, { "flag", 9 }, { "over", 5 }, { "end", 6 },
+                { "cm-match", 2 }, { "head", 3 }, { "map", 3 }, { "place", 6 }, { "who", 6 }, { "ev", 9 }, { "now", 13 }, { "flag", 9 }, { "over", 6 }, { "end", 6 },
             };
             Assert.AreEqual("cm-match", lines[0][0]);
             Assert.AreEqual(MatchRecord.FormatVersion.ToString(CultureInfo.InvariantCulture), lines[0][1]);
@@ -98,7 +98,7 @@ namespace CriticalMass.Sim.Tests.Diagnostics
             Assert.AreEqual("1", flag[3]);
             Assert.That(double.Parse(flag[1], CultureInfo.InvariantCulture), Is.InRange(5.0, 7.0));
             string[] over = lines.Single(l => l[0] == "over" && l[2] == MatchChecks.Stuck);
-            Assert.That(double.Parse(over[4], CultureInfo.InvariantCulture), Is.InRange(5.0, 12.0));
+            Assert.That(double.Parse(over[5], CultureInfo.InvariantCulture), Is.InRange(5.0, 12.0));
         }
 
         [Test]
