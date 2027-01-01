@@ -254,10 +254,11 @@ namespace CriticalMass.Runtime.View
             return b;
         }
 
-        public static BannerSpec BerserkLockBanner() => new BannerSpec
+        /// <summary>purple: the egg on the shrine is (NewKaijuEgg.Purple).</summary>
+        public static BannerSpec BerserkLockBanner(bool purple = false) => new BannerSpec
         {
             Headline = DemoHud.Active ? DemoHudWords.WildEgg : WordEggCorrupted, Reason = WordEggCorruptedReason, Style = BannerStyle.Corruption,
-            Icon = UiIcons.Egg, Badge = UiIcons.Corruption, Priority = 2,
+            Icon = UiIcons.EggFor(UiIcons.Egg, purple), Badge = UiIcons.Corruption, Priority = 2,
         };
     }
 
@@ -447,7 +448,7 @@ namespace CriticalMass.Runtime.View
 
             Tracker.Observe(w);
             double simNow = w.Match.Time + Driver.Alpha / w.Config.SimHz;
-            for (int i = 0; i < Tracker.PendingCount; i++) OnMoment(Tracker.Pending(i), simNow);
+            for (int i = 0; i < Tracker.PendingCount; i++) OnMoment(w, Tracker.Pending(i), simNow);
 
             ApplySpotlight(w, cam, scale);
             ApplyCracks(w, cam, scale, simNow);
@@ -456,7 +457,7 @@ namespace CriticalMass.Runtime.View
             ApplyPointer(w, simNow);
         }
 
-        private void OnMoment(KaijuMomentKind k, double simNow)
+        private void OnMoment(World w, KaijuMomentKind k, double simNow)
         {
             switch (k)
             {
@@ -467,7 +468,7 @@ namespace CriticalMass.Runtime.View
                     _calloutAt = simNow;
                     break;
                 case KaijuMomentKind.BerserkLocked:
-                    Banner.Show(KaijuMomentTracker.BerserkLockBanner());
+                    Banner.Show(KaijuMomentTracker.BerserkLockBanner(Art.NewKaijuEgg.Purple(w)));
                     break;
                 case KaijuMomentKind.Hatch:
                     Banner.Show(KaijuMomentTracker.HatchBanner(Tracker.HatchState, Tracker.HatchAzure, Tracker.HatchCrimson, Tracker.HatchType, Tracker.HatchLevel));
@@ -679,7 +680,7 @@ namespace CriticalMass.Runtime.View
             _calloutPill.SetRim(accent);
             _calloutPill.SetFill(corrupt ? Color.Lerp(CMTokens.VoidNavy.Color, CMTokens.Corruption.Color, 0.38f) : CMTokens.PanelNavy.Color);
             bool soon = _calloutKind == KaijuMomentKind.HatchSoon;
-            _calloutIcon.Set(soon ? UiIcons.Egg : KaijuIcon(w.Kaiju.State), _tier);
+            _calloutIcon.Set(soon ? UiIcons.EggFor(UiIcons.Egg, Art.NewKaijuEgg.Purple(w)) : KaijuIcon(w.Kaiju.State), _tier);
             HudText.Set(_calloutText, soon ? KaijuMomentTracker.WordEggCracking :
                 _calloutKind == KaijuMomentKind.KnockedOut ? KaijuMomentTracker.WordKaijuDown : KaijuMomentTracker.WordKaijuUp);
             _calloutClock.gameObject.SetActive(soon);
@@ -718,7 +719,7 @@ namespace CriticalMass.Runtime.View
             if (_pointerDisc != null) _pointerDisc.SetRim(c);
             if (_pointerIcon != null)
             {
-                Texture2D t = UiIcons.Get(s == KaijuState.Egg ? UiIcons.MapEgg : KaijuIcon(s), _tier);
+                Texture2D t = UiIcons.Get(s == KaijuState.Egg ? UiIcons.EggFor(UiIcons.MapEgg, Art.NewKaijuEgg.Purple(w)) : KaijuIcon(s), _tier);
                 if (t != null && _pointerIcon.texture != t) _pointerIcon.texture = t;
             }
             if (_pointerDist != null) _pointerDist.color = s == KaijuState.Neutral || s == KaijuState.Egg ? CMTokens.WarmCream.Color : c;

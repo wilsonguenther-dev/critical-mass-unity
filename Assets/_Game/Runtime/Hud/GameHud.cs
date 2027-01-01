@@ -725,7 +725,7 @@ namespace CriticalMass.Runtime.Hud
             else
             {
                 ApplyMatch(State);
-                ApplyKaiju(State);
+                ApplyKaiju(w, State);
                 ApplyPlayer(State, dt);
             }
             ApplyMinimap(w, State);
@@ -962,7 +962,7 @@ namespace CriticalMass.Runtime.Hud
             return a;
         }
 
-        void ApplyKaiju(HudState s)
+        void ApplyKaiju(World w, HudState s)
         {
             // review fix (lane F): no Kaiju in this mode (Duel, Practice Range): no egg countdown, no meter, no panel
             RectTransform kc = Clusters[(int)HudCluster.Kaiju];
@@ -971,7 +971,7 @@ namespace CriticalMass.Runtime.Hud
             bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
             Color state = KaijuColour(s.Kaiju);
             _eggFrame.SetRim(egg ? CMTokens.EggSeam.Color : state);
-            _kaijuHead.Set(KaijuIcon(s, egg), _tier);
+            _kaijuHead.Set(egg ? UiIcons.EggFor(KaijuIcon(s, true), View.Art.NewKaijuEgg.Purple(w)) : KaijuIcon(s, false), _tier);
             int lit = Mathf.CeilToInt(s.KaijuMeter01 * MeterSegments - 1e-4f);
             Color litColour = s.Kaiju == KaijuState.Berserk ? CMTokens.Corruption.Color : CMTokens.MeterOrange.Color;
             for (int i = 0; i < MeterSegments; i++) _segments[i].SetFill(i < lit ? litColour : Empty);
@@ -1218,7 +1218,7 @@ namespace CriticalMass.Runtime.Hud
             if (_mapEgg.Rt.gameObject.activeSelf == s.NoKaiju) _mapEgg.Rt.gameObject.SetActive(!s.NoKaiju);
             if (_mapHill.gameObject.activeSelf == s.NoHill) _mapHill.gameObject.SetActive(!s.NoHill);
             bool eggOnMap = !s.Hatched || s.Kaiju == KaijuState.Egg;
-            _mapEgg.Set(eggOnMap ? UiIcons.MapEgg : KaijuIcon(s, false), _tier);
+            _mapEgg.Set(eggOnMap ? UiIcons.EggFor(UiIcons.MapEgg, View.Art.NewKaijuEgg.Purple(w)) : KaijuIcon(s, false), _tier);
             if (s.Hatched) PlaceOnMap(_mapEgg.Rt, w.Kaiju.X, w.Kaiju.Z);
             else PlaceOnMap(_mapEgg.Rt, w.Map.Shrine.X, w.Map.Shrine.Z);
             int n = Math.Min(w.ActorCount, MaxDots);

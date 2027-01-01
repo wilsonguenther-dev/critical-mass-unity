@@ -327,9 +327,10 @@ namespace CriticalMass.Runtime.Hud
             return "It has hatched";
         }
 
-        public static string KaijuIcon(KaijuState k, bool hatched, bool hot)
+        /// <summary>hot: about to hatch; purple: the corruption has turned the egg (NewKaijuEgg.Purple).</summary>
+        public static string KaijuIcon(KaijuState k, bool hatched, bool hot, bool purple = false)
         {
-            if (!hatched || k == KaijuState.Egg) return hot ? Ui.UiIcons.EggCracking : Ui.UiIcons.Egg;
+            if (!hatched || k == KaijuState.Egg) return Ui.UiIcons.EggFor(hot ? Ui.UiIcons.EggCracking : Ui.UiIcons.Egg, purple);
             return Ui.UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
         }
 

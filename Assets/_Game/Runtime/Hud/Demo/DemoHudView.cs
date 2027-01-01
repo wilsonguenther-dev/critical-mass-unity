@@ -495,7 +495,7 @@ namespace CriticalMass.Runtime.Hud
                 if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
                 else { DemoHudUi.Show(_fed, true); DemoHudUi.Show(_corruptWord, true); }
             }
-            Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot));
+            Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));

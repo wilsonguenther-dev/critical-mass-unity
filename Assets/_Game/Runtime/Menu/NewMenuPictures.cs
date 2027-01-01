@@ -16,7 +16,9 @@ namespace CriticalMass.Runtime.Menu
     /// UI/Icons/New, UI/BigMoments/New), so it is imported by the same rules. A picture is loaded when it is first shown, and
     /// only from one of the two places: the other set is never in memory.</para>
     /// <para>The egg's pictures wait for a yes of their own: they are new when the egg on the shrine is (NewKaijuEgg), whatever this
-    /// switch says. So is the frightened baby's (KaijuLook.FrightenedBaby).</para>
+    /// switch says. So is the frightened baby's (KaijuLook.FrightenedBaby).
+    /// The purple egg goes with the new egg (NewKaijuEgg.Purple), the kaiju and baby with lime crystals with KaijuLook.LimeWhenNobodys. They stand for
+    /// no picture of today, so they lie beside them and not in "New".</para>
     /// </summary>
     public static class NewMenuPictures
     {

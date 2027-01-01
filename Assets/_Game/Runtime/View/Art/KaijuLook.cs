@@ -43,6 +43,8 @@ namespace CriticalMass.Runtime.View.Art
 
         static bool? _limeForTests;
         public static bool Lime => _limeForTests ?? LimeWhenNobodys;
+        /// <summary>A kaiju in this state has lime crystals, and so has its picture: it is on nobody's side and the switch is on.</summary>
+        public static bool IsLime(KaijuState state) => Lime && state != KaijuState.Azure && state != KaijuState.Crimson;
         /// <summary>Tests and captures only (null = the switch decides).</summary>
         public static void SetLimeForTests(bool? on) => _limeForTests = on;
 
