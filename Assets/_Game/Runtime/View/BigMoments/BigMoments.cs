@@ -765,7 +765,10 @@ namespace CriticalMass.Runtime.View.Moments
             if (DemoHud.Active)   // the sandbox screen: plain words on the one line, the sound stays
             {
                 ActiveMoment a = m;
-                DemoMessages.Say(DemoHudWords.Moment(a.Request.Id, a.Request.Kaiju, _driver == null || _driver.World == null || _driver.World.Match.Hatched), Urgency.News, 3f, null, Game.LoudOrder.Of(a.Request.Id, a.Request.PlayerOwned));
+                World now = _driver != null ? _driver.World : null;
+                string words = DemoHudWords.Moment(a.Request, now != null ? now.Kaiju.State : a.Request.Kaiju, now == null || now.Match.Hatched);
+                if (words == null && a.Request.Id == MomentId.AllegianceTurns) return;   // not true, or not true any more: no sound for it either
+                DemoMessages.Say(words, Urgency.News, 3f, null, Game.LoudOrder.Of(a.Request.Id, a.Request.PlayerOwned));
                 PlaySound(false, a);
                 Started?.Invoke(a);
                 return;

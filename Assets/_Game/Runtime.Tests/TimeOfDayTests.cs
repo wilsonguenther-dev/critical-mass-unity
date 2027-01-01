@@ -188,10 +188,11 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void SettingDefaultsToDayAndSteps()
         {
-            bool had = CmPrefs.HasKey(TimeOfDaySettings.Key);
+            bool had = CmPrefs.HasKey(TimeOfDaySettings.Key), demo = Runtime.Demo.DemoBuild.On;
             int old = CmPrefs.GetInt(TimeOfDaySettings.Key, 0);
             try
             {
+                Runtime.Demo.DemoBuild.On = false;   // the demo keeps its choice for one run only (DemoOpensByDay)
                 TimeOfDaySettings.Reset();
                 Assert.AreEqual(TimeOfDayChoice.Day, TimeOfDaySettings.Choice);
                 TimeOfDaySettings.Step(1);
@@ -208,6 +209,36 @@ namespace CriticalMass.Runtime.Tests
             }
             finally
             {
+                Runtime.Demo.DemoBuild.On = demo;
+                if (had) CmPrefs.SetInt(TimeOfDaySettings.Key, old); else CmPrefs.DeleteKey(TimeOfDaySettings.Key);
+            }
+        }
+
+        /// <summary>A night stored by an older game never darkens the demo's first match; a night chosen in this run does; the next run is day
+        /// again; and the full game still reads what was stored.</summary>
+        [Test]
+        public void DemoOpensByDay()
+        {
+            bool had = CmPrefs.HasKey(TimeOfDaySettings.Key), demo = Runtime.Demo.DemoBuild.On;
+            int old = CmPrefs.GetInt(TimeOfDaySettings.Key, 0);
+            try
+            {
+                CmPrefs.SetInt(TimeOfDaySettings.Key, (int)TimeOfDayChoice.Night);
+                Runtime.Demo.DemoBuild.On = true;
+                TimeOfDaySettings.ForgetThisRun();
+                Assert.AreEqual(TimeOfDayChoice.Day, TimeOfDaySettings.Choice, "the demo opens by day");
+                TimeOfDaySettings.Step(1);
+                TimeOfDaySettings.Step(1);
+                Assert.AreEqual(TimeOfDayChoice.Night, TimeOfDaySettings.Choice, "chosen in this run");
+                TimeOfDaySettings.ForgetThisRun();
+                Assert.AreEqual(TimeOfDayChoice.Day, TimeOfDaySettings.Choice, "the next run opens by day again");
+                Runtime.Demo.DemoBuild.On = false;
+                Assert.AreEqual(TimeOfDayChoice.Night, TimeOfDaySettings.Choice, "the full game keeps what was stored, and the demo did not write over it");
+            }
+            finally
+            {
+                TimeOfDaySettings.ForgetThisRun();
+                Runtime.Demo.DemoBuild.On = demo;
                 if (had) CmPrefs.SetInt(TimeOfDaySettings.Key, old); else CmPrefs.DeleteKey(TimeOfDaySettings.Key);
             }
         }

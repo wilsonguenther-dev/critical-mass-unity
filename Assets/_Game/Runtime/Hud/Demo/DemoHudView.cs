@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Hud
 
         void Set(Text t, string s)
         {
-            if (ReferenceEquals(ContainedText.Of(t)?.Source ?? t.text, s)) return;
+            if ((ContainedText.Of(t)?.Source ?? t.text) == s) return;
             HudText.Set(t, s);
             Changes++;
         }
@@ -276,7 +276,7 @@ namespace CriticalMass.Runtime.Hud
             if (_chip == null) return;
             DemoHudUi.Show(_chip, !s.NoHill);
             string words = MatchScreenTwo.Chip(s);
-            if (!ReferenceEquals(ContainedText.Of(_chipWords)?.Source ?? _chipWords.text, words))
+            if ((ContainedText.Of(_chipWords)?.Source ?? _chipWords.text) != words)
             {
                 Changes++;
                 HudText.Set(_chipWords, words);
@@ -364,6 +364,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The words on the line now ("" = none), for tests.</summary>
         public string LineWords { get; private set; } = string.Empty;
+        LeftoverTold _leftover;
 
         /// <summary>The goal and the prompt: no smaller than the smallest letters a player has to read.</summary>
         public const int LineWordsPx = 26;
@@ -1105,7 +1106,8 @@ namespace CriticalMass.Runtime.Hud
             Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
-            string line = DemoHudWords.Line(DemoGuide.Step, s);
+            string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
+            _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
             ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);

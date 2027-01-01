@@ -723,7 +723,7 @@ namespace CriticalMass.Runtime.Input
 
         private void OnApplicationFocus(bool f)
         {
-            if (!f) { State.Blur(); _castHolding = _castRelease = false; BiomassThrow.Cancel(); }
+            if (!f && !WindowFocus.Ignored) { State.Blur(); _castHolding = _castRelease = false; BiomassThrow.Cancel(); }
         }
     }
 }

@@ -658,8 +658,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             WithView((v, w) =>
             {
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.StartsWith("Move with", v.PromptLine, "the line at the top says who he is");
-                Assert.Greater(v.PromptLine.Length, "Move with".Length, "and the keys");
+                // With the first minutes on, the line at the top has just said who he is; without them nothing else does, so this line says it.
+                string start = look ? "Move with" : "You are on team Azure. Move with";
+                StringAssert.StartsWith(start, v.PromptLine, "who he is, said once");
+                Assert.Greater(v.PromptLine.Length, start.Length, "and the keys");
                 Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
                 w.Match.Time = 100;
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
@@ -735,6 +737,34 @@ namespace CriticalMass.Runtime.Tests.Demo
             float d = BoldShape.Out(100f, lean);
             Assert.AreEqual(4, into.Count);
             CollectionAssert.AreEquivalent(new[] { new Vector2(-d, 0f), new Vector2(200f - d, 0f), new Vector2(200f + d, 100f), new Vector2(d, 100f) }, into);
+        }
+
+        /// <summary>A label that was emptied or set while hidden knew only its words from before: it was set again every frame, and stayed empty
+        /// when the same words came back.</summary>
+        [Test]
+        public void WordsThatWentAwayComeBackAndAHiddenLabelIsSetOnce([Values] bool two)
+        {
+            MatchScreenTwo.Override = two;
+            WithView((v, w) =>
+            {
+                w.Match.Time = MatchScreenTwo.QuietSeconds + 1;
+                HudState s = State(KaijuState.Egg, false), none = State(KaijuState.Egg, false);
+                none.NoHill = true;
+                v.Apply(w, s, false, false, 0.016f);
+                StringAssert.Contains("152|", Shown(v.Box(DemoBox.Score)));
+                v.Apply(w, none, false, false, 0.016f);
+                StringAssert.DoesNotContain("152|", Shown(v.Box(DemoBox.Score)), "no hill, no score");
+                v.Apply(w, s, false, false, 0.016f);
+                StringAssert.Contains("152|", Shown(v.Box(DemoBox.Score)), "the same score is there again");
+                foreach (HudState still in new[] { s, none, State(KaijuState.Azure, true) })
+                {
+                    v.Apply(w, still, false, false, 0.016f);
+                    v.Apply(w, still, false, false, 0.016f);
+                    int before = v.Changes;
+                    for (int i = 0; i < 20; i++) v.Apply(w, still, false, false, 0.016f);
+                    Assert.AreEqual(before, v.Changes, "nothing changed");
+                }
+            });
         }
 
         static void WithView(System.Action<DemoHudView, World> look)

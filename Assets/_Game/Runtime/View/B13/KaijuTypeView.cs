@@ -333,7 +333,7 @@ namespace CriticalMass.Runtime.View.B13
                 if (ti != _haloType) { _haloType = ti; _haloFilter.sharedMesh = _halo[ti]; }
             }
             Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
-            float h = (float)GroundHeight.At(w.Map, kx, kz);
+            float h = (float)GroundHeight.At(w.Map, kx, kz) - BridgeGive.Dip(w.Map, kx, kz);   // on a bridge that gives it lay over the planks and hid his feet
             float rad = HaloRadius * KaijuTypeLook.Scale(type);
             _haloGo.transform.localPosition = SimSpace.ToWorld(kx, h + 0.03, kz);
             _haloGo.transform.localScale = new Vector3(rad, 1f, rad);

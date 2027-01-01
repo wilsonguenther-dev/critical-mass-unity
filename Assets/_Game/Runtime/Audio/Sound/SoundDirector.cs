@@ -519,7 +519,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         public void Fuse(int slot, double x, double z, int endTick, int cue)
         {
-            if (_muted || cue < 0 || _clips[cue].Length == 0) return;
+            if (_muted || cue < 0 || !Ready || _clips[cue].Length == 0) return;
             int k = -1, oldest = 0;
             for (int i = 0; i < FuseVoices; i++)
             {
@@ -569,7 +569,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         int _eggStir = -1, _eggBeat;
 
-        /// <summary>HatchMoment: a knock with every stir of the egg and its low heart, both louder and quicker to the end.</summary>
+        /// <summary>HatchMoment: a knock with every stir of the egg and its low heart, both louder and quicker to the end. Needs a world.</summary>
         void EggSounds(World w)
         {
             double left = HatchMoment.Left(w, _driver != null ? _driver.Alpha : 0.0);
@@ -588,6 +588,14 @@ namespace CriticalMass.Runtime.Audio.Sound
             _hatchT = HatchClock.Now(w, _driver != null ? _driver.Alpha : 0.0);
             double t = _hatchT, was = _hatchWas;
             _hatchWas = t;
+            if (w == null)
+            {
+                // No match is built yet (the first frames of the game, or of a scene): no egg, so nothing of the last one may live on.
+                _eggStir = -1;
+                _eggBeat = 0;
+                _nextKnock = double.NegativeInfinity;
+                return;
+            }
             bool big = HatchMoment.Now;
             if (big) EggSounds(w);
             if (!HatchMix.Active(t)) { _nextKnock = double.NegativeInfinity; return; }
@@ -616,9 +624,16 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             _captionMs = 0;
-            UpdateHatch(w);   // before the feed: the crack on this tick already plays as the hatch's own
-            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            _feed.OnTick(w, this);
+            long t1 = t0;
+            try
+            {
+                UpdateHatch(w);   // before the feed: the crack on this tick already plays as the hatch's own
+            }
+            finally   // a fault there still goes to the log, but it never costs the tick its sounds
+            {
+                t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                _feed.OnTick(w, this);
+            }
             for (int i = 0; i < FuseVoices; i++)
                 if (_fuseSlot[i] >= 0 && w.Tick >= _fuseEnd[i])
                 {
@@ -829,6 +844,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             CueDef c = SoundTable.Cue(cue);
             if (c == null || c.Loop) return false;
+            if (!Ready) { Refused++; return false; }   // asked from outside before the voices are built; InitCore has logged why
             bool uiBus = c.Bus == SoundBus.Ui || c.Bus == SoundBus.Stinger;
             if (_muted || (_paused && !uiBus)) { Refused++; return false; }
             AudioClip[] clips = _clips[cue];
@@ -936,7 +952,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         // ------------------------------------------------------------------ per frame (mixing only: no allocation)
 
-        private void LateUpdate() { var c = CriticalMass.Runtime.Game.FrameCost.Enter(); LateUpdateBody(); CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Sound, c); }
+        private void LateUpdate() { var c = CriticalMass.Runtime.Game.FrameCost.Enter(); try { LateUpdateBody(); } finally { CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Sound, c); } }
 
         private void LateUpdateBody()
         {
@@ -994,7 +1010,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             _rawSfx = DuckMix.Step(_rawSfx, DuckMix.Target(SoundBus.Sfx, false, announcer, moment), dt);
             _rawOwn = DuckMix.Step(_rawOwn, DuckMix.Target(SoundBus.Sfx, true, announcer, moment), dt);
             _rawAmb = DuckMix.Step(_rawAmb, DuckMix.Target(SoundBus.Ambience, false, announcer, moment), dt);
-            UpdateHatch(w);
+            try { UpdateHatch(w); }
+            finally { AfterHatch(w, now); }   // a fault there still goes to the log, but it never costs the frame its other sounds
+        }
+
+        /// <summary>The rest of the frame: the levels, what starts now, the loops and the small sounds of the place.</summary>
+        private void AfterHatch(World w, float now)
+        {
             float hush = HatchMix.World(_hatchT, HatchClock.Shared.Berserk);
             _duckSfx = _rawSfx * hush;
             _duckAmb = _rawAmb * hush;
