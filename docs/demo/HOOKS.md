@@ -172,8 +172,12 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`): "Step up to your wall and swing", because from behind him every piece goes up out of his
-  hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  when his first wall stands (`GuideStep.BreakOwn`): "Step up to your wall and swing", because from behind him nearly every piece goes up
+  out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+- **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
+  too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the nearest face inside the arc, not at the middle of the square;
+  nothing solid may stand between, and raised ground counts as solid here. Fighters, the egg, the kaiju and TNT are measured as before.
+  To compare: `-noWallTouch`. Numbers: `WallTouchTests`, and `CM_TEST_METHOD=WholeMatchesTouch tools/ci/sim-tests-mac.sh --all WallNumbers`.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 

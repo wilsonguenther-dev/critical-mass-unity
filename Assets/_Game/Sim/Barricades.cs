@@ -288,11 +288,13 @@ namespace CriticalMass.Sim.Core
             return true;
         }
 
-        /// <summary>Cleave damage to ENEMY barricades (called by CombatSystem after a swing's actor hits): every active barricade of another team whose cell centre is within range and inside the arc loses damage hp.</summary>
-        public static void DamageBarricadesInArc(World w, int attackerId, double ax, double az, double fx, double fz, double range, double cosHalf, double damage, bool skipWalls = false)
+        /// <summary>Cleave damage to ENEMY barricades (called by CombatSystem after a swing's actor hits): every active barricade of another team whose cell centre is within range and inside the arc loses damage hp. swing = a fighter's weapon, not a blast (DemoHooks.TouchesFaces).</summary>
+        public static void DamageBarricadesInArc(World w, int attackerId, double ax, double az, double fx, double fz, double range, double cosHalf, double damage, bool skipWalls = false, bool swing = false)
         {
             TeamId team = w.Actors[attackerId].Team;
             bool ownToo = DemoHooks.BreaksOwnWalls(w, attackerId);   // demo-hook: false outside a sandbox match
+            bool touch = swing && DemoHooks.TouchesFaces(w);   // demo-hook: false outside a sandbox match
+            int ground = touch ? DemoHooks.GroundUnder(w, ax, az) : int.MaxValue;
             double r2 = range * range;
             Barricade[] list = w.Barricades;
             for (int s = 0; s < list.Length; s++)
@@ -303,10 +305,10 @@ namespace CriticalMass.Sim.Core
                 double dx = b.Cx + 0.5 - ax;
                 double dz = b.Cz + 0.5 - az;
                 double d2 = dx * dx + dz * dz;
-                if (d2 > r2) continue;
-                if (d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9) continue;
                 // DG-83: no chip through another wall or barricade (its own cell excepted).
-                if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(w.Map, ax, az, b.Cx + 0.5, b.Cz + 0.5, b.Cx, b.Cz)) continue;
+                bool middle = d2 <= r2 && !(d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9)
+                    && (!Phys.On(w, w.Config.Physics.WallsBlockHits) || SegmentClear.Clear(w.Map, ax, az, b.Cx + 0.5, b.Cz + 0.5, b.Cx, b.Cz, ground));
+                if (!middle && !(touch && DemoHooks.Touches(w, ax, az, fx, fz, range, cosHalf, b.Cx, b.Cz, ground, out _))) continue;
                 double harm = b.Team == team ? DemoHooks.OwnWallDamage(w, damage) : damage;   // demo-hook
                 b.Hp -= harm;
                 // lane S2: the structure answers (and the swing is no longer a whiff: Combat counts the event)

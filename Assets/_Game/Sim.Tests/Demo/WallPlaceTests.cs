@@ -8,8 +8,8 @@ namespace CriticalMass.Sim.Tests.Demo
 {
     /// <summary>
     /// Where the Builder's pieces stand when the camera is behind him, and whether his hammer reaches them from there. That camera aims
-    /// 2.5 to 22 units ahead (GroundCamera.AimPoint), which BuildConfig.Reach cuts to 3: so every wall stands out of his reach, and a place
-    /// near enough to be struck without a step exists only from some of the spots inside a square. Hence the guide's "Step up to your wall".
+    /// 2.5 to 22 units ahead (GroundCamera.AimPoint), which BuildConfig.Reach cuts to 3: so most walls stand out of his reach (all of them
+    /// while only a square's middle counted), and with the middle counting a nearer place would not have helped everywhere. Hence the guide's "Step up to your wall".
     /// </summary>
     public sealed class WallPlaceTests
     {
@@ -96,7 +96,7 @@ namespace CriticalMass.Sim.Tests.Demo
         public void FromBehindHimNoPlaceIsNearEnoughEverywhereSoTheLineSendsHimThere([Values(0, 1, 2)] int piece)
         {
             Ground(piece);
-            int all = 0, built = 0, now = 0;
+            int all = 0, built = 0, now = 0, face = 0, touched = 0;
             double near = double.PositiveInfinity, far = 0, sum = 0;
             Everywhere((px, pz, ux, uz) =>
             {
@@ -109,10 +109,13 @@ namespace CriticalMass.Sim.Tests.Demo
                 double d = Nearest(px, pz, cx, cz, dx, dz, len);
                 near = Math.Min(near, d); far = Math.Max(far, d); sum += d;
                 if (!double.IsInfinity(Struck(px, pz, ux, uz, cx, cz, dx, dz, len, false))) now++;
+                for (int k = -(len / 2); k < len - len / 2; k++)
+                    if (DemoHooks.Touches(_w, px, pz, ux, uz, _reach, _cosHalf, cx + k * dx, cz + k * dz, 0, out _)) { touched++; break; }
             });
-            Console.WriteLine($"[wall place] {Pieces[piece]}, {all} spots and directions: as it is {built} go up, their nearest square {near:F2} to {far:F2} u away (mean {sum / built:F2}), hammer {_reach:F2} u: {100.0 * now / all:F1} % struck without a step");
+            Console.WriteLine($"[wall place] {Pieces[piece]}, {all} spots and directions: as it is {built} go up, their nearest square {near:F2} to {far:F2} u away (mean {sum / built:F2}), hammer {_reach:F2} u: {100.0 * now / all:F1} % struck without a step if its middle counted, {100.0 * touched / all:F1} % where its face does (TouchFaces)");
             Assert.AreEqual(all, built);
-            Assert.AreEqual(0, now, "if this changes, the line may too");
+            Assert.AreEqual(0, now);
+            Assert.Less(touched, 0.5 * all, "if this changes, the line may too");
 
             // a shorter arm, with today's gap to every body
             double was = _w.Config.Depth.Build.Reach;
@@ -138,7 +141,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Less(bestStruck, all);
 
             // the best there can be: any square of the grid whose piece does not touch his body
-            int any = 0, face = 0;
+            int any = 0;
             int cells = piece == 2 ? 1 : 3;
             Everywhere((px, pz, ux, uz) =>
             {
@@ -155,7 +158,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 if (two) face++;
             });
             Console.WriteLine($"[wall place] {Pieces[piece]}, touching him almost: a square he can strike exists in {100.0 * any / all:F1} %; if a blow counted to the wall's face instead of its middle {100.0 * face / all:F1} %");
-            Assert.Less(any, all, "so nearer cannot keep the promise everywhere");
+            Assert.Less(any, all, "so nearer, with the middle counting, could not keep the promise everywhere");
         }
 
         /// <summary>And what the line promises is true: whichever way he built, he walks at it, is stopped by it or stands before it, and his
@@ -163,7 +166,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void HeStepsUpToItAndHisSwingLands([Values(0, 1, 2)] int piece)
         {
-            double most = 0;
+            double most = 0; int atOnce = 0;
             for (int d = 0; d < 16; d++)
             {
                 Ground(piece);
@@ -190,13 +193,13 @@ namespace CriticalMass.Sim.Tests.Demo
                     return false;
                 }
                 Assert.AreEqual(BuilderWalls.Built, BuilderWalls.Build(_w, 0, px + 9 * ux, pz + 9 * uz));
-                Assert.IsFalse(Lands(), "from where he built, direction " + d);
+                if (Lands()) { atOnce++; continue; }
                 int steps = 0;
                 for (; steps < 20 && !Lands(); steps++) DemoKit.Run(_w, 3, Look(go: true));
                 Assert.Less(steps, 20, "direction " + d);
                 most = Math.Max(most, Math.Sqrt(Math.Pow(_w.X[0] - px, 2) + Math.Pow(_w.Z[0] - pz, 2)));
             }
-            Console.WriteLine($"[wall place] {Pieces[piece]}: in 16 directions he walks {most:F1} u at most before his swing lands");
+            Console.WriteLine($"[wall place] {Pieces[piece]}: in 16 directions his swing lands at once in {atOnce}, and in the others after {most:F1} u at most");
         }
     }
 }

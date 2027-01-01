@@ -240,7 +240,7 @@ namespace CriticalMass.Sim.Core
             }
             // Structures (CM-05): the same swing chips enemy barricades in its arc; a Miner's pick also breaks breakables.
             int evBefore = w.EventHead; // b15: a swing that only hit a structure (it raised an event) is not a whiff
-            Barricades.DamageBarricadesInArc(w, i, ax, az, fx, fz, range, cosHalf, feel ? baseDmg * CombatFeel.StructureMul(w, a.Cls) : baseDmg);
+            Barricades.DamageBarricadesInArc(w, i, ax, az, fx, fz, range, cosHalf, feel ? baseDmg * CombatFeel.StructureMul(w, a.Cls) : baseDmg, swing: true);
             if (a.Cls == ClassId.Miner) Abilities.MinerWallBreak(w, i, ax, az, fx, fz);
             // CM-31: the same swing chips knock-down decorations in its arc (any class, bots included).
             Topple.ToppleInArc(w, i, ax, az, fx, fz, range, cosHalf);

@@ -17,8 +17,9 @@ namespace CriticalMass.Sim.Grid
             return t == Cell.Wall || t == Cell.Barricade || t == Cell.LowWall || t == Cell.BreakableIntact || t == Cell.BreakableCracked;   // b13-hook
         }
 
-        /// <summary>True when nothing blocks the segment (x0, z0) to (x1, z1), the cell (ignoreCx, ignoreCz) excepted.</summary>
-        public static bool Clear(MapDef map, double x0, double z0, double x1, double z1, int ignoreCx = int.MinValue, int ignoreCz = int.MinValue)
+        /// <summary>True when nothing blocks the segment (x0, z0) to (x1, z1), the cell (ignoreCx, ignoreCz) excepted. raisedAbove: raised
+        /// ground higher than this many levels blocks it too (only the demo's blows ask; by default none does).</summary>
+        public static bool Clear(MapDef map, double x0, double z0, double x1, double z1, int ignoreCx = int.MinValue, int ignoreCz = int.MinValue, int raisedAbove = int.MaxValue)
         {
             int cx = JsMath.FloorToInt(x0);
             int cz = JsMath.FloorToInt(z0);
@@ -38,7 +39,9 @@ namespace CriticalMass.Sim.Grid
                 if (!(cx == ignoreCx && cz == ignoreCz))
                 {
                     if (!MapGrid.InBounds(map, cx, cz)) return false;
-                    if (Blocks(map.Cells[cz * map.Width + cx])) return false;
+                    int i = cz * map.Width + cx;
+                    if (Blocks(map.Cells[i])) return false;
+                    if (raisedAbove != int.MaxValue && TerrainHeight.Raised(map, i) && map.Lift[i] > raisedAbove) return false;
                 }
                 if (cx == ex && cz == ez) return true;
                 if (tmx <= tmz)
