@@ -234,7 +234,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Match.Time = 100;
             HudState s = Egg();
             v.Apply(w, s, panel, false, 0.016f);
-            Assert.AreEqual("40%", Words(v, "Number").text);
+            Assert.AreEqual(two && !race && !panel ? "40%" : "40", Words(v, "Number").text);   // the new match screen alone writes the sign
             Assert.IsTrue(Words(v, "Number").gameObject.activeInHierarchy, "it can still turn the egg wild");
             s.Hatched = true;
             s.Kaiju = KaijuState.Crimson;
