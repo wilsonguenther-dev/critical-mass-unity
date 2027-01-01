@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.Hud.Player
         public const float Lift = 2.65f, TagHalfPx = 13f, GapPx = 3f;
         public const float ChunkHold = 0.25f, ChunkDrain = 0.9f, HealRise = 1.6f, HealGlowSeconds = 0.45f;
         public const float StructureSeconds = 2f;
+        /// <summary>The bar of a wall that fell goes once it has run empty: nothing stands there any more.</summary>
+        public const float FallenSeconds = 0.5f;
         /// <summary>The progress bar of the same hit gets this long to come up before this one stands in for it.</summary>
         public const float StandInAfter = 0.1f;
         /// <summary>Focus on the last enemy I hit for this long when the aim assist has no lock.</summary>
@@ -405,6 +407,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 Bar b = _walls[i];
                 if (_wallAge[i] >= StructureSeconds) { Hide(b); continue; }
                 _wallAge[i] += dt;
+                if (_wallShare[i] <= 0f && _wallAge[i] >= FallenSeconds) _wallAge[i] = StructureSeconds;
                 int ev = Step(ref b.Shown, ref b.Ghost, ref b.Hold, _wallShare[i], dt);
                 float dist = (_wallAt[i] - cp).magnitude;
                 if (_wallAge[i] >= StructureSeconds || !PxProject.Screen(cam, _wallAt[i], 0f, out Vector2 p)) { Hide(b); continue; }
