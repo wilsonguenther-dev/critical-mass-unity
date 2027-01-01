@@ -259,6 +259,39 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.None, At(58), "he knows the egg already");
         }
 
+        /// <summary>A throw that missed the egg is not a feeding: nothing is ticked off, and with empty hands he is sent for more.</summary>
+        [Test]
+        public void AThrowThatMissesFinishesNothing()
+        {
+            Start(ClassId.Farmer);
+            At(7);
+            Command(DemoCommandKind.AddBiomass, 3);
+            Assert.AreEqual(GuideStep.Throw, At(15));
+            Assert.IsTrue(DemoHooks.Queue(_w, new DemoCommand(DemoCommandKind.ThrowBiomass, 0, actor: 0, x: _w.X[0] + 3, z: _w.Z[0])));
+            DemoHooks.BeginTick(_w);
+            Assert.AreEqual(0, _w.Actors[0].CarryAmount);
+            Assert.AreEqual(GuideStep.Bush, At(16));
+            Assert.AreEqual(0, _g.JobsDone);
+            Command(DemoCommandKind.AddBiomass, 3);
+            Assert.AreEqual(GuideStep.Throw, At(20));
+            Happens(SimEventType.DeliverBiomass, 3);
+            Assert.AreNotEqual(GuideStep.Throw, At(21));
+            Assert.AreEqual(1, _g.JobsDone);
+
+            _w = DemoKit.Sandbox(4242, ClassId.Warrior);
+            _g = new GuidedMatch();
+            _g.Begin(_w, _m = new GuideMemory(), false);
+            At(0);
+            OnTheHill();
+            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+            Assert.AreEqual(GuideStep.Gather, At(31));
+            Command(DemoCommandKind.AddBiomass, 3);
+            Assert.AreEqual(GuideStep.Throw, At(32));
+            Assert.IsTrue(DemoHooks.Queue(_w, new DemoCommand(DemoCommandKind.ThrowBiomass, 0, actor: 0, x: _w.X[0] + 3, z: _w.Z[0])));
+            DemoHooks.BeginTick(_w);
+            Assert.AreEqual(GuideStep.Gather, At(33), "the egg still got nothing");
+        }
+
         [Test]
         public void TheMinerDigsAndPutsBack()
         {

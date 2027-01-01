@@ -65,6 +65,7 @@ namespace CriticalMass.Runtime.Game
             if (Says("crystal") && Says("egg") && (f.Carry != CarryKind.Corruption || f.Load == 0)) return "he carries no dark crystal";
             if (Says("biomass") && Says("to the egg") && (f.Carry == CarryKind.Corruption || f.Load == 0)) return "he carries no biomass";
             if (Says("here to feed")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
+            if (Says("to pick it up")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
             if (Says("glowing bush") && !f.BushLeft) return "no bush has anything left";
             if (Says("over the pillar") && !f.PillarStands) return "no pillar stands any more";
             if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;
