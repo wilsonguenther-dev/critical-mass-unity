@@ -1238,5 +1238,34 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 13386076
+ "bytes": 13389436,
+ "from": {
+  "Idle": "the kit, healer v4, Idle",
+  "IdleLook": "the kit, healer v4, IdleLook",
+  "Run": "the kit, healer v4, Run",
+  "Carry": "the kit, healer v4, Carry",
+  "Hit": "the kit, healer v4, Hit",
+  "Attack": "the game, healer_swing.py",
+  "Mend": "the kit, healer v4, Mend",
+  "KnockDown": "the kit, v3/healer_falls_v3.blend",
+  "GetUp": "the kit, v3/healer_falls_v3.blend",
+  "Death": "the kit, v3/healer_falls_v3.blend",
+  "DeathB": "the kit, v3/healer_falls_v3.blend",
+  "HitHeavy": "the kit, v3/healer_falls_v3.blend",
+  "Walk": "the game, Walk of Warrior_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",
+  "Cheer": "the game, Cheer of Warrior_Clips.fbx",
+  "UseItem": "the game, UseItem of Warrior_Clips.fbx",
+  "Cast": "the game, Cast of Warrior_Clips.fbx",
+  "Throw": "the game, Throw of Warrior_Clips.fbx",
+  "PickUp": "the game, PickUp of Warrior_Clips.fbx",
+  "Gather": "the game, Gather of Warrior_Clips.fbx",
+  "SitDown": "the game, SitDown of Warrior_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Warrior_Clips.fbx"
+ }
 }
