@@ -97,29 +97,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1, l.Shown(MoveHint.Jump), "it was there: it counts");
         }
 
-        /// <summary>Low things lie only at the nest, so most players never ran at one and never heard of the jump.</summary>
+        /// <summary>"Jump over low walls" came on a free run at the base, and there was no low wall anywhere near.</summary>
         [Test]
-        public void OnAFreeRunTheJumpIsNamedOnceAndTheSecondTimeWhereItHelps()
+        public void WithoutALowThingBeforeHimNothingIsSaidOfTheJumpHoweverLongHeRuns()
         {
             var l = new MoveLessons();
-            Assert.AreEqual(MoveHint.None, l.Step(true, false, false, false, 1, true), "another hint is about to come");
-            Assert.AreEqual(MoveHint.Jump, l.Step(true, true, false, false, Dt, true));
-            Assert.IsTrue(l.InPassing);
-            Assert.AreEqual(MoveLessons.ReadSeconds, Play(l, 30, false, false), 0.1, "he may stop running and still read it");
-            int n = 0;
-            for (double t = 0; t < 200; t += Dt) if (l.Step(true, true, false, false, Dt, true) != MoveHint.None) n++;
-            Assert.AreEqual(0, n, "a free run is no reason for a second time");
-            Assert.Greater(Play(l, 5, true, false), 1, "a low wall is");
-            Assert.IsFalse(l.InPassing);
-
-            l.Forget();
-            l.Step(true, true, false, false, 1, true);
-            Assert.IsTrue(l.InPassing);
-            l.Step(true, true, true, false, Dt, true);
-            Assert.AreEqual(MoveHint.Jump, l.Now);
-            Assert.IsFalse(l.InPassing, "now there is one before him, and the words say: over it");
-            l.Forget();
-            Assert.AreEqual(MoveHint.Dash, l.Step(true, true, false, true, 1, true), "the dash helps now, the jump can wait");
+            Assert.AreEqual(0, Play(l, 300, false, false), 0.001);
+            Assert.AreEqual(0, l.Shown(MoveHint.Jump));
+            Assert.Greater(Play(l, 5, true, false), 1, "here is one");
         }
 
         [Test]
@@ -156,7 +141,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             static double Reach(MoveLessons l, double seconds, bool lands, bool start = true)
             {
                 int n = 0;
-                for (double t = 0; t < seconds; t += Dt) if (l.Step(true, start, false, false, Dt, false, lands) == MoveHint.Hit) n++;
+                for (double t = 0; t < seconds; t += Dt) if (l.Step(true, start, false, false, Dt, lands) == MoveHint.Hit) n++;
                 return n * Dt;
             }
             var l = new MoveLessons();
@@ -180,7 +165,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var l = new MoveLessons();
             Assert.Greater(Play(l, 1, false, true), 0.5);
             Assert.AreEqual(MoveHint.Dash, l.Now);
-            for (double t = 0; t <= MoveLessons.SureSeconds + Dt; t += Dt) l.Step(true, true, false, true, Dt, false, true);
+            for (double t = 0; t <= MoveLessons.SureSeconds + Dt; t += Dt) l.Step(true, true, false, true, Dt, true);
             Assert.AreEqual(MoveHint.Hit, l.Now, "an enemy within reach is more urgent than the dash");
             l.Did(MoveHint.Hit);
             Assert.IsTrue(l.Left(MoveHint.Dash), "the dash comes once more");

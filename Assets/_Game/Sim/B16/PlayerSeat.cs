@@ -256,8 +256,10 @@ namespace CriticalMass.Sim.Core
             if (src != null)
                 for (int k = 0; k < src.Length && !nodeNear; k++)
                     nodeNear = Near(x, z, src[k].X, src[k].Z, nodeReach);
-            bool other = atShrine
-                || Stations.InStation(w, i)
+            // the demo has no stations, and its egg gives nothing: there a press on the base's pad, or with empty hands at the egg, got no answer at all
+            bool demo = w.Config.Depth.Demo.On;
+            bool other = (atShrine && (!demo || a.CarryAmount > 0 || a.CarryMeat > 0))
+                || ((!demo || Stations.On(w)) && Stations.InStation(w, i))
                 || BuiltPieces.PieceInReach(w, i) >= 0
                 || (w.Builder != null && w.Builder.CarryPiece != null && i < w.Builder.CarryPiece.Length && w.Builder.CarryPiece[i] >= 0)
                 || (a.Cls == ClassId.Builder && w.Depth.BridgeState == MapEvents.BridgeBroken);

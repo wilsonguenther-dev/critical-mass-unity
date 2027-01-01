@@ -660,8 +660,6 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     v.SetPrompt(14, MoveHints.JumpWords, "Jump", -1, -1f);
                     Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over it", v.PromptLine);
-                    v.SetPrompt(14, MoveHints.JumpFor, "Jump", -1, -1f);
-                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over low walls", v.PromptLine);
                     v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
                     Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash", v.PromptLine);
                     v.SetPrompt(15, MoveHints.HitWords, "Attack", -1, -1f);

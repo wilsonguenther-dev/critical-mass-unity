@@ -25,13 +25,11 @@ namespace CriticalMass.Runtime.Hud
         readonly int[] _shown = new int[4];
         readonly bool[] _done = new bool[4];
         readonly double[] _sure = new double[4], _endedAt = new double[4];
-        double _clock, _for, _away, _lastEnd, _run;
+        double _clock, _for, _away, _lastEnd;
 
         public MoveLessons() => Forget();
 
         public MoveHint Now { get; private set; }
-        /// <summary>The jump is named on a free run, with nothing low before him: the words say what it is for.</summary>
-        public bool InPassing { get; private set; }
         public int Shown(MoveHint m) => _shown[(int)m];
         public bool Done(MoveHint m) => _done[(int)m];
         /// <summary>It may still be shown to this player.</summary>
@@ -42,7 +40,7 @@ namespace CriticalMass.Runtime.Hud
         {
             Stop();
             for (int i = 0; i < 4; i++) { _shown[i] = 0; _done[i] = false; _sure[i] = 0; _endedAt[i] = double.NegativeInfinity; }
-            _clock = _for = _away = _run = 0;
+            _clock = _for = _away = 0;
             _lastEnd = double.NegativeInfinity;
         }
 
@@ -59,16 +57,12 @@ namespace CriticalMass.Runtime.Hud
             if (Now == MoveHint.None) return;
             _endedAt[(int)Now] = _lastEnd = _clock;
             Now = MoveHint.None;
-            InPassing = false;
         }
 
-        /// <summary>One frame. free: nothing with a better claim wants the prompt; start: and nothing is about to. freeRun: he runs on free ground and has time to
-        /// read, which is reason enough for a jump he has never been told about; the second time it is only said where it helps.
-        /// hitLands: a blow pressed now lands on somebody.</summary>
-        public MoveHint Step(bool free, bool start, bool jumpHelps, bool dashHelps, double dt, bool freeRun = false, bool hitLands = false)
+        /// <summary>One frame. free: nothing with a better claim wants the prompt; start: and nothing is about to. hitLands: a blow pressed now lands on somebody.</summary>
+        public MoveHint Step(bool free, bool start, bool jumpHelps, bool dashHelps, double dt, bool hitLands = false)
         {
             _clock += dt;
-            _run = freeRun ? _run + dt : 0;
             bool jump = Sure(MoveHint.Jump, jumpHelps, dt), dash = Sure(MoveHint.Dash, dashHelps, dt), hit = Sure(MoveHint.Hit, hitLands, dt) && Due(MoveHint.Hit);
             if (hit && free && start && Now != MoveHint.Hit)
             {
@@ -79,15 +73,13 @@ namespace CriticalMass.Runtime.Hud
             if (Now != MoveHint.None)
             {
                 _for += dt;
-                InPassing &= !jumpHelps;   // now there is something to jump over
-                _away = (Now == MoveHint.Jump && !jumpHelps && !InPassing) || (Now == MoveHint.Hit && !hitLands) ? _away + dt : 0;
+                _away = (Now == MoveHint.Jump && !jumpHelps) || (Now == MoveHint.Hit && !hitLands) ? _away + dt : 0;
                 if (!free || _for >= ReadSeconds || _away >= (Now == MoveHint.Hit ? GoneSeconds : LeaveSeconds)) Stop();
             }
             else if (free && start && _clock - _lastEnd >= PauseSeconds)
             {
                 if (jump && Due(MoveHint.Jump)) Begin(MoveHint.Jump);
                 else if (dash && Due(MoveHint.Dash)) Begin(MoveHint.Dash);
-                else if (_run >= SureSeconds && _shown[(int)MoveHint.Jump] == 0 && Due(MoveHint.Jump)) { Begin(MoveHint.Jump); InPassing = true; }
             }
             return Now;
         }
@@ -111,7 +103,7 @@ namespace CriticalMass.Runtime.Hud
     public static class MoveHints
     {
         public const string JumpKey = "cm.hint.jump", DashKey = "cm.hint.dash", HitKey = "cm.hint.hit";
-        public const string JumpWords = "jump over it", JumpFor = "jump over low walls", DashWords = "dash";
+        public const string JumpWords = "jump over it", DashWords = "dash";
         /// <summary>Before and behind the key: "In reach: [key] hit now".</summary>
         public const string ReachWords = "In reach:", HitWords = "hit now";
         /// <summary>For so long a free stretch is reason enough for the first time; the second time it always is.</summary>
@@ -119,18 +111,15 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The way to the hill must be at least this long, in metres: nobody is told to dash past it.</summary>
         public const double WayLeft = 6;
 
-        /// <summary>From here on a free run is reason enough to name the jump once: the keys to walk with, the dash and the view have had their turn.</summary>
-        public const double JumpFrom = 20;
-
         static readonly MoveLessons Lessons = new MoveLessons();
         static bool _read;
         static World _world;
         static int _tick;
-        static bool _jump, _dash, _run, _hit;
+        static bool _jump, _dash, _hit;
 
         public static MoveHint Now => Lessons.Now;
         /// <summary>What the prompt says behind the key.</summary>
-        public static string Words => Lessons.Now == MoveHint.Hit ? HitWords : Lessons.Now == MoveHint.Dash ? DashWords : Lessons.InPassing ? JumpFor : JumpWords;
+        public static string Words => Lessons.Now == MoveHint.Hit ? HitWords : Lessons.Now == MoveHint.Dash ? DashWords : JumpWords;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Forget()
@@ -138,7 +127,7 @@ namespace CriticalMass.Runtime.Hud
             Lessons.Forget();
             _read = false;
             _world = null;
-            _jump = _dash = _run = _hit = false;
+            _jump = _dash = _hit = false;
         }
 
         /// <summary>One frame of a match: what the prompt should name now.</summary>
@@ -164,10 +153,9 @@ namespace CriticalMass.Runtime.Hud
                 _jump = Lessons.Left(MoveHint.Jump) && MoveCues.JumpHelps(w, me);
                 _dash = Lessons.Left(MoveHint.Dash) && (EnemyNear(w, me) || (OnTheWay(w.Match.Time, Lessons.Shown(MoveHint.Dash)) && HillGuide.Has && HillGuide.Metres > WayLeft
                     && MoveCues.DashHelps(w, me, HillGuide.X, HillGuide.Z)));
-                _run = Lessons.Left(MoveHint.Jump) && Lessons.Shown(MoveHint.Jump) == 0 && w.Match.Time >= JumpFrom && MoveCues.FreeRun(w, me);
                 _hit = Lessons.Left(MoveHint.Hit) && InReach.Foe(w, me) >= 0;
             }
-            return Lessons.Step(free, start, _jump, _dash, dt, _run, _hit);
+            return Lessons.Step(free, start, _jump, _dash, dt, _hit);
         }
 
         /// <summary>A blow of his has landed on an enemy (PlayerHud, which reads the hits): he knows how.</summary>

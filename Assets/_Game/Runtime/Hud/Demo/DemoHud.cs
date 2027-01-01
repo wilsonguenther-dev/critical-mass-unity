@@ -286,6 +286,9 @@ namespace CriticalMass.Runtime.Hud
             return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
+        /// <summary>The way to the egg, and the way to what he threw, can wait until the fight is over. Not at the egg itself: there one press is enough.</summary>
+        public static bool LoadWaits(HudState s) => s.InAFight && !s.AtEgg && CanWinTheEgg(s) && (s.CarryAmount > 0 || s.Loose != DemoHooks.LooseLoad.None);
+
         /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
         static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
             (s.GoalOpen || (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure));
@@ -309,6 +312,7 @@ namespace CriticalMass.Runtime.Hud
         /// who the kaiju has just chosen, a kaiju that attacks me, a Farmer at a bulb, what to do with what I carry, a score that stands still, the
         /// guide's step (but before the hatch a Farmer has his egg instead of the way to the hill), a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
         /// first), and else the hill, for where I am.
+        /// In a fight, or nearly knocked out, nobody is sent away with what he carries or to what he threw (LoadWaits): then the hill, as with empty hands.
         /// </summary>
         public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
@@ -316,10 +320,10 @@ namespace CriticalMass.Runtime.Hud
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
-            bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
+            bool wait = LoadWaits(s), bulb = CanWinTheEgg(s) && !wait && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
             if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return DemoGuide.FeedTheEgg;
-            if (!one && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
-            if (!one && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
+            if (!one && !wait && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
+            if (!one && !wait && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
