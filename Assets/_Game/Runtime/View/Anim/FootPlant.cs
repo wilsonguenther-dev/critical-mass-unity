@@ -162,6 +162,10 @@ namespace CriticalMass.Runtime.View.Anim
         /// rest at 0.04 to 0.13): what is more goes off his hips. The old fighters of a plain match leap in their side steps and runs,
         /// both feet up to 0.32 u in the air; the new ones stay under it by themselves (0.15 in the run, 0.08 in the side step).</summary>
         public const float MostFlight = 0.22f;
+        /// <summary>Between the push of one foot and the touch of the other both are off the ground for a tick or two: the pushing one just gone,
+        /// the landing one not yet there, the nearer of them 0.07 to 0.09 u over where it stands. What the nearer one (toes or heel) is over
+        /// LowFlight comes off the hips by FlightShare, never more than FlightDrop (u): the run keeps its stride and has less of a hop.</summary>
+        public const float LowFlight = 0.03f, FlightShare = 0.6f, FlightDrop = 0.035f;
         /// <summary>A foot swinging past the other clears the ground by this much (u): several class clips scrape the toes there.</summary>
         public const float SwingClear = 0.06f;
         /// <summary>Above this speed the body is thrown or dodging, and its feet do slide (u/s; the fastest class runs 4.2).</summary>
@@ -182,7 +186,7 @@ namespace CriticalMass.Runtime.View.Anim
         public static bool GivesUp(Vector2 wanted, Vector2 got) =>
             (got - wanted).sqrMagnitude > GiveUp * GiveUp || wanted.sqrMagnitude >= MaxHold * MaxHold * 0.998f;
 
-        struct Foot { public bool Down, HasFloor, Stepping; public float Floor, Lift; public Vector2 At, Off; }
+        struct Foot { public bool Down, HasFloor, Stepping, HasHeel; public float Floor, Heel, Lift; public Vector2 At, Off; }
 
         Foot _l, _r;
 
@@ -196,18 +200,23 @@ namespace CriticalMass.Runtime.View.Anim
         {
             float rootY = m.Transform.position.y;
             bool walking = Locomotion.MoveWeight(speed) >= 0.5f && speed <= MaxSpeed;
-            if (walking) KeepLow(m, rootY + groundL, rootY + groundR);
+            if (walking) KeepLow(m, rootY + groundL, rootY + groundR, _l, _r);
             Leg(m, ref _l, "upperleg.l", "lowerleg.l", "foot.l", "toes.l", phase - refPlant, walking, rootY + groundL, dt);
             Leg(m, ref _r, "upperleg.r", "lowerleg.r", "foot.r", "toes.r", phase - refPlant - 0.5, walking, rootY + groundR, dt);
         }
 
-        static void KeepLow(ModelView m, float floorL, float floorR)
+        static void KeepLow(ModelView m, float floorL, float floorR, in Foot l, in Foot r)
         {
             Transform hips = m.Bone("hips"), footL = m.Bone("foot.l"), toesL = m.Bone("toes.l"), footR = m.Bone("foot.r"), toesR = m.Bone("toes.r");
             if (hips == null || footL == null || toesL == null || footR == null || toesR == null) return;
             float over = Over(Mathf.Min(footL.position.y, toesL.position.y) - floorL, Mathf.Min(footR.position.y, toesR.position.y) - floorR);
+            if (l.HasFloor && r.HasFloor && l.HasHeel && r.HasHeel)
+                over = Mathf.Max(over, Hop(Mathf.Min(toesL.position.y - floorL - l.Floor, footL.position.y - floorL - l.Heel), Mathf.Min(toesR.position.y - floorR - r.Floor, footR.position.y - floorR - r.Heel)));
             if (over > 0f) hips.position -= Vector3.up * over;
         }
+
+        /// <summary>How far the hips come down in the flight of a step, the feet this far over where each of them stands (pure).</summary>
+        public static float Hop(float left, float right) => Mathf.Clamp((Mathf.Min(left, right) - LowFlight) * FlightShare, 0f, FlightDrop);
 
         /// <summary>How far he hangs too high with his feet this far off the ground (pure).</summary>
         public static float Over(float left, float right) => Mathf.Max(0f, Mathf.Min(left, right) - MostFlight);
@@ -228,6 +237,13 @@ namespace CriticalMass.Runtime.View.Anim
             }
             else Step(ref f.Down, ref f.HasFloor, ref f.Floor, ref f.At, ref f.Off, ref f.Lift, new Vector2(toe.x, toe.z), toe.y - rootY,
                 near, walking, dt);
+            if (f.Down)
+            {
+                // The ankle's height with the foot on the ground: its lowest, forgotten like the floor.
+                float heel = foot.position.y - rootY;
+                f.Heel = f.HasHeel ? Mathf.Min(heel, f.Heel + FloorRise * (float)dt) : heel;
+                f.HasHeel = true;
+            }
             if (f.Off.sqrMagnitude < 1e-8f && f.Lift < 1e-4f) return;
 
             Vector3 hip = upper.position, knee = lower.position, ankle = foot.position;

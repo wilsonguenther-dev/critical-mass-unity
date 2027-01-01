@@ -305,6 +305,11 @@ namespace CriticalMass.Runtime.View.Anim
             return n < 0.01f ? Quaternion.identity : Quaternion.AngleAxis(n, new Vector3(_lean.y / n, 0f, -_lean.x / n));
         }
 
+        /// <summary>How far a swing at nothing tips the whole model this frame (up to 9 degrees forward about his feet). Set before Apply, which
+        /// makes it a bend in the hips: hips and feet stay where the run or the stand has them. They used to go along, so the pushing
+        /// foot of a runner came up with the swing and the toes of a standing one went 0.026 u into the ground.</summary>
+        public Quaternion Strike = Quaternion.identity;
+
         /// <summary>Something pushes him: his body tips that way (degrees a second) and the spring of the lean brings him back.</summary>
         public void Push(Vector2 degPerSecond) => _leanV += degPerSecond;
 
@@ -395,10 +400,10 @@ namespace CriticalMass.Runtime.View.Anim
             dt = Mathf.Min(Mathf.Max(0f, dt), MaxFrame);
             Transform root = m.Transform;
             Vector3 origin = root.position;
-            Quaternion unlean = Quaternion.Inverse(LeanRotation());
+            Quaternion unlean = Quaternion.Inverse(LeanRotation() * Strike);
             float y = (float)yaw;
             float yawRate = _hasYaw && dt > 0f ? Mathf.DeltaAngle(_prevYaw, y) / dt : 0f;
-            // The ankles and toes as the clip has them, upright: the lean is the body's, the feet stay flat on the floor.
+            // The ankles and toes as the clip has them, upright: the lean and the tip of a swing are the body's, the feet stay flat on the floor.
             Vector3 toeL = origin + unlean * (_leg[3].position - origin), toeR = origin + unlean * (_leg[7].position - origin);
             Quaternion footL = unlean * _leg[2].rotation, footR = unlean * _leg[6].rotation;
             Vector3 ankleL = origin + unlean * (_leg[2].position - origin), ankleR = origin + unlean * (_leg[6].position - origin);
@@ -426,6 +431,8 @@ namespace CriticalMass.Runtime.View.Anim
             else _carry *= Mathf.Exp(-dt / 0.05f);
             _hipsY = hipsUp + _carry;
             Vector3 shift = face * new Vector3(side, _sink + _carry, 0f);
+            Vector3 hipsAt = _hips.position - origin;
+            shift += LeanRotation() * (unlean * hipsAt) - hipsAt;
 
             // In a turn on the spot the chest and head come first and the hips follow.
             if (_hasYaw) _hipLag = Mathf.Clamp(_hipLag - Mathf.DeltaAngle(_prevYaw, y) * _still, -24f, 24f);

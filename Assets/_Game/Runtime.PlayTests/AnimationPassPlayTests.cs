@@ -303,13 +303,13 @@ namespace CriticalMass.Runtime.PlayTests
                 for (int k = 0; k <= 8; k++)
                 {
                     double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs, out double up, out double hang);
-                    string what = $"{who} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
+                    string what = $"{who} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}{(_strike ? ", striking" : "")}";
                     Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs, both feet up {100 * up:0} percent of the time, at most {hang:0.00} s on end");
                     if (k == 0) first = slide;
                     planted += pairs;
                     if (_strike)
                     {
-                        if (up > MostBothUp || hang > LongestHang) _bad.Add($"{what}, striking: both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
+                        if (up > MostBothUp || hang > LongestHang) _bad.Add($"{what}: both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
                         continue;
                     }
                     if (k == 8)
