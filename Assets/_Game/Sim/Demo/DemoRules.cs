@@ -17,6 +17,10 @@ namespace CriticalMass.Sim.Core
         /// <summary>Wall wood each team starts with. Wood gathering is off, so the usual 4 would run out and never come back.</summary>
         public const double WallWood = 999;
 
+        /// <summary>Health of a short wall's cell: 57, a normal match's is 60. A played Miner's blow is exactly 57, so his pick, the tool for
+        /// walls, again breaks one in one blow, where every other class needs two. Nobody else's count changes.</summary>
+        public const double ShortWallHp = 57;
+
         /// <summary>THE walking pace of a sandbox match: every fighter of both teams, played or computer, walks this many times his normal
         /// speed (1 = as a normal match). Change it here and nowhere else; everything that has to go with it reads it.</summary>
         public const double WalkPace = 1.15;
@@ -76,6 +80,9 @@ namespace CriticalMass.Sim.Core
             d.Dodge.On = true;
             d.Build.On = true;
             d.Build.StartWood = WallWood;
+            d.Build.ShortHp = ShortWallHp;
+            d.Demo.Breaks.OwnWalls = true;    // a player's blows break his own side's walls too, at half damage
+            d.Demo.Breaks.HitBlocks = true;   // and take raised blocks down
 
             DemoHooks.LaneRules(cfg);
             Walk(cfg);

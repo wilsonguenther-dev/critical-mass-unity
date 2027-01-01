@@ -1683,7 +1683,7 @@ namespace CriticalMass.Runtime.Menu
                 Slider(tab, 6, "ANNOUNCER", () => GameSettings.AnnouncerVolume, v => GameSettings.AnnouncerVolume = v),
                 Stepper(tab, 7, "LESS SOUND", () => GameSettings.LessSound ? "ON" : "OFF", d => GameSettings.LessSound = !GameSettings.LessSound),
             };
-            Note(tab, 8, "A mute keeps the slider's level. Less sound keeps your own sounds, threats and big moments.");
+            Note(tab, 8, "A mute keeps the slider's level. Less sound keeps your own sounds, threats and the big events.");
             ChainInTab(items);
             return tab.gameObject;
         }
