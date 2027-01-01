@@ -244,13 +244,14 @@ namespace CriticalMass.Runtime.Hud
             NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
 
         public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
-            KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
+            KnockItDown = "Hit it together to knock it down", HitAzures = "Azure's kaiju is close. " + KnockItDown, HitCrimsons = "Crimson's kaiju is close. " + KnockItDown;
 
-        /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none.</summary>
+        /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none. A side's kaiju can be knocked out and is then
+        /// gone for a minute, so the other side is not sent away from it.</summary>
         public static string Danger(HudState s)
         {
             if (s.Kaiju == KaijuState.Berserk) return s.KaijuNear ? KeepOut : s.WildOnHill ? WildHill : null;
-            return !s.KaijuNear ? null : s.Kaiju == KaijuState.Azure ? KeepOffAzure : KeepOffCrimson;
+            return !s.KaijuNear ? null : s.Kaiju == KaijuState.Azure ? HitAzures : HitCrimsons;
         }
 
         /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
@@ -296,7 +297,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>
         /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
-        /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
+        /// who the kaiju has just chosen, a kaiju that attacks me, what to do with what I carry, a score that stands still, the
         /// guide's step, a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
         /// first), and else the hill, for where I am.
         /// </summary>

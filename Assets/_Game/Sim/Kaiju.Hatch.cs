@@ -134,6 +134,7 @@ namespace CriticalMass.Sim.Core
             if (k.State == KaijuState.Crimson && src.Team != TeamId.Azure) return 0;
             if (k.State == KaijuState.Neutral) k.Threat[sourceId] = JsMath.F32(w.Config.Kaiju.NeutralThreatMemorySeconds);
             else if (Phys.On(w, w.Config.Physics.KaijuHillSiege)) w.KaijuNav.HitBy[sourceId] = w.Config.Physics.KaijuHitMemorySeconds; // fix/kaiju-hill-1
+            amount = DemoHooks.KaijuBlow(w, amount);   // demo-hook
             k.Hp -= amount;
             KaijuTypes.OnDamaged(w); // b13-k: a hit restarts the REGROWTH wait
             // DG-16 (view request): who hit the Kaiju and where, for effects: the point on its hit radius toward the attacker.

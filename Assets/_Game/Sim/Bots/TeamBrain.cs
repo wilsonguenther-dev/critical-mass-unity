@@ -59,6 +59,7 @@ namespace CriticalMass.Sim.Bots
             if (quota > count - 1) quota = Math.Max(0, count - 1);
             Kaiju k = w.Kaiju;
             for (int c = 0; c < count; c++) desired[c] = (byte)BotsState.RoleHill;
+            if (count > 0 && DemoHooks.KaijuHitters(w, (int)w.Actors[ids[0]].Team, ids, count, desired)) return;   // demo-hook
             for (int q = 0; q < quota; q++)
             {
                 int best = -1;
@@ -314,6 +315,7 @@ namespace CriticalMass.Sim.Bots
             }
             px = k.X + ox / l * reach * 0.75;
             pz = k.Z + oz / l * reach * 0.75;
+            DemoHooks.HitsFromTheHill(w, ox, oz, l, reach, ref px, ref pz);   // demo-hook
         }
 
         /// <summary>
