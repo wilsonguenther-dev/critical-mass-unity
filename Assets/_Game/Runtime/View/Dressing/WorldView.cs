@@ -1225,11 +1225,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
                 _cellSets.Add(set);
                 _cellMats.Add(cellMats);
-                if (_breakables.Count % 16 == 0)
-                {
-                    _buildDone++;
-                    yield return null;
-                }
+                if (_breakables.Count % 16 == 0) _buildDone++;
+                yield return null;   // one section a step
             }
             SyncBreakables();
             _dressed = Plan.Dressed;
@@ -1886,6 +1883,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public GroupStreams S;
             /// <summary>A big still group's triangles sorted by place; null for the others.</summary>
             public StoneCells Cells;
+            /// <summary>The first point of each part: a part's points lie together.</summary>
+            public int[] First;
             /// <summary>The numbers of the pieces in it that may go (FadeOwner); null for none.</summary>
             public HashSet<float> Pieces;
             /// <summary>Something in it is nobody's: stone, ground.</summary>
@@ -1932,9 +1931,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 List<Vector2> uv = s.UV;
                 List<int> tri = s.Tri;
                 Dictionary<int, int> map = s.Map;
+                job.First = new int[job.Parts.Length];
+                int nth = 0;
                 foreach (var (d, sub, m, nm, sw) in job.Parts)
                 {
                     map.Clear();
+                    job.First[nth++] = v.Count;
                     job.Stone |= sw.Owner < 1.5f;
                     if (sw.Owner > 1.5f && job.Casting != ShadowCastingMode.ShadowsOnly) (job.Pieces ??= new HashSet<float>()).Add(sw.Owner);
                     foreach (int i in d.Subs[sub])
@@ -2024,6 +2026,24 @@ namespace CriticalMass.Runtime.View.Dressing
             }
         }
 
+        /// <summary>Tests: every group as it is made, before its mesh leaves for the graphics card: name, points, triangles, the first point of each part and the
+        /// box its own piece stood in (the file's, moved to its place; null for a grown crown, which is not in the file).</summary>
+        public static Action<string, List<Vector3>, List<int>, int[], Bounds?[]> GroupForTests;
+
+        private static Bounds?[] PartBoxes(GroupJob job)
+        {
+            var boxes = new Bounds?[job.Parts.Length];
+            for (int k = 0; k < boxes.Length; k++)
+            {
+                MeshData d = job.Parts[k].d;
+                if (d.Sway != null) continue;
+                var box = new Bounds(job.Parts[k].m.MultiplyPoint3x4(d.Min), Vector3.zero);
+                for (int c = 1; c < 8; c++) box.Encapsulate(job.Parts[k].m.MultiplyPoint3x4(new Vector3((c & 1) == 0 ? d.Min.x : d.Max.x, (c & 2) == 0 ? d.Min.y : d.Max.y, (c & 4) == 0 ? d.Min.z : d.Max.z)));
+                boxes[k] = box;
+            }
+            return boxes;
+        }
+
         /// <summary>The mesh and GameObject of a computed group (main thread).</summary>
         private GameObject FinishGroup(GroupJob job)
         {
@@ -2039,6 +2059,7 @@ namespace CriticalMass.Runtime.View.Dressing
             List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
             List<int> tri = s.Tri;
             bool sways = job.Sways;
+            GroupForTests?.Invoke(name, v, tri, job.First, PartBoxes(job));
             var mesh = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.SetVertices(v);
             mesh.SetNormals(n);

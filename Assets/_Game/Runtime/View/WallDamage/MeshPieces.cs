@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace CriticalMass.Runtime.View.WallDamage
 {
@@ -18,7 +19,7 @@ namespace CriticalMass.Runtime.View.WallDamage
 
     /// <summary>
     /// wall-damage-1: cuts authored meshes into pieces at load (never per frame): connected islands (a barricade's planks and
-    /// posts, a wall's blocks) or the triangles nearest each Sim cell (one breakable wall section into one piece per cell).
+    /// posts, a wall's blocks) or the share of each Sim cell (one breakable wall section into one piece per cell, StoneCut).
     /// Also bakes thin crack strips that lie ON the piece's own faces (they move and tilt with it). Needs readable meshes:
     /// every Try* returns null for a mesh that is not, and the callers keep the authored look.
     /// </summary>
@@ -92,77 +93,55 @@ namespace CriticalMass.Runtime.View.WallDamage
         }
 
         /// <summary>
-        /// Splits a wall-section mesh into one piece per Sim cell: each triangle goes to the cell whose centre is nearest its
-        /// centre (toSim maps a source-space point to sim x, z). Pieces keep the section's space (Pivot = zero) so they draw
-        /// exactly where the authored section drew. A cell with no triangles gets null.
+        /// Splits a wall-section mesh into one piece per Sim cell (toSim maps a source-space point to sim x, z): a stone that reaches well into
+        /// two cells is cut through between them and its cut is closed, a smaller one goes whole to the cell it stands in (StoneCut). Pieces keep the
+        /// section's space (Pivot = zero) so they draw exactly where the authored section drew. A cell with no stone gets null.
         /// </summary>
         public static MeshPiece[] TryCells(Mesh src, System.Func<Vector3, Vector2> toSim, IList<int> cells, int width, int seed)
         {
             if (src == null || !src.isReadable || cells == null || cells.Count == 0) return null;
-            Vector3[] v = src.vertices;
-            int subs = src.subMeshCount;
-            var tris = new int[subs][];
-            var owner = new int[subs][];
-            for (int s = 0; s < subs; s++)
-            {
-                tris[s] = src.GetTriangles(s);
-                int[] t = tris[s];
-                owner[s] = new int[t.Length / 3];
-                for (int k = 0; k + 2 < t.Length; k += 3)
-                {
-                    Vector2 p = toSim((v[t[k]] + v[t[k + 1]] + v[t[k + 2]]) / 3f);
-                    int best = 0;
-                    float bd = float.MaxValue;
-                    for (int c = 0; c < cells.Count; c++)
-                    {
-                        float dx = p.x - (cells[c] % width + 0.5f), dz = p.y - (cells[c] / width + 0.5f);
-                        float d = dx * dx + dz * dz;
-                        if (d < bd) { bd = d; best = c; }
-                    }
-                    owner[s][k / 3] = best;
-                }
-            }
+            StoneCut.Share[] shares = Cutter(src).Cut(StoneCut.Cells(toSim, cells, width));
             var pieces = new MeshPiece[cells.Count];
-            for (int c = 0; c < cells.Count; c++)
-            {
-                int cc = c;
-                pieces[c] = Build(src, v, tris, (s, k) => owner[s][k / 3] == cc, seed + c * 13, false);
-            }
+            for (int c = 0; c < cells.Count; c++) pieces[c] = FromShare(src, shares[c], seed + c * 13, false);
             return pieces;
         }
 
         /// <summary>
-        /// wall-damage-2: cuts a mesh into up to n x n x n chunky pieces by where each triangle's centre falls in its bounds
-        /// (a wall block is one welded island, so islands alone would throw it as one slab). Pieces are recentred.
+        /// wall-damage-2: cuts a mesh into up to n x n x n chunky pieces, closed on every side (a wall block is one welded island, so
+        /// islands alone would throw it as one slab). Pieces are recentred.
         /// </summary>
         public static MeshPiece[] TryGrid(Mesh src, int n, int seed)
         {
             if (src == null || !src.isReadable || src.vertexCount == 0 || n < 1) return null;
-            Vector3[] v = src.vertices;
-            Bounds bb = src.bounds;
-            Vector3 lo = bb.min, sz = Vector3.Max(bb.size, Vector3.one * 1e-4f);
-            int subs = src.subMeshCount;
-            var tris = new int[subs][];
-            var cellOf = new int[subs][];
-            for (int s = 0; s < subs; s++)
-            {
-                tris[s] = src.GetTriangles(s);
-                int[] t = tris[s];
-                cellOf[s] = new int[t.Length / 3];
-                for (int k = 0; k + 2 < t.Length; k += 3)
-                {
-                    Vector3 c = (v[t[k]] + v[t[k + 1]] + v[t[k + 2]]) / 3f - lo;
-                    int gx = Mathf.Clamp((int)(c.x / sz.x * n), 0, n - 1), gy = Mathf.Clamp((int)(c.y / sz.y * n), 0, n - 1), gz = Mathf.Clamp((int)(c.z / sz.z * n), 0, n - 1);
-                    cellOf[s][k / 3] = (gx * n + gy) * n + gz;
-                }
-            }
-            var pieces = new MeshPiece[n * n * n];
-            for (int g = 0; g < pieces.Length; g++)
-            {
-                int gg = g;
-                pieces[g] = Build(src, v, tris, (s, k) => cellOf[s][k / 3] == gg, seed + g * 11);
-            }
+            StoneCut.Share[] shares = Cutter(src).Cut(StoneCut.Grid(src.bounds.min, src.bounds.size, n));
+            var pieces = new MeshPiece[shares.Length];
+            for (int g = 0; g < pieces.Length; g++) pieces[g] = FromShare(src, shares[g], seed + g * 11, true);
             return Compact(pieces);
+        }
+
+        static StoneCut Cutter(Mesh src)
+        {
+            Vector3[] v = src.vertices, nrm = src.normals;
+            Color32[] col = src.colors32;
+            Vector2[] uv = src.uv;
+            var points = new StoneCut.Point[v.Length];
+            for (int i = 0; i < v.Length; i++)
+                points[i] = new StoneCut.Point { P = v[i], N = nrm.Length == v.Length ? nrm[i] : Vector3.up, C = col.Length == v.Length ? col[i] : new Color32(255, 255, 255, 255), UV = uv.Length == v.Length ? uv[i] : Vector2.zero };
+            var tris = new int[src.subMeshCount][];
+            for (int s = 0; s < tris.Length; s++) tris[s] = src.GetTriangles(s);
+            return new StoneCut(points, tris);
+        }
+
+        static MeshPiece FromShare(Mesh src, StoneCut.Share share, int seed, bool recentre)
+        {
+            if (share.Triangles == 0) return null;
+            var verts = new List<Vector3>(share.Points.Count);
+            var norms = new List<Vector3>(share.Points.Count);
+            var cols = new List<Color32>(share.Points.Count);
+            var uvs = new List<Vector2>(share.Points.Count);
+            foreach (StoneCut.Point p in share.Points) { verts.Add(p.P); norms.Add(p.N); cols.Add(p.C); uvs.Add(p.UV); }
+            return Make(src, verts, src.HasVertexAttribute(VertexAttribute.Normal) ? norms : null, src.HasVertexAttribute(VertexAttribute.Color) ? cols : null,
+                src.HasVertexAttribute(VertexAttribute.TexCoord0) ? uvs : null, share.Tris, seed, recentre);
         }
 
         /// <summary>wall-damage-2: a copy of a piece pushed out along its normals, every vertex one colour (drawn with the crack material).</summary>
@@ -203,7 +182,7 @@ namespace CriticalMass.Runtime.View.WallDamage
         }
 
         /// <summary>A piece from the triangles that pass keep(submesh, index of the triangle's first corner).</summary>
-        static MeshPiece Build(Mesh src, Vector3[] v, int[][] tris, System.Func<int, int, bool> keep, int seed, bool recentre = true)
+        static MeshPiece Build(Mesh src, Vector3[] v, int[][] tris, System.Func<int, int, bool> keep, int seed)
         {
             Vector3[] nrm = src.normals;
             Color32[] col = src.colors32;
@@ -241,6 +220,11 @@ namespace CriticalMass.Runtime.View.WallDamage
                 }
             }
             if (total == 0) return null;
+            return Make(src, verts, hasN ? norms : null, hasC ? cols : null, hasUv ? uvs : null, outTris, seed, true);
+        }
+
+        static MeshPiece Make(Mesh src, List<Vector3> verts, List<Vector3> norms, List<Color32> cols, List<Vector2> uvs, List<int>[] outTris, int seed, bool recentre)
+        {
             Vector3 pivot = Vector3.zero;
             if (recentre)
             {
@@ -252,13 +236,13 @@ namespace CriticalMass.Runtime.View.WallDamage
             var m = new Mesh { name = src.name + " piece" };
             if (verts.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             m.SetVertices(verts);
-            if (hasN) m.SetNormals(norms);
-            if (hasC) m.SetColors(cols);
-            if (hasUv) m.SetUVs(0, uvs);
-            m.subMeshCount = tris.Length;
-            for (int s = 0; s < tris.Length; s++) m.SetTriangles(outTris[s], s, false);
+            if (norms != null) m.SetNormals(norms);
+            if (cols != null) m.SetColors(cols);
+            if (uvs != null) m.SetUVs(0, uvs);
+            m.subMeshCount = outTris.Length;
+            for (int s = 0; s < outTris.Length; s++) m.SetTriangles(outTris[s], s, false);
             m.RecalculateBounds();
-            if (!hasN) m.RecalculateNormals();
+            if (norms == null) m.RecalculateNormals();
             var piece = new MeshPiece { Mesh = m, Pivot = pivot, Size = m.bounds.size.magnitude };
             piece.Cracks = new Mesh[3];
             for (int st = 1; st <= 3; st++) piece.Cracks[st - 1] = CrackMesh(m, seed, st);
