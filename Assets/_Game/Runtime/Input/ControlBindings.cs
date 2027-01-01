@@ -509,7 +509,7 @@ namespace CriticalMass.Runtime.Input
         static void LoadSavedOnBoot()
         {
             // Domain reload is off in Play Mode: reset the device state, then apply the player's saved bindings.
-            _active = ControlDevice.KeyboardMouse;
+            _active = FirstDevice;
             _sampledFrame = -1;
             _keyboardOnly = false;
             _hand = KeyboardHand.Wasd;
@@ -522,7 +522,9 @@ namespace CriticalMass.Runtime.Input
 
         // ---- the device used last ----
 
-        static ControlDevice _active = ControlDevice.KeyboardMouse;
+        /// <summary>What the prompts show before anything was touched: a console has a controller, everything else keys and mouse.</summary>
+        const ControlDevice FirstDevice = Game.ConsolePlayer.On ? ControlDevice.Gamepad : ControlDevice.KeyboardMouse;
+        static ControlDevice _active = FirstDevice;
         static int _sampledFrame = -1;
 
         /// <summary>The device the player used last (keyboard and mouse until a controller is touched).</summary>

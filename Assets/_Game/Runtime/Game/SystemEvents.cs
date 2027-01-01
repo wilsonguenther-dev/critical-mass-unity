@@ -89,9 +89,19 @@ namespace CriticalMass.Runtime.Game
             Debug.Log("[CM.System] focus lost during a match: paused (drawing and sound continue)");
         }
 
+        /// <summary>A console puts the game to sleep and wakes it again, with or without taking the focus first: a live match
+        /// waits behind the pause menu. Every other player hears only OnApplicationFocus, as before.</summary>
+        void OnApplicationPause(bool asleep)
+        {
+            if (!ConsolePlayer.On) return;
+            if (asleep) OnApplicationFocus(false);
+            Debug.Log(asleep ? "[CM.System] asleep" : "[CM.System] awake again");
+        }
+
         void OnDeviceChange(InputDevice device, InputDeviceChange change)
         {
             if (!(device is Gamepad)) return;
+            if (ConsolePlayer.On) Debug.Log("[CM.System] controller " + change);
             if (change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected)
             {
                 _pendingControllerPause = true;   // acted on next frame, on the main loop, after the input update

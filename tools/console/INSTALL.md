@@ -9,13 +9,14 @@ This folder has one big file (the game, ending in `.appx` or `.msix`), a folder 
    that asks for money. If any page asks for money, stop.
 2. On the console, install the app **Xbox Dev Mode** from the store and open it. It shows a code.
 3. On a computer, open https://partner.microsoft.com/xboxconfig/devices, type the code, choose **Agree and activate**.
+   Nothing has to be created there first, and the free individual account is enough (up to three consoles at a time).
 4. Back in the app on the console, choose **Switch and restart**. This takes a while. Keep 5 GB free. Your normal games do not
    run in Developer Mode; they are back when you leave it.
-5. In **Dev Home** on the console, open **Remote Access Settings**. Tick **Enable Xbox Device Portal**, choose a user name and a
-   password, and write down the address it shows (it starts with `https://` and is on your home network).
+5. In **Dev Home** on the console, on the Home tab, open **Remote Access Settings**. Tick **Enable Xbox Device Portal**, choose
+   **Set username and password**, save, and write down the address it shows (it starts with `https://` and is on your home network).
 6. On a computer on the same network, open that address in a web browser. The browser warns about the certificate: that is
    normal for this address in your own house. Go on and sign in.
-7. In the page's **Settings**, tick **Treat UWP apps as games by default**. This matters: without it the game gets
+7. In the page's **Settings**, under **Preference Settings**, tick **Treat UWP apps as games by default**. This matters: without it the game gets
    a fifth of the memory and draws without the graphics chip.
 
 ## Each new build
@@ -40,4 +41,5 @@ This folder has one big file (the game, ending in `.appx` or `.msix`), a folder 
 - **It closes at once or stays black:** check that its type is Game (step 7 above), then start it again.
 - **Getting the log:** in the web page open the file explorer page, then LocalAppData, the game's folder, `TempState`,
   `UnityPlayer.log`. `LocalState` has `crash-log.txt`. Send both.
-- **Back to normal games:** in Dev Home choose **Leave Dev Mode**.
+- **Back to normal games:** in Dev Home, under **Quick Actions**, choose **Leave Dev Mode**. Never use the console's "Reset and
+  remove everything" for this: it deletes games and saves.

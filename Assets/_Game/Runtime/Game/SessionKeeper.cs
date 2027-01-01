@@ -492,7 +492,9 @@ namespace CriticalMass.Runtime.Game
         {
             _paused = paused;
             _runInBackground = Application.runInBackground;
-            if (ConsolePlayer.On) ConsoleAway(paused);
+            if (!ConsolePlayer.On) return;
+            ConsoleAway(paused);
+            if (!paused) _ignoreLongFramesUntil = Time.frameCount + 5;   // the time asleep is not a long frame
         }
 
         /// <summary>Ends a LongWork declaration (dispose once).</summary>
