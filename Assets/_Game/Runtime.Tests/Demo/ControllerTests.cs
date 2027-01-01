@@ -211,8 +211,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void AClassUnderTheMouseGetsItsRingWhenAControllerIsPickedUp()
+        public void AClassUnderTheMouseGetsItsRingWhenAControllerIsPickedUp([Values] bool look)
         {
+            BoldFocus.On = look;
             ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
             MenuItem.PointerNavigated = true;
             GameObject host = Host();
@@ -222,7 +223,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var none = new BaseEventData(null);
             foreach (Selectable s in host.GetComponentsInChildren<Selectable>(false)) s.OnDeselect(none);
             tile.OnSelect(none);
-            Assert.AreEqual(0, Rings(host), "the mouse shows where it is by itself");
+            Assert.AreEqual(look ? 1 : 0, Rings(host), "one outline for every device, or the mouse shows where it is by itself");
             ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
             Assert.AreEqual(1, Rings(host));
         }
