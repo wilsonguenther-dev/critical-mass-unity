@@ -1118,6 +1118,8 @@ namespace CriticalMass.Net
             A(ref h, o.HoldCd);
             A(ref h, o.LastCast);
             A(ref h, o.RowDamage);
+            A(ref h, o.SwingAt);
+            A(ref h, o.SwingStep);
         }
 
         private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)
