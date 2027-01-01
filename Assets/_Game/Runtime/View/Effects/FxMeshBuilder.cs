@@ -259,6 +259,19 @@ namespace CriticalMass.Runtime.View.Effects
             T(s, s + 2, s + 3);
         }
 
+        /// <summary>A three-cornered tooth: the middle of its foot, half its foot, and the way from there to its point.</summary>
+        public void Tooth(Vector3 foot, Vector3 half, Vector3 point, Color32 low, Color32 tip)
+        {
+            Vector3 c = foot + point * 0.5f, up = point * 0.5f;
+            if (Grouped(ref c)) { half *= _gk; up *= _gk; }
+            else if (ViewCulled) { float fk = CriticalMass.Runtime.Camera.ViewCull.FxScale(c, Mathf.Max(half.magnitude, up.magnitude), NearFade); if (fk <= 0f) return; half *= fk; up *= fk; }
+            if (!Room(3, 3)) return;
+            int s = V(c - half - up, low);
+            V(c + half - up, low);
+            V(c + up, tip);
+            T(s, s + 1, s + 2);
+        }
+
         private static readonly int[] CubeFaces =
         {
             // +Y, -Y, +X, -X, +Z, -Z as corner indices (counter-clockwise seen from outside)

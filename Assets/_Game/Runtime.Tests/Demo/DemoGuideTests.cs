@@ -94,7 +94,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.Bush, "Hold E at the glowing bush"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.Crater, "Holes stop anyone walking through"),
-                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Step up to your wall and swing"),
+                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your friends"), (GuideStep.Heal, "Left click a hurt friend to heal"), (GuideStep.KeepUp, "Keep them standing. That's your job"),
                 (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Stand on the hill"), (GuideStep.Stand, "Standing in the ring scores"),
                 (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Egg: whoever feeds it most gets it"),
@@ -108,7 +108,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("It chose Azure. Stand on the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
             Assert.AreEqual("It chose Crimson. Keep away from it", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
             Assert.AreEqual("It chose nobody. Stand on the hill", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
-            Assert.AreEqual("Keep out of its reach", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
+            Assert.AreEqual("The kaiju is wild. Keep away from it", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
             Assert.AreEqual("It chose Azure. Keep away from it", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
         }
 
@@ -244,7 +244,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var go = new GameObject("Line", typeof(RectTransform));
             try
             {
-                Text t = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, 24, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                Text t = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, DemoHudView.LineWordsPx, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
                 var all = new System.Collections.Generic.List<string> { DemoGuide.HoldWords(d), DemoGuide.NoUseWords("X"), DemoGuide.PutBackWords(d, false), DemoHudWords.TakeCrystals };
                 foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep))) if (DemoGuide.Words(s, d) is string w) all.Add(w);
                 foreach (ClassId c in ClassIds.All) foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson }) all.Add(DemoGuide.Who(c, team));
@@ -254,6 +254,60 @@ namespace CriticalMass.Runtime.Tests.Demo
                         HudText.Set(t, w);
                         Assert.LessOrEqual(t.preferredWidth + 60f, DemoHudLayout.LineRoom(panel), w);
                     }
+            }
+            finally
+            {
+                CriticalMass.Runtime.Hud.Style.TvSize.Override = null;
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>The lines are built once each. One built with the switch on must not stay when it goes off, or the other way round.</summary>
+        [Test]
+        public void TheLineFollowsTheSwitchOfTheFirstMinutes()
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                FirstMinutes.Override = true;
+                Assert.AreEqual("Standing in the ring scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                FirstMinutes.Override = false;
+                Assert.AreEqual("Stand on the hill", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                Assert.AreSame(DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), "nothing is built per frame");
+            }
+        }
+
+        /// <summary>Words too wide for their box are drawn smaller, down to 70 %, and cut after that. On the normal screen every line stands at its
+        /// full size; at TV size and beside the demo board none may be cut.</summary>
+        [Test]
+        public void NoGoalAndNoClassGoalIsCutInItsBox([Values] bool tv, [Values] bool panel, [Values] bool jobs)
+        {
+            const float GoalAir = 60f, NewsAir = 52f, Smallest = 0.7f;
+            FirstMinutes.Override = jobs;
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
+            var go = new GameObject("Line", typeof(RectTransform));
+            try
+            {
+                Text goal = DemoHudUi.Words(go.transform, "Goal", CMTokens.Ui, DemoHudView.LineWordsPx, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                Text news = DemoHudUi.Words(go.transform, "News", CMTokens.Lean, 34, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 2000f);
+                float room = DemoHudLayout.LineRoom(panel), share = tv || panel ? Smallest : 1f;
+                void Fits(Text t, string line, float air)
+                {
+                    HudText.Set(t, line);
+                    Assert.LessOrEqual(t.preferredWidth * share + air, room, line);
+                }
+                var goals = new System.Collections.Generic.HashSet<string>
+                {
+                    DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.KeepOffAzure, DemoHudWords.KeepOffCrimson,
+                    DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
+                };
+                foreach (HudState s in Moments())
+                    foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));
+                foreach (string line in goals) Fits(goal, line, GoalAir);
+                foreach (ClassId c in ClassIds.All)
+                {
+                    foreach (ControlDevice d in System.Enum.GetValues(typeof(ControlDevice))) Fits(news, CriticalMass.Runtime.Onboarding.ClassGoals.Line(c, d), NewsAir);
+                    Fits(news, CriticalMass.Runtime.Onboarding.ClassGoals.DoneLine(c), NewsAir);
+                }
             }
             finally
             {

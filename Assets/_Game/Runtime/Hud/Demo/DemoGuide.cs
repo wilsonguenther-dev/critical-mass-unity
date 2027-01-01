@@ -24,7 +24,8 @@ namespace CriticalMass.Runtime.Hud
         public const float EggWarningSeconds = 2f;
         /// <summary>The map, the boxes and the player's card come in over this long after the quiet seconds.</summary>
         public const double ComeIn = 0.4;
-        static readonly string[] Lines = new string[(int)GuideStep.Hatch + 1];
+        /// <summary>Each built once; a set for FirstMinutes off and one for on, because some of the words differ.</summary>
+        static readonly string[,] Lines = new string[2, (int)GuideStep.Hatch + 1];
         static readonly string[,] WhoLines = new string[6, 2];
         static World _seen;
 
@@ -36,6 +37,9 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>He is being told who he is or does his first job: no tip and no news may take the line.</summary>
         public static bool OnTheJob => _guide != null && _guide.OnTheJob;
+
+        /// <summary>The first half minute, and the hill is the one thing to do: no tip, no news and no other mark.</summary>
+        public static bool OneThing => _guide != null && _guide.OneThing;
 
         /// <summary>How many first jobs he has finished in this match.</summary>
         public static int JobsDone => _guide == null ? 0 : _guide.JobsDone;
@@ -168,7 +172,7 @@ namespace CriticalMass.Runtime.Hud
             if (s == GuideStep.Hatch) return Chose(kaiju, mine);
             if (s == GuideStep.Who) return Who(cls, mine);
             if (s == GuideStep.PutBack && _switchFirst) return _putBack ??= PutBackWords(ControlBindings.ActiveDevice, ControlBindings.KeyboardOnly);
-            return Lines[(int)s] ??= Words(s, ControlBindings.ActiveDevice);
+            return Lines[FirstMinutes.On ? 1 : 0, (int)s] ??= Words(s, ControlBindings.ActiveDevice);
         }
 
         /// <summary>A Miner can carry three squares, so after the first one his tool still digs: he has to turn it round first.</summary>
@@ -206,7 +210,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Wall: return TrialText.FillPlain("Press {DigPlace} to build a wall", device);
                 case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
                 case GuideStep.Walls: return "Walls block them. Ladders climb up";
-                case GuideStep.BreakOwn: return "Step up to your wall and swing";
+                case GuideStep.BreakOwn: return "Wall in your way? Step up and swing";
                 case GuideStep.Friends: return "Stay close to your friends";
                 case GuideStep.Heal:
                     string key = TrialText.Glyph("Attack", device);

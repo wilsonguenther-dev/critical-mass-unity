@@ -78,7 +78,7 @@ def main(folder):
             seconds = sum(float(p.split()[-1]) for p in lines["do"].split(";") if p.strip())
             time.sleep(seconds / 10)
             clock += seconds
-            gap = 1 / float(lines["shots"])
+            gap = 1 / float(lines["shots"]) if float(lines["shots"]) else seconds + 1   # 0: only the last one
             answer([gap * i for i in range(1, int(seconds / gap))] + [seconds], seconds, still=what == "step")
 
 

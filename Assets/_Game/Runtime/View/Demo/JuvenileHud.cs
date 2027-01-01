@@ -134,7 +134,7 @@ namespace CriticalMass.Runtime.View.Demo
             int me = LocalSeat.Actor;
             double dx = JuvenileView.DrawnX - w.X[me], dz = JuvenileView.DrawnZ - w.Z[me];
             float dist = (float)Math.Sqrt(dx * dx + dz * dz);
-            if (!DemoMarks.YoungMatters(dist, JuvenileFollow.On, HudEdgeMarkers.PlacedNow)) { Show(_edge, false); return; }
+            if (DemoGuide.OneThing || !DemoMarks.YoungMatters(dist, JuvenileFollow.On, HudEdgeMarkers.PlacedNow)) { Show(_edge, false); return; }
             Vector2 d = local.sqrMagnitude > 1e-4f ? local : Vector2.up;
             float kx = Mathf.Abs(d.x) > 1e-4f ? (r.width * 0.5f - EdgePad) / Mathf.Abs(d.x) : float.MaxValue;
             float ky = Mathf.Abs(d.y) > 1e-4f ? (r.height * 0.5f - EdgePad) / Mathf.Abs(d.y) : float.MaxValue;
