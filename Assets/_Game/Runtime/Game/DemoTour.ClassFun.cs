@@ -38,11 +38,19 @@ namespace CriticalMass.Runtime.Game
             if (rows.Count == 0) { Miss("class-fun", "no open floor for five"); yield break; }
 
             yield return ClassWarrior(foes[0], rx, rz);
+            // a bomb leaves a hole: each has its own ground, and the last place is for those who need it whole
+            foreach (int n in new[] { 3, 2 })
+            {
+                yield return LookClear(rows, 5, 2.5);
+                TourPlaces.Spot here = _spot;
+                _lens.CutHome();
+                yield return ClassBlast(foes, n, here, rx, rz);
+                rows.RemoveAll(s => (s.X - here.X) * (s.X - here.X) + (s.Z - here.Z) * (s.Z - here.Z) < 49);
+                if (rows.Count == 0) { Miss("class-fun", "no more open floor for five"); yield break; }
+            }
             yield return LookClear(rows, 5, 2.5);
             TourPlaces.Spot at = _spot;
             _lens.CutHome();
-            yield return ClassBlast(foes, 3, at, rx, rz);
-            yield return ClassBlast(foes, 2, at, rx, rz);
             yield return ClassHealer(friends[0], at, rx, rz);
             yield return ClassFarmer(3);
             yield return ClassFarmer(20);
@@ -91,7 +99,7 @@ namespace CriticalMass.Runtime.Game
             yield return Become(ClassId.Demolitions);
             yield return Up();
             Whole(0);
-            StandAt(0, at.X - 4 * rx, at.Z - 4 * rz);
+            StandAt(0, at.X - 2.5 * rx, at.Z - 2.5 * rz);
             double bx = at.X + 2 * rx, bz = at.Z + 2 * rz;
             for (int k = 0; k < 3; k++)
             {
@@ -185,7 +193,7 @@ namespace CriticalMass.Runtime.Game
             yield return BeginClip("class-builder");
             foreach (bool home in new[] { true, false })
             {
-                double by = home ? -2 : 4;
+                double by = home ? -2 : 3;
                 StandAt(0, at.X + by * rx, at.Z + by * rz);
                 StandAt(foe, at.X + (by + 1.3) * rx, at.Z + (by + 1.3) * rz);
                 Whole(foe);

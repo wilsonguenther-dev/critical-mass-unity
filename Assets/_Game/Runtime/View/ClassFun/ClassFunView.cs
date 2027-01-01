@@ -30,7 +30,7 @@ namespace CriticalMass.Runtime.View
         const int GroundVerts = 5000, AirVerts = 2500, Pieces = 24, Round = 48;
         const float Flat = 0.05f, EggRing = 1.9f, EggHeight = 1.7f, HandHeight = 1.1f;
 
-        struct Sweep { public float At; public bool Inward, Mine; public int Actor; public TeamId Team; }
+        struct Sweep { public float At; public bool Inward, Mine, Hill; public int Actor; public TeamId Team; }
         struct Pop { public float At; public Vector3 C; public bool Mine, Core; }
         struct Pulse { public float At; public int N; public TeamId Team; public bool Mine; }
         struct Stream { public float At; public int Actor, N, Sent; public TeamId Team; public bool Mine; }
@@ -163,7 +163,7 @@ namespace CriticalMass.Runtime.View
         void TwoBodies(in ClassSignal s, int me, bool on)
         {
             bool mine = s.Actor == me;
-            _sweeps.Add(new Sweep { At = Time.time, Inward = !on, Mine = mine, Actor = s.Actor, Team = s.Team });
+            _sweeps.Add(new Sweep { At = Time.time, Inward = !on, Mine = mine, Hill = mine, Actor = s.Actor, Team = s.Team });
             float gain = mine ? 0.9f : 0.4f;
             _beats.Add(new Beat { At = Time.time, Gain = on ? gain : gain * 0.7f, Rate = on ? 0.62f : 0.5f, X = s.X, Z = s.Z, Mine = mine });
             if (!on) return;
@@ -244,6 +244,23 @@ namespace CriticalMass.Runtime.View
             _ground.Ring(c, Vector3.right, Vector3.forward, r - band, r, 0f, Mathf.PI * 2f, Round, Fade(team, a));
         }
 
+        /// <summary>The same ring, but only what lies on the hill: past its rim the ground is lower and the ring would hang in the air.</summary>
+        void RingOnHill(World w, Vector3 c, float r, float band, Color team, float a)
+        {
+            if (r <= band || a <= 0f) return;
+            Vector3 hill = SimSpace.ToWorld(w.Map.Hill.X, 0, w.Map.Hill.Z);
+            float rim = (float)w.Config.Hill.Radius + 0.1f, step = Mathf.PI * 2f / Round;
+            Color32 ink = Fade(DemoHudLook.Ink, a * 0.8f), fill = Fade(team, a);
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < Round; k++)
+                {
+                    float mid = (k + 0.5f) * step, x = c.x + r * Mathf.Cos(mid) - hill.x, z = c.z + r * Mathf.Sin(mid) - hill.z;
+                    if (x * x + z * z > rim * rim) continue;
+                    if (pass == 0) _ground.Ring(c, Vector3.right, Vector3.forward, r - band - 0.07f, r + 0.07f, k * step, (k + 1) * step, 1, ink);
+                    else _ground.Ring(c, Vector3.right, Vector3.forward, r - band, r, k * step, (k + 1) * step, 1, fill);
+                }
+        }
+
         void Sweeps(World w, float now)
         {
             bool calm = GameSettings.ReduceMotion;
@@ -256,7 +273,10 @@ namespace CriticalMass.Runtime.View
                 float far = s.Mine ? (float)w.Config.Hill.Radius : 2.2f, near = 0.7f, ease = 1f - (1f - t) * (1f - t);
                 float r = calm ? Mathf.Min(far, 2.2f) : s.Inward ? Mathf.Lerp(far, near, ease) : Mathf.Lerp(near, far, ease);
                 float a = (s.Mine ? 0.95f : 0.6f) * (1f - Mathf.Clamp01((age - ClassFun.SweepSeconds) / after));
-                Ring(PxProject.Actor(w, s.Actor, _driver.Alpha, Flat), r, s.Mine ? 0.34f : 0.16f, CMTokens.Team(s.Team), a);
+                Vector3 c = PxProject.Actor(w, s.Actor, _driver.Alpha, Flat);
+                // he has just stepped off it when the ring runs back: it is drawn at the height of the hill
+                if (s.Hill) { c.y = PxProject.Point(w, w.Map.Hill.X, w.Map.Hill.Z, Flat).y; RingOnHill(w, c, r, 0.34f, CMTokens.Team(s.Team), a); }
+                else Ring(c, r, 0.16f, CMTokens.Team(s.Team), a);
             }
         }
 

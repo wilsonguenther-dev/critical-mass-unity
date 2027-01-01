@@ -237,8 +237,7 @@ namespace CriticalMass.Runtime.Tests
             HomeGround.Shape(new List<Vector2> { new Vector2(5, 5), new Vector2(25, 5) }, r, strips);
             Assert.AreEqual(2 * one, Area(strips), one * 0.04f, "two walls apart");
             HomeGround.Shape(new List<Vector2> { new Vector2(5, 5), new Vector2(6, 5), new Vector2(7, 5) }, r, strips);
-            Assert.Greater(Area(strips), one * 1.3f);
-            Assert.Less(Area(strips), one + 2 * 2 * r, "a row: at most the long round shape about it");
+            Assert.AreEqual(one + 2 * 2 * r, Area(strips), one * 0.02f, "a row of three: the long round shape about it");
             HomeGround.Shape(new List<Vector2>(), r, strips);
             Assert.IsEmpty(strips);
         }
