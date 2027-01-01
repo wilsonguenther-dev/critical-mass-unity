@@ -3,6 +3,7 @@ using System.Linq;
 using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.View;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Sim.Config;
@@ -181,7 +182,7 @@ namespace CriticalMass.Runtime.Tests
                 Vector3 eye = Quaternion.Euler(0f, turn * 15f, 0f) * new Vector3(0f, Mathf.Sin(55f * Mathf.Deg2Rad), Mathf.Cos(55f * Mathf.Deg2Rad));
                 foreach (Vector3 p in load)
                 {
-                    Vector3 d = at + p * 1.06f - head;   // 1.06: the most a step grows
+                    Vector3 d = at + p - head;   // full size is the most it is drawn at
                     float near = Vector3.Dot(d, eye);
                     if (near > 0f && (d - eye * near).sqrMagnitude < radius * radius) Assert.Fail(what + " covers his head, turned " + turn * 15);
                 }
@@ -192,7 +193,7 @@ namespace CriticalMass.Runtime.Tests
         public void PutTheSwitchBack() => CarriedLoads.On = CarriedLoads.Default;
 
         [Test]
-        public void TheLoadsGrowAreCheapAndNeverHideTheHead()
+        public void EveryStepKeepsTheOneBeforeAndNoneIsWideOrHidesTheHead()
         {
             ArtCatalog catalog = ArtCatalogBuilder.Build();
             CarriedLoads.On = false;
@@ -203,25 +204,72 @@ namespace CriticalMass.Runtime.Tests
             CollectionAssert.AreEquivalent(CarriedLoads.Names, piece.Keys);
             foreach (CarryKind kind in Kinds)
             {
-                float before = 0f;
+                Assert.AreNotEqual(CarriedLoads.ArmsName(kind, 0), CarriedLoads.ArmsName(kind, 1));
+                for (int step = CarriedLoads.LastArms; step < CarriedLoads.Sizes.Length; step++)
+                    Assert.AreEqual(CarriedLoads.ArmsName(kind, CarriedLoads.LastArms), CarriedLoads.ArmsName(kind, step), "his arms stay full, " + kind + " " + CarriedLoads.Sizes[step]);
+
+                int[] tris = new int[CarriedLoads.Sizes.Length];
+                var size = new Bounds[CarriedLoads.Sizes.Length];
                 for (int step = 0; step < CarriedLoads.Sizes.Length; step++)
                 {
                     string what = kind + " " + CarriedLoads.Sizes[step];
-                    List<Vector3> arms = Points(piece[CarriedLoads.ArmsName(kind, step)], out int tris);
-                    ClearOfHisHead(arms, new Vector3(0f, 1.15f, -0.48f), 0.3f, what + " in his arms");   // where his hands are in the carrying pose
-                    if (step == 0) continue;
-                    List<Vector3> body = Points(piece[CarriedLoads.BodyName(kind, step)], out int more);
-                    Assert.LessOrEqual(tris + more, 4400, what + ": triangles");
-                    Assert.Greater(body.Min(p => p.y), 0.2f, what + " clears the ground");
-                    Assert.Greater(body.Average(p => p.z), 0.1f, what + " hangs behind him (he faces -Z)");
-                    var size = new Bounds(body[0], Vector3.zero);
-                    foreach (Vector3 p in body) size.Encapsulate(p);
-                    float big = size.size.x * size.size.y * size.size.z;
-                    Assert.Greater(big, before * 1.15f, what + " is plainly bigger than the size before");
-                    before = big;
-                    ClearOfHisHead(body, Vector3.zero, 0.35f, what);
+                    bool inArms = step <= CarriedLoads.LastArms, back = step >= CarriedLoads.BackFrom;
+                    List<Vector3> p = Points(piece[inArms ? CarriedLoads.ArmsName(kind, step) : back ? CarriedLoads.BackName(kind, step) : CarriedLoads.HipsName(kind)], out tris[step]);
+                    // His hands in the carrying pose: between 0.30 and 0.39 before him and 1.08 to 1.27 up, over the six classes.
+                    ClearOfHisHead(p, inArms ? new Vector3(0f, 1.15f, -0.36f) : Vector3.zero, inArms ? 0.29f : 0.35f, what);
+                    size[step] = new Bounds(p[0], Vector3.zero);
+                    foreach (Vector3 v in p) size[step].Encapsulate(v);
+                    // As far over as it ever swings, it stays over the ring he stands on.
+                    float over = inArms ? 0.4f * CarriedLoads.Rig.SwayDegrees(step, 1f, 1f) : back ? CarriedLoads.Rig.SwayDegrees(step, 1f, 1f) : 0f, foot = back ? 0.5f : 0f;
+                    float wide = p.Max(v => Mathf.Abs(v.x) * Mathf.Cos(over * Mathf.Deg2Rad) + Mathf.Abs(v.y - foot) * Mathf.Sin(over * Mathf.Deg2Rad));
+                    Assert.LessOrEqual(wide, UnitRings.Radius + 0.01f, what + " is no wider than his ring");
+                    if (!inArms) Assert.Greater(size[step].min.y, 0.2f, what + " clears the ground");
                 }
+                Assert.Greater(tris[1], tris[0], kind + ": more in his arms at 25");
+                Assert.Greater(size[3].center.z, 0.3f, kind + ": the pack is on his back (he faces -Z)");
+                Assert.Greater(size[4].max.y, 2.3f, kind + ": the tower stands over his head");
+                Assert.Greater(size[4].max.y, size[3].max.y + 0.8f, kind + ": it grows up");
+                Assert.LessOrEqual(size[4].size.x, size[3].size.x + 0.01f, kind + ": and not out");
+                Assert.LessOrEqual(tris[1] + tris[2] + tris[4], 4800, kind + ": triangles of the heaviest load");
             }
+        }
+
+        [Test]
+        public void NoWindowIsCutIntoWhatHeCarries()
+        {
+            foreach (string key in new[] { ArtMapping.CarriedLoads, ArtMapping.CarriedBundle, ArtMapping.BlacksmithOreLump })
+                foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson })
+                    Assert.AreEqual(1f, ArtMaterials.ForTeam(ArtMapping.Spec(key), team).GetFloat(ArtMaterials.CarriedGear), key + " " + team);
+            Assert.AreEqual(0f, ArtMaterials.ForTeam(ArtMapping.Spec(ArtMapping.MinerNew), TeamId.Azure).GetFloat(ArtMaterials.CarriedGear), "a fighter is a body already");
+        }
+
+        [Test]
+        public void TheLoadStaysOnHisFeetUntilHeFalls()
+        {
+            Assert.AreEqual(0f, CarriedLoads.Rig.DownShare(0f));
+            Assert.AreEqual(0f, CarriedLoads.Rig.DownShare(30f), "bent over his strike");
+            Assert.AreEqual(1f, CarriedLoads.Rig.DownShare(90f), "flat on his back");
+        }
+
+        [Test]
+        public void TheCarriedNumberIsSmallAndReadable()
+        {
+            Assert.GreaterOrEqual(CarryWeightHud.CarriedPx, 12, "never under the smallest text");
+            Assert.Less(CarryWeightHud.CarriedPx, CarryWeightHud.NumberPx, "smaller than a pile's on the ground");
+            Assert.IsFalse(CriticalMass.Runtime.Hud.Player.HealthBars.DemoEnd(-1, out _), "no bar, no number");
+        }
+
+        [Test]
+        public void TheHillsMarkStandsOnNobody()
+        {
+            Assert.IsTrue(DemoHillMark.Over(40, false), "far away it shows the way");
+            Assert.IsFalse(DemoHillMark.Over(40, true), "never on a fighter or a kaiju");
+            Assert.IsFalse(DemoHillMark.Over(5, false), "he stands before the hill");
+            var mark = new Rect(900f, 600f, 120f, 88f);
+            Assert.IsTrue(DemoHillMark.Covers(mark, new Vector2(960f, 400f), new Vector2(960f, 640f), 60f), "his head is behind it");
+            Assert.IsTrue(DemoHillMark.Covers(mark, new Vector2(960f, 300f), new Vector2(960f, 900f), 200f), "a grown kaiju stands through it");
+            Assert.IsFalse(DemoHillMark.Covers(mark, new Vector2(960f, 300f), new Vector2(960f, 560f), 60f), "he stands below it");
+            Assert.IsFalse(DemoHillMark.Covers(mark, new Vector2(700f, 500f), new Vector2(700f, 700f), 60f), "he stands beside it");
         }
     }
 }

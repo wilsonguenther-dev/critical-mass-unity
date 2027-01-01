@@ -30,7 +30,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// all of it once he walks as fast as that load lets him, so the slowest carrier is the one bent the most (pure; tests).</summary>
         public static double LoadLean(double speedShare, double speed) =>
             LoadLeanDeg * (1 - speedShare) * (0.35 + 0.65 * Math.Min(1, speed / (1.5 * Math.Max(0.05, speedShare))));
-        public const double YawOmega = 50.0, MaxYawRate = 1350.0, BankMaxDeg = 8.0, BankGain = 0.011, PitchMaxDeg = 5.0, PitchGain = 0.2, LoadLeanDeg = 14.0;
+        public const double YawOmega = 50.0, MaxYawRate = 1350.0, BankMaxDeg = 8.0, BankGain = 0.011, PitchMaxDeg = 5.0, PitchGain = 0.2, LoadLeanDeg = 8.0;
         public const double VelocityTau = 0.06, TeleportSpeed = 30.0;
         public const double IdleBreakMin = 4.0, IdleBreakSpread = 4.0, BreakFade = 0.2, GatherFade = 0.1, CarryFade = 0.15;
         public const double LandSeconds = 0.3, TakeoffTicks = 2.0;

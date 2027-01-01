@@ -216,6 +216,14 @@ namespace CriticalMass.Runtime.Hud.Player
         public static int DemoTarget { get; private set; } = -1;
 
         static readonly float[] Tops = new float[MaxBars];
+        static readonly Vector2[] Ends = new Vector2[MaxBars];
+        /// <summary>The middle of the right end of a fighter's bar this frame (canvas units from the bottom left). False: no bar is drawn for
+        /// him. What he carries is written there, beside the bar and never on his face.</summary>
+        public static bool DemoEnd(int actor, out Vector2 at)
+        {
+            at = actor >= 0 && actor < MaxBars ? Ends[actor] : default;
+            return actor >= 0 && actor < MaxBars && Tops[actor] > 0f;
+        }
         /// <summary>The upper edge of a fighter's bar this frame (canvas units from the bottom), 0 when it has none. His name
         /// sits on it and his damage numbers above that, so the three never share a spot however far a crowd pushed the bar.</summary>
         public static float DemoTop(int actor) => actor >= 0 && actor < MaxBars ? Tops[actor] : 0f;
@@ -318,7 +326,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
                 bool named = demo && CrowdTags.NameShown(w, me, i);
                 if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half, named ? DamageNumbers.DemoNameRoom : 0f, named ? DemoNameHalf : 0f);   // mv-6
-                if (demo) Tops[i] = b.Rt.anchoredPosition.y + half.y;
+                if (demo) { Tops[i] = b.Rt.anchoredPosition.y + half.y; Ends[i] = b.Rt.anchoredPosition + new Vector2(half.x, 0f); }
                 Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
                 b.Fill.SetFill(fill);
