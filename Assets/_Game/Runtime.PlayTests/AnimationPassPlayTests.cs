@@ -247,7 +247,14 @@ namespace CriticalMass.Runtime.PlayTests
                 Transform model = _w.ActorModel(0);
                 Transform tl = SanityRig.Find(model, "toes.l"), tr = SanityRig.Find(model, "toes.r");
                 Assert.IsNotNull(tl, cls + ": no toes.l");
-                double x0 = w.X[0], z0 = w.Z[0], first = 0;
+                // From the middle of his pad, not from where the crowd had pushed him by now: that changes with every change to the others.
+                double x0 = w.X[0], z0 = w.Z[0], first = 0, far = double.MaxValue;
+                foreach (var pad in w.Map.Pads)
+                {
+                    double d = (pad.X - w.X[0]) * (pad.X - w.X[0]) + (pad.Z - w.Z[0]) * (pad.Z - w.Z[0]);
+                    if (d < far) { far = d; x0 = pad.X; z0 = pad.Z; }
+                }
+                Debug.Log($"[AnimationPass] {who} stood at {w.X[0]:0.0}, {w.Z[0]:0.0}; the middle of his pad is {x0:0.0}, {z0:0.0}");
                 for (int k = 0; k <= 8; k++)
                 {
                     double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs);
@@ -260,7 +267,7 @@ namespace CriticalMass.Runtime.PlayTests
                         if (Math.Abs(slide - first) > 0.02) _bad.Add($"{what}: the same row read {first:0.000} and then {slide:0.000} u/u: the measurement depends on more than the code");
                         continue;
                     }
-                    if (body < 0.3) continue; // blocked by the map this way: nothing to judge
+                    if (body < 3) continue; // blocked by the map this way (a free row is 8 u): nothing to judge
                     rows++;
                     if (slide > MotionSanityPlayTests.MaxSlide) _bad.Add($"{what}: the planted foot slides {slide:0.00} u/u");
                 }
@@ -309,8 +316,12 @@ namespace CriticalMass.Runtime.PlayTests
                 pr[t - warm] = tr.position;
                 pb[t - warm] = model.position;
             }
-            MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out body, out pairs);
-            return body > 0 ? foot / body : 0;
+            MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out double planted, out pairs);
+            // Walked or blocked is a question for the whole way, not for the part of it with a foot down: a side step stands so short that
+            // some rows have one or two such frames in two seconds.
+            body = 0;
+            for (int t = 1; t < n; t++) body += new Vector2(pb[t].x - pb[t - 1].x, pb[t].z - pb[t - 1].z).magnitude;
+            return planted > 0 ? foot / planted : 0;
         }
 
         /// <summary>A 180 degree aim flip: the drawn yaw turns at most 45 degrees a frame and settles within 5 degrees by 0.2 sim s.</summary>
