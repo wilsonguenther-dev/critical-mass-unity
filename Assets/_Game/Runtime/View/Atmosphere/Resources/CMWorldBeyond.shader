@@ -61,6 +61,18 @@ Shader "CM/WorldBeyond"
         // x motion scale, y fireflies, z light pools, w creature glow (0 Day, 0.5 Dusk, 1 Night; TimeOfDayDirector).
         float4 _CMAmbient;
         float _CMAmbientTime;
+        #define CM_BACKDROP_HAS_AMBIENT
+        #include "Assets/_Game/Art/Shaders/CMBackdrop.hlsl"
+
+        // The haze in front of this land: the sky behind it for a camera on the ground (second backdrop, Backdrop2), else the height fog's own.
+        half3 BeyondAir(float3 positionWS, half f)
+        {
+            half3 c = CMTodFogColor(_FogColor.rgb, positionWS, f);
+            if (_CMBackdrop.x < 0.5) return c;
+            float3 d = normalize(positionWS - _WorldSpaceCameraPos);
+            return lerp(CMBdSky(CMBdTime(), d.y, 0.0), c, (half)smoothstep(0.30, 0.60, -d.y));
+        }
+
         // Captures and tuning: x band fade scale (0 = the material value), y team tint scale (0 = material value).
         float4 _CMBeyondTune;
 
@@ -203,7 +215,7 @@ Shader "CM/WorldBeyond"
                     col = lerp(col, albedo * (1.0h + 0.25h * saturate((half)_CMAmbient.w)), glow);
                 }
                 half f = max(BeyondFog(i.positionWS, band, glow), thin);
-                if (f > 0.0h) col = lerp(col, CMTodFogColor(_FogColor.rgb, i.positionWS, min(f, 0.9h)), f);
+                if (f > 0.0h) col = lerp(col, BeyondAir(i.positionWS, min(f, 0.9h)), f);
                 return half4(col, 1.0);
             }
             ENDHLSL
@@ -256,7 +268,7 @@ Shader "CM/WorldBeyond"
             half4 Frag(V i) : SV_Target
             {
                 half f = BeyondFog(i.positionWS, (half)i.band, 0.0h);
-                half3 fog = CMTodFogColor(_FogColor.rgb, i.positionWS, 0.0h);
+                half3 fog = BeyondAir(i.positionWS, 0.0h);
                 return half4(lerp(_OutlineColor.rgb, fog, saturate(0.6h + f * 0.4h)), 1.0);   // pass 2: softer ink, the arena keeps the strongest line
             }
             ENDHLSL
