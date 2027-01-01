@@ -145,6 +145,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             ContainedText c = ContainedText.Of(t);
             if (c != null && c.Source == (s ?? string.Empty) && c.Shown != null && t.text == c.Shown) return;
             t.text = s;
+            if (c != null) c.Told(s);
         }
     }
 

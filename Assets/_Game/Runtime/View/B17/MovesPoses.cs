@@ -65,7 +65,7 @@ namespace CriticalMass.Runtime.View.B17
                 _lgLook = f + 30;
             }
             bool pressed = _lgHuman != null && _lgHuman.isActiveAndEnabled && _lgHuman.State != null && _lgHuman.State.GuardIntent;
-            float now = UnityEngine.Time.unscaledTime;
+            float now = Time.unscaledTime;
             if (pressed && !_lgPressWas) _lgPressAt = now;
             _lgPressWas = pressed;
             float g = MovesViews.GuardPrediction(pressed, MovesRead.GuardHeld(w, me), now - _lgPressAt);

@@ -1095,8 +1095,9 @@ namespace CriticalMass.Sim.Bots
                         oz = hx * sn + hz * turnCos;
                     }
                 }
-                output.MoveX = ox;
-                output.MoveZ = oz;
+                double pace = DemoHooks.CirclePace(w, a.AiState == AiState.Fight && st.InReach[id] != 0);   // demo-hook
+                output.MoveX = ox * pace;
+                output.MoveZ = oz * pace;
                 st.WantMove[id] = 1;
             }
 

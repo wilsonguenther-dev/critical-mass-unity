@@ -168,6 +168,8 @@ wood because gathering is off.
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
+  flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A player slides along walls and round corners / jumps the low stones round the nest:** `DemoConfig.Slide` (`DemoHooks.Slide.cs`:
   the switches and every number; the rule itself is `Collide.Round.cs`), `Players` and `JumpStones` on in `DemoRules.ApplySandbox`,
@@ -175,7 +177,8 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  when his first wall stands (`GuideStep.BreakOwn`): "Step up to your wall and swing", because from behind him every piece goes up out of his
+  hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 

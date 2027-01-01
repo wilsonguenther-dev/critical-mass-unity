@@ -39,6 +39,8 @@ namespace CriticalMass.Sim.Config
         /// <summary>Sliding along walls, round corners and over the nest's stones: DemoHooks.Slide.cs. Fingerprinted only while one of its
         /// settings is on.</summary>
         public SlideDemoConfig Slide = new SlideDemoConfig();
+        /// <summary>How the computer fighters carry themselves at five a side: DemoHooks.Bots.cs.</summary>
+        public BotsDemoConfig Bots = new BotsDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -49,6 +51,7 @@ namespace CriticalMass.Sim.Config
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
             c.Slide = Slide.Clone();
+            c.Bots = Bots.Clone();
             return c;
         }
     }
