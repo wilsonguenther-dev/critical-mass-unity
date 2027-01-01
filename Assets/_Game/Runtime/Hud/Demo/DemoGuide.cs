@@ -35,6 +35,8 @@ namespace CriticalMass.Runtime.Hud
         public static bool GoalOpen { get; private set; }
         /// <summary>He has fed the egg himself in this match.</summary>
         public static bool HasFed => _guide != null && _guide.HasFed;
+        /// <summary>This player has once carried DemoHudWords.Armful pieces, in this match or an earlier one.</summary>
+        public static bool HasFilled { get; private set; }
         /// <summary>The goal the line on the screen names now; the screen sets it with the line, so the mark never leads elsewhere than the words.</summary>
         public static DemoAsk Goal { get; internal set; }
         /// <summary>The goal the mark is for; None = it is the guide's step that has the mark.</summary>
@@ -78,7 +80,7 @@ namespace CriticalMass.Runtime.Hud
             GoalOpen = false;
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
             bool on = GameSettings.GuideOn;
-            if (on && !_wasOn) Memory.Forget();   // switched on again: somebody wants to be shown everything
+            if (on && !_wasOn) { Memory.Forget(); HasFilled = false; }   // switched on again: somebody wants to be shown everything
             _wasOn = on;
             if (!on) _guide = null;
             else
@@ -89,6 +91,7 @@ namespace CriticalMass.Runtime.Hud
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
             int me = LocalSeat.Actor;
+            if (me >= 0 && me < w.ActorCount && w.Actors[me].Carry == CarryKind.Biomass && w.Actors[me].CarryAmount >= DemoHudWords.Armful) HasFilled = true;
             GoalOpen = on && GoalDue(w, me);
             LeadNews.Tick(w);
             EggRace.Tick(w);
@@ -120,6 +123,7 @@ namespace CriticalMass.Runtime.Hud
         public static void NewPlayer()
         {
             Memory.Forget();
+            HasFilled = false;
             Camera.CameraTurnHint.Forget();
             MoveHints.Forget();
             GuideHatch.NewPlayer();
@@ -171,7 +175,7 @@ namespace CriticalMass.Runtime.Hud
         {
             System.Array.Clear(Lines, 0, Lines.Length);
             System.Array.Clear(GoalLines, 0, GoalLines.Length);
-            _noUse = _feed = _more = _hold = _putBack = null;
+            _noUse = _feed = _more = _fill = _hold = _putBack = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -190,7 +194,7 @@ namespace CriticalMass.Runtime.Hud
 
         public const string EggWarning = "The egg hatches in 10";
 
-        static string _noUse, _feed, _more, _hold, _putBack;
+        static string _noUse, _feed, _more, _fill, _hold, _putBack;
 
         /// <summary>For whoever holds biomass no egg can take any more.</summary>
         public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
@@ -204,6 +208,10 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A Farmer's next round, once he has fed it: the same bulb and the same button.</summary>
         public static string FetchMore => _more ??= MoreWords(ControlBindings.ActiveDevice);
         public static string MoreWords(ControlDevice device) => TrialText.FillPlain("The egg wants more. Hold {Interact} at a glowing bulb", device);
+
+        /// <summary>At the bulb with a few pieces: nobody finds out by himself that he can carry ten.</summary>
+        public static string FillArms => _fill ??= FillWords(ControlBindings.ActiveDevice);
+        public static string FillWords(ControlDevice device) => TrialText.FillPlain("Keep holding {Interact}: fill your arms first", device);
 
         /// <summary>He stands at the egg with something it takes.</summary>
         public static string HoldToFeed => _hold ??= HoldWords(ControlBindings.ActiveDevice);

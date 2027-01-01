@@ -304,12 +304,17 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>At the bulb a Farmer is told to go on until he has this many: one piece is not worth the walk.</summary>
         public const int WorthTheWalk = 3;
+        /// <summary>Until he has once carried this many he is told at the bulb to fill his arms: who takes ten each time feeds the egg nearly twice as much in a match as who takes three. Not when the
+        /// egg hatches in FillUntil seconds: then what he has goes there.</summary>
+        public const int Armful = 8;
+        public const double FillUntil = 30;
+        static bool FillsHisArms(HudState s) => !s.HasFilled && s.Carry == CarryKind.Biomass && s.CarryAmount > 0 && s.CarryAmount < Armful && s.UntilHatch > FillUntil;
 
         /// <summary>What the goal line on the screen asks of his class, for the mark that leads there. None: the hill, the egg or nothing.</summary>
         public static DemoAsk AskOf(string line, ClassId cls)
         {
             if (string.IsNullOrEmpty(line)) return DemoAsk.None;
-            if (line == DemoGuide.FeedTheEgg || line == DemoGuide.FetchMore) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
+            if (line == DemoGuide.FeedTheEgg || line == DemoGuide.FetchMore || line == DemoGuide.FillArms) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
             return line == DemoGuide.GoalLine(cls) ? DemoAsks.OfClass(cls) : DemoAsk.None;
         }
 
@@ -327,6 +332,7 @@ namespace CriticalMass.Runtime.Hud
             if (Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
             bool wait = LoadWaits(s), bulb = CanWinTheEgg(s) && !wait && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
+            if (farmer && bulb && s.AtBulb && FillsHisArms(s)) return DemoGuide.FillArms;
             if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return ToTheBulb(s);
             if (!one && !wait && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
             if (!one && !wait && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;

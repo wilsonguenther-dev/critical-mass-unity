@@ -282,6 +282,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.OnPad = s.Still = false; s.AtBulb = true; s.AllegianceAzure = 50; s.GoalOpen = false;
             Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), "at the bulb nobody calls him away, whoever has fed it more");
             s.Carry = CarryKind.Biomass;
+            for (int n = 1; n < DemoHudWords.Armful; n++) { s.CarryAmount = n; Assert.AreEqual(DemoGuide.FillArms, Now(), n + ": he does not know yet how much he can carry"); }
+            s.InAFight = true;
+            Assert.AreNotEqual(DemoGuide.FillArms, Now(), "not while he is hit");
+            s.InAFight = false; s.UntilHatch = DemoHudWords.FillUntil;
+            Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now(), "no time for more");
+            s.UntilHatch = 230; s.CarryAmount = DemoHudWords.Armful;
+            Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now());
+            s.HasFilled = true;   // from then on he decides himself
             for (int n = 1; n < DemoHudWords.WorthTheWalk; n++) { s.CarryAmount = n; Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), n + " is not worth the walk"); }
             s.CarryAmount = DemoHudWords.WorthTheWalk;
             Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now());
