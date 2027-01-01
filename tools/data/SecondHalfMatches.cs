@@ -5,6 +5,8 @@
 //   own | azure | crimson | none      who gets the kaiju: the egg's own choice, a side by order, or nobody (it lies still for the rest of the match)
 //   harmless   it strikes and throws for nothing       nofear   the computer fighters take no notice of it
 //   hunt2..hunt5   so many of the side without it go for it, instead of one or two
+//   withinN    from the hatch on the enemies stay within N steps of all playing at Normal (one step: one fighter, one level)
+//   calmN      they take no step for N seconds after the hatch, a fall and a getting up
 //   steady     from the hatch on the enemies play at Normal, like the player's friends, whatever the score is
 //   Bots.Name=number   a field of BotsDemoConfig from the hatch on
 //   sense | old    DemoConfig.KaijuSense on or off      rule   DemoConfig.SecondHalf on      Name=number   a field of either block that is on
@@ -77,7 +79,7 @@ public static class SecondHalfMatches
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
-        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
+        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double calmFrom = -1; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
         for (int t = 0; t < most && w.Match.Phase != MatchPhase.Ended; t++)
         {
@@ -99,6 +101,17 @@ public static class SecondHalfMatches
                     string[] kv = p.Substring(5).Split('=');
                     System.Reflection.FieldInfo f = typeof(BotsDemoConfig).GetField(kv[0]);
                     f.SetValue(c.Depth.Demo.Bots, Convert.ChangeType(kv[1], f.FieldType, CultureInfo.InvariantCulture));
+                }
+                foreach (string p in words.Where(x => x.StartsWith("calm") || x.StartsWith("within")))
+                {
+                    BotsDemoState bs = w.Demo.Bots;
+                    int n = int.Parse(p.Substring(p.StartsWith("calm") ? 4 : 6), CultureInfo.InvariantCulture);
+                    if (p.StartsWith("within")) bs.Level = Math.Max(5 - n, Math.Min(5 + n, bs.Level));
+                    else
+                    {
+                        if (calmFrom < 0 || w.Kaiju.KoIn > 0 != calmDown) { calmFrom = w.Match.Time; calmDown = w.Kaiju.KoIn > 0; }
+                        if (w.Match.Time - calmFrom < n) bs.LevelTick = w.Tick;   // no new step
+                    }
                 }
                 if (words.Contains("steady")) { c.Depth.Demo.Bots.FollowMost = 0; w.Opts.BotDifficulty = BotDifficulty.Normal; }
                 head = w.EventHead;

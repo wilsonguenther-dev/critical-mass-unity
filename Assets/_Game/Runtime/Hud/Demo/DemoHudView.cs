@@ -519,6 +519,8 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_wildWord, false);
         }
 
+        readonly WildNews _wildNews = new WildNews();
+
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
         {
             bool shows = !s.NoKaiju && (panel || _eggShows > 0f);
@@ -576,7 +578,12 @@ namespace CriticalMass.Runtime.Hud
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             bool three = egg && MatchScreenTwo.On && !EggRace.On && !panel;
-            if (three) Set(_eggAsk, DemoHudWords.ForTheEgg(s));
+            bool wildNews = _wildNews.Step(corruption, three && s.Alive && s.HasPlayer && !s.BerserkLocked, matchTime);
+            if (three)
+            {
+                Set(_eggAsk, wildNews ? DemoHudWords.WildMeans : DemoHudWords.ForTheEgg(s));
+                DemoHudUi.Colour(_eggAsk, wildNews ? DemoHudLook.CorruptWord : DemoHudLook.Bio);
+            }
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? View.Demo.KaijuSide.On && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
@@ -1015,7 +1022,7 @@ namespace CriticalMass.Runtime.Hud
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
                 if (feeding > 0) progress = Mathf.Clamp01(feeding / (float)Delivery.WindupTicks(w.Config));
             }
-            else if (move != MoveHint.None) { kind = 14; action = move == MoveHint.Jump ? "Jump" : "Dodge"; text = move == MoveHint.Jump ? MoveHints.JumpWords : MoveHints.DashWords; }
+            else if (move != MoveHint.None) { kind = 14; action = move == MoveHint.Jump ? "Jump" : "Dodge"; text = MoveHints.Words; }
             else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && hand == HandJob.None) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
             {

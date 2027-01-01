@@ -81,6 +81,39 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.IsFalse(_g.OneThing);
         }
 
+        /// <summary>A Healer was told about bulbs before anybody told him to heal. What his class is best at has the line for a while, and the bulbs lose nothing by it.</summary>
+        [Test]
+        public void TheGoalOfHisOwnClassComesBeforeTheBulbs([Values] ClassId cls)
+        {
+            _w = DemoKit.Sandbox(4242, cls);
+            _g = new GuidedMatch();
+            _g.Begin(_w, _m = new GuideMemory(), false);
+            GuideStep Own(double time, bool open = true) { _w.Match.Time = time; _g.Tick(_w, 0, open); return _g.Step; }
+            Own(0);
+            OnTheHill();
+            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+            for (double t = 1; t < GuidedMatch.OneThingFor; t++) Assert.AreEqual(GuideStep.Stand, Own(t), "first the hill, whatever he is");
+            double from = GuidedMatch.OneThingFor;
+            if (cls == ClassId.Farmer) { Assert.AreEqual(GuideStep.Gather, Own(from), "the bulbs are his own goal"); return; }
+            for (double t = from; t < from + GuidedMatch.OwnFor; t++) Assert.AreEqual(GuideStep.None, Own(t), "no step: the line is his goal");
+            double then = from + GuidedMatch.OwnFor + 1;
+            Assert.AreEqual(GuideStep.Gather, Own(then));
+            Assert.AreEqual(GuideStep.Gather, Own(then + GuidedMatch.GatherWait - 5), "with all of its own time");
+            Assert.AreEqual(GuideStep.Feed, Own(then + GuidedMatch.GatherWait + 2), "the same words, until he has fed it");
+        }
+
+        [Test]
+        public void WhoHasDoneItOrCannotDoItNowHearsOfTheBulbsAtOnce()
+        {
+            _w = DemoKit.Sandbox(4242, ClassId.Healer);
+            _g = new GuidedMatch();
+            _g.Begin(_w, _m = new GuideMemory(), false);
+            At(0);
+            OnTheHill();
+            _w.Actors[0].HillSeconds = GuidedMatch.StandDone;
+            Assert.AreEqual(GuideStep.Gather, At(GuidedMatch.OneThingFor), "nobody is hurt");
+        }
+
         /// <summary>The pillar: beside it, where his blow makes a ramp, after he has been on the hill; for a few seconds, and the step behind it waits.</summary>
         [TestCase(false)]
         [TestCase(true)]

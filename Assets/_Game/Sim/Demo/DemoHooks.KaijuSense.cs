@@ -9,13 +9,14 @@ namespace CriticalMass.Sim.Config
     /// <summary>The setting and its numbers (DemoConfig.KaijuSense).</summary>
     public sealed class KaijuSenseDemoConfig
     {
+        /// <summary>The side without the kaiju keeps the hill and goes for the kaiju only when it is worth it.</summary>
         public bool On = false;
         /// <summary>It is worth hitting while no enemy stands on the hill and this many of them are within NearIt of it ...</summary>
         public int Enough = 3;
         public double NearIt = 8;
         /// <summary>... or it has no more than this share of its health left ...</summary>
         public double NearlyDown = 0.3;
-        /// <summary>... or a person on their side is hitting it: then those within Join of it help him.</summary>
+        /// <summary>... or a person on their side is hitting it: then those within Join of it help.</summary>
         public double Join = 14;
         /// <summary>At most this many hit it at once; the others keep the hill.</summary>
         public int Hitters = 3;

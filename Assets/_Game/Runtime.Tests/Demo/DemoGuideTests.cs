@@ -265,6 +265,47 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Push Azure off the hill", DemoHudWords.Line(GuideStep.Feed, s), "the guide does not send him either");
         }
 
+        /// <summary>"Go to the hill" stood there while a Farmer stood at a bulb, and while he carried.</summary>
+        [Test]
+        public void AFarmersLineIsHisJobFromTheFirstSecondToTheHatch()
+        {
+            FirstMinutes.Override = null;
+            HudState s = State(false, -1, TeamId.Azure);
+            s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 230; s.Cls = ClassId.Farmer; s.OffHill = true; s.GoalOpen = true;
+            string Now(GuideStep step = GuideStep.Follow) => DemoHudWords.Line(step, s);
+            Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), "on his way");
+            s.OnPad = s.Still = true;
+            Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), "the mark leads him out of his base");
+            Assert.AreEqual(DemoAsk.FeedTheEgg, DemoHudWords.AskOf(Now(), s.Cls));
+            s.OnPad = s.Still = false; s.AtBulb = true; s.AllegianceAzure = 50; s.GoalOpen = false;
+            Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), "at the bulb nobody calls him away, whoever has fed it more");
+            s.Carry = CarryKind.Biomass;
+            for (int n = 1; n < DemoHudWords.WorthTheWalk; n++) { s.CarryAmount = n; Assert.AreEqual(DemoGuide.FeedTheEgg, Now(), n + " is not worth the walk"); }
+            s.CarryAmount = DemoHudWords.WorthTheWalk;
+            Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now());
+            s.AtBulb = false; s.CarryAmount = 1;
+            Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now(), "he has left the bulb: what he has goes to the egg");
+            s.AtEgg = true;
+            Assert.AreEqual(DemoGuide.HoldToFeed, Now());
+            s.AtEgg = false; s.Carry = CarryKind.None; s.CarryAmount = 0;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(), "he has fed it and his team leads: one more on the hill");
+            s.AllegianceCrimson = 90;
+            Assert.AreEqual(DemoGuide.FeedTheEgg, Now(GuideStep.Stand));
+            s.OffHill = false;
+            Assert.AreEqual(DemoHudWords.OnTheHill, Now(GuideStep.Stand), "he stands there and it scores");
+            s.OffHill = true; s.Hatched = true; s.Kaiju = KaijuState.Azure; s.UntilHatch = 0;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(GuideStep.None), "after the hatch the hill");
+            s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 230; s.GoalOpen = true; s.Wins = true; s.ClockRemaining = 478;
+            Assert.AreEqual(DemoHudWords.Wins(TeamId.Azure, 478), Now(), "what wins is still the first thing said");
+            s.Wins = false;
+            foreach (ClassId c in ClassIds.All)
+            {
+                if (c == ClassId.Farmer) continue;
+                s.Cls = c;
+                Assert.AreEqual(DemoHudWords.GoToTheHill, Now(), c + ": what he is best at is done there");
+            }
+        }
+
         [Test]
         public void TheWordsAboutTheViewComeOnlyWhenTheyHelp()
         {

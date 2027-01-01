@@ -111,6 +111,51 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(GuideStep.None, d), "nobody wins a match without an end");
         }
 
+        /// <summary>Both teams stood in the ring, and once nobody scored and once Crimson did: nobody said why.</summary>
+        [Test]
+        public void WhoScoresWithBothTeamsInTheRingIsSaid()
+        {
+            HudState s = Far();
+            void Ring(HillState h, int azure, int crimson, int countedAzure, int countedCrimson)
+            {
+                s.Hill = h; s.OnHillAzure = azure; s.OnHillCrimson = crimson; s.CountedAzure = countedAzure; s.CountedCrimson = countedCrimson;
+            }
+            Ring(HillState.Crimson, 2, 3, 2, 3);
+            Assert.AreEqual("More Crimson on the hill: they score", MatchScreenTwo.Chip(s));
+            Ring(HillState.Azure, 2, 1, 3, 1);
+            Assert.AreEqual("More Azure on the hill: they score", MatchScreenTwo.Chip(s));
+            Ring(HillState.Azure, 1, 1, 2, 1);
+            Assert.AreEqual("Warriors count twice: Azure scores", MatchScreenTwo.Chip(s), "as many heads, and still they score");
+            Ring(HillState.Crimson, 3, 2, 3, 4);
+            Assert.AreEqual("Warriors count twice: Crimson scores", MatchScreenTwo.Chip(s));
+            Ring(HillState.Contested, 2, 1, 2, 2);
+            Assert.AreEqual("Both teams are on the hill: no points", MatchScreenTwo.Chip(s));
+            Ring(HillState.Azure, 3, 0, 4, 0);
+            Assert.AreEqual("Azure is on the hill and scores", MatchScreenTwo.Chip(s), "alone there is nothing to explain");
+            s.ClockRemaining = 20; s.ScoreAzure = 5;
+            Ring(HillState.Azure, 2, 1, 2, 1);
+            Assert.AreEqual("Azure leads by 5. Azure is on the hill", MatchScreenTwo.Chip(s), "at the end who leads goes first");
+        }
+
+        [Test]
+        public void WildIsExplainedWhenItMoves()
+        {
+            Assert.LessOrEqual(DemoHudWords.WildMeans.Length, DemoHudWords.BringIt.Length, "it stands in the same place");
+            var n = new WildNews();
+            double t = 0;
+            bool Say(int number, bool shown = true) => n.Step(number, shown, t += 0.5);
+            for (int i = 0; i < 20; i++) Assert.IsFalse(Say(0), "nothing has moved");
+            for (int i = 0; i < 20; i++) Assert.IsFalse(Say(1, false), "he cannot see it");
+            int said = 0;
+            for (int i = 0; i < 60; i++) if (Say(1 + i / 20)) said++;
+            Assert.That(said * 0.5, Is.InRange(6, WildNews.ReadSeconds), "once, long enough to read");
+            Assert.IsTrue(Say(31), "a load of crystals");
+            for (int i = 0; i < 30; i++) Say(31);
+            Assert.IsFalse(Say(33));
+            t = 0;
+            Assert.IsTrue(Say(1), "the next match");
+        }
+
         [Test]
         public void TheScoreAndTheEggSayWhoDoesWhat()
         {
