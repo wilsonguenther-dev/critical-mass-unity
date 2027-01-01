@@ -15,6 +15,9 @@ frame times, fighters without a body) arrives at the end, for the review. Do not
 **Somebody who knows nothing** gets `PLAY-ME.md` and uses `drive.py`: one line in, one picture's path out, settings empty as on a new computer,
 a name that locks the game for one player at a time. What the game wrote down stays in `~/.cm-hands/runs/NAME-TIME/truth.jsonl`, for us.
 
+Every start in the Editor reloads the code first. The project enters Play without that, and then what the last run left in static fields stays:
+on 1 January no button of the title page worked for a newcomer, because the menu still waited for a moment of the old run's clock.
+
 Look at `sheet.jpg` of a step first: all its pictures in one, each with its second. Then open the one that matters.
 
 **A list** is pieces divided by `;`. Each piece ends with its seconds; what it names is held that long. A number alone waits.

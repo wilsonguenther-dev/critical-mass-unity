@@ -907,7 +907,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 kind = DemoPrompts.Ground.Action == null ? 3 : DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
             }
-            else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) kind = 8;
+            else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) { kind = 8; text = load > 0 && s.Carry == CarryKind.Corruption ? Player.WhyNot.CrystalsStay : Player.WhyNot.NothingToThrow; }
             else if (CameraTurnHint.Due) { kind = 10; text = TurnWords(); }
             SetPrompt(kind, text, action, count, progress);
         }
@@ -944,7 +944,7 @@ namespace CriticalMass.Runtime.Hud
                     Key(InputGlyphs.ForAction(action));
                     Say(MenuWords.Sentence(text) + (n != null ? ": " + n : string.Empty));
                     break;
-                case 8: Say("Nothing to throw yet"); break;
+                case 8: Say(text); break;
                 case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);
@@ -1191,7 +1191,9 @@ namespace CriticalMass.Runtime.Hud
             Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
+            s.GoalOpen = DemoGuide.GoalOpen;
             string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
+            DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
             ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);

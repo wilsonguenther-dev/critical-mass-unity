@@ -65,6 +65,15 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The frame that block began in (EarlyPress); int.MaxValue = presses in it are dropped, not kept.</summary>
         public static int BlockedSince { get; private set; }
 
+        /// <summary>Statics outlive a run in the Editor, and the clock begins again at 0: a block left over from the last run (the pause menu's has no end)
+        /// made the title page deaf for as long as that run had lasted.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlay()
+        {
+            _blockedUntil = 0f;
+            BlockedSince = 0;
+        }
+
         /// <summary>A page that came by itself (the end of a match): what the player was still pressing in the fight is not an
         /// answer to it.</summary>
         public static void DropEarlyPresses() => BlockedSince = int.MaxValue;

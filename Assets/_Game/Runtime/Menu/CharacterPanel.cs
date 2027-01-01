@@ -795,6 +795,7 @@ namespace CriticalMass.Runtime.Menu
         static void ResetStatics()
         {
             Instance = null;
+            ClosedFrame = -10;   // the frames count from 0 again
             Opened = null;
             Closed = null;
             LoadoutChanged = null;

@@ -132,7 +132,7 @@ namespace CriticalMass.Runtime.View.Dressing
         static Color32 Mix(Color32 a, Color32 b, double f) => new Color32((byte)(a.r + (b.r - a.r) * f), (byte)(a.g + (b.g - a.g) * f), (byte)(a.b + (b.b - a.b) * f), a.a);
 
         /// <summary>The plants of the drawn tree sheet.</summary>
-        public enum Kind { Round, Tall, Oak, Bent, Pine, Bush, BerryBush, Stump }
+        public enum Kind { Round, Tall, Oak, Bent, Pine, Bush, BerryBush, Stump, PlainBush }
 
         /// <summary>The plant a kit piece stands for; null for every other piece.</summary>
         public static Kind? KindOf(string piece)
@@ -150,6 +150,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 default: return null;
             }
         }
+
+        /// <summary>In the demo a bush is only a bush: the one thing there that glows yellow-green and looks ripe is a bulb with biomass. So no berries, and
+        /// the dull greens of the leaves only.</summary>
+        public static Kind InTheDemo(Kind k) => k == Kind.Bush || k == Kind.BerryBush ? Kind.PlainBush : k;
+        /// <summary>How far up the leaf colours a plain bush goes (the last of them is nearly a bulb's own).</summary>
+        public const double PlainTop = 0.6;
 
         static readonly Vector3 Up = new Vector3(0, 1, 0);
         static readonly Color32 Moss = new Color32(98, 116, 48, 0), Berry = new Color32(204, 116, 214, 0), CutWood = new Color32(206, 156, 100, 0);
@@ -253,7 +259,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var rnd = new Rnd((uint)(53 + shape * 17 + (int)kind * 101));
             if (kind == Kind.Stump) return barkHi.y > barkLo.y ? Stump(barkLo, barkHi, barkAlpha, detail, rnd) : null;
             if (boxHi.y <= boxLo.y) return null;
-            bool trunk = barkHi.y > barkLo.y, bush = kind == Kind.Bush || kind == Kind.BerryBush, light = detail == Detail.Light, full = detail == Detail.Full;
+            bool trunk = barkHi.y > barkLo.y, bush = kind == Kind.Bush || kind == Kind.BerryBush || kind == Kind.PlainBush, light = detail == Detail.Light, full = detail == Detail.Full;
             for (int k = 0; k < 3; k++) mean[k] = seen == 0 ? 1 : mean[k] / seen / KitLeaf[k];
             if (trunk)
             {
@@ -272,7 +278,7 @@ namespace CriticalMass.Runtime.View.Dressing
 
             Color32 Tone(double s, double shade)
             {
-                s = Clamp01(s) * (Tones.Length - 1);
+                s = Clamp01(s) * (kind == Kind.PlainBush ? PlainTop : 1) * (Tones.Length - 1);
                 int k = Math.Min((int)s, Tones.Length - 2);
                 double f = s - k;
                 double[] a = Tones[k], b = Tones[k + 1];

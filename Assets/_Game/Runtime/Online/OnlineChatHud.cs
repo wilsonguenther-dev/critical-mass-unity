@@ -58,6 +58,13 @@ namespace CriticalMass.Runtime.Online
         /// <summary>Typing, or the frame (and the one after) the box closed: keyboard presses belong to chat, not the game.</summary>
         public static bool EatsKeys => Typing || PanelOpen || Time.frameCount <= _closedFrame + 1;
         static int _closedFrame = -10;
+        /// <summary>The frames count from 0 again: one left over from the last run would eat the game's keys until they pass it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlay()
+        {
+            Typing = false;
+            _closedFrame = -10;
+        }
         /// <summary>Where the lane sits (1920 x 1080 reference units, top-left origin). The room screen moves it into its own column.</summary>
         public static Rect Lane = HudZones.Chat;
         /// <summary>Shown at all (the room screen and the online match turn it on).</summary>

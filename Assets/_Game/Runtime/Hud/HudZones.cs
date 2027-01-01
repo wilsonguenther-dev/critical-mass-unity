@@ -364,7 +364,8 @@ namespace CriticalMass.Runtime.Hud
             return false;
         }
 
-        /// <summary>Clears every hold (a new match, tests).</summary>
+        /// <summary>Clears every hold (a new match, tests, and a new run: the frames count from 0 again).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Clear()
         {
             for (int i = 0; i < _held.Length; i++) _held[i] = int.MinValue;

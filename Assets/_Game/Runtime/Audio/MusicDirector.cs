@@ -149,6 +149,13 @@ namespace CriticalMass.Runtime.Audio
 
         static bool _menuMusic;
         static float _duckUntil;
+        /// <summary>The clock begins again at 0 with each run.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetDuck()
+        {
+            _duckUntil = 0f;
+            LowHealthDuck = 1f;
+        }
 
         /// <summary>Game flow: menus are up with no match running (title music). Off when the match starts.</summary>
         public static void SetMenuMusic(bool on) => _menuMusic = on;
