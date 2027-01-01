@@ -184,7 +184,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
             try
             {
-                double tip = third ? pitch : 58, far = third ? 4.4 : 20, pivot = third ? 2.2 : 0, lens = third ? fov : 40;
+                double tip = third ? pitch : CriticalMass.Runtime.Camera.GameplayCamera.PitchDeg, far = third ? CriticalMass.Runtime.Camera.FollowCamera.ThirdDistance : CriticalMass.Runtime.Camera.GameplayCamera.Distance,
+                    pivot = third ? CriticalMass.Runtime.Camera.FollowCamera.ThirdPivotHeight : 0, lens = third ? fov : CriticalMass.Runtime.Camera.GameplayCamera.FovDeg;
                 Vector2 feet = Seen(0, tip, far, pivot, lens, out float perU), head = Seen(DemoHillMark.BodyHigh, tip, far, pivot, lens, out _), chest = Seen(1, tip, far, pivot, lens, out _);
                 var boxes = new Rect[HudEdgeMarkers.MaxPanels];
                 int n = 0;
