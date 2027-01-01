@@ -29,19 +29,21 @@ namespace CriticalMass.Runtime.Camera
             Middle = SimSpace.ToWorld(x, y + height * 0.5, z), Radius = Mathf.Max((float)radius, (float)height * 0.5f) * 1.2f, Lowest = (float)y + AboveFeet,
         };
 
-        /// <summary>open 0..1 (eased by the caller); keep: how much of a piece stays standing on the ground.</summary>
-        public void Write(float open, float keep, Vector4[] vol, Vector4[] volY, int slot)
+        /// <summary>open 0..1 (eased by the caller); keep: how much of a piece stays standing on the ground; owned: only things with a number of their
+        /// own are opened (trees, crystals, props), never stone (FadeOwner).</summary>
+        public void Write(float open, float keep, Vector4[] vol, Vector4[] volY, int slot, bool owned = false)
         {
             open = Mathf.Clamp01(open);
-            vol[slot] = new Vector4(Middle.x, Middle.z, Radius * open * (2f - open), 0f);
+            vol[slot] = new Vector4(Middle.x, Middle.z, Radius * open * (2f - open), owned ? 1f : 0f);
             volY[slot] = new Vector4(Middle.y, Lowest, keep, 0f);
         }
 
-        /// <summary>A piece the lens stands in: all of it but its foot, growing from its middle.</summary>
+        /// <summary>A piece the lens stands in: all of it but its foot, growing from its middle, and nothing but it (FadeOwner): so the circle may be
+        /// wider and higher than the piece, whose leaves sway.</summary>
         public static void WriteWhole(in SeeThroughCylinder c, float open, Vector4[] vol, Vector4[] volY, int slot)
         {
-            vol[slot] = new Vector4((float)c.X, (float)-c.Z, (float)c.R * Mathf.Clamp01(open), 0f);
-            volY[slot] = new Vector4((float)c.Y0, (float)c.Y1, Foot, 1f);
+            vol[slot] = new Vector4((float)c.X, (float)-c.Z, ((float)c.R + 0.6f) * Mathf.Clamp01(open), c.Owner);
+            volY[slot] = new Vector4((float)c.Y0, (float)c.Y1 + 1f, Foot, 1f);
         }
     }
 }

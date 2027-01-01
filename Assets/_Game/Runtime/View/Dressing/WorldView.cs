@@ -121,6 +121,7 @@ namespace CriticalMass.Runtime.View.Dressing
             public float PivotX, PivotZ, SpanA, SpanB;
             public int Span;
             public byte Kind;
+            public float Owner;
             public WorldPolish2.Tone Tone;
         }
 
@@ -740,7 +741,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool layout = p.Piece.StartsWith("cm_layout_", StringComparison.Ordinal);
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
-                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Owner = CriticalMass.Runtime.Camera.FadeOwner.Of(p), Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
                 if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
@@ -1866,7 +1867,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 s.Begin(verts, indices, job.SwayMat);
                 List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
                 bool sways = false;
-                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+                List<Vector4> uv3 = s.UV3;
                 List<Color32> c = s.C;
                 List<Vector2> uv = s.UV;
                 List<int> tri = s.Tri;
@@ -1886,7 +1888,8 @@ namespace CriticalMass.Runtime.View.Dressing
                             c.Add(sw.Tone.Kind == 0 ? paintC : WorldPolish2.Shade(sw.Tone, d.Part != null ? d.Part[i] : 0, paintC, n[j].y));
                             uv.Add(d.UV.Length > i ? d.UV[i] : Vector2.zero);
                             uv2.Add(d.UV2.Count > i && d.UV2[i].sqrMagnitude > 0.25f ? nm.MultiplyVector(d.UV2[i]).normalized : Vector3.zero);
-                            uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
+                            Vector3 line = d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j];
+                            uv3.Add(new Vector4(line.x, line.y, line.z, sw.Owner));
                             if (uv5 != null)
                             {
                                 bool own = d.Sway != null && sw.Kind > 0;
@@ -1954,7 +1957,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Material mat = job.Mat;
             ShadowCastingMode? casting = job.Casting;
             GroupStreams s = job.S;
-            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+            List<Vector4> uv3 = s.UV3;
             List<Color32> c = s.C;
             List<Vector2> uv = s.UV;
             List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;

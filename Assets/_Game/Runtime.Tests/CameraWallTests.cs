@@ -334,6 +334,31 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsNull(StoneCells.Sort(v, new List<int> { 0, 1, 2 }), "a small mesh stays as it is");
         }
 
+        /// <summary>A crystal at our base's wall was taken away whole, and three units of the wall behind it with it.</summary>
+        [Test]
+        public void WhatIsTakenAwayForOnePieceTakesNothingElse()
+        {
+            WorldPlacement Piece(string name, string cat, float x, float z) => new WorldPlacement { Piece = name, Cat = cat, SimX = x, SimZ = z, Matrix = Matrix4x4.Translate(new Vector3(x, 0, -z)) };
+            WorldPlacement crystal = Piece("env_crystal_cluster_large", "crystal", 0.9f, 32.3f), wall = Piece("cm_wall_straight", "base", 0.5f, 32.5f), tree = Piece("env_tree_tall_s", "tree", 1.4f, 31.5f);
+            Assert.AreEqual(FadeOwner.None, FadeOwner.Of(wall), "stone is nobody's");
+            float own = FadeOwner.Of(crystal), other = FadeOwner.Of(tree);
+            Assert.IsTrue(FadeOwner.Has(own) && FadeOwner.Has(other));
+            Assert.AreNotEqual(own, other);
+            var a = new Vector4[2];
+            var b = new Vector4[2];
+            FadeWindow.WriteWhole(new SeeThroughCylinder { X = 0.92, Z = 32.25, R = 2.18, Y0 = 0, Y1 = 2.36, Soft = true, Owner = own }, 1f, a, b, 0);
+            FadeWindow.Fighter(0.9, 0, 32.3).Write(1f, FadeWindow.Foot, a, b, 1, true);
+            var at = new Vector3(0.9f, 1.2f, -32.3f);
+            Vector3 lens = at + new Vector3(4, 1, 0), before = at + new Vector3(1.2f, 0.2f, 0);
+            Assert.IsTrue(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "the crystal goes");
+            Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 0.3f, lens, own), "but for its foot");
+            foreach (float not in new[] { FadeOwner.None, 1f, other, FadeOwner.Grove }) Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, not), "owner " + not);
+            Assert.IsTrue(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, other), "a window opens what stands before him");
+            Assert.IsFalse(FadeOwner.Cuts(a[1], b[1], before, 1.4f, lens, FadeOwner.None), "but never stone");
+            FadeWindow.WriteWhole(new SeeThroughCylinder { X = 0.92, Z = 32.25, R = 2.18, Y1 = 2.36 }, 1f, a, b, 0);
+            Assert.IsFalse(FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, FadeOwner.None) || FadeOwner.Cuts(a[0], b[0], at, 1.2f, lens, own), "a piece without a number takes nothing");
+        }
+
         /// <summary>A little tree at our base's back wall: he stood in it, its trunk right before him, and only its leaves were opened.</summary>
         [Test]
         public void TheTreeHeStandsInGoesWithItsTrunk()

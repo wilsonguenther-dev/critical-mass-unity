@@ -5,6 +5,8 @@
 //       how much stays standing on the ground. Cut is only what is nearer to the camera than the body, inside the circle round it on
 //       the screen, above both limits: so the ground, a ledge's side and whatever is behind him stay whole.
 //     1 a whole upright cylinder (the lens is inside a crown): Vol = x, z, radius ; VolY = bottom, top, what stays standing.
+//     Whose a pixel is (FadeOwner.cs): a whole cylinder (Vol.w = its piece's number) takes only that piece, a window with Vol.w 1 only
+//     things with a number of their own, never stone; owner 0 or 1 = nobody's, -1 = drawn with the effects' shader (the groves).
 //   _CMFadeLens    : xyz = the lens, w = radius: any surface this close to the lens is not drawn
 //   _CMFadeSelf    : xyz = the local fighter's feet, w = radius of his keep capsule (2.6 u tall)
 //   _CMFadeCam / _CMFadeTarget / _CMFadeKeep : the low views' line from the lens to the followed fighter (GroundView.SetFade)
@@ -126,7 +128,7 @@ bool CMKeptWhole(float3 p)
 
 // Below 0: not drawn. Else how far outside the nearest window's edge the point is (u at the body), at most 1. behind: how far past the
 // body the cut still reaches (the outline's far shell would show as a dark disc behind him; 0 for everything else).
-float CMFadeWindows(float3 p, float isBody, float behind)
+float CMFadeWindows(float3 p, float isBody, float behind, float owner)
 {
     float edge = 1.0;
     if (_CMFadeVolCount < 0.5 && _CMFadeLens.w <= 0.0) return edge;
@@ -136,17 +138,19 @@ float CMFadeWindows(float3 p, float isBody, float behind)
         if (dot(dl, dl) < _CMFadeLens.w * _CMFadeLens.w) return -1.0;
     }
     if (isBody > 0.5) return edge;
+    bool owned = owner > 1.5 || owner < -0.5;
     int n = (int)min(_CMFadeVolCount, 8.0);
     for (int i = 0; i < n; i++)
     {
         float4 v = _CMFadeVol[i], y = _CMFadeVolY[i];
         if (y.w > 0.5)
         {
+            if (!owned || abs(owner - v.w) > 0.5) continue;
             float2 d = p.xz - v.xy;
             if (dot(d, d) < v.z * v.z && p.y >= y.x && p.y <= y.y && CMAboveGround(p) > y.z) return -1.0;
             continue;
         }
-        if (p.y < y.y) continue;
+        if (p.y < y.y || (v.w > 0.5 && !owned)) continue;
         float3 a = _WorldSpaceCameraPos, s = float3(v.x, y.x, v.y) - a;
         float far = length(s);
         float t = dot(p - a, s) / max(far * far, 1e-4);
@@ -171,9 +175,9 @@ bool CMFadeLine(float3 p)
     return amount > 0.4 && p.y > _CMFadeTarget.y - 1.2 && CMAboveGround(p) > 0.6 && !CMKeptWhole(p);                          // ViewCull.CutFrom
 }
 
-void CMFadeVolumesClip(float3 p, float4 positionCS, float isBody)
+void CMFadeVolumesClip(float3 p, float4 positionCS, float isBody, float owner)
 {
-    clip(CMFadeWindows(p, isBody, 0.0));
+    clip(CMFadeWindows(p, isBody, 0.0, owner));
 }
 
 #endif

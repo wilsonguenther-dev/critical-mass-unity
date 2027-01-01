@@ -129,11 +129,13 @@ Shader "CM/Toon"
                 float3 grainWS    : TEXCOORD3;   // world finish 3: before sway, so the paint stays on a bending surface
                 half2  air        : TEXCOORD4;   // water and light: cloud shadow, light on the hill (0 on fighters)
                 half4  color      : COLOR;
+                nointerpolation float owner : TEXCOORD5;   // whose it is (FadeOwner.cs)
             };
 
             CMToonForwardVaryings CMToonForwardVertex(CMToonAttributes input)
             {
                 CMToonForwardVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 output.grainWS = TransformObjectToWorld(input.positionOS.xyz);
@@ -156,7 +158,7 @@ Shader "CM/Toon"
                 bool stone = _Ghost > 0.5h && _Ghost < 3.5h;
                 bool inner = stone && IS_FRONT_VFACE(facing, false, true);   // the inside of a stone that is cut by the strip, else its lines' hull shows as dark slabs
                 if (inner) clip(0.004h - ghost);
-                float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
+                float windowEdge = CMToonFade(input.positionWS, 0.0, input.owner);   // what stands before a hidden body is opened in a clean window
 
                 float3 normalWS = normalize(input.normalWS);
                 float3 viewDirWS = GetCameraPositionWS() - input.positionWS;
@@ -337,11 +339,13 @@ Shader "CM/Toon"
                 float3 positionWS : TEXCOORD0;
                 half3  ink        : TEXCOORD1;
                 half   outer      : TEXCOORD2;
+                nointerpolation float owner : TEXCOORD3;
             };
 
             CMToonOutlineVaryings CMToonOutlineVertex(CMToonAttributes input)
             {
                 CMToonOutlineVaryings output;
+                output.owner = input.outlineOS.w;
                 output.outer = 1.0h;
                 if (_Ghost > 1.5h && _Ghost < 2.5h) output.positionCS = CMToonPositionCS(input);   // the surface itself
                 else if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
@@ -361,7 +365,7 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFade(input.positionWS, _Ghost > 1.5h && _Ghost < 2.5h ? 0.0 : 3.0);
+                CMToonFade(input.positionWS, _Ghost > 1.5h && _Ghost < 2.5h ? 0.0 : 3.0, input.owner);
                 half ghost;
                 CMToonGhost(input.positionWS, ghost);
                 if (_Ghost > 2.5h && _Ghost < 3.5h) clip(0.004h - ghost);   // no line on see-through stone
@@ -444,11 +448,13 @@ Shader "CM/Toon"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                nointerpolation float owner : TEXCOORD1;
             };
 
             CMToonDepthVaryings CMToonDepthVertex(CMToonAttributes input)
             {
                 CMToonDepthVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 return output;
@@ -456,7 +462,7 @@ Shader "CM/Toon"
 
             half CMToonDepthFragment(CMToonDepthVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);   // the depth prepass must leave the same holes
+                CMToonFadeClip(input.positionWS, input.positionCS, input.owner);   // the depth prepass must leave the same holes
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -482,11 +488,13 @@ Shader "CM/Toon"
                 float4 positionCS : SV_POSITION;
                 float3 normalWS   : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
+                nointerpolation float owner : TEXCOORD2;
             };
 
             CMToonDepthNormalsVaryings CMToonDepthNormalsVertex(CMToonAttributes input)
             {
                 CMToonDepthNormalsVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 output.normalWS = TransformObjectToWorldNormal(CMToonSmoothNormalOS(input));
@@ -495,7 +503,7 @@ Shader "CM/Toon"
 
             half4 CMToonDepthNormalsFragment(CMToonDepthNormalsVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);
+                CMToonFadeClip(input.positionWS, input.positionCS, input.owner);
                 return half4(normalize(input.normalWS), 0.0);
             }
             ENDHLSL

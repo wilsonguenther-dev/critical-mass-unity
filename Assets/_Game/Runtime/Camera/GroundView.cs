@@ -1390,7 +1390,7 @@ namespace CriticalMass.Runtime.Camera
                 StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz)), atLens, (float)dt);
                 StoneGhost.Draw(_world, !w.Match.Hatched && w.Map.Shrine != null, (float)dt);
             }
-            SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
+            SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU, true);
         }
 
         /// <summary>The egg on its stand is between the lens and this body.</summary>
@@ -1452,7 +1452,7 @@ namespace CriticalMass.Runtime.Camera
             for (int i = 0; i < n; i++)
                 if (_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) WantFade(_clearView[i], FadeInWay, 1);
             EaseFades(Time.unscaledDeltaTime, true);
-            SendFades(Vector3.zero, 0f, Vector3.zero, 0f);
+            SendFades(Vector3.zero, 0f, Vector3.zero, 0f, false);
         }
 
         /// <summary>How many buildings, rocks and landmarks (they never fade) stand between a lens and this body.</summary>
@@ -1510,7 +1510,7 @@ namespace CriticalMass.Runtime.Camera
             _fadeCount = m;
         }
 
-        void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius)
+        void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius, bool owned)
         {
             // one window for each body something hides, then the pieces the lens itself stands in (they go as a whole)
             int sent = 0;
@@ -1518,7 +1518,7 @@ namespace CriticalMass.Runtime.Camera
             {
                 float open = 0f;
                 for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0) open = Mathf.Max(open, _fadeAmt[k]);
-                if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++);
+                if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++, owned);
             }
             for (int k = 0; k < _fadeCount && sent < ShaderFades; k++)
                 if (_fadeAmt[k] > FadeInWay) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
@@ -1595,7 +1595,7 @@ namespace CriticalMass.Runtime.Camera
                 double dx = sx - fx, dz = sz - fz, reach = near + GroveRadiusU;
                 if (dx * dx + dz * dz > reach * reach) continue;
                 double gy = GroundHeight.At(w.Map, sx, sz);
-                _scn[n++] = new SeeThroughCylinder { X = sx, Z = sz, R = GroveRadiusU, Y0 = gy, Y1 = gy + GroveHeightU, Soft = true, Id = -(i + 1) };
+                _scn[n++] = new SeeThroughCylinder { X = sx, Z = sz, R = GroveRadiusU, Y0 = gy, Y1 = gy + GroveHeightU, Soft = true, Id = -(i + 1), Owner = FadeOwner.Grove };
             }
             Kaiju k = w.Kaiju;
             if (target != GroundDirector.KaijuTarget && w.Match.Hatched && k.State != KaijuState.Egg)
@@ -1615,12 +1615,6 @@ namespace CriticalMass.Runtime.Camera
         }
         /// <summary>The egg on its stand: as wide, and its top as high over the ground (u).</summary>
         const double EggRadiusU = 1.7, EggTopU = 4.8;
-
-        /// <summary>fix/px-combat-camera-2: the dressing categories that stand solid in the camera's way (the walkable
-        /// surface, decals, edges, lights and the sky are not).</summary>
-        static bool SolidScenery(in WorldPlacement p) =>
-            !p.Surface && p.Cat != null && (p.Cat == "tree" || p.Cat == "rock_big" || p.Cat == "crystal" || p.Cat == "landmark" || p.Cat == "decor"
-                                            || p.Cat == "dress_tall" || p.Cat == "small_tall" || p.Cat == "small" || p.Cat == "base" || p.Cat == "struct" || p.Cat == "deco");
 
         /// <summary>fix/px-camera-in-editor: only buildings, landmarks and big rocks stop the third-person boom; trees,
         /// crystals and props fade instead (fewer collisions: no pumping, no steep views over a crystal).</summary>
@@ -1752,10 +1746,11 @@ namespace CriticalMass.Runtime.Camera
             for (int i = 0; i < ps.Count && _sceneryCount < MaxScenery; i++)
             {
                 WorldPlacement p = ps[i];
-                if (!SolidScenery(p)) continue;
+                if (!FadeOwner.Solid(p)) continue;
                 // breakable states come and go with the match; the grid (SolidTop) already stands them up like walls
                 if (p.Piece != null && (p.Piece.IndexOf("intact", StringComparison.Ordinal) >= 0 || p.Piece.IndexOf("cracked", StringComparison.Ordinal) >= 0
                                         || p.Piece.IndexOf("destroyed", StringComparison.Ordinal) >= 0)) continue;
+                float owner = FadeOwner.Of(p);
                 Vector3[] corners = PieceCorners(cat, p.Piece);
                 if (corners.Length > 0)
                 {
@@ -1765,6 +1760,7 @@ namespace CriticalMass.Runtime.Camera
                     int first = _sceneryCount;
                     AddScenery(p, corners, SoftScenery(p.Cat) || ext < HardPropExtent || SoftPiece(p.Piece));
                     if (StoneShape.Is(p)) for (int q = first; q < _sceneryCount; q++) _scenery[q].Keep = KeepWhole.Stone;
+                    for (int q = first; q < _sceneryCount; q++) _scenery[q].Owner = owner;
                     continue;
                 }
                 double r, h;
@@ -1773,7 +1769,7 @@ namespace CriticalMass.Runtime.Camera
                 else if (p.Cat == "crystal") { r = 0.6; h = 1.6; }
                 else if (p.Cat == "landmark") { r = 1.6; h = 9.0; }
                 else continue;
-                _scenery[_sceneryCount] = new SeeThroughCylinder { X = p.SimX, Z = p.SimZ, R = r, Y0 = p.Y - 1, Y1 = p.Y + h, Soft = SoftScenery(p.Cat), Id = _sceneryCount + 1 };
+                _scenery[_sceneryCount] = new SeeThroughCylinder { X = p.SimX, Z = p.SimZ, R = r, Y0 = p.Y - 1, Y1 = p.Y + h, Soft = SoftScenery(p.Cat), Id = _sceneryCount + 1, Owner = owner };
                 _sceneryCount++;
             }
             for (int i = 0; i < ps.Count && _staticCount < MaxStatic; i++)

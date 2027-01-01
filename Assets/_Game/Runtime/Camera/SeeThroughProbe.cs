@@ -16,6 +16,8 @@ namespace CriticalMass.Runtime.Camera
         public byte Keep;
         /// <summary>fix/px-camera-in-editor: a stable id for the fade (scenery index + 1, a grove -(source + 1), 0 none).</summary>
         public int Id;
+        /// <summary>The number its pixels carry (FadeOwner): only those go when it is taken away whole.</summary>
+        public float Owner;
     }
 
     /// <summary>

@@ -164,11 +164,11 @@ float CMToonIsBody()
 // Everything that takes pixels away, in every pass alike (the depth passes must leave the same holes): a dug bridge square, the
 // round windows before a hidden body, the low views' line of sight (CMFadeVolumes.hlsl). Gives back how far outside a window's edge
 // the point is (u, at most 1); behind is above 0 for the outline only.
-float CMToonFade(float3 positionWS, float behind)
+float CMToonFade(float3 positionWS, float behind, float owner)
 {
     if (_SwayOn > 0.5 || _GrainAmount > 0.0h) CMDugBridgeClip(positionWS);   // scenery only: never a body, never the torn boards
     float body = CMToonIsBody();
-    float edge = CMFadeWindows(positionWS, body, behind);
+    float edge = CMFadeWindows(positionWS, body, behind, owner);
     clip(edge);
     if (body < 0.5 && !CMFadeInSelf(positionWS) && CMFadeLine(positionWS)) discard;
     return edge;
@@ -191,9 +191,9 @@ half CMToonGhost(float3 positionWS, out half share)
     return _Ghost < 1.5h ? 1.0h : 1.0h - share * (1.0h - (half)CMGhostLeft(positionWS));
 }
 
-void CMToonFadeClip(float3 positionWS, float4 positionCS)
+void CMToonFadeClip(float3 positionWS, float4 positionCS, float owner)
 {
-    CMToonFade(positionWS, 0.0);
+    CMToonFade(positionWS, 0.0, owner);
     half share;
     CMToonGhost(positionWS, share);
 }
@@ -213,7 +213,7 @@ struct CMToonAttributes
     half4  color      : COLOR;
     float2 uv0        : TEXCOORD0;
     float3 extrudeOS  : TEXCOORD2;
-    float3 outlineOS  : TEXCOORD3;
+    float4 outlineOS  : TEXCOORD3;   // w: whose the vertex is (FadeOwner.cs); a mesh of three numbers reads 1 = nobody's
     float2 outlineW   : TEXCOORD4;
     float4 sway       : TEXCOORD5;
 };
@@ -231,7 +231,7 @@ float3 CMToonSmoothNormalOS(CMToonAttributes input)
     float tl = length(t);
     if (tl < 0.05) return input.normalOS;
     t /= tl;
-    float3 e = input.outlineOS;
+    float3 e = input.outlineOS.xyz;
     float3 s = e.x * t + e.y * cross(n, t) + e.z * n;
     return normalize(lerp(n, s, _SmoothNormals));
 }
@@ -796,7 +796,7 @@ float4 CMToonOutlinePositionCS(CMToonAttributes input)
     // so the hull has no gaps at the corners), 2 the UV3 direction (chunk meshes write each box corner's direction).
     // 3 (art refresh 2): the smoothed direction in TANGENT.xyz, which skinning deforms (characters and Kaiju).
     float3 dirOS = _OutlineSource > 2.5 ? input.tangentOS.xyz
-                 : _OutlineSource > 1.5 ? input.outlineOS : (_OutlineSource > 0.5 ? input.positionOS.xyz : input.normalOS);
+                 : _OutlineSource > 1.5 ? input.outlineOS.xyz : (_OutlineSource > 0.5 ? input.positionOS.xyz : input.normalOS);
     float4 positionCS = TransformWorldToHClip(CMToonWorldPos(input));   // same displaced position as the fill
     float3 dirWS = TransformObjectToWorldDir(dirOS, true);
     float2 dirCS = mul((float3x3)GetWorldToHClipMatrix(), dirWS).xy;
