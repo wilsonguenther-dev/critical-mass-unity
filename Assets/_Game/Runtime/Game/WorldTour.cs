@@ -89,7 +89,7 @@ namespace CriticalMass.Runtime.Game
             }
             StoryIntro.PlayOnFirstLaunch = false;
             ControlsCardScreen.AutoFirstTime = false;
-            if (Cams && !SwitchesAreHere()) { Application.Quit(0); return; }
+            if ((Cams || BackdropCams) && !SwitchesAreHere()) { Application.Quit(0); return; }
             Application.runInBackground = true;
             FogConfig.CaptureOverride = false;   // the whole map in clear sight, every fighter drawn
             var go = new GameObject("CriticalMass WorldTour");
@@ -124,6 +124,7 @@ namespace CriticalMass.Runtime.Game
             Debug.Log($"{LogTag} clock stopped at match second {F(World.Match.Time)}: {alive} of {World.ActorCount} fighters alive, quality {RenderTier.Level} " +
                       $"({QualitySettings.names[QualitySettings.GetQualityLevel()]}), camera yaw {F(CameraHeading.UnityYaw(CameraHeading.Active))}, screen {Screen.width}x{Screen.height}, switches off: {WorldSwitches.Off}");
             if (Cams) yield return Cameras();
+            else if (BackdropCams) yield return Backdrops();
             else if (crowd) { yield return Crowd(); yield return Timing(); }
             else yield return Pictures();
             Finish("done");
