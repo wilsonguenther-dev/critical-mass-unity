@@ -176,7 +176,7 @@ def start(a):
     box = Box(host)
     base = box.need("echo $HOME/cm-remote") if host else str(HOME / "here")
     box.need(BATTERY + f"mkdir -p {shlex.quote(base)}/runs {shlex.quote(base)}/work")
-    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
+    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "who": a.who, "fresh": a.fresh, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
     take_wheel(box, s, a.who)
     try:
         {"fake": start_fake, "editor": start_editor, "app": start_app}[s["kind"]](box, s, a)
@@ -243,6 +243,7 @@ def start_editor(box, s, a):
     csharp(box, s, "if (UnityEditor.EditorApplication.isPlaying) throw new System.Exception(\"the Editor is playing already\");"
                    "UnityEditor.EditorUtility.audioMasterMute = true;"
                    "UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, \"hands\");"
+                   + (f"CriticalMass.Runtime.CmPrefs.SetFileForTests(\"{s['folder']}/../settings.txt\");" if s["fresh"] else "") +
                    "if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) throw new System.Exception(\"a scene there is not saved\");"
                    "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(UnityEditor.EditorBuildSettings.scenes[0].path);"
                    f"UnityEditor.SessionState.SetString(\"cm.hands.folder\", \"{s['folder']}\"); return UnityEditor.EditorUtility.audioMasterMute;")
@@ -259,7 +260,7 @@ def stop_editor(box, s):
             print(f"note: {e}", file=sys.stderr)
     time.sleep(2)
     try:
-        csharp(box, s, 'UnityEditor.SessionState.EraseString("cm.hands.folder"); return 0;')
+        csharp(box, s, 'UnityEditor.SessionState.EraseString("cm.hands.folder"); CriticalMass.Runtime.CmPrefs.SetFileForTests(null); return 0;')
     except Trouble as e:
         print(f"note: {e}", file=sys.stderr)
 
@@ -401,6 +402,7 @@ def main(argv=None):
     b.add_argument("--host", default=HOST)
     b.add_argument("--here", action="store_true", help="on this computer: the stand-in, or an Editor that is open here (--project FOLDER)")
     b.add_argument("--project", default="~/cm-remote/hands-project")
+    b.add_argument("--fresh", action="store_true", help="in the Editor: empty settings, as on a computer that never ran the game")
     b.add_argument("--quality", default="Medium")
     b.add_argument("--flags", help="more start flags for a built player")
     b.add_argument("--wait", type=int, default=300, help="seconds for the game to come up, or for the other Mac to be free")
