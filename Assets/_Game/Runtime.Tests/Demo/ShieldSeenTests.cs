@@ -2,6 +2,7 @@ using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Skills;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests.Demo
 {
@@ -37,6 +38,75 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0f, SkillFxCore.RaisedFlash(1, double.PositiveInfinity, false), 1e-4f, "no blow, no flash");
             Assert.AreEqual(1f, SkillFxCore.RaisedFlash(1, 0, false), 1e-4f);
             Assert.LessOrEqual(SkillFxCore.RaisedFlash(1, 0, true), 0.35f + 1e-4f, "calmer with less flashing");
+        }
+
+        static Vector3 EyeAt(float around, float above)
+        {
+            float a = around * Mathf.Deg2Rad, p = above * Mathf.Deg2Rad;   // around: 0 before him, 180 behind him, + on his right
+            return new Vector3(Mathf.Cos(p) * Mathf.Sin(a), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Cos(a));
+        }
+
+        static float Round(ShieldHold.View v, Vector3 eye) => Mathf.Abs(Vector3.Dot(ShieldHold.Face(v), eye));
+
+        /// <summary>55 is the high camera, 14 third person, 40 third person tipped for a fight, 50 as far as it goes.</summary>
+        [Test]
+        public void FromEverySideABigRoundIsSeen([Values(0f, 14f, 25f, 40f, 50f, 55f)] float above)
+        {
+            for (int around = -180; around < 180; around += 5)
+            {
+                ShieldHold.View v = default;
+                Vector3 eye = EyeAt(around, above);
+                ShieldHold.Look(ref v, eye, 0f);
+                Assert.GreaterOrEqual(Round(v, eye), 0.55f, $"raised with the eye {around} degrees round, {above} up");
+                Assert.That(v.Yaw, Is.InRange(-ShieldHold.MostYaw, ShieldHold.MostYaw));
+                Assert.That(v.Lean, Is.InRange(ShieldHold.LeastLean, ShieldHold.MostLean), "never flat over his head, never tipped on its face");
+            }
+            // turning all the way round with it up, both ways, slowly: where he comes to rest it is never near its rim
+            foreach (int way in new[] { 1, -1 })
+            {
+                ShieldHold.View v = default;
+                for (int step = 0; step <= 720; step++)
+                {
+                    Vector3 eye = EyeAt(way * step, above);
+                    for (int t = 0; t < 12; t++) ShieldHold.Look(ref v, eye, 1f / 30f);
+                    Assert.GreaterOrEqual(Round(v, eye), 0.45f, $"turned to {way * step} degrees, {above} up");
+                }
+            }
+        }
+
+        [Test]
+        public void ItTurnsSmoothlyAndDoesNotFlutter()
+        {
+            foreach (float above in new[] { 14f, 55f })
+            {
+                ShieldHold.View v = default;
+                int changes = 0;
+                for (int t = 0; t < 360 * 4; t++)
+                {
+                    ShieldHold.View was = v;
+                    ShieldHold.Look(ref v, EyeAt(t * 0.25f + (t % 2 == 0 ? 1.5f : -1.5f), above), 1f / 60f);   // once round, trembling
+                    if (t == 0) continue;
+                    Assert.Less(Vector3.Dot(ShieldHold.Face(was), ShieldHold.Face(v)) < 1f ? Mathf.Acos(Vector3.Dot(ShieldHold.Face(was), ShieldHold.Face(v))) * Mathf.Rad2Deg : 0f, 22f, "in one frame");
+                    if (was.Inner != v.Inner) changes++;
+                }
+                Assert.LessOrEqual(changes, 2, "its front to its back and again, once each");
+            }
+        }
+
+        /// <summary>Straight behind his head it read as a big hat: with the eye behind him it is out on his shield side, or across him.</summary>
+        [Test]
+        public void WithTheEyeBehindHimItStandsBesideHisHead()
+        {
+            foreach (float above in new[] { 14f, 40f, 55f })
+                for (int around = -45; around <= 45; around += 5)
+                {
+                    ShieldHold.View v = default;
+                    ShieldHold.Look(ref v, EyeAt(180 + around, above), 0f);
+                    Assert.AreEqual(1f, Mathf.Abs(v.Side), 1e-4f, $"{around} from straight behind, {above} up");
+                }
+            ShieldHold.View before = default;
+            ShieldHold.Look(ref before, EyeAt(0f, 55f), 0f);
+            Assert.AreEqual(0f, before.Side, 1e-4f, "before him it is in front of him");
         }
 
         [Test]
