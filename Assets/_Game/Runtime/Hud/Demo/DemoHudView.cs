@@ -90,6 +90,7 @@ namespace CriticalMass.Runtime.Hud
             if (!on) { YouRect = default; return; }
             SetTier(FeedUi.Refresh(_canvas));
             DemoGuide.Tick(_driver, w);
+            HillGuide.Tick(w, LocalSeat.Actor);
             Apply(w, _hud.State, DemoHud.PanelOpen, held || w.Match.Phase == MatchPhase.Ended, Time.unscaledDeltaTime);
             Follow(w);
         }
@@ -373,6 +374,7 @@ namespace CriticalMass.Runtime.Hud
         {
             _ribbon = DemoHudUi.Plate(rt, "Ribbon", 0f, 0f, 100f, DemoHudLayout.GoalH, At(0.8f, 0.72f), 9f, 0f);
             _goal = Label(rt, "Goal", CMTokens.Ui, LineWordsPx, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
+            BuildWay(rt);
             if (Bold) _paper = BoldLook.Flat(rt, "Paper", BoldLook.Gold, 0f, 0f, 200f, 46f, 14f, 4f);
             else _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
             _messageIcon = HudIcon.Make(rt, "Picture", 16f, 5f, 40f, 44f);
@@ -385,10 +387,40 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>May a message of this urgency take the line now?</summary>
         bool MayShow(Urgency level) => !(_quietStart && level < Urgency.Alarm) && !(_jobStart && level < Urgency.Answer) && !DemoGuide.Quiet;
 
-        void ApplyLine(string goal, bool panel, bool hidden)
+        // ---- beside "Go to the hill": how far, and an arrow that turns with the way
+
+        const float WayFarW = 78f, WayArrowW = 46f;
+        /// <summary>The room the metres and the arrow take beside the words.</summary>
+        public const float WayRoom = WayFarW + WayArrowW + 4f;
+        RectTransform _wayTurn;
+        Text _wayFar;
+        bool _wayAsked, _wayShown;
+
+        void BuildWay(RectTransform rt)
+        {
+            _wayFar = Label(rt, "Way Metres", Head, Size(30, 24), TextAnchor.MiddleCenter, 0f, 28f, WayFarW, "", 2f);
+            _wayFar.color = DemoHudLook.You;
+            _wayTurn = MenuUi.Rt(rt, "Way Arrow");
+            DemoHudUi.Shape(_wayTurn, "Shaft Edge", ShapeKind.RoundRect, -20f, -8f, 24f, 16f, DemoHudLook.Ink, 4f);
+            DemoHudUi.Shape(_wayTurn, "Head Edge", ShapeKind.TriangleRight, -3f, -18f, 27f, 36f, DemoHudLook.Ink);
+            DemoHudUi.Shape(_wayTurn, "Shaft", ShapeKind.RoundRect, -17f, -5f, 21f, 10f, DemoHudLook.You, 2f);
+            DemoHudUi.Shape(_wayTurn, "Head", ShapeKind.TriangleRight, 0f, -13f, 20f, 26f, DemoHudLook.You);
+        }
+
+        void PointTheWay(World w)
+        {
+            Set(_wayFar, DemoHudWords.Metres(HillGuide.Metres));
+            _wayTurn.localRotation = Quaternion.Euler(0f, 0f, HillGuide.Angle(_canvas.worldCamera, w, LocalSeat.Actor, _driver != null ? _driver.Alpha : 1.0));
+        }
+
+        /// <summary>The arrow beside the line, in degrees from "to the right"; not a number when there is none (tests, films).</summary>
+        public float WayArrow => _wayShown ? _wayTurn.localEulerAngles.z : float.NaN;
+
+        void ApplyLine(string goal, bool panel, bool hidden, bool way = false)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || (DemoMessages.Text != null && MayShow(DemoMessages.Level))));
-            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen && _jobStart == _jobSeen)) return;
+            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen && _jobStart == _jobSeen && way == _wayAsked)) return;
+            _wayAsked = way;
             _quietSeen = _quietStart;
             _jobSeen = _jobStart;
             _messageSeen = DemoMessages.Version;
@@ -404,18 +436,25 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_message, news);
             string icon = DemoMessages.Icon;
             DemoHudUi.Show(_messageIcon.Image, news && icon != null);
+            _wayShown = way && !news;
+            DemoHudUi.Show(_wayFar, _wayShown);
+            DemoHudUi.Show(_wayTurn, _wayShown);
             LineWords = m ?? goal;
             if (LineWords.Length == 0) return;
             Text t = news ? _message : _goal;
             HudText.Set(t, LineWords);
-            float max = DemoHudLayout.LineRoom(panel), room = !news ? 56f : icon != null ? 94f : 48f;
+            float max = DemoHudLayout.LineRoom(panel), beside = _wayShown ? WayRoom : 0f, room = !news ? 56f + beside : icon != null ? 94f : 48f;
             float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
             Place(DemoBox.Line, new Rect((HudLayout.RefW - w) * 0.5f, DemoHudLayout.LineY, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH), panel);
             if (!news)
             {
                 if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
                 else MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
-                DemoHudUi.At(_goal, CMTokens.Ui, LineWordsPx, w * 0.5f, 28.5f, words);
+                DemoHudUi.At(_goal, CMTokens.Ui, LineWordsPx, (w - beside) * 0.5f, 28.5f, words);
+                if (!_wayShown) return;
+                float x = (w - beside) * 0.5f + words * 0.5f;
+                DemoHudUi.At(_wayFar, Head, Size(30, 24), x + 8f + WayFarW * 0.5f, 28.5f, WayFarW);
+                MenuUi.Place(_wayTurn, x + 8f + WayFarW + WayArrowW * 0.5f, DemoHudLayout.GoalH * 0.5f, 0f, 0f);
                 return;
             }
             if (_paper is BoldShape plate) WearNews(plate, w, _levelSeen >= Urgency.Alarm);
@@ -471,6 +510,11 @@ namespace CriticalMass.Runtime.Hud
             _tugAzure = DemoHudUi.Shape(rt, "Tug Azure", ShapeKind.Chamfer, 0f, 0f, 111f, 6f, CMTokens.Team(TeamId.Azure), 0f);
             _tugCrimson = DemoHudUi.Shape(rt, "Tug Crimson", ShapeKind.Chamfer, 0f, 0f, 111f, 6f, CMTokens.Team(TeamId.Crimson), 0f);
             _kaijuNote = Label(rt, "Note", CMTokens.Ui, BoxWordsPx, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
+            _eggAsk = Label(rt, "Ask", CMTokens.Ui, BoxWordsPx, TextAnchor.MiddleLeft, 100f, 86f, 226f, "", 1.7f);
+            _eggAsk.color = DemoHudLook.Bio;
+            _wildWord = Label(rt, "Wild", CMTokens.Ui, 20, TextAnchor.MiddleLeft, 100f, 117f, 48f, DemoHudWords.WildWord, 1.7f);
+            DemoHudUi.Show(_eggAsk, false);
+            DemoHudUi.Show(_wildWord, false);
         }
 
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
@@ -529,7 +573,9 @@ namespace CriticalMass.Runtime.Hud
             Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.EggLine(s.Kaiju, true)) : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
-            Set(_corruptNumber, NumberCache.Int(corruption));
+            bool three = egg && MatchScreenTwo.On && !EggRace.On && !panel;
+            if (three) Set(_eggAsk, DemoHudWords.ForTheEgg(s));
+            Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? View.Demo.KaijuSide.On && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
         }
@@ -558,7 +604,8 @@ namespace CriticalMass.Runtime.Hud
         void TwoLines(bool egg, bool clock, bool panel)
         {
             bool race = egg && EggRace.On;
-            float h = race ? EggRace.BoxH : 118f;
+            bool more = egg && !race && !panel;   // a third line: who has to do what
+            float h = race ? EggRace.BoxH : more ? 146f : 118f;
             Rect r = DemoHudLayout.Approved(DemoBox.Kaiju, false, panel);
             r.height = h;
             Place(DemoBox.Kaiju, r, panel);
@@ -576,6 +623,9 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Place(_corruptBar.Rt, 100f, race ? 116f : 84f, 158f, 14f);
             _corruptBar.Size(158f, 14f, 3f);
             for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 158f * (k + 1) / 10f - 1f, 0f, 2f, 14f);
+            DemoHudUi.Show(_eggAsk, more);
+            DemoHudUi.Show(_wildWord, more);
+            if (more) { ThreeLines(View.Demo.HatchMoment.Now); return; }
             if (!egg || race || !View.Demo.HatchMoment.Now) return;
             // Room for the two-colour bar between the words and the corruption.
             DemoHudUi.At(_kaijuWords, Head, clock ? Size(EggWordsPx, 23) : Size(29, 21), 100f, 32f, clock ? EggWordsW : 224f);
@@ -583,6 +633,24 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Place(_corruptBar.Rt, 100f, 92f, 158f, 14f);
             DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, Size(EggNumberPx, 26), At(322f, 324f), EggNumberY, 64f);   // under the two-colour bar: it covered the top of a "100"
             _tugY = TugTop;
+        }
+
+        Text _eggAsk, _wildWord;
+
+        /// <summary>The egg's box: when it hatches, who fed it more, what to do about it, and how near it is to hatching wild, by its name and in per cent.</summary>
+        void ThreeLines(bool tug)
+        {
+            DemoHudUi.At(_kaijuWords, Head, Size(30, 23), 100f, 30f, 134f);
+            DemoHudUi.At(_kaijuTime, DemoHudLook.Letters, Size(38, 30), At(322f, 324f), 33f, 96f);
+            DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 58f, 232f);
+            _tugY = 71f;
+            DemoHudUi.At(_eggAsk, CMTokens.Ui, 22, 100f, tug ? 92f : 86f, 232f);
+            const float X = 152f, W = 102f, Y = 109f;
+            MenuUi.Place(_corruptBar.Rt, X, Y, W, 14f);
+            _corruptBar.Size(W, 14f, 3f);
+            for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, W * (k + 1) / 10f - 1f, 0f, 2f, 14f);
+            DemoHudUi.At(_wildWord, CMTokens.Ui, 20, 100f, Y + 8f, 48f);
+            DemoHudUi.At(_corruptNumber, DemoHudLook.Letters, Size(28, 22), At(324f, 325f), Y + 9f, 66f);
         }
 
         // ---------------------------------------------------------------- the race round the egg (EggRace)
@@ -1217,11 +1285,17 @@ namespace CriticalMass.Runtime.Hud
             ApplyScore(s);
             ApplyChip(s, dt);
             s.GoalOpen = DemoGuide.GoalOpen;
+            s.Still = HillGuide.Still;
+            s.Wins = DemoHudWords.WinsNow(w.Match.Time, FirstMinutes.On && GameSettings.GuideOn);
             string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
-            ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
+            line = quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt);
+            bool away = HillGuide.Has && s.HasPlayer && (s.OffHill || s.BesideHill), way = away && DemoHudWords.LeadsToTheHill(line);
+            HillGuide.Leads = way || (away && ReferenceEquals(line, DemoHudWords.Wins(s.Team, s.ClockRemaining)));
+            ApplyLine(line, panel, quiet, way);
+            if (_wayShown && !quiet) PointTheWay(w);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);

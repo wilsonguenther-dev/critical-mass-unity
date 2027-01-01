@@ -7,6 +7,7 @@ came = json.load(open(f'{HERE}/{WHO}_report.json')); page = json.load(open(f'{HE
 def must(ok, what):
     if not ok: bad.append(what)
 def show(x, y): return f'{x}' if x == y else f'{x} -> {y}'
+code = open(GAME + '/Runtime/View/Anim/ClassStrides.cs').read()      # a clip may get another length if its row says so
 say(f'=== {NEW} {VERSION}')
 for part in ('match', 'page'):
     p, q = a[part], b[part]; same = p['bones'] == q['bones'] and p['parents'] == q['parents']; must(same, f'{part}: the skeleton has other bones')
@@ -29,7 +30,7 @@ for part in ('match', 'page'):
     p, q = a[part]['clips'], b[part]['clips']; must(set(p) <= set(q), f'{part}: lost clips {sorted(set(p) - set(q))}')
     for c in sorted(set(p) | set(q)):
         if c not in q or c not in p: say(f'| {c} | {"new" if c in q else "LOST"} |'); continue
-        x, y = p[c], q[c]; must(abs(x['seconds'] - y['seconds']) < 1e-3, f'{c}: {x["seconds"]} s became {y["seconds"]} s'); M, N = A[f'{part}|{c}'], B[f'{part}|{c}']; move = 'another length'
+        x, y = p[c], q[c]; must(abs(x['seconds'] - y['seconds']) < 1e-3 or f'"{NEW}.fbx", "{c}", {y["seconds"]:.4f}f' in code, f'{c}: {x["seconds"]} s became {y["seconds"]} s'); M, N = A[f'{part}|{c}'], B[f'{part}|{c}']; move = 'another length'
         if M.shape == N.shape:
             D = 1000 * np.maximum(np.linalg.norm(M[..., :3] - N[..., :3], axis=2), np.linalg.norm(M[..., 3:] - N[..., 3:], axis=2)); f, k = np.unravel_index(D.argmax(), D.shape); first = np.nonzero(D.max(1) > 1)[0]
             still |= {c} if D.max() < .2 else set(); move = 'not at all' if D.max() < .2 else f'{D.max():.1f} mm ({a[part]["bones"][k]}, frame {f}' + (f'; over 1 mm from frame {first[0]})' if len(first) else ')')
@@ -43,13 +44,11 @@ for k, q in b['pictures'].items():
     for x in ('team_cloth', 'team_light', 'blue_crystal'): must(abs(p[x] - q[x]) <= max(.002, .1 * p[x]), f'picture {k}: {x} {p[x]} became {q[x]}')
 say('bytes', {k: show(a['bytes'][k], v) for k, v in b['bytes'].items()}); say(f'face shapes off by {came["round_trip"]["shape_mm"]} mm, round trip {came["round_trip"]["worst_mm"]} mm, results page {page["worst_mm"]} mm')
 # ---- the numbers other files hold of these
-code = open(GAME + '/Runtime/View/Anim/ClassStrides.cs').read()
 for c, s in came['stride'].items():
     m = re.search(rf'new Row\("{NEW}\.fbx", "{c}", ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)', code); must(m is not None, f'no ClassStrides row for {c}')
     if not m: continue
     now = [float(x) for x in m.groups()]; want = [s['seconds'], s['speed'], s['left_plant'], s['lift']]
     if c in still: say(f'ClassStrides {c}: {now} stays, the clip is the same'); continue
-    if c in ('StrafeL', 'StrafeR'): want[1:3] = now[1:3]                     # both feet are down for two or three frames: speed and plant were set by hand in that file, look at them
     say(f'ClassStrides {c}: {now}' + (' stays' if max(abs(x - y) for x, y in zip(now, want)) < 1e-3 else f' SHOULD BE {want}'))
 stage = re.search(r'case ClassId\.' + NEW[:-3] + r': return won \? new Stand\(([^)]*)\) : new Stand\(([^)]*)\)', open(GAME + '/Runtime/Menus/ResultStage.cs').read())
 for t, g in zip(('win', 'loss'), stage.groups()):

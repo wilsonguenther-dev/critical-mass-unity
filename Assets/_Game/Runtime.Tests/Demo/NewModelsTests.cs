@@ -850,9 +850,9 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         /// <summary>The game moves the body at the row's speed while the clip plays, so a planted sole has to run backward at that same speed.
         /// Measured the way the row was: the left toe box, over the frames its lowest point is within 2 cm of the ground.
-        /// Strafes touch down too briefly to measure.</summary>
+        /// A side step goes 60 degrees to his side; the game turns the legs on from there.</summary>
         [Test]
-        public void AFootOnTheGroundDoesNotSlide([ValueSource(nameof(NewFighters))] string key, [Values(ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack)] string clip)
+        public void AFootOnTheGroundDoesNotSlide([ValueSource(nameof(NewFighters))] string key, [Values(ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL, ArtMapping.StrafeR)] string clip)
         {
             Assert.IsTrue(ClassStrides.TryGet(ClassStrides.SourceOf(ArtMapping.Spec(key).ClipSource), clip, out ClassStrides.Row row));
             GameObject go = Stand(key);
@@ -866,12 +866,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(sole.Length, 40, "the left toe box");
             int n = Mathf.RoundToInt(c.length * 60f);
             float[] low = new float[n], ahead = new float[n];
+            float side = (clip == ArtMapping.StrafeL ? 60f : clip == ArtMapping.StrafeR ? -60f : 0f) * Mathf.Deg2Rad;
             for (int k = 0; k < n; k++)
             {
                 c.SampleAnimation(go, k / 60f);
                 Vector3[] v = Skin(go, body.name);
                 low[k] = sole.Min(i => v[i].y);
-                ahead[k] = sole.Average(i => v[i].z);   // the art faces -Z: a planted foot drifts toward +Z as he runs ahead
+                ahead[k] = sole.Average(i => v[i].z * Mathf.Cos(side) - v[i].x * Mathf.Sin(side));   // the art faces -Z, his left is +X: a planted foot drifts toward +Z as he runs ahead
             }
             float ground = low.Min() + 0.02f, moved = 0f;
             int frames = 0;
