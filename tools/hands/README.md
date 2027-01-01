@@ -13,7 +13,7 @@ frame times, fighters without a body) arrives at the end, for the review. Do not
     python3 play.py end
 
 **Somebody who knows nothing** gets `PLAY-ME.md` and uses `drive.py`: one line in, one picture's path out, settings empty as on a new computer,
-a name that locks the game for one player at a time. What the game wrote down stays in `~/.cm-hands/runs/NAME-TIME/truth.jsonl`, for us.
+a name that locks the game for one player at a time. What the game wrote down stays in `~/.cm-hands/CHECKOUT/runs/NAME-TIME/truth.jsonl`, for us.
 
 Every start in the Editor reloads the code first. The project enters Play without that, and then what the last run left in static fields stays:
 on 1 January no button of the title page worked for a newcomer, because the menu still waited for a moment of the old run's clock.
@@ -45,7 +45,9 @@ garbage collection, and what took the time), `log` (warnings and errors), `bad` 
 ## Taking over the Editor on the other Mac
 
 One driver at a time. `start` takes `~/cm-remote/hands-driver.lock` there and `end` gives it back; its `owner` file says who plays.
-Only when that run is surely over: `play.py free-wheel`. `play.py status` shows the run begun from this computer.
+Only when that run is surely over: `play.py free-wheel`. `play.py status` shows the run begun from this checkout.
+A session belongs to the checkout and the computer it was begun in (`~/.cm-hands/CHECKOUT/session.json`): every other command is refused for anybody
+else and says whose game it is. `CM_HANDS_HOME` names another folder; two players in one checkout each set `CM_HANDS_WHO` to their own name.
 
 1. The project is `~/cm-remote/hands-project`: a copy of this checkout, with `com.unity.pipeline` added to its `Packages/manifest.json`
    (never in this repository). Bring new code over with rsync, leaving out `/Packages`, `/Library` and `.git`.

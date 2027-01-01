@@ -16,6 +16,7 @@
 Each prints the new pictures' paths. Python standard library only; pictures are joined with the Mac's own sips.
 """
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -32,7 +33,10 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 HOST = os.environ.get("CM_HANDS_HOST", "Wilsons-MacBook-Air.local")
-HOME = pathlib.Path(os.environ.get("CM_HANDS_HOME", "~/.cm-hands")).expanduser()
+# What all checkouts on this computer share: the ssh connections (their path has to be short) and the wheel of an Editor here.
+SHARED = pathlib.Path(os.environ.get("CM_HANDS_HOME") or "~/.cm-hands").expanduser()
+# The session and the pictures belong to this checkout: with one file for everybody a step of one player went into another player's game.
+HOME = SHARED if os.environ.get("CM_HANDS_HOME") else SHARED / f"{ROOT.name[:40]}-{hashlib.sha256(str(ROOT).encode()).hexdigest()[:8]}"
 SESSION = HOME / "session.json"
 LOWEST_BATTERY = 20
 
@@ -48,10 +52,10 @@ class Box:
 
     def __init__(self, host):
         self.host = host
-        HOME.mkdir(parents=True, exist_ok=True)
+        SHARED.mkdir(parents=True, exist_ok=True)
         self.ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=20", "-o", "ForwardAgent=no",
                     "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes", "-o", "ControlMaster=auto", "-o", "ControlPersist=4h",
-                    "-o", f"ControlPath={HOME}/%C"]
+                    "-o", f"ControlPath={SHARED}/%C"]
 
     def run(self, script, data=b"", timeout=60):
         if self.host:
@@ -98,10 +102,37 @@ tar -cf - "$2"
 
 # ---------------------------------------------------------------- the session
 
+def machine():
+    """This computer's own name. Not the network's name for it, which can change while somebody plays."""
+    try:
+        r = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=5)
+        name = r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        name = ""
+    return name or os.uname().nodename.split(".")[0]
+
+
+def whose(s):
+    return f"{s.get('who') or 'somebody'}, run {s.get('name')}, from {s.get('checkout') or 'an unknown checkout'} on {s.get('machine') or 'an unknown computer'}"
+
+
+def not_mine(s):
+    """Was this session begun by somebody else: in another checkout, on another computer, or by another name than CM_HANDS_WHO? A session
+    of before this was written down says nothing; only who names its folder with CM_HANDS_HOME can meet one."""
+    me = os.environ.get("CM_HANDS_WHO")
+    return ("checkout" in s and (s["checkout"] != str(ROOT) or s.get("machine") != machine())) or bool(me and s.get("who") != me)
+
+
 def load():
+    """The session, only for who began it: every command goes through here before it touches the game."""
     if not SESSION.exists():
-        raise Trouble("no game is being played: begin with 'play.py start'")
-    return json.loads(SESSION.read_text())
+        old = SHARED / "session.json"
+        more = f" (a run of an older play.py is in {old}: CM_HANDS_HOME={SHARED} names it)" if old != SESSION and old.exists() else ""
+        raise Trouble("no game is being played from this checkout: begin with 'play.py start'" + more)
+    s = json.loads(SESSION.read_text())
+    if not_mine(s):
+        raise Trouble(f"somebody else is playing: {whose(s)}. Nothing was sent to that game")
+    return s
 
 
 def save(s):
@@ -166,6 +197,9 @@ def length(text):
 
 def start(a):
     if SESSION.exists():
+        s = json.loads(SESSION.read_text())
+        if not_mine(s):
+            raise Trouble(f"somebody else is playing: {whose(s)} ({SESSION})")
         raise Trouble(f"a game is being played already ({SESSION}); 'play.py end' first")
     name = a.name or time.strftime("%Y%m%d-%H%M%S")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", name):
@@ -174,9 +208,9 @@ def start(a):
     out.mkdir(parents=True, exist_ok=True)
     host = None if a.here else a.host
     box = Box(host)
-    base = box.need("echo $HOME/cm-remote") if host else str(HOME / "here")
+    base = box.need("echo $HOME/cm-remote") if host else str(SHARED / "here")
     box.need(BATTERY + f"mkdir -p {shlex.quote(base)}/runs {shlex.quote(base)}/work")
-    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "who": a.who, "fresh": a.fresh, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
+    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "who": a.who, "checkout": str(ROOT), "machine": machine(), "fresh": a.fresh, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
     take_wheel(box, s, a.who)
     try:
         {"fake": start_fake, "editor": start_editor, "app": start_app}[s["kind"]](box, s, a)
@@ -426,7 +460,7 @@ def main(argv=None):
     b.add_argument("--wait", type=int, default=300, help="seconds for the game to come up, or for the other Mac to be free")
     b.add_argument("--name")
     b.add_argument("--out")
-    b.add_argument("--who", default="play.py")
+    b.add_argument("--who", default=os.environ.get("CM_HANDS_WHO") or "play.py")
     for name in ("do", "live"):
         d = sub.add_parser(name)
         d.add_argument("list")
@@ -466,7 +500,10 @@ def main(argv=None):
         elif a.what == "end":
             end(a)
         elif a.what == "status":
-            print(json.dumps(load(), indent=1))
+            if SESSION.exists():   # whoever it is: looking touches nothing
+                print(SESSION.read_text())
+            else:
+                load()
         elif a.what == "free-wheel":
             print(Box(a.host).need('w="$HOME/cm-remote/hands-driver.lock"; cat "$w/owner"; unlink "$w/owner"; rmdir "$w"; echo freed'))
         elif a.what == "sheet":

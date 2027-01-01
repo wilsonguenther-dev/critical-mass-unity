@@ -422,7 +422,7 @@ namespace CriticalMass.Runtime.Hud.Ui
             if (_text != null) { ByText[_text] = this; Hook(); MarkDirty(); }
         }
 
-        void OnDisable() { if (_text != null) _text.UnregisterDirtyLayoutCallback(MarkDirty); }
+        void OnDisable() { if (_text != null) _text.UnregisterDirtyLayoutCallback(OnDirty); }
 
         void OnDestroy() { if (_text != null) ByText.Remove(_text); }
 
@@ -436,11 +436,15 @@ namespace CriticalMass.Runtime.Hud.Ui
             MarkDirty();
         }
 
+        UnityEngine.Events.UnityAction _onDirty;
+        /// <summary>Made once: written as the method's name it was a new object at every use, three each time a label came and went.</summary>
+        UnityEngine.Events.UnityAction OnDirty => _onDirty ??= MarkDirty;
+
         void Hook()
         {
             if (_text == null) return;
-            _text.UnregisterDirtyLayoutCallback(MarkDirty);
-            _text.RegisterDirtyLayoutCallback(MarkDirty);
+            _text.UnregisterDirtyLayoutCallback(OnDirty);
+            _text.RegisterDirtyLayoutCallback(OnDirty);
             // before the UI rebuild of this frame (willRenderCanvases runs the rebuild), so a changed text never shows uncut
             if (!_hooked) { Canvas.preWillRenderCanvases += Flush; _hooked = true; }
         }

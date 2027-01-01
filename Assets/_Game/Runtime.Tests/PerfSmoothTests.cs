@@ -159,14 +159,52 @@ namespace CriticalMass.Runtime.Tests
                     w.Actors[0].Hp = w.Actors[0].MaxHp * (1.0 - i / 50.0);
                     hud.Refresh(w, 0.016f);
                 }
-                AssertNoAllocation(() =>
+                int at = 0;
+                Action one = () =>
                 {
-                    for (int i = 0; i < 120; i++)
-                    {
-                        w.Actors[0].Hp = w.Actors[0].MaxHp * (1.0 - (i % 40) / 50.0);
-                        hud.Refresh(w, 0.016f);
-                    }
-                }, "120 GameHud.Refresh with health changing");
+                    w.Actors[0].Hp = w.Actors[0].MaxHp * (1.0 - (at++ % 40) / 50.0);
+                    hud.Refresh(w, 0.016f);
+                };
+                long n = Measure(() => { for (int i = 0; i < 120; i++) one(); }, out string how);
+                if (n > Slack(how)) Assert.Fail("120 GameHud.Refresh with health changing allocated (" + how + "): " + n + ". Once more, step by step (health falls from step 0 to 39):" + Steps(one, 40));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        /// <summary>Which steps allocate, for the message of a test that has failed.</summary>
+        static string Steps(Action one, int count)
+        {
+            string s = "";
+            for (int i = 0; i < count; i++)
+            {
+                long n = Measure(one, out string how);
+                if (n > 0) s += " step " + i + ": " + n + ";";
+            }
+            return s.Length > 0 ? s : " none";
+        }
+
+        /// <summary>LOW HEALTH is often the only label in its letters. Each time it came Unity made a new set for that font: nine objects in 120 refreshes.</summary>
+        [Test]
+        public void AWordThatComesAndGoesAllocatesNothing()
+        {
+            var go = new GameObject("HUD alloc test");
+            try
+            {
+                GameHud hud = go.AddComponent<GameHud>();
+                hud.Build();
+                UnityEngine.UI.Text word = hud.PlayerHud.Hurt.Word;
+                Action blink = () => { word.gameObject.SetActive(true); word.gameObject.SetActive(false); };
+                blink();
+                Assert.IsTrue(word.transform.parent.gameObject.activeInHierarchy, "else nothing comes and goes");
+                AssertNoAllocation(() => { for (int i = 0; i < 100; i++) blink(); }, "LOW HEALTH, a hundred times");
+
+                // the rule that fits the words: in edit mode Unity does not call it when a label comes and goes, so the test does
+                ContainedText c = ContainedText.Of(word);
+                Action Of(string name) => (Action)Delegate.CreateDelegate(typeof(Action), c,
+                    typeof(ContainedText).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic));
+                Action on = Of("OnEnable"), off = Of("OnDisable");
+                off(); on();
+                AssertNoAllocation(() => { for (int i = 0; i < 100; i++) { off(); on(); } }, "the rule for its words, a hundred times");
             }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
