@@ -367,8 +367,6 @@ namespace CriticalMass.Runtime.Camera
         /// pull-in could not clear it), and its radius: GroundView widens the occluder dither for it.</summary>
         public bool SightBlocked { get; private set; }
         public double SightR { get; private set; }
-        /// <summary>How much wider (deg, up and down) the picture is this frame: only with no room behind him, so that he still fits.</summary>
-        public double Widen { get; private set; }
 
         public const double ClearHoldSeconds = 0.4, SlowOutTau = 0.33, MaxOccluderShare = 0.35;
         double _clearFor;
@@ -386,7 +384,6 @@ namespace CriticalMass.Runtime.Camera
 
         public void Step(in GroundFollowInput f)
         {
-            Widen = 0;
             double dt = f.Dt > 0 ? f.Dt : 0;
             bool rig = f.Rig.Set;
             double pivotH = rig ? f.Rig.PivotHeight : GroundCamera.PivotHeight;
@@ -531,22 +528,26 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>His eyes over the sight point (u): a wall that hides them brings the lens forward, one that hides only his body does not.</summary>
         public const double EyesUp = 0.65;
         /// <summary>Tight straight behind him (less than SideBelow): the lens steps beside him, in up to SideSteps steps of SideStep degrees, when each gives
-        /// SideGain more room; he then stands a little to the side of the picture, and the view looks the same way as before. Back after SideHold s.</summary>
-        public const double SideBelow = 2.8, SideStep = 11, SideGain = 0.5, SideTau = 0.16, SideHold = 0.5;
+        /// SideGain more room (the other side of him than the one it is on: OtherSideGain on top); he then stands a little to the side of the picture, and the view looks the same way as before. Back after SideHold s.</summary>
+        public const double SideBelow = 2.8, SideStep = 11, SideGain = 0.5, OtherSideGain = 3, SideTau = 0.16, SideHold = 0.5;
         public const int SideSteps = 3;
         /// <summary>With less room behind him than NearFrom (u), and fully at NearFull, the lens no longer stands over his head, where he slipped out under
         /// the picture: it looks over his shoulder, NearSide u beside him and NearUp u over his feet, as far back as there is room, at most
-        /// NearBack, and up to NearHigher u higher when it gets further back over the stone that way. Another place is taken when he stands NearBetter deg less steeply under it.</summary>
-        public const double NearFrom = 2.6, NearFull = 1.3, NearSide = 0.45, NearSideRoomy = 0.32, NearUp = 2.2, NearHigher = 0.9, NearBack = 1.3, NearClear = 0.15, FlushClear = 0.05, NearTight = 0.35, NearBetter = 9, NearTau = 0.12, NearInTau = 0.05;
-        /// <summary>He is always in the picture from his head to the weapon in his hand: the view tips down for it to at most BodyPitch deg (or as far as
-        /// his own look does), and when that is not enough (his back right against a stone) the picture grows wider, to at most WidestFov deg;
-        /// past that only it tips to FlushPitch.</summary>
-        public const double BodyPitch = 28, FlushPitch = 36, BodyMargin = 2.5, WidestFov = 92, ShouldersUp = 1.45, ShouldersWide = 0.32, WeaponUp = 1.05, WeaponAhead = 0.35, WeaponRight = 0.4;
+        /// NearBack, and up to NearHigher u higher when it gets further back over the stone that way. Another height is taken when he stands NearBetter deg less steeply under it; the other
+        /// shoulder only when there is hardly room at this one (SideGone) and he stands SideBetter deg less steeply there, and the side is kept for SideKept s after.</summary>
+        public const double NearFrom = 3.2, NearFull = 1.8, NearSide = 0.45, NearSideRoomy = 0.32, NearUp = 2.3, NearHigher = 0.9, NearBack = 1.3, NearClear = 0.15, FlushClear = 0.05, NearTight = 0.35, NearBetter = 9, SideGone = 85, SideBetter = 30, SideKept = 1.5, SideOpen = 0.3, NearTau = 0.12, NearInTau = 0.05;
+        /// <summary>He is always in the picture from his head to the weapon in his hand: the view tips down for it, seldom past BodyPitch deg, and to at most
+        /// FlushPitch (the fight's own) with his back right against a stone. A wider picture there was tried and showed hardly more of him.</summary>
+        public const double BodyPitch = 28, FlushPitch = 40, BodyMargin = 2.5, ShouldersUp = 1.45, ShouldersWide = 0.32, WeaponUp = 1.05, WeaponAhead = 0.35, WeaponRight = 0.4;
+
+        /// <summary>However its place changes, the lens gets there over a few frames: never more than GlideShare of the way, or GlideSpeed u a second, in one.
+        /// Steps under GlideFree u are taken whole. A stone in the way is passed by the smallest step over or past it.</summary>
+        public const double GlideShare = 0.3, GlideSpeed = 18, GlideFree = 0.1, GlideOver = 0.9;
 
         const int Feelers = 6;
         readonly double[] _feel = new double[Feelers];
         int _feelerSide;
-        double _outClear, _side, _sideWant, _sideFree, _near, _tilt, _lateral, _nearBack, _nearUp, _nearSideGoal, _nearUpGoal;
+        double _outClear, _side, _sideWant, _sideFree, _near, _tilt, _lateral, _nearBack, _nearUp, _nearSideGoal, _nearUpGoal, _sideAge, _gr, _gu, _gb;
         bool _atWant;
         /// <summary>Even at RobustMin the lens touches something.</summary>
         public bool Blocked { get; private set; }
@@ -612,12 +613,12 @@ namespace CriticalMass.Runtime.Camera
         double Beside(in GroundFollowInput f, double ox, double oy, double oz, double ux, double uz, double cp, double sp, double want, double here)
         {
             double best = 0, room = here + SideGain;
-            int first = _side < 0 ? -1 : 1;
+            int first = _nearSideGoal != 0 ? -Math.Sign(_nearSideGoal) : _side < 0 ? -1 : 1;
             for (int k = 1; k <= SideSteps; k++)
                 for (int s = first; s == first || s == -first; s -= 2 * first)
                 {
                     double a = s * k * SideStep, there = Free(f, ox, oy, oz, ux, uz, cp, sp, a, want, FeelerCoarse, 0, out _);
-                    if (there < room) continue;
+                    if (there < room + (s != first && (_nearSideGoal != 0 || Math.Abs(_side) > 3) ? OtherSideGain : 0)) continue;
                     best = a;
                     room = there + SideGain;
                 }
@@ -680,6 +681,7 @@ namespace CriticalMass.Runtime.Camera
             if (_atWant) Govern(f, dt, snap, want, floor);
             else _gov = -1;   // a wall decides the distance: nothing holds it back
             OverTheShoulder(f, dt, snap, ux, uz);
+            Glide(f, dt, snap, ux, uz);
             Blocked = Hit(f, CamX, CamY, CamZ, LensClear * 0.5);
             SightBlocked = false;
             SightR = 0;
@@ -698,11 +700,11 @@ namespace CriticalMass.Runtime.Camera
             double tilt = (chestOnly + (whole - chestOnly) * k - Pitch) * rule;
             _tilt += (tilt - _tilt) * (snap ? 1 : 1 - Math.Exp(-dt / NearTau));
             // Head, shoulders and weapon, from where the lens really stands: at once, never late.
-            double ahead = (f.SightX - CamX) * ux + (f.SightZ - CamZ) * uz, aside = (f.SightZ - CamZ) * ux - (f.SightX - CamX) * uz;
+            double ahead = (f.SightX - CamX) * ux + (f.SightZ - CamZ) * uz;
             double face = Math.Sqrt(f.FaceX * f.FaceX + f.FaceZ * f.FaceZ), ax = face > 1e-6 ? f.FaceX / face : ux, az = face > 1e-6 ? f.FaceZ / face : uz;
             double wx = ax * WeaponAhead - az * WeaponRight, wz = az * WeaponAhead + ax * WeaponRight;   // the weapon from his middle
-            double wAhead = ahead + wx * ux + wz * uz, wAside = aside + wz * ux - wx * uz;
-            double sAhead = (ax * uz - az * ux) * ShouldersWide, sAside = (ax * ux + az * uz) * ShouldersWide;   // the right shoulder from his middle
+            double wAhead = ahead + wx * ux + wz * uz;
+            double sAhead = (ax * uz - az * ux) * ShouldersWide;   // the right shoulder from his middle
             bool weapon = wAhead > 0.25;   // turned to the lens with no room between them, his hand is beside it: nothing would show it
             double low = Math.Atan2(CamY - feetY - ShouldersUp, ahead - Math.Abs(sAhead));
             if (weapon) low = Math.Max(low, Math.Atan2(CamY - feetY - WeaponUp, wAhead));
@@ -711,13 +713,7 @@ namespace CriticalMass.Runtime.Camera
             double own = Pitch, look = own + _tilt;
             if (_near > 0 && look > BodyPitch) look += (BodyPitch - look) * _near;
             look = Math.Min(look, top + edge);
-            look = Math.Max(look, Math.Min(low - edge, Math.Max(own, BodyPitch)));
-            look = Math.Max(look, Math.Min(low - WidestFov * 0.5 + BodyMargin, FlushPitch));
-            double need = Math.Max(low - look, look - top), lr = look * Math.PI / 180, lc = Math.Cos(lr), ls = Math.Sin(lr), asp = f.Aspect > 0.1 ? f.Aspect : 16 / 9.0;
-            double Side(double side, double fwd, double up) => Math.Atan(Math.Abs(side) / Math.Max(0.05, fwd * lc + (CamY - feetY - up) * ls) / asp) * 180 / Math.PI;
-            need = Math.Max(need, Math.Max(Side(aside, ahead, 1.85), Math.Max(Side(aside + sAside, ahead + sAhead, ShouldersUp), Side(aside - sAside, ahead - sAhead, ShouldersUp))));
-            if (weapon) need = Math.Max(need, Side(wAside, wAhead, WeaponUp));
-            Widen = Clamp((need + BodyMargin) * 2, fov, Math.Max(fov, WidestFov)) - fov;
+            look = Math.Max(look, Math.Min(low - edge, Math.Max(own, FlushPitch)));
             Pitch = look;
         }
 
@@ -746,15 +742,18 @@ namespace CriticalMass.Runtime.Camera
             double near = Clamp((NearFrom - Dist) / (NearFrom - NearFull), 0, 1);
             near = near * near * (3 - 2 * near);
             _near += (near - _near) * (snap ? 1 : 1 - Math.Exp(-dt / (near > _near ? NearInTau : NearTau)));
-            if (_near < 1e-3) { _near = near; _nearSideGoal = 0; return; }
+            if (_near < 1e-3) { _near = near; if ((_sideAge += dt) > SideKept) _nearSideGoal = 0; return; }
+            if (_near > 0.2) _sideAge = 0;
             // How steeply he stands under the lens, from each place it could take; the one it has is kept unless another is clearly better.
             bool fresh = snap || _nearSideGoal == 0;
-            if (fresh) { _nearSideGoal = f.Rig.Shoulder != 0 ? Math.Sign(f.Rig.Shoulder) : _side < -1 ? -1 : 1; _nearUpGoal = NearUp; }
-            double side = _nearSideGoal, up = _nearUpGoal, best = Steep(f, ux, uz, side, up) - NearBetter;
+            double boom = (CamZ - f.SightZ) * ux - (CamX - f.SightX) * uz;   // the side the boom itself is on: the lens stays there
+            if (fresh || (_near < SideOpen && Math.Abs(boom) > 0.15)) _nearSideGoal = Math.Abs(boom) > 0.15 ? Math.Sign(boom) : f.Rig.Shoulder < 0 ? -1 : 1;
+            if (fresh) _nearUpGoal = NearUp;
+            double side = _nearSideGoal, up = _nearUpGoal, here = Steep(f, ux, uz, side, up), best = here - NearBetter;
             for (int k = 0; k < 6; k++)
             {
                 double s = k % 2 == 0 ? side : -side, u = NearUp + k / 2 * NearHigher * 0.5, steep = Steep(f, ux, uz, s, u);
-                if (steep >= best) continue;
+                if (steep >= best || (s != side && !fresh && (here < SideGone || steep > here - SideBetter))) continue;
                 best = steep;
                 _nearSideGoal = s;
                 _nearUpGoal = u;
@@ -770,6 +769,36 @@ namespace CriticalMass.Runtime.Camera
             double cx = CamX + (tx - CamX) * _near, cy = CamY + (ty - CamY) * _near, cz = CamZ + (tz - CamZ) * _near;
             if (Hit(f, cx, cy, cz, FlushClear)) { cx = tx; cy = ty; cz = tz; }
             CamX = cx; CamY = cy; CamZ = cz;
+        }
+
+        /// <summary>The lens goes to its new place over a few frames, seen from him and along his view, so that his own turning and running stay at once.</summary>
+        void Glide(in GroundFollowInput f, double dt, bool snap, double ux, double uz)
+        {
+            double dx = CamX - f.SightX, dz = CamZ - f.SightZ, right = dz * ux - dx * uz, up = CamY - f.SightY, back = -(dx * ux + dz * uz);
+            double r = right - _gr, u = up - _gu, b = back - _gb, far = Math.Sqrt(r * r + u * u + b * b), step = Math.Max(GlideFree, Math.Min(GlideSpeed * dt, GlideShare * far));
+            if (!snap && dt > 0 && far > step)
+            {
+                double best = far, share = 1, over = 0;
+                for (double s = step; s < best; s += 0.1)
+                    for (double o = 0; o <= GlideOver && s * s + o * o < best * best; o += 0.15)
+                    {
+                        double k = s / far, pr = _gr + r * k, pu = _gu + u * k + o, pb = _gb + b * k;
+                        if (Hit(f, f.SightX - uz * pr - ux * pb, f.SightY + pu, f.SightZ + ux * pr - uz * pb, FlushClear)) continue;
+                        best = Math.Sqrt(s * s + o * o);
+                        share = k;
+                        over = o;
+                        break;
+                    }
+                right = _gr + r * share;
+                up = _gu + u * share + over;
+                back = _gb + b * share;
+                CamX = f.SightX - uz * right - ux * back;
+                CamY = f.SightY + up;
+                CamZ = f.SightZ + ux * right - uz * back;
+            }
+            _gr = right;
+            _gu = up;
+            _gb = back;
         }
 
         /// <summary>How many degrees under the lens his shoulders are, from side (-1, 1) and up u over his feet; 200: no room there.</summary>
