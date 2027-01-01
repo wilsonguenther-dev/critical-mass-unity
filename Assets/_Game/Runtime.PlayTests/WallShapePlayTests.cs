@@ -63,6 +63,8 @@ namespace CriticalMass.Runtime.PlayTests
             {
                 if (!mf.name.StartsWith("Cell ") || mf.sharedMesh == null || !int.TryParse(mf.name.Substring(5), out int own)) continue;
                 walls++;
+                int open = OpenSides(mf.sharedMesh);
+                if (open > 0) bad.Add($"{mf.transform.parent.name}, cell {own}: {open} open sides, one looks into the stones");
                 int width = Object.FindAnyObjectByType<SimDriverBehaviour>().World.Map.Width;
                 var me = new Vector2(own % width + 0.5f, own / width + 0.5f);
                 foreach (Transform other in mf.transform.parent)
@@ -82,6 +84,29 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.Greater(groups, 50, "the search finds them");
             Assert.Greater(walls, 10);
             Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
+        /// <summary>Sides of triangles that no other triangle closes, points taken together to a thousandth.</summary>
+        static int OpenSides(Mesh m)
+        {
+            Vector3[] v = m.vertices;
+            int[] t = m.triangles;
+            var sides = new Dictionary<(Vector3Int, Vector3Int), int>();
+            Vector3Int At(int i) => Vector3Int.RoundToInt(v[t[i]] * 1000f);
+            for (int i = 0; i < t.Length; i++)
+            {
+                Vector3Int a = At(i), b = At(i % 3 == 2 ? i - 2 : i + 1);
+                if (a == b) continue;
+                sides.TryGetValue((a, b), out int n);
+                sides[(a, b)] = n + 1;
+            }
+            int open = 0;
+            foreach (var s in sides)
+            {
+                sides.TryGetValue((s.Key.Item2, s.Key.Item1), out int back);
+                open += Mathf.Max(0, s.Value - back);
+            }
+            return open;
         }
     }
 }

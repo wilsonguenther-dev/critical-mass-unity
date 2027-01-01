@@ -248,8 +248,10 @@ namespace CriticalMass.Runtime.View.WallDamage
         static void Close(List<(Point from, Point to)> rim, Vector3 outward, int sub, List<Corner> into)
         {
             if (rim.Count < 3) return;
-            var after = new Dictionary<Vector3Int, int>();
-            for (int i = 0; i < rim.Count; i++) if (Key(rim[i].from.P) != Key(rim[i].to.P)) after[Key(rim[i].from.P)] = i;
+            // Neighbours share their cut points to the last bit (see Side), so even the shortest side is kept: a skipped one leaves a slit.
+            Vector3 Same(Vector3 p) => new Vector3(p.x + 0f, p.y + 0f, p.z + 0f);   // no minus zero
+            var after = new Dictionary<Vector3, int>();
+            for (int i = 0; i < rim.Count; i++) if (!Same(rim[i].from.P).Equals(Same(rim[i].to.P))) after[Same(rim[i].from.P)] = i;
             while (after.Count > 0)
             {
                 int first = -1;
@@ -257,7 +259,7 @@ namespace CriticalMass.Runtime.View.WallDamage
                 var ring = new List<Vector3>();
                 float r = 0f, g = 0f, bl = 0f;
                 byte a = rim[first].from.C.a;
-                for (Vector3Int k = Key(rim[first].from.P); after.TryGetValue(k, out int i); k = Key(rim[i].to.P))
+                for (Vector3 k = Same(rim[first].from.P); after.TryGetValue(k, out int i); k = Same(rim[i].to.P))
                 {
                     after.Remove(k);
                     ring.Add(rim[i].from.P);
