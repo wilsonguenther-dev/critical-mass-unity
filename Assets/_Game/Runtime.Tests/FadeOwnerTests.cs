@@ -58,8 +58,8 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0f, PieceGhost.Share(4004), "another view: everything is there again");
         }
 
-        /// <summary>The real mesh: laying its parts logs no warning, and none of them shares an index with another. No other code of the game may lay
-        /// sub-meshes by hand.</summary>
+        /// <summary>The real mesh: laying its parts logs no warning, and none of them shares an index with another. Other code of the game may set
+        /// sub-mesh 0 by hand (the effects, whose mesh has no other), never a further one.</summary>
         [Test]
         public void NoTwoPartsOfAGroupShareAnIndex()
         {
@@ -92,7 +92,7 @@ namespace CriticalMass.Runtime.Tests
             }
             finally { Object.DestroyImmediate(mesh); }
             foreach (string f in System.IO.Directory.GetFiles(System.IO.Path.Combine(Application.dataPath, "_Game/Runtime"), "*.cs", System.IO.SearchOption.AllDirectories))
-                if (System.IO.Path.GetFileName(f) != "WorldView.cs") StringAssert.DoesNotContain(".SetSubMesh" + "(", System.IO.File.ReadAllText(f), f);
+                if (System.IO.Path.GetFileName(f) != "WorldView.cs") StringAssert.DoesNotMatch(@"\.SetSubMesh\((?!0,)", System.IO.File.ReadAllText(f), f);
         }
     }
 }
