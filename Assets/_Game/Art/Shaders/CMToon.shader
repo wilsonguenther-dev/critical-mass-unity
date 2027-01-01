@@ -76,6 +76,7 @@ Shader "CM/Toon"
         _Ghost ("See-Through Stone (0 none, 1 without the strip, 2 the strip, 3 both; StoneGhost)", Range(0, 3)) = 0
         _GhostSrc ("See-Through Stone: Blend Source", Float) = 1
         _GhostDst ("See-Through Stone: Blend Destination", Float) = 0
+        _GhostCull ("Lit Pass: Cull (2 back; 0 beside a see-through strip, whose stones would show hollow)", Float) = 2
         _HullCull ("Outline Pass: Cull (1 front, 2 back)", Float) = 1
         _HullMask ("Outline Pass: Colour Mask", Float) = 15
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
@@ -100,7 +101,7 @@ Shader "CM/Toon"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_GhostSrc] [_GhostDst]   // One Zero but on see-through stone
-            Cull Back
+            Cull [_GhostCull]
             ZWrite On
 
             HLSLPROGRAM
@@ -149,9 +150,11 @@ Shader "CM/Toon"
                 return output;
             }
 
-            half4 CMToonForwardFragment(CMToonForwardVaryings input) : SV_Target
+            half4 CMToonForwardFragment(CMToonForwardVaryings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                half opacity = CMToonGhost(input.positionWS);
+                half ghost, opacity = CMToonGhost(input.positionWS, ghost);
+                bool inner = _Ghost > 0.5h && IS_FRONT_VFACE(facing, false, true);   // the inside of a stone that is cut by the strip: plain stone, else its lines' hull shows as dark slabs
+                if (inner) clip(0.004h - ghost);
                 float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
                 // Handles cascades and screen-space shadows itself.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -276,6 +279,8 @@ Shader "CM/Toon"
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
+                // see-through stone is one light, even stone: no dark side, no team's colour
+                if (_Ghost > 0.5h) color = lerp(color, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, todLift), inner ? 1.0h : ghost);
                 float3 fogAt = input.positionWS;
                 [branch] if (_Finish.y > 0.0h && input.uv0.y > 19.5) fogAt.y *= 0.30;   // the heavy rock keeps its dark foot: a third of the haze of the drop
                 [branch] if (_Finish.y > 0.0h && _CMWaterLight.x > 0.5 && fogAt.y < -0.6) fogAt.y -= CMWlRise(fogAt) * (float)saturate((-0.6 - fogAt.y) * 0.8);   // mist climbs the rock
@@ -338,8 +343,9 @@ Shader "CM/Toon"
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
                 CMToonFade(input.positionWS, _Ghost > 1.5h && _Ghost < 2.5h ? 0.0 : 3.0);
-                half opacity = CMToonGhost(input.positionWS);
-                if (_Ghost > 2.5h) clip(opacity - 0.996h);   // no line on see-through stone
+                half ghost;
+                CMToonGhost(input.positionWS, ghost);
+                if (_Ghost > 2.5h) clip(0.004h - ghost);   // no line on see-through stone
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;
@@ -403,7 +409,7 @@ Shader "CM/Toon"
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
-            Cull Back
+            Cull [_GhostCull]
             ZWrite On
             ColorMask R
 
@@ -441,7 +447,7 @@ Shader "CM/Toon"
         {
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
-            Cull Back
+            Cull [_GhostCull]
             ZWrite On
 
             HLSLPROGRAM

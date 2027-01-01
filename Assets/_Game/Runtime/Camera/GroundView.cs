@@ -518,6 +518,9 @@ namespace CriticalMass.Runtime.Camera
                 FaceX = Math.Cos(facing),
                 FaceZ = Math.Sin(facing),
                 HandPitch = _ownPitch,
+                Strict = Mode == GroundViewMode.Watch,
+                Keep = _cyl,
+                KeepCount = _cylCount,
                 Aspect = _cam != null ? _cam.aspect : 16.0 / 9.0,
             };
             _follow.Step(f);
@@ -1366,8 +1369,10 @@ namespace CriticalMass.Runtime.Camera
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.0, pz, 0.0, c)
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c);
                     bool foe = duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c);
+                    double edge = Math.Sqrt(dlx * dlx + dlz * dlz) - c.R;
+                    if (edge < AtLens && (way || GroundCollision.Crosses(lx, ly, lz, px, py + 0.3, pz, 0.0, c))) lensIn = way = true;
                     // Beside the line, but so near the lens that it fills much of the picture: gone too, until it has shrunk well below that.
-                    if (!lensIn && c.Soft && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
+                    if (!lensIn && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
                     WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
@@ -1376,14 +1381,28 @@ namespace CriticalMass.Runtime.Camera
             {
                 bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
                 Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
-                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), _follow.HiddenByStone(w.Map, _stone, px, py, pz), (float)dt);
+                Vector2 ahead = StoneGhost.Ahead(lens, (float)dt);
+                bool egg = EggHides(px, py, pz), atLens = _follow.StoneAtLens(_stone, StoneGhost.DiscSoft + 0.2, ahead.x, -ahead.y);   // world z = -sim z
+                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), egg || _follow.HiddenByStone(w.Map, _stone, px, py, pz), atLens, (float)dt);
                 Vector3 foe = duel ? _duelChest : lens;
                 SimSpace.ToSim(foe, out double fx, out double fz);
-                StoneGhost.Want(1, lens, foe, duel && _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz), (float)dt);
+                StoneGhost.Want(1, lens, foe, duel && _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz), atLens, (float)dt);
                 StoneGhost.Draw(_world);
             }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
         }
+
+        /// <summary>The egg on its stand is between the lens and this body.</summary>
+        bool EggHides(double x, double y, double z)
+        {
+            for (int i = 0; i < _hardCount; i++)
+                if (_hard[i].Keep == KeepWhole.EggStand && (GroundCollision.Crosses(_follow.CamX, _follow.CamY, _follow.CamZ, x, y + 1.9, z, 0.0, _hard[i])
+                                                          || GroundCollision.Crosses(_follow.CamX, _follow.CamY, _follow.CamZ, x, y + 0.9, z, 0.0, _hard[i]))) return true;
+            return false;
+        }
+
+        /// <summary>A tree, a crystal or a bush this near the lens (u from its edge) that covers any of him goes as a whole: an opening in it would show its inside.</summary>
+        const double AtLens = 1.3;
 
         /// <summary>The share of the picture from which a crown beside the line is taken away whole, and the share below which it comes back.</summary>
         public const double CrownFills = 0.18, CrownClears = 0.11;
@@ -1589,7 +1608,7 @@ namespace CriticalMass.Runtime.Camera
             if (!w.Match.Hatched && w.Map.Shrine != null)
             {
                 double ey = GroundHeight.At(w.Map, w.Map.Shrine.X, w.Map.Shrine.Z);
-                _scn[n++] = new SeeThroughCylinder { X = w.Map.Shrine.X, Z = w.Map.Shrine.Z, R = EggRadiusU, Y0 = ey, Y1 = ey + EggTopU };
+                _scn[n++] = new SeeThroughCylinder { X = w.Map.Shrine.X, Z = w.Map.Shrine.Z, R = EggRadiusU, Y0 = ey, Y1 = ey + EggTopU, Keep = KeepWhole.EggStand };
             }
             return n;
         }

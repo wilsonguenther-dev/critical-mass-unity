@@ -90,10 +90,11 @@ CBUFFER_START(UnityPerMaterial)
     // 1 on what a fighter carries in his arms and on his back: his gear, so no window is opened in it (CMToonIsBody).
     half _CarriedGear;
     // Stone between the third-person lens and a body (StoneGhost.cs). 0 everywhere else; 1 a scenery group's own material while a strip
-    // is open in it (without the strip), 2 the strip itself, blended, 3 both in one (a wall piece of several materials). The others are render states (blend, and the outline pass's cull and mask).
+    // is open in it (without the strip), 2 the strip itself, blended, 3 both in one (a wall piece of several materials). The others are render states (blend, cull, and the outline pass's cull and mask).
     half _Ghost;
     half _GhostSrc;
     half _GhostDst;
+    half _GhostCull;
     half _HullCull;
     half _HullMask;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
@@ -173,20 +174,23 @@ float CMToonFade(float3 positionWS, float behind)
     return edge;
 }
 
-// The stone in a strip is drawn once: by the group's own material outside it, by the see-through one inside (its opacity comes back).
-half CMToonGhost(float3 positionWS)
+// See-through stone is drawn once: by the group's own material outside the strip, by the see-through one inside. share: how see-through it
+// is here; what comes back is its opacity.
+half CMToonGhost(float3 positionWS, out half share)
 {
+    share = 0.0h;
     if (_Ghost < 0.5h) return 1.0h;
-    half share = (half)CMGhostShare(positionWS);
+    share = (half)CMGhostShare(positionWS);
     if (_Ghost < 1.5h) clip(0.004h - share);
     else if (_Ghost < 2.5h) clip(share - 0.004h);
-    return _Ghost < 1.5h ? 1.0h : 1.0h - 0.78h * share;
+    return _Ghost < 1.5h ? 1.0h : 1.0h - share * (1.0h - (half)CMGhostLeft(positionWS));
 }
 
 void CMToonFadeClip(float3 positionWS, float4 positionCS)
 {
     CMToonFade(positionWS, 0.0);
-    CMToonGhost(positionWS);
+    half share;
+    CMToonGhost(positionWS, share);
 }
 
 // Shared vertex input. uv0 is read only when _DecalOn is set and outlineW (UV4.x, baked by ArtImportPostprocessor) only

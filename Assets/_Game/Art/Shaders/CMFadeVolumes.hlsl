@@ -27,7 +27,8 @@ Texture2D<float> _CMGroundTex;
 float4 _CMGroundInfo;
 float4 _CMKeepWhole[16];
 float _CMKeepWholeCount;
-// Stone between the third-person lens and a body (StoneGhost.cs; all zero = off): A = world x, z of the lens, of the body; B.x how far open.
+// Stone between the third-person lens and a body (StoneGhost.cs; all zero = off): A = world x, z of the lens, of the body; B = how far open, his feet's height,
+// [0]: 1 while stone is near the lens, [1]: how far the lens goes in the next moment (world x, z).
 float4 _CMGhostA[2];
 float4 _CMGhostB[2];
 
@@ -46,10 +47,17 @@ float CMAboveGround(float3 p)
     return p.y - _CMGroundTex.Load(int3((int2)c, 0));
 }
 
-// How see-through stone is at this point (0..1): a strip from the lens to the body, soft at both sides, never the stone's foot. StoneGhost.Share.
+// How see-through stone is at this point (0..1): a strip from the lens to the body, soft at both sides, and a soft disc round the lens itself
+// and where it will be in a moment, so that what it is about to enter is gone before it does. Never the stone's foot. StoneGhost.Share and Disc.
 float CMGhostShare(float3 p)
 {
     float most = 0.0;
+    if (_CMGhostB[0].z > 0.0)
+    {
+        float2 away = p.xz - _CMGhostA[0].xy, go = _CMGhostB[1].zw;
+        away -= go * saturate(dot(away, go) / max(dot(go, go), 1e-4));
+        most = _CMGhostB[0].z * (1.0 - smoothstep(1.3, 2.2, length(away)));
+    }
     for (int i = 0; i < 2; i++)
     {
         if (_CMGhostB[i].x <= 0.0) continue;
@@ -61,7 +69,25 @@ float CMGhostShare(float3 p)
         if (along < -1.2 || along > far) continue;
         most = max(most, _CMGhostB[i].x * (1.0 - smoothstep(1.5, 2.4, abs(d.x * s.y - d.y * s.x))) * smoothstep(0.2, 0.45, far - along));
     }
-    return most > 0.0 ? most * smoothstep(0.3, 0.8, CMAboveGround(p)) : 0.0;
+    return most > 0.0 ? most * smoothstep(0.2, 0.5, CMAboveGround(p)) : 0.0;
+}
+
+// What is left of a stone where it is wholly see-through: least in front of the body, nothing right at the lens, nothing high over the
+// bodies (a tower's roof would stand in the sky by itself). StoneGhost.LeftAt.
+float CMGhostLeft(float3 p)
+{
+    float3 lens = _WorldSpaceCameraPos, ray = p - lens;
+    float far = max(length(ray), 1e-3), left = 0.22, feet = 1000.0;
+    ray /= far;
+    for (int i = 0; i < 2; i++)
+    {
+        if (_CMGhostB[i].x <= 0.0) continue;
+        float3 body = float3(_CMGhostA[i].z, _CMGhostB[i].y + 1.1, _CMGhostA[i].w) - lens;
+        left = min(left, lerp(0.10, 0.22, smoothstep(0.7, 1.6, length(body - ray * dot(body, ray)))));
+        feet = min(feet, _CMGhostB[i].y);
+    }
+    if (feet > 999.0) feet = lens.y - 3.0;
+    return left * smoothstep(1.0, 2.5, far) * (1.0 - smoothstep(2.8, 4.2, p.y - feet));
 }
 
 // Asked only at a pixel that would be cut or rimmed.

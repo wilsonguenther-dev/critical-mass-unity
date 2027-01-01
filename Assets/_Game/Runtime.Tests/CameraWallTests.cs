@@ -220,6 +220,86 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void WhatTheLensIsAboutToEnterIsGoneBefore()
+        {
+            Assert.AreEqual(1, StoneGhost.Disc(1.2f, 2), 1e-6);
+            Assert.AreEqual(0, StoneGhost.Disc(2.3f, 2), 1e-6, "further away it is whole");
+            Assert.AreEqual(0, StoneGhost.Disc(0, 0.2f), 1e-6, "its foot stays");
+            Assert.AreEqual(0.5, StoneGhost.OffWay(2, 0.5f, 2.2f, 0), 1e-5, "on its way");
+            Assert.AreEqual(2, StoneGhost.OffWay(-2, 0, 2.2f, 0), 1e-5, "behind it");
+            Assert.AreEqual(2, StoneGhost.OffWay(0, 2, 0, 0), 1e-5, "standing still");
+        }
+
+        [Test]
+        public void LeastOfTheStoneIsLeftBeforeHimAndNothingAtTheLensOrInTheSky()
+        {
+            Assert.AreEqual(0.1, StoneGhost.LeftAt(0.3f, 3, 1), 1e-5, "before him");
+            Assert.AreEqual(0.22, StoneGhost.LeftAt(2, 3, 1), 1e-5, "beside him");
+            Assert.AreEqual(0, StoneGhost.LeftAt(2, 0.9f, 1), 1e-5, "at the lens");
+            Assert.AreEqual(0, StoneGhost.LeftAt(2, 3, 4.3f), 1e-5, "a roof");
+        }
+
+        /// <summary>Nobody steers while watching, so there the lens is never in anything, not for one frame, also not in a trunk.</summary>
+        [Test]
+        public void WatchingOthersTheLensIsNeverInsideAnything()
+        {
+            StoneShape tower = Wall(19, 21.5, 21, 23.5, 9);
+            var trunk = new[] { new SeeThroughCylinder { X = 23, Z = 23.5, R = 0.6, Y0 = -1, Y1 = 4 } };
+            int loose = 0;
+            foreach (bool strict in new[] { false, true })
+            {
+                var f = new GroundFollow();
+                double lx = 0, ly = 0, lz = 0;
+                for (int i = 0; i < 720; i++)
+                {
+                    double x = 15 + i * 5.5 / 60 % 11;
+                    bool cut = i % 120 == 0;
+                    f.SetYaw(25 * Math.Sin(i * 0.02));
+                    f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                    GroundFollowInput at = At(tower, x, Z, cut);
+                    at.Strict = strict;
+                    at.Keep = trunk;
+                    at.KeepCount = 1;
+                    f.Step(at);
+                    bool inside = tower.Touches(f.CamX, f.CamY, f.CamZ, 0.2) || GroundCollision.Inside(null, f.CamX, f.CamY, f.CamZ, GroundCollision.Radius * 0.9, trunk, 1);
+                    if (!strict) { if (inside) loose++; continue; }
+                    Assert.IsFalse(inside, $"frame {i}: ({f.CamX:0.00}, {f.CamY:0.00}, {f.CamZ:0.00})");
+                    if (!cut) Assert.Less(Math.Sqrt((f.CamX - x - lx) * (f.CamX - x - lx) + (f.CamY - ly) * (f.CamY - ly) + (f.CamZ - lz) * (f.CamZ - lz)), 2, $"frame {i}: a leap");
+                    lx = f.CamX - x;
+                    ly = f.CamY;
+                    lz = f.CamZ;
+                }
+            }
+            Assert.Greater(loose, 0, "the walk does lead it through both");
+        }
+
+        /// <summary>The egg on its stand right behind him: the lens used to go so far to the side that only his head was left in a corner.</summary>
+        [TestCase(1.9)]
+        [TestCase(2.4)]
+        [TestCase(3)]
+        public void BesideTheEggHeIsNotInACorner(double behind)
+        {
+            for (double side = -1; side <= 1; side += 0.25)
+            {
+                var egg = new[] { new SeeThroughCylinder { X = X + side, Z = Z + behind, R = 1.7, Y0 = 0, Y1 = 4.8, Keep = KeepWhole.EggStand } };
+                var f = new GroundFollow();
+                for (int i = 0; i < 90; i++)
+                {
+                    f.SetYaw(0);
+                    f.SetPitch(FollowCamera.ThirdPitch, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                    GroundFollowInput at = At(new StoneShape(40, 40), X, Z, i == 0);
+                    at.Cylinders = egg;
+                    at.CylinderCount = 1;
+                    f.Step(at);
+                }
+                double back = f.CamZ - Z;
+                Assert.Greater(back, 1, $"{side}");
+                Assert.Less(Math.Abs(f.CamX - X) / (back * Math.Tan(65 * Math.PI / 360) * 16 / 9), 0.5, $"{side}: he stands in the outer half");
+                Assert.IsEmpty(Missing(f, X, Z), $"{side}");
+            }
+        }
+
+        [Test]
         public void TurningPastACornerItIsNeverInTheStoneAndNeverLeaps()
         {
             StoneShape tower = Wall(17, 21.5, 19, 24, 9);

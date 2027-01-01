@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
@@ -340,6 +341,11 @@ namespace CriticalMass.Runtime.Camera
         public double BodyRule;
         /// <summary>Which way he faces (sim; 0, 0: the way the view looks): his weapon is ahead of him, on his right.</summary>
         public double FaceX, FaceZ;
+        /// <summary>Watching others, nobody steers: the lens never goes through anything, also not for a moment (KeepOut).</summary>
+        public bool Strict;
+        /// <summary>With Strict: what it keeps out of besides the grid, the stone and Cylinders (the watched scene's trunks and towers).</summary>
+        public SeeThroughCylinder[] Keep;
+        public int KeepCount;
         /// <summary>The player's own tilt (deg), without what a framed fight adds to it: his hand turns the view at once (StepRobust).</summary>
         public double HandPitch;
     }
@@ -530,7 +536,7 @@ namespace CriticalMass.Runtime.Camera
 
         /// <summary>Where the lens may step to from its own place (u): forward, beside, up, further back, in steps of StandStep. A move up costs least, one
         /// back most; the place it has is kept until another costs StandKept less, or any costs less for StandHold s.</summary>
-        public const double StandForward = 3.3, StandBeside = 2.4, StandUp = 1.8, StandBack = 0.9, StandStep = 0.3, StandMost = 3.4, StandKept = 0.6, StandHold = 0.5, StandTau = 0.18;
+        public const double StandForward = 3.3, StandBeside = 2.4, StandUp = 1.8, StandBack = 0.9, StandStep = 0.3, StandMost = 3.4, StandKept = 0.6, StandHold = 0.5, StandTau = 0.18, MostBeside = 0.4;
 
         /// <summary>However its place changes, the lens gets there over a few frames: never more than GlideShare of the way, or GlideSpeed u a second, in one.
         /// Steps under GlideFree u are taken whole.</summary>
@@ -576,6 +582,7 @@ namespace CriticalMass.Runtime.Camera
             {
                 SeeThroughCylinder c = f.Cylinders[k];
                 double dx = f.SightX - c.X, dz = f.SightZ - c.Z, rr = c.R + LensLikes;
+                if (c.Keep == KeepWhole.EggStand || _through) continue;   // the egg itself is drawn see-through while it hides him
                 if (dx * dx + dz * dz < rr * rr) continue;   // he stands against it
                 if (GroundCollision.Crosses(x, y, z, f.SightX, hy, f.SightZ, 0, c) || GroundCollision.Crosses(x, y, z, f.SightX, f.SightY, f.SightZ, 0, c)) return false;
             }
@@ -585,12 +592,16 @@ namespace CriticalMass.Runtime.Camera
             return true;
         }
 
-        /// <summary>Stone stands between the lens and the body with its feet at sim (x, z), height y: his head, chest, knees or a shoulder, or the lens touches it.</summary>
+        /// <summary>Some stone is within r u of the lens, or of where it will be in a moment (ax, az further, sim).</summary>
+        public bool StoneAtLens(StoneShape stone, double r, double ax = 0, double az = 0) => stone != null
+            && (stone.Touches(CamX, CamY, CamZ, r) || ((ax != 0 || az != 0) && (stone.Touches(CamX + ax * 0.5, CamY, CamZ + az * 0.5, r) || stone.Touches(CamX + ax, CamY, CamZ + az, r))));
+
+        /// <summary>Stone stands between the lens and the body with its feet at sim (x, z), height y: his head, chest, knees or a shoulder.</summary>
         public bool HiddenByStone(MapDef map, StoneShape stone, double x, double y, double z)
         {
             if (stone == null) return false;
             double dx = x - CamX, dz = z - CamZ, flat = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz)), sx = -dz / flat * 0.5, sz = dx / flat * 0.5;
-            return stone.Touches(CamX, CamY, CamZ, LensClear) || Between(map, stone, x, y + 1.9, z) || Between(map, stone, x, y + 1.25, z) || Between(map, stone, x, y + 0.5, z)
+            return Between(map, stone, x, y + 1.9, z) || Between(map, stone, x, y + 1.25, z) || Between(map, stone, x, y + 0.5, z)
                    || Between(map, stone, x + sx, y + 1.3, z + sz) || Between(map, stone, x - sx, y + 1.3, z - sz);
         }
 
@@ -636,6 +647,7 @@ namespace CriticalMass.Runtime.Camera
             Govern(f, dt, snap, want);
             StandFree(f, dt, snap, ux, uz);
             Glide(f, dt, snap, ux, uz);
+            if (f.Strict) KeepOut(f, snap, ux, uz);
             Blocked = Hit(f, CamX, CamY, CamZ, LensClear * 0.5);
             SightBlocked = false;
             SightR = 0;
@@ -694,18 +706,13 @@ namespace CriticalMass.Runtime.Camera
         void StandFree(in GroundFollowInput f, double dt, bool snap, double ux, double uz)
         {
             double bx = CamX, by = CamY, bz = CamZ;
-            bool kept = Free(f, bx - uz * _goalR - ux * _goalB, by + _goalU, bz + ux * _goalR - uz * _goalB, LensClear);
-            double cost = kept ? StandCosts(_goalR, _goalU, _goalB) : 99;
-            int best = -1;
-            for (int i = 0; i < StandCost.Length && StandCost[i] < cost - 0.05; i++)
+            _through = false;
+            if (!Search(f, dt, snap, ux, uz, bx, by, bz))
             {
-                double x = bx - uz * StandR[i] - ux * StandB[i], z = bz + ux * StandR[i] - uz * StandB[i];
-                if (!Free(f, x, by + StandU[i], z, LensClear)) continue;
-                best = i;
-                break;
+                // nowhere near does it see him past the kaiju or a step of the ground: it stays where it is clear (his shape shows through the kaiju)
+                _through = true;
+                Search(f, dt, snap, ux, uz, bx, by, bz);
             }
-            _betterFor = best >= 0 && kept ? _betterFor + dt : 0;
-            if (best >= 0 && (snap || !kept || StandCost[best] < cost - StandKept || _betterFor > StandHold)) { _goalR = StandR[best]; _goalU = StandU[best]; _goalB = StandB[best]; _betterFor = 0; }
             double k = snap ? 1 : 1 - Math.Exp(-dt / StandTau);
             _offR += (_goalR - _offR) * k;
             _offU += (_goalU - _offU) * k;
@@ -714,6 +721,79 @@ namespace CriticalMass.Runtime.Camera
             CamX = bx - uz * _offR - ux * _offB;
             CamY = by + _offU;
             CamZ = bz + ux * _offR - uz * _offB;
+        }
+
+        bool _through;
+
+        /// <summary>He stays near the middle of the picture: from this place he stands at most MostBeside of his distance to the side, or as far as the framing itself puts him (a fight's).</summary>
+        static bool Centred(in GroundFollowInput f, double ux, double uz, double x, double z, double framed)
+        {
+            double dx = x - f.SightX, dz = z - f.SightZ, right = dz * ux - dx * uz, back = -(dx * ux + dz * uz);
+            return back > 0.5 && Math.Abs(right) < Math.Max(Math.Max(CombatFrame.NoTurnShoulderU, framed) + 0.1, MostBeside * back);
+        }
+
+        /// <summary>Takes the best place into the goal; false when there is none at all.</summary>
+        bool Search(in GroundFollowInput f, double dt, bool snap, double ux, double uz, double bx, double by, double bz)
+        {
+            double gx = bx - uz * _goalR - ux * _goalB, gz = bz + ux * _goalR - uz * _goalB;
+            double framed = Math.Abs((bz - f.SightZ) * ux - (bx - f.SightX) * uz);
+            bool kept = Centred(f, ux, uz, gx, gz, framed) && Free(f, gx, by + _goalU, gz, LensClear);
+            double cost = kept ? StandCosts(_goalR, _goalU, _goalB) : 99;
+            int best = -1;
+            for (int i = 0; i < StandCost.Length && StandCost[i] < cost - 0.05; i++)
+            {
+                double x = bx - uz * StandR[i] - ux * StandB[i], z = bz + ux * StandR[i] - uz * StandB[i];
+                if (!Centred(f, ux, uz, x, z, framed) || !Free(f, x, by + StandU[i], z, LensClear)) continue;
+                best = i;
+                break;
+            }
+            _betterFor = best >= 0 && kept ? _betterFor + dt : 0;
+            if (best >= 0 && (snap || !kept || StandCost[best] < cost - StandKept || _betterFor > StandHold)) { _goalR = StandR[best]; _goalU = StandU[best]; _goalB = StandB[best]; _betterFor = 0; }
+            return kept || best >= 0;
+        }
+
+        bool KeptOut(in GroundFollowInput f, double x, double y, double z) =>
+            !Hit(f, x, y, z, LensClear) && !GroundCollision.Inside(null, x, y, z, LensClear, f.Keep, f.KeepCount) && (f.Stone == null || !f.Stone.Encloses(x, y, z));
+
+        double _keptR, _keptU, _keptB;
+
+        /// <summary>Watching others: where the lens would be inside anything, it takes the free place nearest to both that one and the one it had, so it goes
+        /// round a tower and not through it. With none near it comes forward to him.</summary>
+        void KeepOut(in GroundFollowInput f, bool snap, double ux, double uz)
+        {
+            if (!KeptOut(f, CamX, CamY, CamZ))
+            {
+                double bx = CamX, by = CamY, bz = CamZ, least = 99;
+                int best = -1;
+                for (int i = 0; i < StandCost.Length && StandCost[i] < least; i++)
+                {
+                    double r = _gr + StandR[i] - _keptR, u = _gu + StandU[i] - _keptU, b = _gb + StandB[i] - _keptB;
+                    double cost = StandCost[i] + (snap ? 0 : 0.7 * Math.Sqrt(r * r + u * u + b * b));
+                    if (cost >= least || !KeptOut(f, bx - uz * StandR[i] - ux * StandB[i], by + StandU[i], bz + ux * StandR[i] - uz * StandB[i])) continue;
+                    least = cost;
+                    best = i;
+                }
+                if (best >= 0)
+                {
+                    CamX = bx - uz * StandR[best] - ux * StandB[best];
+                    CamY = by + StandU[best];
+                    CamZ = bz + ux * StandR[best] - uz * StandB[best];
+                }
+                else
+                    for (double t = 0.05; t <= 1 && !KeptOut(f, CamX, CamY, CamZ); t += 0.05)
+                    {
+                        CamX = bx + (f.SightX - bx) * t;
+                        CamY = by + (f.SightY + EyesUp - by) * t;
+                        CamZ = bz + (f.SightZ - bz) * t;
+                    }
+                double dx = CamX - f.SightX, dz = CamZ - f.SightZ;
+                _gr = dz * ux - dx * uz;
+                _gu = CamY - f.SightY;
+                _gb = -(dx * ux + dz * uz);
+            }
+            _keptR = _gr;
+            _keptU = _gu;
+            _keptB = _gb;
         }
 
         /// <summary>The lens goes to its new place over a few frames, seen from him and along his view, so that his own turning and running stay at once.</summary>

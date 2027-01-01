@@ -259,6 +259,13 @@ namespace CriticalMass.Runtime.View.Dressing
         }
 
         private readonly List<MeshRenderer> _wallParts = new List<MeshRenderer>();
+        private ShrineEgg _egg;
+
+        private void Parts(Component of, List<MeshRenderer> into)
+        {
+            of.GetComponentsInChildren(false, _wallParts);
+            for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
+        }
 
         /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone.</summary>
         public void ShownScenery(Bounds box, List<MeshRenderer> into)
@@ -271,12 +278,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int i = 0; i < rs.Count; i++)
                     if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !into.Contains(rs[i])) into.Add(rs[i]);
             }
+            if (_egg != null && _egg.isActiveAndEnabled && box.Contains(new Vector3(_egg.transform.position.x, box.center.y, _egg.transform.position.z))) Parts(_egg, into);
             for (int k = 0; k < _breakables.Count; k++)
             {
                 MeshFilter mf = _breakables[k].mf;
                 if (mf == null || !box.Contains(new Vector3(mf.transform.position.x, box.center.y, mf.transform.position.z))) continue;
-                mf.GetComponentsInChildren(false, _wallParts);
-                for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
+                Parts(mf, into);
             }
         }
 
@@ -1142,7 +1149,7 @@ namespace CriticalMass.Runtime.View.Dressing
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
             foreach (WorldPlacement p in Plan.Placements)
-                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
+                if (p.Piece == ShrineEgg.Piece) _egg = ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);
