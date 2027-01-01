@@ -266,7 +266,20 @@ namespace CriticalMass.Sim.Tests.Demo
                 double hill = Play(DemoAsk.StandOnTheHill, c, 1, 120);
                 Assert.Greater(hill, 0, c + " never scored on the hill");
                 Assert.Greater(Play(DemoAsk.FeedTheEgg, c, 1, 180), 0, c + " never fed the egg");
-                Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
+                World start = DemoKit.Sandbox(1, c);
+                if (Roles.MayCorrupt(start, c)) Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
+                else   // a Healer: no crystal offers itself to him, and a change of class takes the load away, so the line never comes up
+                {
+                    foreach (ResourceNode n in start.Nodes) if (n.Kind == NodeKind.Corruption) Assert.IsFalse(SimResources.NodeTakes(start, start.Actors[0], n), c + " is offered a crystal he cannot bring");
+                    DemoKit.Run(start, 2, DemoKit.Still());
+                    start.Actors[0].Cls = ClassId.Warrior;
+                    start.Actors[0].Carry = CarryKind.Corruption;
+                    start.Actors[0].CarryAmount = 1;
+                    DemoHooks.Queue(start, new DemoCommand(DemoCommandKind.SwitchClass, cls: c, actor: 0));
+                    DemoHooks.BeginTick(start);
+                    Assert.AreEqual(c, start.Actors[0].Cls);
+                    Assert.AreEqual(0, start.Actors[0].CarryAmount, c + " keeps a load he cannot bring");
+                }
                 Assert.Greater(Play(DemoAsk.DropTheLoad, c, 1, 20, w => Hatched(w, KaijuState.Azure, 5)), 0, c + " never got rid of his load");
                 Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 8); }, true), 0, c + " never got away");
                 Assert.Greater(Play(DemoAsk.PushThemOff, c, 2, 200, w => Enemy(w, 60)), 0, c + " never took the hill back");
