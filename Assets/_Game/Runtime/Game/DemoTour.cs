@@ -69,6 +69,7 @@ namespace CriticalMass.Runtime.Game
             if (Application.isEditor) DemoBuild.On = true;   // the demo's own menus, as in the build
             GameFlow.ForceEnabled = true;
             StoryIntro.PlayOnFirstLaunch = false;
+            ClassFirst.First = false;   // PLAY goes straight in; the part class-first asks for the page itself
             Application.runInBackground = true;
             if (ParseSize(Word(SizeFlag), out int w, out int h)) (W, H) = (w, h);
             else if (Word(SizeFlag) != null) Debug.LogWarning($"{LogTag} {SizeFlag} {Word(SizeFlag)} is not a size like 1280x720; using {W}x{H}");
