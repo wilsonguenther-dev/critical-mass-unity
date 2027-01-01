@@ -147,8 +147,41 @@ namespace CriticalMass.Sim.Core
         {
             if (a == DemoAsk.FeedTheEgg || a == DemoAsk.FeedCrystals || a == DemoAsk.HandOver) return !w.Match.Hatched && w.Kaiju.State == KaijuState.Egg;
             if (a != DemoAsk.OpenTheHillWall) return true;
-            byte[] cells = w.Map.Cells;
-            for (int i = 0; i < cells.Length; i++) if (cells[i] == Cell.BreakableIntact || cells[i] == Cell.BreakableCracked) return true;
+            for (int i = 0; i < w.Map.Cells.Length; i++) if (HillWall(w, i)) return true;
+            return false;
+        }
+
+        /// <summary>The ring wall stands this far outside the hill, u. The egg's yard has cracked walls too, and those are not "by the hill".</summary>
+        public const double ByTheHill = 7;
+
+        /// <summary>Is square i a cracked wall by the hill that still stands?</summary>
+        public static bool HillWall(World w, int i)
+        {
+            byte c = w.Map.Cells[i];
+            if (c != Cell.BreakableIntact && c != Cell.BreakableCracked) return false;
+            double dx = i % w.Map.Width + 0.5 - w.Map.Hill.X, dz = i / w.Map.Width + 0.5 - w.Map.Hill.Z, r = w.Config.Hill.Radius + ByTheHill;
+            return dx * dx + dz * dz <= r * r;
+        }
+
+        /// <summary>Is fighter i a friend of me who could use a heal?</summary>
+        public static bool HurtFriend(World w, int me, int i) =>
+            i != me && w.Actors[i].Alive && w.Actors[i].Team == w.Actors[me].Team && !DemoHooks.Benched(w, i) && w.Actors[i].Hp < w.Actors[i].MaxHp - 1;
+
+        /// <summary>Is there something to do it with at this moment? A line that stays until it is done goes by this: a bulb that has something, a
+        /// friend who is hurt.</summary>
+        public static bool Now(DemoAsk a, World w, int me)
+        {
+            if (!CanDo(a, w)) return false;
+            if (a == DemoAsk.FeedTheEgg) return BulbLeft(w);
+            if (a != DemoAsk.HealAFriend) return true;
+            for (int i = 0; i < w.ActorCount; i++) if (HurtFriend(w, me, i)) return true;
+            return false;
+        }
+
+        /// <summary>Has any bulb on the map something to pick up?</summary>
+        public static bool BulbLeft(World w)
+        {
+            foreach (ResourceNode n in w.Nodes) if (n.Kind == NodeKind.Biomass && n.Charges > 0) return true;
             return false;
         }
 

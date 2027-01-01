@@ -1191,7 +1191,9 @@ namespace CriticalMass.Runtime.Hud
             Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
+            s.GoalOpen = DemoGuide.GoalOpen;
             string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
+            DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
             ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
