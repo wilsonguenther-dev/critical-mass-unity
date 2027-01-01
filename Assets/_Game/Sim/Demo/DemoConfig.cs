@@ -36,6 +36,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>What a player's blow can take down (his own side's walls, raised blocks): DemoHooks.Breaks.cs. Fingerprinted only while
         /// one of its settings is on.</summary>
         public BreaksDemoConfig Breaks = new BreaksDemoConfig();
+        /// <summary>Sliding along walls, round corners and over the nest's stones: DemoHooks.Slide.cs. Fingerprinted only while one of its
+        /// settings is on.</summary>
+        public SlideDemoConfig Slide = new SlideDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -45,6 +48,7 @@ namespace CriticalMass.Sim.Config
             c.Juvenile = Juvenile.Clone();
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
+            c.Slide = Slide.Clone();
             return c;
         }
     }
