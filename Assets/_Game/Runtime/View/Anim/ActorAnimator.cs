@@ -40,6 +40,12 @@ namespace CriticalMass.Runtime.View.Anim
         // demo/foot-slide: the legs' own direction (a push does not swing them) and the standing foot held on the ground.
         readonly LegHeading _heading = new LegHeading();
         readonly FootPlant _feet = new FootPlant();
+        // demo/move-feel: lean, standing feet, hips, glance, steps in the floor, hanging things.
+        readonly BodyMotion _body = new BodyMotion();
+        float _moveShown, _settled;
+        double _nextWatch;
+        /// <summary>The weight and balance on top of the clips (tests, captures).</summary>
+        public BodyMotion Body => _body;
         // Locomotion entries (clip, reversed, weight, length, stride, plant) merged per frame; max 12 (6 dirs x 2 bands).
         readonly string[] _eClip = new string[12];
         readonly bool[] _eRev = new bool[12];
@@ -262,6 +268,10 @@ namespace CriticalMass.Runtime.View.Anim
         public void Reset()
         {
             _lastCarried = _lastBuilt = -1; _climbW = 0f;
+            _body.Reset();
+            _moveShown = _load = 0f;
+            _stoodBefore = false;
+            _nextWatch = 0;
             _terraClip = null;
             _hasLast = false;
             _hasYaw = false;
@@ -402,7 +412,14 @@ namespace CriticalMass.Runtime.View.Anim
                 Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = i, Kind = FootfallKind.Land, Position = basePos, Strength = Footfalls.LandStrength,
                     Radius = Footfalls.LandRadius, Team = actor.Team });
             }
+            if (newTick && !air && _wasAir) _body.Land(1f);
             if (newTick) _wasAir = air;
+            if (BodyMotion.On && !corpse)
+            {
+                // demo/move-feel: where the weight goes, and a step in the floor taken over a few frames instead of one.
+                _body.Step(BodyFeel.Of(actor.Cls), basePos, _yaw, !air && actor.StandUp <= 0 && _climbW <= 0f, hasFx && fx.HitT < 0.5 ? 1f : 0f, (float)dMotion);
+                m.Transform.localPosition += Vector3.up * _body.Rise;
+            }
 
             bool over = w.Match != null && w.Match.Phase == MatchPhase.Ended;
             // the demo's "Time!": for a breath everyone stands as the whistle found him, then the poses below blend in
@@ -477,6 +494,7 @@ namespace CriticalMass.Runtime.View.Anim
                     _legActW = lw * still * HitFeelTuning.LegCommit;
                     _legActT = lt;
                 }
+                if (BodyMotion.On && _body.Standing != _stoodBefore) SetsOff(w, i);
                 idleW = PoseGround(m, w, i, actor, cfg, simTime, loopDt, dMotion, air, ref scale);
             }
 
@@ -487,7 +505,7 @@ namespace CriticalMass.Runtime.View.Anim
             m.UpperWeight = Mathf.Clamp01(upperSum) * (ended && !corpse ? 1f - endK : 1f);
 
             // ---- rotation and scale
-            if (!corpse)
+            if (!corpse && !BodyMotion.On)
             {
                 double bank = Clamp(-_yawVel * _speed * BankGain, -BankMaxDeg, BankMaxDeg);
                 double pitch = Clamp(_accel * PitchGain, -PitchMaxDeg, PitchMaxDeg);
@@ -497,7 +515,12 @@ namespace CriticalMass.Runtime.View.Anim
                 _pitch += (float)((pitch - _pitch) * kk);
             }
             else { _roll = 0f; _pitch = 0f; }
+            if (!corpse && BodyMotion.On && DemoHooks.On(w))   // a heavy load still bends him forward; the rest of the lean is BodyMotion's
+                _load += ((float)LoadLean(DemoHooks.CarrySpeed(w, i), _speed) - _load) * (dMotion > 0 ? (float)(1 - Math.Exp(-dMotion / 0.08)) : 0f);
+            else _load = 0f;
+            _pitch += _load;
             Quaternion rot = Quaternion.Euler(0f, (float)_yaw + twist + _whiffTwist, 0f) * Quaternion.Euler(_pitch + _whiffPitch, 0f, _roll);
+            if (!corpse && BodyMotion.On) rot = _body.LeanRotation() * rot;
             if (hasFx) rot = fx.Lean * rot;
             // class moves lane 6 (T2-5): the slide reads as a slide: low, leaning back along the slide, in fast and out over the end
             float mvSlide = !corpse ? B17.MovesRead.SlidePhase(w, i, alpha) : -1f;
@@ -532,8 +555,11 @@ namespace CriticalMass.Runtime.View.Anim
             if (evaluated && !corpse && !air) ApplyClimb(m, w, i, simTime);
             // demo/foot-slide: last of the leg writers. A skipped frame keeps the bones it had, so the held points wait with them.
             bool feet = !corpse && !air && !ended && actor.StandUp <= 0 && mvSlide < 0f && _climbW <= 0f && _legActW <= 0f && (!AnimLod.Enabled || AnimLod.Near(basePos));
-            if (!feet) _feet.Reset();
-            else if (evaluated) _feet.Apply(m, _phase, ClipFacts.LeftPlant(ArtMapping.Run, 0.203f), _speed, dMotion);
+            float groundL = 0f, groundR = 0f;
+            if (BodyMotion.On) ApplyBody(m, w, i, actor, hasFx && !fx.Corpse && fx.HitT < 0.5, evaluated, mvSlide >= 0f || corpse || ended || actor.StandUp > 0, basePos, dMotion, out groundL, out groundR);
+            if (!feet || BodyMotion.On && _body.Standing) _feet.Reset();
+            else if (evaluated) _feet.Apply(m, _phase, ClipFacts.LeftPlant(ArtMapping.Run, 0.203f), _speed, dMotion, groundL, groundR);
+            if (evaluated) _body.After();
             if (evaluated && !corpse && _demoK > 0) HitFeelDemo.Apply(m, _demoP, (float)_demoK, _tipHand, _tipFar);   // demo: the held wind-up, the strike, the follow-through
             if (evaluated && !corpse && _mvGuardW > 0.01f) ApplyGuardRaise(m);   // class moves readability item 1
             {
@@ -656,6 +682,8 @@ namespace CriticalMass.Runtime.View.Anim
             string gatherClip = m.HasClip(set.Gather) ? set.Gather : ArtMapping.Gather;
             float gatherRate = m.HasClip(set.Gather) ? set.GatherRate : 1f;
             bool gathering = actor.GatherProgress > 0 && speed < 0.3;
+            if (BodyMotion.On) _moveShown = BodyMotion.EaseMove(_moveShown, move, loopDt);
+            else _moveShown = move;
             _gather = Approach(_gather, gathering ? 1f : 0f, loopDt, GatherFade);
             if (_gather > 0f) _gatherT += loopDt * gatherRate;
             else _gatherT = 0;
@@ -667,6 +695,12 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 land = 1f - Locomotion.Smooth(LandSeconds * 0.5, LandSeconds, since);
                 double y = since < 0.06 ? 1 - 0.15 * since / 0.06 : 0.85 + 0.15 * Math.Min(1, (since - 0.06) / 0.24);
+                if (BodyMotion.On)
+                {
+                    // Landing on the run he keeps running: the landing clip is gone in half the time, the legs take the blow.
+                    land += (1f - Locomotion.Smooth(0, LandSeconds * 0.55, since) - land) * move;
+                    y = 1 - (1 - y) * (1 - 0.6 * move);
+                }
                 scale = Squash(scale, (float)y);
             }
 
@@ -698,14 +732,15 @@ namespace CriticalMass.Runtime.View.Anim
             else { _idleT = 0; _breakAt = -1; _nextBreak = -1; }
 
             float rest = (1f - heavy) * (1f - _gather) * (1f - land);
-            float idleW = (1f - move) * (1f - brk) * rest;
+            _settled = rest;
+            float idleW = (1f - _moveShown) * (1f - brk) * rest;
             m.Pose(ArtMapping.Idle, simTime + _id * 0.37, idleW, true);
             float refPlant = Plant(clips, ArtMapping.Run);
             for (int e = 0; e < _eCount; e++)
             {
                 string c = _eClip[e];
                 double t = Locomotion.SampleTime(_phase, m.ClipLength(c), Plant(clips, c), refPlant, _eRev[e]);
-                m.Pose(c, t, _eW[e] / (float)Math.Max(1e-6, wsum) * move * rest, true);
+                m.Pose(c, t, _eW[e] / (float)Math.Max(1e-6, wsum) * _moveShown * rest, true);
             }
             if (_gather > 0f) m.Pose(gatherClip, _gatherT, _gather * (1f - heavy) * (1f - land), true);
             if (heavy > 0f) m.Pose(_react.Clip, hitT, heavy, false);
@@ -716,6 +751,70 @@ namespace CriticalMass.Runtime.View.Anim
 
         double _prevPhase;
         double _hitAgeForPose;
+        float _load;
+        bool _stoodBefore;
+
+        /// <summary>demo/move-feel: he has just begun to walk (the stride starts where the feet fit) or to stand.</summary>
+        void SetsOff(World w, int i)
+        {
+            _stoodBefore = _body.Standing;
+            if (_stoodBefore) return;
+            Vector3 own = SimSpace.ToWorld(w.Vx[i], 0, w.Vz[i]);
+            Vector2 way = new Vector2(own.x, own.z);
+            int first = _body.FirstFoot(way);
+            if (first < 0) return;
+            _phase = Locomotion.Frac(ClipFacts.LeftPlant(ArtMapping.Run, 0.203f) + (first == 1 ? 0 : 0.5) + BodyMotion.StartPhase(way, _yaw));
+            _prevPhase = _phase;
+        }
+
+        /// <summary>demo/move-feel: the nearest enemy he can look at, five times a second (view only; it turns his head, not his aim).</summary>
+        void Watch(World w, int i, double simTime)
+        {
+            if (simTime < _nextWatch && _nextWatch - simTime < 1) return;
+            _nextWatch = simTime + 0.2;
+            Actor me = w.Actors[i];
+            double best = BodyMotion.WatchRange * BodyMotion.WatchRange, bx = 0, bz = 0;
+            bool found = false;
+            for (int k = 0; k < w.ActorCount; k++)
+            {
+                Actor o = w.Actors[k];
+                if (k == i || o == null || !o.Alive || o.Team == me.Team) continue;
+                double dx = w.X[k] - w.X[i], dz = w.Z[k] - w.Z[i], d = dx * dx + dz * dz;
+                if (d >= best) continue;
+                best = d; bx = dx; bz = dz; found = true;
+            }
+            double near = BodyMotion.GuardRange + (_body.Near ? 1 : 0);
+            _body.Watch(found, best < near * near, found ? SimSpace.YawDeg(Math.Atan2(bz, bx)) : 0f);
+        }
+
+        /// <summary>demo/move-feel: the floor under each foot, then the body's weight on top of the pose.</summary>
+        void ApplyBody(ModelView m, World w, int i, Actor actor, bool hit, bool evaluated, bool notHis, Vector3 basePos, double dt, out float groundL, out float groundR)
+        {
+            groundL = groundR = 0f;
+            bool near = !AnimLod.Enabled || AnimLod.Near(basePos);
+            if (notHis || _climbW > 0f || !near) { _body.Skip(); return; }
+            if (!evaluated) return;
+            bool air = actor.AirLen > 0;
+            if (!air && _body.HasToes)
+            {
+                float y = m.Transform.position.y;
+                groundL = Floor(w, _body.ToeAt(0), y);
+                groundR = Floor(w, _body.ToeAt(1), y);
+            }
+            Watch(w, i, _lastPoseT);
+            float busy = Mathf.Max(_actClip != null ? _lastActW : 0f, Mathf.Max(_mvGuardW, hit ? 1f : 0f));
+            _body.Apply(m, BodyFeel.Of(actor.Cls), _yaw, air ? 0f : 1f - Mathf.Clamp01(_legActW), air ? 0f : _settled, 1f - Mathf.Clamp01(busy), groundL, groundR, i, (float)dt);
+            groundL = _body.GroundUnder(0);
+            groundR = _body.GroundUnder(1);
+        }
+
+        /// <summary>The floor at a foot over the model's own height; 0 where it is no step but an edge (a wall, a pit, a stack).</summary>
+        static float Floor(World w, Vector2 toe, float y)
+        {
+            SimSpace.ToSim(new Vector3(toe.x, 0f, toe.y), out double sx, out double sz);
+            float d = (float)CriticalMass.Runtime.GroundHeight.Body(w.Map, sx, sz) - y;
+            return Mathf.Abs(d) > BodyMotion.MaxRise ? 0f : d;
+        }
 
         /// <summary>b15: planted-toe ground speed of a clip for this class (u/s): its measured row, else the Knight's.</summary>
         public static double StrideSpeed(string source, bool measured, string clip) =>

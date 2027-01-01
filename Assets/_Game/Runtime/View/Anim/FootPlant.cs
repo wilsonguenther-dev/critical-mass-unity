@@ -44,9 +44,25 @@ namespace CriticalMass.Runtime.View.Anim
 
         public void Reset()
         {
-            _has = _hasShown = false;
+            _has = _hasShown = _hasOwn = false;
             _pushed = _swap = _shownWarp = 0;
             _side = Locomotion.NoSide;
+        }
+
+        /// <summary>His own way is coming round when it is this far from what it lately was, toward where he faces (degrees; s).</summary>
+        public const double OwnTurnDeg = 6, OwnTurnTau = 0.05;
+        double _ownLate;
+        bool _hasOwn;
+
+        /// <summary>True while the body's own velocity is turning toward the facing: a running turn, not a strafe or a push.</summary>
+        bool OwnTurn(double ownX, double ownZ, double facingYaw, double dt)
+        {
+            if (ownX * ownX + ownZ * ownZ < 1.0) { _hasOwn = false; return false; }
+            double now = Math.Atan2(ownX, ownZ) * 180.0 / Math.PI;
+            if (!_hasOwn) { _ownLate = now; _hasOwn = true; }
+            _ownLate = Locomotion.Wrap180(_ownLate + Locomotion.Wrap180(now - _ownLate) * (1 - Math.Exp(-Math.Max(0, dt) / OwnTurnTau)));
+            double turned = Locomotion.Wrap180(now - _ownLate), left = Locomotion.Wrap180(facingYaw - now);
+            return Math.Abs(turned) > OwnTurnDeg && (Math.Abs(left) < 20 || turned * left > 0);
         }
 
         /// <summary>
@@ -57,13 +73,17 @@ namespace CriticalMass.Runtime.View.Anim
         {
             double speed = Math.Sqrt(vx * vx + vz * vz);
             bool full = Locomotion.MoveWeight(speed) >= 1f;
+            bool turns = OwnTurn(ownX, ownZ, facingYaw, dt);
             if (speed > 0.2)
             {
-                double to = Math.Atan2(vx, vz) * 180.0 / Math.PI;
+                // He runs round a corner: the legs go with the body he turns, not with the speed that is still coming round. They
+                // used to strafe for a tenth of a second in every such turn, and run and strafe hold the swinging leg so
+                // differently that the blend threw the foot over the knee.
+                double to = turns ? facingYaw : Math.Atan2(vx, vz) * 180.0 / Math.PI;
                 if (!_has || !full) { _yaw = to; _has = true; _pushed = 0; }
                 else
                 {
-                    bool own = ownX * ownX + ownZ * ownZ < 0.25
+                    bool own = turns || ownX * ownX + ownZ * ownZ < 0.25
                         || Math.Abs(Locomotion.Wrap180(to - Math.Atan2(ownX, ownZ) * 180.0 / Math.PI)) < PushDeg;
                     _pushed = own ? 0 : _pushed + dt;
                     double max = (own ? TurnRate : _pushed < LastingAfter ? PushedRate : LastingRate) * dt;
@@ -288,6 +308,35 @@ namespace CriticalMass.Runtime.View.Anim
             Vector3 c = Vector3.Cross(x, to), cv = Vector3.Cross(c, bend);
             return bend + cv + Vector3.Cross(c, cv) / (1f + cos);
         }
+
+        /// <summary>
+        /// A swinging leg that is folded too far (pure). The run clips pull the heel up to the hip in mid-swing; the thigh then
+        /// has nowhere to go and turns 60 to 90 degrees in one clip frame, the knee above the hip or out to the side. Here the
+        /// ankle keeps FoldRoom of the leg's length under the hip (the last part eased), and the closer the fold, the more the
+        /// knee points ahead. floor: how much higher the ground is under this foot (a step up leaves less room). share: how much of it (0 = the clip). False when nothing had to change.
+        /// </summary>
+        public static bool Fold(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 ahead, float floor, float share, out Vector3 newKnee, out Vector3 newAnkle)
+        {
+            newKnee = knee; newAnkle = ankle;
+            float a = (knee - hip).magnitude, b = (ankle - knee).magnitude, room = (a + b) * FoldRoom - Mathf.Max(0f, floor), drop = hip.y - ankle.y;
+            if (share <= 0f || a < 1e-4f || b < 1e-4f || drop >= room) return false;
+            float k = Mathf.Clamp01((room - drop) / (room * 0.5f));
+            k = k * k * (3f - 2f * k) * share;
+            newAnkle = ankle - Vector3.up * ((room - drop) * (1f - FoldGive) * share);
+            Vector3 x = newAnkle - hip;
+            float n = x.magnitude;
+            if (n < 1e-4f) return false;
+            x /= n;
+            Vector3 own = knee - hip, fwd = ahead;
+            own -= x * Vector3.Dot(own, x);
+            fwd -= x * Vector3.Dot(fwd, x);
+            own = own.normalized * (1f - k) + fwd.normalized * k;
+            newKnee = Corner(hip, newAnkle, a, b, hip + own);
+            return true;
+        }
+
+        /// <summary>The ankle stays at least this share of the leg under the hip, and this share of what it misses is let through.</summary>
+        public const float FoldRoom = 0.4f, FoldGive = 0.25f;
 
         /// <summary>How much the toes' direction says which way a straight knee gives (share of the foot's length).</summary>
         public const float ToeBend = 0.15f;
