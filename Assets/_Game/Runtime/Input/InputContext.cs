@@ -11,6 +11,7 @@ namespace CriticalMass.Runtime.Input
     /// (their keyboard keys M, G, Left Alt, N still work).</para>
     /// <para>Mouse wheel (and the bumpers that share its action): in play it switches the Miner's dig / place mode; with the
     /// full map open it zooms the map only; while spectating it zooms the spectator camera only.</para>
+    /// <para>With Camera/ViewZoom on, the wheel in play zooms the view from above, for every class but the Builder, whose tools are on it.</para>
     /// <para>Demo build: while a controller walks the demo controls or the six classes of the knocked-out board (PadBoard), the
     /// d-pad and the bumpers belong to that board.</para>
     /// Pure functions of the context, so EditMode tests pin every pair.
