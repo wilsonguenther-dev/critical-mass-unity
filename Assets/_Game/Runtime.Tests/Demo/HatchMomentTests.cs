@@ -128,7 +128,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Less(HatchStory.Landed, HatchStory.Roars);
             Assert.Less(HatchStory.Roars, HatchStory.Leaves);
             Assert.Greater(HatchMix.VoiceAt, HatchMix.Roar + 0.5f, "the voice waits for the roar");
-            Assert.Greater(HatchShot.AfterSeconds, HatchStory.Arrives + 1, "HATCH NOW still sees him arrive");
+            Assert.Greater(HatchShot.After, ArtMapping.HatchlingSeconds + GrowingUp.RoarAt + GrowingUp.RoarHeard, "HATCH NOW still sees him arrive and grow up");
         }
 
         [TestCase(0.03)] [TestCase(0.4)] [TestCase(1.3)] [TestCase(3.0)]

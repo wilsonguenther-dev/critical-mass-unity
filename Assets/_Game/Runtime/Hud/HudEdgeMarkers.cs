@@ -165,6 +165,46 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Where my own body stands on the screen now, in px from the bottom left; Nowhere when it is not drawn.</summary>
         public static void Himself(Rect px) { _him = px; _himFrame = Time.frameCount; }
 
+        // ---- the kaiju that is drawn, in screen px: the second obstacle of the list
+        static Rect _beast = Nowhere, _beastFace = Nowhere;
+        static int _beastFrame = -9;
+        static bool _strict;
+        static Vector2? _hillLast;
+
+        /// <summary>Where the kaiju stands on the screen now, in px from the bottom left, and its head and chest alone; Nowhere when it is not there. Every mark at the
+        /// edge keeps off head and chest. strict (it hatches, grows up, roars): the hill's mark keeps off all of it, and is put away when there is no room.</summary>
+        public static void Beast(Rect whole, Rect face, bool strict) { _beast = whole; _beastFace = face; _strict = strict; _beastFrame = Time.frameCount; }
+
+        /// <summary>The hill's mark clear of the kaiju: panels[beast] is its place in the list. strict: off the whole body first, then off head and chest; else off head
+        /// and chest. last: where it stood in the picture before (null = nowhere): it does not leap to the other side of the kaiju while there is still room where it is.
+        /// False: there is no place, and it would lie on head or chest in the moment that is for looking at them. Pure.</summary>
+        public static bool OffTheKaiju(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int body, int beast, Rect whole, Rect face, bool strict,
+            ref int side, ref Vector2? last, out Vector2 at)
+        {
+            float hx = halfRef.x * k, hy = halfRef.y * k;
+            bool there = whole.width > 0f;
+            int was = side;
+            panels[beast] = !there ? Nowhere : strict ? whole : face;
+            at = NearTheRay(from, dir, halfRef, w, h, k, inset, panels, n, body, ref side);
+            if (!there) { last = null; return true; }
+            bool free = Free(at, hx, hy, 0f, w, h, panels, n);
+            if (!free && strict)
+            {
+                panels[beast] = face;
+                side = was;
+                at = NearTheRay(from, dir, halfRef, w, h, k, inset, panels, n, body, ref side);
+                free = Free(at, hx, hy, 0f, w, h, panels, n);
+            }
+            if (last.HasValue && Vector2.Angle(at - from, last.Value - from) > Leap && Vector2.Angle(last.Value - from, dir) <= 60f &&
+                Free(last.Value, hx, hy, LeastAir * k, w, h, panels, n)) { at = last.Value; free = true; }
+            panels[beast] = face;   // for the marks after this one
+            if (free) last = at; else last = null;
+            return free || !strict || !Box(at, halfRef, k).Overlaps(face);
+        }
+
+        /// <summary>So many degrees round the fighter from one frame to the next are a leap.</summary>
+        public const float Leap = 40f;
+
         static bool Turned(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, int least, int most, float share, int airs, out Vector2 at, int keep)
         {
             for (int turn = least; turn <= most; turn += 5)
@@ -178,15 +218,23 @@ namespace CriticalMass.Runtime.Hud
             return false;
         }
 
-        /// <summary>The same on the screen as it is now, and the next marker keeps clear of it.</summary>
-        public static Vector2 PlaceHill(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset)
+        static Rect Scaled(Rect r, float by) => r.width <= 0f ? Nowhere : new Rect(r.x * by, r.y * by, r.width * by, r.height * by);
+
+        /// <summary>The same on the screen as it is now, and the next marker keeps clear of it. False: it is not shown now (OffTheKaiju).</summary>
+        public static bool PlaceHill(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset, out Vector2 at)
         {
             Gather(w, h, k, pxPerUnit);
             float free = DemoHud.PanelOpen ? FreeWidth(w, k) : w;
             if (Style.TvSize.On) inset = TvInset(inset, halfRef, k);
-            Vector2 at = NearTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN, DemoHud.Active ? 0 : -1, ref _hillSide);
+            if (!DemoHud.Active) at = NearTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN);
+            else
+            {
+                bool there = Time.frameCount - _beastFrame <= 1;
+                float to = pxPerUnit > 1e-4f ? 1f / pxPerUnit : 1f;
+                if (!OffTheKaiju(from, dir, halfRef, free, h, k, inset, Buf, _cacheN, 0, 1, there ? Scaled(_beast, to) : Nowhere, there ? Scaled(_beastFace, to) : Nowhere, there && _strict, ref _hillSide, ref _hillLast, out at)) return false;
+            }
             Remember(at, halfRef, k, pxPerUnit, Time.frameCount);
-            return at;
+            return true;
         }
 
         public static Vector2 PlaceLive(Vector2 want, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset)
@@ -209,7 +257,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 // the sandbox match screen registers every box it draws, so the old layout's fixed boxes are not there to avoid
                 bool demo = DemoHud.Active;
-                int n = demo ? 1 : LayoutPanels(w, h, k, Buf);   // the demo's first place is his own body, below
+                int n = demo ? 2 : LayoutPanels(w, h, k, Buf);   // the demo's first two places are his own body and the kaiju, below
                 float inv = pxPerUnit > 1e-4f ? 1f / pxPerUnit : 1f;
                 for (int i = 0; i < HudKeepOut.Count && n < MaxPanels; i++)
                     if (HudKeepOut.ScreenRect(i, out Rect r)) Buf[n++] = new Rect(r.x * inv, r.y * inv, r.width * inv, r.height * inv);
@@ -220,7 +268,8 @@ namespace CriticalMass.Runtime.Hud
             if (DemoHud.Active)
             {
                 float to = pxPerUnit > 1e-4f ? 1f / pxPerUnit : 1f;
-                Buf[0] = frame - _himFrame > 1 || _him.width <= 0f ? Nowhere : new Rect(_him.x * to, _him.y * to, _him.width * to, _him.height * to);
+                Buf[0] = frame - _himFrame > 1 ? Nowhere : Scaled(_him, to);
+                Buf[1] = frame - _beastFrame > 1 ? Nowhere : Scaled(_beastFace, to);
             }
         }
 

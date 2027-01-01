@@ -357,6 +357,7 @@ namespace CriticalMass.Net
             }
             M(ref h, o.QueueCount);
             H_RosterDemoState(ref h, o.Roster);
+            if (o.Waking != null) H_WakingDemoState(ref h, o.Waking);
         }
 
         private static void H_DemolitionsState(ref ulong h, global::CriticalMass.Sim.Core.DemolitionsState o)
@@ -1179,6 +1180,15 @@ namespace CriticalMass.Net
             M(ref h, o.Frozen ? 1 : 2);
             A(ref h, o.Settle);
             A(ref h, o.StillUntil);
+        }
+
+        private static void H_WakingDemoState(ref ulong h, global::CriticalMass.Sim.Core.WakingDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            D(ref h, o.BusyUntil);
+            M(ref h, o.Calm ? 1 : 2);
+            D(ref h, o.GrowsFrom);
+            D(ref h, o.HatchedAt);
         }
 
         private static void H_Bomb(ref ulong h, global::CriticalMass.Sim.Core.Bomb o)

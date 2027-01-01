@@ -73,7 +73,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             World w = _driver != null ? _driver.World : null;
             GroundView low = GroundView.Current;
-            _eggThere = w == null || !w.Match.Hatched;
+            _eggThere = w == null || !w.Match.Hatched || Demo.HatchWalk.OnPedestal(w);   // the arch stays as long as he stands under it: it used to go with the egg
             if (w != null && WorldSwitches.On(WorldSwitch.Clear)) KeepWhole.Follow(_all, w.Map, _eggThere);
             if (w == null || !WorldSwitches.On(WorldSwitch.Clear)) { Clear(); return; }
             if (GroundView.IsActive || (low != null && low.FadeVolumes > 0)) { _count = 0; _sent = false; return; }   // they send their own
@@ -143,7 +143,7 @@ namespace CriticalMass.Runtime.View.Dressing
             int slot = SlotOf(KaijuBody);
             FadeWindow window = FadeWindow.Big(x, y, z, radius, height);
             if (slot >= 0) _window[slot] = window;
-            if (Covered(_all, lx, ly, lz, x, y, z, radius, height, 0f, true) > (slot >= 0 ? KaijuStays : KaijuOpens)) Want(KaijuBody, window, FootKept);
+            if (Covered(_all, lx, ly, lz, x, y, z, radius, height, 0f, true) > (slot >= 0 || Demo.GrowingUp.Shining(w, out _, out _, out _) ? KaijuStays : KaijuOpens)) Want(KaijuBody, window, FootKept);
         }
 
         int SlotOf(int body)

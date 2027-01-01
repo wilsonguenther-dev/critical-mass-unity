@@ -18,6 +18,35 @@ namespace CriticalMass.Runtime.Game
     {
         /// <summary>Seconds of film before the hatch and after it, and how far from the egg the player stands.</summary>
         const double MomentBefore = 31, MomentAfter = 17, MomentStand = 4.5;
+        /// <summary>The same for a third-person film: so far to the side and in front of the gate that he comes out between him and the egg.</summary>
+        const double ThirdAside = 5, ThirdStand = 13;
+
+        /// <summary>Third person, turned to this place. The camera comes round behind a player by itself, so the look has to be held
+        /// (GroundView.AimAt); LetLookGo ends it.</summary>
+        IEnumerator LookFromBehind(double x, double z)
+        {
+            GroundView.ViewOverride = CameraView.ThirdPerson;
+            GroundView.AimAt = new Vector2((float)x, (float)z);
+            yield return Until(() => GroundView.ActiveView == CameraView.ThirdPerson, 3);
+            if (GroundView.Current != null) GroundView.Current.Aim(GroundCamera.YawToward(World.X[0], World.Z[0], x, z, 0), 8);
+            yield return Until(() => false, 0.5);
+        }
+
+        static void LetLookGo(CameraView? was)
+        {
+            GroundView.AimAt = null;
+            GroundView.ViewOverride = was;
+        }
+
+        /// <summary>The film looks where he is drawn: at the egg, then along with him out of the gate.</summary>
+        static bool LookAlong(bool done)
+        {
+            if (!GroundView.AimAt.HasValue) return done;
+            double x = World.Map.Shrine.X, z = World.Map.Shrine.Z;
+            if (World.Match.Hatched) HatchWalk.Shown(World, Driver.Alpha, out x, out z);
+            GroundView.AimAt = new Vector2((float)x, (float)z);
+            return done;
+        }
 
         IEnumerator HatchMomentStops()
         {
@@ -38,17 +67,12 @@ namespace CriticalMass.Runtime.Game
             double at = World.Config.HatchSeconds;
             yield return Until(() => World.Match.Hatched || at - World.Match.Time <= MomentBefore + 2, at + 60, true);
             if (World.Match.Hatched) { Miss(name, "it had hatched before the film was ready"); yield break; }
-            double ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - 1, pz = ez + MomentStand;
+            double ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - (third ? ThirdAside : 1), pz = ez + (third ? ThirdStand : MomentStand);
             CameraView? was = GroundView.ViewOverride;
             try
             {
                 StandAt(0, px, pz);
-                if (third)
-                {
-                    GroundView.ViewOverride = CameraView.ThirdPerson;
-                    yield return Until(() => GroundView.ActiveView == CameraView.ThirdPerson, 3);
-                    if (GroundView.Current != null) GroundView.Current.Aim(GroundCamera.YawToward(px, pz, ex, ez, 0), 8);
-                }
+                if (third) yield return LookFromBehind(ex, ez);
                 else HatchShot.Watch(true);
                 yield return BeginClip(name);
                 foreach (double left in new[] { 20.0, 9.5, 3.4, 0.35 })
@@ -59,18 +83,18 @@ namespace CriticalMass.Runtime.Game
                 yield return Until(() => World.Match.Hatched, 4);
                 double from = World.Match.Time;
                 bool hatched = World.Match.Hatched;
-                foreach (double since in new[] { 0.1, 0.5, 1.0, 1.9, 3.2, 6.0 })
+                foreach (double since in new[] { 0.1, 0.5, 1.0, 1.9, 2.9, 4.3, 7.3, 7.9, 8.1, 8.6, 9.2, 10.3, 12.0 })
                 {
-                    yield return Until(() => World.Match.Time - from >= since, 8);
+                    yield return Until(() => LookAlong(World.Match.Time - from >= since), 8);
                     yield return Shoot($"{name}-{since * 10:00}-after", () => hatched, "it did not hatch");
                 }
-                yield return Until(() => World.Match.Time - from >= MomentAfter, MomentAfter + 1);
+                yield return Until(() => LookAlong(World.Match.Time - from >= MomentAfter), MomentAfter + 1);
                 EndClip();
             }
             finally
             {
                 HatchShot.Watch(false);
-                GroundView.ViewOverride = was;
+                LetLookGo(was);
             }
             KaijuState want = !side.HasValue ? KaijuState.Berserk : side.Value == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson;
             yield return Shoot(name + "-whose", () => World.Kaiju.State == want, "it is " + World.Kaiju.State);

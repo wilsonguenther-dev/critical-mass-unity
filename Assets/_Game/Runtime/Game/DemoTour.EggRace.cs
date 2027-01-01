@@ -36,18 +36,13 @@ namespace CriticalMass.Runtime.Game
         IEnumerator RaceOnce(string name, bool third)
         {
             yield return Press("roster.others", "CLEAR");   // nobody else feeds it
-            double at = World.Config.HatchSeconds, ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - 1, pz = ez + MomentStand;
+            double at = World.Config.HatchSeconds, ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - (third ? ThirdAside : 1), pz = ez + (third ? ThirdStand : MomentStand);
             CameraView? was = GroundView.ViewOverride;
             _lens = FindAnyObjectByType<CameraFollowTarget>();
             try
             {
                 StandAt(0, px, pz);
-                if (third)
-                {
-                    GroundView.ViewOverride = CameraView.ThirdPerson;
-                    yield return Until(() => GroundView.ActiveView == CameraView.ThirdPerson, 3);
-                    if (GroundView.Current != null) GroundView.Current.Aim(GroundCamera.YawToward(px, pz, ex, ez, 0), 8);
-                }
+                if (third) yield return LookFromBehind(ex, ez);
                 else if (_lens != null) _lens.CutHome();
                 yield return Until(() => World.Match.Time >= 14, 20);   // the box and the news are there
                 yield return Shoot(name + "-nobody", () => !World.Match.Hatched, "it has hatched already");
@@ -77,11 +72,11 @@ namespace CriticalMass.Runtime.Game
                 yield return Until(() => World.Match.Hatched || at - World.Match.Time <= 4, 3);
                 yield return Shoot(name + "-last-flip", () => !World.Match.Hatched && Leaning == KaijuState.Crimson, "it leans to " + Leaning);
                 yield return Until(() => World.Match.Hatched, 8);
-                yield return Until(() => false, 6);
+                yield return Until(() => LookAlong(false), 6);
                 yield return Shoot(name + "-hatched", () => World.Kaiju.State == KaijuState.Crimson, "it is " + World.Kaiju.State);
                 EndClip();
             }
-            finally { GroundView.ViewOverride = was; }
+            finally { LetLookGo(was); }
         }
 
         IEnumerator LastMinuteStop()

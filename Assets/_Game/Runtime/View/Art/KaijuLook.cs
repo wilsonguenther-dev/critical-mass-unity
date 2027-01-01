@@ -83,6 +83,9 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The light in the egg while it leans to Azure (HatchMoment): the painted cyan, said as two colours so it can change into another look.</summary>
         public static readonly KaijuLook Azures = new KaijuLook("#27B6F5", "#E2F8FF");
 
+        /// <summary>The light in an egg that will be wild (HatchMoment): pale violet, lighter than the purple ground round it.</summary>
+        public static readonly KaijuLook Wilds = new KaijuLook("#DDB6FF", "#FFF6FF");
+
         /// <summary>Only the two crystal colours, in a block that already holds the look.</summary>
         public static void SetCrystals(MaterialPropertyBlock b, Vector4 glow, Vector4 light)
         {
