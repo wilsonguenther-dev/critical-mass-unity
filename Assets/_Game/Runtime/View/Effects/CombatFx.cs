@@ -440,7 +440,7 @@ namespace CriticalMass.Runtime.View.Effects
                     if (e.A == me && e.Value <= 0) PlayerFeedback.Report(FeedbackChannel.WhiffCue, me, 1f, FxSource);
                     return;
                 case FxKind.StructureHit:
-                    if (!SolidAhead.ViewOnly(e.B)) CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e, w);
+                    if (!SolidAhead.ViewOnly(e.B) && e.B != PlayerReasons.StructureBlock) CriticalMass.Runtime.View.WallDamage.StructureHits.Push(ref e, w);
                     if (e.A == me) CriticalMass.Runtime.Camera.FightState.MarkCombat(Time.unscaledTimeAsDouble);
                     if (e.A == me && e.B > SolidAhead.Block)   // a block and a pillar have their sound from the sound feed
                         CriticalMass.Runtime.Audio.Sound.SoundDirector.PlayCueAt(e.B == SolidAhead.Tree || e.B == SolidAhead.Wood ? "hit_wood" : e.B == SolidAhead.Crystal ? "sb_ore_hit" : "structure_solid", e.X, e.Z, true);

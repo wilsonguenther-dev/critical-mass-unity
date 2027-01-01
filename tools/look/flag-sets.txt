@@ -30,6 +30,8 @@ hit-looks | 1300 | 0 | -demoTour -tourPart hits -soundVolume 1 -noDynamicScale -
 hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
+# The two settings the owners decide on: his own wall falls to his own swings, a raised block comes down swing by swing.
+own-walls | 600 | 0 | -demoTour -tourPart own-walls -ownWalls -hitBlocks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 # Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same

@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.View.Effects
         void SpawnStructureHit(ref FxEvent e, World w, double t, uint seed)
         {
             byte cell = CellAt(e.X, e.Z);
-            bool own = e.A == LocalSeat.Actor, calm = FeelGate.ReduceMotion, wood = IsWood(e.B, cell), crystal = e.B == SolidAhead.Crystal, block = e.B == SolidAhead.Block;
+            bool own = e.A == LocalSeat.Actor, calm = FeelGate.ReduceMotion, wood = IsWood(e.B, cell), crystal = e.B == SolidAhead.Crystal, block = e.B == SolidAhead.Block || e.B == PlayerReasons.StructureBlock;
             bool hurt = e.Value > 0 && e.B != PlayerReasons.StructureSolid;
             bool low = cell == Cell.LowWall, round = e.B == SolidAhead.Pillar || e.B == SolidAhead.Tree || crystal;
             double top = Ground(e.X, e.Z);   // of a raised block: its upper side already
@@ -80,6 +80,7 @@ namespace CriticalMass.Runtime.View.Effects
 
             int n = (hurt ? own ? 6 : 4 : own ? 4 : 2) / (calm ? 2 : 1);
             if (crystal) n = 0;
+            if (block && hurt && e.Extra <= 0) { BlockDown(ref e, t, top, mat, seed); return; }
             for (int k = 0; k < n; k++) AddPiece(t, face, 0.12f, seed, (uint)k, mat, hurt ? 0.55f : 0.45f, hurt ? 0.4f : 0.3f, back * 1.6f, own ? GritSeconds : 1.6);
             int sparks = own ? 5 : 3;
             for (int k = 0; k < sparks; k++) AddSpark(t, face, -e.DirX, -e.DirZ, seed, (uint)(k + 10), wood ? (byte)7 : crystal || hurt ? (byte)1 : (k & 1) == 0 ? (byte)2 : (byte)7);
@@ -100,8 +101,20 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 // on the upper rim, where he struck it: the match camera sees that from every side, the face only from two
                 Vector3 rim = W(px - nx * 0.17, block ? top + 0.02 : top + WallView.ShortTop + 0.035, pz - nz * 0.17);
-                AddScar(t, rim, W(nx, 0, nz), own ? 0.23f : 0.17f, Hash(seed, (uint)_nsc, 5u), CellIndex(e.X, e.Z), hurt);
+                AddScar(t, rim, W(nx, 0, nz), (own ? 0.23f : 0.17f) + (block ? 0.03f * step : 0f), Hash(seed, (uint)_nsc, 5u), CellIndex(e.X, e.Z), hurt);
+                if (block && step == 3)   // about to fall: a second crack, right through its middle
+                    AddScar(t, W(e.X + nx * 0.08, top + 0.02, e.Z + nz * 0.08), W(nx, 0, nz), 0.34f, Hash(seed, (uint)_nsc, 6u), CellIndex(e.X, e.Z), true);
             }
+        }
+
+        /// <summary>A level of a raised block comes down (sandbox setting): its stones go over the far edge, away from the blow. The ground is
+        /// already one level lower; the earth and the dust are SpawnDig's.</summary>
+        void BlockDown(ref FxEvent e, double t, double top, byte mat, uint seed)
+        {
+            ForgetScars(CellIndex(e.X, e.Z));
+            int n = FeelGate.ReduceMotion ? 3 : 7;
+            for (int k = 0; k < n; k++)
+                AddPiece(t, W(e.X, top + 0.15 + 0.3 * k / n, e.Z), 0.4f, seed, (uint)(k + 30), mat, k % 3 == 0 ? 1.05f : 0.7f, 0.3f, W(e.DirX, 0, e.DirZ) * (1.9f + 0.3f * k), RubbleSeconds);
         }
 
         void AddScar(double t, Vector3 p, Vector3 n, float size, uint seed, int cell, bool deep)

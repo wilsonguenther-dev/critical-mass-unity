@@ -232,12 +232,13 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (e.A == me && e.Value <= -1.5) Tags.OnRefused(w, me, ActionTags.NeedWoodRepair, PlayerReasons.RefusedNoResource, 960);
                     break;
                 case SimEventType.StructureHit:
-                    if (e.A == me && e.B == PlayerReasons.StructureSolid && e.Value <= 0) Tags.OnCantBreak(w, e.X, e.Z, e.B);
+                    if (e.A == me && (e.B == PlayerReasons.StructureSolid || e.B == PlayerReasons.StructureBlock) && e.Value <= 0) Tags.OnCantBreak(w, e.X, e.Z, e.B);
                     if (e.A == me && e.Value > 0)
                     {
                         Bars.OnStructureHit(w, e.X, e.Z, (float)e.Radius, e.B);
                         Marker.OnMyHitAt(PxProject.Point(w, e.X, e.Z, 1.2f), 0);
-                        Numbers.Add(-1, PxProject.Point(w, e.X, e.Z, 1.9f), (float)e.Value, DamageNumbers.Kind.Structure);
+                        if (e.B != PlayerReasons.StructureBlock)   // a block counts swings, not damage: its bar says how many are left
+                            Numbers.Add(-1, PxProject.Point(w, e.X, e.Z, 1.9f), (float)e.Value, DamageNumbers.Kind.Structure);
                     }
                     break;
                 case SimEventType.KaijuDamaged:

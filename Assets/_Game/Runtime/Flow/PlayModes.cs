@@ -79,7 +79,9 @@ namespace CriticalMass.Runtime.Flow
             if (OnlyClassPlusOne > 0) OnlyClass(cfg, (ClassId)(OnlyClassPlusOne - 1));
             if (NoKaiju) cfg.HatchSeconds = cfg.MatchSeconds + NoKaijuMargin;
             if (NoHill && cfg.Hill != null) cfg.Hill.Radius = 0;
-            if (Sandbox) CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
+            if (!Sandbox) return;
+            CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
+            CriticalMass.Runtime.Demo.BreakRules.ApplyTo(cfg);   // -ownWalls, -hitBlocks: both off without their flag
         }
 
         /// <summary>px lane F: every bot-filled roster slot takes class c (all three class-mix tables the sim reads, one-hot).

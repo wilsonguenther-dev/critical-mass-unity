@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1089 fields.
+1093 fields.
 
 ## (top level)
 
@@ -1174,3 +1174,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Feel.PlayerThrowWalk` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How fast the player walks while drawing the arm back for a TNT throw, as a share of normal. |
 | `Depth.Demo.Feel.PlayerHitPower` | 1.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | How hard the PLAYER's weapon hits, as a multiple of the class's normal damage (1 = the same as a bot). Bots never get it. |
 | `Depth.Demo.Feel.MovementAssist` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Feel.cs` | The steering help that bends a player's walk toward things nearby. Off in a sandbox match: your keys do exactly what you press. |
+| `Depth.Demo.Breaks.OwnWalls` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing, and his TNT, also damage the walls and crates of his own side. Computer players never do. |
+| `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
+| `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
+| `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |

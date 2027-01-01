@@ -162,6 +162,9 @@ wood because gathering is off.
 - **The guided first match.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the
   fingerprint), `Hud/Demo/DemoGuide.cs` has the words. The match after the first hatch is the second match.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
+- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both off; start
+  flags `-ownWalls` and `-hitBlocks`, and then a line for each on the panel. Computer players never do either. Numbers:
+  `tools/ci/sim-tests-mac.sh --all WallNumbers`.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 

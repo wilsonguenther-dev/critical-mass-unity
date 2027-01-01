@@ -29,6 +29,9 @@ namespace CriticalMass.Sim.Config
         public JuvenileDemoConfig Juvenile = new JuvenileDemoConfig();
         /// <summary>Lane 5 (attack timing that belongs to the demo only): DemoHooks.Feel.cs.</summary>
         public FeelDemoConfig Feel = new FeelDemoConfig();
+        /// <summary>What a player's blow can take down (his own side's walls, raised blocks): DemoHooks.Breaks.cs. Fingerprinted only while
+        /// one of its settings is on.</summary>
+        public BreaksDemoConfig Breaks = new BreaksDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -37,6 +40,7 @@ namespace CriticalMass.Sim.Config
             c.Biomass = Biomass.Clone();
             c.Juvenile = Juvenile.Clone();
             c.Feel = Feel.Clone();
+            c.Breaks = Breaks.Clone();
             return c;
         }
     }
