@@ -196,8 +196,8 @@
   "StrafeL": {
    "Pouch.L": 0.33,
    "Pouch.R": 1.83,
-   "ShoulderPad.L": 1.18,
-   "ShoulderPad.R": 1.03,
+   "ShoulderPad.L": 1.25,
+   "ShoulderPad.R": 0.92,
    "Knot1": 3.61,
    "Knot2": 5.85,
    "Scarf1": 13.6,
@@ -211,8 +211,8 @@
   "StrafeR": {
    "Pouch.L": 3.27,
    "Pouch.R": 0.58,
-   "ShoulderPad.L": 0.95,
-   "ShoulderPad.R": 1.14,
+   "ShoulderPad.L": 1.04,
+   "ShoulderPad.R": 1.08,
    "Knot1": 5.24,
    "Knot2": 11.07,
    "Scarf1": 12.34,
@@ -787,14 +787,14 @@
     -8.0,
     152.2
    ],
-   "tool": 179.8
+   "tool": 253.3
   },
   "StrafeR": {
    "body": [
     -1.8,
     204.9
    ],
-   "tool": -1.6
+   "tool": 114.1
   },
   "JumpStart": {
    "body": [
@@ -930,7 +930,7 @@
    "tool": 148.7
   }
  },
- "written_mm": 0.003,
+ "written_mm": 0.016,
  "round_trip": {
   "rig": "Rig",
   "bones": 59,
@@ -983,12 +983,12 @@
    "StrafeL": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.06
+    "worst_mm": 0.034
    },
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.11
+    "worst_mm": 0.012
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -1195,7 +1195,7 @@
   "worst_mm": 0.263,
   "shape_mm": 0.0
  },
- "bytes": 12240860,
+ "bytes": 12241644,
  "from": {
   "Idle": "the kit, warrior v6, Idle",
   "IdleLook": "the kit, warrior v6, IdleLook",

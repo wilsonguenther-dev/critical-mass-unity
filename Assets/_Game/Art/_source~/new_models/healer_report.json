@@ -328,8 +328,8 @@
    "SkF2.R": 23.56
   },
   "StrafeL": {
-   "ToolRing": 60.91,
-   "ToolLantern": 2.82,
+   "ToolRing": 69.89,
+   "ToolLantern": 2.68,
    "Pouch.L": 3.12,
    "Pouch.R": 3.23,
    "ShoulderPad.L": 1.81,
@@ -911,7 +911,7 @@
     -18.8,
     154.1
    ],
-   "tool": 486.3,
+   "tool": 553.0,
    "wings": 1152.8
   },
   "StrafeR": {
@@ -1094,7 +1094,7 @@
    "StrafeL": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.009
+    "worst_mm": 0.01
    },
    "StrafeR": {
     "seconds": 0.8,
@@ -1264,7 +1264,7 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 13779548,
+ "bytes": 13779500,
  "from": {
   "Idle": "the kit, healer v6, Idle",
   "IdleLook": "the kit, healer v6, IdleLook",

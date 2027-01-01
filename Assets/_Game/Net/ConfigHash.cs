@@ -77,6 +77,7 @@ namespace CriticalMass.Net
                 if (f.FieldType == typeof(DemoConfig) && !(f.GetValue(o) is DemoConfig demo && demo.On)) continue;   // demo-hook
                 if (f.FieldType == typeof(BreaksDemoConfig) && !(f.GetValue(o) is BreaksDemoConfig br && br.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(LastActDemoConfig) && !(f.GetValue(o) is LastActDemoConfig la && la.AnyOn)) continue;   // demo-hook
+                if (f.FieldType == typeof(SlideDemoConfig) && !(f.GetValue(o) is SlideDemoConfig sl && sl.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SwingsDemoConfig) && !(f.GetValue(o) is SwingsDemoConfig sw && sw.SwingsLand)) continue;   // demo-hook
                 if (f.FieldType.IsPointer || typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;
                 Str(ref h, f.Name);
