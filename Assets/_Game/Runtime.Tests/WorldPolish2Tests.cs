@@ -99,18 +99,27 @@ namespace CriticalMass.Runtime.Tests
         static float Luma(Color32 c) => (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255f;
         static float Saturation(Color32 c) => 1f - Mathf.Min(c.r, c.g, c.b) / (float)Mathf.Max(c.r, c.g, c.b);
 
-        /// <summary>The boards people fight on are one calm brown: close in value, a good deal darker and half as colourful as the model's.</summary>
+        /// <summary>The boards people fight on are one warm honey brown: close in value whatever the model's board was, a step darker than the
+        /// model (fighters stand 0.12 above them in the film), nearly as colourful; moss on a few boards at the ends only.</summary>
         [Test]
         public void TheBoardsOfABridgeAreOneCalmBrown()
         {
             var tone = new WorldPolish2.Tone { Kind = WorldPolish2.Planks, Seed = 77 };
-            var wood = new Color32(150, 96, 52, 0);
-            var seen = Enumerable.Range(0, 40).Select(plank => WorldPolish2.Shade(tone, plank | WorldPolish2.Deck, wood, 1f)).ToArray();
+            Color32[] boards = { new Color32(208, 145, 83, 0), new Color32(189, 128, 72, 0), new Color32(170, 111, 61, 0) };   // the kit's light, middle and dark board
+            Color32 wood = boards[1];
+            Color32[] Deck(WorldPolish2.Tone t) => Enumerable.Range(0, 60).Select(plank => WorldPolish2.Shade(t, plank | WorldPolish2.Deck, boards[plank % 3], 1f)).ToArray();
+            Color32[] seen = Deck(tone);
             Assert.Greater(seen.Distinct().Count(), 4, "a plank is a little lighter or darker than the next");
             Assert.Less(seen.Max(Luma) / seen.Min(Luma), 1.13f);
-            Assert.Less(seen.Max(Luma), 0.85f * Luma(wood));
-            Assert.Less(seen.Max(Saturation), 0.62f * Saturation(wood));
-            Assert.IsTrue(seen.All(c => c.r > c.g && c.g > c.b), "brown, never green or silver");
+            Assert.Less(seen.Average(Luma), 0.88f * Luma(wood), "fighters stand out by value");
+            Assert.Greater(seen.Min(Luma), 0.78f * Luma(wood), "not drab");
+            Assert.Greater(seen.Min(Saturation), 0.85f * Saturation(wood), "as warm as the model");
+            Assert.IsTrue(seen.All(c => c.r > c.g * 1.25f && c.g > c.b * 1.4f), "brown, never green or silver");
+            tone.End = true;
+            Color32[] end = Deck(tone);
+            int mossy = end.Count(c => c.r <= c.g * 1.25f);
+            Assert.That(mossy, Is.InRange(8, 32), "a few boards at the end of a bridge are mossy");
+            Assert.Less(end.Max(Luma) / end.Min(Luma), 1.2f, "and no lighter or darker than the others");
             var iron = new Color32(70, 76, 92, 0);
             Assert.AreEqual(iron, WorldPolish2.Shade(tone, 3 | WorldPolish2.Deck, iron, 1f));
         }

@@ -7,7 +7,7 @@ namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
     /// The old hatchling in the corner, as the guide's face. It waits for the owners' yes: <see cref="Default"/> = true is the yes; a
-    /// run started with -guideHatch has him for a film. He says the goal line's own words while the goal line hides, and points where
+    /// run started with -firstMinutes -guideHatch has him for a film: he speaks the new first minutes, so he needs their switch too. He says the goal line's own words while the goal line hides, and points where
     /// the mark is. In a fight he steps back and the words are on the goal line again, so nothing is ever said in two places. He is
     /// never in the world. After the hatch he says goodbye and is gone for that match.
     /// </summary>
@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
         public static bool? Override;
         static bool _asked = Default;
-        public static bool On => Override ?? _asked;
+        public static bool On => (Override ?? _asked) && FirstMinutes.On;
 
         public const string Hello = "Hi, I'm Hatch. Follow my arrow", Nice = "Nice", ThatsIt = "That's it", NotMe = "Not me. That one's the kaiju", Bye = "You've got it. I'll stay quiet";
         /// <summary>He comes at this second of the first match; a word of praise, and a sentence of his own, stay this long.</summary>

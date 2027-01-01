@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.View
     /// The guide in the world: one ring with an arrow over it where the job is, and, while he carries something the egg takes, dots
     /// on the ground from his feet along the way to the egg and a ring where he stands to feed it. Lime is biomass, purple is dark
     /// crystals, cream is everything else, so no mark looks like a team or like his own gold ring. After the hatch there is nothing.
-    /// Everything is built at loading; it only reads the World.
+    /// Everything is built at loading; it only reads the World. Part of FirstMinutes: without that switch nothing is built.
     /// </summary>
     [GameOverlay(Order = 62, Scope = OverlayScope.MatchOnly)]
     [DefaultExecutionOrder(57)]
@@ -55,7 +55,7 @@ namespace CriticalMass.Runtime.View
         {
             _driver = GetComponent<SimDriverBehaviour>();
             World w = _driver != null ? _driver.World : null;
-            if (w == null || !DemoHooks.On(w)) { enabled = false; return; }
+            if (w == null || !DemoHooks.On(w) || !FirstMinutes.On) { enabled = false; return; }
             _lime = ToonMaterials.Prop(Palette.Biomass, false);
             _purple = ToonMaterials.Prop(Palette.Corruption, false);
             _cream = ToonMaterials.Prop(Palette.Cream, false);

@@ -136,6 +136,7 @@ namespace CriticalMass.Runtime.View.Effects
             { FxKind.StructureHit, FeelGating.None },
             { FxKind.Critical, FeelGating.None },
             { FxKind.Dig, FeelGating.None },
+            { FxKind.StepIn, FeelGating.None },
         };
 
         static readonly Dictionary<FeelEffect, FeelGating> EffectTable = new Dictionary<FeelEffect, FeelGating>

@@ -53,7 +53,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>A walk to a job gives up after this; a job on the spot after that.</summary>
         public const double WalkWait = 40, HandWait = 20;
         /// <summary>The pillar line gives up at this moment of the match; the next ones this long after they came up.</summary>
-        public const double PillarUntil = 55, StandWait = 40, GatherWait = 45;
+        public const double PillarUntil = 55, PillarUntilAlone = 40, StandWait = 40, GatherWait = 45;
         /// <summary>A Warrior has felt the ring after this; this much scoring counts as having understood the hill.</summary>
         public const double RingDone = 5, StandDone = 10;
         /// <summary>A friend with less than this share of his health is hurt.</summary>
@@ -88,7 +88,7 @@ namespace CriticalMass.Sim.Core
 
         World _world;
         GuideMemory _memory;
-        bool _fresh;
+        bool _fresh, _jobs;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
         double _last, _whoAt, _since, _hatchedAt, _ring, _healShown;
@@ -101,13 +101,17 @@ namespace CriticalMass.Sim.Core
         /// <summary>True when w is not the match this guide is following (another one, or the same one started again).</summary>
         public bool IsNew(World w) => w != _world || w.Tick < _tick;
 
-        public void Begin(World w, GuideMemory memory = null)
+        /// <summary>jobs = with the quiet start, who he is, his class's first job and the two sentences about winning. Without: the pillar,
+        /// the hill and the egg from the first second, for every class.</summary>
+        public void Begin(World w, GuideMemory memory = null, bool jobs = true)
         {
+            _jobs = jobs;
             _world = w;
             _memory = memory;
             _head = w.EventHead;
             _tick = w.Tick;
             _last = w.Match.Time;
+            _since = _last;
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
             _ring = _healShown = 0;
@@ -132,8 +136,7 @@ namespace CriticalMass.Sim.Core
                 _fresh = false;
                 _cls = a.Cls;
                 _job = Is(_known, Jobs[(int)_cls][0]) ? Jobs[(int)_cls].Length : 0;
-                _since = _whoAt + WhoFor;
-                FindSpot(w, me);
+                if (_jobs) { _since = _whoAt + WhoFor; FindSpot(w, me); }
             }
             See(w, me, dt);
             if (!a.Alive) _since += dt;
@@ -205,6 +208,12 @@ namespace CriticalMass.Sim.Core
                 _warned = true;
                 Warnings++;
             }
+            return (_jobs ? FirstJob(w, me, now, dt) : GuideStep.None) is GuideStep first && first != GuideStep.None ? first : Common(w, me, now);
+        }
+
+        /// <summary>The quiet seconds, who he is and his class's job; None when that is over.</summary>
+        GuideStep FirstJob(World w, int me, double now, double dt)
+        {
             if (now < _whoAt) return GuideStep.Quiet;
             if (now < _whoAt + WhoFor) return GuideStep.Who;
             GuideStep[] job = Jobs[(int)_cls];
@@ -217,6 +226,11 @@ namespace CriticalMass.Sim.Core
                 _since += dt;
                 return GuideStep.Heal;
             }
+            return GuideStep.None;
+        }
+
+        GuideStep Common(World w, int me, double now)
+        {
             for (; _at < Shared.Length && Passed(w, me, Shared[_at], now); _at++) _since = now;
             if (_at >= Shared.Length) return GuideStep.None;
             return Holds(w, me) && (Shared[_at] == GuideStep.Gather || Shared[_at] == GuideStep.Feed) ? GuideStep.Throw : Shared[_at];
@@ -276,12 +290,12 @@ namespace CriticalMass.Sim.Core
             switch (s)
             {
                 case GuideStep.Pillar:
-                    return _pillar || Is(_known, s) || now >= PillarUntil || _cls == ClassId.Warrior || _cls == ClassId.Farmer || Pillar(w, me) < 0;
+                    return _pillar || Is(_known, s) || now >= (_jobs ? PillarUntil : PillarUntilAlone) || (_jobs && (_cls == ClassId.Warrior || _cls == ClassId.Farmer)) || Pillar(w, me) < 0;
                 case GuideStep.Follow: return _arrived || Is(_known, GuideStep.Stand);
-                case GuideStep.Stand: return _stood || Is(_known, s) || (_cls == ClassId.Warrior && _ring >= RingDone) || wait >= StandWait;
+                case GuideStep.Stand: return _stood || Is(_known, s) || (_jobs && _cls == ClassId.Warrior && _ring >= RingDone) || wait >= StandWait;
                 case GuideStep.HillWins:
                 case GuideStep.EggNews:
-                    if (Is(_known, s)) return true;
+                    if (!_jobs || Is(_known, s)) return true;
                     if (wait < ReadFor) return false;
                     Did(s);
                     return true;

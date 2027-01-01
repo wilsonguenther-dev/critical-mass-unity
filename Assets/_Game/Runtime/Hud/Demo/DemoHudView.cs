@@ -783,8 +783,8 @@ namespace CriticalMass.Runtime.Hud
             }
             else if (!s.Hatched && SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
-            else if (GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
-            else if (!GameSettings.GuideOn && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
+            else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
+            else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {

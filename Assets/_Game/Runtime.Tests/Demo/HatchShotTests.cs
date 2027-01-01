@@ -412,7 +412,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             LoadingScreen s = go.AddComponent<LoadingScreen>();
             typeof(LoadingScreen).GetMethod("Build", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(s, null);
             string[] words = s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0).Select(t => t.text).ToArray();
-            Assert.AreEqual("Hold the hill to win.\nFeed the egg. It fights for you.", LoadingScreen.DemoStory);
+            Assert.AreEqual("Two teams. One hill. One egg.", LoadingScreen.DemoStory);
             foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up" }) CollectionAssert.Contains(words, must);
             Assert.LessOrEqual(words.Length, 5 + LoadingScreen.DemoKeys.Length, "nothing else but the letters on the key caps");
             // Readable on a 768-line laptop, inside the left column (the fighters stand on the right), and nothing overlaps.

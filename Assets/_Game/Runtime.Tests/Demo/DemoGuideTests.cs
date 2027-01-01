@@ -21,6 +21,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void SetUp()
         {
             DemoHud.Override = true;
+            FirstMinutes.Override = true;   // the new look; what runs without it: WithoutTheSwitch...
             DemoMessages.Clear();
         }
 
@@ -29,6 +30,29 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoMessages.Clear();
             DemoHud.Override = null;
+            FirstMinutes.Override = null;
+            GuideHatch.Override = null;
+        }
+
+        [Test]
+        public void WithoutTheSwitchTheWordsAreTheApprovedOnes()
+        {
+            FirstMinutes.Override = null;
+            Assert.IsFalse(FirstMinutes.Default, "the owners see pictures first");
+            Assert.IsFalse(FirstMinutes.On);
+            var s = new HudState { HasPlayer = true, Alive = true, Carry = CarryKind.Biomass, UntilHatch = 100, AtEgg = true };
+            Assert.AreEqual("Take your biomass to the egg so it joins your team", DemoHudWords.Line(GuideStep.None, s));
+            s.Carry = CarryKind.Corruption;
+            Assert.AreEqual("Take the dark crystals to the egg to turn it wild", DemoHudWords.Line(GuideStep.None, s));
+            s.Carry = CarryKind.Biomass;
+            s.Hatched = true;
+            Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s), "a repair, so it is there without the switch");
+            Assert.AreEqual("Stand on the hill", Say(GuideStep.Stand));
+            Assert.AreEqual("Two teams. One hill. One egg.", CriticalMass.Runtime.Menus.LoadingScreen.DemoStory);
+            GuideHatch.Override = true;
+            Assert.IsFalse(GuideHatch.On, "he speaks the new first minutes");
+            FirstMinutes.Override = true;
+            Assert.IsTrue(GuideHatch.On);
         }
 
         static string Say(GuideStep s) => DemoGuide.Words(s, ControlDevice.KeyboardMouse);

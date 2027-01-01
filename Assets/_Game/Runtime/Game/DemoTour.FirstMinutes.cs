@@ -12,8 +12,8 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -demoTour -tourPart first-minutes: the first 40 seconds of a match for each class, with real keys and with sound, played by
-    /// somebody who does what the line says where the mark is. The log has every line with the second it came up. With -guideHatch the
-    /// same film has the hatchling in the corner.
+    /// somebody who does what the line says where the mark is. The log has every line with the second it came up. It is the same
+    /// film with and without -firstMinutes; with -guideHatch as well the hatchling is in the corner.
     /// </summary>
     public sealed partial class DemoTour
     {
@@ -41,7 +41,7 @@ namespace CriticalMass.Runtime.Game
                 }
                 EndClip();
                 SetMoveKeys(false, false, false, false);
-                yield return Shoot(name + "-after", () => cls == ClassId.Healer || DemoGuide.JobsDone > 0, "the first job was not finished in " + F(FirstSeconds) + " s");
+                yield return Shoot(name + "-after", () => !FirstMinutes.On || cls == ClassId.Healer || DemoGuide.JobsDone > 0, "the first job was not finished in " + F(FirstSeconds) + " s");
             }
         }
 

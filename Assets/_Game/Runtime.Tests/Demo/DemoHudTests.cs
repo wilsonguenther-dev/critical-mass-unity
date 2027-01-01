@@ -34,6 +34,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoMessages.Clear();
             DemoHud.Override = null;
+            FirstMinutes.Override = null;
             MenuLook.WoodMatch = false;
         }
 
@@ -638,8 +639,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
+        public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn([Values] bool look)
         {
+            FirstMinutes.Override = look;
             Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");

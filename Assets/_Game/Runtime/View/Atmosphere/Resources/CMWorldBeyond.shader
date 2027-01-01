@@ -61,6 +61,18 @@ Shader "CM/WorldBeyond"
         // x motion scale, y fireflies, z light pools, w creature glow (0 Day, 0.5 Dusk, 1 Night; TimeOfDayDirector).
         float4 _CMAmbient;
         float _CMAmbientTime;
+        #define CM_BACKDROP_HAS_AMBIENT
+        #include "Assets/_Game/Art/Shaders/CMBackdrop.hlsl"
+
+        // The haze in front of this land: the sky behind it for a camera on the ground (second backdrop, Backdrop2), else the height fog's own.
+        half3 BeyondAir(float3 positionWS, half f)
+        {
+            half3 c = CMTodFogColor(_FogColor.rgb, positionWS, f);
+            if (_CMBackdrop.x < 0.5) return c;
+            float3 d = normalize(positionWS - _WorldSpaceCameraPos);
+            return lerp(CMBdSky(CMBdTime(), d.y, 0.0), c, (half)smoothstep(0.30, 0.60, -d.y));
+        }
+
         // Captures and tuning: x band fade scale (0 = the material value), y team tint scale (0 = material value).
         float4 _CMBeyondTune;
 
@@ -177,7 +189,7 @@ Shader "CM/WorldBeyond"
                     // World polish 1: the stone of the far islands and towers in the walls' painted stone (one read, no draw).
                     half most = max(albedo.r, max(albedo.g, albedo.b)), least = min(albedo.r, min(albedo.g, albedo.b));
                     float3 dpx = ddx(i.positionWS), dpy = ddy(i.positionWS);
-                    [branch] if (_CMHillFloor.w > 0.0 && glow < 0.5h && least > most * 0.42h && albedo.g < albedo.r * 1.12h && band < 0.9h)
+                    [branch] if (_CMHillFloor.w > 0.0 && i.color.a < 0.1h && least > most * 0.42h && albedo.g < albedo.r * 1.12h && band < 0.9h)
                     {
                         half g = CMGrain(i.positionWS, n, dpx, dpy, 0.5h);
                         if (abs(n.y) < 0.75) albedo = CMRockBlocks(albedo, i.positionWS, n, length(dpx) + length(dpy), 40.0 - i.positionWS.y + (g - 1.0) * 0.25, 0.92);
@@ -191,7 +203,7 @@ Shader "CM/WorldBeyond"
                     col *= 1.0h + 0.06h * step(0.8h, (half)n.y);
                     col = CMTodGrade(col, bandL * 0.5h, 0.0h);
                     float3 viewDir = _WorldSpaceCameraPos - i.positionWS;
-                    col = CMTodRim(col, n, viewDir, L.direction, 0.0h);
+                    if (_CMBackdrop.x < 0.5) col = CMTodRim(col, n, viewDir, L.direction, 0.0h);   // on carved, flat faces the rim would fill whole faces
                     if (team > 0.5)
                     {
                         // The homelands stand in their banner's light: a soft wash on the lit side, stronger at dusk and night.
@@ -203,7 +215,7 @@ Shader "CM/WorldBeyond"
                     col = lerp(col, albedo * (1.0h + 0.25h * saturate((half)_CMAmbient.w)), glow);
                 }
                 half f = max(BeyondFog(i.positionWS, band, glow), thin);
-                if (f > 0.0h) col = lerp(col, CMTodFogColor(_FogColor.rgb, i.positionWS, min(f, 0.9h)), f);
+                if (f > 0.0h) col = lerp(col, BeyondAir(i.positionWS, min(f, 0.9h)), f);
                 return half4(col, 1.0);
             }
             ENDHLSL
@@ -256,7 +268,7 @@ Shader "CM/WorldBeyond"
             half4 Frag(V i) : SV_Target
             {
                 half f = BeyondFog(i.positionWS, (half)i.band, 0.0h);
-                half3 fog = CMTodFogColor(_FogColor.rgb, i.positionWS, 0.0h);
+                half3 fog = BeyondAir(i.positionWS, 0.0h);
                 return half4(lerp(_OutlineColor.rgb, fog, saturate(0.6h + f * 0.4h)), 1.0);   // pass 2: softer ink, the arena keeps the strongest line
             }
             ENDHLSL

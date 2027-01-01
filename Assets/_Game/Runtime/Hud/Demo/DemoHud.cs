@@ -191,7 +191,8 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
-        public const string TakeToTheEgg = "Biomass. Take it to the egg", TakeCrystals = "Dark crystal. It turns the egg wild";
+        public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
+        public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
 
         /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
         public const double TooLateToFeed = 15;
@@ -204,8 +205,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? DemoGuide.NoUse : s.AtEgg ? DemoGuide.HoldToFeed : TakeToTheEgg;
-            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg ? DemoGuide.HoldToFeed : TakeCrystals;
+            if (s.Carry == CarryKind.Biomass) return !egg ? DemoGuide.NoUse : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
         /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>

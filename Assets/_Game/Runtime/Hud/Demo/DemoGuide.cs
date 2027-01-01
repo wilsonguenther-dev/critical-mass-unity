@@ -56,7 +56,7 @@ namespace CriticalMass.Runtime.Hud
             else
             {
                 _guide ??= new GuidedMatch();
-                if (_guide.IsNew(w)) _guide.Begin(w, Memory);
+                if (_guide.IsNew(w)) _guide.Begin(w, Memory, FirstMinutes.On);
                 _guide.Tick(w, LocalSeat.Actor);
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
@@ -210,7 +210,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.KeepUp: return "Keep them standing. That's your job";
                 case GuideStep.Pillar: return "Knock over the stone pillar";
                 case GuideStep.Follow: return DemoHudWords.StandOnTheHill;   // the crown with its name shows the way
-                case GuideStep.Stand: return "Standing in the ring scores";
+                case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.StandOnTheHill;
                 case GuideStep.HillWins: return "Most hill time at the end wins";
                 case GuideStep.EggNews: return "Egg: whoever feeds it most gets it";
                 case GuideStep.Gather:

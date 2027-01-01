@@ -28,6 +28,31 @@ namespace CriticalMass.Sim.Tests.Demo
             _g.Tick(_w, 0);
         }
 
+        [TestCase(ClassId.Warrior)]
+        [TestCase(ClassId.Farmer)]
+        [TestCase(ClassId.Miner)]
+        public void WithoutTheFirstJobsEveryClassStartsAtThePillarInEveryMatch(ClassId cls)
+        {
+            for (int match = 0; match < 2; match++)
+            {
+                _w = DemoKit.Sandbox(4242, cls);
+                _g = new GuidedMatch();
+                _g.Begin(_w, _m ??= new GuideMemory(), false);
+                Assert.AreEqual(GuideStep.Pillar, At(0), "no quiet, no who");
+                Assert.IsFalse(_g.OnTheJob);
+                Assert.AreEqual(GuideStep.Pillar, At(39));
+                Assert.AreEqual(GuideStep.Follow, At(40));
+                OnTheHill();
+                Assert.AreEqual(GuideStep.Stand, At(50));
+                Assert.AreEqual(GuideStep.Stand, At(89));
+                Assert.AreEqual(GuideStep.Gather, At(91), "without the two sentences in between");
+                Hatch();
+                Assert.AreEqual(GuideStep.Hatch, At(150));
+                Assert.AreEqual(GuideStep.None, At(171));
+                Assert.AreEqual(0, _g.JobsDone);
+            }
+        }
+
         /// <summary>The step at a moment of the match, without playing up to it.</summary>
         GuideStep At(double time)
         {

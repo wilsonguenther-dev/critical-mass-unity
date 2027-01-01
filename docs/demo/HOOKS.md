@@ -161,9 +161,10 @@ wood because gathering is off.
   acts on the last minute must ask one of the two. A restart brings the clock back.
 - **The guide.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the fingerprint),
   `Hud/Demo/DemoGuide.cs` has the words, `View/Demo/GuideGroundView.cs` the ring, the arrow and the dots on the ground. Every match
-  until the hatch, whoever played before: three quiet seconds, who you are, one job of your class, then what everybody does.
+  until the hatch, whoever played before: the pillar, the hill, the egg. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
+  three quiet seconds, who you are, one job of your class with a ring in the world, dots from a load to the egg, the loading words.
   What the player did in two matches is passed over until somebody goes back to the title. Off: pause page or Game settings
-  (`GameSettings.GuideOn`). `GuideHatch` (off; `-guideHatch`) lets the hatchling in the corner say the same words instead of the goal line.
+  (`GameSettings.GuideOn`). `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:

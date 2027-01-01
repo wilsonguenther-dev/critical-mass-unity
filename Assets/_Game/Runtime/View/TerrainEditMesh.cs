@@ -164,22 +164,31 @@ namespace CriticalMass.Runtime.View
             mesh.SetColors(Colors);
             mesh.SetUVs(3, Outline);
             mesh.SetUVs(4, Weights);
+            if (BridgeGive.On)
+            {
+                // Torn and mended boards go with the deck they are part of.
+                _sway.Clear();
+                foreach (Vector3 v in Verts) _sway.Add(new Vector4(v.x, v.z, BridgeGive.Weight(BridgeGive.SpanAt(v.x, -v.z, 0.6f), v.x, -v.z), 5f));
+                mesh.SetUVs(5, _sway);
+            }
             mesh.SetTriangles(Tris, 0, false);
             mesh.RecalculateBounds();
             return true;
         }
 
+        readonly List<Vector4> _sway = new List<Vector4>();
         static Material _material;
 
         /// <summary>The one shared material: CM/Toon, vertex colours, outline from UV3 weighted by UV4.x, 2 px.</summary>
         public static Material Material()
         {
-            if (_material != null) return _material;
+            if (_material != null) { _material.SetFloat("_SwayOn", BridgeGive.On ? 1f : 0f); return _material; }
             _material = new Material(ToonMaterials.Structure("#808080")) { name = "CMToon terrain edits" };
             _material.SetFloat("_ColorMode", 1f);
             _material.SetFloat("_OutlineSource", ToonMaterials.OutlineFromUv3);
             _material.SetFloat("_OutlineWeightUV4", 1f);
             _material.SetFloat("_OutlinePx", ToonMaterials.StructureOutlinePx);
+            _material.SetFloat("_SwayOn", BridgeGive.On ? 1f : 0f);
             return _material;
         }
 
