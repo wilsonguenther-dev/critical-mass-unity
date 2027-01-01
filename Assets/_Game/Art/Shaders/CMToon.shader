@@ -88,7 +88,9 @@ Shader "CM/Toon"
         _KaijuLookLight ("Grown Kaiju Brightest Facets (sRGB, a 1 = on)", Vector) = (0, 0, 0, 0)
         _KaijuLookTone ("Grown Kaiju Stone And Hide (tint, a saturation)", Vector) = (1, 1, 1, 1)
         _LineBody ("Fighter Line: feet, middle over the root, behind, wider px", Vector) = (0, 1, 0, 0)
-        _OwnNear ("Own Fighter: depth laid nearer to the lens (ClearKnot)", Float) = 0
+        _OwnNear ("Own Fighter: depth laid nearer to the lens (PlayerOnTop)", Float) = 0
+        [NoScaleOffset] _BackMap ("Packs And Broad Backs (ClearKnot)", 2D) = "black" {}
+        _BackTint ("Team Share On Packs And Broad Backs (ClearKnot)", Range(0, 1)) = 0
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
 
@@ -183,6 +185,9 @@ Shader "CM/Toon"
                 // b14 polish (team read from above): top-facing fixed colours (helmet / hair tops, shoulders) lean toward the
                 // team cloth so the team reads from the 55-degree camera without repainting. Characters only (ArtMaterials).
                 albedo = CMToonTeamTop(albedo, input.color, normalWS);
+            #if defined(_CMTOON_BASEMAP)
+                [branch] if (_BackTint > 0.0h) albedo = CMToonBack(albedo, input.color, input.uv0, normalWS);
+            #endif
                 albedo = CMToonDecal(albedo, input.uv0);
                 // b15 view polish r2: the Kaiju's saturated identity colour at a mid value, never clipping (CMToonKaijuTone)
                 albedo = CMToonKaijuTone(albedo, input.color);
