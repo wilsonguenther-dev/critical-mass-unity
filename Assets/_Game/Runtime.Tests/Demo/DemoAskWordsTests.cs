@@ -130,6 +130,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoHudWords.StandOnTheHill, DemoHudWords.Line(GuideStep.Stand, s));
         }
 
+        [Test]
+        public void TheGoalsArePlayedAgainstTheEnemyTheDemoStartsWith() =>
+            Assert.AreEqual(BotMix.Balanced, CriticalMass.Runtime.Demo.RedsPlay.Usual, "another enemy: change GoalsDoableTests.Demo too, and see that every goal is still finished");
+
         /// <summary>A hint about a move in the demo is one of these; the moves are off there.</summary>
         [Test]
         public void TheOnlyMoveHintOfTheDemoIsTheTnt()

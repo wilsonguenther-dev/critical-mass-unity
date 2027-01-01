@@ -172,6 +172,11 @@ wood because gathering is off.
 - **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
   shows that it is done; the demo has its own class goals (`MatchWords.ShortGoals`), because the hut is off. `GoalsDoableTests` plays every ask in real
   matches (no Unity needed), `DemoAskWordsTests` holds the words against the list. A new line without an ask, or one nobody can finish, fails.
+- **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
+  at arm's length and turn on a chaser. How hard the other side plays: balanced; for the owners to choose with `-reds off`, `-reds gentle` or
+  `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
+  behind, and both sides fight for the egg. Also off: `VisitAfter` (an enemy comes when the player has been alone), `GroundWork` (Builders and
+  Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.

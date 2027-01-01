@@ -18,6 +18,9 @@ namespace CriticalMass.Sim.Tests.Demo
     {
         const int Hz = 30;
 
+        /// <summary>The match as the demo starts it, with the enemy it starts with (Runtime/Demo/RedsPlay.Usual), which is not the easy one of the rules alone.</summary>
+        static World Demo(int seed, ClassId cls) => DemoKit.Sandbox(seed, cls, cfg => cfg.Depth.Demo.Bots.Play(BotMix.Balanced));
+
         /// <summary>A player with two feet and one button.</summary>
         sealed class Player
         {
@@ -48,6 +51,12 @@ namespace CriticalMass.Sim.Tests.Demo
                 if (d <= near) return true;
                 _way = FlowField.ComputeFlowField(W.Map, Beside(x, z), _way);
                 if (d < 1.2 || !FlowField.SampleFlowDir(_way, W.Map, X, Z, out double mx, out double mz)) { mx = (x - X) / d; mz = (z - Z) / d; }
+                else   // for the middle of the next square, as anybody steers round a corner instead of pushing against it
+                {
+                    double nx = Math.Floor(X) + Math.Sign(mx) + 0.5 - X, nz = Math.Floor(Z) + Math.Sign(mz) + 0.5 - Z, n = Math.Sqrt(nx * nx + nz * nz);
+                    mx = nx / n;
+                    mz = nz / n;
+                }
                 Keys.MoveX = mx;
                 Keys.MoveZ = mz;
                 return false;
@@ -208,7 +217,7 @@ namespace CriticalMass.Sim.Tests.Demo
         /// <summary>Plays one ask; how many seconds he took, or -1.</summary>
         static double Play(DemoAsk ask, ClassId cls, int seed, double seconds, Action<World> before = null, bool safe = false)
         {
-            World w = DemoKit.Sandbox(seed, cls);
+            World w = Demo(seed, cls);
             before?.Invoke(w);
             var p = new Player(w) { Safe = safe };
             double from = w.Match.Time, done = -1;
@@ -249,7 +258,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void TheOldGoalOfTheMinerCouldNotBeFinished()
         {
-            World w = DemoKit.Sandbox(1, ClassId.Miner);
+            World w = Demo(1, ClassId.Miner);
             Assert.IsFalse(w.Config.Depth.Hut.On, "ore is banked at the hut, and there is none");
             Assert.IsTrue(DemoAsks.CanDo(DemoAsk.OpenTheHillWall, w));
             for (int i = 0; i < w.Map.Cells.Length; i++) if (w.Map.Cells[i] == Cell.BreakableIntact) w.Map.Cells[i] = Cell.BreakableDestroyed;
@@ -266,7 +275,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 double hill = Play(DemoAsk.StandOnTheHill, c, 1, 120);
                 Assert.Greater(hill, 0, c + " never scored on the hill");
                 Assert.Greater(Play(DemoAsk.FeedTheEgg, c, 1, 180), 0, c + " never fed the egg");
-                World start = DemoKit.Sandbox(1, c);
+                World start = Demo(1, c);
                 if (Roles.MayCorrupt(start, c)) Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
                 else   // a Healer: no crystal offers itself to him, and a change of class takes the load away, so the line never comes up
                 {
@@ -338,7 +347,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             foreach (ClassId c in ClassIds.All)
             {
-                World w = DemoKit.Sandbox(seed, c);
+                World w = Demo(seed, c);
                 var g = new GuidedMatch();
                 g.Begin(w, new GuideMemory(), jobs);
                 g.Tick(w, 0);
@@ -384,7 +393,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void EveryStepAndEveryAskIsKnownToThePlayer()
         {
-            World w = DemoKit.Sandbox(1, ClassId.Builder);
+            World w = Demo(1, ClassId.Builder);
             DemoKit.Run(w, 30, DemoKit.Still());
             foreach (GuideStep s in Enum.GetValues(typeof(GuideStep))) Assert.DoesNotThrow(() => DemoAsks.OfStep(s), s.ToString());
             var p = new Player(w) { MarkX = w.X[0] + 3, MarkZ = w.Z[0] };
