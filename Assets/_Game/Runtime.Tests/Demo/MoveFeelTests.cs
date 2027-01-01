@@ -154,6 +154,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Less(a.y, ankle.y - 0.05f);
             Assert.AreEqual((knee - hip).magnitude, (k - hip).magnitude, 1e-3f, "no bone changes its length");
             Assert.AreEqual((ankle - knee).magnitude, (a - k).magnitude, 1e-3f);
+            // The toes hang under the ankle: it comes down only as far as they have room, and the knee still leads.
+            Assert.IsTrue(FootPlant.Fold(hip, knee, ankle, Vector3.forward, 0f, 1f, out k, out a, 0.02f));
+            Assert.AreEqual(ankle.y - 0.02f, a.y, 1e-4f);
+            Assert.Greater(k.z, 0.1f);
+            Assert.AreEqual((knee - hip).magnitude, (k - hip).magnitude, 1e-3f);
+            Assert.IsTrue(FootPlant.Fold(hip, knee, ankle, Vector3.forward, 0f, 1f, out k, out a, -0.05f));
+            Assert.AreEqual(ankle.y, a.y, 1e-4f, "toes that are low already: the ankle is not let down, and not lifted here either");
             Vector3 down = new Vector3(0, 0.2f, 0.1f), bent = new Vector3(0, 0.4f, 0.12f);
             Assert.IsFalse(FootPlant.Fold(hip, bent, down, Vector3.forward, 0f, 1f, out k, out a), "a leg on the ground is the clip's own");
             Assert.AreEqual(bent, k);
