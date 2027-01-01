@@ -103,19 +103,30 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>How far from the egg those stand (u).</summary>
         public const double OldLightReach = 7;
 
-        static readonly Color32 Basin = new Color32(84, 120, 163, 0), BasinEdge = new Color32(140, 168, 200, 0), BasinFall = new Color32(128, 165, 205, 0);
+        static readonly Color32 Basin = new Color32(84, 120, 163, 0), BasinEdge = new Color32(140, 168, 200, 0), BasinFall = new Color32(128, 165, 205, 0),
+            BasinStreak = new Color32(141, 176, 212, 64), BasinLip = new Color32(170, 198, 222, 64);   // 64: no ink line round so thin a piece
 
         /// <summary>The basin on the egg's steps, its rim and the little fall into it, in the model's own frame: the slate water of the pools
-        /// instead of bright cyan in a white ring, which is a team's colour beside the egg.</summary>
+        /// instead of bright cyan in a white ring, which is a team's colour beside the egg. The fall's white bar and dashes, in which it read
+        /// as a painted sign, become its own paler water.</summary>
         public static void CalmBasin(Vector3[] v, Color32[] c)
         {
             for (int i = 0; i < c.Length && i < v.Length; i++)
             {
-                if (Mathf.Abs(v[i].x) > 0.72f || v[i].z < 0.85f || v[i].z > 2.35f || v[i].y < 0.2f || v[i].y > 1.47f) continue;
-                bool water = c[i].a < 32 && c[i].b > 200 && c[i].r < 140, ring = c[i].a == 64 && v[i].y < 0.35f;
+                if (Mathf.Abs(v[i].x) > 0.72f || v[i].z < 0.85f || v[i].z > 2.35f || v[i].y < 0.2f || v[i].y > (v[i].z < 1.1f ? 1.56f : 1.47f)) continue;
+                bool water = c[i].a < 32 && c[i].b > 200 && c[i].r < 140, ring = c[i].a == 64 && v[i].y < 0.35f, foam = c[i].a == 64 && c[i].b > 200 && v[i].z < 1.1f;
                 if (water) c[i] = v[i].y < 0.35f && v[i].z > 1.01f ? Basin : BasinFall;
                 else if (ring) c[i] = BasinEdge;
+                else if (foam) c[i] = v[i].y > 1.4f ? BasinLip : BasinStreak;
             }
+        }
+
+        /// <summary>The underside of the basin's water and rim, slabs two and four centimetres thick: nobody sees it, but the ink hull draws
+        /// exactly the faces turned away, and so close under the water they came through it as black patches.</summary>
+        public static bool BasinUnderside(Vector3 a, Vector3 b, Vector3 c)
+        {
+            float top = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
+            return top < 0.256f && top > 0.244f && Mathf.Abs(a.x) < 0.8f && a.z > 1.01f && a.z < 2.4f;
         }
 
         // ------------------------------------------------------------------------------------------- light on the ground

@@ -1741,7 +1741,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 int[] t = d.Subs[s];
                 var keep = new List<int>(t.Length);
                 for (int k = 0; k + 2 < t.Length; k += 3)
-                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]])) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]) && !(WaterLight.On && WaterLight.BasinUnderside(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]))) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
                 if (keep.Count < t.Length) d.Subs[s] = keep.ToArray();
             }
         }

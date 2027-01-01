@@ -94,6 +94,8 @@ namespace CriticalMass.Runtime.Game
                 Hold(Key.Period, false);
             }
             yield return Until(() => !GroundView.PlayActive, 3);
+            if (_lens == null) _lens = FindAnyObjectByType<CameraFollowTarget>();   // no other part has looked for it when this one runs alone
+            if (_lens == null) { Miss("water-foot", "no match camera"); yield break; }
             for (int i = 0; i < falls.Count && i < WaterFeet; i++)
             {
                 Vector3 foot = falls[i].Lip + new Vector3(falls[i].Out.x, 0f, falls[i].Out.y) * 0.8f + Vector3.down * 2.5f;

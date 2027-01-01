@@ -308,17 +308,29 @@ namespace CriticalMass.Runtime.View.Atmosphere
         }
         public static event Action Changed;
 
+        /// <summary>The demo's choice, for this run only: every start of it opens by day, whatever an older game stored here.</summary>
+        static TimeOfDayChoice? _thisRun;
+
+        /// <summary>A new run (tests call it themselves).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ForgetThisRun() => _thisRun = null;
+
         public static TimeOfDayChoice Choice
         {
             get
             {
+                if (Runtime.Demo.DemoBuild.On) return _thisRun ?? TimeOfDayChoice.Day;
                 int v = CmPrefs.GetInt(Key, 0);
                 return v >= 0 && v <= 3 ? (TimeOfDayChoice)v : TimeOfDayChoice.Day;
             }
             set
             {
-                CmPrefs.SetInt(Key, (int)value);
-                CmPrefs.Save();
+                if (Runtime.Demo.DemoBuild.On) _thisRun = value;
+                else
+                {
+                    CmPrefs.SetInt(Key, (int)value);
+                    CmPrefs.Save();
+                }
                 Changed?.Invoke();
             }
         }
@@ -331,6 +343,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
 
         public static void Reset()
         {
+            _thisRun = null;
             CmPrefs.DeleteKey(Key);
             CmPrefs.Save();
             Changed?.Invoke();
