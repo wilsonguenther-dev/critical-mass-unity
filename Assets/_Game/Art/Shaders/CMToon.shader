@@ -88,6 +88,7 @@ Shader "CM/Toon"
         _KaijuLookLight ("Grown Kaiju Brightest Facets (sRGB, a 1 = on)", Vector) = (0, 0, 0, 0)
         _KaijuLookTone ("Grown Kaiju Stone And Hide (tint, a saturation)", Vector) = (1, 1, 1, 1)
         _LineBody ("Fighter Line: feet, middle over the root, behind, wider px", Vector) = (0, 1, 0, 0)
+        _OwnNear ("Own Fighter: depth laid nearer to the lens (ClearKnot)", Float) = 0
         _TeamTopTint ("Team Tint On Top-Facing Fixed Colours (characters: headgear, shoulders)", Range(0, 1)) = 0
     }
 
