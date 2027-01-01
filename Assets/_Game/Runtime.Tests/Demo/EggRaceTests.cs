@@ -91,7 +91,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             string box = Box(v, w, Egg(), 50, 25, 100);
             StringAssert.Contains("Azure fed it more", box);
             Assert.IsNull(v.Box(DemoBox.Kaiju).Find("Race"), "nothing new is even built");
-            Assert.AreEqual(118f, v.Box(DemoBox.Kaiju).sizeDelta.y, 0.01f);
+            StringAssert.Contains(DemoHudWords.FeedIt, box, "and what to do about it");
+            Assert.AreEqual(146f, v.Box(DemoBox.Kaiju).sizeDelta.y, 0.01f, "three lines: who fed it more, what to do, how near it is to hatching wild");
             EggRace.Override = true;
             MatchScreenTwo.Override = false;
             Assert.IsFalse(EggRace.On, "it is a part of the second match screen");

@@ -79,13 +79,13 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             yield return null;
             // The goal line is the one thing to do now: with biomass in his arms that is the egg, whoever has the hill.
-            Has(Shown(), "41", "58", "17:12", DemoHudWords.TakeToTheEgg, "Hatches in", "1:12", "Nobody has fed it yet", "35",
+            Has(Shown(), "41", "58", "17:12", DemoHudWords.TakeToTheEgg, "Hatches in", "1:12", "Nobody has fed it yet", two ? "35%" : "35",
                 "Carrying", "3", "84", "Tap", "throw all");
             string pace = DemoHudWords.Pace(DemoHooks.CarrySpeed(w, LocalSeat.Actor));
             if (pace.Length > 0) Has(Shown(), pace);
             StringAssert.DoesNotContain("Demo tools", Shown(), "a presenter's key is on no player's screen");
 
-            if (two) Has(Shown(), "Crimson is scoring");
+            if (two) Has(Shown(), "Crimson is on the hill and scores");
             else Has(Shown(), "Corruption", "At 100 it goes wild");
 
             // A Farmer with empty hands and an egg to win is sent to a bush, everybody else to the hill that Crimson holds.

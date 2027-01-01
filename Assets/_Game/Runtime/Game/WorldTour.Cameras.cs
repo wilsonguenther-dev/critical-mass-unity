@@ -57,6 +57,7 @@ namespace CriticalMass.Runtime.Game
             ("-bridgeGive", "CriticalMass.Runtime.View.BridgeGive"),
             (Hud.MatchScreenTwo.Flag, "CriticalMass.Runtime.Hud.MatchScreenTwo"),
             (Hud.FirstMinutes.Flag, "CriticalMass.Runtime.Hud.FirstMinutes"),
+            (Hud.HillTrail.Flag, "CriticalMass.Runtime.Hud.HillTrail"),
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
