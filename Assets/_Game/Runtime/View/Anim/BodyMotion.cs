@@ -558,7 +558,10 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 Vector3 across = _leg[4].position - _leg[0].position;
                 Vector3 wasAnkle = foot.position, ahead = new Vector3(-across.z, 0f, across.x);
-                if (FootPlant.Fold(upper.position, lower.position, wasAnkle, ahead, f.Ground, _swinging, out Vector3 k2, out Vector3 a2))
+                // Only as far down as the toes stay clear of the floor: the old Healer's foot points down in mid-swing, and let down
+                // by the whole fold it skimmed the ground for three frames (0.2 to 0.4 u of slide for each u walked).
+                float clear = Mathf.Min(toeWas.y, toes.position.y) - _for.Transform.position.y - f.Ground - ToeRest - FootPlant.SwingClear;
+                if (FootPlant.Fold(upper.position, lower.position, wasAnkle, ahead, f.Ground, _swinging, out Vector3 k2, out Vector3 a2, clear))
                 {
                     upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, k2 - upper.position) * upper.rotation;
                     lower.rotation = Quaternion.FromToRotation(foot.position - lower.position, a2 - lower.position) * lower.rotation;
