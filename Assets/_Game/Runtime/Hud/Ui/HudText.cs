@@ -76,6 +76,24 @@ namespace CriticalMass.Runtime.Hud.Ui
         }
 
         /// <summary>
+        /// Unity keeps a set of the labels that are on the screen for every font, throws it away with the last of them and makes a new one (three objects) with the next. LOW
+        /// HEALTH, the kaiju's pill and the word of a pick-up are often the only ones in their letters, so each time one came, there were three. An empty label of each
+        /// font that stays keeps the sets. It has no words, no size and no canvas: nothing is drawn.
+        /// </summary>
+        public static void KeepFonts(Transform host)
+        {
+            foreach (Typeface face in new[] { CMTokens.Display, CMTokens.Ui, CMTokens.Mono })
+            {
+                var go = new GameObject("Font Keeper " + face.Role, typeof(RectTransform));
+                go.transform.SetParent(host, false);
+                ((RectTransform)go.transform).sizeDelta = Vector2.zero;
+                Text t = go.AddComponent<Text>();
+                t.raycastTarget = false;
+                t.font = CMTokens.Font(face);
+            }
+        }
+
+        /// <summary>
         /// One line, shrunk from max to at most min until it fits the label's width (batch 4: scoreboard names ran into the
         /// next column and "LADDER AND BRIDGE" wrapped and was cut). Work only when the text changes.
         /// </summary>
