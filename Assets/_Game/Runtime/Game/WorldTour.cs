@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Game
     /// <list type="bullet">
     /// <item>without -stressHill: pictures of every spot in Spots, day and night, then the hill again with every switch off (before);</item>
     /// <item>with -stressHill (all fighters drawn on the hill): the hill day and night, then the timing table of Rows.</item>
-    /// <item>with -worldCams: the same few cameras for every build and every switch (WorldTour.Cameras).</item>
+    /// <item>with -worldCams: the same few cameras for every build and every switch, and the crowd on the hill with -stressHill (WorldTour.Cameras).</item>
     /// </list>
     /// The switches change while it runs: each change makes the world again (WorldView.Rebuild) and is measured after a warm-up.
     /// Pictures are what the match camera sees, 1920x1080, without the match screen. Quits: 0, or 3 when an exception was logged.

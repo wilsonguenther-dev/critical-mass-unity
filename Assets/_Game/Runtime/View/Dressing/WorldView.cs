@@ -199,12 +199,15 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (m != null && m.GetShaderPassEnabled("SRPDefaultUnlit") != outline) m.SetShaderPassEnabled("SRPDefaultUnlit", outline);
             foreach (Chunk ch in _groups.Values)
                 if (ch.Shadow != null) ch.Shadow.enabled = shadows;
+            if (_skirtObjects.Count > 0 && IslandSkirt.Heavy && IslandSkirt.Plain != PlainRock) BuildSkirt();   // the heavy rock is plain on Low, painted above
             foreach (GameObject go in _skirtObjects)   // b15 island skirt: scenery shadows follow the tier like the chunks
             {
                 var r = go != null ? go.GetComponent<MeshRenderer>() : null;
-                if (r != null) r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                if (r != null) r.shadowCastingMode = shadows && !IslandSkirt.Heavy ? ShadowCastingMode.On : ShadowCastingMode.Off;
             }
         }
+
+        static bool PlainRock => RenderTier.Level <= FramePolicy.LevelLow;
 
         /// <summary>True when groups built for quality "built" are wrong for quality "now" (levels built or clutter
         /// density differ).</summary>
@@ -1440,6 +1443,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (!IslandSkirt.On || Plan == null || _root == null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             IslandSkirt.Heavy = WorldPolish2.On;
+            IslandSkirt.Plain = PlainRock;
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
             Material mat = SkirtMaterial();
