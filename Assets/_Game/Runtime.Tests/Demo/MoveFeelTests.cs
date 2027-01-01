@@ -159,6 +159,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ASideStepFadesSoonerWhileHeTurnsFastAndNeverInTwoFrames()
+        {
+            float slow = 1f, fast = 1f;
+            for (int n = 0; n < 2; n++) { slow = BodyMotion.EaseMove(slow, 0f, 1.0 / 60); fast = BodyMotion.EaseMove(fast, 0f, 1.0 / 60, true); }
+            Assert.Less(fast, slow);
+            Assert.Greater(fast, 0.3f, "no jump of the legs");
+            for (int n = 0; n < 3; n++) fast = BodyMotion.EaseMove(fast, 0f, 1.0 / 60, true);
+            Assert.AreEqual(0f, fast, 1e-4f);
+            Assert.AreEqual(BodyMotion.EaseMove(0.2f, 1f, 1.0 / 60), BodyMotion.EaseMove(0.2f, 1f, 1.0 / 60, true), 1e-6f, "setting off is as it was");
+        }
+
+        [Test]
         public void AFootInTheAirIsNoFloor()
         {
             bool down = false, has = false;
