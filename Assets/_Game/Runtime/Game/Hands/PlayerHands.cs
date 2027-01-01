@@ -45,7 +45,8 @@ namespace CriticalMass.Runtime.Game
             string asked = UnityEditor.SessionState.GetString(EditorKey, "");   // tools/hands/play.py sets it before it presses Play
             if (asked.Length == 0 || !Directory.Exists(asked)) return;
             Flow.GameFlow.ForceEnabled = true;   // from the title page, as the built game starts
-            CriticalMass.Sim.Core.MatchTick.Tap = null;   // a test match is nobody's replay
+            Demo.DemoBuild.On = true;            // the demo's own menus; an ordinary Play resets it
+            CriticalMass.Sim.Bots.MatchTick.Tap = null;   // a test match is nobody's replay
             Begin(asked);
             return;
 #else
