@@ -157,8 +157,7 @@ Shader "CM/Toon"
                 half ghost, opacity = CMToonGhost(input.positionWS, input.owner, ghost);
                 bool stone = _Ghost > 0.5h && _Ghost < 3.5h;
                 bool inner = stone && IS_FRONT_VFACE(facing, false, true);   // the inside of a stone that is cut by the strip, else its lines' hull shows as dark slabs
-                if (inner) clip(0.004h - ghost);
-                float windowEdge = CMToonFade(input.positionWS, 0.0, input.owner);   // what stands before a hidden body is opened in a clean window
+                bool cut = CMToonGhostCut(ghost) || (inner && _Ghost > 1.5h && ghost >= 0.004h);
 
                 float3 normalWS = normalize(input.normalWS);
                 float3 viewDirWS = GetCameraPositionWS() - input.positionWS;
@@ -191,6 +190,12 @@ Shader "CM/Toon"
                 float3 dpx = ddx(input.grainWS), dpy = ddy(input.grainWS);
                 // See-through stone is one light, even stone: no dark side, no team's colour. Most of the strip is nothing else, so nothing else is worked out for it (here, after the last picture that is read without a given size).
                 half even = stone ? saturate(2.0h * ghost) : 0.0h;
+                [branch] if (cut)
+                {
+                    discard;
+                    return half4(0.0h, 0.0h, 0.0h, 0.0h);
+                }
+                float windowEdge = CMToonFade(input.positionWS, 0.0, input.owner);   // what stands before a hidden body is opened in a clean window
                 [branch] if (even > 0.995h)
                     return half4(CMToonFog(CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, CMToonTodLift()), input.positionWS), opacity);
                 half grain = 1.0h;
@@ -368,6 +373,7 @@ Shader "CM/Toon"
                 CMToonFade(input.positionWS, _HullMask < 0.5h ? 0.0 : 3.0, input.owner);
                 half ghost;
                 CMToonGhost(input.positionWS, input.owner, ghost);
+                if (CMToonGhostCut(ghost)) discard;
                 if (_Ghost > 2.5h && _Ghost < 3.5h) clip(0.004h - ghost);   // no line on see-through stone
                 if (_Ghost > 4.5h && _HullMask > 0.5h) clip(0.3h - ghost);   // a kaiju's line goes first: with the lens in it one would look at the hull's dark inside
                 if (_Ghost > 3.5h && _Ghost < 4.5h && input.outer < 0.5h) clip(0.5h - ghost);   // the egg keeps its outer line, so that one still sees where it is

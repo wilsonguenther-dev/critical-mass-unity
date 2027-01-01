@@ -34,6 +34,7 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void APieceOfSeveralBoxesGoesAsOneAndStoneNeverDoes()
         {
+            StoneGhost.SetPlainForTests(false);
             PieceGhost.Begin();
             PieceGhost.Add(new SeeThroughCylinder { X = 1, Z = 2, R = 1, Y1 = 2, Owner = 4004 }, 0.3f);
             PieceGhost.Add(new SeeThroughCylinder { X = 2, Z = 2, R = 1, Y1 = 4, Owner = 4004 }, 0.8f);
@@ -45,6 +46,14 @@ namespace CriticalMass.Runtime.Tests
             for (int i = 0; i < 40; i++) PieceGhost.Add(new SeeThroughCylinder { R = 1, Y1 = 1, Owner = 8000 + 4 * i }, 1f);
             Assert.AreEqual(PieceGhost.Most, PieceGhost.Count);
             PieceGhost.Off();
+            StoneGhost.SetPlainForTests(true);
+            PieceGhost.Begin();
+            PieceGhost.Add(new SeeThroughCylinder { R = 1, Y1 = 1, Owner = 4004 }, 0.4f);
+            Assert.AreEqual(0, PieceGhost.Count, "the lowest pictures: still there");
+            PieceGhost.Add(new SeeThroughCylinder { R = 1, Y1 = 1, Owner = 4004 }, 0.9f);
+            Assert.AreEqual(1, PieceGhost.Count, "gone at once");
+            PieceGhost.Off();
+            StoneGhost.SetPlainForTests(null);
             Assert.AreEqual(0f, PieceGhost.Share(4004), "another view: everything is there again");
         }
     }

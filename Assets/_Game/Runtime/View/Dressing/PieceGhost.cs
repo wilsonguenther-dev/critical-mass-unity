@@ -26,6 +26,7 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly HashSet<Material> Fresh = new HashSet<Material>();
         static readonly List<Renderer> Groups = new List<Renderer>();
         static int _count;
+        static bool _plain;   // the lowest pictures: a piece is there or not, and nothing is drawn twice
 
         /// <summary>Pieces on the list now; parts of groups drawn a second time in the last frame.</summary>
         public static int Count => _count;
@@ -42,12 +43,16 @@ namespace CriticalMass.Runtime.View.Dressing
         }
 
         /// <summary>Starts a frame's list.</summary>
-        public static void Begin() => _count = 0;
+        public static void Begin()
+        {
+            _count = 0;
+            _plain = StoneGhost.Plain;
+        }
 
         /// <summary>This piece (one of its cylinders) is gone so far; a piece of several cylinders goes as far as the one that goes furthest.</summary>
         public static void Add(in SeeThroughCylinder c, float share)
         {
-            if (c.Owner < 1.5f || share <= 0f) return;
+            if (c.Owner < 1.5f || share <= (_plain ? StoneGhost.PlainFrom : 0f)) return;
             float r = (float)c.R + 1f;
             var box = new Bounds(new Vector3((float)c.X, 0.5f * (float)(c.Y0 + c.Y1), (float)-c.Z), new Vector3(2f * r, (float)(c.Y1 - c.Y0) + 2f, 2f * r));
             for (int i = 0; i < _count; i++)
@@ -69,7 +74,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (view == null) _count = 0;
             Shader.SetGlobalVectorArray(GoneId, Gone);
             Shader.SetGlobalFloat(CountId, _count);
-            if (_count == 0) { Fresh.Clear(); return; }
+            if (_count == 0 || _plain) { Fresh.Clear(); return; }
             Groups.Clear();
             for (int i = 0; i < _count; i++) view.ShownWith(Gone[i].x, Groups);
             for (int g = 0; g < Groups.Count; g++)

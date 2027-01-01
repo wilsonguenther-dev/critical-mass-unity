@@ -40,6 +40,8 @@ float4 _CMGhostA[2];
 float4 _CMGhostB[2];
 // The egg and its stand go as one (StoneGhost.EggShare): world x, z of its middle, how see-through it is, 1 while it is there.
 float4 _CMGhostEgg;
+// Above 0 on the lowest pictures (StoneGhost.Plain): stone is simply not drawn where it would be at least this see-through, and nothing is drawn twice.
+float _CMGhostPlain;
 
 // How far the piece with this number has gone (0 = it is there).
 float CMGoneShare(float owner)

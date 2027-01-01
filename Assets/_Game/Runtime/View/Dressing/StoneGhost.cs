@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Effects;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -45,6 +46,14 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>After everything see-through that has a place of its own (rings, trails, water), so nothing behind the stone is lost.</summary>
         public const int Queue = 3900;
 
+        /// <summary>On the two lowest pictures stone is cut away where it would be at least this see-through and nothing is drawn a second time.</summary>
+        public const float PlainFrom = 0.5f;
+        public static bool PlainAt(int level) => level <= FramePolicy.LevelLow;
+        public static bool Plain => _plainForTests ?? PlainAt(QualitySettings.GetQualityLevel());
+        static bool? _plainForTests;
+        public static void SetPlainForTests(bool? on) => _plainForTests = on;
+
+        static readonly int PlainId = Shader.PropertyToID("_CMGhostPlain");
         static readonly int AId = Shader.PropertyToID("_CMGhostA"), BId = Shader.PropertyToID("_CMGhostB"), ModeId = Shader.PropertyToID("_Ghost"),
             SrcId = Shader.PropertyToID("_GhostSrc"), DstId = Shader.PropertyToID("_GhostDst"), CullId = Shader.PropertyToID("_HullCull"), InsideId = Shader.PropertyToID("_GhostCull"), TeamId = Shader.PropertyToID("_TeamCloth"), MaskId = Shader.PropertyToID("_HullMask"), EggId = Shader.PropertyToID("_CMGhostEgg");
 
@@ -56,7 +65,7 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly Vector4[] A = new Vector4[Most], B = new Vector4[Most];
         static readonly float[] Amount = new float[Most], Held = new float[Most];
         static float _egg;
-        static bool _on, _disc, _seen;
+        static bool _on, _disc, _seen, _plain;
         static Vector3 _lens;
         static Vector2 _ahead;
 
@@ -204,6 +213,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Shader.SetGlobalVectorArray(AId, A);
             Shader.SetGlobalVectorArray(BId, B);
             Shader.SetGlobalVector(EggId, _eggAt);
+            _plain = Plain;
+            Shader.SetGlobalFloat(PlainId, _plain ? PlainFrom : 0f);
             Near.Clear();
             var box = new Bounds(new Vector3(_lens.x, 4f, _lens.z), new Vector3(2f * InsideWide, 24f, 2f * InsideWide));
             for (int i = 0; i < Most; i++) if (Amount[i] > 0f) box.Encapsulate(new Bounds(new Vector3(A[i].z, 4f, A[i].w), new Vector3(2f * InsideWide, 24f, 2f * InsideWide)));
@@ -243,7 +254,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 else
                 {
                     Next[i] = s[0];
-                    if (Reaches(q.Box, Wide + Soft))
+                    if (!_plain && Reaches(q.Box, Wide + Soft))
                     {
                         for (int k = 1; k < 3; k++)
                             Graphics.RenderMesh(new RenderParams(s[k]) { layer = r.gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = k == 2 }, c.Mesh, i, where);
@@ -300,7 +311,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     c.Now = new Material[cells.All.Count];
                     for (int i = 0; i < c.Now.Length; i++) c.Now[i] = s[3];
                 }
-                else c.Now = new[] { s[0], s[1], s[2] };
+                else c.Now = _plain ? new[] { s[0] } : new[] { s[0], s[1], s[2] };
             }
             r.sharedMaterials = c.Now;
             c.First = c.Now[0];

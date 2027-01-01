@@ -174,6 +174,14 @@ float CMToonFade(float3 positionWS, float behind, float owner)
     return edge;
 }
 
+// Not drawn by this material: 1 draws what lies outside the strip, 2 what lies inside. Ask CMToonGhost first. Most of a strip near the lens is
+// stone behind stone that is all thrown away, so the lit pass asks before it works out any light.
+bool CMToonGhostCut(half share)
+{
+    if (_Ghost < 0.5h || _Ghost > 2.5h) return false;
+    return _Ghost < 1.5h ? share >= (_CMGhostPlain > 0.0 ? (half)_CMGhostPlain : 0.004h) : share < 0.004h;
+}
+
 // See-through stone is drawn once: by the group's own material outside the strip, by the see-through one inside. share: how see-through it
 // is here; what comes back is its opacity.
 half CMToonGhost(float3 positionWS, float owner, out half share)
@@ -191,8 +199,6 @@ half CMToonGhost(float3 positionWS, float owner, out half share)
         return 1.0h - share * (1.0h - 0.12h * (half)smoothstep(1.0, 2.5, length(positionWS - _WorldSpaceCameraPos)));
     }
     share = owner > 1.5 ? 0.0h : (half)CMGhostShare(positionWS);   // a piece with a number goes as a whole or not at all
-    if (_Ghost < 1.5h) clip(0.004h - share);
-    else if (_Ghost < 2.5h) clip(share - 0.004h);
     return _Ghost < 1.5h ? 1.0h : 1.0h - share * (1.0h - (half)CMGhostLeft(positionWS));
 }
 
@@ -201,6 +207,7 @@ void CMToonFadeClip(float3 positionWS, float4 positionCS, float owner)
     CMToonFade(positionWS, 0.0, owner);
     half share;
     CMToonGhost(positionWS, owner, share);
+    if (CMToonGhostCut(share)) discard;
 }
 
 // Shared vertex input. uv0 is read only when _DecalOn is set and outlineW (UV4.x, baked by ArtImportPostprocessor) only
