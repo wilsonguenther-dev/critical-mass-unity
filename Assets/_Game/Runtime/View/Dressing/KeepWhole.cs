@@ -13,7 +13,8 @@ namespace CriticalMass.Runtime.View.Dressing
     /// </summary>
     public static class KeepWhole
     {
-        public const byte None = 0, Pillar = 1, Hill = 2, EggStand = 3;
+        public const byte None = 0, Pillar = 1, Hill = 2, EggStand = 3, Stone = 4;
+        // Stone: the third-person view's own word for what StoneShape knows; it has no circle here.
         /// <summary>Circles the shaders take.</summary>
         public const int Most = 16;
         /// <summary>Round a pillar's foot (u): the column is 4.4 u tall and leans up to 9 degrees when it is hit.</summary>

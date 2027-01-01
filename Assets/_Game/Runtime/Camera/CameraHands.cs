@@ -18,6 +18,9 @@ namespace CriticalMass.Runtime.Camera
         public bool Hold;
         /// <summary>An enemy he can see stands close ahead: a sideways or backward walk is a strafe then, not a turn.</summary>
         public bool EnemyAhead;
+        /// <summary>He walks with a stick: only then does the camera come round by itself. With keys it is his mouse (or the two keys) that
+        /// turns it, and nothing else: a step to the side or back is a step, not a turn.</summary>
+        public bool Stick;
         /// <summary>The camera speed setting (1 = normal; 0 reads as 1) and reduce motion.</summary>
         public double Speed;
         public bool ReduceMotion;
@@ -26,20 +29,22 @@ namespace CriticalMass.Runtime.Camera
     /// <summary>
     /// The third-person camera in the player's hands (a first-time player, 2026-12-31: "How do you turn it?", "it doesn't turn as
     /// fast as you want", "sometimes it don't be turning"). His hand turns the camera at once, degree for degree, and wins: nothing
-    /// else turns it while he does. Otherwise the camera comes round behind the way he walks, AFTER seconds of his hand being still,
-    /// softly the first time. It waits Delay seconds, so a tap does not swing it, then closes the gap on a spring that never
-    /// passes its mark and never turns faster than MaxRate. It stays where it is when he stands, fights, strafes or backs away
-    /// before an enemy, and when a wall stops him. Pure: no clock, no Unity. The top-down camera does not use this.
+    /// else turns it while he does. With keys nothing else turns it at all (2026-12-31, a whole match played: a step back or to
+    /// the side swung the view round, and the next W went over the wrong bridge). With a stick the camera comes slowly round behind a walk
+    /// that goes more or less ahead, AfterHand seconds after his hand was still; never for a walk to the side or back, never in a fight.
+    /// "Behind me" (Behind) brings it round fast, whatever he holds. It waits Delay seconds, so a tap does not swing it, then closes the
+    /// gap on a spring that never passes its mark. Pure: no clock, no Unity. The top-down camera does not use this.
     /// </summary>
     public sealed class CameraHands
     {
         /// <summary>Seconds a new direction must be held before the camera starts round.</summary>
         public const double Delay = 0.12;
-        public const double SmoothTime = 0.22, ReducedSmoothTime = 0.16, MaxRate = 320;
+        /// <summary>Asked for (Behind): the spring and the fastest turn (deg/s). By itself, with a stick: StickSmoothTime and StickRate.</summary>
+        public const double SmoothTime = 0.22, ReducedSmoothTime = 0.16, MaxRate = 320, StickSmoothTime = 0.5, StickRate = 60;
         /// <summary>A change of direction this small is followed at once.</summary>
         public const double SameDirDeg = 12;
-        /// <summary>After his hand is still: seconds until the camera may follow a walk ahead, and a walk to the side or back (who
-        /// steers by hand strafes with the keys). Then it takes SoftSeconds to come up to speed.</summary>
+        /// <summary>After his hand is still: seconds until the camera may follow a walk ahead, and until the height of the view may come back.
+        /// Then it takes SoftSeconds to come up to speed. SideDeg: a walk further to the side than this is never followed.</summary>
         public const double AfterHand = 0.8, AfterHandSide = 2.5, SoftSeconds = 0.8;
         public const double SideDeg = 60, SlantDeg = 30;
         /// <summary>A strafe before an enemy lasts at most this long; whoever goes on that way is walking away.</summary>
@@ -144,7 +149,7 @@ namespace CriticalMass.Runtime.Camera
             double off = Math.Abs(Delta(0, f.MoveAngle));
             _strafe = f.MoveHeld && f.EnemyAhead && off > SlantDeg ? _strafe + dt : 0;
             bool strafes = _strafe > 0 && _strafe < StrafeSeconds && !Coming;
-            bool go = _behind || (f.MoveHeld && f.Going && !f.Hold && !strafes && SinceHand >= (off > SideDeg ? AfterHandSide : AfterHand));
+            bool go = _behind || (f.Stick && f.MoveHeld && f.Going && !f.Hold && !strafes && off <= SideDeg && SinceHand >= AfterHand);
             if (!go)
             {
                 Rate = Math.Abs(Rate) < 1 ? 0 : Rate * Math.Exp(-dt / CoastTau);
@@ -160,8 +165,8 @@ namespace CriticalMass.Runtime.Camera
 
             _soft = Math.Min(1, _soft + dt / SoftSeconds);
             double speed = f.Speed > 0 ? Math.Max(0.7, Math.Min(1.5, Math.Sqrt(f.Speed))) : 1;
-            double smooth = (f.ReduceMotion ? ReducedSmoothTime : SmoothTime) / speed;
-            double most = MaxRate * speed * (0.1 + 0.9 * _soft * _soft * (3 - 2 * _soft)) * smooth;
+            double smooth = (!_behind ? StickSmoothTime : f.ReduceMotion ? ReducedSmoothTime : SmoothTime) / speed;
+            double most = (_behind ? MaxRate : StickRate) * speed * (0.1 + 0.9 * _soft * _soft * (3 - 2 * _soft)) * smooth;
             // the critically damped spring (the SmoothDamp form), its reach cut so that the rate stays under the most
             double omega = 2 / smooth, x = omega * dt;
             double exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
@@ -176,16 +181,17 @@ namespace CriticalMass.Runtime.Camera
             return Yaw;
         }
 
-        /// <summary>Degrees turned after each of these seconds when a walker turns by so much (a table for tests and the docs).</summary>
-        public static double[] Curve(double turn, double[] at, bool reduceMotion = false, double speed = 1, double fps = 60)
+        /// <summary>Degrees turned after each of these seconds when a walker with a stick turns by so much (behind: he asked for it).</summary>
+        public static double[] Curve(double turn, double[] at, bool reduceMotion = false, double speed = 1, double fps = 60, bool behind = false)
         {
             var h = new CameraHands();
             h.Reset(0);
+            if (behind) h.Behind();
             var got = new double[at.Length];
             int k = 0;
             for (int i = 1; k < at.Length; i++)
             {
-                h.Step(new HandsInput { Dt = 1 / fps, MoveHeld = true, Going = true, MoveAngle = turn, Want = turn, ReduceMotion = reduceMotion, Speed = speed });
+                h.Step(new HandsInput { Dt = 1 / fps, Stick = true, MoveHeld = true, Going = true, MoveAngle = turn, Want = turn, ReduceMotion = reduceMotion, Speed = speed });
                 while (k < at.Length && i / fps >= at[k] - 1e-9) got[k++] = Math.Abs(Delta(0, h.Yaw));
             }
             return got;
