@@ -13,7 +13,7 @@ namespace CriticalMass.Sim.Core
         None,
 
         // everybody
-        StandOnTheHill, PushThemOff, FeedTheEgg, FeedCrystals, PickItUp, DropTheLoad, KeepAway, HandOver, KnockThePillar,
+        StandOnTheHill, PushThemOff, FeedTheEgg, FeedCrystals, PickItUp, DropTheLoad, KeepAway, KnockItDown, HandOver, KnockThePillar,
 
         // the goal of each class (the Farmer's is FeedTheEgg)
         KnockOutOnTheHill, OpenTheHillWall, HitWithTnt, BuildAWall, HealAFriend,
@@ -63,6 +63,7 @@ namespace CriticalMass.Sim.Core
                 case DemoAsk.FeedCrystals:
                 case DemoAsk.HandOver: return KeyPlace.Prompt;
                 case DemoAsk.PushThemOff:
+                case DemoAsk.KnockItDown:
                 case DemoAsk.KnockThePillar:
                 case DemoAsk.BreakMyWall: return KeyPlace.Weapon;
                 default: return ButtonOf(a) == AskButton.Walk ? KeyPlace.Feet : KeyPlace.Line;
@@ -129,6 +130,7 @@ namespace CriticalMass.Sim.Core
             switch (a)
             {
                 case DemoAsk.PushThemOff:
+                case DemoAsk.KnockItDown:
                 case DemoAsk.KnockThePillar:
                 case DemoAsk.KnockOutOnTheHill:
                 case DemoAsk.OpenTheHillWall:
@@ -204,6 +206,7 @@ namespace CriticalMass.Sim.Core
                     return dx * dx + dz * dz < r * r;
                 case DemoAsk.FeedTheEgg: return e.Type == SimEventType.DeliverBiomass && e.A == me && e.Value > 0;
                 case DemoAsk.FeedCrystals: return e.Type == SimEventType.DeliverCorruption && e.A == me && e.Value > 0;
+                case DemoAsk.KnockItDown: return e.Type == SimEventType.KaijuKO;   // it takes more than one: whose blow was the last does not matter
                 case DemoAsk.HandOver: return e.Type == SimEventType.Handoff && e.A == me && e.Value > 0;
                 case DemoAsk.KnockThePillar: return e.Type == SimEventType.Topple && e.A == me && e.Value == Topple.Ramp;
                 case DemoAsk.OpenTheHillWall: return e.Type == SimEventType.WallBreak && e.A == me && e.Value == Cell.BreakableDestroyed;

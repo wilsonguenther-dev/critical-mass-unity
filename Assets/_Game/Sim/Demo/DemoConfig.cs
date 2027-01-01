@@ -50,6 +50,13 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju wakes up before it fights: Kaiju.Waking.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public WakingDemoConfig Waking = new WakingDemoConfig();
 
+        /// <summary>The computer fighters keep the hill when the other side has the kaiju: DemoHooks.KaijuSense.cs. Fingerprinted only while it is on.</summary>
+        public KaijuSenseDemoConfig KaijuSense = new KaijuSenseDemoConfig();
+
+        /// <summary>The side without the kaiju can take it out of the other side's hands: DemoHooks.SecondHalf.cs. Off; waits for a yes.
+        /// Fingerprinted only while it is on.</summary>
+        public SecondHalfDemoConfig SecondHalf = new SecondHalfDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -63,6 +70,8 @@ namespace CriticalMass.Sim.Config
             c.Bots = Bots.Clone();
             c.LastAct = LastAct.Clone();
             c.Waking = Waking.Clone();
+            c.KaijuSense = KaijuSense.Clone();
+            c.SecondHalf = SecondHalf.Clone();
             return c;
         }
     }

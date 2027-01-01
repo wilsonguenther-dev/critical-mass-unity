@@ -106,7 +106,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.GreaterOrEqual(said, 8, "long enough to read it");
             HudState d = Far();
             d.Wins = d.KaijuNear = d.Hatched = true; d.Kaiju = KaijuState.Crimson;
-            Assert.AreEqual(DemoHudWords.KeepOffCrimson, DemoHudWords.Line(GuideStep.None, d), "danger first");
+            Assert.AreEqual(DemoHudWords.HitCrimsons, DemoHudWords.Line(GuideStep.None, d), "danger first");
             d.KaijuNear = false; d.FreePlay = true;
             Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(GuideStep.None, d), "nobody wins a match without an end");
         }

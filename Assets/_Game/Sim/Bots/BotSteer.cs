@@ -1124,7 +1124,7 @@ namespace CriticalMass.Sim.Bots
             BotSkillConfig dsk = BotSkill.Profile(w, id);
             // b15 bot brain: a kiter uses the dodge step and the slam jump at every skill level.
             bool kiter = TeamBrain.On(w) && st.Job[id] == TeamBrain.JobKite;
-            if (((dsk != null && dsk.DodgeKaiju) || kiter) && Phys.On(w, true) && DodgeKaiju(w, id, output)) st.WantMove[id] = 1;
+            if (((dsk != null && dsk.DodgeKaiju) || kiter || DemoHooks.StepsOutOfIt(w)) && Phys.On(w, true) && DodgeKaiju(w, id, output)) st.WantMove[id] = 1;
             // b13 r3 [K]: a bot the SHROUD would blind leaves the cloud and skirts it, unless it is contesting the hill.
             if (BotKaijuFeed.AvoidCloud(w, id, output)) st.WantMove[id] = 1;
             // b15 combat feel: a bot that has pressed for JamSeconds and covered under a quarter of its walk side-steps.

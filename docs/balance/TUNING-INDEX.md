@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1200 fields.
+1214 fields.
 
 ## (top level)
 
@@ -1285,3 +1285,17 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Waking.Unsure` | 4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds after that in which it walks unsurely and still fights nobody: from Pace up to its full speed. |
 | `Depth.Demo.Waking.AfterBlow` | 0.6 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
 | `Depth.Demo.Waking.AfterKo` | 1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
+| `Depth.Demo.KaijuSense.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | The side without the kaiju keeps the hill and goes for the kaiju only when it is worth it. |
+| `Depth.Demo.KaijuSense.Enough` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | It is worth hitting while no enemy stands on the hill and this many of them are within NearIt of it ... |
+| `Depth.Demo.KaijuSense.NearIt` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` |  |
+| `Depth.Demo.KaijuSense.NearlyDown` | 0.3 | double | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | ... or it has no more than this share of its health left ... |
+| `Depth.Demo.KaijuSense.Join` | 14 | double | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | ... or a person on their side is hitting it: then those within Join of it help. |
+| `Depth.Demo.KaijuSense.Hitters` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | At most this many hit it at once; the others keep the hill. |
+| `Depth.Demo.KaijuSense.FromTheHill` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | They hit it from the hill's side, and from inside the circle when it can be reached from there. |
+| `Depth.Demo.KaijuSense.StepOut` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | Everybody steps out of its slam and its claw, not only who hunts it. |
+| `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | The side without the kaiju can take it out of the other side's hands. |
+| `Depth.Demo.SecondHalf.GetsUp` | Wild | KaijuGetsUp | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | Knocked out by the other side, it gets up as: still theirs, nobody's (it goes for both), or that side's. |
+| `Depth.Demo.SecondHalf.Grudge` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | One that went wild this way goes for whoever is nearest; true: rather for the side that fed the egg more, as one that hatched wild does. |
+| `Depth.Demo.SecondHalf.TogetherCount` | 2 | int | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | Hit by this many of them within PhysicsConfig.KaijuHitMemorySeconds ... |
+| `Depth.Demo.SecondHalf.Together` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | ... every blow on a side's kaiju takes this many times as much off it. |
+| `Depth.Demo.SecondHalf.DownSeconds` | 60 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | It is down for this long instead of KaijuConfig.KoSeconds. |

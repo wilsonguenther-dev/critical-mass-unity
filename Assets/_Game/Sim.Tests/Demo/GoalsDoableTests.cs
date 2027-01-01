@@ -214,6 +214,9 @@ namespace CriticalMass.Sim.Tests.Demo
                         Go(_refuge.X, _refuge.Z, 1);   // one way, and he keeps to it
                         return;
                     }
+                    case DemoAsk.KnockItDown:
+                        Keys.Attack = Go(W.Kaiju.X, W.Kaiju.Z, W.Config.Kaiju.Radius + 1.2) && Tap;
+                        return;
                     case DemoAsk.HandOver:
                         j = Nearest(k => !Foe(k) && W.Actors[k].Cls == ClassId.Farmer);
                         if (j >= 0) Keys.Interact = Go(W.X[j], W.Z[j], 1.6) && Tap;
@@ -442,6 +445,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 }
                 Assert.Greater(Play(DemoAsk.DropTheLoad, c, 1, 20, w => Hatched(w, KaijuState.Azure, 5)), 0, c + " never got rid of his load");
                 Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 8); }, true), 0, c + " never got away");
+                Assert.Greater(Play(DemoAsk.KnockItDown, c, 1, 150, w => { Hatched(w, KaijuState.Crimson, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 4); }), 0, c + " and his friends never knocked it down");
                 Assert.Greater(Play(DemoAsk.PushThemOff, c, 2, 200, w => Enemy(w, 60)), 0, c + " never took the hill back");
                 Assert.Greater(Play(DemoAsk.KnockThePillar, c, 1, 60, null, true), 0, c + " never made the ramp");
                 if (c != ClassId.Farmer)
@@ -617,7 +621,7 @@ namespace CriticalMass.Sim.Tests.Demo
             {
                 p.Do(a);
                 bool step = ((GuideStep[])Enum.GetValues(typeof(GuideStep))).Any(s => DemoAsks.OfStep(s) == a), cls = ClassIds.All.Any(c => DemoAsks.OfClass(c) == a);
-                bool line = Array.IndexOf(new[] { DemoAsk.PushThemOff, DemoAsk.FeedCrystals, DemoAsk.PickItUp, DemoAsk.DropTheLoad, DemoAsk.KeepAway, DemoAsk.HandOver }, a) >= 0;
+                bool line = Array.IndexOf(new[] { DemoAsk.PushThemOff, DemoAsk.FeedCrystals, DemoAsk.PickItUp, DemoAsk.DropTheLoad, DemoAsk.KeepAway, DemoAsk.KnockItDown, DemoAsk.HandOver }, a) >= 0;
                 Assert.IsTrue(step || cls || line, a + " is played by no test of this file");
             }
         }

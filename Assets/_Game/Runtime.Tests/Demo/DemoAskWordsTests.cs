@@ -87,7 +87,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 { DemoHudWords.GoToTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.HealingSpot, DemoAsk.StandOnTheHill }, { DemoHudWords.OnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.StayOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
                 { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
                 { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
-                { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.KeepOffAzure, DemoAsk.KeepAway }, { DemoHudWords.KeepOffCrimson, DemoAsk.KeepAway },
+                { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.HitAzures, DemoAsk.KnockItDown }, { DemoHudWords.HitCrimsons, DemoAsk.KnockItDown },
                 { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.KeepAway }, { DemoHudWords.NoScoreCrimson, DemoAsk.KeepAway },
                 { "", DemoAsk.None },
             };
@@ -95,7 +95,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (ClassId c in ClassIds.All) foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson }) known[DemoGuide.Who(c, t)] = DemoAsk.None;
             foreach (KaijuState k in Enum.GetValues(typeof(KaijuState)))
                 foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson })
-                    known[DemoGuide.Chose(k, t)] = DemoGuide.Chose(k, t).Contains("Keep away") ? DemoAsk.KeepAway : DemoAsk.StandOnTheHill;
+                    known[DemoGuide.Chose(k, t)] = DemoGuide.Chose(k, t).Contains("Keep away") ? DemoAsk.KeepAway : DemoGuide.Chose(k, t).Contains(DemoHudWords.KnockItDown) ? DemoAsk.KnockItDown : DemoAsk.StandOnTheHill;
 
             foreach (GuideStep step in Enum.GetValues(typeof(GuideStep)))
                 foreach (ClassId c in ClassIds.All)
