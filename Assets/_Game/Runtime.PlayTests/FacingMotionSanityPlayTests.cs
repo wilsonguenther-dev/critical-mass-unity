@@ -355,7 +355,10 @@ namespace CriticalMass.Runtime.PlayTests
                 Vector3 f = SanityRig.SimDir(w.Actors[0].Facing), off = hand.position - model.position;
                 struck = Math.Max(struck, off.x * f.x + off.z * f.z);
             }
-            for (int t = 0; t < 18; t++)
+            // The whole swing, to the blow. It was 18 ticks when the blow fell within them; since combat feel (73d8f080) the Warrior's wind-up alone
+            // is 24, with the cleaver drawn back and the hand beside him, so 18 ticks measured how he stands and winds up and never the swing.
+            Assert.Greater(hit, w.Tick, "the blow is still to come");
+            while (w.Tick <= hit + 2)
             {
                 Strike();
                 Vector3 f = SanityRig.SimDir(w.Actors[0].Facing);
@@ -366,8 +369,6 @@ namespace CriticalMass.Runtime.PlayTests
                 n++;
                 _w.Tick(1);
             }
-            // The 18 ticks above are the wind-up (the Warrior's hit is on tick 24): the blow itself has to be in front too, by the same limit.
-            while (w.Tick <= hit + 2) { Strike(); _w.Tick(1); }
             if (struck < 0.15) _bad.Add($"Warrior attack: as the blow lands the weapon hand is {struck:0.00} u ahead of the body: he strikes beside or behind what the sim hits");
             double mean = sum / n;
             if (mean < 0 || best < 0.15)
