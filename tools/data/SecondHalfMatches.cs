@@ -7,6 +7,7 @@
 //   hunt2..hunt5   so many of the side without it go for it, instead of one or two
 //   withinN    from the hatch on the enemies stay within N steps of all playing at Normal (one step: one fighter, one level)
 //   calmN      they take no step for N seconds after the hatch, a fall and a getting up
+//   second     DemoConfig.SecondHalf comes on after the first time the kaiju got up, so the second fall turns it wild      downN   a fall lasts N seconds
 //   steady     from the hatch on the enemies play at Normal, like the player's friends, whatever the score is
 //   Bots.Name=number   a field of BotsDemoConfig from the hatch on
 //   sense | old    DemoConfig.KaijuSense on or off      rule   DemoConfig.SecondHalf on      Name=number   a field of either block that is on
@@ -79,7 +80,7 @@ public static class SecondHalfMatches
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
-        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double calmFrom = -1; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
+        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double held = 0, firstFall = 0, calmFrom = -1; bool fell = false; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
         for (int t = 0; t < most && w.Match.Phase != MatchPhase.Ended; t++)
         {
@@ -102,22 +103,27 @@ public static class SecondHalfMatches
                     System.Reflection.FieldInfo f = typeof(BotsDemoConfig).GetField(kv[0]);
                     f.SetValue(c.Depth.Demo.Bots, Convert.ChangeType(kv[1], f.FieldType, CultureInfo.InvariantCulture));
                 }
-                foreach (string p in words.Where(x => x.StartsWith("calm") || x.StartsWith("within")))
-                {
-                    BotsDemoState bs = w.Demo.Bots;
-                    int n = int.Parse(p.Substring(p.StartsWith("calm") ? 4 : 6), CultureInfo.InvariantCulture);
-                    if (p.StartsWith("within")) bs.Level = Math.Max(5 - n, Math.Min(5 + n, bs.Level));
-                    else
-                    {
-                        if (calmFrom < 0 || w.Kaiju.KoIn > 0 != calmDown) { calmFrom = w.Match.Time; calmDown = w.Kaiju.KoIn > 0; }
-                        if (w.Match.Time - calmFrom < n) bs.LevelTick = w.Tick;   // no new step
-                    }
-                }
+                foreach (string p in words.Where(x => x.StartsWith("down"))) c.Kaiju.KoSeconds = double.Parse(p.Substring(4), CultureInfo.InvariantCulture);
+                foreach (string p in words.Where(x => x.StartsWith("within"))) c.Depth.Demo.Bots.FollowMost = 5 + int.Parse(p.Substring(6));
                 if (words.Contains("steady")) { c.Depth.Demo.Bots.FollowMost = 0; w.Opts.BotDifficulty = BotDifficulty.Normal; }
                 head = w.EventHead;
             }
             if (!done) { head = w.EventHead; wasA = w.Match.HillSeconds.Azure; wasC = w.Match.HillSeconds.Crimson; continue; }
+            foreach (string p in words.Where(x => x.StartsWith("calm") || x.StartsWith("within")))
+            {
+                BotsDemoState bs = w.Demo.Bots;
+                int n = int.Parse(p.Substring(p.StartsWith("calm") ? 4 : 6), CultureInfo.InvariantCulture);
+                if (p.StartsWith("within")) bs.Level = Math.Max(5 - n, Math.Min(5 + n, bs.Level));
+                else
+                {
+                    if (calmFrom < 0 || w.Kaiju.KoIn > 0 != calmDown) { calmFrom = w.Match.Time; calmDown = w.Kaiju.KoIn > 0; }
+                    if (w.Match.Time - calmFrom < n) bs.LevelTick = w.Tick;   // no new step
+                }
+            }
+            if (w.Kaiju.KoIn > 0 && !fell) { fell = true; firstFall = w.Match.Time; }
+            if (words.Contains("second") && fell && w.Kaiju.KoIn <= 0 && !c.Depth.Demo.SecondHalf.On) Rule(c, "SecondHalf", true, arm);   // the first time it gets up as it was
             double dt = 1.0 / c.SimHz;
+            if (w.Kaiju.KoIn <= 0 && (w.Kaiju.State == KaijuState.Azure || w.Kaiju.State == KaijuState.Crimson)) held += dt;
             if (w.Kaiju.KoIn <= 0) { up += dt; off += dt * Math.Sqrt((w.Kaiju.X - w.Map.Hill.X) * (w.Kaiju.X - w.Map.Hill.X) + (w.Kaiju.Z - w.Map.Hill.Z) * (w.Kaiju.Z - w.Map.Hill.Z)); }
             int now = Math.Sign(Math.Round(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, 6));
             if (now != 0) { if (lead != 0 && now != lead) turns++; lead = now; }
@@ -136,7 +142,7 @@ public static class SecondHalfMatches
                 double dx = w.X[i] - w.Map.Hill.X, dz = w.Z[i] - w.Map.Hill.Z, d2 = dx * dx + dz * dz;
                 if (d2 < c.Hill.Radius * c.Hill.Radius) { onHill[s] += dt; phase[lies, 2 + s] += dt; }
                 else if ((w.X[i] - w.Kaiju.X) * (w.X[i] - w.Kaiju.X) + (w.Z[i] - w.Kaiju.Z) * (w.Z[i] - w.Kaiju.Z) < 36) phase[lies, 6 + s] += dt;
-                if (s == 1) phase[lies, 9] += dt * (int)BotSkill.Of(w, i) / 5;
+                if (s == 1) phase[lies, 9] += dt * (BotSkill.Of(w, i) == BotDifficulty.Hard ? 2 : BotSkill.Of(w, i) == BotDifficulty.Normal ? 1 : 0) / 5;
                 if (st.Role[i] != BotsState.RoleFightKaiju) continue;
                 kite[s] += dt;
                 if (d2 < c.Hill.Radius * c.Hill.Radius) kiteHill[s] += dt;
@@ -159,6 +165,8 @@ public static class SecondHalfMatches
         for (int s = 0; s < 2; s++) row.AddRange(new[] { kos[s].ToString(), byKaiju[s].ToString(), F(down[s]), F(onHill[s]), F(kite[s]) });
         row.AddRange(new[] { F(kiteHill[0]), F(kiteHill[1]), F(up > 0 ? off / up : 0) });
         foreach (double v in phase) row.Add(F(v));
+        row.Add(F(held));
+        row.Add(F(firstFall));
         o.WriteLine(string.Join("\t", row));
         o.Flush();
     }

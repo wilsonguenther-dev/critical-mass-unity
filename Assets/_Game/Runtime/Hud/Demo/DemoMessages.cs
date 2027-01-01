@@ -65,6 +65,10 @@ namespace CriticalMass.Runtime.Hud
         public static int Version { get; private set; }
         public static int WaitingCount => _n;
 
+        /// <summary>May a message of this urgency take the line now? guide: the guide's own quiet seconds; quiet: the first seconds of a match, or his first job.
+        /// An answer always may: somebody pressed a button at 2 and at 5.7 seconds, the first ten were quiet, and it seemed to do nothing.</summary>
+        public static bool MayShow(Urgency level, bool guide, bool quiet) => level == Urgency.Answer || (!guide && (!quiet || level > Urgency.Answer));
+
         /// <summary>A banner's place in the order: the kaiju and its egg first, then news, then what a new player should know.</summary>
         public static Urgency UrgencyOf(in BannerSpec b) =>
             b.Style == BannerStyle.Corruption || b.Priority >= 5 || (b.Icon != null && b.Icon.StartsWith("kaiju", System.StringComparison.Ordinal)) ? Urgency.Alarm

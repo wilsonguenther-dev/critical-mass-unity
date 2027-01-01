@@ -26,7 +26,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public const string StepBack = "STEP BACK, YOU'RE IN THE WAY", Wait = "WAIT A MOMENT", NoGroundThere = "NO GROUND THERE", NotOnABridge = "NOT ON A BRIDGE", SomethingThere = "SOMETHING STANDS THERE",
             NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
             SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
-            NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG",
+            NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG", BringBiomass = "FIRST PICK UP BIOMASS FOR THE EGG",
             NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST", NothingEats = "NOTHING EATS THIS NOW";
         /// <summary>The throw button with crystals in hand (a sentence already: it is the prompt's).</summary>
         public const string CrystalsStay = "Dark crystals can't be thrown", NothingToThrow = "Nothing to throw yet";
@@ -135,7 +135,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string PickUp(World w, int me)
         {
             ResourceNode n = KeepOuts.NodeThatGivesNothing(w, me);
-            if (n == null) return TooFar(w, me);
+            if (n == null) return EmptyAtTheEgg(w, me) ? BringBiomass : TooFar(w, me);
             if (DemoAsks.NothingEats(w)) return NothingEats;   // there is no egg to take anything to
             Actor a = w.Actors[me];
             bool crystal = n.Kind == NodeKind.Corruption;
@@ -144,6 +144,12 @@ namespace CriticalMass.Runtime.Hud.Player
             if (a.CarryAmount > 0 && a.Carry == CarryKind.Biomass && crystal) return HoldsBiomass;
             if (a.CarryAmount > 0 && a.Carry == CarryKind.Corruption && !crystal) return HoldsCrystals;
             return HandsFull;
+        }
+
+        static bool EmptyAtTheEgg(World w, int me)
+        {
+            double dx = w.Map.Shrine.X - w.X[me], dz = w.Map.Shrine.Z - w.Z[me], r = w.Config.KaijuFeed.ShrineInteractRange;
+            return w.Actors[me].CarryAmount <= 0 && dx * dx + dz * dz <= r * r && !DemoAsks.NothingEats(w);
         }
 
         static double Seconds(World w, Actor a, int me, int button)

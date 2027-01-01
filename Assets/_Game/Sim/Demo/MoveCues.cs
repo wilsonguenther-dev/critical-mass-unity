@@ -14,8 +14,6 @@ namespace CriticalMass.Sim.Core
         public const double FreeAhead = 4.5;
         /// <summary>An enemy this near is a reason to dash.</summary>
         public const double EnemyNear = 6;
-        /// <summary>No enemy is nearer than this while he reads what a jump is for.</summary>
-        public const double Calm = 10;
 
         /// <summary>He runs at a short wall or a stone of the nest's ring, and a jump pressed now lands him on the other side (Jump.StartJump's own sum).</summary>
         public static bool JumpHelps(World w, int id)
@@ -38,26 +36,6 @@ namespace CriticalMass.Sim.Core
             if (!Dodge.On(w) || !Dodge.CanStart(w, id) || !Heading(w, id, out double ux, out double uz)) return false;
             double x = w.X[id], z = w.Z[id], dx = toX - x, dz = toZ - z, d = Math.Sqrt(dx * dx + dz * dz);
             return (d <= 0.1 || ux * dx + uz * dz >= 0.7 * d) && FreeWay(w, id, ux, uz);
-        }
-
-        /// <summary>He runs on free ground with nobody to fight near him: the time to read a word about a jump. On the way from a base to the hill there is nothing low at
-        /// all, so whoever never passes the nest would not hear of it.</summary>
-        public static bool FreeRun(World w, int id)
-        {
-            Actor a = w.Actors[id];
-            return a.Alive && a.StandUp <= 0 && a.AirLen <= 0 && a.HitStunTicks <= 0 && !Dodge.Active(w, id) && !MovesHooks.JumpLocked(w, id)
-                && Heading(w, id, out double ux, out double uz) && FreeWay(w, id, ux, uz) && !Foe(w, id, Calm);
-        }
-
-        static bool Foe(World w, int id, double near)
-        {
-            for (int i = 0; i < w.ActorCount; i++)
-            {
-                if (!w.Actors[i].Alive || w.Actors[i].Team == w.Actors[id].Team) continue;
-                double dx = w.X[i] - w.X[id], dz = w.Z[i] - w.Z[id];
-                if (dx * dx + dz * dz <= near * near) return true;
-            }
-            return false;
         }
 
         static bool FreeWay(World w, int id, double ux, double uz)

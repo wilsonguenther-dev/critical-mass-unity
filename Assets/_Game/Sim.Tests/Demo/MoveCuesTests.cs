@@ -157,37 +157,30 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(ticks, w.Config.SimHz / 5, "longer than MoveLessons.SureSeconds");
         }
 
-        /// <summary>The whole map has twelve low stones, all at the nest, so on the usual ways nothing low ever lies before anybody: in 24 played openings a jump
-        /// helped in one. A free run without an enemy comes in every one of them.</summary>
+        /// <summary>A jump is named only where one helps. The words came at the base, and no wall was near.</summary>
         [Test]
-        public void InTheFirstTwoMinutesThereIsAFreeRunToReadAboutTheJump([Values] ClassId cls, [Values(1, 2, 3)] int seed)
+        public void WhereAJumpIsNamedALowThingIsInFrontOfHim([Values] ClassId cls, [Values(1, 2)] int seed)
         {
             World w = DemoKit.Sandbox(seed, cls, cfg => cfg.Depth.Demo.Bots.Play(BotMix.Balanced));
-            int hz = (int)w.Config.SimHz, run = 0, longest = 0;
-            DemoKit.Run(w, 120 * hz, null, v =>
+            DemoKit.Run(w, (int)(120 * w.Config.SimHz), null, v =>
             {
-                run = v.Match.Time >= 20 && MoveCues.FreeRun(v, 0) ? run + 1 : 0;
-                if (run > longest) longest = run;
+                for (int i = 0; i < v.ActorCount; i++)
+                {
+                    if (!MoveCues.JumpHelps(v, i)) continue;
+                    double near = double.MaxValue, r = Collide.ActorRadius(v, i) + MoveCues.Near + 1.5;
+                    int cx = (int)Math.Floor(v.X[i]), cz = (int)Math.Floor(v.Z[i]);
+                    for (int z = cz - 4; z <= cz + 4; z++)
+                        for (int x = cx - 4; x <= cx + 4; x++)
+                        {
+                            if (x < 0 || z < 0 || x >= v.Map.Width || z >= v.Map.Height) continue;
+                            byte c = v.Map.Cells[z * v.Map.Width + x];
+                            if (c != Cell.LowWall && c != Cell.Barricade && !DemoHooks.JumpsStone(v, x, z)) continue;
+                            double dx = x + 0.5 - v.X[i], dz = z + 0.5 - v.Z[i];
+                            near = Math.Min(near, Math.Sqrt(dx * dx + dz * dz));
+                        }
+                    Assert.Less(near, r, "fighter " + i + " at " + v.X[i] + ", " + v.Z[i]);
+                }
             });
-            Assert.Greater(longest, hz / 2, "long enough to begin, and he goes on running");
-        }
-
-        [Test]
-        public void NoJumpIsExplainedToSomebodyWhoStandsOrHasAnEnemyBeforeHim()
-        {
-            World w = AtAWall(Cell.Floor);
-            Assert.IsTrue(MoveCues.FreeRun(w, 0));
-            w.Inputs[0].MoveX = 0;
-            Assert.IsFalse(MoveCues.FreeRun(w, 0));
-            w.Inputs[0].MoveX = 1;
-            int foe = Array.FindIndex(w.Actors, a => a.Team != w.Actors[0].Team);
-            w.Actors[foe].Alive = true;
-            w.X[foe] = w.X[0] + 4;
-            w.Z[foe] = w.Z[0];
-            Assert.IsFalse(MoveCues.FreeRun(w, 0));
-            w.X[foe] = w.X[0] + MoveCues.Calm + 1;
-            Assert.IsTrue(MoveCues.FreeRun(w, 0));
-            Assert.IsFalse(MoveCues.FreeRun(AtAWall(Cell.LowWall), 0), "there it says: jump over it");
         }
 
         /// <summary>After the hatch, or when the egg will hatch wild, no bulb and no crystal is offered; who digs there all the same is told that it is for nothing.</summary>

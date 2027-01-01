@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1220 fields.
+1216 fields.
 
 ## (top level)
 
@@ -1299,9 +1299,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.KaijuSense.Hitters` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | At most this many hit it at once; the others keep the hill. |
 | `Depth.Demo.KaijuSense.FromTheHill` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | They hit it from the hill's side, and from inside the circle when it can be reached from there. |
 | `Depth.Demo.KaijuSense.StepOut` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | Everybody steps out of its slam and its claw, not only who hunts it. |
-| `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | The side without the kaiju can take it out of the other side's hands. |
-| `Depth.Demo.SecondHalf.GetsUp` | Wild | KaijuGetsUp | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | Knocked out by the other side, it gets up as: still theirs, nobody's (it goes for both), or that side's. |
-| `Depth.Demo.SecondHalf.Grudge` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | One that went wild this way goes for whoever is nearest; true: rather for the side that fed the egg more, as one that hatched wild does. |
-| `Depth.Demo.SecondHalf.TogetherCount` | 2 | int | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | Hit by this many of them within PhysicsConfig.KaijuHitMemorySeconds ... |
-| `Depth.Demo.SecondHalf.Together` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | ... every blow on a side's kaiju takes this many times as much off it. |
-| `Depth.Demo.SecondHalf.DownSeconds` | 60 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | It is down for this long instead of KaijuConfig.KoSeconds. |
+| `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out stays down for most of what is left: then nobody has it. |
+| `Depth.Demo.SecondHalf.DownSeconds` | 105 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | For this long, instead of KaijuConfig.KoSeconds. |
