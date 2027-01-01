@@ -320,7 +320,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 Vector3 c = foot + x * (q * (wide * 0.5f - rx * 0.7f)) + z * ((R(ref s) - 0.5f) * high * 0.5f) + Vector3.up * (high * 0.38f * tall * (0.7f + 0.5f * R(ref s)));
                 Lump(c, rx, r);
                 // Smaller heads that well up out of it, or a large cloud is an egg.
-                for (int b = 0; b < (round > 0 ? 2 : 1) && lumps > 2; b++)
+                for (int b = 0; b < (lumps > 4 ? 2 : 1) && lumps > 2; b++)
                 {
                     float side = (b == 0 ? 1f : -1f) * (0.25f + 0.45f * R(ref s)), w = r * (0.42f + 0.16f * R(ref s));
                     Lump(c + x * (side * rx) + Vector3.up * (r * Mathf.Sqrt(1f - side * side) * 0.82f) + z * ((R(ref s) - 0.5f) * rx * 0.9f), w * 1.15f, w);

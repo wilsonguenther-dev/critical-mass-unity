@@ -160,7 +160,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             for (int k = 0; k < b.Drifts; k++)
             {
                 float a = (k + 0.8f * R(ref s)) * 360f / b.Drifts + 20f, d = 165f + 150f * R(ref s), wide = 32f + 44f * R(ref s);
-                Cloud(m, At(a, d, 20f + d * (0.05f + 0.16f * R(ref s))), mid, wide, wide * (0.24f + 0.10f * R(ref s)), b.Low ? 3 : 6, b.Round, 400u + (uint)k, 0.0022f + 0.0006f * (k % 2), Mathf.Lerp(0.20f, 0.48f, (d - 165f) / 150f));
+                Cloud(m, At(a, d, 20f + d * (0.05f + 0.16f * R(ref s))), mid, wide, wide * (0.24f + 0.10f * R(ref s)), b.Low ? 4 : 6, 1, 400u + (uint)k, 0.0022f + 0.0006f * (k % 2), Mathf.Lerp(0.20f, 0.48f, (d - 165f) / 150f));
             }
             for (int k = 0; k < b.Banks; k++)
             {
