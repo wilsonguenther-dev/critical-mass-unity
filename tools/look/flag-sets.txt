@@ -30,6 +30,7 @@ hit-looks | 1300 | 0 | -demoTour -tourPart hits -soundVolume 1 -noDynamicScale -
 hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -noDynamicScale -quality High
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
+camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 # Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same
 # names each time: compare-films.py world-cams world-cams-water. A build without that look says SKIPPED and ends at once.
