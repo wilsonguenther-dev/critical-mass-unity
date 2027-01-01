@@ -111,6 +111,13 @@ namespace CriticalMass.Runtime.Game
             _frames = 0;
         }
 
+        /// <summary>What the frame just drawn from the free camera cost: the world stands still, so this is drawing only.</summary>
+        public void Still(double t, int step)
+        {
+            foreach (Counter c in _all) c.Last = c.R.Valid ? c.R.LastValue / c.Div : 0;
+            _truth.Note("still", t, "step", step.ToString(CultureInfo.InvariantCulture), "numbers", Numbers(c => c.Last));
+        }
+
         string Numbers(Func<Counter, double> of)
         {
             _b.Clear().Append('{');

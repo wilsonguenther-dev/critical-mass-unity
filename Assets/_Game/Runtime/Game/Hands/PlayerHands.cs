@@ -404,6 +404,7 @@ namespace CriticalMass.Runtime.Game
                         _lookAt = at;
                         _fov = c.View.Fov;
                         for (int f = 0; f < SettleFrames; f++) yield return drawn;   // culling, detail levels and grass follow the lens
+                        _meter.Still(PlayClock.Now, _step);
                         Shoot(i);
                         _meter.Audit(PlayClock.Now, _step);
                     }
