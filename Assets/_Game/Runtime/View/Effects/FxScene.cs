@@ -986,6 +986,7 @@ namespace CriticalMass.Runtime.View.Effects
                 if (r.Kind == 0) ground.Ring(c, gr, gu, rad - wd * 0.5f, rad - wd * 0.1f, 0, Mathf.PI * 2f, seg, A(SparkWhite, fade * 0.8f));
             }
 
+            DrawEgg(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
             DrawShields(w, air, now);

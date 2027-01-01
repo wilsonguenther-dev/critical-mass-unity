@@ -443,6 +443,9 @@ namespace CriticalMass.Runtime.Hud
         DemoBar _corruptBar;
         readonly VectorShape[] _notch = new VectorShape[9];
         int _kaijuMode = -1;
+        /// <summary>HatchMoment: one bar in two colours under "who fed it more", as long as what each side fed it.</summary>
+        VectorShape _tugBack, _tugAzure, _tugCrimson;
+        float _tugY, _tugW, _tugH;
 
         void BuildKaiju(RectTransform rt)
         {
@@ -456,6 +459,9 @@ namespace CriticalMass.Runtime.Hud
             _corruptBar = new DemoBar(rt, "Corruption Bar", 100f, 76f, 222f, 14f, DemoHudLook.Corrupt, 3f, ShapeKind.RoundRect, false, true);
             _corruptBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex("#E3B8FF"), 0.7f));
             for (int k = 0; k < _notch.Length; k++) _notch[k] = DemoHudUi.Shape(_corruptBar.Rt, "Notch " + k, ShapeKind.Chamfer, 222f * (k + 1) / 10f - 1f, 0f, 2f, 14f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.75f), 0f);
+            _tugBack = DemoHudUi.Shape(rt, "Tug", ShapeKind.Chamfer, 0f, 0f, 222f, 6f, DemoHudLook.Ink, 0f);
+            _tugAzure = DemoHudUi.Shape(rt, "Tug Azure", ShapeKind.Chamfer, 0f, 0f, 111f, 6f, CMTokens.Team(TeamId.Azure), 0f);
+            _tugCrimson = DemoHudUi.Shape(rt, "Tug Crimson", ShapeKind.Chamfer, 0f, 0f, 111f, 6f, CMTokens.Team(TeamId.Crimson), 0f);
             _kaijuNote = Label(rt, "Note", CMTokens.Ui, 18, TextAnchor.MiddleRight, 324f, 112f, 240f, "", 1.7f);
         }
 
@@ -498,6 +504,9 @@ namespace CriticalMass.Runtime.Hud
                 DemoHudUi.Colour(_corruptWord, alarm ? DemoHudLook.CorruptWord : DemoHudLook.Cream);
                 DemoHudUi.Colour(_corruptNumber, alarm ? DemoHudLook.CorruptNumber : DemoHudLook.Cream);
                 _corruptBar.Fill.SetFill(alarm ? DemoHudLook.CorruptHot : DemoHudLook.Corrupt);
+                _tugY = line + (hot && !panel ? 30f : 25f) + 12f;
+                _tugW = 222f;
+                _tugH = panel ? 4f : 6f;
                 if (MatchScreenTwo.On) TwoLines(egg, clock, panel);
                 else { DemoHudUi.Show(_fed, true); DemoHudUi.Show(_corruptWord, true); }
             }
@@ -506,9 +515,23 @@ namespace CriticalMass.Runtime.Hud
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
             Set(_fed, MatchScreenTwo.On ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
+            Tug(egg && View.Demo.HatchMoment.Now, fed.Azure, fed.Crimson);
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+        }
+
+        void Tug(bool on, double azure, double crimson)
+        {
+            float share = View.Effects.FxScene.EggShare(azure, crimson);
+            DemoHudUi.Show(_tugBack, on);
+            DemoHudUi.Show(_tugAzure, on && share > 0.01f);
+            DemoHudUi.Show(_tugCrimson, on && share >= 0f && share < 0.99f);
+            if (!on) return;
+            float cut = _tugW * Mathf.Clamp01(share);
+            MenuUi.Place(_tugBack.rectTransform, 100f, _tugY, _tugW, _tugH);
+            MenuUi.Place(_tugAzure.rectTransform, 100f, _tugY, Mathf.Max(0f, cut - 1f), _tugH);
+            MenuUi.Place(_tugCrimson.rectTransform, 101f + cut, _tugY, Mathf.Max(0f, _tugW - cut - 1f), _tugH);
         }
 
         float _eggShows = 1f, _tagShows = 1f;
@@ -534,6 +557,12 @@ namespace CriticalMass.Runtime.Hud
             MenuUi.Place(_corruptBar.Rt, 100f, 84f, 158f, 14f);
             _corruptBar.Size(158f, 14f, 3f);
             for (int k = 0; k < _notch.Length; k++) MenuUi.Place(_notch[k].rectTransform, 158f * (k + 1) / 10f - 1f, 0f, 2f, 14f);
+            if (!egg || !View.Demo.HatchMoment.Now) return;
+            // Room for the two-colour bar between the words and the corruption.
+            DemoHudUi.At(_kaijuWords, Head, clock ? Size(30, 23) : Size(29, 21), 100f, 32f, clock ? 134f : 224f);
+            DemoHudUi.At(_fed, CMTokens.Ui, 22, 100f, 60f, 226f);
+            MenuUi.Place(_corruptBar.Rt, 100f, 92f, 158f, 14f);
+            _tugY = 77f;
         }
 
         // ---------------------------------------------------------------- the load

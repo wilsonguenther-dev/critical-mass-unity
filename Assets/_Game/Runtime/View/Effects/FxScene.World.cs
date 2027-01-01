@@ -185,6 +185,7 @@ namespace CriticalMass.Runtime.View.Effects
         /// </summary>
         public void OnTickState(World w)
         {
+            TickEgg(w);
             double t = T(w.Tick);
             int count = Math.Min(w.ActorCount, _cap);
             for (int i = 0; i < count; i++)

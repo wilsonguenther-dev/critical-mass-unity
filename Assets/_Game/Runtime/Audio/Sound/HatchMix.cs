@@ -14,7 +14,14 @@ namespace CriticalMass.Runtime.Audio.Sound
         /// <summary>The knocks start this long before a hatch nobody pressed for.</summary>
         public const float Knocks = 6f;
         /// <summary>The room starts sinking; the held breath; the roar; the feet land; the voice may speak; the crowd starts back.</summary>
-        public const float Dip = -1.3f, Breath = -0.15f, Roar = 0.35f, Land = 0.65f, VoiceAt = 1.8f, Back = 2.5f, BackOver = 0.7f;
+        public static float Dip => Big ? -1.6f : -1.3f;
+        public static float Breath => Big ? -0.5f : -0.15f;
+        public static float Roar => Big ? (float)HatchStory.Roars : 0.35f;
+        public static float Land => Big ? (float)HatchStory.Landed : 0.65f;
+        public static float VoiceAt => Big ? 2.7f : 1.8f;
+        public static float Back => Big ? 3.4f : 2.5f;
+        public const float BackOver = 0.7f;
+        static bool Big => HatchMoment.Now;
         /// <summary>No new spoken line inside this many seconds before the break, and one already running is gone by the breath.</summary>
         public const float VoiceStop = -2.5f, VoiceFade = 0.35f;
         public const float CrowdFloor = 0.35f, MusicFloor = 0.4f, BreathFloor = 0.05f;
@@ -80,6 +87,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         public double Read(World w, double alpha, double buttonLeft)
         {
             if (w == null || w.Kaiju == null) { _w = null; return T = double.NaN; }
+            HatchMoment.See(w);
             bool hatched = w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
             if (!ReferenceEquals(w, _w) || w.Tick < _lastTick) { _w = w; _was = hatched; _breakTick = -1; Berserk = false; }
             _lastTick = w.Tick;
