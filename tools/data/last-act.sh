@@ -11,7 +11,7 @@ find "$ROOT/Assets/_Game/Sim" -name '*.cs' -not -path '*~/*' | sed 's/.*/"&"/' >
 "$S/NetCoreRuntime/dotnet" "$S/DotNetSdkRoslyn/csc.dll" -nologo -nostdlib -noconfig -langversion:9 -nowarn:1591,0618,0649,0169,0414 -optimize+ "-define:${DEFINES}" \
   -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" -r:"$API/Facades/netstandard.dll" -r:"$API/Facades/System.Runtime.dll" \
   -target:exe -out:"$OUT/last-act.exe" "$ROOT/tools/data/LastActMatches.cs" @"$OUT/files.txt" > "$OUT/csc.txt" 2>&1 || { grep 'error CS' "$OUT/csc.txt" | head -20; exit 2; }
-rc=0; pids=()
-for j in 0 1 2 3; do nice -n 10 "$S/MonoBleedingEdge/bin/mono" "$OUT/last-act.exe" "$OUT" "$N" 7001 "$j" 4 "$RULES" & pids+=($!); done
+rc=0; pids=(); PLACE=(nice -n 10); [[ -x "$HOME/bin/cm-sim" ]] && PLACE=("$HOME/bin/cm-sim")   # the shared places of this Mac, when it has them
+for j in 0 1 2 3; do "${PLACE[@]}" "$S/MonoBleedingEdge/bin/mono" "$OUT/last-act.exe" "$OUT" "$N" 7001 "$j" 4 "$RULES" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || rc=1; done
 exit $rc
