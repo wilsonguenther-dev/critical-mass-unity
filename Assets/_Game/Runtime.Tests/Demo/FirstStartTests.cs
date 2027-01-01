@@ -3,6 +3,7 @@ using System.Linq;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Hud.Player;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
@@ -204,6 +205,26 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void TheSixNamesStandUnderTheirFacesInsideTheBox()
+        {
+            DemoBuild.On = true;
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            Text[] all = MenuLookTests.RespawnPage(c).GetComponentsInChildren<Text>(true);
+            foreach (ClassId k in ClassIds.All)
+            {
+                Assert.AreEqual(KillWords.ClassName(k), all.Single(t => t.name == "Name " + k).text);
+                Text does = all.Single(t => t.name == "Does " + k);
+                Assert.AreEqual(KnockedOutWords.Does[(int)k], does.text);
+                StringAssert.DoesNotContain(" ", does.text);
+            }
+            Assert.LessOrEqual(KnockedOutBoard.ClassY + KnockedOutBoard.RowH, 1064f);
+            Assert.LessOrEqual(KnockedOutBoard.TvClassY + KnockedOutBoard.RowH, 1064f);
+            Assert.LessOrEqual(KnockedOutBoard.Y + 250f, KnockedOutBoard.ClassY);
+            Assert.LessOrEqual(KnockedOutBoard.TvY + 250f - KnockedOutBoard.TvUp, KnockedOutBoard.TvClassY);
+        }
+
+        [Test]
         public void TheFaceUnderTheMouseSaysWhoItIs([Values] bool tv)
         {
             DemoBuild.On = true;
@@ -240,6 +261,62 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(w.Config.Depth.Build.On, "and the Builder builds with his");
             Assert.AreEqual("Barricade", ControlsCard.AbilityOf(ClassId.Miner));
             Assert.AreEqual("Build", ControlsCard.AbilityOf(ClassId.Builder));
+        }
+
+        // ---- what happened to him, in words
+
+        [Test]
+        public void TheFirstShieldSaysWhatItIsAndThatItComesBack()
+        {
+            var watch = new SelfNews.ShieldWatch();
+            Assert.AreEqual(0, watch.Step(true, 0));
+            Assert.AreEqual(1, watch.Step(true, 4));
+            Assert.AreEqual(0, watch.Step(true, 2));
+            Assert.AreEqual(2, watch.Step(true, 0));
+            Assert.AreEqual(0, watch.Step(true, 4), "the second time he knows");
+            Assert.AreEqual(0, watch.Step(true, 0));
+            watch = default;
+            Assert.AreEqual(0, watch.Step(false, 4), "no shield, no word");
+            watch.Step(true, 4);
+            Assert.AreEqual(0, watch.Step(false, 0), "he was knocked out with it up: nothing was used up");
+            Assert.AreEqual("Shield up: blocks hits from the front", SelfNews.ShieldUp);
+            Assert.AreEqual("Shield used up. It is back in 7 seconds", SelfNews.ShieldDown(7));
+            Assert.AreEqual("Shield used up. It is back in 1 second", SelfNews.ShieldDown(1));
+        }
+
+        [Test]
+        public void WhoIsBackReadsWhoKnockedHimOut()
+        {
+            Assert.AreEqual("Crimson Miner knocked you out. You are back", SelfNews.Back(9, DamageCause.Melee, "Crimson Miner"));
+            Assert.AreEqual("The kaiju knocked you out. You are back", SelfNews.Back(-1, DamageCause.KaijuSlam, "The kaiju"));
+            Assert.AreEqual("You fell. You are back", SelfNews.Back(9, DamageCause.Fall, "A long fall"));
+            Assert.AreEqual("A pillar fell on you. You are back", SelfNews.Back(-1, DamageCause.Crush, "Falling stone"));
+            Assert.IsNull(SelfNews.Back(-1, DamageCause.None, "An accident"));
+            Assert.AreEqual("The egg ate 8", SelfNews.EggAte(8));
+        }
+
+        [Test]
+        public void TheWordBlockedSaysWhoseHitItWas()
+        {
+            Assert.AreEqual("BLOCKED", ActionTags.Whose("BLOCKED", false, false), "the full game keeps its word");
+            Assert.AreEqual("BLOCKED YOUR HIT", ActionTags.Whose("BLOCKED", true, false));
+            Assert.AreEqual("YOU BLOCKED IT", ActionTags.Whose("BLOCKED", true, true));
+            Assert.AreEqual("DODGED", ActionTags.Whose("DODGED", true, false));
+            foreach (string s in new[] { ActionTags.HeBlocked, ActionTags.IBlocked }) Assert.AreEqual(WorldWords.Rank("BLOCKED"), WorldWords.Rank(s));
+        }
+
+        [Test]
+        public void TheKaijusBarAndItsWordKeepOffTheBoxes()
+        {
+            var health = new Rect(20f, 20f, 550f, 130f);
+            Vector2 at = KaijuMoments.ClearOfBox(new Vector2(320f, 185f), health, 1080f);   // his picture: the bar over the box, the word under it
+            Assert.AreEqual(320f, at.x);
+            Assert.Greater(at.y - 54f, health.yMax);
+            Assert.AreEqual(at, KaijuMoments.ClearOfBox(at, health, 1080f), "there it stays");
+            var clock = new Rect(700f, 980f, 500f, 90f);
+            Assert.Less(KaijuMoments.ClearOfBox(new Vector2(900f, 1000f), clock, 1080f).y + 28f, clock.yMin);
+            var far = new Vector2(1000f, 600f);
+            Assert.AreEqual(far, KaijuMoments.ClearOfBox(far, health, 1080f));
         }
 
         // ---- the pause page and the page behind it

@@ -52,6 +52,9 @@ namespace CriticalMass.Runtime.Menus
             return name + ": " + char.ToLowerInvariant(job[0]) + job.Substring(1);
         }
 
+        /// <summary>One word for what each class does, under its face, in class order.</summary>
+        public static readonly string[] Does = { "Holds", "Carries", "Digs", "Blasts", "Builds", "Heals" };
+
         /// <summary>The word under the number.</summary>
         public static string Unit(int seconds) => seconds == 1 ? "second" : "seconds";
     }
@@ -62,13 +65,13 @@ namespace CriticalMass.Runtime.Menus
     /// </summary>
     public sealed class KnockedOutBoard
     {
-        public const float X = 420f, W = 1080f, Y = 560f, ClassY = 842f;
+        public const float X = 420f, W = 1080f, Y = 560f, ClassY = 826f, RowH = 236f;
         /// <summary>The line over the faces is as long as the keys beside it leave it.</summary>
         public const float PickW = 750f, KeysW = 240f;
         /// <summary>How far it moves left while the demo controls are open on the right.</summary>
         public const float PanelShift = 278f;
         /// <summary>TV size: the board without its title plank, and the class row, stand in the lower third.</summary>
-        public const float TvY = 634f, TvClassY = 858f, TvUp = 36f;
+        public const float TvY = 602f, TvClassY = 826f, TvUp = 36f;
 
         /// <summary>The board is on screen now: the player's own card, under it, rests.</summary>
         public static bool Shown { get; private set; }
@@ -136,7 +139,7 @@ namespace CriticalMass.Runtime.Menus
                 _unit = Paper(top, "Unit", 28, W - 152f, 214f, KnockedOutWords.Unit(2));
             }
 
-            RectTransform row = Box("Classes", X, ClassY, W, 186f, "board-b");
+            RectTransform row = Box("Classes", X, ClassY, W, RowH, "board-b");
             _pick = Body(row, "Pick", 30, TextAnchor.MiddleLeft, 36f, 42f, PickW, KnockedOutWords.Pick);
             _keys = Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, KeysW, KnockedOutWords.Keys);
             // a controller: the cross chooses, A takes it
@@ -187,7 +190,7 @@ namespace CriticalMass.Runtime.Menus
                 if (t.name != "Wood") ((RectTransform)t).anchoredPosition += new Vector2(0f, on ? TvUp : -TvUp);
             MenuUi.Place(_top, X, on ? TvY : Y, W, h);
             BoldLook.FitBox(_top.Find("Wood").GetComponent<BoldShape>(), W - 8f, h - 4f, 4f, 4f);
-            MenuUi.Place(_row, X, on ? TvClassY : ClassY, W, 186f);
+            MenuUi.Place(_row, X, on ? TvClassY : ClassY, W, RowH);
             _watching.color = on ? BoldLook.Cream : BoldLook.Soft;
             Line();
             for (int i = 0; i < _skins.Count; i++)
@@ -258,6 +261,8 @@ namespace CriticalMass.Runtime.Menus
             if (bold) BoldLook.OnPicture(number, 4.5f);
             skin.Carry(head.rectTransform);
             skin.Carry(number.rectTransform);
+            DemoHudUi.Words(row, "Name " + cls, MenuLook.Letters, 28, MenuLook.Cream, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 17f, w + 9f, KillWords.ClassName(cls), bold ? 0f : -1f);
+            Body(row, "Does " + cls, 24, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 46f, w + 8f, KnockedOutWords.Does[i]).color = bold ? BoldLook.Soft : MenuLook.Heading;
             Text now = DemoHudUi.Words(hit.transform, "Now", CMTokens.Ui, 28, BoldLook.Gold.Face, TextAnchor.MiddleRight, w - 14f, 18f, 90f, KnockedOutWords.Now, 0f);
             if (bold) BoldLook.OnPicture(now, 4f);
             DemoHudUi.Show(now, false);
