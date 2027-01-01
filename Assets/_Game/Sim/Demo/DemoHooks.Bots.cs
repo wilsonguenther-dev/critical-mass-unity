@@ -10,8 +10,8 @@ namespace CriticalMass.Sim.Config
 {
     /// <summary>How hard the other side plays against a player (BotsDemoConfig.Play). Off: always Easy. BalancedBefore: Balanced as the
     /// first newcomers played it. BalancedSecond: the one after it, without the scout and the call to the hill. BalancedThird:
-    /// the one after that, without the first life.</summary>
-    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore, BalancedSecond, BalancedThird }
+    /// the one after that, without the first life. BalancedFourth: the next one, in which enemies could circle the player without a blow.</summary>
+    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore, BalancedSecond, BalancedThird, BalancedFourth }
 
     /// <summary>The settings and their numbers (DemoConfig.Bots).</summary>
     public sealed class BotsDemoConfig
@@ -108,6 +108,13 @@ namespace CriticalMass.Sim.Config
         /// <summary>Seconds after a knock-out in which the enemies leave him alone at the place where it happened (FarmerSpareNear, u), never at the hill. 0 = off.</summary>
         public double FarmerSpare = 0;
         public double FarmerSpareNear = 12;
+        /// <summary>An enemy who has the player in reach holds his blow no longer than this, s. 0 = as long as his skill says.</summary>
+        public double Patience = 0;
+        /// <summary>Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life.</summary>
+        public double Feints = 0, FeintsFirst = 0, FeintSeconds = 0.5;
+        /// <summary>Seconds from the beginning of a fight with the player in which a friend beside him does not leave, unless he has less than StayLife of his life. 0 = off.</summary>
+        public double StayWith = 0;
+        public double StayLife = 0.15;
         /// <summary>After his first knock-out the others come only this many seconds later.</summary>
         public double FirstBreath = 45;
         /// <summary>... and the limit of FirstLevel holds this much longer, s.</summary>
@@ -144,11 +151,11 @@ namespace CriticalMass.Sim.Config
         /// <summary>The settings to choose from. In all of them the enemies play better when the player's side leads and ease off when it falls
         /// behind, and both sides fight for the egg. In Gentle, Balanced and Hard they also come back to a lost hill together, look for a player
         /// who has been alone, and nobody turns his back on an enemy beside him; the side that falls behind, his own too, comes to the hill with
-        /// everybody, and one enemy looks for a player nobody has seen. But in Hard the player's first life is an easier one (FirstLife).
-        /// BalancedBefore, BalancedSecond and BalancedThird: see BotMix.</summary>
+        /// everybody, and one enemy looks for a player nobody has seen. In all but Hard the player's first life is an easier one (FirstLife).
+        /// BalancedBefore, BalancedSecond, BalancedThird and BalancedFourth: see BotMix.</summary>
         public void Play(BotMix mix)
         {
-            BotMix old = mix == BotMix.BalancedBefore || mix == BotMix.BalancedSecond || mix == BotMix.BalancedThird ? BotMix.Balanced : mix;
+            BotMix old = mix == BotMix.BalancedBefore || mix == BotMix.BalancedSecond || mix == BotMix.BalancedThird || mix == BotMix.BalancedFourth ? BotMix.Balanced : mix;
             FollowMost = old == BotMix.Off ? 0 : old == BotMix.Gentle ? 3 : 5;
             FollowFrom = old == BotMix.Gentle ? 0 : old == BotMix.Balanced ? -20 : 10;
             FollowStep = old == BotMix.Gentle ? 10 : old == BotMix.Balanced ? 5 : 20;
@@ -175,12 +182,17 @@ namespace CriticalMass.Sim.Config
             ScoutStays = MeetOwners = young;
             MeetBack = young ? 15 : 0;
             FirstLife = young ? 60 : 0;
-            FirstFriends = young && mix == BotMix.Balanced ? 4 : 0;
-            FirstFarmer = young && mix == BotMix.Balanced ? 3 : 0;
+            FirstFriends = young && old == BotMix.Balanced ? 4 : 0;
+            FirstFarmer = young && old == BotMix.Balanced ? 3 : 0;
             FarmerCare = young ? 150 : 0;
             FarmerRuns = young ? 1.5 : 0;
             FarmerHelp = young ? 35 : 0;
             FarmerSpare = young ? 70 : 0;
+            bool real = mix == BotMix.Balanced;
+            Patience = real ? 1.2 : 0;
+            Feints = real ? 0.3 : 0;
+            FeintsFirst = real ? 1 : 0;
+            StayWith = real ? 4 : 0;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -234,6 +246,11 @@ namespace CriticalMass.Sim.Core
         /// <summary>A Farmer who runs: steps he has kept away from the one who is after him, and how far that one was a step ago.</summary>
         public int Runs;
         public double RunWay;
+        /// <summary>Per enemy: steps beside the player without a blow, steps he still springs back, and whether he has and owes a blow.</summary>
+        public int[] Beside = new int[0], StepBack = new int[0];
+        public bool[] Feinted = new bool[0];
+        /// <summary>An enemy is at the player, away from the hill: since when, and when last (NeverTick = not yet).</summary>
+        public int FoeSince, FoeLast = World.NeverTick;
         /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
         public int[] DigTick = new int[0];
         /// <summary>Per fighter: steps he has fought the player away from the hill; below 0 the steps he still leaves him alone.</summary>
@@ -249,6 +266,9 @@ namespace CriticalMass.Sim.Core
             DigTick = new int[w.Actors.Length];
             Chase = new int[w.Actors.Length];
             Awake = new bool[w.Actors.Length];
+            Beside = new int[w.Actors.Length];
+            StepBack = new int[w.Actors.Length];
+            Feinted = new bool[w.Actors.Length];
         }
 
         public void Reset()
@@ -259,6 +279,11 @@ namespace CriticalMass.Sim.Core
             Unseen = StruckTick = EventsRead = DoneTick = KnockOuts = 0;
             One = Struck = -1;
             DownX = DownZ = RunWay = 0;
+            FoeSince = 0;
+            FoeLast = World.NeverTick;
+            Array.Clear(Beside, 0, Beside.Length);
+            Array.Clear(StepBack, 0, StepBack.Length);
+            Array.Clear(Feinted, 0, Feinted.Length);
             DownTick = World.NeverTick;
             Down = false;
             Runs = 0;

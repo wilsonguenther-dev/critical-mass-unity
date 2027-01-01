@@ -1116,6 +1116,7 @@ namespace CriticalMass.Net
             M(ref h, o.Alone);
             A(ref h, o.Awake);
             M(ref h, o.Back ? 1 : 2);
+            A(ref h, o.Beside);
             A(ref h, o.Called);
             A(ref h, o.Chase);
             A(ref h, o.DigTick);
@@ -1125,7 +1126,10 @@ namespace CriticalMass.Net
             D(ref h, o.DownX);
             D(ref h, o.DownZ);
             M(ref h, o.EventsRead);
+            A(ref h, o.Feinted);
             M(ref h, o.FirstDone ? 1 : 2);
+            M(ref h, o.FoeLast);
+            M(ref h, o.FoeSince);
             M(ref h, o.Guess ? 1 : 2);
             M(ref h, o.KnockOuts);
             M(ref h, o.Level);
@@ -1140,6 +1144,7 @@ namespace CriticalMass.Net
             D(ref h, o.SeenZ);
             A(ref h, o.Sharp);
             M(ref h, o.Stay);
+            A(ref h, o.StepBack);
             M(ref h, o.Struck);
             M(ref h, o.StruckTick);
             M(ref h, o.Unseen);

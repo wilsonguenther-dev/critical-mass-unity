@@ -99,6 +99,7 @@ namespace CriticalMass.Sim.Core
             FeelStep(w, dt);
             FirstLifeStep(w);
             BotsStep(w);
+            BesideStep(w);
             SightStep(w);
             CallStep(w);
             LetGoStep(w);
