@@ -24,6 +24,24 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Every pool of a plan, sim space.</summary>
         public static List<Pool> Pools(WorldPlan plan)
         {
+            List<Pool> o = Placed(plan);
+            if (WorldPolish2.On) o.RemoveAll(p => p.HalfLong > p.HalfShort * 1.05f && OnLane(plan, p));   // the lanes of the second polish stay whole
+            return o;
+        }
+
+        /// <summary>Some of the water would lie on a lane (never asked about the shrine's own basin).</summary>
+        static bool OnLane(WorldPlan plan, in Pool p)
+        {
+            for (int i = 0; i < 24; i++)
+            {
+                float t = i * Mathf.PI / 12f, a = Mathf.Cos(t) * p.HalfLong * Bend, b = Mathf.Sin(t) * p.HalfShort * Bend;
+                if (WorldDresser.PathDist(plan, p.X + a * p.AlongX - b * p.AlongZ, p.Z + a * p.AlongZ + b * p.AlongX) < WorldPolish2.LaneHalf) return true;
+            }
+            return WorldDresser.PathDist(plan, p.X, p.Z) < WorldPolish2.LaneHalf;
+        }
+
+        static List<Pool> Placed(WorldPlan plan)
+        {
             var o = new List<Pool>();
             foreach (WorldPlacement p in plan.Placements)
             {
@@ -60,12 +78,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 else if (Clear(p) > 0f) things.Add(new Vector3(at.x, -at.z, Clear(p)));
             }
             var o = new List<Pool>();
-            foreach (Pool small in Pools(plan))
+            foreach (Pool small in Placed(plan))
             {
                 Pool p = small;
                 p.Uneven = 1f + Mathf.Repeat(small.X * 3.7f + small.Z * 5.3f, 6f);
                 bool puddle = small.HalfLong > small.HalfShort * 1.05f;
-                if (!puddle || Fit(ref p, ground, things)) o.Add(p);   // the shrine's pool has its own basin
+                if (!puddle || Fit(ref p, ground, things, WorldPolish2.On ? plan : null)) o.Add(p);   // the shrine's pool has its own basin
             }
             return o;
         }
@@ -88,7 +106,7 @@ namespace CriticalMass.Runtime.View.Dressing
             }
         }
 
-        static bool Fit(ref Pool p, Dictionary<long, float> ground, List<Vector3> things)
+        static bool Fit(ref Pool p, Dictionary<long, float> ground, List<Vector3> things, WorldPlan lanes)
         {
             float x = p.X, z = p.Z, turn = Mathf.Atan2(p.AlongZ, p.AlongX);
             if (!ground.TryGetValue(Cell(x, z), out float level)) return false;
@@ -104,7 +122,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 p.AlongZ = Mathf.Sin(a);
                 p.HalfLong = length;
                 p.HalfShort = length * Wide;
-                if (Lies(p, ground, level, things)) return true;
+                if (Lies(p, ground, level, things) && (lanes == null || !OnLane(lanes, p))) return true;
             }
             return false;
         }

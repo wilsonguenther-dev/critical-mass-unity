@@ -143,6 +143,7 @@ namespace CriticalMass.Runtime.View
                 if (k == TerrainEdits.Kind.Pit) { Pit(cx, cz); continue; }
                 if (k == TerrainEdits.Kind.Raised) { Raised(cx, cz); continue; }
                 if (cur == Cell.Void && Was(cx, cz) == Cell.Bridge) { BridgeHole(cx, cz); continue; }   // TerrainEditMesh.Bridge.cs
+                if (Fallen(cx, cz) && Was(cx, cz) == Cell.Bridge) { FallenWall(cx, cz); continue; }   // no new boards: they reach into the squares beside it
                 if (k == TerrainEdits.Kind.Placed && Was(cx, cz) == Cell.Bridge) MendedBridge(cx, cz);
                 else if (k == TerrainEdits.Kind.Filled && GroundPainted) Crumbs(cx, cz);
                 else if (k == TerrainEdits.Kind.Placed || k == TerrainEdits.Kind.Filled) Earth(cx, cz, k == TerrainEdits.Kind.Placed);

@@ -380,7 +380,8 @@ namespace CriticalMass.Runtime.Menu
                 else if (CurrentPage == Page.Settings && pad.rightShoulder.wasPressedThisFrame) ShowTab(Beside(1));
             }
             // Nothing focused (the mouse clicked empty space): any navigation key puts the focus back.
-            if (es != null && es.currentSelectedGameObject == null && NavigationPressed()) SelectFirst();
+            // With a controller it is never away: an A with nothing chosen would do nothing.
+            if (es != null && es.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || NavigationPressed())) SelectFirst();
         }
 
         static bool NavigationPressed()

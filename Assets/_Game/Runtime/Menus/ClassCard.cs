@@ -572,7 +572,9 @@ namespace CriticalMass.Runtime.Menus
 
         public void OnSubmit(BaseEventData e)
         {
-            if (IsInteractable() && Time.unscaledTime >= MenuItem.SubmitBlockedUntil) Submitted?.Invoke();
+            if (!IsInteractable()) return;
+            if (Time.unscaledTime < MenuItem.SubmitBlockedUntil) EarlyPress.Keep(this);
+            else Submitted?.Invoke();
         }
 
         public void OnPointerClick(PointerEventData e)

@@ -42,10 +42,25 @@ namespace CriticalMass.Runtime.Tests.Demo
             MapDef map = SkybreakBasinMap.BuildSkybreakBasin(CriticalMass.Sim.Config.GameConfig.CreateDefault());
             foreach (WorldTour.Cam c in WorldTour.FixedCams)
                 Assert.IsTrue(c.X > 0 && c.Z > 0 && c.X < map.Width && c.Z < map.Height, c.Name);
+            CollectionAssert.DoesNotContain(WorldTour.FixedCams.Select(c => c.Name), WorldTour.CrowdCam.Name, "the crowd comes after them: their numbers stay");
+            Assert.AreEqual(map.Hill.X, WorldTour.CrowdCam.X, 0.01);
+            Assert.AreEqual(map.Hill.Z, WorldTour.CrowdCam.Z, 0.01);
             WorldTour.Cam clouds = WorldTour.FixedCams.Single(c => c.Name == "cam-clouds-below");
             for (int dx = -3; dx <= 3; dx++)
                 for (int dz = -3; dz <= 3; dz++)
                     Assert.AreEqual(CriticalMass.Sim.Core.Cell.Void, MapGrid.CellAt(map, clouds.X + dx, clouds.Z + dz), "open sky under the clouds camera");
+        }
+
+        /// <summary>A look asked for by a flag this build does not know would be filmed as if it were on.</summary>
+        [Test]
+        public void EveryLookOfTheCamerasIsInThisBuild()
+        {
+            foreach ((string flag, string type) in WorldTour.LookFlags)
+            {
+                StringAssert.StartsWith("-", flag);
+                if (flag == "-pillarMarks" || flag == "-ghostBlock") continue;   // may be missing: the run then says SKIPPED
+                Assert.IsNotNull(typeof(WorldTour).Assembly.GetType(type), flag);
+            }
         }
 
         [Test]

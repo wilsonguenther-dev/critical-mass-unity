@@ -66,6 +66,18 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>No plant this near a spring (its pool is open water), u.</summary>
         public const double FromSpring = 1.3;
 
+        /// <summary>In one of the pools painted into the ground, or at its very edge.</summary>
+        public static bool InPool(List<GroundMarks.Pool> pools, double x, double z)
+        {
+            foreach (GroundMarks.Pool p in pools)
+                for (int k = 0; k < 9; k++)
+                    if (GroundMarks.Inside(p, (float)x + FromPool * (k % 3 - 1), (float)z + FromPool * (k / 3 - 1)) > 0f) return true;
+            return false;
+        }
+        public const float FromPool = 0.22f;
+        /// <summary>Half the width of a lane, u (CM_LANE in CMWorldGroundPaint.hlsl).</summary>
+        public const float LaneHalf = 1.35f;
+
         /// <summary>Everything the polish adds, worked out from the finished plan; the plan itself is not touched. Always the same.</summary>
         public static List<WorldPlacement> Extras(WorldPlan plan, MapDef map)
         {
@@ -74,7 +86,9 @@ namespace CriticalMass.Runtime.View.Dressing
             byte[] cells = plan.CellsAtPlan ?? map.Cells;
             var taken = new HashSet<int>();
             var springs = new List<Vector2>();
-            bool InWater(double x, double z) => springs.Exists(s => (s.x - x) * (s.x - x) + (s.y - z) * (s.y - z) < FromSpring * FromSpring);
+            List<GroundMarks.Pool> pools = GroundMarks.Pools(plan);
+            pools.AddRange(GroundMarks.WidePools(plan));   // as large as they get with water and light on
+            bool InWater(double x, double z) => springs.Exists(s => (s.x - x) * (s.x - x) + (s.y - z) * (s.y - z) < FromSpring * FromSpring) || InPool(pools, x, z);
             foreach (WorldPlacement p in plan.Placements)
             {
                 if (p.Piece == "env_waterfall") springs.Add(new Vector2((float)p.SimX, (float)p.SimZ));

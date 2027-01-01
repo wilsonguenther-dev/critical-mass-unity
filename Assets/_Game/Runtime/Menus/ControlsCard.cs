@@ -938,7 +938,7 @@ namespace CriticalMass.Runtime.Menus
             if (PauseOwnsInput()) return;
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && (gp.buttonEast.wasPressedThisFrame || gp.startButton.wasPressedThisFrame)))
                 Close();
-            else if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null && AnyNavigation()) _back.Select();
+            else if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || AnyNavigation())) _back.Select();
         }
 
         void FindGame()
