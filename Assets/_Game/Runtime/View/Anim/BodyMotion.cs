@@ -94,7 +94,7 @@ namespace CriticalMass.Runtime.View.Anim
 
         // ---- hips
         float _sink, _sinkV, _hipLag, _prevYaw, _swinging, _carry, _hipsY, _free = 1f;
-        bool _landed;
+        bool _landed, _skipped;
         bool _hasYaw;
 
         // ---- feet
@@ -278,6 +278,7 @@ namespace CriticalMass.Runtime.View.Anim
         public void Skip()
         {
             _l.Has = _r.Has = _stoodFeet = _hasYaw = _landed = false;
+            _skipped = true;
             _l.Off = _r.Off = Vector2.zero;
             _l.OffYaw = _r.OffYaw = _l.OffUp = _r.OffUp = _carry = _hipLag = 0f;
         }
@@ -313,6 +314,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (ReferenceEquals(_for, m)) return;
             _for = m;
+            _l.Has = _r.Has = _stoodFeet = false;   // another body: its feet are not where the last one's were
             _hips = m.Bone("hips"); _spine = m.Bone("spine"); _chest = m.Bone("chest"); _head = m.Bone("head");
             for (int s = 0; s < 2; s++)
             {
@@ -349,6 +351,7 @@ namespace CriticalMass.Runtime.View.Anim
         public void Apply(ModelView m, BodyFeel f, double yaw, float legs, float settled, float upper, float groundL, float groundR, int id, float dt)
         {
             Bind(m);
+            _skipped = false;
             if (_hips == null || _spine == null || _chest == null || _head == null) return;
             for (int k = 0; k < 8; k++) if (_leg[k] == null) return;
             dt = Mathf.Min(Mathf.Max(0f, dt), MaxFrame);
@@ -413,8 +416,8 @@ namespace CriticalMass.Runtime.View.Anim
                 homeR += _stanceR + wide * _guard;
                 float limit = Mathf.Abs(yawRate) > FastTurn ? StepTurnFast : StepTurn;
                 float pace = f.Step * (Mathf.Abs(yawRate) > FastTurn || _l.Stepping && _r.Stepping ? 0.7f : 1f);
-                Begin(ref _l, yawL);
-                Begin(ref _r, yawR);
+                Begin(ref _l, toeL, yawL);
+                Begin(ref _r, toeR, yawR);
                 bool busyL = _l.Stepping && _l.T < Overlap, busyR = _r.Stepping && _r.T < Overlap;
                 bool guardStep = _guard > 0.5f && _still > 0.5f;
                 // The foot further off goes first.
@@ -478,7 +481,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>After the last leg writer of the frame: remembers where the toes really are, for the next stand, step or start.</summary>
         public void After()
         {
-            if (_for == null || _leg[3] == null || _leg[7] == null) return;
+            if (_skipped || _for == null || _leg[3] == null || _leg[7] == null) return;
             Keep(ref _l, 3);
             Keep(ref _r, 7);
         }
@@ -507,10 +510,10 @@ namespace CriticalMass.Runtime.View.Anim
         static float Off(in Foot f, Vector2 home, float yaw) => (home - f.At).magnitude + Mathf.Abs(Mathf.DeltaAngle(f.Yaw, yaw)) * 0.006f;
 
         /// <summary>He has just come to a stand: each foot starts from where it was last drawn; one in the air goes straight on down.</summary>
-        void Begin(ref Foot f, float yaw)
+        void Begin(ref Foot f, Vector3 toe, float yaw)
         {
             if (_stoodFeet && f.Has) return;
-            if (!f.Has) { f.Yaw = yaw; f.At = f.Drawn; }
+            if (!f.Has) { f.Yaw = yaw; f.At = Flat(toe); f.Height = 0f; }   // nothing known of this foot: where the clip has it
             else { f.At = f.Drawn; f.Yaw = yaw + f.OffYaw; }
             f.Stepping = false;
             if (f.Height > 0.02f) BeginStep(ref f);
