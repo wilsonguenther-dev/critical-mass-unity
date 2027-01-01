@@ -366,8 +366,8 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
 
         static readonly ClassId[] Middle = { ClassId.Farmer, ClassId.Miner, ClassId.Demolitions, ClassId.Builder };
 
-        /// <summary>Each middle class (lag-6 human) against the other three as Normal bots, MiddleAngles fights a pair: its sum and the three parts.</summary>
-        static Dictionary<ClassId, (Tally all, List<string> parts)> MiddleShares(Action<GameConfig> tweak = null)
+        /// <summary>Each middle class (lag-6 human) against the other three as Normal bots, angles fights a pair: its sum and the three parts.</summary>
+        static Dictionary<ClassId, (Tally all, List<string> parts)> MiddleShares(int angles, Action<GameConfig> tweak = null)
         {
             var rows = new Dictionary<ClassId, (Tally, List<string>)>();
             foreach (ClassId x in Middle)
@@ -377,7 +377,7 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
                 foreach (ClassId them in Middle)
                 {
                     if (them == x) continue;
-                    Tally c = Cell(x, them, TargetMode.RealBot, T.MiddleAngles, T.HumanLagTicks, tweak: tweak);
+                    Tally c = Cell(x, them, TargetMode.RealBot, angles, T.HumanLagTicks, tweak: tweak);
                     All6(t, c);
                     parts.Add(them + " " + c.Wins + "/" + c.Reps);
                 }
@@ -398,7 +398,7 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
         [Test, Timeout(1800000)]
         public void S45_MiddleClasses_Mixed()
         {
-            var rows = MiddleShares();
+            var rows = MiddleShares(T.MiddleAngles);
             double mean = rows.Values.Average(r => r.all.Share);
             var bad = new List<string>();
             foreach (ClassId x in Middle)
@@ -414,11 +414,12 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
         }
 
         /// <summary>The same count is out of the same band when a class is half again as tough, or has two thirds of its health. It does not see
-        /// everything: a Farmer with two thirds of its health still wins 56%, in the band.</summary>
+        /// everything: a Farmer with two thirds of its health still wins 56%, in the band. 16 fights a pair
+        /// are enough here: each case is off by 0.3 or more.</summary>
         [TestCase(ClassId.Farmer, 1.5), TestCase(ClassId.Miner, 1.5), TestCase(ClassId.Demolitions, 0.667), TestCase(ClassId.Builder, 0.667), Timeout(1800000)]
         public void S45_TheBandGoesRed(ClassId cls, double health)
         {
-            var rows = MiddleShares(c => c.Class(cls).MaxHp *= health);
+            var rows = MiddleShares(T.MiddleAngles / 3, c => c.Class(cls).MaxHp *= health);
             double mean = rows.Values.Average(r => r.all.Share), off = rows[cls].all.Share - mean;
             Console.WriteLine("[px] S45 with " + PxLog.F(health) + " times the health, " + cls + ": " + PxLog.F(rows[cls].all.Share) + ", average " + PxLog.F(mean) + ", off by " + PxLog.F(off));
             Assert.Greater(health > 1 ? off : -off, T.MiddleHalfWidth);
