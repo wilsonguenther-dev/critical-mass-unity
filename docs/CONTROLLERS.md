@@ -41,6 +41,8 @@ Settings, Controls, with a conflict warning and RESET ALL.
 | Emote wheel | T | T | T | Hold the left stick (L3) 0.3 s |
 | HUD cursor | L ALT | L ALT | L ALT | D-pad down |
 | Minimap zoom | N | N | N | D-pad right |
+| Turn the third-person camera (the high camera never turns) | , and . | , and . | Move the mouse or trackpad | Right stick |
+| Third-person camera behind you at once | / | / | Middle click | D-pad down (demo only) |
 | Camera view: high / third person | F5 | F5 | F5 | Settings, CAMERA (no button) |
 | Pause | ESC | ESC | ESC | Menu / Options |
 | Menus: move focus | W A S D or arrows | Arrows | Arrows or hover | D-pad or left stick |
@@ -149,10 +151,11 @@ keys do it and ground view follows), right mouse drag or the right stick orbits 
 fighter 2.5 s after you let go), F6 turns the auto-director on or off (it cuts between duels, crowds, the hill,
 carriers and the Kaiju, at least 4 s per shot). The minimap and Kaiju panels hide; the clock and score stay.
 
-Playing (experimental): Settings, Game, CAMERA: GROUND, or CAMERA VIEW during a match. The mouse turns the camera (the
-cursor is locked while you play; ESC frees it), or the right stick on a controller. W A S D, the arrows and the left
+Playing: Settings, Game, CAMERA: THIRD PERSON, or CAMERA VIEW during a match. The mouse turns the camera (the cursor is
+locked while you play; ESC frees it), or the right stick on a controller, or the keys , and . (see "Turning the
+third-person camera" below). W A S D, the arrows and the left
 stick move relative to the camera; attacks and abilities go toward the reticle at the screen centre. Not supported
-from this camera: keyboard-only play (nothing turns the camera), walk to pointer, and precise dig / place targeting
+from this camera: walk to pointer, and precise dig / place targeting
 (the target is the ground point ahead of you at the reticle's distance).
 
 
@@ -185,6 +188,44 @@ for the next combo step, Dodge while TRAVEL is lit is a SLIDE (travel only happe
 Healer glides by holding Jump after the top of the jump. They are off in the normal build; the play build (scripting
 define CM_MOVES_ON) turns them all on.
 
+## Turning the third-person camera (2026-12-31)
+
+A first-time player liked the camera and could not turn it: "How do you turn it?", "it doesn't turn as fast as you want",
+"sometimes it don't be turning". What happened to them (AUTO FOLLOW, the default), and what happens now:
+
+| | Before, AUTO | Before, MANUAL | Now, both |
+| --- | --- | --- | --- |
+| Mouse or trackpad | Nothing | Turns it, 0.14 degrees a pixel | Turns it at once, 0.14 degrees a pixel |
+| Right stick | Nothing | Turns it, up to 160 degrees a second | The same, in both |
+| Keyboard only (J K L or Z X C) | No key for it | No key for it | , and . up to 150 degrees a second |
+| W A S D or arrows, walking on at a slant | Came round after 0.15 s | Only 3 s after the hand | AUTO: after 0.12 s |
+| Straight to the side (A or D alone) | Never | Only 3 s after the hand | AUTO: after 0.12 s |
+| Back (S) | After 0.6 s | Only 3 s after the hand | AUTO: after 0.12 s |
+| A new key while another was held | Read from where the camera was at the first press | The same | Read from the screen as it is now |
+| An enemy within 5 m, or a hit in the last 1.5 s, and 2 s after | At most 3 degrees a second | The same | The same, and 0.8 s after |
+
+J K L and Z X C are attack, ability and the like; they never turned a camera.
+
+Degrees the camera has come round in AUTO, at normal speed (the curve at 60 pictures a second; before, worked out from its
+spring and its waiting time):
+
+| Turn | After 0.25 s | After 0.5 s | After 1 s | Before |
+| --- | --- | --- | --- | --- |
+| 45 | 13 | 38 | 45 | 6, 29, 44 |
+| 90 | 21 | 74 | 90 | 0, 0, 0 to the side |
+| 180 | 21 | 97 | 177 | 0, 0, 128 |
+
+It never turns faster than 320 degrees a second at normal speed and never passes its mark. His hand wins: the follow
+waits until it has been still for 0.8 s (2.5 s when he walks to the side or back: he steers with one hand and strafes with the other)
+and then comes up to speed over 0.8 s. It stays where it is while he stands, swings, guards, aims a throw, slides along a wall, and for
+the first 1.5 s of a walk to the side or back before an enemy he can see within 8 m.
+
+Middle click, the / key or, in the demo, D-pad down brings it behind him at once, in a fight too. Hand turning is on by default,
+in AUTO and in MANUAL.
+
+CAMERA SPEED is on the demo's Controls tab (SLOW, NORMAL, FAST, VERY FAST); it is the LOOK SENSITIVITY of the Video tab. The
+left-handed layout uses , . and / for other things, so there the mouse turns the camera and middle click brings it back. The top-down camera never turns.
+
 ## The demo with a controller (2026-12-31)
 
 The whole demo, from the title to the results and back, can be played with only a controller. This layout is the one that
@@ -192,7 +233,7 @@ counts in the demo; where the table at the top differs, this one is right.
 
 | In the match | Button |
 | --- | --- |
-| Move / aim | Left stick / right stick |
+| Move / aim | Left stick / right stick (in third person the right stick turns the camera) |
 | Attack / class ability | RT / LT |
 | Jump / dodge | A / RB |
 | Pick up, feed the egg, use | X (hold) |
@@ -206,7 +247,7 @@ counts in the demo; where the table at the top differs, this one is right.
 | Switch class | Demo controls, pick a head, A |
 | Minimap zoom | D-pad right |
 | Emote / show usable ground | Hold L3 / R3 |
-| Nothing | D-pad down (no pointer is steered by a stick) |
+| Third-person camera behind you at once | D-pad down |
 
 | On a page or a board | Button |
 | --- | --- |
