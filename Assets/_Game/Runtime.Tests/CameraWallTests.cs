@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.View.Dressing;
+using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Grid;
 using NUnit.Framework;
 using UnityEngine;
@@ -521,6 +522,101 @@ namespace CriticalMass.Runtime.Tests
             }
             double framed = Tall(-CombatFrame.NoTurnShoulderU, FollowCamera.ThirdPivotHeight + CombatFrame.NoTurnLiftU, Math.Min(CombatFrame.NoTurnFocus * gap, CombatFrame.NoTurnFocusMaxU), CombatFrame.NoTurnPitchDeg);
             Assert.GreaterOrEqual(framed / Tall(0, FollowCamera.ThirdPivotHeight, 0, FollowCamera.ThirdPitch), 0.63);
+        }
+
+        /// <summary>The camera of a framed fight, frame by frame as GroundView drives it: he stands at (X, Z), the enemy straight before him.</summary>
+        static GroundFollow Fight(double tall, double gap, int unframed, int framed, StoneShape stone, double aspect, out CombatFramer framer)
+        {
+            var f = new GroundFollow();
+            framer = new CombatFramer();
+            double[] bx = { X, X }, by = { 0, 0 }, bz = { Z, Z - gap };
+            double extra = 0;
+            f.SetYaw(0);
+            for (int i = 0; i < unframed + framed; i++)
+            {
+                bool on = i >= unframed;
+                framer.Step(new CombatFrameInput { Dt = Dt, Snap = i == 0, Enabled = on, Strength = 1, Engaged = on, TargetAlive = on, ClearPlus = 1, ClearMinus = 1, Tall = tall });
+                GroundFollowInput g = At(stone, X, Z, i == 0);
+                g.Aspect = aspect;
+                g.FaceZ = -1;
+                g.HandPitch = FollowCamera.ThirdPitch;
+                g.PivotLift = framer.Lift;
+                g.TargetZ = Z - Math.Min(framer.Focus * gap, CombatFrame.NoTurnFocusMaxU * framer.K);
+                g.Rig.Shoulder += framer.Shoulder;
+                f.SetYaw(framer.YawOffset);
+                f.SetPitch(FollowCamera.ThirdPitch + framer.PitchOffset, FollowCamera.ThirdMinPitch, FollowCamera.ThirdMaxPitch);
+                double want = CombatFrame.FitDistance(X + g.Rig.Shoulder, g.Rig.PivotHeight + g.PivotLift, g.TargetZ, f.Yaw, f.Pitch, 65, aspect, g.Rig.Distance, bx, by, bz, 2) - g.Rig.Distance;
+                if (want > extra + 0.05) want += 0.35;                                     // GroundView.FitOvershoot
+                if (want > extra) extra += (want - extra) * (i == 0 ? 1 : 1 - Math.Exp(-Dt / 0.3));   // GroundView.ExtraOutTau
+                g.ExtraDistance = extra;
+                f.Step(g);
+            }
+            return f;
+        }
+
+        /// <summary>Where a fighter's upright cylinder is in the picture (-1..1 both ways), as the player seat tests measure it.</summary>
+        static CombatFrame.Box InPicture(GroundFollow f, double z, double radius, double tall, double aspect)
+        {
+            GroundCamera.Basis(f.Yaw, out double ux, out double uz, out double rx, out double rz);
+            double p = f.Pitch * Math.PI / 180, cp = Math.Cos(p), sp = Math.Sin(p), t = 1 / Math.Tan(65 * Math.PI / 360);
+            var b = new CombatFrame.Box { MinX = 9, MinY = 9, MaxX = -9, MaxY = -9 };
+            for (int k = 0; k < 32; k++)
+            {
+                double a = k / 2 * Math.PI / 8, dx = X + radius * Math.Cos(a) - f.CamX, dy = k % 2 * tall - f.CamY, dz = z + radius * Math.Sin(a) - f.CamZ;
+                double flat = dx * ux + dz * uz, depth = flat * cp - dy * sp, sx = (dx * rx + dz * rz) / depth * t / aspect, sy = (flat * sp + dy * cp) / depth * t;
+                b.MinX = Math.Min(b.MinX, sx); b.MaxX = Math.Max(b.MaxX, sx); b.MinY = Math.Min(b.MinY, sy); b.MaxY = Math.Max(b.MaxY, sy);
+            }
+            return b;
+        }
+
+        /// <summary>The player sees the man he hits, whoever he plays (GitHub, 2027-01-01: the Builder showed only 0.19 of him, limit 0.2). After 45 frames, as
+        /// the player seat tests look, and when all has come to rest. gap: 0.8 and 1.0 of his reach.</summary>
+        [TestCase(ClassId.Warrior, 0.45, 1.8)]
+        [TestCase(ClassId.Farmer, 0.4, 2.3)]
+        [TestCase(ClassId.Miner, 0.45, 1.5)]
+        [TestCase(ClassId.Demolitions, 0.45, 1.4)]
+        [TestCase(ClassId.Builder, 0.45, 1.6)]
+        [TestCase(ClassId.Healer, 0.42, 1.5)]
+        public void WhoeverHePlaysHeSeesTheManHeHits(ClassId c, double radius, double reach)
+        {
+            FightFrame.Silhouette(c, radius, out double wide, out double tall);
+            FightFrame.Silhouette(ClassId.Farmer, 0.4, out double hisWide, out double hisTall);
+            foreach (double aspect in new[] { 4 / 3.0, 16 / 9.0 })
+                foreach (double gap in new[] { 0.8 * reach, reach })
+                {
+                    CombatFrame.Box before = InPicture(Fight(tall, gap, 120, 0, new StoneShape(40, 40), aspect, out _), Z - gap, hisWide, hisTall, aspect);
+                    foreach (int frames in new[] { 45, 90, 300 })
+                    {
+                        GroundFollow f = Fight(tall, gap, 120, frames, new StoneShape(40, 40), aspect, out CombatFramer framer);
+                        CombatFrame.Box me = InPicture(f, Z, wide, tall, aspect), him = InPicture(f, Z - gap, hisWide, hisTall, aspect);
+                        string at = c + " at " + gap + " u after " + frames + " frames: ";
+                        Assert.GreaterOrEqual(CombatFrame.OutsideShare(me, him), 0.25, at + "the share of him that is not behind me");
+                        Assert.IsTrue(me.OnScreen && him.OnScreen, at + "both in the picture");
+                        Assert.GreaterOrEqual(him.Height / before.Height, 0.78, at + "he is not drawn much smaller");
+                        Assert.AreEqual(0, f.Yaw, 1e-9, at + "the view does not turn");
+                        Assert.LessOrEqual(Math.Abs(framer.Shoulder), CombatFrame.NoTurnShoulderU + 1e-9, at + "no more to the side than before");
+                    }
+                }
+            Assert.AreEqual(c == ClassId.Builder ? 48 : 40, CombatFrame.NoTurnPitch(tall), 1e-9, "only the tall one looks further down");
+        }
+
+        /// <summary>A wall at his back or beside him: looking further down, the lens comes to rest outside it. (On its way there it can pass through a
+        /// wall behind him for a few frames, with the plain view as with this one.)</summary>
+        [Test]
+        public void TheBuildersFightAtAWallComesToRestOutOfIt()
+        {
+            FightFrame.Silhouette(ClassId.Builder, 0.45, out _, out double tall);
+            foreach (double away in new[] { 0.9, 1.5, 2.5, 3.5, 4.5 })
+                foreach (double top in new[] { 2.0, 4.0, 7.0 })
+                    for (int side = 0; side < 3; side++)
+                    {
+                        StoneShape s = side == 0 ? Wall(10, Z + away, 30, Z + away + 1, top) : side == 1 ? Wall(X - away - 1, 10, X - away, 30, top) : Wall(X + away, 10, X + away + 1, 30, top);
+                        foreach (int frames in new[] { 150, 200, 300 })
+                        {
+                            GroundFollow f = Fight(tall, 1.28, 120, frames, s, 16 / 9.0, out _);
+                            Assert.IsFalse(s.Encloses(f.CamX, f.CamY, f.CamZ), "wall " + side + ", " + away + " u away, " + top + " u high, frame " + frames);
+                        }
+                    }
         }
 
         /// <summary>The view from above (the default) is not the third-person one: on a fixed walk its look point and lens are where they were on 2026-12-31,
