@@ -174,6 +174,14 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void TheShaderCountsTheSamePieces()
+        {
+            string s = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "_Game", "Art/Shaders/CMWaterLight.hlsl"));
+            StringAssert.Contains($"#define CM_WL_FALL_ROWS {WaterLight.FallRows}.0 ", s);
+            StringAssert.Contains("#define CM_WL_FALL_LEAD " + WaterLight.FallLead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ", s);
+        }
+
+        [Test]
         public void AStreamGoesRoundATree()
         {
             WorldPlan plan = Field(12);

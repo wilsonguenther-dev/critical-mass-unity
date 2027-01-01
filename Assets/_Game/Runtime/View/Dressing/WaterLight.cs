@@ -103,7 +103,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>How far from the egg those stand (u).</summary>
         public const double OldLightReach = 7;
 
-        static readonly Color32 Basin = new Color32(84, 120, 163, 0), BasinEdge = new Color32(140, 168, 200, 0), Pouring = new Color32(128, 165, 205, 0);
+        static readonly Color32 Basin = new Color32(84, 120, 163, 0), BasinEdge = new Color32(140, 168, 200, 0), BasinFall = new Color32(128, 165, 205, 0);
 
         /// <summary>The basin on the egg's steps, its rim and the little fall into it, in the model's own frame: the slate water of the pools
         /// instead of bright cyan in a white ring, which is a team's colour beside the egg.</summary>
@@ -113,7 +113,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (Mathf.Abs(v[i].x) > 0.72f || v[i].z < 0.85f || v[i].z > 2.35f || v[i].y < 0.2f || v[i].y > 1.47f) continue;
                 bool water = c[i].a < 32 && c[i].b > 200 && c[i].r < 140, ring = c[i].a == 64 && v[i].y < 0.35f;
-                if (water) c[i] = v[i].y < 0.35f && v[i].z > 1.01f ? Basin : Pouring;
+                if (water) c[i] = v[i].y < 0.35f && v[i].z > 1.01f ? Basin : BasinFall;
                 else if (ring) c[i] = BasinEdge;
             }
         }
@@ -185,7 +185,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     o.Add(new AmbientSprite
                     {
                         Kind = 10, Seed = (k + 0.2f + 0.6f * R()) / banks, Size = k == 0 ? BankSize : BankSize * 0.8f, Params = new Vector4(1f, 0f, 0f, 0f),
-                        Anchor = p.Lip + way * (0.95f + 0.3f * k) + new Vector3(way.z, 0f, -way.x) * (1.5f * k) + Vector3.down * (FallLength * 0.84f + 0.5f * k),
+                        Anchor = p.Lip + way * (0.95f + 0.3f * k) + new Vector3(way.z, 0f, -way.x) * (1.5f * k) + Vector3.down * (FallLength * 0.77f + 0.5f * k),
                     });
                 for (int k = banks; k < t.Mist; k++)
                     o.Add(new AmbientSprite { Kind = 10, Seed = (k + 0.2f + 0.6f * R()) / t.Mist, Size = 1.3f + 0.6f * R(), Anchor = p.Lip + way * 1.35f + Vector3.down * (FallLength * 0.66f + 0.8f * R()) });
@@ -339,7 +339,11 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             if (pools == null) return false;
             for (int i = 0; i < pools.Count; i++)
+            {
+                float reach = pools[i].HalfLong * 1.3f + near;   // a stream is many small rounds: most are far off
+                if (Mathf.Abs(pools[i].X - x) > reach || Mathf.Abs(pools[i].Z - z) > reach) continue;
                 if (GroundMarks.Inside(pools[i], x, z) > -near) return true;
+            }
             return false;
         }
 

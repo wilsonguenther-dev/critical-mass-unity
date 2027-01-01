@@ -14,7 +14,7 @@ float4 _CMWaterEgg;        // x z the egg, z reach (u), w strength (0 once it ha
 float4 _CMWaterTier;       // x 0 Low, 1 Medium, 2 High; y rings in use
 float4 _CMWaterRings[8];   // x z where, z when (on the same seconds), w strength
 
-#define CM_WL_FALL_ROWS 10.0   // pieces of a fall's strip, top to bottom (WaterLight.FallRows)
+#define CM_WL_FALL_ROWS 11.0   // pieces of a fall's strip, top to bottom (WaterLight.FallRows)
 #define CM_WL_FALL_LEAD 0.4    // the part of it, on tau's scale, that is still the stream on the ground (WaterLight.FallLead)
 #define CM_WL_FALL_RUN 3.0     // u on tau's scale there: the run is 1.2 u long
 

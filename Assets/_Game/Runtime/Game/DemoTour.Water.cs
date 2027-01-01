@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -demoTour -tourPart water: the water from as near as a player gets to it. In third person: every fall from behind its stream, the egg's
-    /// water, the end of a bridge, a tree beside the camera. From below the edge: the foot of two falls.
+    /// water, the end of a bridge, a tree beside the camera. From near by outside: the foot of two falls.
     /// </summary>
     public sealed partial class DemoTour
     {
@@ -96,9 +96,9 @@ namespace CriticalMass.Runtime.Game
             yield return Until(() => !GroundView.PlayActive, 3);
             for (int i = 0; i < falls.Count && i < WaterFeet; i++)
             {
-                Vector3 foot = falls[i].Lip + new Vector3(falls[i].Out.x, 0f, falls[i].Out.y) * 0.8f + Vector3.down * 3.5f;
+                Vector3 foot = falls[i].Lip + new Vector3(falls[i].Out.x, 0f, falls[i].Out.y) * 0.8f + Vector3.down * 2.5f;
                 _lens.SetShot(foot.x, -foot.z, (float)CameraHeading.UnityYaw(CameraHeading.Active));
-                _lens.SetCloseShot(foot, 22f, 11f);
+                _lens.SetCloseShot(foot, 32f, 12f);   // lower, and the next island stands in the way
                 yield return Until(() => false, 1);
                 yield return BeginClip("water-foot-" + (i + 1));
                 yield return Until(() => false, 3);

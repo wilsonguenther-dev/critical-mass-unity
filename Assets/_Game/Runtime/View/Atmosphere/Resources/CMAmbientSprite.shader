@@ -275,7 +275,7 @@ Shader "CM/AmbientSprite"
                     [branch] if (mist > 0.5h && k > 0.9h)
                     {
                         half2 bank = CMWlPuff(q, i.data.z);
-                        return half4(CMTodGrade(lerp(half3(0.600h, 0.770h, 0.880h), half3(0.880h, 0.940h, 0.970h), smoothstep(0.10h, 0.75h, bank.x)), 1.0h, 0.0h), bank.y);
+                        return half4(CMTodGrade(lerp(half3(0.600h, 0.770h, 0.880h), half3(0.880h, 0.940h, 0.970h), smoothstep(0.10h, 0.75h, bank.x)), 1.0h, 0.0h), saturate(bank.y * 1.5h));
                     }
                     return half4(CMTodGrade(lerp(half3(0.870h, 0.960h, 1.000h), half3(0.760h, 0.890h, 0.955h), mist), 1.0h, 0.0h), saturate(CMWlSpray(q, i.data.z, i.data.w, mist)) * k);
                 }
