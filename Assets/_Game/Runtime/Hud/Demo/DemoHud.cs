@@ -234,6 +234,7 @@ namespace CriticalMass.Runtime.Hud
             if (Load(s) is string load) return load;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
+            if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);

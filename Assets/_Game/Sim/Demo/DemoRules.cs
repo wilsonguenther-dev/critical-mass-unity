@@ -26,6 +26,10 @@ namespace CriticalMass.Sim.Core
         /// JuvenileDemoConfig.MoveSpeed.</summary>
         public const double KaijuPace = 1.15;
 
+        /// <summary>What DemoConfig.HillOpensAfter is when the game is started with -hillOpens: the straight walk from the start to the
+        /// hill takes 9 to 11 seconds, so this leaves a newcomer some seconds to look around first.</summary>
+        public const double HillOpensAfter = 15;
+
         /// <summary>Players per team the world is built with: the fighters plus the spare slots lane 1 asks for
         /// (RosterDemoConfig.SpareSlotsPerTeam), capped at what the sim allows.</summary>
         public static int TeamSize(GameConfig cfg)

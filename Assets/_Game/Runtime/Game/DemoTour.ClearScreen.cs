@@ -98,6 +98,7 @@ namespace CriticalMass.Runtime.Game
             yield return LookClear(rows, 3, 2.5);
             TourPlaces.Spot at = _spot;
             _lens.CutHome();
+            yield return Press("roster.others", "CLEAR");
             yield return Press("roster.enemy1", "+ WARRIOR");
             int foe = DemoHooks.EnemySlot(World, ClassId.Warrior);
             yield return Until(() => foe >= 0 && World.Actors[foe].Alive, 15);
