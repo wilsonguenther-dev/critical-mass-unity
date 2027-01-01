@@ -149,6 +149,59 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(ViewHintGate.ComesSoon(ViewHintGate.FirstAt, false), "then it is there itself");
         }
 
+        /// <summary>The blow: the first time one would land, for six seconds at most; it goes soon after the enemy has gone, comes back once, and never for somebody who has hit.</summary>
+        [Test]
+        public void TheBlowIsNamedWhenItLandsAndNeverToWhoHasHitSomebody()
+        {
+            static double Reach(MoveLessons l, double seconds, bool lands, bool start = true)
+            {
+                int n = 0;
+                for (double t = 0; t < seconds; t += Dt) if (l.Step(true, start, false, false, Dt, false, lands) == MoveHint.Hit) n++;
+                return n * Dt;
+            }
+            var l = new MoveLessons();
+            Assert.AreEqual(0, Reach(l, 5, true, false), 0.001, "another hint is about to come");
+            Assert.AreEqual(1, Reach(l, 1, true), 0.05, "he is within reach");
+            Assert.AreEqual(MoveLessons.GoneSeconds, Reach(l, 10, false), 0.1, "he is gone: the words are not true any more");
+            Assert.AreEqual(0, Reach(l, 20, true), 0.001, "not again at once");
+            Reach(l, MoveLessons.AgainAfter, false);
+            Assert.AreEqual(MoveLessons.ReadSeconds, Reach(l, 30, true), 0.1, "once more, later");
+            Assert.AreEqual(0, Reach(l, 500, true), 0.001, "never a third time");
+            l = new MoveLessons();
+            Reach(l, 1, true);
+            l.Did(MoveHint.Hit);
+            Assert.AreEqual(MoveHint.None, l.Now, "he has hit somebody");
+            Assert.AreEqual(0, Reach(l, 500, true), 0.001);
+        }
+
+        [Test]
+        public void TheBlowDoesNotWaitForTheDash()
+        {
+            var l = new MoveLessons();
+            Assert.Greater(Play(l, 1, false, true), 0.5);
+            Assert.AreEqual(MoveHint.Dash, l.Now);
+            for (double t = 0; t <= MoveLessons.SureSeconds + Dt; t += Dt) l.Step(true, true, false, true, Dt, false, true);
+            Assert.AreEqual(MoveHint.Hit, l.Now, "an enemy within reach is more urgent than the dash");
+            l.Did(MoveHint.Hit);
+            Assert.IsTrue(l.Left(MoveHint.Dash), "the dash comes once more");
+        }
+
+        // ---- the mark on the enemy a blow would land on (waits for the owners)
+
+        [Test]
+        public void TheMarkInTheWorldWaitsForTheOwners()
+        {
+            Assert.IsFalse(InReach.Default);
+            Assert.AreEqual("-inReach", InReach.Flag);
+            Assert.AreEqual(-1, InReach.Marked(null, 0));
+            Assert.AreEqual(InReach.PopPx, InReach.LineAt(0, false));
+            Assert.AreEqual(InReach.LinePx, InReach.LineAt(InReach.PopSeconds, false));
+            Assert.AreEqual(InReach.LinePx, InReach.LineAt(0, true), "REDUCE MOTION: it is simply there");
+            Color red = InReach.LineColour(new Color(0.8f, 0.1f, 0.2f, 1f)), blue = InReach.LineColour(new Color(0.1f, 0.7f, 0.9f, 1f));
+            Assert.Greater(red.r, red.b + 0.2f, "still one of the red ones");
+            Assert.Greater(blue.b, blue.r + 0.2f);
+        }
+
         // ---- all four moves in the corner (waits for the owners)
 
         [Test]

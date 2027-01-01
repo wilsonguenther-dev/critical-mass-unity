@@ -13,7 +13,7 @@ namespace CriticalMass.Runtime.Hud.Player
     /// Before the press: corner brackets on AimAssist.HittableTarget ("press now and it lands"; with the ground ring
     /// enlarged by UnitRings) and a faint thin bracket on AimAssist.LockTarget. Sizes, px at 1080p: ticks gap 9, length 12,
     /// stroke 3 (heavy x 1.3 = 16 px arms), kill ticks gap 12 length 16 stroke 4 plus a 26 px ring; brackets at least
-    /// 36 x 48, otherwise 0.62 x / 1.08 x the body's projected height. Reduce motion: no pop scale (the marker just shows).
+    /// 36 x 48, otherwise 0.62 x / 1.08 x the body's projected height (none of them with InReach). Reduce motion: no pop scale (the marker just shows).
     /// </summary>
     public sealed class HitMarker
     {
@@ -178,8 +178,9 @@ namespace CriticalMass.Runtime.Hud.Player
                 }
             }
             int hit = AimAssist.HittableTarget, lk = AimAssist.LockTarget;
-            if (CriticalMass.Runtime.View.HitLooks2.On)   // the ring on the ground says it (UnitRings), no frame on his body
+            if (InReach.On || CriticalMass.Runtime.View.HitLooks2.On)   // the line round him or the ring on the ground says it (ActorViews, UnitRings), no frame on his body
             {
+                if (InReach.On) hit = InReach.Foe(w, me);
                 bool there = hit >= 0 && hit < w.ActorCount && hit != me && w.Actors[hit].Alive && !global::CriticalMass.Runtime.View.Fog.FogOfWar.Hides(hit);
                 if (there && hit != _hitShown) PlayerFeedback.Report(FeedbackChannel.HittableCue, hit, 1f);
                 _hitShown = there ? hit : -1;

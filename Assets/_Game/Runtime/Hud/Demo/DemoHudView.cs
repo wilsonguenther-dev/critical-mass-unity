@@ -997,7 +997,7 @@ namespace CriticalMass.Runtime.Hud
         int _feedTicks;
         float _shortPressAt = -100f;
 
-        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a jump or a dash that helps now (twice at most), a station, a bush, the load, how to walk (once), the ground.</summary>
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a blow that lands, a jump or a dash that helps now (each twice at most), a station, a bush, the load, how to walk (once), the ground.</summary>
         void ApplyPrompt(World w, HudState s, int load, bool hidden)
         {
             int kind = 0, count = -1;
@@ -1022,6 +1022,7 @@ namespace CriticalMass.Runtime.Hud
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
                 if (feeding > 0) progress = Mathf.Clamp01(feeding / (float)Delivery.WindupTicks(w.Config));
             }
+            else if (move == MoveHint.Hit) { kind = 15; action = "Attack"; text = MoveHints.Words; }
             else if (move != MoveHint.None) { kind = 14; action = move == MoveHint.Jump ? "Jump" : "Dodge"; text = MoveHints.Words; }
             else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && hand == HandJob.None) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
@@ -1079,6 +1080,7 @@ namespace CriticalMass.Runtime.Hud
                     break;
                 case 8: Say(text); break;
                 case 14: Key(InputGlyphs.ForAction(action)); Say(text); break;
+                case 15: Say(MoveHints.ReachWords); Key(InputGlyphs.ForAction(action)); Say(text); break;
                 case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);

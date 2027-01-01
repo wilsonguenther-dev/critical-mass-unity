@@ -664,6 +664,10 @@ namespace CriticalMass.Runtime.Tests.Demo
                     Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over low walls", v.PromptLine);
                     v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
                     Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash", v.PromptLine);
+                    v.SetPrompt(15, MoveHints.HitWords, "Attack", -1, -1f);
+                    Assert.AreEqual("In reach: " + CriticalMass.Runtime.Input.InputGlyphs.ForAction("Attack").Words + " hit now", v.PromptLine);
+                    Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
+                    v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
                     Assert.Greater(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words.Length, 0);
                     Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, 300f);
                 });

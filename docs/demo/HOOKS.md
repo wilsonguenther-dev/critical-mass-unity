@@ -179,6 +179,10 @@ wood because gathering is off.
 - **Jump and dash:** `MoveHints` (on; `Hud/Demo/MoveHints.cs`) names the key on the prompt when the move helps (`Sim/Demo/MoveCues.cs`, which only reads the match): "jump over it"
   at a short wall or the nest's stones, "dash" on a free stretch of the way to the hill in the first 40 seconds or when an enemy comes near; and, because low things lie only at the nest, "jump over low walls" once on the first free run after 20 seconds (`MoveCues.FreeRun`). Six seconds, once more later, never a third time,
   and never to who has used it, until somebody goes back to the title. `MovesCorner` (off; `-movesCorner`): both keys and the dash's seconds in a small box over the swing and the skill, and both keys in a second row on the loading card.
+- **In reach:** the first time a blow would land, the prompt says "In reach: [key] hit now" (`MoveHints`, on), by the rules of jump and dash and before them: six seconds at most, gone a second after the
+  enemy is, once more later, and never to who has hit somebody. `ReachCues.Lands` (`Sim/Demo/ReachCues.cs`, only reads) asks whether he is still within reach when the blow lands, not only at the press: of a
+  Warrior's presses with an enemy within reach who runs away, none lands while he stands and about one in four while he follows. `InReach` (off; `-inReach`): that one enemy gets a light, thicker line round his
+  body with a short pop and a closed ring, in place of the small corner frames. Film it with `-demoTour -tourPart in-reach`.
 - **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
   minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **It wakes up first:** `KaijuWakes` (off; `-kaijuWakes`): for its first 5 seconds and while it grows up the hatched kaiju neither strikes nor chases

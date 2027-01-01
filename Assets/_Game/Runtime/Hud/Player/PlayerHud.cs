@@ -187,6 +187,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         PxFight.Mark();
                         Bars.OnMyHit(e.A, w.Match.Time);
                         Marker.OnMyHit(w, e.A, e.Tier, _alpha);
+                        if (e.Cause != DamageCause.Explosion) MoveHints.HitSomebody();
                         if (CriticalMass.Runtime.View.ClassFun.On && e.Cause != DamageCause.Explosion && CriticalMass.Runtime.View.ClassFun.AtHome(w, me)) Numbers.NextScale = CriticalMass.Runtime.View.ClassFun.HomeNumber;
                         Numbers.Add(e.A, PxProject.Actor(w, e.A, _alpha, DamageNumbers.NumberLift), (float)e.Value,
                             e.Tier >= 2 ? DamageNumbers.Kind.Crit : e.Tier == 1 ? DamageNumbers.Kind.Heavy : DamageNumbers.Kind.Hit);
