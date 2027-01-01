@@ -17,6 +17,10 @@ namespace CriticalMass.Sim.Config
         /// in a sandbox match; nothing else in ComebackConfig comes with it.</summary>
         public bool KaijuStopsHillScore = false;
 
+        /// <summary>The hill belongs to nobody and scores nothing until this many seconds of the match have gone (0 = open from the start,
+        /// as agreed). Computer players walk there and take their places all the same. Waits for a yes: DemoRules.HillOpensAfter.</summary>
+        public double HillOpensAfter = 0;
+
         /// <summary>Relics lie on the ground and picking one up opens its story card. Off in a sandbox match (a card over a fight hides
         /// the fighter); a normal match does not read it and always has them. View only: no rule looks at it.</summary>
         public bool StoryRelics = false;
@@ -29,6 +33,9 @@ namespace CriticalMass.Sim.Config
         public JuvenileDemoConfig Juvenile = new JuvenileDemoConfig();
         /// <summary>Lane 5 (attack timing that belongs to the demo only): DemoHooks.Feel.cs.</summary>
         public FeelDemoConfig Feel = new FeelDemoConfig();
+        /// <summary>What a player's blow can take down (his own side's walls, raised blocks): DemoHooks.Breaks.cs. Fingerprinted only while
+        /// one of its settings is on.</summary>
+        public BreaksDemoConfig Breaks = new BreaksDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -37,6 +44,7 @@ namespace CriticalMass.Sim.Config
             c.Biomass = Biomass.Clone();
             c.Juvenile = Juvenile.Clone();
             c.Feel = Feel.Clone();
+            c.Breaks = Breaks.Clone();
             return c;
         }
     }

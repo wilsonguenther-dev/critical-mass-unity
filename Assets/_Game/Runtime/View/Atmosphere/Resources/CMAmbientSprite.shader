@@ -94,7 +94,7 @@ Shader "CM/AmbientSprite"
                 float3 P = i.uv2.xyz;
                 float size = i.uv2.w;
                 float2 q = i.positionOS.xy;
-                float intensity = 1.0, extra = 0.0;
+                float intensity = 1.0, extra = 0.0, nearer = 0.0;   // nearer: u towards the camera in depth only, so no rock cuts a soft sprite into facets
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 float3 w;
                 if (kind < 0.5 || (kind > 4.5 && kind < 5.5))
@@ -159,15 +159,18 @@ Shader "CM/AmbientSprite"
                     extra = c;
                     P += float3(i.uv3.x, 0.0, i.uv3.y) * (0.18 + 0.75 * c) + float3(i.uv3.y, 0.0, -i.uv3.x) * (i.uv3.z * (frac(seed * 7.7) * 2.0 - 1.0));
                     P.y += 0.10 + 0.55 * c - 1.30 * c * c;
-                    intensity = sin(3.14159 * c) * 0.80;
+                    intensity = sin(3.14159 * c) * 0.60;
+                    nearer = 0.5;
                     w = P + (right * q.x + up * q.y) * (size * (0.6 + 0.9 * c));
                 }
                 else if (kind > 9.5 && kind < 10.5)
                 {
-                    float c = frac(t * 0.13 + seed);
+                    bool bank = i.uv3.x > 0.5;   // the cloud the fall ends in: always there, it only breathes
+                    float c = bank ? 0.5 + 0.06 * sin(t * 0.35 + seed * 20.0) : frac(t * 0.13 + seed);
+                    nearer = bank ? 2.4 : 1.6;
                     extra = c;
-                    P += right * (sin(seed * 50.0) * 0.28) + float3(0.0, c * 0.9, 0.0);   // about the water's own foot, and wider than high
-                    intensity = sin(3.14159 * c) * 0.62;
+                    P += right * (sin(seed * 50.0) * 0.28) + float3(0.0, bank ? 0.0 : c * 0.9, 0.0);   // about the water's own foot, and wider than high
+                    intensity = bank ? 1.0 : sin(3.14159 * c) * 0.62;
                     w = P + (right * (q.x * 1.35) + up * (q.y * 0.80)) * (size * (0.75 + 0.45 * c));
                 }
                 else if (kind > 11.5)
@@ -175,6 +178,7 @@ Shader "CM/AmbientSprite"
                     float down = (seed + 0.5 - 0.5 * q.y) / CM_WL_FALL_ROWS;   // 0 where it wells up .. 1 at its end
                     q.y = down * (1.0 + CM_WL_FALL_LEAD) - CM_WL_FALL_LEAD;
                     w = CMWlFallAt(P, i.uv3.xy, i.uv3.z, size, q.x, q.y, right);
+                    nearer = 0.9 * smoothstep(0.15, 0.5, q.y);   // on the ground and over the lip it lies where it is
                     extra = i.uv3.w;
                 }
                 else if (kind > 10.5)
@@ -200,6 +204,13 @@ Shader "CM/AmbientSprite"
                 if (intensity <= 0.001) w = P;
                 o.positionWS = w;
                 o.positionCS = TransformWorldToHClip(w);
+                if (nearer > 0.0)
+                {
+                    float3 eye = _WorldSpaceCameraPos - w;
+                    float far = length(eye);
+                    float4 n = TransformWorldToHClip(w + eye * (min(nearer, 0.5 * far) / max(far, 1e-3)));
+                    o.positionCS.z = n.z / n.w * o.positionCS.w;
+                }
                 o.uv = q;
                 o.data = float4(kind, intensity, seed, extra);
                 return o;
@@ -261,6 +272,11 @@ Shader "CM/AmbientSprite"
                 {
                     if (kind > 10.5) return half4(CMTodGrade(CMWlLeafColour(i.data.w), 1.0h, 0.0h), CMWlLeaf(q, i.data.w) * 0.9h * k);
                     half mist = kind > 9.5 ? 1.0h : 0.0h;
+                    [branch] if (mist > 0.5h && k > 0.9h)
+                    {
+                        half2 bank = CMWlPuff(q, i.data.z);
+                        return half4(CMTodGrade(lerp(half3(0.600h, 0.770h, 0.880h), half3(0.880h, 0.940h, 0.970h), smoothstep(0.10h, 0.75h, bank.x)), 1.0h, 0.0h), saturate(bank.y * 1.5h));
+                    }
                     return half4(CMTodGrade(lerp(half3(0.870h, 0.960h, 1.000h), half3(0.760h, 0.890h, 0.955h), mist), 1.0h, 0.0h), saturate(CMWlSpray(q, i.data.z, i.data.w, mist)) * k);
                 }
                 if (kind > 7.5)

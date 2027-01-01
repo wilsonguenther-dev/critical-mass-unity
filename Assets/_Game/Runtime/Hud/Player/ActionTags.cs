@@ -197,7 +197,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string JumpRefusal(int code) => code == 2 ? "TOO LATE TO JUMP" : "NO ROOM TO LAND";
         /// <summary>lane S3: the words of SimEventType.AutopilotChanged for the local player (Value 1 took over, 0 handed back).</summary>
         public const string AutopilotOn = "Autopilot on: press any key", AutopilotOff = "You have control";
-        public const string Interrupted = "INTERRUPTED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", NeedWoodRepair = "NEED WOOD TO REPAIR";
+        public const string Interrupted = "INTERRUPTED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", HoldsPath = "THIS BLOCK KEEPS THE PATH OPEN", NeedWoodRepair = "NEED WOOD TO REPAIR";
 
         static readonly string[] CooldownWords = BuildCooldown();
         static string[] BuildCooldown()
@@ -410,7 +410,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>A structure that cannot be broken (StructureSolid, Value 0) answered my swing.</summary>
         public void OnCantBreak(World w, double x, double z, int kind)
         {
-            string word = SolidWord(w, x, z);
+            string word = kind == PlayerReasons.StructureBlock ? HoldsPath : SolidWord(w, x, z);
             if (DemoHud.Active) { DemoMessages.Say(word, Urgency.Answer, 1.8f); return; }
             Text t = _words.Show(word, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);
             if (t != null) PlayerFeedback.Report(FeedbackChannel.WorldActionPop, -1, 0f, t, kind);

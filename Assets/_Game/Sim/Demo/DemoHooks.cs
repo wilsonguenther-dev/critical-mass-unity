@@ -80,6 +80,8 @@ namespace CriticalMass.Sim.Core
         {
             if (c.Kind == DemoCommandKind.HatchNow && !w.Match.Hatched) w.ForceHatch = true;
             else if (c.Kind == DemoCommandKind.BoardOpened) w.Demo.BoardOpened = true;
+            else if (c.Kind == DemoCommandKind.SetOwnWalls) Cfg(w).Breaks.OwnWalls = c.Amount != 0;
+            else if (c.Kind == DemoCommandKind.SetHitBlocks) Cfg(w).Breaks.HitBlocks = c.Amount != 0;
         }
 
         // ================================================================== step (SimStep.cs)
@@ -111,6 +113,9 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>SimStep.Step: true = the hill score, the final whistle and the match time stand still this tick.</summary>
         public static bool HoldClock(World w) => w.Demo != null && RosterHoldsClock(w);
+
+        /// <summary>Hill.HillSystem: nobody holds the hill yet (DemoConfig.HillOpensAfter; never with its default 0).</summary>
+        public static bool HillClosed(World w) => w.Demo != null && w.Match.Time < Cfg(w).HillOpensAfter;
 
         // ================================================================== Comeback.cs
 

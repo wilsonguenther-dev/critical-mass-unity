@@ -61,6 +61,8 @@ namespace CriticalMass.Runtime.Hud.Player
                 Tags.OnCriticalTaken(w, me, attacker, kind, bonus);
             }
         }
+        /// <summary>The letters of the class signs; null without ClassFun.</summary>
+        public readonly ClassWords ClassSigns;
         public readonly AssistTracker Assists = new AssistTracker();
 
         World _world;
@@ -81,6 +83,7 @@ namespace CriticalMass.Runtime.Hud.Player
             Tags = new ActionTags(world);
             Numbers = new DamageNumbers(world);
             Pops = new WorldPops(world);
+            if (CriticalMass.Runtime.View.ClassFun.On) ClassSigns = new ClassWords(world);
             Channel = new ChannelBar(world);
             Tally = playerCard != null ? new PlayerTally(playerCard) : null;
             Current = this;
@@ -136,6 +139,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 Tags.Clear();
                 Numbers.Clear();
                 Pops.Clear();
+                ClassSigns?.Clear();
                 Channel.Clear();
                 Tally?.Clear();
                 Assists.Clear();
@@ -158,6 +162,7 @@ namespace CriticalMass.Runtime.Hud.Player
             Tags.Tick(w, alpha, cam, scale, dt);
             Numbers.Tick(w, alpha, cam, scale, dt);
             Pops.Tick(w, me, alpha, cam, scale, dt);
+            ClassSigns?.Tick(w, me, alpha, cam, scale, dt);
             Tally?.Tick(w, me, Assists, Criticals);
             Channel.Tick(w, me, alpha, cam, scale, dt);
             Hurt.SetBearing(Direction.LastBearing);
@@ -182,6 +187,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         PxFight.Mark();
                         Bars.OnMyHit(e.A, w.Match.Time);
                         Marker.OnMyHit(w, e.A, e.Tier, _alpha);
+                        if (CriticalMass.Runtime.View.ClassFun.On && e.Cause != DamageCause.Explosion && CriticalMass.Runtime.View.ClassFun.AtHome(w, me)) Numbers.NextScale = CriticalMass.Runtime.View.ClassFun.HomeNumber;
                         Numbers.Add(e.A, PxProject.Actor(w, e.A, _alpha, DamageNumbers.NumberLift), (float)e.Value,
                             e.Tier >= 2 ? DamageNumbers.Kind.Crit : e.Tier == 1 ? DamageNumbers.Kind.Heavy : DamageNumbers.Kind.Hit);
                     }
@@ -232,12 +238,13 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (e.A == me && e.Value <= -1.5) Tags.OnRefused(w, me, ActionTags.NeedWoodRepair, PlayerReasons.RefusedNoResource, 960);
                     break;
                 case SimEventType.StructureHit:
-                    if (e.A == me && e.B == PlayerReasons.StructureSolid && e.Value <= 0) Tags.OnCantBreak(w, e.X, e.Z, e.B);
+                    if (e.A == me && (e.B == PlayerReasons.StructureSolid || e.B == PlayerReasons.StructureBlock) && e.Value <= 0) Tags.OnCantBreak(w, e.X, e.Z, e.B);
                     if (e.A == me && e.Value > 0)
                     {
                         Bars.OnStructureHit(w, e.X, e.Z, (float)e.Radius, e.B);
                         Marker.OnMyHitAt(PxProject.Point(w, e.X, e.Z, 1.2f), 0);
-                        Numbers.Add(-1, PxProject.Point(w, e.X, e.Z, 1.9f), (float)e.Value, DamageNumbers.Kind.Structure);
+                        if (e.B != PlayerReasons.StructureBlock)   // a block counts swings, not damage: its bar says how many are left
+                            Numbers.Add(-1, PxProject.Point(w, e.X, e.Z, 1.9f), (float)e.Value, DamageNumbers.Kind.Structure);
                     }
                     break;
                 case SimEventType.KaijuDamaged:

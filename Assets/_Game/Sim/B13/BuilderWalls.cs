@@ -896,13 +896,15 @@ namespace CriticalMass.Sim.Core
         public static void BlastWalls(World w, TeamId team, double x, double z, double r, int owner = -1)
         {
             if (!On(w)) return;
-            double dmg = w.Config.Depth.Build.TntDamage;
+            double full = w.Config.Depth.Build.TntDamage;
+            bool ownToo = owner >= 0 && owner < w.ActorCount && DemoHooks.BreaksOwnWalls(w, owner);   // demo-hook
             Barricade[] list = w.Barricades;
             for (int slot = 0; slot < list.Length; slot++)
             {
                 if (!IsWallSlot(w, slot)) continue;
                 Barricade b = list[slot];
-                if (b.Team == team || b.Hp <= 0) continue;
+                if (b.Team == team && !ownToo || b.Hp <= 0) continue;
+                double dmg = b.Team == team ? DemoHooks.OwnWallDamage(w, full) : full;   // demo-hook
                 double dx = b.Cx + 0.5 - x;
                 double dz = b.Cz + 0.5 - z;
                 if (dx * dx + dz * dz <= r * r)

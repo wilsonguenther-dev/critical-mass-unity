@@ -9,12 +9,12 @@ namespace CriticalMass.Sim.Tests.Demo
     public static class DemoKit
     {
         /// <summary>A sandbox match as PLAY starts it: Easy enemy bots, Normal allies. tweak runs after the sandbox rules.</summary>
-        public static World Sandbox(int seed = 4242, ClassId cls = ClassId.Warrior, Action<GameConfig> tweak = null)
+        public static World Sandbox(int seed = 4242, ClassId cls = ClassId.Warrior, Action<GameConfig> tweak = null, BotDifficulty enemy = BotDifficulty.Easy)
         {
             GameConfig cfg = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(cfg);
             tweak?.Invoke(cfg);
-            return Create(cfg, seed, DemoRules.TeamSize(cfg), cls);
+            return Create(cfg, seed, DemoRules.TeamSize(cfg), cls, enemy);
         }
 
         /// <summary>A normal match of the same size: what a demo switch that is off must leave alone.</summary>
@@ -25,10 +25,10 @@ namespace CriticalMass.Sim.Tests.Demo
             return Create(cfg, seed, DemoRules.FightersPerTeam, ClassId.Warrior);
         }
 
-        static World Create(GameConfig cfg, int seed, int teamSize, ClassId cls) => World.CreateWorld(new WorldOptions
+        static World Create(GameConfig cfg, int seed, int teamSize, ClassId cls, BotDifficulty enemy = BotDifficulty.Easy) => World.CreateWorld(new WorldOptions
         {
             Seed = seed, TeamSize = teamSize, HumanTeam = TeamId.Azure, HumanClass = cls, Config = cfg,
-            BotDifficulty = BotDifficulty.Easy,
+            BotDifficulty = enemy,
         });
 
         /// <summary>A person's frame with nothing pressed, aiming ahead.</summary>

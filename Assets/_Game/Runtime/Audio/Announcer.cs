@@ -317,7 +317,7 @@ namespace CriticalMass.Runtime.Audio
             if (!ReferenceEquals(w, _world) || w.EventHead < _cursor) Reset(w);
             TeamId me = w.ActorCount > 0 ? w.Actors[LocalSeat.Actor].Team : TeamId.Azure;
             MatchState m = w.Match;
-            if (!_started)
+            if (!_started && !DemoHooks.HillClosed(w))   // his line says that the hill is open
             {
                 _started = true;
                 if (m.Phase == MatchPhase.Playing) q.Enqueue(AnnouncerTrigger.MatchStart, now);

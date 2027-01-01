@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.View
         public const string Flag = "-pillarmarks";
 
         static bool? _on;
-        public static bool On => _on ?? (_on = Default || AutoplayArgs.HasAutomationFlag(Flag)).Value;
+        public static bool On => (_on ?? (_on = Default || AutoplayArgs.HasAutomationFlag(Flag)).Value) || GroundMarks.On;   // part of the ground's marks
         /// <summary>Tests and pictures; shows with the next match.</summary>
         public static void Set(bool on) => _on = on;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

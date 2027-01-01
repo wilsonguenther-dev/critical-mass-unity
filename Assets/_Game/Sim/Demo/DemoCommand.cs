@@ -16,6 +16,10 @@ namespace CriticalMass.Sim.Core
         HatchNow = 1,
         /// <summary>The demo board was opened: from now on this match does not end by itself (DemoHooks.FreePlay).</summary>
         BoardOpened = 2,
+        /// <summary>A player's blows also break his own side's walls: Amount 1 = on, 0 = off.</summary>
+        SetOwnWalls = 3,
+        /// <summary>A player's blows take raised blocks down: Amount 1 = on, 0 = off.</summary>
+        SetHitBlocks = 4,
 
         // 100s: lane 1, DemoHooks.Roster.cs
         /// <summary>Actor becomes Class.</summary>

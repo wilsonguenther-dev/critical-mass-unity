@@ -26,8 +26,9 @@ jobs:
           - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-no-polish2|world-cams-no-water|world-cams-before|world-cams-all' }
           - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
           - { part: moments, sets: 'cams-ground|cams-kaiju' }
-          - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things' }
-          - { part: bridge, sets: 'bridge-give-off|bridge-give' }
+          - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
+          - { part: bridge, sets: 'bridge-give-off|bridge-give|water-close' }
+          - { part: class-fun, sets: 'class-fun-off|class-fun' }
           - { part: new-egg, sets: 'cams-kaiju-old-egg|cams-kaiju-before|cams-loads-heavy' }
     timeout-minutes: 45
     steps:

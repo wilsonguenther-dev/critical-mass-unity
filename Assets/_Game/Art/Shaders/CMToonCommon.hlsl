@@ -111,6 +111,9 @@ float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of 
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"
+TEXTURE2D(_CMWearTex);   // what the match has left on the ground (GroundPaint.cs)
+SAMPLER(sampler_CMWearTex);
+#include "CMBattleMarks.hlsl"
 #include "CMDugBridge.hlsl"   // the bridge squares that are dug out
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
