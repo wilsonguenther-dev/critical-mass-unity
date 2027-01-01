@@ -54,12 +54,16 @@ namespace CriticalMass.Runtime.Game
         {
             ("-worldPolish2", "CriticalMass.Runtime.View.Dressing.WorldPolish2"),
             ("-waterLight", "CriticalMass.Runtime.View.Dressing.WaterLight"),
+            ("-bridgeGive", "CriticalMass.Runtime.View.BridgeGive"),
             (Hud.MatchScreenTwo.Flag, "CriticalMass.Runtime.Hud.MatchScreenTwo"),
+            (Hud.FirstMinutes.Flag, "CriticalMass.Runtime.Hud.FirstMinutes"),
             (FilmLooks.Egg, "CriticalMass.Runtime.Game.FilmLooks"),
             (FilmLooks.Fear, "CriticalMass.Runtime.Game.FilmLooks"),
             ("-pillarMarks", "CriticalMass.Runtime.View.PillarMarks"),
+            ("-groundMarks", "CriticalMass.Runtime.View.Reactions.BattleMarks"),
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
             ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
+            (Backdrop2.Flag, "CriticalMass.Runtime.View.Atmosphere.Backdrop2"),
         };
 
         /// <summary>The kaiju's lime crystals while nobody owns him have a switch for tests only: this flag turns it for the pictures.</summary>
@@ -80,7 +84,12 @@ namespace CriticalMass.Runtime.Game
                 Debug.Log($"{LogTag} cameras SKIPPED: this build has no {flag}");
                 return false;
             }
-            if (!Asked(LimeFlag)) return true;
+            if (FilmLooks.Unknown(Environment.GetCommandLineArgs()).Count > 0)
+            {
+                Debug.Log($"{LogTag} cameras SKIPPED: {FilmLooks.WithoutFlag} names a look this build does not have");
+                return false;
+            }
+            if (!Asked(LimeFlag) || FilmLooks.Without(LimeFlag)) return true;
             MethodInfo lime = game.GetType(LimeType)?.GetMethod(LimeMethod, BindingFlags.Public | BindingFlags.Static);
             if (lime == null)
             {

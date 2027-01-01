@@ -20,14 +20,19 @@ jobs:
         # side by side, five at a time at most, the sixth waits for a free place; every set of flag-sets.txt that should play is named in one part
         include:
           - { part: match, sets: 'whole-match' }
-          - { part: match-two, sets: 'whole-match-two' }
+          - { part: match-two, sets: 'whole-match-before' }
           - { part: tour, sets: 'smoke|demo-tour-720' }
           - { part: signs, sets: 'demo-tour-signs' }
-          - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-polish2|world-cams-water|world-cams-all' }
+          - { part: world, sets: 'world-pictures|flow|world-cams|world-cams-no-polish2|world-cams-no-water|world-cams-before|world-cams-all' }
           - { part: timing-low, sets: 'world-timing-low|cams-crowd' }
           - { part: moments, sets: 'cams-ground|cams-kaiju' }
-          - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things' }
-          - { part: new-egg, sets: 'cams-kaiju-new-egg|cams-kaiju-new-looks|cams-loads-heavy' }
+          - { part: hit-looks, sets: 'hit-looks|hit-looks-on|break-things|own-walls' }
+          - { part: bridge, sets: 'bridge-give-off|bridge-give|water-close' }
+          - { part: class-fun, sets: 'class-fun-off|class-fun' }
+          - { part: clear-screen, sets: 'clear-screen|clear-screen-hill' }
+          - { part: hatch-moment, sets: 'hatch-moment|hatch-moment-on' }
+          - { part: hatch-moment-low, sets: 'hatch-moment-old-egg-low' }
+          - { part: new-egg, sets: 'cams-kaiju-old-egg|cams-kaiju-before|cams-loads-heavy' }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

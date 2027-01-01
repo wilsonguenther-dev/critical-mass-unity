@@ -1171,6 +1171,11 @@ namespace CriticalMass.Runtime.View.Affordance
             {
                 _barKey = key;
                 _barText = BarWords(Focus.HitsLeft, Focus.SecondsLeft, DemoHud.Active);
+                if (DemoHud.Active)   // plain letters: the heading face has capitals only
+                {
+                    _barLabel.rectTransform.sizeDelta = new Vector2(200f, 37f);
+                    DemoHudUi.AsDistance(_barLabel);
+                }
                 HudText.Set(_barLabel, _barText);
             }
             if (!_bar.gameObject.activeSelf) _bar.gameObject.SetActive(true);

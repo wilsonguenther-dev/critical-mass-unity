@@ -129,8 +129,9 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        /// <summary>The map and its F1 tag lie behind the open board, so they are switched off with it.</summary>
-        public static bool Shown(DemoBox b, bool panel) => !panel || (b != DemoBox.Tag && b != DemoBox.Map);
+        /// <summary>The map lies behind the open board, so it is switched off with it. The F1 tag is a presenter's word: it is on no
+        /// player's screen, and the open board has its own title. The badge over the frozen bots belongs to the board.</summary>
+        public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
     }
 
     /// <summary>The words of the sandbox match screen (pure; no text is built per frame).</summary>
@@ -140,15 +141,24 @@ namespace CriticalMass.Runtime.Hud
         public const double HotSeconds = 10;
 
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
-        public const string Carrying = "Carrying", Speed = "Speed", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string Carrying = "Carrying", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again";
+
+        /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
+        /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
+        public const string Slower = "Slower", MuchSlower = "Much slower";
+        public const double SlowerUnder = 0.9, MuchSlowerUnder = 0.6;
+        public static string Pace(double speed, bool brief = false) =>
+            speed >= SlowerUnder ? string.Empty : speed >= MuchSlowerUnder || brief ? Slower : MuchSlower;
 
         /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
         public const string Stunned = "Stunned", JumpNow = "Jump now: ";
 
         /// <summary>The first prompt of a match, before the keys to walk with. By team.</summary>
         public static readonly string[] MoveWith = { "You are on team Azure. Move with", "You are on team Crimson. Move with" };
+        /// <summary>With the guide on, the line at the top says who he is; this one comes after the quiet seconds.</summary>
+        public const string JustMoveWith = "Move with";
 
         /// <summary>How long into a match it may show. It never comes back after a knock-out.</summary>
         public const double MoveSeconds = 6;
@@ -175,8 +185,8 @@ namespace CriticalMass.Runtime.Hud
         public const string FreePlay = "Free play";
 
         /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds.</summary>
-        public const string NoScoreOurs = "No score: your kaiju is on the hill",
-            NoScoreAzure = "No score for Azure: its kaiju is on the hill", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill";
+        public const string NoScoreOurs = "No score: your kaiju is on the hill. Guard the hill",
+            NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
 
         public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
@@ -188,19 +198,54 @@ namespace CriticalMass.Runtime.Hud
             return !s.KaijuNear ? null : s.Kaiju == KaijuState.Azure ? KeepOffAzure : KeepOffCrimson;
         }
 
-        /// <summary>The goal line: who the kaiju has just chosen, then a kaiju to keep away from, then a score that stands still,
-        /// then the guide's step, else the hill, for where I am.</summary>
+        /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
+        public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
+        public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
+
+        /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
+        public const double TooLateToFeed = 15;
+
+        /// <summary>Is there an egg that food still wins? One that will hatch wild belongs to nobody, whoever fed it.</summary>
+        static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
+
+        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill).</summary>
+        public static string Load(HudState s)
+        {
+            if (s.CarryAmount <= 0) return null;
+            bool egg = CanWinTheEgg(s);
+            if (s.Carry == CarryKind.Biomass) return !egg ? DemoGuide.NoUse : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
+        }
+
+        /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
+        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
+            (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure);
+
+        /// <summary>
+        /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
+        /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
+        /// guide's step, a Farmer's egg, and else the hill, for where I am.
+        /// </summary>
         public static string Line(GuideStep step, HudState s)
         {
-            if (step != GuideStep.Hatch && Danger(s) is string danger) return danger;
-            if (s.KaijuBlocksHill >= 0 && step != GuideStep.Hatch)
+            if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
+            if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
+            if (Danger(s) is string danger) return danger;
+            if (Load(s) is string load) return load;
+            if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
-            if (step == GuideStep.HoldToTheEnd) return Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
-            return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
+            if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
+            if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
+            bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
+            if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
+            if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
+            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.FeedTheEgg;
+            return (feed || step == GuideStep.Throw ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time
-        /// player nothing, so only its sound plays.</summary>
+        /// player nothing, so only its sound plays. Nor is there a match point in a match that the clock ends: no single point wins
+        /// it, and the clock says how long is left.</summary>
         public static string Moment(View.Moments.MomentId id, KaijuState k, bool hatched = true)
         {
             switch (id)
@@ -209,7 +254,6 @@ namespace CriticalMass.Runtime.Hud
                 case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
                 case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
                 case View.Moments.MomentId.KaijuDown: return KaijuDown;
-                case View.Moments.MomentId.MatchPoint: return "Match point";
                 default: return null;
             }
         }
@@ -274,7 +318,7 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return "Fights for Azure";
                 case KaijuState.Crimson: return "Fights for Crimson";
                 case KaijuState.Berserk: return "Fights everyone";
-                default: return "Fights for nobody";
+                default: return "Has no side";
             }
         }
 
@@ -320,11 +364,11 @@ namespace CriticalMass.Runtime.Hud
 
         static string NameOf(World w, int id) => View.Mechanics.DepthNames.OrFallback(id, TeamName(w.Actors[id].Team) + " " + KillWords.ClassName(w.Actors[id].Cls));
 
-        /// <summary>The line under the corruption bar.</summary>
+        /// <summary>The line under the corruption bar. None after the hatch: the head in the box and its first line say it.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
             if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
-            return "It has hatched";
+            return string.Empty;
         }
 
         /// <summary>hot: about to hatch; purple: the corruption has turned the egg (NewKaijuEgg.Purple).</summary>

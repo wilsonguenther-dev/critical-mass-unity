@@ -1,17 +1,24 @@
 # name | time limit (s) | class played (0 Warrior, 1 Farmer, 2 Miner, 3 Demolitions, 4 Builder, 5 Healer) | game arguments
 # whole-match: PLAY's own match from start to PLAY AGAIN with real keys, then a second one he wins for sure, its results page for a whole turn, and that page for every class, won and lost; a film with sound per moment, match-frames.csv. -soundVolume 1
 # is what lets the films have sound (automated runs are muted; nothing comes out of the speakers). -fastClock N: 1 to 5, only between moments.
+# A look that has the owners' yes is on in every set; -without NAME (FilmLooks.Approved: matchScreenTwo, newEgg, waterLight, boldFocus, frightenedBaby,
+# limeCrystals, worldPolish2; several with commas) makes a film without it, to lay beside the one with it. A wrong name is an error in the log.
 # @OUT@ is this set's own folder. The runner's screen is small: -demoTour and -flowShots size the window themselves, the others come out 1024x360.
 smoke | 900 | 0 | -batchmode -nographics -sandbox -autoplay -quitAfterMatch -autoplaySpeed 8 -autoplayTimeout 800
 demo-tour | 1500 | 0 | -demoTour -quality High
 demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
-# The same tour with the pillar's new marks and the Builder's see-through block, which wait for a yes: compare-films.py demo-tour-720 demo-tour-signs.
+# The same tour with the pillar's new marks, which wait for a yes, and the Builder's see-through block, which the owners do not want (they keep the white frame): compare-films.py demo-tour-720 demo-tour-signs.
 demo-tour-signs | 1500 | 0 | -demoTour -tourSize 1280x720 -pillarMarks -ghostBlock -quality High
 whole-match | 2200 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
-# The same film with MatchScreenTwo on, the match screen the owners are asked about: compare-films.py whole-match whole-match-two.
-whole-match-two | 2200 | 0 | -demoTour -wholeMatch -matchScreenTwo -soundVolume 1 -fastClock 4 -quality High
+# The same film with the match screen before MatchScreenTwo: compare-films.py whole-match-before whole-match.
+whole-match-before | 2200 | 0 | -demoTour -wholeMatch -without matchScreenTwo -soundVolume 1 -fastClock 4 -quality High
+# The same film with the marks a match leaves on the ground, and the pillar's signs with them: compare-films.py whole-match ground-marks, and look at hill-score,
+# knocked-out and last-seconds. ground-marks-parts: every kind of mark from near (blows, walls, slams, holes, loads); beside hit-looks, break-things, cams-kaiju.
+ground-marks | 2200 | 0 | -demoTour -wholeMatch -groundMarks -soundVolume 1 -fastClock 4 -quality High
+ground-marks-parts | 1800 | 2 | -demoTour -tourPart hits,breaks,slam,loads,dig -groundMarks -noDynamicScale -quality High
 flow | 500 | 0 | -flowShots
-# The world finish. Pictures: every spot day and night, the hill and egg before. Timing (needs -stressHill, the 32 fighters): one table in the log.
+# The world finish. Pictures: every spot day and night, and the hill, the egg and the trees before all of it, water, light and the second polish too. Timing (needs
+# -stressHill, the 32 fighters): one table in the log; its rows are without water, light and polish unless they say so, the last is the game as it starts.
 world-pictures | 900 | 0 | -worldTour -autoplay -seed 7 -noDynamicScale -quality High
 world-timing-low | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 world-timing-high | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality High
@@ -20,24 +27,62 @@ world-timing-high | 1500 | 0 | -worldTour -autoplay -stressHill -novsync -noDyna
 # for a side and wild; his face. crowd: one stopped moment of 16 against 16 on Low, Medium and High.
 cams-ground | 900 | 2 | -demoTour -tourPart menus,loads,dig -soundVolume 1 -noDynamicScale -quality High
 cams-kaiju | 1200 | 0 | -demoTour -tourPart slam,hatch -soundVolume 1 -noDynamicScale -quality High
-# The looks that wait for a yes, on the hatch part only: the painted egg, nobody's crystals in lime, the frightened baby of a corrupted egg. Same names as cams-kaiju.
-cams-kaiju-new-egg | 700 | 0 | -demoTour -tourPart hatch -newEgg -soundVolume 1 -noDynamicScale -quality High
-cams-kaiju-new-looks | 700 | 0 | -demoTour -tourPart hatch -newEgg -limeCrystals -frightenedBaby -soundVolume 1 -noDynamicScale -quality High
+# The hatch part only, same names as cams-kaiju, which has all three looks: with the old blue egg; then without the painted egg, nobody's crystals in lime and the
+# frightened baby of a corrupted egg. compare-films.py cams-kaiju-old-egg cams-kaiju, compare-films.py cams-kaiju-before cams-kaiju.
+cams-kaiju-old-egg | 700 | 0 | -demoTour -tourPart hatch -without newEgg -soundVolume 1 -noDynamicScale -quality High
+cams-kaiju-before | 700 | 0 | -demoTour -tourPart hatch -without newEgg,limeCrystals,frightenedBaby -soundVolume 1 -noDynamicScale -quality High
+# The bigger loads, which wait for a yes: compare-films.py cams-ground cams-loads-heavy.
 cams-loads-heavy | 600 | 2 | -demoTour -tourPart loads -heavyLoads -noDynamicScale -quality High
 # What HitLooks2 changes, without and with it, same cameras and names: two swings of each class, a dug bridge, the hill held and contested, a slam of our kaiju and
 # of theirs. compare-films.py hit-looks hit-looks-on.
 hit-looks | 1300 | 0 | -demoTour -tourPart hits -soundVolume 1 -noDynamicScale -quality High
 hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -noDynamicScale -quality High
+# How a wooden bridge gives under three who walk, a landing and the kaiju, from above and from behind, without and with -bridgeGive.
+# compare-films.py bridge-give-off bridge-give.
+bridge-give-off | 900 | 0 | -demoTour -tourPart bridge -noDynamicScale -quality High
+bridge-give | 900 | 0 | -demoTour -tourPart bridge -bridgeGive -noDynamicScale -quality High
+# The water from as near as a player gets: streams, the egg's water, a bridge's rail and a tree beside the lens in third person, the foot of two falls.
+water-close | 600 | 0 | -demoTour -tourPart water -noDynamicScale -quality High
+# Each class's own moment, without and with -classFun: the Warrior who turns the hill alone, a bomb on three and on two, a friend healed when nearly
+# gone, 3 and 20 pieces into the egg, a Builder by his wall and away from it. compare-films.py class-fun-off class-fun.
+class-fun-off | 900 | 0 | -demoTour -tourPart class-fun -soundVolume 1 -noDynamicScale -quality High
+class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -noDynamicScale -quality High
+# One picture for each thing that was in a player's way on the match screen; then with the sign for a contested hill (ContestedHill, which waits
+# for a yes): compare-films.py clear-screen clear-screen-hill. The light of a hit is in hit-looks-on.
+clear-screen | 900 | 0 | -demoTour -tourPart clear-screen -noDynamicScale -quality High
+clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -noDynamicScale -quality High
+# The egg's last half minute and its hatch by its own clock, for each side, wild, and in third person; without and with HatchMoment (the painted egg both times), and the
+# old egg with it: compare-films.py hatch-moment hatch-moment-on.
+hatch-moment | 1300 | 0 | -demoTour -tourPart hatch-moment -soundVolume 1 -noDynamicScale -quality High
+hatch-moment-on | 1300 | 0 | -demoTour -tourPart hatch-moment -hatchMoment -soundVolume 1 -noDynamicScale -quality High
+hatch-moment-old-egg-low | 1300 | 0 | -demoTour -tourPart hatch-moment -without newEgg -hatchMoment -soundVolume 1 -noDynamicScale -quality Low
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
+# The two settings the owners decide on: his own wall falls to his own swings, a raised block comes down swing by swing.
+own-walls | 600 | 0 | -demoTour -tourPart own-walls -ownWalls -hitBlocks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
+# The first 40 seconds of a match for each class, played by somebody who does what the line says; the log has the second of every line. First as the
+# build is, then with FirstMinutes, which waits for a yes (compare-films.py first-minutes-now first-minutes), then also with the hatchling in the corner.
+first-minutes-now | 1500 | 0 | -demoTour -tourPart first-minutes -soundVolume 1 -noDynamicScale -quality High
+hill-opens | 1500 | 0 | -demoTour -tourPart first-minutes -hillOpens -soundVolume 1 -noDynamicScale -quality High
+first-minutes | 1500 | 0 | -demoTour -tourPart first-minutes -firstMinutes -soundVolume 1 -noDynamicScale -quality High
+first-minutes-hatch | 1500 | 0 | -demoTour -tourPart first-minutes -firstMinutes -guideHatch -soundVolume 1 -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
-# Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same
-# names each time: compare-films.py world-cams world-cams-water. A build without that look says SKIPPED and ends at once.
+# Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is, once without each of the two looks of the
+# world, and once without any of the five looks that show here. The same names each time: compare-films.py world-cams-no-water world-cams, compare-films.py
+# world-cams-before world-cams. A build that does not know a look says SKIPPED and ends at once.
 world-cams | 300 | 0 | -worldTour -worldCams -autoplay -seed 7 -noDynamicScale -quality High
-world-cams-polish2 | 300 | 0 | -worldTour -worldCams -worldPolish2 -autoplay -seed 7 -noDynamicScale -quality High
-world-cams-water | 300 | 0 | -worldTour -worldCams -waterLight -autoplay -seed 7 -noDynamicScale -quality High
-# Everything that waits for a yes, switched on together, from the same cameras, and the hill with everybody on it (which stops the match at 14 s, not 4).
-world-cams-all | 300 | 0 | -worldTour -worldCams -worldPolish2 -waterLight -newEgg -limeCrystals -frightenedBaby -matchScreenTwo -stressHill -autoplay -seed 7 -noDynamicScale -quality High
-# Not played by any part now: nobody's crystals are not in these pictures, which came out equal to world-cams.
-world-cams-lime | 300 | 0 | -worldTour -worldCams -limeCrystals -autoplay -seed 7 -noDynamicScale -quality High
+world-cams-no-polish2 | 300 | 0 | -worldTour -worldCams -without worldPolish2 -autoplay -seed 7 -noDynamicScale -quality High
+world-cams-no-water | 300 | 0 | -worldTour -worldCams -without waterLight -autoplay -seed 7 -noDynamicScale -quality High
+world-cams-before | 300 | 0 | -worldTour -worldCams -without worldPolish2,waterLight,newEgg,limeCrystals,frightenedBaby -autoplay -seed 7 -noDynamicScale -quality High
+# As the build is, from the same cameras, and the hill with everybody on it (which stops the match at 14 s, not 4: do not lay it beside the others).
+world-cams-all | 300 | 0 | -worldTour -worldCams -stressHill -autoplay -seed 7 -noDynamicScale -quality High
+# What lies beyond the map, from the third-person camera in four directions at four places, day, dusk and night, then the match camera at the rim; without and
+# with Backdrop2: compare-films.py backdrop backdrop-on. Its cost: world-timing-low beside world-timing-low-backdrop.
+backdrop | 600 | 0 | -worldTour -backdropCams -autoplay -seed 7 -noDynamicScale -quality High
+backdrop-on | 600 | 0 | -worldTour -backdropCams -backdrop2 -autoplay -seed 7 -noDynamicScale -quality High
+world-timing-low-backdrop | 1500 | 0 | -worldTour -backdrop2 -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
+# What the ground's marks cost on Low, beside world-timing-low.
+world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
+# Not played by any part now: the menus with the mark of the chosen item before BoldFocus. compare-films.py menus-before cams-ground.
+menus-before | 600 | 2 | -demoTour -tourPart menus -without boldFocus -noDynamicScale -quality High

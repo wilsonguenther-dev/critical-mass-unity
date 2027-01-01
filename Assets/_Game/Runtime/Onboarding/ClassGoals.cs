@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Onboarding
         {
             int i = (int)cls;
             if (i < 0 || i >= MatchWords.ClassGoals.Length) return string.Empty;
-            return TrialText.Fill((CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoals : MatchWords.ClassGoals)[i], device);
+            return CriticalMass.Runtime.Hud.DemoHud.Active ? TrialText.FillPlain(MatchWords.ShortGoals[i], device) : TrialText.Fill(MatchWords.ClassGoals[i], device);
         }
 
         /// <summary>The line worth saying now: once the egg has hatched nobody can feed it.</summary>
@@ -98,7 +98,8 @@ namespace CriticalMass.Runtime.Onboarding
         void OnDisable() { if (_driver != null) _driver.Ticked -= _onTick; }
 
         bool Quiet() =>
-            CriticalMass.Runtime.Hud.DemoGuide.Step != GuideStep.None ||   // one goal at a time: the guided first match has the line
+            CriticalMass.Runtime.Hud.DemoGuide.Step != GuideStep.None ||   // one goal at a time: the guide has the line
+            (CriticalMass.Runtime.Hud.DemoHud.Active && CriticalMass.Runtime.Hud.FirstMinutes.On) ||   // every class has its first job from the guide
             (_driver != null && _driver.IsReplay) || SpectatorMode.IsSpectating || GetComponent<TrialGuide>() != null ||
             (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off);
 

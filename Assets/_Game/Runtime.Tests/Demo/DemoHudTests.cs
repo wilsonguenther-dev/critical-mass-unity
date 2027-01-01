@@ -34,6 +34,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             DemoMessages.Clear();
             DemoHud.Override = null;
+            MatchScreenTwo.Override = null;
+            FirstMinutes.Override = null;
             MenuLook.WoodMatch = false;
         }
 
@@ -248,7 +250,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Map, false));
             Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Map, true));
-            Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Tag, true));
+            foreach (bool panel in new[] { false, true }) Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Tag, panel), "a presenter's key is on no player's screen");
+            Assert.IsFalse(DemoHudLayout.Shown(DemoBox.Frozen, false));
+            Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Frozen, true));
             Assert.IsTrue(DemoHudLayout.Shown(DemoBox.Kaiju, true));
         }
 
@@ -503,7 +507,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("It has hatched", DemoHudWords.Note(KaijuState.Berserk, true, 100));
+            Assert.AreEqual("Has no side", DemoHudWords.Kaiju(KaijuState.Neutral, true));
+            Assert.AreEqual("", DemoHudWords.Note(KaijuState.Berserk, true, 100), "its first line says it");
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));
             Assert.AreEqual("0:09", DemoHudWords.Clock(8.2));
@@ -524,8 +529,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheBuiltScreenShowsTheHatchedKaijuAndDrawsNothingTwice()
+        public void TheBuiltScreenShowsTheHatchedKaijuAndDrawsNothingTwice([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             GameConfig cfg = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(cfg);
             World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = 2 });
@@ -538,12 +544,15 @@ namespace CriticalMass.Runtime.Tests.Demo
                 go.transform.SetParent(root.transform, false);
                 DemoHudView v = go.AddComponent<DemoHudView>();
                 v.Build(root.transform);
+                w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // the egg box and the news are there
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
                 StringAssert.Contains("Hatches in|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
-                StringAssert.Contains("Fights for Azure", box);
+                StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
                 StringAssert.Contains("35", box, "the corruption number stays");
+                StringAssert.DoesNotContain("chose", box, "said once");
+                StringAssert.DoesNotContain("hatched", box, "said once");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
                 Assert.AreEqual("Stand on the hill", v.LineWords);
 
@@ -638,8 +647,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
+        public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn([Values] bool look)
         {
+            FirstMinutes.Override = look;
             Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
@@ -648,8 +658,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             WithView((v, w) =>
             {
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.StartsWith("You are on team Azure. Move with", v.PromptLine);
-                Assert.Greater(v.PromptLine.Length, "You are on team Azure. Move with".Length, "and the keys");
+                StringAssert.StartsWith("Move with", v.PromptLine, "the line at the top says who he is");
+                Assert.Greater(v.PromptLine.Length, "Move with".Length, "and the keys");
                 Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
                 w.Match.Time = 100;
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
@@ -685,8 +695,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void DangerIsAnOrangeRingRoundABoxAndNewsIsGold()
+        public void DangerIsAnOrangeRingRoundABoxAndNewsIsGold([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             var root = new GameObject("Root", typeof(RectTransform));
             try
             {
@@ -706,6 +717,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 DemoMessages.Say("LOOK HERE", level, 3f);
                 WithView((v, w) =>
                 {
+                    w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // before that only an alarm is shown
                     v.Apply(w, State(KaijuState.Egg, true), false, false, 0.016f);
                     BoldShape paper = null;
                     foreach (BoldShape s in v.Box(DemoBox.Score).parent.GetComponentsInChildren<BoldShape>(true)) if (s.name == "Paper") paper = s;

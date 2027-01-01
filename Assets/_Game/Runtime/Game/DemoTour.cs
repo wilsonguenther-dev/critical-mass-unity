@@ -59,7 +59,6 @@ namespace CriticalMass.Runtime.Game
             CriticalMass.Runtime.View.Art.PoseDoctor.On = true;
             GameFlow.ForceEnabled = true;
             StoryIntro.PlayOnFirstLaunch = false;
-            ControlsCardScreen.AutoFirstTime = false;   // it would cover the first pictures on a fresh profile
             Application.runInBackground = true;
             if (ParseSize(Word(SizeFlag), out int w, out int h)) (W, H) = (w, h);
             else if (Word(SizeFlag) != null) Debug.LogWarning($"{LogTag} {SizeFlag} {Word(SizeFlag)} is not a size like 1280x720; using {W}x{H}");

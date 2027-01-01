@@ -114,10 +114,12 @@ namespace CriticalMass.Runtime.Tests
         {
             foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson })
             {
-                Color team = CMTokens.Team(t), light = HitLooks2.FlashColour(team);
-                Assert.Less(Apart(Hue(team), Hue(light)), 20f, t + " keeps his hue");
-                Color.RGBToHSV(light, out _, out float s, out _);
-                Assert.Greater(s, 0.35f, t + " is not washed out");
+                // what a struck cloth in his team's colour looks like: the shader mixes the light in by this share
+                Color team = CMTokens.Team(t), struck = Color.Lerp(team.linear, HitLooks2.FlashLight.linear, HitLooks2.FlashShare).gamma;
+                Assert.Less(Apart(Hue(team), Hue(struck)), 20f, t + " keeps his hue");
+                Color.RGBToHSV(HitLooks2.FlashLight, out _, out float light, out float bright);
+                Assert.Less(light, 0.25f, "the light itself is nobody's colour: red is Crimson");
+                Assert.Greater(bright, 0.95f);
             }
             Assert.LessOrEqual(HitLooks2.FlashShareOf(false, true), 0.5f, "more than half of him is still his own shading");
             Assert.Less(HitLooks2.FlashShareOf(true, true), HitLooks2.FlashShareOf(false, true));

@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.Game
     /// <item>hatch: ten seconds before to fifteen after, from two cameras, for a side and wild; then its face.</item>
     /// <item>hits: two swings of every class from one camera, a dug bridge, a hill held and contested, a slam of a kaiju who fights for the
     /// player and of one who fights against them (DemoTour.Hits); once as it is and once with -hitLooks2.</item>
+    /// <item>bridge: three who walk over a bridge, a landing, the kaiju on it, from above and from behind (DemoTour.Bridge); once as it is
+    /// and once with -bridgeGive.</item>
     /// <item>camera-hands: the third-person camera: turns of 45, 90 and 180 while walking, turned by hand, a strafe before an enemy, and
     /// the top-down camera that stays as it is (DemoTour.CameraHands).</item>
     /// <item>crowd: 16 against 16 on the hill, one stopped moment on Low, Medium and High.</item>
@@ -43,7 +45,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "breaks", "crowd", "camera-hands" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "clear-screen" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -96,8 +98,15 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "slam") yield return SlamStops();
                     else if (parts[i] == "hatch") yield return HatchStops();
                     else if (parts[i] == "hits") yield return HitStops();
+                    else if (parts[i] == "bridge") yield return BridgeStops();
+                    else if (parts[i] == "hatch-moment") yield return HatchMomentStops();
                     else if (parts[i] == "breaks") yield return BreakStops();
+                    else if (parts[i] == "own-walls") yield return OwnWallStops();
                     else if (parts[i] == "camera-hands") yield return CameraHandsStops();
+                    else if (parts[i] == "first-minutes") yield return FirstMinutesStops();
+                    else if (parts[i] == "water") yield return WaterStops();
+                    else if (parts[i] == "class-fun") yield return ClassFunStops();
+                    else if (parts[i] == "clear-screen") yield return ClearScreenStops();
                     EndClip();
                     _slow = 1;
                 }

@@ -53,7 +53,9 @@ namespace CriticalMass.Runtime.Menus
             string deed = null;
             switch (me.Cls)
             {
-                case ClassId.Healer: if (Whole(me.HealingDone) > 0) deed = "You healed " + NumberCache.Int(Whole(me.HealingDone)) + " health."; break;
+                case ClassId.Healer: if (Whole(me.HealingDone) > 0) deed = "You healed " + NumberCache.Int(Whole(me.HealingDone)) + " health.";
+                    if (CriticalMass.Runtime.View.ClassFun.On) deed = CriticalMass.Runtime.View.ClassFun.SavedLine(CriticalMass.Runtime.View.ClassFun.SavedBy(me.Id)) ?? deed;
+                    break;
                 case ClassId.Farmer: if (me.Biomass > 0) deed = "You fed the egg " + NumberCache.Int(me.Biomass) + " biomass."; break;
                 case ClassId.Builder: if (me.StructuresBuilt > 0) deed = me.StructuresBuilt == 1 ? "You built 1 thing." : "You built " + NumberCache.Int(me.StructuresBuilt) + " things."; break;
                 case ClassId.Demolitions: if (me.StructuresBlown > 0) deed = me.StructuresBlown == 1 ? "You blew up 1 thing." : "You blew up " + NumberCache.Int(me.StructuresBlown) + " things."; break;

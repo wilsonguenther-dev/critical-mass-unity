@@ -15,6 +15,8 @@ namespace CriticalMass.Runtime.View.Reactions
     /// life: a mark is shown fully until 30% of its life is left, then fades (the shader), and a quarter-second fade pass
     /// takes 0.25 / PaintSeconds off every texel's life. At High, fighters leave footprints on grass and dirt, and the
     /// Kaiju's steps (KaijuStep forces) leave big ones. View only. No allocation after Start.
+    /// With GroundMarks on it also keeps what stays for the match (BattleMarks), a second, smaller map that the hill's stone and the
+    /// bridges read too (_CMWearTex).
     /// </summary>
     [DefaultExecutionOrder(70)]
     public sealed class GroundPaint : MonoBehaviour, IGroundPaintTarget, IWorldForceListener
@@ -39,6 +41,13 @@ namespace CriticalMass.Runtime.View.Reactions
         private double[] _px, _pz, _stride;
         private bool[] _has;
         private byte[] _foot;
+        private BattleMarks _marks;
+        private Texture2D _wear;
+        private float _wearAt;
+
+        public static readonly int WearTexId = Shader.PropertyToID("_CMWearTex"), WearRectId = Shader.PropertyToID("_CMWearRect");
+        /// <summary>What the match has left so far; null while the switch is off.</summary>
+        public BattleMarks Marks => _marks;
 
         public bool Accepts => _rt != null && isActiveAndEnabled;
         public int Frame { get; private set; }
@@ -64,6 +73,7 @@ namespace CriticalMass.Runtime.View.Reactions
             if (_fx != null && _fx.Scene != null && ReferenceEquals(_fx.Scene.Paint, this)) _fx.Scene.Paint = null;
             if (_subscribed != null) _subscribed.Unsubscribe(this);
             ReleaseRt();
+            DropMarks();
             if (_mat != null) Destroy(_mat);
             if (_quad != null) Destroy(_quad);
             if (_builder != null) Destroy(_builder.Mesh);
@@ -84,6 +94,7 @@ namespace CriticalMass.Runtime.View.Reactions
             _world = w;
             _budget = ReactionBudget.Current;
             ReleaseRt();
+            KeepMarks(w);
             if (_mat == null || w == null || w.Map == null) return;
             int n = _budget.PaintSize;
             _rt = new RenderTexture(n, n, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
@@ -110,6 +121,54 @@ namespace CriticalMass.Runtime.View.Reactions
             _driver.Ticked += OnTicked;
         }
 
+        /// <summary>A clean map for a new match (made once, with the world).</summary>
+        private void KeepMarks(World w)
+        {
+            DropMarks();
+            if (!Dressing.GroundMarks.On || w == null || w.Map == null) return;
+            _marks = new BattleMarks(w.Map, _budget.WearTexels, _budget.MarksBig, _budget.MarksSmall, World.ActorCapacity(_driver.Config), _driver.Config.SimHz);
+            _wear = new Texture2D(_marks.Cols, _marks.Rows, TextureFormat.RGBA32, false, true)
+            {
+                name = "Battle Marks", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+            };
+            _marks.Urgent = true;
+            UploadMarks();
+            Shader.SetGlobalTexture(WearTexId, _wear);
+            Shader.SetGlobalVector(WearRectId, new Vector4(0f, 0f, 1f / Mathf.Max(1, w.Map.Width), 1f / Mathf.Max(1, w.Map.Height)));
+            Dressing.GroundMarks.Kept = true;
+            _driver.Ticked -= OnTicked;
+            _driver.Ticked += OnTicked;
+        }
+
+        private void DropMarks()
+        {
+            if (_marks == null) return;
+            _marks = null;
+            Dressing.GroundMarks.Kept = false;
+            Shader.SetGlobalVector(WearRectId, Vector4.zero);
+            if (_wear != null) Destroy(_wear);
+            _wear = null;
+        }
+
+        /// <summary>At once after a slam or a blast, else once in a while: feet do not hurry.</summary>
+        private void UploadMarks()
+        {
+            if (_marks == null || !_marks.Changed || (!_marks.Urgent && Time.unscaledTime < _wearAt)) return;
+            _wearAt = Time.unscaledTime + _budget.WearUpload;
+            _marks.Changed = _marks.Urgent = false;
+            _wear.LoadRawTextureData(_marks.Pixels);
+            _wear.Apply(false, false);
+        }
+
+        /// <summary>Stone or planks at a place: they crack where earth is dented. The hill is stone all over.</summary>
+        public static bool Hard(World w, float x, float z)
+        {
+            double hx = x - Dressing.WorldField.HillX, hz = z - Dressing.WorldField.HillZ, edge = Dressing.WorldField.RingEdge;
+            if (w.Map.Hill != null && hx * hx + hz * hz < edge * edge) return true;
+            GroundStuff s = GroundKinds.At(w.Map, x, z);
+            return s == GroundStuff.Stone || s == GroundStuff.Wood;
+        }
+
         private void OnDisable()
         {
             if (_driver != null) _driver.Ticked -= OnTicked;
@@ -133,6 +192,7 @@ namespace CriticalMass.Runtime.View.Reactions
                 _subscribed = bus;
                 bus?.Subscribe(this);
             }
+            UploadMarks();
             if (_rt == null) return;
             // b11-eh: stamped blood stains are GORE Full only, but nothing ever wiped them when the setting dropped, so a
             // Full fight's stains stayed on the ground at Reduced and Off for the paint's whole life (up to 40 s at High).
@@ -190,6 +250,7 @@ namespace CriticalMass.Runtime.View.Reactions
         /// <summary>Kaiju steps leave a big print (High), every tier stamps nothing else here: FxScene sends the rest.</summary>
         public void OnForce(ref WorldForce f)
         {
+            if (_marks != null && _world != null) _marks.Force(in f, Hard(_world, f.X, f.Z));
             if (!_budget.Footprints || _rt == null || f.Source != ForceSource.KaijuStep) return;
             if (f.Surface != Effects.Surface.Grass && f.Surface != Effects.Surface.Dirt) return;
             Print(f.X, f.Z, f.Y, 0.55f, (f.Seed & 1) != 0 ? 0.4f : -0.4f, f.DirX, f.DirZ, f.Surface);
@@ -198,6 +259,7 @@ namespace CriticalMass.Runtime.View.Reactions
         /// <summary>Fighter footprints (High): every 0.9 u of travel on grass or dirt, alternating feet.</summary>
         private void OnTicked(World w)
         {
+            _marks?.Tick(w);
             if (!_budget.Footprints || _rt == null || _px == null) return;
             int n = Mathf.Min(w.ActorCount, _px.Length);
             WorldForceBus bus = WorldForceBus.Active;

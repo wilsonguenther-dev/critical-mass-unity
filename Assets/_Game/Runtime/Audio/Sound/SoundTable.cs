@@ -236,6 +236,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             // ---- the Kaiju
             C("kaiju_hatch", null, S("kaiju_hatch"), 1f, 1f, 0f, 1, 2f, 100, Huge, caption: "The Kaiju hatches", variants: 1),
             C("egg_knock", null, S("egg_knock"), 0.6f, 1f, 0.06f, 2, 0.05f, 92, Huge, caption: "Something knocks inside the egg", variants: 2),
+            C("egg_heart", null, S("px_heartbeat"), 0.6f, 1f, 0f, 1, 0.1f, 91, Huge, variants: 1),   // HatchMoment: played low and slow, from the egg
             C("hatch_land", null, S("hatch_land"), 0.95f, 1f, 0.02f, 1, 1f, 96, Huge, variants: 1),
             C("kaiju_roar", null, S("kaiju_roar"), 0.9f, 1f, 0.04f, 1, 1.5f, 90, Huge, caption: "Kaiju roars", variants: 2),
             C("kaiju_roar_wild", null, S("kaiju_roar_wild"), 1f, 1f, 0.02f, 1, 1.5f, 97, Huge, caption: "Kaiju roars, confused", variants: 1),
@@ -264,6 +265,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
             // ---- egg, corruption, shrine, gathering
             C("egg_feed", F("confirmation_002"), S("egg_feed"), 0.45f, 1f, 0.03f, 2, 0.2f, 30, Mid),
+            C("feed_note", F("confirmation_002"), null, 0.3f, 1f, 0f, 4, 0f, 45, Mid),   // ClassFun: one note a piece of the load, rising (no pitch of chance)
             // Fed by amount (SoundFeed.FeedNotes): one note for a leaf, five for a heap.
             C("feed_1", null, S("feed_1"), 0.42f, 1f, 0f, 1, 0.08f, 34, Mid, variants: 1),
             C("feed_2", null, S("feed_2"), 0.44f, 1f, 0f, 1, 0.08f, 35, Mid, variants: 1),

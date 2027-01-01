@@ -347,7 +347,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (HillState h in System.Enum.GetValues(typeof(HillState)))
             {
                 s.Hill = h;
-                foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.HoldToTheEnd })
+                foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.Scores })
                     Assert.AreEqual("Stand on the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
             }
         }
@@ -361,7 +361,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.WildOnHill = true;
             Assert.AreEqual(DemoHudWords.WildHill, DemoHudWords.Line(GuideStep.None, s));
             s.KaijuNear = true;
-            foreach (GuideStep g in new[] { GuideStep.None, GuideStep.HoldToTheEnd, GuideStep.Feed })
+            foreach (GuideStep g in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Feed })
                 StringAssert.DoesNotContain("hill", DemoHudWords.Line(g, s).ToLowerInvariant());
             s.Kaiju = KaijuState.Azure;
             s.KaijuNear = false;
@@ -505,12 +505,30 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---- the switch
 
         [Test]
-        public void TheSecondMatchScreenIsOffUntilTheOwnersSayYes()
+        public void TheSecondMatchScreenIsOnSinceTheOwnersSaidYes()
         {
             MatchScreenTwo.Override = null;
-            Assert.IsFalse(MatchScreenTwo.Default, "the owners' yes is this one line");
-            Assert.IsFalse(MatchScreenTwo.On);
-            Assert.AreEqual(106f, DemoHudLayout.LineY);
+            Assert.IsTrue(MatchScreenTwo.Default, "the owners' yes is this one line");
+            Assert.IsTrue(MatchScreenTwo.On);
+            Assert.AreEqual(144f, DemoHudLayout.LineY);
+            MatchScreenTwo.Override = false;
+            Assert.AreEqual(106f, DemoHudLayout.LineY, "the screen before it");
+        }
+
+        /// <summary>Only the demo's screen leaves the names out until they are asked for: the full game shows them, as its settings page says.</summary>
+        [Test]
+        public void NamesAreHiddenByDefaultOnlyInTheDemo([Values] bool demo, [Values] bool two)
+        {
+            bool had = CmPrefs.HasKey(Menu.SettingsExtras.HideNamesKey);
+            int was = CmPrefs.GetInt(Menu.SettingsExtras.HideNamesKey);
+            try
+            {
+                CmPrefs.DeleteKey(Menu.SettingsExtras.HideNamesKey);
+                DemoBuild.On = demo;
+                MatchScreenTwo.Override = two;
+                Assert.AreEqual(demo && two, Menu.SettingsExtras.HideNames);
+            }
+            finally { if (had) CmPrefs.SetInt(Menu.SettingsExtras.HideNamesKey, was); }
         }
 
         [Test]

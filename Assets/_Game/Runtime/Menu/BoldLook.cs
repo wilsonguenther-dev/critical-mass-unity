@@ -169,13 +169,14 @@ namespace CriticalMass.Runtime.Menu
             new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.555f, 0.185f, 0.36f), new Vector3(0.475f, 0.2f, 0.4f),
         };
         public static Vector3 HeadOf(ClassId c) => (NewMenuPictures.On ? NewHead : Head)[(int)c];
-        public const string Kaiju = "bold-kaiju", KaijuLime = "bold-kaiju-lime", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", HatchlingLime = "bold-hatchling-lime", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+        public const string Kaiju = "bold-kaiju", KaijuLime = "bold-kaiju-lime", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", HatchlingLime = "bold-hatchling-lime", HatchlingCrimson = "bold-hatchling-crimson", Hill = "bg-hill", SoftHill = "bg-hill-soft";
 
-        /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on,
-        /// and nobody's has only lime crystals once KaijuLook.LimeWhenNobodys is.</summary>
+        /// <summary>The baby on the results page; a wild one is purple and frightened with KaijuLook.FrightenedBaby. With
+        /// KaijuLook.LimeWhenNobodys the one cyan crystal is Azure's alone: lime on nobody's, red on Crimson's, as in the match.</summary>
         public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
             state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild
-            : CriticalMass.Runtime.View.Art.KaijuLook.IsLime(state) ? HatchlingLime : Hatchling;
+            : CriticalMass.Runtime.View.Art.KaijuLook.IsLime(state) ? HatchlingLime
+            : state == CriticalMass.Sim.Core.KaijuState.Crimson && CriticalMass.Runtime.View.Art.KaijuLook.Lime ? HatchlingCrimson : Hatchling;
 
         /// <summary>The kaiju of the main menu is on nobody's side.</summary>
         public static string MenuKaiju => CriticalMass.Runtime.View.Art.KaijuLook.Lime ? KaijuLime : Kaiju;
@@ -190,6 +191,7 @@ namespace CriticalMass.Runtime.Menu
             yield return Hatchling;
             yield return HatchlingWild;
             yield return HatchlingLime;
+            yield return HatchlingCrimson;
             for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
             yield return Figure(ClassId.Miner, TeamId.Crimson);
         }

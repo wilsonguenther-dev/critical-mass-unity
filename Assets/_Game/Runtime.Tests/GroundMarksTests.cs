@@ -15,12 +15,18 @@ namespace CriticalMass.Runtime.Tests
     {
         static WorldPlan PlanNow() => WorldDresser.Plan(SkybreakBasinMap.BuildSkybreakBasin(GameConfig.CreateDefault()), BasesFile.Load(), WorldKitCatalog.Load().Centroid, WorldKitCatalog.Load().Body);
 
+        [TearDown]
+        public void Reset() => WorldPolish2.ResetForTests();
+
         [Test]
-        public void EveryPuddleAndTheShrinesPoolIsPaintedAsWater()
+        public void EveryPuddleAndTheShrinesPoolIsPaintedAsWater([Values] bool polish)
         {
+            WorldPolish2.Set(polish);
             WorldPlan plan = PlanNow();
             List<GroundMarks.Pool> pools = GroundMarks.Pools(plan);
-            Assert.AreEqual(plan.Placements.Count(p => p.Piece == GroundMarks.Puddle) + 1, pools.Count);
+            int all = plan.Placements.Count(p => p.Piece == GroundMarks.Puddle) + 1;
+            if (polish) Assert.That(pools.Count, Is.InRange(2, all), "none on a lane: WorldPolish2Tests");
+            else Assert.AreEqual(all, pools.Count);
             int cols = plan.Width * ContactShade.TexelsPerUnit, rows = plan.Height * ContactShade.TexelsPerUnit;
             byte[] px = GroundMarks.Compute(plan, null, cols, rows, true), dry = GroundMarks.Compute(plan, null, cols, rows, false);
             int At(byte[] b, float x, float z) => b[((int)(z * ContactShade.TexelsPerUnit) * cols + (int)(x * ContactShade.TexelsPerUnit)) * 4 + 1];

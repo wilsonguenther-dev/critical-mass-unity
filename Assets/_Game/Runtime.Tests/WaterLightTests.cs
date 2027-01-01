@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.View.Atmosphere;
 using CriticalMass.Runtime.View.Dressing;
@@ -7,7 +8,7 @@ using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests
 {
-    /// <summary>The WaterLight switch: off unless asked for, what each quality level gets, and that nothing of it can hide a fight.</summary>
+    /// <summary>The WaterLight switch: on since the owners' yes, what each quality level gets, and that nothing of it can hide a fight.</summary>
     public class WaterLightTests
     {
         const int High = FramePolicy.LevelMedium + 1;
@@ -149,11 +150,77 @@ namespace CriticalMass.Runtime.Tests
             WaterLight.Yaw = 225f;
             List<GroundMarks.Pool> pools = GroundMarks.WidePools(plan);
             WaterLight.Yaw = yaw;
-            Assert.AreEqual(2, pools.Count);
+            Assert.Greater(pools.Count, 4, "a stream, not one slab");
             Assert.Greater(GroundMarks.Inside(pools[1], 15.9f, 10f), 0.1f, "water right up to the edge");
             Assert.Greater(pools[1].HalfLong, WaterLight.FallHalf, "as wide as the fall");
             Assert.AreEqual(1f, Mathf.Abs(pools[1].AlongZ), 1e-4f, "it lies along the edge");
             Assert.AreEqual(1, GroundMarks.Pools(plan).Count, "none without the switch");
+
+            // From the lip inland there is always more water touching it, until a pool at least as wide as the stream.
+            var wet = new List<GroundMarks.Pool> { pools[1] };
+            for (int i = 2; i < pools.Count; i++)
+            {
+                GroundMarks.Pool p = pools[i];
+                Assert.IsTrue(wet.Exists(q => GroundMarks.Inside(q, p.X, p.Z) > 0f || GroundMarks.Inside(p, q.X, q.Z) > 0f), "a gap in the stream at " + i);
+                wet.Add(p);
+            }
+            Assert.Less(pools.GetRange(2, pools.Count - 2).Min(p => p.X), 14.1f, "it comes from inland");
+            foreach (GroundMarks.Pool p in pools.Skip(2))
+                for (int k = 0; k < 16; k++)
+                {
+                    float x = p.X + Mathf.Cos(k * Mathf.PI / 8f) * p.HalfShort, z = p.Z + Mathf.Sin(k * Mathf.PI / 8f) * p.HalfShort;
+                    Assert.IsTrue(z > 4f && z < 16f && x > 4f, "off the ground on a side that is not the fall's");
+                }
+        }
+
+        [Test]
+        public void TheShaderCountsTheSamePieces()
+        {
+            string s = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "_Game", "Art/Shaders/CMWaterLight.hlsl"));
+            StringAssert.Contains($"#define CM_WL_FALL_ROWS {WaterLight.FallRows}.0 ", s);
+            StringAssert.Contains("#define CM_WL_FALL_LEAD " + WaterLight.FallLead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ", s);
+        }
+
+        [Test]
+        public void AStreamGoesRoundATree()
+        {
+            WorldPlan plan = Field(12);
+            plan.Placements.Add(FallAt(16f, 10f, 90f));
+            plan.Placements.Add(At("env_tree_tall_s", "tree", 13.2f, 10f));
+            float yaw = WaterLight.Yaw;
+            WaterLight.Yaw = 225f;
+            List<GroundMarks.Pool> pools = GroundMarks.WidePools(plan);
+            WaterLight.Yaw = yaw;
+            foreach (GroundMarks.Pool p in pools) Assert.Less(GroundMarks.Inside(p, 13.2f, 10f), 0f, "water through the trunk");
+        }
+
+        [Test]
+        public void TheEggsBasinTakesTheWaterOfThePoolsAndNothingElseChanges()
+        {
+            var v = new[] { new Vector3(0f, 0.27f, 1.6f), new Vector3(0f, 0.8f, 0.95f), new Vector3(0.66f, 0.28f, 1.6f), new Vector3(0f, 0.27f, 3.3f), new Vector3(2f, 0.27f, 1.6f), new Vector3(0.1f, 0.27f, 1.6f) };
+            var cyan = new Color32(111, 192, 236, 0);
+            var ring = new Color32(247, 249, 246, 64);
+            var stone = new Color32(120, 118, 110, 0);
+            var c = new[] { cyan, cyan, ring, cyan, cyan, stone };
+            WaterLight.CalmBasin(v, c);
+            for (int i = 0; i < 3; i++) Assert.Less(c[i].b, 210, "no bright cyan or white beside the egg");
+            Assert.AreEqual(0, c[2].a, "the ring does not glow");
+            Assert.AreEqual(cyan, c[3]);
+            Assert.AreEqual(cyan, c[4]);
+            Assert.AreEqual(stone, c[5]);
+        }
+
+        [Test]
+        public void EveryFallEndsInACloudThatIsAlwaysThere()
+        {
+            var falls = new List<WaterLight.Pour> { new WaterLight.Pour { Lip = new Vector3(5f, 0f, -5f), Out = new Vector2(1f, 0f), Half = WaterLight.FallHalf } };
+            foreach (int level in new[] { FramePolicy.LevelLow, FramePolicy.LevelMedium, High })
+            {
+                List<AmbientSprite> banks = WaterLight.Sprites(WaterLight.For(level), falls, null, 112, 72).Where(s => s.Kind == 10 && s.Params.x > 0.5f).ToList();
+                Assert.GreaterOrEqual(banks.Count, 1);
+                Assert.Less(banks[0].Anchor.y, -4f, "at the foot, not before the rock");
+                Assert.Greater(banks[0].Size, WaterLight.FallHalf * 2f, "wider than the water");
+            }
         }
 
         [Test]

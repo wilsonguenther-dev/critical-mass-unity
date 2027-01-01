@@ -7,8 +7,8 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// World polish 2: one switch for the whole round, OFF unless the game is started with <c>-worldPolish2</c> (the world tour turns it
-    /// on for its "after" pictures). Tiled roofs instead of flat bright slabs, four ground looks instead of one, lanes a stranger can
+    /// World polish 2: one switch for the whole round, ON since the owners' yes of 2026-12-31 (off: a film with
+    /// <c>-without worldPolish2</c>, and the world tour's "before" pictures). Tiled roofs instead of flat bright slabs, four ground looks instead of one, lanes a stranger can
     /// follow to the hill, plants in the meadows, along walls and over the edges, a heavy rock under every island, planks of different
     /// woods, trees of different greens, calmer stone where people fight. View only: no cell, height, path or rule is read back from
     /// here, nothing here reaches a checksum, and everything is worked out while the world is built.
@@ -17,8 +17,8 @@ namespace CriticalMass.Runtime.View.Dressing
     public static class WorldPolish2
     {
         public const string Flag = "-worldPolish2";
-        /// <summary>The owners' yes: true turns it on for everyone.</summary>
-        public const bool Default = false;
+        /// <summary>The owners' yes.</summary>
+        public const bool Default = true;
         public const float MostOnGround = 0.3f;
         /// <summary>Plants keep this far from the middle of a lane, u.</summary>
         public const double PlantsFromLane = 1.9;
@@ -28,13 +28,15 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             get
             {
-                if (!_parsed) { _on = Default || Parse(Environment.GetCommandLineArgs()); _parsed = true; }
+                if (!_parsed) { _on = (Default || Parse(Environment.GetCommandLineArgs())) && !Game.FilmLooks.Without(Flag); _parsed = true; }
                 return _on;
             }
         }
         public static bool Parse(string[] args) => args != null && Array.IndexOf(args, Flag) >= 0;
         /// <summary>The tour and the tests; the world must be built again afterwards.</summary>
         public static void Set(bool on) { _on = on; _parsed = true; }
+        /// <summary>Tests: what the game starts with is asked for again.</summary>
+        public static void ResetForTests() => _parsed = false;
 
         // ------------------------------------------------------------------------------------------------- the ground looks
         public enum Look { Road, Court, Track, Garden }
@@ -168,14 +170,20 @@ namespace CriticalMass.Runtime.View.Dressing
 
         // ------------------------------------------------------------------------------------------------- colour, point by point
         /// <summary>How a placement's colours are changed while its chunk is combined (0 = not at all).</summary>
-        public struct Tone { public byte Kind; public uint Seed; }
+        public struct Tone
+        {
+            public byte Kind;
+            public uint Seed;
+            /// <summary>A deck tile at an end of its bridge: a few of its boards are mossy.</summary>
+            public bool End;
+        }
         public const byte Planks = 1, Leaves = 2, Rubble = 3, Courses = 4, Arena = 5;
 
         public static Tone ToneOf(in WorldPlacement p, double width)
         {
             string s = p.Piece;
             var t = new Tone { Seed = WorldDresser.H32((long)Math.Floor(p.SimX * 8), (long)Math.Floor(p.SimZ * 8), 5501) };
-            if (s.StartsWith("env_bridge_", StringComparison.Ordinal)) t.Kind = Planks;
+            if (s.StartsWith("env_bridge_", StringComparison.Ordinal)) { t.Kind = Planks; t.End = p.SpanB > p.SpanA && (p.SpanA <= 0.001f || p.SpanB >= 0.999f); }
             else if (s.StartsWith("env_tree_", StringComparison.Ordinal) || s == "env_bush")
             {
                 if ((p.SimX - 56) * (p.SimX - 56) + (p.SimZ - 64) * (p.SimZ - 64) < 196) return t;
@@ -194,8 +202,11 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>Set in a part's number when it is a board of the deck.</summary>
         public const int Deck = 1 << 24;
-        /// <summary>How much of its colour a deck board keeps, and how bright it is.</summary>
-        public const float DeckColour = 0.50f, DeckValue = 0.77f;
+        /// <summary>How much of its colour a deck board keeps, and how bright it is: the model's own warm honey brown, a step darker than who walks on it.</summary>
+        public const float DeckColour = 0.95f, DeckValue = 0.84f;
+        /// <summary>The model's boards are light and dark in turn, which drew stripes across the deck: the top of each goes DeckEven of the way
+        /// to their middle brightness, DeckGrey (0 to 255); its sides stay dark, so the gaps between the boards are still seen.</summary>
+        public const float DeckEven = 0.90f, DeckGrey = 140f;
 
         /// <summary>Marks the boards people walk on in a bridge model's parts: long, flat and low. of is changed in place.</summary>
         public static void MarkDeck(Vector3[] v, int[] of)
@@ -224,13 +235,19 @@ namespace CriticalMass.Runtime.View.Dressing
             if (t.Kind == Planks)
             {
                 if (r < b) return c;   // iron, rope and stone keep their colour
-                // One weathered brown, a plank a little lighter or darker than the next (5% each way): fighters stand out on it, so the
-                // boards they walk on are the calmest and darkest wood; rails and posts keep more of their colour.
+                // One warm honey brown, a plank a little lighter or darker than the next (4% each way). Fighters stand out on it by value
+                // (at least 0.12), not because the wood is dull; rails and posts are as warm. Moss only on a few boards where the bridge meets the land.
                 uint h = (t.Seed + (uint)(part & (Deck - 1)) * 2654435761u) * 2246822519u;
                 h ^= h >> 13;
                 bool deck = (part & Deck) != 0;
-                float grey = 0.30f * r + 0.59f * g + 0.11f * b, own = deck ? DeckColour : 0.78f, v = (deck ? DeckValue : 0.97f) * (0.95f + 0.10f * ((h >> 8 & 255) / 255f));
+                float grey = 0.30f * r + 0.59f * g + 0.11f * b, own = deck ? DeckColour : 0.90f, v = (deck ? DeckValue : 0.97f) * (0.96f + 0.08f * ((h >> 8 & 255) / 255f));
+                if (deck && up > 0.5f && grey > 1f) v *= 1f + (DeckGrey / grey - 1f) * DeckEven;
                 r = (grey + (r - grey) * own) * v; g = (grey + (g - grey) * own) * v; b = (grey + (b - grey) * own) * v;
+                if (deck && t.End && (h >> 16 & 255) < 90)
+                {
+                    float moss = 0.25f + 0.25f * ((h >> 24) / 255f), l = (0.30f * r + 0.59f * g + 0.11f * b) / 113f;   // as bright as the board was
+                    r += (112f * l - r) * moss; g += (125f * l - g) * moss; b += (52f * l - b) * moss;
+                }
             }
             else if (t.Kind == Leaves)
             {

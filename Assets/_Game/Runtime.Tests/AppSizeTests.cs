@@ -36,7 +36,7 @@ namespace CriticalMass.Runtime.Tests
         static IEnumerable<string> CoveredPaths() =>
             AssetDatabase.FindAssets("t:Texture2D", Roots).Select(AssetDatabase.GUIDToAssetPath).Where(TextureBudget.Covers).Distinct();
 
-        /// <summary>The fighters' and the kaiju's pictures are here twice until the owners choose (NewMenuPictures); the game loads one
+        /// <summary>The fighters' and the kaiju's pictures are here twice as long as the old ones are kept to compare with (NewMenuPictures); the game loads one
         /// of the two sets, so the ceilings count the one in use.</summary>
         static bool OfTheOtherSet(string path)
         {

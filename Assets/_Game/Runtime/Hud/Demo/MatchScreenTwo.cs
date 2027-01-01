@@ -6,8 +6,8 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
-    /// The one switch for changes to the size, the place or the look of the approved match screen. They wait for the owners'
-    /// yes. A yes is one line: <see cref="Default"/> = true. A run started with -matchScreenTwo has it on for a film. On:
+    /// The one switch for changes to the size, the place or the look of the approved match screen. The owners said yes on
+    /// 2026-12-31; the screen before it is <see cref="Default"/> = false, or a film started with -without matchScreenTwo. On:
     /// a quiet first ten seconds, who scores under the score, a gold clock at the end, two lines in the egg box, a gold bar for
     /// the player, no names over the others until they are asked for, three lines of knock-outs that are about the player, the
     /// painted picture under the corner map, and a scoreboard with four columns.
@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Hud
     public static class MatchScreenTwo
     {
         /// <summary>The owners' yes.</summary>
-        public const bool Default = false;
+        public const bool Default = true;
 
         public const string Flag = "-matchScreenTwo";
         /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
@@ -56,6 +56,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
         public static string Chip(HudState s)
         {
+            if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
             int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
             if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
             if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Scoring[i];
@@ -75,7 +76,7 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return "It fights for Azure";
                 case KaijuState.Crimson: return "It fights for Crimson";
                 case KaijuState.Berserk: return "It fights everyone";
-                default: return "It fights for nobody";
+                default: return "It has no side";
             }
         }
 
@@ -86,7 +87,7 @@ namespace CriticalMass.Runtime.Hud
         static void ResetStatics()
         {
             Override = null;
-            _asked = Default || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), Flag) >= 0;
+            _asked = (Default || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), Flag) >= 0) && !Game.FilmLooks.Without(Flag);
         }
     }
 }
