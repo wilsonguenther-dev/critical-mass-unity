@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1168 fields.
+1170 fields.
 
 ## (top level)
 
@@ -1221,6 +1221,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.EaseBehind` | 1000 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | While the player's side is behind by more than this many points, the enemies neither regroup nor fight on. |
 | `Depth.Demo.Bots.CallBehind` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A side, either one, that is this many points behind before the hatch leaves the bushes and the egg and comes to the hill, everybody, until it is less than half as far behind. 0 = off. |
 | `Depth.Demo.Bots.VisitRound` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he loses sight of him, and so to and fro. |
+| `Depth.Demo.Bots.LetGoAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never. |
+| `Depth.Demo.Bots.LetGoRest` | 6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.CallLeaves` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... except this many, who go on feeding the egg. |
 | `Depth.Demo.Bots.SharpEnemies` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off. |
 | `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost (once all of them play at Normal, one more at a time at... |

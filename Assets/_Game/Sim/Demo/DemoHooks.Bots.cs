@@ -54,6 +54,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he
         /// loses sight of him, and so to and fro.</summary>
         public bool VisitRound = false;
+        /// <summary>Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never.</summary>
+        public double LetGoAfter = 0;
+        public double LetGoRest = 6;
         /// <summary>... except this many, who go on feeding the egg.</summary>
         public int CallLeaves = 0;
 
@@ -123,6 +126,7 @@ namespace CriticalMass.Sim.Config
             ScoutAfter = awake ? 8 : 0;
             CallBehind = awake ? 15 : 0;
             VisitRound = awake;
+            LetGoAfter = awake ? 12 : 0;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -162,6 +166,8 @@ namespace CriticalMass.Sim.Core
         public int Unseen;
         /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
         public int[] DigTick = new int[0];
+        /// <summary>Per fighter: steps he has fought the player away from the hill; below 0 the steps he still leaves him alone.</summary>
+        public int[] Chase = new int[0];
         /// <summary>Per side: it is behind and everybody is called to the hill.</summary>
         public bool[] Called = new bool[2];
         /// <summary>A wave is on its way or with him.</summary>
@@ -171,6 +177,7 @@ namespace CriticalMass.Sim.Core
         {
             Sharp = new byte[w.Actors.Length];
             DigTick = new int[w.Actors.Length];
+            Chase = new int[w.Actors.Length];
         }
 
         public void Reset()
@@ -182,6 +189,7 @@ namespace CriticalMass.Sim.Core
             Called[0] = Called[1] = false;
             Wave = false;
             Array.Clear(Sharp, 0, Sharp.Length);
+            Array.Clear(Chase, 0, Chase.Length);
             for (int i = 0; i < DigTick.Length; i++) DigTick[i] = World.NeverTick;
         }
     }
@@ -427,10 +435,39 @@ namespace CriticalMass.Sim.Core
             s.Rest = (int)(k.VisitRest * hz);
         }
 
+        static void LetGoStep(World w)
+        {
+            BotsDemoConfig k = Cfg(w).Bots;
+            if (!(k.LetGoAfter > 0)) return;
+            int[] chase = w.Demo.Bots.Chase;
+            BotsState st = BotBrain.GetBotsState(w);
+            for (int i = 1; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Team == w.Actors[0].Team) continue;
+                if (!a.Alive) chase[i] = 0;
+                else if (chase[i] < 0) chase[i]++;
+                else if (a.AiState == AiState.Fight && st.Target[i] == 0 && !ByTheHill(w))
+                {
+                    if (++chase[i] >= k.LetGoAfter * w.Config.SimHz) chase[i] = -(int)(k.LetGoRest * w.Config.SimHz);
+                }
+                else if (chase[i] > 0) chase[i]--;
+            }
+        }
+
+        static bool ByTheHill(World w)
+        {
+            double dx = w.X[0] - w.Map.Hill.X, dz = w.Z[0] - w.Map.Hill.Z, r = w.Map.Hill.R + 3;
+            return dx * dx + dz * dz <= r * r;
+        }
+
+        /// <summary>BotFsm: this enemy has chased the player long enough and leaves him alone for now; never round the hill.</summary>
+        public static bool LetsGo(World w, int id) => w.Demo != null && Cfg(w).Bots.LetGoAfter > 0 && w.Demo.Bots.Chase[id] < 0 && !ByTheHill(w);
+
         static bool CanVisit(World w, int id)
         {
             Actor a = w.Actors[id];
-            return a.Alive && a.Team != w.Actors[0].Team && !Benched(w, id) && a.CarryAmount == 0 && a.Cls != ClassId.Healer;
+            return a.Alive && a.Team != w.Actors[0].Team && !Benched(w, id) && a.CarryAmount == 0 && a.Cls != ClassId.Healer && !LetsGo(w, id);
         }
 
         /// <summary>How far he is; one who is already on his way counts as 6 u nearer, or two would swap the job at every step.</summary>

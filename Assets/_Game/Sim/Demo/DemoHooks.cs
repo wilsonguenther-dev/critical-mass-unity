@@ -100,6 +100,7 @@ namespace CriticalMass.Sim.Core
             BotsStep(w);
             SightStep(w);
             CallStep(w);
+            LetGoStep(w);
             WaveStep(w);
             DigStep(w);
             SwingsStep(w, dt);

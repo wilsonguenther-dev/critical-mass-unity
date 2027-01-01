@@ -27,7 +27,8 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual((10, 10.0, 2.5, 6.0, 5.0, 4.0, 3.0, 6.0), (second.FollowMost, second.FollowFrom, second.FollowStep, second.FollowBack, second.FollowEvery, second.VisitAfter, second.VisitRest, second.VisitStay));
             Assert.IsTrue(second.FightOn && second.Regroup && second.VisitBySight);
             Assert.IsFalse(first.VisitRound || second.VisitRound);
-            Assert.IsTrue(now.VisitRound);
+            Assert.AreEqual((0.0, 0.0), (first.LetGoAfter, second.LetGoAfter));
+            Assert.IsTrue(now.VisitRound && now.LetGoAfter > 0);
             Assert.Greater(now.CallBehind, 0);
             Assert.Greater(now.ScoutAfter, 0);
             now.Play(BotMix.BalancedBefore);

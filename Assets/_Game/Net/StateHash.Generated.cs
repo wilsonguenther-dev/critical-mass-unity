@@ -1114,6 +1114,7 @@ namespace CriticalMass.Net
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
             M(ref h, o.Alone);
             A(ref h, o.Called);
+            A(ref h, o.Chase);
             A(ref h, o.DigTick);
             M(ref h, o.Level);
             M(ref h, o.LevelTick);
