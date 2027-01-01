@@ -765,7 +765,10 @@ namespace CriticalMass.Runtime.View.Moments
             if (DemoHud.Active)   // the sandbox screen: plain words on the one line, the sound stays
             {
                 ActiveMoment a = m;
-                DemoMessages.Say(DemoHudWords.Moment(a.Request.Id, a.Request.Kaiju, _driver == null || _driver.World == null || _driver.World.Match.Hatched), Urgency.News, 3f);
+                World now = _driver != null ? _driver.World : null;
+                string words = DemoHudWords.Moment(a.Request, now != null ? now.Kaiju.State : a.Request.Kaiju, now == null || now.Match.Hatched);
+                if (words == null && a.Request.Id == MomentId.AllegianceTurns) return;   // not true, or not true any more: no sound for it either
+                DemoMessages.Say(words, Urgency.News, 3f, null, Game.LoudOrder.Of(a.Request.Id, a.Request.PlayerOwned));
                 PlaySound(false, a);
                 Started?.Invoke(a);
                 return;
@@ -943,6 +946,16 @@ namespace CriticalMass.Runtime.View.Moments
 
         private void PlaySound(bool takeover, in ActiveMoment m)
         {
+            // a feat's sting does not ring into something louder (LoudOrder); what has to be known has its own level in the sound table
+            Game.Shout about = Game.LoudOrder.Of(m.Request.Id, m.Request.PlayerOwned);
+            double at = Time.unscaledTimeAsDouble;
+            if (takeover) Game.LoudOrder.Start(about, at);   // it covers the screen: it is the moment
+            else
+            {
+                // on the full match screen somebody else's feat has words in the corner, and the sting belongs to them
+                if (DemoHud.Active ? Game.LoudOrder.Level(about, at) <= 0f : !Game.LoudOrder.Free(about, at) && Game.LoudOrder.Rows[(int)about].Under <= 0f) return;
+                Game.LoudOrder.Rings(about, at);
+            }
             if (!_clipsLoaded)
             {
                 _clipsLoaded = true;

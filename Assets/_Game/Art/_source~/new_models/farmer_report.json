@@ -351,18 +351,31 @@
   "FarmerNew_Face": 3000
  },
  "run_shift_frames": 0,
+ "run_back_shift_frames": 30,
  "stride": {
   "Run": {
    "seconds": 0.5333,
    "speed": 4.0244,
    "left_plant": 0.1875,
    "right_plant": 0.6875,
-   "lift": 0.261,
+   "lift": 0.225,
    "dir": [
     0.0,
     4.03
    ],
    "share": 0.281
+  },
+  "RunBack": {
+   "seconds": 0.5333,
+   "speed": 3.2019,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.111,
+   "dir": [
+    -0.0,
+    -3.2
+   ],
+   "share": 0.406
   },
   "Walk": {
    "seconds": 1.05,
@@ -532,10 +545,17 @@
   },
   "Run": {
    "body": [
-    -6.8,
-    45.4
+    -6.9,
+    39.9
    ],
-   "tool": 851.0
+   "tool": 905.2
+  },
+  "RunBack": {
+   "body": [
+    -2.6,
+    37.9
+   ],
+   "tool": 898.1
   },
   "Carry": {
    "body": [
@@ -563,28 +583,28 @@
     -5.4,
     61.0
    ],
-   "tool": 958.0
+   "tool": 964.8
   },
   "WalkBack": {
    "body": [
     -12.4,
     66.1
    ],
-   "tool": 912.0
+   "tool": 918.3
   },
   "StrafeL": {
    "body": [
     -26.2,
     159.3
    ],
-   "tool": 847.3
+   "tool": 848.8
   },
   "StrafeR": {
    "body": [
     -27.7,
     253.8
    ],
-   "tool": 697.8
+   "tool": 723.6
   },
   "JumpStart": {
    "body": [
@@ -699,7 +719,7 @@
    "tool": 278.8
   }
  },
- "written_mm": 0.022,
+ "written_mm": 0.038,
  "round_trip": {
   "rig": "Rig",
   "bones": 54,
@@ -715,6 +735,11 @@
     "worst_mm": 0.328
    },
    "Run": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.002
+   },
+   "RunBack": {
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.002
@@ -737,12 +762,12 @@
    "Walk": {
     "seconds": 1.05,
     "want": 1.05,
-    "worst_mm": 0.015
+    "worst_mm": 0.017
    },
    "WalkBack": {
     "seconds": 1.05,
     "want": 1.05,
-    "worst_mm": 0.011
+    "worst_mm": 0.016
    },
    "StrafeL": {
     "seconds": 0.8,
@@ -752,7 +777,7 @@
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.022
+    "worst_mm": 0.039
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -942,14 +967,15 @@
   "worst_mm": 0.328,
   "shape_mm": 0.0
  },
- "bytes": 10035724,
+ "bytes": 10333452,
  "from": {
-  "Idle": "the kit, farmer v4, Idle",
-  "IdleLook": "the kit, farmer v4, IdleLook",
-  "Run": "the kit, farmer v4, Run",
-  "Carry": "the kit, farmer v4, Carry",
-  "Hit": "the kit, farmer v4, Hit",
-  "Attack2HSlice": "the kit, farmer v4, Chop",
+  "Idle": "the kit, farmer v5, Idle",
+  "IdleLook": "the kit, farmer v5, IdleLook",
+  "Run": "the kit, farmer v5, Run",
+  "RunBack": "the kit, farmer v5, RunBack",
+  "Carry": "the kit, farmer v5, Carry",
+  "Hit": "the kit, farmer v5, Hit",
+  "Attack2HSlice": "the kit, farmer v5, Chop",
   "Walk": "the game, Walk of Warrior_Clips.fbx",
   "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
   "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",

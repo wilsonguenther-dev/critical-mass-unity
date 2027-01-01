@@ -181,7 +181,7 @@ namespace CriticalMass.Runtime.View
             double dx = w.X[me] - s.X, dz = w.Z[me] - s.Z;
             if (s.Actor == me || dx * dx + dz * dz < 144) SoundDirector.PlayCueAt("sub_big", s.X, s.Z, 1f, 1f);
             // his own always; somebody else's only to a player who is not fighting himself
-            if (s.Actor == me || !PxFight.Active) DemoMessages.Say(ClassFun.Blast(s.Count), Urgency.News, ClassFun.BlastWordsSeconds);
+            if (s.Actor == me || !PxFight.Active) DemoMessages.Say(ClassFun.Blast(s.Count), Urgency.News, ClassFun.BlastWordsSeconds, null, s.Actor == me ? Game.Shout.MyFeat : Game.Shout.TheirFeat);
         }
 
         void Saved(in ClassSignal s, int me)

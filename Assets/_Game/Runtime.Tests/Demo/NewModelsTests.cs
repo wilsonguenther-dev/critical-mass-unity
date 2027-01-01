@@ -259,28 +259,28 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         // --------------------------------------------------------------------------------------------------- the files
 
-        [TestCase(ArtMapping.MinerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.MinerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack2HChop, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
-        [TestCase(ArtMapping.WarriorNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.WarriorNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.AttackSlice, ArtMapping.Block, ArtMapping.Blocking, ArtMapping.BlockHit, ArtMapping.UseItem, ArtMapping.Gather,
             ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry, ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir,
             ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB, ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast,
             ArtMapping.SitDown, ArtMapping.SitIdle)]
-        [TestCase(ArtMapping.FarmerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.FarmerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack2HSlice, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
-        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.DemolitionsNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
-        [TestCase(ArtMapping.BuilderNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.BuilderNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
-        [TestCase(ArtMapping.HealerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
+        [TestCase(ArtMapping.HealerNew, ArtMapping.Idle, ArtMapping.IdleLook, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL,
             ArtMapping.StrafeR, ArtMapping.Attack, ArtMapping.Mend, ArtMapping.UseItem, ArtMapping.Gather, ArtMapping.Hit, ArtMapping.HitHeavy, ArtMapping.Carry,
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
@@ -841,7 +841,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             string file = ClassStrides.SourceOf(ArtMapping.Spec(key).ClipSource);
             Assert.IsTrue(ClassStrides.Covers(file));
-            foreach (string c in new[] { ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL, ArtMapping.StrafeR })
+            foreach (string c in new[] { ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack, ArtMapping.StrafeL, ArtMapping.StrafeR })
             {
                 Assert.IsTrue(ClassStrides.TryGet(file, c, out ClassStrides.Row row), c);
                 Assert.AreEqual(Entry(key).Clip(c).length, row.Length, 1f / 60f, c + " length");
@@ -852,7 +852,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         /// Measured the way the row was: the left toe box, over the frames its lowest point is within 2 cm of the ground.
         /// Strafes touch down too briefly to measure.</summary>
         [Test]
-        public void AFootOnTheGroundDoesNotSlide([ValueSource(nameof(NewFighters))] string key, [Values(ArtMapping.Run, ArtMapping.Walk, ArtMapping.WalkBack)] string clip)
+        public void AFootOnTheGroundDoesNotSlide([ValueSource(nameof(NewFighters))] string key, [Values(ArtMapping.Run, ArtMapping.RunBack, ArtMapping.Walk, ArtMapping.WalkBack)] string clip)
         {
             Assert.IsTrue(ClassStrides.TryGet(ClassStrides.SourceOf(ArtMapping.Spec(key).ClipSource), clip, out ClassStrides.Row row));
             GameObject go = Stand(key);
@@ -883,7 +883,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 frames++;
             }
             Assert.Greater(frames, 2, "the foot is planted for a while");
-            float speed = (clip == ArtMapping.WalkBack ? -1f : 1f) * moved / frames * 60f;
+            float speed = (clip == ArtMapping.WalkBack || clip == ArtMapping.RunBack ? -1f : 1f) * moved / frames * 60f;
             Debug.Log($"[NewModels] {key} {clip}: the planted sole runs back at {speed:F2} u/s, the row says {row.GroundSpeed:F2}");
             Assert.AreEqual(row.GroundSpeed, speed, row.GroundSpeed * 0.1f, "the foot slides");
         }

@@ -131,6 +131,11 @@ namespace CriticalMass.Runtime.Input
         public double TntRange, TntLead, MendRange;
         /// <summary>The auto-follow third-person view is playing: no idle bend.</summary>
         public bool ThirdPerson;
+        /// <summary>The player points at a wall or block his blow can take down and reach (AimWall.Ahead), and where its centre is.</summary>
+        public bool WallAhead;
+        public double WallX, WallZ;
+        /// <summary>The sim's SwingPending: what the press was meant for (a wall or an enemy) stands until the blow lands.</summary>
+        public bool Swinging;
     }
 
     /// <summary>
@@ -142,9 +147,12 @@ namespace CriticalMass.Runtime.Input
     {
         double _sticky;
         int _lock = -1;
+        bool _wall;
 
         /// <summary>The candidate id locked on the last Step (-1 none); an enemy unless LockIsAlly.</summary>
         public int Lock => _lock;
+        /// <summary>The last press is meant for a wall: no enemy takes it over.</summary>
+        public bool AtWall => _wall;
         /// <summary>The last lock is an ally (the Healer's mend).</summary>
         public bool LockIsAlly { get; private set; }
         /// <summary>The last Step engaged a new lock (a different target, or none before): report it once.</summary>
@@ -156,6 +164,7 @@ namespace CriticalMass.Runtime.Input
         {
             _sticky = 0;
             _lock = -1;
+            _wall = false;
             LockIsAlly = false;
             JustEngaged = false;
             BendUsed = 0;
@@ -175,6 +184,7 @@ namespace CriticalMass.Runtime.Input
             BendUsed = 0;
             if (t.Off || !f.HasRaw || c == null)
             {
+                _wall = false;
                 _lock = -1;
                 LockIsAlly = false;
                 _sticky = 0;
@@ -188,6 +198,7 @@ namespace CriticalMass.Runtime.Input
             if (f.Kind == AimPressKind.Ability && !f.Attacking) bend = 0;
             if (!(bend > 0))
             {
+                _wall = false;
                 _lock = -1;
                 LockIsAlly = false;
                 return;
@@ -208,7 +219,12 @@ namespace CriticalMass.Runtime.Input
             }
             double cone = t.ConeDeg;
             bool ally = false;
-            int pick = PickEnemy(f, c, n, t, cx0, cz0, was, LockIsAlly, out double pickCone);
+            // Whoever points at a wall within reach hits the wall, unless an enemy stands before it on that very line. Decided up to the
+            // press; through the wind-up it stands, so a passer-by never takes the blow over.
+            if (f.Kind != AimPressKind.Melee && f.Kind != AimPressKind.Healer) _wall = false;
+            else if (!f.Swinging) _wall = f.WallAhead && !EnemyBeforeWall(f, c, n, cx0, cz0);
+            double pickCone = t.ConeDeg;
+            int pick = _wall ? -1 : PickEnemy(f, c, n, t, cx0, cz0, was, LockIsAlly, out pickCone);
             if (f.Kind == AimPressKind.Healer)
             {
                 // Swing only when the enemy is inside her lantern reach (S2's rule: aim within 1.2 u of such an enemy swings);
@@ -235,6 +251,8 @@ namespace CriticalMass.Runtime.Input
             {
                 _lock = -1;
                 LockIsAlly = false;
+                // Keys and the following camera: the walking direction is what he points with, and the raw aim may lag behind it.
+                if (_wall && f.HasIntent && f.WallAhead && attackPhase) { ax = f.WallX; az = f.WallZ; }
                 return;
             }
             cone = pickCone;
@@ -265,6 +283,20 @@ namespace CriticalMass.Runtime.Input
             JustEngaged = id != was || ally != LockIsAlly;
             _lock = id;
             LockIsAlly = ally;
+        }
+
+        /// <summary>An enemy's body is on the line (ux, uz) and nearer than the wall: then he means the enemy.</summary>
+        static bool EnemyBeforeWall(in AimAssistFrame f, AimCandidate[] c, int n, double ux, double uz)
+        {
+            double wx = f.WallX - f.Px, wz = f.WallZ - f.Pz, wall = wx * wx + wz * wz;
+            for (int i = 0; i < n && i < c.Length; i++)
+            {
+                AimCandidate k = c[i];
+                if (!k.Enemy || !k.Alive || k.Hidden || !k.ClearLine) continue;
+                double dx = k.X - f.Px, dz = k.Z - f.Pz, along = dx * ux + dz * uz, off = dx * uz - dz * ux;
+                if (along > 0 && dx * dx + dz * dz <= wall && off * off <= k.Radius * k.Radius) return true;
+            }
+            return false;
         }
 
         static int PickEnemy(in AimAssistFrame f, AimCandidate[] c, int n, in AimAssistTuning t, double ux, double uz, int was, bool wasAlly, out double pickCone)

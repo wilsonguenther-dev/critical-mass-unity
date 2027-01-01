@@ -431,6 +431,9 @@ namespace CriticalMass.Runtime.View.Anim
 
             _hitAgeForPose = hasFx ? fx.HitT - (fx.Holding ? fx.HoldOffset : 0) : 1e9;
             if (_fresh == 1 && i == LocalSeat.Actor && !corpse) MeasureAhead(m, actor, cfg);
+            if (_shieldModel != m) { _shieldModel = null; _shieldW = 0f; }
+            bool shieldUp = !corpse && ShieldHold.IsUp(w, actor);
+            if (shieldUp && _shieldModel == null && ShieldHold.Fits(m) && PoseAt(m, ArtMapping.Blocking, 0)) { _shieldSlot = ShieldHold.Measure(m); _shieldModel = m; }
             m.BeginPose();
             Vector3 scale = Vector3.one * (hasFx ? fx.Scale : 1f);
             float idleW = 0f;
@@ -565,6 +568,14 @@ namespace CriticalMass.Runtime.View.Anim
             if (evaluated) _body.After();
             if (evaluated && !corpse && _demoK > 0) HitFeelDemo.Apply(m, _demoP, (float)_demoK, _tipHand, _tipFar);   // demo: the held wind-up, the strike, the follow-through
             if (evaluated && !corpse && _mvGuardW > 0.01f) ApplyGuardRaise(m);   // class moves readability item 1
+            if (_shieldModel != null)
+            {
+                // demo/shield-seen: the raised shield out in front, whatever the rest of him does; also the frame it is down again, for its size
+                float was = _shieldW;
+                _shieldW = corpse ? 0f : ShieldHold.Weight(_shieldW, shieldUp, (float)Math.Max(0, dSim));
+                bool felt = feed != null && i < feed.BlockTick.Length;
+                if (_shieldW > 0f || was > 0f) ShieldHold.Apply(m, _shieldSlot, _shieldW, felt ? ShieldHold.Kick((w.Tick + alpha - feed.BlockTick[i]) / w.Config.SimHz) : 0f);
+            }
             {
                 // Breathing: a 2% chest swell at 0.3 Hz while idle. fix/model-scale: set from the chest's rest scale, never
                 // multiplied in place (a clip without a chest scale curve, or a frozen simTime in a hit-stop, compounded it).
@@ -610,6 +621,10 @@ namespace CriticalMass.Runtime.View.Anim
         }
 
         double _actStart;
+        ModelView _shieldModel;   // demo/shield-seen: the model whose shield arm was measured, its slot's turn in the clip, how far the shield is up
+        Quaternion _shieldSlot;
+        float _shieldW;
+        public float ShieldWeight => _shieldW;
         float _mvGuardW, _mvChargeW, _mvChargeShare, _mvGlideW;   // class moves lane 6: guard, charge and glide pose weights
         /// <summary>Class moves lane 6 (tests, reviewer): the drawn guard / charge / glide pose weights this frame.</summary>
         public float MovesGuardWeight => _mvGuardW;
@@ -846,7 +861,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// markers made the backward-diagonal blend slide 0.39 u/u). Only the ground speed comes from the class.</summary>
         public static float Plant(string source, string clip) => ClipFacts.LeftPlant(clip, IsRunClip(clip) ? 0.203f : 0.281f);
 
-        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
+        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.RunBack || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
 
         /// <summary>Adds a locomotion clip, resolving clips this model lacks (the 8-clip set) and merging duplicates.</summary>
         void AddEntry(ModelView m, Locomotion.Dir d, float w, int k, bool runBand)

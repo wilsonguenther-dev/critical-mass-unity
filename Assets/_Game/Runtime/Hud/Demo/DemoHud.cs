@@ -117,8 +117,8 @@ namespace CriticalMass.Runtime.Hud
                     float w = panel ? LineMaxPanel : LineMax;
                     return new Rect((HudLayout.RefW - w) * 0.5f, LineY, w, MessageH);
                 }
-                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, MatchScreenTwo.On ? 118f : 100f)   // the board's title hangs where it was
-                     : new Rect(1556f, 14f, 340f, hot ? 162f : 146f);
+                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, EggRace.On ? EggRace.BoxH : MatchScreenTwo.On ? 118f : 100f)   // the board's title hangs where it was
+                     : new Rect(1556f, 14f, 340f, hot ? 162f : EggRace.On ? EggRace.BoxH : 146f);
                 case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
                 case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
                 case DemoBox.Map: return new Rect(1656f, 808f, 240f, 248f);
@@ -132,6 +132,25 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The map lies behind the open board, so it is switched off with it. The F1 tag is a presenter's word: it is on no
         /// player's screen, and the open board has its own title. The badge over the frozen bots belongs to the board.</summary>
         public static bool Shown(DemoBox b, bool panel) => b != DemoBox.Tag && (b == DemoBox.Map ? !panel : b != DemoBox.Frozen || panel);
+    }
+
+    /// <summary>
+    /// "Nothing eats this now" is news for a moment, not a goal: once it has been read for Seconds the goal line is given back, until
+    /// his hands have been empty. The prompt under the fight goes on naming the key that drops it.
+    /// </summary>
+    public struct LeftoverTold
+    {
+        public const float Seconds = 3f;
+        float _read;
+
+        public bool Done => _read >= Seconds;
+
+        /// <summary>carries: he still holds the leftover. reads: the line is on the screen now (no message lies over it).</summary>
+        public void Step(bool carries, bool reads, float dt)
+        {
+            if (!carries) _read = 0f;
+            else if (reads) _read += dt;
+        }
     }
 
     /// <summary>The words of the sandbox match screen (pure; no text is built per frame).</summary>
@@ -208,12 +227,16 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Is there an egg that food still wins? One that will hatch wild belongs to nobody, whoever fed it.</summary>
         static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
 
-        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill).</summary>
-        public static string Load(HudState s)
+        /// <summary>I carry food and there is no egg left that it could win.</summary>
+        public static bool Leftover(HudState s) => s.CarryAmount > 0 && s.Carry == CarryKind.Biomass && !CanWinTheEgg(s);
+
+        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill), or a
+        /// leftover that he has been told about (LeftoverTold).</summary>
+        public static string Load(HudState s, bool told = false)
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? DemoGuide.NoUse : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeToTheEgg;
             return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg && FirstMinutes.On ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
@@ -226,12 +249,12 @@ namespace CriticalMass.Runtime.Hud
         /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
         /// guide's step, a Farmer's egg, and else the hill, for where I am.
         /// </summary>
-        public static string Line(GuideStep step, HudState s)
+        public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
-            if (Load(s) is string load) return load;
+            if (Load(s, leftoverTold) is string load) return load;
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
@@ -257,6 +280,13 @@ namespace CriticalMass.Runtime.Hud
                 default: return null;
             }
         }
+
+        /// <summary>
+        /// What a moment says when its turn to speak comes, or null. It may have waited behind other news, so it is held against the
+        /// kaiju as it is now. An egg has no side to change: that the other team has fed it more stands in the egg's own box.
+        /// </summary>
+        public static string Moment(in View.Moments.MomentRequest q, KaijuState now, bool hatched) =>
+            q.Id == View.Moments.MomentId.AllegianceTurns && (q.OfTheEgg || !hatched || now != q.Kaiju) ? null : Moment(q.Id, q.Kaiju, hatched);
 
         public const string WildEgg = "Too much corruption. It's hearing voices.", WentWild = "It's wild and frightened. Get clear!";   // word for word what the voice says, so one event has one banner
 
@@ -301,7 +331,13 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The kaiju card's sub line and lines.</summary>
         public static string CardSub(KaijuState k) => Kaiju(k, true).ToUpperInvariant();
-        public static string[] CardLines(KaijuState k, bool hatched, double azure, double crimson, int corruption) => new[]
+        /// <summary>The card about the kaiju. Once it has hatched it says the box's own sentence about whose it is now; what it was fed is told as
+        /// what it was, never as the reason, and its corruption, which can change nothing any more, not at all.</summary>
+        public static string[] CardLines(KaijuState k, bool hatched, double azure, double crimson, int corruption) => hatched && k != KaijuState.Egg ? new[]
+        {
+            MatchScreenTwo.EggLine(k, true) + ".",
+            "As an egg it was fed " + (int)System.Math.Round(azure) + " by Azure and " + (int)System.Math.Round(crimson) + " by Crimson.",
+        } : new[]
         {
             Fed(k, hatched, azure, crimson) + ". Azure " + (int)System.Math.Round(azure) + ", Crimson " + (int)System.Math.Round(crimson) + ".",
             "It fights for the team that fed it more before it hatched.",
@@ -345,6 +381,7 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HillContested:
                 case Audio.AnnouncerTrigger.KaijuHill:
                 case Audio.AnnouncerTrigger.EggSoon:
+                case Audio.AnnouncerTrigger.FinalMinute:   // LastMinute writes it, by the clock on the screen
                 case Audio.AnnouncerTrigger.MultiKo2:
                 case Audio.AnnouncerTrigger.MultiKo3:
                 case Audio.AnnouncerTrigger.MultiKo4:

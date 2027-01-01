@@ -337,7 +337,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (slice > LastBuildWorstSliceMs)
                 {
                     LastBuildWorstSliceMs = slice;
-                    LastBuildWorstStage = _stage;
+                    LastBuildWorstStage = _piece != null ? _stage + " " + _piece : _stage;
                 }
                 BuildProgress = done ? 1f : Mathf.Clamp01((float)_buildDone / Math.Max(1, _buildTotal));
                 if (!done) return;
@@ -674,9 +674,10 @@ namespace CriticalMass.Runtime.View.Dressing
             _stage = "collect";
             // World polish 2 adds its own things after the plan's; the plan, and everything that reads it, stays as it was.
             bool polish = WorldPolish2.On;
-            IEnumerable<WorldPlacement> drawnNow = polish ? System.Linq.Enumerable.Concat(Plan.Placements, _extras ??= WorldPolish2.Extras(Plan, _map)) : Plan.Placements;
-            foreach (WorldPlacement p in drawnNow)
+            foreach (WorldPlacement p in Drawn(polish))
             {
+                if (p.Piece == null) { yield return null; continue; }   // the plants are still being worked out on their worker
+                _piece = p.Piece;
                 if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
@@ -710,9 +711,10 @@ namespace CriticalMass.Runtime.View.Dressing
                         list.Add((d, sub, m, sw));
                     }
                 }
-                if (!SceneryLod.LargeEnoughToCast(p.Piece)) continue;
-                int lightest = SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile);
-                if (lightest < 0) continue;
+                // A piece too small for a shadow is a step of its own too: without this the 700 plants of the second polish, which come one
+                // after the other, were all one step (build twenty-one: one loading frame of 390 ms).
+                int lightest = SceneryLod.LargeEnoughToCast(p.Piece) ? SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile) : -1;
+                if (lightest < 0) { _buildDone++; yield return null; continue; }
                 CollectParts(p, SceneryLod.LevelPiece(p.Piece, lightest), chunk, layout, only, parts);
                 foreach (var (pc, mat, d, sub, m) in parts)
                 {
@@ -723,6 +725,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 _buildDone++;
                 yield return null;
             }
+            _piece = null;
             _collectMs = bgw.Elapsed.TotalMilliseconds;
             _buildTotal += groups.Count + shadows.Count;
             // perf-smooth-1: every group's vertex streams are computed on worker threads; the main thread only makes the
@@ -793,6 +796,22 @@ namespace CriticalMass.Runtime.View.Dressing
             _combineMs = bgw.Elapsed.TotalMilliseconds - _collectMs;
             _streams = new StreamPool();
             UpdateLods();
+        }
+
+        /// <summary>The plan's things, then the second polish's plants. They are worked out on a worker while the plan's things are collected
+        /// (BuildSteps starts it); should they not be ready by then, a thing without a name says "wait a frame".</summary>
+        private IEnumerable<WorldPlacement> Drawn(bool polish)
+        {
+            foreach (WorldPlacement p in Plan.Placements) yield return p;
+            if (!polish) yield break;
+            if (_extras == null && _extrasTask != null)
+            {
+                while (!_extrasTask.IsCompleted) yield return default;
+                _extras = _extrasTask.Result;   // rethrows a worker exception here, on the main thread
+                _extrasTask = null;
+            }
+            _extras ??= WorldPolish2.Extras(Plan, _map);
+            foreach (WorldPlacement p in _extras) yield return p;
         }
 
         private readonly List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> _parts =
@@ -932,6 +951,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _cellMats.Clear();
             CriticalMass.Runtime.View.WallDamage.BreakableCellSet.ClearAll();
             _extras = null;
+            _extrasTask = null;
             foreach (KeyValuePair<Mesh, Mesh> kv in _roofed) if (kv.Value != kv.Key) Destroy(kv.Value);
             _roofed.Clear();
             _groups.Clear();
@@ -1057,6 +1077,7 @@ namespace CriticalMass.Runtime.View.Dressing
             MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
             BasesFile paintBases = _bases;
             StartShade();
+            if (WorldPolish2.On) _extrasTask = System.Threading.Tasks.Task.Run(() => WorldPolish2.Extras(fieldPlan, paintMap));   // pure arithmetic on the plan
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
@@ -1572,6 +1593,9 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>World polish 2: what it adds, worked out once a world (a dig only leaves out what stood on the dug cell).</summary>
         private List<WorldPlacement> _extras;
+        private System.Threading.Tasks.Task<List<WorldPlacement>> _extrasTask;
+        /// <summary>What the build is collecting now (LastBuildWorstStage names it).</summary>
+        private string _piece;
 
         private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
 
@@ -1741,7 +1765,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 int[] t = d.Subs[s];
                 var keep = new List<int>(t.Length);
                 for (int k = 0; k + 2 < t.Length; k += 3)
-                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]])) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]) && !(WaterLight.On && WaterLight.BasinUnderside(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]))) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
                 if (keep.Count < t.Length) d.Subs[s] = keep.ToArray();
             }
         }

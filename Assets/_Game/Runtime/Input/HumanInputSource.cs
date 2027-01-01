@@ -639,7 +639,15 @@ namespace CriticalMass.Runtime.Input
                 TntLead = Math.Min(cfg.Abilities.DemolitionsTnt.FuseTicks / cfg.SimHz, AimAssistTunables.TntLeadMaxSeconds),
                 MendRange = CombatFeel.MendRange(cfg),
                 ThirdPerson = thirdPerson,
+                Swinging = self.SwingPending,
             };
+            if (f.Attacking && level != AimHelpLevel.Off && !tnt && !abilityPress &&
+                AimWall.Ahead(w, me, hasIntent ? ix : State.AimX - px, hasIntent ? iz : State.AimZ - pz, f.Reach, out int wallX, out int wallZ))
+            {
+                f.WallAhead = true;
+                f.WallX = wallX + 0.5;
+                f.WallZ = wallZ + 0.5;
+            }
             _assist.Step(f, _cand, n, tun, out double fx, out double fz);
             if (_assist.Lock >= 0) State.SetAim(fx, fz);
             int lockId = _assist.Lock;
@@ -723,7 +731,7 @@ namespace CriticalMass.Runtime.Input
 
         private void OnApplicationFocus(bool f)
         {
-            if (!f) { State.Blur(); _castHolding = _castRelease = false; BiomassThrow.Cancel(); }
+            if (!f && !WindowFocus.Ignored) { State.Blur(); _castHolding = _castRelease = false; BiomassThrow.Cancel(); }
         }
     }
 }
