@@ -35,6 +35,7 @@ namespace CriticalMass.Runtime.View
         {
             if (pristine != Cell.Bridge || current == Cell.Bridge) return State.Whole;
             if (current == Cell.Void) return State.Hole;
+            if (TerrainEditMesh.IsFallen(pristine, current)) return State.Whole;   // the pillar lies on it: uncut, the deck runs on under the stones
             return TerrainEdits.Land(current) ? State.Mended : State.Whole;
         }
 

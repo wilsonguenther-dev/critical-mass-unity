@@ -420,8 +420,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.MapCrown, plain ? "The hill and who holds it" : "The hill: owner and capture share"); ly += step;
             LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += step;
             LegendIcon(x, ly, UiIcons.Banner[0], plain ? "Base: where a team starts" : "Base: spawn and safe ground"); ly += step;
-            LegendDisc(x, ly, CMTokens.Biomass.Color, plain ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += step;
-            LegendDisc(x, ly, CMTokens.Corruption.Color, plain ? DemoHudWords.CrystalSource : "Corruption source (can turn it wild)"); ly += step;
+            _bioWord = LegendDisc(x, ly, CMTokens.Biomass.Color, SourceWords(false, false, plain)); ly += step;
+            _darkWord = LegendDisc(x, ly, CMTokens.Corruption.Color, SourceWords(true, false, plain)); ly += step;
             if (!plain)
             {
                 VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
@@ -441,12 +441,22 @@ namespace CriticalMass.Runtime.Hud.Interact
             Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
-        void LegendDisc(float x, float y, Color c, string word)
+        Text _bioWord, _darkWord;
+
+        /// <summary>The list's words for a source, before and after the hatch.</summary>
+        public static string SourceWords(bool dark, bool hatched, bool demo) => demo ? DemoHudWords.Source(dark, hatched)
+            : dark ? (hatched ? "Corruption: no egg to feed" : "Corruption source (can turn it wild)") : hatched ? "Biomass: no egg to feed" : "Biomass source (feeds allegiance)";
+
+        /// <summary>What the map says over a source when it is pointed at.</summary>
+        public static string SourceHover(bool dark, bool hatched, bool demo) => hatched ? DemoHudWords.NoEggHover
+            : dark ? "CAN TURN THE EGG WILD" : demo ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE";
+
+        Text LegendDisc(float x, float y, Color c, string word)
         {
             VectorShape d = MenuUi.Shape(_space, "Legend " + word, ShapeKind.Circle, x + 3f, y + 3f, 20f, 20f, c, 8f);
             d.OutlinePx = 2f;
             d.RimPx = 0f;
-            Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
+            return Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
         void BuildTip()
@@ -634,6 +644,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             _kaijuZ = egg ? map.Shrine.Z : w.Kaiju.Z;
             _kaijuHp.Fill01 = s.KaijuMeter01;
             _kaijuHp.SetFill(egg ? CMTokens.EggSeam.Color : s.Kaiju == KaijuState.Berserk ? CMTokens.Corruption.Color : CMTokens.MeterOrange.Color);
+            HudText.Set(_bioWord, SourceWords(false, !egg, Demo.DemoBuild.On));
+            HudText.Set(_darkWord, SourceWords(true, !egg, Demo.DemoBuild.On));
             HudText.Set(_kaijuWord, egg ? HatchWord(s.UntilHatch) : KaijuWord(s, false));
             _shrine.gameObject.SetActive(!egg);
 
@@ -972,7 +984,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     ResourceNode n = w.Nodes[i];
                     bool corrupt = n.Kind == NodeKind.Corruption;
-                    SetTip(corrupt ? (Demo.DemoBuild.On ? "DARK CRYSTALS" : "CORRUPTION") : "BIOMASS", corrupt ? "CAN TURN THE EGG WILD" : Demo.DemoBuild.On ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
+                    SetTip(corrupt ? (Demo.DemoBuild.On ? "DARK CRYSTALS" : "CORRUPTION") : "BIOMASS", SourceHover(corrupt, _world.Match.Hatched && _world.Kaiju.State != KaijuState.Egg, Demo.DemoBuild.On), "CHARGES",
                         NumberCache.Int(Math.Max(0, n.Charges)), "/", NumberCache.Int(Math.Max(0, n.MaxCharges)), "DISTANCE", Distance(n.X, n.Z));
                     break;
                 }

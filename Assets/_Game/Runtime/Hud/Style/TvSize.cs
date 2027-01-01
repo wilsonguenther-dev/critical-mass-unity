@@ -79,6 +79,7 @@ namespace CriticalMass.Runtime.Hud.Style
         {
             int floor = _on ? TvSize.Floor(_scale) : 0;
             foreach (ContainedText c in GetComponentsInChildren<ContainedText>(true)) c.SetFloor(floor);
+            foreach (PromptStrip s in GetComponentsInChildren<PromptStrip>(true)) s.SetFloor(floor);
         }
 
         void OnEnable()

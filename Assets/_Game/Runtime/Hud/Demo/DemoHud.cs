@@ -159,21 +159,16 @@ namespace CriticalMass.Runtime.Hud
 
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
 
-        /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for.</summary>
+        /// <summary>The one goal of the match in its one wording, and what to do when they are on the hill with me.</summary>
+        public const string StandOnTheHill = "Stand on the hill", PushCrimson = "Push Crimson off the hill", PushAzure = "Push Azure off the hill";
+
+        /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for. Who has the hill is said by
+        /// the crown on the score, not by another way to say the same goal.</summary>
         public static string Goal(HillState hill, TeamId mine, bool noHill, bool away = false)
         {
             if (noHill) return string.Empty;
-            if (away)   // "hold the hill" is no help to somebody who is nowhere near it
-            {
-                if (hill == HillState.Contested) return "Goal: get to the hill and help";
-                if (hill == HillState.Neutral) return "Goal: go to the hill";
-                return hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson) ? "Goal: go and help hold the hill"
-                    : mine == TeamId.Azure ? "Goal: go and take the hill from Crimson" : "Goal: go and take the hill from Azure";
-            }
-            if (hill == HillState.Contested) return "Goal: win the fight on the hill";
-            if (hill == HillState.Neutral) return "Goal: take the hill";
-            bool ours = hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson);
-            return ours ? "Goal: hold the hill" : mine == TeamId.Azure ? "Goal: push Crimson off the hill" : "Goal: push Azure off the hill";
+            if (away || hill == HillState.Neutral || hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson)) return StandOnTheHill;
+            return mine == TeamId.Azure ? PushCrimson : PushAzure;
         }
 
         /// <summary>The clock box once the demo board has been opened: this match does not end by itself.</summary>
@@ -184,7 +179,7 @@ namespace CriticalMass.Runtime.Hud
             NoScoreAzure = "No score for Azure: its kaiju is on the hill", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill";
 
         public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
-            KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it", BackForTheEnd = "Get back to the hill for the end";
+            KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
 
         /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none.</summary>
         public static string Danger(HudState s)
@@ -200,7 +195,7 @@ namespace CriticalMass.Runtime.Hud
             if (step != GuideStep.Hatch && Danger(s) is string danger) return danger;
             if (s.KaijuBlocksHill >= 0 && step != GuideStep.Hatch)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
-            if (step == GuideStep.HoldToTheEnd && s.OffHill) return BackForTheEnd;
+            if (step == GuideStep.HoldToTheEnd) return Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
             return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 
@@ -253,6 +248,11 @@ namespace CriticalMass.Runtime.Hud
         public const string PickUpBiomass = "to pick up biomass", PickUpCrystals = "to pick up dark crystals";
         public const string FedBy = "FED BY", FeedSource = "Biomass: pick it up, feed the egg", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
         public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; dark crystals can turn it wild.";
+        /// <summary>The same places once the egg has hatched: nothing talks about feeding it any more.</summary>
+        public const string NoEggLeft = "There is no egg left to feed.", NoEggHover = "NO EGG TO FEED", CarryAfter = "What you carry. " + NoEggLeft,
+            CarrySlows = "What you carry slows you down.";
+        /// <summary>The map's list: a green bush and a dark crystal, before and after the hatch.</summary>
+        public static string Source(bool dark, bool hatched) => hatched ? (dark ? "Dark crystals: no egg to feed" : "Biomass: no egg to feed") : dark ? CrystalSource : FeedSource;
         public const string CarryCard = "Biomass wins the egg for your team. Dark crystals can turn it wild.";
 
         /// <summary>The kaiju card's sub line and lines.</summary>

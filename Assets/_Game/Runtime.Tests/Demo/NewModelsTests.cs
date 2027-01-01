@@ -781,6 +781,35 @@ namespace CriticalMass.Runtime.Tests.Demo
             else Assert.AreEqual(0, glow, "the shader turns the red Miner's crystals red (ArtMaterials.RedCrystals), the lime of the Farmer and the Builder is the same in both teams, and nothing on the Demolitions Expert glows");
         }
 
+        /// <summary>What the two removed test models were checked for, now on the fighters that are in the game.</summary>
+        [TestCaseSource(nameof(NewFighters))]
+        public void EveryBodyHasAPictureLayoutAndEveryPointHangsOnABone(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            SkinnedMeshRenderer[] bodies = Entry(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (string name in spec.Meshes)
+            {
+                SkinnedMeshRenderer r = bodies.FirstOrDefault(b => b.name == name);
+                Assert.IsNotNull(r, name);
+                Assert.IsTrue(r.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0), name + " has no picture layout");
+                Assert.AreEqual(0, r.sharedMesh.GetBonesPerVertex().ToArray().Count(b => b == 0), name + ": points on no bone");
+            }
+            var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(ArtMaterials.BaseMapOf(spec)));
+            Assert.IsTrue(ti.DoesSourceTextureHaveAlpha(), "the team cloth is marked in the picture's alpha");
+        }
+
+        /// <summary>Two test models came from a model maker the owner does not want in this game. They and their pictures stay out.</summary>
+        [Test]
+        public void TheTwoGeneratedTestModelsAreGone()
+        {
+            foreach (string key in new[] { "WarriorTex", "BuilderTex" })
+            {
+                Assert.IsNull(ArtMapping.Spec(key), key);
+                Assert.IsNull(Resources.Load<Texture2D>(key + "/" + key + "_Base"), key + "'s picture");
+                Assert.IsFalse(System.IO.Directory.Exists("Assets/_Game/Art/Characters/" + key), key + "'s folder");
+            }
+        }
+
         [TestCaseSource(nameof(Keys))]
         public void TrianglesAndPictureAreWithinTheLimits(string key)
         {

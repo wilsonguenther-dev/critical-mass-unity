@@ -117,8 +117,8 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (k)
             {
-                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. Take the hill" : "It chose Azure. Keep away from it";
-                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. Take the hill" : "It chose Crimson. Keep away from it";
+                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.StandOnTheHill : "It chose Azure. Keep away from it";
+                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.StandOnTheHill : "It chose Crimson. Keep away from it";
                 case KaijuState.Berserk: return DemoHudWords.KeepOut;
                 default: return "It chose nobody";
             }
@@ -130,15 +130,15 @@ namespace CriticalMass.Runtime.Hud
             switch (s)
             {
                 case GuideStep.Pillar: return "Knock over the stone pillar";
-                case GuideStep.Follow: return "Follow the crown to the hill";
-                case GuideStep.Stand: return "Stand on the hill to score";
+                case GuideStep.Follow:   // the crown with its name shows the way
+                case GuideStep.Stand:
+                case GuideStep.HoldToTheEnd: return DemoHudWords.StandOnTheHill;
                 case GuideStep.Gather: return TrialText.Fill("Hold {Interact} at a bush. ", device) + throwKey + " throws it";
                 case GuideStep.Throw: return throwKey + " throws it";
                 case GuideStep.Feed: return TrialText.Fill("Take biomass to the egg. Hold {Interact}", device);
                 // the number keys change the class; a controller has none, and picks it on the demo controls
                 case GuideStep.Dig: return TrialText.Fill(device == ControlDevice.Gamepad ? "D-pad left: pick the Miner, then {DigPlace}: dig the bridge away" : "Press 3, then {DigPlace}: dig the bridge away", device);
                 case GuideStep.DigNow: return TrialText.Fill("Press {DigPlace}: dig the bridge away", device);
-                case GuideStep.HoldToTheEnd: return "Hold the hill to the end";
                 case GuideStep.Board: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryCorruption;
                 case GuideStep.BoardHatch: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryHatch;
                 default: return null;

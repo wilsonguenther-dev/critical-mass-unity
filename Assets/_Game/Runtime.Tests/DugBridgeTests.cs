@@ -38,6 +38,7 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(DugBridges.State.Whole, DugBridges.Of(Cell.Bridge, Cell.Bridge));
             Assert.AreEqual(DugBridges.State.Hole, DugBridges.Of(Cell.Bridge, Cell.Void));
             Assert.AreEqual(DugBridges.State.Mended, DugBridges.Of(Cell.Bridge, Cell.Floor));
+            Assert.AreEqual(DugBridges.State.Whole, DugBridges.Of(Cell.Bridge, Cell.Wall), "the deck runs on under the fallen pillar");
             Assert.AreEqual(DugBridges.State.Whole, DugBridges.Of(Cell.Floor, Cell.Void), "a pit in the ground is not a bridge's");
             Assert.AreEqual(DugBridges.State.Whole, DugBridges.Of(Cell.Void, Cell.Bridge), "the fallen pillar's slabs");
         }
@@ -92,6 +93,22 @@ namespace CriticalMass.Runtime.Tests
                     area += Mathf.Abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) * 0.5f;
                 }
                 Assert.Greater(area, 0.85, x + "," + z + ": boards cover the square");
+            }
+        }
+
+        /// <summary>A square of bridge the pillar came down on: its stones and nothing else, so the squares beside it stay as they were.</summary>
+        [Test]
+        public void TheFallenPillarOnABridgeStaysInItsOwnSquare()
+        {
+            MapDef map = Map();
+            foreach (int i in BridgeCells(map))
+            {
+                int x = i % map.Width, z = i / map.Width;
+                TerrainEditMesh m = Built(map, i, Cell.Wall);
+                Assert.AreEqual(1, m.FallenCells, x + "," + z);
+                Assert.AreEqual(0, m.PatchCells + m.BridgeHoles, x + "," + z + ": no boards under the stones");
+                foreach (Vector3 p in m.Verts)
+                    Assert.IsTrue(p.x >= x - 1e-3f && p.x <= x + 1.001f && -p.z >= z - 1e-3f && -p.z <= z + 1.001f, x + "," + z + ": inside the square, " + p.x + ", " + -p.z);
             }
         }
 

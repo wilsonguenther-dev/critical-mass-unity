@@ -49,14 +49,17 @@ namespace CriticalMass.Runtime.Hud.Player
             }
         }
 
-        // ---- the sandbox match screen: plain hits cream, hard hits big and pink with a "!", heals green, all over the fighter
+        // ---- the sandbox match screen: plain hits cream, hard hits (Hard) the same letters, bigger, pink, with a "!", heals green, all over the fighter
 
         public const int DemoHardSize = 46;
         /// <summary>A name's height over its bar, the air between a number and what is under it, how far a number climbs, and
         /// the step to the side of a second number (px).</summary>
         public const float DemoNameRoom = 30f, DemoAir = 6f, DemoClimb = 40f, DemoSide = 44f;
 
-        public static bool Hard(Kind k) => k == Kind.Heavy || k == Kind.Crit || k == Kind.Critical;
+        /// <summary>The big pink number with a "!" is for a hit from behind or on an opening, a hit of 40 or more, and the one that
+        /// knocks out. The rules' "heavy" starts at 20, in the middle of everybody's plain swing: 20 was cream and 23 pink for no
+        /// reason a player could see, so a heavy hit is a plain number here.</summary>
+        public static bool Hard(Kind k) => k == Kind.Crit || k == Kind.Critical;
 
         static string Word(Kind k, int v) => k == Kind.Heal ? HealWord(v) : DemoHud.Active && Hard(k) ? DemoHudWords.HardHit(v) : NumberCache.Int(v);
 

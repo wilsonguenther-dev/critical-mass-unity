@@ -103,8 +103,8 @@ Shader "CM/Toon"
 
             // Main light shadow attenuation feeds the ramp test.
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            // Textured pilot (batch 12 AB): only materials with a base map enable it; the variant is kept in players by
-            // Art/Characters/WarriorTex/Resources/WarriorTex/CMToonArtTex.mat.
+            // Only materials with a base map enable it (the new fighters and kaiju); the variant is kept in players by
+            // Resources/Toon/CMToonArtTex.mat. Without that file they lose their picture in a build, not in the Editor.
             #pragma shader_feature_local _CMTOON_BASEMAP
 
             #include "CMToonCommon.hlsl"
