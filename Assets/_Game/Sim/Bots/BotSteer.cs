@@ -331,6 +331,11 @@ namespace CriticalMass.Sim.Bots
                     mode = next;
                 }
             }
+            if (DemoHooks.StepsBack(w, id, t) && FirstBlockedCell(map, x, z, x + x - rx, z + z - rz) < 0 && Toward(w, id, x + x - rx, z + z - rz, 0))   // demo-hook
+            {
+                st.InReach[id] = 0;
+                return;
+            }
             bool hitLine = !Phys.On(w, pc.WallsBlockHits) || SegmentClear.Clear(map, x, z, rx, rz);
             double dx = rx - x;
             double dz = rz - z;
@@ -1119,7 +1124,7 @@ namespace CriticalMass.Sim.Bots
             // that would mend is kept); every other class, and the rule off, is unchanged.
             if (output.Attack && !LightWeapons.BotKeepsPress(w, id, aimX, aimZ)) output.Attack = false;
             // DG-21 hesitation: an Easy bot holds its swing in SwingHesitation of 1/3-second windows (never for Normal).
-            if (output.Attack && BotSkill.HoldsSwing(w, id, st.Target[id]) && !DemoHooks.OpensFight(w, id, st.Target[id])) output.Attack = false;   // demo-hook: the last part
+            if (output.Attack && BotSkill.HoldsSwing(w, id, st.Target[id]) && !DemoHooks.OpensFight(w, id, st.Target[id]) && !DemoHooks.Impatient(w, id, st.Target[id])) output.Attack = false;   // demo-hook: the last part
             // Sim-physics lane (DG-84 / DG-85): a Hard bot steps out of a telegraphed claw cone or slam ring, and jumps a slam.
             BotSkillConfig dsk = BotSkill.Profile(w, id);
             // b15 bot brain: a kiter uses the dodge step and the slam jump at every skill level.
