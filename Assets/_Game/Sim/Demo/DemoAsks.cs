@@ -1,0 +1,146 @@
+// Demo tools: everything a line on the sandbox match screen can ask of a player, and how the match shows that he has done it. Pure
+// sim, so that the no-Unity tests can play each of them through (GoalsDoableTests); the words are in Runtime, and DemoAskWordsTests holds
+// every line against this list. A new line needs its ask here, and an ask that nobody can finish in the demo's rules fails there.
+using System;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Grid;
+
+namespace CriticalMass.Sim.Core
+{
+    /// <summary>One thing a line asks for. None = the line only tells him something.</summary>
+    public enum DemoAsk
+    {
+        None,
+
+        // everybody
+        StandOnTheHill, PushThemOff, FeedTheEgg, FeedCrystals, DropTheLoad, KeepAway, HandOver, KnockThePillar,
+
+        // the goal of each class (the Farmer's is FeedTheEgg)
+        KnockOutOnTheHill, OpenTheHillWall, HitWithTnt, BuildAWall, HealAFriend,
+
+        // the rest of the first jobs, and the Builder's own wall
+        WalkToTheBridge, Dig, PutBack, ThrowTnt, BlowAHole, StackIt, StayWithAFriend, BreakMyWall,
+    }
+
+    /// <summary>What he presses for it. Walk = only his feet.</summary>
+    public enum AskButton { Walk, Attack, DigPlace, Interact, Throw }
+
+    public static class DemoAsks
+    {
+        /// <summary>The goal of a class in the demo's rules. The hut and its levels are off there, so a Miner cannot bank ore; the cracked walls
+        /// round the hill are real, his blows open them, and every one is a new way in for his team.</summary>
+        public static DemoAsk OfClass(ClassId c)
+        {
+            switch (c)
+            {
+                case ClassId.Warrior: return DemoAsk.KnockOutOnTheHill;
+                case ClassId.Farmer: return DemoAsk.FeedTheEgg;
+                case ClassId.Miner: return DemoAsk.OpenTheHillWall;
+                case ClassId.Demolitions: return DemoAsk.HitWithTnt;
+                case ClassId.Builder: return DemoAsk.BuildAWall;
+                case ClassId.Healer: return DemoAsk.HealAFriend;
+                default: throw new ArgumentOutOfRangeException(nameof(c), c, "a class without a goal");
+            }
+        }
+
+        /// <summary>What a step of the guide asks for. A step that is not in this list is a mistake, not a step that asks for nothing.</summary>
+        public static DemoAsk OfStep(GuideStep s)
+        {
+            switch (s)
+            {
+                case GuideStep.Crown:
+                case GuideStep.Ring:
+                case GuideStep.Follow:
+                case GuideStep.Stand: return DemoAsk.StandOnTheHill;
+                case GuideStep.Bush:
+                case GuideStep.Gather:
+                case GuideStep.Throw:
+                case GuideStep.Feed: return DemoAsk.FeedTheEgg;
+                case GuideStep.Pillar: return DemoAsk.KnockThePillar;
+                case GuideStep.Bridge: return DemoAsk.WalkToTheBridge;
+                case GuideStep.Dig: return DemoAsk.Dig;
+                case GuideStep.PutBack: return DemoAsk.PutBack;
+                case GuideStep.ThrowTnt: return DemoAsk.ThrowTnt;
+                case GuideStep.LandTnt: return DemoAsk.BlowAHole;
+                case GuideStep.Wall: return DemoAsk.BuildAWall;
+                case GuideStep.Stack: return DemoAsk.StackIt;
+                case GuideStep.BreakOwn: return DemoAsk.BreakMyWall;
+                case GuideStep.Friends: return DemoAsk.StayWithAFriend;
+                case GuideStep.Heal: return DemoAsk.HealAFriend;
+                case GuideStep.None:
+                case GuideStep.Quiet:
+                case GuideStep.Who:
+                case GuideStep.Scores:
+                case GuideStep.Crater:
+                case GuideStep.Walls:
+                case GuideStep.KeepUp:
+                case GuideStep.HillWins:
+                case GuideStep.EggNews:
+                case GuideStep.Hatch: return DemoAsk.None;   // what follows from the hatch is an ask of its own
+                default: throw new ArgumentOutOfRangeException(nameof(s), s, "say what this step asks for");
+            }
+        }
+
+        public static AskButton ButtonOf(DemoAsk a)
+        {
+            switch (a)
+            {
+                case DemoAsk.PushThemOff:
+                case DemoAsk.KnockThePillar:
+                case DemoAsk.KnockOutOnTheHill:
+                case DemoAsk.OpenTheHillWall:
+                case DemoAsk.HealAFriend:
+                case DemoAsk.BreakMyWall: return AskButton.Attack;
+                case DemoAsk.FeedTheEgg:
+                case DemoAsk.FeedCrystals:
+                case DemoAsk.HandOver: return AskButton.Interact;
+                case DemoAsk.DropTheLoad: return AskButton.Throw;
+                case DemoAsk.HitWithTnt:
+                case DemoAsk.BuildAWall:
+                case DemoAsk.Dig:
+                case DemoAsk.PutBack:
+                case DemoAsk.ThrowTnt:
+                case DemoAsk.BlowAHole:
+                case DemoAsk.StackIt: return AskButton.DigPlace;
+                default: return AskButton.Walk;
+            }
+        }
+
+        /// <summary>Can it be done in this match now? Nobody is told to open a wall when none is left.</summary>
+        public static bool CanDo(DemoAsk a, World w)
+        {
+            if (a == DemoAsk.FeedTheEgg || a == DemoAsk.FeedCrystals || a == DemoAsk.HandOver) return !w.Match.Hatched && w.Kaiju.State == KaijuState.Egg;
+            if (a != DemoAsk.OpenTheHillWall) return true;
+            byte[] cells = w.Map.Cells;
+            for (int i = 0; i < cells.Length; i++) if (cells[i] == Cell.BreakableIntact || cells[i] == Cell.BreakableCracked) return true;
+            return false;
+        }
+
+        /// <summary>True when event e shows fighter me doing it. The asks that are done with the feet alone have no event: false.</summary>
+        public static bool Did(DemoAsk a, SimEvent e, World w, int me)
+        {
+            if (e == null || w == null || me < 0) return false;
+            switch (a)
+            {
+                case DemoAsk.KnockOutOnTheHill:
+                    if (e.Type != SimEventType.Death || e.B != me || e.A == me) return false;
+                    double dx = e.X - w.Map.Hill.X, dz = e.Z - w.Map.Hill.Z, r = w.Config.Hill.Radius;
+                    return dx * dx + dz * dz < r * r;
+                case DemoAsk.FeedTheEgg: return e.Type == SimEventType.DeliverBiomass && e.A == me && e.Value > 0;
+                case DemoAsk.FeedCrystals: return e.Type == SimEventType.DeliverCorruption && e.A == me && e.Value > 0;
+                case DemoAsk.HandOver: return e.Type == SimEventType.Handoff && e.A == me && e.Value > 0;
+                case DemoAsk.KnockThePillar: return e.Type == SimEventType.Topple && e.A == me && e.Value == Topple.Ramp;
+                case DemoAsk.OpenTheHillWall: return e.Type == SimEventType.WallBreak && e.A == me && e.Value == Cell.BreakableDestroyed;
+                case DemoAsk.HitWithTnt: return e.Type == SimEventType.Explosion && e.A == me && e.Value >= 1;
+                case DemoAsk.ThrowTnt: return e.Type == SimEventType.TntThrown && e.A == me;
+                case DemoAsk.BuildAWall: return e.Type == SimEventType.WallBuilt && e.A == me && e.B >= 0 && e.Value > 0;
+                case DemoAsk.HealAFriend: return e.Type == SimEventType.HealLanded && e.B == me && e.A != me && e.Value > 0;
+                case DemoAsk.Dig:
+                case DemoAsk.BlowAHole: return e.Type == SimEventType.Terraform && e.A == me && e.Value == Terraform.Dug;
+                case DemoAsk.PutBack:
+                case DemoAsk.StackIt: return e.Type == SimEventType.Terraform && e.A == me && e.Value == Terraform.Placed;
+                default: return false;
+            }
+        }
+    }
+}

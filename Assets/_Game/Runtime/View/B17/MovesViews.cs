@@ -463,7 +463,7 @@ namespace CriticalMass.Runtime.View.B17
             int mine = HudBinder.LocalActor;
             if (mine >= 0 && mine < n && w.Actors[mine].Alive)
             {
-                if (w.Actors[mine].Cls == ClassId.Demolitions) Hint(w, mine, MovesHelp.Verb.Tnt);
+                if (w.Actors[mine].Cls == ClassId.Demolitions && !CriticalMass.Runtime.Hud.DemoGuide.OneThing) Hint(w, mine, MovesHelp.Verb.Tnt);
                 bool air = w.Actors[mine].AirLen > 0;
                 if (air && !_wasAir) Hint(w, mine, MovesHelp.Verb.Glide);
                 _wasAir = air;

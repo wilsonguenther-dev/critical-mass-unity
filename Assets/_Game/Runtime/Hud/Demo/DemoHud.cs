@@ -207,7 +207,7 @@ namespace CriticalMass.Runtime.Hud
         public const string NoScoreOurs = "No score: your kaiju is on the hill. Guard the hill",
             NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
 
-        public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
+        public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
 
         /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none.</summary>
