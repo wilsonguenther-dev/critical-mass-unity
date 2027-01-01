@@ -7,7 +7,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// <summary>The looks that wait for a yes: off for every player, on for one film by its command line.</summary>
     public sealed class FilmLooksTests
     {
-        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear, FilmLooks.Loads };
+        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear, FilmLooks.Loads, FilmLooks.Hatch };
 
         [Test]
         public void AFilmTurnsALookOn()

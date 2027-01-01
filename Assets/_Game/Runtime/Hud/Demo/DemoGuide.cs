@@ -60,6 +60,7 @@ namespace CriticalMass.Runtime.Hud
                 _guide.Tick(w, LocalSeat.Actor);
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
+            LeadNews.Tick(w);
             bool egg = !w.Match.Hatched;
             if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
@@ -148,11 +149,11 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
         public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);
-        public static string FeedWords(ControlDevice device) => TrialText.Fill(MatchWords.ShortGoals[(int)ClassId.Farmer], device);
+        public static string FeedWords(ControlDevice device) => TrialText.FillPlain(MatchWords.ShortGoals[(int)ClassId.Farmer], device);
 
         /// <summary>He stands at the egg with something it takes.</summary>
         public static string HoldToFeed => _hold ??= HoldWords(ControlBindings.ActiveDevice);
-        public static string HoldWords(ControlDevice device) => TrialText.Fill("Hold {Interact} here to feed it", device);
+        public static string HoldWords(ControlDevice device) => TrialText.FillPlain("Hold {Interact} here to feed it", device);
 
         /// <summary>Which class he is, and for which team.</summary>
         public static string Who(ClassId cls, TeamId team) =>
@@ -170,7 +171,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>A Miner can carry three squares, so after the first one his tool still digs: he has to turn it round first.</summary>
         public static string PutBackWords(ControlDevice device, bool keyboardOnly) =>
-            TrialText.Fill(device == ControlDevice.Gamepad ? "Press {Switch}, then {DigPlace} to put it back"
+            TrialText.FillPlain(device == ControlDevice.Gamepad ? "Press {Switch}, then {DigPlace} to put it back"
                 : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the wheel, then {DigPlace} puts it back", device);
 
         /// <summary>Whose it is, and what to do about it.</summary>
@@ -193,20 +194,20 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Crown: return "Follow the crown to the hill";
                 case GuideStep.Ring: return "Stand in the ring. You count double";
                 case GuideStep.Scores: return "Your team scores every second here";
-                case GuideStep.Bush: return TrialText.Fill("Hold {Interact} at the glowing bush", device);
+                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at the glowing bush", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
-                case GuideStep.Dig: return TrialText.Fill("Press {DigPlace} to dig it away", device);
-                case GuideStep.PutBack: return TrialText.Fill("Press {DigPlace} again to put it back", device);
-                case GuideStep.ThrowTnt: return TrialText.Fill("Press {DigPlace} to throw TNT", device);
+                case GuideStep.Dig: return TrialText.FillPlain("Press {DigPlace} to dig it away", device);
+                case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);
+                case GuideStep.ThrowTnt: return TrialText.FillPlain("Press {DigPlace} to throw TNT", device);
                 case GuideStep.LandTnt: return "Land it on the marked ground";
                 case GuideStep.Crater: return "Holes stop anyone walking through";
-                case GuideStep.Wall: return TrialText.Fill("Press {DigPlace} to build a wall", device);
-                case GuideStep.Stack: return TrialText.Fill("Press {DigPlace} again to stack it", device);
+                case GuideStep.Wall: return TrialText.FillPlain("Press {DigPlace} to build a wall", device);
+                case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
                 case GuideStep.Walls: return "Walls block them. Ladders climb up";
                 case GuideStep.Friends: return "Stay close to your friends";
                 case GuideStep.Heal:
                     string key = TrialText.Glyph("Attack", device);
-                    return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + key + " at a hurt friend to heal";
+                    return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + TrialText.Plain(key) + " at a hurt friend to heal";
                 case GuideStep.KeepUp: return "Keep them standing. That's your job";
                 case GuideStep.Pillar: return "Knock over the pillar to make a ramp";
                 case GuideStep.Follow: return DemoHudWords.StandOnTheHill;   // the crown with its name shows the way

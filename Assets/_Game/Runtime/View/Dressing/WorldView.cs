@@ -593,7 +593,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Tints every hill-site material (ring, rim, arcs, horns, banners, breakables) for the hill state.</summary>
         public void ApplyHill(HillState s)
         {
-            bool blind = HitLooks2.On && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            bool blind = ContestedHill.Shown && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
             if (s == _hillShown && blind == _hillBlind) return;
             _hillShown = s;
             _hillBlind = blind;
@@ -608,7 +608,7 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColor("_TeamCloth", Hex(cloth));
             m.SetColor("_TeamGlow", Hex(glow));
             m.SetColor("_TeamDark", Hex(dark));
-            if (!HitLooks2.On) return;
+            if (!ContestedHill.Shown) return;
             // the ring's turns read the two marker colours (HitLooks2.InTurns); the same where one side holds it, both teams' while contested
             Color painted = m.GetColor("_DefaultGlow");
             (Color first, Color second) = HitLooks2.RingColours(s, Hex(glow));
@@ -1709,7 +1709,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) { DropOldPool(d); if (WaterLight.On) WaterLight.CalmBasin(d.V, d.C); }
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
-            if (HitLooks2.On && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
+            if (ContestedHill.Shown && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
             if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
