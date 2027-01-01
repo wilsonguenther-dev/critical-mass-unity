@@ -13,11 +13,9 @@ namespace CriticalMass.Sim.Core
         Pillar, Follow, Stand, Gather, Throw, Feed,
         /// <summary>Who the kaiju chose.</summary>
         Hatch,
-        /// <summary>Become a Miner and dig a bridge away; DigNow = he is one already.</summary>
-        Dig, DigNow,
+        /// <summary>A Miner digs a bridge away. Nobody else hears of it: changing class is not a goal.</summary>
+        DigNow,
         HoldToTheEnd,
-        /// <summary>The second match: the demo board, corruption up, then hatch; BoardHatch = the corruption is up already.</summary>
-        Board, BoardHatch,
     }
 
     /// <summary>
@@ -83,7 +81,7 @@ namespace CriticalMass.Sim.Core
             if (w.Match.Hatched && _hatchedAt < 0) _hatchedAt = now;
             if (w.Match.Hatched || w.Match.Phase == MatchPhase.Ended) Over = true;
             if (w.Match.Phase == MatchPhase.Ended) Step = GuideStep.None;
-            else if (_second) Step = w.Match.Hatched ? GuideStep.None : DemoHooks.CorruptionNumber(w) >= DemoHooks.CorruptionMax ? GuideStep.BoardHatch : GuideStep.Board;
+            else if (_second) Step = GuideStep.None;   // he has been shown round: the ordinary goal line
             else Step = w.Match.Hatched ? AfterTheHatch(w, me, now) : BeforeTheHatch(w, me, now);
         }
 
@@ -139,8 +137,7 @@ namespace CriticalMass.Sim.Core
             double since = now - _hatchedAt;
             if (since < HatchShown) return GuideStep.Hatch;
             if (!DemoHooks.FreePlay(w) && w.Config.MatchSeconds - now <= EndStretch) return GuideStep.HoldToTheEnd;
-            if (_dug || since < DigAfter || since >= DigAfter + DigWait) return GuideStep.None;
-            return w.Actors[me].Cls == ClassId.Miner ? GuideStep.DigNow : GuideStep.Dig;
+            return _dug || since < DigAfter || since >= DigAfter + DigWait || w.Actors[me].Cls != ClassId.Miner ? GuideStep.None : GuideStep.DigNow;
         }
 
         static bool Holds(World w, int me) => w.Actors[me].Carry == CarryKind.Biomass && w.Actors[me].CarryAmount > 0;
@@ -166,7 +163,6 @@ namespace CriticalMass.Sim.Core
                     foreach (ResourceNode n in w.Nodes)
                         if (n.Kind == NodeKind.Biomass && n.Charges > 0) Nearer(w, me, n.X, n.Z, ref best, ref x, ref z);
                     return best < double.PositiveInfinity;
-                case GuideStep.Dig:
                 case GuideStep.DigNow:
                     for (int i = 0; i < _bridge.Length; i++)
                         if (_bridge[i] && w.Map.Cells[i] == Cell.Bridge) Nearer(w, me, i % w.Map.Width + 0.5, i / w.Map.Width + 0.5, ref best, ref x, ref z);

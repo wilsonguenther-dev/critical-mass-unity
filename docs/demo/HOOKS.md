@@ -160,7 +160,7 @@ wood because gathering is off.
   (`DemoHooks.FreePlay`), `Match.GetMatchClock` has endless time left, and the clock box says "Free play". Anything new that
   acts on the last minute must ask one of the two. A restart brings the clock back.
 - **The guided first match.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the
-  fingerprint), `Hud/Demo/DemoGuide.cs` has the words. The match after the first hatch is the second match.
+  fingerprint), `Hud/Demo/DemoGuide.cs` has the words. The match after the first hatch is the second match: the ordinary goal line. No line names F1, the demo tools or what they set.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
