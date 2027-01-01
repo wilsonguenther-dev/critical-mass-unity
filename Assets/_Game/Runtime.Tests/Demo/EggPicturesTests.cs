@@ -118,13 +118,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         /// <summary>The egg on the shrine turns purple from its foot up; from the half on, its pictures are purple too, in the egg box, on the
         /// map, in the messages and on the results page. The old egg never turns, so its pictures do not either.</summary>
         [Test]
-        public void ACorruptedEggHasPurplePictures([Values] bool menus, [Values] bool egg, [Values(0, 90, 100, 200)] int number)
+        public void ACorruptedEggHasPurplePictures([Values] bool menus, [Values] bool egg, [Values(0, 49, 50, 100)] int number)
         {
             NewMenuPictures.On = menus;
             NewKaijuEgg.On = egg;
             World w = Corrupted(number);
             bool purple = NewKaijuEgg.Purple(w);
-            Assert.AreEqual(egg && number >= 100, purple);
+            Assert.AreEqual(egg && number >= DemoHooks.CorruptionMax / 2, purple);
             Assert.AreEqual(purple, NewKaijuEgg.Purple(number));
             Assert.AreEqual(purple ? UiIcons.EggCorrupt : UiIcons.Egg, DemoHudWords.KaijuIcon(KaijuState.Egg, false, false, purple));
             Assert.AreEqual(purple ? UiIcons.EggCrackingCorrupt : UiIcons.EggCracking, DemoHudWords.KaijuIcon(KaijuState.Egg, false, true, purple));
@@ -192,7 +192,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(NewKaijuEgg.Default);
             Assert.IsTrue(KaijuLook.LimeWhenNobodys);
             Assert.IsTrue(KaijuLook.FrightenedBaby);
-            Assert.IsTrue(NewKaijuEgg.Purple(Corrupted(200)));
+            Assert.IsTrue(NewKaijuEgg.Purple(Corrupted(DemoHooks.CorruptionMax)));
             Assert.AreEqual(BoldLook.KaijuLime, BoldLook.MenuKaiju);
             Assert.AreEqual(BoldLook.HatchlingWild, BoldLook.HatchlingFor(KaijuState.Berserk));
             Assert.AreEqual(BoldLook.HatchlingLime, BoldLook.HatchlingFor(KaijuState.Neutral));

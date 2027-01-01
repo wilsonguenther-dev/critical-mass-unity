@@ -135,6 +135,8 @@ namespace CriticalMass.Runtime.View
 
         // Per-cell scratch: the rim polyline of one side (4 points) and its rows.
         readonly double[] _rx = new double[4], _rz = new double[4], _ex = new double[4], _ez = new double[4], _ix = new double[4], _iz = new double[4], _bx = new double[4], _bz = new double[4], _by = new double[4];
+        readonly double[] _crx = new double[4], _crz = new double[4], _cbx = new double[4], _cbz = new double[4];   // the cell's four corners (CornerPoint)
+        readonly double[] _wx = new double[12], _wy = new double[12], _wz = new double[12];   // rim point x band row (RimSide)
         readonly double[] _fx = new double[12], _fz = new double[12], _fy = new double[12];
 
         /// <summary>The natural pit for dug cell (cx, cz).</summary>
@@ -154,6 +156,8 @@ namespace CriticalMass.Runtime.View
             // Corners in order (sim): v0 (cx, cz), v1 (cx+1, cz), v2 (cx+1, cz+1), v3 (cx, cz+1); side s runs from corner s to
             // corner s+1: 0 north (z = cz), 1 east (x = cx+1), 2 south (z = cz+1), 3 west (x = cx).
             for (int s = 0; s < 4; s++)
+                CornerPoint(s == 1 || s == 2 ? cx + 1 : cx, s >= 2 ? cz + 1 : cz, cx, cz, out _crx[s], out _crz[s], out _cbx[s], out _cbz[s], out _);
+            for (int s = 0; s < 4; s++)
             {
                 int vax = s == 1 || s == 2 ? cx + 1 : cx, vaz = s >= 2 ? cz + 1 : cz;
                 int vbx = s == 0 || s == 1 ? cx + 1 : cx, vbz = s == 1 || s == 2 ? cz + 1 : cz;
@@ -161,12 +165,13 @@ namespace CriticalMass.Runtime.View
                 double inx = -(nx - cx), inz = -(nz - cz);   // into this cell, away from the side's neighbour
                 bool rim = !IsPit(nx, nz);
                 // The side's start corner: its floor point (the rim walls end there, or the cell edge where it is interior).
-                CornerPoint(vax, vaz, cx, cz, out double rax, out double raz, out double bax, out double baz, out _);
+                double rax = _crx[s], raz = _crz[s], bax = _cbx[s], baz = _cbz[s];
                 _fx[nf] = bax; _fz[nf] = baz; nf++;
                 if (!rim) continue;
                 // Rim polyline: start corner, the side's middle (jittered in), end corner (b15 r3: one middle point, not two:
                 // a quarter fewer triangles, the rebuild stays under the square pits' cost).
-                CornerPoint(vbx, vbz, cx, cz, out double rbx, out double rbz, out double bbx, out double bbz, out _);
+                int s1 = (s + 1) & 3;
+                double rbx = _crx[s1], rbz = _crz[s1], bbx = _cbx[s1], bbz = _cbz[s1];
                 _ex[0] = vax; _ez[0] = vaz; _rx[0] = rax; _rz[0] = raz; _bx[0] = bax; _bz[0] = baz;
                 _ex[2] = vbx; _ez[2] = vbz; _rx[2] = rbx; _rz[2] = rbz; _bx[2] = bbx; _bz[2] = bbz;
                 for (int k = 1; k <= 1; k++)
@@ -249,31 +254,34 @@ namespace CriticalMass.Runtime.View
             PitWallFaces++;
             // b15 view polish r2: the lip top and its front are fresh earth (were grass), the bands below darker
             Color32 grass = Jit(FreshEarth, cx, cz, 701), grassDark = Jit(FreshEarthDark, cx, cz, 702);
+            // Every rim point's rows once: two segments and the root share them.
+            for (int k = 0; k < 3; k++)
+            for (int band = 0; band < 4; band++)
+                WallRow(k, band, h, out _wx[k * 4 + band], out _wy[k * 4 + band], out _wz[k * 4 + band]);
+            Color32 topsoil = Jit(PitTopsoil, cx, cz, 710 + side), clay = Jit(PitClay, cx, cz, 720 + side), rock = Jit(PitRock, cx, cz, 730 + side);
+            // Shading normal: the face's own, leaned toward up (PitNormalUp) so every wall of a pit takes the lit band.
+            double fnx = inx * (1 - PitNormalUp), fny = PitNormalUp, fnz = inz * (1 - PitNormalUp);
             for (int k = 0; k < 2; k++)
             {
                 int k1 = k + 1;
                 // Lip top: the strip between the cell edge and the rim (covers the cut corners), at ground height.
                 QuadSim(_ex[k], h, _ez[k], _ex[k1], h, _ez[k1], _rx[k1], h, _rz[k1], _rx[k], h, _rz[k], 0, 1, 0, grass, 0f, default);
                 // Band rows: rim (h), lip foot, topsoil foot, clay foot, floor.
-                double prevAx = _rx[k], prevAz = _rz[k], prevBx = _rx[k1], prevBz = _rz[k1];
+                double prevAx = _rx[k], prevAz = _rz[k], prevBx = _rx[k1], prevBz = _rz[k1], ya = h, yb = h;
                 for (int band = 0; band < 4; band++)
                 {
-                    WallRow(k, band, h, out double ax, out double ay, out double az);
-                    WallRow(k1, band, h, out double bx, out double by, out double bz);
-                    double ya = band == 0 ? h : RowY(k, band - 1, h), yb = band == 0 ? h : RowY(k1, band - 1, h);
-                    Color32 c = band == 0 ? grassDark : band == 1 ? Jit(PitTopsoil, cx, cz, 710 + side) : band == 2 ? Jit(PitClay, cx, cz, 720 + side) : Jit(PitRock, cx, cz, 730 + side);
-                    // Shading normal: the face's own, leaned toward up (PitNormalUp) so every wall of a pit takes the lit band.
-                    double fnx = inx * (1 - PitNormalUp), fny = PitNormalUp, fnz = inz * (1 - PitNormalUp);
-                    QuadSim(prevAx, ya, prevAz, prevBx, yb, prevBz, bx, by, bz, ax, ay, az, fnx, fny, fnz, c, 0f, default);
-                    prevAx = ax; prevAz = az; prevBx = bx; prevBz = bz;
+                    int ia = k * 4 + band, ib = ia + 4;
+                    double ax = _wx[ia], ay = _wy[ia], az = _wz[ia], bx = _wx[ib], by = _wy[ib], bz = _wz[ib];
+                    QuadSim(prevAx, ya, prevAz, prevBx, yb, prevBz, bx, by, bz, ax, ay, az, fnx, fny, fnz, band == 0 ? grassDark : band == 1 ? topsoil : band == 2 ? clay : rock, 0f, default);
+                    prevAx = ax; prevAz = az; prevBx = bx; prevBz = bz; ya = ay; yb = by;
                 }
             }
             // Now and then a root crossing the topsoil band of the middle segment.
             if (Hash01(cx, cz, 760 + side) < 0.35)
             {
                 int r0 = Hash01(cx, cz, 780 + side) < 0.5f ? 0 : 1;   // the root crosses the first or second segment
-                WallRow(r0, 0, h, out double ax, out double ay, out double az);
-                WallRow(r0 + 1, 1, h, out double bx, out double by, out double bz);
+                int ra = r0 * 4, rb = ra + 5;   // the lip foot of one point, the topsoil foot of the next
+                double ax = _wx[ra], ay = _wy[ra], az = _wz[ra], bx = _wx[rb], by = _wy[rb], bz = _wz[rb];
                 // The root's tips stay 15% in from the segment's ends (never on a cell edge or corner another cell draws).
                 double tx = (bx - ax) * 0.15, tz = (bz - az) * 0.15;
                 ax += tx; az += tz; bx -= tx; bz -= tz;
@@ -311,13 +319,26 @@ namespace CriticalMass.Runtime.View
         /// <summary>One triangle (floor fan) with a fixed normal and colour, no outline.</summary>
         void TriSim(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz, double nx, double ny, double nz, Color32 col)
         {
-            Vector3 a = SimSpace.ToWorld(ax, ay, az), b = SimSpace.ToWorld(bx, by, bz), c = SimSpace.ToWorld(cx, cy, cz);
-            Vector3 n = SimSpace.ToWorld(nx, ny, nz);
-            int i0 = Verts.Count;
-            Verts.Add(a); Verts.Add(b); Verts.Add(c);
-            for (int k = 0; k < 3; k++) { Normals.Add(n); Colors.Add(col); Weights.Add(Vector2.zero); Outline.Add(n); }
-            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0) { Tris.Add(i0); Tris.Add(i0 + 1); Tris.Add(i0 + 2); }
-            else { Tris.Add(i0); Tris.Add(i0 + 2); Tris.Add(i0 + 1); }
+            Vector3 a, b, c, n;   // written out, like QuadSim
+            a.x = (float)ax; a.y = (float)ay; a.z = (float)-az;
+            b.x = (float)bx; b.y = (float)by; b.z = (float)-bz;
+            c.x = (float)cx; c.y = (float)cy; c.z = (float)-cz;
+            n.x = (float)nx; n.y = (float)ny; n.z = (float)-nz;
+            int i0 = Take(3, 3), i1 = i0 + 1, i2 = i0 + 2;
+            Vector3[] vs = Verts.Items, ns = Normals.Items, os = Outline.Items;
+            vs[i0] = a; vs[i1] = b; vs[i2] = c;
+            ns[i0] = n; ns[i1] = n; ns[i2] = n;
+            os[i0] = n; os[i1] = n; os[i2] = n;
+            Color32[] cs = Colors.Items;
+            cs[i0] = col; cs[i1] = col; cs[i2] = col;
+            Vector2[] ws = Weights.Items;
+            ws[i0] = ws[i1] = ws[i2] = default;
+            int[] ts = Tris.Items;
+            int t = Tris.Count;
+            float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = c.x - a.x, wy = c.y - a.y, wz = c.z - a.z;
+            bool front = (uy * wz - uz * wy) * n.x + (uz * wx - ux * wz) * n.y + (ux * wy - uy * wx) * n.z > 0;
+            ts[t] = i0; ts[t + 1] = front ? i1 : i2; ts[t + 2] = front ? i2 : i1;
+            Tris.Count = t + 3;
         }
 
         // ------------------------------------------------------------------------------------------------ irregular stones
