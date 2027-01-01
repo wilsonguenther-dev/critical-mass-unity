@@ -20,6 +20,8 @@ namespace CriticalMass.Sim.Core
         SetOwnWalls = 3,
         /// <summary>A player's blows take raised blocks down: Amount 1 = on, 0 = off.</summary>
         SetHitBlocks = 4,
+        /// <summary>An enemy within reach at the press cannot simply walk out of a swing: Amount 1 = on, 0 = off.</summary>
+        SetSwingsLand = 5,
 
         // 100s: lane 1, DemoHooks.Roster.cs
         /// <summary>Actor becomes Class.</summary>

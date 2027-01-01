@@ -83,6 +83,8 @@ namespace CriticalMass.Sim.Core
             d.Build.ShortHp = ShortWallHp;
             d.Demo.Breaks.OwnWalls = true;    // a player's blows break his own side's walls too, at half damage
             d.Demo.Breaks.HitBlocks = true;   // and take raised blocks down
+            d.Demo.Slide.Players = true;      // a player slides along walls and round corners instead of running on the spot
+            d.Demo.Slide.JumpStones = true; // a jump goes over the stones round the nest
 
             DemoHooks.LaneRules(cfg);
             Walk(cfg);

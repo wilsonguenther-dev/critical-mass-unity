@@ -175,11 +175,20 @@ wood because gathering is off.
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
+- **A player slides along walls and round corners / jumps the low stones round the nest:** `DemoConfig.Slide` (`DemoHooks.Slide.cs`:
+  the switches and every number; the rule itself is `Collide.Round.cs`), `Players` and `JumpStones` on in `DemoRules.ApplySandbox`,
+  `Computers` off (measured: no help to them, and it moved the results). Straight at a wall still stops. Tests: `SlideTests`.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
   when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him every piece goes up out of his
   hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+- **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at
+  the press: no faster than the class walks, at most 0.6 further, the same for every fighter of both teams. Reach, arc, damage and timing stay.
+  To feel it: tick Critical Mass, Demo, Swings land in the Editor, or start with `-swingsLand`; the panel then has a line to turn it on and
+  off. Numbers: `tools/ci/sim-tests-mac.sh --all SwingsLand`.
+- **Aim help and walls** (not a switch): who points at a wall or block he can break and reach hits it; no enemy beside it takes the swing
+  over, unless one stands before the wall on that line (`AimWall`, `AimAssistBrain.AtWall`).
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 
