@@ -111,6 +111,7 @@ Shader "CM/Toon"
             #include "CMToonCommon.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CMWaterLight.hlsl"
+            #include "CMBackdrop.hlsl"
 
             struct CMToonForwardVaryings
             {
@@ -263,6 +264,7 @@ Shader "CM/Toon"
                 {
                     [branch] if (_CMWaterLight.x > 0.5) color = CMWlClouds(color, input.positionWS, viewDirWS);
                     else color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
+                    [branch] if (_CMBackdrop.x > 0.5) color = CMBdFloor(color, input.positionWS, GetCameraPositionWS(), mainLight.direction);
                 }
                 return half4(color, 1.0);
             }

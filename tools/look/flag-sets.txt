@@ -32,6 +32,8 @@ hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -no
 # world. compare-films.py bridge-give-off bridge-give.
 bridge-give-off | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -noDynamicScale -quality High
 bridge-give | 900 | 0 | -demoTour -tourPart bridge -worldPolish2 -waterLight -bridgeGive -noDynamicScale -quality High
+# What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
+break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 # Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same
@@ -41,5 +43,10 @@ world-cams-polish2 | 300 | 0 | -worldTour -worldCams -worldPolish2 -autoplay -se
 world-cams-water | 300 | 0 | -worldTour -worldCams -waterLight -autoplay -seed 7 -noDynamicScale -quality High
 # Everything that waits for a yes, switched on together, from the same cameras, and the hill with everybody on it (which stops the match at 14 s, not 4).
 world-cams-all | 300 | 0 | -worldTour -worldCams -worldPolish2 -waterLight -newEgg -limeCrystals -frightenedBaby -matchScreenTwo -stressHill -autoplay -seed 7 -noDynamicScale -quality High
+# What lies beyond the map, from the third-person camera in four directions at four places, day, dusk and night, then the match camera at the rim; without and
+# with Backdrop2: compare-films.py backdrop backdrop-on. Its cost: world-timing-low beside world-timing-low-backdrop.
+backdrop | 600 | 0 | -worldTour -backdropCams -autoplay -seed 7 -noDynamicScale -quality High
+backdrop-on | 600 | 0 | -worldTour -backdropCams -backdrop2 -autoplay -seed 7 -noDynamicScale -quality High
+world-timing-low-backdrop | 1500 | 0 | -worldTour -backdrop2 -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 # Not played by any part now: nobody's crystals are not in these pictures, which came out equal to world-cams.
 world-cams-lime | 300 | 0 | -worldTour -worldCams -limeCrystals -autoplay -seed 7 -noDynamicScale -quality High

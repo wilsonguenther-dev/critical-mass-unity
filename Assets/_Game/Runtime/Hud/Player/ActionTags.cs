@@ -197,7 +197,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string JumpRefusal(int code) => code == 2 ? "TOO LATE TO JUMP" : "NO ROOM TO LAND";
         /// <summary>lane S3: the words of SimEventType.AutopilotChanged for the local player (Value 1 took over, 0 handed back).</summary>
         public const string AutopilotOn = "Autopilot on: press any key", AutopilotOff = "You have control";
-        public const string Interrupted = "INTERRUPTED", Feint = "FEINT", CantBreak = "CAN'T BREAK", NeedWoodRepair = "NEED WOOD TO REPAIR";
+        public const string Interrupted = "INTERRUPTED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", NeedWoodRepair = "NEED WOOD TO REPAIR";
 
         static readonly string[] CooldownWords = BuildCooldown();
         static string[] BuildCooldown()
@@ -398,11 +398,21 @@ namespace CriticalMass.Runtime.Hud.Player
             if (t != null) PlayerFeedback.Report(FeedbackChannel.RefusalTag, me, on ? 1f : 0f, t, 0);
         }
 
+        /// <summary>Why this one stands: it is his own side's, or it takes a Miner; anything else just cannot be broken.</summary>
+        public static string SolidWord(World w, double x, double z)
+        {
+            int cx = (int)System.Math.Floor(x), cz = (int)System.Math.Floor(z);
+            if (w == null || w.Map == null || cx < 0 || cz < 0 || cx >= w.Map.Width || cz >= w.Map.Height) return CantBreak;
+            byte t = w.Map.Cells[cz * w.Map.Width + cx];
+            return t == Cell.LowWall || t == Cell.Barricade ? OwnWall : t == Cell.BreakableIntact || t == Cell.BreakableCracked ? MinerBreaks : CantBreak;
+        }
+
         /// <summary>A structure that cannot be broken (StructureSolid, Value 0) answered my swing.</summary>
         public void OnCantBreak(World w, double x, double z, int kind)
         {
-            if (DemoHud.Active) { DemoMessages.Say(CantBreak, Urgency.Answer, 1.8f); return; }
-            Text t = _words.Show(CantBreak, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);
+            string word = SolidWord(w, x, z);
+            if (DemoHud.Active) { DemoMessages.Say(word, Urgency.Answer, 1.8f); return; }
+            Text t = _words.Show(word, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);
             if (t != null) PlayerFeedback.Report(FeedbackChannel.WorldActionPop, -1, 0f, t, kind);
         }
     }

@@ -790,6 +790,18 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 }
             }
 
+            Rim(m, b, mapW, mapH, rim, f, rootTips);
+            // Drips also from the near islets' roots: their tips are not tracked one by one; a few points under the landmarks.
+            if (rootTips != null && !low)
+                foreach (BeyondFeature x in f)
+                    if (x.Band == 0 && x.Radius > 0f) rootTips.Add(x.Centre + new Vector3(x.Radius * 0.3f, -x.Radius * 1.3f, -x.Radius * 0.2f));
+            return f;
+        }
+
+        /// <summary>What hangs from the edge of the island people play on: roots, grass, rock under it (each edge has its own seed).</summary>
+        public static void Rim(BeyondMesh m, in WorldBeyondBudget b, int mapW, int mapH, IList<WorldEdge> rim, List<BeyondFeature> f, List<Vector3> rootTips = null)
+        {
+            float W = mapW, H = mapH;
             // ---------------- the play island's own underside: roots hanging off the rim (band 3) ----------------
             m.Band = 0f;
             if (rim != null && b.RimRootPercent > 0)
@@ -836,11 +848,6 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 }
                 f.Add(new BeyondFeature { Name = "rim fringe x" + tufts, Centre = new Vector3(W * 0.5f, -0.5f, -H * 0.5f), Radius = 0f, Band = 3 });
             }
-            // Drips also from the near islets' roots: their tips are not tracked one by one; a few points under the landmarks.
-            if (rootTips != null && !low)
-                foreach (BeyondFeature x in f)
-                    if (x.Band == 0 && x.Radius > 0f) rootTips.Add(x.Centre + new Vector3(x.Radius * 0.3f, -x.Radius * 1.3f, -x.Radius * 0.2f));
-            return f;
         }
     }
 
@@ -870,6 +877,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         WorldView _view;
         CriticalMass.Sim.Core.World _builtWorld, _waitWorld;
         int _builtLevel = -1, _waitFrames;
+        bool _builtBackdrop;
         GameObject _root;
         Mesh _mesh, _hMesh, _wMesh;
         Material _mat, _hMat, _wMat;
@@ -916,7 +924,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             if (_driver.World == null || _driver.World.Map == null) return;
             if (_driver.World != _waitWorld) { _waitWorld = _driver.World; _waitFrames = 0; }
             if (_view != null && _view.Plan == null && ++_waitFrames < 120) return;
-            if (_driver.World != _builtWorld || RenderTier.Level != _builtLevel) Build(_driver.World, _view != null ? _view.Plan : null, RenderTier.Level);
+            if (_driver.World != _builtWorld || RenderTier.Level != _builtLevel || Backdrop2.On != _builtBackdrop) Build(_driver.World, _view != null ? _view.Plan : null, RenderTier.Level);
             if (_root != null && _root.activeSelf != Shown) _root.SetActive(Shown);
         }
 
@@ -937,6 +945,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             Clear();
             _builtWorld = w;
             _builtLevel = level;
+            _builtBackdrop = Backdrop2.On;
+            Backdrop2.Tell(level);
             Builds++;
             WorldBeyondBudget b = WorldBeyondBudget.For(level);
             if (_mat == null)
@@ -949,7 +959,12 @@ namespace CriticalMass.Runtime.View.Atmosphere
             _mat.SetShaderPassEnabled("SRPDefaultUnlit", b.Ink);
             var m = new BeyondMesh();
             _features.Clear();
-            _features.AddRange(WorldBeyondLayout.Build(m, b, w.Map.Width, w.Map.Height, plan != null ? plan.Rim : null));
+            if (_builtBackdrop)
+            {
+                _features.AddRange(Backdrop2Layout.Close(m, level, w.Map.Width, w.Map.Height));
+                WorldBeyondLayout.Rim(m, b, w.Map.Width, w.Map.Height, plan != null ? plan.Rim : null, _features);
+            }
+            else _features.AddRange(WorldBeyondLayout.Build(m, b, w.Map.Width, w.Map.Height, plan != null ? plan.Rim : null));
             Features = _features.Count;
             _mesh = ToMesh(m);
             _root = new GameObject("World Beyond");
@@ -979,17 +994,30 @@ namespace CriticalMass.Runtime.View.Atmosphere
         {
             HorizonTriangles = 0;
             HorizonDraws = 0;
-            if (_hMat == null)
+            // The second backdrop (Backdrop2) takes the place, the name, the material and the one draw of the horizon it stands in for.
+            string name = _builtBackdrop ? "CMBackdrop" : "CMWorldHorizon";
+            Shader sh = Resources.Load<Shader>(name);
+            if (sh == null) sh = Shader.Find(_builtBackdrop ? "CM/Backdrop" : "CM/WorldHorizon");
+            if (sh == null) return;
+            if (_hMat != null && _hMat.shader != sh) { Destroy(_hMat); _hMat = null; }
+            if (_hMat == null) _hMat = new Material(sh) { name = _builtBackdrop ? "Backdrop" : "World Horizon" };
+            if (_builtBackdrop)
             {
-                Shader sh = Resources.Load<Shader>("CMWorldHorizon");
-                if (sh == null) sh = Shader.Find("CM/WorldHorizon");
-                if (sh == null) return;
-                _hMat = new Material(sh) { name = "World Horizon" };
+                var far = new BeyondMesh();
+                _features.AddRange(Backdrop2Layout.Far(far, level, (int)mapW, (int)mapH));
+                Features = _features.Count;
+                _hMesh = ToMesh(far);
+                _hMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);   // the sky goes with the camera
+                HorizonTriangles = far.Tris;
+            }
+            else
+            {
+                var hm = new HorizonMesh();
+                WorldHorizonLayout.Build(hm, WorldHorizonBudget.For(level));
+                _hMesh = WorldHorizonLayout.ToMesh(hm);
+                HorizonTriangles = hm.Tris;
             }
             _hMat.SetVector(CentreId, new Vector4(mapW * 0.5f, 0f, -mapH * 0.5f, 0f));
-            var hm = new HorizonMesh();
-            WorldHorizonLayout.Build(hm, WorldHorizonBudget.For(level));
-            _hMesh = WorldHorizonLayout.ToMesh(hm);
             var go = new GameObject("World Horizon");
             go.transform.SetParent(_root.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = _hMesh;
@@ -1000,7 +1028,6 @@ namespace CriticalMass.Runtime.View.Atmosphere
             r.lightProbeUsage = LightProbeUsage.Off;
             r.reflectionProbeUsage = ReflectionProbeUsage.Off;
             r.allowOcclusionWhenDynamic = false;
-            HorizonTriangles = hm.Tris;
             HorizonDraws = WorldHorizonBudget.Draws;
         }
 
