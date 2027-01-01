@@ -21,6 +21,24 @@ namespace CriticalMass.Runtime.Tests
             return h;
         }
 
+        /// <summary>After a Reset the legs know nothing of the way he went before it: the same start picks the same strafe.</summary>
+        [Test]
+        public void AResetForgetsTheWayHeWentBefore()
+        {
+            for (int before = 0; before < 360; before += 15)
+            {
+                var h = new LegHeading();
+                double a = before * Math.PI / 180, bx = 4 * Math.Sin(a), bz = 4 * Math.Cos(a);
+                for (int i = 0; i < 20; i++) h.Step(bx, bz, bx, bz, 0, 0, 0.2, 1 / 30.0);
+                h.Reset();
+                for (int i = 0; i < 2; i++) h.Step(0, 0, 0, 0, 0, 0, 0.2, 1 / 30.0);   // he stands, facing ahead
+                Assert.AreEqual(Locomotion.NoSide, h.Side, "standing, after going " + before);
+                double r = 91.1 * Math.PI / 180;
+                for (int i = 0; i < 10; i++) h.Step(4 * Math.Sin(r), 4 * Math.Cos(r), 4 * Math.Sin(r), 4 * Math.Cos(r), 0, 0, 0.2, 1 / 30.0);
+                Assert.AreEqual(5, h.Side, "to the right: StrafeR, after going " + before);
+            }
+        }
+
         [Test]
         public void AShortPushDoesNotSwapTheStrafeOrSwingTheLegs()
         {

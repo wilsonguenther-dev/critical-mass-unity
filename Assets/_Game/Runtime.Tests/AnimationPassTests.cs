@@ -159,6 +159,17 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(5, side, "right: StrafeR");
             Assert.IsFalse(Locomotion.RunBand[side].Reversed);
 
+            // The aim trails the body by a step: a few degrees either side of sideways is sideways.
+            foreach (double hair in new[] { -4.0, -1e-9, 1e-9, 1.1, 1.9, 4.0 })
+            {
+                side = Locomotion.NoSide;
+                Locomotion.DirectionWeights(90 + hair, w, ref side);
+                Assert.AreEqual(1, side, "left, off by " + hair);
+                side = Locomotion.NoSide;
+                Locomotion.DirectionWeights(-90 + hair, w, ref side);
+                Assert.AreEqual(5, side, "right, off by " + hair);
+            }
+
             // 10 Hz wobble sampled at 60 fps for 2 s: the aim swings +-12 degrees, the legs never flip.
             side = Locomotion.NoSide;
             int flips = 0, last = -2;

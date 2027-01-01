@@ -93,7 +93,9 @@ namespace CriticalMass.Runtime.View.Anim
                     if (Math.Abs(d) > HoldDeg) _yaw = Locomotion.Wrap180(to - Math.Sign(d) * HoldDeg);
                 }
             }
-            double left = Locomotion.Wrap180(facingYaw - _yaw);
+            // Since the last Reset he has not gone anywhere: there is no way the legs run. Measured against the way he went before
+            // the Reset, a fighter who only stood could already hold one strafe or the other, and started to walk on it.
+            double left = _has ? Locomotion.Wrap180(facingYaw - _yaw) : 0;
 
             int was = _side;
             double warp = Locomotion.DirectionWeights(left, _want, ref _side);
@@ -313,16 +315,18 @@ namespace CriticalMass.Runtime.View.Anim
         /// A swinging leg that is folded too far (pure). The run clips pull the heel up to the hip in mid-swing; the thigh then
         /// has nowhere to go and turns 60 to 90 degrees in one clip frame, the knee above the hip or out to the side. Here the
         /// ankle keeps FoldRoom of the leg's length under the hip (the last part eased), and the closer the fold, the more the
-        /// knee points ahead. floor: how much higher the ground is under this foot (a step up leaves less room). share: how much of it (0 = the clip). False when nothing had to change.
+        /// knee points ahead. floor: how much higher the ground is under this foot (a step up leaves less room). share: how much of it (0 = the clip).
+        /// most: the furthest the ankle may be let down (u): the toes go down with it, and a swinging foot that is let down onto the floor
+        /// drags along it at the speed of the body. False when nothing had to change.
         /// </summary>
-        public static bool Fold(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 ahead, float floor, float share, out Vector3 newKnee, out Vector3 newAnkle)
+        public static bool Fold(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 ahead, float floor, float share, out Vector3 newKnee, out Vector3 newAnkle, float most = float.PositiveInfinity)
         {
             newKnee = knee; newAnkle = ankle;
             float a = (knee - hip).magnitude, b = (ankle - knee).magnitude, room = (a + b) * FoldRoom - Mathf.Max(0f, floor), drop = hip.y - ankle.y;
             if (share <= 0f || a < 1e-4f || b < 1e-4f || drop >= room) return false;
             float k = Mathf.Clamp01((room - drop) / (room * 0.5f));
             k = k * k * (3f - 2f * k) * share;
-            newAnkle = ankle - Vector3.up * ((room - drop) * (1f - FoldGive) * share);
+            newAnkle = ankle - Vector3.up * Mathf.Min((room - drop) * (1f - FoldGive) * share, Mathf.Max(0f, most));
             Vector3 x = newAnkle - hip;
             float n = x.magnitude;
             if (n < 1e-4f) return false;
