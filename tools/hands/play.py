@@ -347,10 +347,13 @@ def join(files, out, wide=480):
     if not files:
         raise Trouble("no pictures to join")
     with tempfile.TemporaryDirectory() as t:
-        r = subprocess.run(["sips", "-s", "format", "bmp", "--resampleWidth", str(wide), *map(str, files), "--out", t], capture_output=True)
+        own = [pathlib.Path(t) / f"{i:04d}{f.suffix}" for i, f in enumerate(files)]   # pictures of two steps may have the same name
+        for f, o in zip(files, own):
+            o.write_bytes(f.read_bytes())
+        r = subprocess.run(["sips", "-s", "format", "bmp", "--resampleWidth", str(wide), *map(str, own), "--out", t], capture_output=True)
         if r.returncode:
             raise Trouble("sips: " + r.stderr.decode("utf-8", "replace").strip())
-        tiles = [read_bmp(pathlib.Path(t) / (f.stem + ".bmp")) for f in files]
+        tiles = [read_bmp(o.with_suffix(".bmp")) for o in own]
         across = 1 if len(files) == 1 else 2 if len(files) <= 4 else 3 if len(files) <= 12 else 4
         high, gap = max(h for _, h, _ in tiles), 4
         width = across * wide + (across - 1) * gap

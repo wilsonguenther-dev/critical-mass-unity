@@ -45,6 +45,22 @@ class Play(unittest.TestCase):
         self.assertEqual(len([l for l in text.splitlines() if "/p0" in l]), 8)
         self.assertTrue((self.out / "000001/sheet.jpg").stat().st_size > 1000)
 
+    def test_pictures_of_two_steps_with_one_name_stay_two(self):
+        light, dark = (pathlib.Path(T.name) / d / "p01-0.25s.jpg" for d in ("light", "dark"))
+        for f, grey in ((light, 250), (dark, 5)):
+            f.parent.mkdir(exist_ok=True)
+            row = bytes([grey]) * 48
+            bmp = f.with_suffix(".bmp")
+            bmp.write_bytes(b"BM" + play.struct.pack("<IHHI", 54 + 48 * 9, 0, 0, 54) + play.struct.pack("<IiiHHIIiiII", 40, 16, 9, 1, 24, 0, 48 * 9, 0, 0, 0, 0) + row * 9)
+            play.subprocess.run(["sips", "-s", "format", "jpeg", str(bmp), "--out", str(f)], check=True, capture_output=True)
+        out = pathlib.Path(T.name) / "two.jpg"
+        play.join([light, dark], out)
+        play.subprocess.run(["sips", "-s", "format", "bmp", str(out), "--out", str(out.with_suffix(".bmp"))], check=True, capture_output=True)
+        w, h, rows = play.read_bmp(out.with_suffix(".bmp"))
+        y = h - 20
+        self.assertGreater(rows[y][240 * 3], 200)
+        self.assertLess(rows[y][(480 + 4 + 240) * 3], 60)
+
     def test_live_runs_on(self):
         self.assertIn("RUNNING ON", call("live", "w 1")[1])
         self.assertIn("stands still", call("do", "0.5")[1])
