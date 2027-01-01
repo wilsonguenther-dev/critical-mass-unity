@@ -254,11 +254,13 @@ namespace CriticalMass.Runtime.Hud
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
-            if (Load(s, leftoverTold) is string load) return load;
+            if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
+            if ((step == GuideStep.Stand || step == GuideStep.Scores) && Goal(s.Hill, s.Team, s.NoHill) is string push && push != StandOnTheHill && push.Length > 0)
+                return push;   // he stands there and it does not count: they have as many on it or more
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;

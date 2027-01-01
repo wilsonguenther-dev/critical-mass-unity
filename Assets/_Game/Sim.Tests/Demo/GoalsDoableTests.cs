@@ -83,7 +83,8 @@ namespace CriticalMass.Sim.Tests.Demo
 
             void Carry(NodeKind kind)
             {
-                bool full = Me.CarryAmount >= 3 && Me.Carry == (kind == NodeKind.Biomass ? CarryKind.Biomass : CarryKind.Corruption);
+                int room = (int)Math.Min(3, kind == NodeKind.Biomass ? 3 : W.Config.Class(Me.Cls).CarryCapacity);   // of crystals he can carry only so many
+                bool full = Me.CarryAmount >= room && Me.Carry == (kind == NodeKind.Biomass ? CarryKind.Biomass : CarryKind.Corruption);
                 if (full || (Me.CarryAmount > 0 && To(W.Map.Shrine.X, W.Map.Shrine.Z) < 8))
                     Keys.Interact = Go(W.Map.Shrine.X, W.Map.Shrine.Z, W.Config.KaijuFeed.ShrineInteractRange - 0.3);
                 else if (Node(kind, out double x, out double z)) Keys.Interact = Go(x, z, 1.5);
@@ -102,7 +103,11 @@ namespace CriticalMass.Sim.Tests.Demo
                 switch (ask)
                 {
                     case DemoAsk.None: return;
-                    case DemoAsk.StandOnTheHill: Go(hill.X, hill.Z, 1.5); return;
+                    case DemoAsk.StandOnTheHill:
+                        // while they have as many there or more, the same line says "Push Crimson off the hill" (DemoHudWords.Line)
+                        if (OnHill(X, Z) && (W.Match.HillState == HillState.Crimson || W.Match.HillState == HillState.Contested)) Do(DemoAsk.PushThemOff);
+                        else Go(hill.X, hill.Z, 1.5);
+                        return;
                     case DemoAsk.PushThemOff:
                     case DemoAsk.KnockOutOnTheHill:
                         j = Nearest(k => Foe(k) && OnHill(W.X[k], W.Z[k]));
@@ -114,7 +119,13 @@ namespace CriticalMass.Sim.Tests.Demo
                     case DemoAsk.DropTheLoad:
                         if (Me.CarryAmount > 0 && W.Tick % 14 == 0) DemoHooks.Queue(W, new DemoCommand(DemoCommandKind.ThrowBiomass, 0, actor: 0, x: X + 4, z: Z));
                         return;
-                    case DemoAsk.KeepAway: PadDef pad = W.Map.Pads[(int)Me.Team]; Go(pad.X, pad.Z, 1); return;
+                    case DemoAsk.KeepAway:
+                    {
+                        PadDef far = W.Map.Pads.OrderByDescending(q => (q.X - W.Kaiju.X) * (q.X - W.Kaiju.X) + (q.Z - W.Kaiju.Z) * (q.Z - W.Kaiju.Z)).First();
+                        Go(far.X, far.Z, 1);
+                        if (W.Tick % 45 == 0) Console.WriteLine($"[away] {Me.Cls} {W.Match.Time:F1} s: he {X:F1},{Z:F1} move {Keys.MoveX:F1},{Keys.MoveZ:F1} kaiju {W.Kaiju.X:F1},{W.Kaiju.Z:F1} target {W.Kaiju.TargetId} far {far.X:F0},{far.Z:F0} apart {To(W.Kaiju.X, W.Kaiju.Z):F1}");   // TRACE
+                        return;
+                    }
                     case DemoAsk.HandOver:
                         j = Nearest(k => !Foe(k) && W.Actors[k].Cls == ClassId.Farmer);
                         if (j >= 0) Keys.Interact = Go(W.X[j], W.Z[j], 1.6) && Tap;
@@ -225,6 +236,15 @@ namespace CriticalMass.Sim.Tests.Demo
             }
         }
 
+        /// <summary>The goal of a class comes up when the guide is over, 20 seconds after the hatch, and after each knock-out from then on. So it has to be
+        /// possible there too, whoever the kaiju chose; the Farmer has none then (ClassGoals.Tip).</summary>
+        [Test]
+        public void TheGoalOfEveryClassCanBeFinishedAfterTheHatchToo([Values(KaijuState.Azure, KaijuState.Crimson, KaijuState.Berserk)] KaijuState kaiju)
+        {
+            foreach (ClassId c in ClassIds.All)
+                if (c != ClassId.Farmer) Assert.Greater(Play(DemoAsks.OfClass(c), c, 2, 200, w => Hatched(w, kaiju, 0)), 0, c + ": " + DemoAsks.OfClass(c) + " with the kaiju " + kaiju);
+        }
+
         [Test]
         public void TheOldGoalOfTheMinerCouldNotBeFinished()
         {
@@ -247,7 +267,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 Assert.Greater(Play(DemoAsk.FeedTheEgg, c, 1, 180), 0, c + " never fed the egg");
                 Assert.Greater(Play(DemoAsk.FeedCrystals, c, 1, 200), 0, c + " never brought a crystal");
                 Assert.Greater(Play(DemoAsk.DropTheLoad, c, 1, 20, w => Hatched(w, KaijuState.Azure, 5)), 0, c + " never got rid of his load");
-                Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); w.X[0] = w.Kaiju.X - 8; w.Z[0] = w.Kaiju.Z; }, true), 0, c + " never got away");
+                Assert.Greater(Play(DemoAsk.KeepAway, c, 1, 30, w => { Hatched(w, KaijuState.Berserk, 0); Near(w, w.Kaiju.X, w.Kaiju.Z + 8); }, true), 0, c + " never got away");
                 Assert.Greater(Play(DemoAsk.PushThemOff, c, 2, 200, w => Enemy(w, 60)), 0, c + " never took the hill back");
                 Assert.Greater(Play(DemoAsk.KnockThePillar, c, 1, 60, null, true), 0, c + " never made the ramp");
                 if (c != ClassId.Farmer)
@@ -261,11 +281,21 @@ namespace CriticalMass.Sim.Tests.Demo
             }
         }
 
+        /// <summary>Puts him on the free square nearest to a place.</summary>
+        static void Near(World w, double x, double z)
+        {
+            int best = Enumerable.Range(0, w.Map.Cells.Length).Where(i => MapGrid.IsWalkable(w.Map, i % w.Map.Width, i / w.Map.Width))
+                .OrderBy(i => (i % w.Map.Width + 0.5 - x) * (i % w.Map.Width + 0.5 - x) + (i / w.Map.Width + 0.5 - z) * (i / w.Map.Width + 0.5 - z)).First();
+            w.X[0] = best % w.Map.Width + 0.5;
+            w.Z[0] = best / w.Map.Width + 0.5;
+        }
+
         static void Hatched(World w, KaijuState k, int load)
         {
             DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.AddBiomass, load, actor: 0));
             DemoHooks.BeginTick(w);
             w.Match.Allegiance.Azure = k == KaijuState.Azure ? 50 : 0;
+            w.Match.Allegiance.Crimson = k == KaijuState.Crimson ? 50 : 0;
             if (k == KaijuState.Berserk) DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.SetCorruption, 100));
             DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.HatchNow));
             DemoKit.Run(w, 30, DemoKit.Still());
@@ -301,6 +331,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 var p = new Player(w) { Safe = true };
                 var asked = new Dictionary<DemoAsk, double>();
                 var done = new Dictionary<DemoAsk, double>();
+                var marks = new Dictionary<DemoAsk, PointXZ>();
                 string path = "";
                 GuideStep was = GuideStep.None;
                 double here = -1;
@@ -316,15 +347,16 @@ namespace CriticalMass.Sim.Tests.Demo
                     p.MarkZ = z;
                     for (; head < w.EventHead; head++)
                         foreach (DemoAsk a in asked.Keys) if (!done.ContainsKey(a) && DemoAsks.Did(a, w.Events[head % World.EventCapacity], w, 0)) done[a] = w.Match.Time;
-                    if (ask != DemoAsk.None && !done.ContainsKey(ask) && Stands(ask, p, x, z)) done[ask] = w.Match.Time;
+                    if (ask != DemoAsk.None && mark) marks[ask] = new PointXZ(x, z);
+                    foreach (DemoAsk a in asked.Keys)   // the earlier ones too: the guide goes on in the tick he gets there
+                        if (!done.ContainsKey(a) && Stands(a, p, marks.TryGetValue(a, out PointXZ m) ? m.X : double.NaN, m.Z)) done[a] = w.Match.Time;
                     double hx = w.X[0] - w.Map.Hill.X, hz = w.Z[0] - w.Map.Hill.Z;
                     if (here < 0 && hx * hx + hz * hz < w.Config.Hill.Radius * w.Config.Hill.Radius) here = w.Match.Time;
-                    p.Do(ask);
+                    p.Do(g.Step == GuideStep.None ? DemoAsk.StandOnTheHill : ask);   // without a step the line is the hill
                 });
                 Console.WriteLine($"[guide] {c} jobs {jobs} seed {seed}: on the hill at {here:F0} s;{path}");
                 foreach (DemoAsk a in asked.Keys)
                 {
-                    if (a == DemoAsk.HealAFriend && jobs) continue;   // it comes and goes with the friend's wound; the class goal above proves it
                     Assert.IsTrue(done.ContainsKey(a), $"{c}: asked for {a} at {asked[a]:F0} s and it was never done;{path}");
                 }
                 Assert.Contains(DemoAsk.StandOnTheHill, asked.Keys);

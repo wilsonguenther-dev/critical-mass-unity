@@ -38,11 +38,12 @@ namespace CriticalMass.Sim.Tests.Demo
         [TestCase(ClassId.Healer)]
         public void WithoutTheFirstJobsEveryClassIsSentToTheHillAndNowhereElse(ClassId cls)
         {
+            _m = new GuideMemory();
             for (int match = 0; match < 3; match++)
             {
                 _w = DemoKit.Sandbox(4242, cls);
                 _g = new GuidedMatch();
-                _g.Begin(_w, _m ??= new GuideMemory(), false);
+                _g.Begin(_w, _m, false);
                 for (double t = 0; t < GuidedMatch.OneThingFor; t += 0.5)
                 {
                     Assert.AreEqual(match < 2 ? GuideStep.Follow : GuideStep.Stand, At(t), "no quiet, no who; the same words, whatever he knows");

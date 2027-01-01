@@ -96,7 +96,7 @@ namespace CriticalMass.Runtime.Game
             "Break a cracked wall by the hill with {Attack}",
             "Hit an enemy with TNT. Throw it with {DigPlace}",
             "Build a wall to block them. Press {DigPlace}",
-            "Heal a hurt friend with {Attack}",
+            "When a friend is hurt, heal with {Attack}",
         };
         /// <summary>The same, done.</summary>
         public static string[] ShortGoalsDone =

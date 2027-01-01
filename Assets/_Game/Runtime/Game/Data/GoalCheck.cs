@@ -67,15 +67,15 @@ namespace CriticalMass.Runtime.Game
             if (Says("here to feed")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
             if (Says("glowing bush") && !f.BushLeft) return "no bush has anything left";
             if (Says("over the pillar") && !f.PillarStands) return "no pillar stands any more";
-            if (Says("cracked wall") && !f.CrackedWall) return "no cracked wall is left";
+            if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;
             if (Says("dig it away") && f.Cls != ClassId.Miner) return "he is not a Miner";
             if (Says("put it back") || Says("puts it back")) return f.Cls != ClassId.Miner ? "he is not a Miner" : f.Blocks == 0 ? "he has no ground to put back" : null;
-            if (Says("throw TNT") && f.Cls != ClassId.Demolitions) return "he has no TNT";
+            if ((Says("throw TNT") || Says("with TNT")) && f.Cls != ClassId.Demolitions) return "he has no TNT";
             if ((Says("build a wall") || Says("stack it")) && f.Cls != ClassId.Builder) return "he is not a Builder";
             if (Says("hurt friend")) return f.Cls != ClassId.Healer ? "he is not a Healer" : !f.FriendHurt ? "no friend is hurt" : null;
             if (Says("off the hill") && Says("push")) return !f.EnemyOnHill ? "no enemy is on the hill" : Says(f.Team.ToString()) ? "that is his own team" : null;
             if (Says("your kaiju") && f.Kaiju != (f.Team == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson)) return "the kaiju is not his team's";
-            if (Says("wild kaiju") && f.Kaiju != KaijuState.Berserk) return "the kaiju is not wild";
+            if ((Says("wild kaiju") || Says("kaiju is wild")) && f.Kaiju != KaijuState.Berserk) return "the kaiju is not wild";
             if (Says("'s kaiju is close")) return f.KaijuDown ? "the kaiju is down" : Says("azure") != (f.Kaiju == KaijuState.Azure) ? "the kaiju is not theirs" : null;
             return null;
         }
