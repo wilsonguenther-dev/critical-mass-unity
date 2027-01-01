@@ -1409,8 +1409,11 @@ namespace CriticalMass.Runtime.Camera
         bool BodyHides(World w, int who, double x, double z, double radius, double height, double px, double py, double pz)
         {
             double y = GroundHeight.At(w.Map, x, z);
-            return BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
-                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, BodyGhost.AmountOf(who) > 0f);
+            bool gone = BodyGhost.AmountOf(who) > 0f;
+            Vector2 looks = BodyGhost.Looks(who);
+            return BodyGhost.Covers(who, _follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, x, y, z, looks.x, looks.y, height, gone)
+                || BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
+                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, gone);
         }
 
         /// <summary>The egg on its stand is between the lens and this body.</summary>
