@@ -51,7 +51,23 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>Submits are ignored until this unscaled time (a rebind's key must not also press the button).</summary>
-        public static float SubmitBlockedUntil;
+        public static float SubmitBlockedUntil
+        {
+            get => _blockedUntil;
+            set
+            {
+                _blockedUntil = value;
+                BlockedSince = Time.frameCount;
+            }
+        }
+
+        static float _blockedUntil;
+        /// <summary>The frame that block began in (EarlyPress); int.MaxValue = presses in it are dropped, not kept.</summary>
+        public static int BlockedSince { get; private set; }
+
+        /// <summary>A page that came by itself (the end of a match): what the player was still pressing in the fight is not an
+        /// answer to it.</summary>
+        public static void DropEarlyPresses() => BlockedSince = int.MaxValue;
 
         public static Color IdleFill => CMTokens.PanelNavy.Color;
         public static Color FocusFill => CMTokens.ToolBrass.Color;
@@ -104,7 +120,8 @@ namespace CriticalMass.Runtime.Menu
 
         public void OnSubmit(BaseEventData e)
         {
-            if (!IsInteractable() || Blocked) return;
+            if (!IsInteractable()) return;
+            if (Blocked) { EarlyPress.Keep(this); return; }
             if (ItemKind == Kind.Button) Submitted?.Invoke();
             else if (ItemKind == Kind.Stepper) Stepped?.Invoke(1);
         }
