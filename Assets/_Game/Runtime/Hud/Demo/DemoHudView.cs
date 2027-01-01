@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Hud
 
         void Set(Text t, string s)
         {
-            if (ReferenceEquals(ContainedText.Of(t)?.Source ?? t.text, s)) return;
+            if ((ContainedText.Of(t)?.Source ?? t.text) == s) return;
             HudText.Set(t, s);
             Changes++;
         }
@@ -276,7 +276,7 @@ namespace CriticalMass.Runtime.Hud
             if (_chip == null) return;
             DemoHudUi.Show(_chip, !s.NoHill);
             string words = MatchScreenTwo.Chip(s);
-            if (!ReferenceEquals(ContainedText.Of(_chipWords)?.Source ?? _chipWords.text, words))
+            if ((ContainedText.Of(_chipWords)?.Source ?? _chipWords.text) != words)
             {
                 Changes++;
                 HudText.Set(_chipWords, words);
