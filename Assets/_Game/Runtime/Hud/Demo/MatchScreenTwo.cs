@@ -108,6 +108,9 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
+        /// <summary>The second line of the box once it has hatched: whose it is. One that is down and comes back only much later is nobody's, as the news said.</summary>
+        public static string SideLine(KaijuState k, bool down) => down && DemoHudWords.Nobodys(k) ? DemoHudWords.NobodyNow : EggLine(k, true);
+
         public static string FedLine(double azure, double crimson) =>
             azure > crimson ? "Azure fed it more" : crimson > azure ? "Crimson fed it more" : azure > 0 ? "Feed it more to win" : "Nobody has fed it yet";
 

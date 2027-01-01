@@ -23,7 +23,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         // ---------------------------------------------------------------- the line under the score
 
         static readonly ChipSay Nobody = new ChipSay(0, ChipWhy.None), Azure = new ChipSay(1, ChipWhy.None), MoreAzure = new ChipSay(1, ChipWhy.More), TwiceAzure = new ChipSay(1, ChipWhy.Double),
-            Crimson = new ChipSay(2, ChipWhy.None), Both = new ChipSay(3, ChipWhy.None);
+            Crimson = new ChipSay(2, ChipWhy.None), Both = new ChipSay(3, ChipWhy.None), Blocked = new ChipSay(0, ChipWhy.Blocked);
 
         static float Until(ChipHold h, ChipSay now, float most = 10f)
         {
@@ -32,35 +32,74 @@ namespace CriticalMass.Runtime.Tests.Demo
             return t;
         }
 
-        /// <summary>Who scores may cut in after a second, why he scores never, and a step over the edge of the ring is no news.</summary>
+        /// <summary>Who scores changes at once (the ring and the goal line say it too); why he scores waits, and a step over the edge of the ring is no news.</summary>
         [Test]
-        public void OnlyWhoScoresMayCutIn()
+        public void WhoScoresChangesAtOnceAndOnlyTheReasonWaits()
         {
             var h = new ChipHold();
             h.Step(Azure, false, Dt);
             Assert.AreEqual(Azure, h.Shown, "the first line waits for nothing");
             Assert.AreEqual(ChipHold.HoldSeconds, Until(h, MoreAzure), 0.05f, "the same team scores");
             Assert.AreEqual(ChipHold.HoldSeconds, Until(h, TwiceAzure), 0.05f);
-            foreach (ChipSay next in new[] { Nobody, Crimson, Both, Azure }) Assert.AreEqual(ChipHold.UntrueSeconds, Until(h, next), 0.05f, "the line was untrue");
-            Until(h, Both);
-            Assert.AreEqual(ChipHold.HoldSeconds, Until(h, Nobody), 0.05f, "nobody scored before, and nobody does now");
+            foreach (ChipSay next in new[] { Nobody, Crimson, Both, Nobody, Blocked, Nobody, TwiceAzure, Crimson, Azure }) Assert.AreEqual(next, h.Step(next, false, Dt), "the ring shows it already");
 
-            Until(h, Azure);
             for (float t = 0f; t < 3f; t += Dt) h.Step(Azure, false, Dt);
             for (float t = 0f; t < 20f; t += Dt) Assert.AreEqual(Azure, h.Step((int)(t / 0.2f) % 2 == 0 ? MoreAzure : Azure, false, Dt), "in and out of the ring");
-            Assert.AreEqual(ChipHold.SureSeconds, Until(h, Crimson), 0.05f, "it has stood long enough");
+            Assert.AreEqual(ChipHold.SureSeconds, Until(h, TwiceAzure), 0.05f, "it has stood long enough");
             Assert.AreEqual(Nobody, h.Step(Nobody, true, Dt), "the hill opens, the last seconds, the end: at once");
         }
 
-        /// <summary>Three whole matches, frame by frame. Before: about thirty changes a minute, half of them within a second.</summary>
+        /// <summary>It flickers: then the ring, the line under the score and the goal line wait together, and nothing untrue stands longer than a second.</summary>
         [Test]
-        public void InWholeMatchesTheLineIsCalmAndNeverLongUntrue([Values(1, 2, 3)] int seed)
+        public void AFlickeringHillIsCalmedForTheWholeScreenTogether()
+        {
+            var c = new HillCalm();
+            double t = 0;
+            void For(double seconds, HillState h) { for (double e = t + seconds; t < e - 1e-9;) { t += Dt; c.Step(h, -1, t); } }
+            For(3, HillState.Azure);
+            For(Dt, HillState.Contested);
+            Assert.AreEqual(HillState.Contested, c.Hill, "one change is shown at once");
+            For(1.5, HillState.Contested);
+            For(Dt, HillState.Crimson);
+            Assert.AreEqual(HillState.Crimson, c.Hill, "and the next one");
+            int changes = 0;
+            HillState was = c.Hill;
+            for (int k = 0; k < 50; k++)
+            {
+                For(0.1, k % 2 == 0 ? HillState.Azure : HillState.Crimson);
+                if (c.Hill != was) changes++;
+                was = c.Hill;
+            }
+            Assert.LessOrEqual(changes, 3, "ten changes a second for five seconds");
+            For(HillCalm.SteadySeconds + 2 * Dt, HillState.Azure);
+            Assert.AreEqual(HillState.Azure, c.Hill, "as soon as it stands");
+            double wrong = 0, longest = 0;
+            for (int k = 0; k < 100; k++)
+            {
+                HillState now = k % 2 == 0 ? HillState.Neutral : HillState.Contested;
+                For(0.1, now);
+                wrong = c.Hill == HillState.Azure ? wrong + 0.1 : 0;
+                longest = Math.Max(longest, wrong);
+            }
+            Assert.LessOrEqual(longest, HillCalm.UntrueSeconds + 0.11);
+            c.Step(HillState.Crimson, 1, t);
+            Assert.AreEqual(HillState.Crimson, c.Hill, "the clock stands: somebody set it for a picture");
+            Assert.AreEqual(1, c.Blocks);
+            c.Step(HillState.Neutral, -1, 2);
+            Assert.AreEqual(HillState.Neutral, c.Hill, "another match");
+        }
+
+        /// <summary>Three whole matches, frame by frame. The line may change often when the hill does, but it never says another side than the ring, the crown or the goal line.</summary>
+        [Test]
+        public void InWholeMatchesTheWordsAndTheRingNeverSayTwoThings([Values(1, 2, 3)] int seed)
         {
             World w = Demo(seed, (ClassId)((seed - 1) % 6));
             var s = new HudState();
             var h = new ChipHold();
             InputFrame scratch = SimInput.EmptyInput();
             double dt = 1.0 / w.Config.SimHz, since = 0, untrue = 0, longest = 0;
+            int raw = 0, ring = 0;
+            HillState rawWas = default, ringWas = default;
             int before = 0, after = 0, quick = 0;
             ChipSay was = default, said = default;
             bool late = false;
@@ -76,22 +115,33 @@ namespace CriticalMass.Runtime.Tests.Demo
                 {
                     after++;
                     bool turn = late != MatchScreenTwo.Late(s) || s.Ended || s.HillOpensIn > 0;
-                    if (since < ChipHold.UntrueSeconds - 0.05 && !turn) quick++;
-                    Assert.IsTrue(turn || since >= ChipHold.HoldSeconds - 0.05 || say.Scores != said.Scores || k < 2, "a line that was still true went after " + since);
+                    if (since < 0.3 && !turn) quick++;
+                    Assert.IsTrue(turn || since >= ChipHold.HoldSeconds - 0.05 || say.Side != said.Side || k < 2, "a line that was still true went after " + since);
                     said = say;
                     since = 0;
                 }
                 late = MatchScreenTwo.Late(s);
-                untrue = say.Scores != now.Scores ? untrue + dt : 0;
+                Assert.AreEqual(s.Hill, HillSays.Hill(w), "the ring asks the same source");
+                if (s.HillOpensIn <= 0 && !s.Ended)
+                {
+                    Assert.AreEqual(now.Side, say.Side, "the line under the score and the ring");
+                    string goal = DemoHudWords.Goal(s.Hill, s.Team, false);
+                    if (say.Why != ChipWhy.Blocked) Assert.AreEqual(say.Scores == (s.Team == TeamId.Azure ? 1 : 2), goal == DemoHudWords.OnTheHill, "the line under the score and the goal line");
+                }
+                if (w.Match.HillState != rawWas) raw++;
+                if (s.Hill != ringWas) ring++;
+                rawWas = w.Match.HillState;
+                ringWas = s.Hill;
+                untrue = s.Hill != w.Match.HillState ? untrue + dt : 0;
                 longest = Math.Max(longest, untrue);
                 if (s.HillOpensIn <= 0) Assert.AreEqual(MatchScreenTwo.Chip(s, say), MatchScreenTwo.Chip(s, h.Shown));
             }
             Assert.IsTrue(s.Ended, "the whole match");
             double minutes = w.Match.Time / 60;
-            TestContext.WriteLine("changes a minute: " + (before / minutes).ToString("0.0") + " -> " + (after / minutes).ToString("0.0") + ", longest untrue " + longest.ToString("0.00") + " s");
-            Assert.AreEqual(0, quick, "lines that stood under a second");
-            Assert.LessOrEqual(longest, ChipHold.UntrueSeconds + 0.05);
-            Assert.Less(after, before * 0.7, "calmer: " + before + " -> " + after);
+            TestContext.WriteLine("changes a minute: " + (before / minutes).ToString("0.0") + " -> " + (after / minutes).ToString("0.0") + ", the hill " + (raw / minutes).ToString("0.0") + " -> " + (ring / minutes).ToString("0.0") + ", under 0.3 s " + quick + ", longest untrue " + longest.ToString("0.00") + " s");
+            Assert.LessOrEqual(longest, HillCalm.UntrueSeconds + 0.05);
+            Assert.LessOrEqual(ring, raw);
+            Assert.LessOrEqual(after, before, "calmer: " + before + " -> " + after);
         }
 
         // ---------------------------------------------------------------- what he carries can wait
@@ -121,6 +171,26 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>"Hold E at a glowing bulb" stood through blows, for a Farmer and for a Warrior.</summary>
+        [Test]
+        public void InAFightNobodyIsSentToABulb()
+        {
+            FirstMinutes.Override = null;
+            foreach (ClassId c in ClassIds.All)
+                foreach (bool off in new[] { false, true })
+                    foreach (bool at in new[] { false, true })
+                        foreach (bool fed in new[] { false, true })
+                            foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.Gather, GuideStep.Feed, GuideStep.Bush })
+                            {
+                                HudState s = Carrying(c);
+                                s.Carry = CarryKind.None; s.CarryAmount = 0;
+                                s.OffHill = off; s.AtBulb = at; s.HasFed = fed; s.InAFight = true;
+                                string line = DemoHudWords.Line(step, s), why = c + " " + step + (off ? " away" : " on the hill");
+                                Assert.IsFalse(line.Contains("bulb"), why + ": " + line);
+                                Assert.AreEqual(c == ClassId.Farmer && off ? string.Empty : DemoHudWords.Goal(s.Hill, s.Team, false, off), line, why);
+                            }
+        }
+
         [Test]
         public void AFightIsAnEnemyNearOrLittleHealth()
         {
@@ -148,6 +218,41 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Actors[0].Hp = w.Actors[0].MaxHp;
             Assert.IsFalse(Fight(40, 61));
             Assert.IsFalse(Fight(40, 1), "the next match");
+        }
+
+        // ---------------------------------------------------------------- one truth, and nothing that is refused
+
+        /// <summary>The news said "Now nobody has it", and its box "It fights for Crimson".</summary>
+        [Test]
+        public void TheBoxAndTheNewsSayTheSameOfAKaijuThatIsDown([Values] bool rule)
+        {
+            try
+            {
+                SecondHalf.Override = rule;
+                foreach (KaijuState k in new[] { KaijuState.Azure, KaijuState.Crimson })
+                {
+                    bool nobody = DemoHudWords.Fell(k).Contains("nobody has it");
+                    Assert.AreEqual(rule, nobody);
+                    Assert.AreEqual(nobody ? "Nobody has it now" : MatchScreenTwo.EggLine(k, true), MatchScreenTwo.SideLine(k, true));
+                    Assert.AreEqual(MatchScreenTwo.EggLine(k, true), MatchScreenTwo.SideLine(k, false), "it is up");
+                }
+                Assert.AreEqual("It fights everyone", MatchScreenTwo.SideLine(KaijuState.Berserk, true));
+            }
+            finally { SecondHalf.Override = null; }
+        }
+
+        [Test]
+        public void TheDashIsNotNamedWhileThereIsNoRoomForIt()
+        {
+            var l = new MoveLessons();
+            MoveHint For(double seconds, bool room) { MoveHint m = MoveHint.None; for (double t = 0; t < seconds; t += Dt) m = l.Step(true, true, false, true, Dt, false, room); return m; }
+            Assert.AreEqual(MoveHint.None, For(5, false), "no room: it does not begin");
+            Assert.AreEqual(MoveHint.Dash, For(1, true));
+            Assert.AreEqual(MoveHint.None, For(Dt, false), "he has run up to a wall");
+            Assert.AreEqual(MoveHint.Dash, For(0.5, true), "and away from it");
+            Assert.AreEqual(1, l.Shown(MoveHint.Dash), "the same time still");
+            For(MoveLessons.LeaveSeconds + 0.1, false);
+            Assert.AreEqual(MoveHint.None, l.Now);
         }
 
         // ---------------------------------------------------------------- a press gets an answer
