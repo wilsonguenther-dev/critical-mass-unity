@@ -204,7 +204,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public const float DeckColour = 0.90f, DeckValue = 0.865f;
         /// <summary>The model's boards are light and dark in turn, which drew stripes across the deck: each goes DeckEven of the way to their
         /// middle brightness, DeckGrey (0 to 255).</summary>
-        public const float DeckEven = 0.65f, DeckGrey = 140f;
+        public const float DeckEven = 0.90f, DeckGrey = 140f;
 
         /// <summary>Marks the boards people walk on in a bridge model's parts: long, flat and low. of is changed in place.</summary>
         public static void MarkDeck(Vector3[] v, int[] of)
