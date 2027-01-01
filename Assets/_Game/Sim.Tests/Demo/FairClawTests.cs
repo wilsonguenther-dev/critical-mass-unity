@@ -51,7 +51,8 @@ namespace CriticalMass.Sim.Tests.Demo
             k.Z = w.Map.Hill.Z;
             k.TelegraphX = k.X;
             k.TelegraphZ = k.Z;
-            k.TelegraphIn = 0.1;
+            k.TelegraphIn = 0.01;
+            w.Actors[id].HitStunTicks = 3;   // he cannot jump over the stomp
             k.MeleeCd = 0;
             int head = w.EventHead, over = -1;
             var free = new List<int>();
@@ -62,7 +63,10 @@ namespace CriticalMass.Sim.Tests.Demo
                 w.Actors[id].Hp = w.Actors[id].MaxHp;
                 w.Actors[id].SpawnProtect = 0;
                 k.Hp = k.MaxHp;
+                k.TargetId = id;
+                w.KaijuNav.RetargetIn = 9;
             }
+            k.Facing = 0;   // it looks at him already
             Stays();
             DemoKit.Run(w, 300, null, x =>
             {
@@ -85,7 +89,7 @@ namespace CriticalMass.Sim.Tests.Demo
         public void NobodyIsHitAgainWhileHeCannotDoAnything(KaijuState whose, TeamId other)
         {
             List<int> off = Blows(false, whose, other), on = Blows(true, whose, other);
-            Assert.IsTrue(off.Exists(t => t < 18), "the old way does it");
+            Assert.IsTrue(off.Exists(t => t < 18), "the old way does it: " + string.Join(" ", off));
             Assert.IsFalse(on.Exists(t => t < 18), "ticks since his stun was over: " + string.Join(" ", on));
             Assert.GreaterOrEqual(on.Count, 2, "and it still strikes");
         }
