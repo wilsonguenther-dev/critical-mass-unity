@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1210 fields.
+1216 fields.
 
 ## (top level)
 
@@ -1252,6 +1252,12 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.FarmerHelp` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A friend within this distance comes when an enemy is at him, u. 0 = nobody. |
 | `Depth.Demo.Bots.FarmerSpare` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Seconds after a knock-out in which the enemies leave him alone at the place where it happened (FarmerSpareNear, u), never at the hill. 0 = off. |
 | `Depth.Demo.Bots.FarmerSpareNear` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.Patience` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | An enemy who has the player in reach holds his blow no longer than this, s. 0 = as long as his skill says. |
+| `Depth.Demo.Bots.Feints` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
+| `Depth.Demo.Bots.FeintsFirst` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
+| `Depth.Demo.Bots.FeintSeconds` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
+| `Depth.Demo.Bots.StayWith` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Seconds from the beginning of a fight with the player in which a friend beside him does not leave, unless he has less than StayLife of his life. 0 = off. |
+| `Depth.Demo.Bots.StayLife` | 0.15 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstBreath` | 45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | After his first knock-out the others come only this many seconds later. |
 | `Depth.Demo.Bots.FirstEasy` | 35 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and the limit of FirstLevel holds this much longer, s. |
 | `Depth.Demo.Bots.FirstEnough` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | With this many knock-outs he needs none of it any more: all of it ends at once. |
