@@ -1,7 +1,7 @@
-using CriticalMass.Runtime.Menu;
 using System;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.View;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
