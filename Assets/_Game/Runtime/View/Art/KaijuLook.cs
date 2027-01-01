@@ -4,9 +4,9 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Art
 {
     /// <summary>
-    /// The colours of the grown kaiju (one painted body, Art/Kaiju/Grown). Nobody's, Azure's and a wild one wear the pictures as they
-    /// were painted: cyan crystals and seams, a lime crown and moss, dark stone. Only Crimson's kaiju has its cyan painted red, so it is
-    /// not taken for Azure's; and with LimeWhenNobodys the cyan is Azure's alone. Corruption (purple seams and eyes) comes on top. CMToonKaijuLook in CMToonCommon.hlsl does the painting.
+    /// The colours of the grown kaiju (one painted body, Art/Kaiju/Grown). Azure's wears the pictures as they
+    /// were painted: cyan crystals and seams, a lime crown and moss, dark stone. Crimson's has its cyan painted red, so it is not taken
+    /// for Azure's, and with LimeWhenNobodys nobody's and a wild one have it lime: the cyan is Azure's alone. Corruption (purple seams and eyes) comes on top. CMToonKaijuLook in CMToonCommon.hlsl does the painting.
     /// All numbers are as an artist reads them off the screen (sRGB), so they go to the shader as plain vectors.
     /// </summary>
     public readonly struct KaijuLook
@@ -38,8 +38,8 @@ namespace CriticalMass.Runtime.View.Art
         public static readonly KaijuLook Painted = new KaijuLook(null, null), Crimson = new KaijuLook(CrimsonGlow, CrimsonLight);
 
         /// <summary>THE SWITCH for the crystals of a kaiju that belongs to nobody, grown or young. true: lime, because blue means Azure on every other
-        /// part of the screen. false: as painted, cyan.</summary>
-        public const bool LimeWhenNobodys = false;
+        /// part of the screen (the owners' yes, 2026-12-31). false, or a film with -without limeCrystals: as painted, cyan.</summary>
+        public const bool LimeWhenNobodys = true;
 
         static bool? _limeForTests;
         public static bool Lime => _limeForTests ?? LimeWhenNobodys;
@@ -49,8 +49,8 @@ namespace CriticalMass.Runtime.View.Art
         public static void SetLimeForTests(bool? on) => _limeForTests = on;
 
         /// <summary>THE SWITCH for the baby of a corrupted egg. true: a worried face, purple crystals and eyes, and its own small picture for a
-        /// wild one. false: the same happy lime baby whatever the corruption.</summary>
-        public const bool FrightenedBaby = false;
+        /// wild one (the owners' yes, 2026-12-31). false, or a film with -without frightenedBaby: the same happy lime baby whatever the corruption.</summary>
+        public const bool FrightenedBaby = true;
 
         static bool? _fearForTests;
         public static bool Fear => _fearForTests ?? FrightenedBaby;
@@ -66,8 +66,8 @@ namespace CriticalMass.Runtime.View.Art
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay()
         {
-            _limeForTests = Game.FilmLooks.Asked(Game.FilmLooks.Lime) ? true : (bool?)null;
-            _fearForTests = Game.FilmLooks.Asked(Game.FilmLooks.Fear) ? true : (bool?)null;
+            _limeForTests = Game.FilmLooks.InUse(LimeWhenNobodys, Game.FilmLooks.Lime);
+            _fearForTests = Game.FilmLooks.InUse(FrightenedBaby, Game.FilmLooks.Fear);
         }
 
         /// <summary>Nobody's crystals: the lime of its own crown and eyes, with pale light in them.</summary>

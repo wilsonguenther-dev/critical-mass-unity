@@ -12,8 +12,8 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// The WaterLight switch: painted water, warm light with passing cloud shadows, soft clouds and a few leaves in the air. OFF unless
-    /// <c>-waterLight</c> is on the command line; off, nothing of it is made or set and the picture is the one before it. It adds no
+    /// The WaterLight switch: painted water, warm light with passing cloud shadows, soft clouds and a few leaves in the air. ON since
+    /// the owners' yes of 2026-12-31; off (a film with <c>-without waterLight</c>), nothing of it is made or set and the picture is the one before it. It adds no
     /// material, texture, shader variant or draw call: numbers for the shaders (CMWaterLight.hlsl), two spare channels of the ground's
     /// marks map, and a few more sprites in the meshes AmbientLife makes with the world. View only.
     /// </summary>
@@ -38,13 +38,13 @@ namespace CriticalMass.Runtime.View.Dressing
         public static Tier For(int level) =>
             level <= FramePolicy.LevelLow ? new Tier(0, 4, 1, 1, 20, 12) : level == FramePolicy.LevelMedium ? new Tier(1, 6, 3, 2, 20, 40) : new Tier(2, MaxRings, 5, 3, 24, 72);
 
-        /// <summary>The owners' yes. The flag turns it on for one run (films).</summary>
-        public const bool Default = false;
+        /// <summary>The owners' yes.</summary>
+        public const bool Default = true;
 
         private static bool? _on;
 
         /// <summary>The switch. A change shows with the next world build (WorldView.Rebuild).</summary>
-        public static bool On => _on ?? (_on = Default || Parse(Environment.GetCommandLineArgs())).Value;
+        public static bool On => _on ?? (_on = (Default || Parse(Environment.GetCommandLineArgs())) && !FilmLooks.Without(Flag)).Value;
 
         public static bool Parse(string[] args) => args != null && Array.Exists(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
 

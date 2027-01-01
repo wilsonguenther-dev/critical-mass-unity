@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Crimson Miner's pictures: his blue crystals in red, by the game's own rule (CMToonCrystalRed in
+"""The Crimson Miner's pictures and the results page's baby kaiju of Crimson: their blue crystals in red, by the game's own rule (CMToonCrystalRed in
 Assets/_Game/Art/Shaders/CMToonCommon.hlsl). Cloth, steel, eyes and outlines keep every number they have.
 
   python3 tools/art/crystal_red.py          writes the pictures (the same pixels every time)
@@ -25,6 +25,14 @@ def rule(rgb):
     hit = ~((b < r + 0.18) | (b < g * 0.98) | (b < 0.5))
     red = np.stack([b, r + (g - r) * 0.15, r + (g - r) * 0.19], -1)
     return np.where(hit[..., None], red, rgb), hit
+
+
+def kaiju(rgb):
+    """The same pixels in the two colours of Crimson's kaiju (KaijuLook.Crimson): red, with amber where the cyan is pale."""
+    _, hit = rule(rgb)
+    glow, light = np.array([0xF5, 0x34, 0x1A]) / 255.0, np.array([0xFF, 0xB2, 0x2E]) / 255.0
+    pale = np.clip((rgb[..., :1] - 0.45) / 0.45, 0, 1)
+    return np.where(hit[..., None], (glow + (light - glow) * pale) * rgb[..., 2:3], rgb), hit
 
 
 def box(x0, y0, x1, y1):
@@ -57,7 +65,9 @@ PICTURES = {
     "Menu/New/card-miner": ("Menu/New/card-miner-crimson", [box(64, 12, 103, 64), box(21, 51, 34, 69), box(113, 54, 119, 61)]),
     "Menu/New/head-miner": ("Menu/New/head-miner-crimson", [box(39, 8, 69, 48), box(8, 37, 18, 52)]),
     "Menu/New/face-miner": ("Menu/New/face-miner-crimson", [box(39, 1, 66, 36), box(12, 26, 22, 39)]),
+    "Menu/bold-hatchling": ("Menu/bold-hatchling-crimson", [box(52, 32, 77, 54), box(107, 37, 111, 42)]),
 }
+KAIJU = {"Menu/bold-hatchling"}
 for _kind in ("attack", "class"):
     for _t in (1, 2, 4):
         PICTURES["Icons/%s-miner-crimson@%dx" % (_kind, _t)] = (None, icon(_t / 4.0))
@@ -76,7 +86,7 @@ def inside(size, outlines):
 def make(name):
     """The red picture of one name, and where it differs from the picture it is made from."""
     old = np.array(Image.open(os.path.join(ROOT, name + ".png")).convert("RGBA"))
-    red, hit = rule(old[..., :3] / 255.0)
+    red, hit = (kaiju if name in KAIJU else rule)(old[..., :3] / 255.0)
     hit &= inside((old.shape[1], old.shape[0]), PICTURES[name][1]) & (old[..., 3] > 0)
     new = old.copy()
     new[hit, :3] = np.floor(red[hit] * 255.0 + 0.5).astype(np.uint8)
