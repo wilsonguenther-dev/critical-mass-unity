@@ -599,6 +599,31 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void TheChipOverTheTagGrowsAtTvSize()
+        {
+            WithView((v, w) =>
+            {
+                try
+                {
+                    CriticalMass.Runtime.Hud.Style.TvSize.Override = true;
+                    var head = new Vector2(900f, 500f);
+                    DemoHudView.State(null);
+                    v.PlaceYou(true, head, TeamId.Azure, false, 1f);
+                    Rect alone = DemoHudView.YouRect;
+                    DemoHudView.State(DemoHudWords.GetReady);
+                    v.PlaceYou(true, head, TeamId.Azure, false, 1f);
+                    Assert.AreEqual(alone.yMax + DemoHudView.StateAir + DemoHudView.StateH * DemoHudView.StateZoom, DemoHudView.YouRect.yMax, 0.01f);
+                    Assert.AreEqual(alone.yMin, DemoHudView.YouRect.yMin, 0.01f, "nothing comes nearer to the fighter");
+                }
+                finally
+                {
+                    DemoHudView.State(null);
+                    CriticalMass.Runtime.Hud.Style.TvSize.Override = null;
+                }
+            });
+        }
+
+        [Test]
         public void WhatHappensToMeIsSaidOverTheTagAndNeverOnMyBody()
         {
             WithView((v, w) =>

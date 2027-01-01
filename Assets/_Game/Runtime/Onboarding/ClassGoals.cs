@@ -47,6 +47,24 @@ namespace CriticalMass.Runtime.Onboarding
             return true;
         }
 
+        /// <summary>Reads what has happened since head: true when he did the goal of his class for the first time (it is marked); back: he came back into the match.</summary>
+        public static bool Look(World w, int me, PlayerProfile p, ref int head, out bool back)
+        {
+            back = false;
+            ClassId cls = w.Actors[me].Cls;
+            int end = w.EventHead;
+            if (end - head > World.EventCapacity) head = end - World.EventCapacity;
+            for (; head < end; head++)
+            {
+                SimEvent e = w.Events[head % World.EventCapacity];
+                back |= e.Type == SimEventType.Respawn && e.A == me;
+                if (!Done(cls, e, w, me)) continue;
+                head = end;
+                return MarkDone(p, cls);
+            }
+            return false;
+        }
+
         /// <summary>
         /// True when event e shows actor me doing its class's goal. Warrior: a knock-out inside the hill. Farmer: food into
         /// the egg. Miner: ore banked at the hut. Demolitionist: a blast that hurt an enemy, or an enemy structure it broke.
@@ -105,11 +123,13 @@ namespace CriticalMass.Runtime.Onboarding
         void OnEnable() { if (_driver != null) _driver.Ticked += _onTick; }
         void OnDisable() { if (_driver != null) _driver.Ticked -= _onTick; }
 
-        bool Quiet() =>
-            CriticalMass.Runtime.Hud.DemoGuide.Step != GuideStep.None ||   // one goal at a time: the guide has the line
-            (CriticalMass.Runtime.Hud.DemoHud.Active && CriticalMass.Runtime.Hud.FirstMinutes.On) ||   // every class has its first job from the guide
+        /// <summary>Nobody plays here: nothing is his doing.</summary>
+        bool Away() =>
             (_driver != null && _driver.IsReplay) || SpectatorMode.IsSpectating || GetComponent<TrialGuide>() != null ||
             (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off);
+
+        /// <summary>One goal at a time: the guide has the line, or his class has its first job from it.</summary>
+        static bool Taken() => CriticalMass.Runtime.Hud.DemoGuide.Step != GuideStep.None || (CriticalMass.Runtime.Hud.DemoHud.Active && CriticalMass.Runtime.Hud.FirstMinutes.On);
 
         void OnTick(World w)
         {
@@ -122,26 +142,17 @@ namespace CriticalMass.Runtime.Onboarding
             }
             _lastTick = w.Tick;
             int me = LocalSeat.Actor;
-            if (me < 0 || me >= w.ActorCount || Quiet()) { _head = w.EventHead; return; }
+            if (me < 0 || me >= w.ActorCount || Away()) { _head = w.EventHead; return; }
             PlayerProfile p = Profile.Current;
             ClassId cls = w.Actors[me].Cls;
             if (p == null || ClassGoals.IsDone(p, cls)) { _head = w.EventHead; return; }
-            bool can = !DemoHooks.On(w) || DemoAsks.CanDo(DemoAsks.OfClass(cls), w);   // no cracked wall left, no egg left: nothing to ask for
-            if (fresh && can) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
-            int head = w.EventHead;
-            if (head - _head > World.EventCapacity) _head = head - World.EventCapacity;
-            for (; _head < head; _head++)
-            {
-                SimEvent e = w.Events[_head % World.EventCapacity];
-                if (ClassGoals.Done(cls, e, w, me))
-                {
-                    if (ClassGoals.MarkDone(p, cls)) Profile.Commit();
-                    Show(ClassGoals.DoneLine(cls), DoneSeconds);
-                    _head = head;
-                    return;
-                }
-                if (can && e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
-            }
+            bool can = !DemoHooks.On(w) || DemoAsks.CanDo(DemoAsks.OfClass(cls), w), taken = Taken();   // no cracked wall left, no egg left: nothing to ask for
+            if (fresh && can && !taken) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
+            bool done = ClassGoals.Look(w, me, p, ref _head, out bool back);
+            if (done) Profile.Commit();   // whoever has the line: he was told to break a wall a minute after he had broken one
+            if (taken) return;
+            if (back && can) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
+            if (done) Show(ClassGoals.DoneLine(cls), DoneSeconds);
         }
 
         void Show(string line, float seconds)

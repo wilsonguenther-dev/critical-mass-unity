@@ -102,6 +102,7 @@ namespace CriticalMass.Sim.Core
         public const double SureSeconds = 0.05, GoneSeconds = 0.18, Nearer = 0.5;
 
         int _next = -1, _sure, _gone;
+        WatchGap _gap;
 
         /// <summary>The one he would hit, or -1.</summary>
         public int Foe { get; private set; } = -1;
@@ -111,7 +112,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>One tick. follows: as in Lands; hidden: who is not on the picture (fog), null = nobody is.</summary>
         public int Step(World w, int me, double facing, bool follows = false, Func<int, bool> hidden = null)
         {
-            if (me < 0 || me >= w.ActorCount || (Foe >= 0 && (Foe >= w.ActorCount || !w.Actors[Foe].Alive || !w.Actors[me].Alive || (hidden != null && hidden(Foe))))) Forget();
+            if (_gap.Lost(w) || me < 0 || me >= w.ActorCount || (Foe >= 0 && (Foe >= w.ActorCount || !w.Actors[Foe].Alive || !w.Actors[me].Alive || (hidden != null && hidden(Foe))))) Forget();
             if (me < 0 || me >= w.ActorCount) return -1;
             if (!ReachCues.Ready(w, me))
             {

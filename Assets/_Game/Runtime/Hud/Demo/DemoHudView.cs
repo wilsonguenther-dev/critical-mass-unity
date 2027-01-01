@@ -421,6 +421,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The arrow beside the line, in degrees from "to the right"; not a number when there is none (tests, films).</summary>
         public float WayArrow => _wayShown ? _wayTurn.localEulerAngles.z : float.NaN;
 
+        readonly GoalHold _goalHold = new GoalHold();
+
         void ApplyLine(string goal, bool panel, bool hidden, bool way = false)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || (DemoMessages.Text != null && MayShow(DemoMessages.Level))));
@@ -1159,7 +1161,12 @@ namespace CriticalMass.Runtime.Hud
         MaskableGraphic _statePlate;
         VectorShape _statePie;
         Text _stateText;
-        static string _stateAsk;
+        static string _stateAsked;
+        static int _stateAt;
+        /// <summary>Said last frame or in this one; else nobody says it any more (the HUD that does has stopped), and it goes.</summary>
+        static string _stateAsk => StateStands(Time.frameCount, _stateAt) ? _stateAsked : null;
+        /// <summary>Words that have to be said again every frame: do they still stand? Pure.</summary>
+        public static bool StateStands(int frame, int saidIn) => frame - saidIn <= 1;
         static float _stateLeft = -1f;
         string _stateSeen;
         bool _statePied;
@@ -1177,6 +1184,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The chip over the tag, and its letters.</summary>
         public const float StateH = 34f, StateAir = 6f;
         public const int StateSize = 20;
+        /// <summary>The chip over the tag grows at TV size like the boxes at the edge.</summary>
+        public static float StateZoom => DemoHudLayout.Zoom(DemoBox.Player);
 
         /// <summary>The tag's size at this moment of the match. Pure.</summary>
         public static float YouSizeAt(double matchTime) => Mathf.Lerp(1f, YouSmall, (float)((matchTime - YouFullSeconds) / 0.4));
@@ -1184,7 +1193,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>What has happened to me ("Stunned"), or null; left01: how much of it is left, under 0 = no clock.</summary>
         public static void State(string words, float left01 = -1f)
         {
-            _stateAsk = words;
+            _stateAsked = words;
+            _stateAt = Time.frameCount;
             _stateLeft = left01;
         }
 
@@ -1231,10 +1241,11 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_you, on);
             if (!on) { YouRect = default; return; }
             if (size != _youSize) { _youSize = size; _youTag.localScale = new Vector3(size, size, 1f); }
-            bool state = ApplyState(size);
-            px = UnderLine(px, (YouH + (state ? StateAir + StateH : 0f)) * size, 46f * size, _lineArea);
-            float half = Mathf.Max(46f * size, state ? _stateW * 0.5f : 0f);
-            YouRect = new Rect(px.x - half, px.y - 18f * size, 2f * half, (YouH + 18f) * size + (state ? StateAir + StateH : 0f));
+            float zoom = StateZoom;
+            bool state = ApplyState(size, zoom);
+            float half = Mathf.Max(46f * size, state ? _stateW * zoom * 0.5f : 0f);
+            px = UnderLine(px, YouH * size + (state ? StateAir + StateH * zoom : 0f), 46f * size, _lineArea);
+            YouRect = new Rect(px.x - half, px.y - 18f * size, 2f * half, (YouH + 18f) * size + (state ? StateAir + StateH * zoom : 0f));
             YouBarEnd = new Vector2(px.x + 49f * size, px.y - 8.5f * size);
             if ((px - _youAt).sqrMagnitude > 0.01f) { _youAt = px; _you.anchoredPosition = px; }
             _youFill.SetFill(low ? DemoHudLook.Low : MatchScreenTwo.On ? BoldLook.Gold.Face : CMTokens.Team(team));   // gold is me
@@ -1254,7 +1265,7 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The chip sits over the tag, so it is never on the fighter.</summary>
-        bool ApplyState(float size)
+        bool ApplyState(float size, float zoom)
         {
             bool on = !string.IsNullOrEmpty(_stateAsk), pie = _stateLeft >= 0f;
             DemoHudUi.Show(_state, on);
@@ -1272,7 +1283,8 @@ namespace CriticalMass.Runtime.Hud
                 DemoHudUi.Show(_statePie, pie);
             }
             if (pie) _statePie.Fill01 = _stateLeft;
-            MenuUi.Place(_state, -_stateW * 0.5f, -YouH * size - StateAir - StateH, _stateW, StateH);
+            if (_state.localScale.x != zoom) _state.localScale = new Vector3(zoom, zoom, 1f);
+            MenuUi.Place(_state, -_stateW * zoom * 0.5f, -YouH * size - StateAir - StateH * zoom, _stateW, StateH);
             return true;
         }
 
@@ -1334,6 +1346,7 @@ namespace CriticalMass.Runtime.Hud
                 _keysChanged = false;
                 _promptKeysStale = true;
                 DemoGuide.KeysChanged();
+                DigWords.KeysChanged();
                 DemoMessages.DropTips();   // a tip names the keys that were in use when it was said
                 TagKey();
                 _attackKey.Set(InputGlyphs.ForAction("Attack"));
@@ -1356,7 +1369,8 @@ namespace CriticalMass.Runtime.Hud
             s.HasFed = DemoGuide.HasFed;
             s.Still = HillGuide.Still;
             s.Wins = DemoHudWords.WinsNow(w.Match.Time, FirstMinutes.On && GameSettings.GuideOn);
-            string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
+            string line = _goalHold.Step(w, s, DemoGuide.Step, DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done), dt);
+            line = DigWords.Speak(w, s, line, quiet, dt);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();

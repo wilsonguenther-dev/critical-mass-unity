@@ -67,6 +67,8 @@ namespace CriticalMass.Sim.Core
         public const double OwnFor = 30;
         /// <summary>The pillar is worth a line this near to it, and for so long in a match.</summary>
         public const double PillarNear = 4.5, PillarFor = 8;
+        /// <summary>A Miner is told of the cracked walls at the first one he comes this near to, for so long in a match, and not when he has long passed them.</summary>
+        public const double WallNear = 5, WallSlack = 2, WallFor = 8;
         /// <summary>A Warrior has felt the ring after this; this much scoring counts as having understood the hill.</summary>
         public const double RingDone = 5, StandDone = 10;
         /// <summary>A friend with less than this share of his health is hurt.</summary>
@@ -107,8 +109,8 @@ namespace CriticalMass.Sim.Core
         bool _fresh, _jobs, _own;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
-        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt, _ownShown;
-        bool _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
+        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt, _ownShown, _wallShown;
+        bool _atWall, _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
         double _spotX, _spotZ, _mineX, _mineZ;
@@ -133,8 +135,8 @@ namespace CriticalMass.Sim.Core
             _since = _last;
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
-            _ring = _healShown = _breakShown = _pillarShown = _ownShown = 0;
-            _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
+            _ring = _healShown = _breakShown = _pillarShown = _ownShown = _wallShown = 0;
+            _atWall = _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
             _fresh = true;
@@ -228,6 +230,13 @@ namespace CriticalMass.Sim.Core
             GuideStep first = _jobs ? FirstJob(w, me, now, dt) : GuideStep.None;
             if (first != GuideStep.None) return first;
             bool one = !_jobs && now < OneThingFor;
+            _atWall = !one && AtAWall(w, me);
+            if (_atWall)
+            {
+                _wallShown += dt;
+                _since += dt;
+                return GuideStep.None;   // then the line is the goal of his class
+            }
             GuideStep aside = one ? GuideStep.None : TellBreak(w, me, dt) ? GuideStep.BreakOwn : TellPillar(w, me, dt) ? GuideStep.Pillar : GuideStep.None;
             if (aside == GuideStep.None) return Common(w, me, now, dt);
             _since += dt;   // the step it stands in front of waits
@@ -244,6 +253,10 @@ namespace CriticalMass.Sim.Core
             Did(GuideStep.BreakOwn);
             return true;
         }
+
+        /// <summary>He is a Miner who has not opened a wall yet and comes by one.</summary>
+        bool AtAWall(World w, int me) =>
+            _own && !_jobs && _cls == ClassId.Miner && !_here && _wallShown < WallFor && w.Actors[me].Alive && w.Actors[me].CarryAmount <= 0 && DemoAsks.HillWallNear(w, me, WallNear + (_atWall ? WallSlack : 0));
 
         /// <summary>He stands beside a pillar and a blow from here makes a ramp of it: that is worth a line, once he knows the hill.</summary>
         bool TellPillar(World w, int me, double dt)

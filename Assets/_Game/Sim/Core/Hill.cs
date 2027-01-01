@@ -12,6 +12,13 @@ namespace CriticalMass.Sim.Core
             return s == HillState.Neutral ? 0 : s == HillState.Azure ? 1 : s == HillState.Crimson ? 2 : 3;
         }
 
+        /// <summary>Is fighter i in the ring, as the score counts it (strictly inside)? Whatever says so on the screen asks this.</summary>
+        public static bool Inside(World w, int i)
+        {
+            double dx = w.X[i] - w.Map.Hill.X, dz = w.Z[i] - w.Map.Hill.Z, r = w.Config.Hill.Radius;
+            return dx * dx + dz * dz < r * r;
+        }
+
         /// <summary>Counts living actors inside the hill (strictly less than r), sets control, accrues team and personal hill time.</summary>
         public static void HillSystem(World w, double dt)
         {
@@ -27,9 +34,7 @@ namespace CriticalMass.Sim.Core
             {
                 Actor a = w.Actors[i];
                 if (!a.Alive) continue;
-                double dx = w.X[i] - hill.X;
-                double dz = w.Z[i] - hill.Z;
-                if (dx * dx + dz * dz < r2)
+                if (Inside(w, i))
                 {
                     if (a.Team == TeamId.Azure) { azure++; wa += MechRules.HillWeight(w, i); }
                     else { crimson++; wc += MechRules.HillWeight(w, i); }
