@@ -148,6 +148,7 @@ namespace CriticalMass.Runtime.View.Art
             // their top-facing fixed colours (headgear, shoulders). b14 final look (seen in engine, 16v16 at night): Azure lays
             // more cloth (TeamTopTintAzure) because cyan over the warm brown hair and hats mixes toward grey while red over
             // brown stays red: at the same share Crimson read clearly and Azure read as brown with teal ink.
+            m.SetFloat(CarriedGear, IsCarriedGear(spec) ? 1f : 0f);
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
@@ -164,6 +165,12 @@ namespace CriticalMass.Runtime.View.Art
             }
             return m;
         }
+
+        /// <summary>A load is part of the fighter under it. Without this the round window that shows a hidden fighter was cut into his own load
+        /// as well: the camera saw his empty hands and the back half of the pile (film 18, the loads of 10 and 100).</summary>
+        public const string CarriedGear = "_CarriedGear";
+        public static bool IsCarriedGear(ModelSpec spec) =>
+            spec.Key == ArtMapping.CarriedLoads || spec.Key == ArtMapping.CarriedBundle || spec.Key == ArtMapping.BlacksmithOreLump;
 
         /// <summary>The new Miner's crystals are painted blue on his picture; on the red team the shader turns them red.</summary>
         public const string CrystalRed = "_CrystalRed";

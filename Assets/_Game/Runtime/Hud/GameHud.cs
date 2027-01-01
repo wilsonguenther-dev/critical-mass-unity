@@ -1289,8 +1289,16 @@ namespace CriticalMass.Runtime.Hud
             double hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
             Vector3 hillWorld = SimSpace.ToWorld(hx, GroundHeight.At(w.Map, hx, hz) + 3.2, hz);
             bool hillOn = Project(cam, hillWorld, out Vector2 hp);
-            _hillMarker.transform.parent.gameObject.SetActive(hillOn);
-            if (hillOn)
+            bool hillMark = hillOn;
+            if (hillOn && DemoHud.Active)
+            {
+                // the mark over the hill is for finding it: never on a face, and not when he stands before it
+                double ax = hx - s.PlayerX, az = hz - s.PlayerZ;
+                hillMark = DemoHillMark.Over(Math.Sqrt(ax * ax + az * az), DemoHillMark.OnSomebody(w, cam,
+                    HudEdgeMarkers.Box(hp, new Vector2(60f, 44f) * hill, scale), Driver != null ? Driver.Alpha : 1.0));
+            }
+            _hillMarker.transform.parent.gameObject.SetActive(hillMark);
+            if (hillMark)
             {
                 var hm = (RectTransform)_hillMarker.transform.parent;
                 hm.anchoredPosition = hp / scale;
@@ -1300,7 +1308,7 @@ namespace CriticalMass.Runtime.Hud
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
-            HillTag = hillOn && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
+            HillTag = hillMark && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
             Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
             CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
             Vector3 kWorld = SimSpace.ToWorld(kx, GroundHeight.At(w.Map, kx, kz) + 2.0, kz);

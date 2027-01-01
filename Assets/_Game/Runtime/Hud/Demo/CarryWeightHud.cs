@@ -16,14 +16,14 @@ namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
     /// The numbers of a sandbox match's biomass: how many units lie in each pile on the ground and in each heap in somebody's
-    /// arms (up to three bundles can be counted by eye), and the speed a load leaves as a player reads it. The player's own
+    /// arms, beside his name bar (up to three bundles can be counted by eye), and the speed a load leaves as a player reads it. The player's own
     /// load has its box in DemoHudView. Reads the World only; a normal match never builds it.
     /// </summary>
     [GameOverlay(Order = 60, Scope = OverlayScope.MatchOnly)]
-    [DefaultExecutionOrder(60)]
+    [DefaultExecutionOrder(210)]   // after GameHud (200): a number stands beside the bar where the bar is this frame
     public sealed class CarryWeightHud : MonoBehaviour
     {
-        const int Labels = 16, NumberPx = 28;
+        const int Labels = 16, NumberPx = 28, CarriedPx = 22;
 
         GameHud _hud;
         SimDriverBehaviour _driver;
@@ -104,15 +104,29 @@ namespace CriticalMass.Runtime.Hud
                     Actor a = w.Actors[i];
                     if (!a.Alive || a.CarryAmount <= CarryProp.PlainStack || a.Carry != CarryKind.Biomass) continue;
                     if (a.Team != w.Actors[LocalSeat.Actor].Team && View.Fog.FogOfWar.Hides(i)) continue;
-                    n = Tag(n, a.CarryAmount, PxProject.Actor(w, i, _driver.Alpha, 1.3f), cam, scale);
+                    if (BarEnd(i, out Vector2 end)) n = Put(n, a.CarryAmount, end + new Vector2(BesideBar, 0f), true, scale);
                 }
             }
             for (; n < Labels; n++) if (_tag[n] != null) PxUi.Show(_tag[n], false);
         }
 
-        int Tag(int n, int units, Vector3 at, UnityEngine.Camera cam, float scale)
+        /// <summary>From the end of his bar to the middle of the number's line: the small picture fits between them.</summary>
+        public const float BesideBar = 26f;
+
+        /// <summary>The right end of this fighter's bar: my own under the YOU sign, anyone else's over his head. None drawn, no number.</summary>
+        static bool BarEnd(int actor, out Vector2 at)
         {
-            if (!PxProject.Screen(cam, at, 0f, out Vector2 px) || KaijuCover.Hides(_driver.World, cam, at)) return n;
+            if (actor != LocalSeat.Actor) return HealthBars.DemoEnd(actor, out at);
+            at = DemoHudView.YouBarEnd;
+            return DemoHudView.YouRect.width > 0f;
+        }
+
+        int Tag(int n, int units, Vector3 at, UnityEngine.Camera cam, float scale) =>
+            PxProject.Screen(cam, at, 0f, out Vector2 px) && !KaijuCover.Hides(_driver.World, cam, at) ? Put(n, units, px / scale + new Vector2(8f, 0f), false, scale) : n;
+
+        /// <summary>One number with its picture on the left. Every carrier's has the same small size; a pile on the ground keeps the bigger one.</summary>
+        int Put(int n, int units, Vector2 at, bool carried, float scale)
+        {
             if (_tag[n] == null)
             {
                 _tag[n] = HudText.Make(_tags, "Pile Number " + n, DemoHudLook.Letters, DemoHudLook.Bold ? NumberPx + 6 : NumberPx, DemoHudLook.Cream, TextAnchor.MiddleLeft, 2.8f);
@@ -130,7 +144,9 @@ namespace CriticalMass.Runtime.Hud
                 _tagUnits[n] = units;
                 HudText.Set(_tag[n], units.ToString(CultureInfo.InvariantCulture));
             }
-            _tag[n].rectTransform.anchoredPosition = px / scale + new Vector2(8f, 0f);
+            float size = carried ? CarriedPx / (float)NumberPx : 1f;
+            if (_tag[n].rectTransform.localScale.x != size) _tag[n].rectTransform.localScale = new Vector3(size, size, 1f);
+            _tag[n].rectTransform.anchoredPosition = at;
             return n + 1;
         }
     }
