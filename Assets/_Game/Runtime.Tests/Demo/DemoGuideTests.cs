@@ -293,7 +293,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (GuideStep step in new[] { GuideStep.Follow, GuideStep.Stand, GuideStep.None }) Assert.AreEqual(DemoGuide.FetchMore, Now(step), "he has fed it: the next round, not the hill");
             Assert.AreEqual(DemoAsk.FeedTheEgg, DemoHudWords.AskOf(Now(), s.Cls), "and the mark is at the next bulb");
             s.InAFight = true;
-            Assert.AreEqual(DemoGuide.FetchMore, Now(), "a fight on his way does not send him to the hill");
+            Assert.AreEqual(string.Empty, Now(), "a fight on his way does not send him to the hill, and the bulb waits for its end");
             s.OffHill = false;
             Assert.AreEqual(DemoHudWords.OnTheHill, Now(GuideStep.None), "on the hill the bulbs wait for the end of the fight");
             s.InAFight = false;

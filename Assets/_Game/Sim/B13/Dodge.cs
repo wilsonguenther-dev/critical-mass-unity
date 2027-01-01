@@ -163,14 +163,10 @@ namespace CriticalMass.Sim.Core
             return w.Tick >= w.Dodges.Ready[id];
         }
 
-        /// <summary>Plans the dash (direction, path, length); false = refused (fewer than MinClearTicks clear ticks).</summary>
-        private static bool Begin(World w, DodgeState s, int id, double dt, DodgeConfig dc)
+        /// <summary>The way a dash pressed now goes: the move input, or where he faces when he stands.</summary>
+        private static void Way(World w, int id, DodgeConfig dc, out double dx, out double dz)
         {
-            Actor a = w.Actors[id];
-            InputFrame inp = w.Inputs[id];
-            double mx = inp.MoveX, mz = inp.MoveZ;
-            double ml = System.Math.Sqrt(mx * mx + mz * mz);
-            double dx, dz;
+            double mx = w.Inputs[id].MoveX, mz = w.Inputs[id].MoveZ, ml = System.Math.Sqrt(mx * mx + mz * mz);
             if (ml > dc.MinMoveInput)
             {
                 dx = mx / ml;
@@ -178,9 +174,38 @@ namespace CriticalMass.Sim.Core
             }
             else
             {
-                dx = JsMath.Cos(a.Facing);
-                dz = JsMath.Sin(a.Facing);
+                dx = JsMath.Cos(w.Actors[id].Facing);
+                dz = JsMath.Sin(w.Actors[id].Facing);
             }
+        }
+
+        /// <summary>One tick of the path: false = a wall, or no ground, and the dash ends before it.</summary>
+        private static bool PathStep(World w, int id, double dx, double dz, double step, ref double x, ref double z)
+        {
+            Collide.SweepActor(w, id, x, z, dx * step, dz * step, false, out double nx, out double nz);
+            nx = JsMath.F32(nx);
+            nz = JsMath.F32(nz);
+            double along = (nx - x) * dx + (nz - z) * dz;
+            if (!(along > step * 0.25) || !Collide.FootprintClear(w, id, nx, nz)) return false;
+            x = nx;
+            z = nz;
+            return true;
+        }
+
+        /// <summary>Is the whole way of a dash pressed now free? For the words on the screen: only reads. (A lunge at an enemy may still turn it a little.)</summary>
+        public static bool HasRoom(World w, int id)
+        {
+            DodgeConfig dc = w.Config.Depth.Dodge;
+            Way(w, id, dc, out double dx, out double dz);
+            double x = w.X[id], z = w.Z[id];
+            for (int k = 1; k <= dc.DashTicks; k++) if (!PathStep(w, id, dx, dz, dc.Distance * Share(k, dc.DashTicks), ref x, ref z)) return false;
+            return true;
+        }
+
+        /// <summary>Plans the dash (direction, path, length); false = refused (fewer than MinClearTicks clear ticks).</summary>
+        private static bool Begin(World w, DodgeState s, int id, double dt, DodgeConfig dc)
+        {
+            Way(w, id, dc, out double dx, out double dz);
             int n = dc.DashTicks < s.Stride ? dc.DashTicks : s.Stride - 1;
             // class moves T1-2 (lane 2, switch DodgeLunge): a dodge-in toward an enemy stops short of it (dc.Distance when off)
             double dist = MovesHooks.DefenceLungeDash(w, id, ref dx, ref dz, dc.Distance);   // guard fix: the lunge also steers the dash at its target
@@ -191,16 +216,9 @@ namespace CriticalMass.Sim.Core
             int clear = 0;
             for (int k = 1; k <= n; k++)
             {
-                double step = dist * Share(k, n);
-                Collide.SweepActor(w, id, x, z, dx * step, dz * step, false, out double nx, out double nz);
-                nx = JsMath.F32(nx);
-                nz = JsMath.F32(nz);
-                double along = (nx - x) * dx + (nz - z) * dz;
-                if (!(along > step * 0.25) || !Collide.FootprintClear(w, id, nx, nz)) break; // a wall, or no ground: the dash ends here
-                s.PathX[b + k] = nx;
-                s.PathZ[b + k] = nz;
-                x = nx;
-                z = nz;
+                if (!PathStep(w, id, dx, dz, dist * Share(k, n), ref x, ref z)) break; // a wall, or no ground: the dash ends here
+                s.PathX[b + k] = x;
+                s.PathZ[b + k] = z;
                 clear = k;
             }
             if (clear < dc.MinClearTicks) return false;
@@ -221,7 +239,7 @@ namespace CriticalMass.Sim.Core
                     if (ex * ex + ez * ez >= hill.R * hill.R) s.LeftHill++;
                 }
             }
-            a.Facing = JsMath.Atan2(dz, dx);
+            w.Actors[id].Facing = JsMath.Atan2(dz, dx);
             World.PushEvent(w, SimEventType.Dodge, id, 0, w.X[id], w.Z[id], clear);
             return true;
         }

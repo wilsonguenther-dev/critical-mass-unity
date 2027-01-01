@@ -30,10 +30,13 @@ namespace CriticalMass.Sim.Core
             return air > 0 && LowBetween(w, x, z, lx, lz);
         }
 
+        /// <summary>A dash pressed now starts and goes its whole way: nothing holds him, and there is room where he would go.</summary>
+        public static bool DashReady(World w, int id) => Dodge.On(w) && Dodge.CanStart(w, id) && Dodge.HasRoom(w, id);
+
         /// <summary>He may dash, and runs towards (toX, toZ) with a dash of free ground before him.</summary>
         public static bool DashHelps(World w, int id, double toX, double toZ)
         {
-            if (!Dodge.On(w) || !Dodge.CanStart(w, id) || !Heading(w, id, out double ux, out double uz)) return false;
+            if (!DashReady(w, id) || !Heading(w, id, out double ux, out double uz)) return false;
             double x = w.X[id], z = w.Z[id], dx = toX - x, dz = toZ - z, d = Math.Sqrt(dx * dx + dz * dz);
             return (d <= 0.1 || ux * dx + uz * dz >= 0.7 * d) && FreeWay(w, id, ux, uz);
         }

@@ -25,11 +25,13 @@ namespace CriticalMass.Runtime.Hud
         readonly int[] _shown = new int[4];
         readonly bool[] _done = new bool[4];
         readonly double[] _sure = new double[4], _endedAt = new double[4];
-        double _clock, _for, _away, _lastEnd;
+        double _clock, _for, _away, _lastEnd, _room;
 
         public MoveLessons() => Forget();
 
         public MoveHint Now { get; private set; }
+        /// <summary>It is the dash's turn, but a dash pressed now would be refused: its words are away until there is room again.</summary>
+        public bool Waits { get; private set; }
         public int Shown(MoveHint m) => _shown[(int)m];
         public bool Done(MoveHint m) => _done[(int)m];
         /// <summary>It may still be shown to this player.</summary>
@@ -57,13 +59,15 @@ namespace CriticalMass.Runtime.Hud
             if (Now == MoveHint.None) return;
             _endedAt[(int)Now] = _lastEnd = _clock;
             Now = MoveHint.None;
+            Waits = false;
         }
 
-        /// <summary>One frame. free: nothing with a better claim wants the prompt; start: and nothing is about to. hitLands: a blow pressed now lands on somebody.</summary>
-        public MoveHint Step(bool free, bool start, bool jumpHelps, bool dashHelps, double dt, bool hitLands = false)
+        /// <summary>One frame. dashReady: a dash pressed now has room. free: nothing with a better claim wants the prompt; start: and nothing is about to. hitLands: a blow pressed now lands on somebody.</summary>
+        public MoveHint Step(bool free, bool start, bool jumpHelps, bool dashHelps, double dt, bool hitLands = false, bool dashReady = true)
         {
             _clock += dt;
-            bool jump = Sure(MoveHint.Jump, jumpHelps, dt), dash = Sure(MoveHint.Dash, dashHelps, dt), hit = Sure(MoveHint.Hit, hitLands, dt) && Due(MoveHint.Hit);
+            _room = dashReady ? _room + dt : 0;
+            bool jump = Sure(MoveHint.Jump, jumpHelps, dt), dash = Sure(MoveHint.Dash, dashHelps && dashReady, dt), hit = Sure(MoveHint.Hit, hitLands, dt) && Due(MoveHint.Hit);
             if (hit && free && start && Now != MoveHint.Hit)
             {
                 Stop();
@@ -72,8 +76,9 @@ namespace CriticalMass.Runtime.Hud
             }
             if (Now != MoveHint.None)
             {
-                _for += dt;
-                _away = (Now == MoveHint.Jump && !jumpHelps) || (Now == MoveHint.Hit && !hitLands) ? _away + dt : 0;
+                Waits = Now == MoveHint.Dash && (!dashReady || (Waits && _room < SureSeconds));
+                if (!Waits) _for += dt;
+                _away = Waits || (Now == MoveHint.Jump && !jumpHelps) || (Now == MoveHint.Hit && !hitLands) ? _away + dt : 0;
                 if (!free || _for >= ReadSeconds || _away >= (Now == MoveHint.Hit ? GoneSeconds : LeaveSeconds)) Stop();
             }
             else if (free && start && _clock - _lastEnd >= PauseSeconds)
@@ -81,7 +86,7 @@ namespace CriticalMass.Runtime.Hud
                 if (jump && Due(MoveHint.Jump)) Begin(MoveHint.Jump);
                 else if (dash && Due(MoveHint.Dash)) Begin(MoveHint.Dash);
             }
-            return Now;
+            return Waits ? MoveHint.None : Now;
         }
 
         bool Sure(MoveHint m, bool helps, double dt) => (_sure[(int)m] = helps ? _sure[(int)m] + dt : 0) >= SureSeconds;
@@ -115,7 +120,7 @@ namespace CriticalMass.Runtime.Hud
         static bool _read;
         static World _world;
         static int _tick;
-        static bool _jump, _dash, _hit;
+        static bool _jump, _dash, _ready, _hit;
 
         public static MoveHint Now => Lessons.Now;
         /// <summary>What the prompt says behind the key.</summary>
@@ -127,7 +132,7 @@ namespace CriticalMass.Runtime.Hud
             Lessons.Forget();
             _read = false;
             _world = null;
-            _jump = _dash = _hit = false;
+            _jump = _dash = _ready = _hit = false;
         }
 
         /// <summary>One frame of a match: what the prompt should name now.</summary>
@@ -153,9 +158,10 @@ namespace CriticalMass.Runtime.Hud
                 _jump = Lessons.Left(MoveHint.Jump) && MoveCues.JumpHelps(w, me);
                 _dash = Lessons.Left(MoveHint.Dash) && (EnemyNear(w, me) || (OnTheWay(w.Match.Time, Lessons.Shown(MoveHint.Dash)) && HillGuide.Has && HillGuide.Metres > WayLeft
                     && MoveCues.DashHelps(w, me, HillGuide.X, HillGuide.Z)));
+                _ready = (_dash || Lessons.Now == MoveHint.Dash) && MoveCues.DashReady(w, me);
                 _hit = Lessons.Left(MoveHint.Hit) && InReach.Foe(w, me) >= 0;
             }
-            return Lessons.Step(free, start, _jump, _dash, dt, _hit);
+            return Lessons.Step(free, start, _jump, _dash, dt, _hit, _ready);
         }
 
         /// <summary>A blow of his has landed on an enemy (PlayerHud, which reads the hits): he knows how.</summary>
@@ -164,10 +170,10 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Is a free stretch a reason at this moment? Pure.</summary>
         public static bool OnTheWay(double matchTime, int shown) => shown > 0 || matchTime < WaySeconds;
 
-        /// <summary>An enemy he can see is a few steps away, and he could dash now. Pure: only reads.</summary>
+        /// <summary>An enemy he can see is a few steps away, and he could dash now: there is room where he would go. Pure: only reads.</summary>
         public static bool EnemyNear(World w, int me)
         {
-            if (!Dodge.On(w) || !Dodge.CanStart(w, me)) return false;
+            if (!MoveCues.DashReady(w, me)) return false;
             for (int i = 0; i < w.ActorCount; i++)
             {
                 if (w.Actors[i].Team == w.Actors[me].Team || !MapRules.Visible(w, i, me)) continue;
