@@ -59,8 +59,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The bold look: the head of the class's own still, so a class has one picture.</summary>
         public void ShowHead(TeamId team, ClassId c)
         {
-            Show(Stone(team), UiIcons.Portrait[(int)c, (int)team], BoldLook.Figure(c));
-            if (Shown != BoldLook.Figure(c)) return;   // no still: the game's icon is up
+            Show(Stone(team), UiIcons.Portrait[(int)c, (int)team], BoldLook.Figure(c, team));
+            if (Shown != BoldLook.Figure(c, team)) return;   // no still: the game's icon is up
             _picture.enabled = false;
             _face.Show(_picture.texture, BoldLook.HeadOf(c));
         }
@@ -76,10 +76,13 @@ namespace CriticalMass.Runtime.Menus
             return new[] { cls + "-" + UiIcons.Teams[(int)t], cls };
         }
 
-        public static string ForKaiju(KaijuState k) => "portrait-kaiju-" + (k == KaijuState.Azure ? "azure" : k == KaijuState.Crimson ? "crimson"
-            : k == KaijuState.Berserk ? "wild" : k == KaijuState.Egg ? "egg" : "none");
+        public static string ForKaiju(KaijuState k) => ForKaiju(k, false);
+        /// <summary>purple: the corruption has turned the egg (NewKaijuEgg.Purple).</summary>
+        public static string ForKaiju(KaijuState k, bool purple) => "portrait-kaiju-" + (k == KaijuState.Azure ? "azure" : k == KaijuState.Crimson ? "crimson"
+            : k == KaijuState.Berserk ? "wild" : k == KaijuState.Egg ? purple ? "egg-corrupt" : "egg" : "none");
 
-        public static string KaijuIcon(KaijuState k) => k == KaijuState.Egg ? UiIcons.Egg
+        public static string KaijuIcon(KaijuState k) => KaijuIcon(k, false);
+        public static string KaijuIcon(KaijuState k, bool purple) => k == KaijuState.Egg ? UiIcons.EggFor(UiIcons.Egg, purple)
             : UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
 
         public void Show(Color stone, string icon, params string[] files)
@@ -121,9 +124,11 @@ namespace CriticalMass.Runtime.Menus
             rt.anchoredPosition = mid + new Vector2((rt.pivot.x - 0.5f) * w, (rt.pivot.y - 0.5f) * h);
         }
 
+        internal static void Forget() => Files.Clear();
+
         static Texture2D File(string name)
         {
-            if (!Files.TryGetValue(name, out Texture2D t)) Files[name] = t = Resources.Load<Texture2D>(WoodSprites.Folder + name);
+            if (!Files.TryGetValue(name, out Texture2D t)) Files[name] = t = BoldLook.Load(name);
             return t;
         }
     }

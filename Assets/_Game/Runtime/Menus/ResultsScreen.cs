@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.Menus
         {
             ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
             MatchState m = _world.Match;
-            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0);
+            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.YouLine(me), View.Art.NewKaijuEgg.Purple(_world));
         }
 
         void OpenStage()
@@ -223,7 +223,7 @@ namespace CriticalMass.Runtime.Menus
         {
             bool live = _stage.State == ResultStage.Showing.Live;
             if (live && _board.StageImage.texture != _stage.Texture) _board.ShowLive(_stage.Texture, _stage.Place);
-            else if (!live && _stage.State != _shown && _stage.State == ResultStage.Showing.Still) _board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls);
+            else if (!live && _stage.State != _shown && _stage.State == ResultStage.Showing.Still) _board.ShowStill(_stats.Actors[LocalSeat.Actor].Cls, _stats.Actors[LocalSeat.Actor].Team);
             _shown = _stage.State;
             if (live) _board.MoveLive(_stage.Place);
             if (live && _stage.Shadow(out float middle, out float width, out float strength)) _board.Ground(_stage.AxisX + middle, width, strength);
@@ -316,7 +316,7 @@ namespace CriticalMass.Runtime.Menus
                     UiScale.TypeBody, true, CMTokens.Display);
                 it.Body.Radius = 14f;
                 it.Submitted = () => ShowTab(tab);
-                _tabs[i] = it;
+                _tabs[i] = it.AsTab();
                 // The page on show: a brass bar under its tab (focus is the brass fill, so the two never read the same).
                 _tabMarks[i] = MenuUi.Shape(space, "Tab Mark " + i, ShapeKind.RoundRect, r.x + 24f, r.yMax + 3f, r.width - 48f, 6f, Brass, 3f);
                 _tabMarks[i].OutlinePx = 0f;
@@ -709,7 +709,7 @@ namespace CriticalMass.Runtime.Menus
                 case MomentKind.FirstKnockOut: return "FIRST KNOCK-OUT";
                 case MomentKind.Hatch:
                     if (!has) return "THE HATCH";
-                    return m.Code == 1 ? "THE HATCH: AZURE" : m.Code == 2 ? "THE HATCH: CRIMSON" : m.Code == 3 ? (Demo.DemoBuild.On ? "THE HATCH: WILD" : "THE HATCH: BERSERK") : "THE HATCH: NO SIDE";
+                    return m.Code == 1 ? "THE HATCH: AZURE" : m.Code == 2 ? "THE HATCH: CRIMSON" : m.Code == 3 ? "THE HATCH: WILD" : "THE HATCH: NO SIDE";
                 default:
                     if (!has) return "MULTI KNOCK-OUT";
                     return m.Count == 2 ? "DOUBLE KNOCK-OUT" : m.Count == 3 ? "TRIPLE KNOCK-OUT" : m.Count + "X KNOCK-OUT";
@@ -756,6 +756,8 @@ namespace CriticalMass.Runtime.Menus
             CriticalMass.Runtime.Codex.CaptionBar.Hide();
             return true;
         }
+
+        protected override bool KeepsEarlyPresses => false;   // it comes up in the middle of a fight
 
         protected override void OnShow()
         {
@@ -890,7 +892,7 @@ namespace CriticalMass.Runtime.Menus
             _bar.Fill01 = az + cr > 0 ? (float)(az / (az + cr)) : 0.5f;
 
             int adult = _sum.Kaiju == KaijuState.Azure ? 1 : _sum.Kaiju == KaijuState.Crimson ? 2 : _sum.Kaiju == KaijuState.Berserk ? 3 : 0;
-            _kaijuIcon.Set(_sum.Kaiju == KaijuState.Egg ? UiIcons.Egg : UiIcons.Adult[adult], _tier);
+            _kaijuIcon.Set(_sum.Kaiju == KaijuState.Egg ? UiIcons.EggFor(UiIcons.Egg, View.Art.NewKaijuEgg.Purple(_world)) : UiIcons.Adult[adult], _tier);
             HudText.Set(_kaijuCaption, _sum.KaijuCaption);
             HudText.Set(_kaijuReason, _sum.KaijuReason);
             HudText.Set(_kaijuKOs, _sum.KaijuKOLine);

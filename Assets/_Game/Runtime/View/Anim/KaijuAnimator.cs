@@ -51,7 +51,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// <summary>The time in the Hatch clip, this long after the hatch (pure).</summary>
         public static double HatchClipTime(double since)
         {
-            double jump = Demo.HatchLeap.Seconds;
+            double jump = Demo.HatchWalk.OutSeconds;
             if (!(since > 0)) return HatchClipFrom;
             return since < jump ? HatchClipFrom + (HatchClipLands - HatchClipFrom) * since / jump : HatchClipLands + (since - jump);
         }
@@ -76,6 +76,27 @@ namespace CriticalMass.Runtime.View.Anim
         /// expression, eased in and out. Neutral keeps the clips' goofy half-open mouth. ActorViews sets Face every frame.
         /// </summary>
         public KaijuExpression Face { get; set; }
+        /// <summary>The new kaiju's way from the egg to the rules' place; ActorViews sets it before each pose. null = none.</summary>
+        public Demo.HatchWalk OnHisWay { get; set; }
+
+        // Nobody's baby has nothing to do: while it stands it looks about, then shakes the dust off, and so on (never a still picture).
+        public const double LookEase = 0.3, StandRest = 0.5;
+        double _standT;
+        /// <summary>This pose began to shake off dust.</summary>
+        public bool ShookNow { get; private set; }
+
+        /// <summary>What the standing baby does, this long after it stood still (pure): 1 = looks about, 2 = shakes itself, 0 = breathes;
+        /// at: seconds into that; weight: over its breathing.</summary>
+        public static int Standing(double t, double lookLength, double shakeLength, out double at, out float weight)
+        {
+            double round = lookLength + shakeLength + StandRest;
+            at = t > 0 ? t % round : 0;
+            int what = !(t > 0) ? 0 : at < lookLength ? 1 : at < lookLength + shakeLength ? 2 : 0;
+            at = what == 0 ? 0 : what == 2 ? at - lookLength : at;
+            double length = what == 1 ? lookLength : shakeLength;
+            weight = what == 0 ? 0f : (float)Math.Max(0, Math.Min(1, Math.Min(at, length - at) / LookEase));
+            return what;
+        }
         public const double FaceRate = 8.0;
         /// <summary>The eased jaw offset of the face, degrees (tests and captures).</summary>
         public float FaceJawDeg => (float)_faceJaw;
@@ -123,6 +144,12 @@ namespace CriticalMass.Runtime.View.Anim
         bool _roarPending, _roarSoundPending;
         double _roarSoundAt;
         float _roarPitch = 1f, _roarGain = 1f;
+        readonly KaijuVoice _voice = new KaijuVoice();
+        TurnGrind _grind;
+        bool _landed;
+        int _bounds;
+        /// <summary>How hard a bound of the baby comes down, beside his leap out of the egg (0.5) and a grown step (1).</summary>
+        const float BoundStep = 0.4f;
         ModelView _lastModel;
         // the new grown kaiju: waking up, then corruption
         readonly KaijuGait _gait = new KaijuGait();
@@ -219,7 +246,7 @@ namespace CriticalMass.Runtime.View.Anim
                 // Roars: the hatch, a side chosen (or switched), berserk.
                 if (k.State != _lastState)
                 {
-                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _hatchW = 1; _run = 0; }
+                    if (_lastState == KaijuState.Egg) { _hatchAt = simTime; _roarPending = true; _landed = false; _bounds = 0; _hatchW = 1; _run = 0; }
                     else if (k.State == KaijuState.Berserk) StartRoar(simTime, 0.8f, 1.1f, isHatchling && !m.HasClip(ArtMapping.Berserk));   // the Berserk clip is the roar
                     else if (k.State == KaijuState.Azure || k.State == KaijuState.Crimson) StartRoar(simTime, isHatchling ? 1.12f : 1f, 1f, true, isHatchling ? HatchlingMouth : AdultMouth);
                     _lastState = k.State;
@@ -236,6 +263,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (_lastModel == hatchling && hatchling != null && m == adult) _growAt = simTime;
             _lastModel = m;
             WakeAndConfuse(m, adult, w, simTime, dSim);
+            Frighten(isHatchling ? m : null, w, dSim);
 
             // Hatchling to adult: the adult starts at the hatchling's height and grows (never more than ~8% a frame).
             float s = 1f;
@@ -247,6 +275,7 @@ namespace CriticalMass.Runtime.View.Anim
                 s = Mathf.Lerp(from, 1f, Locomotion.Smooth(0, 1, g / GrowSeconds));
             }
             double hatched = simTime - _hatchAt;
+            if (OnHisWay != null) hatched = OnHisWay.Clock(hatched);
             bool climbs = isHatchling && hatched >= 0 && m.HasClip(ArtMapping.Hatch);
             if (isHatchling && m.Spec != null && m.Spec.Height > 0) s = ArtMapping.HatchlingHeight / m.Spec.Height;
             if (climbs) s *= HatchGrowth(HatchClipTime(hatched));
@@ -266,7 +295,7 @@ namespace CriticalMass.Runtime.View.Anim
             // tick, which includes the crowd's shoves on a standing Kaiju (the hill), so the body twitched toward every push:
             // 27 "view Kaiju yaw reversed" lines in the live matches. The sim facing is now the way its own walk went (shoves
             // excluded) or toward its target, so it is the steady signal. The dead zone below stays.
-            if (double.IsNaN(_yaw)) { _yaw = target; _yawRate = 0; }
+            if (double.IsNaN(_yaw) || (OnHisWay != null && OnHisWay.Climbing)) { _yaw = target; _yawRate = 0; }
             double yawStep = 0;
             if (dSim > 0)
             {
@@ -290,7 +319,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (dSim > 0) _lean += (leanTarget - _lean) * (1 - Math.Exp(-8 * dSim));
             // b11-eh: knocked out = down on its belly. The root tips forward (KaijuDownPose) and slides back so the lying body
             // stays over the sim position; DownPose below rests the belly and chin on the ground and splays the limbs.
-            float down = KaijuDownPose.Weight(k.KoIn, cfg.Kaiju.KoSeconds, simTime - _getUpAt, GetUpSeconds);
+            float down = m.Spec != null && m.Spec.FallsByItself ? 0f : KaijuDownPose.Weight(k.KoIn, cfg.Kaiju.KoSeconds, simTime - _getUpAt, GetUpSeconds);
             DownWeight = down;
             DownRootPitchDeg = KaijuDownPose.RootPitchDeg * down;
             m.SetFacing(drawn * Quaternion.Euler((float)(-FlinchDeg * flinch) + DownRootPitchDeg, 0f, (float)_lean));
@@ -328,7 +357,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 if (dSim > 0) _run = Toward(_run, stepSpeed > (_run > 0 ? RunUntil : RunFrom) ? 1 : 0, dSim / RunEaseSeconds);
                 double runRate = Math.Max(slowest, Math.Min(MaxWalkRate, stepSpeed / Math.Max(1e-3, ArtMapping.HatchlingRunSpeed * s)));
-                if (climbs && hatched < Demo.HatchLeap.Seconds) _runT = RunFromLanding * m.ClipLength(ArtMapping.Run);
+                if (OnHisWay != null && OnHisWay.Away && !OnHisWay.Bounding) _runT = RunFromLanding * m.ClipLength(ArtMapping.Run);
                 _prevRunT = _runT;
                 _runT += dSim * runRate;
                 if (_run >= 0.5)
@@ -347,6 +376,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
 
             m.BeginPose();
+            ShookNow = false;
             float walkW = 0f;
             double since = simTime - slamAt, strike = simTime - _strikeAt, roar = simTime - _roarAt, getUp = simTime - _getUpAt;
             float slamLen = m.ClipLength(ArtMapping.Slam), berserkLen = m.ClipLength(ArtMapping.Berserk), roarLen = m.ClipLength(ArtMapping.Roar);
@@ -360,7 +390,7 @@ namespace CriticalMass.Runtime.View.Anim
             bool clawSlam = slamLen <= 0f && since >= 0 && since < StrikeSeconds;
             if (clawSlam) strike = strike >= 0 ? Math.Min(strike, since) : since;
             if (k.KoIn > 0 && koLen <= 0f) { PoseGait(m, 1f, 0f); dom = ArtMapping.KO; }
-            else if (climbs && hatched < Demo.HatchLeap.Seconds && k.KoIn <= 0) { m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), 1f, false); dom = ArtMapping.Hatch; }
+            else if (climbs && hatched < Demo.HatchWalk.OutSeconds && k.KoIn <= 0) { m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), 1f, false); dom = ArtMapping.Hatch; }
             else if (k.KoIn > 0) { m.Pose(ArtMapping.KO, cfg.Kaiju.KoSeconds - k.KoIn, 1f, false); dom = ArtMapping.KO; }
             else if (telegraph)
             {
@@ -438,7 +468,13 @@ namespace CriticalMass.Runtime.View.Anim
                     dom = rw >= 0.5f ? ArtMapping.Roar : walkW > 0.5f ? ArtMapping.Walk : ArtMapping.Roar;
                 }
             }
-            else if (simTime - berserkAt < berserkLen) { m.Pose(ArtMapping.Berserk, simTime - berserkAt, 1f, false); dom = ArtMapping.Berserk; }
+            else if (BerserkFor(simTime - berserkAt, hatched, climbs) is double wild && wild >= 0 && wild < berserkLen)
+            {
+                walkW = isHatchling ? (float)_walkShare : 0f;   // the baby holds its head standing; its feet never slide
+                m.Pose(ArtMapping.Berserk, wild, 1f - walkW, false);
+                if (walkW > 0f) PoseGait(m, 0f, walkW);
+                dom = walkW >= 0.5f ? (_run >= 0.5 ? ArtMapping.Run : ArtMapping.Walk) : ArtMapping.Berserk;
+            }
             else
             {
                 // Landed: running off ends the climb's last part at once, standing still plays it to its end.
@@ -449,7 +485,19 @@ namespace CriticalMass.Runtime.View.Anim
                 float hatchW = left > 0 ? (float)Math.Min(_hatchW, left / HatchEndSeconds) : 0f;
                 if (hatchW > 0f) m.Pose(ArtMapping.Hatch, HatchClipTime(hatched), hatchW, false);
                 walkW *= 1f - hatchW;
-                PoseGait(m, 1f - hatchW - walkW, walkW);
+                float idleW = 1f - hatchW - walkW, doing = 0f;
+                if (isHatchling && m.HasClip(ArtMapping.LookAround))
+                {
+                    bool stands = walkW <= 0f && left <= 0 && (OnHisWay == null || !OnHisWay.Away);
+                    double lookLen = m.ClipLength(ArtMapping.LookAround), shakeLen = Math.Max(0, m.ClipLength(ArtMapping.Hatch) - HatchClipLands);
+                    int was = Standing(_standT, lookLen, shakeLen, out _, out _);
+                    _standT = stands ? _standT + dSim : 0;
+                    int what = Standing(_standT, lookLen, shakeLen, out double at, out doing);
+                    doing *= idleW;
+                    ShookNow = what == 2 && was != 2;
+                    if (doing > 0f) m.Pose(what == 1 ? ArtMapping.LookAround : ArtMapping.Hatch, what == 1 ? at : HatchClipLands + at, doing, false);
+                }
+                PoseGait(m, idleW - doing, walkW);
                 dom = hatchW >= 0.5f ? ArtMapping.Hatch : walkW >= 0.5f ? (_run >= 0.5 ? ArtMapping.Run : ArtMapping.Walk) : ArtMapping.Idle;
             }
             if (flinch > 0f && m.HasClip(ArtMapping.Flinch)) m.Pose(ArtMapping.Flinch, fl, flinch * 0.6f, false);
@@ -460,15 +508,17 @@ namespace CriticalMass.Runtime.View.Anim
             if (_roarSoundPending && simTime >= _roarSoundAt)
             {
                 _roarSoundPending = false;
-                SoundDirector.PlayCueAt(k.State == KaijuState.Berserk ? "kaiju_roar_wild" : "kaiju_roar", k.X, k.Z, _roarGain, _roarPitch);
+                bool wild = k.State == KaijuState.Berserk;
+                SoundDirector.PlayCueAt(KaijuVoice.RoarOf(isHatchling, wild), k.X, k.Z, _roarGain, isHatchling && wild ? BabyWildPitch : isHatchling ? 1f : _roarPitch);
             }
+            Voice(w, k, simTime, dSim, yawStep, hatched, isHatchling, telegraph, dom);
 
             if (wrote) Procedural(m, w, k, dSim, flinch, isHatchling, drawn);
             if (planter == null) { if (wrote && !LimbPlanter.Knows(m.Spec)) LockFeet(m, dSim); }
             else if (!wrote) planter.Reset();
             else
             {
-                bool climbing = climbs && hatched < Demo.HatchLeap.Seconds, claw = dom == ArtMapping.Swipe;
+                bool climbing = (climbs && hatched < Demo.HatchWalk.OutSeconds) || (OnHisWay != null && OnHisWay.Bounding), claw = dom == ArtMapping.Swipe;
                 bool own = down <= 0f && !climbing && (dom == ArtMapping.Idle || dom == ArtMapping.Walk || dom == ArtMapping.Run || dom == ArtMapping.Roar || dom == ArtMapping.Hatch);
                 planter.Apply(own || (claw && down <= 0f), own, speed < 1e-3 && _walkShare < 0.02, dSim);
             }
@@ -498,6 +548,67 @@ namespace CriticalMass.Runtime.View.Anim
                         Left = leftStep, Team = TeamId.Azure });
                 }
             }
+        }
+
+        /// <summary>Seconds into the Berserk clip (pure): from the moment it went wild, but one that hatches wild first climbs out and goes its
+        /// way; negative = not yet.</summary>
+        public static double BerserkFor(double sinceWild, double hatched, bool climbs) =>
+            climbs ? Math.Min(sinceWild, hatched - Demo.HatchWalk.ArrivesAt) : sinceWild;
+
+        /// <summary>The baby stays past its time (ArtMapping.HatchlingSeconds) while it falls, and while it gets up again: the grown one takes
+        /// over from a body that lies flat or stands (pure). koIn: knock-out seconds left; sinceUp: seconds since it ended.</summary>
+        public static bool BabyStays(double koIn, double koSeconds, double koClip, double sinceUp) =>
+            koIn > 0 ? koSeconds - koIn < koClip : sinceUp >= 0 && sinceUp < GetUpSeconds;
+
+        /// <summary>The same for this match's kaiju. The end of the knock-out may not have been seen yet: _lastKo is still running then.</summary>
+        public bool Stays(ModelView baby, World w, double simTime)
+        {
+            if (baby == null || baby.Spec == null || !baby.Spec.FallsByItself) return false;
+            double up = _lastKo > 0 && w.Kaiju.KoIn <= 0 ? 0 : simTime - _getUpAt;
+            return BabyStays(w.Kaiju.KoIn, w.Config.Kaiju.KoSeconds, baby.ClipLength(ArtMapping.KO), up);
+        }
+
+        /// <summary>The corrupted roar, as high as a baby has it.</summary>
+        const float BabyWildPitch = 1.4f;
+        /// <summary>Metres to the side of him where the voices he hears seem to be.</summary>
+        const double WhisperAway = 7;
+        int _whisperSide = 1;
+
+        /// <summary>His small sounds: what he says between the big moments, the stones that grind when he turns, and both feet on the
+        /// ground after the leap from the egg.</summary>
+        void Voice(World w, Kaiju k, double simTime, double dSim, double yawStep, double hatched, bool isHatchling, bool telegraph, string dom)
+        {
+            if (k.State == KaijuState.Egg || dSim <= 0) return;
+            float size = isHatchling ? 0.5f : 1f;
+            if (k.KoIn <= 0 && _grind.Step(yawStep, dSim, out float grind))
+                SoundDirector.PlayCueAt("stone_turn", k.X, k.Z, grind * RockWeight.Gain(size), RockWeight.Rate(size));
+            if (isHatchling && !_landed && hatched >= Demo.HatchWalk.OutSeconds)
+            {
+                _landed = true;
+                if (hatched < Demo.HatchWalk.OutSeconds + 0.3)
+                    Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = -2, Kind = FootfallKind.KaijuStep,
+                        Position = OnHisWay != null && OnHisWay.Away ? OnHisWay.At : SimSpace.ToWorld(k.X, GroundHeight.Body(w.Map, k.X, k.Z), k.Z),
+                        Strength = Footfalls.KaijuStepStrength * size, Radius = Footfalls.KaijuStepRadius * size, Left = true, Team = TeamId.Azure });
+            }
+            if (isHatchling && OnHisWay != null && OnHisWay.Down != _bounds)
+            {
+                bool down = OnHisWay.Down > _bounds && hatched < Demo.HatchWalk.ArrivesAt + 0.3;
+                _bounds = OnHisWay.Down;
+                if (down)
+                    Footfalls.Emit(new Footfall { Tick = w.Tick, Actor = -2, Kind = FootfallKind.KaijuStep,
+                        Position = OnHisWay.Away ? OnHisWay.At : SimSpace.ToWorld(k.X, GroundHeight.Body(w.Map, k.X, k.Z), k.Z),
+                        Strength = Footfalls.KaijuStepStrength * BoundStep, Radius = Footfalls.KaijuStepRadius * BoundStep, Left = (_bounds & 1) == 0, Team = TeamId.Azure });
+            }
+            if (ShookNow) SoundDirector.PlayCueAt("baby_shake", k.X, k.Z);
+            if (!isHatchling && !_story || !DemoHooks.On(w)) return;
+            bool busy = k.KoIn > 0 || telegraph || k.MeleeWindupIn > 0 || k.State == KaijuState.Berserk || dom == ArtMapping.Roar || dom == ArtMapping.Slam || w.Match.Phase == MatchPhase.Ended;
+            string say = _voice.Step(simTime, isHatchling, hatched, Awake, _confused, busy);
+            if (say == null) return;
+            SoundDirector.PlayCueAt(say, k.X, k.Z);
+            if (say != KaijuVoice.Murmur) return;
+            // The voices in his head come from one side, then from the other.
+            _whisperSide = -_whisperSide;
+            SoundDirector.PlayCueAt("kaiju_whisper", k.X + WhisperAway * _whisperSide, k.Z, (float)_confused, 1f);
         }
 
         /// <summary>
@@ -530,6 +641,26 @@ namespace CriticalMass.Runtime.View.Anim
                 _confused = Awake < 1 ? 0 : Toward(_confused, _purple, dSim / KaijuGait.CorruptEaseSeconds);
             }
             _gait.Choose(Awake, _confused);
+        }
+
+        ModelView _baby;
+        double _babyFear;
+        /// <summary>The baby's worried look: behind the switch KaijuLook.FrightenedBaby.</summary>
+        public readonly WorriedFace WorriedBaby = new WorriedFace();
+
+        /// <summary>The baby of a corrupted egg is unsure and frightened from its first moment, by the number the match shows.</summary>
+        void Frighten(ModelView baby, World w, double dSim)
+        {
+            if (baby == null || !KaijuLook.Fear) { if (_baby != null) { WorriedBaby.Show(0); _baby = null; } return; }
+            double number = DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax;
+            if (_baby != baby)
+            {
+                _baby = baby;
+                _babyFear = number;
+                WorriedBaby.Bind(baby);
+            }
+            else if (dSim > 0) _babyFear = Toward(_babyFear, number, dSim / PurpleSeconds);
+            WorriedBaby.Show(_babyFear);
         }
 
         static double Toward(double from, double to, double step) => from < to ? Math.Min(to, from + step) : Math.Max(to, from - step);
@@ -599,6 +730,8 @@ namespace CriticalMass.Runtime.View.Anim
             if (m == null) return;
             if (m.Spec?.GlowMap != null) { ApplyPainted(m, state); return; }
             int key = !hatched ? 0 : 10 + (int)type * 2 + (state == KaijuState.Neutral ? 1 : 0);
+            int fear = m == _baby ? Mathf.RoundToInt(KaijuLook.Purple(_babyFear) * 100f) : 0;
+            key += fear * 1000;
             // Two models take the look (hatchling and adult): remember the last key per model.
             if (m != _lookModelA && m != _lookModelB)
             {
@@ -613,8 +746,9 @@ namespace CriticalMass.Runtime.View.Anim
             _typeBlock.Clear();
             // b15 view polish r2: an unhatched Kaiju is still a Kaiju to CM/Toon (_KaijuTone.a above 0: no character gain,
             // half the time-of-day grade), with the identity tone
-            if (key == 0) _typeBlock.SetVector(KaijuTypeLook.ToneProperty, KaijuTypeLook.ToneVector(KaijuType.Elder));
-            if (key != 0)
+            if (!hatched) _typeBlock.SetVector(KaijuTypeLook.ToneProperty, KaijuTypeLook.ToneVector(KaijuType.Elder));
+            if (fear > 0) KaijuLook.SetFear(_typeBlock, fear / 100f);
+            if (hatched)
             {
                 // b15 Kaiju parts: a model with part sets carries the type in its geometry and palette (bark, horns, logs,
                 // sail): no body tint, no painted glow pattern (the plates and vents are modelled, code 2), and a half lift

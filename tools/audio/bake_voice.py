@@ -35,15 +35,18 @@ OUT = ROOT / "Assets/_Game/Audio/Voice/Resources/CMVoice"
 MANIFEST = ROOT / "Assets/_Game/Audio/Voice/voice-manifest.json"
 RATE = 24000
 
+# The model: hexgrad/Kokoro-82M on Hugging Face, Apache-2.0, no account needed. Revision f3ff3571; sha256 of kokoro-v1_0.pth
+# 496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4, of voices/bm_george.pt
+# f1bc812213dc59774769e5c80004b13eeb79bd78130b11b2d7f934542dab811b.
+
 # The narrator voice. bm_george is the 2026-11-12 decision D2 default and the best guess until the owner picks from
 # the audition (am_onyx, am_fenrir, bm_george); change it here and run again to re-bake every line.
 VOICE = "bm_george"
 NARRATOR_SPEED = 0.9      # story.json: "deep, warm and slow"
 ANNOUNCER_SPEED = 1.22    # was 0.95; the owner after a match: "too slow, make it faster" (the story film keeps its own pace)
 
-# --faster on a clip whose first words are not said any more: seconds of the old clip to skip (an-12 said "Berserk!" first;
-# the word on screen is "wild").
-SKIP = {"an-12": 0.735}
+# --faster on a clip whose first words are not said any more: seconds of the old clip to skip, by line id.
+SKIP = {}
 
 AUDITION_VOICES = ["am_onyx", "am_fenrir", "bm_george"]
 AUDITION_LINE = "Far away, a Kaiju egg sleeps. It remembers every meal. Hold the hill."
@@ -58,7 +61,7 @@ FALLBACK_ANNOUNCER = [
     ("an-07", "The egg is cracking!"),
     ("an-08", "The Kaiju sides with Azure!"),
     ("an-09", "The Kaiju sides with Crimson!"),
-    ("an-12", "It wants everyone."),
+    ("an-12", "It's wild and frightened. Get clear!"),
     ("an-19", "Victory. The hill is yours."),
     ("an-20", "Defeat. Regroup, and climb again."),
     ("an-21", "A draw. The hill will take a rematch."),

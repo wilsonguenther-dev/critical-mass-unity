@@ -12,7 +12,7 @@ namespace CriticalMass.Runtime.View.Demo
 {
     /// <summary>
     /// HATCH NOW is a show, not only a command: the picture cuts to the egg from its open side, the egg shakes, it breaks, the
-    /// kaiju jumps down and the camera goes with him, then it cuts back. Only the presenter's button starts it; a natural
+    /// kaiju comes out and jumps down and the camera goes with him, then it cuts back. Only the presenter's button starts it; a natural
     /// hatch leaves the player's camera alone. Walking, the camera key (F5), FOLLOW IT or a restart ends it at once.
     /// Sandbox matches only; it never writes the World.
     /// </summary>
@@ -26,7 +26,6 @@ namespace CriticalMass.Runtime.View.Demo
         public const float UnityYaw = 225f;
         /// <summary>Seconds (match clock) of the shaking egg before it breaks, and on the kaiju after.</summary>
         public const double LeadSeconds = 1.3, AfterSeconds = 6.0;
-        const double StayOnEgg = 0.35, MoveOver = 1.1;
 
         static HatchShot _live;
         static bool _watch;
@@ -165,9 +164,12 @@ namespace CriticalMass.Runtime.View.Demo
             if (!_watch && (Over(now - _hatchedAt) || (!out_ && _sent && now - _sentAt > 2.0) || (!out_ && !_sent && _hatch == null))) { Stop(); return; }
 
             ShrineEgg.Stir = out_ || _hatch == null ? 0f : 0.35f + 0.65f * Mathf.Clamp01((float)((now - _from) / LeadSeconds));
-            double k = out_ ? Lean(now - _hatchedAt) : 0;
-            double kx = w.Kaiju.PrevX + (w.Kaiju.X - w.Kaiju.PrevX) * Driver.Alpha, kz = w.Kaiju.PrevZ + (w.Kaiju.Z - w.Kaiju.PrevZ) * Driver.Alpha;
-            double x = w.Map.Shrine.X + (kx - w.Map.Shrine.X) * k, z = w.Map.Shrine.Z + (kz - w.Map.Shrine.Z) * k;
+            // On the egg, then on the kaiju: he comes out where the egg stood, so the picture goes with him when he goes.
+            bool away = false;
+            double x = w.Map.Shrine.X, z = w.Map.Shrine.Z;
+            if (out_) away = HatchWalk.Shown(w, Driver.Alpha, out x, out z);
+            // This may run before the first picture of him: he is in the egg then, not where the rules have him.
+            if (out_ && !away && now - _hatchedAt < 0.1) { away = true; x = w.Map.Shrine.X; z = w.Map.Shrine.Z; }
             if (_near != null)
             {
                 Vector3 at = _near() + Vector3.up * NearUp;
@@ -175,7 +177,7 @@ namespace CriticalMass.Runtime.View.Demo
                 _camera.SetShot(x, z, NearYaw);
                 _camera.SetCloseShot(_nearAt.Value, NearPitch, NearReach);
             }
-            else if (_face != null && k >= 1)
+            else if (_face != null && out_ && !away)
             {
                 // In front of the face; it cuts to the new front only when the kaiju has turned well away.
                 float front = SimSpace.YawDeg(w.Kaiju.Facing) + 180f;
@@ -186,20 +188,13 @@ namespace CriticalMass.Runtime.View.Demo
             else _camera.SetShot(x, z, UnityYaw);
             if (GroundView.Current != null)
             {
-                if (k > 0) GroundView.Current.ClearView(kx, kz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight);
+                if (out_) GroundView.Current.ClearView(x, z, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight);
                 else GroundView.Current.EndClearView();
             }
         }
 
         /// <summary>The shot is over this long after the hatch; not a number (no hatch yet) is never over (pure).</summary>
         public static bool Over(double sinceHatch) => sinceHatch > AfterSeconds;
-
-        /// <summary>0 on the egg, 1 on the kaiju, this long after the hatch (pure).</summary>
-        public static double Lean(double sinceHatch)
-        {
-            double u = Math.Min(1, Math.Max(0, (sinceHatch - StayOnEgg) / MoveOver));
-            return u * u * (3 - 2 * u);
-        }
 
         void OnDestroy()
         {
@@ -210,31 +205,5 @@ namespace CriticalMass.Runtime.View.Demo
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() { _live = null; _watch = false; _face = null; _near = null; }
-    }
-
-    /// <summary>The new kaiju's jump from the pedestal down to the place the rules put him, view only (sandbox matches).</summary>
-    public static class HatchLeap
-    {
-        public const double Seconds = 0.65;
-        const float Height = 1.6f;
-        /// <summary>The new hatchling's feet are wider than the old one's: straight up out of the shell first, then over its rim and the
-        /// stone, or they would go through both.</summary>
-        const float YoungHeight = 2.8f;
-
-        /// <summary>Where he is drawn, this long after the hatch; to: the rules' place.</summary>
-        public static Vector3 At(double sinceHatch, Vector3 from, Vector3 to)
-        {
-            if (!(sinceHatch >= 0) || sinceHatch >= Seconds) return to;
-            float u = (float)(sinceHatch / Seconds);
-            if (Art.ArtMapping.NewKaijuHatchling)
-            {
-                Vector3 q = Vector3.Lerp(from, to, u * u * (2f - u));
-                q.y = Mathf.Lerp(from.y, to.y, u * u * u) + YoungHeight * 4f * u * (1f - u);
-                return q;
-            }
-            Vector3 p = Vector3.Lerp(from, to, u);
-            p.y += Height * 4f * u * (1f - u);
-            return p;
-        }
     }
 }

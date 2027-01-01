@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CriticalMass.Editor.Art;
+using CriticalMass.Runtime.Menu;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -35,6 +36,17 @@ namespace CriticalMass.Runtime.Tests
         static IEnumerable<string> CoveredPaths() =>
             AssetDatabase.FindAssets("t:Texture2D", Roots).Select(AssetDatabase.GUIDToAssetPath).Where(TextureBudget.Covers).Distinct();
 
+        /// <summary>The fighters' and the kaiju's pictures are here twice until the owners choose (NewMenuPictures); the game loads one
+        /// of the two sets, so the ceilings count the one in use.</summary>
+        static bool OfTheOtherSet(string path)
+        {
+            path = path.Replace('\\', '/');
+            bool used = NewMenuPictures.Uses(Path.GetFileNameWithoutExtension(path).Split('@')[0]);
+            if (path.Contains("/" + NewMenuPictures.Sub)) return !used;
+            int cut = path.LastIndexOf('/') + 1;
+            return used && File.Exists(path.Substring(0, cut) + NewMenuPictures.Sub + path.Substring(cut));
+        }
+
         [Test]
         public void EveryCoveredTextureIsWithinItsCategory()
         {
@@ -67,6 +79,7 @@ namespace CriticalMass.Runtime.Tests
             long total = 0;
             foreach (string path in CoveredPaths())
             {
+                if (OfTheOtherSet(path)) continue;
                 var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 if (tex == null) continue;
                 for (int m = 0; m < tex.mipmapCount; m++)
@@ -83,7 +96,7 @@ namespace CriticalMass.Runtime.Tests
             foreach (string root in Roots)
                 foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
                 {
-                    if (f.Contains("~") || f.EndsWith(".meta")) continue;
+                    if (f.Contains("~") || f.EndsWith(".meta") || OfTheOtherSet(f)) continue;
                     string e = Path.GetExtension(f).ToLowerInvariant();
                     if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga") src += new FileInfo(f).Length;
                 }

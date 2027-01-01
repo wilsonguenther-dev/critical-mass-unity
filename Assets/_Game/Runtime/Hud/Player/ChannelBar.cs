@@ -60,6 +60,9 @@ namespace CriticalMass.Runtime.Hud.Player
             PxUi.Show(_rt, false);
         }
 
+        /// <summary>The word over the bar; the sandbox screen has none, a bar that fills says it (tests).</summary>
+        public static string WordFor(int kind) => DemoHud.Active ? string.Empty : kind == ActionTags.WorldGather ? HoldWord : MineWord;
+
         /// <summary>A WorldAction of mine with Value 0 (a channel start).</summary>
         public void OnStart(int kind, float seconds, int me)
         {
@@ -70,7 +73,7 @@ namespace CriticalMass.Runtime.Hud.Player
             _zeroFor = 0f;
             _done = -1f;
             _sawProgress = false;
-            HudText.Set(_word, kind == ActionTags.WorldGather ? HoldWord : MineWord);
+            HudText.Set(_word, WordFor(kind));
             _group.alpha = 1f;
             if (!_rt.gameObject.activeSelf) _rt.gameObject.SetActive(true);
             PlayerFeedback.Report(FeedbackChannel.WorldActionPop, me, _seconds, _word, kind);

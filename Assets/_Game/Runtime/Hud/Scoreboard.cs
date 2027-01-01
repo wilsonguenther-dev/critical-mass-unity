@@ -34,8 +34,14 @@ namespace CriticalMass.Runtime.Hud
         /// match boxes' letters. On screen: FIGHTER KO ASSISTS DEATHS HILL BIOMASS CORRUPTION.</summary>
         static readonly float[] PlainX = { 62f, 326f, 464f, 548f, 640f, 736f, 0f, 0f, 380f };
         static readonly float[] PlainW = { 262f, 52f, 84f, 92f, 96f, 120f, 0f, 0f, 84f };
+
+        /// <summary>MatchScreenTwo: who it is and the three numbers that matter. On screen: FIGHTER, HILL SECONDS, KNOCK-OUTS,
+        /// FED THE EGG.</summary>
+        static readonly string[] ShortHeadings = { "Fighter", "Knock-outs", "", "Hill seconds", "Fed the egg", "", "", "", "" };
+        static readonly float[] ShortX = { 62f, 546f, 0f, 388f, 696f, 0f, 0f, 0f, 0f };
+        static readonly float[] ShortW = { 316f, 140f, 0f, 148f, 148f, 0f, 0f, 0f, 0f };
         const float PlainRowH = 48f, PlainPitch = 52f;
-        bool _plain;
+        bool _plain, _short;
         float Pitched => _plain ? PlainPitch : Pitch;
         float High => _plain ? PlainRowH : RowH;
         int HeadPx => _plain ? 22 : UiScale.TypeMin;
@@ -101,6 +107,7 @@ namespace CriticalMass.Runtime.Hud
             if (Canvas != null) return;
             using MenuLook.Scope look = MenuLook.Begin();
             _plain = Demo.DemoBuild.On;
+            _short = _plain && MatchScreenTwo.On;
             Canvas = FeedUi.MakeCanvas(transform, "Scoreboard Canvas", 20);
             float w = TableW * 2f + Gap + 48f;
             _board = FeedUi.Anchored(Canvas.transform, "Scoreboard", new Vector2(0.5f, 0.5f), 0f, 0f, w, Height(MaxRows));
@@ -133,10 +140,10 @@ namespace CriticalMass.Runtime.Hud
             tb.Total = MenuUi.Label(tb.Rt, "Total", CMTokens.Mono, UiScale.TypeHeading, tc, TextAnchor.MiddleRight, 670f, 18f, 100f, 44f, "", 3f);
             tb.Name.color = tb.Total.color = tc;   // the wood look makes new letters cream
             tb.Picks = MenuUi.Fit(MenuUi.Label(tb.Rt, "Hut Picks", CMTokens.Ui, UiScale.TypeMin, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 62f, 61f, 708f, 22f, "", 2f), 11);   // b15-hook
-            float[] colX = _plain ? PlainX : ColX, colW = _plain ? PlainW : ColW;
+            float[] colX = _short ? ShortX : _plain ? PlainX : ColX, colW = _short ? ShortW : _plain ? PlainW : ColW;
             for (int c = 0; c < Columns; c++)
                 if (colW[c] > 0f) HudText.SetOneLine(MenuUi.Label(tb.Rt, "Heading " + c, CMTokens.Ui, HeadPx, CMTokens.WithAlpha(CMTokens.WarmCream.Color, 0.8f),
-                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 82f, colW[c], 32f, "", 2f), (MenuLook.Building ? PlainHeadings : Headings)[c], HeadPx, _plain ? 16 : 11);
+                    c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, colX[c], 82f, colW[c], 32f, "", 2f), (_short ? ShortHeadings : MenuLook.Building ? PlainHeadings : Headings)[c], HeadPx, _plain ? 16 : 11);
             for (int r = 0; r < MaxRows; r++)
             {
                 var row = new Row { Index = r };
@@ -190,11 +197,12 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The row's portrait. The game's old one stays up only while a class has no picture.</summary>
-        static void ShowFace(Row row, int cls)
+        static void ShowFace(Row row, int cls, TeamId team)
         {
-            if (row.FaceOf == cls) return;
-            row.FaceOf = cls;
-            row.Face.Show(Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure((ClassId)cls)), BoldLook.HeadOf((ClassId)cls));
+            int face = cls * 2 + (int)team;
+            if (row.FaceOf == face) return;
+            row.FaceOf = face;
+            row.Face.Show(BoldLook.Load(BoldLook.Figure((ClassId)cls, team)), BoldLook.HeadOf((ClassId)cls));
             row.Badge.Rt.gameObject.SetActive(!row.Face.enabled);
         }
 
@@ -318,7 +326,7 @@ namespace CriticalMass.Runtime.Hud
                     if (o != null && o.OutlineColor != outline) { o.OutlineColor = outline; row.Cells[c].SetVerticesDirty(); }
                 }
             }
-            if (row.Face != null) ShowFace(row, cls);
+            if (row.Face != null) ShowFace(row, cls, s.Team);
             if (row.Face == null || !row.Face.enabled)
                 row.Badge.Set(UiIcons.Portrait[cls, (int)s.Team], _tier);   // b14 final look: the rebuilt portraits, as the HUD and class cards (was the class glyph)
             // Mechanics depth (U-067): named bots with their play style ("THORN  BRAWLER"); the class word without names.

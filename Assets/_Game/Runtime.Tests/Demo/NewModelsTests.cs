@@ -5,6 +5,7 @@ using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
@@ -284,7 +285,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             ArtMapping.KnockDown, ArtMapping.GetUp, ArtMapping.JumpStart, ArtMapping.JumpAir, ArtMapping.JumpLand, ArtMapping.Death, ArtMapping.DeathB,
             ArtMapping.Cheer, ArtMapping.Throw, ArtMapping.PickUp, ArtMapping.Cast, ArtMapping.SitDown, ArtMapping.SitIdle)]
         [TestCase(ArtMapping.YoungKaijuHatchling, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
-        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch)]
+        [TestCase(ArtMapping.KaijuEggPainted, ArtMapping.Idle, ArtMapping.Shake, EggStory.Crack1, EggStory.Crack2, EggStory.Crack3, EggStory.Burst)]
+        [TestCase(ArtMapping.KaijuHatchling, ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.LookAround, ArtMapping.Roar, ArtMapping.Hatch, ArtMapping.Swipe, ArtMapping.Flinch,
+            ArtMapping.SlamWindup, ArtMapping.Slam, ArtMapping.Berserk, ArtMapping.KO)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, JuvenileModel.Idle, JuvenileModel.Walk, JuvenileModel.TurnLeft, JuvenileModel.TurnRight, JuvenileModel.LookAround, JuvenileModel.Roar)]
         public void EveryClipTheGameAsksForIsThereAndBinds(string key, params string[] clips)
         {
@@ -349,6 +352,44 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>The engine draws a curve through the frames of a clip: a fist that stops dead on the ground can be right on every frame and
+        /// still go through the ground between two of them. So: every quarter of a frame, at the size the game draws.</summary>
+        [TestCase(ArtMapping.KaijuHatchling)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuAdult)]
+        public void NoKaijuGoesIntoTheGroundBetweenTwoFrames(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            float size = key == ArtMapping.KaijuHatchling ? ArtMapping.HatchlingHeight / spec.Height : 1f;
+            GameObject go = Stand(key);
+            SkinnedMeshRenderer r = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == spec.Meshes[0]);
+            var baked = new Mesh();
+            _made.Add(baked);
+            var points = new List<Vector3>();
+            var under = new List<string>();
+            foreach (AnimationClip c in Entry(key).Clips)
+            {
+                float low = float.PositiveInfinity, when = 0f;
+                int steps = Mathf.CeilToInt(c.length * 120f);
+                for (int k = 0; k <= steps; k++)
+                {
+                    float t = Mathf.Min(k / 120f, c.length);
+                    c.SampleAnimation(go, t);
+                    r.BakeMesh(baked, true);
+                    baked.GetVertices(points);
+                    Matrix4x4 m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, r.transform.lossyScale);
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        float y = (m.m10 * points[i].x + m.m11 * points[i].y + m.m12 * points[i].z + m.m13) * size;
+                        if (y < low) { low = y; when = t; }
+                    }
+                }
+                Debug.Log($"[NewModels] {key} {c.name}, every quarter frame: lowest point {low:F3} u at {when:F3} s");
+                if (low < -0.05f) under.Add($"{c.name} {low:F3} u at {when:F3} s");
+            }
+            Assert.IsEmpty(under, key + " goes into the ground");
+        }
+
         [TestCaseSource(nameof(Keys))]
         public void TheFaceLeads(string key)
         {
@@ -406,8 +447,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             float now = Reach((float)hit.HitAt), held = Reach((float)hit.HoldAt);
             Debug.Log($"[NewModels] {key} swing: reach {held:F2} held, {now:F2} at the hit, best {best:F2} at {at:F3} s");
             Assert.Greater(now, best * 0.95f, "at the hit the weapon is out");
-            // hers is a flick across the front, not a chop: the lantern hangs near her leading boot, which is already 0.5 u ahead
-            Assert.Greater(now, held + (key == ArtMapping.HealerNew ? 0.25f : 0.4f), "and it came a long way");
+            Assert.Greater(now, held + 0.4f, "and it came a long way");
         }
 
         /// <summary>The game follows one point of the weapon (reach, swing trail, travel). It has to be on the weapon.</summary>
@@ -447,9 +487,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (double t = hit.HitAt; t <= hit.DoneAt; t += 1.0 / 60) after = Mathf.Max(after, Vector3.Distance(At(t), struck));
             Debug.Log($"[NewModels] {key} weapon travels {into:F2} u into the hit, {after:F2} u after it");
             // the Farmer's is a poke: her staff goes straight out, 1.4 u, where the others come round in an arc
-            // the Healer's is a flick: the lantern whips across her front, 0.2 u as the crow flies, and carries on 0.6 u past the hit
-            Assert.Greater(into, key == ArtMapping.HealerNew ? 0.15f : key == ArtMapping.FarmerNew ? 1.2f : 1.8f, "a big swing");
-            Assert.Greater(after, key == ArtMapping.HealerNew ? 0.5f : 1f, "and he pulls it back");
+            Assert.Greater(into, key == ArtMapping.FarmerNew ? 1.2f : 1.8f, "a big swing");
+            Assert.Greater(after, 1f, "and he pulls it back");
         }
 
         [Test]
@@ -517,7 +556,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ArtMapping.FarmerNew, "Knot1", "Knot2", "Curl.L", "Curl.R", "Pack", "Sprout")]
         [TestCase(ArtMapping.DemolitionsNew, "Tail1.L", "Tail1.R", "Tail2.L", "Tail2.R", "Flap.L", "Flap.R", "Pack", "Fuse")]
         [TestCase(ArtMapping.BuilderNew, "Stache.L", "Stache.R", "Pack", "Ladder")]
-        [TestCase(ArtMapping.HealerNew, "Braid1", "Braid2", "Ribbon.L", "Ribbon.R", "ToolRing", "ToolLantern", "ShoulderPad.L", "ShoulderPad.R")]
+        [TestCase(ArtMapping.HealerNew, "Braid1", "Braid2", "Ribbon.L", "Ribbon.R", "ToolRing", "ToolLantern", "ShoulderPad.L", "ShoulderPad.R", "Wing.L", "Wing.R", "WingTop.L", "WingTop.R", "WingLow.L", "WingLow.R")]
         public void SwingingArmsTakeHairAndPackAndLeaveBagsAndLegs(string key, params string[] loose)
         {
             GameObject go = Stand(key);
@@ -566,13 +605,114 @@ namespace CriticalMass.Runtime.Tests.Demo
                 }
         }
 
-        /// <summary>What stays the same in both teams: the lime of the Farmer's tank and seeds and of the Builder's mallet stone, the green of the keg, the Healer's lime gems, her brown skin and
+        static readonly string[] Wings = { "Wing.L", "WingTop.L", "WingLow.L", "Wing.R", "WingTop.R", "WingLow.R" };
+
+        /// <summary>Which points of a mesh ride on these bones alone.</summary>
+        static bool[] Riding(SkinnedMeshRenderer r, params string[] bones)
+        {
+            var mine = new HashSet<int>(Enumerable.Range(0, r.bones.Length).Where(i => bones.Contains(r.bones[i].name)));
+            return r.sharedMesh.boneWeights.Select(w => mine.Contains(w.boneIndex0) && w.weight0 > 0.5f).ToArray();
+        }
+
+        /// <summary>From above she is read by her wings: all six leaves are on her full body, her far body, her shadow and the body with the
+        /// moving face, as wide and as high, with nearly all of their surface. They are inside those meshes (one draw, one material), so the
+        /// outline, the see-through picture, the white of a hit and the shrinking of the knocked out take them along; none is marked "no ink".</summary>
+        [Test]
+        public void HerWingsAreOnEveryDistanceModel()
+        {
+            GameObject go = Stand(ArtMapping.HealerNew);
+            var full = new Dictionary<string, float>();
+            foreach (string part in new[] { "_LOD0", "_LOD1", "_Shadow", "_Near" })
+            {
+                SkinnedMeshRenderer r = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == ArtMapping.HealerNew + part);
+                Matrix4x4 m = r.transform.localToWorldMatrix;
+                Vector3[] v = r.sharedMesh.vertices.Select(p => m.MultiplyPoint3x4(p)).ToArray();
+                Color32[] code = r.sharedMesh.colors32;
+                int[] tri = r.sharedMesh.triangles;
+                foreach (string leaf in Wings)
+                {
+                    bool[] on = Riding(r, leaf);
+                    float area = 0f;
+                    for (int i = 0; i < tri.Length; i += 3)
+                        if (on[tri[i]] && on[tri[i + 1]] && on[tri[i + 2]])
+                            area += Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]).magnitude / 2f;
+                    if (part == "_LOD0") full[leaf] = area;
+                    Assert.Greater(area, 0.05f, r.name + ": " + leaf);
+                    Assert.Greater(area, 0.8f * full[leaf], r.name + ": " + leaf + " has lost its shape");
+                }
+                bool[] wing = Riding(r, Wings);
+                Vector3[] w = v.Where((_, i) => wing[i]).ToArray();
+                Assert.Greater(w.Max(p => p.x) - w.Min(p => p.x), 1.75f, r.name + ": from tip to tip");
+                Assert.Greater(w.Max(p => p.y), 1.9f, r.name + ": the top leaves stand as high as her hair");
+                Assert.IsTrue(Enumerable.Range(0, v.Length).Where(i => wing[i]).All(i => Mathf.RoundToInt(code[i].a / 255f * 8f) == 0), r.name + ": every leaf has its outline");
+            }
+        }
+
+        /// <summary>Standing, running, falling, lying: no leaf goes into the ground.</summary>
+        [Test]
+        public void NoWingTipGoesUnderTheGround()
+        {
+            GameObject go = Stand(ArtMapping.HealerNew);
+            SkinnedMeshRenderer body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == "HealerNew_LOD0");
+            bool[] wing = Riding(body, Wings);
+            Assert.Greater(wing.Count(x => x), 100, "their points");
+            foreach (AnimationClip c in Entry(ArtMapping.HealerNew).Clips)
+                for (int k = 0; k <= 30; k++)
+                {
+                    c.SampleAnimation(go, c.length * k / 30f);
+                    Assert.Greater(Skin(go, body.name).Where((_, i) => wing[i]).Min(p => p.y), -0.01f, c.name + " at " + (c.length * k / 30f).ToString("F2") + " s");
+                }
+        }
+
+        /// <summary>Every clip has keys for both wings, the ones taken from the older fighter and the five falls and heavy hits too.</summary>
+        [Test]
+        public void HerWingsAreStiffInNoClip()
+        {
+            GameObject go = Stand(ArtMapping.HealerNew);
+            foreach (AnimationClip c in Entry(ArtMapping.HealerNew).Clips)
+                foreach (string b in new[] { "Wing.L", "Wing.R" })
+                {
+                    Transform t = Find(go, b);
+                    c.SampleAnimation(go, 0f);
+                    Quaternion first = t.localRotation;
+                    float most = 0f;
+                    for (int k = 1; k <= 24; k++)
+                    {
+                        c.SampleAnimation(go, c.length * k / 24f);
+                        most = Mathf.Max(most, Quaternion.Angle(first, t.localRotation));
+                    }
+                    Assert.Greater(most, 1f, c.name + ": " + b);
+                }
+        }
+
+        /// <summary>The wings came inside the files she already had: the same five meshes and the same two pictures at the same sizes are all
+        /// that is loaded for her, so a match starts no later.</summary>
+        [Test]
+        public void TheWingsBringNothingNewToLoad()
+        {
+            CollectionAssert.AreEquivalent(new[] { "HealerNew_Base.png", "HealerNew_FaceBase.png" },
+                System.IO.Directory.GetFiles("Assets/_Game/Art/HealerNew/Resources", "*", System.IO.SearchOption.AllDirectories).Where(f => !f.EndsWith(".meta", StringComparison.Ordinal)).Select(System.IO.Path.GetFileName));
+            Assert.AreEqual(5, Entry(ArtMapping.HealerNew).Model.GetComponentsInChildren<Renderer>(true).Length);
+            foreach (string p in new[] { "Base", "FaceBase" })
+            {
+                var hers = new Texture2D(2, 2);
+                var his = new Texture2D(2, 2);
+                _made.Add(hers);
+                _made.Add(his);
+                Assert.IsTrue(hers.LoadImage(System.IO.File.ReadAllBytes($"Assets/_Game/Art/HealerNew/Resources/HealerNew/HealerNew_{p}.png")));
+                Assert.IsTrue(his.LoadImage(System.IO.File.ReadAllBytes($"Assets/_Game/Art/BuilderNew/Resources/BuilderNew/BuilderNew_{p}.png")));
+                Assert.AreEqual((his.width, his.height), (hers.width, hers.height), p);
+            }
+        }
+
+        /// <summary>What stays the same in both teams: the lime of the Farmer's tank and seeds and of the Builder's mallet stone, the green of the keg, the Healer's lime gems and green wings, her brown skin and
         /// her cream lantern. No pixel of those
         /// colours may carry the team mark.</summary>
         [TestCase(ArtMapping.FarmerNew, 60f, 110f, 20000)]
         [TestCase(ArtMapping.DemolitionsNew, 140f, 166f, 20000)]
         [TestCase(ArtMapping.BuilderNew, 60f, 110f, 2000)]
         [TestCase(ArtMapping.HealerNew, 60f, 110f, 20000)]
+        [TestCase(ArtMapping.HealerNew, 110f, 166f, 4000)]
         [TestCase(ArtMapping.HealerNew, 12f, 58f, 100000)]
         public void LimeAndKegGreenBelongToNoTeam(string key, float hueFrom, float hueTo, int atLeast)
         {
@@ -638,20 +778,52 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(team, 30000);
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
-            else Assert.AreEqual(0, glow, "the Miner's crystals and the lime of the Farmer and the Builder are the same in both teams, and nothing on the Demolitions Expert glows");
+            else Assert.AreEqual(0, glow, "the shader turns the red Miner's crystals red (ArtMaterials.RedCrystals), the lime of the Farmer and the Builder is the same in both teams, and nothing on the Demolitions Expert glows");
+        }
+
+        /// <summary>What the two removed test models were checked for, now on the fighters that are in the game.</summary>
+        [TestCaseSource(nameof(NewFighters))]
+        public void EveryBodyHasAPictureLayoutAndEveryPointHangsOnABone(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            SkinnedMeshRenderer[] bodies = Entry(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (string name in spec.Meshes)
+            {
+                SkinnedMeshRenderer r = bodies.FirstOrDefault(b => b.name == name);
+                Assert.IsNotNull(r, name);
+                Assert.IsTrue(r.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0), name + " has no picture layout");
+                Assert.AreEqual(0, r.sharedMesh.GetBonesPerVertex().ToArray().Count(b => b == 0), name + ": points on no bone");
+            }
+            var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(ArtMaterials.BaseMapOf(spec)));
+            Assert.IsTrue(ti.DoesSourceTextureHaveAlpha(), "the team cloth is marked in the picture's alpha");
+        }
+
+        /// <summary>Two test models came from a model maker the owner does not want in this game. They and their pictures stay out.</summary>
+        [Test]
+        public void TheTwoGeneratedTestModelsAreGone()
+        {
+            foreach (string key in new[] { "WarriorTex", "BuilderTex" })
+            {
+                Assert.IsNull(ArtMapping.Spec(key), key);
+                Assert.IsNull(Resources.Load<Texture2D>(key + "/" + key + "_Base"), key + "'s picture");
+                Assert.IsFalse(System.IO.Directory.Exists("Assets/_Game/Art/Characters/" + key), key + "'s folder");
+            }
         }
 
         [TestCaseSource(nameof(Keys))]
         public void TrianglesAndPictureAreWithinTheLimits(string key)
         {
             ModelSpec spec = ArtMapping.Spec(key);
-            bool kaiju = spec.Kind == ArtKind.Kaiju;
-            var limit = new[] { kaiju ? FighterLod.KaijuLod0Triangles : FighterLod.Lod0Triangles, FighterLod.Lod1Triangles, kaiju ? FighterLod.KaijuShadowTriangles : FighterLod.ShadowTriangles,
+            bool kaiju = spec.Kind == ArtKind.Kaiju, wings = key == ArtMapping.HealerNew;
+            var limit = new[] { kaiju ? FighterLod.KaijuLod0Triangles : FighterLod.Lod0Triangles, wings ? FighterLod.WingedLod1Triangles : FighterLod.Lod1Triangles,
+                kaiju ? FighterLod.KaijuShadowTriangles : wings ? FighterLod.WingedShadowTriangles : FighterLod.ShadowTriangles,
                 FighterLod.NearTriangles, FighterLod.FaceTriangles };
             foreach (SkinnedMeshRenderer r in Entry(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 int i = Array.IndexOf(spec.Meshes, r.name), tris = (int)(r.sharedMesh.GetIndexCount(0) / 3);
                 Assert.LessOrEqual(tris, limit[i], r.name);
+                Assert.Greater(tris, 0, r.name + " is empty: nobody is drawn with it");
+                Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.GetBonesPerVertex().Length, r.name + ": every point hangs on bones");
                 Assert.AreEqual(1, r.sharedMesh.subMeshCount, r.name + " is one draw");
                 Assert.LessOrEqual(r.sharedMesh.GetBonesPerVertex().ToArray().Max(b => (int)b), 4, r.name + " bones a point");
             }

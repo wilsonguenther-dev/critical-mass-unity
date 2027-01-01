@@ -9,6 +9,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "WalkBack": {
@@ -18,6 +26,14 @@
     -29.9
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -31,6 +47,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "StrafeR": {
@@ -40,6 +64,14 @@
     -65.6
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -53,6 +85,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "JumpAir": {
@@ -62,6 +102,14 @@
     35.0
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -75,60 +123,13 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
-   }
-  },
-  "KnockDown": {
-   "frames": 181,
-   "lifted_mm": [
-    -320.3,
-    -18.2
-   ],
-   "hangs": {
-    "laid_deg": 68.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "GetUp": {
-   "frames": 141,
-   "lifted_mm": [
-    -313.2,
-    -42.3
-   ],
-   "hangs": {
-    "laid_deg": 76.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "HitHeavy": {
-   "frames": 51,
-   "lifted_mm": [
-    -64.8,
-    -49.7
-   ],
-   "hangs": {
+   },
+   "wing.L": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
-   }
-  },
-  "Death": {
-   "frames": 49,
-   "lifted_mm": [
-    -357.9,
-    -53.1
-   ],
-   "hangs": {
-    "laid_deg": 80.0,
-    "lifted_mm": 0.0
-   }
-  },
-  "DeathB": {
-   "frames": 159,
-   "lifted_mm": [
-    -313.1,
-    101.4
-   ],
-   "hangs": {
-    "laid_deg": 76.0,
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
   },
@@ -139,6 +140,14 @@
     -63.4
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -152,6 +161,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "Cast": {
@@ -161,6 +178,14 @@
     -61.0
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -174,6 +199,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "PickUp": {
@@ -183,6 +216,14 @@
     -63.8
    ],
    "hangs": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
@@ -196,6 +237,14 @@
    "hangs": {
     "laid_deg": 0.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "SitDown": {
@@ -207,6 +256,14 @@
    "hangs": {
     "laid_deg": 72.0,
     "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
    }
   },
   "SitIdle": {
@@ -217,6 +274,14 @@
    ],
    "hangs": {
     "laid_deg": 72.0,
+    "lifted_mm": 0.0
+   },
+   "wing.L": {
+    "laid_deg": 0.0,
+    "lifted_mm": 0.0
+   },
+   "wing.R": {
+    "laid_deg": 0.0,
     "lifted_mm": 0.0
    }
   }
@@ -361,106 +426,6 @@
    "SkF2.L": 33.55,
    "SkF1.R": 27.28,
    "SkF2.R": 34.13
-  },
-  "KnockDown": {
-   "ToolRing": 180.0,
-   "ToolLantern": 16.37,
-   "Pouch.L": 3.45,
-   "Pouch.R": 3.69,
-   "ShoulderPad.L": 0.36,
-   "ShoulderPad.R": 0.39,
-   "Braid1": 15.64,
-   "Braid2": 16.38,
-   "Ribbon.L": 10.16,
-   "Ribbon.R": 12.5,
-   "TabF1": 30.11,
-   "TabF2": 34.6,
-   "SkB1": 22.26,
-   "SkB2": 18.7,
-   "SkF1.L": 81.55,
-   "SkF2.L": 29.27,
-   "SkF1.R": 81.29,
-   "SkF2.R": 43.19
-  },
-  "GetUp": {
-   "ToolRing": 180.0,
-   "ToolLantern": 8.73,
-   "Pouch.L": 1.35,
-   "Pouch.R": 1.94,
-   "ShoulderPad.L": 0.27,
-   "ShoulderPad.R": 0.26,
-   "Braid1": 16.66,
-   "Braid2": 16.12,
-   "Ribbon.L": 12.33,
-   "Ribbon.R": 11.52,
-   "TabF1": 21.95,
-   "TabF2": 31.3,
-   "SkB1": 21.12,
-   "SkB2": 18.08,
-   "SkF1.L": 82.82,
-   "SkF2.L": 34.56,
-   "SkF1.R": 84.87,
-   "SkF2.R": 46.74
-  },
-  "HitHeavy": {
-   "ToolRing": 66.03,
-   "ToolLantern": 3.67,
-   "Pouch.L": 7.16,
-   "Pouch.R": 7.17,
-   "ShoulderPad.L": 1.64,
-   "ShoulderPad.R": 1.65,
-   "Braid1": 29.48,
-   "Braid2": 30.42,
-   "Ribbon.L": 20.6,
-   "Ribbon.R": 20.17,
-   "TabF1": 16.68,
-   "TabF2": 30.65,
-   "SkB1": 18.69,
-   "SkB2": 11.56,
-   "SkF1.L": 16.75,
-   "SkF2.L": 28.26,
-   "SkF1.R": 25.41,
-   "SkF2.R": 20.84
-  },
-  "Death": {
-   "ToolRing": 180.0,
-   "ToolLantern": 3.82,
-   "Pouch.L": 8.64,
-   "Pouch.R": 9.07,
-   "ShoulderPad.L": 1.99,
-   "ShoulderPad.R": 2.15,
-   "Braid1": 25.96,
-   "Braid2": 29.82,
-   "Ribbon.L": 20.58,
-   "Ribbon.R": 17.86,
-   "TabF1": 19.87,
-   "TabF2": 26.53,
-   "SkB1": 30.1,
-   "SkB2": 22.13,
-   "SkF1.L": 14.51,
-   "SkF2.L": 9.46,
-   "SkF1.R": 22.01,
-   "SkF2.R": 22.41
-  },
-  "DeathB": {
-   "ToolRing": 60.13,
-   "ToolLantern": 5.38,
-   "Pouch.L": 5.72,
-   "Pouch.R": 7.08,
-   "ShoulderPad.L": 2.71,
-   "ShoulderPad.R": 2.76,
-   "Braid1": 26.64,
-   "Braid2": 32.45,
-   "Ribbon.L": 20.87,
-   "Ribbon.R": 20.61,
-   "TabF1": 105.93,
-   "TabF2": 32.12,
-   "SkB1": 10.22,
-   "SkB2": 18.48,
-   "SkF1.L": 102.11,
-   "SkF2.L": 67.9,
-   "SkF1.R": 101.54,
-   "SkF2.R": 21.85
   },
   "Cheer": {
    "ToolRing": 179.99,
@@ -624,10 +589,10 @@
   }
  },
  "triangles": {
-  "HealerNew_LOD0": 4150,
-  "HealerNew_LOD1": 1460,
-  "HealerNew_Shadow": 770,
-  "HealerNew_Near": 3908,
+  "HealerNew_LOD0": 4482,
+  "HealerNew_LOD1": 1580,
+  "HealerNew_Shadow": 854,
+  "HealerNew_Near": 4240,
   "HealerNew_Face": 3200
  },
  "run_shift_frames": 0,
@@ -694,116 +659,116 @@
   }
  },
  "chop": {
-  "head_highest_s": 0.083,
-  "head_furthest_forward_s": 0.183,
-  "fastest_s": 0.192,
+  "head_highest_s": 0.233,
+  "head_furthest_forward_s": 0.2,
+  "fastest_s": 0.175,
   "head_at_hit": [
-   -0.183,
-   -0.657,
-   0.706
+   0.353,
+   -1.348,
+   0.936
   ],
   "head_path": [
    [
     0.0,
     0.41,
     -0.34,
-    0.57
-   ],
-   [
-    0.05,
-    0.14,
-    -0.5,
-    0.74
-   ],
-   [
-    0.1,
-    -0.17,
-    -0.4,
-    0.81
-   ],
-   [
-    0.15,
-    -0.39,
-    -0.34,
-    0.72
-   ],
-   [
-    0.2,
-    0.19,
-    -0.62,
-    0.74
-   ],
-   [
-    0.25,
-    0.42,
-    -0.38,
-    0.78
-   ],
-   [
-    0.3,
-    0.51,
-    -0.4,
-    0.7
-   ],
-   [
-    0.35,
-    0.69,
-    -0.43,
     0.6
    ],
    [
-    0.4,
-    0.78,
-    -0.4,
-    0.65
+    0.05,
+    0.89,
+    -0.17,
+    0.53
    ],
    [
-    0.45,
-    0.79,
-    -0.38,
-    0.68
+    0.1,
+    0.96,
+    0.82,
+    0.92
    ],
    [
-    0.5,
-    0.72,
-    -0.36,
+    0.15,
+    1.2,
+    0.05,
+    0.94
+   ],
+   [
+    0.2,
+    -0.26,
+    -1.37,
+    0.97
+   ],
+   [
+    0.25,
+    -0.76,
+    -0.87,
+    1.05
+   ],
+   [
+    0.3,
+    -0.13,
+    -0.92,
     0.66
    ],
    [
-    0.55,
-    0.6,
+    0.35,
+    0.39,
+    -0.57,
+    0.41
+   ],
+   [
+    0.4,
+    0.51,
+    -0.42,
+    0.41
+   ],
+   [
+    0.45,
+    0.54,
     -0.35,
-    0.61
+    0.41
+   ],
+   [
+    0.5,
+    0.51,
+    -0.37,
+    0.46
+   ],
+   [
+    0.55,
+    0.46,
+    -0.39,
+    0.55
    ],
    [
     0.6,
-    0.45,
-    -0.34,
-    0.58
+    0.43,
+    -0.38,
+    0.6
    ],
    [
     0.65,
-    0.35,
-    -0.34,
-    0.58
+    0.43,
+    -0.37,
+    0.6
    ],
    [
     0.7,
-    0.35,
-    -0.34,
-    0.58
+    0.42,
+    -0.36,
+    0.6
    ],
    [
     0.75,
-    0.39,
-    -0.34,
-    0.57
+    0.42,
+    -0.35,
+    0.6
    ],
    [
     0.8,
     0.41,
     -0.34,
-    0.57
+    0.6
    ]
   ]
  },
@@ -813,195 +778,222 @@
     -0.0,
     -0.0
    ],
-   "tool": 520.2
+   "tool": 520.2,
+   "wings": 1095.7
   },
   "IdleLook": {
    "body": [
     -0.0,
     -0.0
    ],
-   "tool": 520.2
+   "tool": 520.2,
+   "wings": 1095.7
   },
   "Run": {
    "body": [
     -7.6,
     43.0
    ],
-   "tool": 310.6
+   "tool": 310.6,
+   "wings": 1205.5
   },
   "Carry": {
    "body": [
     -4.6,
     0.2
    ],
-   "tool": 735.8
+   "tool": 735.8,
+   "wings": 990.1
   },
   "Hit": {
    "body": [
     -0.0,
     8.4
    ],
-   "tool": 355.5
+   "tool": 355.5,
+   "wings": 799.3
   },
   "Attack": {
    "body": [
-    -5.0,
+    -0.0,
     -0.0
    ],
-   "tool": 518.5
+   "tool": 335.8,
+   "wings": 1019.4
   },
   "Mend": {
    "body": [
     -2.2,
     -0.0
    ],
-   "tool": 520.3
-  },
-  "Walk": {
-   "body": [
-    -6.0,
-    56.9
-   ],
-   "tool": 557.3
-  },
-  "WalkBack": {
-   "body": [
-    -12.7,
-    59.7
-   ],
-   "tool": 589.9
-  },
-  "StrafeL": {
-   "body": [
-    -18.8,
-    154.1
-   ],
-   "tool": 220.4
-  },
-  "StrafeR": {
-   "body": [
-    -35.0,
-    246.9
-   ],
-   "tool": 321.5
-  },
-  "JumpStart": {
-   "body": [
-    -0.0,
-    192.7
-   ],
-   "tool": 261.1
-  },
-  "JumpAir": {
-   "body": [
-    46.5,
-    192.7
-   ],
-   "tool": 694.2
-  },
-  "JumpLand": {
-   "body": [
-    -0.0,
-    192.7
-   ],
-   "tool": 212.2
+   "tool": 520.3,
+   "wings": 984.3
   },
   "KnockDown": {
    "body": [
     -0.0,
-    0.0
+    68.7
    ],
-   "tool": 12.3
+   "tool": 12.4,
+   "wings": 2.6
   },
   "GetUp": {
    "body": [
-    -7.3,
-    1.9
+    -0.0,
+    7.1
    ],
-   "tool": 11.9
+   "tool": 15.6,
+   "wings": 26.8
+  },
+  "Death": {
+   "body": [
+    -0.0,
+    12.5
+   ],
+   "tool": 13.0,
+   "wings": 0.5
+  },
+  "DeathB": {
+   "body": [
+    -0.0,
+    85.3
+   ],
+   "tool": 9.5,
+   "wings": 846.0
   },
   "HitHeavy": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 477.2
+   "tool": 477.2,
+   "wings": 1013.0
   },
-  "Death": {
+  "Walk": {
+   "body": [
+    -6.0,
+    56.9
+   ],
+   "tool": 557.3,
+   "wings": 1108.4
+  },
+  "WalkBack": {
+   "body": [
+    -12.7,
+    59.7
+   ],
+   "tool": 589.9,
+   "wings": 1031.0
+  },
+  "StrafeL": {
+   "body": [
+    -18.8,
+    154.1
+   ],
+   "tool": 220.4,
+   "wings": 1152.8
+  },
+  "StrafeR": {
+   "body": [
+    -35.0,
+    246.9
+   ],
+   "tool": 321.5,
+   "wings": 1207.9
+  },
+  "JumpStart": {
    "body": [
     -0.0,
-    0.0
+    192.7
    ],
-   "tool": 9.8
+   "tool": 261.1,
+   "wings": 1141.0
   },
-  "DeathB": {
+  "JumpAir": {
    "body": [
-    -61.2,
-    6.6
+    46.5,
+    192.7
    ],
-   "tool": 9.5
+   "tool": 694.2,
+   "wings": 1283.9
+  },
+  "JumpLand": {
+   "body": [
+    -0.0,
+    192.7
+   ],
+   "tool": 212.2,
+   "wings": 1050.2
   },
   "Cheer": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 471.1
+   "tool": 471.1,
+   "wings": 920.6
   },
   "UseItem": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 541.9
+   "tool": 541.9,
+   "wings": 937.3
   },
   "Cast": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 505.6
+   "tool": 505.6,
+   "wings": 1096.2
   },
   "Throw": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 487.7
+   "tool": 487.7,
+   "wings": 1007.1
   },
   "PickUp": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 390.5
+   "tool": 390.5,
+   "wings": 1037.9
   },
   "Gather": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 547.6
+   "tool": 547.6,
+   "wings": 1150.7
   },
   "SitDown": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 18.9
+   "tool": 18.9,
+   "wings": 596.2
   },
   "SitIdle": {
    "body": [
     -0.0,
     0.0
    ],
-   "tool": 5.3
+   "tool": 5.3,
+   "wings": 596.2
   }
  },
  "written_mm": 0.004,
  "round_trip": {
   "rig": "Rig",
-  "bones": 64,
+  "bones": 70,
   "clips": {
    "Idle": {
     "seconds": 2.0,
@@ -1031,12 +1023,37 @@
    "Attack": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.029
+    "worst_mm": 0.123
    },
    "Mend": {
     "seconds": 0.8667,
     "want": 0.8667,
     "worst_mm": 0.142
+   },
+   "KnockDown": {
+    "seconds": 3.0,
+    "want": 3.0,
+    "worst_mm": 0.06
+   },
+   "GetUp": {
+    "seconds": 2.3333,
+    "want": 2.3333,
+    "worst_mm": 0.023
+   },
+   "Death": {
+    "seconds": 0.8,
+    "want": 0.8,
+    "worst_mm": 0.026
+   },
+   "DeathB": {
+    "seconds": 2.6333,
+    "want": 2.6333,
+    "worst_mm": 0.025
+   },
+   "HitHeavy": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.025
    },
    "Walk": {
     "seconds": 1.05,
@@ -1072,31 +1089,6 @@
     "seconds": 0.6667,
     "want": 0.6667,
     "worst_mm": 0.005
-   },
-   "KnockDown": {
-    "seconds": 3.0,
-    "want": 3.0,
-    "worst_mm": 0.037
-   },
-   "GetUp": {
-    "seconds": 2.3333,
-    "want": 2.3333,
-    "worst_mm": 0.009
-   },
-   "HitHeavy": {
-    "seconds": 0.8333,
-    "want": 0.8333,
-    "worst_mm": 0.151
-   },
-   "Death": {
-    "seconds": 0.8,
-    "want": 0.8,
-    "worst_mm": 0.05
-   },
-   "DeathB": {
-    "seconds": 2.6333,
-    "want": 2.6333,
-    "worst_mm": 0.028
    },
    "Cheer": {
     "seconds": 1.6667,
@@ -1141,15 +1133,15 @@
   },
   "meshes": {
    "HealerNew_LOD0": {
-    "tris": 4150,
+    "tris": 4482,
     "lo": [
-     -0.8296999931335449,
+     -0.9217000007629395,
      -0.2888000011444092,
      -0.0
     ],
     "hi": [
-     0.8585000038146973,
-     0.3386000096797943,
+     0.9217000007629395,
+     0.5270000100135803,
      2.0013999938964844
     ],
     "uv": 1,
@@ -1157,15 +1149,15 @@
     "bones_per_point": 4
    },
    "HealerNew_LOD1": {
-    "tris": 1460,
+    "tris": 1580,
     "lo": [
-     -0.8434000015258789,
+     -0.921500027179718,
      -0.29510000348091125,
      -0.014600000344216824
     ],
     "hi": [
-     0.8585000038146973,
-     0.3386000096797943,
+     0.921500027179718,
+     0.5232999920845032,
      1.9837000370025635
     ],
     "uv": 1,
@@ -1173,31 +1165,31 @@
     "bones_per_point": 4
    },
    "HealerNew_Shadow": {
-    "tris": 760,
+    "tris": 842,
     "lo": [
-     -0.8156999945640564,
+     -0.921500027179718,
      -0.2825999855995178,
      -0.0
     ],
     "hi": [
-     0.8510000109672546,
-     0.335999995470047,
-     1.9975999593734741
+     0.921500027179718,
+     0.5232999920845032,
+     2.009000062942505
     ],
     "uv": 1,
     "col": 1,
     "bones_per_point": 4
    },
    "HealerNew_Near": {
-    "tris": 3908,
+    "tris": 4240,
     "lo": [
-     -0.8296999931335449,
+     -0.9217000007629395,
      -0.2888000011444092,
      -0.0
     ],
     "hi": [
-     0.8585000038146973,
-     0.3386000096797943,
+     0.9217000007629395,
+     0.5270000100135803,
      2.0013999938964844
     ],
     "uv": 1,
@@ -1246,5 +1238,34 @@
   "worst_mm": 0.332,
   "shape_mm": 0.0
  },
- "bytes": 12182876
+ "bytes": 13389436,
+ "from": {
+  "Idle": "the kit, healer v4, Idle",
+  "IdleLook": "the kit, healer v4, IdleLook",
+  "Run": "the kit, healer v4, Run",
+  "Carry": "the kit, healer v4, Carry",
+  "Hit": "the kit, healer v4, Hit",
+  "Attack": "the game, healer_swing.py",
+  "Mend": "the kit, healer v4, Mend",
+  "KnockDown": "the kit, v3/healer_falls_v3.blend",
+  "GetUp": "the kit, v3/healer_falls_v3.blend",
+  "Death": "the kit, v3/healer_falls_v3.blend",
+  "DeathB": "the kit, v3/healer_falls_v3.blend",
+  "HitHeavy": "the kit, v3/healer_falls_v3.blend",
+  "Walk": "the game, Walk of Warrior_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Warrior_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Warrior_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Warrior_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Warrior_Clips.fbx",
+  "Cheer": "the game, Cheer of Warrior_Clips.fbx",
+  "UseItem": "the game, UseItem of Warrior_Clips.fbx",
+  "Cast": "the game, Cast of Warrior_Clips.fbx",
+  "Throw": "the game, Throw of Warrior_Clips.fbx",
+  "PickUp": "the game, PickUp of Warrior_Clips.fbx",
+  "Gather": "the game, Gather of Warrior_Clips.fbx",
+  "SitDown": "the game, SitDown of Warrior_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Warrior_Clips.fbx"
+ }
 }

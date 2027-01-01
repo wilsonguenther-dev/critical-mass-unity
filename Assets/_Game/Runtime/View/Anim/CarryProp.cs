@@ -12,6 +12,8 @@ namespace CriticalMass.Runtime.View.Anim
     /// The stack bobs on a small vertical spring. Drawn as prop_carried_bundle when the catalog has it, else as a toon box
     /// in the cargo colour, so it shows before the catalog is rebuilt. Each bundle is a child of the carrier's model, so it
     /// is pooled and hidden with it. A post-pose listener (contract C3): it only reads bones.
+    /// More than three plants, and any dark crystal, wood or water, are the finished loads of CarriedLoads: the same hands, the same
+    /// spring. The heap of bundles below is what is left when their file is missing.
     /// b13 r3 ART: ore (the Miner's Blacksmith haul) is drawn as 1 to 3 gold ore lumps (BlacksmithOreLump, a heap between
     /// the hands, not a team bundle), else a gold toon box. Lumps and bundles are separate pooled sets, toggled by cargo kind.
     /// </summary>
@@ -42,6 +44,7 @@ namespace CriticalMass.Runtime.View.Anim
             public float Y, Vy;
             public bool HasY;
             public CarryKind Kind = CarryKind.None;
+            public CarriedLoads.Rig Load;
         }
 
         readonly Dictionary<ModelView, Carrier> _carriers = new Dictionary<ModelView, Carrier>();
@@ -57,6 +60,14 @@ namespace CriticalMass.Runtime.View.Anim
 
         public CarryProp(ArtCatalog catalog) { _catalog = catalog; }
 
+        /// <summary>Makes a fighter's load pieces while the match loads, so picking up the fourth plant builds nothing.</summary>
+        public void Warm(ModelView mv)
+        {
+            if (mv == null || mv.Spec == null || mv.Spec.Kind != ArtKind.Character || !CarriedLoads.Load(_catalog)) return;
+            if (!_carriers.TryGetValue(mv, out Carrier c)) _carriers[mv] = c = new Carrier();
+            if (c.Load == null) c.Load = new CarriedLoads.Rig(mv.Transform);
+        }
+
         /// <summary>Bundles currently shown (tests).</summary>
         public int Shown { get; private set; }
         int _shownFrame = -1;
@@ -69,26 +80,30 @@ namespace CriticalMass.Runtime.View.Anim
                 : s.Carry == CarryKind.Ore ? Mathf.Clamp(s.CarryAmount, 1, OreSide.Length) : BundlesFor(Mathf.Max(1, s.CarryAmount));
             if (n == 0 && !_carriers.ContainsKey(mv)) return;
             if (!_carriers.TryGetValue(mv, out Carrier c)) _carriers[mv] = c = new Carrier();
-            bool ore = s.Carry == CarryKind.Ore;
+            bool ore = s.Carry == CarryKind.Ore, load = n > 0 && CarriedLoads.Draws(s.Carry, Mathf.Max(1, s.CarryAmount)) && CarriedLoads.Load(_catalog);
+            if (load && c.Load == null) c.Load = new CarriedLoads.Rig(mv.Transform);   // a model that was not there at loading
+            if (!load) c.Load?.Hide();
             Transform[] set = ore ? c.Ore : c.Bundles, other = ore ? c.Bundles : c.Ore;
             for (int k = 0; k < MaxStack; k++)
             {
-                bool on = k < n;
+                bool on = !load && k < n;
                 if (on && set[k] == null) { if (ore) MakeOre(c, k, mv, s.Team); else Make(c, k, mv, s.Carry); }
                 if (set[k] != null && set[k].gameObject.activeSelf != on) set[k].gameObject.SetActive(on);
                 if (other[k] != null && other[k].gameObject.activeSelf) other[k].gameObject.SetActive(false);
             }
             if (n == 0) { c.HasY = false; return; }
-            if (!ore && c.Kind != s.Carry) Recolour(c, s.Carry, s.Team);
+            if (!ore && !load && c.Kind != s.Carry) Recolour(c, s.Carry, s.Team);
 
-            Transform l = mv.Bone("handslot.l") ?? mv.Bone("hand.l"), r = mv.Bone("handslot.r") ?? mv.Bone("hand.r");
+            // The hands themselves. The slots are where the weapon is, and to carry something a fighter puts his weapon on his back: between
+            // the left hand and that, the load hung inside his chest.
+            Transform l = mv.Bone("hand.l") ?? mv.Bone("handslot.l"), r = mv.Bone("hand.r") ?? mv.Bone("handslot.r");
             Transform chest = mv.Bone("chest");
             Vector3 fwd = Quaternion.Euler(0f, s.Yaw, 0f) * Vector3.forward;
             // A weapon that stays in the left hand (the new Healer's lantern) hangs where the load would be: the free arm hugs it instead.
             float side = mv.Spec != null && mv.Spec.WeaponBone != null ? FreeArmShare : 0.5f;
             Vector3 anchor = l != null && r != null ? Vector3.Lerp(l.position, r.position, side)
                 : (chest != null ? chest.position : mv.Transform.position + Vector3.up * 1.0f) + fwd * 0.35f;
-            anchor += fwd * ForwardOffset;
+            if (!load) anchor += fwd * ForwardOffset;   // the finished loads lie on his forearms, not before them
             // Vertical spring: the stack lags the hands a little on steps, starts and landings.
             float dt = (float)System.Math.Min(0.1, s.DeltaSim);
             if (!c.HasY) { c.Y = anchor.y; c.Vy = 0f; c.HasY = true; }
@@ -98,6 +113,12 @@ namespace CriticalMass.Runtime.View.Anim
                 c.Vy += a * dt;
                 c.Y += c.Vy * dt;
                 c.Y = Mathf.Clamp(c.Y, anchor.y - MaxBob, anchor.y + MaxBob);
+            }
+            if (load)
+            {
+                float full = 1.5f * Mathf.Max(0.05f, 1f / (1f + 0.08f * s.CarryAmount));   // about the pace this load leaves him: his sway is full then
+                Shown += c.Load.Show(mv, in s, anchor, c.Y - anchor.y, full);
+                return;
             }
             Quaternion rot = Quaternion.Euler(0f, s.Yaw, 0f);
             if (ore)

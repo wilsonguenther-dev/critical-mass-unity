@@ -14,7 +14,12 @@
 //     per bolt, night only (stars above 0.5).
 //   7 wind streak: a thin pale stroke drifting with the wind (+x) in the void below the island tops, fading in and out.
 //   8 drip: a water drop falling from a hanging-root tip, a 2.4 s cycle.
-// Alpha kinds: 0, 1, 5, 7, 8. Additive kinds: 2, 3, 4, 6.
+//   Water and light (only made while it is on; kinds 0 and 5 are soft then too):
+//   9 spray where a fall pours over (UV3: x z the way it pours, half width). 10 the bank of mist at a fall's foot.
+//   11 a leaf or a mote sinking past the island's edge (UV3: how far down, how far with the wind, turning, hue).
+//   12 falling water: one of CM_WL_FALL_ROWS pieces of a fall's strip (seed: which piece, size: how far it falls; UV3: x z the way it
+//   pours, half width, which fall).
+// Alpha kinds: 0, 1, 5, 7 to 12. Additive kinds: 2, 3, 4, 6.
 // Alpha-blended material: kinds 0 and 1; additive material: kinds 2, 3 and 4 (_SrcBlend / _DstBlend). No outline
 // (ink is for solids, never light). Motion time: _CMAmbientTime (AmbientLife.Clock). Visual only.
 Shader "CM/AmbientSprite"
@@ -49,6 +54,7 @@ Shader "CM/AmbientSprite"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Assets/_Game/Art/Shaders/CMTimeOfDay.hlsl"
+            #include "Assets/_Game/Art/Shaders/CMWaterLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _FogColor;
@@ -76,7 +82,7 @@ Shader "CM/AmbientSprite"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
-                nointerpolation float4 data : TEXCOORD2;   // kind, intensity, seed, unused
+                nointerpolation float4 data : TEXCOORD2;   // kind, intensity, seed, spray: how far along / leaf: hue
             };
 
             V Vert(A i)
@@ -87,7 +93,7 @@ Shader "CM/AmbientSprite"
                 float3 P = i.uv2.xyz;
                 float size = i.uv2.w;
                 float2 q = i.positionOS.xy;
-                float intensity = 1.0;
+                float intensity = 1.0, extra = 0.0;
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 float3 w;
                 if (kind < 0.5 || (kind > 4.5 && kind < 5.5))
@@ -145,6 +151,41 @@ Shader "CM/AmbientSprite"
                     intensity = sin(3.14159 * c) * saturate(min(u, 1.0 - u) * i.uv3.y / 10.0);
                     w = P + float3(q.x * size, 0.0, q.y * size * 0.035 + sin(q.x * 2.4 + seed * 10.0 + t * 0.6) * size * 0.07);
                 }
+                else if (kind > 8.5 && kind < 9.5)
+                {
+                    float c = frac(t * 0.85 + seed);
+                    extra = c;
+                    P += float3(i.uv3.x, 0.0, i.uv3.y) * (0.18 + 0.75 * c) + float3(i.uv3.y, 0.0, -i.uv3.x) * (i.uv3.z * (frac(seed * 7.7) * 2.0 - 1.0));
+                    P.y += 0.10 + 0.55 * c - 1.30 * c * c;
+                    intensity = sin(3.14159 * c) * 0.80;
+                    w = P + (right * q.x + up * q.y) * (size * (0.6 + 0.9 * c));
+                }
+                else if (kind > 9.5 && kind < 10.5)
+                {
+                    float c = frac(t * 0.13 + seed);
+                    extra = c;
+                    P += right * (sin(seed * 50.0) * 0.28) + float3(0.0, c * 0.9, 0.0);   // about the water's own foot, and wider than high
+                    intensity = sin(3.14159 * c) * 0.62;
+                    w = P + (right * (q.x * 1.35) + up * (q.y * 0.80)) * (size * (0.75 + 0.45 * c));
+                }
+                else if (kind > 11.5)
+                {
+                    float down = (seed + 0.5 - 0.5 * q.y) / CM_WL_FALL_ROWS;   // 0 where it wells up .. 1 at its end
+                    q.y = down * (1.0 + CM_WL_FALL_LEAD) - CM_WL_FALL_LEAD;
+                    w = CMWlFallAt(P, i.uv3.xy, i.uv3.z, size, q.x, q.y, right);
+                    extra = i.uv3.w;
+                }
+                else if (kind > 10.5)
+                {
+                    // Never above where it starts, and it starts under the lowest ground: it cannot come between the camera and a fighter.
+                    float c = frac(t / (9.0 + 6.0 * frac(seed * 5.3)) + seed), a = t * i.uv3.z + seed * 40.0;
+                    extra = i.uv3.w;
+                    P += float3(0.8, 0.0, 0.6) * (i.uv3.y * c) + float3(sin(a * 0.7), 0.0, cos(a * 0.9)) * 0.22;
+                    P.y -= i.uv3.x * c;
+                    intensity = saturate(c * 8.0) * saturate((1.0 - c) * 4.0);
+                    float2 s = float2(q.x * (0.35 + 0.65 * abs(cos(a))), q.y), d = float2(sin(a * 0.5), cos(a * 0.5));
+                    w = P + (right * (s.x * d.y + s.y * d.x) + up * (s.y * d.y - s.x * d.x)) * size;
+                }
                 else
                 {
                     // Drip: falls about 3 u with gravity from the root tip, then starts again.
@@ -158,7 +199,7 @@ Shader "CM/AmbientSprite"
                 o.positionWS = w;
                 o.positionCS = TransformWorldToHClip(w);
                 o.uv = q;
-                o.data = float4(kind, intensity, seed, 0.0);
+                o.data = float4(kind, intensity, seed, extra);
                 return o;
             }
 
@@ -169,6 +210,15 @@ Shader "CM/AmbientSprite"
                 float r = length(q);
                 if (kind < 0.5 || (kind > 4.5 && kind < 5.5))
                 {
+                    [branch] if (_CMWaterLight.x > 0.5)
+                    {
+                        half2 puff = CMWlPuff(q, i.data.z);
+                        half3 s = CMTodGrade(lerp(half3(0.560h, 0.745h, 0.860h), half3(0.930h, 0.960h, 0.965h), smoothstep(0.20h, 0.85h, puff.x)), 1.0h, 0.0h);
+                        float sf = saturate((_FogTop - i.positionWS.y) / max(1e-3, _FogTop - _FogBottom)) * (kind > 4.5 ? 0.55 : 0.45);
+                        s = lerp(s, CMTodFogColor(_FogColor.rgb, i.positionWS, 0.0h), sf);
+                        s = lerp(s, (half3)_CMTodRim.rgb, puff.x * saturate((half)_CMTodSky.y) * 0.35h);
+                        return half4(s, puff.y * 0.86h * k);
+                    }
                     // Toon puff: the union of four discs, a hard edge, the lower part in the underside tone.
                     float d = min(min(length(q - float2(-0.45, 0.05)) - 0.48, length(q - float2(0.08, 0.18)) - 0.58),
                                   min(length(q - float2(0.52, -0.02)) - 0.42, length(q - float2(0.0, -0.22)) - 0.50));
@@ -198,6 +248,18 @@ Shader "CM/AmbientSprite"
                     half lens = saturate(1.0 - abs(q.y) / max(0.05, 1.0 - q.x * q.x));
                     half3 c = CMTodGrade(SRGBToLinear(half3(0.97, 0.98, 1.0)), 1.0h, 0.0h);
                     return half4(c, lens * 0.38 * k);
+                }
+                if (kind > 11.5)
+                {
+                    half4 water = CMWlFall(q.x, q.y, i.data.w);
+                    water.rgb = CMTodGrade(water.rgb, 1.0h, 0.0h);
+                    return water;
+                }
+                if (kind > 8.5)
+                {
+                    if (kind > 10.5) return half4(CMTodGrade(CMWlLeafColour(i.data.w), 1.0h, 0.0h), CMWlLeaf(q, i.data.w) * 0.9h * k);
+                    half mist = kind > 9.5 ? 1.0h : 0.0h;
+                    return half4(CMTodGrade(lerp(half3(0.870h, 0.960h, 1.000h), half3(0.760h, 0.890h, 0.955h), mist), 1.0h, 0.0h), saturate(CMWlSpray(q, i.data.z, i.data.w, mist)) * k);
                 }
                 if (kind > 7.5)
                 {

@@ -168,7 +168,7 @@ namespace CriticalMass.Runtime.Menus
             _entries = new List<MenuEntry>();
             List<MenuEntry> all = OverlayRegistry.MenuEntries();
             for (int i = 0; i < all.Count; i++)
-                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id)) _entries.Add(all[i]);
+                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id) && !(Application.isConsolePlatform && all[i].Id == OverlayRegistry.Quit)) _entries.Add(all[i]);   // a console closes its games itself
         }
 
         void BuildPrimary(RectTransform space)
@@ -413,8 +413,8 @@ namespace CriticalMass.Runtime.Menus
             var chain = new List<MenuItem>(_order);
             if (!_demo && _rematch.interactable && _rematch.gameObject.activeSelf) chain.Add(_rematch);
             if (!_demo) chain.Add(_change);
-            chain.Add(_primary);
-            ChainVertical(chain);
+            if (_demo) chain.Insert(0, _primary); else chain.Add(_primary);   // Play stands on top of the demo's column
+            ChainVertical(chain, _demo);
             if (_demo) return;   // nothing to the right of the column to reach
             if (!_rematch.gameObject.activeSelf) _rematch.navigation = new Navigation { mode = Navigation.Mode.None };
             // Owner walk 1: right from the column reaches the fighter, down from him the class plate, left goes back.
@@ -686,7 +686,7 @@ namespace CriticalMass.Runtime.Menus
                     StoryIntro.Play();
                     return;
                 case OverlayRegistry.Settings:
-                    Director.OpenSettings(PauseMenu.Tab.Audio, e.Id);
+                    Director.OpenSettings(PauseMenu.FirstTab, e.Id);
                     return;
                 case OverlayRegistry.Quit:
                     // polish-audit-1: one stray Enter or A on QUIT closed the game. The first press arms it (the tile

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Editor.Art;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
@@ -215,48 +218,132 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (int i = 0; i < Seconds.Length; i++) Assert.AreEqual(Seconds[i], m.ClipLength(KaijuGait.Walks[i]), 0.02, KaijuGait.Walks[i]);
         }
 
-        /// <summary>Walks every mix over the ground at its match speed: from one landing to the next lift a sole stays within 5 cm.</summary>
+        /// <summary>Walks every mix over the ground at its match speed: from one landing to the next lift a sole stays within 5 cm, and no
+        /// step goes deeper than the others.</summary>
         [Test]
         public void PlantedFeetStayWhereTheyAre()
         {
             ModelView m = Stand();
+            for (int mix = 0; mix <= 16; mix++)
+            {
+                Soles s = Walked(m, mix, null, out string name);
+                Debug.Log($"[GrownKaiju] {name}: a planted foot moves {s.Moved * 100:0.0} cm at most, {s.Planted} pictures of {s.Steps} steps, the deepest step {s.Deeper * 100:0.0} cm under the highest");
+                Assert.Greater(s.Planted, 10, name);
+                Assert.Less(s.Moved, 0.05f, name);
+                Assert.Less(s.Deeper, 0.03f, name + ": one step goes into the ground");
+            }
+        }
+
+        /// <summary>The same count on the same walks with the older bodies' foot lock on them, which dragged these feet: it has to fail.</summary>
+        [Test]
+        public void TheOldFootLockFailsTheSameCount()
+        {
+            const BindingFlags own = BindingFlags.NonPublic | BindingFlags.Instance;
+            MethodInfo hold = typeof(KaijuAnimator).GetMethod("LockFeet", own);
+            FieldInfo walks = typeof(KaijuAnimator).GetField("_lockWalkW", own);
+            Assert.IsNotNull(hold);
+            Assert.IsNotNull(walks);
+            ModelView m = Stand();
+            foreach (int mix in new[] { 0, 8, 13, 16 })
+            {
+                var old = new KaijuAnimator();
+                walks.SetValue(old, 1f);
+                Soles s = Walked(m, mix, dt => hold.Invoke(old, new object[] { m, dt }), out string name);
+                Debug.Log($"[GrownKaiju] {name}, the old foot lock: {s.Moved * 100:0.0} cm, {s.Planted} pictures of {s.Steps} steps");
+                Assert.IsFalse(s.Planted > 10 && s.Moved < 0.05f, name);
+            }
+        }
+
+        /// <summary>One loop of a mix (0 to 8 waking up, 8 to 16 corruption) over the ground; the art walks toward -Z.</summary>
+        static Soles Walked(ModelView m, int mix, Action<double> after, out string name)
+        {
+            const double speed = 2.99, dt = 1 / 60.0;
+            double awake = Math.Min(1, mix / 8.0), corruption = Math.Max(0, mix - 8) / 8.0;
+            name = $"awake {awake:0.00} corruption {corruption:0.00}";
             var g = new KaijuGait();
             for (int i = 0; i < KaijuGait.Walks.Length; i++) g.SetLength(i, m.ClipLength(KaijuGait.Walks[i]));
-            const double speed = 2.99, dt = 1 / 60.0;
-            for (int step = 0; step <= 16; step++)
+            g.Choose(awake, corruption);
+            int n = (int)(g.LoopMetres / speed / dt);
+            Vector3[] left = new Vector3[n], right = new Vector3[n];
+            for (int k = 0; k < n; k++)
             {
-                double awake = Math.Min(1, step / 8.0), corruption = Math.Max(0, step - 8) / 8.0;
-                g.Reset();
-                g.Choose(awake, corruption);
-                int n = (int)(g.LoopMetres / speed / dt);
-                var at = new Vector3[2, n];
-                for (int k = 0; k < n; k++)
+                m.Transform.localPosition = Vector3.back * (float)(k * speed * dt);
+                m.BeginPose();
+                for (int i = 0; i < KaijuGait.Walks.Length; i++) if (g.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], g.Seconds(i), (float)g.Walk[i], true);
+                Assert.IsTrue(m.Evaluate(true));
+                after?.Invoke(dt);
+                left[k] = m.Bone("Toes_L").position;
+                right[k] = m.Bone("Toes_R").position;
+                g.Step(dt, speed, 0.25, 4);
+            }
+            m.Transform.localPosition = Vector3.zero;
+            var s = new Soles();
+            s.Count(left);
+            s.Count(right);
+            return s;
+        }
+
+        /// <summary>
+        /// What the soles do while they are down. A step is every picture within Near of the foot's lowest point; in it the sole is planted
+        /// within Flat of the lowest point of THAT step, without its landing and its lift. Counted from the lowest point of the whole walk
+        /// instead, one step a centimetre deeper hid all the others: the import leaves out keys within half a degree, so steps of one walk
+        /// lie up to about a centimetre apart. How far apart they are is measured by itself (Deeper).
+        /// </summary>
+        sealed class Soles
+        {
+            const float Near = 0.04f, Flat = 0.01f;
+            const int Shortest = 6;
+            public int Planted, Steps;
+            public float Moved, Deeper;
+
+            public void Count(Vector3[] at)
+            {
+                float lowest = at.Min(p => p.y), highestStep = lowest;
+                for (int k = 0; k < at.Length; k++)
                 {
-                    m.BeginPose();
-                    for (int i = 0; i < KaijuGait.Walks.Length; i++) if (g.Walk[i] > 0) m.Pose(KaijuGait.Walks[i], g.Seconds(i), (float)g.Walk[i], true);
-                    Assert.IsTrue(m.Evaluate(true));
-                    for (int f = 0; f < 2; f++) at[f, k] = m.Bone(f == 0 ? "Toes_L" : "Toes_R").position + Vector3.back * (float)(k * speed * dt);   // the art walks toward -Z
-                    g.Step(dt, speed, 0.25, 4);
-                }
-                float worst = 0;
-                int planted = 0;
-                for (int f = 0; f < 2; f++)
-                {
-                    float low = Enumerable.Range(0, n).Min(k => at[f, k].y);
-                    for (int k = 0, start = -1; k < n; k++)
+                    int from = k;
+                    float low = float.PositiveInfinity;
+                    for (; k < at.Length && at[k].y <= lowest + Near; k++) low = Mathf.Min(low, at[k].y);
+                    if (k - from < Shortest) continue;
+                    Steps++;
+                    highestStep = Mathf.Max(highestStep, low);
+                    for (int j = from, start = -1; j < k; j++)
                     {
-                        if (at[f, k].y > low + 0.01f) { start = -1; continue; }
-                        if (start < 0) { start = k; continue; }
-                        if (k == start + 1 || k + 1 >= n || at[f, k + 1].y > low + 0.01f) continue;   // the landing and the lift
-                        planted++;
-                        Vector3 d = at[f, k] - at[f, start + 1];
-                        worst = Mathf.Max(worst, new Vector2(d.x, d.z).magnitude);
+                        if (at[j].y > low + Flat) { start = -1; continue; }
+                        if (start < 0) { start = j; continue; }
+                        if (j == start + 1 || j + 1 >= at.Length || at[j + 1].y > low + Flat) continue;   // the landing and the lift
+                        Planted++;
+                        Vector3 d = at[j] - at[start + 1];
+                        Moved = Mathf.Max(Moved, new Vector2(d.x, d.z).magnitude);
                     }
                 }
-                Debug.Log($"[GrownKaiju] awake {awake:0.00} corruption {corruption:0.00}: a planted foot moves {worst * 100:0.0} cm at most");
-                Assert.Greater(planted, 10);
-                Assert.Less(worst, 0.05f, $"awake {awake:0.00} corruption {corruption:0.00}");
+                Deeper = Mathf.Max(Deeper, highestStep - lowest);
             }
+        }
+
+        /// <summary>The count itself, on three made-up steps: a deeper one hides nothing, a foot that slides or never rests is found, and a
+        /// step far into the ground is found.</summary>
+        [Test]
+        public void ADeeperStepHidesNoOther()
+        {
+            Vector3[] Three(float deeper, float slide)
+            {
+                var at = new Vector3[90];
+                for (int k = 0; k < at.Length; k++)
+                {
+                    int step = k / 30, i = k % 30;
+                    at[k] = new Vector3(0f, i < 20 ? (step == 1 ? 0f : deeper) : 0.3f, -step + (i < 20 ? i * slide : 0f));
+                }
+                return at;
+            }
+            Soles Of(float deeper, float slide) { var s = new Soles(); s.Count(Three(deeper, slide)); return s; }
+            Soles good = Of(0.015f, 0f), slides = Of(0.015f, 0.01f), deep = Of(0.035f, 0f);
+            Assert.AreEqual(3, good.Steps);
+            Assert.Greater(good.Planted, 45, "all three steps count");
+            Assert.AreEqual(0f, good.Moved, 1e-4f);
+            Assert.AreEqual(0.015f, good.Deeper, 1e-4f);
+            Assert.Greater(slides.Moved, 0.05f, "a sole that slides 1 cm a picture");
+            Assert.Greater(deep.Deeper, 0.03f, "a step into the ground");
         }
 
         /// <summary>A tight curve, then a stop and a turn on the spot: something of every hand and foot that is on the ground stays where it is,
@@ -264,7 +351,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ArtMapping.KaijuAdult, 3.0, 90)]
         [TestCase(ArtMapping.KaijuAdult, 3.0, 0)]
         [TestCase(ArtMapping.KaijuHatchling, 1.0, 60)]
+        [TestCase(ArtMapping.KaijuHatchling, 1.0, -60)]
         [TestCase(ArtMapping.YoungKaijuJuvenile, 1.35, 60)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile, 1.35, -60)]
         public void HandsAndFeetHoldTheGround(string key, double clipSpeed, double turnDeg)
         {
             ModelSpec spec = ArtMapping.Spec(key);
@@ -278,7 +367,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var baked = new Mesh();
             Vector3[] was = null;
             Vector3 at = Vector3.zero;
-            float yaw = 0, slid = 0, went = 0, low = 0;
+            float yaw = 0, slid = 0, went = 0, low = 0, pulled = 0, turned = 0;
             double t = 0, walk = 1;
             for (int k = 0; k < 150; k++)
             {
@@ -295,6 +384,8 @@ namespace CriticalMass.Runtime.Tests.Demo
                 m.Pose(ArtMapping.Idle, k * dt, (float)(1 - walk), true);
                 Assert.IsTrue(m.Evaluate(true));
                 planter.Apply(true, true, !walks && walk <= 0, dt);
+                pulled = Mathf.Max(pulled, planter.Shift);
+                turned = Mathf.Max(turned, planter.Turned);
                 skin.BakeMesh(baked, true);
                 Matrix4x4 place = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, skin.transform.lossyScale);
                 Vector3[] now = baked.vertices.Select(v => place.MultiplyPoint3x4(v)).ToArray();
@@ -313,10 +404,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 was = now;
             }
             Object.DestroyImmediate(baked);
-            Debug.Log($"[LimbPlanter] {key} turning {turnDeg:0} deg/s: slid {slid:F2} u over {went:F1} u, lowest {low:F3} u, {planter.Steps} steps of its own");
+            Debug.Log($"[LimbPlanter] {key} turning {turnDeg:0} deg/s: slid {slid:F2} u over {went:F1} u, lowest {low:F3} u, {planter.Steps} steps of its own, pulled {pulled:F2} u and turned {turned:F0} deg at most");
             Assert.Greater(went, 3f, "it stood on its hands and feet");
             Assert.Less(slid / went, 0.1f, "slides");
             Assert.Greater(low, -0.03f, "goes into the ground");
+            Assert.Less(pulled, 0.4f * spec.Height, "every hand and foot has its turn to step: none is left behind while it turns on the spot");
+            Assert.Less(turned, 75f, "nor twisted");
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
@@ -352,6 +445,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuHatchling)]
         [TestCase(ArtMapping.KaijuAdult)]
         public void TheWorriedFaceIsThereAndFollowsTheCorruption(string key)
         {
@@ -379,8 +473,101 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "no garbage");
         }
 
+        /// <summary>The baby's own knock-out is the whole fall: tipping it as well would put it into the ground.</summary>
         [Test]
-        public void TheHatchlingStaysCheerful() => Assert.IsNull(ArtMapping.Spec(ArtMapping.YoungKaijuHatchling).WorriedShape);
+        public void OnlyTheBabyFallsByItself()
+        {
+            Assert.IsTrue(ArtMapping.KaijuHatchlingSpec(true).FallsByItself);
+            CollectionAssert.Contains(ArtMapping.KaijuHatchlingSpec(true).OwnClips, ArtMapping.KO);
+            Assert.IsFalse(ArtMapping.KaijuHatchlingSpec(false).FallsByItself);
+            Assert.IsFalse(ArtMapping.KaijuAdultSpec(true).FallsByItself);
+            Assert.IsFalse(ArtMapping.KaijuAdultSpec(false).FallsByItself);
+        }
+
+        [Test]
+        public void TheGrownOneTakesOverFromABabyThatLiesOrStands()
+        {
+            const double ko = 60, clip = 1.5, never = double.PositiveInfinity;
+            Assert.IsFalse(KaijuAnimator.BabyStays(0, ko, clip, never), "on its feet: at its time");
+            Assert.IsTrue(KaijuAnimator.BabyStays(ko, ko, clip, never), "knocked out this moment: it falls first");
+            Assert.IsTrue(KaijuAnimator.BabyStays(ko - 1.4, ko, clip, never));
+            Assert.IsFalse(KaijuAnimator.BabyStays(ko - 1.5, ko, clip, never), "it lies flat");
+            Assert.AreEqual(1f, KaijuDownPose.Weight(ko - clip, ko, double.NegativeInfinity, KaijuAnimator.GetUpSeconds), "and so does the grown one by then");
+            Assert.IsTrue(KaijuAnimator.BabyStays(0, ko, clip, 0.5), "getting up");
+            Assert.IsFalse(KaijuAnimator.BabyStays(0, ko, clip, KaijuAnimator.GetUpSeconds));
+        }
+
+        [Test]
+        public void ABabyThatHatchesWildClimbsOutBeforeItHoldsItsHead()
+        {
+            Assert.Less(KaijuAnimator.BerserkFor(1, 1, true), 0, "still on its way");
+            Assert.AreEqual(0, KaijuAnimator.BerserkFor(HatchWalk.ArrivesAt, HatchWalk.ArrivesAt, true), 1e-9);
+            Assert.AreEqual(0.3, KaijuAnimator.BerserkFor(0.3, 5, true), 1e-9, "going wild later: at once");
+            Assert.AreEqual(0.3, KaijuAnimator.BerserkFor(0.3, 0.3, false), 1e-9, "a body without a climb: as before");
+        }
+
+        [Test]
+        public void TheBabysFistsLandWhereItsSlamDoes()
+        {
+            ArtEntry e = AssetDatabase.LoadAssetAtPath<ArtCatalog>(ArtCatalog.AssetPath).Find(ArtMapping.KaijuHatchling);
+            Assert.AreEqual(0.583, e.Clip(ArtMapping.Slam).length, 0.02);
+            Assert.AreEqual(1.5, e.Clip(ArtMapping.KO).length, 0.02);
+            Assert.AreEqual(1.5, e.Clip(ArtMapping.Berserk).length, 0.02);
+            Assert.Less(ArtMapping.KaijuHatchlingSpec(true).SlamLandsAt, e.Clip(ArtMapping.Slam).length);
+        }
+
+        /// <summary>Off, a wild hatch shows the baby and the pictures of before; on, only a wild one changes its picture.</summary>
+        [Test]
+        public void TheFrightenedBabyWaitsForItsSwitch()
+        {
+            Assert.IsFalse(KaijuLook.Fear);
+            foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+            {
+                Assert.AreEqual(UiIcons.Hatchling, UiIcons.HatchlingFor(s));
+                Assert.AreEqual(BoldLook.Hatchling, BoldLook.HatchlingFor(s));
+            }
+            try
+            {
+                KaijuLook.SetFearForTests(true);
+                foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+                {
+                    Assert.AreEqual(s == KaijuState.Berserk ? UiIcons.HatchlingWild : UiIcons.Hatchling, UiIcons.HatchlingFor(s));
+                    Assert.AreEqual(s == KaijuState.Berserk ? BoldLook.HatchlingWild : BoldLook.Hatchling, BoldLook.HatchlingFor(s));
+                }
+            }
+            finally { KaijuLook.SetFearForTests(null); }
+            Assert.AreEqual(0f, KaijuLook.Purple(0));
+            Assert.AreEqual(0f, KaijuLook.Purple(0.5), "no grey mix of lime and purple while the egg is only half corrupted");
+            Assert.AreEqual(1f, KaijuLook.Purple(0.67), 1e-6f);
+            Assert.AreEqual(1f, KaijuLook.Purple(1));
+        }
+
+        /// <summary>Blue is Azure's on every other part of the screen: with the switch on, nobody's and a wild kaiju have lime crystals.</summary>
+        [Test]
+        public void OnlyAzuresCrystalsAreBlueOnceTheSwitchIsOn()
+        {
+            Assert.IsFalse(KaijuLook.Lime);
+            try
+            {
+                KaijuLook.SetLimeForTests(true);
+                foreach (KaijuState s in Enum.GetValues(typeof(KaijuState)))
+                {
+                    KaijuLook k = KaijuLook.Of(s);
+                    if (s == KaijuState.Azure) Assert.AreEqual(0f, k.Glow.w, "as painted: blue");
+                    else
+                    {
+                        Assert.AreEqual(1f, k.Glow.w, s.ToString());
+                        Assert.Greater(k.Glow.x, k.Glow.z, s + ": not blue");
+                        Assert.Greater(k.Light.x, k.Light.z, s + ": nor the light in it");
+                    }
+                    Assert.AreEqual(k.Glow, KaijuLook.OfGlow(ArtMapping.KaijuGlow(s)).Glow, s + ": the same without a match");
+                    Assert.AreEqual(Vector4.one, k.Tone, s + ": stone and hide as painted");
+                }
+                Assert.AreEqual(ArtMapping.GlowAzure, ArtMapping.HatchlingGlow(KaijuState.Azure), "Azure's baby has a material of its own, with blue crystals");
+                Assert.AreEqual(KaijuLook.CrimsonGlow, "#F5341A");
+            }
+            finally { KaijuLook.SetLimeForTests(null); }
+        }
 
         // ------------------------------------------------------------------------------------------- colours and cost
 

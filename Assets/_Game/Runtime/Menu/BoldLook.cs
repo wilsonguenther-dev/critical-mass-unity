@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Sim.Config;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -150,6 +151,10 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly string[] Slug = { "warrior", "farmer", "miner", "demolitions", "builder", "healer" };
         public static string Figure(ClassId c) => "bold-figure-" + Slug[(int)c];
+        /// <summary>The fighter in a team's cloth. The new pictures have a crimson one of everybody; today's have one of the Miner,
+        /// with red crystals, because blue ones are the other team's.</summary>
+        public static string Figure(ClassId c, TeamId t) => t == TeamId.Crimson && (NewMenuPictures.On || c == ClassId.Miner) ? Figure(c) + "-crimson" : Figure(c);
+        public static Texture2D Load(string file) => Resources.Load<Texture2D>(NewMenuPictures.Path(WoodSprites.Folder, file));
         /// <summary>Where each fighter's head is in that same picture (BoldFace.Part). The picture is the only file a class has:
         /// a new one goes in under the same name. docs/demo/MENU-STILLS.md says its size, crop and light.</summary>
         static readonly Vector3[] Head =
@@ -157,8 +162,23 @@ namespace CriticalMass.Runtime.Menu
             new Vector3(0.56f, 0.2f, 0.37f), new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.64f, 0.215f, 0.42f),
             new Vector3(0.57f, 0.195f, 0.37f), new Vector3(0.535f, 0.205f, 0.36f), new Vector3(0.48f, 0.18f, 0.35f),
         };
-        public static Vector3 HeadOf(ClassId c) => Head[(int)c];
-        public const string Kaiju = "bold-kaiju", Hatchling = "bold-hatchling", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+        /// <summary>The same for the new pictures (NewMenuPictures); a crimson one is cut like its azure one.</summary>
+        static readonly Vector3[] NewHead =
+        {
+            new Vector3(0.545f, 0.19f, 0.37f), new Vector3(0.53f, 0.19f, 0.37f), new Vector3(0.63f, 0.215f, 0.42f),
+            new Vector3(0.61f, 0.195f, 0.37f), new Vector3(0.555f, 0.185f, 0.36f), new Vector3(0.475f, 0.2f, 0.4f),
+        };
+        public static Vector3 HeadOf(ClassId c) => (NewMenuPictures.On ? NewHead : Head)[(int)c];
+        public const string Kaiju = "bold-kaiju", KaijuLime = "bold-kaiju-lime", Hatchling = "bold-hatchling", HatchlingWild = "bold-hatchling-wild", HatchlingLime = "bold-hatchling-lime", Hill = "bg-hill", SoftHill = "bg-hill-soft";
+
+        /// <summary>The baby on the results page; a wild one is purple and frightened once KaijuLook.FrightenedBaby is on,
+        /// and nobody's has only lime crystals once KaijuLook.LimeWhenNobodys is.</summary>
+        public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
+            state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild
+            : CriticalMass.Runtime.View.Art.KaijuLook.IsLime(state) ? HatchlingLime : Hatchling;
+
+        /// <summary>The kaiju of the main menu is on nobody's side.</summary>
+        public static string MenuKaiju => CriticalMass.Runtime.View.Art.KaijuLook.Lime ? KaijuLime : Kaiju;
 
         /// <summary>Every picture of the look (tests).</summary>
         public static IEnumerable<string> Pictures()
@@ -166,8 +186,12 @@ namespace CriticalMass.Runtime.Menu
             yield return Hill;
             yield return SoftHill;
             yield return Kaiju;
+            yield return KaijuLime;
             yield return Hatchling;
+            yield return HatchlingWild;
+            yield return HatchlingLime;
             for (int i = 0; i < Slug.Length; i++) yield return Figure((ClassId)i);
+            yield return Figure(ClassId.Miner, TeamId.Crimson);
         }
 
         /// <summary>A picture standing on a floor line: cx is its middle, floor its lower edge, h its height.</summary>
@@ -175,7 +199,7 @@ namespace CriticalMass.Runtime.Menu
         {
             RawImage i = MenuUi.Rt(parent, name).gameObject.AddComponent<RawImage>();
             i.raycastTarget = false;
-            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.texture = Load(file);
             i.enabled = i.texture != null;
             StandAt(i, cx, floor, h);
             return i;
@@ -185,7 +209,7 @@ namespace CriticalMass.Runtime.Menu
         public static void Heroes(RectTransform space)
         {
             Ground(space, "Kaiju Ground", 1610f, 868f, 640f, 64f);
-            Stand(space, "Kaiju", Kaiju, 1635f, 882f, 790f);
+            Stand(space, "Kaiju", MenuKaiju, 1635f, 882f, 790f);
             Ground(space, "Warrior Ground", 1130f, 948f, 620f, 56f);
             Stand(space, "Warrior", Figure(ClassId.Warrior), 1138f, 952f, 900f);
         }
@@ -193,7 +217,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Puts another picture on the same floor line.</summary>
         public static void Swap(RawImage i, string file, float cx, float floor, float h)
         {
-            i.texture = Resources.Load<Texture2D>(WoodSprites.Folder + file);
+            i.texture = Load(file);
             i.enabled = i.texture != null;
             StandAt(i, cx, floor, h);
         }
@@ -258,7 +282,8 @@ namespace CriticalMass.Runtime.Menu
 
     /// <summary>
     /// A button of the bold menus. Pointed at: lighter, 4 px up, a gold bar at its left end. Pressed: 9 px down on a thin side,
-    /// darker. Reached with the keys or a controller: also a cream ring. Chosen: gold. Not ready: grey-blue.
+    /// darker. Reached with the keys or a controller: also a cream ring. Chosen: gold. Not ready: grey-blue. With BoldFocus on:
+    /// a cream outline for every device and a little larger in place of bar and ring, and an open tab underlined, not gold.
     /// </summary>
     public sealed class BoldSkin : ButtonSkin
     {
@@ -268,7 +293,8 @@ namespace CriticalMass.Runtime.Menu
         float _side, _small;
         BoldShape _plate;
 
-        public override bool Gold => _main || Chosen;
+        public override bool Gold => _main || (Chosen && !(Tab && BoldFocus.On));
+        protected override bool Grows => BoldFocus.On;
         public override float Shift => (_down ? -Press : _on ? Lift : 0f) * _small;
         /// <summary>What is drawn (tests).</summary>
         public BoldShape Plate => _plate;
@@ -300,8 +326,10 @@ namespace CriticalMass.Runtime.Menu
                 : _down ? BoldLook.Pressed : _on ? BoldLook.Pointed : BoldLook.Navy;
             _plate.Side = _down ? Mathf.Min(3f, _side) : _side;
             _plate.Facet = gold || !PlainNavy;
-            _plate.Marked = !gold && !_off && (_on || _down);
-            _plate.RingPx = _on && !_down && !MenuItem.PointerNavigated ? _small >= 1f ? 20f : 11f : 0f;
+            bool look = _plate.Thin = BoldFocus.On;
+            _plate.Marked = !look && !gold && !_off && (_on || _down);
+            _plate.Under = look && Tab && Chosen && !_off ? 6f : 0f;
+            _plate.RingPx = look ? _on ? BoldShape.RingWide : 0f : _on && !_down && !MenuItem.PointerNavigated ? _small >= 1f ? 20f : 11f : 0f;
             _plate.rectTransform.anchoredPosition = new Vector2(0f, Shift);
             _plate.SetVerticesDirty();
         }
@@ -317,8 +345,9 @@ namespace CriticalMass.Runtime.Menu
 
     /// <summary>
     /// A button or a tile of a match screen (the demo controls, the knocked-out page). Pointed at: lighter and 2 px up.
-    /// Pressed: 3 px down and darker. Reached with the keys or a controller: also a cream ring. On now: gold. Resting: grey-blue
-    /// without an edge. It is painted ten times a second while the board is open, so it draws only when it looks different.
+    /// Pressed: 3 px down and darker. Reached with the keys or a controller: also a cream ring, which a controller keeps while
+    /// it holds the button down (BoldFocus on: the outline of the menus). On now: gold. Resting: grey-blue without an edge. It
+    /// is painted ten times a second while the board is open, so it draws only when it looks different.
     /// </summary>
     public sealed class MatchSkin : ButtonSkin
     {
@@ -345,7 +374,8 @@ namespace CriticalMass.Runtime.Menu
         bool _tile;
         int _drawn = -1;
 
-        public override bool Gold => Chosen || _part.StartsWith("gold", System.StringComparison.Ordinal) || _part == "tile-gold" || _part == "sign-play";
+        protected override bool Grows => BoldFocus.On && !MouseOnly;
+        public override bool Gold => (Chosen && !(Tab && BoldFocus.On)) || _part.StartsWith("gold", System.StringComparison.Ordinal) || _part == "tile-gold" || _part == "sign-play";
         public override float Shift => _down ? -Press : _on ? Lift : 0f;
         /// <summary>What is drawn (tests).</summary>
         public BoldShape Plate => _plate;
@@ -407,14 +437,17 @@ namespace CriticalMass.Runtime.Menu
         protected override void Draw()
         {
             if (_plate == null) return;
-            bool ring = _on && !_down && !MouseOnly && !MenuItem.PointerNavigated;
-            int look = (_off ? 1 : 0) | (_on ? 2 : 0) | (_down ? 4 : 0) | (Gold ? 8 : 0) | (ring ? 16 : 0) | (_part == "tile-red" ? 32 : 0) | (_part == "tile-dark" ? 64 : 0);
+            bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+            bool ring = _on && !MouseOnly && (BoldFocus.On || (!MenuItem.PointerNavigated && (!_down || pad)));
+            bool wide = pad && _plate.Ink > 4f;   // a thick ink covers most of the 9 px ring: too little of it is left to be seen from a sofa
+            int look = (_off ? 1 : 0) | (_on ? 2 : 0) | (_down ? 4 : 0) | (Gold ? 8 : 0) | (ring ? 16 : 0) | (_part == "tile-red" ? 32 : 0) | (_part == "tile-dark" ? 64 : 0) | (ring && wide ? 128 : 0);
             if (look == _drawn) return;
             _drawn = look;
             _plate.Paint = Now();
             _plate.Edge = !_off;
             if (!_tile) _plate.Side = _off ? 0f : _down ? Lip - Press : Lip;
-            _plate.RingPx = ring ? 9f : 0f;
+            _plate.Thin = BoldFocus.On;
+            _plate.RingPx = !ring ? 0f : BoldFocus.On ? BoldShape.RingWide : wide ? 11f : 9f;
             _plate.rectTransform.anchoredPosition = _home + new Vector2(0f, Shift);
             _plate.SetVerticesDirty();
         }

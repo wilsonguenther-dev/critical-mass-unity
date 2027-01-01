@@ -93,7 +93,7 @@ namespace CriticalMass.Editor
             bool dirty = !string.IsNullOrEmpty(status);
             string version = PlayerSettings.bundleVersion + "." + count;
             string stamp = BuildInfo.Serialize(version, commit, dirty,
-                DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), target.ToString(), development);
+                DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), target.ToString(), development, Flag("-demoBuild"));
             File.WriteAllText(Path.Combine(root, StampAssetPath), stamp);
             AssetDatabase.ImportAsset(StampAssetPath, ImportAssetOptions.ForceSynchronousImport);
             Debug.Log($"[CriticalMass.Build] stamp {BuildInfo.Format(version, commit + (dirty ? "+dirty" : ""), development)}");

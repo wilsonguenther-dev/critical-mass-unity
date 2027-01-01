@@ -449,11 +449,8 @@ namespace CriticalMass.Runtime.View.Mechanics
             return (team == TeamId.Azure ? "AZURE " : "CRIMSON ") + name;
         }
 
-        /// <summary>The class names the recap uses (the sim's name tables for the new classes).</summary>
-        public static readonly string[] ClassNames =
-        {
-            "WARRIOR", "FARMER", "MINER", DemolitionsNames.ClassName, BuilderNames.ClassName, HealerNames.ClassName,
-        };
+        /// <summary>The class names the recap uses (KillWords, the one list).</summary>
+        public static readonly string[] ClassNames = CriticalMass.Runtime.Hud.KillWords.ClassUpper;
     }
 
     /// <summary>The Kaiju slam read (DG-85 falloff and jump dodge): inside, the safe edge, falloff shading and the dodge.</summary>

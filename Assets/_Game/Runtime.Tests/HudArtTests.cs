@@ -336,7 +336,7 @@ namespace CriticalMass.Runtime.Tests
                 float pipEnd = CriticalMass.Runtime.Hud.GameHud.RagePipX0 + (CriticalMass.Runtime.Hud.GameHud.RagePips - 1) * CriticalMass.Runtime.Hud.GameHud.RagePipPitch + 20f;
                 Text kaiju = Probe(root, CriticalMass.Runtime.Hud.Style.CMTokens.Ui, 18, TextAnchor.MiddleRight,
                     CriticalMass.Runtime.Hud.GameHud.KaijuWordX, CriticalMass.Runtime.Hud.GameHud.KaijuWordRight - CriticalMass.Runtime.Hud.GameHud.KaijuWordX, 28f);
-                foreach (string k in new[] { "HATCH 10:00", "HATCH 9:59", "HATCH 3:00", "CRIMSON", "BERSERK", "NEUTRAL", "AZURE" })
+                foreach (string k in new[] { "HATCH 10:00", "HATCH 9:59", "HATCH 3:00", "CRIMSON", "WILD", "NEUTRAL", "AZURE" })
                 {
                     HudText.SetOneLine(kaiju, k, CriticalMass.Runtime.Hud.GameHud.KaijuWordMax, CriticalMass.Runtime.Hud.GameHud.KaijuWordFloor);
                     Vector2 ink = Ink(kaiju);

@@ -73,10 +73,10 @@ namespace CriticalMass.Runtime.View.Demo
             InteractUi.UpdateScale(_canvas);
             int tier = UiIcons.TierFor(_canvas.scaleFactor);
             if (!young) { Show(_tag, false); Show(_edge, false); return; }
-            _edgeIcon.Set(UiIcons.Hatchling, tier);
+            _edgeIcon.Set(UiIcons.Young, tier);
             if (_map != null)
             {
-                _mapIcon.Set(UiIcons.Hatchling, tier);
+                _mapIcon.Set(UiIcons.Young, tier);
                 Vector2 px = _hud.MapProjection.ToPixel(JuvenileView.DrawnX, JuvenileView.DrawnZ);
                 _map.anchoredPosition = new Vector2(px.x, -px.y);
             }
@@ -99,19 +99,30 @@ namespace CriticalMass.Runtime.View.Demo
             Show(_edge, !inside);
             if (inside)
             {
-                _tag.anchoredPosition = local + new Vector2(0f, 30f);
+                Vector2 at = local + new Vector2(0f, 30f);
+                // the hill's own mark is in view: the name steps up over it, never through it
+                Rect hill = GameHud.HillTag;
+                if (hill.width > 0f)
+                {
+                    float px = _canvas.scaleFactor;
+                    var mine = new Rect(screen.x - 90f * px, screen.y, 180f * px, 60f * px);
+                    if (mine.Overlaps(hill)) at.y += (hill.yMax - mine.yMin) / px;
+                }
+                _tag.anchoredPosition = at;
                 Show(_tagHint.rectTransform, JuvenileFollow.On);
                 return;
             }
+            int me = LocalSeat.Actor;
+            double dx = JuvenileView.DrawnX - w.X[me], dz = JuvenileView.DrawnZ - w.Z[me];
+            float dist = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!DemoMarks.YoungMatters(dist, JuvenileFollow.On, HudEdgeMarkers.PlacedNow)) { Show(_edge, false); return; }
             Vector2 d = local.sqrMagnitude > 1e-4f ? local : Vector2.up;
             float kx = Mathf.Abs(d.x) > 1e-4f ? (r.width * 0.5f - EdgePad) / Mathf.Abs(d.x) : float.MaxValue;
             float ky = Mathf.Abs(d.y) > 1e-4f ? (r.height * 0.5f - EdgePad) / Mathf.Abs(d.y) : float.MaxValue;
             Vector2 pos = d * Mathf.Min(kx, ky);
             float sf = Mathf.Max(1e-4f, _canvas.scaleFactor), k = HudLayout.Scale(r.width * sf, r.height * sf) / sf;
             pos = HudEdgeMarkers.PlaceLive(pos - r.min, HudEdgeMarkers.MarkerHalf, r.width, r.height, k, sf, EdgePad);
-            int me = LocalSeat.Actor;
-            double dx = JuvenileView.DrawnX - w.X[me], dz = JuvenileView.DrawnZ - w.Z[me];
-            float dist = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!HudEdgeMarkers.Fitted) { Show(_edge, false); return; }
             // Beside the hill's and the egg's pointers, never on them; it is shown even in a crowd of pointers.
             pos = EdgeSpread.Spread(SpreadId, pos, HudEdgeMarkers.MarkerHalf * k, r.width, r.height, dist, out _);
             _edge.anchoredPosition = pos + r.min;

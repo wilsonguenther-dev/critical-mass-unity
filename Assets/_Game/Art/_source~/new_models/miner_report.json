@@ -463,13 +463,13 @@
    ],
    [
     0.15,
-    -0.71,
+    -0.72,
     0.35,
     1.63
    ],
    [
     0.2,
-    -0.69,
+    -0.7,
     0.46,
     1.62
    ],
@@ -499,27 +499,27 @@
    ],
    [
     0.45,
-    0.15,
-    -1.29,
-    1.24
+    0.12,
+    -1.28,
+    1.26
    ],
    [
     0.5,
-    -0.22,
-    -1.04,
-    1.51
+    -0.15,
+    -1.1,
+    1.46
    ],
    [
     0.55,
-    -0.64,
-    -0.43,
-    1.57
+    -0.51,
+    -0.71,
+    1.62
    ],
    [
     0.6,
-    -0.71,
-    -0.17,
-    1.47
+    -0.69,
+    -0.3,
+    1.52
    ],
    [
     0.65,
@@ -535,14 +535,14 @@
     -0.0,
     -0.0
    ],
-   "tool": 160.3
+   "tool": 158.9
   },
   "IdleLook": {
    "body": [
     -0.0,
     -0.0
    ],
-   "tool": 160.3
+   "tool": 158.9
   },
   "Run": {
    "body": [
@@ -570,7 +570,7 @@
     -4.9,
     -0.0
    ],
-   "tool": 150.3
+   "tool": 165.7
   },
   "Walk": {
    "body": [
@@ -596,7 +596,7 @@
   "StrafeR": {
    "body": [
     -14.6,
-    228.1
+    223.1
    ],
    "tool": 215.1
   },
@@ -746,7 +746,7 @@
    "Attack2HChop": {
     "seconds": 0.65,
     "want": 0.65,
-    "worst_mm": 0.041
+    "worst_mm": 0.116
    },
    "Walk": {
     "seconds": 1.05,
@@ -776,7 +776,7 @@
    "JumpAir": {
     "seconds": 1.05,
     "want": 1.05,
-    "worst_mm": 0.059
+    "worst_mm": 0.058
    },
    "JumpLand": {
     "seconds": 0.6667,
@@ -846,7 +846,7 @@
    "SitIdle": {
     "seconds": 4.0,
     "want": 4.0,
-    "worst_mm": 0.072
+    "worst_mm": 0.068
    }
   },
   "meshes": {
@@ -959,5 +959,33 @@
   "worst_mm": 0.214,
   "shape_mm": 0.0
  },
- "bytes": 10289356
+ "bytes": 10292828,
+ "from": {
+  "Idle": "the kit, miner v7, Idle",
+  "IdleLook": "the kit, miner v7, IdleLook",
+  "Run": "the kit, miner v7, Run",
+  "Carry": "the kit, miner v7, Carry",
+  "Hit": "the kit, miner v7, Hit",
+  "Attack2HChop": "the kit, miner v7, Chop",
+  "Walk": "the game, Walk of Miner_Clips.fbx",
+  "WalkBack": "the game, WalkBack of Miner_Clips.fbx",
+  "StrafeL": "the game, StrafeL of Miner_Clips.fbx",
+  "StrafeR": "the game, StrafeR of Miner_Clips.fbx",
+  "JumpStart": "the game, JumpStart of Miner_Clips.fbx",
+  "JumpAir": "the game, JumpAir of Miner_Clips.fbx",
+  "JumpLand": "the game, JumpLand of Miner_Clips.fbx",
+  "KnockDown": "the game, KnockDown of Miner_Clips.fbx",
+  "GetUp": "the game, GetUp of Miner_Clips.fbx",
+  "HitHeavy": "the game, HitHeavy of Miner_Clips.fbx",
+  "Death": "the game, Death of Miner_Clips.fbx",
+  "DeathB": "the game, DeathB of Miner_Clips.fbx",
+  "Cheer": "the game, Cheer of Miner_Clips.fbx",
+  "UseItem": "the game, UseItem of Miner_Clips.fbx",
+  "Cast": "the game, Cast of Miner_Clips.fbx",
+  "Throw": "the game, Throw of Miner_Clips.fbx",
+  "PickUp": "the game, PickUp of Miner_Clips.fbx",
+  "Gather": "the game, Gather of Miner_Clips.fbx",
+  "SitDown": "the game, SitDown of Miner_Clips.fbx",
+  "SitIdle": "the game, SitIdle of Miner_Clips.fbx"
+ }
 }

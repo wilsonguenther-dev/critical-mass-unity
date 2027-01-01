@@ -73,21 +73,38 @@ namespace CriticalMass.Runtime.Game
             yield return Shoot(picture, () => up && (!mustWin || won) && (!won || round), up ? words : "no results screen came");
         }
 
+        /// <summary>The numbers of a staged page add up: the loser held the hill for six tenths of the winner's time, and every fighter for a
+        /// share of his own team's, never for more than all of it. Whole seconds, as the page shows them.</summary>
+        public static void StagePage(World w, bool azureWon, double more)
+        {
+            more = Math.Round(more);
+            double less = Math.Round(more * 0.6);
+            w.Match.HillSeconds.Azure = azureWon ? more : less;
+            w.Match.HillSeconds.Crimson = azureWon ? less : more;
+            var share = new[] { 0.3, 0.25, 0.2, 0.15, 0.1 };
+            var at = new int[2];
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                int k = at[(int)a.Team & 1]++;
+                a.HillSeconds = k < share.Length ? Math.Floor(w.Match.HillSeconds[a.Team] * share[k]) : 0;
+            }
+        }
+
         /// <summary>The page once for each class, won and lost. The match is over and only pictures follow, so the film changes his class and
         /// the score in it and opens the page the way the whistle does.</summary>
         IEnumerator EveryPage()
         {
             if (!PageUp()) { Miss("every-page", "there was no results page"); yield break; }
             MatchState m = World.Match;
-            double more = Math.Max(m.HillSeconds.Azure, m.HillSeconds.Crimson), less = more * 0.6;
+            double more = Math.Max(m.HillSeconds.Azure, m.HillSeconds.Crimson);
             foreach (bool won in new[] { true, false })
                 foreach (ClassId c in ClassIds.All)
                 {
                     string name = "page-" + Name(c) + (won ? "-won" : "-lost");
                     bool azure = won == (Me.Team == TeamId.Azure);
                     Me.Cls = c;
-                    m.HillSeconds.Azure = azure ? more : less;
-                    m.HillSeconds.Crimson = azure ? less : more;
+                    StagePage(World, azure, more);
                     m.Winner = azure ? MatchResult.Azure : MatchResult.Crimson;
                     ResultStage stage = D.Results.Stage;
                     stage.Release();

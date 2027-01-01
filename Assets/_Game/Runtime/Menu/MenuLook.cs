@@ -113,7 +113,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Colours, letters and wording of a new label (its font is already the look's).</summary>
         public static void Dress(Text t, Color asked)
         {
-            bool dark = asked == CMTokens.VoidNavy.Color || asked == Dark;
+            bool dark = asked == CMTokens.VoidNavy.Color || asked == Dark || asked == BoldLook.OnGold;   // the letters of a key cap ask for OnGold: made cream here, they were lost on the cream cap
             bool brass = Same(asked, CMTokens.ToolBrass.Color);
             t.color = Bold ? dark ? BoldLook.OnGold : brass ? BoldLook.Heading : BoldLook.Cream : dark ? Dark : brass ? Heading : Cream;
             if (Bold) { if (t.font == CMTokens.Font(CMTokens.Lean)) WoodLetters.On(t).Plain = true; }
@@ -170,7 +170,7 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly HashSet<string> Codes = new HashSet<string>
         {
-            "HUD", "MVP", "TNT", "KO", "HP", "SP", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
+            "HUD", "TV", "MVP", "TNT", "KO", "HP", "SP", "FPS", "UI", "AI", "XP", "OK", "LB", "RB", "LT", "RT", "LS", "RS", "L1", "L2", "L3", "R1", "R2", "R3", "WASD", "CC0", "3D", "2D",
         };
 
         public static string Sentence(string s)
@@ -326,8 +326,41 @@ namespace CriticalMass.Runtime.Menu
         readonly List<Vector2> _homes = new List<Vector2>();
         protected bool _on, _down, _off;
 
-        /// <summary>Gold: the choice that is on now.</summary>
+        /// <summary>The choice that is on now: gold (BoldFocus on: a tab has a gold line under it).</summary>
         public bool Chosen { get; private set; }
+        /// <summary>One of a row of tabs. BoldFocus on: the open one is underlined, because gold all over means the main button.</summary>
+        public bool Tab;
+
+        /// <summary>BoldFocus on: the chosen item stands out by this much, and a pressed one gives way; in this many seconds.</summary>
+        public const float Grown = 1.04f, Pushed = 0.97f, GrowSeconds = 0.08f;
+        const float GrowMostPx = 16f;   // a side: a row as wide as the page stays on its panel
+        float _size = 1f, _want = 1f;
+        protected virtual bool Grows => false;
+
+        /// <summary>The size of a button this wide in this state (pure; tests).</summary>
+        public static float SizeFor(bool on, bool down, float width) =>
+            down ? Pushed : on ? Mathf.Min(Grown, 1f + 2f * GrowMostPx / Mathf.Max(1f, width)) : 1f;
+
+        void Resize()
+        {
+            if (!Grows) return;
+            _want = SizeFor(_on, _down, ((RectTransform)transform).rect.width);
+            if (!Application.isPlaying || GameSettings.ReduceMotion) SetSize(_want);
+        }
+
+        void SetSize(float s)
+        {
+            if (_size == s) return;
+            _size = s;
+            transform.localScale = new Vector3(s, s, 1f);
+        }
+
+        void Update()
+        {
+            if (_size != _want) SetSize(Mathf.MoveTowards(_size, _want, Time.unscaledDeltaTime * ((Grown - 1f) / GrowSeconds)));
+        }
+
+        void OnDisable() => SetSize(_want);
         /// <summary>The main button, or the choice that is on now.</summary>
         public abstract bool Gold { get; }
         public bool Pointed => _on;
@@ -366,6 +399,7 @@ namespace CriticalMass.Runtime.Menu
         protected void Redraw()
         {
             Draw();
+            Resize();
             for (int i = 0; i < _riders.Count; i++)
                 if (_riders[i] != null) _riders[i].anchoredPosition = _homes[i] + new Vector2(0f, Shift);
         }

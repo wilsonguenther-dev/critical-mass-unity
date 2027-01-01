@@ -33,18 +33,36 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TheLinesAreTheAgreedOnes()
         {
             Assert.AreEqual("Knock over the stone pillar", Say(GuideStep.Pillar));
-            Assert.AreEqual("Follow the crown to the hill", Say(GuideStep.Follow));
-            Assert.AreEqual("Stand on the hill to score", Say(GuideStep.Stand));
+            foreach (GuideStep s in new[] { GuideStep.Follow, GuideStep.Stand, GuideStep.HoldToTheEnd }) Assert.AreEqual("Stand on the hill", Say(s), "one goal, one wording");
             Assert.AreEqual("Hold E at a bush. X throws it", Say(GuideStep.Gather));
             Assert.AreEqual("Take biomass to the egg. Hold E", Say(GuideStep.Feed));
             Assert.AreEqual("Press 3, then F: dig the bridge away", Say(GuideStep.Dig));
-            Assert.AreEqual("Hold the hill to the end", Say(GuideStep.HoldToTheEnd));
-            Assert.AreEqual("F1: corruption to 100, then Hatch now", Say(GuideStep.Board));
-            Assert.AreEqual("It chose Azure. Take the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
+            Assert.AreEqual("F1: raise corruption to 100 and the kaiju goes wild", Say(GuideStep.Board));
+            Assert.AreEqual("F1: hatch the egg now. The kaiju will be wild", Say(GuideStep.BoardHatch));
+            Assert.AreEqual("It chose Azure. Stand on the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
             Assert.AreEqual("It chose Crimson. Keep away from it", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
             Assert.AreEqual("It chose nobody", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
-            Assert.AreEqual("It went wild. Run!", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
+            Assert.AreEqual("Keep out of its reach", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
             Assert.AreEqual("It chose Azure. Keep away from it", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
+        }
+
+        [Test]
+        public void TheOfferOfTheDemoControlsLeavesTheLineAndTheGuideDoesNot()
+        {
+            foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep)))
+            {
+                Assert.IsFalse(DemoGuide.Ignored(s, DemoGuide.OfferSeconds - 1), s.ToString());
+                Assert.AreEqual(s == GuideStep.Board || s == GuideStep.BoardHatch, DemoGuide.Ignored(s, DemoGuide.OfferSeconds), s.ToString());
+            }
+        }
+
+        [Test]
+        public void AControllerNeverReadsF1()
+        {
+            Assert.AreEqual("D-pad left: raise corruption to 100 and the kaiju goes wild", DemoGuide.Words(GuideStep.Board, ControlDevice.Gamepad, "X"));
+            Assert.AreEqual("D-pad left: hatch the egg now. The kaiju will be wild", DemoGuide.Words(GuideStep.BoardHatch, ControlDevice.Gamepad, "X"));
+            foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep)))
+                StringAssert.DoesNotContain("F1", DemoGuide.Words(s, ControlDevice.Gamepad, "X") ?? "", s.ToString());
         }
 
         [Test]
@@ -73,8 +91,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("No score: your kaiju is on the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
             Assert.AreEqual("No score for Azure: its kaiju is on the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
             Assert.AreEqual("No score for Crimson: its kaiju is on the hill", DemoHudWords.Line(GuideStep.Dig, State(false, 1, TeamId.Azure)));
-            Assert.AreEqual("It chose Azure. Take the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
-            Assert.AreEqual("Goal: hold the hill", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
+            Assert.AreEqual("It chose Azure. Stand on the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
+            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
         }
 
         [Test]

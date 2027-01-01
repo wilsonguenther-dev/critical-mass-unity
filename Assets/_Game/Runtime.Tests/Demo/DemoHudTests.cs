@@ -76,8 +76,65 @@ namespace CriticalMass.Runtime.Tests.Demo
             DemoMessages.Say("Two", Urgency.News, 3f);
             Wait(1f);
             Assert.AreEqual("One", DemoMessages.Text, "a line can be read before the next one comes");
-            Wait(0.7f);
+            Wait(DemoMessages.BannerGap - 1.5f);
+            Assert.AreNotEqual("Two", DemoMessages.Text, "one banner in eight seconds");
+            Wait(0.8f);
             Assert.AreEqual("Two", DemoMessages.Text);
+        }
+
+        [Test]
+        public void TheSameNewsIsNotSaidTwiceAndAnAnswerDoesNotCostABannerItsPlace()
+        {
+            DemoMessages.Say(DemoHudWords.KaijuDown, Urgency.Alarm, 4f);
+            Wait(1f);
+            Assert.AreEqual("The kaiju is down", DemoMessages.Text);
+            Wait(5f);
+            DemoMessages.Say("The kaiju is down", Urgency.News, 3f);   // the voice, six seconds later
+            Assert.AreEqual(0, DemoMessages.WaitingCount);
+            Wait(5f);
+            Assert.IsNull(DemoMessages.Text);
+            DemoMessages.Say("The kaiju chose Azure", Urgency.News, 5f);
+            Wait(1f);
+            DemoMessages.Say("Too far", Urgency.Answer, 1.8f);
+            Assert.AreEqual("Too far", DemoMessages.Text, "an answer comes at once");
+            Wait(2f);
+            Assert.AreEqual("The kaiju chose Azure", DemoMessages.Text, "and the news comes back");
+        }
+
+        [Test]
+        public void BannersNeverComeCloserThanEightSeconds()
+        {
+            int seen = DemoMessages.Version;
+            float last = float.NegativeInfinity;
+            for (int i = 0; i < 600; i++)
+            {
+                if (i % 7 == 0) DemoMessages.Say("News " + i, i % 14 == 0 ? Urgency.Alarm : Urgency.News, 2f);
+                Wait(0.1f);
+                if (DemoMessages.Version == seen) continue;
+                seen = DemoMessages.Version;
+                if (DemoMessages.Text == null) continue;
+                Assert.GreaterOrEqual(_now - last, DemoMessages.BannerGap - 0.11f);
+                last = _now;
+            }
+            Assert.Greater(last, 0f);
+        }
+
+        [Test]
+        public void TheEggsLastTenSecondsHaveTheLineToThemselves()
+        {
+            Assert.IsFalse(DemoGuide.WarnNow(true, 10.1));
+            Assert.IsTrue(DemoGuide.WarnNow(true, 10));
+            Assert.IsFalse(DemoGuide.WarnNow(true, 7.9), "the box says 8: ten is not true any more");
+            Assert.IsFalse(DemoGuide.WarnNow(false, 10));
+            DemoMessages.KeepFree = true;
+            DemoMessages.Say("Fern got the first knock-out", Urgency.News, 3f);
+            Wait(1f);
+            Assert.IsNull(DemoMessages.Text, "it waits");
+            DemoMessages.KeepFree = false;
+            DemoMessages.Say(DemoGuide.EggWarning, Urgency.Alarm, DemoGuide.EggWarningSeconds);
+            Assert.AreEqual(DemoGuide.EggWarning, DemoMessages.Text);
+            DemoMessages.Drop(DemoGuide.EggWarning);
+            Assert.IsNull(DemoMessages.Text);
         }
 
         [Test]
@@ -213,6 +270,27 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("38!", DemoHudWords.HardHit(38));
         }
 
+        /// <summary>A swing of 20 and one of 23 are both plain swings: one look. The big pink one means something: from behind or on an
+        /// opening, 40 or more, or the knock-out. It is the same letters, bigger.</summary>
+        [Test]
+        public void TwoPlainSwingsLookTheSameAndAHardHitMeansSomething()
+        {
+            DemoHud.Override = true;
+            try
+            {
+                Assert.AreEqual(DamageNumbers.ColourFor(DamageNumbers.Kind.Hit), DamageNumbers.ColourFor(DamageNumbers.Kind.Heavy));
+                Assert.AreEqual(DamageNumbers.SizeFor(DamageNumbers.Kind.Hit, false), DamageNumbers.SizeFor(DamageNumbers.Kind.Heavy, false));
+                Assert.IsFalse(DamageNumbers.Hard(DamageNumbers.Kind.Heavy), "heavy starts at 20, in the middle of everybody's swing");
+                foreach (DamageNumbers.Kind k in new[] { DamageNumbers.Kind.Crit, DamageNumbers.Kind.Critical })
+                {
+                    Assert.IsTrue(DamageNumbers.Hard(k), k.ToString());
+                    Assert.AreEqual(DemoHudLook.Hard, DamageNumbers.ColourFor(k));
+                    Assert.Greater(DamageNumbers.SizeFor(k, false), DamageNumbers.SizeFor(DamageNumbers.Kind.Hit, false));
+                }
+            }
+            finally { DemoHud.Override = null; }
+        }
+
         [Test]
         public void BarsTellTheTeamsApartByShapeToo()
         {
@@ -342,8 +420,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Assert.IsNull(DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Overcharged, KaijuState.Azure));
             Assert.AreEqual("The kaiju chose Azure", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Azure));
-            Assert.AreEqual("The kaiju went wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
-            Assert.AreEqual("The egg will hatch wild", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Berserk, KaijuState.Berserk, false));
+            Assert.AreEqual("It's wild and frightened. Get clear!", DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Hatch, KaijuState.Berserk));
+            Assert.AreEqual(DemoHudWords.WildEgg, DemoHudWords.Moment(CriticalMass.Runtime.View.Moments.MomentId.Berserk, KaijuState.Berserk, false));
         }
 
         [Test]
@@ -467,7 +545,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.Contains("Fights for Azure", box);
                 StringAssert.Contains("35", box, "the corruption number stays");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
-                Assert.AreEqual("Goal: hold the hill", v.LineWords);
+                Assert.AreEqual("Stand on the hill", v.LineWords);
 
                 HudState still = State(KaijuState.Azure, true);
                 v.Apply(w, still, false, false, 0.016f);
@@ -545,9 +623,24 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void HowToLookAroundIsSaidForTheDeviceInHisHand()
+        {
+            WithView((v, w) =>
+            {
+                foreach (string words in new[] { CriticalMass.Runtime.Camera.CameraTurnHint.WithMouse, CriticalMass.Runtime.Camera.CameraTurnHint.WithStick, CriticalMass.Runtime.Camera.CameraTurnHint.WithKeys })
+                {
+                    v.SetPrompt(10, words, null, -1, -1f);
+                    StringAssert.Contains(words, v.PromptLine);
+                    Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
+                }
+                Assert.AreEqual("Look around with Comma Period", v.PromptLine);
+            });
+        }
+
+        [Test]
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn()
         {
-            Assert.IsTrue(DemoHudWords.MoveDue(0, "Goal: take the hill"));
+            Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
             Assert.IsFalse(DemoHudWords.MoveDue(DemoHudWords.MoveSeconds, null));

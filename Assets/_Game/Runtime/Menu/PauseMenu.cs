@@ -376,11 +376,12 @@ namespace CriticalMass.Runtime.Menu
             if (pad != null)
             {
                 if (pad.buttonEast.wasPressedThisFrame) Back();
-                else if (CurrentPage == Page.Settings && pad.leftShoulder.wasPressedThisFrame) ShowTab((Tab)(((int)CurrentTab + TabCount - 1) % TabCount));
-                else if (CurrentPage == Page.Settings && pad.rightShoulder.wasPressedThisFrame) ShowTab((Tab)(((int)CurrentTab + 1) % TabCount));
+                else if (CurrentPage == Page.Settings && pad.leftShoulder.wasPressedThisFrame) ShowTab(Beside(-1));
+                else if (CurrentPage == Page.Settings && pad.rightShoulder.wasPressedThisFrame) ShowTab(Beside(1));
             }
             // Nothing focused (the mouse clicked empty space): any navigation key puts the focus back.
-            if (es != null && es.currentSelectedGameObject == null && NavigationPressed()) SelectFirst();
+            // With a controller it is never away: an A with nothing chosen would do nothing.
+            if (es != null && es.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || NavigationPressed())) SelectFirst();
         }
 
         static bool NavigationPressed()
@@ -596,6 +597,8 @@ namespace CriticalMass.Runtime.Menu
             Resume();
         }
 
+        TeamId MyTeam() { World w = CurrentWorld(); return w != null && w.ActorCount > LocalSeat.Actor ? w.Actors[LocalSeat.Actor].Team : TeamId.Azure; }
+
         /// <summary>The class picker: DG-10's ClassSelect when in the build, else the class page. Applies on the next respawn.</summary>
         public void ShowClassPicker()
         {
@@ -804,6 +807,7 @@ namespace CriticalMass.Runtime.Menu
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(space);
             // 2026-11-12 (UI rough spots): the title used to sit on the HUD's score and clock (top 128 px). A solid title
             // band now covers that strip while the menu is open, so the title reads on calm space and never on the clock.
             using MenuLook.Scope look = MenuLook.BeginMenu();
@@ -894,7 +898,7 @@ namespace CriticalMass.Runtime.Menu
                 BoldLook.FitTitle(_title, _titleBar);
                 _footer.SetActive(!root);
                 if (_hintStrip != null) _hintStrip.gameObject.SetActive(!root);
-                if (root && _fighter != null) BoldLook.Swap(_fighter, BoldLook.Figure(ClassSelect.SelectedClass), 1330f, 968f, 790f);
+                if (root && _fighter != null) BoldLook.Swap(_fighter, BoldLook.Figure(ClassSelect.SelectedClass, MyTeam()), 1330f, 968f, 790f);
                 return;
             }
             if (_titlePlank == null) return;
@@ -1003,7 +1007,7 @@ namespace CriticalMass.Runtime.Menu
             {
                 Resume, ToggleSpectate, ShowClassPicker, ShowSwitchTeam,
                 () => { if (Flow.OverlayRegistry.StartTutorial()) Resume(); }, ShowControls, // DG-14: the one-screen controls card
-                () => ShowSettings(Tab.Audio),
+                () => ShowSettings(FirstTab),
             };
             if (!howTo)
             {
@@ -1015,7 +1019,7 @@ namespace CriticalMass.Runtime.Menu
             if (demo)
             {
                 labels = new List<string>(DemoRoot);
-                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, () => ShowSettings(Tab.Audio), RestartMatch, QuitToTitle };
+                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, () => ShowSettings(FirstTab), RestartMatch, QuitToTitle };
             }
             for (int e = 0; !demo && e < _extraDefs.Count; e++)
             {
@@ -1092,7 +1096,7 @@ namespace CriticalMass.Runtime.Menu
             _resume = items[0];
         }
 
-        /// <summary>Explicit up/down navigation through items (wrapping), so the focus never leaves the list.</summary>
+        /// <summary>Explicit up/down navigation through items. A list ends: the last item does not jump to the first.</summary>
         static void Chain(IList<MenuItem> items)
         {
             for (int i = 0; i < items.Count; i++)
@@ -1100,8 +1104,8 @@ namespace CriticalMass.Runtime.Menu
                 var n = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = items[(i + items.Count - 1) % items.Count],
-                    selectOnDown = items[(i + 1) % items.Count],
+                    selectOnUp = i > 0 ? items[i - 1] : null,
+                    selectOnDown = i + 1 < items.Count ? items[i + 1] : null,
                 };
                 items[i].navigation = n;
             }
@@ -1112,14 +1116,33 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The clipped area a settings tab scrolls in (hud-containment-1): under the tab row, above the status line.</summary>
         public const float TabViewX = PanelX + 20f, TabViewTop = ContentY - 10f, TabViewW = PanelW - 40f, TabViewBottom = PanelY + PanelH - 78f;
 
+        /// <summary>TV size sorts the demo's settings by what a player looks for: Comfort first, then Controls, Sound, Picture.</summary>
+        static bool Drawers => DemoBuild.On && TvSize.On;
+        bool _drawers;
+
+        /// <summary>The page the settings open on.</summary>
+        public static Tab FirstTab => Drawers ? Tab.Game : Tab.Audio;
+
+        /// <summary>Where a tab stands in the row: the comfort page, which keeps the Game tab's number, comes first.</summary>
+        int PlaceOf(int tab) => !_drawers || tab > 3 ? tab : (tab + 1) % 4;
+
+        /// <summary>The next tab to the right or left in the row.</summary>
+        Tab Beside(int d)
+        {
+            int place = (PlaceOf((int)CurrentTab) + d + TabCount) % TabCount;
+            for (int i = 0; i < TabCount; i++) if (PlaceOf(i) == place) return (Tab)i;
+            return CurrentTab;
+        }
+
         void BuildSettings(RectTransform space)
         {
             RectTransform page = MenuUi.Rt(space, "Settings Page");
             MenuUi.Stretch(page);
             _settingsPage = page.gameObject;
             MenuUi.Panel(page, "Panel", PanelX, PanelY, PanelW, PanelH);
-            var extraTabs = ExtraTabs.FindAll(t => !DemoBuild.On || !t.NotInDemo);
-            var tabNames = new List<string> { "CONTROLS", "AUDIO", "VIDEO", "GAME" };
+            _drawers = Drawers;
+            var extraTabs = ExtraTabs.FindAll(t => (!DemoBuild.On || !t.NotInDemo) && !(_drawers && t.Name == SettingsExtras.TabName));
+            var tabNames = new List<string> { "CONTROLS", _drawers ? "SOUND" : "AUDIO", _drawers ? "PICTURE" : "VIDEO", _drawers ? "COMFORT" : "GAME" };
             for (int e = 0; e < extraTabs.Count; e++) tabNames.Add(extraTabs[e].Name);
             int tabs = tabNames.Count;
             _tabPages = new GameObject[tabs];
@@ -1129,10 +1152,10 @@ namespace CriticalMass.Runtime.Menu
             for (int i = 0; i < tabs; i++)
             {
                 int k = i;
-                MenuItem t = MenuUi.Item(page, "Tab " + tabNames[i], ContentX + i * tabStride, PanelY + 30f, tabW, 60f, tabNames[i],
+                MenuItem t = MenuUi.Item(page, "Tab " + tabNames[i], ContentX + PlaceOf(i) * tabStride, PanelY + 30f, tabW, 60f, tabNames[i],
                     MenuItem.Kind.Button, tabs <= 4 ? 26 : 22, true, CMTokens.Display);
                 t.Submitted = () => ShowTab((Tab)k);
-                _tabButtons[i] = t;
+                _tabButtons[i] = t.AsTab();
             }
             MenuItem back = MenuUi.Item(page, "Back", PanelX + PanelW - 40f - 200f, PanelY + 30f, 200f, 60f, "BACK",
                 MenuItem.Kind.Button, UiScale.TypeButton, true, CMTokens.Display);
@@ -1155,6 +1178,8 @@ namespace CriticalMass.Runtime.Menu
 
             // Tab row: left/right across tabs and Back, down into the active tab's first line.
             var row = new List<Selectable>(_tabButtons) { back };
+            if (_drawers)
+                for (int i = 0; i < tabs; i++) row[PlaceOf(i)] = _tabButtons[i];
             for (int i = 0; i < row.Count; i++)
             {
                 var n = new Navigation
@@ -1376,6 +1401,20 @@ namespace CriticalMass.Runtime.Menu
                 "Keys follow the map: W, A, S and D move along the map's grid instead of the screen.",
                 "Keys follow the screen: W moves up the screen.");
             if (assist == null) assist = keys;
+            MenuItem speed = null;
+            if (DemoBuild.On)
+            {
+                speed = MenuUi.Item(tab, "Camera Speed", ContentX + ToggleW + 20f, y, ToggleW, ToggleH, "CAMERA SPEED", MenuItem.Kind.Button, MenuLook.Bold ? UiScale.TypeBody : UiScale.TypeSmall, true, CMTokens.Display);
+                Action say = () => HudText.Set(speed.Label, "CAMERA SPEED   " + SpeedText());
+                speed.Submitted = () =>
+                {
+                    StepSpeed();
+                    say();
+                    SetStatus(Camera.GroundView.TurnKeysFree ? "Third person: the mouse, the right stick or the keys , and . turn the camera." : "Third person: the mouse or the right stick turns the camera.", false);
+                };
+                _refreshers.Add(say);
+                say();
+            }
 
             WireGrid(grid, reset);
             _gridFirst = grid.Count > 0 ? grid[0] : null;
@@ -1394,7 +1433,7 @@ namespace CriticalMass.Runtime.Menu
                     MenuItem it = grid[r][c];
                     if (it == null || it.navigation.selectOnDown != reset) continue;
                     Navigation n = it.navigation;
-                    n.selectOnDown = c < KeyCols ? assist : keys;
+                    n.selectOnDown = c < KeyCols ? assist : speed ?? keys;
                     it.navigation = n;
                 }
             }
@@ -1405,10 +1444,12 @@ namespace CriticalMass.Runtime.Menu
             keys.navigation = new Navigation
             {
                 mode = Navigation.Mode.Explicit, selectOnUp = lastRight ?? lastLeft ?? (Selectable)_tabButtons[0], selectOnDown = reset,
-                selectOnLeft = assist,
+                selectOnLeft = assist, selectOnRight = speed,
             };
+            if (speed != null)
+                speed.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = lastRight ?? lastLeft ?? (Selectable)_tabButtons[0], selectOnDown = reset, selectOnLeft = keys };
             Navigation rn = reset.navigation;
-            rn.selectOnUp = keys;
+            rn.selectOnUp = speed ?? keys;
             reset.navigation = rn;
             _refreshers.Add(RefreshCells);
             return tab.gameObject;
@@ -1658,6 +1699,15 @@ namespace CriticalMass.Runtime.Menu
                 Stepper(tab, 9, "COMBAT CAMERA", () => GameSettings.CombatCamera ? "ON" : "OFF", d => GameSettings.CombatCamera = !GameSettings.CombatCamera),
                 Slider(tab, 10, "COMBAT CAMERA STRENGTH", () => GameSettings.CombatCameraStrength, v => GameSettings.CombatCameraStrength = v),
             };
+            if (_drawers)
+            {
+                items.AddRange(DemoGameRows(tab, items.Count, false));
+                items.Add(Stepper(tab, items.Count, "FOG OF WAR", () => SettingsExtras.FogOfWar ? "ON" : "OFF", d => SettingsExtras.FogOfWar = !SettingsExtras.FogOfWar));
+                items.Add(Stepper(tab, items.Count, "CLEAN HUD", () => SettingsExtras.CleanHud ? "ON" : "OFF", d => SettingsExtras.CleanHud = !SettingsExtras.CleanHud));
+                items.Add(ResetSettings(tab, LineY(items.Count) + 12f));
+                ChainInTab(items);
+                return tab.gameObject;
+            }
             // DG-62: the safe-start notice lives here, neutral, never on the title screen.
             string safe = CriticalMass.Runtime.Game.FrameGovernor.SafeNotice;
             Note(tab, 11, safe ?? (GameSettings.CanChangeWindow ? "Changes apply at once and are kept for the next launch." :
@@ -1672,8 +1722,8 @@ namespace CriticalMass.Runtime.Menu
             MenuUi.Stretch(tab);
             if (DemoBuild.On)
             {
-                _roomy = MenuLook.Bold;
-                try { BuildDemoGame(tab); }
+                _roomy = MenuLook.Bold && !_drawers;
+                try { if (_drawers) ChainInTab(SettingsExtras.BuildComfort(this, tab)); else BuildDemoGame(tab); }
                 finally { _roomy = false; }
                 return tab.gameObject;
             }
@@ -1725,16 +1775,25 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The demo's Game tab: only the lines that change something in its match.</summary>
         void BuildDemoGame(RectTransform tab)
         {
-            var items = new List<MenuItem>
-            {
-                Stepper(tab, 0, "DAMAGE NUMBERS", () => GameSettings.DamageNumbers ? "ON" : "OFF", d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers),
-                Stepper(tab, 1, "COLOUR-BLIND TEAMS", () => GameSettings.ColourBlindTeams ? "BLUE / AMBER" : "OFF", d => GameSettings.ColourBlindTeams = !GameSettings.ColourBlindTeams),
-                Stepper(tab, 2, "TIME OF DAY", () => View.Atmosphere.TimeOfDaySettings.Label(View.Atmosphere.TimeOfDaySettings.Choice), View.Atmosphere.TimeOfDaySettings.Step),
-                Stepper(tab, 3, "CAMERA", CameraText, StepCamera),
-            };
+            List<MenuItem> items = DemoGameRows(tab, 0, true);
             items.Add(ResetSettings(tab, LineY(items.Count) + 12f));
             ChainInTab(items);
         }
+
+        List<MenuItem> DemoGameRows(RectTransform tab, int line, bool colours)
+        {
+            var items = new List<MenuItem>
+            {
+                Stepper(tab, line++, "DAMAGE NUMBERS", () => GameSettings.DamageNumbers ? "ON" : "OFF", d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers),
+            };
+            if (colours) items.Add(Stepper(tab, line++, "COLOUR-BLIND TEAMS", ColoursText, StepColours));
+            items.Add(Stepper(tab, line++, "TIME OF DAY", () => View.Atmosphere.TimeOfDaySettings.Label(View.Atmosphere.TimeOfDaySettings.Choice), View.Atmosphere.TimeOfDaySettings.Step));
+            items.Add(Stepper(tab, line, "CAMERA", CameraText, StepCamera));
+            return items;
+        }
+
+        public static string ColoursText() => GameSettings.ColourBlindTeams ? "BLUE / AMBER" : "OFF";
+        public static void StepColours(int d) => GameSettings.ColourBlindTeams = !GameSettings.ColourBlindTeams;
 
         MenuItem ResetSettings(RectTransform tab, float y)
         {
@@ -1782,16 +1841,33 @@ namespace CriticalMass.Runtime.Menu
             if (i < 2) CriticalMass.Runtime.Camera.CameraHeading.ClassicChosen = i == 1;
         }
 
-        /// <summary>CAMERA FOLLOW line (Video tab): AUTO (default) / MANUAL / MANUAL, INVERT Y, for the third- and first-person views.</summary>
-        public static string FollowText() => !GameSettings.CameraManual ? "AUTO, BEHIND YOU" : GameSettings.CameraInvertY ? "MANUAL, INVERT Y" : "MANUAL, MOUSE OR STICK";
+        /// <summary>CAMERA FOLLOW line (Video tab): AUTO (default), MANUAL, and each with up and down the other way round. The mouse, the
+        /// trackpad and the right stick turn the camera in all four.</summary>
+        public static string FollowText() => !GameSettings.CameraManual ? GameSettings.CameraInvertY ? "AUTO, INVERT Y" : "AUTO, BEHIND YOU"
+            : GameSettings.CameraInvertY ? "MANUAL, INVERT Y" : "MANUAL, MOUSE OR STICK";
 
         public static void StepFollow(int d)
         {
-            int i = !GameSettings.CameraManual ? 0 : GameSettings.CameraInvertY ? 2 : 1;
-            i = ((i + (d >= 0 ? 1 : -1)) % 3 + 3) % 3;
-            GameSettings.CameraManual = i > 0;
-            if (i > 0) GameSettings.CameraInvertY = i == 2;
+            int i = (GameSettings.CameraManual ? 2 : 0) + (GameSettings.CameraInvertY ? 1 : 0);
+            i = ((i + (d >= 0 ? 1 : -1)) % 4 + 4) % 4;
+            GameSettings.CameraManual = i >= 2;
+            GameSettings.CameraInvertY = i % 2 == 1;
         }
+
+        /// <summary>CAMERA SPEED on the demo's Controls tab: the LOOK SENSITIVITY of the Video tab in four words.</summary>
+        public static readonly string[] SpeedNames = { "SLOW", "NORMAL", "FAST", "VERY FAST" };
+        public static readonly float[] Speeds = { 0.5f, 1f, 1.75f, 2.5f };
+
+        static int SpeedIndex()
+        {
+            int best = 0;
+            for (int i = 1; i < Speeds.Length; i++)
+                if (Mathf.Abs(Speeds[i] - GameSettings.CameraSensitivity) < Mathf.Abs(Speeds[best] - GameSettings.CameraSensitivity)) best = i;
+            return best;
+        }
+
+        public static string SpeedText() => SpeedNames[SpeedIndex()];
+        public static void StepSpeed() => GameSettings.CameraSensitivity = Speeds[(SpeedIndex() + 1) % Speeds.Length];
 
         static string SensText() => GameSettings.CameraSensitivity.ToString("0.00") + "x";
         static void StepSens(int d) => GameSettings.CameraSensitivity = Mathf.Clamp(GameSettings.CameraSensitivity + (d >= 0 ? 0.25f : -0.25f), 0.25f, 3f);

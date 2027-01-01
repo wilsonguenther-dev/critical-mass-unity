@@ -122,7 +122,7 @@ namespace CriticalMass.Runtime.View.Moments
                 BandStyle.Horizontal, PlateKind.Takeover, MomentArtKind.Actor);
             Add(MomentId.Hatch, "IT HATCHES", MomentScale.Takeover, 90, 2.2f, 9999f, KaijuL | MomentLayers.Burst, BandStyle.Horizontal, PlateKind.Kaiju, MomentArtKind.Kaiju, 0f, true, true, true);
             Add(MomentId.AllegianceTurns, "ALLEGIANCE TURNS", MomentScale.Takeover, 75, 2.0f, 25f, KaijuL, BandStyle.Diagonal, PlateKind.Kaiju, MomentArtKind.Kaiju, 0f, false, true);
-            Add(MomentId.Berserk, "BERSERK", MomentScale.Takeover, 85, 2.2f, 60f, KaijuL | MomentLayers.Invert, BandStyle.Diagonal, PlateKind.Kaiju, MomentArtKind.Kaiju, 0f, true, true);
+            Add(MomentId.Berserk, "WILD", MomentScale.Takeover, 85, 2.2f, 60f, KaijuL | MomentLayers.Invert, BandStyle.Diagonal, PlateKind.Kaiju, MomentArtKind.Kaiju, 0f, true, true);
             Add(MomentId.Quake, "QUAKE", MomentScale.Takeover, 65, 1.6f, 30f, KaijuL | MomentLayers.Freeze | MomentLayers.Grade, BandStyle.Diagonal, PlateKind.Kaiju, MomentArtKind.Kaiju, 0.12f);
             Add(MomentId.KaijuDown, "KAIJU DOWN", MomentScale.Takeover, 60, 1.8f, 30f, Impact, BandStyle.Diagonal, PlateKind.Kaiju, MomentArtKind.Actor, 0.1f, false, true);
             Add(MomentId.Turnaround, "TURNAROUND", MomentScale.Takeover, 98, 2.2f, 9999f, Hero | MomentLayers.EndFrame | MomentLayers.EdgeGlow, BandStyle.Horizontal, PlateKind.Finisher, MomentArtKind.Team, 0f, true, true, true);
@@ -652,13 +652,16 @@ namespace CriticalMass.Runtime.View.Moments
             if (Cache.TryGetValue(name, out Texture2D t)) return t;
             t = name.StartsWith(StoryPrefix, StringComparison.Ordinal)
                 ? Resources.Load<Texture2D>(StoryFolder + name.Substring(StoryPrefix.Length))
-                : Resources.Load<Texture2D>(Folder + name);
+                : Resources.Load<Texture2D>(Menu.NewMenuPictures.Path(Folder, name));
             if (t != null) t.wrapMode = name == SpeedBand || name == Band ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             Cache[name] = t;
             return t;
         }
 
         public static Texture2D Load(string name) => Loader != null ? Loader(name) : null;
+
+        /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
+        internal static void Forget() => Cache.Clear();
 
         public static void ResetLoader()
         {

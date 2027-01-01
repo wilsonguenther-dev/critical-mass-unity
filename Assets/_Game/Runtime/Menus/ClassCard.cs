@@ -572,7 +572,9 @@ namespace CriticalMass.Runtime.Menus
 
         public void OnSubmit(BaseEventData e)
         {
-            if (IsInteractable() && Time.unscaledTime >= MenuItem.SubmitBlockedUntil) Submitted?.Invoke();
+            if (!IsInteractable()) return;
+            if (Time.unscaledTime < MenuItem.SubmitBlockedUntil) EarlyPress.Keep(this);
+            else Submitted?.Invoke();
         }
 
         public void OnPointerClick(PointerEventData e)
@@ -590,7 +592,22 @@ namespace CriticalMass.Runtime.Menus
         public override void OnPointerEnter(PointerEventData e)
         {
             base.OnPointerEnter(e);
-            if (IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
+            if (MenuItem.PointerCounts() && IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
+        }
+
+        /// <summary>A controller is in use, or no longer: the one that is chosen is drawn again, with or without its ring.</summary>
+        void DeviceChanged(ControlDevice d) { if (_focus) Painted?.Invoke(true); }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            ControlBindings.ActiveDeviceChanged += DeviceChanged;
+        }
+
+        protected override void OnDisable()
+        {
+            ControlBindings.ActiveDeviceChanged -= DeviceChanged;
+            base.OnDisable();
         }
 
         protected override void DoStateTransition(SelectionState state, bool instant)

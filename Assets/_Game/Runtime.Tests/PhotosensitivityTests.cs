@@ -182,7 +182,7 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsFalse(CriticalMass.Runtime.Menus.PhotosensitivityNotice.ShouldShow(false, title, false, false, false, person), "not in the editor");
             Assert.IsFalse(CriticalMass.Runtime.Menus.PhotosensitivityNotice.ShouldShow(true, CriticalMass.Runtime.Flow.FlowState.Match, false, false, false, person), "never into a match");
             Assert.IsFalse(CriticalMass.Runtime.Menus.PhotosensitivityNotice.ShouldShow(true, title, false, false, false, new[] { "x", "-flowShots" }), "never in an automation run");
-            Assert.AreEqual(1f, CriticalMass.Runtime.Menus.PhotosensitivityNotice.DismissLockSeconds, 1e-6f);
+            Assert.AreEqual(1f, CriticalMass.Runtime.Menus.PhotosensitivityNotice.DismissLockSeconds, 1e-6f, "the warning stands a second; a press inside it is kept");
 
             string body = CriticalMass.Runtime.Menus.PhotosensitivityNotice.Body;
             StringAssert.Contains("seizure", body);

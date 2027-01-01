@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
@@ -17,8 +18,15 @@ namespace CriticalMass.Runtime.Menus
 
         internal static int Whole(double seconds) => Mathf.RoundToInt((float)Math.Max(0, seconds));
 
-        /// <summary>The same, short, for a narrow part of the hill bar.</summary>
-        public static string Short(double s) => NumberCache.Int(Whole(s)) + " sec";
+        static int Tenths(double seconds) => Mathf.RoundToInt((float)(Math.Max(0, seconds) * 10));
+        static string Dot(int tenths) => (tenths / 10).ToString(System.Globalization.CultureInfo.InvariantCulture) + "." + (tenths % 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>One team won, but both whole numbers are the same: the page counts in tenths, or it would seem to be wrong.</summary>
+        public static bool Close(MatchResult r, double azure, double crimson) =>
+            (r == MatchResult.Azure || r == MatchResult.Crimson) && Whole(azure) == Whole(crimson) && Tenths(azure) != Tenths(crimson);
+
+        /// <summary>A team's seconds without the word: "190", or "190.4" where only the tenths tell the two apart.</summary>
+        public static string Number(double s, bool close) => close ? Dot(Tenths(s)) : Whole(s).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         public static string Seconds(double s) => Whole(s) == 1 ? "1 second" : NumberCache.Int(Whole(s)) + " seconds";
 
@@ -32,11 +40,28 @@ namespace CriticalMass.Runtime.Menus
             if (r != MatchResult.Azure && r != MatchResult.Crimson) return a == c ? "Both teams held it just as long." : "Too close to call.";
             string team = r == MatchResult.Azure ? "Azure" : "Crimson";
             int more = r == MatchResult.Azure ? a - c : c - a;
-            return more > 0 ? team + " held it " + Seconds(more) + " longer." : more == 0 ? team + " held it a moment longer." : team + " won the match.";
+            return more > 0 ? team + " held it " + Seconds(more) + " longer." : Close(r, azure, crimson) ? team + " held it " + Dot(Mathf.Abs(Tenths(azure) - Tenths(crimson))) + " seconds longer." : more == 0 ? team + " held it a tiny bit longer." : team + " won the match.";
         }
 
         public static string YouLine(double hillSeconds) =>
             Whole(hillSeconds) > 0 ? "You held the hill for " + Seconds(hillSeconds) + "." : "You did not hold the hill this time.";
+
+        /// <summary>What this fighter did best at its own job, in one sentence; the hill when the job came to nothing.</summary>
+        public static string YouLine(ActorStats me)
+        {
+            if (me == null) return YouLine(0);
+            string deed = null;
+            switch (me.Cls)
+            {
+                case ClassId.Healer: if (Whole(me.HealingDone) > 0) deed = "You healed " + NumberCache.Int(Whole(me.HealingDone)) + " health."; break;
+                case ClassId.Farmer: if (me.Biomass > 0) deed = "You fed the egg " + NumberCache.Int(me.Biomass) + " biomass."; break;
+                case ClassId.Builder: if (me.StructuresBuilt > 0) deed = me.StructuresBuilt == 1 ? "You built 1 thing." : "You built " + NumberCache.Int(me.StructuresBuilt) + " things."; break;
+                case ClassId.Demolitions: if (me.StructuresBlown > 0) deed = me.StructuresBlown == 1 ? "You blew up 1 thing." : "You blew up " + NumberCache.Int(me.StructuresBlown) + " things."; break;
+            }
+            if (deed != null || Whole(me.HillSeconds) > 0) return deed ?? YouLine(me.HillSeconds);
+            if (me.Kills > 0) return me.Kills == 1 ? "You knocked out 1 fighter." : "You knocked out " + NumberCache.Int(me.Kills) + " fighters.";
+            return YouLine(0);
+        }
 
         public static string KaijuLine(KaijuState k) => k == KaijuState.Egg ? "The egg did not hatch." : DemoHudWords.Chose(k) + ".";
     }
@@ -55,10 +80,10 @@ namespace CriticalMass.Runtime.Menus
         public static readonly Rect Bar = new Rect(TextX, 340f, 940f, 50f);
 
         /// <summary>The bold page's still picture of the fighter: for a class that has no live one yet, and for a draw.</summary>
-        public bool ShowStill(ClassId cls)
+        public bool ShowStill(ClassId cls, TeamId team = TeamId.Azure)
         {
             if (!_bold) return false;
-            StageImage.texture = Resources.Load<Texture2D>(WoodSprites.Folder + BoldLook.Figure(cls));
+            StageImage.texture = BoldLook.Load(BoldLook.Figure(cls, team));
             _liveAt = default;
             StageImage.enabled = StageImage.texture != null;
             BoldLook.StandAt(StageImage, BoldStage.center.x, BoldStage.yMax, cls == ClassId.Warrior ? BoldStage.height : 730f);
@@ -119,16 +144,12 @@ namespace CriticalMass.Runtime.Menus
         // the shadow under the fighter, and the last panel (a live fighter is drawn right after it)
         readonly BoldShape _ground;
         readonly RectTransform _panels;
-        /// <summary>The least clear bar at each end of a team's words; a number that stands alone needs less.</summary>
-        public const float Clear = 20f, ClearNumber = 9f;
+        /// <summary>The least clear bar at each end of a team's words.</summary>
+        public const float Clear = 20f;
 
-        /// <summary>A part of the bar this wide holds words this wide with clear room at both ends (pure).</summary>
-        public static bool Holds(float part, float words, float clear = Clear) => part >= words + 2f * clear;
-
-        /// <summary>Azure's part of a bar this wide: its share, but a team that held the hill at all has room for its own number (pure).</summary>
-        public static float Part(float share, float bar, float azureNumber, float crimsonNumber) =>
-            share <= 0f || share >= 1f ? bar * Mathf.Clamp01(share)
-                : Mathf.Clamp(bar * share, azureNumber + 2f * ClearNumber, bar - crimsonNumber - 2f * ClearNumber);
+        /// <summary>Azure's part of a bar this wide: its share, but each side always has room for its own words, also at 466 to 0 (pure).</summary>
+        public static float Part(float share, float bar, float azureWords, float crimsonWords) =>
+            Mathf.Clamp(bar * share, azureWords + 2f * Clear, bar - crimsonWords - 2f * Clear);
 
         /// <summary>Azure's part of the bar, from the whole numbers that are shown (pure).</summary>
         public static float Share(double azure, double crimson)
@@ -138,34 +159,18 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>A team's words inside its own part of the bar.</summary>
-        void Place(Text t, string said, bool left, float part, Rect bar)
+        void Place(Text t, string said, bool left, Rect bar)
         {
-            float words = Width(t, said), clear = Holds(part, words) ? Clear : Mathf.Max(ClearNumber, (part - words) * 0.5f);
-            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, left ? bar.x + clear : bar.xMax - clear, bar.y + (_bold ? 36f : 35f), words + 8f);
+            float words = Width(t, said);
+            DemoHudUi.At(t, CMTokens.Ui, _bold ? 31 : 30, left ? bar.x + Clear : bar.xMax - Clear, bar.y + (_bold ? 36f : 35f), words + 8f);
             HudText.Set(t, said);   // after its box: words are cut to the box they are set in
         }
 
         float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
 
-        /// <summary>The two teams' words, both in the longest form that stands inside both parts: "Crimson 137 seconds", "Crimson 137 sec".
-        /// When the smaller part holds neither, it says "60 sec" in its colour, and when even that is too wide, only the number.</summary>
-        void Words(double azure, double crimson, float azurePart, float crimsonPart, out string a, out string c)
-        {
-            // a team that never held the hill has no part and no words
-            a = azurePart > 0f ? "Azure " + ResultsWords.Seconds(azure) : "";
-            c = crimsonPart > 0f ? "Crimson " + ResultsWords.Seconds(crimson) : "";
-            if ((a == "" || Holds(azurePart, Width(AzureSeconds, a))) && (c == "" || Holds(crimsonPart, Width(CrimsonSeconds, c)))) return;
-            a = Shorter(AzureSeconds, "Azure ", azure, azurePart);
-            c = Shorter(CrimsonSeconds, "Crimson ", crimson, crimsonPart);
-        }
-
-        string Shorter(Text t, string team, double seconds, float part)
-        {
-            string brief = ResultsWords.Short(seconds);
-            return Holds(part, Width(t, team + brief)) ? team + brief : Holds(part, Width(t, brief)) ? brief : part > 0f ? Number(seconds) : "";
-        }
-
-        static string Number(double seconds) => ResultsWords.Whole(seconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        bool _close;
+        string Number(double seconds) => ResultsWords.Number(seconds, _close);
+        string Said(double seconds) => _close ? Number(seconds) + " seconds" : ResultsWords.Seconds(seconds);
 
         public ResultsBoard(RectTransform p)
         {
@@ -267,8 +272,9 @@ namespace CriticalMass.Runtime.Menus
             foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
         }
 
-        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds)
+        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false)
         {
+            _close = ResultsWords.Close(winner, azure, crimson);
             bool draw = winner != MatchResult.Azure && winner != MatchResult.Crimson;
             int won = winner == MatchResult.Crimson ? 1 : 0;
             HudText.Set(Title, ResultsWords.Title(winner));
@@ -283,22 +289,20 @@ namespace CriticalMass.Runtime.Menus
             else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
             HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
             Rect bar = _bold ? BoldBar : Bar;
-            float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, Number(azure)), Width(CrimsonSeconds, Number(crimson))), crimsonPart = bar.width - azurePart;
-            Words(azure, crimson, azurePart, crimsonPart, out string azureWords, out string crimsonWords);
-            Place(AzureSeconds, azureWords, true, azurePart, bar);
-            Place(CrimsonSeconds, crimsonWords, false, crimsonPart, bar);
+            string azureWords = "Azure " + Said(azure), crimsonWords = "Crimson " + Said(crimson);
+            float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, azureWords), Width(CrimsonSeconds, crimsonWords));
+            Place(AzureSeconds, azureWords, true, bar);
+            Place(CrimsonSeconds, crimsonWords, false, bar);
             if (_bold) MenuUi.Place(_share, bar.x, bar.y, Mathf.Max(0.02f, azurePart), bar.height);
             else _bar.Fill01 = azurePart / bar.width;
-            bool cut = azurePart > 0f && crimsonPart > 0f;
-            if (_cut.gameObject.activeSelf != cut) _cut.gameObject.SetActive(cut);
             MenuUi.Place(_cut, bar.x + azurePart - 3f, bar.y, _bold ? 6f : 7f, bar.height);
-            HudText.Set(YouLine, ResultsWords.YouLine(myHillSeconds));
+            HudText.Set(YouLine, you ?? ResultsWords.YouLine(myHillSeconds));
             HudText.Set(KaijuLine, ResultsWords.KaijuLine(kaiju));
             HillPicture.Show(PictureSlot.PlainStone, UiIcons.Crown, "portrait-hill");
             if (_bold) YouPicture.ShowHead(team, cls);
             else YouPicture.Show(PictureSlot.Stone(team), UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             KaijuPicture.Show(kaiju == KaijuState.Azure ? PictureSlot.Stone(TeamId.Azure) : kaiju == KaijuState.Crimson ? PictureSlot.Stone(TeamId.Crimson) : PictureSlot.PlainStone,
-                PictureSlot.KaijuIcon(kaiju), _bold && kaiju != KaijuState.Egg ? BoldLook.Hatchling : PictureSlot.ForKaiju(kaiju));
+                PictureSlot.KaijuIcon(kaiju, purpleEgg), _bold && kaiju != KaijuState.Egg ? NewMenuPictures.Result(kaiju) : PictureSlot.ForKaiju(kaiju, purpleEgg));
         }
     }
 }

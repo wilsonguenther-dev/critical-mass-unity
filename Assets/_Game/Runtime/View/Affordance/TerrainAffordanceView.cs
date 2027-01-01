@@ -781,8 +781,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 Vector3 c = SimSpace.ToWorld(p.X, ObjectY(m, p.Kind, p.X, p.Z), p.Z) - fwd * 0.55f;
                 float s = (float)p.Strength;
                 // Shake and squash: a direction-aware jolt of the object's shell (decays in about a fifth of a second).
-                // wall-damage-1: walls and barricades shake for real (BreakableCellSet, BarricadeDamage); no shell over them.
-                if (shake && p.Phase == 0 && p.Kind != ReactKind.Wall && p.Kind != ReactKind.Barricade)
+                // wall-damage-1: walls, barricades and pillars shake for real (BreakableCellSet, BarricadeDamage, DecorationView); no shell over them.
+                if (shake && p.Phase == 0 && p.Kind != ReactKind.Wall && p.Kind != ReactKind.Barricade && p.Kind != ReactKind.Pillar)
                 {
                     float jolt = Mathf.Sin((float)age * 70f) * Mathf.Exp(-(float)age * 14f) * 0.14f * (0.5f + s);
                     Vector3 dir = SimSpace.ToWorld(p.DirX, 0, p.DirZ);
@@ -914,9 +914,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 if (left < 0) continue;
                 int stage = WorldReactions.StageOf(left);
                 if (stage == 0) continue;
-                float g = (float)GroundHeight.At(m, ds[k].Cx + 0.5, ds[k].Cz + 0.5);
-                Billboard(SimSpace.ToWorld(ds[k].Cx + 0.5, g + 1.1f, ds[k].Cz + 0.5) - fwd * 0.6f, 0.6f, right, up, CellCrack1 + stage - 1, A(new Color32(255, 255, 255, 255), 0.9f));
-                GroundQuad(ds[k].Cx + 0.5, ds[k].Cz + 0.5, g + 0.03f, 0.8f, CellCrack1 + stage - 1, A(new Color32(255, 255, 255, 255), 0.8f));
+                // The two crack pictures that floated in front of the pillar and lay at its foot are gone: from the match camera they
+                // were a white scribble. The pillar itself rocks at every hit and its bar counts them down.
                 DecalsDrawn++;
             }
         }
@@ -1008,6 +1007,11 @@ namespace CriticalMass.Runtime.View.Affordance
             if (DemoHud.Active)
             {
                 if (want && Scan.Primary.Valid) DemoPrompts.AskGround(Scan.Primary.Button, Scan.Primary.Verb, Scan.Primary.Hold, Scan.Primary.Count);
+                else if (terrain && WorldFeedbackSettings.Prompts && CriticalMass.Runtime.View.B13.GhostBlock.On && Scan.Primary.Has && !Scan.Primary.Valid && CriticalMass.Runtime.View.B13.WallView.GhostCells > 0)
+                {
+                    string why = CriticalMass.Runtime.View.B13.GhostBlock.Reason(CriticalMass.Runtime.View.B13.WallView.GhostWhyShown, Scan.Primary.Why);
+                    if (why != null) DemoPrompts.AskGround(null, why, false, -1);   // the grey ghost's reason, no key
+                }
                 want = false;
             }
             int slot = -1;
@@ -1123,9 +1127,25 @@ namespace CriticalMass.Runtime.View.Affordance
             return 0;
         }
 
+        /// <summary>The bar at his feet (ChannelBar) fills while he picks something up: a second one is not needed on the sandbox screen.</summary>
+        static bool Gathers(World w, int me)
+        {
+            Actor a = w.Actors[me];
+            var d = w.Depth;
+            return a.GatherNodeId >= 0 && a.GatherProgress > 0 || d != null && d.SourceOf != null && d.SourceOf[me] >= 0 && d.SourceProgress[me] > 0;
+        }
+
+        /// <summary>The words beside a bar. The sandbox screen: "2 more hits", and no seconds, the bar shows them. Pure.</summary>
+        public static string BarWords(int hits, double seconds, bool demo)
+        {
+            if (demo) return hits >= 0 ? hits + (hits == 1 ? " more hit" : " more hits") : string.Empty;
+            return hits >= 0 ? hits + (hits == 1 ? " HIT" : " HITS")
+                : seconds >= 0 ? seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : string.Empty;
+        }
+
         void UpdateBar(World w, UnityEngine.Camera cam, bool local)
         {
-            bool show = local && WorldFeedbackSettings.Progress && Focus.Has;
+            bool show = local && WorldFeedbackSettings.Progress && Focus.Has && !(DemoHud.Active && Gathers(w, LocalActor));
             Vector2 sp = Vector2.zero;
             if (show)
             {
@@ -1150,8 +1170,7 @@ namespace CriticalMass.Runtime.View.Affordance
             if (key != _barKey)
             {
                 _barKey = key;
-                _barText = Focus.HitsLeft >= 0 ? Focus.HitsLeft + (Focus.HitsLeft == 1 ? " HIT" : " HITS")
-                    : Focus.SecondsLeft >= 0 ? Focus.SecondsLeft.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : string.Empty;
+                _barText = BarWords(Focus.HitsLeft, Focus.SecondsLeft, DemoHud.Active);
                 HudText.Set(_barLabel, _barText);
             }
             if (!_bar.gameObject.activeSelf) _bar.gameObject.SetActive(true);
@@ -1190,6 +1209,9 @@ namespace CriticalMass.Runtime.View.Affordance
         }
 
         public int MiniBarsShown { get; private set; }
+
+        /// <summary>The bar with the hits left stands at this place now (so no second bar does).</summary>
+        public bool BarAt(double x, double z) => _barShown && !Focus.Filling && Math.Abs(Focus.X - x) < 0.75 && Math.Abs(Focus.Z - z) < 0.75;
 
         // ------------------------------------------------------------------ atlas
 

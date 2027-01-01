@@ -66,3 +66,4 @@ class-builder-crimson
 class-healer-azure
 class-healer-crimson
 map-egg
+carry-dark-crystal

@@ -6,34 +6,38 @@ Out: Art/<Name>New/<Name>New.fbx with five meshes on one skeleton, two pictures,
 Bones and clips get the names the game's animator asks for. Clips the new set does not have are the old fighter's, moved to the
 new skeleton (rotations carried over in world space, hips scaled, feet put on the floor), with beard, hair and cloth swung by the
 kit's own springs."""
-import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, math, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import *
+import wings, healer_swing
 WHO, KIT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 CFG = {
- 'miner': dict(name='Miner', version='v5', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
+ 'miner': dict(name='Miner', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
                lod=dict(body1=1330, tool1=150, body2=690, tool2=90, voxel=.03), repaint='#3E78C6'),
- 'warrior': dict(name='Warrior', version='v2', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
+ 'warrior': dict(name='Warrior', tool='CleaverAndShield', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='AttackSlice',
                block=['Block', 'Blocking', 'BlockHit'], lod=dict(body1=1260, tool1=220, body2=620, tool2=150, voxel=.03), repaint=None),
  # The old Farmer's legs were half as long: her walk hopped 16 cm on these. The old fighters all play one set of clips, so hers come from the
  # Warrior's file, whose legs are the right length. staff: clips in which the staff arm stays in her stance and the other one works.
  # her tank is lime on both teams and keeps its ink line: it is half her back, and the line is what says whose she is from above
- 'farmer': dict(name='Farmer', version='v1', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
+ 'farmer': dict(name='Farmer', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
                block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2,
                staff=['PickUp', 'Gather', 'UseItem']),
  # the kit calls her the Demolitionist, the game's class is Demolitions
- 'demolitionist': dict(name='Demolitionist', game='Demolitions', version='v1', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
+ 'demolitionist': dict(name='Demolitionist', game='Demolitions', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
                block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4),
  # the stone in his mallet is lime on both teams; the cap band, cuffs, straps, apron edge, ladder ties and mallet wrap are the team's
  # his old strafe drops a foot 14 cm through the floor for a frame and his old jump starts 5 cm up: his clips come from the Warrior's file too
- 'builder': dict(name='Builder', version='v1', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
+ 'builder': dict(name='Builder', tool='Mallet', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.46,
                block=[], face_tris=3200, lod=dict(body1=1310, tool1=170, body2=670, tool2=110, voxel=.03), repaint=None, cloth=1.4, own_glow=True),
  # her lantern hangs from her LEFT fist on two bones of its own (hang): a pendulum, so it hangs straight down in every clip, and lies down where the ground is too close.
- # furthest: where the kit's flick has the lantern furthest out; the clip is stretched (1.4 frames) so that this is on the hit.
+ # sweep: her attack is made in healer_swing.py, not taken from the kit, whose flick moved the lantern 0.2 m into the hit.
  # its cream light and the lime gems are the same on both teams. staff_arm: which arm keeps her stance in the staff clips. Mend: her own clip, for every heal
- 'healer': dict(name='Healer', version='v1', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, furthest=.1665, more=['Mend'],
-               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03), repaint=None, cloth=1.2, own_glow=True, hang=['ToolRing', 'ToolLantern'],
+ # whole: clips the kit made for her from the older fighter's, body, cloth, lantern and wings, taken as they are
+ # her leaf wings (six bones, wings.py) are kept apart on the distance models: from above they are what says who she is
+ 'healer': dict(name='Healer', tool='Lantern', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack', hit=.19, sweep=True, more=['Mend'],
+               block=[], face_tris=3200, lod=dict(body1=1310, tool1=150, body2=680, tool2=90, voxel=.03, wings1=120, wings2=84), repaint=None, cloth=1.2, own_glow=True, wings=True, whole=('v3/healer_falls_v3.blend', ['KnockDown', 'GetUp', 'Death', 'DeathB', 'HitHeavy']), hang=['ToolRing', 'ToolLantern'],
                staff=['PickUp', 'Gather', 'UseItem', 'Cast', 'Throw'], staff_arm='.l')}[WHO]
+CFG['version'] = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/versions.json'))[WHO]      # which of the kit's files: put_in.py sets it
 LATER = WHO not in ('miner', 'warrior')                                       # those two stay as they were approved, to the byte
 NAME, NEW, SRC = CFG['name'], CFG.get('game', CFG['name']) + 'New', f'{KIT}/characters/{WHO}/out'
 FPS = 60
@@ -80,11 +84,17 @@ for o in (body, tool):
 R0 = rest(arm); own = {}
 for game, kit in OWN.items():
     fr = kit_acts[kit].frame_range; frames = list(range(int(fr[0]), int(fr[1]) + 1))
-    if kit == 'Chop' and 'furthest' in CFG: a, h, f = fr[0], CFG['hit'] * FPS, CFG['furthest'] * FPS; e = frames[-1] - a; frames = [a + (k * f / h if k < h else f + (k - h) * (e - f) / (e - h)) for k in range(len(frames))]
     own[game] = sample(arm, kit_acts[kit], frames)
+given = {}
+if 'whole' in CFG:
+    with bpy.data.libraries.load(f'{KIT}/characters/{WHO}/{CFG["whole"][0]}') as (_, to): to.actions = list(CFG['whole'][1])
+    for n, a in zip(CFG['whole'][1], to.actions):
+        fr = a.frame_range; given[n] = sample(arm, a, list(range(int(fr[0]), int(fr[1]) + 1)))
+    arm.animation_data.action = None
+    for a in to.actions: bpy.data.actions.remove(a)
 ren = lambda P: {RENAME.get(n, n): v for n, v in P.items()}
-own = {g: ren(P) for g, P in own.items()}; R = ren(R0)
-for P in own.values():
+own, given = [{g: ren(P) for g, P in X.items()} for X in (own, given)]; R = ren(R0)
+for P in [*own.values(), *given.values()]:
     for e in EYES: P[e] = P['head'] @ np.linalg.inv(R['head']) @ R[e]
 arm.animation_data.action = None
 bpy.ops.object.select_all(action='DESELECT'); arm.hide_set(False); arm.select_set(True); bpy.context.view_layer.objects.active = arm
@@ -102,15 +112,18 @@ assert all(PAR[n] is None or ORDER.index(PAR[n]) < ORDER.index(n) for n in ORDER
 
 # ---- one mesh per detail level
 bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); tool.select_set(True); bpy.context.view_layer.objects.active = body
-L = CFG['lod']; near = without_face(copy_mesh(body, 'n0'), face_part); mark_ink(body, face_part); mark_ink(near, face_part)
-lodt, lodb = copy_mesh(tool, 't1', L['tool1']), copy_mesh(body, 'b1', L['body1'])
+L = CFG['lod']; WINGS = [b + s_ for b in wings.NAMES for s_ in ('.L', '.R')] if CFG.get('wings') else []; near = without_face(copy_mesh(body, 'n0'), face_part); mark_ink(body, face_part); mark_ink(near, face_part)
+plain = copy_mesh(body, 'b'); leaf = wings.split(plain) if WINGS else None
+lodt, lodb = copy_mesh(tool, 't1', L['tool1']), copy_mesh(plain, 'b1', L['body1'])
 mark_ink(lodb, face_part, .03)
-sht, shb = copy_mesh(tool, 't2', L['tool2']), shell(body, 'b2', L['body2'], L['voxel'])
-def join(a, b, name, deg):
-    bpy.ops.object.select_all(action='DESELECT'); a.select_set(True); b.select_set(True); bpy.context.view_layer.objects.active = a
+sht, shb = copy_mesh(tool, 't2', L['tool2']), shell(plain, 'b2', L['body2'], L['voxel'])
+def join(a, name, deg, *b):
+    bpy.ops.object.select_all(action='DESELECT'); [x.select_set(True) for x in (a, *b)]; bpy.context.view_layer.objects.active = a
     bpy.ops.object.join(); a.name = a.data.name = name; finish_mesh(a, arm, deg, face_part); return a
-near = join(near, copy_mesh(tool, 't0'), NEW + '_Near', None)
-lod0, lod1, shadow = join(body, tool, NEW + '_LOD0', None), join(lodb, lodt, NEW + '_LOD1', 55), join(shb, sht, NEW + '_Shadow', 60)
+near = join(near, NEW + '_Near', None, copy_mesh(tool, 't0')); lf1, lf2 = [[copy_mesh(leaf, 'w', L[k])] if WINGS else [] for k in ('wings1', 'wings2')]
+lod0, lod1, shadow = join(body, NEW + '_LOD0', None, tool), join(lodb, NEW + '_LOD1', 55, lodt, *lf1), join(shb, NEW + '_Shadow', 60, sht, *lf2)
+for o in (plain, leaf):
+    if o: bpy.data.objects.remove(o)
 live.name = live.data.name = NEW + '_Face'; finish_mesh(live, arm, None, face_part)
 MESHES = [lod0, lod1, shadow, near, live]
 
@@ -137,13 +150,14 @@ save_png(f'{GAME}/Art/{NEW}/Resources/{NEW}/{NEW}_FaceBase.png', face_img, np.ze
 for v_ in (128, 255):
     c_ = base[alpha == v_]
     if len(c_): log('team pixels, code', v_, len(c_), 'colour 50 and 95 percent', (np.percentile(c_, 50, 0) * 255).round(), (np.percentile(c_, 95, 0) * 255).round())
-log('glowing polygons', [mark_glow(o, glow, .25, CFG.get('lined')) for o in (lod0, lod1, shadow, near)])
+log('glowing polygons', [mark_glow(o, glow, .25, [CFG['lined']] if CFG.get('lined') else WINGS) for o in (lod0, lod1, shadow, near)])
 for o in MESHES:
     o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NEW) or bpy.data.materials.new(NEW))
 W = weights(lod0); V = W[2]
 boots = np.array([sum(W[1][i, j] for j, n in enumerate(W[0]) if n[:4] in ('foot', 'toes')) > .5 for i in range(len(V))])
 rightv, leftv = [np.array([W[1][i, W[0].index('handslot' + s)] > .9 for i in range(len(V))]) for s in ('.r', '.l')]
 HANG = CFG.get('hang', []); hangv = np.array([sum(W[1][i, W[0].index(b)] for b in HANG) > .9 for i in range(len(V))]); toolv = rightv | leftv | hangv
+wingv = np.array([sum(W[1][i, W[0].index(b)] for b in WINGS) > .9 for i in range(len(V))]) if WINGS else np.zeros(len(V), bool); bodyv = ~toolv & ~wingv      # what he stands and lies on
 assert not HANG or hangv.any(), 'nothing hangs'
 log('mesh', {o.name: tris(o) for o in MESHES}, 'boot points', int(boots.sum()), 'tool points', int(toolv.sum()))
 
@@ -260,7 +274,7 @@ def off_floor(out, n):
             for k in range(n):
                 g = np.linalg.norm(ease[k])
                 if g > 1e-3: t = np.eye(4); t[:3, :3] = np.array(Matrix.Rotation(math.radians(g), 3, Vector(ease[k] / g))); h = out[b][k][:3, 3].copy(); m = t @ out[b][k]; m[:3, 3] = h; out[b][k] = m
-def lie_down(P, n):
+def lie_down(P, n, HANG, hangv):
     """What hangs from the fist, wherever it would go under the ground: laid over about the fist by the smallest turn that clears it,
     close to the turn of the frame before, eased over the frames round it; a hand too near the ground lets it rest on the ground."""
     AX = [Vector((math.cos(a), math.sin(a), 0)) for a in np.arange(0, 2 * math.pi, math.pi / 8)]; w3 = (W[0], W[1][hangv], V[hangv]); top = 0
@@ -314,21 +328,29 @@ def moved(name):
     low = np.array([skin(W, out, R, k) for k in range(n)]); up = np.zeros(n)
     for k in range(n):
         want = ratio * lift[k] if name in LOCO + AIR else 0
-        z = low[k][boots, 2].min() if name in LOCO + AIR else low[k][~toolv, 2].min()
+        z = low[k][boots, 2].min() if name in LOCO + AIR else low[k][bodyv, 2].min()
         up[k] = want - z
     if name in LOCO: up[:] = -np.sort(low[:, boots, 2].min(1))[max(1, n // 10)]          # one height for a stride: no bobbing added
     if name in LOCO and LATER: up[:] = np.maximum(up, -.035 - low[:, :, 2].min(1).min())                     # and no toe more than 3.5 cm under the ground
+    if WINGS: wings.pose(out, R, PAR, name)
     for b in ORDER:
         if b != 'root': out[b][:, 2, 3] += up
     off_floor(out, n)
     out['_up'] = up
     return out
-poses = dict(own); rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
+if CFG.get('sweep'):
+    P = healer_swing.make(own['Idle'], R, PAR, ORDER); keep = {k: P.pop(k) for k in ('_lantern', '_turn')}; assert len(P['hips']) == len(own[CFG['attack']]['hips']), 'as long as the clip it replaces'
+    swing(KIT, WHO, P, R, PAR, RENAME, False, 0.); own[CFG['attack']] = healer_swing.finish({**P, **keep}, {b: own['Idle'][b][0] for b in ORDER}, R, PAR)
+poses = {**own, **given}; rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
 FALLS = ['KnockDown', 'GetUp', 'Death', 'DeathB']                            # on the ground cloth and hair lie still: a spring knows no floor
 SPEED = {'Walk': 1., 'WalkBack': -1.}
-for n in FROM_OLD:
-    P = moved(n); up = P.pop('_up'); poses[n] = P; rep['swing_deg'][n] = swing(KIT, WHO, P, R, PAR, RENAME, n in LOCO + ['JumpAir', 'Blocking', 'Gather', 'SitIdle'], SPEED.get(n, 0) * 1.3, (W, ~toolv) if n in FALLS else None); rep['moved'][n] = dict(frames=len(up), lifted_mm=[round(1000 * up.min(), 1), round(1000 * up.max(), 1)])
-    if HANG: rep['moved'][n]['hangs'] = lie_down(P, len(up))
+for n in given:
+    fr = old_acts[n].frame_range; want = int(round((fr[1] - fr[0]) / OLD_FPS * FPS)) + 1; assert len(given[n]['hips']) == want, (n, len(given[n]['hips']), want)      # the game's timing stays
+for n in [n for n in FROM_OLD if n not in given]:
+    P = moved(n); up = P.pop('_up'); poses[n] = P; rep['swing_deg'][n] = swing(KIT, WHO, P, R, PAR, RENAME, n in LOCO + ['JumpAir', 'Blocking', 'Gather', 'SitIdle'], SPEED.get(n, 0) * 1.3, (W, bodyv) if n in FALLS else None); rep['moved'][n] = dict(frames=len(up), lifted_mm=[round(1000 * up.min(), 1), round(1000 * up.max(), 1)])
+    if HANG: rep['moved'][n]['hangs'] = lie_down(P, len(up), HANG, hangv)
+    for s_ in ('.L', '.R') if WINGS else ():                               # and no leaf under the ground
+        rep['moved'][n]['wing' + s_] = lie_down(P, len(up), [b + s_ for b in wings.NAMES], wingv & (W[1][:, [W[0].index(b + s_) for b in wings.NAMES]].sum(1) > .9))
 
 rep['run_shift_frames'] = shift; rep['stride'] = {}
 for c in ['Run'] + LOCO:
@@ -344,7 +366,7 @@ rep['chop'] = dict(head_highest_s=round(float(tip[:, 2].argmax() / FPS), 3), hea
 rep['lowest_mm'] = {}
 for c, P in poses.items():
     z = [skin(W, P, R, k) for k in range(0, len(P['hips']), 3)]
-    rep['lowest_mm'][c] = dict(body=[round(1000 * f(a[~toolv, 2].min() for a in z), 1) for f in (min, max)], tool=round(1000 * min(a[toolv, 2].min() for a in z), 1))
+    rep['lowest_mm'][c] = dict(body=[round(1000 * f(a[bodyv, 2].min() for a in z), 1) for f in (min, max)], tool=round(1000 * min(a[toolv, 2].min() for a in z), 1), **(dict(wings=round(1000 * min(a[wingv, 2].min() for a in z), 1)) if WINGS else {}))
 for o in (old, clipa): bpy.data.objects.remove(o)
 for o in [o for o in bpy.data.objects if o not in [arm] + MESHES]: bpy.data.objects.remove(o)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
@@ -354,6 +376,8 @@ bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{WHO}_game.blend', compress=True)
 path = f'{GAME}/Art/{NEW}/{NEW}.fbx'; names = [o.name for o in MESHES]; shapes = shape_points(live); export(path, arm, MESHES, clips)
 rep['round_trip'] = round_trip(path, FPS, poses, W, R, names)
 rep['round_trip']['shape_mm'] = shape_check(NEW + '_Face', shapes); assert rep['round_trip']['shape_mm'] < 1, 'a face shape came back different'; rep['bytes'] = os.path.getsize(path)
+kitfile = f'the kit, {WHO} {CFG["version"]}'; rep['from'] = {**{g: f'{kitfile}, {k}' for g, k in OWN.items()}, **{n: 'the kit, ' + CFG['whole'][0] for n in given},
+    **{n: f'the game, {n} of {os.path.basename(CFG["old_clips"])}' for n in rep['moved']}, **({CFG['attack']: 'the game, healer_swing.py'} if CFG.get('sweep') else {})}; assert set(rep['from']) == set(poses)
 json.dump(rep, open(os.path.dirname(os.path.abspath(__file__)) + f'/{WHO}_report.json', 'w'), indent=1, default=float)
 log(json.dumps({k: rep[k] for k in rep if k != 'round_trip'}, default=float)); log(json.dumps(rep['round_trip'], default=float))
 assert rep['round_trip']['worst_mm'] < 3, 'round trip'

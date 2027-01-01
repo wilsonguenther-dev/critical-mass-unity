@@ -157,7 +157,7 @@ def export(path, arm, meshes, clips):
     # the writer would key every blend shape at 0 in every clip, and the clip would then fight the game for the face
     from io_scene_fbx import export_fbx_bin as fx
     if not hasattr(fx, 'cm_do'):
-        fx.cm_do = fx.fbx_animations_do; fx.fbx_animations_do = lambda data, *a, **k: fx.cm_do(data._replace(data_deformers_shape={}), *a, **k)
+        fx.cm_do = fx.fbx_animations_do; fx.fbx_animations_do = lambda data, ref, f0, f1, *a, **k: fx.cm_do(data._replace(data_deformers_shape={}, settings=data.settings._replace(bake_anim_step=.5 if f1 % 1 else 1.)), ref, f0, f1, *a, **k)   # half frames only for a clip that ends on one (the hatchling's Slam)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH'}, apply_unit_scale=True,
         apply_scale_options='FBX_SCALE_ALL', global_scale=1.0, axis_forward='-Z', axis_up='Y', bake_space_transform=True,
         add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X', use_armature_deform_only=False, armature_nodetype='NULL',
@@ -219,16 +219,29 @@ def tri_pixels(ob, size, grow=.6):
         if not inside.any(): c = p.mean(0).round().astype(int).clip(0, size - 1); yield t.polygon_index, tuple(t.vertices), np.array([c[1]]), np.array([c[0]]); continue
         yield t.polygon_index, tuple(t.vertices), Y[inside], X[inside]
 
-def mark_glow(ob, glow, level, lined=None):
+def mark_glow(ob, glow, level, lined=()):
     """Mask code 2 (a fixed glow: lit by itself, in its painted colours) on every polygon whose light map is bright on average.
-    What hangs on the bone `lined` keeps code 0: its light is in the picture, and it keeps its ink line."""
+    What hangs on the bones `lined` keeps code 0: its light is in the picture, and it keeps its ink line."""
     lit = {}
     for poly, _, y, x in tri_pixels(ob, glow.shape[0], 0): lit.setdefault(poly, []).append(float(glow[y, x].max(1).mean()))
-    c = ob.data.color_attributes['Col'].data; n = 0; k = ob.vertex_groups[lined].index if lined else -1; own = {v.index for v in ob.data.vertices if any(g.group == k and g.weight > .5 for g in v.groups)}
+    c = ob.data.color_attributes['Col'].data; n = 0; k = {ob.vertex_groups[b].index for b in lined}; own = {v.index for v in ob.data.vertices if any(g.group in k and g.weight > .5 for g in v.groups)}
     for p in ob.data.polygons:
         if np.mean(lit[p.index]) > level and not any(v in own for v in p.vertices):
             n += 1
             for l in p.loop_indices: c[l].color_srgb = (1, 1, 1, 2 / 8)
+    return n
+
+def mark_crystals(ob):
+    """Blue 0 in the vertex colour of every polygon of a whole crystal or eye (worried_hatchling.py names them); mark_glow alone misses
+    the faces of a crystal that are painted dark. An eye has green 0 as well: it never takes a side's colour. Nothing else reads the colour of a body that has a picture."""
+    a = ob.data.attributes.get('crystal'); n = 0
+    if a is None: return 0
+    on = [bool(d.value) for d in a.data]; eye = [bool(d.value) for d in ob.data.attributes['eye'].data]; c = ob.data.color_attributes['Col'].data
+    for p in ob.data.polygons:
+        if on[p.index]:
+            n += 1
+            for l in p.loop_indices: r, g, _, m = c[l].color_srgb; c[l].color_srgb = (r, 0 if eye[p.index] else g, 0, m)
+    for k in ('crystal', 'eye'): ob.data.attributes.remove(ob.data.attributes[k])
     return n
 
 def save_png(path, rgb, alpha):

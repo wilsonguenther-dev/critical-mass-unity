@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -14,7 +15,7 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>What the knocked-out board says (pure).</summary>
     public static class KnockedOutWords
     {
-        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6";
+        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", BackAs = "Back as: ", Now = "Now", Then = "then";
 
         static readonly string[] Hits =
         {
@@ -56,6 +57,8 @@ namespace CriticalMass.Runtime.Menus
         public const float X = 420f, W = 1080f, Y = 560f, ClassY = 842f;
         /// <summary>How far it moves left while the demo controls are open on the right.</summary>
         public const float PanelShift = 278f;
+        /// <summary>TV size: the board without its title plank, and the class row, stand in the lower third.</summary>
+        public const float TvY = 634f, TvClassY = 858f, TvUp = 36f;
 
         /// <summary>The board is on screen now: the player's own card, under it, rests.</summary>
         public static bool Shown { get; private set; }
@@ -68,7 +71,12 @@ namespace CriticalMass.Runtime.Menus
         readonly PictureSlot _face;
         readonly Text _who, _how, _seconds, _unit, _watching;
         readonly List<ClassTile> _tiles = new List<ClassTile>();
+        readonly List<Image> _heads = new List<Image>();
+        readonly List<string> _headParts = new List<string>();
         readonly List<ButtonSkin> _skins = new List<ButtonSkin>();
+        readonly Text _keys;
+        readonly RectTransform _pad;
+        bool _padShown;
         int _secondsShown = -1, _chosen = -1;
 
         public IReadOnlyList<ClassTile> Tiles => _tiles;
@@ -80,19 +88,20 @@ namespace CriticalMass.Runtime.Menus
 
         public KnockedOutBoard(RectTransform page, Action<ClassId> pick)
         {
+            _bold = MenuLook.Bold;
             _root = MenuUi.Rt(page, "Knocked Out");
             MenuUi.Place(_root, 0f, 0f, HudLayout.RefW, HudLayout.RefH);
             _home = _root.anchoredPosition;
 
             RectTransform top = Box("Board", X, Y, W, 250f, "board-a");
             bool bold = MenuLook.Bold;
-            if (bold) BoldLook.Flat(_root, "Title Plank", BoldLook.Navy, X + 198f, Y - 82f, 684f, 112f, 30f, 6f, 5f, BoldShape.Lean);
+            if (bold) _plank = BoldLook.Flat(_root, "Title Plank", BoldLook.Navy, X + 198f, Y - 82f, 684f, 112f, 30f, 6f, 5f, BoldShape.Lean);
             else
             {
                 WoodSprites.Put(_root, "Title Plank", "wood-l", X + 190f, Y - 88f, 700f, 116f);
                 MenuLook.Nails(_root, X + 190f, Y - 88f, 700f, 116f);
             }
-            DemoHudUi.Words(_root, "Title", MenuLook.Letters, bold ? 100 : 84, MenuLook.Cream, TextAnchor.MiddleCenter, X + W * 0.5f, Y + (bold ? 3f : -4f), 600f, KnockedOutWords.Title, bold ? 0f : -1f);
+            _title = DemoHudUi.Words(_root, "Title", MenuLook.Letters, bold ? 100 : 84, MenuLook.Cream, TextAnchor.MiddleCenter, X + W * 0.5f, Y + (bold ? 3f : -4f), 600f, KnockedOutWords.Title, bold ? 0f : -1f);
 
             _face = new PictureSlot(top, "Face", 36f, 52f, 170f);
             Body(top, "By", 30, TextAnchor.MiddleLeft, 240f, 84f, 560f, KnockedOutWords.By);
@@ -118,11 +127,82 @@ namespace CriticalMass.Runtime.Menus
             }
 
             RectTransform row = Box("Classes", X, ClassY, W, 186f, "board-b");
-            Body(row, "Pick", 30, TextAnchor.MiddleLeft, 36f, 42f, 560f, KnockedOutWords.Pick);
-            Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, 360f, KnockedOutWords.Keys);
+            _pick = Body(row, "Pick", 30, TextAnchor.MiddleLeft, 36f, 42f, 560f, KnockedOutWords.Pick);
+            _keys = Body(row, "Keys", 30, TextAnchor.MiddleRight, W - 36f, 42f, 360f, KnockedOutWords.Keys);
+            // a controller: the cross chooses, A takes it
+            _pad = MenuUi.Rt(row, "Pad Keys");
+            MenuUi.Place(_pad, W - 236f, 25f, 200f, 34f);
+            Glyph(_pad, "Choose", "<Gamepad>/dpad", 0f);
+            Body(_pad, "Then", 30, TextAnchor.MiddleCenter, 100f, 17f, 110f, KnockedOutWords.Then);
+            Glyph(_pad, "Take", "<Gamepad>/buttonSouth", 166f);
+            Device();
             float each = (W - 60f) / ClassIds.All.Count;
             for (int i = 0; i < ClassIds.All.Count; i++) Tile(row, i, 30f + i * each + 5f, 58f, each - 10f, 112f, pick);
+            _top = top;
+            _row = row;
+            TvSpace tv = page.GetComponentInParent<TvSpace>(true);
+            if (tv != null && bold) tv.OnLaid(Lay);
         }
+
+        readonly bool _bold;
+        readonly BoldShape _plank;
+        readonly Text _title, _pick;
+        readonly RectTransform _top, _row;
+        readonly List<Text> _now = new List<Text>();
+        bool _tv;
+        int _was = -1;
+
+        /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it (BoldFocus on: and gold is not a choice).</summary>
+        void Lay(bool on)
+        {
+            if (_tv == on) return;
+            _tv = on;
+            _plank.gameObject.SetActive(!on);
+            _title.gameObject.SetActive(!on);
+            float h = on ? 250f - TvUp : 250f;
+            foreach (Transform t in _top)
+                if (t.name != "Wood") ((RectTransform)t).anchoredPosition += new Vector2(0f, on ? TvUp : -TvUp);
+            MenuUi.Place(_top, X, on ? TvY : Y, W, h);
+            BoldLook.FitBox(_top.Find("Wood").GetComponent<BoldShape>(), W - 8f, h - 4f, 4f, 4f);
+            MenuUi.Place(_row, X, on ? TvClassY : ClassY, W, 186f);
+            _watching.color = on ? BoldLook.Cream : BoldLook.Soft;
+            HudText.Set(_pick, on && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
+            for (int i = 0; i < _skins.Count; i++)
+            {
+                _skins[i].Use(i == _chosen && !(on && BoldFocus.On) ? "tile-gold" : "tile-stone");
+                Paint(i, _tiles[i].HasFocus);
+            }
+            Now();
+        }
+
+        string BackAs() => KnockedOutWords.BackAs + KillWords.ClassName((ClassId)_chosen);
+
+        void Now()
+        {
+            for (int i = 0; i < _now.Count; i++) DemoHudUi.Show(_now[i], _tv && i == _was);
+        }
+
+        static void Glyph(Transform p, string name, string path, float x)
+        {
+            var k = new DemoKey(p, name);
+            k.Set(InputGlyphs.ForPath(path));
+            k.At(x, 0f);
+        }
+
+        static bool Pad => ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+
+        /// <summary>The keys of the device used last, and the ring of a controller (also on the gold class).</summary>
+        void Device()
+        {
+            _padShown = Pad;
+            DemoHudUi.Show(_keys, !_padShown);
+            DemoHudUi.Show(_pad, _padShown);
+            for (int i = 0; i < _skins.Count; i++) Paint(i, _tiles[i].HasFocus);
+        }
+
+        /// <summary>With the keys the gold one says enough by itself; with a controller the item it is on always has the ring. At TV
+        /// size with BoldFocus nothing is gold, so with the keys the ring is on the class you come back as.</summary>
+        void Paint(int i, bool on) => _skins[i].Paint(_tv && BoldFocus.On && !Pad ? i == _chosen : on && (Pad || i != _chosen), false, false);
 
         RectTransform Box(string name, float x, float y, float w, float h, string part)
         {
@@ -149,15 +229,21 @@ namespace CriticalMass.Runtime.Menus
             ButtonSkin skin = bold ? (ButtonSkin)MatchSkin.DressTile(hit.rectTransform, "tile-stone", 4f, 2f, 2f, 5f, BoldLook.MatchLean, true) : WoodSkin.Dress(hit.rectTransform, "tile-stone");
             Image head = bold ? WoodSprites.Put(hit.transform, "Head", "card-" + UiIcons.Classes[i], 36f, 0f, 110f, 110f)
                 : WoodSprites.Put(hit.transform, "Head", ClassRack.Head(cls), w * 0.5f - 38f, 9f, 80f, 95f);
+            _heads.Add(head);
+            _headParts.Add(bold ? "card-" + UiIcons.Classes[i] : ClassRack.Head(cls));
             Text number = DemoHudUi.Words(hit.transform, "Number", MenuLook.Letters, bold ? 54 : 44, MenuLook.Cream, TextAnchor.MiddleCenter, bold ? 26f : 24f, bold ? 101f : 98f, 48f, (i + 1).ToString());
             if (bold) BoldLook.OnPicture(number, 4.5f);
             skin.Carry(head.rectTransform);
             skin.Carry(number.rectTransform);
+            Text now = DemoHudUi.Words(hit.transform, "Now", CMTokens.Ui, 28, BoldLook.Gold.Face, TextAnchor.MiddleRight, w - 14f, 18f, 90f, KnockedOutWords.Now, 0f);
+            if (bold) BoldLook.OnPicture(now, 4f);
+            DemoHudUi.Show(now, false);
+            _now.Add(now);
             ClassTile t = hit.gameObject.AddComponent<ClassTile>();
             t.transition = Selectable.Transition.None;
             t.targetGraphic = hit;
             t.Class = cls;
-            t.Painted = on => skin.Paint(on && i != _chosen, false, false);   // the gold one says enough by itself
+            t.Painted = on => Paint(i, on);
             t.Submitted = () => pick(cls);
             _tiles.Add(t);
             _skins.Add(skin);
@@ -167,6 +253,7 @@ namespace CriticalMass.Runtime.Menus
         public void Open(World w, int me)
         {
             Actor a = w.Actors[me];
+            for (int i = 0; i < _heads.Count; i++) WoodSprites.Set(_heads[i], WoodSprites.For(_headParts[i], a.Team));   // he comes back on his own team
             int by = a.LastAttacker;
             DamageCause cause = a.LastCause;
             bool fighter = KnockedOutWords.ByFighter(by, cause) && by < w.ActorCount;
@@ -179,6 +266,8 @@ namespace CriticalMass.Runtime.Menus
             if (KnockedOutWords.ByKaiju(cause)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
             else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             Shown = true;
+            _was = (int)a.Cls;
+            Now();
         }
 
         public void Close() => Shown = false;
@@ -196,6 +285,7 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(_watching, watching);
             Vector2 at = _home + new Vector2(panel ? -PanelShift : 0f, 0f);
             if (_root.anchoredPosition != at) _root.anchoredPosition = at;
+            if (_padShown != Pad) Device();
             Choose(next);
         }
 
@@ -205,9 +295,10 @@ namespace CriticalMass.Runtime.Menus
             _chosen = (int)cls;
             for (int i = 0; i < _skins.Count; i++)
             {
-                _skins[i].Use(i == _chosen ? "tile-gold" : "tile-stone");
-                _skins[i].Paint(_tiles[i].HasFocus && i != _chosen, false, false);
+                _skins[i].Use(i == _chosen && !(_tv && BoldFocus.On) ? "tile-gold" : "tile-stone");
+                Paint(i, _tiles[i].HasFocus);
             }
+            if (_tv) HudText.Set(_pick, BackAs());
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -1,6 +1,7 @@
 using System;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -34,6 +35,13 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>The demo build's plate or plank; null = the sticker above.</summary>
         public ButtonSkin Skin;
 
+        /// <summary>This item is one of a row of tabs.</summary>
+        public MenuItem AsTab()
+        {
+            if (Skin != null) Skin.Tab = true;
+            return this;
+        }
+
         /// <summary>The choice that is on now (an open tab, the class you play): a gold plank. The sticker shows it with its own rim.</summary>
         public void SetChosen(bool on)
         {
@@ -43,7 +51,23 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>Submits are ignored until this unscaled time (a rebind's key must not also press the button).</summary>
-        public static float SubmitBlockedUntil;
+        public static float SubmitBlockedUntil
+        {
+            get => _blockedUntil;
+            set
+            {
+                _blockedUntil = value;
+                BlockedSince = Time.frameCount;
+            }
+        }
+
+        static float _blockedUntil;
+        /// <summary>The frame that block began in (EarlyPress); int.MaxValue = presses in it are dropped, not kept.</summary>
+        public static int BlockedSince { get; private set; }
+
+        /// <summary>A page that came by itself (the end of a match): what the player was still pressing in the fight is not an
+        /// answer to it.</summary>
+        public static void DropEarlyPresses() => BlockedSince = int.MaxValue;
 
         public static Color IdleFill => CMTokens.PanelNavy.Color;
         public static Color FocusFill => CMTokens.ToolBrass.Color;
@@ -57,7 +81,22 @@ namespace CriticalMass.Runtime.Menu
         /// thicker Warm Cream ring on top of the brass fill, so "the mouse is over it" and "Enter or A presses it" never
         /// look the same.
         /// </summary>
-        public static bool PointerNavigated;
+        public static bool PointerNavigated
+        {
+            get => _pointer && ControlBindings.ActiveDevice != ControlDevice.Gamepad;
+            set => _pointer = value;
+        }
+
+        static bool _pointer;
+        bool _inside;
+
+        /// <summary>A pointer that has come over something: false while a controller is in use, whose hidden pointer may lie anywhere
+        /// (a page that opens under it must not lose the item the player is on).</summary>
+        public static bool PointerCounts()
+        {
+            ControlBindings.Sample();
+            return ControlBindings.ActiveDevice != ControlDevice.Gamepad;
+        }
         /// <summary>Rim of the keyboard and controller focus ring, reference px.</summary>
         public const float FocusRingPx = 5f;
         float _idleRim = -1f;
@@ -81,7 +120,8 @@ namespace CriticalMass.Runtime.Menu
 
         public void OnSubmit(BaseEventData e)
         {
-            if (!IsInteractable() || Blocked) return;
+            if (!IsInteractable()) return;
+            if (Blocked) { EarlyPress.Keep(this); return; }
             if (ItemKind == Kind.Button) Submitted?.Invoke();
             else if (ItemKind == Kind.Stepper) Stepped?.Invoke(1);
         }
@@ -108,8 +148,11 @@ namespace CriticalMass.Runtime.Menu
 
         public override void OnPointerEnter(PointerEventData e)
         {
-            PointerNavigated = true;
+            _inside = true;
+            bool counts = PointerCounts();
+            if (counts) PointerNavigated = true;
             base.OnPointerEnter(e);
+            if (!counts) return;
             UiCursor.Hover(IsInteractable());   // owner walk 1: pointer feedback on everything clickable
             if (IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject)
                 Select();
@@ -117,12 +160,32 @@ namespace CriticalMass.Runtime.Menu
 
         public override void OnPointerExit(PointerEventData e)
         {
+            _inside = false;
             base.OnPointerExit(e);
             UiCursor.Hover(false);
         }
 
+        /// <summary>The ring comes with a controller and goes with the mouse; the mouse takes the item it lies on.</summary>
+        void DeviceChanged(ControlDevice d)
+        {
+            if (d != ControlDevice.Gamepad && _inside && IsInteractable() && ControlBindings.MouseIdleFor < 0.1f && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject)
+            {
+                PointerNavigated = true;
+                Select();
+            }
+            DoStateTransition(currentSelectionState, true);
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            ControlBindings.ActiveDeviceChanged += DeviceChanged;
+        }
+
         protected override void OnDisable()
         {
+            ControlBindings.ActiveDeviceChanged -= DeviceChanged;
+            _inside = false;
             base.OnDisable();
             if (UiCursor.Hovering) UiCursor.Reset();
         }
@@ -147,7 +210,8 @@ namespace CriticalMass.Runtime.Menu
 
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
-            bool focus = state == SelectionState.Selected || state == SelectionState.Highlighted || state == SelectionState.Pressed;
+            bool focus = state == SelectionState.Selected || state == SelectionState.Pressed ||
+                (state == SelectionState.Highlighted && ControlBindings.ActiveDevice != ControlDevice.Gamepad);   // one chosen item: a hidden pointer lights no second one
             bool off = state == SelectionState.Disabled;
             if (Skin != null)
             {

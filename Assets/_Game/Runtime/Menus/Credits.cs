@@ -65,6 +65,93 @@ namespace CriticalMass.Runtime.Menus
         };
         public const string FontIntro = "SIL Open Font License 1.1. Read it at openfontlicense.org";
 
+        /// <summary>Whose base movements the fighters use, the set's name, and the whole credit (the licences page). Its licence
+        /// text ships beside the game (tools/release/licences).</summary>
+        public const string MovementMaker = "Kay Lousberg", MovementSet = "KayKit Adventurers 1.0";
+        public const string MovementCredit = MovementSet + ", by " + MovementMaker + " (www.kaylousberg.com). Base movements. Public domain (CC0 1.0).";
+
+        /// <summary>The name of that licence, for the page people read.</summary>
+        public const string FontLicence = "SIL Open Font License 1.1";
+
+        /// <summary>Who made a font, from its copyright line: "Copyright (c) 2012, Font Diner" -> "Font Diner".</summary>
+        public static string MakerOf(string copyright) =>
+            Regex.Replace(copyright ?? string.Empty, @"^Copyright\s+(\(c\)\s+)?\d{4},?\s+(The\s+)?", string.Empty);
+
+        /// <summary>Whose sounds are used, each once, in the file's order ("Kenney Impact Sounds" -> "Kenney").</summary>
+        public static List<string> SoundMakers(List<SoundPack> packs)
+        {
+            var who = new List<string>();
+            foreach (SoundPack p in packs)
+            {
+                string name = p.Name.Split(' ')[0];
+                if (!who.Contains(name)) who.Add(name);
+            }
+            return who;
+        }
+
+        /// <summary>The licence text that ships beside a font (Resources/UI/Fonts), or null.</summary>
+        public static string FontLicenceText(string font)
+        {
+            string file = "UI/Fonts/" + font.Replace(" ", "");
+            TextAsset t = Resources.Load<TextAsset>(file + "-OFL");
+            if (t == null) t = Resources.Load<TextAsset>(file + "-Bold-OFL");
+            return t != null ? t.text : null;
+        }
+
+        /// <summary>A text's paragraphs, each on one line; a line of capitals that heads one stands alone; rules are left out.</summary>
+        public static List<string> Paragraphs(string text)
+        {
+            var all = new List<string>();
+            foreach (string block in Regex.Split((text ?? string.Empty).Replace("\r\n", "\n"), @"\n\s*\n"))
+            {
+                var line = new System.Text.StringBuilder();
+                foreach (string raw in block.Split('\n'))
+                {
+                    string l = raw.Trim();
+                    if (l.Length == 0 || l.Trim('-').Length == 0) continue;
+                    if (line.Length > 0) line.Append(' ');
+                    line.Append(l);
+                    if (!IsHeading(line.ToString())) continue;
+                    all.Add(line.ToString());
+                    line.Length = 0;
+                }
+                if (line.Length > 0) all.Add(line.ToString());
+            }
+            return all;
+        }
+
+        /// <summary>A short line without a small letter: PREAMBLE, DEFINITIONS.</summary>
+        public static bool IsHeading(string line) => line.Length > 3 && line.Length <= 30 && char.IsLetter(line[0]) && line == line.ToUpperInvariant();
+
+        /// <summary>The licences page: every font with its own copyright line, every sound library with its licence and address,
+        /// then the font licence in full, as it ships.</summary>
+        public static List<(bool head, string text)> Licences(List<SoundPack> packs)
+        {
+            var page = new List<(bool, string)> { (true, "Fonts"), (false, FontIntro) };
+            string licence = null;
+            foreach (CreditLine f in Fonts)
+            {
+                string text = FontLicenceText(f.Role);
+                List<string> own = Paragraphs(text);
+                page.Add((false, f.Role + "\n" + (own.Count > 0 ? own[0] : f.Name)));
+                licence = licence ?? text;
+            }
+            page.Add((true, "Sounds"));
+            page.Add((false, packs.Count > 0 ? SoundIntro : NoSound));
+            foreach (SoundPack p in packs)
+                page.Add((false, p.Name + "\n" + PackDetail(p) + (string.IsNullOrEmpty(p.Page) ? "" : "   ·   " + p.Page)));
+            page.Add((true, "Movements"));
+            page.Add((false, MovementCredit));
+            page.Add((true, FontLicence));
+            bool begun = false;
+            foreach (string p in Paragraphs(licence))
+            {
+                if (begun) page.Add((IsHeading(p), p));
+                else begun = p.StartsWith("SIL OPEN FONT LICENSE", StringComparison.Ordinal);
+            }
+            return page;
+        }
+
         public const string SoundIntro = "Public domain (CC0 1.0). Credit is not required; we give it anyway.";
         public const string NoSound = "No sound library ships in this build.";
 
@@ -159,7 +246,7 @@ namespace CriticalMass.Runtime.Menus
     /// </summary>
     [Flow.GameOverlay(Order = 42)]   // installed by GameBootstrap through the DG-01 overlay registry
     [Flow.MenuEntry(Flow.OverlayRegistry.Credits, "CREDITS", 60)]   // fills the main menu's Credits line
-    public sealed class Credits : MonoBehaviour, Flow.IMenuScreen
+    public sealed partial class Credits : MonoBehaviour, Flow.IMenuScreen
     {
         Action _onMenuClosed;
 
@@ -240,6 +327,7 @@ namespace CriticalMass.Runtime.Menus
             _open = true;
             _t = 0f;
             _group.alpha = 0f;
+            if (_people != null) ShowLicences(false);
             OverlayGuard.Begin(gameObject, ConsumePause);
             Canvas.enabled = true;
             MenuItem.SubmitBlockedUntil = Time.unscaledTime + 0.15f;   // the key that opened the credits must not press BACK
@@ -249,16 +337,23 @@ namespace CriticalMass.Runtime.Menus
 
         bool ConsumePause()
         {
-            Hide();
+            BackOne();
             return true;
+        }
+
+        /// <summary>The licences go back to the credits, the credits to the menu.</summary>
+        void BackOne()
+        {
+            if (OnLicences) ShowLicences(false);
+            else Hide();
         }
 
         void Close(bool raise)
         {
             _open = false;
             if (Canvas != null) Canvas.enabled = false;
-            if (EventSystem.current != null && _back != null && EventSystem.current.currentSelectedGameObject == _back.gameObject)
-                EventSystem.current.SetSelectedGameObject(null);
+            GameObject at = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (at != null && Canvas != null && at.transform.IsChildOf(Canvas.transform)) EventSystem.current.SetSelectedGameObject(null);
             OverlayGuard.End();
             if (raise) Closed?.Invoke();
         }
@@ -276,11 +371,12 @@ namespace CriticalMass.Runtime.Menus
             // Escape normally arrives as the Pause press (ConsumePause); reading the key too covers a rebound Pause.
             if ((pad != null && pad.buttonEast.wasPressedThisFrame) || (kb != null && kb.escapeKey.wasPressedThisFrame))
             {
-                Hide();
+                BackOne();
                 return;
             }
+            Read(pad, kb);
             EventSystem es = EventSystem.current;
-            if (es != null && es.currentSelectedGameObject == null && NavigationPressed()) Select(_back);
+            if (es != null && es.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || NavigationPressed())) Select(First);
         }
 
         static bool NavigationPressed()
@@ -304,6 +400,7 @@ namespace CriticalMass.Runtime.Menus
         {
             ControlBindings.Sample();
             ControlDevice d = ControlBindings.ActiveDevice;
+            if (_strip != null) { _strip.SetHint(HintFor(d == ControlDevice.Gamepad, OnLicences), d); return; }
             if (d == _hintDevice) return;
             _hintDevice = d;
             HudText.Set(_hint, d == ControlDevice.Gamepad ? "A OR B   BACK" : "ENTER OR ESC   BACK");
@@ -354,14 +451,21 @@ namespace CriticalMass.Runtime.Menus
             wash.raycastTarget = true;
 
             using MenuLook.Scope look = MenuLook.BeginMenu();
-            if (MenuLook.On) MenuLook.Backdrop(root, "bg-wall");
             RectTransform space = MenuUi.Rt(root, "Space");
             space.anchorMin = space.anchorMax = new Vector2(0.5f, 0.5f);
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
-            if (MenuLook.On) MenuLook.Title(space, "CREDITS", 610f, 40f, 700f, 104f, 74);
-            else MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
+            TvSpace.Add(space);
+            if (MenuLook.On)
+            {
+                MenuLook.Backdrop(root, "bg-wall").transform.SetSiblingIndex(space.GetSiblingIndex());
+                BuildPages(space);
+                Canvas.enabled = false;
+                UpdateScale();
+                return;
+            }
+            MenuUi.Label(space, "Title", CMTokens.Display, UiScale.TypeTitle, Cream, TextAnchor.MiddleCenter, 460f, 56f, 1000f, 90f, "CREDITS", 4f);
 
             RectTransform team = Column(space, 0, "TEAM");
             RectTransform fonts = Column(space, 1, "FONTS");
@@ -384,7 +488,7 @@ namespace CriticalMass.Runtime.Menus
             }
 
             Text licence = MenuUi.Label(fonts, "Font Licence", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.UpperLeft,
-                36f, 96f, ColW - (MenuLook.Bold ? 84f : 72f), 60f, CreditsContent.FontIntro, 2f);
+                36f, 96f, ColW - 72f, 60f, CreditsContent.FontIntro, 2f);
             licence.horizontalOverflow = HorizontalWrapMode.Wrap;
             for (int i = 0; i < CreditsContent.Fonts.Length; i++)
             {
@@ -394,12 +498,12 @@ namespace CriticalMass.Runtime.Menus
                 MenuUi.Label(fonts, "Font Copyright " + i, CMTokens.Ui, UiScale.TypeSmall, Brass, TextAnchor.MiddleLeft, 36f, y + 30f, ColW - 72f, 26f,
                     CreditsContent.Fonts[i].Name, 2f);
             }
-            // Integration batch 3: egg-05, the credits gag, under the fonts when the column has room for it. Not in the demo.
+            // Integration batch 3: egg-05, the credits gag, under the fonts when the column has room for it.
             float gagY = 172f + CreditsContent.Fonts.Length * 88f + 8f;
-            if (!Demo.DemoBuild.On && gagY + 200f <= ColH) CriticalMass.Runtime.Secrets.CreditsGag.Build(fonts, 36f, gagY, ColW - 72f);
+            if (gagY + 200f <= ColH) CriticalMass.Runtime.Secrets.CreditsGag.Build(fonts, 36f, gagY, ColW - 72f);
 
             Text intro = MenuUi.Label(_soundCol, "Sound Intro", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.UpperLeft,
-                36f, 96f, ColW - (MenuLook.Bold ? 84f : 72f), 60f, CreditsContent.SoundIntro, 2f);
+                36f, 96f, ColW - 72f, 60f, CreditsContent.SoundIntro, 2f);
             intro.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             _back = MenuUi.Item(space, "Back", 760f, 924f, 400f, 80f, "BACK", MenuItem.Kind.Button, UiScale.TypeLead, true, CMTokens.Display);
@@ -409,49 +513,37 @@ namespace CriticalMass.Runtime.Menus
             _back.navigation = nav;
             _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, 1024f, 1400f, 36f, "", 2f);
 
-            if (MenuLook.Bold)
-            {
-                foreach (RectTransform col in new[] { team, fonts, _soundCol })
-                    foreach (Transform line in col)
-                        if (line.name != "Board") BoldLook.Follow((RectTransform)line, ColH);
-                BoldLook.Footer(space).transform.SetAsFirstSibling();
-            }
-
             Canvas.enabled = false;
             UpdateScale();
         }
 
-        /// <summary>Names in capitals, except in the demo build's look, which keeps them as they are written.</summary>
-        static string Loud(string s) => MenuLook.On ? s : s.ToUpperInvariant();
+        static string Loud(string s) => s.ToUpperInvariant();
 
         static RectTransform Column(RectTransform space, int i, string heading)
         {
             float x = ColX0 + i * (ColW + ColGap);
             VectorShape panel = MenuUi.Panel(space, heading + " Panel", x, ColY, ColW, ColH);
-            if (MenuLook.Bold) MenuUi.Place((RectTransform)panel.transform.Find("Board"), 0f, 0f, ColW, ColH);   // three side by side: their lines follow the lean instead
             RectTransform col = panel.rectTransform;
             MenuUi.Label(col, "Heading", CMTokens.Display, UiScale.TypeHeading, Brass, TextAnchor.MiddleLeft, 36f, 28f, ColW - 72f, 48f, heading,
                 CMTokens.OutlinePx);
             return col;
         }
 
-        /// <summary>Re-reads CREDITS.md and rebuilds the sound column (on each Show, never during a match).</summary>
+        /// <summary>Re-reads CREDITS.md and rebuilds the sound column (on each Show, never during a match); the demo's page says whose they are.</summary>
         void RefreshSound()
         {
             for (int i = 0; i < _soundRows.Count; i++) Destroy(_soundRows[i]);
             _soundRows.Clear();
             Packs = CreditsContent.ParseSoundCredits(CreditsContent.ReadSoundCredits());
+            if (_people != null) { ThankSounds(); return; }
             if (Packs.Count == 0)
             {
-                using MenuLook.Scope plain = MenuLook.BeginMenu();
                 Text none = MenuUi.Label(_soundCol, "No Sound", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.UpperLeft, 36f, 176f, ColW - 72f, 60f,
                     CreditsContent.NoSound, 2f);
                 none.horizontalOverflow = HorizontalWrapMode.Wrap;
-                if (MenuLook.Bold) BoldLook.Follow(none.rectTransform, ColH);
                 _soundRows.Add(none.gameObject);
                 return;
             }
-            using MenuLook.Scope look = MenuLook.BeginMenu();
             int n = Mathf.Min(Packs.Count, CreditsContent.MaxPacksShown);
             for (int i = 0; i < n; i++)
             {
@@ -459,7 +551,6 @@ namespace CriticalMass.Runtime.Menus
                 float y = 172f + i * 88f;
                 RectTransform row = MenuUi.Rt(_soundCol, "Pack " + i);
                 MenuUi.Place(row, 36f, y, ColW - 72f, 84f);
-                if (MenuLook.Bold) BoldLook.Follow(row, ColH);
                 _soundRows.Add(row.gameObject);
                 MenuUi.Label(row, "Name", CMTokens.Display, UiScale.TypeBody, Cream, TextAnchor.MiddleLeft, 0f, 0f, ColW - 72f, 30f,
                     Loud(p.Name), 2f);

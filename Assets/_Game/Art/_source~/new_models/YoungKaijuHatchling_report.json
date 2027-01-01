@@ -1,45 +1,193 @@
 {
- "lowest_mm": {
-  "Idle": [
-   -0.0,
-   0.0
-  ],
-  "Walk": [
-   -0.3,
-   0.0
-  ],
-  "TurnLeft": [
-   -0.0,
-   0.0
-  ],
-  "TurnRight": [
-   -0.5,
-   0.0
-  ],
-  "LookAround": [
-   -0.0,
-   0.0
-  ],
-  "Roar": [
-   -0.0,
-   0.0
-  ],
+ "soft_landings": {
   "Hatch": [
-   -0.0,
-   0.0
-  ],
-  "Run": [
-   -0.0,
-   0.0
+   [
+    "Hand_L",
+    37,
+    0.049,
+    10.9,
+    -33.0,
+    -15.0
+   ],
+   [
+    "Hand_R",
+    25,
+    0.056,
+    8.4,
+    -36.8,
+    -15.0
+   ]
   ],
   "Swipe": [
-   -0.0,
-   0.0
+   [
+    "Hand_R",
+    31,
+    0.074,
+    0.6,
+    -35.6,
+    -15.0
+   ]
   ],
-  "Flinch": [
-   -0.0,
-   0.0
+  "Slam": [
+   [
+    "Hand_L",
+    7,
+    0.125,
+    29.7,
+    -71.9,
+    -15.0
+   ],
+   [
+    "Hand_R",
+    7,
+    0.12,
+    26.0,
+    -69.3,
+    -15.0
+   ]
   ]
+ },
+ "lowest_mm": {
+  "Idle": {
+   "low": -6.1,
+   "frame": 90.25,
+   "bone": "Hand_R",
+   "whole": -6.1,
+   "test": [
+    -5.6,
+    0.2
+   ]
+  },
+  "Walk": {
+   "low": -1.9,
+   "frame": 11.75,
+   "bone": "Hand_L",
+   "whole": -1.5,
+   "test": [
+    -1.5,
+    -0.0
+   ]
+  },
+  "TurnLeft": {
+   "low": -2.3,
+   "frame": 9.5,
+   "bone": "Hand_L",
+   "whole": -2.0,
+   "test": [
+    -1.3,
+    0.0
+   ]
+  },
+  "TurnRight": {
+   "low": -2.5,
+   "frame": 27.5,
+   "bone": "Hand_R",
+   "whole": -2.0,
+   "test": [
+    -1.3,
+    0.1
+   ]
+  },
+  "LookAround": {
+   "low": -3.4,
+   "frame": 27.0,
+   "bone": "Hand_L",
+   "whole": -3.4,
+   "test": [
+    -3.4,
+    0.0
+   ]
+  },
+  "Roar": {
+   "low": -4.9,
+   "frame": 1.25,
+   "bone": "Hand_L",
+   "whole": -4.6,
+   "test": [
+    -2.0,
+    0.1
+   ]
+  },
+  "Hatch": {
+   "low": -17.0,
+   "frame": 25.5,
+   "bone": "Hand_R",
+   "whole": -2.7,
+   "test": [
+    -2.3,
+    0.2
+   ]
+  },
+  "Run": {
+   "low": -3.0,
+   "frame": 9.5,
+   "bone": "Hand_R",
+   "whole": -1.8,
+   "test": [
+    -1.8,
+    0.6
+   ]
+  },
+  "Swipe": {
+   "low": -13.3,
+   "frame": 31.5,
+   "bone": "Hand_R",
+   "whole": -6.3,
+   "test": [
+    -5.6,
+    0.0
+   ]
+  },
+  "Flinch": {
+   "low": -5.9,
+   "frame": 1.75,
+   "bone": "Hand_R",
+   "whole": -5.1,
+   "test": [
+    -2.1,
+    0.1
+   ]
+  },
+  "SlamWindup": {
+   "low": -1.7,
+   "frame": 5.5,
+   "bone": "Toe_R",
+   "whole": -1.5,
+   "test": [
+    -1.5,
+    0.2
+   ]
+  },
+  "Slam": {
+   "low": -18.3,
+   "frame": 7.5,
+   "bone": "Hand_R",
+   "whole": -1.1,
+   "test": [
+    -15.2,
+    50.0
+   ]
+  },
+  "Berserk": {
+   "low": -5.6,
+   "frame": 39.5,
+   "bone": "Hand_R",
+   "whole": -3.1,
+   "test": [
+    -2.5,
+    0.0
+   ]
+  },
+  "KO": {
+   "low": -28.1,
+   "frame": 20.5,
+   "bone": "Jaw",
+   "whole": -15.9,
+   "test": [
+    -15.9,
+    6.8
+   ]
+  }
  },
  "grows": {
   "Hatch": [
@@ -196,6 +344,26 @@
     "seconds": 0.8,
     "want": 0.8,
     "worst_mm": 0.086
+   },
+   "SlamWindup": {
+    "seconds": 0.8333,
+    "want": 0.8333,
+    "worst_mm": 0.041
+   },
+   "Slam": {
+    "seconds": 0.5833,
+    "want": 0.5667,
+    "worst_mm": 0.099
+   },
+   "Berserk": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.063
+   },
+   "KO": {
+    "seconds": 1.5,
+    "want": 1.5,
+    "worst_mm": 0.075
    }
   },
   "meshes": {
@@ -265,7 +433,9 @@
   "rest_joint_mm": 0.0020000000949949026,
   "worst_mm": 0.349
  },
- "bytes": 3068092,
- "shapes": [],
- "shape_mm": 0
+ "bytes": 3927932,
+ "shapes": [
+  "Troubled"
+ ],
+ "shape_mm": 0.0
 }

@@ -124,12 +124,12 @@ namespace CriticalMass.Runtime.Menus
             "Far from the hill, the egg sleeps. Every step toward it is a step off the hill.",
         };
         const string EggTitle = "THE EGG";
-        const string EggLine = "Living biomass makes it loyal. Corruption makes it angry at everyone.";
+        const string EggLine = "Living biomass makes it loyal. Corruption makes it hear voices and trust nobody.";
         const string KaijuTitle = "THE KAIJU";
         const string NeutralLine = "Fed evenly, it sides with no one. It fights whoever hits it.";
         const string AzureLine = "Azure fed it most. It fights for Azure.";
         const string CrimsonLine = "Crimson fed it most. It fights for Crimson.";
-        const string BerserkTitle = "BERSERK";
+        const string BerserkTitle = "WILD";
         const string BerserkLine = "Corruption won. It attacks everyone.";
         const string PressAnyKey = "PRESS ANY KEY";
 
@@ -344,7 +344,7 @@ namespace CriticalMass.Runtime.Menus
                 case KaijuState.Egg: title = EggTitle; line = EggLine; accent = CMTokens.EggSeam.Color; return;
                 case KaijuState.Azure: title = KaijuTitle; line = AzureLine; accent = CMTokens.Azure.Color; return;
                 case KaijuState.Crimson: title = KaijuTitle; line = CrimsonLine; accent = CMTokens.Crimson.Color; return;
-                case KaijuState.Berserk: title = Demo.DemoBuild.On ? "WILD" : BerserkTitle; line = BerserkLine; accent = CMTokens.Corruption.Color; return;
+                case KaijuState.Berserk: title = BerserkTitle; line = BerserkLine; accent = CMTokens.Corruption.Color; return;
                 default: title = KaijuTitle; line = NeutralLine; accent = CMTokens.WarmCream.Color; return;
             }
         }

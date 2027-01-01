@@ -7,9 +7,8 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Tests
 {
     /// <summary>
-    /// b12 r3 (Air pictures of a07ee1d): the textured Warrior and Builder pilots (-warriorTex 1 / -builderTex 1) drew at
-    /// gameplay distance and in the line-up but were EMPTY in every close-up still. Cause: they ship LOD0, LOD1 and Shadow
-    /// only, and a close camera (ModelView.SetHero) drew the _Hero mesh and nothing else, so no renderer was on; the capture
+    /// b12 r3 (Air pictures of a07ee1d): two textured test models, since removed, drew at gameplay distance and in the line-up
+    /// but were EMPTY in every close-up still. Cause: like the new fighters they ship no _Hero mesh in their file, and a close camera (ModelView.SetHero) drew the _Hero mesh and nothing else, so no renderer was on; the capture
     /// then measured a 0.5 u, zero-width model and framed the walk strips on the shins. Each test prints one line per case.
     /// </summary>
     public sealed class CloseUpDrawTests
@@ -58,13 +57,14 @@ namespace CriticalMass.Runtime.Tests
             Debug.Log("[CloseUpDraw] Hero model: Hero on, LOD0/LOD1 off up close; Hero-less model: LOD0 on, LOD1 off up close");
         }
 
-        static IEnumerable<string> PilotKeys() => new[] { ArtMapping.WarriorTex, ArtMapping.BuilderTex, ArtMapping.Warrior, ArtMapping.Builder };
+        static IEnumerable<string> BodyKeys() => new[] { ArtMapping.Warrior, ArtMapping.Builder, ArtMapping.MinerNew, ArtMapping.WarriorNew,
+            ArtMapping.FarmerNew, ArtMapping.DemolitionsNew, ArtMapping.BuilderNew, ArtMapping.HealerNew };
 
         /// <summary>
         /// The imported renderer bounds of each body mesh are not degenerate and contain every skin bone at the rest pose (a
         /// bounds error would cull the model when the camera is near). Height limit: 0.6x..1.4x ModelSpec.Height.
         /// </summary>
-        [TestCaseSource(nameof(PilotKeys))]
+        [TestCaseSource(nameof(BodyKeys))]
         public void BodyBoundsHoldTheSkeletonAtRest(string key)
         {
             ModelSpec spec = ArtMapping.Spec(key);
@@ -77,7 +77,8 @@ namespace CriticalMass.Runtime.Tests
                 foreach (SkinnedMeshRenderer smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     FighterLod.Role role = FighterLod.RoleOf(smr.name);
-                    if (role == FighterLod.Role.Shadow || role == FighterLod.Role.Shared) continue;
+                    // the face is only a face, and the near body is the same body without it
+                    if (role == FighterLod.Role.Shadow || role == FighterLod.Role.Shared || role == FighterLod.Role.Face || role == FighterLod.Role.Near) continue;
                     Bounds b = smr.bounds;
                     Bounds grown = b;
                     grown.Expand(0.3f);

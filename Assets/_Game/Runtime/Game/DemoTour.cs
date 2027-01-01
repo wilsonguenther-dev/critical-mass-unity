@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>tour-NN-step/fNNN.jpg: 960x540 frame sequences, on a fixed clock of 30 frames per second of play.</item>
     /// </list>
     /// <c>-tourSize 1280x720</c> does the same tour in a window of that size. <c>-wholeMatch</c> plays one whole match instead
-    /// (DemoTour.WholeMatch).
+    /// (DemoTour.WholeMatch). <c>-tourPart dig,loads</c> films only those camera stops (DemoTour.Cameras).
     /// Each step logs "[CM.DemoTour] NN step REACHED ..." or "NOT REACHED: why", with the numbers behind the picture (tick, class,
     /// load, speed, health, weapon tip), then the run quits: 0, or 3 when an exception was logged. Do not pass -autoplay.
     /// The camera looks at the egg through CameraFollowTarget.SetOverride; nothing here writes the World.
@@ -97,6 +97,7 @@ namespace CriticalMass.Runtime.Game
             _whole = AutoplayArgs.HasAutomationFlag(WholeFlag);
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
+            if (Word(PartFlag) != null) { yield return Parts(Word(PartFlag)); Finish("done"); yield break; }
             yield return Menus();
             if (_whole) { StartRecorder(); yield return WholeMatch(); }
             else if (AutoplayArgs.HasAutomationFlag(DoctorFlag)) yield return Doctor();
@@ -113,7 +114,7 @@ namespace CriticalMass.Runtime.Game
         {
             if (_quitting) return;
             _quitting = true;
-            if (_whole) CloseWholeMatch();
+            if (_whole) CloseWholeMatch(); else StopRecorder();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
@@ -421,7 +422,8 @@ namespace CriticalMass.Runtime.Game
         }
 
         /// <summary>Two swings in a row at a standing enemy: of each the held wind-up, the hit and the follow-through, and both as one film.</summary>
-        IEnumerator Attack(ClassId cls)
+        /// <param name="place">Puts the player and this enemy where a fixed camera looks; null: he walks to the enemy.</param>
+        IEnumerator Attack(ClassId cls, Action<int> place = null)
         {
             string name = "attack-" + Name(cls);
             yield return Alive();
@@ -434,6 +436,7 @@ namespace CriticalMass.Runtime.Game
             yield return Tap(Key.F2);
             yield return Press("roster.health", "REFILL");
             if (foe < 0 || !World.Actors[foe].Alive) { Miss(name, "no enemy to hit"); yield break; }
+            place?.Invoke(foe);
             double reach = World.Config.Class(cls).AttackRange;
             yield return WalkTo(() => (World.X[foe], World.Z[foe]), Math.Max(1.1, reach * 0.8), 8f);
             yield return Seconds(0.3f);

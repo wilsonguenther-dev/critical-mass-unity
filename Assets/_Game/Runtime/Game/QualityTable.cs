@@ -32,7 +32,8 @@ namespace CriticalMass.Runtime.Game
         /// <summary>Fighters within this many metres of the camera target draw LOD0, beyond it LOD1 (0 = LOD1 for everyone
         /// except the local player). Contract C4 point 6.</summary>
         public readonly float Lod0Metres;
-        /// <summary>The outline hull is drawn on LOD1 too (High only; C4 point 6).</summary>
+        /// <summary>The outline hull is drawn on LOD1 too. On at every level: without it a far fighter falls apart into flecks of texture
+        /// and the two teams cannot be told apart. One more draw and at most 1,600 more triangles a fighter; no more skinning.</summary>
         public readonly bool Lod1Outline;
         /// <summary>Fighters beyond this many metres from the camera evaluate their pose every AnimFarInterval frames.</summary>
         public readonly float AnimFarMetres;
@@ -80,9 +81,9 @@ namespace CriticalMass.Runtime.Game
         public static QualityRow For(int level)
         {
             if (level <= FramePolicy.LevelLow)
-                return new QualityRow(0f, false, FighterShadow.Blob, true, 0f, false, 12f, 3);
+                return new QualityRow(0f, false, FighterShadow.Blob, true, 0f, true, 12f, 3);
             if (level == FramePolicy.LevelMedium)
-                return new QualityRow(MediumShadowMetres, false, FighterShadow.Proxy, false, Lod0Metres, false, AnimFarMetres, 2, MediumLod0Budget);
+                return new QualityRow(MediumShadowMetres, false, FighterShadow.Proxy, false, Lod0Metres, true, AnimFarMetres, 2, MediumLod0Budget);
             return new QualityRow(HighShadowMetres, false, FighterShadow.Proxy, false, Lod0Metres, true, AnimFarMetres, 2, HighLod0Budget);
         }
 

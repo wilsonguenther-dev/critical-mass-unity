@@ -65,13 +65,13 @@
       "id": "an-11",
       "trigger": "berserkLocked",
       "priority": 3,
-      "text": "Too much corruption. That egg is going to hatch angry."
+      "text": "Too much corruption. It's hearing voices."
     },
     {
       "id": "an-12",
       "trigger": "berserkHatch",
       "priority": 3,
-      "text": "It wants everyone."
+      "text": "It's wild and frightened. Get clear!"
     },
     {
       "id": "an-13",

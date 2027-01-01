@@ -82,6 +82,8 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Seconds into Slam when the fist is on the ground, and into Roar when the mouth is open; below 0: the game measures the
         /// one and knows the other.</summary>
         public double SlamLandsAt = -1, RoarMouthAt = -1;
+        /// <summary>The KO clip is the whole fall, down to lying flat: the game adds no tipping of its own (KaijuDownPose).</summary>
+        public bool FallsByItself;
         /// <summary>The model's moving face (its _Near and _Face meshes), or null: its face is painted and still.</summary>
         public LiveFaceSpec LiveFace;
         /// <summary>How much of the team tint from above (ArtMaterials.TeamTopTint) this model takes: 1 all of it, 0 none.
@@ -131,70 +133,6 @@ namespace CriticalMass.Runtime.View.Art
     public static class ArtMapping
     {
         public const string Warrior = "Warrior";
-        /// <summary>
-        /// Batch 12 AB textured Warrior pilot: the Warrior rebuilt from the generator's original 4K download with UVs and a
-        /// 1024 base colour (team mask in its alpha), on the Warrior's own 41-bone rig and clips. Selected by
-        /// <c>-warriorTex 1</c>; the old Warrior stays the default until the owner sees the side by side.
-        /// </summary>
-        public const string WarriorTex = "WarriorTex";
-        public const string WarriorTexFlag = "-warriorTex";
-        /// <summary>Resources path of the pilot's base map (Art/Characters/WarriorTex/Resources/WarriorTex/WarriorTex_Base.png).</summary>
-        public const string WarriorTexBaseMap = "WarriorTex/WarriorTex_Base";
-        static int _warriorTex = -1;
-
-        /// <summary>True when the command line says <c>-warriorTex 1</c> (read once).</summary>
-        public static bool WarriorTexOn
-        {
-            get
-            {
-                if (_warriorTex < 0) _warriorTex = WarriorTexArg(Environment.GetCommandLineArgs()) ? 1 : 0;
-                return _warriorTex == 1;
-            }
-        }
-
-        /// <summary><c>-warriorTex 1</c> anywhere in the arguments (pure; tests). Anything else, or no flag: the old Warrior.</summary>
-        public static bool WarriorTexArg(string[] args)
-        {
-            if (args == null) return false;
-            int i = Array.IndexOf(args, WarriorTexFlag);
-            return i >= 0 && i + 1 < args.Length && args[i + 1].Trim() == "1";
-        }
-
-        /// <summary>Tests only: force the pilot on or off (null reads the command line again).</summary>
-        public static void SetWarriorTexForTests(bool? on) => _warriorTex = on == null ? -1 : on.Value ? 1 : 0;
-        /// <summary>
-        /// Batch 12 textured Builder pilot (art/builder-tex-1): the Builder rebuilt from the generator's textured download
-        /// (290k triangles, 2048 base colour) by _source~/builder_tex/build_char_tex.py: collapse-decimated LODs that keep the
-        /// arm, glove and leg shells off the torso, a 1024 base colour baked from the original texture (team mask in its
-        /// alpha), weights limited per limb, the back pack rigid on the chest, on the Builder's 41-bone rig and
-        /// Builder_Clips. Selected by <c>-builderTex 1</c>; the old Builder stays the default until the owner sees it in game.
-        /// </summary>
-        public const string BuilderTex = "BuilderTex";
-        public const string BuilderTexFlag = "-builderTex";
-        /// <summary>Resources path of the pilot's base map (Art/Characters/BuilderTex/Resources/BuilderTex/BuilderTex_Base.png).</summary>
-        public const string BuilderTexBaseMap = "BuilderTex/BuilderTex_Base";
-        static int _builderTex = -1;
-
-        /// <summary>True when the command line says <c>-builderTex 1</c> (read once).</summary>
-        public static bool BuilderTexOn
-        {
-            get
-            {
-                if (_builderTex < 0) _builderTex = BuilderTexArg(Environment.GetCommandLineArgs()) ? 1 : 0;
-                return _builderTex == 1;
-            }
-        }
-
-        /// <summary><c>-builderTex 1</c> anywhere in the arguments (pure; tests). Anything else, or no flag: the old Builder.</summary>
-        public static bool BuilderTexArg(string[] args)
-        {
-            if (args == null) return false;
-            int i = Array.IndexOf(args, BuilderTexFlag);
-            return i >= 0 && i + 1 < args.Length && args[i + 1].Trim() == "1";
-        }
-
-        /// <summary>Tests only: force the pilot on or off (null reads the command line again).</summary>
-        public static void SetBuilderTexForTests(bool? on) => _builderTex = on == null ? -1 : on.Value ? 1 : 0;
         public const string Miner = "Miner";
         public const string Farmer = "Farmer";
         public const string Demolitions = "Demolitions";
@@ -311,7 +249,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>The young kaiju's two new models (Art/_source~/new_models/build_young_kaiju.py). Demo.JuvenileModel chooses.</summary>
         public const string YoungKaijuHatchling = "YoungKaijuHatchling", YoungKaijuJuvenile = "YoungKaijuJuvenile";
 
-        public const string KaijuEgg = "Kaiju_Egg";
+        public const string KaijuEgg = "Kaiju_Egg", KaijuEggPainted = "Kaiju_Egg_Painted";
         public const string KaijuHatchling = "Kaiju_Hatchling";
         public const string KaijuAdult = "Kaiju_Adult";
         /// <summary>
@@ -341,6 +279,8 @@ namespace CriticalMass.Runtime.View.Art
         public const string CorruptionL = "prop_corruption_growth_l";
         /// <summary>The carried cargo prop (DG-71, CarryProp): props_art p14, 0.55 u tall.</summary>
         public const string CarriedBundle = "prop_carried_bundle";
+        /// <summary>The heavy loads, put together from the props (Anim.CarriedLoads; Art/Loads/_source~).</summary>
+        public const string CarriedLoads = "CarriedLoads";
 
         /// <summary>
         /// CM b13 r3 ART: the Blacksmith hut, ore vein, carried ore lump and level-up effect pieces, built by script on the props
@@ -554,6 +494,22 @@ namespace CriticalMass.Runtime.View.Art
         /// chosen one goes into the game, as for the grown one.</summary>
         public const bool NewKaijuHatchling = true;
 
+        /// <summary>The painted egg or the old one, from the switch and the kind of match (pure).</summary>
+        public static bool PaintedEggIn(bool newEgg, bool sandbox) => newEgg && sandbox;
+
+        /// <summary>The painted egg's model for this match; null = the old egg stands there.</summary>
+        public static ArtEntry PaintedEggFor(World w) => w != null && PaintedEggIn(NewKaijuEgg.On, DemoHooks.On(w)) ? ArtCatalog.Load()?.Find(KaijuEggPainted) : null;
+
+        /// <summary>The painted egg (Art/_source~/new_models/build_kaiju_egg.py): 49 pieces of shell on bones of their own, the glowing heart, and the
+        /// puddle and rubble it lies in. It wears the grown kaiju's material, so the same number turns it purple.</summary>
+        public static ModelSpec KaijuEggPaintedSpec() => new ModelSpec
+        {
+            Key = KaijuEggPainted, AssetPath = "Assets/_Game/Art/Kaiju/Egg/Kaiju_Egg_Painted.fbx", Kind = ArtKind.Kaiju, Rigged = true, Bones = 52,
+            OwnClips = new[] { Idle, Shake, "Crack1", "Crack2", "Crack3", "Burst" }, Meshes = new[] { "Kaiju_Egg_Painted" }, MaskCodes = new[] { 0, 2 },
+            BaseMap = "KaijuEgg/Kaiju_Egg_Painted_Base", GlowMap = "KaijuEgg/Kaiju_Egg_Painted_Glow", CorruptMap = "KaijuEgg/Kaiju_Egg_Painted_Corrupt",
+            OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = 1.78f, VertexColourFace = true,
+        };
+
         /// <summary>How tall the hatchling stands in the world, whichever body it has; the grown kaiju starts to grow from here.</summary>
         public const float HatchlingHeight = 2.235f;
         /// <summary>The new hatchling's Run at full size: the ground its planted feet cover in a second, and when each foot comes down
@@ -597,20 +553,14 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Project path of an expression atlas.</summary>
         public static string KaijuFaceOf(KaijuExpression e) => KaijuExpressionTextures[(int)e];
 
-        public static readonly ModelSpec[] Models =
+        /// <summary>Every model of the game. Only these go into the art catalog, and so into memory.</summary>
+        public static readonly ModelSpec[] Models = new[]
         {
             new ModelSpec { Key = Warrior, AssetPath = "Assets/_Game/Art/Characters/Warrior.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
                 Meshes = new[] { "Warrior_Hero", "Warrior_LOD0", "Warrior_LOD1", "Warrior_Shadow" }, MaskCodes = new[] { 0, 6, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.16f,
                 VertexColourFace = true, StrideScale = 1.118f, ArtYawDeg = 180f },   // art/parts-characters: rebuilt from clean parts (cm-art-trial parts-game-ready), same 41-bone rig, Hero bind-pose height 2.161 m (spiked hair). rig-warrior-1: HY Warrior (art/characters-hy-rig ef9d2eb, shins +0.06 m so the ankles sit at KayKit height above his soles; StrideScale = the bake motion scale, hip height over KayKit 0.519 m) on its own clips baked with foot IK (Warrior_Clips.fbx, bake_clips.py); pre-HY: FaceTexture Warrior_Face.png, KayKit_Clips.fbx (Characters/_fallback~)
-            // Batch 12 AB textured Warrior pilot (-warriorTex 1): UV-mapped LOD0 (~6,000 tris) and LOD1 with a 1024 base colour, the
-            // old Warrior_Shadow proxy, the Warrior's skeleton, clips, swatches, stride and facing (build_warrior_tex.py).
-            new ModelSpec { Key = WarriorTex, AssetPath = "Assets/_Game/Art/Characters/WarriorTex/WarriorTex.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 41, ClipSource = "Assets/_Game/Art/Characters/Warrior_Clips.fbx",
-                Meshes = new[] { "WarriorTex_LOD0", "WarriorTex_LOD1", "WarriorTex_Shadow" }, MaskCodes = new[] { 0 },
-                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f,
-                StrideScale = 1.118f, ArtYawDeg = 180f },
             new ModelSpec { Key = Miner, AssetPath = "Assets/_Game/Art/Miner/Miner.fbx", Kind = ArtKind.Character, Rigged = true,
                 Bones = 41, ClipSource = "Assets/_Game/Art/Miner/Miner_Clips.fbx",
                 Meshes = new[] { "Miner_Hero", "Miner_LOD0", "Miner_LOD1", "Miner_Shadow" }, MaskCodes = new[] { 0, 2, 8 },   // parts r2: the helmet lamp is a fixed glow (2), never team glow (6) inside the face
@@ -663,9 +613,9 @@ namespace CriticalMass.Runtime.View.Art
                     Effort = new UnityEngine.Vector3(0.34f, 0.46f, 0.7f), Cheer = new UnityEngine.Vector3(0.08f, 0.38f, 0f) },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = WarriorAzure, Crimson = WarriorCrimson, Height = 2.0f, ArtYawDeg = 180f,
                 HeldWeaponInMesh = true },
-            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand. Code 2 = the lantern's cream light.
+            // The new Healer: 2.00 m from soles to hair, the lantern in the LEFT hand, leaf wings on six bones of their own (the same green in both teams). Code 2 = the lantern's cream light.
             new ModelSpec { Key = HealerNew, AssetPath = "Assets/_Game/Art/HealerNew/HealerNew.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 64, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
+                Bones = 70, ClipSource = "Assets/_Game/Art/HealerNew/HealerNew.fbx",
                 Meshes = new[] { "HealerNew_LOD0", "HealerNew_LOD1", "HealerNew_Shadow", "HealerNew_Near", "HealerNew_Face" }, MaskCodes = new[] { 0, 2, 3 },
                 BaseMap = "HealerNew/HealerNew_Base", TeamTopShare = 0.35f, MeasuredStride = true,
                 LiveFace = new LiveFaceSpec { Picture = "HealerNew/HealerNew_FaceBase", UpperDeg = 77f, LowerDeg = 38f,
@@ -690,7 +640,7 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Demolitions_Hero", "Demolitions_LOD0", "Demolitions_LOD1", "Demolitions_Shadow" }, MaskCodes = new[] { 0, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = MinerAzure, Crimson = MinerCrimson, Height = 2.0f,
                 VertexColourFace = true, StrideScale = 1.271f, ArtYawDeg = 180f, HeldWeaponInMesh = true },   // art/parts-characters: the pry bar (handslot.r) and the barrel are modelled
-            // art/parts-characters: rebuilt from clean parts on the BuilderTex skeleton (rig-builder-4), so it plays that rig's own
+            // art/parts-characters: rebuilt from clean parts on the rig-builder-4 skeleton, so it plays that rig's own
             // Builder_Clips (hip-height ratio 1.31) instead of KayKit_Clips; the face is painted in the vertex colour (no decal
             // slot). Height: the Hero bind-pose top, the ladder on his back (2.392 m). Pre-parts: KayKit_Clips, BuilderFace.png
             // on FaceSlot 1, Height 2.33 (git history).
@@ -699,17 +649,6 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Builder_Hero", "Builder_LOD0", "Builder_LOD1", "Builder_Shadow" }, MaskCodes = new[] { 0, 8 },
                 OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = BuilderAzure, Crimson = BuilderCrimson, Height = 2.39f,
                 StrideScale = 1.31f, FaceTexture = null, FaceSlot = -1, VertexColourFace = true, ArtYawDeg = 180f, HeldWeaponInMesh = true },
-            // Batch 12 textured Builder pilot (-builderTex 1, build_char_tex.py): UV-mapped LOD0 (~7,000 tris), LOD1 (~1,800) and Shadow
-            // (<800) with a 1024 base colour (team cloth in its alpha), on the rig-builder-4 skeleton and its Builder_Clips (baked per
-            // class with foot IK, hip-height ratio 1.31 = StrideScale). Empty hands: the game hangs the mallet on handslot.r
-            // (HeldWeaponInMesh false). Height: the bind-pose LOD0 top, the chair on his back (2.3143 m).
-            // EXPERIMENTAL: weights at the inner thigh above the knee, the front of the shin and the right armpit are imperfect
-            // (see _source~/builder_tex/README.md); selected only by -builderTex 1.
-            new ModelSpec { Key = BuilderTex, AssetPath = "Assets/_Game/Art/Characters/BuilderTex/BuilderTex.fbx", Kind = ArtKind.Character, Rigged = true,
-                Bones = 41, ClipSource = "Assets/_Game/Art/Builder/Builder_Clips.fbx",
-                Meshes = new[] { "BuilderTex_LOD0", "BuilderTex_LOD1", "BuilderTex_Shadow" }, MaskCodes = new[] { 0 },
-                OutlinePx = CharacterHullPx, Rim = 0.6f, Authored = BuilderAzure, Crimson = BuilderCrimson, Height = 2.3143f,
-                StrideScale = 1.31f, ArtYawDeg = 180f },
             // rig-healer-1 (2026-11-14): the generated Healer body (octree shell; Hero 21.6k, LOD0 3.9k, LOD1 1.5k, Shadow 0.7k
             // tris) on the shared 41 skeleton names, whole-hand weights, leaf wings rigid on the chest (rig_body.py), clips baked
             // per class with foot IK (Healer_Clips.fbx; hip-height ratio = StrideScale). Empty hands: the game hangs the
@@ -744,7 +683,8 @@ namespace CriticalMass.Runtime.View.Art
                 Bones = 2, OwnClips = new[] { Idle, Shake }, Meshes = new[] { "KaijuMesh" }, MaskCodes = new[] { 0, 6 },
                 OutlinePx = CharacterHullPx, Authored = KaijuDefault(GlowNeutral), Height = 1.7f },
             KaijuHatchlingSpec(NewKaijuHatchling),
-            YoungKaiju(YoungKaijuHatchling, 2.266f),
+            KaijuEggPaintedSpec(),   // in the game whatever its switch says, so that a film can turn it on (NewKaijuEgg)
+            YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled"),
             YoungKaiju(YoungKaijuJuvenile, 3.648f, "Troubled"),
             // rig-kaiju-2 (2026-11-14, owner: "Switch, I love it"): the green-crystal adult from art/gen-models-2, rigged by
             // script (Kaiju/_rig2~/kr2_build.py): KAIJU_ADULT_BONES bones (the old names kept: Root, Hips, Spine, Chest, Neck,
@@ -760,6 +700,8 @@ namespace CriticalMass.Runtime.View.Art
                 Meshes = new[] { "Kaiju_TelegraphSpikes" }, OutlinePx = 0f, Authored = KaijuDefault(GlowAzure) },
             Prop(BiomassS, 0.5f), Prop(BiomassM, 0.8f), Prop(BiomassL, 1.2f), Prop(BiomassSprout, 0.25f),
             Prop(CorruptionS, 0.6f), Prop(CorruptionL, 1.2f), Prop(CarriedBundle, 0.55f),
+            new ModelSpec { Key = CarriedLoads, AssetPath = "Assets/_Game/Art/Loads/CarriedLoads.fbx", Kind = ArtKind.Prop, Meshes = Anim.CarriedLoads.Names,
+                MaskCodes = new[] { 0, 1, 2 }, OutlinePx = 2f, Authored = PropAzure, Crimson = PropCrimson },
             // CM b13 r3 ART (heights: Art/Blacksmith/_source~/manifest.json; triangles all six hut stages 4136, L0 2084).
             new ModelSpec { Key = BlacksmithHut, AssetPath = "Assets/_Game/Art/Blacksmith/BlacksmithHut.fbx", Kind = ArtKind.Prop,
                 Meshes = BlacksmithHutStages, MaskCodes = new[] { 0, 2, 4, 5, 8 }, OutlinePx = 2f,
@@ -806,10 +748,12 @@ namespace CriticalMass.Runtime.View.Art
                     Bones = 20, OwnClips = new[] { Idle, Walk, Roar, SlamWindup, Slam, Swipe, Berserk, KO }, Meshes = new[] { "Kaiju_Hero", "Kaiju_LOD0", "Kaiju_LOD1", "Kaiju_Shadow" },
                     MaskCodes = new[] { 0, 6 }, OutlinePx = CharacterHullPx, Rim = KaijuRim, Authored = KaijuDefault(GlowNeutral), Height = HatchlingHeight, FaceTexture = KaijuFace,
                     Expressions = KaijuExpressionTextures, ArtYawDeg = 180f };
-            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f);
+            ModelSpec s = YoungKaiju(YoungKaijuHatchling, 2.266f, "Troubled");
             s.Key = KaijuHatchling;
-            s.OwnClips = new[] { Idle, Walk, Run, Roar, Hatch, Swipe, Flinch };
+            s.OwnClips = new[] { Idle, Walk, Run, LookAround, Roar, Hatch, Swipe, Flinch, SlamWindup, Slam, Berserk, KO };
             s.RoarMouthAt = 1.4;
+            s.SlamLandsAt = 0.2333;
+            s.FallsByItself = true;
             return s;
         }
 
@@ -840,11 +784,11 @@ namespace CriticalMass.Runtime.View.Art
         {
             switch (cls)
             {
-                case ClassId.Warrior: return WarriorTexOn ? WarriorTex : _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
+                case ClassId.Warrior: return _newWarriorForTests != null ? (_newWarriorForTests.Value ? WarriorNew : Warrior) : WarriorModel(NewWarriorInSandbox, _sandboxOnScreen);
                 case ClassId.Miner: return _newMinerForTests != null ? (_newMinerForTests.Value ? MinerNew : Miner) : MinerModel(NewMinerInSandbox, _sandboxOnScreen);
                 case ClassId.Farmer: return _newFarmerForTests != null ? (_newFarmerForTests.Value ? FarmerNew : Farmer) : FarmerModel(NewFarmerInSandbox, _sandboxOnScreen);
                 case ClassId.Demolitions: return _newDemolitionsForTests != null ? (_newDemolitionsForTests.Value ? DemolitionsNew : Demolitions) : DemolitionsModel(NewDemolitionsInSandbox, _sandboxOnScreen);
-                case ClassId.Builder: return BuilderTexOn ? BuilderTex : _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
+                case ClassId.Builder: return _newBuilderForTests != null ? (_newBuilderForTests.Value ? BuilderNew : Builder) : BuilderModel(NewBuilderInSandbox, _sandboxOnScreen);
                 case ClassId.Healer: return _newHealerForTests != null ? (_newHealerForTests.Value ? HealerNew : Healer) : HealerModel(NewHealerInSandbox, _sandboxOnScreen);
                 default: return null;
             }
@@ -869,8 +813,9 @@ namespace CriticalMass.Runtime.View.Art
             }
         }
 
-        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson.</summary>
-        public static string HatchlingGlow(KaijuState state) => state == KaijuState.Crimson ? GlowCrimson : GlowNeutral;
+        /// <summary>The same for the hatchling: green as painted, red only when it fights for Crimson. With the lime crystals switched on, blue is Azure's alone.</summary>
+        public static string HatchlingGlow(KaijuState state) =>
+            state == KaijuState.Crimson ? GlowCrimson : state == KaijuState.Azure && KaijuLook.Lime ? GlowAzure : GlowNeutral;
 
         /// <summary>Resource node prop by kind and charges; null hides the node (a spent corruption node).</summary>
         public static string NodeModel(NodeKind kind, int charges)

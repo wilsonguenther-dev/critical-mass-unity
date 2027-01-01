@@ -120,7 +120,7 @@ namespace CriticalMass.Runtime.View.B13
 
         static Vector3Int Key(Vector3 v) => new Vector3Int(Mathf.RoundToInt(v.x * 1e4f), Mathf.RoundToInt(v.y * 1e4f), Mathf.RoundToInt(v.z * 1e4f));
 
-        static Mesh ToMesh(Piece p, string name)
+        internal static Mesh ToMesh(Piece p, string name)
         {
             var m = new Mesh { name = name, hideFlags = HideFlags.DontSave };
             m.SetVertices(p.Verts);

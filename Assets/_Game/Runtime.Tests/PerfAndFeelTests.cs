@@ -62,8 +62,9 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(1, AnimLod.PickLod(false, 25.1f, med));
             Assert.AreEqual(0, AnimLod.PickLod(false, 25f, high));
             Assert.IsTrue(high.Lod1Outline);
-            Assert.IsFalse(med.Lod1Outline);
-            Assert.IsFalse(low.Lod1Outline);
+            Assert.IsTrue(med.Lod1Outline);
+            Assert.IsTrue(low.Lod1Outline, "Low: every fighter keeps his line at any distance");
+            Assert.IsTrue(QualityTable.ForTitle(FramePolicy.LevelLow).Lod1Outline);
         }
 
         [Test]

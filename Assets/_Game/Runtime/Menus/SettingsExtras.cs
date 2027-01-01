@@ -25,6 +25,8 @@ namespace CriticalMass.Runtime.Menu
         public const string CleanHudKey = "cm.access.cleanHud";
         public const string SubtitlesKey = "cm.access.subtitles";
         public const string UiScaleKey = "cm.access.uiScale";
+        /// <summary>For a television seen from a sofa (Hud.Style.TvSize; default off).</summary>
+        public const string TvSizeKey = "cm.access.tvSize";
         /// <summary>Legacy key of the old opt-in "reduce flashing" switch (no longer read; see IntenseFlashingKey).</summary>
         public const string ReduceFlashingKey = GameSettings.ReduceFlashingKey;
         /// <summary>b15 safe defaults: INTENSE FLASHING, the opt-in (1 on, default 0).</summary>
@@ -40,7 +42,7 @@ namespace CriticalMass.Runtime.Menu
         public const string CleanHudMigrationKey = "cm.access.cleanHudMigrated";
         public const int CleanHudMigrationVersion = 1;
 
-        public static readonly string[] AllKeys = { HideNamesKey, CleanHudKey, SubtitlesKey, UiScaleKey, IntenseFlashingKey, ShakeAmountKey, ReduceMotionKey, View.Moments.BigMomentsSettings.ModeKey, FogOfWarKey };
+        public static readonly string[] AllKeys = { HideNamesKey, CleanHudKey, SubtitlesKey, UiScaleKey, TvSizeKey, IntenseFlashingKey, ShakeAmountKey, ReduceMotionKey, View.Moments.BigMomentsSettings.ModeKey, FogOfWarKey };
 
         /// <summary>UI scale choices in percent, screen order.</summary>
         public static readonly int[] UiScaleOptions = { 80, 90, 100, 110, 120, 130 };
@@ -53,11 +55,13 @@ namespace CriticalMass.Runtime.Menu
         public static event Action Changed;
 
         /// <summary>Hide player and bot names wherever the game shows them (default off).</summary>
-        public static bool HideNames { get => GetB(HideNamesKey, false); set => SetB(HideNamesKey, value); }
+        public static bool HideNames { get => GetB(HideNamesKey, Hud.MatchScreenTwo.On); set => SetB(HideNamesKey, value); }
         /// <summary>Hide the match HUD for clean footage (default off; this settings row only, no key in a match).</summary>
         public static bool CleanHud { get => GetB(CleanHudKey, false); set => SetB(CleanHudKey, value); }
         /// <summary>Show subtitles for spoken lines (default on).</summary>
         public static bool Subtitles { get => GetB(SubtitlesKey, true); set => SetB(SubtitlesKey, value); }
+        /// <summary>Bigger small words and an empty outer edge, for a television (default off).</summary>
+        public static bool TvSize { get => GetB(TvSizeKey, false); set => SetB(TvSizeKey, value); }
         /// <summary>Full-screen and HUD flashes limited to ReducedFlashesPerSecond, no invert frame (b15: the default; false
         /// only after the player turns INTENSE FLASHING on).</summary>
         public static bool ReduceFlashing { get => GameSettings.ReduceFlashing; set { GameSettings.ReduceFlashing = value; Changed?.Invoke(); } }
@@ -152,6 +156,27 @@ namespace CriticalMass.Runtime.Menu
 
         static string Aim(AimDevice d) => AimHelpSettings.Label(AimHelpSettings.Get(d));
 
+        /// <summary>The comfort page of TV size: what makes the game easier to see and to bear, the size of the words first.</summary>
+        public static List<MenuItem> BuildComfort(PauseMenu menu, RectTransform tab)
+        {
+            var items = new List<MenuItem>();
+            int row = 0;
+            items.Add(menu.Stepper(tab, row++, "TV SIZE", () => OnOff(TvSize), d => TvSize = !TvSize));
+            items.Add(menu.Stepper(tab, row++, "COLOUR-BLIND TEAMS", PauseMenu.ColoursText, PauseMenu.StepColours));
+            items.Add(menu.Stepper(tab, row++, "SUBTITLES", () => OnOff(Subtitles), d => Subtitles = !Subtitles));
+            items.Add(menu.Slider(tab, row++, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)));
+            items.Add(menu.Stepper(tab, row++, "REDUCE FLASHING", () => OnOff(!IntenseFlashing), d => IntenseFlashing = !IntenseFlashing));
+            items.Add(menu.Stepper(tab, row++, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion));
+            items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
+                d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
+            items.Add(menu.Stepper(tab, row++, "FIGHTER NAMES", () => OnOff(!HideNames), d => HideNames = !HideNames));
+            items.Add(menu.Stepper(tab, row++, "HUD SIZE", UiScaleText, StepUiScale));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
+            items.Add(menu.Stepper(tab, row++, "AIM HELP: KEYS ONLY", () => Aim(AimDevice.Keys), d => AimHelpSettings.Step(AimDevice.Keys, d)));
+            return items;
+        }
+
         /// <summary>The ACCESS tab (PauseMenu.ExtraTab.Build): its lines, a reset button and a note.</summary>
         public static List<MenuItem> BuildTab(PauseMenu menu, RectTransform tab)
         {
@@ -162,17 +187,18 @@ namespace CriticalMass.Runtime.Menu
             items.Add(menu.Stepper(tab, row++, "CLEAN HUD", () => OnOff(CleanHud), d => CleanHud = !CleanHud));
             items.Add(menu.Stepper(tab, row++, "SUBTITLES", () => OnOff(Subtitles), d => Subtitles = !Subtitles));
             items.Add(menu.Stepper(tab, row++, "UI SCALE", UiScaleText, StepUiScale));
+            items.Add(menu.Stepper(tab, row++, "TV SIZE", () => OnOff(TvSize), d => TvSize = !TvSize));
             // b15 safe defaults: the row names what ON does (more and brighter flashes); OFF is the safe default.
             items.Add(menu.Stepper(tab, row++, "INTENSE FLASHING", () => OnOff(IntenseFlashing), d => IntenseFlashing = !IntenseFlashing));
             items.Add(menu.Stepper(tab, row++, "REDUCE MOTION", () => OnOff(ReduceMotion), d => ReduceMotion = !ReduceMotion));
             items.Add(menu.Slider(tab, row++, "CAMERA SHAKE", () => Shake01, v => ShakeAmount = Mathf.RoundToInt(v * 100f)));
             // Big moments (screen takeovers): full, reduced (corner callouts only), off.
-            items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
+            if (!demo) items.Add(menu.Stepper(tab, row++, "BIG MOMENTS", () => View.Moments.BigMomentsSettings.Label(View.Moments.BigMomentsSettings.Mode),
                 d => View.Moments.BigMomentsSettings.Mode = View.Moments.BigMomentsSettings.Step(View.Moments.BigMomentsSettings.Mode, d)));
             // Owner, 2026-11-14: GORE intensity (the Game tab's row, same setting): FULL, REDUCED, OFF (b15: OFF default).
             if (!demo) items.Add(menu.Stepper(tab, row++, "GORE", () => global::CriticalMass.Runtime.View.Effects.GoreGate.Label(GameSettings.Gore), d => GameSettings.Gore = global::CriticalMass.Runtime.View.Effects.GoreGate.Step(GameSettings.Gore, d)));
             // Batch 12 item P: fog of war, ON default (Full profile only; Classic never shows it).
-            items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
+            if (!demo) items.Add(menu.Stepper(tab, row++, "FOG OF WAR", () => OnOff(FogOfWar), d => FogOfWar = !FogOfWar));
             // Lane I (master plan call 8): aim help per device class. Mouse LOW, controller and keys HIGH by default.
             items.Add(menu.Stepper(tab, row++, "AIM HELP: MOUSE", () => Aim(AimDevice.Mouse), d => AimHelpSettings.Step(AimDevice.Mouse, d)));
             items.Add(menu.Stepper(tab, row++, "AIM HELP: CONTROLLER", () => Aim(AimDevice.Controller), d => AimHelpSettings.Step(AimDevice.Controller, d)));

@@ -112,6 +112,8 @@ namespace CriticalMass.Runtime.Hud.Interact
         Text _scoreA, _scoreC, _clock, _kaijuState, _allyA, _allyC, _closeKey, _hints;
         VectorShape _hillBar, _allyBar;
         readonly VectorShape[] _rage = new VectorShape[5];
+        VectorShape _corruptBar;   // the demo has it in place of the five marks
+        Text _corruptWord;
 
         // map tooltip (fixed fields, value strings from caches)
         RectTransform _tip;
@@ -191,6 +193,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
+            TvSpace.Add(_space, 1f);   // the panel is inside the edge as it is; only its small words grow
             BuildFrame();
 
             // viewport: sky behind, the masked map layer, then the marker layer (unscaled, centre origin)
@@ -384,8 +387,17 @@ namespace CriticalMass.Runtime.Hud.Interact
             _allyBar = MenuUi.Shape(_space, "Allegiance Bar", ShapeKind.RoundRect, x, ViewY + 214f, w, 18f, CMTokens.Azure.Color, -1f);
             _allyBar.EmptyColor = CMTokens.Crimson.Color;
             _allyBar.Fill01 = 0.5f;
-            MenuUi.Fit(Side("Rage Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, Demo.DemoBuild.On ? "WILD" : "RAGE"), 15);
-            for (int i = 0; i < _rage.Length; i++)
+            if (Demo.DemoBuild.On)
+            {
+                // the same bar and number as in the kaiju's box of the match
+                Side("Corruption Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 240f, 150f, 26f, "CORRUPTION");
+                _corruptBar = MenuUi.Shape(_space, "Corruption Bar", ShapeKind.RoundRect, x + 160f, ViewY + 244f, w - 230f, 18f, CMTokens.Corruption.Color, -1f);
+                _corruptBar.EmptyColor = CMTokens.MeterEmpty.Color;
+                _corruptBar.Fill01 = 0f;
+                _corruptWord = Side("Corruption", CMTokens.Mono, Small, Cream, TextAnchor.MiddleRight, x + w - 64f, ViewY + 240f, 64f, 26f, "0");
+            }
+            else MenuUi.Fit(Side("Rage Head", CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x, ViewY + 242f, 120f, 22f, "WILD"), 15);
+            for (int i = 0; i < _rage.Length && _corruptBar == null; i++)
             {
                 VectorShape p = MenuUi.Shape(_space, "Rage " + i, ShapeKind.TriangleDown, x + 70f + i * 26f, ViewY + 244f, 22f, 18f, CMTokens.MeterEmpty.Color, 4f);
                 p.OutlinePx = 2f;
@@ -408,8 +420,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             LegendIcon(x, ly, UiIcons.MapCrown, plain ? "The hill and who holds it" : "The hill: owner and capture share"); ly += step;
             LegendIcon(x, ly, UiIcons.MapEgg, "Egg at the shrine, then the Kaiju"); ly += step;
             LegendIcon(x, ly, UiIcons.Banner[0], plain ? "Base: where a team starts" : "Base: spawn and safe ground"); ly += step;
-            LegendDisc(x, ly, CMTokens.Biomass.Color, plain ? DemoHudWords.FeedSource : "Biomass source (feeds allegiance)"); ly += step;
-            LegendDisc(x, ly, CMTokens.Corruption.Color, plain ? "Corruption source (can turn it wild)" : "Corruption source (raises rage)"); ly += step;
+            _bioWord = LegendDisc(x, ly, CMTokens.Biomass.Color, SourceWords(false, false, plain)); ly += step;
+            _darkWord = LegendDisc(x, ly, CMTokens.Corruption.Color, SourceWords(true, false, plain)); ly += step;
             if (!plain)
             {
                 VectorShape ping = MenuUi.Shape(_space, "Legend Ping", ShapeKind.TriangleDown, x + 2f, ly + 2f, 22f, 22f, CMTokens.MeterOrange.Color, 4f);
@@ -429,12 +441,22 @@ namespace CriticalMass.Runtime.Hud.Interact
             Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
-        void LegendDisc(float x, float y, Color c, string word)
+        Text _bioWord, _darkWord;
+
+        /// <summary>The list's words for a source, before and after the hatch.</summary>
+        public static string SourceWords(bool dark, bool hatched, bool demo) => demo ? DemoHudWords.Source(dark, hatched)
+            : dark ? (hatched ? "Corruption: no egg to feed" : "Corruption source (can turn it wild)") : hatched ? "Biomass: no egg to feed" : "Biomass source (feeds allegiance)";
+
+        /// <summary>What the map says over a source when it is pointed at.</summary>
+        public static string SourceHover(bool dark, bool hatched, bool demo) => hatched ? DemoHudWords.NoEggHover
+            : dark ? "CAN TURN THE EGG WILD" : demo ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE";
+
+        Text LegendDisc(float x, float y, Color c, string word)
         {
             VectorShape d = MenuUi.Shape(_space, "Legend " + word, ShapeKind.Circle, x + 3f, y + 3f, 20f, 20f, c, 8f);
             d.OutlinePx = 2f;
             d.RimPx = 0f;
-            Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
+            return Side("Legend Word " + word, CMTokens.Ui, Least, Cream, TextAnchor.MiddleLeft, x + 38f, y, SideW - 38f, 26f, word);
         }
 
         void BuildTip()
@@ -590,14 +612,20 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_scoreA, NumberCache.Int(s.ScoreAzure));
             HudText.Set(_scoreC, NumberCache.Int(s.ScoreCrimson));
             _hillBar.Fill01 = s.HillShareAzure;
-            HudText.Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : NumberCache.Mmss(s.ClockRemaining));
+            HudText.Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : ClockWords(s.ClockRemaining));
             _clock.color = !s.FreePlay && s.ClockRemaining <= 60 ? Brass : Cream;
             float allyTotal = s.AllegianceAzure + s.AllegianceCrimson;
             _allyBar.Fill01 = allyTotal > 1e-4f ? s.AllegianceAzure / allyTotal : 0.5f;
             HudText.Set(_allyA, NumberCache.Int(Mathf.RoundToInt(s.AllegianceAzure)));
             HudText.Set(_allyC, NumberCache.Int(Mathf.RoundToInt(s.AllegianceCrimson)));
+            if (_corruptBar != null)
+            {
+                int c = DemoHooks.CorruptionNumber(w);
+                _corruptBar.Fill01 = c / (float)DemoHooks.CorruptionMax;
+                HudText.Set(_corruptWord, NumberCache.Int(c));
+            }
             int rage = Mathf.FloorToInt(s.Instability01 * _rage.Length + 1e-4f);
-            for (int i = 0; i < _rage.Length; i++) _rage[i].SetFill(i < rage ? CMTokens.Meat.Color : CMTokens.MeterEmpty.Color);
+            for (int i = 0; i < _rage.Length && _corruptBar == null; i++) _rage[i].SetFill(i < rage ? CMTokens.Meat.Color : CMTokens.MeterEmpty.Color);
             bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
             HudText.Set(_kaijuState, KaijuWord(s, egg));
             _kaijuState.color = KaijuColour(s.Kaiju, egg);
@@ -610,12 +638,14 @@ namespace CriticalMass.Runtime.Hud.Interact
             HudText.Set(_hillC, NumberCache.Int(s.OnHillCrimson));
 
             // kaiju or egg
-            _kaijuIcon.Set(egg ? UiIcons.MapEgg : s.Kaiju == KaijuState.Azure ? UiIcons.Adult[1] : s.Kaiju == KaijuState.Crimson ? UiIcons.Adult[2] :
-                s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : UiIcons.Hatchling, _tier);
+            _kaijuIcon.Set(egg ? UiIcons.EggFor(UiIcons.MapEgg, View.Art.NewKaijuEgg.Purple(w)) : s.Kaiju == KaijuState.Azure ? UiIcons.Adult[1] : s.Kaiju == KaijuState.Crimson ? UiIcons.Adult[2] :
+                s.Kaiju == KaijuState.Berserk ? UiIcons.Adult[3] : NewMenuPictures.NoSide, _tier);
             _kaijuX = egg ? map.Shrine.X : w.Kaiju.X;
             _kaijuZ = egg ? map.Shrine.Z : w.Kaiju.Z;
             _kaijuHp.Fill01 = s.KaijuMeter01;
             _kaijuHp.SetFill(egg ? CMTokens.EggSeam.Color : s.Kaiju == KaijuState.Berserk ? CMTokens.Corruption.Color : CMTokens.MeterOrange.Color);
+            HudText.Set(_bioWord, SourceWords(false, !egg, Demo.DemoBuild.On));
+            HudText.Set(_darkWord, SourceWords(true, !egg, Demo.DemoBuild.On));
             HudText.Set(_kaijuWord, egg ? HatchWord(s.UntilHatch) : KaijuWord(s, false));
             _shrine.gameObject.SetActive(!egg);
 
@@ -773,6 +803,59 @@ namespace CriticalMass.Runtime.Hud.Interact
                 m.Rt.anchoredPosition = v;
             }
             if (_youShown) _you.anchoredPosition = SimToView(_youX, _youZ);
+            if (Demo.DemoBuild.On) SpreadNames();
+        }
+
+        // ---- the demo's map: no name lies on another name or on a mark. The first in line keeps its place; the next goes over,
+        // right or left of its mark, and a teammate's name that fits nowhere waits (its badge still shows the class).
+
+        readonly Rect[] _laid = new Rect[MaxActors + 16];
+        int _laidN;
+        readonly System.Collections.Generic.Dictionary<Text, Vector2> _nameHome = new System.Collections.Generic.Dictionary<Text, Vector2>();
+
+        void SpreadNames()
+        {
+            _laidN = 0;
+            Lay(Around(_hill, 46f, 27f));
+            Lay(Around(_kaiju, 26f, 26f));
+            if (_youShown) Lay(Around(_you, 18f, 18f));
+            for (int t = 0; t < 2; t++) Lay(Around(_bases[t], 18f, 14f));
+            if (_youShown) SpreadName(_you, "Label", true);
+            SpreadName(_hill, "Label", true);
+            SpreadName(_kaiju, "Word", true);
+            if (_shrine.gameObject.activeSelf) SpreadName(_shrine, "Label", false);
+            for (int t = 0; t < 2; t++) SpreadName(_bases[t], "Label", true);
+            for (int i = 0; i < MaxActors; i++)
+            {
+                ActorMarker m = _actors[i];
+                if (m.Shown && !m.Enemy) SpreadName(m.Rt, m.Name, false);
+            }
+        }
+
+        void Lay(Rect r) { if (_laidN < _laid.Length) _laid[_laidN++] = r; }
+        static Rect Around(RectTransform mark, float halfW, float halfH) => new Rect(mark.anchoredPosition.x - halfW, mark.anchoredPosition.y - halfH, 2f * halfW, 2f * halfH);
+
+        void SpreadName(RectTransform mark, string child, bool always)
+        {
+            Transform t = mark.Find(child);
+            if (t != null) SpreadName(mark, t.GetComponent<Text>(), always);
+        }
+
+        void SpreadName(RectTransform mark, Text name, bool always)
+        {
+            RectTransform rt = name.rectTransform;
+            if (!_nameHome.TryGetValue(name, out Vector2 home)) _nameHome[name] = home = rt.anchoredPosition;
+            float wide = Mathf.Min(rt.sizeDelta.x, ContainedText.NaturalWidth(name) + 4f), high = Mathf.Min(rt.sizeDelta.y, 26f);
+            Vector2 half = mark.sizeDelta * 0.5f, box = rt.sizeDelta;
+            // the middle of the name from the middle of the mark, as built (top-left pivots, y down from the mark's corner)
+            float inset = name.alignment == TextAnchor.MiddleLeft ? wide * 0.5f : name.alignment == TextAnchor.MiddleRight ? box.x - wide * 0.5f : box.x * 0.5f;
+            var own = new Vector2(home.x - half.x + inset, half.y + home.y - box.y * 0.5f);
+            int spot = MapNames.Pick(mark.anchoredPosition, own, new Vector2(wide, high), half, _laid, _laidN, new Vector2(ViewW, ViewH) * 0.5f, out Rect at);
+            bool shown = spot >= 0 || always;
+            if (name.gameObject.activeSelf != shown) name.gameObject.SetActive(shown);
+            if (!shown) return;
+            rt.anchoredPosition = home + (at.center - mark.anchoredPosition - own);
+            Lay(at);
         }
 
         // ---------------------------------------------------------------- hover and tooltip
@@ -881,7 +964,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
                     if (egg)
-                        SetTip("KAIJU EGG", Demo.DemoBuild.On ? DemoHudWords.FeedToWin : "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", NumberCache.Mmss(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
+                        SetTip("KAIJU EGG", Demo.DemoBuild.On ? DemoHudWords.FeedToWin : "FEED IT TO WIN ITS ALLEGIANCE", "HATCHES IN", ClockWords(s.UntilHatch), "", "", "DISTANCE", Distance(_kaijuX, _kaijuZ));
                     else
                         SetTip("THE KAIJU", KaijuWord(s, false), "HEALTH", NumberCache.Int(Mathf.CeilToInt((float)Math.Max(0, w.Kaiju.Hp))), "/",
                             NumberCache.Int(Mathf.CeilToInt((float)w.Kaiju.MaxHp)), "DISTANCE", Distance(_kaijuX, _kaijuZ));
@@ -901,7 +984,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 {
                     ResourceNode n = w.Nodes[i];
                     bool corrupt = n.Kind == NodeKind.Corruption;
-                    SetTip(corrupt ? "CORRUPTION" : "BIOMASS", corrupt ? (Demo.DemoBuild.On ? "CAN TURN THE KAIJU WILD" : "RAISES THE KAIJU'S RAGE") : Demo.DemoBuild.On ? DemoHudWords.FeedsEgg : "FEEDS THE KAIJU'S ALLEGIANCE", "CHARGES",
+                    SetTip(corrupt ? (Demo.DemoBuild.On ? "DARK CRYSTALS" : "CORRUPTION") : "BIOMASS", SourceHover(corrupt, _world.Match.Hatched && _world.Kaiju.State != KaijuState.Egg, Demo.DemoBuild.On), "CHARGES",
                         NumberCache.Int(Math.Max(0, n.Charges)), "/", NumberCache.Int(Math.Max(0, n.MaxCharges)), "DISTANCE", Distance(n.X, n.Z));
                     break;
                 }
@@ -932,7 +1015,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             bool pad = d == ControlDevice.Gamepad;
             string ping = DemoHud.Active || Demo.DemoBuild.On ? "" : pingKey + "  HOLD TO PING      ";
             HudText.Set(_hints, pad
-                ? "LT / RT  ZOOM      R STICK  PAN      " + ping + mapKey + " / B  CLOSE"
+                ? "L STICK  PAN      LT / RT  ZOOM      " + ping + mapKey + " / B  CLOSE"
                 : "WHEEL  ZOOM      DRAG  PAN      " + ping + mapKey + " / ESC  CLOSE");
             HudText.Set(_closeKey, (pad ? "B" : mapKey) + "  CLOSE");
         }
@@ -968,6 +1051,9 @@ namespace CriticalMass.Runtime.Hud.Interact
         public Vector2 KaijuView => _kaiju.anchoredPosition;
         public bool PingShown(int slot) => _pings[slot].gameObject.activeSelf;
         public Vector2 PingView(int slot) => _pings[slot].anchoredPosition;
+        /// <summary>The map's clocks read like the score box's: "7:56".</summary>
+        public static string ClockWords(double seconds) => DemoHud.Active || Demo.DemoBuild.On ? DemoHudWords.Clock(seconds) : NumberCache.Mmss(seconds);
+
         public string ActorName(int id) => _actors[id].Name.text;
 
         // ---------------------------------------------------------------- words
@@ -977,8 +1063,7 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         static string KaijuWord(HudState s, bool egg) =>
             egg ? "EGG" : s.Kaiju == KaijuState.Azure ? "AZURE" : s.Kaiju == KaijuState.Crimson ? "CRIMSON" :
-            Demo.DemoBuild.On || DemoHud.Active ? (s.Kaiju == KaijuState.Berserk ? "WILD" : "NO SIDE") :   // there wild means corrupted, nothing else
-            s.Kaiju == KaijuState.Berserk ? "BERSERK" : "WILD";
+            s.Kaiju == KaijuState.Berserk ? "WILD" : "NO SIDE";   // wild means corrupted, nothing else
 
         static Color KaijuColour(KaijuState k, bool egg) =>
             egg ? CMTokens.EggSeam.Color : k == KaijuState.Azure ? CMTokens.Azure.Color : k == KaijuState.Crimson ? CMTokens.Crimson.Color :

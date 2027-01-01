@@ -68,6 +68,10 @@ namespace CriticalMass.Runtime.Flow
         protected virtual string HintKeys => "ENTER SELECT   ·   ESC BACK";
         protected virtual string HintPad => "A SELECT   ·   B BACK";
         protected virtual float WashAlpha => 0.55f;
+        /// <summary>A new press while the page is still opening counts once it listens (EarlyPress). Not on a page that comes by
+        /// itself while the player is still pressing things.</summary>
+        protected virtual bool KeepsEarlyPresses => true;
+        bool _backWaits;
         /// <summary>The painted picture behind the screen in the demo build's look (WoodSprites.Backdrops); null = this screen
         /// does not wear the look.</summary>
         protected virtual string Backdrop => null;
@@ -115,6 +119,7 @@ namespace CriticalMass.Runtime.Flow
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
             Space = space;
+            TvSpace.Add(space);
             using (MenuLook.BeginMenu(Painted)) BuildContent(space);
             using (MenuLook.BeginMenu(Painted))
                 _hint = MenuUi.Label(space, "Hint", CMTokens.Ui, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter, 260f, HintY, 1400f, 36f, "", 2f);
@@ -137,6 +142,8 @@ namespace CriticalMass.Runtime.Flow
             _group.alpha = 0f;
             _rise.anchoredPosition = new Vector2(0f, -UiMotion.Rise);
             MenuItem.SubmitBlockedUntil = Mathf.Max(MenuItem.SubmitBlockedUntil, Time.unscaledTime + SubmitGuardSeconds);
+            if (!KeepsEarlyPresses) MenuItem.DropEarlyPresses();
+            _backWaits = false;
             OnShow();
             _lastFocus = null;
             Focus(DefaultFocus);
@@ -272,7 +279,17 @@ namespace CriticalMass.Runtime.Flow
             else if (!OwnSelectableFocused()) Focus(_lastFocus);
 
             Gamepad pad = Gamepad.current;
-            if (pad != null && pad.buttonEast.wasPressedThisFrame && Time.unscaledTime >= MenuItem.SubmitBlockedUntil) Back();
+            bool back = pad != null && pad.buttonEast.wasPressedThisFrame;
+            if (Time.unscaledTime < MenuItem.SubmitBlockedUntil)
+            {
+                if (back && EarlyPress.KeepsNow) _backWaits = true;
+                Tick();
+            }
+            else if (back || _backWaits)
+            {
+                _backWaits = false;
+                Back();
+            }
             else Tick();
         }
 
@@ -341,8 +358,9 @@ namespace CriticalMass.Runtime.Flow
             return it;
         }
 
-        /// <summary>Explicit wrapping up/down navigation through the interactable items (coming-soon lines are skipped).</summary>
-        public static void ChainVertical(IList<MenuItem> items)
+        /// <summary>Explicit up/down navigation through the interactable items (coming-soon lines are skipped). ends = the list
+        /// stops at its first and last item in place of jumping round.</summary>
+        public static void ChainVertical(IList<MenuItem> items, bool ends = false)
         {
             var live = new List<MenuItem>();
             for (int i = 0; i < items.Count; i++)
@@ -352,8 +370,8 @@ namespace CriticalMass.Runtime.Flow
                 live[i].navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = live[(i + live.Count - 1) % live.Count],
-                    selectOnDown = live[(i + 1) % live.Count],
+                    selectOnUp = ends && i == 0 ? null : live[(i + live.Count - 1) % live.Count],
+                    selectOnDown = ends && i == live.Count - 1 ? null : live[(i + 1) % live.Count],
                 };
             }
             for (int i = 0; i < items.Count; i++)

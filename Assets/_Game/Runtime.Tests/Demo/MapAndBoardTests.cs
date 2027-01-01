@@ -37,6 +37,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TearDown]
         public void TearDown()
         {
+            MatchScreenTwo.Override = null;
             CameraHeading.Pin = _pin;
             DemoBuild.On = false;
             DepthNames.Unbind();
@@ -229,13 +230,15 @@ namespace CriticalMass.Runtime.Tests.Demo
                 for (int i = 0; i < w.ActorCount; i++) w.Actors[i].Cls = i == 0 ? third : ClassId.Farmer;
                 Call("ShowLegend", w, w.Actors[0].Team, false, false, false);
             }
-            bool[] Shown() => Enumerable.Range(0, 4).Select(hud.LegendRow).ToArray();   // to pick up, ladder or bridge, mine, TNT
+            bool[] Shown() => Enumerable.Range(0, hud.LegendRows).Select(hud.LegendRow).ToArray();   // ladder or bridge, mine, TNT
             Team(ClassId.Warrior);
-            CollectionAssert.AreEqual(new[] { true, false, false, false }, Shown());
+            CollectionAssert.AreEqual(new[] { false, false, false }, Shown());
             Team(ClassId.Builder);
-            CollectionAssert.AreEqual(new[] { true, true, false, false }, Shown());
+            CollectionAssert.AreEqual(new[] { true, false, false }, Shown());
             Team(ClassId.Demolitions);
-            CollectionAssert.AreEqual(new[] { true, false, true, true }, Shown());
+            CollectionAssert.AreEqual(new[] { false, true, true }, Shown());
+            Assert.IsFalse(hud.LegendRow(hud.LegendRows), "a row it does not have");
+            Assert.IsFalse(hud.LegendRow(-1));
             float bottom = -FullMapView.PanelH;
             foreach (RectTransform row in view.Panel)
                 if (row.name.StartsWith("Legend Row ") && row.gameObject.activeSelf)
@@ -264,7 +267,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     StringAssert.EndsWith(classes[cls].ToUpperInvariant(), board.Cell(team, r, 0).ToUpperInvariant());
                     StringAssert.DoesNotMatch("(?i)brawler|harvester|sapper|guard", board.Cell(team, r, 0));
                     StringAssert.StartsWith(id == 0 ? "YOU" : DepthNames.Name(id), board.Cell(team, r, 0).ToUpperInvariant());
-                    Assert.AreEqual(BoldLook.Figure((ClassId)cls), board.Portrait(team, r).name, "the class's own picture");
+                    Assert.AreEqual(BoldLook.Figure((ClassId)cls, team), board.Portrait(team, r).name, "the class's own picture");
                 }
             }
             // A change of class changes the word.
@@ -275,14 +278,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheBoardLeavesOutDamageAndHealingAndIsLargeEnough()
+        public void TheBoardLeavesOutDamageAndHealingAndIsLargeEnough([Values] bool two)
         {
+            MatchScreenTwo.Override = two;
             GameObject host = Host();
             Scoreboard board = host.AddComponent<Scoreboard>();
             board.Build();
             Text[] words = host.GetComponentsInChildren<Text>(true);
             string[] heads = words.Where(t => t.name.StartsWith("Heading ") && t.transform.parent.name == "Azure Table").Select(t => t.text).ToArray();
-            CollectionAssert.AreEquivalent(new[] { "Fighter", "KO", "Assists", "Deaths", "Hill sec", "Biomass", "Corruption" }, heads);
+            CollectionAssert.AreEquivalent(two ? new[] { "Fighter", "Hill seconds", "Knock-outs", "Fed the egg" }
+                : new[] { "Fighter", "KO", "Assists", "Deaths", "Hill sec", "Biomass", "Corruption" }, heads);
             foreach (Text t in words)
             {
                 if (t.name.StartsWith("Heading ")) Assert.GreaterOrEqual(Size(t), 22, t.text);

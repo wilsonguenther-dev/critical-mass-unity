@@ -177,8 +177,44 @@ namespace CriticalMass.Runtime.Tests
                 }
         }
 
+        /// <summary>Another test's look at every demo page, in place of the check of this one.</summary>
+        static Action<string, GameObject> _look;
+
+        /// <summary>Builds every page of the demo, one after the other, and shows each to look (the page's name, its host).</summary>
+        internal static void EachDemoPage(Action<string, GameObject> look)
+        {
+            _look = look;
+            try { DemoPages(new List<string>()); }
+            finally { _look = null; }
+        }
+
+        /// <summary>The visible lines of one canvas laid out at a screen shape: the words as drawn, in the root's units (y up).</summary>
+        internal static List<KeyValuePair<Text, Rect>> Lines(Canvas c, Vector2 shape)
+        {
+            LayOut(c, shape);
+            var root = (RectTransform)c.transform;
+            var lines = new List<KeyValuePair<Text, Rect>>();
+            foreach (Text t in c.GetComponentsInChildren<Text>(false))
+            {
+                if (!Visible(t, root)) continue;
+                Rect ink = Ink(t, root);
+                for (Transform p = t.transform.parent; p != null && p != root; p = p.parent)
+                    if (p.GetComponent<RectMask2D>() != null) ink = Intersect(ink, In(root, (RectTransform)p));
+                if (ink.width >= 0.5f && ink.height >= 0.5f) lines.Add(new KeyValuePair<Text, Rect>(t, ink));
+            }
+            return lines;
+        }
+
+        /// <summary>The page's words are on their panels and off each other at one shape.</summary>
+        internal static void CheckOne(string screen, Canvas c, Vector2 shape, List<string> bad)
+        {
+            LayOut(c, shape);
+            Check(screen, c, shape, bad);
+        }
+
         static void CheckAllShapes(string screen, GameObject host, List<string> bad)
         {
+            if (_look != null) { _look(screen, host); return; }
             var roots = new List<Canvas>();
             foreach (Canvas c in host.GetComponentsInChildren<Canvas>(true))
                 if (c.GetComponentsInParent<Canvas>(true).Length == 1) roots.Add(c);
@@ -269,6 +305,12 @@ namespace CriticalMass.Runtime.Tests
         {
             MenuLook.WoodMenus = MenuLook.WoodMatch = wood;
             var bad = new List<string>();
+            DemoPages(bad);
+            Report(bad, "lines out of their box or into another line");
+        }
+
+        static void DemoPages(List<string> bad)
+        {
             ClassId was = ClassSelect.SelectedClass;
             DemoBuild.On = true;
             try
@@ -309,7 +351,14 @@ namespace CriticalMass.Runtime.Tests
                     Credits c = go.AddComponent<Credits>();
                     Invoke(c, "Build");
                     Invoke(c, "RefreshSound");
-                }, bad);
+                }, bad, (go, check) =>
+                {
+                    Credits c = go.GetComponent<Credits>();
+                    check("credits");
+                    c.ShowLicences(true);
+                    check("licences");
+                    MenuItem.SubmitBlockedUntil = 0f;
+                });
                 Build("Demo controls", go => Invoke(go.AddComponent<ControlsCardScreen>(), "Build"), bad, (go, check) =>
                 {
                     ControlsCardScreen s = go.GetComponent<ControlsCardScreen>();
@@ -356,7 +405,6 @@ namespace CriticalMass.Runtime.Tests
                 MenuLook.WoodMenus = MenuLook.WoodMatch = false;
                 ClassSelect.SelectedClass = was;
             }
-            Report(bad, "lines out of their box or into another line");
         }
 
         // ---------------------------------------------------------------- 5. settings columns

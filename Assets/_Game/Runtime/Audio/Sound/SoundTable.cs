@@ -149,7 +149,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("hit_armor", F("impactPlate_medium_000", "impactPlate_medium_001"), null, 0.48f, 1f, 0.08f, 4, 0.05f, 38, Mid),
             C("block_shield", F("impactPlate_light_000", "impactPlate_light_002"), null, 0.5f, 1.2f, 0.06f, 3, 0.06f, 40, Mid),
             C("block_heavy", F("impactPlate_heavy_001"), null, 0.6f, 1f, 0.04f, 2, 0.1f, 45, Mid),
+            // The sandbox: the shield he holds is wood in a rim of stone; the same recipe when the block is mine.
+            C("shield_hit", null, S("shield_hit"), 0.55f, 1f, 0.05f, 3, 0.05f, 42, Mid, variants: 2),
+            C("own_shield", null, S("shield_hit"), 0.75f, 1f, 0.03f, 2, 0f, 88, Ui, caption: "Blocked", variants: 2),
+            C("shield_up", null, S("shield_up"), 0.5f, 1f, 0.04f, 2, 0.2f, 32, Mid, variants: 1),
             C("hit_stone", null, S("hit_stone"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid),
+            C("pillar_hit", null, S("hit_stone"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid, layer: "pillar_rock", layerGain: 0.7f),   // the knock, and the pillar rocking under it
+            C("pillar_rock", null, S("pillar_rock"), 0.4f, 1f, 0.06f, 2, 0.08f, 28, Mid, variants: 1),
             C("hit_wood", null, S("hit_wood"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid),
             C("kaiju_melee", F("impactPunch_heavy_002"), null, 0.8f, 0.8f, 0.05f, 2, 0.1f, 70, Far),
             C("kaiju_hurt", null, S("kaiju_hurt"), 0.55f, 1f, 0.08f, 3, 0.06f, 35, Far),
@@ -211,6 +217,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("heal_cast", null, S("heal_cast"), 0.5f, 1f, 0.03f, 2, 0.15f, 35, Mid),
             C("heal_pulse", null, S("heal_pulse"), 0.6f, 1f, 0.02f, 1, 0.3f, 55, Far, caption: "Healing wings"),
             C("heal_landed", null, S("heal_landed"), 0.4f, 1f, 0.05f, 3, 0.1f, 30, Near),
+            C("mend_note", null, S("mend_note"), 0.7f, 1f, 0f, 1, 0.25f, 88, Ui, variants: 1),   // I am healed: one warm note, only for me
             C("heal_tick", null, S("heal_tick"), 0.25f, 1f, 0.1f, 1, 0.8f, 10, Near),
             C("purify", null, S("purify"), 0.55f, 1f, 0.03f, 1, 0.5f, 50, Far, caption: "Egg purified"),
 
@@ -221,24 +228,38 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("piece_expire", F("impactPlank_medium_001"), S("piece_expire"), 0.55f, 1f, 0.06f, 2, 0.2f, 40, Mid),
             C("piece_break", F("impactPlank_medium_001"), S("hit_wood"), 0.6f, 0.9f, 0.06f, 2, 0.15f, 40, Mid),
             C("piece_pickup", null, S("pickup_lift"), 0.4f, 1f, 0.06f, 2, 0.15f, 20, Near),
+            // ---- the sandbox Builder's stone walls
+            C("stone_set", null, S("stone_set"), 0.6f, 1f, 0.05f, 3, 0.05f, 36, Mid, variants: 2),
+            C("stone_crack", null, S("stone_crack"), 0.6f, 1f, 0.05f, 2, 0.08f, 42, Mid, variants: 2),
+            C("stone_fall", null, S("stone_fall"), 0.8f, 1f, 0.04f, 2, 0.15f, 60, Far, caption: "Wall falls", variants: 1),
 
             // ---- the Kaiju
             C("kaiju_hatch", null, S("kaiju_hatch"), 1f, 1f, 0f, 1, 2f, 100, Huge, caption: "The Kaiju hatches", variants: 1),
             C("egg_knock", null, S("egg_knock"), 0.6f, 1f, 0.06f, 2, 0.05f, 92, Huge, caption: "Something knocks inside the egg", variants: 2),
             C("hatch_land", null, S("hatch_land"), 0.95f, 1f, 0.02f, 1, 1f, 96, Huge, variants: 1),
             C("kaiju_roar", null, S("kaiju_roar"), 0.9f, 1f, 0.04f, 1, 1.5f, 90, Huge, caption: "Kaiju roars", variants: 2),
-            C("kaiju_roar_wild", null, S("kaiju_roar_wild"), 1f, 1f, 0.02f, 1, 1.5f, 97, Huge, caption: "Kaiju roars, furious", variants: 1),
+            C("kaiju_roar_wild", null, S("kaiju_roar_wild"), 1f, 1f, 0.02f, 1, 1.5f, 97, Huge, caption: "Kaiju roars, confused", variants: 1),
             C("young_roar", null, S("young_roar"), 0.7f, 1f, 0.05f, 1, 1f, 62, Far, caption: "Young kaiju roars", variants: 2),
             C("young_huff", null, S("young_huff"), 0.4f, 1f, 0.06f, 1, 0.5f, 45, Mid, variants: 1),
             C("young_grumble", null, S("young_grumble"), 0.55f, 1f, 0.06f, 1, 0.8f, 50, Mid, caption: "Young kaiju grumbles", variants: 1),
             C("young_snuffle", null, S("young_snuffle"), 0.4f, 1f, 0.06f, 1, 0.8f, 40, Mid, variants: 1),
             C("young_hit", null, S("young_hit"), 0.8f, 1f, 0.06f, 3, 0.04f, 60, Mid),
             C("kaiju_growl", null, S("kaiju_growl"), 0.7f, 1f, 0.05f, 1, 1f, 70, Far),
+            // His voice through his life (KaijuVoice): the baby, the sleepy one, the grown one, the corrupted one.
+            C("baby_roar", null, S("baby_roar"), 1f, 1f, 0.03f, 1, 1f, 92, Huge, caption: "The baby kaiju roars", variants: 1),
+            C("baby_peep", null, S("baby_peep"), 0.5f, 1f, 0.07f, 1, 0.6f, 45, Mid, variants: 2),
+            C("kaiju_wake", null, S("kaiju_wake"), 0.8f, 1f, 0.02f, 1, 3f, 72, Far, caption: "Kaiju yawns", variants: 1),
+            C("kaiju_groggy", null, S("kaiju_groggy"), 0.55f, 1f, 0.06f, 1, 1f, 48, Far, variants: 1),
+            C("kaiju_mutter", null, S("kaiju_mutter"), 0.5f, 1f, 0.06f, 1, 1.5f, 46, Mid, variants: 2),
+            C("kaiju_murmur", null, S("kaiju_murmur"), 0.6f, 1f, 0.05f, 1, 1.5f, 48, Far, caption: "Kaiju whispers", variants: 1),
+            C("baby_shake", null, S("baby_shake"), 0.4f, 1f, 0.05f, 1, 1f, 35, Mid, variants: 1),
+            C("kaiju_whisper", null, S("kaiju_whisper"), 0.4f, 1f, 0.08f, 1, 1.5f, 30, Far, variants: 2),
+            C("stone_turn", null, S("stone_turn"), 0.5f, 1f, 0.07f, 2, 0.25f, 40, Mid, variants: 2),
             C("kaiju_windup", null, S("kaiju_windup"), 0.75f, 1f, 0.04f, 2, 0.3f, 85, Far, caption: "Claw winding up"),
             C("kaiju_slam_tele", null, S("kaiju_slam_tele"), 0.8f, 1f, 0.03f, 1, 0.5f, 85, Huge, caption: "Ground rumbling"),
             C("kaiju_slam", null, S("kaiju_slam"), 1f, 1f, 0.05f, 2, 0.3f, 95, Huge, layer: "slam_wood", layerGain: 0.6f, caption: "Kaiju slam"),
             C("kaiju_ko", null, S("kaiju_ko"), 0.9f, 1f, 0.03f, 1, 2f, 90, Huge, caption: "Kaiju down", variants: 1),
-            C("berserk_lock", F("impactPunch_heavy_002", "impactPlate_heavy_001"), null, 0.8f, 0.6f, 0.04f, 1, 1f, 95, Ui, layer: "kaiju_growl", layerGain: 0.7f, caption: "Kaiju goes berserk"),
+            C("berserk_lock", F("impactPunch_heavy_002", "impactPlate_heavy_001"), null, 0.8f, 0.6f, 0.04f, 1, 1f, 95, Ui, layer: "kaiju_growl", layerGain: 0.7f, caption: "Something whispers in the egg"),
             C("berserk_loop", null, S("berserk_loop"), 0.65f, 1f, 0f, 1, 0f, 70, Far, loop: true),
 
             // ---- egg, corruption, shrine, gathering
@@ -277,6 +298,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("ping_help", null, S("ping_help"), 0.55f, 1f, 0f, 2, 0.1f, 60, Ui, SoundBus.Ui, variants: 1),
             C("map_open", null, S("map_open"), 0.4f, 1f, 0f, 1, 0.1f, 50, Ui, SoundBus.Ui, variants: 1),
             C("map_close", null, S("map_close"), 0.4f, 1f, 0f, 1, 0.1f, 50, Ui, SoundBus.Ui, variants: 1),
+            C("match_tick", null, S("match_tick"), 0.34f, 1f, 0f, 1, 0.3f, 80, Ui, SoundBus.Ui, variants: 1),
+            C("match_tick_last", null, S("match_tick_last"), 0.36f, 1f, 0f, 1, 0.3f, 80, Ui, SoundBus.Ui, variants: 1),
+            C("match_time", null, S("match_time"), 0.5f, 1f, 0f, 1, 1f, 90, Ui, SoundBus.Ui, caption: "Time!", variants: 1),
             C("ui_click", F("click_001", "click3"), null, 0.35f, 1f, 0.04f, 2, 0.03f, 50, Ui, SoundBus.Ui),
 
             // ---- big-moment stingers (draft PR #40's IBigMomentsAudio)
@@ -295,6 +319,10 @@ namespace CriticalMass.Runtime.Audio.Sound
             // play on the Music mixer group, so the MUSIC slider and its mute control them (SoundDirector.BuildVoices).
             C("amb_wind", null, S("amb_wind"), 0.08f, 1f, 0f, 1, 0f, 5, Ui, SoundBus.Ambience, loop: true),
             C("amb_water", null, S("amb_water"), 0.3f, 1f, 0f, 1, 0f, 5, Mid, SoundBus.Ambience, loop: true),
+            // Near things, one at a time in the water's own voice (NearBeds), all under the wind's level or close to it.
+            C("amb_hill", null, S("amb_hill"), 0.1f, 1f, 0f, 1, 0f, 5, Mid, SoundBus.Ambience, loop: true),
+            C("amb_leaves", null, S("amb_leaves"), 0.07f, 1f, 0f, 1, 0f, 5, Near, SoundBus.Ambience, loop: true),
+            C("amb_bridge", null, S("amb_bridge"), 0.16f, 1f, 0.1f, 1, 2f, 2, Near, SoundBus.Ambience, variants: 2),
             C("amb_bird", null, S("amb_bird"), 0.22f, 1f, 0.1f, 1, 2f, 2, Mid, SoundBus.Ambience),
             C("amb_bird_trill", null, S("amb_bird_trill"), 0.2f, 1f, 0.1f, 1, 2f, 2, Mid, SoundBus.Ambience),
 
@@ -325,6 +353,20 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("own_clank_body", null, S("px_clank"), 0.7f, 1f, 0.04f, 3, 0f, 80, Mid),
             C("own_impact_bell", F("impactSoft_heavy_000", "impactSoft_heavy_001"), null, 0.75f, 1.1f, 0.04f, 3, 0f, 82, Mid, layer: "own_bell_body", layerGain: 0.8f),
             C("own_bell_body", null, S("px_bell"), 0.7f, 1f, 0.03f, 3, 0f, 80, Mid),
+            // The sandbox: my hit in what I hold (the thud of the body under it), and the same sounds, lower, from everybody else's hand.
+            C("own_hit_warrior", null, S("ht_warrior"), 0.9f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_farmer", null, S("ht_farmer"), 0.85f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_miner", null, S("ht_miner"), 0.85f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_demolitions", null, S("ht_demolitions"), 0.8f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_builder", null, S("ht_builder"), 0.9f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_healer", null, S("ht_healer"), 0.8f, 1f, 0.05f, 3, 0f, 82, Mid, layer: "own_hit_body", layerGain: 0.6f, variants: 2),
+            C("own_hit_body", null, S("px_thud"), 0.8f, 1f, 0.05f, 3, 0f, 80, Mid),
+            C("hit_by_warrior", null, S("ht_warrior"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
+            C("hit_by_farmer", null, S("ht_farmer"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
+            C("hit_by_miner", null, S("ht_miner"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
+            C("hit_by_demolitions", null, S("ht_demolitions"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
+            C("hit_by_builder", null, S("ht_builder"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
+            C("hit_by_healer", null, S("ht_healer"), 0.42f, 1f, 0.06f, 2, 0.05f, 34, Near, variants: 2),
             C("hit_confirm", null, S("px_confirm"), 0.5f, 1f, 0f, 2, 0f, 96, Ui, SoundBus.Ui, variants: 1),
             C("kill_confirm", null, S("px_confirm_kill"), 0.55f, 1f, 0f, 2, 0f, 97, Ui, SoundBus.Ui, variants: 1),
             // MY contact with nobody in it: a light air swish only.
@@ -367,7 +409,9 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             // cues 9..15 (px lane F): my weapon impacts thud / crack / clank / bell, the hit-confirm tick, my hurt thump, my shield ring
             R(SimEventType.Hit, Pick.Hit, "hit_flesh_light", "hit_flesh_heavy", "hit_flesh_crit", "hit_armor", "block_shield", "block_heavy", "kaiju_melee", "grunt", "pain",
-                "own_impact_thud", "own_impact_crack", "own_impact_clank", "own_impact_bell", "hit_confirm", "own_hurt", "own_hurt_block", "own_pain"),
+                "own_impact_thud", "own_impact_crack", "own_impact_clank", "own_impact_bell", "hit_confirm", "own_hurt", "own_hurt_block", "own_pain",
+                "own_hit_warrior", "own_hit_farmer", "own_hit_miner", "own_hit_demolitions", "own_hit_builder", "own_hit_healer",
+                "hit_by_warrior", "hit_by_farmer", "hit_by_miner", "hit_by_demolitions", "hit_by_builder", "hit_by_healer", "shield_hit"),   // 17 to 29: the sandbox
             R(SimEventType.Death, Pick.Death, "death", "hit_flesh_crit", "kaiju_melee", "my_death", "kill_sting", "kill_confirm", "assist_sting"),
             R(SimEventType.Respawn, Pick.Respawn, "respawn", "my_respawn"),
             R(SimEventType.Gather, Pick.Fixed, "gather_done"),
@@ -384,10 +428,10 @@ namespace CriticalMass.Runtime.Audio.Sound
             R(SimEventType.BarricadeBroken, Pick.Fixed, "barricade_break"),
             R(SimEventType.HillOwnerChange, Pick.Hill, "hill_captured", "hill_lost", "hill_contested", "hill_enter"),
             R(SimEventType.BerserkLocked, Pick.Fixed, "berserk_lock"),
-            R(SimEventType.Ability, Pick.Ability, "ability_shield", "ability_farmer", "refused"),
+            R(SimEventType.Ability, Pick.Ability, "ability_shield", "ability_farmer", "refused", "shield_up"),
             R(SimEventType.Terraform, Pick.Terraform, "sb_pit_dig", "place_block", "refused"),   // b15: the dig is the Skybreak pit dig
             R(SimEventType.Topple, Pick.Topple, "topple_creak"),
-            R(SimEventType.ToppleHit, Pick.Fixed, "hit_stone"),
+            R(SimEventType.ToppleHit, Pick.Fixed, "pillar_hit"),
             R(SimEventType.ToppleDown, Pick.Fixed, "topple_crash"),
             R(SimEventType.Fall, Pick.Fixed, "fall"),
             R(SimEventType.AttackStart, Pick.Swing, "swing_warrior", "swing_mid", "swing_heavy", "swing_mid", "swing_mid", "swing_light",
@@ -409,7 +453,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             R(SimEventType.PieceDestroyed, Pick.Fixed, "piece_break"),
             R(SimEventType.PiecePickedUp, Pick.Fixed, "piece_pickup"),
             R(SimEventType.HealCast, Pick.Heal, "heal_cast", "heal_pulse"),
-            R(SimEventType.HealLanded, Pick.Fixed, "heal_landed"),
+            R(SimEventType.HealLanded, Pick.Fixed, "heal_landed", "mend_note"),
             R(SimEventType.Purify, Pick.Fixed, "purify"),
             R(SimEventType.Heal, Pick.Fixed, "heal_tick"),
             Silent(SimEventType.MatchEnd, "the music director plays the victory, defeat or draw sting"),
@@ -453,8 +497,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             // b15 (Skybreak sound): the five b13 events that were silent
             R(SimEventType.HutLevel, Pick.Hut, "sb_hut_level"),
             R(SimEventType.OreMined, Pick.Ore, "sb_ore_hit", "refused"),
-            R(SimEventType.WallBuilt, Pick.BuildWall, "sb_wall_place", "sb_block_place", "refused"),
-            R(SimEventType.WallBroken, Pick.Fixed, "sb_wall_break"),
+            R(SimEventType.WallBuilt, Pick.BuildWall, "sb_wall_place", "sb_block_place", "refused", "stone_set"),
+            R(SimEventType.WallBroken, Pick.Fixed, "sb_wall_break", "stone_fall"),
             R(SimEventType.Dodge, Pick.Fixed, "sb_dodge"),
             R(SimEventType.CorruptionRoll, Pick.Fixed, "corruption_roll"),   // px lane F
             R(SimEventType.KaijuPower, Pick.Fixed, "kaiju_power"),
@@ -477,7 +521,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             // block_heavy; shield = the Hit's own block cue.
             // + my dodge, my shield block (local Warrior), the glancing hit (BlockedGlancing 8, 2 s per target).
             // class moves: guard = as the shield; parry = my shield block when it is mine, else the clang; air = as a dodge.
-            R(SimEventType.HitBlocked, Pick.Blocked, "shield_clang", "dodge_phew", "block_wall", "my_dodge", "my_shield", "glance_tap"),
+            R(SimEventType.HitBlocked, Pick.Blocked, "shield_clang", "dodge_phew", "block_wall", "my_dodge", "my_shield", "glance_tap", "own_shield"),
             // StructureHit by kind: barricade wood knock, built wall chip, breakable crack, piece wood, solid clonk.
             R(SimEventType.StructureHit, Pick.Structure, "barricade_hit", "sb_wall_hit", "wall_crack", "hit_wood", "structure_solid"),
             // ActionRefused: the local player's own only, one soft neutral tick (the event is already rate limited).
@@ -562,6 +606,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             ("ping-refused", "refused"), ("map-open", "map_open"), ("map-close", "map_close"), ("ui-click", "ui_click"), ("ui_click", "ui_click"),
             ("ability_denied", "ability_denied"), ("barricade_invalid", "refused"), ("hill_capture", "hill_captured"), ("hill_enter", "hill_enter"),
             ("berserk_lock", "berserk_lock"), ("level_up", "level_up"), ("coins", "coins"),
+            ("match-count", "match_tick"), ("match-count-last", "match_tick_last"), ("match-time", "match_time"),
             // integration batch 4: the depth HUD's named hooks (PR #59, ItemHooks.Sound -> UiSound.Play -> PlayNamed)
             ("depth-ack", "ping_onmyway"), ("depth-bank", "gather_done"), ("depth-withdraw", "gather_done"), ("depth-chop", "hit_wood"),
             ("depth-splash", "splash"), ("depth-coin", "coins"), ("depth-handoff", "piece_pickup"), ("depth-no", "refused"),

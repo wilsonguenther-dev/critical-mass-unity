@@ -120,6 +120,7 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             public float PivotX, PivotZ, SpanA, SpanB;
             public byte Kind;
+            public WorldPolish2.Tone Tone;
         }
 
         /// <summary>The sway clone of a look material (_SwayOn 1; water also flows). Hill-tinted materials never sway.</summary>
@@ -139,6 +140,7 @@ namespace CriticalMass.Runtime.View.Dressing
             return m;
         }
         private HillState _hillShown = (HillState)(-1);
+        private bool _hillBlind;
         // DG-58: the bases file is parsed once per world build (it was re-read and re-parsed on every dig), the dirty-chunk
         // set is reused, and digs are merged into at most one re-plan every ReplanEveryFrames frames.
         public const int ReplanEveryFrames = 6;
@@ -198,12 +200,15 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (m != null && m.GetShaderPassEnabled("SRPDefaultUnlit") != outline) m.SetShaderPassEnabled("SRPDefaultUnlit", outline);
             foreach (Chunk ch in _groups.Values)
                 if (ch.Shadow != null) ch.Shadow.enabled = shadows;
+            if (_skirtObjects.Count > 0 && IslandSkirt.Heavy && IslandSkirt.Plain != PlainRock) BuildSkirt();   // the heavy rock is plain on Low, painted above
             foreach (GameObject go in _skirtObjects)   // b15 island skirt: scenery shadows follow the tier like the chunks
             {
                 var r = go != null ? go.GetComponent<MeshRenderer>() : null;
-                if (r != null) r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                if (r != null) r.shadowCastingMode = shadows && !IslandSkirt.Heavy ? ShadowCastingMode.On : ShadowCastingMode.Off;
             }
         }
+
+        static bool PlainRock => RenderTier.Level <= FramePolicy.LevelLow;
 
         /// <summary>True when groups built for quality "built" are wrong for quality "now" (levels built or clutter
         /// density differ).</summary>
@@ -587,8 +592,10 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Tints every hill-site material (ring, rim, arcs, horns, banners, breakables) for the hill state.</summary>
         public void ApplyHill(HillState s)
         {
-            if (s == _hillShown) return;
+            bool blind = HitLooks2.On && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            if (s == _hillShown && blind == _hillBlind) return;
             _hillShown = s;
+            _hillBlind = blind;
             foreach (Material m in _hillMats) TintHill(m, s);
         }
 
@@ -600,6 +607,14 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColor("_TeamCloth", Hex(cloth));
             m.SetColor("_TeamGlow", Hex(glow));
             m.SetColor("_TeamDark", Hex(dark));
+            if (!HitLooks2.On) return;
+            // the ring's turns read the two marker colours (HitLooks2.InTurns); the same where one side holds it, both teams' while contested
+            Color painted = m.GetColor("_DefaultGlow");
+            (Color first, Color second) = HitLooks2.RingColours(s, Hex(glow));
+            m.SetColor("_DefaultMarker", painted);
+            m.SetColor("_DefaultMarkerDark", painted);
+            m.SetColor("_TeamMarker", first);
+            m.SetColor("_TeamMarkerDark", second);
         }
 
         /// <summary>The hill-site materials ApplyHill tints (tests read them).</summary>
@@ -650,15 +665,21 @@ namespace CriticalMass.Runtime.View.Dressing
             var bgw = System.Diagnostics.Stopwatch.StartNew();
             int q = RenderTier.Level;
             _builtQuality = q;
+            RetileRoofs(q > FramePolicy.LevelLow);
             var groups = new Dictionary<(int chunk, int level, Material mat), List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             var shadows = new Dictionary<int, List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             Func<string, bool> hasFile = n => _catalog.Find(n) != null;
             List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> parts = _parts;
             _stage = "collect";
-            foreach (WorldPlacement p in Plan.Placements)
+            // World polish 2 adds its own things after the plan's; the plan, and everything that reads it, stays as it was.
+            bool polish = WorldPolish2.On;
+            IEnumerable<WorldPlacement> drawnNow = polish ? System.Linq.Enumerable.Concat(Plan.Placements, _extras ??= WorldPolish2.Extras(Plan, _map)) : Plan.Placements;
+            foreach (WorldPlacement p in drawnNow)
             {
+                if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (WaterLight.On && p.Piece == WaterLight.Fall) continue;   // poured by the ambient sprites (WaterLight.Pours)
                 if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
                 if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
@@ -671,6 +692,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
                 var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
                     if (!SceneryLod.Builds(q, level)) continue;
@@ -907,6 +929,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _cellSets.Clear();
             _cellMats.Clear();
             CriticalMass.Runtime.View.WallDamage.BreakableCellSet.ClearAll();
+            _extras = null;
             foreach (KeyValuePair<Mesh, Mesh> kv in _roofed) if (kv.Value != kv.Key) Destroy(kv.Value);
             _roofed.Clear();
             _groups.Clear();
@@ -1009,6 +1032,7 @@ namespace CriticalMass.Runtime.View.Dressing
             yield return null;
             _stage = "plan";
             TerrainEdits.Sync(w);
+            WaterLight.Yaw = (float)MatchYaw();
             Plan = PlanEdited();
             double tPlan = st.Elapsed.TotalMilliseconds;
             _stage = "field start";
@@ -1052,6 +1076,7 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 var (fpx, fc, fr) = fieldTask.Result;   // rethrows a worker exception here, on the main thread
                 _field = WorldField.FromPixels(fpx, fc, fr);
+                GroundKinds.Remember(fpx, fc, fr);   // what dust and pieces are made of
                 BindField();
                 TakeShade();
             }
@@ -1071,7 +1096,7 @@ namespace CriticalMass.Runtime.View.Dressing
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
             foreach (WorldPlacement p in Plan.Placements)
-                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver);
+                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);
@@ -1221,6 +1246,16 @@ namespace CriticalMass.Runtime.View.Dressing
             _ground.SetVector("_FieldRect", new Vector4(0, 0, _map.Width, _map.Height));
             BindField();
             if (_groundPainted) WorldFinish.BindGround(_ground);
+            if (WorldPolish2.On)
+            {
+                _ground.SetFloat("_Polish2", 1f);
+                _ground.SetVector("_P2Court", WorldPolish2.Court);
+                _ground.SetVector("_P2Garden", WorldPolish2.Garden);
+                _ground.SetVector("_P2TrackN", WorldPolish2.TrackNorth);
+                _ground.SetVector("_P2TrackS", WorldPolish2.TrackSouth);
+                _ground.SetVector("_P2Fight", WorldPolish2.Fight);
+                _ground.SetVector("_P2FightEgg", WorldPolish2.FightEgg);
+            }
             return _ground;
         }
 
@@ -1274,9 +1309,10 @@ namespace CriticalMass.Runtime.View.Dressing
             }
             byte[] cells = _shadeCells;
             sbyte[] lift = _shadeLift;
+            bool lamps = WaterLight.On;
             double[] height = _map.Height01;
             WorldKitCatalog cat = _catalog;
-            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Update(plan, cells, lift, height, cat.KnownFoot, shade, water));
+            _shadeTask = System.Threading.Tasks.Task.Run(() => _shade.Update(plan, cells, lift, height, cat.KnownFoot, shade, water, lamps));
         }
 
         /// <summary>Puts a finished seam on the ground (nothing while it is still being worked out).</summary>
@@ -1420,10 +1456,12 @@ namespace CriticalMass.Runtime.View.Dressing
             DestroySkirt();
             if (!IslandSkirt.On || Plan == null || _root == null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            IslandSkirt.Heavy = WorldPolish2.On;
+            IslandSkirt.Plain = PlainRock;
             _skirt.Build(Plan);
             _skirtSig = IslandSkirt.Signature(Plan.Rim);
             Material mat = SkirtMaterial();
-            ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            ShadowCastingMode cast = RenderTier.Policy(RenderTier.Level).sceneryShadows && !IslandSkirt.Heavy ? ShadowCastingMode.On : ShadowCastingMode.Off;   // nothing lies under the heavy rock to catch its shadow
             foreach (var kv in _skirt.Parts)
             {
                 if (kv.Value.T.Count == 0) continue;
@@ -1473,6 +1511,8 @@ namespace CriticalMass.Runtime.View.Dressing
             public Vector3 Min, Max;
             /// <summary>Grown plants: the mesh-local x and z each point swings round (its clump) and its weight; null = the piece's own pivot and SwayWeight.</summary>
             public Vector3[] Sway;
+            /// <summary>World polish 2: the loose part each point belongs to (bridge pieces only, made on first use); null = none.</summary>
+            public int[] Part;
             /// <summary>The box round the team cloth (sway kind 8): an emblem sewn on it is inside, the pole and rod are not.</summary>
             public Vector3 ClothMin = Vector3.one * 1e9f, ClothMax = Vector3.one * -1e9f;
         }
@@ -1527,6 +1567,9 @@ namespace CriticalMass.Runtime.View.Dressing
             if (d.UV3.Count == n) for (int i = n; i < from.Count; i++) d.UV3.Add(d.UV3[from[i]]);
         }
 
+        /// <summary>World polish 2: what it adds, worked out once a world (a dig only leaves out what stood on the dug cell).</summary>
+        private List<WorldPlacement> _extras;
+
         private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
 
         /// <summary>A breakable's own model with the detail on its roofs (a copy, made once), or the model itself when it has none.</summary>
@@ -1539,8 +1582,9 @@ namespace CriticalMass.Runtime.View.Dressing
             src.GetUVs(3, d.UV3);
             for (int k = 0; k < d.Subs.Length; k++) d.Subs[k] = src.GetTriangles(k);
             int old = d.V.Length;
-            DetailRoofs(d);
-            if (d.V.Length == old) return _roofed[src] = src;
+            bool seated = WorldPolish2.On && WorldPolish2.HasWalk(src.name) && SeatBlocks(d, src.name);
+            DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(src.name) ? src.name : null);
+            if (d.V.Length == old && !seated) return _roofed[src] = src;
             made = new Mesh { name = src.name, indexFormat = d.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : src.indexFormat };
             made.SetVertices(d.V);
             made.SetNormals(d.N);
@@ -1554,7 +1598,27 @@ namespace CriticalMass.Runtime.View.Dressing
             return _roofed[src] = made;
         }
 
-        private static void DetailRoofs(MeshData d)
+        private static bool SeatBlocks(MeshData d, string name)
+        {
+            var all = new List<int>();
+            foreach (int[] s in d.Subs) all.AddRange(s);
+            int[] tris = all.ToArray();
+            bool changed = WorldPolish2.Seat(d.V, d.C, tris) > 0;
+            if (WorldPolish2.IsRound(name)) changed |= WorldPolish2.LayRound(d.V, d.N, d.UV3, d.C, tris) > 0;
+            return changed;
+        }
+
+        /// <summary>Which loose part (a plank, a post) each point of a model belongs to.</summary>
+        private static int[] PartsOf(MeshData d)
+        {
+            var all = new List<int>();
+            foreach (int[] s in d.Subs) all.AddRange(s);
+            int[] of = ShrineEgg.Islands(d.V, all.ToArray(), out _);
+            WorldPolish2.MarkDeck(d.V, of);
+            return of;
+        }
+
+        private static void DetailRoofs(MeshData d, string tiled = null)
         {
             var v = new List<Vector3>();
             var n = new List<Vector3>();
@@ -1563,7 +1627,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int s = 0; s < d.Subs.Length; s++)
             {
                 int from = v.Count;
-                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c) == 0) continue;
+                if (CapDetail.Add(d.V, d.N, d.C, d.Subs[s], v, n, c, tiled, RenderTier.Level > FramePolicy.LevelLow) == 0) continue;
                 var t = new List<int>(d.Subs[s]);
                 for (int k = from; k < v.Count; k++) t.Add(old + k);
                 d.Subs[s] = t.ToArray();
@@ -1611,6 +1675,17 @@ namespace CriticalMass.Runtime.View.Dressing
             return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
         }
 
+        private bool _tilesFine;
+
+        /// <summary>World polish 2: Low has fewer tiles on a roof, so a change to or from it makes the tiled models again.</summary>
+        private void RetileRoofs(bool fine)
+        {
+            if (!WorldPolish2.On || fine == _tilesFine) return;
+            _tilesFine = fine;
+            foreach (Mesh m in new List<Mesh>(_meshData.Keys))
+                if (m != null && CapDetail.Wanted(m.name) && WorldPolish2.TilesRoof(m.name)) _meshData.Remove(m);
+        }
+
         private MeshData Data(Mesh mesh)
         {
             if (mesh == null) return null;
@@ -1630,9 +1705,11 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
+            if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
+            if (HitLooks2.On && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
-            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d);
+            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
             _meshData[mesh] = d;
             return d;
         }
@@ -1666,7 +1743,7 @@ namespace CriticalMass.Runtime.View.Dressing
             public string Name;
             public Material Mat;
             public ShadowCastingMode? Casting;
-            public bool SwayMat, Sways;
+            public bool SwayMat, Sways, WaterLight;
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
             /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
             public GroupStreams S;
@@ -1679,7 +1756,7 @@ namespace CriticalMass.Runtime.View.Dressing
         {
             var job = new GroupJob
             {
-                Name = name, Mat = mat, Casting = casting,
+                Name = name, Mat = mat, Casting = casting, WaterLight = WaterLight.On,
                 // UV5 only on groups whose material reads it (the sway clones): still groups carry no extra channel.
                 SwayMat = mat != null && mat.HasProperty("_SwayOn") && mat.GetFloat("_SwayOn") > 0.5f,
                 Parts = new (MeshData, int, Matrix4x4, Matrix4x4, SwayInfo)[parts.Count],
@@ -1687,6 +1764,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int k = 0; k < parts.Count; k++)
             {
                 var (d, sub, m, sw) = parts[k];
+                if (sw.Tone.Kind == WorldPolish2.Planks && d.Part == null) d.Part = PartsOf(d);
                 job.Parts[k] = (d, sub, m, m.inverse.transpose, sw);   // Matrix4x4.inverse is an engine call: main thread
             }
             return job;
@@ -1721,7 +1799,8 @@ namespace CriticalMass.Runtime.View.Dressing
                             map[i] = j;
                             v.Add(m.MultiplyPoint3x4(d.V[i]));
                             n.Add(d.N.Length > i ? nm.MultiplyVector(d.N[i]).normalized : Vector3.up);
-                            c.Add(d.C.Length > i ? d.C[i] : new Color32(255, 255, 255, 255));
+                            Color32 paintC = d.C.Length > i ? d.C[i] : new Color32(255, 255, 255, 255);
+                            c.Add(sw.Tone.Kind == 0 ? paintC : WorldPolish2.Shade(sw.Tone, d.Part != null ? d.Part[i] : 0, paintC, n[j].y));
                             uv.Add(d.UV.Length > i ? d.UV[i] : Vector2.zero);
                             uv2.Add(d.UV2.Count > i && d.UV2[i].sqrMagnitude > 0.25f ? nm.MultiplyVector(d.UV2[i]).normalized : Vector3.zero);
                             uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
@@ -1736,7 +1815,7 @@ namespace CriticalMass.Runtime.View.Dressing
                                     pz = round.z;
                                 }
                                 if (wgt > 0f) sways = true;
-                                uv5.Add(new Vector4(px, pz, wgt, sw.Kind));
+                                uv5.Add(new Vector4(px, pz, wgt, sw.Kind == 5 && job.WaterLight ? 5f + 0.4f * WaterLight.Rope(d.V[i]) : sw.Kind));
                             }
                         }
                         tri.Add(j);

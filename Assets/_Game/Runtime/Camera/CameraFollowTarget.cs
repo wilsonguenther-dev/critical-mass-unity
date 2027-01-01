@@ -116,6 +116,9 @@ namespace CriticalMass.Runtime.Camera
         /// screen (about 370 px from the top at 1080p) and not behind the knocked-out board. The camera only slides.</summary>
         public const double WatchNearer = 3.0;
         double _upX = HumanInputState.ScreenUpX, _upZ = HumanInputState.ScreenUpZ;
+        /// <summary>Up on the screen, on the ground (sim units).</summary>
+        public double UpX => _upX;
+        public double UpZ => _upZ;
         bool _watch;
         double _watchX, _watchZ, _watchFromX, _watchFromZ, _glide;
 
@@ -249,6 +252,7 @@ namespace CriticalMass.Runtime.Camera
                 _hatchTime = d.SimTime;
                 _hatchX = w.Kaiju.X;
                 _hatchZ = w.Kaiju.Z;
+                View.Demo.HatchWalk.Hatched(w, ref _hatchX, ref _hatchZ);
             }
             d.Hatched = _hatchSeen && !watching;
             d.HatchSimTime = _hatchTime;

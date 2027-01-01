@@ -16,11 +16,12 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly Color32 Moss = new Color32(134, 168, 70, 0), MossDark = new Color32(108, 140, 58, 0), Chip = new Color32(120, 111, 94, 0);
 
         /// <summary>The kit's stone towers and walls (never a pad or a ring on the ground).</summary>
-        public static bool Wanted(string mesh) => StoneBlocks.Draws(mesh, 2) || (mesh != null && mesh.StartsWith("cm_district_", System.StringComparison.Ordinal));
+        public static bool Wanted(string mesh) => (WorldPolish2.On && WorldPolish2.GatePost(mesh)) || StoneBlocks.Draws(mesh, 2) || (mesh != null && mesh.StartsWith("cm_district_", System.StringComparison.Ordinal));
 
         /// <summary>Appends the detail of every roof found in tris to v, n and c (three corners a triangle). Returns the roofs.</summary>
-        public static int Add(Vector3[] v, Vector3[] nIn, Color32[] cIn, int[] tris, List<Vector3> oV, List<Vector3> oN, List<Color32> oC)
+        public static int Add(Vector3[] v, Vector3[] nIn, Color32[] cIn, int[] tris, List<Vector3> oV, List<Vector3> oN, List<Color32> oC, string tiled = null, bool fine = true)
         {
+            if (tiled != null) WorldPolish2.Cone(tiled, v, cIn);
             if (tris.Length == 0 || cIn.Length != v.Length || nIn.Length != v.Length) return 0;
             int[] of = ShrineEgg.Islands(v, tris, out _);
             var tops = new Dictionary<(int island, int y), List<int>>();
@@ -34,7 +35,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (!tops.TryGetValue(key, out List<int> list)) tops[key] = list = new List<int>();
                 list.Add(t);
             }
-            int roofs = 0;
+            int roofs = tiled != null && WorldPolish2.GatePost(tiled) ? WorldPolish2.Hips(v, cIn, tris, oV, oN, oC, fine) : 0;
             var q = new Vector2[4];
             foreach (List<int> top in tops.Values)
             {
@@ -46,6 +47,15 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
                 if (area < Smallest || !Corners(v, tris, top, area, q)) continue;
                 Color32 own = cIn[tris[top[0]]];
+                if (tiled != null)
+                {
+                    // World polish 2: tiles; the old slab shows as their lit edge.
+                    foreach (int t in top)
+                        for (int k = 0; k < 3; k++) cIn[tris[t + k]] = new Color32((byte)(own.r * WorldPolish2.EavesValue), (byte)(own.g * WorldPolish2.EavesValue), (byte)(own.b * WorldPolish2.EavesValue), own.a);
+                    WorldPolish2.Tile(q, y + Lift, own, oV, oN, oC, 0f, fine);
+                    roofs++;
+                    continue;
+                }
                 Draw(q, y + Lift, new Color32((byte)(own.r * 0.62f), (byte)(own.g * 0.62f), (byte)(own.b * 0.62f), own.a), oV, oN, oC);
                 roofs++;
             }

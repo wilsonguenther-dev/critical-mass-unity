@@ -29,11 +29,17 @@ namespace CriticalMass.Runtime.Hud
         public float HillShareAzure;
         /// <summary>b15 D0: the team (0 Azure, 1 Crimson) whose hill score its own Kaiju is cutting right now; -1 none.</summary>
         public int KaijuBlocksHill = -1;
+        /// <summary>The goal line's place words: I am not on the hill; a kaiju that attacks me is close; a wild one is on the
+        /// hill. Each lets go a few metres later than it takes hold, so the line never flickers.</summary>
+        public bool OffHill, KaijuNear, WildOnHill;
+        public const double HillSlack = 4, NearMetres = 12, NearLetsGo = 16;
 
         // Kaiju second
         public KaijuState Kaiju;
         public bool Hatched;
         public double UntilHatch;
+        /// <summary>A kaiju that was knocked out: the seconds until it is back (0 = it stands).</summary>
+        public double KaijuDownFor;
         /// <summary>Review fix (lane F): no Kaiju this match (Duel, Practice Range: HatchSeconds past MatchSeconds).</summary>
         public bool NoKaiju;
         public static bool NoKaijuIn(CriticalMass.Sim.Config.GameConfig c) => c != null && c.HatchSeconds > c.MatchSeconds;
@@ -77,7 +83,8 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuMeter01 = o.KaijuMeter01;
+            OffHill = o.OffHill; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill;
+            Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
             AttackCd01 = o.AttackCd01; AbilityCd01 = o.AbilityCd01; AbilityCdSeconds = o.AbilityCdSeconds;
@@ -123,6 +130,7 @@ namespace CriticalMass.Runtime.Hud
             s.NoKaiju = HudState.NoKaijuIn(c);
             s.NoHill = HudState.NoHillIn(c);
             s.UntilHatch = Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(c.HatchSeconds - m.Time));
+            s.KaijuDownFor = m.Hatched && k.State != KaijuState.Egg && k.KoIn > 0 ? global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(k.KoIn) : 0;
             if (!m.Hatched || k.State == KaijuState.Egg)
                 s.KaijuMeter01 = c.HatchSeconds > 0 ? Clamp01((float)(m.Time / c.HatchSeconds)) : 1f;
             else
@@ -134,6 +142,7 @@ namespace CriticalMass.Runtime.Hud
             s.AllegianceCrimson = (float)m.Allegiance.Crimson;
 
             s.HasPlayer = localId >= 0 && localId < w.ActorCount;
+            Place(w, localId, s);
             if (!s.HasPlayer) return;
             Actor a = w.Actors[localId];
             ClassConfig cc = c.Class(a.Cls); // b15: the live row (combat feel rows in Full)
@@ -166,6 +175,20 @@ namespace CriticalMass.Runtime.Hud
             s.Kills = a.Kills;
             s.Deaths = a.Deaths;
         }
+
+        static void Place(World w, int me, HudState s)
+        {
+            Kaiju k = w.Kaiju;
+            double r = s.NoHill ? 0 : w.Config.Hill.Radius, hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
+            bool up = w.Match.Hatched && k.State != KaijuState.Egg && k.KoIn <= 0;
+            s.WildOnHill = up && !s.NoHill && k.State == KaijuState.Berserk && Within(k.X - hx, k.Z - hz, r + (s.WildOnHill ? HudState.HillSlack : 2));
+            if (!s.HasPlayer) { s.OffHill = s.KaijuNear = false; return; }
+            s.OffHill = !s.NoHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.OffHill ? 0 : HudState.HillSlack));
+            bool foe = k.State == KaijuState.Berserk || k.State == (w.Actors[me].Team == TeamId.Azure ? KaijuState.Crimson : KaijuState.Azure);
+            s.KaijuNear = up && foe && Within(w.X[me] - k.X, w.Z[me] - k.Z, s.KaijuNear ? HudState.NearLetsGo : HudState.NearMetres);
+        }
+
+        static bool Within(double dx, double dz, double r) => dx * dx + dz * dz <= r * r;
 
         static float Clamp01(float v) => v < 0 ? 0 : v > 1 ? 1 : v;
     }

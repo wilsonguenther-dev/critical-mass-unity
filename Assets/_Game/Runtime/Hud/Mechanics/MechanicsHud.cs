@@ -652,6 +652,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         static bool UnderSlam(World w, int me)
         {
             Kaiju k = w.Kaiju;
+            if (CriticalMass.Runtime.View.HitLooks2.On && CriticalMass.Runtime.View.HitLooks2.SlamSpares(w, me)) return false;   // no JUMP for a slam that cannot hit me
             return k != null && k.State != KaijuState.Egg && k.TelegraphIn > 0 &&
                    SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, w.Config.Kaiju.SlamRadius);
         }
@@ -930,7 +931,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             float y = LegendY;
             for (int r = 0; r < _legendRows.Length; r++)
             {
-                bool on = r == 0 || (r == 1 ? pieces : r == 2 ? mines : tnt);
+                bool on = r == 0 ? pieces : r == 1 ? mines : tnt;
                 RectTransform rt = _legendRows[r];
                 if (rt.gameObject.activeSelf != on) rt.gameObject.SetActive(on);
                 if (!on) continue;
@@ -940,11 +941,13 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             }
         }
 
-        /// <summary>The rows of the demo's list: to pick up, ladder or bridge, mine, TNT.</summary>
+        /// <summary>The rows of the demo's list: ladder or bridge, mine, TNT (what to pick up has the map's own biomass row).</summary>
         RectTransform[] _legendRows;
         const float PlainStep = 36f;
-        /// <summary>Whether a row of the demo's list is on show (tests).</summary>
-        public bool LegendRow(int r) => _legendRows != null && _legendRows[r].gameObject.activeSelf;
+        /// <summary>How many rows the demo's list has; 0 before it is built (tests).</summary>
+        public int LegendRows => _legendRows != null ? _legendRows.Length : 0;
+        /// <summary>Whether a row of the demo's list is on show; a row it does not have is not (tests).</summary>
+        public bool LegendRow(int r) => r >= 0 && r < LegendRows && _legendRows[r].gameObject.activeSelf;
 
         static void Place(RectTransform rt, VectorShape s, Vector2 at, float angleDeg, float w, float h, Color c, bool visible = true)
         {
@@ -1021,16 +1024,15 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             if (Demo.DemoBuild.On)
             {
                 using MenuLook.Scope look = MenuLook.Begin();
-                _legendRows = new RectTransform[4];
+                _legendRows = new RectTransform[3];
                 for (int r = 0; r < _legendRows.Length; r++)
                 {
                     _legendRows[r] = MenuUi.Rt(p, "Legend Row " + r);
                     MenuUi.Place(_legendRows[r], 0f, y + r * PlainStep, FullMapView.PanelW, PlainStep);
                 }
-                Row(_legendRows[0], 0f, ShapeKind.Circle, CMTokens.Biomass.Color, "To pick up: biomass or meat", cream, false, 22);
-                Row(_legendRows[1], 0f, ShapeKind.RoundRect, CMTokens.Azure.Color, "Ladder or rope bridge, team colour", cream, false, 22);
-                Row(_legendRows[2], 0f, ShapeKind.Diamond, CMTokens.Azure.Color, "Your team's mine", cream, false, 22);
-                Row(_legendRows[3], 0f, ShapeKind.Circle, CMTokens.MeterOrange.Color, CriticalMass.Runtime.View.Affordance.GrenadeTuning.Name + " about to land", cream, true, 22);
+                Row(_legendRows[0], 0f, ShapeKind.RoundRect, CMTokens.Azure.Color, "Ladder or rope bridge, team colour", cream, false, 22);
+                Row(_legendRows[1], 0f, ShapeKind.Diamond, CMTokens.Azure.Color, "Your team's mine", cream, false, 22);
+                Row(_legendRows[2], 0f, ShapeKind.Circle, CMTokens.MeterOrange.Color, CriticalMass.Runtime.View.Affordance.GrenadeTuning.Name + " about to land", cream, true, 22);
                 return;
             }
             Row(p, y, ShapeKind.RoundRect, CMTokens.Azure.Color, "Ladder or rope bridge, team colour", cream, false); y += LegendStep;

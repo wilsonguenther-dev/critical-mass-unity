@@ -38,7 +38,7 @@ namespace CriticalMass.Runtime.View.Mechanics
         public static string RefusedNotFeeder = "Pass it to a Farmer, or bank it at your base.";
         public static string RefusedNotRaider = "This class leaves corruption alone.";
         public static string Escort = "ESCORT";
-        public static string PassToFarmer = "Pass to Farmer (bonus)";
+        public static string PassToFarmer = "Pass to the Farmer";
         public static string HandedTo = " handed ";
         public static string HandedToWord = " to ";
 
@@ -1212,11 +1212,11 @@ namespace CriticalMass.Runtime.View.Mechanics
         }
 
         /// <summary>The scoreboard's first cell: "YOU" for the local player, "THORN  BRAWLER" for a named bot, else the class word.
-        /// In the demo the second word is always the class ("THORN  WARRIOR"): how a computer player plays has names of its own
+        /// In the demo, and in any sandbox match, the second word is always the class ("THORN  WARRIOR"): how a computer player plays has names of its own
         /// (BRAWLER, GUARD, HARVESTER, SAPPER), and they read as four more classes.</summary>
         public static string RowLabel(int id, bool own, string you, string classWord)
         {
-            if (global::CriticalMass.Runtime.Demo.DemoBuild.On && Name(id) != null) return WithClass(id, own ? you : Name(id), classWord);
+            if ((global::CriticalMass.Runtime.Demo.DemoBuild.On || (_w != null && DemoHooks.On(_w))) && Name(id) != null) return WithClass(id, own ? you : Name(id), classWord);
             if (own) return you;
             string nm = Name(id);
             if (nm == null) return classWord;

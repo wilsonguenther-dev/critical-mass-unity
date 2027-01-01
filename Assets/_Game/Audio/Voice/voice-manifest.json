@@ -95,20 +95,20 @@
     {
       "id": "an-11",
       "role": "announcer",
-      "text": "Too much corruption. That egg is going to hatch angry.",
+      "text": "Too much corruption. It's hearing voices.",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 2680,
-      "key": "83a802fd58b2"
+      "ms": 2342,
+      "key": "ec8e636903fd"
     },
     {
       "id": "an-12",
       "role": "announcer",
-      "text": "It wants everyone.",
+      "text": "It's wild and frightened. Get clear!",
       "voice": "bm_george",
       "speed": 1.22,
-      "ms": 972,
-      "key": "4e53bd2c336a"
+      "ms": 2065,
+      "key": "a4d46b2becf8"
     },
     {
       "id": "an-13",

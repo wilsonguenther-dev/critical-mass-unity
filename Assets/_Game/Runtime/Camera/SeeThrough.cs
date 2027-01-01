@@ -15,8 +15,9 @@ namespace CriticalMass.Runtime.Camera
 {
     /// <summary>
     /// DG-20 see-through: while a wall, a higher terrace, a tree or the Kaiju covers the player (SeeThroughProbe), the
-    /// player's own renderers are drawn a second time with CM/CameraSeeThrough (ZTest Greater: only the covered pixels,
-    /// a striped team-colour fill with a Warm Cream rim), so his silhouette shows through whatever is in front.
+    /// player's own renderers are drawn again with CM/CameraSeeThrough: first a mark where he is seen himself, then one flat
+    /// team-colour shape with a thin Warm Cream line where something else hides him, so his silhouette shows through whatever
+    /// is in front and his own limbs never do. The marks live in the depth buffer's first stencil bit (nothing else uses it).
     /// Nothing in CMToon.shader changes: the pass is injected from script each frame
     /// (RenderPipelineManager.beginCameraRendering, ScriptableRenderer.EnqueuePass), so no renderer asset changes either.
     /// It also publishes _CM_SeeThroughPos / _CM_SeeThroughRadius for the optional occluder dither hook
@@ -26,10 +27,12 @@ namespace CriticalMass.Runtime.Camera
     public sealed class SeeThrough : MonoBehaviour
     {
         public const string ShaderResource = "CMCameraSeeThrough";
+        /// <summary>The shader's passes: his own body marked, the fill, the thin edge.</summary>
+        public const int ShaderPasses = 3;
         /// <summary>Fade time of the silhouette (s, view clock).</summary>
         public const float FadeSeconds = 0.12f;
         /// <summary>Hard caps: renderers of the player, trees considered, cylinders per probe.</summary>
-        public const int MaxRenderers = 16, MaxTrees = 768, MaxCylinders = 48;
+        public const int MaxRenderers = 16, MaxTrees = 768, MaxCylinders = 64;
         /// <summary>Tree trunks and crowns as cylinders (the kit prints no heights: chosen here, flagged in the PR).</summary>
         public const double TreeRadius = 0.9, TreeHeightTall = 5.0, TreeHeightRound = 3.2;
         /// <summary>Only trees within this distance (u) of the camera-to-player line are tested.</summary>
@@ -114,7 +117,7 @@ namespace CriticalMass.Runtime.Camera
                 double py = GroundHeight.At(map, px, pz);
                 Vector3 cp = cam.transform.position;
                 SimSpace.ToSim(cp, out double cx, out double cz);
-                int n = GatherCylinders(w, cx, cz, px, pz);
+                int n = GatherCylinders(w, cx, cz, px, py, pz);
                 covered = SeeThroughProbe.Covered(map, cx, cp.y, cz, px, py, pz, _cyl, n);
                 chest = SimSpace.ToWorld(px, py + 1.0, pz);
                 if (_material != null || covered)
@@ -137,24 +140,25 @@ namespace CriticalMass.Runtime.Camera
         }
 
         /// <summary>Trees near the sight line plus the hatched Kaiju, into _cyl; returns the count.</summary>
-        private int GatherCylinders(World w, double cx, double cz, double px, double pz)
+        private int GatherCylinders(World w, double cx, double cz, double px, double py, double pz)
         {
             RefreshTrees();
             int n = 0;
             // fix/px-camera-in-editor: the robust third-person camera fades a tree in the way instead (GroundView fade
             // volumes); a 25% crown must not paint the fighter as a striped silhouette
             int trees = GroundView.RobustThirdPerson ? 0 : _treeCount;
-            for (int i = 0; i < trees && n < MaxCylinders - 1; i++)
+            for (int i = 0; i < trees && n < MaxCylinders - 17; i++)
             {
                 if (WorldDresser.SegDist(_treeX[i], _treeZ[i], cx, cz, px, pz) > TreeBand + TreeRadius) continue;
                 _cyl[n++] = new SeeThroughCylinder { X = _treeX[i], Z = _treeZ[i], R = TreeRadius, Y0 = _treeY[i], Y1 = _treeY[i] + _treeH[i] };
             }
+            n = KeepWhole.Gather(cx, cz, px, py, pz, _cyl, n, MaxCylinders - 1);   // the pillar, the hill's stones, the egg's stand: whole, so he shows through
             Kaiju k = w.Kaiju;
             if (w.Match.Hatched && k.State != KaijuState.Egg)
             {
                 double a = Driver.Alpha;
-                double kx = k.PrevX + (k.X - k.PrevX) * a, kz = k.PrevZ + (k.Z - k.PrevZ) * a;
-                double ky = GroundHeight.At(w.Map, kx, kz);
+                bool away = View.Demo.HatchWalk.Shown(w, a, out double kx, out double kz);
+                double ky = away ? View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, kx, kz);
                 _cyl[n++] = new SeeThroughCylinder { X = kx, Z = kz, R = w.Config.Kaiju.Radius, Y0 = ky, Y1 = ky + w.Config.Render.KaijuHeight };
             }
             return n;
@@ -281,16 +285,17 @@ namespace CriticalMass.Runtime.Camera
                     data.Submeshes = _submeshes;
                     data.Count = _count;
                     builder.SetRenderAttachment(resources.activeColorTexture, 0, AccessFlags.Write);
-                    builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.Read);
+                    builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
                     builder.AllowPassCulling(false);
                     builder.SetRenderFunc((PassData d, RasterGraphContext ctx) =>
                     {
-                        for (int i = 0; i < d.Count; i++)
-                        {
-                            Renderer r = d.Renderers[i];
-                            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
-                            for (int s = 0; s < d.Submeshes[i]; s++) ctx.cmd.DrawRenderer(r, d.Mat, s, 0);
-                        }
+                        for (int pass = 0; pass < ShaderPasses; pass++)   // each over the whole body before the next
+                            for (int i = 0; i < d.Count; i++)
+                            {
+                                Renderer r = d.Renderers[i];
+                                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                                for (int s = 0; s < d.Submeshes[i]; s++) ctx.cmd.DrawRenderer(r, d.Mat, s, pass);
+                            }
                     });
                 }
             }

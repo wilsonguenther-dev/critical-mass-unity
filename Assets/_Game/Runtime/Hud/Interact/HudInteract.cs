@@ -64,7 +64,8 @@ namespace CriticalMass.Runtime.Hud.Interact
 
         public bool MapOpen => Map.IsOpen;
         public bool CursorFree { get; private set; }
-        public bool PadHudFocus => _padHudFocus;
+        /// <summary>A controller is on the HUD's cards or on the demo controls, so the fighter's controls rest.</summary>
+        public bool PadHudFocus => _padHudFocus || (Reasons & GateReason.PadHudFocus) != 0;
         public GateReason Reasons { get; private set; }
         public int Hovered => _hovered;
 
@@ -212,12 +213,15 @@ namespace CriticalMass.Runtime.Hud.Interact
                 // 2026-11-12: shared d-pad resolved by context (InputContext): spectating, it belongs to the objective jumps.
                 InputContextKind ctx = InputContext.Current;
                 _ctx = ctx;
-                if (MapKey.WasPressedIn(ctx) && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
+                bool mapKey = MapKey.WasPressedIn(ctx) ||
+                    (ctx == InputContextKind.PadBoard && !CriticalMass.Runtime.Menus.DemoPanel.PadDrives && MapKey.WasPressedOnGamepad);   // knocked out: the classes only take left and right
+                if (mapKey && !Wheel.IsOpen && !_padHudFocus) { if (Map.IsOpen) CloseMap(); else OpenMap(); }
                 // b17-chat: online, a controller's D-pad right is a hold for quick chat; its short tap zooms on release (TakeZoomTap)
                 bool chatHold = ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Online.OnlineChatHud.PadQuickChatOwnsZoom;
                 if (ZoomKey.WasPressedIn(ctx) && !chatHold && !Map.IsOpen && !_padHudFocus && !(ZoomKey.WasPressedOnGamepad && CriticalMass.Runtime.Hud.Mechanics.B15RulesHud.VoteOwnsDpad)) Minimap.ToggleZoom();   // b15-hook: D-pad right votes
                 if (CriticalMass.Runtime.Online.OnlineChatHud.TakeZoomTap() && !Map.IsOpen && !_padHudFocus) Minimap.ToggleZoom();
-                if (CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
+                // the demo has no pointer for a controller: every HUD card it could reach there says what the screen says
+                if (!DemoHud.Active && CursorKey.WasPressedOnGamepad && InputContext.HudOwnsDpad(ctx) && !_padHudFocus && !Map.IsOpen && !Card.IsOpen && !Wheel.IsOpen)
                 {
                     SetPadFocus(true);
                     _navRepeatAt = now + 0.35f;   // the press that entered focus does not also move it
@@ -239,6 +243,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 else if (Card.IsOpen) TickCard(rootLocal, pad, mouse, swallow, ref reasons);
                 else TickHud(w, screen, rootLocal, cam, now, padActive, pad, mouse, swallow, ref reasons);
             }
+            if (CriticalMass.Runtime.Menus.DemoPanel.PadDrives) reasons |= GateReason.PadHudFocus;   // the stick and the buttons walk the demo controls
             Reasons = reasons;
             Gate.Apply(reasons);
             HookPause(Map.IsOpen || Card.IsOpen || Wheel.IsOpen || _padHudFocus);
@@ -373,7 +378,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             }
             if (padActive && pad != null && !Wheel.IsOpen)
             {
-                Vector2 rs = pad.rightStick.ReadValue();
+                Vector2 rs = pad.leftStick.ReadValue();   // the left stick, as on every map; the right one does it too
+                if (rs.sqrMagnitude <= 0.04f) rs = pad.rightStick.ReadValue();
                 if (rs.sqrMagnitude > 0.04f) Map.PanBy(-rs * (FullMapView.PadPanSpeed * dt));
                 float zr = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
                 if (Mathf.Abs(zr) > 0.05f) Map.ZoomAt(Mathf.Exp(zr * FullMapView.PadZoomRate * dt), Vector2.zero);
@@ -537,6 +543,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             else Tip.Hide();
         }
 
+        bool Hatched => Driver != null && Driver.World != null && Driver.World.Match.Hatched && Driver.World.Kaiju.State != KaijuState.Egg;
+
         void ShowTip(int i)
         {
             HotspotDef d = Hotspots.Def(i);
@@ -544,7 +552,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Rect bounds = _root.rect;
             // below the element when it sits in the upper half, above it otherwise
             float y = r.center.y > 0f ? r.yMin - 10f : r.yMax + 10f + Tip.Height;
-            Tip.Show(d, d.Name, DemoHud.Active && d.Id == "ability-carry" ? DemoHudWords.CarryMeaning : d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
+            Tip.Show(d, d.Name, d.Id == "ability-carry" && Hatched ? DemoHudWords.CarryAfter : DemoHud.Active && d.Id == "ability-carry" ? DemoHudWords.CarryMeaning : d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
         }
 
         /// <summary>Runs a HUD element's click (tests and the controller call this directly).</summary>
@@ -613,7 +621,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             string sub = egg ? "EGG · HATCHES IN " + Clock(global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(c.HatchSeconds - m.Time))
                 : w.Kaiju.State == KaijuState.Azure ? "AZURE · FIGHTS FOR AZURE"
                 : w.Kaiju.State == KaijuState.Crimson ? "CRIMSON · FIGHTS FOR CRIMSON"
-                : w.Kaiju.State == KaijuState.Berserk ? "BERSERK · FIGHTS EVERYONE" : "WILD · FIGHTS WHOEVER HITS IT";
+                : w.Kaiju.State == KaijuState.Berserk ? "WILD · FIGHTS EVERYONE" : "NO SIDE · FIGHTS WHOEVER HITS IT";
             if (DemoHud.Active)
             {
                 Card.Open("kaiju", egg ? "THE KAIJU EGG" : "THE KAIJU", egg ? sub : DemoHudWords.CardSub(w.Kaiju.State),
@@ -623,11 +631,11 @@ namespace CriticalMass.Runtime.Hud.Interact
             var f = c.KaijuFeed;
             string[] lines =
             {
-                "Allegiance now: Azure " + N(m.Allegiance.Azure) + ", Crimson " + N(m.Allegiance.Crimson) + ". Rage " + N(m.Instability) + " of " + N(f.BerserkThreshold) + (m.BerserkLocked ? ", locked: it will hatch berserk." : "."),
+                "Allegiance now: Azure " + N(m.Allegiance.Azure) + ", Crimson " + N(m.Allegiance.Crimson) + ". Corruption " + N(m.Instability) + " of " + N(f.BerserkThreshold) + (m.BerserkLocked ? ", locked: it will hatch wild." : "."),
                 LoreText.Tip("tip-04", c) ?? "The egg hatches at " + Clock(c.HatchSeconds) + ". Whatever it was fed by then decides who it fights for.",
                 LoreText.Tip("tip-05", c) ?? "Each biomass delivered is worth " + N(f.BiomassAllegiancePerUnit) + " allegiance. Corruption gives " + N(f.CorruptionAllegiancePerUnit) + ", and costs far more than it pays.",
-                LoreText.Tip("tip-06", c) ?? "Each corruption delivered adds " + N(f.CorruptionInstabilityPerUnit) + " rage. At " + N(f.BerserkThreshold) + ", the egg is lost to berserk for good.",
-                LoreText.Tip("tip-08", c) ?? "A berserk Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
+                LoreText.Tip("tip-06", c) ?? "Each corruption delivered adds " + N(f.CorruptionInstabilityPerUnit) + " to that. At " + N(f.BerserkThreshold) + ", the egg will hatch wild, for good.",
+                LoreText.Tip("tip-08", c) ?? "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
             };
             Card.Open("kaiju", egg ? "THE KAIJU EGG" : "THE KAIJU", sub, lines, CardHint);
         }
@@ -646,12 +654,12 @@ namespace CriticalMass.Runtime.Hud.Interact
             if (arg == 2)
             {
                 string carrying = a.Carry == CarryKind.Biomass ? "You carry " + a.CarryAmount + " biomass." :
-                    a.Carry == CarryKind.Corruption ? "You carry " + a.CarryAmount + " corruption." : "Your hands are empty.";
+                    a.Carry == CarryKind.Corruption ? "You carry " + a.CarryAmount + (DemoHud.Active ? " dark crystals." : " corruption.") : "Your hands are empty.";
                 Card.Open("ability-2", "CARRY", ClassUpper[cls], new[]
                 {
                     carrying,
-                    "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
-                    DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption raises its rage toward berserk.",
+                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
+                    Hatched ? DemoHudWords.CarrySlows : DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);
                 return;

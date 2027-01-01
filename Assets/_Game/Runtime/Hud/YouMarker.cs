@@ -214,7 +214,7 @@ namespace CriticalMass.Runtime.Hud
                 bool stagedCapture = FirstMinutes.StagedCapture;   // hud-containment-4: close-up captures keep the banner off too
                 if (!FirstMinutes.StartBannerOff)
                 {
-                    if (!stagedCapture) Banner.Show(FirstMinutes.StartBanner(a.Team));
+                    if (!stagedCapture && !DemoHud.Active) Banner.Show(FirstMinutes.StartBanner(a.Team));
                 }
             }
             if (FirstMinutes.Respawned(_wasAlive, a.Alive)) { _since = w.Match.Time; _lastTick = -1; }

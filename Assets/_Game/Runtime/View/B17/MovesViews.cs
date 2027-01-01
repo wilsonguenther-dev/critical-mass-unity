@@ -589,7 +589,7 @@ namespace CriticalMass.Runtime.View.B17
             _hinted[(int)v] = true;
             if (seen >= MovesHelp.HintShows && !HintsAlways) return;
             string key = CriticalMass.Runtime.Input.InputGlyphs.Words(MovesHelp.HintAction(v));
-            string text = MovesHelp.HintText(v, key);
+            string text = CriticalMass.Runtime.Hud.DemoHud.Active ? MovesHelp.PlainHint(v, key) : MovesHelp.HintText(v, key);
             ShowHintLine(text);   // item 2: the fixed hint row, never in world space over a fighter
             _hintAt = Time.unscaledTime;
             CmPrefs.SetInt(pref, seen + 1);

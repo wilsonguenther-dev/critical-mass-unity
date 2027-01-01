@@ -38,7 +38,9 @@ namespace CriticalMass.Runtime.Game
         public static int PausesOpened { get; private set; }
 
         static GameObject _host;
-        bool _pausedForController, _audioChanged, _pendingControllerPause;
+        bool _pausedForController, _audioChanged, _pendingControllerPause, _usedPadLeft;
+        Gamepad _used;
+        PauseMenu _pausedMenu;
         float _lastFrameRealtime;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -93,10 +95,12 @@ namespace CriticalMass.Runtime.Game
             if (change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected)
             {
                 _pendingControllerPause = true;   // acted on next frame, on the main loop, after the input update
+                if (device == _used) _usedPadLeft = true;
             }
             else if (change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected)
             {
                 if (Notice == ControllerNotice) Notice = null;
+                _pendingControllerPause = _usedPadLeft = false;   // back before the match began
                 if (_pausedForController)
                 {
                     _pausedForController = false;
@@ -107,12 +111,19 @@ namespace CriticalMass.Runtime.Game
             }
         }
 
+        /// <summary>Whether a controller that left stops the match (pure; tests): the only one, or the one that was playing. A
+        /// second one that nobody holds does not play on for it.</summary>
+        public static bool LeavesThePlayer(int padsLeft, bool wasTheOneInUse) => padsLeft == 0 || wasTheOneInUse;
+
         /// <summary>Applies a pending controller pause now (the next frame after the device left; tests call it directly).</summary>
         public void ApplyPending()
         {
             if (!_pendingControllerPause) return;
+            if (CriticalMass.Runtime.Menus.LoadingScreen.IsOpen) return;   // the match behind it has not begun: it opens paused
             _pendingControllerPause = false;
-            if (Gamepad.all.Count > 0) return;   // another pad is still connected
+            bool used = _usedPadLeft;
+            _usedPadLeft = false;
+            if (!LeavesThePlayer(Gamepad.all.Count, used)) return;
             PauseMenu menu = FindMenu(out _, out bool live);
             if (!live || menu == null) return;
             Notice = ControllerNotice;
@@ -121,6 +132,7 @@ namespace CriticalMass.Runtime.Game
                 menu.Pause();
                 PausesOpened++;
                 _pausedForController = true;
+                _pausedMenu = menu;
             }
             Debug.Log("[CM.System] controller disconnected during a match: paused");
         }
@@ -133,7 +145,14 @@ namespace CriticalMass.Runtime.Game
         void Update()
         {
             ApplyPending();
-            if (Notice == ControllerNotice && Gamepad.all.Count > 0) Notice = null;
+            if (_pausedForController && (_pausedMenu == null || !_pausedMenu.IsOpen))
+            {
+                // the player went on with something else: no notice, and a later reconnect does not close a pause of theirs
+                _pausedForController = false;
+                if (Notice == ControllerNotice) Notice = null;
+            }
+            if (Notice == ControllerNotice && Gamepad.all.Count > 0 && !_pausedForController) Notice = null;
+            if (Gamepad.current != null) _used = Gamepad.current;
             float now = Time.realtimeSinceStartup;
             if (_lastFrameRealtime > 0 && now - _lastFrameRealtime > 20f)
                 Debug.Log($"[CM.System] resumed after {now - _lastFrameRealtime:0} s without frames (sleep or a hidden window)");

@@ -2,6 +2,8 @@ using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
+using CriticalMass.Runtime.View;
+using CriticalMass.Sim.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -150,6 +152,36 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>How much bigger than the other markers it is at this moment of the match.</summary>
         public static float SizeAt(double matchTime) => matchTime < FirstSeconds ? Big : 1f;
+
+        /// <summary>Nearer than this to the middle of the hill (u) the painted floor says it, and the mark over it is put away.</summary>
+        public const double NearU = 14;
+
+        /// <summary>The mark over the hill is drawn: the hill is not right here, and the mark would stand on nobody (pure; tests).</summary>
+        public static bool Over(double distance, bool coversSomebody) => distance > NearU && !coversSomebody;
+
+        /// <summary>The mark's box at this place would touch somebody's body: feet and head are where he stands on the screen, wide half his
+        /// width there. All in one unit (pure; tests).</summary>
+        public static bool Covers(Rect mark, Vector2 feet, Vector2 head, float wide) =>
+            mark.Overlaps(Rect.MinMaxRect(Mathf.Min(feet.x, head.x) - wide, Mathf.Min(feet.y, head.y), Mathf.Max(feet.x, head.x) + wide, Mathf.Max(feet.y, head.y)));
+
+        /// <summary>Does the mark stand on the hatched kaiju or on a living fighter? mark is in pixels from the bottom left.</summary>
+        public static bool OnSomebody(World w, UnityEngine.Camera cam, Rect mark, double alpha)
+        {
+            if (w.Match.Hatched && w.Kaiju.State != KaijuState.Egg)
+            {
+                float r = (float)w.Config.Kaiju.Radius * KaijuCover.Wide, high = (float)w.Config.Render.KaijuHeight + 1f;
+                if (On(cam, mark, SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z), w.Kaiju.Z), high, r)) return true;
+            }
+            for (int i = 0; i < w.ActorCount; i++)
+                if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), 2.1f, 0.6f)) return true;
+            return false;
+        }
+
+        static bool On(UnityEngine.Camera cam, Rect mark, Vector3 foot, float high, float radius)
+        {
+            Vector3 a = cam.WorldToScreenPoint(foot), b = cam.WorldToScreenPoint(foot + Vector3.up * high), c = cam.WorldToScreenPoint(foot + cam.transform.right * radius);
+            return a.z > 0.1f && b.z > 0.1f && Covers(mark, a, b, Mathf.Abs(c.x - a.x));
+        }
 
         readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;
         readonly Text _name, _far, _overName;
@@ -319,8 +351,14 @@ namespace CriticalMass.Runtime.Hud
             _other.Cap.color = BoldLook.OnGold;
         }
 
+        /// <summary>A key that has nothing to print, but has a name, prints its name: a cap is never empty. Pure.</summary>
+        public static GlyphSpec NeverEmpty(GlyphSpec s) =>
+            (s.IsEmpty || (s.Kind == GlyphKind.Key && string.IsNullOrEmpty(s.Cap) && s.Mark == GlyphMark.None)) && !string.IsNullOrEmpty(s.Words) && s.Words != GlyphSpec.Empty.Words
+                ? new GlyphSpec(GlyphKind.Key, GlyphMark.None, s.Words, s.Words, s.Face) : s;
+
         public void Set(GlyphSpec s)
         {
+            s = NeverEmpty(s);
             if (_set && s.Equals(_spec)) return;
             _set = true;
             _spec = s;

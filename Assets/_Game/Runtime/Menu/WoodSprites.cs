@@ -119,6 +119,11 @@ namespace CriticalMass.Runtime.Menu
             { "card-demolitions", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
             { "card-builder", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
             { "card-healer", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
+            // the Crimson Miner: the same four with his crystals in red (For)
+            { "figure-miner-crimson", new Part(390, 478, 6, 6, 15, 20, 0, 0, 0, 0) },
+            { "head-miner-crimson", new Part(62, 74, 1, 1, 3, 3, 0, 0, 0, 0) },
+            { "face-miner-crimson", new Part(62, 52, 1, 1, 3, 1, 0, 0, 0, 0) },
+            { "card-miner-crimson", new Part(102, 102, 1, 1, 2, 2, 0, 0, 0, 0) },
         };
 
         /// <summary>The full-screen pictures behind the menus (16:9; wider and taller screens crop them).</summary>
@@ -126,11 +131,21 @@ namespace CriticalMass.Runtime.Menu
 
         static readonly Dictionary<string, Sprite> Loaded = new Dictionary<string, Sprite>();
 
+        /// <summary>Another set of pictures is in use (NewMenuPictures).</summary>
+        internal static void Forget() => Loaded.Clear();
+
+        /// <summary>A fighter's picture for his team. Both teams share one, but the Miner's blue crystals are Azure's colour, so
+        /// Crimson has its own of him (tools/art/crystal_red.py, by the rule the model follows in the match).</summary>
+        public static string For(string part, CriticalMass.Sim.Config.TeamId team) =>
+            team != CriticalMass.Sim.Config.TeamId.Crimson ? part
+            : part == "card-miner" ? "card-miner-crimson" : part == "head-miner" ? "head-miner-crimson"
+            : part == "face-miner" ? "face-miner-crimson" : part == "figure-miner" ? "figure-miner-crimson" : part;
+
         /// <summary>The part's sprite, or null when its picture is missing.</summary>
         public static Sprite Get(string name)
         {
             if (Loaded.TryGetValue(name, out Sprite s) && s != null) return s;
-            Texture2D tex = Parts.TryGetValue(name, out Part p) ? Resources.Load<Texture2D>(Folder + name) : null;
+            Texture2D tex = Parts.TryGetValue(name, out Part p) ? Resources.Load<Texture2D>(NewMenuPictures.Path(Folder, name)) : null;
             if (tex == null) return null;
             float k = tex.width / (p.L + p.W + p.R);   // texture pixels per design pixel
             var border = p.Stretches ? new Vector4(p.L + p.EndL, p.B + p.EndB, p.R + p.EndR, p.T + p.EndT) * k : Vector4.zero;

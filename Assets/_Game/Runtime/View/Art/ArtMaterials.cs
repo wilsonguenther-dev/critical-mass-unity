@@ -86,17 +86,16 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>CM/Toon's base-map keyword (shader_feature_local in the lit pass).</summary>
         public const string BaseMapKeyword = "_CMTOON_BASEMAP";
 
-        /// <summary>The model's base colour texture (the textured Warrior and Builder pilots have one), or null.</summary>
+        /// <summary>The model's base colour texture (ModelSpec.BaseMap), or null.</summary>
         public static Texture2D BaseMapOf(ModelSpec spec)
         {
             string path = BaseMapPathOf(spec);
             return path == null ? null : Resources.Load<Texture2D>(path);
         }
 
-        /// <summary>Resources path of a textured pilot's base map, or null for every vertex-colour model.</summary>
+        /// <summary>Resources path of the model's base map, or null for every vertex-colour model.</summary>
         public static string BaseMapPathOf(ModelSpec spec) =>
-            spec == null ? null : spec.BaseMap != null ? spec.BaseMap : spec.Key == ArtMapping.WarriorTex ? ArtMapping.WarriorTexBaseMap
-                : spec.Key == ArtMapping.BuilderTex ? ArtMapping.BuilderTexBaseMap : null;
+            spec?.BaseMap;
 
         static Texture2D FaceOf(ModelSpec spec) => spec.FaceTexture == null ? null : ArtCatalog.Load()?.Find(spec.Key)?.Face;
 
@@ -148,9 +147,11 @@ namespace CriticalMass.Runtime.View.Art
             // their top-facing fixed colours (headgear, shoulders). b14 final look (seen in engine, 16v16 at night): Azure lays
             // more cloth (TeamTopTintAzure) because cyan over the warm brown hair and hats mixes toward grey while red over
             // brown stays red: at the same share Crimson read clearly and Azure read as brown with teal ink.
+            m.SetFloat(CarriedGear, IsCarriedGear(spec) ? 1f : 0f);
             if (spec.Kind == ArtKind.Character)
             {
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
+                m.SetFloat(CrystalRed, RedCrystals(spec, team) ? 1f : 0f);
                 bool two = spec.Rigged && spec.OutlinePx > 0f && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Fighters);
                 m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare));
                 if (two)
@@ -163,6 +164,16 @@ namespace CriticalMass.Runtime.View.Art
             }
             return m;
         }
+
+        /// <summary>A load is part of the fighter under it. Without this the round window that shows a hidden fighter was cut into his own load
+        /// as well: the camera saw his empty hands and the back half of the pile (film 18, the loads of 10 and 100).</summary>
+        public const string CarriedGear = "_CarriedGear";
+        public static bool IsCarriedGear(ModelSpec spec) =>
+            spec.Key == ArtMapping.CarriedLoads || spec.Key == ArtMapping.CarriedBundle || spec.Key == ArtMapping.BlacksmithOreLump;
+
+        /// <summary>The new Miner's crystals are painted blue on his picture; on the red team the shader turns them red.</summary>
+        public const string CrystalRed = "_CrystalRed";
+        public static bool RedCrystals(ModelSpec spec, TeamId team) => team == TeamId.Crimson && spec.Key == ArtMapping.MinerNew;
 
         /// <summary>b14 polish: share of team cloth over a character's top-facing fixed colours (CMToonTeamTop).</summary>
         public const float TeamTopTint = 0.45f;
@@ -196,7 +207,8 @@ namespace CriticalMass.Runtime.View.Art
             // Kaiju v3: the berserk glow also darkens the fixed plates of the creature stages (rigged; not shards or spikes) (_Berserk, CMToonCommon.hlsl). The cache key holds
             // the glow, so the berserk material is its own shared instance.
             m.SetFloat("_Berserk", spec.Kind == ArtKind.Kaiju && spec.Rigged && spec.GlowMap == null && glowHex == ArtMapping.GlowBerserk ? 1f : 0f);
-            if (spec.GlowMap != null) KaijuLook.OfGlow(glowHex).Apply(m);
+            if (spec.GlowMap != null) (spec.Key == ArtMapping.KaijuEggPainted ? KaijuLook.Painted : KaijuLook.OfGlow(glowHex)).Apply(m);
+            else if (spec.Kind == ArtKind.Kaiju && spec.BaseMap != null) (KaijuLook.Lime ? KaijuLook.OfGlow(glowHex) : KaijuLook.Painted).ApplyCrystals(m);
             return m;
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -160,10 +161,12 @@ namespace CriticalMass.Runtime.View.Reactions
 
             bool tex = _a != null && w != null && bus != null;
             if (tex) DrawTexture(w, bus, now);
-            Shader.SetGlobalVector(SwayId, new Vector4(ReactionBudget.MotionScale, BridgeSag, tex ? 1f : 0f, Time.time));
+            Shader.SetGlobalVector(SwayId, new Vector4(ReactionBudget.MotionScale, WaterLight.On ? BridgeGive : BridgeSag, tex ? 1f : 0f, Time.time));
             if (!tex && w != null)   // world finish 7: Low has no texture, so its grass is told where the nearest feet are
             {
-                Shader.SetGlobalFloat(FeetCountId, PickFeet(w, _driver.Alpha, CentreXZ(w), _feet));
+                int feet = PickFeet(w, _driver.Alpha, CentreXZ(w), _feet);
+                if (WaterLight.On) feet = HeavyFeet(w, _driver.Alpha, (float)_driver.Config.Kaiju.Radius, _feet, feet);
+                Shader.SetGlobalFloat(FeetCountId, feet);
                 Shader.SetGlobalVectorArray(FeetId, _feet);
             }
         }
@@ -174,6 +177,20 @@ namespace CriticalMass.Runtime.View.Reactions
         public const float FeetReach = 0.8f, FeetPush = 0.8f;
         private readonly Vector4[] _feet = new Vector4[FeetMax];
         private static readonly float[] FeetFar = new float[FeetMax];
+
+        /// <summary>Water and light: a bridge gives this much under the kaiju (u), and a Warrior's share of it (0.375) under a Warrior.</summary>
+        public const float BridgeGive = 0.34f;
+
+        /// <summary>Low, with water and light: the grown or young kaiju takes the first pair of feet, so grass and bridges answer it too.</summary>
+        public static int HeavyFeet(World w, double alpha, float radius, Vector4[] into, int n)
+        {
+            Kaiju k = w.Kaiju;
+            if (k.State == KaijuState.Egg || into.Length == 0) return n;
+            n = Mathf.Min(n + 1, into.Length);
+            for (int i = n - 1; i > 0; i--) into[i] = into[i - 1];
+            into[0] = new Vector4((float)(k.PrevX + (k.X - k.PrevX) * alpha), -(float)(k.PrevZ + (k.Z - k.PrevZ) * alpha), radius * 1.3f, 1f);
+            return n;
+        }
 
         /// <summary>The living fighters nearest a ground point (world x, z), nearest first, as (x, z, reach, push). Reads the World only.</summary>
         public static int PickFeet(World w, double alpha, Vector2 centre, Vector4[] into)

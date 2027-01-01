@@ -28,7 +28,7 @@
     },
     {
       "id": "tip-06",
-      "text": "Each corruption delivered adds {cfg:corruptionInstability} instability. At {cfg:berserkThreshold}, the egg is lost to berserk for good.",
+      "text": "Each corruption delivered adds {cfg:corruptionInstability} instability. At {cfg:berserkThreshold}, the egg will hatch wild, for good.",
       "needsRule": ""
     },
     {
@@ -38,7 +38,7 @@
     },
     {
       "id": "tip-08",
-      "text": "A berserk Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
+      "text": "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder.",
       "needsRule": ""
     },
     {

@@ -12,21 +12,24 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// World finish: in the match view a tree, post, tower or wall top that stands in front of a fighter is thinned out with the
-    /// same dots the third-person camera uses (CMFadeVolumes.hlsl), so no scenery hides a fighter. It asks only for fighters
-    /// this player is allowed to see (never one in the fog: a fading tree would give them away). The foot of the piece stays, so
-    /// it is still clear that something stands there. The third-person view and the presenter's shots drive the same shader
+    /// World finish: in the match view a tree, post, tower or wall top that stands in front of a fighter or of the hatched kaiju
+    /// is opened in one clean round window (FadeWindow, CMFadeVolumes.hlsl), so no scenery hides them. It asks only for fighters
+    /// this player is allowed to see (never one in the fog: an opening tree would give them away). The foot of the piece stays, so
+    /// it is still clear that something stands there. A window belongs to the body, follows it, and stays open a moment longer than
+    /// it is needed, so it does not flicker at a tree's edge. The third-person view and the presenter's shots drive the same shader
     /// values themselves; while they do, this keeps out of the way. Reads the match, never writes it.
     /// </summary>
     [GameOverlay(Order = 80, Scope = OverlayScope.Always)]
     [DefaultExecutionOrder(200)]   // after the camera has moved
     public sealed class SceneryFade : MonoBehaviour
     {
-        /// <summary>Volumes the shaders take, how much of a piece in the way goes, and how fast (share per second).</summary>
+        /// <summary>Windows the shaders take, how fast they open (share per second), and how long one stays when it is no longer needed (s).</summary>
         public const int Most = 8;
-        public const float Amount = 0.75f, Rate = 5f;
-        /// <summary>A piece fades when at least this many of the five sight lines to a fighter pass through it.</summary>
+        public const float Rate = 5f, Hold = 0.3f;
+        /// <summary>A window opens when at least this many of the five sight lines to a fighter pass through a piece, and stays while one does.</summary>
         public const int LinesHidden = 3;
+        /// <summary>The kaiju's opens when this share of him is covered, and stays while more than the second is.</summary>
+        public const float KaijuOpens = 0.2f, KaijuStays = 0.05f;
         /// <summary>Fighters further than this from the middle of the picture are off the screen (u).</summary>
         public const double Reach = 26;
         /// <summary>Pieces wider than this (u from their middle) are cut into columns, one per PartSize of ground.</summary>
@@ -47,14 +50,15 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly System.Diagnostics.Stopwatch Watch = System.Diagnostics.Stopwatch.StartNew();
         static readonly Func<double> ClockMs = () => Watch.Elapsed.TotalMilliseconds;
         SeeThroughCylinder[] _all = Array.Empty<SeeThroughCylinder>();
-        readonly int[] _slot = new int[Most];
-        readonly float[] _amount = new float[Most];
-        readonly bool[] _want = new bool[Most];
+        readonly int[] _slot = new int[Most];      // whose window: the actor, or KaijuBody
+        readonly float[] _amount = new float[Most], _hold = new float[Most], _keep = new float[Most], _keepWant = new float[Most];
+        readonly FadeWindow[] _window = new FadeWindow[Most];
+        const int KaijuBody = -2;
         readonly Vector4[] _a = new Vector4[Most], _b = new Vector4[Most];
         int _count;
-        bool _sent;
+        bool _sent, _eggThere = true;
 
-        /// <summary>Pieces thinned out now, and all the columns known (tests, pictures).</summary>
+        /// <summary>Windows open now, and all the columns known (tests, pictures).</summary>
         public int Fading => _count;
         public int Columns => _all.Length;
 
@@ -69,13 +73,15 @@ namespace CriticalMass.Runtime.View.Dressing
             if (CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;   // no camera shows the world
             World w = _driver != null ? _driver.World : null;
             GroundView low = GroundView.Current;
+            _eggThere = w == null || !w.Match.Hatched;
+            if (w != null && WorldSwitches.On(WorldSwitch.Clear)) KeepWhole.Follow(_all, w.Map, _eggThere);
             if (w == null || !WorldSwitches.On(WorldSwitch.Clear)) { Clear(); return; }
             if (GroundView.IsActive || (low != null && low.FadeVolumes > 0)) { _count = 0; _sent = false; return; }   // they send their own
             if (_view == null || _view.Plan == null || WorldView.Building) { Clear(); return; }
             if (_camera == null) _camera = UnityEngine.Camera.main;
             if (_camera == null) return;
             Look(w, _camera.transform.position, _camera.transform.forward);
-            Ease(Time.unscaledDeltaTime);
+            Ease(Time.unscaledDeltaTime, CriticalMass.Runtime.View.Effects.FeelGate.ReduceMotion);
             Send();
         }
 
@@ -100,43 +106,80 @@ namespace CriticalMass.Runtime.View.Dressing
 
         void Look(World w, Vector3 lens, Vector3 forward)
         {
-            for (int k = 0; k < _count; k++) _want[k] = false;
             if (forward.y > -0.05f) return;
             SimSpace.ToSim(lens, out double lx, out double lz);
             SimSpace.ToSim(lens + forward * (lens.y / -forward.y), out double mx, out double mz);
-            double alpha = _driver.Alpha;
-            for (int i = 0; i < w.ActorCount; i++)   // the player is first, so his own cover always gets a place
-            {
-                Actor a = w.Actors[i];
-                if (a == null || !a.Alive || FogOfWar.Hides(i)) continue;
-                double x = w.PrevX[i] + (w.X[i] - w.PrevX[i]) * alpha, z = w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * alpha;
-                if ((x - mx) * (x - mx) + (z - mz) * (z - mz) > Reach * Reach) continue;
-                double y = GroundHeight.At(w.Map, x, z);
-                for (int c = 0; c < _all.Length; c++)
-                {
-                    if (!Near(_all[c], lx, lz, x, y, z) || Lines(_all[c], lx, lens.y, lz, x, y, z) < LinesHidden) continue;
-                    Want(c);
-                }
-            }
+            int me = LocalSeat.Actor;
+            LookAt(w, me, lx, lens.y, lz, mx, mz);   // the player first, then the kaiju: these two always get a window
+            LookAtKaiju(w, lx, lens.y, lz, mx, mz);
+            for (int i = 0; i < w.ActorCount; i++) if (i != me) LookAt(w, i, lx, lens.y, lz, mx, mz);
         }
 
-        void Want(int c)
+        void LookAt(World w, int i, double lx, double ly, double lz, double mx, double mz)
         {
-            for (int k = 0; k < _count; k++) if (_slot[k] == c) { _want[k] = true; return; }
-            if (_count >= Most) return;
-            _slot[_count] = c;
-            _amount[_count] = 0f;
-            _want[_count++] = true;
+            Actor a = i >= 0 && i < w.ActorCount ? w.Actors[i] : null;
+            if (a == null || !a.Alive || FogOfWar.Hides(i)) return;
+            double alpha = _driver.Alpha;
+            double x = w.PrevX[i] + (w.X[i] - w.PrevX[i]) * alpha, z = w.PrevZ[i] + (w.Z[i] - w.PrevZ[i]) * alpha;
+            if ((x - mx) * (x - mx) + (z - mz) * (z - mz) > Reach * Reach) return;
+            double y = GroundHeight.At(w.Map, x, z);
+            int slot = SlotOf(i), need = slot >= 0 ? 1 : LinesHidden;
+            float keep = float.MaxValue;
+            for (int c = 0; c < _all.Length; c++)
+                if (!KeepWhole.Holds(_all[c], _eggThere) && Near(_all[c], lx, lz, x, y, z) && Lines(_all[c], lx, ly, lz, x, y, z) >= need) keep = Mathf.Min(keep, KeptOf(_all[c]));
+            if (slot >= 0) _window[slot] = FadeWindow.Fighter(x, y, z);   // it goes with him, also while it closes
+            if (keep < float.MaxValue) Want(i, FadeWindow.Fighter(x, y, z), keep);
         }
 
-        void Ease(float dt)
+        /// <summary>The hatched kaiju is kept in view like a fighter: he is as big as the arch that hid him, so his window is his own size.</summary>
+        void LookAtKaiju(World w, double lx, double ly, double lz, double mx, double mz)
+        {
+            Kaiju k = w.Kaiju;
+            if (k == null || !w.Match.Hatched || k.State == KaijuState.Egg) return;
+            double alpha = _driver.Alpha, radius = w.Config.Kaiju.Radius, height = w.Config.Render.KaijuHeight;
+            bool onHisWay = Demo.HatchWalk.Shown(w, alpha, out double x, out double z);   // just hatched: where he is drawn
+            if ((x - mx) * (x - mx) + (z - mz) * (z - mz) > Reach * Reach) return;
+            double y = onHisWay ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z);
+            int slot = SlotOf(KaijuBody);
+            FadeWindow window = FadeWindow.Big(x, y, z, radius, height);
+            if (slot >= 0) _window[slot] = window;
+            if (Covered(_all, lx, ly, lz, x, y, z, radius, height, 0f, true) > (slot >= 0 ? KaijuStays : KaijuOpens)) Want(KaijuBody, window, FootKept);
+        }
+
+        int SlotOf(int body)
+        {
+            for (int k = 0; k < _count; k++) if (_slot[k] == body) return k;
+            return -1;
+        }
+
+        void Want(int body, in FadeWindow window, float keep)
+        {
+            int k = SlotOf(body);
+            if (k < 0)
+            {
+                if (_count >= Most) return;
+                k = _count++;
+                _slot[k] = body;
+                _amount[k] = 0f;
+                _keep[k] = keep;
+            }
+            _window[k] = window;
+            _hold[k] = Hold;
+            _keepWant[k] = keep;
+        }
+
+        void Ease(float dt, bool still)
         {
             for (int k = 0; k < _count; k++)
             {
-                _amount[k] = Mathf.MoveTowards(_amount[k], _want[k] ? Amount : 0f, dt * Rate);
-                if (_want[k] || _amount[k] > 0f) continue;
+                _amount[k] = still ? (_hold[k] > 0f ? 1f : 0f) : Mathf.MoveTowards(_amount[k], _hold[k] > 0f ? 1f : 0f, dt * Rate);
+                _keep[k] = Mathf.MoveTowards(_keep[k], _keepWant[k], dt * Rate);
+                bool open = _hold[k] > 0f;
+                _hold[k] -= dt;
+                if (open || _amount[k] > 0f) continue;
                 _count--;
-                _slot[k] = _slot[_count]; _amount[k] = _amount[_count]; _want[k] = _want[_count];
+                _slot[k] = _slot[_count]; _amount[k] = _amount[_count]; _hold[k] = _hold[_count];
+                _keep[k] = _keep[_count]; _keepWant[k] = _keepWant[_count]; _window[k] = _window[_count];
                 k--;
             }
         }
@@ -147,9 +190,7 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int k = 0; k < Most; k++)
             {
                 if (k >= _count) { _a[k] = _b[k] = Vector4.zero; continue; }
-                SeeThroughCylinder c = _all[_slot[k]];
-                _a[k] = new Vector4((float)c.X, (float)-c.Z, (float)c.R, _amount[k]);
-                _b[k] = new Vector4((float)c.Y0, (float)c.Y1, 0f, 0f);
+                _window[k].Write(_amount[k], _keep[k], _a, _b, k);
             }
             Shader.SetGlobalVectorArray(VolId, _a);
             Shader.SetGlobalVectorArray(VolYId, _b);
@@ -186,6 +227,47 @@ namespace CriticalMass.Runtime.View.Dressing
             if (Crosses(c, lx, ly, lz, x + sx, y + 0.9, z + sz)) n++;
             if (Crosses(c, lx, ly, lz, x - sx, y + 0.9, z - sz)) n++;
             return n;
+        }
+
+        /// <summary>What a column keeps standing: it starts that much above its own ground (Add).</summary>
+        public static float KeptOf(in SeeThroughCylinder c) => c.Wide ? WallKept : FootKept;
+
+        /// <summary>
+        /// The share of a big body (0..1, twenty sight lines over its width and height) that columns hide from the lens. window above 0:
+        /// what is still hidden when a window of that radius stands open in them (its foot, FootKept, is under every column).
+        /// openOnly: count only what a window may open (he is out, so the egg's stand is among it).
+        /// </summary>
+        public static float Covered(SeeThroughCylinder[] all, double lx, double ly, double lz, double x, double y, double z, double radius, double height, float window, bool openOnly = false)
+        {
+            double dx = x - lx, dz = z - lz, d = Math.Sqrt(dx * dx + dz * dz);
+            double sx = d > 1e-6 ? -dz / d : 1, sz = d > 1e-6 ? dx / d : 0;
+            uint hidden = 0;
+            for (int c = 0; c < all.Length; c++)
+            {
+                if (openOnly && KeepWhole.Holds(all[c], false)) continue;
+                double ox = all[c].X - x, oz = all[c].Z - z, reach = radius + all[c].R + (all[c].Y1 - y) * 1.6 + 1;
+                if (ox * ox + oz * oz > reach * reach) continue;
+                for (int i = 0; i < 20; i++)
+                {
+                    if ((hidden & (1u << i)) != 0) continue;
+                    double side = (i % 5 - 2) * 0.4 * radius, up = height * (0.14 + 0.24 * (i / 5));
+                    if (window > 0f && InWindow(lx, ly, lz, x, y + height * 0.5, z, x + sx * side, y + up, z + sz * side, window)) continue;
+                    if (Crosses(all[c], lx, ly, lz, x + sx * side, y + up, z + sz * side)) hidden |= 1u << i;
+                }
+            }
+            int n = 0;
+            for (; hidden != 0; hidden &= hidden - 1) n++;
+            return n / 20f;
+        }
+
+        /// <summary>The point q is seen through a window of this radius round the body's middle m (the shader's own measure).</summary>
+        static bool InWindow(double lx, double ly, double lz, double mx, double my, double mz, double qx, double qy, double qz, double window)
+        {
+            double ax = mx - lx, ay = my - ly, az = mz - lz, bx = qx - lx, by = qy - ly, bz = qz - lz;
+            double t = (ax * bx + ay * by + az * bz) / Math.Max(ax * ax + ay * ay + az * az, 1e-9);
+            if (t <= 0) return false;
+            double ox = ax * t - bx, oy = ay * t - by, oz = az * t - bz;
+            return Math.Sqrt(ox * ox + oy * oy + oz * oz) / t < window;
         }
 
         /// <summary>The line from a to b passes through an upright column (exact).</summary>
@@ -226,7 +308,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var shapes = new Dictionary<string, Vector3[]>();
             var o = new List<SeeThroughCylinder>();
             foreach (WorldPlacement p in plan.Placements)
-                if (Tall(p)) Add(o, Shape(shapes, kit, p.Piece), p.Matrix);
+                if (Tall(p)) Add(o, Shape(shapes, kit, p.Piece), p.Matrix, KeepWhole.Of(p.Piece, p.Cat));
             foreach (WorldBreakable b in plan.Breakables) Add(o, Shape(shapes, kit, b.Family + "intact"), b.Matrix);
             return o.ToArray();
         }
@@ -247,7 +329,7 @@ namespace CriticalMass.Runtime.View.Dressing
         }
 
         /// <summary>One placed shape as columns: a slim piece is one, a wide one is cut over the ground it covers.</summary>
-        public static void Add(List<SeeThroughCylinder> into, Vector3[] shape, Matrix4x4 place)
+        public static void Add(List<SeeThroughCylinder> into, Vector3[] shape, Matrix4x4 place, byte keep = KeepWhole.None)
         {
             if (shape.Length == 0) return;
             var at = new Vector3[shape.Length];
@@ -272,7 +354,7 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Bounds b in parts.Values)
             {
                 float r = Mathf.Max(b.extents.x, b.extents.z) * (whole ? 1f : 1.15f) + 0.1f;
-                into.Add(new SeeThroughCylinder { X = b.center.x, Z = -b.center.z, R = r, Y0 = from, Y1 = b.max.y + 0.1f, Soft = true, Id = into.Count + 1 });
+                into.Add(new SeeThroughCylinder { X = b.center.x, Z = -b.center.z, R = r, Y0 = from, Y1 = b.max.y + 0.1f, Soft = true, Wide = !whole, Keep = keep, Id = into.Count + 1 });
             }
         }
     }
@@ -307,12 +389,14 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 string piece;
                 Matrix4x4 at;
+                byte keep = KeepWhole.None;
                 if (i < trees)
                 {
                     WorldPlacement p = plan.Placements[i];
                     if (!SceneryFade.Tall(p)) continue;
                     piece = p.Piece;
                     at = p.Matrix;
+                    keep = KeepWhole.Of(p.Piece, p.Cat);
                 }
                 else
                 {
@@ -324,7 +408,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (fresh)
                 {
                     _one.Clear();
-                    SceneryFade.Add(_one, shapeOf(piece), at);
+                    SceneryFade.Add(_one, shapeOf(piece), at, keep);
                     columns = _one.ToArray();
                     _known[(piece, at)] = columns;
                     Worked++;

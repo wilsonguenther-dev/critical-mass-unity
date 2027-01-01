@@ -84,12 +84,14 @@ namespace CriticalMass.Runtime.Hud
     public static class KillWords
     {
         public static readonly string[] Team = { "Azure", "Crimson" };
-        /// <summary>Feed names (short, upper case).</summary>
-        public static readonly string[] ClassUpper = { "WARRIOR", "FARMER", "MINER", "DEMOLITIONIST", "BUILDER", "HEALER" };
+        /// <summary>The one list of the six class names. Every page takes them from here or from ClassUpper; the words pack and
+        /// the simulation's own words are held to it by OneNameTests.</summary>
+        public static readonly string[] ClassNames = { "Warrior", "Farmer", "Miner", "Demolitionist", "Builder", "Healer" };
+        /// <summary>The same in capitals (feed, scoreboard, plates).</summary>
+        public static readonly string[] ClassUpper = Array.ConvertAll(ClassNames, n => n.ToUpperInvariant());
         public const string You = "YOU", Kaiju = "KAIJU";
         public const string KnockedOut = "Knocked out";
 
-        static readonly string[] ClassNameBuiltIn = { "Warrior", "Farmer", "Miner", "Demolitionist", "Builder", "Healer" };
         /// <summary>Attack-input names; empty while the class's attack waits on a rule (Demolitions DG-22, Builder DG-24).</summary>
         static readonly string[] AttackBuiltIn = { "Cleave", "Staff Hook", "Pickaxe", "TNT", "Mallet", "" };
 
@@ -97,7 +99,7 @@ namespace CriticalMass.Runtime.Hud
         {
             new KeyValuePair<string, string>("tip-01", "Your team scores only while it has more living players on the hill than the enemy."),
             new KeyValuePair<string, string>("tip-02", "An even hill scores nothing. Bring one more friend than they did."),
-            new KeyValuePair<string, string>("tip-08", "A berserk Kaiju attacks both sides, but it hunts the bigger biomass feeder harder."),
+            new KeyValuePair<string, string>("tip-08", "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder."),
             new KeyValuePair<string, string>("tip-11", "A raised Warrior shield takes {cfg:shieldReductionPct}% off hits from the front. Face the trouble, not the exit."),
             new KeyValuePair<string, string>("tip-14", "Knocked out? You are back in {cfg:respawnSeconds} s, and nothing can hurt you for {cfg:protectionSeconds} s after."),
             new KeyValuePair<string, string>("tip-15", "The Kaiju's slam marks the ground {cfg:slamTelegraph} s before it lands. Leave the circle; it reaches {cfg:slamRadius} m."),
@@ -139,7 +141,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (_recap != null && (cfg == null || ReferenceEquals(cfg, _cfg))) return;
             _cfg = cfg ?? _cfg ?? GameConfig.CreateDefault();
-            _className = (string[])ClassNameBuiltIn.Clone();
+            _className = (string[])ClassNames.Clone();
             _attack = (string[])AttackBuiltIn.Clone();
             _tips.Clear();
             for (int i = 0; i < TipsBuiltIn.Length; i++)

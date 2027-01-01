@@ -455,7 +455,7 @@ namespace CriticalMass.Runtime.View.Affordance
 
         static string _hwHigh, _hwDeep;
         static int _hwHighN = -1, _hwDeepN = -1;
-        static readonly string[] StackVerbs = { "STACK", "STACK", "STACK x2", "STACK x3", "STACK x4", "STACK x5" };
+        static readonly string[] StackVerbs = { "STACK IT", "STACK IT", "STACK IT 2 HIGH", "STACK IT 3 HIGH", "STACK IT 4 HIGH", "STACK IT 5 HIGH" };
 
         /// <summary>b15: the prompt words of the terrain-height refusals in the prompt's lower case (cached; null for other codes).</summary>
         public static string HeightWhy(int code, GameConfig cfg)
@@ -485,7 +485,7 @@ namespace CriticalMass.Runtime.View.Affordance
             return dx * dx + dz * dz <= r * r;
         }
 
-        /// <summary>b15: the BLOCK verb on a lift cell: "STACK", "STACK x2", "STACK x3" (the level the block would make).</summary>
+        /// <summary>b15: the BLOCK verb on a lift cell: "STACK IT", "STACK IT 2 HIGH" (the level the block would make).</summary>
         public static string StackVerb(int level) => StackVerbs[Math.Max(0, Math.Min(StackVerbs.Length - 1, level))];
 
         /// <summary>Inside a team pad's keep-out (Barricades.PadKeepout): the base ground no terrain tool may change.</summary>

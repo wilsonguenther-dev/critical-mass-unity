@@ -71,6 +71,8 @@ Shader "CM/Toon"
         _KaijuPattern ("Kaiju Glow Pattern (0 none, 1 crest, 2 plates, 3 bands, 4 spots, 5 spine)", Range(0, 5)) = 0
         _KaijuTone ("Kaiju Tone (rgb tint, a saturation; a 0 = not a Kaiju)", Vector) = (1, 1, 1, 0)
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
+        _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
+        _CarriedGear ("Carried By A Fighter (no see-through window in it)", Range(0, 1)) = 0
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
         [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
@@ -102,12 +104,13 @@ Shader "CM/Toon"
 
             // Main light shadow attenuation feeds the ramp test.
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            // Textured pilot (batch 12 AB): only materials with a base map enable it; the variant is kept in players by
-            // Art/Characters/WarriorTex/Resources/WarriorTex/CMToonArtTex.mat.
+            // Only materials with a base map enable it (the new fighters and kaiju); the variant is kept in players by
+            // Resources/Toon/CMToonArtTex.mat. Without that file they lose their picture in a build, not in the Editor.
             #pragma shader_feature_local _CMTOON_BASEMAP
 
             #include "CMToonCommon.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CMWaterLight.hlsl"
 
             struct CMToonForwardVaryings
             {
@@ -116,6 +119,7 @@ Shader "CM/Toon"
                 float3 normalWS   : TEXCOORD1;
                 float2 uv0        : TEXCOORD2;
                 float3 grainWS    : TEXCOORD3;   // world finish 3: before sway, so the paint stays on a bending surface
+                half2  air        : TEXCOORD4;   // water and light: cloud shadow, light on the hill (0 on fighters)
                 half4  color      : COLOR;
             };
 
@@ -127,6 +131,7 @@ Shader "CM/Toon"
                 output.grainWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.normalWS = TransformObjectToWorldNormal(CMToonSmoothNormalOS(input));
                 output.color = input.color;
+                output.air = _RimStrength > 0.0h ? half2(0.0h, 0.0h) : CMWlAir(output.positionWS);
             #if defined(_CMTOON_BASEMAP)
                 output.uv0 = input.uv0;
             #else
@@ -139,7 +144,7 @@ Shader "CM/Toon"
 
             half4 CMToonForwardFragment(CMToonForwardVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);   // follow-camera-2: low-view see-through dither
+                float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
                 // Handles cascades and screen-space shadows itself.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
@@ -154,7 +159,14 @@ Shader "CM/Toon"
             #if defined(_CMTOON_BASEMAP)
                 half3 kaijuLight = half3(0.0h, 0.0h, 0.0h);
                 [branch] if (_KaijuLook.x > 0.5h) CMToonKaijuLook(input.uv0, albedo, kaijuLight);
-                else CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                else
+                {
+                    CMToonBaseMapColour(input.uv0, albedo, selfLit);
+                    // The young kaiju's crystals (code 2; blue 0 = every face of the hatchling's crystals and eyes; green 0 = an eye, left as painted) in the colour of whoever it belongs to (KaijuLook.ApplyCrystals); a 0 = as painted.
+                    [branch] if (_KaijuLookGlow.a > 0.5h && _ColorMode > 0.5 && input.color.g > 0.5h && (CMToonMaskCode(input.color.a) == 2 || input.color.b < 0.5h)) albedo = CMToonKaijuCrystals(albedo);
+                    // The frightened baby's crystals and eyes go purple (KaijuLook.SetFear).
+                    [branch] if (_KaijuLook.y > 0.0h && _ColorMode > 0.5 && (CMToonMaskCode(input.color.a) == 2 || input.color.b < 0.5h)) albedo = CMToonKaijuFear(albedo);
+                }
                 if (_ColorMode > 0.5 && CMToonMaskCode(input.color.a) == 2) selfLit = 1.0h;   // a painted crystal: its own colours, lit by itself
             #endif
                 // b14 polish (team read from above): top-facing fixed colours (helmet / hair tops, shoulders) lean toward the
@@ -184,13 +196,22 @@ Shader "CM/Toon"
                 // World finish 6: worn edges, the island's sides, falling water (CMFinish.hlsl); still before the light bands.
                 [branch] if (_Finish.x > 0.0h && selfLit < 0.5h) albedo = CMWornEdge(albedo, input.uv0, grain, _Finish.x);
                 [branch] if (_Finish.y > 0.0h) albedo = lerp(albedo, CMCliff(albedo, input.grainWS, normalWS, dpx, dpy, input.uv0.y), _Finish.y);
-                [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h) albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);
+                [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h)
+                {
+                    albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);   // (not drawn with water and light: the sprites pour instead)
+                }
 
                 // The corruption island and the stain round the egg (CMCorrupt.hlsl): scenery only, team colours and glows keep theirs.
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && selfLit < 0.5h && CMToonMaskCode(input.color.a) == 0)
                 {
                     albedo = CMSpoiltScenery(albedo, CMSpoiltShare(input.positionWS.xz));
-                    albedo = CMStainedStone(albedo, CMStainShare(input.positionWS.xz) * smoothstep(0.55h, 0.8h, (half)normalWS.y) * (half)step(input.positionWS.y, 2.2));
+                    half stain = CMStainShare(input.positionWS.xz);
+                    [branch] if (stain > 0.0h)
+                    {
+                        half on = smoothstep(0.55h, 0.8h, (half)normalWS.y) * (half)step(input.positionWS.y, 2.2);   // the paving
+                        if (_SwayOn < 0.5) on = max(on, CMStainClimb(input.positionWS.xz, CMAboveGround(input.positionWS)));   // and up the stones, never the leaves
+                        albedo = CMStainedStone(albedo, stain * on);
+                    }
                 }
 
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
@@ -211,6 +232,9 @@ Shader "CM/Toon"
                 lit = CMTodGrade(lit, band * 0.5h, todLift);
                 lit = CMTodCharacterGain(lit, charW);
                 lit = CMTodRim(lit, normalWS, viewDirWS, mainLight.direction, todLift);
+                // Water and light: warm sun, cool shade, clouds passing. Scenery only: fighters, the kaiju, crystals and team colours keep theirs.
+                [branch] if (_CMWaterLight.x > 0.5 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && _LitMultiplier <= 1.0h && CMToonMaskCode(input.color.a) == 0)
+                    lit = CMWlLight(lit, saturate(band * 0.5h), input.air);
 
                 // Hard rim in the team colour.
                 float rim = 1.0 - saturate(dot(normalWS, normalize(viewDirWS)));
@@ -226,8 +250,16 @@ Shader "CM/Toon"
             #endif
                 color = CMToonWater(color, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
-                color = CMToonFog(color, input.positionWS);
-                [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0) color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
+                color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
+                float3 fogAt = input.positionWS;
+                [branch] if (_Finish.y > 0.0h && input.uv0.y > 19.5) fogAt.y *= 0.30;   // the heavy rock keeps its dark foot: a third of the haze of the drop
+                [branch] if (_Finish.y > 0.0h && _CMWaterLight.x > 0.5 && fogAt.y < -0.6) fogAt.y -= CMWlRise(fogAt) * (float)saturate((-0.6 - fogAt.y) * 0.8);   // mist climbs the rock
+                color = CMToonFog(color, fogAt);
+                [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0)
+                {
+                    [branch] if (_CMWaterLight.x > 0.5) color = CMWlClouds(color, input.positionWS, viewDirWS);
+                    else color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
+                }
                 return half4(color, 1.0);
             }
             ENDHLSL
@@ -263,6 +295,7 @@ Shader "CM/Toon"
                 if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
                 else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
+                if (_Finish.y > 0.0h && input.outlineW.y > 19.5) output.positionWS.y *= 0.30;   // the heavy rock's line is as clear of the haze as the rock
                 output.ink = _OutlineColor.rgb;
                 if (_Finish.w > 0.0h && _ColorMode > 0.5)   // world finish 6: scenery lines in a dark version of their own colour
                 {
@@ -276,7 +309,7 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);
+                CMToonFade(input.positionWS, 3.0);
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;

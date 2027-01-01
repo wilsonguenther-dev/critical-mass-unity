@@ -25,6 +25,13 @@ Shader "CM/WorldGround"
         [NoScaleOffset] _ContactTex ("Contact shade (ContactShade.cs)", 2D) = "black" {}
         _ContactAmount ("Contact shade on", Float) = 0
         _PoolAmount ("Painted pools on (GroundMarks.cs)", Float) = 0
+        _Polish2 ("Second polish on (WorldPolish2.cs)", Float) = 0
+        _P2Court ("Yard islands (sim x, z, radius; mirrored)", Vector) = (0, 0, 0, 0)
+        _P2Garden ("Garden islands", Vector) = (0, 0, 0, 0)
+        _P2TrackN ("Cart track islands, north", Vector) = (0, 0, 0, 0)
+        _P2TrackS ("Cart track islands, south", Vector) = (0, 0, 0, 0)
+        _P2Fight ("Calmer stone round the hill", Vector) = (0, 0, 0, 0)
+        _P2FightEgg ("Calmer stone round the egg", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -37,6 +44,13 @@ Shader "CM/WorldGround"
             half4 _ShadowTint;
             half _ContactAmount;
             half _PoolAmount;
+            half _Polish2;
+            float4 _P2Court;
+            float4 _P2Garden;
+            float4 _P2TrackN;
+            float4 _P2TrackS;
+            float4 _P2Fight;
+            float4 _P2FightEgg;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -55,6 +69,7 @@ Shader "CM/WorldGround"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             // Arena night life 1: the time-of-day grade (all globals 0 = Day).
             #include "CMTimeOfDay.hlsl"
+            #include "CMWaterLight.hlsl"
             TEXTURE2D(_FieldTex);
             SAMPLER(sampler_FieldTex);
             // World finish 4: where things meet the ground, 0..1, on the same rectangle as the field (WorldView keeps it up to date).
@@ -69,13 +84,14 @@ Shader "CM/WorldGround"
             float4 _CMPaintRect;
 
             struct A { float4 positionOS : POSITION; };
-            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half2 air : TEXCOORD1; };
 
             V Vert(A i)
             {
                 V o;
                 o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.air = CMWlAir(o.positionWS);
                 return o;
             }
 
@@ -124,6 +140,8 @@ Shader "CM/WorldGround"
             TEXTURE2D(_StoneTex); SAMPLER(sampler_StoneTex);
             TEXTURE2D(_StoneIdTex); SAMPLER(sampler_StoneIdTex);
             TEXTURE2D(_DirtTex); SAMPLER(sampler_DirtTex);
+            // How wide one screen pixel is on the ground, u (the sum of both directions of a turned camera, brought back to one).
+            float CMPixel(float2 sim) { float2 w = fwidth(sim); return 0.32 * (w.x + w.y); }
             #include "CMWorldGroundPaint.hlsl"
         #endif
             half3 Pick3(float h, half3 a, half3 b, half3 c) { return h < 0.3333 ? a : (h < 0.6667 ? b : c); }
@@ -206,12 +224,19 @@ Shader "CM/WorldGround"
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
                 {
                     half spoilt = CMSpoiltShare(i.positionWS.xz), stain = CMStainShare(i.positionWS.xz);
-                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y);
+                    [branch] if (spoilt + stain > 0.01h) col = CMCorruptGround(col, sim, spoilt, stain, _Time.y, _Polish2);
                 }
+                half2 lamp = half2(0.0h, 0.0h);
+                half dry = 1.0h;   // water takes little of a lamp's colour, so it stays slate blue beside a brazier
                 [branch] if (_ContactAmount + _PoolAmount > 0.0h)
                 {
                     half4 marks = SAMPLE_TEXTURE2D_LOD(_ContactTex, sampler_ContactTex, (sim - _FieldRect.xy) / _FieldRect.zw, 0);
-                    [branch] if (marks.g * _PoolAmount > 0.02h) col = CMPool(col, sim, marks.g, _Time.y);
+                    [branch] if (marks.g * _PoolAmount > 0.02h)
+                    {
+                        [branch] if (_CMWaterLight.x > 0.5) { col = CMWlPool(col, sim, marks.g, i.positionWS.xz); dry = 1.0h - 0.70h * smoothstep(0.48h, 0.56h, marks.g); }
+                        else col = CMPool(col, sim, marks.g, _Time.y);
+                    }
+                    lamp = marks.ba;   // light from braziers and crystals (0 unless water and light is on)
                     half contact = marks.r * _ContactAmount;
                     col *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.42h, 0.47h, 0.56h), contact);   // cooler as it darkens, never black
                 }
@@ -219,8 +244,25 @@ Shader "CM/WorldGround"
                 // Flat; cast shadows only.
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 half atten = MainLightRealtimeShadow(shadowCoord);
-                if (atten < 0.5) col = lerp(col * 0.66, _ShadowTint.rgb, 0.12);
-                return half4(CMTodGrade(col, atten < 0.5 ? 0.0h : 1.0h, 0.0h), 1.0);
+                half3 paint = col;
+                half lit = atten < 0.5 ? 0.0h : 1.0h;
+            #if defined(MAIN_LIGHT_CALCULATE_SHADOWS) && !defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+                // Second polish: one hard cut through a coarse shadow map gives stairs. The mean of four reads around the point has a
+                // smooth outline, and the edge is a few pixels wide. The reads are a fixed step apart on the ground, never one of the
+                // map's own pixels: URP sets _MainLightShadowmapSize only where soft shadows are supported (none of our levels) and
+                // leaves the size of its empty 1 x 1 map in it, a step of a whole map, which lost every shadow on the ground.
+                [branch] if (_Polish2 > 0.5h)
+                {
+                    float3 p = i.positionWS, e = float3(0.050, 0.0, 0.020), f = float3(-0.020, 0.0, 0.050);   // u
+                    half sum = MainLightRealtimeShadow(TransformWorldToShadowCoord(p + e)) + MainLightRealtimeShadow(TransformWorldToShadowCoord(p - e))
+                             + MainLightRealtimeShadow(TransformWorldToShadowCoord(p + f)) + MainLightRealtimeShadow(TransformWorldToShadowCoord(p - f));
+                    lit = smoothstep(0.32h, 0.68h, sum * 0.25h);
+                }
+            #endif
+                col = lerp(lerp(col * 0.66, _ShadowTint.rgb, 0.12), col, lit);
+                col = CMTodGrade(col, lit, 0.0h);
+                [branch] if (_CMWaterLight.x > 0.5) col = CMWlGround(col, paint * dry, lit, i.air, lamp, i.positionWS.xz);
+                return half4(col, 1.0);
             }
             ENDHLSL
         }

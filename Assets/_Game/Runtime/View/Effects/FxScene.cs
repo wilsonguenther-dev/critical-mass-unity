@@ -133,16 +133,18 @@ namespace CriticalMass.Runtime.View.Effects
         {
             double t = _lastHitAt;
             float k3 = _lastHitThird ? Anim.HitFeelTuning.Burst3PShare : 1f;   // fix round 2: behind and smaller in third person
-            AddBurst(t, _lastHitP, Anim.HitFeelTuning.BurstCritStage1 * k3, 4, _lastHitSeed + 11, _lastHitTan, S(Anim.HitFeelTuning.BurstCritLife));
-            AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, Anim.HitFeelTuning.BurstCritStage2 * k3, 1, _lastHitSeed + 12, _lastHitTan,
+            bool blow = HitLooks2.On;
+            if (!blow) AddBurst(t, _lastHitP, Anim.HitFeelTuning.BurstCritStage1 * k3, 4, _lastHitSeed + 11, _lastHitTan, S(Anim.HitFeelTuning.BurstCritLife));
+            if (blow) AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, BlowMost * k3, BlowHeavy, _lastHitSeed + 12, BlowWay(_lastHitDirX, _lastHitDirZ), S(Anim.HitFeelTuning.BurstCritLife));
+            else AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, Anim.HitFeelTuning.BurstCritStage2 * k3, 1, _lastHitSeed + 12, _lastHitTan,
                 S(Anim.HitFeelTuning.BurstCritLife));
             int n = Anim.HitFeelTuning.CritRadialLines;
             for (int k = 0; k < n; k++)
             {
-                double a = k * Math.PI * 2 / n;
+                double a = blow ? Math.Atan2(_lastHitDirZ, _lastHitDirX) + ((k + 0.5) / n - 0.5) * Math.PI * 0.7 : k * Math.PI * 2 / n;   // a blow: all of them its own way
                 AddSpark(t, _lastHitP, Math.Cos(a), Math.Sin(a), _lastHitSeed + 13, (uint)(k + 120), 1);
             }
-            AddRing(t, _lastHitP, 0.3f, 1.2f, 0.12f, S(0.22), SparkWhite, 5);
+            if (!blow) AddRing(t, _lastHitP, 0.3f, 1.2f, 0.12f, S(0.22), SparkWhite, 5);
             // the swing's follow-through in the critical colour
             int best = -1; double born = double.NegativeInfinity;
             for (int i = 0; i < MaxTrails; i++)
@@ -289,6 +291,7 @@ namespace CriticalMass.Runtime.View.Effects
             InitGore();
             InitBoom();
             InitWorld();
+            InitLays();
         }
 
         /// <summary>Sim seconds for a wall-clock duration at the default match speed.</summary>
@@ -401,7 +404,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         // ---- worst-case vertex cost per element and layer (the draw code below stays inside these) ----
         public const int CostBurst = 270, CostDroplet = 30, CostDecal = 130, CostRingGround = 390, CostRingAir = 52, CostTrail = 160;   // px lane C: + the 2 x 30-vert reach arc (Warrior 150, Demolitions 158)
-        public const int CostChunk = 48, CostPuff = 40, CostSpark = 27, CostMark = 240, CostDrip = 14, CostGib = 144;
+        public const int CostChunk = 48, CostPuff = 40, CostSpark = 27, CostMark = 280, CostDrip = 14, CostGib = 144;
         public const int CostExplosionAir = 520, CostExplosionGround = 21, CostMote = 36, CostBubble = 74, CostLeaf = 14;
         public const int CostShield = 66, CostKaijuGround = 600, CostKaijuAir = 108;
 
@@ -415,7 +418,7 @@ namespace CriticalMass.Runtime.View.Effects
                 case 1: return MaxBursts * CostBurst + MaxDroplets * CostDroplet + MaxSparks * CostSpark + MaxPuffs * CostPuff +
                                MaxTrails * CostTrail + _cap * CostShield + CostKaijuAir + MaxExplosions * CostExplosionAir +
                                MaxMotes * CostMote + MaxBubbles * CostBubble + MaxLeaves * CostLeaf + MaxRings * CostRingAir;
-                default: return MaxChunks * CostChunk + MaxGibs * CostGib;
+                default: return MaxChunks * CostChunk + MaxGibs * CostGib + MaxLays * CostLay;
             }
         }
 
@@ -621,7 +624,8 @@ namespace CriticalMass.Runtime.View.Effects
                 life = Math.Min(life, S(CriticalMass.Runtime.View.Anim.HitFeelTuning.Burst3PLife));
             }
             byte kind = tier >= 2 ? (byte)4 : own || tier == 1 ? (byte)1 : (byte)0;
-            AddBurst(t, contact, size, kind, seed, tan, life);
+            if (HitLooks2.On) AddBurst(t, contact, Mathf.Min(size, BlowMost), tier >= 1 ? BlowHeavy : BlowLight, seed, BlowWay(e.DirX, e.DirZ), life);
+            else AddBurst(t, contact, size, kind, seed, tan, life);
             LastBurstSize = own ? size : 0f;
             if (e.B == Damage.KaijuSource) AddBurst(t, contact + Vector3.up * 0.2f, 1.05f, 5, seed + 1, tan, S(0.24));
 
@@ -810,30 +814,6 @@ namespace CriticalMass.Runtime.View.Effects
         /// attacker (wood for barricades and pieces, stone for walls and breakables); cannot-break rock (StructureSolid,
         /// Value 0) gives a dull grit spark and a small dust puff only. The wall shake and crack step come from StructureHits.
         /// </summary>
-        /// <summary>
-        /// Lane C fix round (defect 8: the dig read as a 20 px puff, the hole not visible): a dig hits the CELL: earth chips
-        /// thrown up, a dust burst, a dark fresh-earth patch over the cell with a light rim for DigMarkSeconds; a placed block
-        /// gets a pale rim and a puff. (X, Z) = the cell centre.
-        /// </summary>
-        private void SpawnDig(ref FxEvent e, World w, double t, uint seed)
-        {
-            double h = Ground(e.X, e.Z);
-            Vector3 c = W(e.X, h + 0.05, e.Z);
-            bool own = e.A == LocalSeat.Actor;
-            if ((int)e.Value == 1)
-            {
-                for (int k = 0; k < (own ? 8 : 5); k++) AddChunk(t, c + Vector3.up * 0.2f, 0.35f, seed, (uint)k, 0, 0.55f, 1f);
-                for (int k = 0; k < 4; k++) AddPuff(t, c + Vector3.up * 0.15f, seed, (uint)(k + 40), own ? 0.55f : 0.42f, DustMid, 1);
-                AddBurst(t, c + Vector3.up * 0.3f, own ? 0.85f : 0.6f, 0, seed, Vector3.zero, S(0.2));
-                AddRing(t, c, 0.5f, 0.5f, 0.08f, S(DigMarkSeconds), DigEarth, 6);
-            }
-            else
-            {
-                for (int k = 0; k < 3; k++) AddPuff(t, c + Vector3.up * 0.4f, seed, (uint)(k + 40), 0.4f, DustLight, 1);
-                AddRing(t, c + Vector3.up * 1.0f, 0.5f, 0.5f, 0.08f, S(0.6), DigRim, 6);
-            }
-        }
-
         /// <summary>Lane C fix round: how long the fresh-earth patch stays on a dug cell (s wall), and its colours.</summary>
         public const double DigMarkSeconds = 1.1;
         public static readonly Color32 DigEarth = new Color32(46, 30, 20, 255), DigRim = new Color32(236, 214, 170, 255);
@@ -857,6 +837,18 @@ namespace CriticalMass.Runtime.View.Effects
             if (own) AddBurst(t, face, 0.6f, 0, seed, Vector3.down, S(0.16));
         }
 
+        /// <summary>Dust off the back of the baby as it shakes itself (CombatFx.ShakeDust).</summary>
+        public void ShakeDust(double x, double z, World w)
+        {
+            double t = T(w.Tick);
+            Vector3 c = W(x, Ground(x, z) + 1.5, z);
+            for (int k = 0; k < 9; k++)
+            {
+                float a = k * Mathf.PI * 2f / 9f;
+                AddPuff(t + S(0.05 * k), c + new Vector3(Mathf.Cos(a) * 0.9f, 0f, Mathf.Sin(a) * 0.9f), Hash((uint)w.Tick, 91u, 17u), (uint)k, 0.32f, DustLight, 0);
+            }
+        }
+
         private void AddPuff(double t, Vector3 p, uint seed, uint k, float size, Color32 col, byte kind, double dirX = 0, double dirZ = 0)
         {
             ref Puff f = ref _puffs[_np++ % MaxPuffs];
@@ -865,12 +857,13 @@ namespace CriticalMass.Runtime.View.Effects
             f.Born = t;
             f.P0 = p;
             var v = new Vector3(Mathf.Cos(a) * sp, 0.6f + R01(seed, k * 3 + 102) * 0.9f, Mathf.Sin(a) * sp);
-            if (kind == 2 && (dirX != 0 || dirZ != 0)) v = W(dirX, 0, dirZ) * (1.6f + R01(seed, k + 105) * 1.4f) + v * 0.45f; // knock-back: blown along the hit
+            if ((kind == 2 || kind == PuffFoot) && (dirX != 0 || dirZ != 0)) v = W(dirX, 0, dirZ) * (1.6f + R01(seed, k + 105) * 1.4f) + v * 0.45f; // knock-back: blown along the hit
             if (kind == 3) v *= 0.5f; // plank dust: short and low
             if (kind == PuffPop) v = new Vector3(v.x * 0.3f, 0.12f, v.z * 0.3f); // polish-5: the knock-out poof stays at the feet
+            if (kind == PuffFoot) v = new Vector3(v.x * 0.55f, v.y * 0.4f, v.z * 0.55f);   // dust at the feet stays low
             f.V = v;
             f.Size = size * (0.7f + 0.6f * R01(seed, k * 3 + 103));
-            f.Col = col;
+            f.Col = PuffColour(p, col, kind);
             f.Kind = kind;
             f.Life = PuffLife * (0.8 + 0.4 * R01(seed, k + 104)) * (kind == 5 ? 2.2 : kind == PuffPop ? PopLifeScale : 1.0);
         }
@@ -968,6 +961,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float rad = Mathf.Lerp(r.R0, r.R1, e);
                 float wd = r.Width * (1f - 0.6f * t);
                 float fade = 1f - t * t;
+                if (r.Kind == RingOnGround) { DrawDustRing(ground, r, t, lift); continue; }
                 if (r.Kind == 6)
                 {
                     // lane C fix round: a dug (or placed) cell: a flat square over the cell (dark fresh earth, or none for a
@@ -1073,10 +1067,14 @@ namespace CriticalMass.Runtime.View.Effects
                 Vector3 p = f.P0 + f.V * (drag / 4f) * 1.6f;
                 float sz = f.Size * (0.5f + 0.8f * Mathf.Sqrt(t)) * (1f - t * 0.35f);
                 float fade = 1f - t * t;
-                Color32 hi = f.Kind == 3 ? WoodLight : f.Kind == 4 ? WaterLight : f.Kind == 5 ? SmokeLight : DustLight;
-                Color32 lo = f.Kind == 3 ? WoodDark : f.Kind == 4 ? WaterMid : f.Kind == 5 ? SmokeDark : DustDark;
-                if (f.Kind == PuffPop) fade *= 0.75f;   // polish-5: soft, never a hard white disc
-                else air.Blob(p, camRight, camUp, sz + 0.05f, null, 9, 0, A(Navy, fade * 0.85f));
+                if (f.Kind != 4 && f.Kind != 5)   // dust: soft, in the ground's colour (FxScene.Dust.cs)
+                {
+                    float peak = f.Kind == PuffFoot ? FootDustAlpha : f.Kind == PuffPop ? DustAlpha * 0.75f : DustAlpha;
+                    DrawDust(air, p, camRight, camUp, sz * 1.25f, f.Col, fade * peak, (uint)i * 31u);
+                    continue;
+                }
+                Color32 hi = f.Kind == 4 ? WaterLight : SmokeLight, lo = f.Kind == 4 ? WaterMid : SmokeDark;
+                air.Blob(p, camRight, camUp, sz + 0.05f, null, 9, 0, A(Navy, fade * 0.85f));
                 air.Blob(p, camRight, camUp, sz, null, 9, 0, A(f.Col, fade));
                 air.Blob(p + (camUp - camRight) * sz * 0.25f, camRight, camUp, sz * 0.55f, null, 8, 0, A(hi, fade));
                 air.Blob(p - (camUp - camRight * 0.4f) * sz * 0.3f, camRight, camUp, sz * 0.45f, null, 8, 0, A(lo, fade * 0.8f));
@@ -1085,6 +1083,7 @@ namespace CriticalMass.Runtime.View.Effects
             BuildBoomAir(now, air, camRight, camUp);
             BuildWorldAir(now, w, air, camRight, camUp);
             BuildSolids(now, solid);
+            BuildLays(now, solid);
         }
 
         // ---- hit bursts: light star, heavy star + slash, block, gather, critical impact frame, Kaiju claws ----
@@ -1109,6 +1108,10 @@ namespace CriticalMass.Runtime.View.Effects
                 Vector3 sU = Vector3.Cross(toCam, sR).normalized;
                 switch (b.Kind)
                 {
+                    case BlowLight:
+                    case BlowHeavy:
+                        DrawBlow(air, p, sR, sU, b.Size, b.Kind == BlowHeavy, t, fade, FeelGate.ReduceMotion);
+                        break;
                     case 4:
                         DrawImpactFrame(air, p, sR, sU, camRight, camUp, b, (float)age, t, fade);
                         break;
@@ -1347,7 +1350,11 @@ namespace CriticalMass.Runtime.View.Effects
             Vector3 gr = Vector3.right, gu = Vector3.forward;
             // Slam telegraph: the full ring appears at once at the real slam radius (the shape is the hitbox), the inner
             // disc fills as the wind-up runs out.
-            if (k.TelegraphIn > 0)
+            bool spares = HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor);
+            if (k.TelegraphIn > 0 && spares)
+                DrawSlamThatSpares(ground, W(k.TelegraphX, Ground(k.TelegraphX, k.TelegraphZ) + 0.04, k.TelegraphZ), (float)_cfg.Kaiju.SlamRadius,
+                    Mathf.Clamp01(1f - (float)(k.TelegraphIn / Telegraphs.SlamTotalSim(w))), CriticalMass.Runtime.Hud.Style.CMTokens.Team(k.State == KaijuState.Azure ? TeamId.Azure : TeamId.Crimson));
+            else if (k.TelegraphIn > 0)
             {
                 float R = (float)_cfg.Kaiju.SlamRadius;
                 // fix/kaiju-alive-1: the fill runs over the sim's real telegraph (floored to KaijuSlamMinRealSeconds at the
@@ -1378,8 +1385,9 @@ namespace CriticalMass.Runtime.View.Effects
             else DrawPreWarnings(w, ground);
             if (k.State == KaijuState.Berserk)
             {
-                double h = Ground(k.X, k.Z);
-                Vector3 c = W(k.X, h + 0.05, k.Z);
+                Demo.HatchWalk.Shown(w, 1, out double bx, out double bz);
+                double h = Ground(bx, bz);
+                Vector3 c = W(bx, h + 0.05, bz);
                 float R = (float)_cfg.Kaiju.Radius * 1.7f;
                 float pulse = FeelGate.Pulse(now, PaceNow, BerserkPulseHz);
                 if (FeelGate.ReduceFlashing) pulse = 0.5f + 0.2f * (pulse - 0.5f);
@@ -1552,7 +1560,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float ang = Mathf.Atan2(d.z, d.x);
                 ground.Ring(c, gr, gu, 0.4f, reach, ang - 0.42f, ang + 0.42f, 10, A(Warn, 0.06f), A(Warn, 0.14f));
             }
-            if (Telegraphs.SlamPreWarning(w, PaceNow))
+            if (Telegraphs.SlamPreWarning(w, PaceNow) && !(HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor)))
             {
                 float R = (float)_cfg.Kaiju.SlamRadius;
                 for (int s = 0; s < 16; s++)
@@ -1597,7 +1605,7 @@ namespace CriticalMass.Runtime.View.Effects
             Kaiju k = w.Kaiju;
             if (k.State != KaijuState.Egg)
             {
-                double x = k.PrevX + (k.X - k.PrevX) * Alpha, z = k.PrevZ + (k.Z - k.PrevZ) * Alpha;
+                Demo.HatchWalk.Shown(w, Alpha, out double x, out double z);
                 ground.Blob(W(x, Ground(x, z) + 0.02, z), gr, gu, (float)_cfg.Kaiju.Radius * 1.1f, null, 20, 0, col);
             }
         }

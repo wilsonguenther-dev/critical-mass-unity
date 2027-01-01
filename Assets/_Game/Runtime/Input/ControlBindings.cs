@@ -159,8 +159,8 @@ namespace CriticalMass.Runtime.Input
             new ControlRow("Pause menu", new[] { new RebindSlot("Pause", K) }, new[] { new RebindSlot("Pause", G) }),
         };
 
-        /// <summary>Rows whose button does nothing in the demo's match. (Guard is off there; its line on the controls card shows the throw.)</summary>
-        static readonly string[] NotInDemo = { "Guard / parry", "Cancel attack (feint)", "Ping wheel", "Base station", "Station: confirm", "Emote wheel" };
+        /// <summary>Rows whose button does nothing in the demo's match, or that a first player does not need. (Guard is off there; its line on the controls card shows the throw.)</summary>
+        static readonly string[] NotInDemo = { "Guard / parry", "Cancel attack (feint)", "Ping wheel", "Base station", "Station: confirm", "Emote wheel", "Walk to pointer", "HUD cursor" };
 
         /// <summary>The demo build leaves this row off every page. The button itself still exists.</summary>
         public static bool LeftOut(string label) => Demo.DemoBuild.On && Array.IndexOf(NotInDemo, label) >= 0;
@@ -541,9 +541,9 @@ namespace CriticalMass.Runtime.Input
         public const float MouseIdleSeconds = 0.5f;
 
         /// <summary>
-        /// The keyboard player is playing without the mouse: true from boot until the mouse moves or clicks, and again when a
-        /// keyboard attack or ability key is pressed with the mouse resting MouseIdleSeconds (HumanInputSource). Prompts then
-        /// name keys, never clicks, and the fighter faces where it moves.
+        /// The keyboard player is playing without the mouse: true when a keyboard attack or ability key is pressed, or the arrows
+        /// walk, with the mouse resting (HumanInputSource), or a keyboard layout was picked, until a hand moves or clicks the
+        /// mouse. Walking on W A S D alone does not make it true. Prompts then name keys, never clicks.
         /// </summary>
         public static bool KeyboardOnly => _keyboardOnly;
 
@@ -604,7 +604,7 @@ namespace CriticalMass.Runtime.Input
         }
 
         /// <summary>Stick deflection (after the binding dead zones) that counts as "the controller was used".</summary>
-        public const float StickUseThreshold = 0.35f;
+        public const float StickUseThreshold = 0.25f;
 
         /// <summary>Polls the current devices once per frame and updates ActiveDevice.</summary>
         public static void Sample()
@@ -620,16 +620,66 @@ namespace CriticalMass.Runtime.Input
             }
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
+            if (_active == ControlDevice.Gamepad)
+            {
+                // A nudged desk or a stray key does not take the prompts from a controller player.
+                bool click = mouse != null && MouseClicked(mouse);
+                if (mouse != null && !click) click = Nudge.Moved(mouse.delta.ReadValue(), Time.unscaledTime);
+                if (!click && !(kb != null && kb.anyKey.wasPressedThisFrame && UsefulKey(kb))) return;
+                Nudge.Clear();
+            }
             bool mouseUsed = mouse != null && MouseUsed(mouse);
             if (mouseUsed)
             {
                 // controls-1: a real mouse move or click ends keyboard-only play (prompts show clicks, the mouse aims).
                 _lastMouseUse = Time.unscaledTime;
-                SetKeyboardOnly(false);
+                if (!_keyboardOnly || MouseClicked(mouse) || Nudge.Moved(mouse.delta.ReadValue(), Time.unscaledTime)) SetKeyboardOnly(false);   // not a bumped desk
             }
             if ((kb != null && kb.anyKey.wasPressedThisFrame) || mouseUsed)
                 SetActiveDevice(ControlDevice.KeyboardMouse);
         }
+
+        /// <summary>The way a mouse has gone lately, to tell a hand on it from a nudge (pure; tests).</summary>
+        public sealed class MouseNudge
+        {
+            /// <summary>More than this many px inside this many seconds is a hand.</summary>
+            public const float Px = 12f, Seconds = 0.1f;
+            float _from = float.NegativeInfinity;
+            Vector2 _way;
+
+            public bool Moved(Vector2 delta, float now)
+            {
+                if (delta == Vector2.zero) return false;
+                if (now - _from > Seconds) { _from = now; _way = Vector2.zero; }
+                _way += delta;
+                return _way.sqrMagnitude > Px * Px;
+            }
+
+            public void Clear() => _from = float.NegativeInfinity;
+        }
+
+        static readonly MouseNudge Nudge = new MouseNudge();
+        static readonly Key[] MenuKeys =
+        {
+            Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Enter, Key.NumpadEnter, Key.Escape, Key.Space, Key.Tab, Key.Backspace, Key.F1,
+            Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6,
+        };
+
+        /// <summary>A key went down that does something here: one of the menus' or one an action of the match is bound to.</summary>
+        static bool UsefulKey(Keyboard kb)
+        {
+            for (int i = 0; i < MenuKeys.Length; i++) if (kb[MenuKeys[i]].wasPressedThisFrame) return true;
+            InputActionMap map = Map(InputSystem.actions);
+            if (map == null) return true;
+            foreach (InputAction a in map.actions)
+                foreach (InputControl c in a.controls)
+                    if (c.device == kb && c is ButtonControl b && b.wasPressedThisFrame) return true;
+            return false;
+        }
+
+        static bool MouseClicked(Mouse mouse) =>
+            mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame ||
+            mouse.backButton.wasPressedThisFrame || mouse.forwardButton.wasPressedThisFrame;
 
         /// <summary>The mouse moved more than 2 px or a button went down this frame.</summary>
         public static bool MouseUsed(Mouse mouse) =>
