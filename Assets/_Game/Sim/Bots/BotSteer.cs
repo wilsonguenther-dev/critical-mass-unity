@@ -357,7 +357,7 @@ namespace CriticalMass.Sim.Bots
                 Mv.Z = (dx / d) * side * circle + (dz / d) * pull;
             }
             else if (mode == 1) Toward(w, id, tx, tz, 0);
-            else if (!Follow(w, st, id, st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill))
+            else if (!Follow(w, st, id, WayTo(w, st, id, t)))   // demo-hook (WayTo)
             {
                 // fix/movement-shiver-3: the route is the hill (or shrine) field; standing in its goal disc it gives no step.
                 // Round 2 left the bot standing there for good while its target stood behind a wall (34.9 s in BotsMatchTests).
@@ -365,6 +365,13 @@ namespace CriticalMass.Sim.Bots
                 // and its unstick walk and the FSM's next think take it on.
                 Toward(w, id, tx, tz, 0);
             }
+        }
+
+        /// <summary>The field to a target behind a wall: his duty's place; for one who visits the player the place nearest to him.</summary>
+        private static int WayTo(World w, BotsState st, int id, int t)
+        {
+            int way = st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill;
+            return t == 0 ? DemoHooks.WayRound(w, id, way) : way;
         }
 
         private static bool Toward(World w, int id, double tx, double tz, double stopDist)
@@ -694,7 +701,7 @@ namespace CriticalMass.Sim.Bots
                     }
                     else
                     {
-                        Follow(w, st, id, st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill);
+                        Follow(w, st, id, WayTo(w, st, id, t));   // demo-hook (WayTo)
                     }
                     break;
                 }

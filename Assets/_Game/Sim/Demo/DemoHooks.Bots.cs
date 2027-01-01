@@ -9,8 +9,8 @@ using CriticalMass.Sim.Grid;
 namespace CriticalMass.Sim.Config
 {
     /// <summary>How hard the other side plays against a player (BotsDemoConfig.Play). Off: always Easy. BalancedBefore: Balanced as the
-    /// first newcomers played it.</summary>
-    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore }
+    /// first newcomers played it. BalancedSecond: the one after it, without the scout and the call to the hill.</summary>
+    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore, BalancedSecond }
 
     /// <summary>The settings and their numbers (DemoConfig.Bots).</summary>
     public sealed class BotsDemoConfig
@@ -48,6 +48,18 @@ namespace CriticalMass.Sim.Config
         /// <summary>While the player's side is behind by more than this many points, the enemies neither regroup nor fight on.</summary>
         public double EaseBehind = 1000;
 
+        /// <summary>A side, either one, that is this many points behind before the hatch leaves the bushes and the egg and comes to the hill,
+        /// everybody, until it is less than half as far behind. 0 = off.</summary>
+        public double CallBehind = 0;
+        /// <summary>A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he
+        /// loses sight of him, and so to and fro.</summary>
+        public bool VisitRound = false;
+        /// <summary>Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never.</summary>
+        public double LetGoAfter = 0;
+        public double LetGoRest = 6;
+        /// <summary>... except this many, who go on feeding the egg.</summary>
+        public int CallLeaves = 0;
+
         /// <summary>Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off.</summary>
         public int SharpEnemies = 0;
 
@@ -72,6 +84,9 @@ namespace CriticalMass.Sim.Config
         /// place where he was seen last; and once that is SightMemory seconds old, the bushes of his side nearest to it, one after another, but never those round his base.</summary>
         public bool VisitBySight = false;
         public double SightRange = 18, SightMemory = 10;
+        /// <summary>When none of them has seen him for this long after he came to life, one goes to look: at the egg, where the food goes, then
+        /// at the bushes of his side. 0 = off.</summary>
+        public double ScoutAfter = 0;
 
         /// <summary>Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying
         /// food within HuntRange. In the last HuntLate seconds he comes from up to HuntLateRange for one who is at the egg.</summary>
@@ -87,10 +102,11 @@ namespace CriticalMass.Sim.Config
 
         /// <summary>The settings to choose from. In all of them the enemies play better when the player's side leads and ease off when it falls
         /// behind, and both sides fight for the egg. In Gentle, Balanced and Hard they also come back to a lost hill together, look for a player
-        /// who has been alone, and nobody turns his back on an enemy beside him. BalancedBefore is Balanced without those three.</summary>
+        /// who has been alone, and nobody turns his back on an enemy beside him; the side that falls behind, his own too, comes to the hill with
+        /// everybody, and one enemy looks for a player nobody has seen. BalancedBefore and BalancedSecond: see BotMix.</summary>
         public void Play(BotMix mix)
         {
-            BotMix old = mix == BotMix.BalancedBefore ? BotMix.Balanced : mix;
+            BotMix old = mix == BotMix.BalancedBefore || mix == BotMix.BalancedSecond ? BotMix.Balanced : mix;
             FollowMost = old == BotMix.Off ? 0 : old == BotMix.Gentle ? 3 : 5;
             FollowFrom = old == BotMix.Gentle ? 0 : old == BotMix.Balanced ? -20 : 10;
             FollowStep = old == BotMix.Gentle ? 10 : old == BotMix.Balanced ? 5 : 20;
@@ -106,19 +122,26 @@ namespace CriticalMass.Sim.Config
             VisitAfter = present ? 5 : 0;
             VisitStay = present && mix != BotMix.Hard ? 6 : usual.VisitStay;
             VisitRest = present && mix != BotMix.Hard ? 4 : usual.VisitRest;
+            bool awake = present && mix != BotMix.BalancedSecond;
+            ScoutAfter = awake ? 8 : 0;
+            CallBehind = awake ? 15 : 0;
+            VisitRound = awake;
+            LetGoAfter = awake ? 12 : 0;
+            FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
                 FollowMost = 10;
                 FollowFrom = -20;
                 FollowStep = 5;
             }
-            if (mix != BotMix.Balanced) return;
+            if (!present || old != BotMix.Balanced) return;
             VisitAfter = 4;
             VisitRest = 3;
             FollowMost = 10;
-            FollowFrom = 10;
-            FollowStep = 2.5;
-            FollowEvery = 5;
+            FollowFrom = awake ? -12.5 : 10;
+            FollowStep = awake ? 2 : 2.5;
+            FollowBack = awake ? 4 : 6;
+            FollowEvery = awake ? 3 : 5;
         }
 
         public BotsDemoConfig Clone() => (BotsDemoConfig)MemberwiseClone();
@@ -139,8 +162,14 @@ namespace CriticalMass.Sim.Core
         /// <summary>Where the enemies saw the player last, World.Tick of that (NeverTick = not since he came to life; then nobody is sent), and the bush they look at next.</summary>
         public double SeenX, SeenZ;
         public int SeenTick, LookAt;
+        /// <summary>Steps since he came to life without one of them having seen him.</summary>
+        public int Unseen;
         /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
         public int[] DigTick = new int[0];
+        /// <summary>Per fighter: steps he has fought the player away from the hill; below 0 the steps he still leaves him alone.</summary>
+        public int[] Chase = new int[0];
+        /// <summary>Per side: it is behind and everybody is called to the hill.</summary>
+        public bool[] Called = new bool[2];
         /// <summary>A wave is on its way or with him.</summary>
         public bool Wave;
 
@@ -148,6 +177,7 @@ namespace CriticalMass.Sim.Core
         {
             Sharp = new byte[w.Actors.Length];
             DigTick = new int[w.Actors.Length];
+            Chase = new int[w.Actors.Length];
         }
 
         public void Reset()
@@ -155,8 +185,11 @@ namespace CriticalMass.Sim.Core
             Level = LevelTick = Alone = Stay = Rest = LookAt = 0;
             SeenX = SeenZ = 0;
             SeenTick = World.NeverTick;
+            Unseen = 0;
+            Called[0] = Called[1] = false;
             Wave = false;
             Array.Clear(Sharp, 0, Sharp.Length);
+            Array.Clear(Chase, 0, Chase.Length);
             for (int i = 0; i < DigTick.Length; i++) DigTick[i] = World.NeverTick;
         }
     }
@@ -230,7 +263,7 @@ namespace CriticalMass.Sim.Core
             if (!w.Actors[0].Alive)
             {
                 s.SeenTick = World.NeverTick;
-                s.LookAt = 0;
+                s.LookAt = s.Unseen = 0;
                 return;
             }
             for (int i = 0; i < w.ActorCount; i++)
@@ -244,6 +277,12 @@ namespace CriticalMass.Sim.Core
                 s.SeenTick = w.Tick;
                 s.LookAt = 0;
                 return;
+            }
+            if (s.SeenTick == World.NeverTick && k.ScoutAfter > 0 && ++s.Unseen >= k.ScoutAfter * w.Config.SimHz)
+            {
+                s.SeenX = w.Map.Shrine.X;   // not seen: a guess
+                s.SeenZ = w.Map.Shrine.Z;
+                s.SeenTick = w.Tick - 1;
             }
             if (s.SeenTick == World.NeverTick || w.Tick - s.SeenTick <= k.SightMemory * w.Config.SimHz) return;
             LooksFor(w, out double x, out double z, out _);
@@ -328,6 +367,14 @@ namespace CriticalMass.Sim.Core
             return true;
         }
 
+        /// <summary>BotSteer: he sees the player, and the straight way is blocked: the field to walk along.</summary>
+        internal static int WayRound(World w, int id, int normal)
+        {
+            if (w.Demo == null || !Cfg(w).Bots.VisitRound || !Cfg(w).Bots.VisitBySight || w.Actors[id].Team == w.Actors[0].Team || !VisitsPlayer(w, id)) return normal;
+            LooksFor(w, out _, out _, out int field);
+            return field;
+        }
+
         /// <summary>TeamBrain: the hill is lost and this side comes back together.</summary>
         internal static bool Regroups(World w, int team, int own, int other) =>
             WaitsFromTheRing(w, team) && other > own;
@@ -388,10 +435,39 @@ namespace CriticalMass.Sim.Core
             s.Rest = (int)(k.VisitRest * hz);
         }
 
+        static void LetGoStep(World w)
+        {
+            BotsDemoConfig k = Cfg(w).Bots;
+            if (!(k.LetGoAfter > 0)) return;
+            int[] chase = w.Demo.Bots.Chase;
+            BotsState st = BotBrain.GetBotsState(w);
+            for (int i = 1; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Team == w.Actors[0].Team) continue;
+                if (!a.Alive) chase[i] = 0;
+                else if (chase[i] < 0) chase[i]++;
+                else if (a.AiState == AiState.Fight && st.Target[i] == 0 && !ByTheHill(w))
+                {
+                    if (++chase[i] >= k.LetGoAfter * w.Config.SimHz) chase[i] = -(int)(k.LetGoRest * w.Config.SimHz);
+                }
+                else if (chase[i] > 0) chase[i]--;
+            }
+        }
+
+        static bool ByTheHill(World w)
+        {
+            double dx = w.X[0] - w.Map.Hill.X, dz = w.Z[0] - w.Map.Hill.Z, r = w.Map.Hill.R + 3;
+            return dx * dx + dz * dz <= r * r;
+        }
+
+        /// <summary>BotFsm: this enemy has chased the player long enough and leaves him alone for now; never round the hill.</summary>
+        public static bool LetsGo(World w, int id) => w.Demo != null && Cfg(w).Bots.LetGoAfter > 0 && w.Demo.Bots.Chase[id] < 0 && !ByTheHill(w);
+
         static bool CanVisit(World w, int id)
         {
             Actor a = w.Actors[id];
-            return a.Alive && a.Team != w.Actors[0].Team && !Benched(w, id) && a.CarryAmount == 0 && a.Cls != ClassId.Healer;
+            return a.Alive && a.Team != w.Actors[0].Team && !Benched(w, id) && a.CarryAmount == 0 && a.Cls != ClassId.Healer && !LetsGo(w, id);
         }
 
         /// <summary>How far he is; one who is already on his way counts as 6 u nearer, or two would swap the job at every step.</summary>
@@ -404,6 +480,21 @@ namespace CriticalMass.Sim.Core
 
         static double PlayersLead(World w) =>
             w.Actors[0].Team == TeamId.Azure ? w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson : w.Match.HillSeconds.Crimson - w.Match.HillSeconds.Azure;
+
+        /// <summary>BotDirector, TeamBrain: nobody of this side feeds, mines or builds elsewhere now.</summary>
+        internal static bool AllToHill(World w, TeamId team) => w.Demo != null && Cfg(w).Bots.CallBehind > 0 && w.Demo.Bots.Called[(int)team];
+
+        static void CallStep(World w)
+        {
+            double k = Cfg(w).Bots.CallBehind;
+            if (k <= 0) return;
+            double lead = PlayersLead(w);
+            for (int t = 0; t < 2; t++)
+            {
+                double behind = t == (int)w.Actors[0].Team ? -lead : lead;
+                w.Demo.Bots.Called[t] = !w.Match.Hatched && behind >= (w.Demo.Bots.Called[t] ? k / 2 : k);
+            }
+        }
 
         /// <summary>BeginStep: the mix follows the score, one fighter at a time and where the player cannot see it.</summary>
         static void BotsStep(World w)
