@@ -31,6 +31,11 @@ Camera: `at:` me, hill, kaiju, egg, fighter:N or x,height,z; `from:x,height,z` s
 never to read where the others are while you play.
 Limits: 120 s and 480 pictures a command.
 
+**truth.jsonl**, one line each: `sample` (five a second: camera, score, every fighter), `event`, `unseen` and `seen` (a fighter in view
+without a body), `engine` (once a second: ms by part, draw calls, triangles, garbage, memory), `slow` (a frame over 25 ms or with a
+garbage collection, and what took the time), `log` (warnings and errors), `bad` (drawn with an empty mesh or a broken material),
+`picture`, `command`, `fault`. In the Editor `main_ms` holds the Editor's own windows too; `game_ms` is the game.
+
 ## Taking over the Editor on the other Mac
 
 One driver at a time. `start` takes `~/cm-remote/hands-driver.lock` there and `end` gives it back; its `owner` file says who plays.

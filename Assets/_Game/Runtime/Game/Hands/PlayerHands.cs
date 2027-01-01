@@ -90,6 +90,7 @@ namespace CriticalMass.Runtime.Game
             h._folder = folder;
             h._command = HandsCommand.Wait(firstSeconds);
             h._truth = new HandsTruth(Path.Combine(folder, "truth.jsonl"));
+            h._meter = new HandsMeter(h._truth);
             h._truth.Note("start", PlayClock.Now, "build", HandsTruth.Quote(BuildInfo.Label), "window", HandsTruth.Quote(Screen.width + "x" + Screen.height));
             Debug.Log($"{LogTag} on: commands from {folder}");
             return h;
@@ -100,6 +101,7 @@ namespace CriticalMass.Runtime.Game
         HandsDevices _hands;
         HandsEyes _eyes;
         HandsTruth _truth;
+        HandsMeter _meter;
         int _step;                    // the command being played, or the last one played
         bool _playing = true, _afterStop, _quitting;
         int _piece;
@@ -120,6 +122,21 @@ namespace CriticalMass.Runtime.Game
             while (!_quitting)
             {
                 yield return drawn;
+#if UNITY_EDITOR
+                if (UnityEditor.ShaderUtil.anythingCompiling)   // the Editor makes shaders at their first use: no picture of that
+                {
+                    double dt = PlayClock.Dt;
+                    _played += _playing ? dt : 0;
+                    _inPiece += _playing ? dt : 0;
+                    PlayClock.FrameDone();
+                    PlayClock.Freeze();
+                    while (UnityEditor.ShaderUtil.anythingCompiling && !_quitting) yield return drawn;
+                    PlayClock.Thaw();
+                    PlayClock.Resume();
+                    _afterStop = true;
+                    continue;
+                }
+#endif
                 bool stop = false;
                 try { stop = Played(); }
                 catch (Exception e) { Debug.LogException(e); _truth.Note("fault", PlayClock.Now, "what", HandsTruth.Quote(e.Message)); stop = true; if (_playing) Answer("the run had a fault: " + e.Message); }
@@ -167,6 +184,7 @@ namespace CriticalMass.Runtime.Game
             PlayClock.FrameDone();
             double dt = PlayClock.Dt, t = PlayClock.Now;
             _truth.Frame(t, dt * 1000, _afterStop);
+            _meter.Frame(t, _afterStop);
             _afterStop = false;
             if (!_playing)   // running on after a live list: is there a new command?
             {
@@ -230,6 +248,7 @@ namespace CriticalMass.Runtime.Game
             foreach (VideoPlayer v in FindObjectsByType<VideoPlayer>(FindObjectsSortMode.None))
                 if (v.isPlaying) { v.Pause(); _films.Add(v); }
             PlayClock.Stop();
+            _meter.Audit(PlayClock.Now, _step);
         }
 
         void GoOn()
@@ -335,6 +354,7 @@ namespace CriticalMass.Runtime.Game
             RenderPipelineManager.beginContextRendering -= OnDraw;
             _hands?.Dispose();
             _eyes?.Dispose();
+            _meter?.Dispose();
             _truth?.Dispose();
             _hands = null;
             _truth = null;
@@ -385,6 +405,7 @@ namespace CriticalMass.Runtime.Game
                         _fov = c.View.Fov;
                         for (int f = 0; f < SettleFrames; f++) yield return drawn;   // culling, detail levels and grass follow the lens
                         Shoot(i);
+                        _meter.Audit(PlayClock.Now, _step);
                     }
                     RenderPipelineManager.beginContextRendering -= OnDraw;
                     UnityEngine.Camera lens = _lens;
