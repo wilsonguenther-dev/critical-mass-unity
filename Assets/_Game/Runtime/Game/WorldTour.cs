@@ -245,8 +245,8 @@ namespace CriticalMass.Runtime.Game
             if (TimeOfDayDirector.Current != null) TimeOfDayDirector.Current.SnapToTarget();
         }
 
-        /// <summary>What the match camera sees, drawn once more into a picture of its own: the match screen lies over the camera, so it is
-        /// not in it. Returns what went wrong, or null.</summary>
+        /// <summary>What the match camera sees, drawn once more into a picture of its own, without the match screen: names and bars are placed
+        /// for the window's size, so in a picture of another size they would float far from their fighters. Returns what went wrong, or null.</summary>
         static string Picture(string file)
         {
             UnityEngine.Camera cam = UnityEngine.Camera.main;
@@ -256,6 +256,9 @@ namespace CriticalMass.Runtime.Game
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             rt.antiAliasing = urp != null ? Mathf.Max(1, urp.msaaSampleCount) : 1;   // the smooth edges this quality level has on screen
             Texture2D tex = null;
+            var screens = new System.Collections.Generic.List<Canvas>();
+            foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                if (c.enabled && c.isRootCanvas && c.renderMode != RenderMode.WorldSpace) { c.enabled = false; screens.Add(c); }
             try
             {
                 cam.targetTexture = rt;
@@ -273,6 +276,7 @@ namespace CriticalMass.Runtime.Game
             }
             finally
             {
+                foreach (Canvas c in screens) if (c != null) c.enabled = true;
                 cam.targetTexture = old;
                 RenderTexture.active = active;
                 Destroy(rt);
