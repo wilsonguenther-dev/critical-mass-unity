@@ -83,7 +83,8 @@ namespace CriticalMass.Runtime.Tests
                 if (probe < 64 * 1024) break;                   // this counter cannot see allocations here
                 return Math.Max(0, used);
             }
-            Assert.Inconclusive("no allocation counter on this runner sees a known 100 KB allocation");
+            // Unity's test runner ends with "failed" for an inconclusive test, so this leg could never be green on such a machine.
+            Assert.Ignore("ALLOCATIONS ARE NOT MEASURED HERE: no allocation counter on this machine sees a known 100 KB allocation");
             return 0;
         }
 
