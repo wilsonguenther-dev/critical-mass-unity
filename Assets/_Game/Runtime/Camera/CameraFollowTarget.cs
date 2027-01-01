@@ -149,6 +149,8 @@ namespace CriticalMass.Runtime.Camera
         public static Quaternion RigRotation(CriticalMass.Sim.Config.GameConfig c, float? shotYaw) =>
             shotYaw.HasValue ? Quaternion.Euler((float)GameplayCamera.PitchDeg, shotYaw.Value, 0f) : GameplayCamera.Rotation(c);
 
+        void OnDisable() => ViewZoom.Leave();
+
         private void LateUpdate() { var cost = CriticalMass.Runtime.Game.FrameCost.Enter(); LateUpdateCost(); CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Camera, cost); }
 
         void LateUpdateCost()
@@ -193,6 +195,10 @@ namespace CriticalMass.Runtime.Camera
                 Epoch = w.Epoch,
                 Override = _override,
             };
+            bool cut = _cutHome || _drawnYaw != ShotYaw;
+            bool own = _cutHome || !_override;
+            ViewZoom.Step(Driver, own, cut, !Driver.HumanAutopilot && !SimDriverBehaviour.CaptureMode && !(_input != null && _input.State.Paused), f.Dt);
+            f.Scale = ViewZoom.Now;
             bool watching = _watch && !_override;
             if (watching)
             {
@@ -201,8 +207,8 @@ namespace CriticalMass.Runtime.Camera
                 double k = Glide(_glide);
                 f.HumanX = _watchFromX + (_watchX - _watchFromX) * k;
                 f.HumanZ = _watchFromZ + (_watchZ - _watchFromZ) * k;
-                f.ExtraX = -_upX * (GameplayCamera.ScreenUpOffset + WatchNearer);
-                f.ExtraZ = -_upZ * (GameplayCamera.ScreenUpOffset + WatchNearer);
+                f.ExtraX = -_upX * (GameplayCamera.ScreenUpOffset + WatchNearer) * f.Scale;
+                f.ExtraZ = -_upZ * (GameplayCamera.ScreenUpOffset + WatchNearer) * f.Scale;
             }
             f.HumanY = GroundHeight.At(map, f.HumanX, f.HumanZ);
             // fix round 2 (gate F33): under REDUCE MOTION the aim lean is off, so nothing about a hit moves the view.
@@ -271,6 +277,7 @@ namespace CriticalMass.Runtime.Camera
             transform.position = SimSpace.ToWorld(_follow.SX.X, _follow.SY.X, _follow.SZ.X);
             // M11: reduce motion keeps the distance fixed (no combat or hatch zoom pumping).
             float zoom = CriticalMass.Runtime.View.Effects.FeelGate.Allowed(CriticalMass.Runtime.View.Effects.FeelEffect.CombatZoom) ? (float)_director.Zoom : 1f;
+            if (ViewZoom.On) zoom = ViewZoom.Now;   // the player's hand alone moves the distance
             if (Rig == null) return;
             if (_drawnYaw != ShotYaw)
             {

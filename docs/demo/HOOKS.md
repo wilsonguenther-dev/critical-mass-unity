@@ -173,6 +173,9 @@ wood because gathering is off.
   No line names F1, the demo tools or what they set.
 - **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
   for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
+- **Zoom from above:** `ViewZoom` (off; `-zoomAbove`; `Camera/ViewZoom.cs`): the player's own distance in the view from above, 0.77 to 1.3 of the usual one,
+  which is the start and the middle. Wheel (the Builder keeps it for the tools), `-` and `=`, D-pad down in steps. Kept as `cm.camera.above`. With it on, the
+  step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.
 - **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
   minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
