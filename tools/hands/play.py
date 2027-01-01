@@ -2,6 +2,7 @@
 """play.py: play the game from a command line and look at pictures of it. Guide: tools/hands/README.md.
 
   play.py start --editor                 the game in the Unity Editor of the other Mac, from its title page
+  play.py start --editor --here --project FOLDER   the same in an Editor on this computer
   play.py start --app PATH.app           a built player there (copied first); --fake: a stand-in, no game at all
   play.py do "w+lmb look:200,0 1.5; 0.5" hold keys and mouse for that many seconds, then everything stands still
   play.py live "w 3; tap:e"              the same, but the game runs on afterwards (the next "do" stops it again)
@@ -233,7 +234,7 @@ def csharp(box, s, code, timeout=60):
 
 
 def start_editor(box, s, a):
-    s["project"] = a.project.replace("~/cm-remote", s["base"], 1)
+    s["project"] = str(pathlib.Path(a.project).expanduser().resolve()) if a.here else a.project.replace("~/cm-remote", s["base"], 1)
     s["folder"] = f"{s['base']}/runs/hands-{s['name']}/hands"
     ready = box.run(UNITY + f"unity status --until-ready --timeout 60 --project-path {shlex.quote(s['project'])}", timeout=90)
     if ready.returncode:
@@ -393,7 +394,7 @@ def main(argv=None):
     how.add_argument("--app")
     how.add_argument("--fake", action="store_true")
     b.add_argument("--host", default=HOST)
-    b.add_argument("--here", action="store_true", help="on this computer (the stand-in only)")
+    b.add_argument("--here", action="store_true", help="on this computer: the stand-in, or an Editor that is open here (--project FOLDER)")
     b.add_argument("--project", default="~/cm-remote/hands-project")
     b.add_argument("--quality", default="Medium")
     b.add_argument("--flags", help="more start flags for a built player")
@@ -422,8 +423,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.what == "start":
-            if a.here and not a.fake:
-                raise Trouble("on this computer only the stand-in may run: --here goes with --fake")
+            if a.here and a.app:
+                raise Trouble("--here goes with --editor or --fake")
             start(a)
         elif a.what in ("do", "live"):
             send(load(), f"{'step' if a.what == 'do' else 'live'}\nshots {a.shots:g}\nwide {a.wide}\ndo {' '.join(a.list.split())}\n", length(a.list))
