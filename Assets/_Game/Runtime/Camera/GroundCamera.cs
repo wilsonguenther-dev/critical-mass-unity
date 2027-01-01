@@ -365,6 +365,8 @@ namespace CriticalMass.Runtime.Camera
         /// pull-in could not clear it), and its radius: GroundView widens the occluder dither for it.</summary>
         public bool SightBlocked { get; private set; }
         public double SightR { get; private set; }
+        /// <summary>How much wider (deg, up and down) the picture is this frame: only with no room behind him, so that he still fits.</summary>
+        public double Widen { get; private set; }
 
         public const double ClearHoldSeconds = 0.4, SlowOutTau = 0.33, MaxOccluderShare = 0.35;
         double _clearFor;
