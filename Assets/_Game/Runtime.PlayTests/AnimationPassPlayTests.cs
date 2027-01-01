@@ -33,7 +33,24 @@ namespace CriticalMass.Runtime.PlayTests
         {
             SanityWorld.Reset();
             _w = null;
+            foreach (ClassId c in ClassIds.All) NewModel(c, null);
         }
+
+        /// <summary>Which model the class shows: the new fighter of the demo (true), the old one (false), or what the match says (null).</summary>
+        static void NewModel(ClassId c, bool? on)
+        {
+            switch (c)
+            {
+                case ClassId.Warrior: ArtMapping.SetNewWarriorForTests(on); break;
+                case ClassId.Miner: ArtMapping.SetNewMinerForTests(on); break;
+                case ClassId.Farmer: ArtMapping.SetNewFarmerForTests(on); break;
+                case ClassId.Demolitions: ArtMapping.SetNewDemolitionsForTests(on); break;
+                case ClassId.Builder: ArtMapping.SetNewBuilderForTests(on); break;
+                case ClassId.Healer: ArtMapping.SetNewHealerForTests(on); break;
+            }
+        }
+
+        static ClassId[] AllClasses() => ClassIds.All.ToArray();
 
         static List<ClassId> ModelClasses()
         {
@@ -183,20 +200,42 @@ namespace CriticalMass.Runtime.PlayTests
         public IEnumerator APushFromTheSideDoesNotDragTheStandingFoot() => EightDirections(true);
 
         /// <summary>
+        /// The same eight rows, the same limits, on the fighters the demo shows. Outside a sandbox match ClassModel gives the old ones,
+        /// so the two tests above never walked these. One test per fighter: a red one names its model.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterDoesNotMoonwalkInEightDirections([ValueSource(nameof(AllClasses))] ClassId cls) => NewFighter(cls, false);
+
+        [UnityTest]
+        public IEnumerator APushFromTheSideDoesNotDragTheNewFightersStandingFoot([ValueSource(nameof(AllClasses))] ClassId cls) => NewFighter(cls, true);
+
+        IEnumerator NewFighter(ClassId cls, bool pushed)
+        {
+            NewModel(cls, true);
+            string key = ArtMapping.ClassModel(cls);
+            StringAssert.EndsWith("New", key, "the demo's model of " + cls);
+            Assert.IsTrue(SanityWorld.HasModel(key), key + " is not in the catalog");
+            Assert.IsTrue(ModelHasClip(cls, ArtMapping.StrafeL), key + " has no side step");
+            return EightDirections(pushed, cls);
+        }
+
+        /// <summary>
         /// Every class walks the 8 rows alone, one sim tick and one view update per sample. Nothing here depends on the
         /// machine: the crowd is taken off the field (it is somewhere else after every load), and each row starts at rest
         /// from the same spot with the legs' cycle at its start, so the same code reads the same number. The first row is
         /// walked again at the end to prove it.
         /// </summary>
-        IEnumerator EightDirections(bool pushed)
+        IEnumerator EightDirections(bool pushed, ClassId? only = null)
         {
-            var classes = ModelClasses().Where(c => ModelHasClip(c, ArtMapping.StrafeL)).ToList();
+            var classes = only.HasValue ? new List<ClassId> { only.Value } : ModelClasses().Where(c => ModelHasClip(c, ArtMapping.StrafeL)).ToList();
             if (classes.Count == 0) Assert.Inconclusive("no class has strafe clips yet: re-run tools/art/build_kaykit_clips.py");
-            int rows = 0;
+            int rows = 0, planted = 0;
             foreach (ClassId cls in classes)
             {
                 _w = new SanityWorld();
                 yield return _w.Load(cls);
+                string who = ArtMapping.ClassModel(cls);
+                Assert.AreEqual(who, _w.ActorModelKey(0), "the model that walks");
                 World w = _w.W;
                 for (int j = 1; j < w.ActorCount; j++)
                 {
@@ -212,9 +251,10 @@ namespace CriticalMass.Runtime.PlayTests
                 for (int k = 0; k <= 8; k++)
                 {
                     double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs);
-                    string what = $"{cls} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
+                    string what = $"{who} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
                     Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs");
                     if (k == 0) first = slide;
+                    planted += pairs;
                     if (k == 8)
                     {
                         if (Math.Abs(slide - first) > 0.02) _bad.Add($"{what}: the same row read {first:0.000} and then {slide:0.000} u/u: the measurement depends on more than the code");
@@ -227,6 +267,7 @@ namespace CriticalMass.Runtime.PlayTests
             }
             CollectionAssert.IsEmpty(_bad, string.Join("\n", _bad));
             Assert.GreaterOrEqual(rows, classes.Count * 6, "most rows must have been walkable");
+            Assert.GreaterOrEqual(planted, classes.Count * 18, "feet on the ground: with none there is nothing to judge");
         }
 
         /// <summary>One 8.5 u row on open ground, centred on the spawn spot: 12 ticks to get going, 60 measured.</summary>
