@@ -16,6 +16,8 @@ namespace CriticalMass.Editor.Art
     /// (standing, two steps of the run, a blow, a load), 1,480 of about 4,100 triangles keep 86 to 94 percent of what is seen.
     /// The file is not touched, so a new model gets its far body by itself. Runs last, so the line directions and the smoothed
     /// normals of the match body come along.
+    /// The result is a mesh of its own, added to the import. Version 1 emptied the file's mesh and filled it again, but Unity takes nothing
+    /// from a script into an emptied mesh that is not read/write: every far body was left without a point, and the fighter was not there.
     /// </summary>
     public sealed class FarBodyPostprocessor : AssetPostprocessor
     {
@@ -29,7 +31,7 @@ namespace CriticalMass.Editor.Art
         public const int ArmTenths = 3, ToolTenths = 6;
         public const int Turns = 12;
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         public override int GetPostprocessOrder() => Order;
 
@@ -62,7 +64,17 @@ namespace CriticalMass.Editor.Art
             }
             int[] kept = Best(tris, seen, keep);
             for (int t = 0; t < seen.Length; t++) if (seen[t] >= WholeFirst) seen[t] -= WholeFirst;   // for the share below
-            Copy(from, to, kept);
+            string name = to.name;
+            to = Part(from, kept);
+            to.name = name;
+            if (to.vertexCount == 0 || to.GetIndexCount(0) != kept.Length || to.GetBonesPerVertex().Length != to.vertexCount)
+            {
+                context.LogImportError($"[FarBody] {assetPath}: the far body came out with {to.vertexCount} points and {to.GetBonesPerVertex().Length} of them on bones; the file's own stays");
+                Object.DestroyImmediate(to);
+                return;
+            }
+            context.AddObjectToAsset("FarBody", to);
+            far.sharedMesh = to;
             far.bones = near.bones;
             far.rootBone = near.rootBone;
             far.localBounds = near.localBounds;
@@ -158,16 +170,14 @@ namespace CriticalMass.Editor.Art
             return all == 0 ? 1 : (double)mine / all;
         }
 
-        /// <summary>Makes `to` these triangles of `from`, with everything their corners carry.</summary>
-        static void Copy(Mesh from, Mesh to, int[] kept)
+        /// <summary>A new mesh of these triangles of `from`, with everything their corners carry, skin weights too (tests).</summary>
+        public static Mesh Part(Mesh from, int[] kept)
         {
             int[] used = kept.Distinct().OrderBy(i => i).ToArray();
             var at = new Dictionary<int, int>(used.Length);
             for (int i = 0; i < used.Length; i++) at[used[i]] = i;
+            var to = new Mesh();
             T[] Pick<T>(T[] all) => all == null || all.Length == 0 ? null : used.Select(i => all[i]).ToArray();
-            string name = to.name;
-            to.Clear();
-            to.name = name;
             to.vertices = Pick(from.vertices);
             to.normals = Pick(from.normals);
             to.tangents = Pick(from.tangents);
@@ -187,6 +197,7 @@ namespace CriticalMass.Editor.Art
             to.bindposes = from.bindposes;
             to.triangles = kept.Select(i => at[i]).ToArray();
             to.RecalculateBounds();
+            return to;
         }
     }
 }

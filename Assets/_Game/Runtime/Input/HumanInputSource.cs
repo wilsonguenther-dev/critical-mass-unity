@@ -406,7 +406,7 @@ namespace CriticalMass.Runtime.Input
             // Tier F34: a frame is "touched" only when the player moved a device or pressed something this frame, or holds an
             // attack at the cursor (a held attack is input to the idle rule already): his swings follow the cursor while the camera catches up.
             Gamepad padNow = Gamepad.current;
-            _touched = pointerMoved || stickUsed || m.sqrMagnitude > 0f || (attackHeld && Aim.Current == AimResolver.Mode.Pointer)
+            _touched = pointerMoved || stickUsed || CriticalMass.Runtime.Camera.GroundView.HandTurned || m.sqrMagnitude > 0f || (attackHeld && Aim.Current == AimResolver.Mode.Pointer)
                        || (kbd != null && kbd.anyKey.wasPressedThisFrame)
                        || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
                            || mouse.middleButton.wasPressedThisFrame || mouse.scroll.ReadValue().sqrMagnitude > 0f))
@@ -430,6 +430,7 @@ namespace CriticalMass.Runtime.Input
             // ever (a world-space move and a ground aim point): no Sim change, determinism untouched.
             if (CriticalMass.Runtime.Camera.GroundView.PlayActive && seated && w.ActorCount > 0)
             {
+                CriticalMass.Runtime.Camera.GroundView.PressMove(State);
                 CriticalMass.Runtime.Camera.GroundCamera.Basis(CriticalMass.Runtime.Camera.GroundView.PlayYaw,
                     out double gux, out double guz, out double grx, out double grz);
                 State.SetCameraBasis(gux, guz, grx, grz);
@@ -442,7 +443,8 @@ namespace CriticalMass.Runtime.Input
                 bool manual = GameSettings.CameraManual;
                 AimDevice dev = Aim.Current == AimResolver.Mode.Stick ? AimDevice.Controller : manual ? AimDevice.Mouse : AimDevice.Keys;
                 State.MoveDirection(out double ix, out double iz);
-                FinishAim(w, dev, true, !manual && State.MoveHeld, ix, iz);
+                // While his own hand has the camera, he means where it looks.
+                FinishAim(w, dev, true, !manual && State.MoveHeld && !CriticalMass.Runtime.Camera.GroundView.HandSteers, ix, iz);
                 return;
             }
             State.ClearCameraBasis();
