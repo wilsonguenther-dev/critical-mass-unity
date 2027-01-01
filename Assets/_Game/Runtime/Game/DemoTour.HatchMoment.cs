@@ -83,7 +83,7 @@ namespace CriticalMass.Runtime.Game
                 yield return Until(() => World.Match.Hatched, 4);
                 double from = World.Match.Time;
                 bool hatched = World.Match.Hatched;
-                foreach (double since in new[] { 0.1, 0.5, 1.0, 1.9, 3.2, 6.0 })
+                foreach (double since in new[] { 0.1, 0.5, 1.0, 1.9, 2.9, 4.3, 7.3, 7.9, 8.1, 8.6, 9.2, 10.3, 12.0 })
                 {
                     yield return Until(() => LookAlong(World.Match.Time - from >= since), 8);
                     yield return Shoot($"{name}-{since * 10:00}-after", () => hatched, "it did not hatch");
