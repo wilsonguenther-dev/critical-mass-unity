@@ -74,7 +74,7 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>No living actor other than self stands within SlotClearance of (x, z).</summary>
-        private static bool SlotFree(World w, int self, double x, double z)
+        internal static bool SlotFree(World w, int self, double x, double z)
         {
             double slotClearance = SlotClearance(w.Config);
             double lim2 = slotClearance * slotClearance;

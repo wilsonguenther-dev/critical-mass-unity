@@ -25,7 +25,7 @@ namespace CriticalMass.Sim.Tests.Demo
             public double Hits;
         }
 
-        static Count Matches(bool stepIn, int n = 4)
+        static Count Matches(bool stepIn, int n = 10)
         {
             var c = new Count();
             for (int m = 0; m < n; m++)

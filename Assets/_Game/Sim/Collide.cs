@@ -1021,7 +1021,15 @@ namespace CriticalMass.Sim.Core
                         }
                     }
                     double len = Math.Sqrt(sx * sx + sz * sz);
-                    double room = p.SeparationMaxStep - SepMoved[i];
+                    double most = p.SeparationMaxStep;
+                    if (feel)
+                    {
+                        // A lunge or a blow carries a body up to 1 u in one tick, into the one in its way: the push may take back as
+                        // much as the body moved this tick, or the two stay in one another until the next ticks.
+                        double wx = w.X[i] - w.PrevX[i] - SepAccX[i], wz = w.Z[i] - w.PrevZ[i] - SepAccZ[i];
+                        most = Math.Max(most, Math.Sqrt(wx * wx + wz * wz));
+                    }
+                    double room = most - SepMoved[i];
                     if (room <= 0) continue;
                     if (len > room)
                     {

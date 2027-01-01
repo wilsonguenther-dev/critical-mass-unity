@@ -308,7 +308,7 @@ namespace CriticalMass.Sim.Core
             {
                 double f = k / 20.0;
                 double nx = x + (w.Map.Hill.X - pad.X) * f, nz = z + (w.Map.Hill.Z - pad.Z) * f;
-                if (!Clear(m, nx, nz, r)) continue;
+                if (!Clear(m, nx, nz, r) || !Respawn.SlotFree(w, id, nx, nz)) continue;   // nobody comes back inside a teammate
                 x = nx;
                 z = nz;
                 return;

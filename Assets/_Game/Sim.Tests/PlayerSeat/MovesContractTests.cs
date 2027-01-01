@@ -19,7 +19,7 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
     public sealed class MovesContractTests
     {
         // The Full goldens of integration/player-experience-cand1 (SimPhysicsSoakTests.Golden row Full).
-        const ulong Full16v16Seed1 = 0x2873C138B069629AUL, Full5v5Seed42 = 0x98AFF3A3316ED55FUL;
+        const ulong Full16v16Seed1 = 0x153B152E3AC7ED2AUL, Full5v5Seed42 = 0x10517EC5B55EFEBDUL;
 
         static FieldInfo[] Switches() =>
             Array.FindAll(typeof(MovesConfig).GetFields(BindingFlags.Instance | BindingFlags.Public), f => f.FieldType == typeof(bool));
