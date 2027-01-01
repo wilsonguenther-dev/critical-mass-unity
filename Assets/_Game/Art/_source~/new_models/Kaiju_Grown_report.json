@@ -9,75 +9,207 @@
   "Kaiju_Grown_LOD1": 1246,
   "Kaiju_Grown_Shadow": 719
  },
- "lowest_mm": {
-  "Idle": [
-   -0.0,
-   0.0
-  ],
-  "Walk": [
-   -13.9,
-   0.0
-  ],
-  "WalkSqueeze": [
-   -5.1,
-   -0.0
-  ],
-  "Roar": [
-   -0.6,
-   -0.4
-  ],
-  "SlamWindup": [
-   -0.5,
-   -0.5
-  ],
+ "soft_landings": {
   "Slam": [
-   -0.6,
-   -0.5
-  ],
-  "Swipe": [
-   -0.6,
-   -0.5
+   [
+    "Fist_R",
+    6,
+    0.08,
+    -0.3,
+    -52.4,
+    -15.0
+   ]
   ],
   "Berserk": [
-   -0.6,
-   -0.5
-  ],
-  "Flinch": [
-   -0.5,
-   -0.5
-  ],
-  "KO": [
-   -4.4,
-   -0.5
-  ],
-  "WakeIdle": [
-   -0.5,
-   -0.5
-  ],
-  "WakeWalk": [
-   -14.8,
-   6.7
-  ],
-  "WakeWalkHalf": [
-   -13.4,
-   2.0
-  ],
-  "CorruptIdle": [
-   -7.7,
-   -7.6
-  ],
-  "CorruptIdleHalf": [
-   -7.7,
-   -7.6
-  ],
-  "CorruptWalk": [
-   -14.2,
-   0.0
-  ],
-  "CorruptWalkHalf": [
-   -12.9,
-   0.0
+   [
+    "Fist_L",
+    35,
+    0.098,
+    18.8,
+    -83.7,
+    -15.0
+   ],
+   [
+    "Fist_R",
+    17,
+    0.096,
+    19.9,
+    -78.7,
+    -15.0
+   ]
   ]
+ },
+ "lowest_mm": {
+  "Idle": {
+   "low": -10.9,
+   "frame": 106.75,
+   "bone": "Fist_R",
+   "whole": -10.9,
+   "test": [
+    -10.2,
+    1.3
+   ]
+  },
+  "Walk": {
+   "low": -15.8,
+   "frame": 42.5,
+   "bone": "Fist_R",
+   "whole": -13.7,
+   "test": [
+    -14.2,
+    -0.0
+   ]
+  },
+  "WalkSqueeze": {
+   "low": -10.2,
+   "frame": 15.5,
+   "bone": "Fist_L",
+   "whole": -9.7,
+   "test": [
+    -10.2,
+    -0.2
+   ]
+  },
+  "Roar": {
+   "low": -7.1,
+   "frame": 1.25,
+   "bone": "Fist_L",
+   "whole": -6.6,
+   "test": [
+    -3.0,
+    -0.2
+   ]
+  },
+  "SlamWindup": {
+   "low": -9.3,
+   "frame": 4.5,
+   "bone": "Fist_R",
+   "whole": -8.4,
+   "test": [
+    -7.0,
+    0.5
+   ]
+  },
+  "Slam": {
+   "low": -19.0,
+   "frame": 6.5,
+   "bone": "Fist_R",
+   "whole": -7.8,
+   "test": [
+    -7.2,
+    -0.3
+   ]
+  },
+  "Swipe": {
+   "low": -6.4,
+   "frame": 32.25,
+   "bone": "Fist_L",
+   "whole": -6.4,
+   "test": [
+    -5.9,
+    -0.2
+   ]
+  },
+  "Berserk": {
+   "low": -16.3,
+   "frame": 19.75,
+   "bone": "Fist_L",
+   "whole": -9.5,
+   "test": [
+    -5.3,
+    0.0
+   ]
+  },
+  "Flinch": {
+   "low": -9.8,
+   "frame": 1.75,
+   "bone": "Fist_R",
+   "whole": -6.9,
+   "test": [
+    -6.9,
+    -0.3
+   ]
+  },
+  "KO": {
+   "low": -7.4,
+   "frame": 14.0,
+   "bone": "Fist_R",
+   "whole": -7.4,
+   "test": [
+    -6.0,
+    -0.5
+   ]
+  },
+  "WakeIdle": {
+   "low": -13.3,
+   "frame": 160.5,
+   "bone": "Fist_L",
+   "whole": -13.2,
+   "test": [
+    -12.0,
+    -0.1
+   ]
+  },
+  "WakeWalk": {
+   "low": -20.0,
+   "frame": 100.75,
+   "bone": "Fist_R",
+   "whole": -18.4,
+   "test": [
+    -19.7,
+    2.3
+   ]
+  },
+  "WakeWalkHalf": {
+   "low": -16.5,
+   "frame": 43.25,
+   "bone": "Fist_R",
+   "whole": -15.9,
+   "test": [
+    -10.2,
+    1.5
+   ]
+  },
+  "CorruptIdle": {
+   "low": -9.6,
+   "frame": 63.0,
+   "bone": "Toes_R",
+   "whole": -9.6,
+   "test": [
+    -9.2,
+    -7.4
+   ]
+  },
+  "CorruptIdleHalf": {
+   "low": -10.1,
+   "frame": 137.25,
+   "bone": "Fist_L",
+   "whole": -10.1,
+   "test": [
+    -9.6,
+    -7.3
+   ]
+  },
+  "CorruptWalk": {
+   "low": -18.9,
+   "frame": 63.5,
+   "bone": "Fist_L",
+   "whole": -15.8,
+   "test": [
+    -3.6,
+    0.7
+   ]
+  },
+  "CorruptWalkHalf": {
+   "low": -18.4,
+   "frame": 64.75,
+   "bone": "Fist_L",
+   "whole": -16.0,
+   "test": [
+    -2.8,
+    0.3
+   ]
+  }
  },
  "written_mm": 0.005,
  "round_trip": {
@@ -237,7 +369,7 @@
   "rest_joint_mm": 0.004000000189989805,
   "worst_mm": 1.533
  },
- "bytes": 5227324,
+ "bytes": 5227436,
  "shapes": [
   "Troubled"
  ],
