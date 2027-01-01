@@ -507,6 +507,8 @@ namespace CriticalMass.Runtime.View.Anim
                 rot = rot * Quaternion.Euler(mvLean, 0f, 0f);
                 scale = new Vector3(scale.x, scale.y * mvSquash, scale.z);
             }
+            float dip = corpse ? 1f : StepDip.Scale(i, (w.Tick + alpha) / hz, FeelGate.ReduceMotion);   // down into a hole: the knees give
+            if (dip != 1f) scale = Squash(scale, dip);
             m.SetFacing(rot);
             // fix/hit-feel-5: a brief squash along the blow (80 ms, at most 7%), a little lower and wider across it; the
             // model scale owner below still composes and clamps it.
