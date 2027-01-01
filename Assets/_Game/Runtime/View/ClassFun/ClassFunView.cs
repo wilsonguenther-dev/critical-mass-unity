@@ -47,7 +47,6 @@ namespace CriticalMass.Runtime.View
         readonly List<HomeGround.Strip> _patch = new List<HomeGround.Strip>(256);
         readonly Fly[] _fly = new Fly[Pieces];
         readonly GameObject[] _piece = new GameObject[Pieces];
-        readonly FlashLimiter _flashes = new FlashLimiter();
 
         SimDriverBehaviour _driver;
         FxMeshBuilder _ground, _air;
@@ -147,7 +146,7 @@ namespace CriticalMass.Runtime.View
                     case ClassSign.TwoBodies: TwoBodies(s, me, true); break;
                     case ClassSign.TwoBodiesGone: TwoBodies(s, me, false); break;
                     case ClassSign.BlastBody:
-                        if (!asked) { asked = true; core = _flashes.TryFlash(Time.unscaledTime); }
+                        if (!asked) { asked = true; core = Moments.FlashSafety.TryShared(Time.unscaledTime); }
                         _pops.Add(new Pop { At = Time.time, C = PxProject.Point(w, s.X, s.Z, 1f), Mine = s.Other == me || s.Actor == me, Core = core });
                         break;
                     case ClassSign.Blast: Blast(w, s, me); break;
