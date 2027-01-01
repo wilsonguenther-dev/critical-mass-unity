@@ -23,6 +23,7 @@ namespace CriticalMass.Runtime.Hud
         {
             get
             {
+                if (DemoHud.Active) return false;   // there the prompt says it (Due)
                 if (!CriticalMass.Runtime.Hud.Player.WorldWords.MovesCap) return true;
                 if (CriticalMass.Runtime.Menus.MenuGate.AnyOpen) return false;
                 if (CriticalMass.Runtime.Audio.Announcer.IsSpeaking) return false;   // the toast line is the banner's
@@ -35,6 +36,35 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>Pure (tests): shown in the first two matches always, later only in a match's first LearnSeconds.</summary>
         public static bool Rule(int matchesPlayed, double matchSeconds) => matchesPlayed < LearnMatches || matchSeconds < LearnSeconds;
+
+        // ---------------------------------------------------------------- the demo match: the same news as an ordinary prompt
+
+        /// <summary>The words after the picture of the key (GroundView's own F5).</summary>
+        public const string Words = "changes the view", KeyPath = "<Keyboard>/f5";
+        /// <summary>When it comes in a match (after how to walk and how to turn), how long it stays, and how long after a change of view.</summary>
+        public const double FirstAt = 12, FirstSeconds = 6, ChangeSeconds = 4;
+
+        /// <summary>Does it help now? Pure. A controller has no button for the view. sinceChange: seconds since the view changed.</summary>
+        public static bool Due(double matchSeconds, double sinceChange, bool pad) =>
+            !pad && (sinceChange < ChangeSeconds || (matchSeconds >= FirstAt && matchSeconds < FirstAt + FirstSeconds));
+
+        static int _view = -1;
+        static float _changedAt = float.NegativeInfinity;
+
+        /// <summary>Called once a frame with the view he has chosen: seconds since he changed it.</summary>
+        public static double SinceChange(int view, float now)
+        {
+            if (_view >= 0 && view != _view) _changedAt = now;
+            _view = view;
+            return now - _changedAt;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void Forget()
+        {
+            _view = -1;
+            _changedAt = float.NegativeInfinity;
+        }
 
         static int Played()
         {

@@ -133,8 +133,13 @@ namespace CriticalMass.Runtime.View.Effects
             if ((int)e.Value == 1)
             {
                 int n = (own ? 9 : 6) / (calm ? 2 : 1);
-                for (int k = 0; k < n; k++) AddChunk(t, c + Vector3.up * 0.15f, 0.42f, seed, (uint)k, mat, bridge ? 0.72f : 0.6f, k % 3 == 0 ? 0.35f : 0.8f);
+                Vector3 way = DigWay(ref e, w);
+                bool thrown = way != Vector3.zero;
+                ForgetScars(CellIndex(e.X, e.Z));
+                for (int k = 0; k < n; k++)
+                    AddPiece(t, c + Vector3.up * 0.15f, 0.42f, seed, (uint)k, mat, bridge ? 0.72f : 0.6f, (k % 3 == 0 ? 0.35f : 0.8f) * (thrown ? 0.55f : 1f), way * (1.5f + 0.25f * (k % 4)), thrown && !bridge ? 3 : 1.6);
                 for (int k = 0; k < 4; k++) AddPuff(t, c + Vector3.up * 0.12f, seed, (uint)(k + 40), own ? 0.42f : 0.34f, dust, 1);
+                if (!bridge) Crumble(t, e.X, e.Z, mat, seed, own ? 5 : 3);
                 if (bridge) return;   // the hole itself is there on this frame (DugBridges): no mark over it
                 AddBurst(t, c + Vector3.up * 0.3f, own ? 0.6f : 0.45f, 0, seed, Vector3.zero, S(0.16));
                 AddRing(t, c, 0.5f, 0.5f, 0.08f, S(DigMarkSeconds), DigEarth, 6);

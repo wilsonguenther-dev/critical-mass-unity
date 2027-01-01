@@ -54,6 +54,7 @@ namespace CriticalMass.Runtime.View.Effects
             _pz = new double[_cap];
             _stride = new double[_cap];
             _hasPrev = new bool[_cap];
+            InitSolid();
         }
 
         private int ActiveWorld(double now)
@@ -191,12 +192,17 @@ namespace CriticalMass.Runtime.View.Effects
                 Actor a = w.Actors[i];
                 double x = w.X[i], z = w.Z[i];
                 if (!a.Alive) { _hasPrev[i] = false; _stride[i] = 0; continue; }
-                if (!_hasPrev[i]) { _px[i] = x; _pz[i] = z; _hasPrev[i] = true; continue; }
+                if (!_hasPrev[i]) { _px[i] = x; _pz[i] = z; _hasPrev[i] = true; _lift[i] = CriticalMass.Runtime.GroundHeight.LiftU(_map, x, z); continue; }
                 double dx = x - _px[i], dz = z - _pz[i];
                 double d = Math.Sqrt(dx * dx + dz * dz);
                 _px[i] = x;
                 _pz[i] = z;
-                if (d > 3.0 || d < 1e-6) continue; // a teleport (respawn) or standing still
+                if (d > 3.0 || d < 1e-6)   // a teleport (respawn) or standing still
+                {
+                    _lift[i] = CriticalMass.Runtime.GroundHeight.LiftU(_map, x, z);
+                    continue;
+                }
+                StepLevels(w, i, x, z, dx / d, dz / d, t);
                 double speed = d * _hz;
                 ClassConfig cc = _cfg.Class(a.Cls);
                 bool heavy = a.Cls == ClassId.Warrior;

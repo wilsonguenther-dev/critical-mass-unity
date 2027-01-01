@@ -979,7 +979,9 @@ namespace CriticalMass.Runtime.Menu
 
         public const string DemoControls = "DEMO CONTROLS", DemoRestart = "RESTART";
         /// <summary>The demo build's whole pause menu, top to bottom.</summary>
-        public static readonly string[] DemoRoot = { "RESUME", "CHANGE CLASS", DemoControls, "SETTINGS", DemoRestart, "QUIT" };
+        public static readonly string[] DemoRoot = { "RESUME", "CHANGE CLASS", DemoControls, GuideRow, "SETTINGS", DemoRestart, "QUIT" };
+        const string GuideRow = "GUIDE";
+        static string GuideWords => GameSettings.GuideOn ? "Guide: On" : "Guide: Off";
 
         /// <summary>The root page's lines, top to bottom (tests).</summary>
         public IReadOnlyList<MenuItem> RootItems => _rootItems;
@@ -991,6 +993,15 @@ namespace CriticalMass.Runtime.Menu
             Resume();
             DemoPanel panel = GetComponent<DemoPanel>();
             if (panel != null) panel.SetOpen(true);
+        }
+
+        MenuItem _guideItem;
+
+        /// <summary>The demo's guide, on or off, where a presenter finds it. The Game page has the same row.</summary>
+        void SwitchGuide()
+        {
+            GameSettings.GuideOn = !GameSettings.GuideOn;
+            HudText.Set(_guideItem.Label, GuideWords);
         }
 
         void BuildRoot(RectTransform space)
@@ -1019,7 +1030,7 @@ namespace CriticalMass.Runtime.Menu
             if (demo)
             {
                 labels = new List<string>(DemoRoot);
-                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, () => ShowSettings(FirstTab), RestartMatch, QuitToTitle };
+                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, SwitchGuide, () => ShowSettings(FirstTab), RestartMatch, QuitToTitle };
             }
             for (int e = 0; !demo && e < _extraDefs.Count; e++)
             {
@@ -1065,9 +1076,9 @@ namespace CriticalMass.Runtime.Menu
             var items = new List<MenuItem>();
             for (int i = 0; i < n; i++)
             {
-                float y = i == 0 ? 226f : 252f + i * 124f;
+                float y = i == 0 ? 226f : 258f + i * 105f;
                 MenuItem it = demo
-                    ? MenuUi.Item(page, labels[i], bold ? 170f + MenuLook.Slide(y, 226f) : 690f, y, 540f, i == 0 ? 122f : 96f, labels[i], MenuItem.Kind.Button,
+                    ? MenuUi.Item(page, labels[i], bold ? 170f + MenuLook.Slide(y, 226f) : 690f, y, 540f, i == 0 ? 122f : 92f, labels[i], MenuItem.Kind.Button,
                         i == 0 ? 78 : 56, true, CMTokens.Display, i == 0 ? "gold-l" : null)
                     : MenuUi.Item(page, labels[i], 700f, y0 + i * stride, 520f, itemH, labels[i], MenuItem.Kind.Button,
                     n <= 10 ? 28 : 26, true, CMTokens.Display);
@@ -1084,6 +1095,7 @@ namespace CriticalMass.Runtime.Menu
                 }
                 if (labels[i] == "SPECTATE") _spectate = it;
                 if (labels[i] == "CHANGE CLASS") _changeClass = it;
+                if (labels[i] == GuideRow) { _guideItem = it; HudText.Set(it.Label, GuideWords); }
                 if (labels[i] == "SWITCH TEAM") _switchTeam = it;
                 items.Add(it);
             }
@@ -1785,6 +1797,7 @@ namespace CriticalMass.Runtime.Menu
             var items = new List<MenuItem>
             {
                 Stepper(tab, line++, "DAMAGE NUMBERS", () => GameSettings.DamageNumbers ? "ON" : "OFF", d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers),
+                Stepper(tab, line++, "GUIDE", () => GameSettings.GuideOn ? "ON" : "OFF", d => GameSettings.GuideOn = !GameSettings.GuideOn),
             };
             if (colours) items.Add(Stepper(tab, line++, "COLOUR-BLIND TEAMS", ColoursText, StepColours));
             items.Add(Stepper(tab, line++, "TIME OF DAY", () => View.Atmosphere.TimeOfDaySettings.Label(View.Atmosphere.TimeOfDaySettings.Choice), View.Atmosphere.TimeOfDaySettings.Step));

@@ -7,7 +7,8 @@ namespace CriticalMass.Runtime.Camera
 {
     /// <summary>
     /// How to turn the camera, on the prompt line, for whoever plays in third person for the first time: for the device in his hand,
-    /// until he has turned it once (LearnDeg degrees in all). Remembered between launches.
+    /// until he has turned it once (LearnDeg degrees in all). Remembered between launches, but in the demo only
+    /// until somebody goes back to the title: the next player has not turned it yet.
     /// </summary>
     public static class CameraTurnHint
     {
@@ -32,7 +33,7 @@ namespace CriticalMass.Runtime.Camera
         {
             get
             {
-                if (!_read) { _read = true; _done = CmPrefs.GetInt(PrefKey, 0) != 0; }
+                if (!_read) { _read = true; _done = !Demo.DemoBuild.On && CmPrefs.GetInt(PrefKey, 0) != 0; }   // the demo is handed from one person to the next
                 return _done;
             }
         }

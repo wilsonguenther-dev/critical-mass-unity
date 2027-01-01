@@ -823,6 +823,7 @@ namespace CriticalMass.Runtime.View.Affordance
             double reach = c.Resources.NodeInteractRange + Collide.ActorRadius(w, id);
             bool room = a.CarryAmount < DemoHooks.CarryCap(w, id, c.Class(a.Cls).CarryCapacity);   // demo-hook
             bool egg = w.Kaiju.State == KaijuState.Egg && !w.Match.Hatched;
+            if (!egg) room &= !DemoHooks.On(w);   // the demo: nothing eats it after the hatch, so no bush calls him
             bool loaded = a.CarryAmount > 0 || a.CarryMeat > 0;
             double rr = (r + reach) * (r + reach);
             ResourceNode[] nodes = w.Nodes;
@@ -863,7 +864,7 @@ namespace CriticalMass.Runtime.View.Affordance
             // ("HOLD E  CHOP WOOD"); the count shows once there is a load. Every switch off keeps today's text.
             if (p.Count <= 0 && w.Moves != null) p.Count = -1;   // mv-6
             bool atShrine = D2(ox, oz, sh.X, sh.Z) <= shr * shr;
-            int ni = SimResources.GatherNode(w, id);
+            int ni = !egg && DemoHooks.On(w) ? -1 : SimResources.GatherNode(w, id);
             int si = src != null ? Sources.SourceInReach(w, id) : -1;
             bool bank = Sources.On(w) && Sources.InBase(w, a.Team, ox, oz) &&
                         ((a.CarryAmount > 0 && a.Carry != CarryKind.None && a.Carry != CarryKind.Corruption) || a.CarryMeat > 0);
@@ -912,7 +913,7 @@ namespace CriticalMass.Runtime.View.Affordance
                     double d2 = D2(Markers[k].X, Markers[k].Z, ox, oz);
                     if (d2 < bd) { bd = d2; best = k; }
                 }
-                if (best < 0 && !room)
+                if (best < 0 && !room && (egg || !DemoHooks.On(w)))
                 {
                     p.Action = AffAction.Gather;
                     p.Verb = "GATHER";

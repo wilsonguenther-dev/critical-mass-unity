@@ -414,7 +414,7 @@ namespace CriticalMass.Runtime.View.Effects
             switch (layer)
             {
                 case 0: return MaxDecals * CostDecal + MaxMarks * CostMark + MaxDrips * CostDrip + MaxRings * CostRingGround +
-                               MaxExplosions * CostExplosionGround + CostKaijuGround;
+                               MaxExplosions * CostExplosionGround + CostKaijuGround + MaxScars * CostScar;
                 case 1: return MaxBursts * CostBurst + MaxDroplets * CostDroplet + MaxSparks * CostSpark + MaxPuffs * CostPuff +
                                MaxTrails * CostTrail + _cap * CostShield + CostKaijuAir + MaxExplosions * CostExplosionAir +
                                MaxMotes * CostMote + MaxBubbles * CostBubble + MaxLeaves * CostLeaf + MaxRings * CostRingAir;
@@ -465,6 +465,9 @@ namespace CriticalMass.Runtime.View.Effects
                     break;
                 case FxKind.Dig:
                     SpawnDig(ref e, w, t, seed);
+                    break;
+                case FxKind.StepIn:
+                    SpawnFall(ref e, w, t, seed);
                     break;
                 case FxKind.KaijuHit:
                 {
@@ -526,6 +529,7 @@ namespace CriticalMass.Runtime.View.Effects
                 case FxKind.BarricadeBroken:
                 case FxKind.WallCrack:
                 {
+                    if (e.Kind == FxKind.BarricadeBroken && e.B >= 0) { SpawnWallDown(ref e, w, t, seed); break; }
                     double h = Ground(e.X, e.Z);
                     bool wood = e.Kind == FxKind.BarricadeBroken;
                     int n = e.Kind == FxKind.WallCrack ? 5 : 12;
@@ -818,25 +822,6 @@ namespace CriticalMass.Runtime.View.Effects
         public const double DigMarkSeconds = 1.1;
         public static readonly Color32 DigEarth = new Color32(46, 30, 20, 255), DigRim = new Color32(236, 214, 170, 255);
 
-        private void SpawnStructureHit(ref FxEvent e, World w, double t, uint seed)
-        {
-            double h = Ground(e.X, e.Z);
-            Vector3 face = W(e.X - e.DirX * 0.5, h + 0.85, e.Z - e.DirZ * 0.5);
-            if (e.B == PlayerReasons.StructureSolid || e.Value <= 0)
-            {
-                for (int k = 0; k < 3; k++) AddSpark(t, face, -e.DirX, -e.DirZ, seed, (uint)k, 7);
-                AddPuff(t, face, seed, 33, 0.3f, DustMid, 1);
-                return;
-            }
-            bool wood = e.B == PlayerReasons.StructureBarricade || e.B == PlayerReasons.StructurePiece;
-            bool own = e.A == LocalSeat.Actor;
-            int n = own ? 6 : 4;
-            for (int k = 0; k < n; k++) AddChunk(t, face, 0.3f, seed, (uint)k, wood ? (byte)1 : (byte)0, 0.5f, 0.8f);
-            for (int k = 0; k < n; k++) AddSpark(t, face, -e.DirX, -e.DirZ, seed, (uint)(k + 10), wood ? (byte)7 : (byte)1);
-            AddPuff(t, face, seed, 34, 0.38f, DustMid, 1);
-            if (own) AddBurst(t, face, 0.6f, 0, seed, Vector3.down, S(0.16));
-        }
-
         /// <summary>Dust off the back of the baby as it shakes itself (CombatFx.ShakeDust).</summary>
         public void ShakeDust(double x, double z, World w)
         {
@@ -937,6 +922,7 @@ namespace CriticalMass.Runtime.View.Effects
             BuildMarks(now, ground);
             BuildDecals(now, ground);
             BuildDrips(now, ground);
+            BuildScars(now, ground);
 
             // Expanding rings (0 ground ring, 1 roar double ring, 2 respawn beam, 3 shield ripple, 4 water splash ring).
             for (int i = 0; i < MaxRings; i++)
