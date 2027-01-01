@@ -30,5 +30,22 @@ namespace CriticalMass.Runtime.Tests
                 foreach (WorldPlacement p in g)
                     Assert.Less(System.Math.Abs(p.SimX - g.First().SimX) + System.Math.Abs(p.SimZ - g.First().SimZ), 0.3, p.Piece + " and " + g.First().Piece);
         }
+
+        [Test]
+        public void APieceOfSeveralBoxesGoesAsOneAndStoneNeverDoes()
+        {
+            PieceGhost.Begin();
+            PieceGhost.Add(new SeeThroughCylinder { X = 1, Z = 2, R = 1, Y1 = 2, Owner = 4004 }, 0.3f);
+            PieceGhost.Add(new SeeThroughCylinder { X = 2, Z = 2, R = 1, Y1 = 4, Owner = 4004 }, 0.8f);
+            PieceGhost.Add(new SeeThroughCylinder { X = 2, Z = 2, R = 1, Y1 = 4, Owner = FadeOwner.None }, 1f);
+            PieceGhost.Add(new SeeThroughCylinder { X = 2, Z = 2, R = 1, Y1 = 4, Owner = FadeOwner.Grove }, 1f);
+            Assert.AreEqual(1, PieceGhost.Count);
+            Assert.AreEqual(0.8f, PieceGhost.Share(4004), 1e-5f);
+            Assert.AreEqual(0f, PieceGhost.Share(4008));
+            for (int i = 0; i < 40; i++) PieceGhost.Add(new SeeThroughCylinder { R = 1, Y1 = 1, Owner = 8000 + 4 * i }, 1f);
+            Assert.AreEqual(PieceGhost.Most, PieceGhost.Count);
+            PieceGhost.Off();
+            Assert.AreEqual(0f, PieceGhost.Share(4004), "another view: everything is there again");
+        }
     }
 }
