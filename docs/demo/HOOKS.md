@@ -113,9 +113,11 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
   Add fixture names to filter; `--all` includes the slow ones.
 - These pins must never move: `SimVersionTests`, `BotDifficultyTests`, `CombatFeelTests`, `B15RulesTests`,
   `SimPhysicsSoakTests`. If one does, a demo change leaked into the normal game: find it, do not re-pin.
-- Three tests fail on this Mac with the same numbers since the starting commit (078b7648): `MovementShiverTests.NoShiver...`,
-  `PhysicsFeelTests.Items3678...` and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed`. A fourth, `SimTickCostTests.HeavyTicks...`,
-  measures speed: it fails on a busy machine, and its limits come from the CI runner. The release is no slower than the starting commit.
+- Three tests that were red since the starting commit (078b7648) asked one match, or eight fights, and got luck for an answer. They ask the
+  same over many now: `CrowdSeenTests` (fused bodies and trembling, 120 matches) and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed` (48 fights a
+  pair). How the limits were chosen, the old numbers and what is still not solved: `docs/testing/DEMO-BASELINE.md`.
+- `SimTickCostTests.HeavyTicks...` measures speed: it fails on a busy machine, and its limits come from the CI runner. The release is no slower
+  than the starting commit.
 - `DemoSoakTests` plays whole sandbox matches with bots. Run it after any sim change.
 
 ## Notes per lane
