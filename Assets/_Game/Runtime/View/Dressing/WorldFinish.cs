@@ -17,7 +17,26 @@ namespace CriticalMass.Runtime.View.Dressing
             ("_GrassTex", "ground_grass"), ("_StoneTex", "ground_stone"), ("_StoneIdTex", "ground_stone_id"), ("_DirtTex", "ground_dirt"),
         };
 
-        public static Texture2D Tile(string name) => Resources.Load<Texture2D>(Dir + name);
+        /// <summary>
+        /// A paint tile, null when it is missing. A software renderer reads every one of them without the sideways sharpness
+        /// (anisotropic). Our shaders read a tile at places that jump from one pixel to the next: the grain where the side a face looks to
+        /// most changes, the paving where the lane's small cobbles (1.9 times as fine) meet the slabs. A graphics chip takes a few reads
+        /// there, never more than its limit. Mesa's llvmpipe adds up every texel between the two places, whatever steps the shader hands it.
+        /// Measured with Mesa 23.2.1, one tile over 1920 x 1080: 0.13 s without a jump, 21 to 29 s with the lane's, 0.05 s with this.
+        /// The picture runs on GitHub stood still on it twice: on the grain, then ten minutes a picture when the lanes of the second polish
+        /// came on. Players without a graphics chip play on Very Low, where it is off anyway.
+        /// </summary>
+        public static Texture2D Tile(string name)
+        {
+            Texture2D tile = Resources.Load<Texture2D>(Dir + name);
+            if (tile == null) return null;
+            int reads = SidewaysReads(tile.anisoLevel, SystemInfo.graphicsDeviceName);
+            if (reads != tile.anisoLevel) tile.anisoLevel = reads;
+            return tile;
+        }
+
+        /// <summary>The anisotropic level a tile gets on this renderer: as imported on a graphics chip, 0 where the processor draws (pure; tests).</summary>
+        public static int SidewaysReads(int imported, string gpu) => Game.FramePolicy.IsSoftwareRenderer(gpu) ? 0 : imported;
 
         /// <summary>The ground is painted on this run: the switch is on and every tile is there. Main thread (Resources).</summary>
         public static bool GroundPainted
@@ -46,20 +65,8 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The cut rock of dug and placed blocks.</summary>
         public const float BlockGrain = 0.34f;
 
-        /// <summary>
-        /// The grain sheet, null when it is missing. A software renderer reads it without the sideways sharpness (anisotropic): the
-        /// sheet is read from the side a face looks to most, so where that side changes the place on the sheet jumps, by the world
-        /// position over the tile. A graphics chip goes by the steps CMGrain hands it. Mesa's llvmpipe works the steps out again from
-        /// the places, then adds up every texel in between, and it does so for fighters too, whose amount is 0. Measured with Mesa
-        /// 23.2.1: a ball 64 pixels wide took 0.16 s 50 u from the middle of the world and 10.7 s 4000 u from it; without, 0.04 s.
-        /// The picture runs on GitHub stood still on it. Players without a graphics chip play on Very Low, where it is off anyway.
-        /// </summary>
-        public static Texture2D GrainSheet()
-        {
-            Texture2D sheet = Tile(GrainTile);
-            if (sheet != null && sheet.anisoLevel != 0 && Game.FramePolicy.IsSoftwareRenderer(SystemInfo.graphicsDeviceName)) sheet.anisoLevel = 0;
-            return sheet;
-        }
+        /// <summary>The grain sheet, null when it is missing (for a software renderer as Tile hands it out).</summary>
+        public static Texture2D GrainSheet() => Tile(GrainTile);
 
         static readonly int GrainTexId = Shader.PropertyToID("_CMGrainTex"), GrainAmountId = Shader.PropertyToID("_GrainAmount"), HillFloorId = Shader.PropertyToID("_CMHillFloor");
         /// <summary>The hill's stone floor: Unity x, z, reach squared, and the share of the grain its flat faces keep.</summary>

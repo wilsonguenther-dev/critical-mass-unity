@@ -225,6 +225,44 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        /// <summary>Anisotropic reads of a tile whose place jumps (the lane's cobbles, the grain) cost a software renderer minutes a picture.</summary>
+        [Test]
+        public void ASoftwareRendererReadsNoTileSideways()
+        {
+            foreach (string cpu in new[] { "llvmpipe (LLVM 15.0.7, 256 bits)", "Microsoft Basic Render Driver", "SwiftShader Device (LLVM 10.0.0)" })
+                Assert.AreEqual(0, WorldFinish.SidewaysReads(2, cpu), cpu);
+            foreach (string chip in new[] { "Intel(R) UHD Graphics 620", "Apple M1", "NVIDIA GeForce GTX 1050", "AMD Radeon(TM) Graphics" })
+                Assert.AreEqual(2, WorldFinish.SidewaysReads(2, chip), chip + " keeps the sharper picture");
+        }
+
+        /// <summary>Every tile the world's shaders are handed has gone through that.</summary>
+        [Test]
+        public void EveryTileComesThroughTheOneDoor()
+        {
+            var m = new Material(Shader.Find("CM/WorldGround"));
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.IsTrue(WorldFinish.BindGround(m));
+                foreach (var (prop, tile) in WorldFinish.GroundTiles)
+                {
+                    Texture t = m.GetTexture(prop);
+                    Assert.AreSame(WorldFinish.Tile(tile), t, tile);
+                    Assert.AreEqual(WorldFinish.SidewaysReads(t.anisoLevel, SystemInfo.graphicsDeviceName), t.anisoLevel, tile);
+                }
+                Texture2D grain = WorldFinish.GrainSheet();
+                Assert.AreSame(WorldFinish.Tile(WorldFinish.GrainTile), grain);
+                Assert.AreEqual(WorldFinish.SidewaysReads(grain.anisoLevel, SystemInfo.graphicsDeviceName), grain.anisoLevel, "the grain");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+            // A tile loaded past WorldFinish.Tile would miss it.
+            foreach (string f in Directory.GetFiles(Path.Combine(Application.dataPath, "_Game/Runtime"), "*.cs", SearchOption.AllDirectories))
+                if (Path.GetFileName(f) != "WorldFinish.cs") StringAssert.DoesNotContain("World/Finish", File.ReadAllText(f), Path.GetFileName(f));
+        }
+
         // ------------------------------------------------------------------------------------------- step 3: the grain
         [Test]
         public void TheGrainSheetIsBalanced()
