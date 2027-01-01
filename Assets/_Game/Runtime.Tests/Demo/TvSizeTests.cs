@@ -94,6 +94,46 @@ namespace CriticalMass.Runtime.Tests.Demo
             finally { Object.DestroyImmediate(go); }
         }
 
+        [Test]
+        public void TheTableOfAllControlsIsReadableOnATelevisionAndAsItWasWithTheSettingOff()
+        {
+            var go = new GameObject("Page", typeof(RectTransform));
+            bool demo = DemoBuild.On;
+            try
+            {
+                DemoBuild.On = true;   // the lines a player of the demo sees
+                TvSize.Override = false;
+                var space = (RectTransform)go.transform;
+                var tv = TvSpace.Add(space);
+                Menus.ControlsCard card = Menus.ControlsCard.Build(space, 260f, 130f, 1400f, 720f);
+                tv.OnLaid(on => card.LayForTv(on, 816f));
+                Text[] words = card.Root.GetComponentsInChildren<Text>(true);
+                System.Func<List<string>> all = () =>
+                {
+                    var o = new List<string>();
+                    foreach (Text t in words) o.Add(t.transform.parent.name + "/" + t.name + " " + t.text + " " + t.fontSize + " " + t.rectTransform.anchoredPosition + " " + t.rectTransform.sizeDelta + " " + ((RectTransform)t.transform.parent).sizeDelta);
+                    return o;
+                };
+                List<string> before = all();
+                TvSize.Override = true;
+                tv.Refresh();
+                foreach (Text t in words)
+                {
+                    if (t.name != "Key" || t.text.Length > 8) continue;   // a long name is as large as its chip is wide
+                    Assert.GreaterOrEqual(t.fontSize * TvSize.Page, TvSize.Words - 0.01f, t.transform.parent.name + " '" + t.text + "'");
+                    Assert.LessOrEqual(TextFit.LineHeightOf(t, t.fontSize), ((RectTransform)t.transform.parent).rect.height + 1f, "on its chip");
+                }
+                TvSize.Override = false;
+                tv.Refresh();
+                CollectionAssert.AreEqual(before, all());
+            }
+            finally
+            {
+                DemoBuild.On = demo;
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [TestCase(0f, 540f)]
         [TestCase(1920f, 540f)]
         [TestCase(960f, 0f)]

@@ -285,6 +285,8 @@ namespace CriticalMass.Runtime.View.Moments
         /// <summary>Kills in the streak, hits in the swing, deaths in the slam.</summary>
         public int Count;
         public double X, Z;
+        /// <summary>The egg had not hatched: this is about who feeds it, not about a side the kaiju is on.</summary>
+        public bool OfTheEgg;
         /// <summary>Sim tick it was raised on.</summary>
         public int Tick;
 

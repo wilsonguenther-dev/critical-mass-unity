@@ -36,6 +36,9 @@ namespace CriticalMass.Runtime.Game
         static readonly double TickMs = 1000.0 / Stopwatch.Frequency;
         static int _frameAtReset = -1;
 
+        /// <summary>A section's ms since the last Reset (HandsMeter takes the difference between two frames).</summary>
+        public static double Total(Slot s) => Ms[(int)s];
+
         public static long Begin() => Stopwatch.GetTimestamp();
 
         public static void End(Slot s, long started)

@@ -38,6 +38,8 @@ namespace CriticalMass.Sim.Config
         public BreaksDemoConfig Breaks = new BreaksDemoConfig();
         /// <summary>An enemy within reach at the press cannot simply walk out of the swing: DemoHooks.Swings.cs. Fingerprinted only while it is on.</summary>
         public SwingsDemoConfig Swings = new SwingsDemoConfig();
+        /// <summary>How the computer fighters carry themselves at five a side: DemoHooks.Bots.cs.</summary>
+        public BotsDemoConfig Bots = new BotsDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -48,6 +50,7 @@ namespace CriticalMass.Sim.Config
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
             c.Swings = Swings.Clone();
+            c.Bots = Bots.Clone();
             return c;
         }
     }

@@ -172,7 +172,8 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  when his first wall stands (`GuideStep.BreakOwn`): "Step up to your wall and swing", because from behind him every piece goes up out of his
+  hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at
   the press: no faster than the class walks, at most 0.6 further, the same for every fighter of both teams. Reach, arc, damage and timing stay.
   To feel it: tick Critical Mass, Demo, Swings land in the Editor, or start with `-swingsLand`; the panel then has a line to turn it on and
