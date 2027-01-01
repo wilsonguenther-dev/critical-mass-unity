@@ -74,7 +74,7 @@ namespace CriticalMass.Sim.Bots
             if (!kaijuWalking && (w.Match.HillState == own || w.Match.HillState == HillState.Contested) && w.Tick - ws.BotHillTick[id] >= Durations.T30(w.Config, b.BotHillEveryTicks))
             {
                 HillDef h = w.Map.Hill;
-                double r2 = b.BotHillEnemyRange * b.BotHillEnemyRange;
+                double range = DemoHooks.WallRange(w, b.BotHillEnemyRange), r2 = range * range;   // demo-hook
                 int count = 0;
                 double sx = 0, sz = 0;
                 for (int j = 0; j < w.ActorCount; j++)
@@ -87,7 +87,7 @@ namespace CriticalMass.Sim.Bots
                     sx += w.X[j];
                     sz += w.Z[j];
                 }
-                if (count >= b.BotHillEnemies)
+                if (count >= DemoHooks.WallCrowd(w, b.BotHillEnemies))
                 {
                     double cx = sx / count - h.X, cz = sz / count - h.Z;
                     double d = Math.Sqrt(cx * cx + cz * cz);

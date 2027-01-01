@@ -25,7 +25,7 @@ namespace CriticalMass.Sim.Tests.Demo
             public double Hits;
         }
 
-        static Count Matches(bool stepIn, int n = 4)
+        static Count Matches(bool stepIn, int n = 10)
         {
             var c = new Count();
             for (int m = 0; m < n; m++)
@@ -101,6 +101,184 @@ namespace CriticalMass.Sim.Tests.Demo
                 w.X[11] = (float)(w.Map.Hill.X + d);
                 Assert.AreEqual(waits, TeamBrain.HoldsAtStage(w, st, 11), d + " u from the middle");
             }
+        }
+
+        [TestCase(TeamId.Azure)]
+        [TestCase(TeamId.Crimson)]
+        public void SharperEnemiesAreOffAndOnlyTouchTheFirstOfAnEasyTeam(TeamId me)
+        {
+            Assert.AreEqual(0, GameConfig.CreateDefault().Depth.Demo.Bots.SharpEnemies);
+            World w = DemoKit.Sandbox(1000, tweak: k => k.Depth.Demo.Bots.SharpEnemies = 2);
+            w.Opts.HumanTeam = me;
+            w.Opts.AllyBotDifficulty = BotDifficulty.Hard;
+            w.Opts.BotDifficulty = BotDifficulty.Easy;
+            int half = w.ActorCount / 2, first = me == TeamId.Azure ? half : 0;
+            for (int i = 0; i < w.ActorCount; i++)
+                Assert.AreEqual(w.Actors[i].Team == me ? BotDifficulty.Hard : i < first + 2 ? BotDifficulty.Normal : BotDifficulty.Easy, BotSkill.Of(w, i), "actor " + i);
+            w.Opts.BotDifficulty = BotDifficulty.Hard;
+            Assert.AreEqual(BotDifficulty.Hard, BotSkill.Of(w, first), "a harder team stays as it is");
+        }
+
+        static void Follow(GameConfig k)
+        {
+            k.Depth.Demo.Bots.Play(BotMix.Balanced);
+        }
+
+        [Test]
+        public void TheFollowingMixIsOffAndMovesSlowlyOneAtATimeWhereNobodySeesIt()
+        {
+            BotsDemoConfig off = GameConfig.CreateDefault().Depth.Demo.Bots;
+            Assert.AreEqual(0, off.FollowMost);
+            Assert.AreEqual(0, off.VisitAfter);
+            int changes = 0, highest = 0;
+            for (int m = 0; m < 4; m++)
+            {
+                World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)m, Follow);
+                BotsDemoConfig k = DemoHooks.Cfg(w).Bots;
+                byte[] was = new byte[w.ActorCount];
+                int level = 0, last = 0;
+                DemoKit.Run(w, 300 * Hz, null, x =>
+                {
+                    BotsDemoState s = x.Demo.Bots;
+                    if (s.Level != level)
+                    {
+                        Assert.AreEqual(1, Math.Abs(s.Level - level), "one at a time");
+                        Assert.GreaterOrEqual(x.Match.Time, k.FollowAfter - 0.1, "a gentle first minute");
+                        if (last > 0) Assert.GreaterOrEqual(x.Tick - last, k.FollowEvery * Hz - 1, "slow steps");
+                        level = s.Level;
+                        last = x.Tick;
+                        highest = Math.Max(highest, level);
+                    }
+                    for (int i = 0; i < x.ActorCount; i++)
+                    {
+                        if (s.Sharp[i] == was[i]) continue;
+                        was[i] = s.Sharp[i];
+                        changes++;
+                        Assert.AreNotEqual(x.Actors[0].Team, x.Actors[i].Team, "only the other side");
+                        double dx = x.X[i] - x.X[0], dz = x.Z[i] - x.Z[0];
+                        // he may have taken one step, or come back to life, in the same tick
+                        Assert.IsTrue(!x.Actors[i].Alive || x.Actors[i].StandUp > 0 || dx * dx + dz * dz > (k.FollowUnseen - 1) * (k.FollowUnseen - 1), "nobody sees him change");
+                    }
+                });
+            }
+            Console.WriteLine($"[bots fight] following mix: {changes} changes in 4 half matches, highest {highest}");
+            Assert.Greater(changes, 3);
+        }
+
+        [Test]
+        public void TheFollowingMixChangesNothingButHowWellTheyPlay()
+        {
+            World on = DemoKit.Sandbox(1077, tweak: Follow), off = DemoKit.Sandbox(1077);
+            on.Demo.Bots.Level = 5;
+            for (int i = 0; i < on.ActorCount; i++) on.Demo.Bots.Sharp[i] = 1;
+            for (int i = 0; i < on.ActorCount; i++)
+            {
+                Assert.AreEqual(off.Actors[i].MaxHp, on.Actors[i].MaxHp);
+                Assert.AreEqual(on.Actors[i].Team == on.Actors[0].Team ? BotSkill.Of(off, i) : BotDifficulty.Normal, BotSkill.Of(on, i));
+            }
+            DemoKit.Run(on, Hz);
+            World.ResetWorld(on, on.Opts);
+            Assert.AreEqual(0, on.Demo.Bots.Level);
+            foreach (byte b in on.Demo.Bots.Sharp) Assert.AreEqual(0, b);
+        }
+
+        [Test]
+        public void TheWavesBringOneEnemyAndThenLeaveThePlayerAlone()
+        {
+            World w = DemoKit.Sandbox(1000, tweak: k => { k.Depth.Demo.Bots.VisitAfter = 5; });
+            int came = 0, rest = 0, most = 0, left = 0;
+            DemoKit.Run(w, 200 * Hz, null, x =>
+            {
+                int now = 0;
+                for (int i = 0; i < x.ActorCount; i++) if (DemoHooks.VisitsPlayer(x, i)) now++;
+                most = Math.Max(most, now);
+                if (x.Demo.Bots.Wave) came += now; else rest += now;
+                left += x.Demo.Bots.Rest > 0 ? 1 : 0;
+            });
+            Assert.AreEqual(1, most);
+            Assert.Greater(came, 10 * Hz);
+            Assert.Greater(left, 10 * Hz);
+            Assert.AreEqual(0, rest);
+        }
+
+        [Test]
+        public void TheThreeSettingsAreOffAndOffIsTodaysMatch()
+        {
+            BotsDemoConfig k = GameConfig.CreateDefault().Depth.Demo.Bots, off = k.Clone();
+            off.Play(BotMix.Off);
+            foreach (System.Reflection.FieldInfo f in typeof(BotsDemoConfig).GetFields()) Assert.AreEqual(f.GetValue(k), f.GetValue(off), f.Name);
+            Assert.IsFalse(k.EggFights || k.GroundWork);
+            foreach (BotMix m in new[] { BotMix.Gentle, BotMix.Balanced, BotMix.Hard }) { off.Play(m); Assert.Greater(off.FollowMost, 0); Assert.IsTrue(off.EggFights); }
+        }
+
+        /// <summary>Change 6: with the setting on, more blows fall at the egg before the hatch.</summary>
+        [Test]
+        public void TheyFightForTheEgg()
+        {
+            int[] carriersHit = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 10; m++)
+                {
+                    World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), k => k.Depth.Demo.Bots.EggFights = arm == 1);
+                    int head = w.EventHead;
+                    DemoKit.Run(w, 235 * Hz, null, x =>
+                    {
+                        for (; head < x.EventHead; head++)
+                        {
+                            SimEvent e = x.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.Hit && e.A >= 0 && e.A < x.ActorCount && e.B >= 0 && x.Actors[e.A].CarryAmount > 0) carriersHit[arm]++;
+                        }
+                    });
+                }
+            Console.WriteLine($"[bots fight] blows on carriers before the hatch, 10 matches: {carriersHit[0]} | {carriersHit[1]}");
+            Assert.Greater(carriersHit[1], carriersHit[0] * 1.15);
+        }
+
+        /// <summary>Change 7: a computer Miner digs, and nothing else about the match's rules moves.</summary>
+        [Test]
+        public void ComputerMinersDigOnTheRun()
+        {
+            int[] dug = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 6; m++)
+                {
+                    World w = DemoKit.Sandbox(1000 + 77 * m, ClassId.Miner, k => k.Depth.Demo.Bots.GroundWork = arm == 1);
+                    int head = w.EventHead;
+                    DemoKit.Run(w, 300 * Hz, null, x =>
+                    {
+                        for (; head < x.EventHead; head++)
+                        {
+                            SimEvent e = x.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.Terraform && (int)e.Value == Terraform.Dug && x.Actors[e.A].Cls == ClassId.Miner) dug[arm]++;
+                        }
+                    });
+                }
+            Console.WriteLine($"[bots fight] digs by computer Miners, 6 matches: {dug[0]} | {dug[1]}");
+            Assert.Greater(dug[1], dug[0] + 6);
+        }
+
+        /// <summary>Change 7: a computer Builder walls off the hill more often.</summary>
+        [Test]
+        public void ComputerBuildersWallOffTheHill()
+        {
+            int[] walls = new int[2];
+            for (int arm = 0; arm < 2; arm++)
+                for (int m = 0; m < 10; m++)
+                {
+                    World w = DemoKit.Sandbox(1000 + 77 * m, ClassId.Builder, k => k.Depth.Demo.Bots.GroundWork = arm == 1, BotDifficulty.Normal);
+                    w.Actors[0].IsHuman = false;
+                    int head = w.EventHead;
+                    DemoKit.Run(w, 300 * Hz, null, x =>
+                    {
+                        for (; head < x.EventHead; head++)
+                        {
+                            SimEvent e = x.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.WallBuilt && e.B >= 0) walls[arm]++;
+                        }
+                    });
+                }
+            Console.WriteLine($"[bots fight] walls by a computer Builder, 10 matches: {walls[0]} | {walls[1]}");
+            Assert.Greater(walls[1], walls[0] + 5);
         }
 
         [Test]

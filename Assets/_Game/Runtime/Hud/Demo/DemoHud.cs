@@ -162,7 +162,8 @@ namespace CriticalMass.Runtime.Hud
         public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
         public const string Carrying = "Carrying", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
-        public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again";
+        public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
+            BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
 
         /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
         /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
@@ -207,7 +208,7 @@ namespace CriticalMass.Runtime.Hud
         public const string NoScoreOurs = "No score: your kaiju is on the hill. Guard the hill",
             NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
 
-        public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
+        public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
 
         /// <summary>A kaiju that attacks me and is close, or a wild one on the hill; null when there is none.</summary>
@@ -254,11 +255,13 @@ namespace CriticalMass.Runtime.Hud
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
-            if (Load(s, leftoverTold) is string load) return load;
+            if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
+            if ((step == GuideStep.Stand || step == GuideStep.Scores) && Goal(s.Hill, s.Team, s.NoHill) is string push && push != StandOnTheHill && push.Length > 0)
+                return push;   // he stands there and it does not count: they have as many on it or more
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;

@@ -4,9 +4,13 @@
 using System;
 using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Grid;
 
 namespace CriticalMass.Sim.Config
 {
+    /// <summary>How hard the other side plays against a player (BotsDemoConfig.Play). Off: today's, always Easy.</summary>
+    public enum BotMix { Off, Gentle, Balanced, Hard }
+
     /// <summary>The settings and their numbers (DemoConfig.Bots).</summary>
     public sealed class BotsDemoConfig
     {
@@ -25,12 +29,85 @@ namespace CriticalMass.Sim.Config
         /// <summary>In reach of each other they circle at this share of a full run, so that blows line up.</summary>
         public double CirclePace = 0.6;
 
+        /// <summary>Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off.</summary>
+        public int SharpEnemies = 0;
+
+        /// <summary>The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by,
+        /// from FollowFrom on and up to FollowMost, and one fewer again once the lead has shrunk by FollowBack more than that. Only how
+        /// well they play; health, damage, speed, sight and points stay as they are. 0 = off.</summary>
+        public int FollowMost = 0;
+        public double FollowFrom = 10, FollowStep = 20, FollowBack = 10;
+        /// <summary>No change before this many seconds of the match, and at most one in FollowEvery seconds.</summary>
+        public double FollowAfter = 60, FollowEvery = 15;
+        /// <summary>Besides at a return, a fighter changes this far from the player and out of a fight, where nobody sees it.</summary>
+        public double FollowUnseen = 25;
+
+        /// <summary>Enemies come for the player in waves: once he has had no living enemy within VisitNear for VisitAfter seconds, the
+        /// Visitors nearest ones who carry nothing go for him, from up to VisitRange away. VisitStay seconds after the first has reached
+        /// him they go back to the match, and for VisitRest seconds nobody is sent. 0 = off.</summary>
+        public double VisitAfter = 0;
+        public double VisitNear = 8, VisitRange = 40, VisitStay = 8, VisitRest = 10;
+        public int Visitors = 1;
+
+        /// <summary>Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying
+        /// food within HuntRange. In the last HuntLate seconds he comes from up to HuntLateRange for one who is at the egg.</summary>
+        public bool EggFights = false;
+        public double HuntRange = 12, HuntLate = 90, HuntLateRange = 30;
+
+        /// <summary>Computer Builders and Miners change the ground: a Builder of the side on the hill walls off the way the enemies come,
+        /// for WallCrowd of them within WallRange of the middle; a Miner on the run, or behind an enemy
+        /// carrier, digs away the ground between them every DigEvery seconds. By the same rules as a player's press.</summary>
+        public bool GroundWork = false;
+        public int WallCrowd = 1;
+        public double WallRange = 18, DigRange = 6, DigEvery = 6;
+
+        /// <summary>The three settings to choose from. In all of them the enemies play better when the player's side leads and ease off when it
+        /// falls behind, and both sides fight for the egg.</summary>
+        public void Play(BotMix mix)
+        {
+            FollowMost = mix == BotMix.Off ? 0 : mix == BotMix.Gentle ? 3 : 5;
+            FollowFrom = mix == BotMix.Gentle ? 0 : mix == BotMix.Balanced ? -20 : mix == BotMix.Hard ? -60 : 10;
+            FollowStep = mix == BotMix.Gentle ? 10 : mix == BotMix.Balanced ? 5 : mix == BotMix.Hard ? 8 : 20;
+            FollowBack = mix == BotMix.Off ? 10 : 6;
+            FollowEvery = mix == BotMix.Balanced || mix == BotMix.Hard ? 8 : 15;
+            EggFights = mix != BotMix.Off;
+        }
+
         public BotsDemoConfig Clone() => (BotsDemoConfig)MemberwiseClone();
     }
 }
 
 namespace CriticalMass.Sim.Core
 {
+    /// <summary>What the following mix remembers.</summary>
+    public sealed class BotsDemoState
+    {
+        /// <summary>How many of the enemies should play at Normal now, and World.Tick of the last change of that number.</summary>
+        public int Level, LevelTick;
+        /// <summary>Per fighter: 1 = it plays at Normal.</summary>
+        public byte[] Sharp = new byte[0];
+        /// <summary>Steps since an enemy was near the player; the steps the wave still runs once it has met him; the steps of rest left.</summary>
+        public int Alone, Stay, Rest;
+        /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
+        public int[] DigTick = new int[0];
+        /// <summary>A wave is on its way or with him.</summary>
+        public bool Wave;
+
+        public void Init(World w)
+        {
+            Sharp = new byte[w.Actors.Length];
+            DigTick = new int[w.Actors.Length];
+        }
+
+        public void Reset()
+        {
+            Level = LevelTick = Alone = Stay = Rest = 0;
+            Wave = false;
+            Array.Clear(Sharp, 0, Sharp.Length);
+            for (int i = 0; i < DigTick.Length; i++) DigTick[i] = World.NeverTick;
+        }
+    }
+
     public static partial class DemoHooks
     {
         static bool StepsIn(World w) => w.Demo != null && Cfg(w).Bots.StepIn;
@@ -62,6 +139,216 @@ namespace CriticalMass.Sim.Core
         /// <summary>BotFsm: the same for one who gathers, carries or walks with a carrier (going = how much he wants to go on).</summary>
         internal static double ErrandFight(World w, double enemyD2, double fight, double going) =>
             StepsIn(w) && fight <= going && enemyD2 <= Cfg(w).Bots.TurnOnChaser * Cfg(w).Bots.TurnOnChaser ? going + 0.01 : fight;
+
+        /// <summary>BotFsm: this bot is one of those who go for the player now. Not at his own base, and not while he cannot be hurt.</summary>
+        public static bool VisitsPlayer(World w, int id)
+        {
+            if (w.Demo == null) return false;
+            BotsDemoConfig k = Cfg(w).Bots;
+            if (!(k.VisitAfter > 0) || !w.Demo.Bots.Wave) return false;
+            Actor p = w.Actors[0];
+            if (!p.Alive || p.SpawnProtect > 0 || !CanVisit(w, id)) return false;
+            if (AtHome(w)) return false;
+            double mine = VisitWay(w, id);
+            if (mine > k.VisitRange) return false;
+            int before = 0;
+            for (int j = 0; j < w.ActorCount; j++)
+            {
+                if (j == id || !CanVisit(w, j)) continue;
+                double way = VisitWay(w, j);
+                if ((way < mine || (way == mine && j < id)) && ++before >= k.Visitors) return false;
+            }
+            return true;
+        }
+
+        static bool AtHome(World w)
+        {
+            PadDef pad = w.Map.Pads[(int)w.Actors[0].Team];
+            double x = w.X[0] - pad.X, z = w.Z[0] - pad.Z, safe = pad.R + 6;
+            return x * x + z * z < safe * safe;
+        }
+
+        /// <summary>BeginStep: when a wave starts, and when it is over.</summary>
+        static void WaveStep(World w)
+        {
+            BotsDemoConfig k = Cfg(w).Bots;
+            if (!(k.VisitAfter > 0)) return;
+            BotsDemoState s = w.Demo.Bots;
+            double hz = w.Config.SimHz;
+            if (!w.Actors[0].Alive || AtHome(w))
+            {
+                s.Alone = s.Stay = 0;
+                s.Wave = false;
+                return;
+            }
+            bool near = false;
+            for (int i = 0; i < w.ActorCount && !near; i++)
+            {
+                if (!w.Actors[i].Alive || w.Actors[i].Team == w.Actors[0].Team || Benched(w, i)) continue;
+                double dx = w.X[i] - w.X[0], dz = w.Z[i] - w.Z[0];
+                near = dx * dx + dz * dz <= k.VisitNear * k.VisitNear;
+            }
+            s.Alone = near ? 0 : s.Alone + 1;
+            if (s.Rest > 0) s.Rest--;
+            if (!s.Wave)
+            {
+                if (s.Rest == 0 && s.Alone >= k.VisitAfter * hz)
+                {
+                    s.Wave = true;
+                    s.Stay = 0;
+                }
+                return;
+            }
+            if (near || s.Stay > 0) s.Stay++;
+            if (s.Stay < k.VisitStay * hz) return;
+            s.Wave = false;
+            s.Rest = (int)(k.VisitRest * hz);
+        }
+
+        static bool CanVisit(World w, int id)
+        {
+            Actor a = w.Actors[id];
+            return a.Alive && a.Team != w.Actors[0].Team && !Benched(w, id) && a.CarryAmount == 0 && a.Cls != ClassId.Healer;
+        }
+
+        /// <summary>How far he is; one who is already on his way counts as 6 u nearer, or two would swap the job at every step.</summary>
+        static double VisitWay(World w, int id)
+        {
+            double dx = w.X[id] - w.X[0], dz = w.Z[id] - w.Z[0], d = Math.Sqrt(dx * dx + dz * dz);
+            return w.Actors[id].AiState == AiState.Fight && BotBrain.GetBotsState(w).Target[id] == 0 ? d - 6 : d;
+        }
+
+        /// <summary>BeginStep: the mix follows the score, one fighter at a time and where the player cannot see it.</summary>
+        static void BotsStep(World w)
+        {
+            BotsDemoConfig k = Cfg(w).Bots;
+            if (k.FollowMost <= 0) return;
+            BotsDemoState s = w.Demo.Bots;
+            if (w.Match.Time < k.FollowAfter) return;
+            bool first = w.Actors[0].Team == TeamId.Azure;
+            double lead = first ? w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson : w.Match.HillSeconds.Crimson - w.Match.HillSeconds.Azure;
+            if (w.Tick - s.LevelTick >= k.FollowEvery * w.Config.SimHz)
+            {
+                int step = s.Level < k.FollowMost && lead >= k.FollowFrom + k.FollowStep * s.Level ? 1
+                    : s.Level > 0 && lead < k.FollowFrom + k.FollowStep * (s.Level - 1) - k.FollowBack ? -1 : 0;
+                if (step != 0)
+                {
+                    s.Level += step;
+                    s.LevelTick = w.Tick;
+                }
+            }
+            int sharp = 0;
+            for (int i = 0; i < w.ActorCount; i++) sharp += s.Sharp[i];
+            if (sharp == s.Level) return;
+            byte want = (byte)(sharp < s.Level ? 1 : 0);
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Team == w.Actors[0].Team || s.Sharp[i] == want || Benched(w, i) || !Unseen(w, i, k.FollowUnseen)) continue;
+                s.Sharp[i] = want;
+                return;
+            }
+        }
+
+        /// <summary>Down, or far from the player and not in a fight.</summary>
+        static bool Unseen(World w, int i, double far)
+        {
+            Actor a = w.Actors[i];
+            if (!a.Alive) return true;
+            double dx = w.X[i] - w.X[0], dz = w.Z[i] - w.Z[0];
+            return a.AiState != AiState.Fight && dx * dx + dz * dz > far * far;
+        }
+
+        /// <summary>BotFsm: the enemy carrier this bot goes for.</summary>
+        internal static bool HuntsCarrier(World w, int id, out int carrier)
+        {
+            carrier = -1;
+            if (w.Demo == null || !Cfg(w).Bots.EggFights || w.Match.Hatched || !CanHunt(w, id)) return false;
+            BotsDemoConfig k = Cfg(w).Bots;
+            bool late = w.Match.Time >= w.Config.HatchSeconds - k.HuntLate;
+            double best = double.PositiveInfinity;
+            for (int j = 0; j < w.ActorCount; j++)
+            {
+                Actor c = w.Actors[j];
+                if (!c.Alive || c.Team == w.Actors[id].Team || c.CarryAmount <= 0 || c.SpawnProtect > 0 || Benched(w, j)) continue;
+                double sx = w.X[j] - w.Map.Shrine.X, sz = w.Z[j] - w.Map.Shrine.Z, mine = HuntWay(w, id, j);
+                bool atEgg = sx * sx + sz * sz <= k.HuntRange * k.HuntRange;
+                if (mine >= best || mine > (late && atEgg ? k.HuntLateRange : k.HuntRange)) continue;
+                bool nearest = true;
+                for (int i = 0; i < w.ActorCount && nearest; i++)
+                {
+                    if (i == id || w.Actors[i].Team != w.Actors[id].Team || !CanHunt(w, i)) continue;
+                    double his = HuntWay(w, i, j);
+                    nearest = his > mine || (his == mine && i > id);
+                }
+                if (!nearest) continue;
+                best = mine;
+                carrier = j;
+            }
+            return carrier >= 0;
+        }
+
+        static bool CanHunt(World w, int i)
+        {
+            Actor a = w.Actors[i];
+            return a.Alive && !a.IsHuman && a.CarryAmount == 0 && a.Cls != ClassId.Healer && a.AiState != AiState.Retreat && !Benched(w, i);
+        }
+
+        static double HuntWay(World w, int i, int j)
+        {
+            double dx = w.X[i] - w.X[j], dz = w.Z[i] - w.Z[j], d = Math.Sqrt(dx * dx + dz * dz);
+            return w.Actors[i].AiState == AiState.Fight && BotBrain.GetBotsState(w).Target[i] == j ? d - 4 : d;
+        }
+
+        static bool Ground(World w) => w.Demo != null && Cfg(w).Bots.GroundWork;
+
+        /// <summary>BotBuild: how many enemies on their way are worth a wall, and how near they are.</summary>
+        internal static double WallCrowd(World w, double normal) => Ground(w) ? Cfg(w).Bots.WallCrowd : normal;
+        internal static double WallRange(World w, double normal) => Ground(w) ? Cfg(w).Bots.WallRange : normal;
+
+        /// <summary>BeginStep: computer Miners dig where it holds somebody up.</summary>
+        static void DigStep(World w)
+        {
+            if (!Ground(w)) return;
+            BotsDemoConfig k = Cfg(w).Bots;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Cls != ClassId.Miner || !a.Alive || a.IsHuman || a.StandUp > 0 || a.AirLen > 0 || Benched(w, i)) continue;
+                if (w.Tick - w.Demo.Bots.DigTick[i] < k.DigEvery * w.Config.SimHz || Terraform.WaitTicks(w, a.Team) > 0) continue;
+                int chasers = 0, near = -1;
+                double best = k.DigRange * k.DigRange;
+                for (int j = 0; j < w.ActorCount; j++)
+                {
+                    Actor b = w.Actors[j];
+                    if (!b.Alive || b.Team == a.Team || Benched(w, j)) continue;
+                    double dx = w.X[j] - w.X[i], dz = w.Z[j] - w.Z[i], d2 = dx * dx + dz * dz;
+                    if (d2 > k.DigRange * k.DigRange) continue;
+                    chasers++;
+                    if (b.CarryAmount > 0) d2 *= 0.25;
+                    if (d2 < best) { best = d2; near = j; }
+                }
+                if (near < 0) continue;
+                bool running = a.AiState == AiState.Retreat || ((a.AiState == AiState.Deliver || a.AiState == AiState.Gather) && chasers >= 2);
+                if (!running && w.Actors[near].CarryAmount == 0) continue;
+                double ex = w.X[near] - w.X[i], ez = w.Z[near] - w.Z[i], d = Math.Sqrt(ex * ex + ez * ez);
+                if (d < 1.8) continue;
+                double x = w.X[i] + ex / d * 1.3, z = w.Z[i] + ez / d * 1.3;
+                int cx = JsMath.FloorToInt(x), cz = JsMath.FloorToInt(z);
+                if (!MapGrid.InBounds(w.Map, cx, cz) || Terraform.DigRefusal(w, cx, cz) != 0) continue;
+                if (Terraform.MinerDig(w, i, x, z) == Terraform.Dug) w.Demo.Bots.DigTick[i] = w.Tick;
+            }
+        }
+
+        /// <summary>BotSkill: a few sharper fighters among Easy enemies.</summary>
+        internal static BotDifficulty EnemySkill(World w, int id, BotDifficulty d)
+        {
+            if (d != BotDifficulty.Easy || w.Demo == null) return d;
+            if (Cfg(w).Bots.FollowMost > 0) return w.Demo.Bots.Sharp[id] != 0 ? BotDifficulty.Normal : d;
+            if (Cfg(w).Bots.SharpEnemies <= 0) return d;
+            int first = w.Opts.HumanTeam == TeamId.Azure ? w.ActorCount / 2 : 0;
+            return id - first < Cfg(w).Bots.SharpEnemies ? BotDifficulty.Normal : d;
+        }
 
         /// <summary>BotSteer: the step of a fighter who has his enemy in reach, as a share of a full run.</summary>
         internal static double CirclePace(World w, bool inReach) => inReach && StepsIn(w) ? Cfg(w).Bots.CirclePace : 1.0;

@@ -161,20 +161,36 @@ wood because gathering is off.
   acts on the last minute must ask one of the two. A restart brings the clock back.
 - **The guide.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the fingerprint),
   `Hud/Demo/DemoGuide.cs` has the words, `View/Demo/GuideGroundView.cs` the ring, the arrow and the dots on the ground. Every match
-  until the hatch, whoever played before: the pillar, the hill, the egg. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
+  until the hatch, whoever played before: the hill, and nothing else in the first 30 seconds (`OneThing`: no tip, no other mark), then the egg.
+  The pillar is a line of 8 seconds for who has been on the hill and stands beside one where a blow makes a ramp. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
   three quiet seconds, who you are, one job of your class with a ring in the world, dots from a load to the egg, the loading words.
   What the player did in two matches is passed over until somebody goes back to the title. Off: pause page or Game settings
   (`GameSettings.GuideOn`). `HillOpens` (off; `-hillOpens`): nobody holds the hill or
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
+  for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
+- **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
+  minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
+- **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
+  shows that it is done; the demo has its own class goals (`MatchWords.ShortGoals`), because the hut is off. `GoalsDoableTests` plays every ask in real
+  matches (no Unity needed), `DemoAskWordsTests` holds the words against the list. A new line without an ask, or one nobody can finish, fails.
+- **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
+  at arm's length and turn on a chaser. How hard the other side plays: balanced; for the owners to choose with `-reds off`, `-reds gentle` or
+  `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
+  behind, and both sides fight for the egg. Also off: `VisitAfter` (an enemy comes when the player has been alone), `GroundWork` (Builders and
+  Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
+- **A player slides along walls and round corners / jumps the low stones round the nest:** `DemoConfig.Slide` (`DemoHooks.Slide.cs`:
+  the switches and every number; the rule itself is `Collide.Round.cs`), `Players` and `JumpStones` on in `DemoRules.ApplySandbox`,
+  `Computers` off (measured: no help to them, and it moved the results). Straight at a wall still stops. Tests: `SlideTests`.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`): "Step up to your wall and swing", because from behind him every piece goes up out of his
+  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him every piece goes up out of his
   hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at
   the press: no faster than the class walks, at most 0.6 further, the same for every fighter of both teams. Reach, arc, damage and timing stay.

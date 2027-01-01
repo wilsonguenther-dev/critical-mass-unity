@@ -147,7 +147,7 @@ namespace CriticalMass.Sim.Core
             if (k.Hp <= 0)
             {
                 k.Hp = 0;
-                k.KoIn = w.Config.Kaiju.KoSeconds;
+                k.KoIn = DemoHooks.KoFor(w, w.Config.Kaiju.KoSeconds);   // demo-hook
                 Comeback.OnKaijuKo(w, sourceId);   // b15-hook: TURNCOAT (no-op off)
                 k.TelegraphIn = 0;
                 k.MeleeWindupIn = 0;
