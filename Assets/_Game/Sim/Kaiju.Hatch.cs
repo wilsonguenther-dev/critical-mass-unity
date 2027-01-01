@@ -594,6 +594,7 @@ namespace CriticalMass.Sim.Core
                 if (m.Delivered[(int)TeamId.Azure].Biomass > m.Delivered[(int)TeamId.Crimson].Biomass) bigFeeder = 0;
                 else if (m.Delivered[(int)TeamId.Crimson].Biomass > m.Delivered[(int)TeamId.Azure].Biomass) bigFeeder = 1;
                 bigFeeder = Corruption.WildTargetTeam(w, bigFeeder);   // b13-hook
+                bigFeeder = DemoHooks.WildGrudge(w, bigFeeder);   // demo-hook
             }
             int best = -1;
             double bestScore = double.PositiveInfinity;

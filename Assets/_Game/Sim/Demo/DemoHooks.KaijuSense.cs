@@ -82,7 +82,7 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>TeamBrain.KitePoint: from where a fighter hits it. ox, oz: the way from the hill's middle to the kaiju, l long.</summary>
-        internal static bool HitsFromTheHill(World w, double ox, double oz, double l, double reach, ref double px, ref double pz)
+        public static bool HitsFromTheHill(World w, double ox, double oz, double l, double reach, ref double px, ref double pz)
         {
             if (!KaijuSense(w) || !Cfg(w).KaijuSense.FromTheHill) return false;
             double r = Math.Max(0, l - reach * 0.75), inside = w.Config.Hill.Radius - InsideTheCircle;

@@ -15,6 +15,8 @@ namespace CriticalMass.Sim.Config
         public bool On = false;
         /// <summary>Knocked out by the other side, it gets up as: still theirs, nobody's (it goes for both), or that side's.</summary>
         public KaijuGetsUp GetsUp = KaijuGetsUp.Wild;
+        /// <summary>One that went wild this way goes for whoever is nearest; true: rather for the side that fed the egg more, as one that hatched wild does.</summary>
+        public bool Grudge = false;
         /// <summary>Hit by this many of them within PhysicsConfig.KaijuHitMemorySeconds ...</summary>
         public int TogetherCount = 2;
         /// <summary>... every blow on a side's kaiju takes this many times as much off it.</summary>
@@ -44,6 +46,9 @@ namespace CriticalMass.Sim.Core
             for (int i = 0; i < w.ActorCount; i++) if (w.KaijuNav.HitBy[i] > 0 && w.Actors[i].Alive) hitters++;
             return hitters >= c.TogetherCount ? amount * c.Together : amount;
         }
+
+        /// <summary>Kaiju.SelectTarget: the side a wild one likes to go for, -1 none.</summary>
+        internal static int WildGrudge(World w, int side) => SecondHalf(w) && !w.Match.BerserkLocked && !Cfg(w).SecondHalf.Grudge ? -1 : side;
 
         /// <summary>Kaiju.KaijuStep, as it gets up: whose it is now. Only the other side can knock out a side's kaiju.</summary>
         static KaijuState GetsUpAs(KaijuState was, KaijuGetsUp rule)

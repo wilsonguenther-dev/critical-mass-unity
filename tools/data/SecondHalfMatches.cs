@@ -5,6 +5,8 @@
 //   own | azure | crimson | none      who gets the kaiju: the egg's own choice, a side by order, or nobody (it lies still for the rest of the match)
 //   harmless   it strikes and throws for nothing       nofear   the computer fighters take no notice of it
 //   hunt2..hunt5   so many of the side without it go for it, instead of one or two
+//   steady     from the hatch on the enemies play at Normal, like the player's friends, whatever the score is
+//   Bots.Name=number   a field of BotsDemoConfig from the hatch on
 //   sense | old    DemoConfig.KaijuSense on or off      rule   DemoConfig.SecondHalf on      Name=number   a field of either block that is on
 using System;
 using System.Collections.Generic;
@@ -75,7 +77,7 @@ public static class SecondHalfMatches
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
-        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double off = 0;
+        var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
         for (int t = 0; t < most && w.Match.Phase != MatchPhase.Ended; t++)
         {
@@ -92,21 +94,36 @@ public static class SecondHalfMatches
                 if (words.Contains("harmless")) { c.Kaiju.MeleeDamage = c.Kaiju.SlamDamage = 0.001; c.Physics.KaijuClawKnock = c.Physics.SlamKnockCentre = c.Physics.SlamKnockEdge = 0; w.Dur.KaijuStun = w.Dur.SlamStun = 0; }
                 if (words.Contains("nofear")) c.Depth.BotBrain.KiteSquad = -99;
                 for (int all = 2; all <= 5; all++) if (words.Contains("hunt" + all)) { c.Depth.BotBrain.KiteSquad = all; c.Depth.Demo.Bots.KaijuFighters = all; }
+                foreach (string p in words.Where(x => x.StartsWith("Bots.")))
+                {
+                    string[] kv = p.Substring(5).Split('=');
+                    System.Reflection.FieldInfo f = typeof(BotsDemoConfig).GetField(kv[0]);
+                    f.SetValue(c.Depth.Demo.Bots, Convert.ChangeType(kv[1], f.FieldType, CultureInfo.InvariantCulture));
+                }
+                if (words.Contains("steady")) { c.Depth.Demo.Bots.FollowMost = 0; w.Opts.BotDifficulty = BotDifficulty.Normal; }
                 head = w.EventHead;
             }
-            if (!done) { head = w.EventHead; continue; }
+            if (!done) { head = w.EventHead; wasA = w.Match.HillSeconds.Azure; wasC = w.Match.HillSeconds.Crimson; continue; }
             double dt = 1.0 / c.SimHz;
             if (w.Kaiju.KoIn <= 0) { up += dt; off += dt * Math.Sqrt((w.Kaiju.X - w.Map.Hill.X) * (w.Kaiju.X - w.Map.Hill.X) + (w.Kaiju.Z - w.Map.Hill.Z) * (w.Kaiju.Z - w.Map.Hill.Z)); }
             int now = Math.Sign(Math.Round(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, 6));
             if (now != 0) { if (lead != 0 && now != lead) turns++; lead = now; }
             BotsState st = BotBrain.GetBotsState(w);
+            int lies = w.Kaiju.KoIn > 0 ? 1 : 0;
+            phase[lies, 0] += w.Match.HillSeconds.Azure - wasA;
+            phase[lies, 1] += w.Match.HillSeconds.Crimson - wasC;
+            wasA = w.Match.HillSeconds.Azure; wasC = w.Match.HillSeconds.Crimson;
+            phase[lies, 8] += dt;
             for (int i = 0; i < w.ActorCount; i++)
             {
                 if (DemoHooks.Benched(w, i)) continue;
                 int s = w.Actors[i].Team == TeamId.Azure ? 0 : 1;
                 if (!w.Actors[i].Alive) { down[s] += dt; continue; }
+                phase[lies, 4 + s] += dt;
                 double dx = w.X[i] - w.Map.Hill.X, dz = w.Z[i] - w.Map.Hill.Z, d2 = dx * dx + dz * dz;
-                if (d2 < c.Hill.Radius * c.Hill.Radius) onHill[s] += dt;
+                if (d2 < c.Hill.Radius * c.Hill.Radius) { onHill[s] += dt; phase[lies, 2 + s] += dt; }
+                else if ((w.X[i] - w.Kaiju.X) * (w.X[i] - w.Kaiju.X) + (w.Z[i] - w.Kaiju.Z) * (w.Z[i] - w.Kaiju.Z) < 36) phase[lies, 6 + s] += dt;
+                if (s == 1) phase[lies, 9] += dt * (int)BotSkill.Of(w, i) / 5;
                 if (st.Role[i] != BotsState.RoleFightKaiju) continue;
                 kite[s] += dt;
                 if (d2 < c.Hill.Radius * c.Hill.Radius) kiteHill[s] += dt;
@@ -128,6 +145,7 @@ public static class SecondHalfMatches
             turns.ToString(), F(up), kaijuKos.ToString(), firstKo.ToString(), hitsOnKaiju.ToString(), w.Kaiju.State.ToString() };
         for (int s = 0; s < 2; s++) row.AddRange(new[] { kos[s].ToString(), byKaiju[s].ToString(), F(down[s]), F(onHill[s]), F(kite[s]) });
         row.AddRange(new[] { F(kiteHill[0]), F(kiteHill[1]), F(up > 0 ? off / up : 0) });
+        foreach (double v in phase) row.Add(F(v));
         o.WriteLine(string.Join("\t", row));
         o.Flush();
     }
@@ -137,7 +155,7 @@ public static class SecondHalfMatches
     {
         object demo = c.Depth.Demo, rule = demo.GetType().GetField(block)?.GetValue(demo) ?? throw new Exception("this release has no " + block);
         rule.GetType().GetField("On").SetValue(rule, on);
-        foreach (string p in arm.Split('+').Where(x => x.Contains("=")))
+        foreach (string p in arm.Split('+').Where(x => x.Contains("=") && !x.StartsWith("Bots.")))
         {
             string[] kv = p.Split('=');
             System.Reflection.FieldInfo f = rule.GetType().GetField(kv[0]);

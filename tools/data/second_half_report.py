@@ -6,7 +6,7 @@ Standard library only."""
 import glob, math, sys
 
 NAMES = ("seed cls enemies seat arm chosen fed_a fed_c hatch_a hatch_c a c winner time turns up kos first_ko hits_on state "
-         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split()
+         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split() + [f"{p}_{k}" for p in ("stands", "lies") for k in ("a", "c", "hill_a", "hill_c", "alive_a", "alive_c", "by_a", "by_c", "s", "level")]
 TEXT = {"cls", "enemies", "seat", "arm", "chosen", "winner", "state"}
 
 
@@ -16,7 +16,7 @@ def read(dirs):
         for f in sorted(glob.glob(d + "/part-*.tsv")):
             for line in open(f, encoding="utf-8"):
                 v = line.rstrip("\n").split("\t")
-                v += ["0"] * (len(NAMES) - len(v)) if len(v) >= 30 else []   # the first runs had three columns fewer
+                v += ["0"] * (len(NAMES) - len(v)) if len(v) >= 30 else []   # the first runs had fewer columns
                 if line.endswith("\n") and len(v) == len(NAMES):
                     rows.append({k: x if k in TEXT else float(x) for k, x in zip(NAMES, v)})
     return rows
@@ -104,6 +104,27 @@ def aims(rows):
               f" {pc(other):>15}{own:>6.0f}:{oth:<3.0f}{mean(r['turns'] for r, _ in g):11.2f}{100 * walk:8.1f}%{mean(r['up'] for r, _ in g):6.0f}{mean(r['kos'] for r, _ in g):5.1f}")
 
 
+def shape(rows):
+    """A minute while the kaiju stands and a minute while it lies, seen from its side."""
+    groups = {}
+    for r in rows:
+        s = kaiju_side(r)
+        if s and r["lies_s"] > 20:
+            groups.setdefault((r["enemies"], r["seat"], r["arm"]), []).append((r, s))
+    if not groups:
+        return
+    print("\nThe shape: points a minute, fighters on the hill and alive, and how many are at the kaiju but off the hill (its side : the other)")
+    for key in sorted(groups):
+        g = groups[key]
+        out = []
+        for p in ("stands", "lies"):
+            sec = sum(r[p + "_s"] for r, _ in g)
+            t = lambda k: [sum(r[f"{p}_{k}{e if s == 'Azure' else 'ca'['ac'.index(e)]}"] for r, s in g) / sec for e in "ac"]
+            q, h, a, b = t(""), t("hill_"), t("alive_"), t("by_")
+            out.append(f"{p:6} {q[0]*60:3.0f}:{q[1]*60:<3.0f} hill {h[0]:.2f}:{h[1]:.2f} alive {a[0]:.2f}:{a[1]:.2f} at it {b[0]:.2f}:{b[1]:.2f} enemies' level {sum(r[p + '_level'] for r, _ in g) / sec:.2f}")
+        print(f"{key[0]:10}{key[1]:6}{key[2]:34}{len(g):4d}  " + " | ".join(out))
+
+
 if __name__ == "__main__":
     found = read([a for a in sys.argv[1:] if not a.startswith("--")])
     if not found:
@@ -111,3 +132,4 @@ if __name__ == "__main__":
     print(f"{len(found)} matches")
     worth(found)
     aims(found)
+    shape(found)
