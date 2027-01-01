@@ -531,7 +531,7 @@ namespace CriticalMass.Runtime.Hud
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             Set(_corruptNumber, NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
-            Set(_kaijuNote, down ? DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            Set(_kaijuNote, down ? View.Demo.KaijuSide.On && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
         }
 
         void Tug(bool on, double azure, double crimson)

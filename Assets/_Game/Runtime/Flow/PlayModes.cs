@@ -85,6 +85,7 @@ namespace CriticalMass.Runtime.Flow
             CriticalMass.Runtime.Demo.RedsPlay.ApplyTo(cfg);   // balanced; -reds off, gentle or hard
             CriticalMass.Runtime.Demo.SwingRules.ApplyTo(cfg);   // off; -swingsLand
             if (Hud.HillOpens.On) cfg.Depth.Demo.HillOpensAfter = CriticalMass.Sim.Core.DemoRules.HillOpensAfter;
+            if (Hud.LastAct.On) cfg.Depth.Demo.LastAct.On = true;
         }
 
         /// <summary>px lane F: every bot-filled roster slot takes class c (all three class-mix tables the sim reads, one-hot).
