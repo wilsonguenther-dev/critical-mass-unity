@@ -169,7 +169,11 @@ namespace CriticalMass.Runtime.Hud
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
         /// <summary>The news that it was knocked out. With the owners' rule of the second half (SecondHalf) a side's kaiju is gone for most of the rest.</summary>
         public const string NobodyHasIt = KaijuDown + ". Now nobody has it";
-        public static string Fell(KaijuState whose) => SecondHalf.On && (whose == KaijuState.Azure || whose == KaijuState.Crimson) ? NobodyHasIt : KaijuDown;
+        public static string Fell(KaijuState whose) => Nobodys(whose) ? NobodyHasIt : KaijuDown;
+        /// <summary>The same in its box while it is down, in the place of the side it fights for.</summary>
+        public const string NobodyNow = "Nobody has it now";
+        /// <summary>A kaiju of this side that is down now belongs to nobody.</summary>
+        public static bool Nobodys(KaijuState whose) => SecondHalf.On && (whose == KaijuState.Azure || whose == KaijuState.Crimson);
 
         /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
         /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
@@ -179,7 +183,7 @@ namespace CriticalMass.Runtime.Hud
             speed >= SlowerUnder ? string.Empty : speed >= MuchSlowerUnder || brief ? Slower : MuchSlower;
 
         /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
-        public const string Stunned = "Stunned", JumpNow = "Jump now: ";
+        public const string Stunned = "Stunned", JumpNow = "Jump now: ", GetReady = "Stomp! Get ready";
 
         /// <summary>The first prompt of a match, before the keys to walk with. By team.</summary>
         public static readonly string[] MoveWith = { "You are on team Azure. Move with", "You are on team Crimson. Move with" };
@@ -293,8 +297,8 @@ namespace CriticalMass.Runtime.Hud
         public static bool LoadWaits(HudState s) => s.InAFight && !s.AtEgg && CanWinTheEgg(s) && (s.CarryAmount > 0 || s.Loose != DemoHooks.LooseLoad.None);
 
         /// <summary>A Farmer's job is the egg, round after round, until it hatches. The hill calls him away from it only when the other side can no longer catch up at
-        /// the egg (HudState.EggSafe) or runs away with the hill (HudState.HillSlips); never before he has fed it himself once. While he fights on the hill the bulbs wait.</summary>
-        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer && (s.GoalOpen || (!s.EggSafe && !s.HillSlips)) && (s.OffHill || s.NoHill || !s.InAFight);
+        /// the egg (HudState.EggSafe) or runs away with the hill (HudState.HillSlips); never before he has fed it himself once. While he fights the bulbs wait (Line).</summary>
+        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer && (s.GoalOpen || (!s.EggSafe && !s.HillSlips));
 
         /// <summary>Empty hands and an egg to feed: what it is about the first time, and after that that it wants more.</summary>
         static string ToTheBulb(HudState s) => s.Cls == ClassId.Farmer && s.HasFed ? DemoGuide.FetchMore : DemoGuide.FeedTheEgg;
@@ -323,7 +327,8 @@ namespace CriticalMass.Runtime.Hud
         /// who the kaiju has just chosen, a kaiju that attacks me, a Farmer at a bulb, what to do with what I carry, a score that stands still, the
         /// guide's step (but before the hatch a Farmer has his egg instead of the way to the hill), a Farmer's egg, the goal of my class until I have done it once (but on a hill that is not ours, pushing them off goes
         /// first), and else the hill, for where I am.
-        /// In a fight, or nearly knocked out, nobody is sent away with what he carries or to what he threw (LoadWaits): then the hill, as with empty hands.
+        /// In a fight, or nearly knocked out, nobody is sent to a bulb, away with what he carries or to what he threw (LoadWaits): then the hill, as with empty hands. Only a
+        /// Farmer whose job is the egg is not called to a hill he is not on: while he fights there his line is empty.
         /// </summary>
         public static string Line(GuideStep step, HudState s, bool leftoverTold = false)
         {
@@ -331,7 +336,7 @@ namespace CriticalMass.Runtime.Hud
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
-            bool wait = LoadWaits(s), bulb = CanWinTheEgg(s) && !wait && !s.NoBulb && s.UntilHatch > TooLateToFeed, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
+            bool wait = LoadWaits(s), food = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed, bulb = food && !s.InAFight, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
             if (farmer && bulb && s.AtBulb && FillsHisArms(s)) return DemoGuide.FillArms;
             if (farmer && bulb && s.AtBulb && (s.CarryAmount <= 0 || (s.Carry == CarryKind.Biomass && s.CarryAmount < WorthTheWalk))) return ToTheBulb(s);
             if (!one && !wait && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
@@ -340,9 +345,10 @@ namespace CriticalMass.Runtime.Hud
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if (farmer && bulb && FarmerFeeds(s) && (step == GuideStep.Follow || (step == GuideStep.Stand && s.OffHill))) return ToTheBulb(s);
+            bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
+            if (farmer && food && s.InAFight && s.OffHill && FarmerFeeds(s) && (feed || step == GuideStep.None || step == GuideStep.Follow || step == GuideStep.Stand)) return string.Empty;
             bool stand = step == GuideStep.Stand || step == GuideStep.Scores;
             if (step == GuideStep.Follow || (stand && (s.OffHill || s.BesideHill || Theirs(s) || (step == GuideStep.Stand && !FirstMinutes.On)))) return TheHill(s);
-            bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
             if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return ToTheBulb(s);

@@ -147,6 +147,36 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.IsFalse(MoveCues.DashHelps(w, 0, w.X[0] + 20, w.Z[0]), "he stands");
         }
 
+        /// <summary>"Shift dash" was offered, and the game answered "No room to dash".</summary>
+        [Test]
+        public void WhereADashIsOfferedItGoesItsWholeWay()
+        {
+            World w = Alone();
+            int offered = 0, refused = 0;
+            for (int cz = 2; cz < w.Map.Height - 2; cz += 2)
+                for (int cx = 2; cx < w.Map.Width - 2; cx += 2)
+                    for (int d = 0; d < 8; d++)
+                        foreach (bool stands in new[] { false, true })
+                        {
+                            double ux = Math.Cos(d * Math.PI / 4), uz = Math.Sin(d * Math.PI / 4);
+                            Run(w, cx + 0.5, cz + 0.5, stands ? 0 : ux, stands ? 0 : uz);
+                            w.Actors[0].Facing = d * Math.PI / 4;
+                            w.Dodges.Ensure(w);
+                            w.Dodges.Start[0] = -1;
+                            w.Dodges.Ready[0] = 0;
+                            if (!Collide.FootprintClear(w, 0, w.X[0], w.Z[0])) continue;
+                            bool said = MoveCues.DashReady(w, 0);
+                            w.Inputs[0].Dodge = true;
+                            Tick(w);
+                            bool whole = Dodge.Active(w, 0) && w.Dodges.Len[0] == w.Config.Depth.Dodge.DashTicks;
+                            Assert.AreEqual(whole, said, "at " + cx + ", " + cz + " towards " + d * 45 + (stands ? ", standing" : ""));
+                            if (said) offered++;
+                            else refused++;
+                        }
+            Assert.Greater(offered, 1000);
+            Assert.Greater(refused, 200, "there are walls on the map");
+        }
+
         /// <summary>In the first 40 seconds of a real match the moment comes, on the way from either base.</summary>
         [Test]
         public void TheFirstWayToTheHillHasAFreeStretch()

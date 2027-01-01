@@ -577,7 +577,7 @@ namespace CriticalMass.Runtime.Hud
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
-            Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.EggLine(s.Kaiju, true)) : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
+            Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.SideLine(s.Kaiju, down)) : down && DemoHudWords.Nobodys(s.Kaiju) ? DemoHudWords.NobodyNow : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             bool three = egg && MatchScreenTwo.On && !EggRace.On && !panel;

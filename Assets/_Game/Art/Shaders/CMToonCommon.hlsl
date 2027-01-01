@@ -104,8 +104,10 @@ CBUFFER_START(UnityPerMaterial)
     // the body (u), w how much wider it is (px at 1080p).
     half4 _LineInside;
     float4 _LineBody;
-    // ClearKnot.cs: the player's own fighter is laid this much nearer to the lens (u), over those who stand before him from above. 0 = where he is.
+    // PlayerOnTop.cs: the player's own fighter is laid this much nearer to the lens (u; CMOwnNear.hlsl). 0 = where he is.
     float _OwnNear;
+    // ClearKnot.cs: the team's share on packs and broad backs (_BackMap says where). 0 = none.
+    half _BackTint;
     // The grown kaiju (KaijuLook.cs): x 1 = its painted body, y corruption 0..1; the glow of its crystals (a 1 = recolour them), the
     // colour of their brightest facets (a 1 = on), a tint of stone and hide (a = saturation). All in sRGB numbers. 0 = every other model.
     half4 _KaijuLook;
@@ -118,6 +120,7 @@ CBUFFER_END
 TEXTURE2D(_CMGrainTex);
 SAMPLER(sampler_CMGrainTex);
 float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of the grain its flat faces keep (never set: no effect)
+#include "CMOwnNear.hlsl"
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"
@@ -669,20 +672,11 @@ bool CMToonNotHere(CMToonAttributes input)
     return _Ghost > 6.5h ? !gone : gone;
 }
 
-// The same place on the screen, its depth _OwnNear nearer to the lens; alike in every pass the camera sees, or the lit pass would miss its own depth.
-float4 CMToonOwnNear(float4 positionCS, float3 positionWS)
-{
-    if (_OwnNear <= 0.0) return positionCS;
-    float4 nearCS = TransformWorldToHClip(positionWS + normalize(GetCameraPositionWS() - positionWS) * _OwnNear);
-    positionCS.z = nearCS.z / nearCS.w * positionCS.w;
-    return positionCS;
-}
-
 float4 CMToonPositionCS(CMToonAttributes input)
 {
     if (CMToonNotHere(input)) return CM_NOT_HERE;
     float3 positionWS = CMToonWorldPos(input);
-    float4 positionCS = CMToonOwnNear(TransformWorldToHClip(positionWS), positionWS);
+    float4 positionCS = CMOwnNear(TransformWorldToHClip(positionWS), positionWS, _OwnNear);
     if (_ExtrudePx > 0.0 && dot(input.extrudeOS, input.extrudeOS) > 0.25)
         positionCS = CMToonPushPx(positionCS, input.extrudeOS, _ExtrudePx);
     return positionCS;
@@ -721,6 +715,18 @@ half3 CMToonTeamTop(half3 albedo, half4 col, float3 normalWS)
     if (CMToonMaskCode(col.a) != 0) return albedo;
     half t = _TeamTopTint * (half)smoothstep(0.70, 0.86, normalWS.y);
     return lerp(albedo, _TeamCloth.rgb, t);
+}
+
+// ClearKnot.cs: a painted fighter's pack and broad back in his team's cloth colour, as light and dark as they are painted; not from below. _BackMap has
+// nothing on a face, hair, hand or weapon.
+TEXTURE2D(_BackMap);
+half3 CMToonBack(half3 albedo, half4 col, float2 uv, float3 normalWS)
+{
+    if (CMToonMaskCode(col.a) != 0) return albedo;
+    half t = _BackTint * SAMPLE_TEXTURE2D(_BackMap, sampler_BaseMap, uv).r * (half)smoothstep(-0.1, 0.5, normalWS.y);
+    half3 srgb = LinearToSRGB(albedo), cloth = LinearToSRGB(_TeamCloth.rgb);
+    half light = max(srgb.r, max(srgb.g, srgb.b)) / max(max(cloth.r, max(cloth.g, cloth.b)), 1e-4h);
+    return lerp(albedo, SRGBToLinear(saturate(cloth * light)), t);
 }
 
 // b14 polish: the Kaiju type glow. A soft fresnel band (wider and softer than the hard team rim, inside it) and a pattern
@@ -891,8 +897,7 @@ float4 CMToonFighterLineCS(CMToonAttributes input, out half outer)
         positionCS.xy += offset * positionCS.w;
     }
     float behind = min(_LineBody.z, 0.9 * max(0.0, rel.y - _LineBody.x - 0.04)) * outer;
-    float4 backCS = TransformWorldToHClip(positionWS + normalize(positionWS - GetCameraPositionWS()) * (behind - _OwnNear));
-    positionCS.z = backCS.z / backCS.w * positionCS.w;
+    positionCS = CMOwnNear(positionCS, positionWS, _OwnNear - behind);
     return positionCS;
 }
 

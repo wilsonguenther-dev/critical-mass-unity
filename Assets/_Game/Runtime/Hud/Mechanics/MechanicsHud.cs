@@ -190,6 +190,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         CanvasGroup _dodgeGroup;
         Text _jumpText;
         string _jumpNow = DemoHudWords.JumpNow;
+        readonly StompCue _stomp = new StompCue();
         int _seenDodges;
         float _dodgeAt = -9f;
 
@@ -654,7 +655,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             Kaiju k = w.Kaiju;
             if (CriticalMass.Runtime.View.HitLooks2.On && CriticalMass.Runtime.View.HitLooks2.SlamSpares(w, me)) return false;   // no JUMP for a slam that cannot hit me
             return k != null && k.State != KaijuState.Egg && k.TelegraphIn > 0 &&
-                   SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, w.Config.Kaiju.SlamRadius);
+                   SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, KaijuTypes.SlamRadius(w));
         }
 
         void TickStatus(World w, MechanicsWorldView view, int me, float realNow)
@@ -683,7 +684,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             {
                 bool slam = alive && !stunned && UnderSlam(w, me);
                 if (slam && _glyphDirty) RefreshGlyphs();
-                DemoHudView.State(stunned ? DemoHudWords.Stunned : slam ? _jumpNow : null, stunned ? stunLeft : -1f);
+                StompCall call = slam ? _stomp.Step(w, me) : StompCall.None;
+                DemoHudView.State(stunned ? DemoHudWords.Stunned : call == StompCall.JumpNow ? _jumpNow : call == StompCall.GetReady ? DemoHudWords.GetReady : null, stunned ? stunLeft : -1f);
                 return;
             }
             if (_stun.gameObject.activeSelf != stunned) _stun.gameObject.SetActive(stunned);

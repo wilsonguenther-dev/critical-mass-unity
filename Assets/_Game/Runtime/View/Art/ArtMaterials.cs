@@ -167,6 +167,7 @@ namespace CriticalMass.Runtime.View.Art
                 m.SetFloat(CrystalRed, RedCrystals(spec, team) ? 1f : 0f);
                 bool two = spec.Rigged && spec.OutlinePx > 0f && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Fighters);
                 m.SetFloat("_TeamTopTint", Demo.ClearKnot.TopTint(spec.BaseMap != null, (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare)));
+                if (Demo.ClearKnot.On && m.GetFloat(BackTint) <= 0f) SetBack(m, spec, team);
                 if (two)
                 {
                     float feet = FeetUnderRoot(spec);
@@ -176,6 +177,16 @@ namespace CriticalMass.Runtime.View.Art
                 }
             }
             return m;
+        }
+
+        /// <summary>ClearKnot: where his pack and his back are, and his team's share on them; once per material.</summary>
+        const string BackTint = "_BackTint";
+        static void SetBack(Material m, ModelSpec spec, TeamId team)
+        {
+            string path = Demo.ClearKnot.BackOf(spec.BaseMap);
+            Texture2D where = path == null ? null : Resources.Load<Texture2D>(path);
+            if (where != null) m.SetTexture("_BackMap", where);
+            m.SetFloat(BackTint, Mathf.Max(1e-4f, where == null ? 0f : Demo.ClearKnot.BackTint(team, true)));   // never asked for again
         }
 
         /// <summary>A load is part of the fighter under it. Without this the round window that shows a hidden fighter was cut into his own load

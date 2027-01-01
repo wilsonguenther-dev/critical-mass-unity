@@ -158,10 +158,9 @@ namespace CriticalMass.Runtime.Hud
             s.CountedAzure = w.Mech != null ? w.Mech.HillCounted[0] : s.OnHillAzure;
             s.CountedCrimson = w.Mech != null ? w.Mech.HillCounted[1] : s.OnHillCrimson;
             s.Autopiloted = MechRules.Autopiloted(w, localId);
-            s.Hill = m.HillState;
+            HillSays.Read(w, out s.Hill, out s.KaijuBlocksHill);   // b15 D0; one source for everything that says who has it
             double held = m.HillSeconds.Azure + m.HillSeconds.Crimson;
             s.HillShareAzure = held > 1e-6 ? (float)(m.HillSeconds.Azure / held) : 0.5f;
-            s.KaijuBlocksHill = Comeback.KaijuBlocking(w);   // b15 D0
 
             Kaiju k = w.Kaiju;
             s.Kaiju = k.State;
