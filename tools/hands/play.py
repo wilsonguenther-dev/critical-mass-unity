@@ -223,12 +223,12 @@ UNITY = 'export PATH="$HOME/.unity/bin:$PATH"; '
 
 def editor(box, s, *words, timeout=60):
     """One command of the running Editor."""
-    line = " ".join(map(shlex.quote, ("unity", "command", *words, "--project-path", s["project"])))
+    line = " ".join(map(shlex.quote, ("unity", "command", "--project-path", s["project"], *words)))
     return box.need(UNITY + line, timeout=timeout)
 
 
 def csharp(box, s, code, timeout=60):
-    line = " ".join(map(shlex.quote, ("unity", "command", "script", "eval", "--project-path", s["project"], "--", "--code", code, "--timeout", "30000")))
+    line = " ".join(map(shlex.quote, ("unity", "command", "--project-path", s["project"], "script", "eval", "--", "--code", code, "--timeout", "30")))
     return box.need(UNITY + line, timeout=timeout)
 
 
@@ -241,6 +241,9 @@ def start_editor(box, s, a):
     box.need(f"mkdir -p {shlex.quote(s['folder'])}")
     csharp(box, s, "if (UnityEditor.EditorApplication.isPlaying) throw new System.Exception(\"the Editor is playing already\");"
                    "UnityEditor.EditorUtility.audioMasterMute = true;"
+                   "UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, \"hands\");"
+                   "if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) throw new System.Exception(\"a scene there is not saved\");"
+                   "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(UnityEditor.EditorBuildSettings.scenes[0].path);"
                    f"UnityEditor.SessionState.SetString(\"cm.hands.folder\", \"{s['folder']}\"); return UnityEditor.EditorUtility.audioMasterMute;")
     editor(box, s, "editor", "set_auto_tick")
     editor(box, s, "editor.playmode", "set_run_in_background")
