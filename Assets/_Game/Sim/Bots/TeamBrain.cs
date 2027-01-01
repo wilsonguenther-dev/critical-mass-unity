@@ -90,7 +90,7 @@ namespace CriticalMass.Sim.Bots
         {
             BotBrainConfig b = w.Config.Depth.BotBrain;
             int guards = 0;
-            bool lost = HillDeficit(st, team) >= b.CallToHillDeficit;
+            bool lost = HillDeficit(st, team) >= b.CallToHillDeficit || DemoHooks.AllToHill(w, team);   // demo-hook
             for (int id = 0; id < w.ActorCount; id++)
             {
                 Actor a = w.Actors[id];

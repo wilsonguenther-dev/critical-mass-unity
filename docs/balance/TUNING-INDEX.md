@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1172 fields.
+1179 fields.
 
 ## (top level)
 
@@ -1191,6 +1191,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Slide.KeepRound` | 0.45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The least he keeps on the short way round a corner or out of a stair of a round wall. |
 | `Depth.Demo.Slide.BrushReach` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
 | `Depth.Demo.Slide.BrushMaxLean` | 0.342 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
+| `Depth.Demo.Slide.StraightReach` | 1.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | Straight at it (less lean than LeanFrom) a corner this near is gone round, the nearer one first: a post he runs at with the middle of his body. |
 | `Depth.Demo.Slide.NotchReach` | 2.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The longest stair of a round wall he is led out of against his lean. |
 | `Depth.Demo.Slide.Look` | 3.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | How far along the wall he looks to judge where it leads. |
 | `Depth.Demo.Slide.ClimbLean` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | At a ledge he can climb he climbs unless he leans more than this (30 degrees). |
@@ -1218,6 +1219,11 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.RegroupSeconds` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.KaijuFighters` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and at most this many of them see to a hostile kaiju; the others come to the hill. |
 | `Depth.Demo.Bots.EaseBehind` | 1000 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | While the player's side is behind by more than this many points, the enemies neither regroup nor fight on. |
+| `Depth.Demo.Bots.CallBehind` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A side, either one, that is this many points behind before the hatch leaves the bushes and the egg and comes to the hill, everybody, until it is less than half as far behind. 0 = off. |
+| `Depth.Demo.Bots.VisitRound` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A visitor who sees him past the end of a wall walks round it, to the place nearest to him; else back towards the hill, where he loses sight of him, and so to and fro. |
+| `Depth.Demo.Bots.LetGoAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never. |
+| `Depth.Demo.Bots.LetGoRest` | 6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.CallLeaves` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... except this many, who go on feeding the egg. |
 | `Depth.Demo.Bots.SharpEnemies` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off. |
 | `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost (once all of them play at Normal, one more at a time at... |
 | `Depth.Demo.Bots.FollowFrom` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
@@ -1235,6 +1241,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.VisitBySight` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They know only what they see: where he is while one of them has a clear line to him within SightRange; after that, the place where he was seen last; and once that is SightMemory seconds old, the bushes of his side nea... |
 | `Depth.Demo.Bots.SightRange` | 18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.SightMemory` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.ScoutAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | When none of them has seen him for this long after he came to life, one goes to look: at the egg, where the food goes, then at the bushes of his side. 0 = off. |
 | `Depth.Demo.Bots.EggFights` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying food within HuntRange. |
 | `Depth.Demo.Bots.HuntRange` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.HuntLate` | 90 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
