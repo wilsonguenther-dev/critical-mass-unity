@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1106 fields.
+1148 fields.
 
 ## (top level)
 
@@ -1179,6 +1179,21 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
 | `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
 | `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |
+| `Depth.Demo.Slide.Players` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A walking player slides along every wall he does not run straight at, and round the corners he brushes (Collide.RoundWall). |
+| `Depth.Demo.Slide.Computers` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The same for computer players. Off: they find their way round walls already. |
+| `Depth.Demo.Slide.JumpStones` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A jump goes over the hip-high stones round the egg's nest. |
+| `Depth.Demo.Slide.LeanFrom` | 0.07 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | Less lean than this (4 degrees) is straight at the wall: he stops, as he should. |
+| `Depth.Demo.Slide.LeanGood` | 0.26 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | At this lean (15 degrees) he keeps KeepGood of his pace, and from LeanFull (45 degrees) on Keep. |
+| `Depth.Demo.Slide.LeanFull` | 0.707 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | At this lean (15 degrees) he keeps KeepGood of his pace, and from LeanFull (45 degrees) on Keep. |
+| `Depth.Demo.Slide.KeepGood` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` |  |
+| `Depth.Demo.Slide.Keep` | 0.92 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` |  |
+| `Depth.Demo.Slide.KeepRound` | 0.45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The least he keeps on the short way round a corner or out of a stair of a round wall. |
+| `Depth.Demo.Slide.BrushReach` | 0.55 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
+| `Depth.Demo.Slide.BrushMaxLean` | 0.342 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A corner this near is only brushed (half a body): he goes round it even when he leans a little (BrushMaxLean, 20 degrees) the other way. |
+| `Depth.Demo.Slide.NotchReach` | 2.05 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The longest stair of a round wall he is led out of against his lean. |
+| `Depth.Demo.Slide.Look` | 3.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | How far along the wall he looks to judge where it leads. |
+| `Depth.Demo.Slide.ClimbLean` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | At a ledge he can climb he climbs unless he leans more than this (30 degrees). |
+| `Depth.Demo.Slide.StoneJumpSpeed` | 6.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The fastest a fighter may leave the ground to get over those stones (units a second): a loaded one, or one who jumps from a standing push against them, has too little pace of his own to land on the other side. |
 | `Depth.Demo.Swings.SwingsLand` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | During a wind-up the feet keep up with the enemy who was within reach at the press. Every fighter of both teams has it. |
 | `Depth.Demo.Swings.Pace` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | How fast the feet may be while keeping up, as a share of the class's own walking speed (the walk itself counts). |
 | `Depth.Demo.Swings.MaxStep` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | The farthest the feet carry him in one swing beyond his own walk (sim units; a body is about 0.9 wide). |
@@ -1191,3 +1206,30 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.StepOut` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A holder goes for an enemy this far outside the circle. |
 | `Depth.Demo.Bots.TurnOnChaser` | 2.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | On an errand, with an enemy this near: he turns and fights him instead of running on with him at his heels. |
 | `Depth.Demo.Bots.CirclePace` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | In reach of each other they circle at this share of a full run, so that blows line up. |
+| `Depth.Demo.Bots.SharpEnemies` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off. |
+| `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost, and one fewer again once the lead has shrunk by Follow... |
+| `Depth.Demo.Bots.FollowFrom` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FollowStep` | 20 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FollowBack` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FollowAfter` | 60 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | No change before this many seconds of the match, and at most one in FollowEvery seconds. |
+| `Depth.Demo.Bots.FollowEvery` | 15 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | No change before this many seconds of the match, and at most one in FollowEvery seconds. |
+| `Depth.Demo.Bots.FollowUnseen` | 25 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Besides at a return, a fighter changes this far from the player and out of a fight, where nobody sees it. |
+| `Depth.Demo.Bots.VisitAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Enemies come for the player in waves: once he has had no living enemy within VisitNear for VisitAfter seconds, the Visitors nearest ones who carry nothing go for him, from up to VisitRange away. |
+| `Depth.Demo.Bots.VisitNear` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.VisitRange` | 40 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.VisitStay` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.VisitRest` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.Visitors` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.EggFights` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying food within HuntRange. |
+| `Depth.Demo.Bots.HuntRange` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.HuntLate` | 90 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.HuntLateRange` | 30 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.GroundWork` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Computer Builders and Miners change the ground: a Builder of the side on the hill walls off the way the enemies come, for WallCrowd of them within WallRange of the middle; a Miner on the run, or behind an enemy carrie... |
+| `Depth.Demo.Bots.WallCrowd` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.WallRange` | 18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.DigRange` | 6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.DigEvery` | 6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.LastAct.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | A kaiju knocked out late in the match gets up in time for the last act. |
+| `Depth.Demo.LastAct.Seconds` | 60 | double | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | Seconds before the whistle at which it is on its feet again. |
+| `Depth.Demo.LastAct.LeastDown` | 15 | double | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | It is down at least this long, so that knocking it out is always worth something. |
+| `Depth.Demo.LastAct.Inside` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.LastAct.cs` | Knocked out inside the last act it is down for LeastDown too; false: for as long as ever, which is past the whistle. |

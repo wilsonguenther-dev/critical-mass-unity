@@ -18,7 +18,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>
         /// The owners' yes to the new first minutes of a demo match, which wait for real pictures: three quiet seconds, who you are,
         /// a first job per class with a ring and an arrow in the world, the dots from a load to the egg, and the two lines on the
-        /// loading screen. Without it the guide says the pillar, the hill and the egg in the words of before, in every match.
+        /// loading screen. Without it the guide says the hill and then the egg in the words of before, in every match.
         /// </summary>
         public const bool Default = false;
         public const string Flag = "-firstMinutes";
