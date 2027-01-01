@@ -570,6 +570,7 @@ namespace CriticalMass.Runtime.Input
         }
 
         /// <summary>A new match: no mouse use seen yet (the menu clicks before it do not count).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ForgetMouseUse() => _lastMouseUse = float.NegativeInfinity;
 
         /// <summary>A mouse button drove an action (its click may arrive before Sample sees it): the mouse is in use.</summary>
