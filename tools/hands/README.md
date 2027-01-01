@@ -12,6 +12,9 @@ frame times, fighters without a body) arrives at the end, for the review. Do not
     python3 play.py turn-round "at:me radius:3 height:1.5"
     python3 play.py end
 
+**Somebody who knows nothing** gets `PLAY-ME.md` and uses `drive.py`: one line in, one picture's path out, settings empty as on a new computer,
+a name that locks the game for one player at a time. What the game wrote down stays in `~/.cm-hands/runs/NAME-TIME/truth.jsonl`, for us.
+
 Look at `sheet.jpg` of a step first: all its pictures in one, each with its second. Then open the one that matters.
 
 **A list** is pieces divided by `;`. Each piece ends with its seconds; what it names is held that long. A number alone waits.
