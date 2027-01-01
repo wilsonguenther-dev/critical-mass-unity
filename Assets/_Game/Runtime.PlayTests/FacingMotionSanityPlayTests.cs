@@ -347,9 +347,17 @@ namespace CriticalMass.Runtime.PlayTests
             inp.ButtonUp(HumanInputState.HumanButton.Attack);
             Assert.Greater(w.Actors[0].AttackCd, 0, "the attack press did not start an attack in the sim");
             double sum = 0, best = double.NegativeInfinity;
-            int n = 0;
+            int n = 0, hit = w.Actors[0].SwingTick + w.Actors[0].SwingWindup;
+            double struck = double.NegativeInfinity;
+            void Strike()
+            {
+                if (w.Tick < hit - 1 || w.Tick > hit + 2) return;
+                Vector3 f = SanityRig.SimDir(w.Actors[0].Facing), off = hand.position - model.position;
+                struck = Math.Max(struck, off.x * f.x + off.z * f.z);
+            }
             for (int t = 0; t < 18; t++)
             {
+                Strike();
                 Vector3 f = SanityRig.SimDir(w.Actors[0].Facing);
                 Vector3 off = hand.position - model.position;
                 double ahead = off.x * f.x + off.z * f.z;
@@ -358,6 +366,9 @@ namespace CriticalMass.Runtime.PlayTests
                 n++;
                 _w.Tick(1);
             }
+            // The 18 ticks above are the wind-up (the Warrior's hit is on tick 24): the blow itself has to be in front too, by the same limit.
+            while (w.Tick <= hit + 2) { Strike(); _w.Tick(1); }
+            if (struck < 0.15) _bad.Add($"Warrior attack: as the blow lands the weapon hand is {struck:0.00} u ahead of the body: he strikes beside or behind what the sim hits");
             double mean = sum / n;
             if (mean < 0 || best < 0.15)
                 _bad.Add($"Warrior attack: the weapon hand is on average {mean:0.00} u ahead of the body (furthest {best:0.00} u) over the swing: the swing happens BEHIND the Warrior while the sim hits in front");
