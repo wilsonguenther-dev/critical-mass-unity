@@ -859,6 +859,7 @@ namespace CriticalMass.Runtime.View
                 if (m != _egg && !_hatchWalk.Away && BridgeGive.Count > 0) m.Transform.localPosition += Vector3.down * BridgeGive.Dip(map, x, z);
                 _kaijuAnim.OnHisWay = m == _egg ? null : _hatchWalk;
                 m.SetFacing(facing);
+                if (m != _egg) Dressing.BodyGhost.Turned(Dressing.BodyGhost.Hatched, facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
                 // up or strikes, sleepy just after the hatch, happy when allied, else neutral with a blink. View only.
                 bool kaijuAttacking = telegraph || k.MeleeWindupIn > 0 || simTime - _slamAt < Anim.KaijuAnimator.StrikeSeconds ||
