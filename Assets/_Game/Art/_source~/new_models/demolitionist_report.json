@@ -391,18 +391,31 @@
   "DemolitionsNew_Face": 3200
  },
  "run_shift_frames": 0,
+ "run_back_shift_frames": 30,
  "stride": {
   "Run": {
    "seconds": 0.5333,
    "speed": 3.8341,
    "left_plant": 0.1875,
    "right_plant": 0.6875,
-   "lift": 0.254,
+   "lift": 0.227,
    "dir": [
     0.0,
     3.83
    ],
    "share": 0.281
+  },
+  "RunBack": {
+   "seconds": 0.5333,
+   "speed": 3.0767,
+   "left_plant": 0.1875,
+   "right_plant": 0.6875,
+   "lift": 0.109,
+   "dir": [
+    -0.0,
+    -3.08
+   ],
+   "share": 0.406
   },
   "Walk": {
    "seconds": 1.05,
@@ -566,10 +579,17 @@
   },
   "Run": {
    "body": [
-    -7.0,
-    59.2
+    -7.3,
+    38.8
    ],
-   "tool": 590.8
+   "tool": 644.1
+  },
+  "RunBack": {
+   "body": [
+    -2.7,
+    38.5
+   ],
+   "tool": 700.3
   },
   "Carry": {
    "body": [
@@ -597,28 +617,28 @@
     -1.7,
     35.7
    ],
-   "tool": 618.9
+   "tool": 679.0
   },
   "WalkBack": {
    "body": [
     -1.8,
     40.8
    ],
-   "tool": 614.8
+   "tool": 660.9
   },
   "StrafeL": {
    "body": [
     -8.1,
     166.6
    ],
-   "tool": 639.7
+   "tool": 677.0
   },
   "StrafeR": {
    "body": [
     -35.0,
     189.9
    ],
-   "tool": 630.3
+   "tool": 644.4
   },
   "JumpStart": {
    "body": [
@@ -733,7 +753,7 @@
    "tool": 142.4
   }
  },
- "written_mm": 0.003,
+ "written_mm": 0.011,
  "round_trip": {
   "rig": "Rig",
   "bones": 56,
@@ -752,6 +772,11 @@
     "seconds": 0.5333,
     "want": 0.5333,
     "worst_mm": 0.003
+   },
+   "RunBack": {
+    "seconds": 0.5333,
+    "want": 0.5333,
+    "worst_mm": 0.001
    },
    "Carry": {
     "seconds": 0.8,
@@ -781,12 +806,12 @@
    "StrafeL": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.018
+    "worst_mm": 0.029
    },
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.003
+    "worst_mm": 0.011
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -975,14 +1000,15 @@
   "worst_mm": 0.29,
   "shape_mm": 0.0
  },
- "bytes": 10281964,
+ "bytes": 10598844,
  "from": {
-  "Idle": "the kit, demolitionist v3, Idle",
-  "IdleLook": "the kit, demolitionist v3, IdleLook",
-  "Run": "the kit, demolitionist v3, Run",
-  "Carry": "the kit, demolitionist v3, Carry",
-  "Hit": "the kit, demolitionist v3, Hit",
-  "Attack": "the kit, demolitionist v3, Chop",
+  "Idle": "the kit, demolitionist v4, Idle",
+  "IdleLook": "the kit, demolitionist v4, IdleLook",
+  "Run": "the kit, demolitionist v4, Run",
+  "RunBack": "the kit, demolitionist v4, RunBack",
+  "Carry": "the kit, demolitionist v4, Carry",
+  "Hit": "the kit, demolitionist v4, Hit",
+  "Attack": "the kit, demolitionist v4, Chop",
   "Walk": "the game, Walk of Demolitions_Clips.fbx",
   "WalkBack": "the game, WalkBack of Demolitions_Clips.fbx",
   "StrafeL": "the game, StrafeL of Demolitions_Clips.fbx",

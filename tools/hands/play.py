@@ -2,6 +2,7 @@
 """play.py: play the game from a command line and look at pictures of it. Guide: tools/hands/README.md.
 
   play.py start --editor                 the game in the Unity Editor of the other Mac, from its title page
+  play.py start --editor --here --project FOLDER   the same in an Editor on this computer
   play.py start --app PATH.app           a built player there (copied first); --fake: a stand-in, no game at all
   play.py do "w+lmb look:200,0 1.5; 0.5" hold keys and mouse for that many seconds, then everything stands still
   play.py live "w 3; tap:e"              the same, but the game runs on afterwards (the next "do" stops it again)
@@ -233,7 +234,7 @@ def csharp(box, s, code, timeout=60):
 
 
 def start_editor(box, s, a):
-    s["project"] = a.project.replace("~/cm-remote", s["base"], 1)
+    s["project"] = str(pathlib.Path(a.project).expanduser().resolve()) if a.here else a.project.replace("~/cm-remote", s["base"], 1)
     s["folder"] = f"{s['base']}/runs/hands-{s['name']}/hands"
     ready = box.run(UNITY + f"unity status --until-ready --timeout 60 --project-path {shlex.quote(s['project'])}", timeout=90)
     if ready.returncode:
@@ -306,7 +307,12 @@ def end(a):
 # ---------------------------------------------------------------- many pictures in one
 
 FONT = {"0": (7, 5, 5, 5, 7), "1": (2, 6, 2, 2, 7), "2": (7, 1, 7, 4, 7), "3": (7, 1, 7, 1, 7), "4": (5, 5, 7, 1, 1), "5": (7, 4, 7, 1, 7),
-        "6": (7, 4, 7, 5, 7), "7": (7, 1, 1, 1, 1), "8": (7, 5, 7, 5, 7), "9": (7, 5, 7, 1, 7), ".": (0, 0, 0, 0, 2), "s": (3, 4, 2, 1, 6), " ": (0,) * 5}
+        "6": (7, 4, 7, 5, 7), "7": (7, 1, 1, 1, 1), "8": (7, 5, 7, 5, 7), "9": (7, 5, 7, 1, 7), ".": (0, 0, 0, 0, 2), "s": (3, 4, 2, 1, 6), " ": (0,) * 5,
+        "A": (2, 5, 7, 5, 5), "B": (6, 5, 6, 5, 6), "C": (3, 4, 4, 4, 3), "D": (6, 5, 5, 5, 6), "E": (7, 4, 6, 4, 7), "F": (7, 4, 6, 4,
+        4), "G": (3, 4, 5, 5, 3), "H": (5, 5, 7, 5, 5), "I": (7, 2, 2, 2, 7), "J": (1, 1, 1, 5, 2), "K": (5, 5, 6, 5, 5), "L": (4, 4, 4,
+        4, 7), "M": (5, 7, 7, 5, 5), "N": (6, 5, 5, 5, 5), "O": (2, 5, 5, 5, 2), "P": (6, 5, 6, 4, 4), "Q": (2, 5, 5, 6, 3), "R": (6, 5,
+        6, 5, 5), "T": (7, 2, 2, 2, 2), "U": (5, 5, 5, 5, 7), "V": (5, 5, 5, 2, 2), "W": (5, 5, 7, 7, 5), "X": (5, 5, 2, 5, 5), "Y": (5,
+        5, 2, 2, 2), "Z": (7, 1, 2, 4, 7), "-": (0, 0, 7, 0, 0)}
 
 
 def read_bmp(path):
@@ -363,7 +369,7 @@ def join(files, out, wide=480):
             marks = []
             for f in files[i:i + across]:
                 m = re.search(r"p(\d+)-(\d+\.\d+)s", f.stem)
-                marks.append(label(f"{m.group(2)}s" if m else re.sub(r"[^0-9.]", "", f.stem)))
+                marks.append(label(f"{m.group(2)}s" if m else f.stem[:14].upper()))
             for y in range(high):
                 row = b""
                 for (w, h, rows), mark in zip(line, marks):
@@ -393,7 +399,7 @@ def main(argv=None):
     how.add_argument("--app")
     how.add_argument("--fake", action="store_true")
     b.add_argument("--host", default=HOST)
-    b.add_argument("--here", action="store_true", help="on this computer (the stand-in only)")
+    b.add_argument("--here", action="store_true", help="on this computer: the stand-in, or an Editor that is open here (--project FOLDER)")
     b.add_argument("--project", default="~/cm-remote/hands-project")
     b.add_argument("--quality", default="Medium")
     b.add_argument("--flags", help="more start flags for a built player")
@@ -422,8 +428,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.what == "start":
-            if a.here and not a.fake:
-                raise Trouble("on this computer only the stand-in may run: --here goes with --fake")
+            if a.here and a.app:
+                raise Trouble("--here goes with --editor or --fake")
             start(a)
         elif a.what in ("do", "live"):
             send(load(), f"{'step' if a.what == 'do' else 'live'}\nshots {a.shots:g}\nwide {a.wide}\ndo {' '.join(a.list.split())}\n", length(a.list))

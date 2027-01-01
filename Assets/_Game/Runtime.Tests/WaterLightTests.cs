@@ -208,6 +208,8 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(cyan, c[3]);
             Assert.AreEqual(cyan, c[4]);
             Assert.AreEqual(stone, c[5]);
+            Assert.IsTrue(WaterLight.BasinUnderside(new Vector3(0f, 0.25f, 1.6f), new Vector3(0.3f, 0.25f, 1.6f), new Vector3(0f, 0.25f, 1.9f)), "the faces under the water draw black through it");
+            Assert.IsFalse(WaterLight.BasinUnderside(new Vector3(0f, 0.27f, 1.6f), new Vector3(0.3f, 0.27f, 1.6f), new Vector3(0f, 0.27f, 1.9f)), "the water itself stays");
         }
 
         [Test]
