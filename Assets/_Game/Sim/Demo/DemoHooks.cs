@@ -106,6 +106,7 @@ namespace CriticalMass.Sim.Core
             WaveStep(w);
             DigStep(w);
             SwingsStep(w, dt);
+            FairClawStep(w);
         }
 
         /// <summary>SimStep.Step, after every system, before the match time advances.</summary>

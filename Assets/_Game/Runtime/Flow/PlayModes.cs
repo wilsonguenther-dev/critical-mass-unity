@@ -89,6 +89,7 @@ namespace CriticalMass.Runtime.Flow
             if (Hud.LastAct.On) cfg.Depth.Demo.LastAct.On = true;
             if (Hud.SecondHalf.On) cfg.Depth.Demo.SecondHalf.On = true;
             if (Hud.QuickPicks.On) cfg.Depth.Demo.QuickPicks.On = true;
+            if (Hud.FairClaw.On) cfg.Depth.Demo.FairClaw.On = true;
             if (Hud.KaijuWakes.On) cfg.Depth.Demo.Waking.On = true;
         }
 

@@ -60,6 +60,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>Picking in one go gets faster: DemoHooks.QuickPicks.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public QuickPicksDemoConfig QuickPicks = new QuickPicksDemoConfig();
 
+        /// <summary>The kaiju does not strike somebody it has just stunned: DemoHooks.FairClaw.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public FairClawDemoConfig FairClaw = new FairClawDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -76,6 +79,7 @@ namespace CriticalMass.Sim.Config
             c.KaijuSense = KaijuSense.Clone();
             c.SecondHalf = SecondHalf.Clone();
             c.QuickPicks = QuickPicks.Clone();
+            c.FairClaw = FairClaw.Clone();
             return c;
         }
     }

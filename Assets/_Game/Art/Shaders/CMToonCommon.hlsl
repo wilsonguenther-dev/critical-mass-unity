@@ -184,15 +184,35 @@ bool CMToonGhostCut(half share)
     return _Ghost < 1.5h ? share >= (_CMGhostPlain > 0.0 ? (half)_CMGhostPlain : 0.004h) : share < 0.004h;
 }
 
+// The grown kaiju between the lens and the fighter (GrownWindow.cs, the same sums): x = what is left of it here, y = the dark line round its window.
+half2 CMGrown(float3 positionWS)
+{
+    float3 to = _CMGhostWindow.xyz - _WorldSpaceCameraPos, d = positionWS - _WorldSpaceCameraPos;
+    float t = dot(d, to) / max(dot(to, to), 1e-4), r = _CMGhostWindow.w, open = 0.0, ring = 0.0;
+    if (r > 0.02 && t > 0.0)
+    {
+        float off = length(d - to * t) / max(t, 1e-3), before = saturate((1.0 - t) * length(to) / 0.3);   // only what is nearer than he is
+        open = before * (1.0 - smoothstep(0.86 * r, 0.94 * r, off));
+        ring = before * smoothstep(0.84 * r, 0.90 * r, off) * (1.0 - smoothstep(0.95 * r, 1.0 * r, off));
+    }
+    return half2(lerp(1.0 - _CMGhostBody.y, _CMGhostBody.z, open) * smoothstep(0.35, 1.0, length(d)), ring);
+}
+
 // See-through stone is drawn once: by the group's own material outside the strip, by the see-through one inside. share: how see-through it
 // is here; what comes back is its opacity.
 half CMToonGhost(float3 positionWS, float owner, out half share)
 {
     share = 0.0h;
     if (_Ghost < 0.5h) return 1.0h;
-    if (_Ghost > 4.5h)   // a kaiju (5 the young, 6 the hatched one) or a plant, a crystal, a prop (7): as a whole, and nothing of it right at the lens
+    if (_Ghost > 5.5h && _Ghost < 6.5h)   // the grown kaiju stays, but for a window
     {
-        share = _Ghost > 6.5h ? (half)CMGoneShare(owner) : _Ghost > 5.5h ? (half)_CMGhostBody.y : (half)_CMGhostBody.x;
+        half left = CMGrown(positionWS).x;
+        share = 1.0h - left;
+        return left;
+    }
+    if (_Ghost > 4.5h)   // the young kaiju (5) or a plant, a crystal, a prop (7): as a whole, and nothing of it right at the lens
+    {
+        share = _Ghost > 6.5h ? (half)CMGoneShare(owner) : (half)_CMGhostBody.x;
         return 1.0h - share * (1.0h - 0.2h * (half)smoothstep(1.5, 4.0, length(positionWS - _WorldSpaceCameraPos)));
     }
     if (_Ghost > 3.5h)   // the egg, all of it alike; what shines on it keeps more (CMToon.shader)

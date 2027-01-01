@@ -1398,7 +1398,14 @@ namespace CriticalMass.Runtime.Camera
                 bool there = shown && w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
                 double hx = 0, hz = 0;
                 if (there) HatchWalk.Shown(w, Driver.Alpha, out hx, out hz);
-                BodyGhost.Want(BodyGhost.Hatched, there && BodyHides(w, BodyGhost.Hatched, hx, hz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight, px, py, pz), (float)dt);
+                Kaiju grown = w.Kaiju;
+                TeamId side = w.Actors[target].Team;
+                bool ours = grown.State == (side == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson);
+                bool blow = BodyGhost.Striking(there && grown.KoIn <= 0 && (grown.TelegraphIn > 0 || grown.MeleeWindupIn > 0), w.Tick, (int)(View.Anim.KaijuAnimator.StrikeSeconds * w.Config.SimHz));
+                Vector2 looks = BodyGhost.Looks(BodyGhost.Hatched);
+                bool inIt = there && BodyGhost.LensInIt(BodyGhost.Hatched, _follow.CamX, _follow.CamY, _follow.CamZ, hx, GroundHeight.At(w.Map, hx, hz), hz, looks.x, looks.y, w.Config.Render.KaijuHeight);
+                BodyGhost.WantGrown(there && BodyHides(w, BodyGhost.Hatched, hx, hz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight, px, py, pz),
+                    inIt, ours, blow, SimSpace.ToWorld(px, py + GrownWindow.MiddleUp, pz), (float)dt);
                 StoneGhost.Draw(_world, !w.Match.Hatched && w.Map.Shrine != null, (float)dt);
             }
             SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU, true);
