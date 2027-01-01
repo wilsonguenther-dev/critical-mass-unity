@@ -78,7 +78,10 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             yield return null;
             Has(Shown(), "41", "58", "17:12", "Push Crimson off the hill", "Hatches in", "1:12", "Nobody has fed it yet", "35",
-                "Carrying", "3", "Speed", "84", "Tap", "throw all", "Demo tools");
+                "Carrying", "3", "84", "Tap", "throw all");
+            string pace = DemoHudWords.Pace(DemoHooks.CarrySpeed(w, LocalSeat.Actor));
+            if (pace.Length > 0) Has(Shown(), pace);
+            StringAssert.DoesNotContain("Demo tools", Shown(), "a presenter's key is on no player's screen");
 
             if (two) Has(Shown(), "Crimson is scoring");
             else Has(Shown(), "Corruption", "At 100 it goes wild");
@@ -90,7 +93,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             string all = Shown();
             Has(all, "Crimson took the hill", two ? "It fights for Azure" : "Fights for Azure");
             if (two) Has(all, "Corruption");
-            else Has(all, "The kaiju chose Azure", "It has hatched");
+            else Has(all, "The kaiju chose Azure");
+            StringAssert.DoesNotContain("It has hatched", all, "its first line says it");
             StringAssert.DoesNotContain("Goal:", all, "one message at a time");
         }
     }

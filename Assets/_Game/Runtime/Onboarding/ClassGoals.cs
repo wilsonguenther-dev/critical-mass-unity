@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Onboarding
         {
             int i = (int)cls;
             if (i < 0 || i >= MatchWords.ClassGoals.Length) return string.Empty;
-            return TrialText.Fill((CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoals : MatchWords.ClassGoals)[i], device);
+            return CriticalMass.Runtime.Hud.DemoHud.Active ? TrialText.FillPlain(MatchWords.ShortGoals[i], device) : TrialText.Fill(MatchWords.ClassGoals[i], device);
         }
 
         /// <summary>The line worth saying now: once the egg has hatched nobody can feed it.</summary>

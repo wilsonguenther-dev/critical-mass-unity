@@ -271,6 +271,9 @@ namespace CriticalMass.Runtime.View.Anim
             return n < 0.01f ? Quaternion.identity : Quaternion.AngleAxis(n, new Vector3(_lean.y / n, 0f, -_lean.x / n));
         }
 
+        /// <summary>Something pushes him: his body tips that way (degrees a second) and the spring of the lean brings him back.</summary>
+        public void Push(Vector2 degPerSecond) => _leanV += degPerSecond;
+
         /// <summary>He lands from a jump: the knees take it (speed down, u/s).</summary>
         public void Land(float heavy) { _sinkV -= 1.5f * heavy; _landed = true; }
 

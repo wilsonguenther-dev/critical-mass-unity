@@ -310,6 +310,7 @@ namespace CriticalMass.Runtime.View
         private VectorShape _barPlate, _barChip, _barFill, _barDisc;
         private HudIcon _barIcon;
         private Text _barWord;
+        private bool _barWordDemo;
         private readonly VectorShape[] _notches = new VectorShape[5];
         private RectTransform _callout;
         private VectorShape _calloutPill;
@@ -452,6 +453,7 @@ namespace CriticalMass.Runtime.View
 
             ApplySpotlight(w, cam, scale);
             ApplyCracks(w, cam, scale, simNow);
+            ApplyCount(w, cam, scale);
             ApplyHealthBar(w, cam, scale, simNow);
             ApplyCallout(w, simNow);
             ApplyPointer(w, simNow);
@@ -534,6 +536,40 @@ namespace CriticalMass.Runtime.View
             _spot.SetVerticesDirty();
         }
 
+        // ---------------------------------------------------------------- the number over the egg (HatchMoment)
+
+        Text _count;
+        int _countShown;
+
+        void ApplyCount(World w, UnityEngine.Camera cam, float scale)
+        {
+            Demo.HatchMoment.See(w);
+            double left = Demo.HatchMoment.Now ? Demo.HatchMoment.Left(w, Driver.Alpha) : double.NaN;
+            int n = Demo.HatchStory.Count(left);
+            Vector2 p = Vector2.zero;
+            if (n > 0)
+            {
+                double x = w.Map.Shrine.X, z = w.Map.Shrine.Z;
+                if (!Project(cam, SimSpace.ToWorld(x, GroundHeight.At(w.Map, x, z) + RaisedTop(w.Map, x, z) + EggHeight + 0.9, z), out p)) n = 0;
+            }
+            if (_count == null)
+            {
+                if (n <= 0) return;
+                _count = HudText.Make(_worldRoot, "Egg Count", DemoHudLook.Letters, 64, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 3f);
+                RectTransform made = _count.rectTransform;
+                made.anchorMin = made.anchorMax = Vector2.zero;
+                made.pivot = new Vector2(0.5f, 0.5f);
+                made.sizeDelta = new Vector2(140f, 90f);
+            }
+            if (_count.gameObject.activeSelf != n > 0) _count.gameObject.SetActive(n > 0);
+            if (n <= 0) return;
+            if (n != _countShown) { _countShown = n; HudText.Set(_count, NumberCache.Int(n)); }
+            _count.color = Color.Lerp(CMTokens.WarmCream.Color, Effects.FxScene.EggColour(Demo.HatchMoment.Leans(w)), 0.35f);
+            _count.rectTransform.anchoredPosition = p / scale;
+            float fresh = Mathf.Clamp01((float)(left - (n - 1)));   // 1 as the number comes, 0 as it goes
+            _count.rectTransform.localScale = Vector3.one * (Effects.FeelGate.ReduceMotion ? 1f : 1f + 0.35f * fresh * fresh * fresh);
+        }
+
         // ---------------------------------------------------------------- egg cracks
 
         private void ApplyCracks(World w, UnityEngine.Camera cam, float scale, double simNow)
@@ -541,7 +577,7 @@ namespace CriticalMass.Runtime.View
             MatchState m = w.Match;
             int stage = KaijuMomentTracker.CrackStage(w.Config.HatchSeconds - m.Time, m.Hatched || w.Kaiju.State != KaijuState.Egg);
             CrackStageShown = stage;
-            bool on = stage > 0;
+            bool on = stage > 0 && !Dressing.ShrineEgg.PaintedOnScreen;   // the painted egg cracks by itself: these lines lay flat over it, over walls and people
             Vector2 bottom = Vector2.zero, top = Vector2.zero;
             if (on)
             {
@@ -562,7 +598,7 @@ namespace CriticalMass.Runtime.View
             _cracks.Set(stage, CMTokens.WithAlpha(glow, pulse), Tracker.BerserkLocked);
         }
 
-        private static double RaisedTop(MapDef map, double x, double z)
+        internal static double RaisedTop(MapDef map, double x, double z)
         {
             int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
             if (map.Cells == null || cx < 0 || cz < 0 || cx >= map.Width || cz >= map.Height) return 0;
@@ -611,7 +647,7 @@ namespace CriticalMass.Runtime.View
             }
             else if (simNow >= _chipHoldUntil) _chip = Mathf.Max(shown, _chip - 0.6f * (float)dSim);
             if (!on) return;
-            _bar.anchoredPosition = p / scale;
+            _bar.anchoredPosition = DemoHud.Active ? ClearOfYou(p / scale, DemoHudView.YouRect) : p / scale;
             // fix/hud-containment-5 (owner: the bar and portrait sat under and touching the WOOD / WATER / FOOD chips):
             // slide off the HUD's panels and dim while displaced
             bool displaced = CriticalMass.Runtime.Hud.HudZones.SlideOffPanels(_bar, _worldCanvas);
@@ -641,8 +677,28 @@ namespace CriticalMass.Runtime.View
             if (!DemoHud.Active) return;
             HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
+            if (!_barWordDemo)
+            {
+                _barWordDemo = true;
+                Centre(_barWord.rectTransform, new Vector2(22f, DemoWordY), new Vector2(BarWidth + 30f, 37f));
+                ContainedText.Of(_barWord)?.Configure(DemoWordPx, 16, 1);
+            }
             _barPlate.SetFill(DemoHudLook.Tray);
             _barDisc.SetFill(DemoHudLook.Tray);
+        }
+
+        /// <summary>His word on the sandbox screen: its letters, and how far under the middle of the bar it stands and ends.</summary>
+        const int DemoWordPx = 26;
+        const float DemoWordY = -35f, DemoWordEnd = 54f;
+
+        /// <summary>The bar steps up over my own tag when I stand in him: neither his word nor mine is written over the other. Both in the same
+        /// units, y up; at is the middle of the bar (pure; tests).</summary>
+        public static Vector2 ClearOfYou(Vector2 at, UnityEngine.Rect you)
+        {
+            if (you.width <= 0f) return at;
+            float half = (BarWidth + 70f) * 0.5f;
+            if (!UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f).Overlaps(you)) return at;
+            return new Vector2(at.x, you.yMax + DemoWordEnd + 4f);
         }
 
         public const string WordDown = "DOWN";

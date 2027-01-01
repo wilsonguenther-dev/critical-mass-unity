@@ -47,6 +47,15 @@ water-close | 600 | 0 | -demoTour -tourPart water -noDynamicScale -quality High
 # gone, 3 and 20 pieces into the egg, a Builder by his wall and away from it. compare-films.py class-fun-off class-fun.
 class-fun-off | 900 | 0 | -demoTour -tourPart class-fun -soundVolume 1 -noDynamicScale -quality High
 class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -noDynamicScale -quality High
+# One picture for each thing that was in a player's way on the match screen; then with the sign for a contested hill (ContestedHill, which waits
+# for a yes): compare-films.py clear-screen clear-screen-hill. The light of a hit is in hit-looks-on.
+clear-screen | 900 | 0 | -demoTour -tourPart clear-screen -noDynamicScale -quality High
+clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -noDynamicScale -quality High
+# The egg's last half minute and its hatch by its own clock, for each side, wild, and in third person; without and with HatchMoment (the painted egg both times), and the
+# old egg with it: compare-films.py hatch-moment hatch-moment-on.
+hatch-moment | 1300 | 0 | -demoTour -tourPart hatch-moment -soundVolume 1 -noDynamicScale -quality High
+hatch-moment-on | 1300 | 0 | -demoTour -tourPart hatch-moment -hatchMoment -soundVolume 1 -noDynamicScale -quality High
+hatch-moment-old-egg-low | 1300 | 0 | -demoTour -tourPart hatch-moment -without newEgg -hatchMoment -soundVolume 1 -noDynamicScale -quality Low
 # What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
 # The two settings the owners decide on: his own wall falls to his own swings, a raised block comes down swing by swing.

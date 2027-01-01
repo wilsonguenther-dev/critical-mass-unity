@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.View.Demo
 {
     /// <summary>
-    /// The young kaiju's one pointer (a name over its head, or its face, an arrow and a distance on the screen's edge) and its one
+    /// For the presenter, while the demo controls are open: the young kaiju's one pointer (a name over its head, or its face, an arrow and a distance on the screen's edge) and its one
     /// icon on the minimap. The corruption number is in DemoHudView's kaiju box. Reads the World, never writes it.
     /// </summary>
     [DefaultExecutionOrder(210)]   // after the camera and GameHud
@@ -20,8 +20,18 @@ namespace CriticalMass.Runtime.View.Demo
     {
         const float EdgePad = 70f;
         const int SpreadId = 500;
-        /// <summary>Not the one in the egg, and never "wild": that word means corrupted.</summary>
-        public const string HeadName = "Young kaiju", EdgeName = "Young kaiju";
+        /// <summary>Never "wild": that word means corrupted.</summary>
+        public const string Name = "Young kaiju";
+
+        /// <summary>Its name, its edge marker and its distance are a presenter's. A mark says "go there", and there is nothing to do there: a
+        /// player simply meets it, and "kaiju" on his screen is always the one from the egg (pure; tests).</summary>
+        public static bool MarksDue(bool shown, bool toolsOpen) => shown && toolsOpen;
+
+        /// <summary>The way back from following it is a presenter's key (pure; tests).</summary>
+        public static bool HintDue(bool following, bool toolsOpen) => following && toolsOpen;
+
+        /// <summary>Its name or its edge marker is on the screen (films, tests).</summary>
+        public bool Marked => _tag != null && (_tag.gameObject.activeInHierarchy || _edge.gameObject.activeInHierarchy);
 
         public SimDriverBehaviour Driver;
         Canvas _canvas;
@@ -36,7 +46,7 @@ namespace CriticalMass.Runtime.View.Demo
             _canvas = InteractUi.MakeHudCanvas(transform, "Young Kaiju HUD", 12, out _root, out _space);
 
             _tag = InteractUi.Centred(_space, "Young Kaiju Name", 180f, 60f);
-            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, HeadName, 2.5f);
+            MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, Name, 2.5f);
             _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 0f, 24f, 180f, 20f, "F5: back to you", 2.5f);
             VectorShape point = MenuUi.Shape(_tag, "Point", ShapeKind.TriangleDown, 82f, 44f, 16f, 14f, Gold, 2f);
             point.RimPx = 0f;
@@ -53,8 +63,8 @@ namespace CriticalMass.Runtime.View.Demo
             VectorShape arrow = DemoHudUi.Shape(_arrow, "Arrow", ShapeKind.TriangleRight, 0f, 0f, 18f, 24f, DemoHudLook.Bio, 0f, 2.5f);
             arrow.rectTransform.anchorMin = arrow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             arrow.rectTransform.anchoredPosition = new Vector2(37f, 0f);
-            _distance = DemoHudUi.Words(_edge, "Distance", CMTokens.Ui, 20, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 114f, 88f);
-            DemoHudUi.Words(_edge, "Name", CMTokens.Ui, 16, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, 93f, 92f, EdgeName, 2f);
+            _distance = DemoHudUi.Words(_edge, "Distance", CMTokens.Ui, DemoHudUi.DistancePx, DemoHudLook.Cream, TextAnchor.MiddleCenter, 44f, DemoHudUi.MarkFarY, 88f);
+            DemoHudUi.MarkName(_edge, Name);
             _tag.gameObject.SetActive(false);
             _edge.gameObject.SetActive(false);
         }
@@ -73,13 +83,14 @@ namespace CriticalMass.Runtime.View.Demo
             InteractUi.UpdateScale(_canvas);
             int tier = UiIcons.TierFor(_canvas.scaleFactor);
             if (!young) { Show(_tag, false); Show(_edge, false); return; }
-            _edgeIcon.Set(UiIcons.Young, tier);
             if (_map != null)
             {
                 _mapIcon.Set(UiIcons.Young, tier);
                 Vector2 px = _hud.MapProjection.ToPixel(JuvenileView.DrawnX, JuvenileView.DrawnZ);
                 _map.anchoredPosition = new Vector2(px.x, -px.y);
             }
+            if (!MarksDue(young, DemoHud.PanelOpen)) { Show(_tag, false); Show(_edge, false); return; }
+            _edgeIcon.Set(UiIcons.Young, tier);
             Point(w);
         }
 
@@ -109,7 +120,7 @@ namespace CriticalMass.Runtime.View.Demo
                     if (mine.Overlaps(hill)) at.y += (hill.yMax - mine.yMin) / px;
                 }
                 _tag.anchoredPosition = at;
-                Show(_tagHint.rectTransform, JuvenileFollow.On);
+                Show(_tagHint.rectTransform, HintDue(JuvenileFollow.On, DemoHud.PanelOpen));
                 return;
             }
             int me = LocalSeat.Actor;
