@@ -112,7 +112,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Hatch();
             Assert.AreEqual(GuideStep.Hatch, At(240));
             Assert.AreEqual(GuideStep.None, At(260));
-            Assert.AreEqual(GuideStep.Dig, At(300));
+            Assert.AreEqual(GuideStep.None, At(300), "a Warrior has no bridge to dig");
             Assert.AreEqual(GuideStep.None, At(360));
             Assert.AreEqual(GuideStep.HoldToTheEnd, At(390));
         }
@@ -122,7 +122,7 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void NobodyIsToldToDoWhatIsDone()
         {
-            Start();
+            Start(ClassId.Miner);
             OnTheHill();
             At(3);
             Stand(_w.Map.Shrine.X, _w.Map.Shrine.Z);
@@ -137,7 +137,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Happens(SimEventType.Terraform, Terraform.RefusedTarget, bridge);
             Hatch();
             At(240);
-            Assert.AreEqual(GuideStep.Dig, At(300), "ground is not a bridge, and a refusal is not a hole");
+            Assert.AreEqual(GuideStep.DigNow, At(300), "ground is not a bridge, and a refusal is not a hole");
             Happens(SimEventType.Terraform, Terraform.Dug, bridge);
             Assert.AreEqual(GuideStep.None, At(301));
         }
@@ -159,7 +159,7 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Hatch, At(15), "hatched from the board while the first goal was up");
             Assert.AreEqual(0, _g.Warnings);
             Assert.AreEqual(GuideStep.None, At(36));
-            Assert.AreEqual(GuideStep.Dig, At(80));
+            Assert.AreEqual(GuideStep.None, At(80));
         }
 
         [Test]
@@ -186,10 +186,10 @@ namespace CriticalMass.Sim.Tests.Demo
             Start(cls);
             Hatch();
             At(240);
-            Assert.AreEqual(cls == ClassId.Miner ? GuideStep.DigNow : GuideStep.Dig, At(301));
+            Assert.AreEqual(cls == ClassId.Miner ? GuideStep.DigNow : GuideStep.None, At(301), "changing class is not a goal");
             DemoHooks.Queue(_w, new DemoCommand(DemoCommandKind.SwitchClass, cls: ClassId.Miner));
             DemoHooks.BeginTick(_w);
-            Assert.AreEqual(GuideStep.DigNow, At(302), "3 was pressed: only F is left to say");
+            Assert.AreEqual(GuideStep.DigNow, At(302), "he became one");
             Assert.IsTrue(_g.Place(_w, 0, out double x, out double z));
             Assert.AreEqual(Cell.Bridge, _w.Map.Cells[(int)z * _w.Map.Width + (int)x]);
         }
@@ -278,13 +278,13 @@ namespace CriticalMass.Sim.Tests.Demo
         // ---- the second match
 
         [Test]
-        public void TheSecondMatchOnlyTalksAboutTheBoard()
+        public void TheSecondMatchHasTheOrdinaryGoalLineAndNoWordAboutTheBoard()
         {
             Start(second: true);
-            foreach (double t in new[] { 0.0, 41, 100, 231 }) Assert.AreEqual(GuideStep.Board, At(t));
+            foreach (double t in new[] { 0.0, 41, 100, 231 }) Assert.AreEqual(GuideStep.None, At(t));
             Assert.AreEqual(0, _g.Warnings);
             Command(DemoCommandKind.SetCorruption, 100);
-            Assert.AreEqual(GuideStep.BoardHatch, At(232), "the corruption is up: only the hatch is left to say");
+            Assert.AreEqual(GuideStep.None, At(232));
             Hatch(KaijuState.Berserk);
             foreach (double t in new[] { 240.0, 300, 400 }) Assert.AreEqual(GuideStep.None, At(t));
         }

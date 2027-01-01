@@ -175,8 +175,8 @@ namespace CriticalMass.Runtime.Hud
         public const string FreePlay = "Free play";
 
         /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds.</summary>
-        public const string NoScoreOurs = "No score: your kaiju is on the hill",
-            NoScoreAzure = "No score for Azure: its kaiju is on the hill", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill";
+        public const string NoScoreOurs = "No score: your kaiju is on the hill. Guard the hill",
+            NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
 
         public const string KeepOut = "Keep out of its reach", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KeepOffAzure = "Azure's kaiju is close. Keep away from it", KeepOffCrimson = "Crimson's kaiju is close. Keep away from it";
@@ -188,15 +188,43 @@ namespace CriticalMass.Runtime.Hud
             return !s.KaijuNear ? null : s.Kaiju == KaijuState.Azure ? KeepOffAzure : KeepOffCrimson;
         }
 
-        /// <summary>The goal line: who the kaiju has just chosen, then a kaiju to keep away from, then a score that stands still,
-        /// then the guide's step, else the hill, for where I am.</summary>
+        /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
+        public const string TakeToTheEgg = "Take your biomass to the egg so it joins your team", TakeCrystals = "Take the dark crystals to the egg to turn it wild";
+
+        /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
+        public const double TooLateToFeed = 15;
+
+        /// <summary>Is there an egg that food still wins? One that will hatch wild belongs to nobody, whoever fed it.</summary>
+        static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
+
+        /// <summary>What to do with what I carry, or null: empty hands, or crystals that cannot be put down (then the hill).</summary>
+        public static string Load(HudState s)
+        {
+            if (s.CarryAmount <= 0) return null;
+            if (s.Carry == CarryKind.Biomass) return CanWinTheEgg(s) ? TakeToTheEgg : DemoGuide.NoUse;
+            return s.Carry == CarryKind.Corruption && CanWinTheEgg(s) ? TakeCrystals : null;
+        }
+
+        /// <summary>A Farmer feeds the egg until his team has fed it more; then he fights for the hill like everybody else.</summary>
+        static bool FarmerFeeds(HudState s) => s.Cls == ClassId.Farmer && s.HasPlayer &&
+            (s.Team == TeamId.Azure ? s.AllegianceAzure <= s.AllegianceCrimson : s.AllegianceCrimson <= s.AllegianceAzure);
+
+        /// <summary>
+        /// The goal line: one thing I can do now. In this order: nothing while I am knocked out (the page has the class to pick),
+        /// who the kaiju has just chosen, a kaiju to keep away from, what to do with what I carry, a score that stands still, the
+        /// guide's step, a Farmer's egg, and else the hill, for where I am.
+        /// </summary>
         public static string Line(GuideStep step, HudState s)
         {
-            if (step != GuideStep.Hatch && Danger(s) is string danger) return danger;
-            if (s.KaijuBlocksHill >= 0 && step != GuideStep.Hatch)
+            if (s.HasPlayer && !s.Alive) return string.Empty;
+            if (step == GuideStep.Hatch) return DemoGuide.Line(step, s.Kaiju, s.Team);
+            if (Danger(s) is string danger) return danger;
+            if (Load(s) is string load) return load;
+            if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
-            if (step == GuideStep.HoldToTheEnd) return Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
-            return DemoGuide.Line(step, s.Kaiju, s.Team) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
+            bool feed = step == GuideStep.Gather || step == GuideStep.Feed;
+            if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && CanWinTheEgg(s) && s.UntilHatch > TooLateToFeed) return DemoGuide.FeedTheEgg;
+            return (feed || step == GuideStep.Throw || step == GuideStep.HoldToTheEnd ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
         }
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time

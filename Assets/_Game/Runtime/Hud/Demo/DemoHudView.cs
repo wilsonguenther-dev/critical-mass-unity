@@ -766,14 +766,16 @@ namespace CriticalMass.Runtime.Hud
             string text = null, action = null;
             float progress = -1f;
             int me = LocalSeat.Actor;
+            bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
             if (hidden || !s.HasPlayer || !s.Alive) kind = 0;
             else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }
+            else if (view && load == 0 && !DemoPrompts.Station.Fresh && SimResources.GatherNode(w, me) < 0) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
             {
                 kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
-            else if (SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (!s.Hatched && SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (DemoPrompts.Ground.Fresh)
@@ -813,6 +815,7 @@ namespace CriticalMass.Runtime.Hud
                     Say(MenuWords.Sentence(text) + (n != null ? ": " + n : string.Empty));
                     break;
                 case 8: Say("Nothing to throw yet"); break;
+                case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);
                     int moves = InputGlyphs.MoveGlyphs(ControlBindings.ActiveDevice, _move);
