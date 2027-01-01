@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1148 fields.
+1162 fields.
 
 ## (top level)
 
@@ -1206,8 +1206,19 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.StepOut` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A holder goes for an enemy this far outside the circle. |
 | `Depth.Demo.Bots.TurnOnChaser` | 2.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | On an errand, with an enemy this near: he turns and fights him instead of running on with him at his heels. |
 | `Depth.Demo.Bots.CirclePace` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | In reach of each other they circle at this share of a full run, so that blows line up. |
+| `Depth.Demo.Bots.FightOn` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They see a fight through: with an enemy within FightOnRange a fighter does not go back to his post because he has taken a hit, nor turn his back to run while the other can reach him; and he stands at StandShare of his... |
+| `Depth.Demo.Bots.FightOnEnemiesOnly` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FightOnRange` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.RunFrom` | 2.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.StandShare` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.Circle` | 0.25 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.Regroup` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The enemies come back to a hill they have lost together: those on their way wait for each other just outside it, in sight, until RegroupSize of them (or all who are on their feet and coming) are there, or the first ha... |
+| `Depth.Demo.Bots.RegroupSize` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.RegroupSeconds` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.KaijuFighters` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and at most this many of them see to a hostile kaiju; the others come to the hill. |
+| `Depth.Demo.Bots.EaseBehind` | 1000 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | While the player's side is behind by more than this many points, the enemies neither regroup nor fight on. |
 | `Depth.Demo.Bots.SharpEnemies` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Against Easy enemies: this many of them, the first in the line-up, play at Normal all the same. 0 = off. |
-| `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost, and one fewer again once the lead has shrunk by Follow... |
+| `Depth.Demo.Bots.FollowMost` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | The number of sharper enemies follows the score instead: one more for every FollowStep points the player's side leads by, from FollowFrom on and up to FollowMost (once all of them play at Normal, one more at a time at... |
 | `Depth.Demo.Bots.FollowFrom` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FollowStep` | 20 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FollowBack` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
@@ -1220,6 +1231,9 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.VisitStay` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.VisitRest` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.Visitors` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.VisitBySight` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They know only what they see: where he is while one of them has a clear line to him within SightRange; after that, the place where he was seen last; and once that is SightMemory seconds old, the bushes of his side nea... |
+| `Depth.Demo.Bots.SightRange` | 18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.SightMemory` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.EggFights` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying food within HuntRange. |
 | `Depth.Demo.Bots.HuntRange` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.HuntLate` | 90 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
