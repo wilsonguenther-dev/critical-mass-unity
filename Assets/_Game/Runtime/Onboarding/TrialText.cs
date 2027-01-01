@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Onboarding
         public const string PrefsKey = "cm.b13.hints";
         public static readonly string[] Lines =
         {
-            "{Dodge} to dodge. A quick dash; you cannot be hit for a moment.",
+            "{Dodge} to dash. A quick burst; you cannot be hit for a moment.",
             "Hold {DigPlace} near an ore vein to MINE, then bank the ore at your hut.",
             "{DigPlace} uses your tool on the outlined spot. {Switch} or 1-7 picks the tool: dig, place, ladder, bridge, walls, block.",
             // b16 CANCEL (test feature): shown the first time the player winds up a swing with the cancel on

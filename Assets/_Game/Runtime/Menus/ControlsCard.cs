@@ -114,7 +114,7 @@ namespace CriticalMass.Runtime.Menus
         {
             var l = new List<string> { "Move", LookLine, BehindLine, ViewLine, "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
             if (ViewZoom.On) l.Insert(4, ZoomLine);
-            if (RowIndex("Dodge") >= 0) l.Add("Dodge");
+            if (RowIndex("Dash") >= 0) l.Add("Dash");
             if (RowIndex("Guard / parry") >= 0) l.Add("Guard / parry");   // class moves T2-1
             if (CriticalMass.Runtime.View.B17.MovesHelp.CardOn) l.AddRange(CriticalMass.Runtime.View.B17.MovesHelp.CardLines);   // mv-6: heavy, combo, slide, glide, TNT (play build only)
             if (RowIndex("Cancel attack (feint)") >= 0) l.Add("Cancel attack (feint)");   // b16 CANCEL (test feature)

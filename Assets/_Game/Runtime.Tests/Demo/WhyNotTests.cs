@@ -46,8 +46,72 @@ namespace CriticalMass.Runtime.Tests.Demo
             At(w, crystal);
             a.Cls = ClassId.Healer;
             Assert.AreEqual(WhyNot.NotForHim, Says());
+            w.Match.Hatched = true;
+            Assert.AreEqual(WhyNot.NothingEats, Says(), "nobody is sent to an egg that is gone");
+            w.Match.Hatched = false;
             w.X[0] = w.Map.Hill.X; w.Z[0] = w.Map.Hill.Z;
             Assert.IsNull(Says(), "nothing there: the plain word is the true one");
+        }
+
+        /// <summary>"Too close" and "Can't break" read like notes for somebody else: now a tag says what to do in four words, or is not there.</summary>
+        [Test]
+        public void ASmallTagSaysWhatToDoOrIsNotThere()
+        {
+            Assert.AreEqual(ActionTags.StepBack, ActionTags.GlanceWords(true, true));
+            Assert.IsNull(ActionTags.GlanceWords(true, false), "he was hit: it is not he who stands too close");
+            Assert.AreEqual(ActionTags.GoAround, ActionTags.SolidAnswer(ActionTags.CantBreak, false, true, false));
+            Assert.AreEqual(ActionTags.JumpOver, ActionTags.SolidAnswer(ActionTags.CantBreak, true, true, false));
+            Assert.IsNull(ActionTags.SolidAnswer(ActionTags.CantBreak, false, true, true), "the blow was meant for an enemy");
+            Assert.AreEqual(ActionTags.MinerBreaks, ActionTags.SolidAnswer(ActionTags.MinerBreaks, false, true, true), "that one is news");
+            foreach (string s in new[] { ActionTags.StepBack, ActionTags.GoAround, ActionTags.JumpOver }) Assert.LessOrEqual(s.Split(' ').Length, 4, s);
+            foreach (bool mine in new[] { false, true }) Assert.AreEqual(ActionTags.TooClose, ActionTags.GlanceWords(false, mine), "a normal match is as it was");
+            Assert.AreEqual(ActionTags.CantBreak, ActionTags.SolidAnswer(ActionTags.CantBreak, true, false, true));
+        }
+
+        /// <summary>The move has one name wherever a player reads it. "DODGED" may stay: it is what happened to a blow, not a button.</summary>
+        [Test]
+        public void TheDashHasOneNameEverywhere()
+        {
+            var read = new System.Collections.Generic.List<string>();
+            for (int b = 0; b < 12; b++)
+            {
+                read.Add(ActionTags.ButtonWords(b));
+                for (int why = 0; why < 20; why++) foreach (ClassId c in ClassIds.All) read.Add(ActionTags.RefusalWords(b, why, c, 3));
+            }
+            foreach (Runtime.Input.ControlRow r in Runtime.Input.ControlBindings.Rows) read.Add(r.Label);
+            read.Add(Runtime.Menus.B13ClassWords.Dodge);
+            foreach (string s in Runtime.Onboarding.B13Hints.Lines) read.Add(s.Replace("{Dodge}", "SHIFT"));
+            foreach (ClassId c in ClassIds.All) foreach (Runtime.Menus.Characters.ShowcaseControl k in Runtime.Menus.Characters.CharacterShowcaseData.ControlsFor(c)) { read.Add(k.Label); read.Add(k.What); }
+            read.AddRange(Runtime.View.B17.MovesHelp.CardLines);
+            CollectionAssert.Contains(read, "Dash");
+            CollectionAssert.Contains(read, "DASH");
+            foreach (string s in read) if (s != null) Assert.IsFalse(s.IndexOf("dodge", StringComparison.OrdinalIgnoreCase) >= 0, s);
+        }
+
+        /// <summary>"Staggered", and nobody near: "by what?" A dash that does not come says whose blow it was, or that he is still swinging.</summary>
+        [Test]
+        public void ADashThatDoesNotHappenSaysWhoseFaultItIs()
+        {
+            World w = Demo(ClassId.Warrior);
+            Actor a = w.Actors[0];
+            string Says() => WhyNot.Press(w, 0, PlayerReasons.ButtonDodge, PlayerReasons.RefusedStaggered);
+            a.SwingPending = true;
+            Assert.AreEqual(WhyNot.SwingFirst, Says());
+            a.SwingPending = false;
+            Assert.AreEqual(WhyNot.Wait, Says());
+            int enemy = Array.FindIndex(w.Actors, x => x != null && x.Team != a.Team);
+            w.Actors[enemy].Cls = ClassId.Farmer;
+            a.HitStunTicks = 5;
+            a.LastAttacker = enemy; a.LastCause = DamageCause.Melee;
+            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says());
+            a.HitStunTicks = 0; a.KVx = 2;
+            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says(), "he still slides from it");
+            a.LastCause = DamageCause.KaijuSlam;
+            Assert.AreEqual(WhyNot.KaijuHit, Says());
+            a.LastAttacker = 0; a.LastCause = DamageCause.Melee;
+            Assert.AreEqual(WhyNot.JustHit, Says(), "nobody is accused who did not do it");
+            a.StandUp = 1;
+            Assert.AreEqual(WhyNot.GettingUp, Says());
         }
 
         /// <summary>The Miner's press that dug nothing had no words at all.</summary>

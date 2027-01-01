@@ -448,7 +448,7 @@ namespace CriticalMass.Runtime.Menus
         public const string BuilderDigSwitch = "The wheel or LB picks the next tool: dig, place, ladder, bridge.";
         public const string BuilderDigRole = "Digs, fills and builds ways.";
         public const string BuilderDigBio = "Give the Builder a gap and he hands you a way across: he digs and fills the ground, builds ladders and bridges.";
-        public const string Dodge = "DODGE: a quick dash; you cannot be hit for a moment. 3 s to recharge.";
+        public const string Dodge = "DASH: a quick burst; you cannot be hit for a moment. 3 s to recharge.";
         public const string Jump = "JUMP clears gaps and short walls.";
 
         public static void Apply(ClassWords[] all)
@@ -527,7 +527,7 @@ namespace CriticalMass.Runtime.Menus
                 case "interact": return "Interact";
                 case "throw": return "DigPlace";
                 case "switch": return "SwitchDigPlace";   // b13-v: the Builder's piece switch
-                case "dodge": return "Dodge";             // b13-v: every class's dodge
+                case "dodge": return "Dash";              // b13-v: every class's dodge
                 default: return "";
             }
         }
