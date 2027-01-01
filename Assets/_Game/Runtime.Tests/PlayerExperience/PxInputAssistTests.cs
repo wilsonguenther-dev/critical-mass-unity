@@ -126,14 +126,14 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = 5, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
             int cx = (int)Math.Floor(w.X[0]) + 1, cz = (int)Math.Floor(w.Z[0]);
             w.X[0] = cx - 0.5; w.Z[0] = cz + 0.5;
-            w.Map.Cells[cz * w.Map.Width + cx] = CriticalMass.Sim.Grid.Cell.Barricade;
+            w.Map.Cells[cz * w.Map.Width + cx] = Cell.Barricade;
             Barricade b = w.Barricades[0];
             b.Active = true; b.Cx = cx; b.Cz = cz; b.Hp = 50; b.Team = enemyWall ? w.Actors[w.ActorCount - 1].Team : w.Actors[0].Team;
             Assert.AreEqual(counts, AimWall.Ahead(w, 0, 1, 0, 1.8, out int gx, out int gz));
             if (counts) { Assert.AreEqual(cx, gx); Assert.AreEqual(cz, gz); }
             Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "out of reach");
             Assert.IsFalse(AimWall.Ahead(w, 0, -1, 0, 1.8, out _, out _), "behind him");
-            w.Map.Cells[cz * w.Map.Width + cx] = CriticalMass.Sim.Grid.Cell.Wall;
+            w.Map.Cells[cz * w.Map.Width + cx] = Cell.Wall;
             Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 1.8, out _, out _), "rock nobody can break");
         }
 
