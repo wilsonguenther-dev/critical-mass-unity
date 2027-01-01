@@ -222,7 +222,13 @@ namespace CriticalMass.Runtime.View
             int visible = 0;
             BridgeGive.Step(w, alpha);
             int hittable = CriticalMass.Runtime.Input.AimAssist.HittableTarget, lockT = CriticalMass.Runtime.Input.AimAssist.LockTarget;
-            bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion;
+            bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion, points = HitLooks2.On;
+            if (CriticalMass.Runtime.Hud.InReach.On)   // one sign for the one a press lands on, and it stands still
+            {
+                hittable = CriticalMass.Runtime.Hud.InReach.Foe(w, LocalSeat.Actor);
+                lockT = -1;
+                calm = points = true;
+            }
             float now = Time.unscaledTime;
             for (int i = 0; i < _styles.Length; i++)
             {
@@ -247,8 +253,8 @@ namespace CriticalMass.Runtime.View
                 _vertices[v + 1] = new Vector3(c.x - q, c.y, c.z + q);
                 _vertices[v + 2] = new Vector3(c.x + q, c.y, c.z + q);
                 _vertices[v + 3] = new Vector3(c.x + q, c.y, c.z - q);
-                // HitLooks2: the enemy a press would hit has a closed, thicker ring with four points toward him (it took a white frame before)
-                float look = s == Style.Enemy && i == hittable && HitLooks2.On ? InReach : (float)s;
+                // HitLooks2 and InReach: the enemy a press would hit has a closed, thicker ring with four points toward him (it took a white frame before)
+                float look = s == Style.Enemy && i == hittable && points ? InReach : (float)s;
                 var info = new Vector4(look, a.Team == TeamId.Azure ? 0f : 1f, tickAngle, 0f);
                 _uv1[v] = _uv1[v + 1] = _uv1[v + 2] = _uv1[v + 3] = info;
             }

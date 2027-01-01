@@ -56,6 +56,7 @@ jobs:
         include:
           - { part: find-the-hill, sets: 'find-the-hill|find-the-hill-on' }
           - { part: heal-spot, sets: 'heal-spot|heal-spot-on' }
+          - { part: in-reach, sets: 'in-reach|in-reach-on' }
           - { part: class-first, sets: 'class-first|class-first-on' }
           - { part: zoom-above, sets: 'zoom-above' }
           - { part: water-bridges, sets: 'water-close|bridge-give-off' }

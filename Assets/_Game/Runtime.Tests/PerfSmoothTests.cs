@@ -26,31 +26,30 @@ namespace CriticalMass.Runtime.Tests
         // ---------------------------------------------------------------- allocation measure
 
         /// <summary>
-        /// Bytes allocated by action. This Mono (Boehm GC) reports 0 from GC.GetAllocatedBytesForCurrentThread
-        /// (integration batch 1), and Unity's Is.Not.AllocatingGCMemory constraint gave contradictory answers on the CI
-        /// runner (it missed a new int[64] and flagged code that allocates nothing), so each counter is first proved on a
-        /// known allocation: the per-thread counter, then the managed heap size (GC.GetTotalMemory without a collection,
-        /// retried when a collection ran in between). When neither sees the probe, the test is Inconclusive, never a
-        /// silent pass. The action should loop (hundreds of calls) so even a small per-call allocation is visible.
+        /// What action allocated: in bytes, or, on a machine where only Unity's own recorder sees anything, in allocations. Each counter is first proved on a known allocation:
+        /// the per-thread counter and the managed heap size (GC.GetTotalMemory without a collection, retried when a collection ran in between) see nothing in the Editor on the Mac
+        /// nor on the CI runner (Boehm GC); the recorder "GC.Alloc" does. Unity's Is.Not.AllocatingGCMemory, which reads the same recorder unproved, once gave contradictory
+        /// answers on the runner, so here it has to see nothing for an empty action and every one of the known allocations, before and after. When none of the three sees the probe,
+        /// the test is ignored with the reason, never a silent pass. The action should loop (hundreds of calls) so even a small per-call allocation is visible.
         /// </summary>
         internal static void AssertNoAllocation(Action action, string what)
         {
-            string how;
-            long bytes = Measure(action, out how);
-            Assert.LessOrEqual(bytes, Slack(how), what + " allocated (" + how + "): " + bytes + " bytes");
+            long n = Measure(action, out string how);
+            Assert.LessOrEqual(n, Slack(how), what + " allocated (" + how + "): " + n + (how == RecorderCounter ? " allocations" : " bytes"));
         }
 
-        // The heap-size counter moves in small blocks (Boehm hands out memory a block at a time), so a few KB of noise
-        // is allowed there; a per-call allocation of 16 bytes over 1000 calls is 16 KB and fails.
+        // The heap-size counter moves in small blocks (Boehm hands out memory a block at a time), so a few KB of noise is allowed there; a per-call allocation of 16 bytes over 1000
+        // calls is 16 KB and fails. The recorder counts allocations one by one, whatever their size, and has no such noise: there the limit is none at all.
         static long Slack(string how) => how == HeapCounter ? 4096 : 0;
 
-        const string ThreadCounter = "GC.GetAllocatedBytesForCurrentThread", HeapCounter = "GC.GetTotalMemory delta";
+        const string ThreadCounter = "GC.GetAllocatedBytesForCurrentThread", HeapCounter = "GC.GetTotalMemory delta", RecorderCounter = "Recorder GC.Alloc";
         static object _probeKeep;
 
+        const int ProbeObjects = 1001;   // a thousand small arrays and the one that holds them: about 100 KB
         static long ProbeAllocation()
         {
-            var keep = new object[1000];
-            for (int i = 0; i < keep.Length; i++) keep[i] = new int[16];   // about 100 KB in small objects
+            var keep = new object[ProbeObjects - 1];
+            for (int i = 0; i < keep.Length; i++) keep[i] = new int[16];
             _probeKeep = keep;
             return 1;
         }
@@ -83,9 +82,32 @@ namespace CriticalMass.Runtime.Tests
                 if (probe < 64 * 1024) break;                   // this counter cannot see allocations here
                 return Math.Max(0, used);
             }
+            how = RecorderCounter;
+            Action nothing = () => { }, known = () => ProbeAllocation();
+            Recorded(nothing);   // the first use of the recorder itself
+            int none = Recorded(nothing), all = Recorded(known), count = Recorded(action), again = Recorded(known);
+            _probeKeep = null;
+            if (none == 0 && all == ProbeObjects && again == ProbeObjects) return count;
             // Unity's test runner ends with "failed" for an inconclusive test, so this leg could never be green on such a machine.
-            Assert.Ignore("ALLOCATIONS ARE NOT MEASURED HERE: no allocation counter on this machine sees a known 100 KB allocation");
+            Assert.Ignore("ALLOCATIONS ARE NOT MEASURED HERE: no allocation counter on this machine sees a known 100 KB allocation (the recorder: " + none + " for nothing, " + all + " and "
+                + again + " for " + ProbeObjects + ")");
             return 0;
+        }
+
+        /// <summary>How many allocations this thread makes in action, as Unity's AllocatingGCMemoryConstraint counts them: switching the recorder off first empties it.</summary>
+        static int Recorded(Action action)
+        {
+            UnityEngine.Profiling.Recorder r = UnityEngine.Profiling.Recorder.Get("GC.Alloc");
+            r.enabled = false;
+            r.FilterToCurrentThread();
+            r.enabled = true;
+            try { action(); }
+            finally
+            {
+                r.enabled = false;
+                r.CollectFromAllThreads();
+            }
+            return r.sampleBlockCount;
         }
 
         [Test]
@@ -93,8 +115,8 @@ namespace CriticalMass.Runtime.Tests
         {
             // the measure itself must see a real allocation (a zero test that cannot fail verifies nothing)
             object keep = null;
-            long bytes = Measure(() => keep = new int[64], out string how);
-            Assert.Greater(bytes, 0, "a new int[64] was not seen by " + how);
+            long seen = Measure(() => keep = new int[64], out string how);
+            Assert.Greater(seen, 0, "a new int[64] was not seen by " + how);
             Assert.IsNotNull(keep);
         }
 
@@ -153,6 +175,7 @@ namespace CriticalMass.Runtime.Tests
         public void NumberCacheAndLoadingLinesAllocateNothingAfterFirstUse()
         {
             for (int i = 0; i < 1000; i++) NumberCache.Int(i);
+            LoadingScreen.StepLine(LoadStep.Dressing, 0f);   // its lines are built once, on first use
             AssertNoAllocation(() =>
             {
                 for (int i = 0; i < 1000; i++) NumberCache.Int(i);
@@ -163,6 +186,8 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void FrameCostSectionsAllocateNothing()
         {
+            FrameCost.Exit(FrameCost.Slot.Hud, FrameCost.Enter());   // its tables are built once, on first use
+            FrameCost.ClearFrame();
             AssertNoAllocation(() =>
             {
                 for (int i = 0; i < 1000; i++)

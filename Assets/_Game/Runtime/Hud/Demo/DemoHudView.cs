@@ -274,21 +274,25 @@ namespace CriticalMass.Runtime.Hud
             }
         }
 
-        void ApplyChip(HudState s, float dt)
+        readonly ChipHold _chipHold = new ChipHold();
+
+        void ApplyChip(World w, HudState s, float dt)
         {
             if (_chip == null) return;
             DemoHudUi.Show(_chip, !s.NoHill);
-            string words = MatchScreenTwo.Chip(s);
+            ChipSay say = _chipHold.Step(w, s, dt);
+            string words = MatchScreenTwo.Chip(s, say);
             if ((ContainedText.Of(_chipWords)?.Source ?? _chipWords.text) != words)
             {
                 Changes++;
                 HudText.Set(_chipWords, words);
-                int t = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
+                // the crest of whom the words name; when a team's own kaiju stops its points, the team that stands there
+                int t = s.HillOpensIn > 0 || say.Why == ChipWhy.Blocked ? (s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1) : say.Scores - 1;
                 DemoHudUi.Show(_chipCrest.Image, t >= 0);
                 if (t >= 0) Icon(_chipCrest, UiIcons.Crest[t]);
-                float x = t >= 0 ? 44f : 16f, wide = Mathf.Min(ContainedText.NaturalWidth(_chipWords) + 2f, ChipW - x - 16f), w = x + wide + 16f;
-                MenuUi.Place(_chip, 246f - w * 0.5f, 84f, w, ChipH);
-                MenuUi.Place(_chipPlate.rectTransform, 0f, 0f, w, ChipH);
+                float x = t >= 0 ? 44f : 16f, wide = Mathf.Min(ContainedText.NaturalWidth(_chipWords) + 2f, ChipW - x - 16f), all = x + wide + 16f;
+                MenuUi.Place(_chip, 246f - all * 0.5f, 84f, all, ChipH);
+                MenuUi.Place(_chipPlate.rectTransform, 0f, 0f, all, ChipH);
                 DemoHudUi.At(_chipWords, CMTokens.Ui, 22, x, 24f, wide);
             }
             bool late = !s.FreePlay && !s.Ended && s.ClockRemaining <= MatchScreenTwo.LastSeconds;
@@ -383,11 +387,10 @@ namespace CriticalMass.Runtime.Hud
             _message = DemoHudUi.Words(rt, "Message", Head, Size(34, 28), Bold ? BoldLook.OnGold : DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, At(37f, 36f), 700f, "", 0f);
         }
 
-        /// <summary>MatchScreenTwo's first seconds: the goal stays, only an alarm takes its place.</summary>
+        /// <summary>MatchScreenTwo's first seconds: the goal stays, only an alarm or the answer to a press takes its place.</summary>
         bool _quietStart, _quietSeen, _jobStart, _jobSeen;
 
-        /// <summary>May a message of this urgency take the line now?</summary>
-        bool MayShow(Urgency level) => !(_quietStart && level < Urgency.Alarm) && !(_jobStart && level < Urgency.Answer) && !DemoGuide.Quiet;
+        bool MayShow(Urgency level) => DemoMessages.MayShow(level, DemoGuide.Quiet, _quietStart || _jobStart);
 
         // ---- beside "Go to the hill": how far, and an arrow that turns with the way
 
@@ -997,7 +1000,7 @@ namespace CriticalMass.Runtime.Hud
         int _feedTicks;
         float _shortPressAt = -100f;
 
-        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a jump or a dash that helps now (twice at most), a station, a bush, the load, how to walk (once), the ground.</summary>
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a blow that lands, a jump or a dash that helps now (each twice at most), a station, a bush, the load, how to walk (once), the ground.</summary>
         void ApplyPrompt(World w, HudState s, int load, bool hidden)
         {
             int kind = 0, count = -1;
@@ -1022,6 +1025,7 @@ namespace CriticalMass.Runtime.Hud
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
                 if (feeding > 0) progress = Mathf.Clamp01(feeding / (float)Delivery.WindupTicks(w.Config));
             }
+            else if (move == MoveHint.Hit) { kind = 15; action = "Attack"; text = MoveHints.Words; }
             else if (move != MoveHint.None) { kind = 14; action = move == MoveHint.Jump ? "Jump" : "Dodge"; text = MoveHints.Words; }
             else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && hand == HandJob.None) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
@@ -1079,6 +1083,7 @@ namespace CriticalMass.Runtime.Hud
                     break;
                 case 8: Say(text); break;
                 case 14: Key(InputGlyphs.ForAction(action)); Say(text); break;
+                case 15: Say(MoveHints.ReachWords); Key(InputGlyphs.ForAction(action)); Say(text); break;
                 case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);
@@ -1346,7 +1351,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyGuide(w);
             Seat(panel);
             ApplyScore(s);
-            ApplyChip(s, dt);
+            ApplyChip(w, s, dt);
             s.GoalOpen = DemoGuide.GoalOpen;
             s.Still = HillGuide.Still;
             s.Wins = DemoHudWords.WinsNow(w.Match.Time, FirstMinutes.On && GameSettings.GuideOn);
