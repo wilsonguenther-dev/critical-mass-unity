@@ -102,7 +102,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your friends"), (GuideStep.Heal, "Left click a hurt friend to heal"), (GuideStep.KeepUp, "Keep them standing. That's your job"),
                 (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing in the ring scores"),
-                (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Egg: whoever feeds it most gets it"),
+                (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Whoever feeds the egg more gets the kaiju"),
                 (GuideStep.Gather, "Hold E at a glowing bulb, then feed the egg"), (GuideStep.Feed, "Hold E at a glowing bulb, then feed the egg"),
             })
                 Assert.AreEqual(words, Say(step), step.ToString());
@@ -111,10 +111,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Hold E here to feed it", DemoGuide.HoldWords(ControlDevice.KeyboardMouse));
             Assert.AreEqual("Turn the wheel, then F puts it back", DemoGuide.PutBackWords(ControlDevice.KeyboardMouse, false), "after one square his tool still digs");
             Assert.AreEqual("It chose Azure. Now hold the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
-            Assert.AreEqual("It chose Crimson. Keep away from it", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
+            Assert.AreEqual("It chose Crimson. Hit it together to knock it down", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
             Assert.AreEqual("It chose nobody. Now hold the hill", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
             Assert.AreEqual("The kaiju is wild. Keep away from it", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
-            Assert.AreEqual("It chose Azure. Keep away from it", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
+            Assert.AreEqual("It chose Azure. Hit it together to knock it down", DemoGuide.Chose(KaijuState.Azure, TeamId.Crimson), "for a Crimson player it is the other way round");
         }
 
         /// <summary>A first-time player read "F1: corruption to 100, then Hatch now" as his goal. Nothing he can see may speak of our tools.</summary>
@@ -245,7 +245,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s));
             Assert.AreEqual("Nothing eats this now. X drops it", DemoGuide.NoUseWords("X"));
             s.Kaiju = KaijuState.Crimson; s.KaijuNear = true;
-            Assert.AreEqual(DemoHudWords.KeepOffCrimson, DemoHudWords.Line(GuideStep.None, s), "danger first");
+            Assert.AreEqual(DemoHudWords.HitCrimsons, DemoHudWords.Line(GuideStep.None, s), "danger first");
             s.Alive = false;
             Assert.AreEqual("", DemoHudWords.Line(GuideStep.None, s), "knocked out: the page says what he can do");
         }
@@ -400,7 +400,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 }
                 var goals = new System.Collections.Generic.HashSet<string>
                 {
-                    DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.KeepOffAzure, DemoHudWords.KeepOffCrimson,
+                    DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.HitAzures, DemoHudWords.HitCrimsons,
                     DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
                     DemoHudWords.StayOnTheHill, DemoHudWords.OnTheHill, DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Crimson, 900),
                 };

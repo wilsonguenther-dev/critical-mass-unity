@@ -227,8 +227,8 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (k)
             {
-                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.NowTheHill : "It chose Azure. Keep away from it";
-                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.NowTheHill : "It chose Crimson. Keep away from it";
+                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.NowTheHill : "It chose Azure. " + DemoHudWords.KnockItDown;
+                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.NowTheHill : "It chose Crimson. " + DemoHudWords.KnockItDown;
                 case KaijuState.Berserk: return DemoHudWords.KeepOut;
                 default: return "It chose nobody. " + DemoHudWords.NowTheHill;
             }
@@ -263,7 +263,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Follow: return DemoHudWords.GoToTheHill;
                 case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.OnTheHill;
                 case GuideStep.HillWins: return "Most hill time at the end wins";
-                case GuideStep.EggNews: return "Egg: whoever feeds it most gets it";
+                case GuideStep.EggNews: return "Whoever feeds the egg more gets the kaiju";
                 case GuideStep.Gather:
                 case GuideStep.Feed: return FeedWords(device);
                 case GuideStep.Throw: return DemoHudWords.TakeToTheEgg;

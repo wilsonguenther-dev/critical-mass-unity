@@ -714,7 +714,7 @@ namespace CriticalMass.Sim.Bots
             // --- utilities ---
             double uFight = 0;
             int fightTarget = -1;
-            double engage = job == TeamBrain.JobKite ? w.Config.Depth.BotBrain.KiteEngageRange : KaijuEngageRange;   // b15: a kiter goes to the Kaiju
+            double engage = job == TeamBrain.JobKite ? DemoHooks.GoesForItFrom(w, w.Config.Depth.BotBrain.KiteEngageRange) : KaijuEngageRange;   // b15: a kiter goes to the Kaiju
             if (role == BotsState.RoleFightKaiju && P.KaijuHostile && P.KaijuD2 <= engage * engage)
             {
                 // CM-19: 1.0 above LowHp (0.95 x hp never beat holdHill 0.7 + 0.25 inertia under strict gt).
