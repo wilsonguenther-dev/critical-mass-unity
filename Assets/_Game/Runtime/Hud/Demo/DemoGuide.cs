@@ -70,7 +70,7 @@ namespace CriticalMass.Runtime.Hud
             _egg = egg;
             if (_told || !WarnNow(egg, until)) return;
             _told = true;
-            DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.EggCracking, View.Art.NewKaijuEgg.Purple(w)));
+            DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.EggCracking, View.Art.NewKaijuEgg.Purple(w)), Shout.EggWarning);
         }
 
         /// <summary>Back at the title: the next player has done nothing yet, and may not know how to look around.</summary>
