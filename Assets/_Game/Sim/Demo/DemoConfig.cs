@@ -36,6 +36,8 @@ namespace CriticalMass.Sim.Config
         /// <summary>What a player's blow can take down (his own side's walls, raised blocks): DemoHooks.Breaks.cs. Fingerprinted only while
         /// one of its settings is on.</summary>
         public BreaksDemoConfig Breaks = new BreaksDemoConfig();
+        /// <summary>An enemy within reach at the press cannot simply walk out of the swing: DemoHooks.Swings.cs. Fingerprinted only while it is on.</summary>
+        public SwingsDemoConfig Swings = new SwingsDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -45,6 +47,7 @@ namespace CriticalMass.Sim.Config
             c.Juvenile = Juvenile.Clone();
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
+            c.Swings = Swings.Clone();
             return c;
         }
     }
