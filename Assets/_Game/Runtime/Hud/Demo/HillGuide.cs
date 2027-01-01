@@ -29,6 +29,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>He has not been there yet, or comes no nearer: the way on the ground is due.</summary>
         public static bool Shows => Has && Lead.Shows;
         internal static HillWay Path => Way;
+        /// <summary>The goal line sends him to the hill now, or says what wins (DemoHudView sets it).</summary>
+        public static bool Leads { get; internal set; }
 
         /// <summary>One look at the match, once a frame; it only thinks when the match has moved on.</summary>
         internal static void Tick(World w, int me)
@@ -84,7 +86,7 @@ namespace CriticalMass.Runtime.Hud
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Has = false;
+            Has = Leads = false;
             _world = null;
             _tick = _frame = -1;
             _angle = _speed = 0f;

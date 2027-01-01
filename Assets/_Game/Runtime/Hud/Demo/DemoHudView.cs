@@ -1265,7 +1265,9 @@ namespace CriticalMass.Runtime.Hud
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
             line = quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt);
-            ApplyLine(line, panel, quiet, HillGuide.Has && s.HasPlayer && (s.OffHill || s.BesideHill) && DemoHudWords.LeadsToTheHill(line));
+            bool away = HillGuide.Has && s.HasPlayer && (s.OffHill || s.BesideHill), way = away && DemoHudWords.LeadsToTheHill(line);
+            HillGuide.Leads = way || (away && ReferenceEquals(line, DemoHudWords.Wins(s.Team, s.ClockRemaining)));
+            ApplyLine(line, panel, quiet, way);
             if (_wayShown && !quiet) PointTheWay(w);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);

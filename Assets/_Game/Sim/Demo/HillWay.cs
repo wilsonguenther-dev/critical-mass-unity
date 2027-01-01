@@ -8,7 +8,8 @@ using CriticalMass.Sim.Grid;
 namespace CriticalMass.Sim.Core
 {
     /// <summary>Which way to walk to the hill now, and how far it is. It looks a few steps along the way that can be
-    /// walked: an arrow straight at the hill points over the edge of the base, past the bridge (who follows it slides along the edge and gets there too).</summary>
+    /// walked: an arrow straight at the hill points over a gap or through a wall from many places. From the healing spot the two are
+    /// nearly the same, and who walks straight at it gets there as well.</summary>
     public sealed class HillWay
     {
         /// <summary>The arrow points at the place he reaches after so many metres of the way.</summary>

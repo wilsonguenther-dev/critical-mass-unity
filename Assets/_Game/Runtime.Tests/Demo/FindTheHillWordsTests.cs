@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.View;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -12,7 +15,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     public sealed class FindTheHillWordsTests
     {
         [TearDown]
-        public void TearDown() => FirstMinutes.Override = null;
+        public void TearDown() => FirstMinutes.Override = HillTrail.Override = null;
 
         static HudState Far() => new HudState
         {
@@ -130,9 +133,9 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         static readonly Vector2 Me = new Vector2(960f, 540f);
 
-        /// <summary>On every side: it stands exactly where the arrow points, clear of every box with air between, and inside the picture.</summary>
+        /// <summary>On every side: it stands where the arrow points or a little beside it, clear of every box with air between, and inside the picture.</summary>
         [Test]
-        public void TheMarkStandsWhereTheArrowPointsAndNeverAtABox([Values] bool tv)
+        public void TheMarkStandsOnTheSideTheArrowPointsToAndNeverAtABox([Values] bool tv)
         {
             CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
             try
@@ -146,11 +149,10 @@ namespace CriticalMass.Runtime.Tests.Demo
                     {
                         var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
                         Vector2 half = DemoHillMark.Half * size;
-                        bool ray = HudEdgeMarkers.OnTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, out Vector2 at);
-                        // at TV size there is no room between him and the line over him: then it stands as near to that side as there is room
-                        if (!ray) Assert.IsTrue(tv, deg + " degrees at size " + size);
-                        at = HudEdgeMarkers.NearTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n);
-                        Assert.Less(Vector2.Angle(at - Me, dir), ray ? 0.5f : 61f, deg + " degrees: another side");
+                        Vector2 at = HudEdgeMarkers.NearTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n);
+                        float off = Vector2.Angle(at - Me, dir);
+                        Assert.LessOrEqual(off, tv ? 60.5f : HudEdgeMarkers.EdgeTurn + 0.5f, deg + " degrees: another side");
+                        if (HudEdgeMarkers.OnTheRay(Me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, out _, 0.99f)) Assert.Less(off, 0.5f, deg + " degrees: nothing is in its way");
                         Assert.Greater((at - Me).magnitude, 80f, deg + " degrees: on himself");
                         Rect mine = HudEdgeMarkers.Box(at, half, 1f);
                         Assert.IsTrue(mine.xMin >= 0f && mine.yMin >= 0f && mine.xMax <= 1920f && mine.yMax <= 1080f);
@@ -163,6 +165,61 @@ namespace CriticalMass.Runtime.Tests.Demo
                     }
             }
             finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        [Test]
+        public void TheWayInTheWorldWaitsForAYesAndForTheLine()
+        {
+            HillTrail.Override = null;
+            Assert.IsFalse(HillTrail.Default, "the owners see pictures first");
+            Assert.IsTrue(HillTrail.Due(true, true, true, true, true));
+            Assert.IsFalse(HillTrail.Due(false, true, true, true, true), "off");
+            Assert.IsFalse(HillTrail.Due(true, true, true, false, true), "he has been there and is not lost");
+            Assert.IsFalse(HillTrail.Due(true, true, true, true, false), "the line sends him somewhere else, or warns him");
+            var map = new MapDef { Width = 60, Height = 60, Cells = new byte[3600], Hill = new HillDef { X = 30, Z = 30 } };
+            for (int i = 0; i < map.Cells.Length; i++) map.Cells[i] = Cell.Floor;
+            HillTrailView.BannerSpot(map, 7, out double bx, out double bz);
+            Assert.AreEqual(30, bx, 0.01);
+            Assert.AreEqual(22.2, bz, 0.01, "behind the ring");
+            Assert.Greater(SimSpace.ToWorld(bx, 0, bz).z, SimSpace.ToWorld(30, 0, 30).z, "that is up on the screen");
+            map.Cells[22 * 60 + 30] = 0;
+            HillTrailView.BannerSpot(map, 7, out bx, out bz);
+            Assert.AreNotEqual(30, bx, "not over a gap");
+            Assert.AreEqual(7.8, Math.Sqrt((bx - 30) * (bx - 30) + (bz - 30) * (bz - 30)), 0.01);
+            Assert.AreEqual(0f, HillTrailView.HeadSize(0f));
+            Assert.AreEqual(1f, HillTrailView.HeadSize(8f));
+            Assert.AreEqual(0f, HillTrailView.HeadSize(HillTrailView.First + HillTrailView.Heads * HillTrailView.Gap), 1e-4f, "nothing pops at the end");
+        }
+
+        /// <summary>Every face looks outwards: a shape that is inside out shows only its ink line.</summary>
+        [Test]
+        public void TheShapesAreNotInsideOut()
+        {
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            HillTrailView.HeadMesh(v, t);
+            int up = 0;
+            for (int i = 0; i < t.Count; i += 3)
+            {
+                Vector3 n = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                Assert.Greater(n.magnitude, 1e-4f);
+                Assert.Greater(n.y, -1e-4f, "nothing looks into the ground");
+                if (n.y > 1e-3f) up++;
+            }
+            Assert.AreEqual(4, up, "two strokes of two triangles");
+            v.Clear(); t.Clear();
+            HillTrailView.PoleMesh(v, t);
+            for (int i = 0; i < t.Count; i += 3)
+            {
+                Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]], n = Vector3.Cross(b - a, c - a), mid = (a + b + c) / 3f;
+                Assert.Greater(Vector3.Dot(n, new Vector3(mid.x, 0f, mid.z)) + Mathf.Max(0f, n.y), 0f, "the pole's sides look away from its middle");
+            }
+            v.Clear(); t.Clear();
+            HillTrailView.ClothMesh(v, t);
+            Assert.AreEqual(0, t.Count % 12);
+            Vector3 first = Vector3.Cross(v[t[1]] - v[t[0]], v[t[2]] - v[t[0]]);
+            Assert.Greater(first.y, 0f, "its front looks at the sky");
+            Assert.Less(first.z, 0f, "and at the camera");
         }
 
         [Test]
