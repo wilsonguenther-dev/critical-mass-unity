@@ -16,7 +16,7 @@ namespace CriticalMass.Runtime.View.B17
     /// </summary>
     public static class MovesHelp
     {
-        public const string HeavyLine = "Heavy (hold attack)", ComboLine = "Combo (attack on a hit)", SlideLine = "Slide (dodge while travelling)",
+        public const string HeavyLine = "Heavy (hold attack)", ComboLine = "Combo (attack on a hit)", SlideLine = "Slide (dash while travelling)",
             GlideLine = "Glide, Healer (hold jump)", TntLine = "TNT, Demolitionist";
 
         /// <summary>Card lines in order (after Guard / parry).</summary>
@@ -34,7 +34,7 @@ namespace CriticalMass.Runtime.View.B17
             {
                 case HeavyLine: return "Attack";
                 case ComboLine: return "Attack";
-                case SlideLine: return "Dodge";
+                case SlideLine: return "Dash";
                 case GlideLine: return "Jump";
                 case TntLine: return "Build / mine";
                 default: return null;
@@ -92,7 +92,7 @@ namespace CriticalMass.Runtime.View.B17
                 case Verb.Guard: return k + "HOLD TO GUARD, TAP AS HE SWINGS TO PARRY";
                 case Verb.Heavy: return "HOLD " + k + "CHARGE A HEAVY";
                 case Verb.Combo: return k + "PRESS AGAIN AS THE HIT LANDS";
-                case Verb.Slide: return "SPRINTING: " + (string.IsNullOrEmpty(key) ? "DODGE" : key.ToUpperInvariant()) + " TO SLIDE";   // readability-4 item 5: plain words
+                case Verb.Slide: return "SPRINTING: " + (string.IsNullOrEmpty(key) ? "DASH" : key.ToUpperInvariant()) + " TO SLIDE";   // readability-4 item 5: plain words
                 case Verb.Glide: return "HOLD " + k + "IN THE AIR: GLIDE";
                 case Verb.JumpEvade: return k + "JUMP OVER A GROUND SWING";
                 case Verb.Tnt: return k + "THROW TNT (ATTACK SWINGS YOUR PRYBAR)";

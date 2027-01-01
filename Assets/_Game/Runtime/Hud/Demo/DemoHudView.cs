@@ -113,6 +113,7 @@ namespace CriticalMass.Runtime.Hud
             BuildTag(Make(DemoBox.Tag));
             BuildPrompt(Make(DemoBox.Prompt));
             BuildWood(Make(DemoBox.Wood));
+            if (MovesCorner.On) BuildMoves(Make(DemoBox.Moves));
             // the open demo board belongs to another canvas; this keeps markers and name tags off it
             _panelSpace = MenuUi.Rt(_safe, "Demo Board Space");
             Put(_panelSpace, DemoHudLayout.PanelBoard);
@@ -164,6 +165,7 @@ namespace CriticalMass.Runtime.Hud
             _tv = TvSize.On;
             _tvPanel = panel;
             foreach (DemoBox b in new[] { DemoBox.Score, DemoBox.Load, DemoBox.Player, DemoBox.Tag, DemoBox.Wood }) Place(b, DemoHudLayout.Approved(b, false, panel), panel);
+            if (_box[(int)DemoBox.Moves] != null) Place(DemoBox.Moves, DemoHudLayout.Approved(DemoBox.Moves, false, panel), panel);
             Put(_panelSpace, DemoHudLayout.PanelBoard);
             _messageSeen = -1;          // the line, the kaiju and the prompt are laid with their words
             _kaijuMode = -1;
@@ -913,6 +915,48 @@ namespace CriticalMass.Runtime.Hud
             Set(_wood, NumberCache.Int(BuilderBank.Whole(w, s.Team)));
         }
 
+        // ---------------------------------------------------------------- the jump and the dash beside the swing and the skill (MovesCorner)
+
+        DemoKey _jumpKey, _dashKey;
+        Text _jumpWord, _dashWord, _dashWait;
+
+        void BuildMoves(RectTransform rt)
+        {
+            _ = new DemoTray(rt, 200f, 72f, 14f);
+            _jumpKey = new DemoKey(rt, "Jump Key", 0.8f);
+            _dashKey = new DemoKey(rt, "Dash Key", 0.8f);
+            _jumpWord = Label(rt, "Jump", CMTokens.Ui, 24, TextAnchor.MiddleLeft, 0f, 29f, 60f, MovesCorner.Jump, 2f);
+            _dashWord = Label(rt, "Dash", CMTokens.Ui, 24, TextAnchor.MiddleLeft, 0f, 60f, 60f, MovesCorner.Dash, 2f);
+            _dashWait = Label(rt, "Dash Seconds", DemoHudLook.Letters, Size(28, 24), TextAnchor.MiddleRight, 188f, 61f, 24f);
+        }
+
+        /// <summary>The keys in use now, one under the other, and the two words behind the wider one.</summary>
+        void MoveKeys()
+        {
+            if (_jumpKey == null) return;
+            _jumpKey.Set(InputGlyphs.ForAction("Jump"));
+            _dashKey.Set(InputGlyphs.ForAction("Dodge"));
+            _jumpKey.At(12f, 7f);
+            _dashKey.At(12f, 38f);
+            float x = 22f + Mathf.Max(_jumpKey.Width, _dashKey.Width), wide = Mathf.Max(30f, 164f - x);
+            DemoHudUi.At(_jumpWord, CMTokens.Ui, 24, x, 29f, wide);
+            DemoHudUi.At(_dashWord, CMTokens.Ui, 24, x, 60f, wide);
+        }
+
+        void ApplyMoves(World w, HudState s)
+        {
+            RectTransform rt = _box[(int)DemoBox.Moves];
+            if (rt == null) return;
+            bool on = s.HasPlayer && (s.Alive || !Menus.KnockedOutBoard.Shown);
+            DemoHudUi.Show(rt, on);
+            if (!on) return;
+            float left = s.Alive && Dodge.On(w) ? (float)MatchSpeed.ToReal((w.Dodges.Ready[LocalSeat.Actor] - w.Tick) / (double)w.Config.SimHz) : 0f;
+            bool wait = left > 0.05f;
+            DemoHudUi.Show(_dashWait, wait);
+            if (wait) Set(_dashWait, NumberCache.Int(Mathf.CeilToInt(left)));
+            DemoHudUi.Colour(_dashWord, wait ? CMTokens.WithAlpha(DemoHudLook.Cream, 0.55f) : DemoHudLook.Cream);
+        }
+
         // ---------------------------------------------------------------- the one prompt
 
         struct Piece
@@ -946,19 +990,24 @@ namespace CriticalMass.Runtime.Hud
         int _feedTicks;
         float _shortPressAt = -100f;
 
-        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a station, a bush, the load, how to walk (once), the ground.</summary>
+        /// <summary>Which prompt there is, most useful first: a throw being aimed, the egg he stands at with a load, a jump or a dash that helps now (twice at most), a station, a bush, the load, how to walk (once), the ground.</summary>
         void ApplyPrompt(World w, HudState s, int load, bool hidden)
         {
             int kind = 0, count = -1;
             string text = null, action = null;
             float progress = -1f;
             int me = LocalSeat.Actor;
-            bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
+            bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), pad);
             bool turn = CameraTurnHint.Due && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             HandJob hand = s.HasPlayer ? DemoAsks.AtHand(w, me) : HandJob.None;
             int feeding = s.HasPlayer ? w.Actors[me].DeliverTicks : 0;
             if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or was hit: the egg got nothing
             _feedTicks = feeding;
+            bool walk = FirstMinutes.On && GameSettings.GuideOn ? w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds : DemoHudWords.MoveDue(w.Match.Time, LineWords);
+            bool still = GameSettings.GuideOn && !hidden && s.HasPlayer && s.Alive && !DemoGuide.Quiet && !BiomassThrow.Aiming && hand == HandJob.None && !DemoPrompts.Station.Fresh && !walk && _stateAsk == null
+                && !(turn && w.Match.Time < CameraTurnHint.FirstSeconds) && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
+            MoveHint move = MoveHints.Step(w, me, still, !view && !ViewHintGate.ComesSoon(w.Match.Time, pad), Time.deltaTime);
             if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet) kind = 0;
             else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; if (BiomassThrow.AtTheEgg) text = DemoHudWords.ToFeed; }
             else if (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)
@@ -966,6 +1015,7 @@ namespace CriticalMass.Runtime.Hud
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
                 if (feeding > 0) progress = Mathf.Clamp01(feeding / (float)Delivery.WindupTicks(w.Config));
             }
+            else if (move != MoveHint.None) { kind = 14; action = move == MoveHint.Jump ? "Jump" : "Dodge"; text = move == MoveHint.Jump ? MoveHints.JumpWords : MoveHints.DashWords; }
             else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && hand == HandJob.None) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
             {
@@ -973,9 +1023,10 @@ namespace CriticalMass.Runtime.Hud
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
             else if (hand != HandJob.None) { kind = 4; action = "Interact"; text = hand == HandJob.PickUpCrystals ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (DemoAsks.DigsForNothing(w, me)) { kind = 8; text = DemoGuide.NothingEats; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
-            else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
-            else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
+            else if (walk && FirstMinutes.On && GameSettings.GuideOn) { kind = 9; text = DemoHudWords.JustMoveWith; }
+            else if (walk) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (turn && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {
@@ -1020,6 +1071,7 @@ namespace CriticalMass.Runtime.Hud
                     Say(MenuWords.Sentence(text) + (n != null ? ": " + n : string.Empty));
                     break;
                 case 8: Say(text); break;
+                case 14: Key(InputGlyphs.ForAction(action)); Say(text); break;
                 case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);
@@ -1225,7 +1277,7 @@ namespace CriticalMass.Runtime.Hud
                 Rect r = HudZones.ScreenRectOf(line, _canvas);
                 _lineArea = new Rect(r.x / fit, r.y / fit, r.width / fit, r.height / fit);
             }
-            bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing &&
+            bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing && !CriticalMass.Runtime.View.Demo.HatchMoment.FaceToFace(w, _driver.Alpha) &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
             PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, YouSizeAt(w.Match.Time));
         }
@@ -1249,6 +1301,7 @@ namespace CriticalMass.Runtime.Hud
             MatchScreenTwo.Fade(_box[(int)DemoBox.Player], come);
             MatchScreenTwo.Fade(_box[(int)DemoBox.Load], come);
             MatchScreenTwo.Fade(_box[(int)DemoBox.Wood], come);
+            MatchScreenTwo.Fade(_box[(int)DemoBox.Moves], come);
         }
 
         /// <summary>Everything the boxes show. quiet = no line and no prompt (a full-screen moment, or the match is over).</summary>
@@ -1275,6 +1328,7 @@ namespace CriticalMass.Runtime.Hud
                 _abilityKey.Set(InputGlyphs.ForAction("Ability"));
                 _attackKey.At(412f - _attackKey.Width * 0.5f, 81f);
                 _abilityKey.At(498f - _abilityKey.Width * 0.5f, 81f);
+                MoveKeys();
             }
             if (MatchScreenTwo.On)
             {
@@ -1302,6 +1356,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
             DemoHudUi.Show(_box[(int)DemoBox.Player], s.Alive || !Menus.KnockedOutBoard.Shown);
+            ApplyMoves(w, s);
             ApplyPrompt(w, s, load, quiet);
             ApplyWood(w, s);
             DemoHudUi.Show(_box[(int)DemoBox.Tag], DemoHudLayout.Shown(DemoBox.Tag, panel) && _tagShows > 0f);

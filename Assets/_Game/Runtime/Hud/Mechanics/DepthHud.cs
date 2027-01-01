@@ -604,7 +604,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     action = "Interact";
                     progress = DepthRead.RepairProgress01(w);
                 }
-                else if (food && a.Cls != ClassId.Farmer && DepthRead.HandoffTarget(w, me) >= 0) { words = DepthWords.PassToFarmer; action = "Interact"; }
+                else if (food && a.Cls != ClassId.Farmer && DepthRead.HandoffTarget(w, me) >= 0 && !(DemoHud.Active && DemoAsks.NothingEats(w))) { words = DepthWords.PassToFarmer; action = "Interact"; }
                 else if ((food || woodWater) && f.InBase && DepthRead.SourcesOn(w)) { words = DepthWords.Bank; action = "Interact"; }
                 else if (!food && a.CarryAmount <= 0 && a.Cls == ClassId.Farmer && f.InBase && f.FoodStock > 0 && DepthRead.SourcesOn(w)) { words = DepthWords.Withdraw; action = "Interact"; }
                 else if (f.InStation && !StationPanel.IsOpen) { words = DepthWords.OpenStation; action = "OpenStation"; }

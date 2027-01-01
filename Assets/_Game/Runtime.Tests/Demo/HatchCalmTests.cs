@@ -1,4 +1,5 @@
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
@@ -20,6 +21,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ArtMapping.HatchlingSeconds - GrowingUp.Charge, c.GrowsAt, 1e-9);
             Assert.AreEqual(GrowingUp.Charge, c.ChangesAt, 1e-9);
             Assert.AreEqual(GrowingUp.Charge + GrowingUp.Over, c.GrowSeconds, 1e-9, "calm until the roar is over");
+            Assert.AreEqual(KaijuGait.WakeSeconds, c.Unsure, 1e-9, "with the rule or without it, it takes as long to wake");
             Assert.AreEqual(HatchStory.Leaves, c.Stands, 1e-9, "the rules let it stand as long as it is seen standing");
             Assert.Less(HatchStory.Arrives, c.GrowsAt);
         }

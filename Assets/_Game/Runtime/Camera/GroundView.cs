@@ -573,6 +573,7 @@ namespace CriticalMass.Runtime.Camera
             bool haveLine = _lastFramed >= 0;
             double ex = _lastFramedX, ez = _lastFramedZ;
             double lineYaw = haveLine ? GroundCamera.YawToward(mx, mz, ex, ez, _ownYaw) : _ownYaw;
+            FightFrame.Silhouette(w.Actors[me].Cls, 0, out _, out double tall);
             double clearPlus = 1, clearMinus = 1, clearNone = 1, plusHalf = 0, minusHalf = 0, plusQuarter = 0, minusQuarter = 0;
             if (enabled && haveLine)
             {
@@ -590,7 +591,7 @@ namespace CriticalMass.Runtime.Camera
                 if (!CombatFrame.Orbit)
                 {
                     // fix/px-rough-spots pass 3: the no-turn pose at his own yaw; Turn +1 = the lens on the left (side -1)
-                    double NoTurn(int side) => CombatFrame.NoTurnClear(w.Map, fx, gyM + FollowCamera.ThirdPivotHeight, fz, _ownYaw, side, k1, mx, myC, mz, ex, eyC, ez, _scn, _scnCount);
+                    double NoTurn(int side) => CombatFrame.NoTurnClear(w.Map, fx, gyM + FollowCamera.ThirdPivotHeight, fz, _ownYaw, side, k1, mx, myC, mz, ex, eyC, ez, _scn, _scnCount, tall);
                     clearPlus = NoTurn(-1);
                     clearMinus = NoTurn(1);
                     clearNone = Math.Max(clearPlus, clearMinus) >= CombatFrame.WallShare ? 1 : NoTurn(0);
@@ -628,6 +629,7 @@ namespace CriticalMass.Runtime.Camera
                 ClearPlusQuarter = plusQuarter,
                 ClearMinusQuarter = minusQuarter,
                 Manual = _manual,
+                Tall = tall,
                 NoClearFrame = clearNone < CombatFrame.WallShare,
             };
             _combat.Step(input);
@@ -1407,8 +1409,11 @@ namespace CriticalMass.Runtime.Camera
         bool BodyHides(World w, int who, double x, double z, double radius, double height, double px, double py, double pz)
         {
             double y = GroundHeight.At(w.Map, x, z);
-            return BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
-                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, BodyGhost.AmountOf(who) > 0f);
+            bool gone = BodyGhost.AmountOf(who) > 0f;
+            Vector2 looks = BodyGhost.Looks(who);
+            return BodyGhost.Covers(who, _follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, x, y, z, looks.x, looks.y, height, gone)
+                || BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
+                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, gone);
         }
 
         /// <summary>The egg on its stand is between the lens and this body.</summary>

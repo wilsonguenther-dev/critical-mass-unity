@@ -132,7 +132,9 @@ namespace CriticalMass.Runtime.View.Demo
 
             _model.Transform.localPosition = at;
             _model.Transform.localScale = _model.BaseScale * _scale;
-            _model.SetFacing(Quaternion.Euler(0f, SimSpace.YawDeg(facing), 0f));
+            Quaternion looks = Quaternion.Euler(0f, SimSpace.YawDeg(facing), 0f);
+            _model.SetFacing(looks);
+            Dressing.BodyGhost.Turned(Dressing.BodyGhost.Young, looks);
             if (!_measured) Measure();
             Pose(w, s, sim, (float)dt, moved, turned, hopping);
         }

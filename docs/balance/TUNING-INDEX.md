@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1193 fields.
+1195 fields.
 
 ## (top level)
 
@@ -1246,6 +1246,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.FirstLife` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and easiest within FirstNear, or the one he strikes; the others keep to their own work and ... |
 | `Depth.Demo.Bots.FirstNear` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstLevel` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.FirstFarmer` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and this many against a Farmer, whose first minute is the food and the egg, not the hill. |
 | `Depth.Demo.Bots.FirstBreath` | 45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | After his first knock-out the others come only this many seconds later. |
 | `Depth.Demo.Bots.FirstEasy` | 35 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and the limit of FirstLevel holds this much longer, s. |
 | `Depth.Demo.Bots.FirstEnough` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | With this many knock-outs he needs none of it any more: all of it ends at once. |
@@ -1274,7 +1275,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Waking.Stands` | 3.4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch in which it is calm; for the first Stands of them it does not leave its place. |
 | `Depth.Demo.Waking.Pace` | 0.5 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Share of its walking speed at which it stumbles along until then. |
 | `Depth.Demo.Waking.GrowsAt` | 6.7 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
-| `Depth.Demo.Waking.GrowSeconds` | 5.1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.GrowSeconds` | 5.65 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
 | `Depth.Demo.Waking.ChangesAt` | 1.3 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how far into it the one body takes over from the other. |
+| `Depth.Demo.Waking.Unsure` | 4 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | Seconds after that in which it walks unsurely and still fights nobody: from Pace up to its full speed. |
 | `Depth.Demo.Waking.AfterBlow` | 0.6 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |
 | `Depth.Demo.Waking.AfterKo` | 1 | double | `Assets/_Game/Sim/Demo/Kaiju.Waking.cs` | It begins that long after a blow of its own, and that long after it got up from a knock-out. |

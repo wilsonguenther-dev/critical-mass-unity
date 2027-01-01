@@ -34,6 +34,12 @@ namespace CriticalMass.Sim.Core
 
     public static class DemoAsks
     {
+        /// <summary>No load is of use any more: the egg has hatched, or it will hatch wild whatever anybody brings.</summary>
+        public static bool NothingEats(World w) => w.Match.Hatched || w.Match.BerserkLocked;
+
+        /// <summary>He holds the button at a bulb or a crystal that is of no use any more. The rules let him; the screen says so while he does it.</summary>
+        public static bool DigsForNothing(World w, int me) => NothingEats(w) && w.Actors[me].Alive && w.Actors[me].GatherNodeId >= 0;
+
         /// <summary>The one rule for the prompt and for the player in the tests who presses only what the screen names. The egg comes before
         /// everything else he could do there.</summary>
         public static HandJob AtHand(World w, int me)
@@ -45,7 +51,7 @@ namespace CriticalMass.Sim.Core
                 if (a.Carry == CarryKind.Corruption) return HandJob.FeedCrystals;
                 if (!w.Match.BerserkLocked) return HandJob.FeedBiomass;   // a wild one is nobody's: then the line says how to put it down
             }
-            int node = SimResources.GatherNode(w, me);
+            int node = NothingEats(w) ? -1 : SimResources.GatherNode(w, me);
             return node < 0 ? HandJob.None : w.Nodes[node].Kind == NodeKind.Corruption ? HandJob.PickUpCrystals : HandJob.PickUpBiomass;
         }
 

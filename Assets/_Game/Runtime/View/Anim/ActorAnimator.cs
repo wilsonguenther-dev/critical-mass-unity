@@ -524,6 +524,8 @@ namespace CriticalMass.Runtime.View.Anim
             else _load = 0f;
             _pitch += _load;
             Quaternion rot = Quaternion.Euler(0f, (float)_yaw + twist + _whiffTwist, 0f) * Quaternion.Euler(_pitch + _whiffPitch, 0f, _roll);
+            _body.Strike = _whiffPitch == 0f ? Quaternion.identity
+                : rot * Quaternion.Inverse(Quaternion.Euler(0f, (float)_yaw + twist + _whiffTwist, 0f) * Quaternion.Euler(_pitch, 0f, _roll));
             if (!corpse && BodyMotion.On) rot = _body.LeanRotation() * rot;
             if (hasFx) rot = fx.Lean * rot;
             // class moves lane 6 (T2-5): the slide reads as a slide: low, leaning back along the slide, in fast and out over the end

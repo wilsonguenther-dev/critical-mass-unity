@@ -9,7 +9,7 @@ The panel file holds the form, the seats, the kinds of fault and the weights; th
 form is left out whole, with a line that says what to mend; the exit code is then 1, and the page says so too.
 Writes RANKED-<build>.html, RANKED-<build>.md and SCORECARDS-<build>.md.
 """
-import argparse, base64, html, json, math, os, pathlib, re, sys
+import argparse, base64, difflib, html, json, math, os, pathlib, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -93,6 +93,16 @@ def answer_files(folders):
     return sorted(found.items())
 
 
+def no_seat(hat, seats):
+    """What to write instead: the seat that was most likely meant."""
+    word = re.sub(r"[^a-z0-9]+", "-", hat.lower()).strip("-")
+    names = {re.sub(r"[^a-z0-9]+", "-", str(h.get("name", "")).lower()).strip("-"): i for i, h in seats.items()}
+    near = difflib.get_close_matches(word, [*seats, *names], 1, 0.6)
+    ends = [i for i in seats if word and (i.endswith("-" + word) or i.startswith(word + "-"))]
+    meant = word if word in seats else names.get(word) or (ends[0] if len(ends) == 1 else None) or (names.get(near[0], near[0]) if near and not ends else None)
+    return f'who.hat "{hat}" is not a seat of the panel' + (f' (did you mean {meant}?)' if meant else "")
+
+
 def read_answers(path, panel):
     """(records, None) or (None, why it is refused)."""
     try:
@@ -109,13 +119,14 @@ def read_answers(path, panel):
         if not why:
             why = sense(r, panel)
             if r["who"]["hat"] not in panel["seats"]:
-                why.append(f"who.hat \"{r['who']['hat']}\" is not a seat of the panel")
+                why.append(no_seat(r["who"]["hat"], panel["seats"]))
         name = r.get("id") if isinstance(r, dict) else None
         wrong += [f"record {n}{f' ({name})' if name else ''}: {w}" for w in why]
     if not wrong and len({(r["who"]["hat"], r["who"]["build"]) for r in data}) > 1:
         wrong.append("it holds records of more than one seat or build")
     if wrong:
-        return None, "; ".join(wrong[:4]) + (f"; and {len(wrong) - 4} more" if len(wrong) > 4 else "")
+        names = ". The seats of this panel are: " + ", ".join(panel["seats"]) if any("is not a seat of the panel" in w for w in wrong) else ""
+        return None, "; ".join(wrong[:4]) + (f"; and {len(wrong) - 4} more" if len(wrong) > 4 else "") + names
     return data, None
 
 

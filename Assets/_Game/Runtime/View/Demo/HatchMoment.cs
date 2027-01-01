@@ -50,6 +50,18 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>The same with the last ten seconds before it: no hint stands on the screen then.</summary>
         public static bool NoHints(World w, double alpha) => HatchStory.OnStage(HatchClock.Now(w, alpha), HatchStory.CountFrom) || GrowingUp.Shining(w, out _, out _, out _);
 
+        /// <summary>The player sees the match from behind his own fighter and the kaiju is near: nothing is written over its face and its crest from the held breath
+        /// until its roar is over. He is large in that picture, so his own tag is not needed, and the kaiju's bar comes after the roar.</summary>
+        public static bool FaceToFace(World w, double alpha)
+        {
+            if (!Now || !Camera.GroundView.IsActive || HatchShot.On) return false;
+            if (!HatchStory.FaceToFace(HatchClock.Now(w, alpha)) && !GrowingUp.Shining(w, out _, out _, out _)) return false;
+            int me = LocalSeat.Actor;
+            if (me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) return false;
+            double dx = w.X[me] - w.Kaiju.X, dz = w.Z[me] - w.Kaiju.Z;
+            return dx * dx + dz * dz < HatchStory.FaceReach * HatchStory.FaceReach;
+        }
+
         /// <summary>Whose the egg would be now: the rules' own answer.</summary>
         public static KaijuState Leans(World w) => w.Match.Hatched ? w.Kaiju.State : Kaiju.ResolveHatch(w.Match);
 
@@ -326,6 +338,9 @@ namespace CriticalMass.Runtime.View.Demo
         public static bool Looked(double t) => t >= -Breath && t < Roars + 0.7;
         /// <summary>t: seconds from the break; lead: from so long before it. Until the growing up, which says for itself how long it lasts.</summary>
         public static bool OnStage(double t, double lead) => t >= -lead && t < Awake + 1;
+        /// <summary>t: seconds from the break. From the breath until the grown one has roared, when nothing holds that up (GrowingUp.Shining says when something does).</summary>
+        public static bool FaceToFace(double t) => t >= -Breath && t < Art.ArtMapping.HatchlingSeconds + GrowingUp.Over;
+        public const double FaceReach = 18;
         public static double AirAt(double metres) => metres / AirSpeed;
         /// <summary>Degrees a second a body is tipped with.</summary>
         public static float AirTip(double metres) => (float)(130 * (1 - Clamp01(metres / AirReach)));

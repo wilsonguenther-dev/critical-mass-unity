@@ -850,15 +850,16 @@ namespace CriticalMass.Runtime.View
                             speed = _growing.Speed;
                             Demo.HatchWalk.Stays(w, at);
                         }
-                        // Curled it does not turn; on its feet it turns to who is to see its face, unless it walks or strikes.
-                        if (u < Demo.GrowingUp.StopsAt) _grewYaw = facing.eulerAngles.y;
-                        else if (blowIn == double.PositiveInfinity && u < 0.8 && _growing.Held) facing = Quaternion.Euler(0f, _grewYaw, 0f);
-                        else if (blowIn == double.PositiveInfinity && u >= 0.8 && speed < 0.3) facing = Quaternion.Euler(0f, (float)Demo.HatchMoment.RoarYaw(w, m.Transform.localPosition.x, -m.Transform.localPosition.z), 0f);
+                        // It turns to who is to see its face as it curls up, then not again before it stands: its fists and feet hold the ground.
+                        if (u < Demo.GrowingUp.StopsAt) _grewYaw = (float)Demo.HatchMoment.RoarYaw(w, m.Transform.localPosition.x, -m.Transform.localPosition.z);
+                        else if (blowIn == double.PositiveInfinity && u < Demo.GrowingUp.Up && _growing.Held) facing = Quaternion.Euler(0f, _grewYaw, 0f);
+                        else if (blowIn == double.PositiveInfinity && u >= Demo.GrowingUp.Up && speed < 0.3) facing = Quaternion.Euler(0f, (float)Demo.HatchMoment.RoarYaw(w, m.Transform.localPosition.x, -m.Transform.localPosition.z), 0f);
                     }
                 }
                 if (m != _egg && !_hatchWalk.Away && BridgeGive.Count > 0) m.Transform.localPosition += Vector3.down * BridgeGive.Dip(map, x, z);
                 _kaijuAnim.OnHisWay = m == _egg ? null : _hatchWalk;
                 m.SetFacing(facing);
+                if (m != _egg) Dressing.BodyGhost.Turned(Dressing.BodyGhost.Hatched, facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
                 // up or strikes, sleepy just after the hatch, happy when allied, else neutral with a blink. View only.
                 bool kaijuAttacking = telegraph || k.MeleeWindupIn > 0 || simTime - _slamAt < Anim.KaijuAnimator.StrikeSeconds ||

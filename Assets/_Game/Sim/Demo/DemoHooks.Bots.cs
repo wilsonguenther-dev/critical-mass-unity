@@ -359,10 +359,10 @@ namespace CriticalMass.Sim.Core
                 if (!w.Actors[i].Alive || w.Actors[i].Team == w.Actors[0].Team || Benched(w, i)) continue;
                 double dx = w.X[i] - x, dz = w.Z[i] - z;
                 if (dx * dx + dz * dz > 9) continue;
-                if (s.Guess)   // he waits there; for a Farmer he goes on at once, towards the bush he brings his food from
+                if (s.Guess)   // he waits there; for a Farmer he goes on at once, towards the bush he brings his food from (never after a knock-out)
                 {
                     s.Guess = false;
-                    s.SeenTick = w.Tick - 1 - (k.ScoutFarmer > 0 && w.Actors[0].Cls == ClassId.Farmer ? (int)(k.SightMemory * w.Config.SimHz) : 0);
+                    s.SeenTick = w.Tick - 1 - (k.ScoutFarmer > 0 && !s.Back && w.Actors[0].Cls == ClassId.Farmer ? (int)(k.SightMemory * w.Config.SimHz) : 0);
                     return;
                 }
                 s.LookAt++;

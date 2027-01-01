@@ -178,6 +178,7 @@ namespace CriticalMass.Sim.Tests.Demo
                                 double wait = x.Actors[0].Cls == ClassId.Farmer ? k.ScoutFarmer : k.ScoutAfter;
                                 if (!way) Assert.Greater(x.Tick - born, wait * Hz - 3, "nobody has seen him yet");
                                 at = way ? born : born + (int)(wait * Hz);
+                                if (!way && born == 0 && x.Actors[0].Cls == ClassId.Farmer) at -= (int)(k.SightMemory * Hz);   // his first food: from the egg on to the bushes at once; after a knock-out never
                                 lastX = way ? gx : x.Map.Shrine.X;
                                 lastZ = way ? gz : x.Map.Shrine.Z;
                             }

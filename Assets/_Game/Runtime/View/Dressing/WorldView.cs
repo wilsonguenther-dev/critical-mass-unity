@@ -1967,7 +1967,7 @@ namespace CriticalMass.Runtime.View.Dressing
         }
 
         /// <summary>Gives the mesh, whose sub-mesh 0 is already all of its triangles, the leaves of its ranges as sub-meshes of their own (StoneCells).
-        /// The only place that calls SetSubMesh: at no moment do two of them share an index.</summary>
+        /// The only place that sets a sub-mesh beyond the first by hand: at no moment do two of them share an index.</summary>
         public static void LayParts(Mesh mesh, List<int> tri, StoneCells cells)
         {
             const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;

@@ -2,7 +2,7 @@
 // World.Demo.Waking is null and the kaiju walks and strikes from the hatch tick on, as ever. Measured with tools/data/waking.sh.
 //
 // It has two calm times. After the hatch it stands where it came out and then stumbles toward the hill, slowly. Later it grows up: it stops and
-// stands until that is over. In both it picks no target and begins no blow; a blow that is already in the air still lands, and the
+// stands until that is over, and its first steps after it are unsure, each firmer than the last, until it is awake. In both it picks no target and begins no blow; a blow that is already in the air still lands, and the
 // growing up waits for it. Everything else is as it was: it can be hit, knocked out, passed and pushed.
 using System;
 using CriticalMass.Sim.Config;
@@ -20,7 +20,9 @@ namespace CriticalMass.Sim.Config
         public double Pace = 0.5;
         /// <summary>Seconds from the hatch at which it begins to grow up; how long that takes, from the first light to the end of the roar; and how
         /// far into it the one body takes over from the other.</summary>
-        public double GrowsAt = 6.7, GrowSeconds = 5.1, ChangesAt = 1.3;
+        public double GrowsAt = 6.7, GrowSeconds = 5.65, ChangesAt = 1.3;
+        /// <summary>Seconds after that in which it walks unsurely and still fights nobody: from Pace up to its full speed.</summary>
+        public double Unsure = 4;
         /// <summary>It begins that long after a blow of its own, and that long after it got up from a knock-out.</summary>
         public double AfterBlow = 0.6, AfterKo = 1.0;
 
@@ -62,6 +64,18 @@ namespace CriticalMass.Sim.Core
             return s == null ? double.NaN : s.GrowsFrom < 0 ? -1 : Math.Max(0, w.Match.Time - s.GrowsFrom + alpha / w.Config.SimHz);
         }
 
+        /// <summary>How firmly the grown one walks at this match time: 0 until its roar is over, 1 from the moment it can strike. NaN in a match without
+        /// the rule. The picture's walk is made of this number, so what is seen is what can hit.</summary>
+        public static double KaijuFirm(World w, double time)
+        {
+            WakingDemoState s = w.Demo != null ? w.Demo.Waking : null;
+            if (s == null) return double.NaN;
+            if (s.GrowsFrom < 0) return 0;
+            WakingDemoConfig c = Cfg(w).Waking;
+            double t = time - s.GrowsFrom - c.GrowSeconds;
+            return t <= 0 ? 0 : t >= c.Unsure ? 1 : t / c.Unsure;
+        }
+
         /// <summary>Kaiju.KaijuStep, every tick after the hatch, also while it is down: which time it is now.</summary>
         internal static void WakingClock(World w)
         {
@@ -81,7 +95,7 @@ namespace CriticalMass.Sim.Core
             double since = now - s.HatchedAt;
             bool due = s.GrowsFrom < 0 && since >= c.GrowsAt;
             if (due && !down && now >= s.BusyUntil) { s.GrowsFrom = now; due = false; }
-            s.Calm = !down && (since < c.Seconds || due || (s.GrowsFrom >= 0 && now < s.GrowsFrom + c.GrowSeconds));
+            s.Calm = !down && (since < c.Seconds || due || (s.GrowsFrom >= 0 && KaijuFirm(w, now) < 1));
         }
     }
 
@@ -96,10 +110,11 @@ namespace CriticalMass.Sim.Core
             WakingDemoConfig c = w.Config.Depth.Demo.Waking;
             k.TargetId = -1;
             double since = w.Match.Time - s.HatchedAt;
-            if (since < c.Stands || since >= c.Seconds) return true;
+            double firm = since < c.Seconds ? 0 : DemoHooks.KaijuFirm(w, w.Match.Time);
+            if (since < c.Seconds ? since < c.Stands : firm <= 0) return true;
             double gx = k.State == KaijuState.Neutral ? w.KaijuNav.HomeX : w.Map.Hill.X, gz = k.State == KaijuState.Neutral ? w.KaijuNav.HomeZ : w.Map.Hill.Z;
             double dx = gx - k.X, dz = gz - k.Z, stop = k.State == KaijuState.Neutral ? HomeStop : HillStop;
-            if (dx * dx + dz * dz > stop * stop) WalkToward(w, gx, gz, dt * c.Pace);
+            if (dx * dx + dz * dz > stop * stop) WalkToward(w, gx, gz, dt * (c.Pace + (1 - c.Pace) * firm));
             return true;
         }
     }

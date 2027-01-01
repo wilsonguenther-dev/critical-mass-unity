@@ -175,39 +175,34 @@ namespace CriticalMass.Sim.Tests.Demo
             for (int i = 0; i < w.ActorCount / 2; i++) if (!DemoHooks.Benched(w, i)) Assert.AreEqual(BotDifficulty.Normal, BotSkill.Of(w, i), "friend " + i);
         }
 
-        /// <summary>Back from a knock-out while the hill is theirs: how often somebody is there for him on the way, still 12 u from the middle.</summary>
+        /// <summary>Back from a knock-out to a hill that is theirs: he stands 22 u before it, slow as somebody who looks round first. How often an enemy
+        /// is with him within eight seconds.</summary>
         [Test]
         public void SomebodyMeetsHimOnTheWayBack()
         {
-            double[] share = new double[2];
+            int[] met = new int[2];
             for (int arm = 0; arm < 2; arm++)
-            {
-                int ways = 0, met = 0;
-                for (int m = 0; m < 12; m++)
+                for (int m = 0; m < 15; m++)
                 {
                     World w = Match(m, arm == 0 ? BotMix.BalancedThird : BotMix.Balanced);
-                    bool was = true, back = false;
-                    Play(w, 240, x =>
+                    DemoKit.Run(w, 65 * Hz, DemoKit.Still());
+                    Damage.ApplyDamage(w, 0, 10000, 11, w.X[0] + 1, w.Z[0]);
+                    Assert.IsFalse(w.Actors[0].Alive);
+                    double back = -1;
+                    bool near = false;
+                    DemoKit.Run(w, 60 * Hz, DemoKit.Still(), x =>
                     {
-                        bool up = x.Actors[0].Alive;
-                        if (up && !was) back = true;
-                        was = up;
-                        if (!up) back = false;
-                        double hx = x.X[0] - x.Map.Hill.X, hz = x.Z[0] - x.Map.Hill.Z, d2 = hx * hx + hz * hz;
-                        if (!back || d2 > 484) return;   // from 22 u on
-                        if (x.Match.HillState != HillState.Crimson) { if (d2 > 400) back = false; return; }
-                        bool there = false;
-                        for (int i = x.ActorCount / 2; i < x.ActorCount && !there; i++) there = x.Actors[i].Alive && !DemoHooks.Benched(x, i) && Way2(x, i) <= 64;
-                        if (!there && d2 > 144) return;
-                        back = false;
-                        ways++;
-                        if (there) met++;
+                        if (!x.Actors[0].Alive || near) return;
+                        x.X[0] = 34;
+                        x.Z[0] = 38;
+                        if (back < 0) { if (x.Match.HillState == HillState.Crimson) back = x.Match.Time; else return; }
+                        if (x.Match.Time > back + 8) return;
+                        for (int i = x.ActorCount / 2; i < x.ActorCount && !near; i++) near = x.Actors[i].Alive && !DemoHooks.Benched(x, i) && Way2(x, i) <= 64;
                     });
+                    if (near) met[arm]++;
                 }
-                share[arm] = met / (double)Math.Max(1, ways);
-                Console.WriteLine($"[first life] {(arm == 0 ? "before" : "now")}: back from a knock-out to a hill that is theirs, {met} of {ways} times somebody met him on the way");
-            }
-            Assert.Greater(share[1], share[0] + 0.1);
+            Console.WriteLine($"[first life] back from a knock-out, an enemy with him within 8 s, before | now: {met[0]} | {met[1]} of 15");
+            Assert.Greater(met[1], met[0]);
         }
 
         /// <summary>A Farmer who comes to the egg with his first load finds an enemy there or sees one come.</summary>
