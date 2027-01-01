@@ -349,10 +349,12 @@ namespace CriticalMass.Runtime.View.Dressing
         /// hill's colours change with its holder).</summary>
         static Material[] SetOf(Material own)
         {
-            if (!Sets.TryGetValue(own, out Material[] s) || s[0] == null) Sets[own] = s = new[] { new Material(own), StoneDepth(own), new Material(own), new Material(own) };
-            else for (int i = 0; i < 4; i++) if (i != 1) s[i].CopyPropertiesFromMaterial(own);
+            if (!Sets.TryGetValue(own, out Material[] s) || s[0] == null) Sets[own] = s = new[] { new Material(own), new Material(own), new Material(own), new Material(own) };
+            else for (int i = 0; i < 4; i++) s[i].CopyPropertiesFromMaterial(own);
             s[0].SetFloat(ModeId, 1f);
             s[0].SetFloat(InsideId, (float)CullMode.Off);
+            DepthOnly(s[1]);
+            NoOtherPasses(s[1]);
             Blended(s[2], 2f);
             s[2].SetShaderPassEnabled("SRPDefaultUnlit", false);
             NoOtherPasses(s[2]);
@@ -360,20 +362,6 @@ namespace CriticalMass.Runtime.View.Dressing
             s[3].SetShaderPassEnabled("UniversalForward", false);
             s[3].SetShaderPassEnabled("SRPDefaultUnlit", false);
             return s;
-        }
-
-        static Shader _depthShader;
-
-        /// <summary>The strip's depth: the whole of the near stone without asking where the strip is (CMStoneDepth.shader). Outside the strip the same
-        /// stone is already there, so nothing changes, and a pass that throws nothing away costs next to nothing.</summary>
-        static Material StoneDepth(Material own)
-        {
-            if (_depthShader == null) _depthShader = Resources.Load<Shader>("CMStoneDepth");
-            if (_depthShader != null) return new Material(_depthShader) { name = own.name + " (depth)", renderQueue = Queue };
-            var m = new Material(own);
-            DepthOnly(m);
-            NoOtherPasses(m);
-            return m;
         }
 
         /// <summary>For a piece of several materials (a wall that can be broken): whole and see-through in one.</summary>
