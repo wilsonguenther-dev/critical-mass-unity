@@ -103,7 +103,7 @@ def back(kind,k):
     if k:                                            # the last one on top, tied down
         if kind=='Wood': log(L,(0,y+.43,z-.08),.68); th=.52
         else: unit(L,kind,(0,y+th-.12,z-.14),.78,60,5); th+=.29
-    if kind!='Wood': L.tube([(0,y_+(.0,.30)[i==len(rows)-1],z_) for i,(y_,z_,_) in enumerate(rows)],.20,WOOD,6)   # the post they are tied to: nothing shows through between them
+    if kind!='Wood': L.tube([(0,y_+(.0,.30)[i==len(rows)-1],z_) for i,(y_,z_,_) in enumerate(rows)],.12,WOOD,6)   # the post they are tied to: nothing shows through between them
     w=(.25,.16)[k]
     for q in(-1,1):                                  # the frame: a shelf and two uprights, and the ropes over the top
         L.tube([(q*.44,H-.04,-.47),(q*.44,1.42,-.50)],.036,WOOD,5); L.tube([(q*.40,H-.04,-.44),(q*.40,H-.04,-1.04)],.036,WOOD,4)

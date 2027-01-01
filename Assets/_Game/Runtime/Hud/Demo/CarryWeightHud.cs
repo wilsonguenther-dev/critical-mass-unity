@@ -23,7 +23,9 @@ namespace CriticalMass.Runtime.Hud
     [DefaultExecutionOrder(210)]   // after GameHud (200): a number stands beside the bar where the bar is this frame
     public sealed class CarryWeightHud : MonoBehaviour
     {
-        const int Labels = 16, NumberPx = 28, CarriedPx = 22;
+        const int Labels = 16;
+        /// <summary>The letters of a number on the ground and of one beside a fighter's bar, px.</summary>
+        public const int NumberPx = 28, CarriedPx = 22;
 
         GameHud _hud;
         SimDriverBehaviour _driver;
