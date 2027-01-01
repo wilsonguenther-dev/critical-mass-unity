@@ -17,6 +17,10 @@ namespace CriticalMass.Sim.Config
         /// in a sandbox match; nothing else in ComebackConfig comes with it.</summary>
         public bool KaijuStopsHillScore = false;
 
+        /// <summary>The hill belongs to nobody and scores nothing until this many seconds of the match have gone (0 = open from the start,
+        /// as agreed). Computer players walk there and take their places all the same. Waits for a yes: DemoRules.HillOpensAfter.</summary>
+        public double HillOpensAfter = 0;
+
         /// <summary>Relics lie on the ground and picking one up opens its story card. Off in a sandbox match (a card over a fight hides
         /// the fighter); a normal match does not read it and always has them. View only: no rule looks at it.</summary>
         public bool StoryRelics = false;

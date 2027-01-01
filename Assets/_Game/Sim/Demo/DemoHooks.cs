@@ -114,6 +114,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>SimStep.Step: true = the hill score, the final whistle and the match time stand still this tick.</summary>
         public static bool HoldClock(World w) => w.Demo != null && RosterHoldsClock(w);
 
+        /// <summary>Hill.HillSystem: nobody holds the hill yet (DemoConfig.HillOpensAfter; never with its default 0).</summary>
+        public static bool HillClosed(World w) => w.Demo != null && w.Match.Time < Cfg(w).HillOpensAfter;
+
         // ================================================================== Comeback.cs
 
         /// <summary>Comeback.KaijuHillRate: the rule is on although the rest of the comeback rules is off.</summary>

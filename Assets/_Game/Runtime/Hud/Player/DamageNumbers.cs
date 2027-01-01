@@ -184,9 +184,14 @@ namespace CriticalMass.Runtime.Hud.Player
             for (int i = 0; i < _healAge.Length; i++) _healAge[i] = -1f;
         }
 
+        /// <summary>One-shot: how much bigger the next number is drawn (ClassFun: a Builder's blow by his own walls).</summary>
+        public float NextScale = 1f;
+
         /// <summary>Shows amount at a body (actor &gt;= 0) or a point; false when the setting is off or amount rounds to 0.</summary>
         public bool Add(int actor, Vector3 point, float amount, Kind kind)
         {
+            float bigger = NextScale;
+            NextScale = 1f;
             int v = Mathf.RoundToInt(amount);
             if (v <= 0 || !CriticalMass.Runtime.Menu.GameSettings.DamageNumbers) return false;
             if (WorldWords.MovesCap && kind != Kind.Heal && actor >= 0)
@@ -224,7 +229,7 @@ namespace CriticalMass.Runtime.Hud.Player
             Num n = _nums[_next];
             if (DemoHud.Active) Wear(n);
             _next = (_next + 1) % Pool;
-            int size = SizeFor(kind, PxProject.ThirdPerson);
+            int size = Mathf.RoundToInt(SizeFor(kind, PxProject.ThirdPerson) * bigger);
             n.Active = true;
             n.Age = 0f;
             n.Life = kind == Kind.Heavy || kind == Kind.Crit ? HeavyLife : Life;

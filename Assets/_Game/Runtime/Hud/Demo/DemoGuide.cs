@@ -1,6 +1,7 @@
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Input;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Onboarding;
 using CriticalMass.Runtime.Spectator;
 using CriticalMass.Sim.Config;
@@ -10,57 +11,58 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
-    /// The guided first match on screen: the words for GuidedMatch's step (Sim/Demo), shown on the goal line, and the mark at the
-    /// screen's edge that shows the way. The first match since the game was started is guided until the egg has hatched; a match
-    /// started again before that is guided again. Every match after it is the second match. It only reads the World.
+    /// The guide on screen: the words for GuidedMatch's step (Sim/Demo), shown on the goal line, and the mark at the screen's edge
+    /// that shows the way. Every match is guided until the egg has hatched, whoever played before (GameSettings.GuideOn switches it
+    /// off). What the player has done himself in two matches is passed over, until somebody goes back to the title. It only reads the World.
     /// </summary>
     public static class DemoGuide
     {
         static GuidedMatch _guide;
-        static bool _firstOver, _egg;
+        static readonly GuideMemory Memory = new GuideMemory();
+        static bool _egg, _told, _wasOn, _switchFirst;
         /// <summary>How long the banner for the last ten seconds of the egg stays.</summary>
         public const float EggWarningSeconds = 2f;
-        static bool _told;
-        static readonly string[] Lines = new string[(int)GuideStep.BoardHatch + 1];
+        /// <summary>The map, the boxes and the player's card come in over this long after the quiet seconds.</summary>
+        public const double ComeIn = 0.4;
+        static readonly string[] Lines = new string[(int)GuideStep.Hatch + 1];
+        static readonly string[,] WhoLines = new string[6, 2];
+        static World _seen;
 
         /// <summary>What the goal line should talk about; None = the ordinary goal.</summary>
-        public static GuideStep Step => _guide == null || Ignored(_guide.Step, _stepSeconds) ? GuideStep.None : _guide.Step;
+        public static GuideStep Step => _guide == null ? GuideStep.None : _guide.Step;
 
-        /// <summary>The demo controls are an offer, not the goal: after this long without a try the line is the hill's again.</summary>
-        public const double OfferSeconds = 20;
-        static double _stepSeconds;
-        static int _stepTick;
-        static GuideStep _stepSeen;
+        /// <summary>The first seconds of a match: only his fighter, the score and the clock.</summary>
+        public static bool Quiet => Step == GuideStep.Quiet;
 
-        /// <summary>Has the player let the offer pass? The steps of the guided match itself stay until they are done. Pure.</summary>
-        public static bool Ignored(GuideStep s, double seconds) => (s == GuideStep.Board || s == GuideStep.BoardHatch) && seconds >= OfferSeconds;
+        /// <summary>He is being told who he is or does his first job: no tip and no news may take the line.</summary>
+        public static bool OnTheJob => _guide != null && _guide.OnTheJob;
 
-        /// <summary>How long the step has stood, in match seconds (a pause does not count); a new step starts again.</summary>
-        static void Age(World w, bool fresh)
-        {
-            if (fresh || _guide.Step != _stepSeen || w.Tick < _stepTick) _stepSeconds = 0;
-            else _stepSeconds += (w.Tick - _stepTick) / (double)w.Config.SimHz;
-            _stepSeen = _guide.Step;
-            _stepTick = w.Tick;
-        }
+        /// <summary>How many first jobs he has finished in this match.</summary>
+        public static int JobsDone => _guide == null ? 0 : _guide.JobsDone;
+
+        /// <summary>How much of the map, the boxes and the player's card shows, 0 to 1. Pure.</summary>
+        public static float Shows(GuideStep s, double matchTime) =>
+            s == GuideStep.Quiet ? 0f : s == GuideStep.Who ? Mathf.Clamp01((float)((matchTime - GuidedMatch.QuietFor) / ComeIn)) : 1f;
 
         /// <summary>One look at the match, once a frame while the match screen is on.</summary>
         internal static void Tick(SimDriverBehaviour d, World w)
         {
             DemoMessages.KeepFree = false;
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
-            _guide ??= new GuidedMatch();
-            bool fresh = _guide.IsNew(w);
-            if (fresh)
+            bool on = GameSettings.GuideOn;
+            if (on && !_wasOn) Memory.Forget();   // switched on again: somebody wants to be shown everything
+            _wasOn = on;
+            if (!on) _guide = null;
+            else
             {
-                _guide.Begin(w, _firstOver);
-                _told = false;
+                _guide ??= new GuidedMatch();
+                if (_guide.IsNew(w)) _guide.Begin(w, Memory, FirstMinutes.On);
+                _guide.Tick(w, LocalSeat.Actor);
+                _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
-            _guide.Tick(w, LocalSeat.Actor);
-            Age(w, fresh);
-            _firstOver |= _guide.Over;
-            double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
             bool egg = !w.Match.Hatched;
+            if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
+            double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
             DemoMessages.KeepFree = egg && until > GuidedMatch.EggWarning && until <= GuidedMatch.EggWarning + DemoMessages.BannerGap;
             if (!egg || until < GuidedMatch.EggWarning - EggWarningSeconds) DemoMessages.Drop(EggWarning);   // the box counts on; "in 10" is only true now
             if (_egg && !egg) DemoMessages.DropTips();   // how to feed it is of no use any more
@@ -68,6 +70,14 @@ namespace CriticalMass.Runtime.Hud
             if (_told || !WarnNow(egg, until)) return;
             _told = true;
             DemoMessages.Say(EggWarning, Urgency.Alarm, EggWarningSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.EggCracking, View.Art.NewKaijuEgg.Purple(w)));
+        }
+
+        /// <summary>Back at the title: the next player has done nothing yet, and may not know how to look around.</summary>
+        public static void NewPlayer()
+        {
+            Memory.Forget();
+            Camera.CameraTurnHint.Forget();
+            GuideHatch.NewPlayer();
         }
 
         /// <summary>The banner for the egg's last ten seconds comes with the box's own 10, from the same timer, or not at all. Pure.</summary>
@@ -80,37 +90,88 @@ namespace CriticalMass.Runtime.Hud
             return Step != GuideStep.None && !_guide.IsNew(w) && _guide.Place(w, LocalSeat.Actor, out x, out z);
         }
 
+        /// <summary>The same for the ring on the ground, where the hill's edge counts too.</summary>
+        public static bool Ground(World w, out double x, out double z)
+        {
+            x = z = 0;
+            return Step != GuideStep.None && !_guide.IsNew(w) && _guide.Ground(w, LocalSeat.Actor, out x, out z);
+        }
+
         /// <summary>The mark's picture: the tool for it.</summary>
-        public static string Picture(ClassId cls, TeamId team)
+        public static string Picture(ClassId cls, TeamId team) => Picture(Step, cls, team);
+
+        public static string Picture(GuideStep step, ClassId cls, TeamId team)
         {
             int t = team == TeamId.Crimson ? 1 : 0;
-            return Step == GuideStep.Gather ? Ui.UiIcons.Biomass : Step == GuideStep.Pillar ? GameHud.DemoAttackIcon((int)cls, t, false) : Ui.UiIcons.Ability[(int)ClassId.Miner, t];
+            switch (step)
+            {
+                case GuideStep.Bush:
+                case GuideStep.Gather: return Ui.UiIcons.Biomass;
+                case GuideStep.Pillar:
+                case GuideStep.Friends:
+                case GuideStep.Heal: return GameHud.DemoAttackIcon((int)cls, t, false);
+                case GuideStep.ThrowTnt:
+                case GuideStep.LandTnt: return GameHud.DemoAttackIcon((int)cls, t, true);
+                default: return Ui.UiIcons.Ability[(int)cls, t];
+            }
         }
 
         /// <summary>The match is gone: nothing is left on the line.</summary>
         internal static void Leave() { _guide = null; _egg = DemoMessages.KeepFree = false; }
 
         /// <summary>The keys were changed or another device is in use.</summary>
-        internal static void KeysChanged() => System.Array.Clear(Lines, 0, Lines.Length);
+        internal static void KeysChanged()
+        {
+            System.Array.Clear(Lines, 0, Lines.Length);
+            _noUse = _feed = _hold = _putBack = null;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { _guide = null; _firstOver = _egg = false; _told = false; _stepTick = 0; _stepSeconds = 0; KeysChanged(); }
+        static void ResetStatics()
+        {
+            _guide = null;
+            _seen = null;
+            _egg = _told = _wasOn = _switchFirst = false;
+            Memory.Forget();
+            KeysChanged();
+        }
 
         // ---------------------------------------------------------------- the words
 
-        /// <summary>What opens the demo controls on a controller, in words.</summary>
-        public const string PadBoard = "D-pad left";
         public const string EggWarning = "The egg hatches in 10";
-        /// <summary>The offer to try the demo controls, after the name of the button that opens them.</summary>
-        public const string TryCorruption = ": raise corruption to 100 and the kaiju goes wild", TryHatch = ": hatch the egg now. The kaiju will be wild";
+
+        static string _noUse, _feed, _hold, _putBack;
+
+        /// <summary>For whoever holds biomass no egg can take any more.</summary>
+        public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
+        public static string NoUseWords(string throwKey) => "Nothing eats this now. " + throwKey + " drops it";
+
+        /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
+        public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);
+        public static string FeedWords(ControlDevice device) => TrialText.Fill(MatchWords.ShortGoals[(int)ClassId.Farmer], device);
+
+        /// <summary>He stands at the egg with something it takes.</summary>
+        public static string HoldToFeed => _hold ??= HoldWords(ControlBindings.ActiveDevice);
+        public static string HoldWords(ControlDevice device) => TrialText.Fill("Hold {Interact} here to feed it", device);
+
+        /// <summary>Which class he is, and for which team.</summary>
+        public static string Who(ClassId cls, TeamId team) =>
+            WhoLines[(int)cls, team == TeamId.Crimson ? 1 : 0] ??= "You're the " + KillWords.ClassNames[(int)cls] + ", on " + DemoHudWords.TeamName(team);
 
         /// <summary>The goal line for a step, or null when the ordinary goal line should show. Each is built once per set of keys.</summary>
-        public static string Line(GuideStep s, KaijuState kaiju, TeamId mine)
+        public static string Line(GuideStep s, KaijuState kaiju, TeamId mine, ClassId cls = ClassId.Warrior)
         {
-            if (s == GuideStep.None) return null;
+            if (s == GuideStep.None || s == GuideStep.Quiet) return null;
             if (s == GuideStep.Hatch) return Chose(kaiju, mine);
-            return Lines[(int)s] ??= Words(s, ControlBindings.ActiveDevice, BiomassThrow.ButtonWords);
+            if (s == GuideStep.Who) return Who(cls, mine);
+            if (s == GuideStep.PutBack && _switchFirst) return _putBack ??= PutBackWords(ControlBindings.ActiveDevice, ControlBindings.KeyboardOnly);
+            return Lines[(int)s] ??= Words(s, ControlBindings.ActiveDevice);
         }
+
+        /// <summary>A Miner can carry three squares, so after the first one his tool still digs: he has to turn it round first.</summary>
+        public static string PutBackWords(ControlDevice device, bool keyboardOnly) =>
+            TrialText.Fill(device == ControlDevice.Gamepad ? "Press {Switch}, then {DigPlace} to put it back"
+                : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the wheel, then {DigPlace} puts it back", device);
 
         /// <summary>Whose it is, and what to do about it.</summary>
         public static string Chose(KaijuState k, TeamId mine)
@@ -120,27 +181,41 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.StandOnTheHill : "It chose Azure. Keep away from it";
                 case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.StandOnTheHill : "It chose Crimson. Keep away from it";
                 case KaijuState.Berserk: return DemoHudWords.KeepOut;
-                default: return "It chose nobody";
+                default: return "It chose nobody. " + DemoHudWords.StandOnTheHill;
             }
         }
 
-        /// <summary>The words of a step for a device. throwKey: the throw is not one of the bindable actions.</summary>
-        public static string Words(GuideStep s, ControlDevice device, string throwKey)
+        /// <summary>The words of a step for a device. Never a key of the demo tools, and never what they set.</summary>
+        public static string Words(GuideStep s, ControlDevice device)
         {
             switch (s)
             {
-                case GuideStep.Pillar: return "Knock over the stone pillar";
-                case GuideStep.Follow:   // the crown with its name shows the way
-                case GuideStep.Stand:
-                case GuideStep.HoldToTheEnd: return DemoHudWords.StandOnTheHill;
-                case GuideStep.Gather: return TrialText.Fill("Hold {Interact} at a bush. ", device) + throwKey + " throws it";
-                case GuideStep.Throw: return throwKey + " throws it";
-                case GuideStep.Feed: return TrialText.Fill("Take biomass to the egg. Hold {Interact}", device);
-                // the number keys change the class; a controller has none, and picks it on the demo controls
-                case GuideStep.Dig: return TrialText.Fill(device == ControlDevice.Gamepad ? "D-pad left: pick the Miner, then {DigPlace}: dig the bridge away" : "Press 3, then {DigPlace}: dig the bridge away", device);
-                case GuideStep.DigNow: return TrialText.Fill("Press {DigPlace}: dig the bridge away", device);
-                case GuideStep.Board: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryCorruption;
-                case GuideStep.BoardHatch: return (device == ControlDevice.Gamepad ? PadBoard : "F1") + TryHatch;
+                case GuideStep.Crown: return "Follow the crown to the hill";
+                case GuideStep.Ring: return "Stand in the ring. You count double";
+                case GuideStep.Scores: return "Your team scores every second here";
+                case GuideStep.Bush: return TrialText.Fill("Hold {Interact} at the glowing bush", device);
+                case GuideStep.Bridge: return "Walk to the marked bridge";
+                case GuideStep.Dig: return TrialText.Fill("Press {DigPlace} to dig it away", device);
+                case GuideStep.PutBack: return TrialText.Fill("Press {DigPlace} again to put it back", device);
+                case GuideStep.ThrowTnt: return TrialText.Fill("Press {DigPlace} to throw TNT", device);
+                case GuideStep.LandTnt: return "Land it on the marked ground";
+                case GuideStep.Crater: return "Holes stop anyone walking through";
+                case GuideStep.Wall: return TrialText.Fill("Press {DigPlace} to build a wall", device);
+                case GuideStep.Stack: return TrialText.Fill("Press {DigPlace} again to stack it", device);
+                case GuideStep.Walls: return "Walls block them. Ladders climb up";
+                case GuideStep.Friends: return "Stay close to your friends";
+                case GuideStep.Heal:
+                    string key = TrialText.Glyph("Attack", device);
+                    return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + key + " at a hurt friend to heal";
+                case GuideStep.KeepUp: return "Keep them standing. That's your job";
+                case GuideStep.Pillar: return "Knock over the pillar to make a ramp";
+                case GuideStep.Follow: return DemoHudWords.StandOnTheHill;   // the crown with its name shows the way
+                case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.StandOnTheHill;
+                case GuideStep.HillWins: return "Most hill time at the end wins";
+                case GuideStep.EggNews: return "Egg: whoever feeds it most gets it";
+                case GuideStep.Gather:
+                case GuideStep.Feed: return FeedWords(device);
+                case GuideStep.Throw: return DemoHudWords.TakeToTheEgg;
                 default: return null;
             }
         }

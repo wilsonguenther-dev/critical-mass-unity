@@ -82,6 +82,10 @@ Shader "CM/WorldGround"
             TEXTURE2D(_CMPaintTex);
             SAMPLER(sampler_CMPaintTex);
             float4 _CMPaintRect;
+            // What the match has left on the ground (GroundPaint.cs, CMBattleMarks.hlsl).
+            TEXTURE2D(_CMWearTex);
+            SAMPLER(sampler_CMWearTex);
+            #include "CMBattleMarks.hlsl"
 
             struct A { float4 positionOS : POSITION; };
             struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half2 air : TEXCOORD1; };
@@ -220,6 +224,15 @@ Shader "CM/WorldGround"
             #if defined(_PAINTED)
                 col *= painted.paint;
             #endif
+                [branch] if (_CMWearRect.z > 0.0)
+                {
+                    half4 left = SAMPLE_TEXTURE2D_LOD(_CMWearTex, sampler_CMWearTex, (sim - _CMWearRect.xy) * _CMWearRect.zw, 0);
+                #if defined(_PAINTED)
+                    [branch] if (CMAnyMark(left)) col = CMBattleGround(col, sim, left, painted.blade, painted.earth, painted.soil, 0.0h, 1.0h);
+                #else
+                    [branch] if (CMAnyMark(left)) col = CMBattleGround(col, sim, left, 0.5h, step(col.r * 1.02h, col.g), half3(1.0h, 1.0h, 1.0h), 0.0h, 1.0h);
+                #endif
+                }
 
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0)
                 {

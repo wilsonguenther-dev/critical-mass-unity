@@ -347,7 +347,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (HillState h in System.Enum.GetValues(typeof(HillState)))
             {
                 s.Hill = h;
-                foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.HoldToTheEnd })
+                foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.Scores })
                     Assert.AreEqual("Stand on the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
             }
         }
@@ -361,7 +361,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             s.WildOnHill = true;
             Assert.AreEqual(DemoHudWords.WildHill, DemoHudWords.Line(GuideStep.None, s));
             s.KaijuNear = true;
-            foreach (GuideStep g in new[] { GuideStep.None, GuideStep.HoldToTheEnd, GuideStep.Feed })
+            foreach (GuideStep g in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Feed })
                 StringAssert.DoesNotContain("hill", DemoHudWords.Line(g, s).ToLowerInvariant());
             s.Kaiju = KaijuState.Azure;
             s.KaijuNear = false;

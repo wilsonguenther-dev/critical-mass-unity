@@ -114,6 +114,15 @@ namespace CriticalMass.Runtime.Hud
         const float Portrait = 148f, ChipSize = 84f;
         const float PopSeconds = 0.18f, ReactSeconds = 0.22f, SlideSeconds = 0.2f;
 
+        // the demo's bold match screen: over the wood and the load box, inside the edge at TV size; the other seat is under the boxes at the top
+        static bool Bold => DemoHud.Active;
+        public static Rect DemoSeat(bool upper) => new Rect(Style.TvSize.On ? Style.TvSize.EdgeX : Margin, upper ? 300f : Style.TvSize.On ? 514f : 606f, PanelW, PanelH);
+        static float SeatX => Bold ? DemoSeat(false).x : Margin;
+        static float SeatY(bool upper) => Bold ? DemoSeat(upper).y : upper ? UpperY : LowerY;
+
+        /// <summary>He is there but not seen: a fight, or words that matter more hold this part of the screen.</summary>
+        public static bool SteppedBack => HudZones.Blocked(HudZone.Lower, HudPriority.Guide) || CriticalMass.Runtime.Hud.Player.PxFight.Active;
+
         RectTransform _space, _panel, _portraitPivot, _pointPivot, _chip;
         CanvasGroup _group;
         RawImage _portrait, _chipPortrait;
@@ -253,14 +262,14 @@ namespace CriticalMass.Runtime.Hud
             float sh = Canvas.worldCamera.pixelHeight;
             // Panel rect in pixels (y up) at the current dock, padded by 60 reference px.
             float pad = 60f * s;
-            float x0 = Margin * s - pad, x1 = (Margin + PanelW) * s + pad;
-            float yTopDown = (_upper ? UpperY : LowerY);
+            float x0 = SeatX * s - pad, x1 = (SeatX + PanelW) * s + pad;
+            float yTopDown = SeatY(_upper);
             float y1 = sh - yTopDown * s + pad, y0 = sh - (yTopDown + PanelH) * s - pad;
             bool under = px.x >= x0 && px.x <= x1 && px.y >= y0 && px.y <= y1;
             if (!under) return;
             _upper = !_upper;
             _fromY = _toY;
-            _toY = _upper ? UpperY : LowerY;
+            _toY = SeatY(_upper);
             _slideT = 0f;
         }
 
@@ -287,20 +296,27 @@ namespace CriticalMass.Runtime.Hud
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
             _panel = Rt(_space, "Mascot Panel");
-            Place(_panel, Margin, LowerY, PanelW, PanelH);
+            _fromY = _toY = SeatY(false);
+            Place(_panel, SeatX, _toY, PanelW, PanelH);
+            bool bold = Bold;
+            if (bold) HudKeepOut.Add(_panel);
 
             // Speech bubble: chunky sticker panel to the right of the portrait, with a tail toward it.
-            _bubble = Shape(_panel, "Bubble", ShapeKind.RoundRect, Portrait * 0.62f, 14f, PanelW - Portrait * 0.62f, PanelH - 28f,
-                CMTokens.PanelNavy.Color, 22f);
-            _bubble.OutlinePx = 4f;
-            _bubble.RimPx = 3f;
-            VectorShape tail = Shape(_panel, "Tail", ShapeKind.TriangleRight, Portrait * 0.62f - 16f, PanelH * 0.5f - 14f, 20f, 28f,
-                CMTokens.PanelNavy.Color, 0f);
-            tail.transform.localRotation = Quaternion.Euler(0, 0, 180f);
-            tail.RimPx = 0f;
+            if (bold) Menu.BoldLook.Flat(_panel, "Bubble", Menu.BoldLook.Navy, Portrait * 0.62f, 14f, PanelW - Portrait * 0.62f, PanelH - 28f);
+            else
+            {
+                _bubble = Shape(_panel, "Bubble", ShapeKind.RoundRect, Portrait * 0.62f, 14f, PanelW - Portrait * 0.62f, PanelH - 28f,
+                    CMTokens.PanelNavy.Color, 22f);
+                _bubble.OutlinePx = 4f;
+                _bubble.RimPx = 3f;
+                VectorShape tail = Shape(_panel, "Tail", ShapeKind.TriangleRight, Portrait * 0.62f - 16f, PanelH * 0.5f - 14f, 20f, 28f,
+                    CMTokens.PanelNavy.Color, 0f);
+                tail.transform.localRotation = Quaternion.Euler(0, 0, 180f);
+                tail.RimPx = 0f;
+            }
 
             float tx = Portrait + 18f, tw = PanelW - Portrait - 38f;
-            _name = HudText.Make(_bubble.transform.parent, "Name", CMTokens.Display, UiScale.TypeBody, CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 3f);
+            _name = HudText.Make(_panel, "Name", CMTokens.Display, bold ? 26 : UiScale.TypeBody, bold ? Menu.BoldLook.Heading : CMTokens.ToolBrass.Color, TextAnchor.MiddleLeft, 3f);
             Place(_name.rectTransform, tx, 24f, tw, 30f);
             _name.text = MascotName.ToUpperInvariant();
             _line = CriticalMass.Runtime.Menu.MenuUi.Fit(HudText.Make(_panel, "Line", CMTokens.Ui, UiScale.TypeButton, CMTokens.WarmCream.Color, TextAnchor.UpperLeft, 2.5f), 26);
@@ -461,13 +477,13 @@ namespace CriticalMass.Runtime.Hud
             float ease = 1f - (1f - _popT) * (1f - _popT);
             // HUD zones: the bubble steps back (transparent, still live) while the death recap or the "you are the ..."
             // line holds the lower lane beside it.
-            bool yield = HudZones.Blocked(HudZone.Lower, HudPriority.Guide) || CriticalMass.Runtime.Hud.Player.PxFight.Active;   // review fix: never over a fight
+            bool yield = SteppedBack;   // review fix: never over a fight
             _group.alpha = yield ? 0f : Mathf.Lerp(0f, 1f, Mathf.Clamp01(_popT * 2f));
             float y = Mathf.Lerp(_fromY, _toY, 1f - (1f - _slideT) * (1f - _slideT));
             if (_slideT >= 1f) _fromY = _toY;
-            Place(_panel, Margin - (1f - ease) * 40f, y, PanelW, PanelH);
+            Place(_panel, SeatX - (1f - ease) * 40f, y, PanelW, PanelH);
             _panel.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, ease);
-            Place(_chip, Margin, y + PanelH - ChipSize, ChipSize, ChipSize);
+            Place(_chip, SeatX, y + PanelH - ChipSize, ChipSize, ChipSize);
             HudText.Set(_chipKey, HardKeysAllowed ? ControlDeviceKey() : string.Empty);
 
             // Pose: the expression lives in the portrait art; the pose sells it on the stand-in too.

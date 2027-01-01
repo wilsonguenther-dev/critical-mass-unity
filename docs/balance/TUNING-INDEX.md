@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1093 fields.
+1094 fields.
 
 ## (top level)
 
@@ -1118,6 +1118,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Moves.BotComboChance` | [0.25, 0, 0.5] | double[] | `Assets/_Game/Sim/Config/MovesConfig.cs` |  |
 | `Depth.Demo.On` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The demo switch. Off everywhere except a sandbox match. |
 | `Depth.Demo.KaijuStopsHillScore` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | A team scores nothing while its own kaiju stands on the hill it holds. This one switch turns the rule on and off in a sandbox match; nothing else in ComebackConfig comes with it. |
+| `Depth.Demo.HillOpensAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoConfig.cs` | The hill belongs to nobody and scores nothing until this many seconds of the match have gone (0 = open from the start, as agreed). |
 | `Depth.Demo.StoryRelics` | false | bool | `Assets/_Game/Sim/Demo/DemoConfig.cs` | Relics lie on the ground and picking one up opens its story card. Off in a sandbox match (a card over a fight hides the fighter); a normal match does not read it and always has them. View only: no rule looks at it. |
 | `Depth.Demo.Roster.SpareSlotsPerTeam` | 6 | int | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Extra slots a side for spawned enemies: 6 = one per class. They start benched (out of the match) on both sides, and only the enemy side's can be brought in. |
 | `Depth.Demo.Roster.EnterSeconds` | 0.8 | double | `Assets/_Game/Sim/Demo/DemoHooks.Roster.cs` | Seconds a new enemy takes to stand up: it cannot act yet, and it cannot be pushed. |

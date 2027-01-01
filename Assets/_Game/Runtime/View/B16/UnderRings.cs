@@ -204,7 +204,7 @@ namespace CriticalMass.Runtime.View.B16
         void Quad(int slot, double x, double z, float scale, float style, float team, float tick, float alpha)
         {
             MapDef map = _world.Map;
-            double gh = map != null ? GroundHeight.At(map, x, z) : 0;
+            double gh = map != null ? GroundHeight.At(map, x, z) - BridgeGive.Dip(map, x, z) : 0;
             Vector3 c = SimSpace.ToWorld(x, gh + UnitRings.Lift, z);
             float q = UnitRings.QuadHalf * scale;
             int v = slot * 4;

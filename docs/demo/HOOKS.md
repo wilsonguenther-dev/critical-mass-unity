@@ -159,8 +159,15 @@ wood because gathering is off.
 - **Free play.** The first time the demo board opens it sends `BoardOpened`. From then on the match has no whistle
   (`DemoHooks.FreePlay`), `Match.GetMatchClock` has endless time left, and the clock box says "Free play". Anything new that
   acts on the last minute must ask one of the two. A restart brings the clock back.
-- **The guided first match.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the
-  fingerprint), `Hud/Demo/DemoGuide.cs` has the words. The match after the first hatch is the second match.
+- **The guide.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the fingerprint),
+  `Hud/Demo/DemoGuide.cs` has the words, `View/Demo/GuideGroundView.cs` the ring, the arrow and the dots on the ground. Every match
+  until the hatch, whoever played before: the pillar, the hill, the egg. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
+  three quiet seconds, who you are, one job of your class with a ring in the world, dots from a load to the egg, the loading words.
+  What the player did in two matches is passed over until somebody goes back to the title. Off: pause page or Game settings
+  (`GameSettings.GuideOn`). `HillOpens` (off; `-hillOpens`): nobody holds the hill or
+  scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
+  `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
+  No line names F1, the demo tools or what they set.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both off; start
   flags `-ownWalls` and `-hitBlocks`, and then a line for each on the panel. Computer players never do either. Numbers:

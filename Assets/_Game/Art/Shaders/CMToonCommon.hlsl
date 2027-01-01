@@ -111,6 +111,9 @@ float4 _CMHillFloor;   // the hill's stone floor: x, z, reach squared, share of 
 #include "CMGrain.hlsl"
 #include "CMFinish.hlsl"
 #include "CMCorrupt.hlsl"
+TEXTURE2D(_CMWearTex);   // what the match has left on the ground (GroundPaint.cs)
+SAMPLER(sampler_CMWearTex);
+#include "CMBattleMarks.hlsl"
 #include "CMDugBridge.hlsl"   // the bridge squares that are dug out
 
 // Outside the per-material block (textures are not CBUFFER members; SRP Batcher compatible).
@@ -137,6 +140,11 @@ float4 _CMSwayParams;
 float _CMLife;
 float4 _CMFeet[8];
 float _CMFeetCount;
+// A bridge gives under those on it (Runtime/View/BridgeGive.cs). _CMGive: x loads in use, y 1 on, z the most it gives (u). Each load: A its
+// place (world x, z) and the way its bridge runs, B its depth, half its level part, 1 / its reach, how far to the side it counts.
+float4 _CMGive;
+float4 _CMGiveA[44];
+float4 _CMGiveB[44];
 float4 _CMWaterLight;   // WaterLight.cs (CMWaterLight.hlsl says what is in it): x 1 on, 0 off
 
 // A fighter, his gear or the kaiju: never opened by a window, so nobody has holes in him (they carry the rigged outline or a rim light).
@@ -465,6 +473,21 @@ float CMToonHash12(float2 p)
     return frac((p3.x + p3.y) * p3.z);
 }
 
+// How hard all loads press a deck here (u), before the place's own weight. BridgeGive.Press is its twin: the feet stand on this very number.
+float CMBridgeGive(float2 xz)
+{
+    float sum = 0.0;
+    [loop] for (int i = 0; i < (int)_CMGive.x; i++)
+    {
+        float4 a = _CMGiveA[i], b = _CMGiveB[i];
+        float2 d = xz - a.xy;
+        float q = saturate((abs(dot(d, a.zw)) - b.y) * b.z);
+        float k = 1.0 - q * q;
+        sum += b.x * k * k * step(abs(d.x * a.w - d.y * a.z), b.w);
+    }
+    return sum * _CMGive.z / (abs(sum) + _CMGive.z);
+}
+
 // The ONE sway function (world space offset). sway = UV5 baked by WorldView.MakeGroup: pivot x, pivot z (world), weight
 // (0 at the root, 1 at the free tip: height squared for foliage, sin along the span for bridge decks), kind:
 // 1 grass / flowers, 2 bush, 3 tree, 4 banner, 5 bridge deck, 6 lantern (pendulum), 7 water (no vertex motion),
@@ -475,8 +498,11 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
 {
     float w = sway.z;
     float amp = _CMSwayParams.x;
-    if (w <= 0.0 || amp <= 0.0) return float3(0.0, 0.0, 0.0);
+    if (w <= 0.0) return float3(0.0, 0.0, 0.0);
     int kind = (int)round(sway.w);
+    float give = 0.0;
+    [branch] if (kind == 5 && _CMGive.x > 0.5) give = CMBridgeGive(positionWS.xz) * w;   // in full with reduced motion too: the feet are there
+    if (amp <= 0.0) return float3(0.0, -give, 0.0);
     if (kind <= 0 || kind == 7) return float3(0.0, 0.0, 0.0);
     float2 pivot = sway.xy;
     float t = _CMSwayParams.w;
@@ -537,7 +563,7 @@ float3 CMToonSwayOffset(float3 positionWS, float4 sway)
             }
         }
         float p = saturate(f.z);
-        o.y -= (_CMSwayParams.y * p + 0.02 * p * sin(t * 25.0 + phase * 6.2831853)) * w * amp;   // sag + plank bounce
+        o.y -= give + (1.0 - _CMGive.y) * (_CMSwayParams.y * p + 0.02 * p * sin(t * 25.0 + phase * 6.2831853)) * w * amp;   // the older sag + plank bounce: the feet do not follow that one
         // Water and light: the side ropes swing between their posts (WorldView adds up to 0.4 to the kind: how far from a post), more while the deck is pressed.
         float rope = saturate((sway.w - 5.0) * 2.5);
         o.xz += _CMWind.xy * (rope * amp * (0.045 + 0.05 * p) * (gust + 0.4) * sin(t * 1.9 + dot(positionWS.xz, float2(0.9, 0.7))));

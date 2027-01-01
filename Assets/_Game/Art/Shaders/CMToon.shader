@@ -111,6 +111,7 @@ Shader "CM/Toon"
             #include "CMToonCommon.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CMWaterLight.hlsl"
+            #include "CMBackdrop.hlsl"
 
             struct CMToonForwardVaryings
             {
@@ -201,6 +202,19 @@ Shader "CM/Toon"
                     albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);   // (not drawn with water and light: the sprites pour instead)
                 }
 
+                // What the match has left on the floors that are models: the hill's stone, the bridges' planks. Scenery's flat tops at the
+                // height of the ground only; a team's colour keeps most of itself, leaves and bodies all.
+                [branch] if (_CMWearRect.z > 0.0 && normalWS.y > 0.7 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && _SwayOn < 0.5 && selfLit < 0.5h)
+                {
+                    float2 floorAt = float2(input.positionWS.x, -input.positionWS.z);
+                    half4 left = SAMPLE_TEXTURE2D_LOD(_CMWearTex, sampler_CMWearTex, (floorAt - _CMWearRect.xy) * _CMWearRect.zw, 0);
+                    [branch] if (CMAnyMark(left) && abs(CMAboveGround(input.positionWS)) < 0.30)
+                    {
+                        half grass = step(max(albedo.r, albedo.b) * 1.25h, albedo.g), planks = (1.0h - grass) * step(albedo.b * 3.4h, albedo.r);
+                        albedo = CMBattleGround(albedo, floorAt, left, 0.5h, grass, half3(1.0h, 1.0h, 1.0h), planks, CMToonMaskCode(input.color.a) == 0 ? 1.0h : 0.35h);
+                    }
+                }
+
                 // The corruption island and the stain round the egg (CMCorrupt.hlsl): scenery only, team colours and glows keep theirs.
                 [branch] if (_CMSpoilt.w + _CMStain.w > 0.0 && _ColorMode > 0.5 && _OutlineSource < 2.5 && _RimStrength <= 0.0h && kaijuW <= 0.0h && selfLit < 0.5h && CMToonMaskCode(input.color.a) == 0)
                 {
@@ -217,8 +231,12 @@ Shader "CM/Toon"
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).
                 float ndl = dot(normalWS, mainLight.direction);
-                half band = CMToonBand(ndl) * lerp(1.0h, step(0.5, mainLight.shadowAttenuation), _ReceiveShadows);
-                band = min(2.0h, band + _TopBandLift * smoothstep(0.65, 0.75, normalWS.y));
+                // In a cast shadow a floor (planks, the hill, the base yards) is not lifted: it used to lose one band only, 8 % on the
+                // screen beside the ground's 20 %, so a shadow stopped at the edge of the grass and who stood on planks seemed to float.
+                // Fighters and the kaiju keep their lift: they stay the brightest thing in the shade.
+                half cast = lerp(1.0h, step(0.5, mainLight.shadowAttenuation), _ReceiveShadows);
+                half band = CMToonBand(ndl) * cast;
+                band = min(2.0h, band + _TopBandLift * smoothstep(0.65, 0.75, normalWS.y) * max(cast, (half)CMToonIsBody()));
                 // b15 world look: fighters and the Kaiju (rim above 0) lift their shadow and mid bands (characters are the
                 // brightest layer at every time of day; three tones stay distinct).
                 // b15 view polish r2: the Kaiju keeps its rim (team edge) but not the character band fill and gain (they
@@ -259,6 +277,7 @@ Shader "CM/Toon"
                 {
                     [branch] if (_CMWaterLight.x > 0.5) color = CMWlClouds(color, input.positionWS, viewDirWS);
                     else color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
+                    [branch] if (_CMBackdrop.x > 0.5) color = CMBdFloor(color, input.positionWS, GetCameraPositionWS(), mainLight.direction);
                 }
                 return half4(color, 1.0);
             }

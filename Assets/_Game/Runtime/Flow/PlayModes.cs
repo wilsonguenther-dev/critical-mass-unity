@@ -82,6 +82,7 @@ namespace CriticalMass.Runtime.Flow
             if (!Sandbox) return;
             CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
             CriticalMass.Runtime.Demo.BreakRules.ApplyTo(cfg);   // -ownWalls, -hitBlocks: both off without their flag
+            if (Hud.HillOpens.On) cfg.Depth.Demo.HillOpensAfter = CriticalMass.Sim.Core.DemoRules.HillOpensAfter;
         }
 
         /// <summary>px lane F: every bot-filled roster slot takes class c (all three class-mix tables the sim reads, one-hot).
@@ -208,7 +209,7 @@ namespace CriticalMass.Runtime.Flow
                 case MatchMode.Range:
                     return new ModeInfo { Mode = m, Title = "PRACTICE RANGE", Line = "A dummy that never hits back (unless you ask). Switch class any time.", Difficulty = 1, SkipsClassSelect = true };
                 case MatchMode.Sandbox:
-                    return new ModeInfo { Mode = m, Title = "DEMO MATCH", Line = Input.ControlBindings.ActiveDevice == Input.ControlDevice.Gamepad ? "Five a side. D-pad left opens the demo tools any time." : "Five a side. Press F1 any time for the demo tools.", Difficulty = 1, SkipsClassSelect = true };
+                    return new ModeInfo { Mode = m, Title = "DEMO MATCH", Line = "Five a side. Hold the hill longer than the other team.", Difficulty = 1, SkipsClassSelect = true };
                 default:
                     return new ModeInfo { Mode = MatchMode.Custom, Title = "CUSTOM", Line = "Your rules: team, size, speed, enemy bots and class.", Difficulty = 2, SkipsClassSelect = true };
             }

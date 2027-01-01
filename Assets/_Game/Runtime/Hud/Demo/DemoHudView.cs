@@ -58,6 +58,7 @@ namespace CriticalMass.Runtime.Hud
             DemoMessages.Clear();
             DemoPrompts.Clear();
             Build(transform);
+            GuideHatch.Ready(gameObject);
         }
 
         void OnEnable()
@@ -374,19 +375,23 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>MatchScreenTwo's first seconds: the goal stays, only an alarm takes its place.</summary>
-        bool _quietStart, _quietSeen;
+        bool _quietStart, _quietSeen, _jobStart, _jobSeen;
+
+        /// <summary>May a message of this urgency take the line now?</summary>
+        bool MayShow(Urgency level) => !(_quietStart && level < Urgency.Alarm) && !(_jobStart && level < Urgency.Answer) && !DemoGuide.Quiet;
 
         void ApplyLine(string goal, bool panel, bool hidden)
         {
-            DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || (DemoMessages.Text != null && !_quietStart)));
-            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen)) return;
+            DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || (DemoMessages.Text != null && MayShow(DemoMessages.Level))));
+            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen && _jobStart == _jobSeen)) return;
             _quietSeen = _quietStart;
+            _jobSeen = _jobStart;
             _messageSeen = DemoMessages.Version;
             _levelSeen = DemoMessages.Level;
             _goalSeen = goal;
             _linePanel = panel;
             Changes++;
-            string m = _quietStart && DemoMessages.Level < Urgency.Alarm ? null : DemoMessages.Text;
+            string m = MayShow(DemoMessages.Level) ? DemoMessages.Text : null;
             bool news = m != null;
             DemoHudUi.Show(_ribbon, !news && goal.Length > 0);
             DemoHudUi.Show(_goal, !news && goal.Length > 0);
@@ -767,16 +772,19 @@ namespace CriticalMass.Runtime.Hud
             string text = null, action = null;
             float progress = -1f;
             int me = LocalSeat.Actor;
-            if (hidden || !s.HasPlayer || !s.Alive) kind = 0;
+            bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet) kind = 0;
             else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }
+            else if (view && !(CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) && load == 0 && !DemoPrompts.Station.Fresh && SimResources.GatherNode(w, me) < 0) { kind = 11; text = ViewHintGate.Words; }
             else if (DemoPrompts.Station.Fresh)
             {
                 kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
-            else if (SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (!s.Hatched && SimResources.GatherNode(w, me) is int node && node >= 0) { kind = 4; action = "Interact"; text = w.Nodes[node].Kind == NodeKind.Corruption ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
-            else if (DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
+            else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
+            else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {
@@ -818,6 +826,7 @@ namespace CriticalMass.Runtime.Hud
                     Say(MenuWords.Sentence(text) + (n != null ? ": " + n : string.Empty));
                     break;
                 case 8: Say("Nothing to throw yet"); break;
+                case 11: Key(InputGlyphs.ForPath(ViewHintGate.KeyPath)); Say(text); break;
                 case 9:
                     Say(text);
                     int moves = InputGlyphs.MoveGlyphs(ControlBindings.ActiveDevice, _move);
@@ -1009,6 +1018,25 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- one frame
 
+        float _come = 1f;
+
+        /// <summary>The guide's quiet seconds: the map, the egg, the card and the load wait. While he does his first job only an answer
+        /// or an alarm may take the line from it.</summary>
+        void ApplyGuide(World w)
+        {
+            bool job = DemoGuide.OnTheJob;
+            if (!MatchScreenTwo.On) { _eggShows = _tagShows = 1f; _quietStart = false; }
+            _jobStart = job;
+            float come = DemoGuide.Shows(DemoGuide.Step, w.Match.Time);
+            _eggShows = Mathf.Min(_eggShows, come);
+            _tagShows = Mathf.Min(_tagShows, come);
+            if (come == _come) return;
+            _come = come;
+            MatchScreenTwo.Fade(_box[(int)DemoBox.Player], come);
+            MatchScreenTwo.Fade(_box[(int)DemoBox.Load], come);
+            MatchScreenTwo.Fade(_box[(int)DemoBox.Wood], come);
+        }
+
         /// <summary>Everything the boxes show. quiet = no line and no prompt (a full-screen moment, or the match is over).</summary>
         public void Apply(World w, HudState s, bool panel, bool quiet, float dt)
         {
@@ -1040,10 +1068,13 @@ namespace CriticalMass.Runtime.Hud
                 _tagShows = MatchScreenTwo.Shows(DemoBox.Tag, w.Match.Time, s.FreePlay);
                 _quietStart = !s.FreePlay && w.Match.Time < MatchScreenTwo.QuietSeconds;
             }
+            ApplyGuide(w);
             Seat(panel);
             ApplyScore(s);
             ApplyChip(s, dt);
-            ApplyLine(DemoHudWords.Line(DemoGuide.Step, s), panel, quiet);
+            string line = DemoHudWords.Line(DemoGuide.Step, s);
+            if (quiet) GuideHatch.StepAside();
+            ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);

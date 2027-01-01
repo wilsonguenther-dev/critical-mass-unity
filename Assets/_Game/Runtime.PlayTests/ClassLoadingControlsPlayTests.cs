@@ -26,20 +26,15 @@ namespace CriticalMass.Runtime.PlayTests
         SimDriverBehaviour _driver;
         HumanInputSource _input;
         int _savedClass;
-        bool _hadClass, _hadSeen;
-        int _savedSeen;
-        bool _savedAutoCard, _savedAutoRespawn;
+        bool _hadClass;
+        bool _savedAutoRespawn;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _hadClass = CmPrefs.HasKey(ClassSelect.PrefsKey);
             _savedClass = CmPrefs.GetInt(ClassSelect.PrefsKey, 0);
-            _hadSeen = CmPrefs.HasKey(ControlsCardScreen.SeenKey);
-            _savedSeen = CmPrefs.GetInt(ControlsCardScreen.SeenKey, 0);
-            _savedAutoCard = ControlsCardScreen.AutoFirstTime;
             _savedAutoRespawn = ClassSelect.AutoRespawn;
-            ControlsCardScreen.AutoFirstTime = false;
             SimDriverBehaviour.CaptureMode = true;
             SceneManager.LoadScene(BootScene);
             yield return null;
@@ -58,10 +53,7 @@ namespace CriticalMass.Runtime.PlayTests
             ControlsCardScreen.Hide();
             if (_hadClass) CmPrefs.SetInt(ClassSelect.PrefsKey, _savedClass);
             else CmPrefs.DeleteKey(ClassSelect.PrefsKey);
-            if (_hadSeen) CmPrefs.SetInt(ControlsCardScreen.SeenKey, _savedSeen);
-            else CmPrefs.DeleteKey(ControlsCardScreen.SeenKey);
             CmPrefs.Save();
-            ControlsCardScreen.AutoFirstTime = _savedAutoCard;
             ClassSelect.AutoRespawn = _savedAutoRespawn;
             SimDriverBehaviour.CaptureMode = false;
             _driver = null;
@@ -212,15 +204,15 @@ namespace CriticalMass.Runtime.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator TheFirstTimeCardShowsOnceAndClosesByItself()
+        public IEnumerator TheControlsCardNeverOpensByItselfOverAMatch()
         {
-            ControlsCardScreen.ResetSeen();
-            Assert.IsTrue(ControlsCardScreen.ShowFirstTime());
-            Assert.AreEqual(ControlsCardScreen.CardMode.FirstTime, ControlsCardScreen.Instance.Mode);
-            Assert.IsTrue(ControlsCardScreen.Seen);
-            Assert.IsFalse(ControlsCardScreen.ShowFirstTime(), "never again unless asked");
-            yield return new WaitForSecondsRealtime(ControlsCardScreen.FirstTimeSeconds + 0.4f);
-            Assert.IsFalse(ControlsCardScreen.IsOpen, "gone after about 6 s");
+            CmPrefs.DeleteKey("cm.controlsCardSeen");   // somebody who has never played: until 2026-12-31 it opened for him
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 2f)
+            {
+                Assert.IsFalse(ControlsCardScreen.IsOpen);
+                yield return null;
+            }
         }
 
         static bool Has(PauseMenu menu, string name)

@@ -127,6 +127,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         float now = Allegiance(w, w.Actors[me].Team);
                         int gain = Mathf.RoundToInt(now - _allegiancePrev);
                         _allegiancePrev = now;
+                        if (DemoHud.Active && CriticalMass.Runtime.View.ClassFun.On) _words.NextScale = CriticalMass.Runtime.View.ClassFun.FedSize(Mathf.RoundToInt((float)e.Value));
                         Objective(w, gain > 0 ? (DemoHud.Active ? DemoHudWords.FedPop(w.Actors[me].Team, gain) : "+" + gain + " ALLEGIANCE") : "+" + Mathf.RoundToInt((float)e.Value) + " FED", 1, e.X, e.Z, me, gain);
                     }
                     return;
