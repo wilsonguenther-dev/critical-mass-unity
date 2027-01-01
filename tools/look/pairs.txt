@@ -17,3 +17,5 @@ backdrop | backdrop | backdrop-on | rim-*-day, third-*-day, third-hill-*-dusk, t
 ground-marks | ground-marks-parts-off | ground-marks-parts | attack-*, strike-*-after, slam-*-after, dig-*-put-back, crater-after, loads-*
 kaiju-side | kaiju-side | kaiju-side-on | side-*
 egg-race | egg-race | egg-race-on | race-*, last-minute
+clear-knot | clear-knot | clear-knot-on | knot-above-*, knot-third-*
+clear-knot | clear-knot | - | why-*

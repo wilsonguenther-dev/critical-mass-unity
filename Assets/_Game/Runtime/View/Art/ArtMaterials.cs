@@ -166,7 +166,7 @@ namespace CriticalMass.Runtime.View.Art
                 m.SetColor("_OutlineColor", Hex(TeamInk(team)));
                 m.SetFloat(CrystalRed, RedCrystals(spec, team) ? 1f : 0f);
                 bool two = spec.Rigged && spec.OutlinePx > 0f && Dressing.WorldSwitches.On(Dressing.WorldSwitch.Fighters);
-                m.SetFloat("_TeamTopTint", (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare));
+                m.SetFloat("_TeamTopTint", Demo.ClearKnot.TopTint(spec.BaseMap != null, (team == TeamId.Azure ? TeamTopTintAzure : TeamTopTint) * (two ? Mathf.Max(spec.TeamTopShare, TwoLinesTopShare) : spec.TeamTopShare)));
                 if (two)
                 {
                     float feet = FeetUnderRoot(spec);

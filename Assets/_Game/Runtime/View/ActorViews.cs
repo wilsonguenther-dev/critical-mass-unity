@@ -480,6 +480,7 @@ namespace CriticalMass.Runtime.View
                 m.SetLod(CriticalMass.Runtime.Camera.FollowCamera.LowViewLod(fullModel, Vector3.Distance(lodAt, CriticalMass.Runtime.Camera.ViewCull.CamPos), Vector3.Distance(lodAt, _targetPos), _lodCut));
             else
                 m.SetLod(AnimLod.PickLod(fullModel, Vector3.Distance(lodAt, _targetPos), _lodCut, row));
+            if (i == LocalSeat.Actor && Demo.ClearKnot.On) OwnOver(w, m, i);   // before SelfRim: each clears only its own
             if (i == _lodSelf) SelfRim(m, _lowView && CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.ThirdPerson);
             Vector3 basePos = SimSpace.ToWorld(x, h, z);
             // feat/hit-feel-1 step-in plus the reaction shift, horizontally capped (fix/hit-feel-3: HitFeel.MaxViewOffset).
@@ -715,6 +716,30 @@ namespace CriticalMass.Runtime.View
             }
             for (int r = 0; r < m.Renderers.Length; r++) if (m.Renderers[r] != null) m.Renderers[r].SetPropertyBlock(_rimBlock);
             _rimModel = m;
+        }
+
+        // ClearKnot (off until the owners say yes): from above my own fighter lies over those close before him. One block for his renderers, made on
+        // the first frame; written only when it changes.
+        MaterialPropertyBlock _overBlock;
+        ModelView _overModel;
+
+        void OwnOver(World w, ModelView m, int i)
+        {
+            if (_overBlock == null)
+            {
+                _overBlock = new MaterialPropertyBlock();
+                _overBlock.SetFloat(Demo.ClearKnot.Property, Demo.ClearKnot.Nearer);
+            }
+            bool over = !_lowView && _rimModel == null && Demo.ClearKnot.Over(w, i, -CriticalMass.Runtime.Input.HumanInputState.ScreenUpX, -CriticalMass.Runtime.Input.HumanInputState.ScreenUpZ, _overModel != null);
+            if (over && _overModel == m) return;
+            if (_overModel != null) Wear(_overModel, null);
+            _overModel = over ? m : null;
+            if (over) Wear(m, _overBlock);
+        }
+
+        static void Wear(ModelView m, MaterialPropertyBlock block)
+        {
+            for (int r = 0; r < m.Renderers.Length; r++) if (m.Renderers[r] != null) m.Renderers[r].SetPropertyBlock(block);
         }
 
         // InReach (off until the owners say yes): the same line round the one enemy my next blow would land on, in his team's colour made light. It comes
