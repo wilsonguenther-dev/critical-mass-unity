@@ -104,6 +104,9 @@ namespace CriticalMass.Runtime.View.Effects
             }
         }
 
+        /// <summary>Metres: how high the paving round the pedestal stands over the ground (cm_shrine_core: 0.24 to 0.27 out to 2.9). What lies on it is drawn above it.</summary>
+        public const float EggPaving = 0.27f;
+
         void DrawEgg(World w, FxMeshBuilder ground, FxMeshBuilder air, double now, Vector3 right, Vector3 up)
         {
             if (!HatchMoment.Now || w.Map == null) return;
@@ -113,7 +116,7 @@ namespace CriticalMass.Runtime.View.Effects
             float light = whole ? HatchStory.Light(left) : HatchStory.LightAfter(since);
             if (FeelGate.ReduceFlashing) light = Mathf.Min(0.45f, whole ? 0.45f * (float)((HatchStory.StirFrom - left) / HatchStory.StirFrom) : light);
             Color32 col = EggColour(HatchMoment.Leans(w));
-            Vector3 foot = EggFoot(w), low = W(w.Map.Shrine.X, Ground(w.Map.Shrine.X, w.Map.Shrine.Z) + 0.05, w.Map.Shrine.Z), mid = foot + Vector3.up * 0.95f;
+            Vector3 foot = EggFoot(w), low = W(w.Map.Shrine.X, Ground(w.Map.Shrine.X, w.Map.Shrine.Z) + EggPaving + 0.03, w.Map.Shrine.Z), mid = foot + Vector3.up * 0.95f;
             const float tau = Mathf.PI * 2f;
 
             ground.Add = 255;

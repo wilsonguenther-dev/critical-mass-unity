@@ -315,6 +315,12 @@ half CMToonKaijuCyan(half3 c)
     return smoothstep(0.55h, 0.75h, c.b / max(c.g, 1e-3h));
 }
 
+// How much of it is the egg's lime: its seams and the light in them. Its picture has no mask; the stones of the shell are not lime.
+half CMToonKaijuLime(half3 c)
+{
+    return (1.0h - smoothstep(0.28h, 0.50h, c.b / max(c.g, 1e-3h))) * smoothstep(0.30h, 0.50h, c.g);
+}
+
 // A crystal of brightness l (sRGB grey) in the look's own colours.
 half3 CMToonKaijuCrystal(half l)
 {
@@ -380,6 +386,7 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
     if (_KaijuLookGlow.a > 0.5h)
     {
         half cyan = b.a * CMToonKaijuCyan(b.rgb);   // crystals and seams; the lime crown and eyes stay
+        if (_KaijuLookGlow.a > 1.5h) cyan = max(cyan, CMToonKaijuLime(b.rgb));   // the egg (PaintedEgg.Tint): its lime seams too
         half3 glow = _KaijuLookGlow.rgb;
         c = lerp(c, CMToonKaijuCrystal(l), cyan);
         emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);

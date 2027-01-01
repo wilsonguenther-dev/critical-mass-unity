@@ -3,6 +3,7 @@ using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Runtime.View.Effects;
@@ -16,7 +17,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// <summary>The big hatch: its clock as plain functions, and that the hatch is the old one while the switch is off.</summary>
     public sealed class HatchMomentTests
     {
-        const double Never = double.PositiveInfinity, Frame = 1 / 60.0;
+        const double Arrive = HatchStory.Arrives, Never = double.PositiveInfinity, Frame = 1 / 60.0;
 
         [SetUp] public void Off() => HatchMoment.Set(false);
         [TearDown] public void Back() => HatchMoment.ResetForTests();
@@ -159,7 +160,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                 for (double t = a; t < b; t += Frame) { HatchStory.Stumble(t, 1, out float s, out float f); m = Mathf.Max(m, Mathf.Max(Mathf.Abs(s), f)); }
                 return m;
             }
-            Assert.Greater(most(3, 4.5), 10f);
+            Assert.Greater(most(3, 4.5), 15f);
+            Assert.Greater(most(4.5, 6), 9f, "still seen once he walks the lawn");
+            Assert.Less(most(Arrive, HatchStory.Awake), 26f, "his hands stay near the ground");
             Assert.Less(most(7, 8), 4f);
             HatchStory.Stumble(HatchStory.Awake, 1, out float side, out float ahead);
             Assert.AreEqual(0f, side);
@@ -202,6 +205,21 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0f, FxScene.EggShare(0, 10), 1e-6f);
             var seen = new System.Collections.Generic.HashSet<Color32>();
             foreach (KaijuState s in new[] { KaijuState.Neutral, KaijuState.Azure, KaijuState.Crimson, KaijuState.Berserk }) Assert.IsTrue(seen.Add(FxScene.EggColour(s)), s + " has its own colour");
+        }
+    }
+
+    /// <summary>The colours of the egg, with the real looks (Unity reads them).</summary>
+    public sealed class HatchEggColourTests
+    {
+        /// <summary>The egg's picture has no mask, so without this mark the shader left its lime seams as they were, whoever it leaned to.</summary>
+        [Test]
+        public void TheSeamsOfTheEggTakeTheColourToo()
+        {
+            string dir = System.IO.Path.Combine(Application.dataPath, "_Game", "Art", "Shaders");
+            StringAssert.Contains("if (_KaijuLookGlow.a > 1.5h) cyan = max(cyan, CMToonKaijuLime(b.rgb));", System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "CMToonCommon.hlsl")));
+            Assert.Greater(PaintedEgg.SeamsToo, 1.5f);
+            foreach (KaijuLook look in new[] { KaijuLook.Azures, KaijuLook.Crimson, KaijuLook.Nobodys, KaijuLook.Painted })
+                Assert.LessOrEqual(look.Glow.w, 1f, "nobody else's lime is touched: the crown and the eyes stay");
         }
     }
 }

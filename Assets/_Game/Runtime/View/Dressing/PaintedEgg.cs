@@ -211,6 +211,8 @@ namespace CriticalMass.Runtime.View.Dressing
             _still = EggStory.Over(sinceHatch);
         }
 
+        /// <summary>The egg is painted lime and its picture has no mask: above 1.5 the shader (CMToonKaijuLook) colours its lime seams too.</summary>
+        public const float SeamsToo = 2f;
         Vector4 _glow, _light, _glowSet;
         bool _tinted;
 
@@ -224,7 +226,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _glow = Vector4.Lerp(_glow, look.Glow, k);
             _light = Vector4.Lerp(_light, look.Light, k);
             Vector4 set = _glow * (0.75f + 0.85f * light);
-            set.w = 1f;
+            set.w = SeamsToo;
             if (_tinted && (set - _glowSet).sqrMagnitude < 1e-5f) return;
             _tinted = true;
             _glowSet = set;

@@ -260,10 +260,10 @@ namespace CriticalMass.Runtime.View.Demo
         {
             side = ahead = 0f;
             if (!(since > Landed) || since >= Awake) return;
-            double k = (1 - Ease((since - Arrives) / (Awake - Arrives))) * Clamp01((since - Landed) / 0.3) * (0.35 + 0.65 * Clamp01(moving));
+            double k = (1 - Ease((since - Arrives - 0.45) / (Awake - Arrives - 0.75))) * Clamp01((since - Landed) / 0.3) * (0.35 + 0.65 * Clamp01(moving));
             double f = (since - Leaves) % 1.55, trip = since > Leaves && f < 0.5 ? Math.Sin(Math.PI * f / 0.5) : 0;
-            side = (float)(k * (9 * Math.Sin(2 * Math.PI * since / 1.05) + 4 * Math.Sin(2 * Math.PI * since / 0.67 + 1)));
-            ahead = (float)(k * 16 * trip * Clamp01(moving));
+            side = (float)(k * (13 * Math.Sin(2 * Math.PI * since / 1.05) + 5 * Math.Sin(2 * Math.PI * since / 0.67 + 1)));
+            ahead = (float)(k * 24 * trip * Clamp01(moving));
         }
 
         /// <summary>Somebody struck him where the rules have him: once he is out of the shell he goes there, so nobody fights thin air for long.</summary>
