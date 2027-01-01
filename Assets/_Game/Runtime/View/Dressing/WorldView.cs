@@ -140,6 +140,7 @@ namespace CriticalMass.Runtime.View.Dressing
             return m;
         }
         private HillState _hillShown = (HillState)(-1);
+        private bool _hillBlind;
         // DG-58: the bases file is parsed once per world build (it was re-read and re-parsed on every dig), the dirty-chunk
         // set is reused, and digs are merged into at most one re-plan every ReplanEveryFrames frames.
         public const int ReplanEveryFrames = 6;
@@ -591,8 +592,10 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Tints every hill-site material (ring, rim, arcs, horns, banners, breakables) for the hill state.</summary>
         public void ApplyHill(HillState s)
         {
-            if (s == _hillShown) return;
+            bool blind = HitLooks2.On && CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            if (s == _hillShown && blind == _hillBlind) return;
             _hillShown = s;
+            _hillBlind = blind;
             foreach (Material m in _hillMats) TintHill(m, s);
         }
 
@@ -604,6 +607,14 @@ namespace CriticalMass.Runtime.View.Dressing
             m.SetColor("_TeamCloth", Hex(cloth));
             m.SetColor("_TeamGlow", Hex(glow));
             m.SetColor("_TeamDark", Hex(dark));
+            if (!HitLooks2.On) return;
+            // the ring's turns read the two marker colours (HitLooks2.InTurns); the same where one side holds it, both teams' while contested
+            Color painted = m.GetColor("_DefaultGlow");
+            (Color first, Color second) = HitLooks2.RingColours(s, Hex(glow));
+            m.SetColor("_DefaultMarker", painted);
+            m.SetColor("_DefaultMarkerDark", painted);
+            m.SetColor("_TeamMarker", first);
+            m.SetColor("_TeamMarkerDark", second);
         }
 
         /// <summary>The hill-site materials ApplyHill tints (tests read them).</summary>
@@ -654,6 +665,7 @@ namespace CriticalMass.Runtime.View.Dressing
             var bgw = System.Diagnostics.Stopwatch.StartNew();
             int q = RenderTier.Level;
             _builtQuality = q;
+            RetileRoofs(q > FramePolicy.LevelLow);
             var groups = new Dictionary<(int chunk, int level, Material mat), List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             var shadows = new Dictionary<int, List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             Func<string, bool> hasFile = n => _catalog.Find(n) != null;
@@ -667,6 +679,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (WaterLight.On && p.Piece == WaterLight.Fall) continue;   // poured by the ambient sprites (WaterLight.Pours)
                 if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
                 if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
@@ -1019,6 +1032,7 @@ namespace CriticalMass.Runtime.View.Dressing
             yield return null;
             _stage = "plan";
             TerrainEdits.Sync(w);
+            WaterLight.Yaw = (float)MatchYaw();
             Plan = PlanEdited();
             double tPlan = st.Elapsed.TotalMilliseconds;
             _stage = "field start";
@@ -1661,14 +1675,15 @@ namespace CriticalMass.Runtime.View.Dressing
             return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
         }
 
-        /// <summary>Water and light: the kit's fall becomes one smooth sheet, painted by CMWlFall (this build's copy only).</summary>
-        private static void PaintedFall(MeshData d)
+        private bool _tilesFine;
+
+        /// <summary>World polish 2: Low has fewer tiles on a roof, so a change to or from it makes the tiled models again.</summary>
+        private void RetileRoofs(bool fine)
         {
-            WaterLight.FallSheet(out d.V, out d.N, out d.UV, out int[] tri);
-            d.C = new Color32[d.V.Length];   // alpha 0: a plain colour, lit like the rest, so it darkens at night
-            d.UV2.Clear();
-            d.UV3.Clear();
-            for (int s = 0; s < d.Subs.Length; s++) d.Subs[s] = s == 0 ? tri : Array.Empty<int>();
+            if (!WorldPolish2.On || fine == _tilesFine) return;
+            _tilesFine = fine;
+            foreach (Mesh m in new List<Mesh>(_meshData.Keys))
+                if (m != null && CapDetail.Wanted(m.name) && WorldPolish2.TilesRoof(m.name)) _meshData.Remove(m);
         }
 
         private MeshData Data(Mesh mesh)
@@ -1688,10 +1703,10 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
-            if (WaterLight.On && mesh.name.StartsWith(WaterLight.Fall, StringComparison.Ordinal)) PaintedFall(d);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
+            if (HitLooks2.On && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
             if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
@@ -1798,11 +1813,6 @@ namespace CriticalMass.Runtime.View.Dressing
                                     Vector3 round = m.MultiplyPoint3x4(new Vector3(d.Sway[i].x, 0f, d.Sway[i].y));
                                     px = round.x;
                                     pz = round.z;
-                                }
-                                if (sw.Kind == 7 && job.WaterLight)   // painted falls (WaterLight.FallSheet): each corner knows its place across and down
-                                {
-                                    px = d.UV[i].x + 8f * WaterLight.Which(sw.PivotX, sw.PivotZ);
-                                    wgt = d.UV[i].y;
                                 }
                                 if (wgt > 0f) sways = true;
                                 uv5.Add(new Vector4(px, pz, wgt, sw.Kind == 5 && job.WaterLight ? 5f + 0.4f * WaterLight.Rope(d.V[i]) : sw.Kind));

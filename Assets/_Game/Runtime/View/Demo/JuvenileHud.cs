@@ -73,10 +73,10 @@ namespace CriticalMass.Runtime.View.Demo
             InteractUi.UpdateScale(_canvas);
             int tier = UiIcons.TierFor(_canvas.scaleFactor);
             if (!young) { Show(_tag, false); Show(_edge, false); return; }
-            _edgeIcon.Set(UiIcons.Hatchling, tier);
+            _edgeIcon.Set(UiIcons.Young, tier);
             if (_map != null)
             {
-                _mapIcon.Set(UiIcons.Hatchling, tier);
+                _mapIcon.Set(UiIcons.Young, tier);
                 Vector2 px = _hud.MapProjection.ToPixel(JuvenileView.DrawnX, JuvenileView.DrawnZ);
                 _map.anchoredPosition = new Vector2(px.x, -px.y);
             }

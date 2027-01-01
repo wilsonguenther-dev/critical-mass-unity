@@ -18,8 +18,9 @@ namespace CriticalMass.Runtime.Hud.Player
     /// over HUD panels exactly like the name tags; beyond TagLens.BarMaxDistance in the low views.
     /// Sizes (reference px at 1080p): width = SizeK / camera distance clamped to [MinW, MaxW]: 52 x 7.4 at the third-person
     /// fight distance (8 u), 36 x 5.1 floor (top-down and far), 64 x 9.1 up close; focus x 1.3 (68 x 9.6 at 8 u).
-    /// Also: a small bar over a wall or barricade I just hit (2 s, from StructureHit's share left) and the Kaiju's bar with
-    /// its HP number. Pooled (32 + 4 + 1), no per-frame allocation. View only; never writes the sim.
+    /// Also: a small bar over a wall or barricade I just hit (2 s, from StructureHit's share left), unless the progress bar with
+    /// the hits left is up there. The kaiju has one bar, KaijuMoments' (it follows the kaiju that is drawn). Pooled (32 + 4), no
+    /// per-frame allocation. View only; never writes the sim.
     /// </summary>
     public sealed class HealthBars
     {
@@ -31,7 +32,9 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>Head lift the bar hangs from (the name tags' 2.65 u) and the gap under the tag (px).</summary>
         public const float Lift = 2.65f, TagHalfPx = 13f, GapPx = 3f;
         public const float ChunkHold = 0.25f, ChunkDrain = 0.9f, HealRise = 1.6f, HealGlowSeconds = 0.45f;
-        public const float StructureSeconds = 2f, KaijuW = 136f, KaijuH = 10f;
+        public const float StructureSeconds = 2f;
+        /// <summary>The progress bar of the same hit gets this long to come up before this one stands in for it.</summary>
+        public const float StandInAfter = 0.1f;
         /// <summary>Focus on the last enemy I hit for this long when the aim assist has no lock.</summary>
         public const double FocusSeconds = 4.0;
 
@@ -81,11 +84,8 @@ namespace CriticalMass.Runtime.Hud.Player
         readonly float[] _wallAge = new float[MaxStructures];
         readonly int[] _wallKind = new int[MaxStructures];
         readonly float[] _wallShare = new float[MaxStructures];
-        Bar _kaiju;
-        Text _kaijuHp;
-        int _kaijuHpShown = -1;
-        double _kaijuMineAt = -100;
-        bool _kaijuMineDrop;
+        readonly double[] _wallX = new double[MaxStructures], _wallZ = new double[MaxStructures];
+        readonly bool[] _wallNew = new bool[MaxStructures];
         RectTransform _root;
         int _focus = -1;
         int _lastHitByMe = -1;
@@ -152,9 +152,6 @@ namespace CriticalMass.Runtime.Hud.Player
                 _walls[i].Fill.SetFill(PxPalette.Structure);
                 _wallAge[i] = StructureSeconds;
             }
-            _kaiju = Make(_root, "Kaiju Bar", KaijuW, KaijuH, true);
-            _kaiju.Fill.SetFill(PxPalette.Strike);
-            _kaijuHp = PxUi.Label(_kaiju.Rt, "HP", CMTokens.Mono, UiScale.TypeMin, PxPalette.Cream, TextAnchor.MiddleCenter, 0f, KaijuH + 4f, KaijuW, 20f, 2f);
         }
 
         static Bar Make(RectTransform parent, string name, float w, float h, bool enemy)
@@ -194,24 +191,18 @@ namespace CriticalMass.Runtime.Hud.Player
             if (_wallAge[slot] >= StructureSeconds || (_wallAt[slot] - at).sqrMagnitude >= 0.8f) { b.Shown = Mathf.Clamp01(share + 0.0001f); b.Ghost = b.Shown; b.Hold = 0f; _wallShare[slot] = b.Shown; }
             // the share before this hit is the bar's current value; the hit's drop goes through the chunk rule
             _wallAt[slot] = at;
+            _wallX[slot] = x;
+            _wallZ[slot] = z;
+            _wallNew[slot] = true;
             _wallAge[slot] = 0f;
             _wallKind[slot] = kind;
             _wallShare[slot] = Mathf.Clamp01(share);
-        }
-
-        /// <summary>KaijuDamaged by me (its bar comes up and reports the drop).</summary>
-        public void OnMyKaijuHit(double time)
-        {
-            _kaijuMineAt = time;
-            _kaijuMineDrop = true;
         }
 
         public void Clear()
         {
             for (int i = 0; i < MaxBars; i++) { _bars[i].Shown = -1f; Hide(_bars[i]); }
             for (int i = 0; i < MaxStructures; i++) { _wallAge[i] = StructureSeconds; Hide(_walls[i]); }
-            _kaiju.Shown = -1f;
-            Hide(_kaiju);
             _lastHitByMe = -1;
             _focus = -1;
         }
@@ -225,6 +216,14 @@ namespace CriticalMass.Runtime.Hud.Player
         public static int DemoTarget { get; private set; } = -1;
 
         static readonly float[] Tops = new float[MaxBars];
+        static readonly Vector2[] Ends = new Vector2[MaxBars];
+        /// <summary>The middle of the right end of a fighter's bar this frame (canvas units from the bottom left). False: no bar is drawn for
+        /// him. What he carries is written there, beside the bar and never on his face.</summary>
+        public static bool DemoEnd(int actor, out Vector2 at)
+        {
+            at = actor >= 0 && actor < MaxBars ? Ends[actor] : default;
+            return actor >= 0 && actor < MaxBars && Tops[actor] > 0f;
+        }
         /// <summary>The upper edge of a fighter's bar this frame (canvas units from the bottom), 0 when it has none. His name
         /// sits on it and his damage numbers above that, so the three never share a spot however far a crowd pushed the bar.</summary>
         public static float DemoTop(int actor) => actor >= 0 && actor < MaxBars ? Tops[actor] : 0f;
@@ -327,7 +326,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
                 bool named = demo && CrowdTags.NameShown(w, me, i);
                 if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half, named ? DamageNumbers.DemoNameRoom : 0f, named ? DemoNameHalf : 0f);   // mv-6
-                if (demo) Tops[i] = b.Rt.anchoredPosition.y + half.y;
+                if (demo) { Tops[i] = b.Rt.anchoredPosition.y + half.y; Ends[i] = b.Rt.anchoredPosition + new Vector2(half.x, 0f); }
                 Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
                 b.Fill.SetFill(fill);
@@ -352,8 +351,11 @@ namespace CriticalMass.Runtime.Hud.Player
             }
             VisibleCount = shown;
             TickWalls(w, cam, cp, scale, dt, low);
-            TickKaiju(w, me, cam, cp, scale, dt, low);
         }
+
+        /// <summary>Pure (tests): does a wall's small bar show? Never beside the progress bar of the same wall (progress: those bars
+        /// are switched on; there: one stands at this wall now).</summary>
+        public static bool StandsIn(bool progress, bool there, float age) => !progress || (!there && age >= StandInAfter);
 
         void TickWalls(World w, UnityEngine.Camera cam, Vector3 cp, float scale, float dt, bool low)
         {
@@ -365,8 +367,12 @@ namespace CriticalMass.Runtime.Hud.Player
                 int ev = Step(ref b.Shown, ref b.Ghost, ref b.Hold, _wallShare[i], dt);
                 float dist = (_wallAt[i] - cp).magnitude;
                 if (_wallAge[i] >= StructureSeconds || !PxProject.Screen(cam, _wallAt[i], 0f, out Vector2 p)) { Hide(b); continue; }
-                bool first = !b.Rt.gameObject.activeSelf;
-                if (first) b.Rt.gameObject.SetActive(true);
+                // the ledger counts the hit whichever of the two bars shows it
+                if (ev > 0 || _wallNew[i]) PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -1, b.Shown, b.Fill, _wallKind[i]);
+                _wallNew[i] = false;
+                CriticalMass.Runtime.View.Affordance.TerrainAffordanceView other = CriticalMass.Runtime.View.Affordance.TerrainAffordanceView.Instance;
+                if (!StandsIn(other != null && CriticalMass.Runtime.Menu.WorldFeedbackSettings.Progress, other != null && other.BarAt(_wallX[i], _wallZ[i]), _wallAge[i])) { Hide(b); continue; }
+                if (!b.Rt.gameObject.activeSelf) b.Rt.gameObject.SetActive(true);
                 b.Visible = true;
                 float k = WidthFor(dist) / BaseW;
                 if (Mathf.Abs(b.Scale - k) > 0.01f) { b.Scale = k; b.Rt.localScale = new Vector3(k, k, 1f); }
@@ -375,30 +381,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 b.Chunk.Fill01 = b.Ghost;
                 float t = _wallAge[i] / StructureSeconds;
                 PxUi.Alpha(b.Group, t < 0.8f ? 1f : (1f - t) / 0.2f);
-                if (ev > 0 || first) PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -1, b.Shown, b.Fill, _wallKind[i]);
             }
-        }
-
-        void TickKaiju(World w, int me, UnityEngine.Camera cam, Vector3 cp, float scale, float dt, bool low)
-        {
-            Kaiju kj = w.Kaiju;
-            bool up = w.Match.Hatched && kj.State != KaijuState.Egg && kj.Hp > 0 && kj.MaxHp > 0;
-            if (!up) { _kaiju.Shown = -1f; Hide(_kaiju); _kaijuMineDrop = false; return; }
-            float hp01 = Mathf.Clamp01((float)(kj.Hp / kj.MaxHp));
-            if (_kaiju.Shown < 0f) { _kaiju.Shown = _kaiju.Ghost = hp01; }
-            int ev = Step(ref _kaiju.Shown, ref _kaiju.Ghost, ref _kaiju.Hold, hp01, dt);
-            Vector3 top = PxProject.Point(w, kj.X, kj.Z, (float)w.Config.Render.KaijuHeight + 1.3f);
-            double dx = kj.X - (me >= 0 && me < w.ActorCount ? w.X[me] : kj.X), dz = kj.Z - (me >= 0 && me < w.ActorCount ? w.Z[me] : kj.Z);
-            bool near = dx * dx + dz * dz <= 26.0 * 26.0 || w.Match.Time - _kaijuMineAt <= 8.0;
-            if (!near || !PxProject.Screen(cam, top, 0f, out Vector2 p) || HudKeepOut.Contains(p, 40f * scale)) { Hide(_kaiju); _kaijuMineDrop = false; return; }
-            if (!_kaiju.Rt.gameObject.activeSelf) _kaiju.Rt.gameObject.SetActive(true);
-            _kaiju.Visible = true;
-            _kaiju.Rt.anchoredPosition = p / scale;
-            _kaiju.Fill.Fill01 = _kaiju.Shown;
-            _kaiju.Chunk.Fill01 = _kaiju.Ghost;
-            int hp = Mathf.CeilToInt((float)kj.Hp);
-            if (hp != _kaijuHpShown) { _kaijuHpShown = hp; HudText.Set(_kaijuHp, NumberCache.Int(hp)); }
-            if (_kaijuMineDrop) { _kaijuMineDrop = false; PlayerFeedback.Report(FeedbackChannel.EnemyHealthBar, -2, hp01, _kaiju.Fill); }
         }
     }
 }

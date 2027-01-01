@@ -865,6 +865,7 @@ namespace CriticalMass.Runtime.View.Effects
         public Material FlashMaterial(Material source, bool own)
         {
             if (source == null) return null;
+            if (HitLooks2.On) return BlowMaterial(source, own, FeelGate.ReduceFlashing);
             if (FeelGate.ReduceFlashing) return TintMaterial(source, own);
             if (_flash.TryGetValue(source, out Material m)) return m;
             m = new Material(source) { name = source.name + " (Flash)" };
@@ -878,6 +879,22 @@ namespace CriticalMass.Runtime.View.Effects
             // fix round 5: the unshaded flash term (CMToon _HitFlash) so the whole body reads white on the impact frame
             if (m.HasProperty(HitFlashId)) m.SetVector(HitFlashId, HitFeelTuning.HitFlashVector(false));
             _flash[source] = m;
+            return m;
+        }
+
+        /// <summary>HitLooks2: a copy that only lays a light in the team's own colour over the lit body, so shading, cloth and outline stay.
+        /// Same dictionaries as the white and the cream copy (one switch a run), so they are freed with them.</summary>
+        private Material BlowMaterial(Material source, bool own, bool calm)
+        {
+            Dictionary<Material, Material> cache = !calm ? _flash : own ? _tint : _tintOther;
+            if (cache.TryGetValue(source, out Material m)) return m;
+            m = new Material(source) { name = source.name + " (Blow)" };
+            Color light = HitLooks2.FlashColour(m.HasProperty("_TeamGlow") ? m.GetColor("_TeamGlow") : HitFeelTuning.FlashCream);
+            Color lin = light.linear;   // the shader mixes it in after the lighting
+            if (m.HasProperty(HitFlashId)) m.SetVector(HitFlashId, new Vector4(lin.r, lin.g, lin.b, HitLooks2.FlashShareOf(calm, own)));
+            if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", light);
+            if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", Mathf.Max(m.GetFloat("_RimStrength"), 1f));
+            cache[source] = m;
             return m;
         }
 
@@ -912,13 +929,25 @@ namespace CriticalMass.Runtime.View.Effects
         /// </summary>
         private void PrewarmFlash()
         {
-            foreach (ClassId cls in new[] { ClassId.Warrior, ClassId.Miner, ClassId.Farmer })
+            bool blow = HitLooks2.On;
+            foreach (ClassId cls in blow ? ClassIds.All : new[] { ClassId.Warrior, ClassId.Miner, ClassId.Farmer })
             {
                 string key = ArtMapping.ClassModel(cls);
                 ModelSpec spec = key != null ? ArtMapping.Spec(key) : null;
                 if (spec == null) continue;
                 try
                 {
+                    if (blow)
+                    {
+                        foreach (TeamId team in new[] { TeamId.Azure, TeamId.Crimson })
+                        {
+                            Material src = ArtMaterials.ForTeam(spec, team);
+                            BlowMaterial(src, true, false);
+                            BlowMaterial(src, true, true);
+                            BlowMaterial(src, false, true);
+                        }
+                        continue;
+                    }
                     FlashMaterial(ArtMaterials.ForTeam(spec, TeamId.Azure));
                     FlashMaterial(ArtMaterials.ForTeam(spec, TeamId.Crimson));
                     TintMaterial(ArtMaterials.ForTeam(spec, TeamId.Azure));

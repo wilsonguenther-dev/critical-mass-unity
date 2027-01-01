@@ -352,6 +352,44 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>The engine draws a curve through the frames of a clip: a fist that stops dead on the ground can be right on every frame and
+        /// still go through the ground between two of them. So: every quarter of a frame, at the size the game draws.</summary>
+        [TestCase(ArtMapping.KaijuHatchling)]
+        [TestCase(ArtMapping.YoungKaijuJuvenile)]
+        [TestCase(ArtMapping.KaijuAdult)]
+        public void NoKaijuGoesIntoTheGroundBetweenTwoFrames(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            float size = key == ArtMapping.KaijuHatchling ? ArtMapping.HatchlingHeight / spec.Height : 1f;
+            GameObject go = Stand(key);
+            SkinnedMeshRenderer r = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name == spec.Meshes[0]);
+            var baked = new Mesh();
+            _made.Add(baked);
+            var points = new List<Vector3>();
+            var under = new List<string>();
+            foreach (AnimationClip c in Entry(key).Clips)
+            {
+                float low = float.PositiveInfinity, when = 0f;
+                int steps = Mathf.CeilToInt(c.length * 120f);
+                for (int k = 0; k <= steps; k++)
+                {
+                    float t = Mathf.Min(k / 120f, c.length);
+                    c.SampleAnimation(go, t);
+                    r.BakeMesh(baked, true);
+                    baked.GetVertices(points);
+                    Matrix4x4 m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, r.transform.lossyScale);
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        float y = (m.m10 * points[i].x + m.m11 * points[i].y + m.m12 * points[i].z + m.m13) * size;
+                        if (y < low) { low = y; when = t; }
+                    }
+                }
+                Debug.Log($"[NewModels] {key} {c.name}, every quarter frame: lowest point {low:F3} u at {when:F3} s");
+                if (low < -0.05f) under.Add($"{c.name} {low:F3} u at {when:F3} s");
+            }
+            Assert.IsEmpty(under, key + " goes into the ground");
+        }
+
         [TestCaseSource(nameof(Keys))]
         public void TheFaceLeads(string key)
         {
@@ -741,6 +779,35 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, other, "only 0 (fixed), 128 (team cloth) and 255 (team glow)");
             if (key == ArtMapping.WarriorNew) Assert.Greater(glow, 10000, "his blade, gems and shield stone glow in the team's colour");
             else Assert.AreEqual(0, glow, "the shader turns the red Miner's crystals red (ArtMaterials.RedCrystals), the lime of the Farmer and the Builder is the same in both teams, and nothing on the Demolitions Expert glows");
+        }
+
+        /// <summary>What the two removed test models were checked for, now on the fighters that are in the game.</summary>
+        [TestCaseSource(nameof(NewFighters))]
+        public void EveryBodyHasAPictureLayoutAndEveryPointHangsOnABone(string key)
+        {
+            ModelSpec spec = ArtMapping.Spec(key);
+            SkinnedMeshRenderer[] bodies = Entry(key).Model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (string name in spec.Meshes)
+            {
+                SkinnedMeshRenderer r = bodies.FirstOrDefault(b => b.name == name);
+                Assert.IsNotNull(r, name);
+                Assert.IsTrue(r.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0), name + " has no picture layout");
+                Assert.AreEqual(0, r.sharedMesh.GetBonesPerVertex().ToArray().Count(b => b == 0), name + ": points on no bone");
+            }
+            var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(ArtMaterials.BaseMapOf(spec)));
+            Assert.IsTrue(ti.DoesSourceTextureHaveAlpha(), "the team cloth is marked in the picture's alpha");
+        }
+
+        /// <summary>Two test models came from a model maker the owner does not want in this game. They and their pictures stay out.</summary>
+        [Test]
+        public void TheTwoGeneratedTestModelsAreGone()
+        {
+            foreach (string key in new[] { "WarriorTex", "BuilderTex" })
+            {
+                Assert.IsNull(ArtMapping.Spec(key), key);
+                Assert.IsNull(Resources.Load<Texture2D>(key + "/" + key + "_Base"), key + "'s picture");
+                Assert.IsFalse(System.IO.Directory.Exists("Assets/_Game/Art/Characters/" + key), key + "'s folder");
+            }
         }
 
         [TestCaseSource(nameof(Keys))]

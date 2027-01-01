@@ -543,6 +543,8 @@ namespace CriticalMass.Runtime.Hud.Interact
             else Tip.Hide();
         }
 
+        bool Hatched => Driver != null && Driver.World != null && Driver.World.Match.Hatched && Driver.World.Kaiju.State != KaijuState.Egg;
+
         void ShowTip(int i)
         {
             HotspotDef d = Hotspots.Def(i);
@@ -550,7 +552,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             Rect bounds = _root.rect;
             // below the element when it sits in the upper half, above it otherwise
             float y = r.center.y > 0f ? r.yMin - 10f : r.yMax + 10f + Tip.Height;
-            Tip.Show(d, d.Name, DemoHud.Active && d.Id == "ability-carry" ? DemoHudWords.CarryMeaning : d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
+            Tip.Show(d, d.Name, d.Id == "ability-carry" && Hatched ? DemoHudWords.CarryAfter : DemoHud.Active && d.Id == "ability-carry" ? DemoHudWords.CarryMeaning : d.Meaning, DemoHud.Active && d.KeyAction == "Ping" ? null : Hotspots.KeyText(i), new Vector2(r.xMin, y), bounds);
         }
 
         /// <summary>Runs a HUD element's click (tests and the controller call this directly).</summary>
@@ -656,8 +658,8 @@ namespace CriticalMass.Runtime.Hud.Interact
                 Card.Open("ability-2", "CARRY", ClassUpper[cls], new[]
                 {
                     carrying,
-                    DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
-                    DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
+                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
+                    Hatched ? DemoHudWords.CarrySlows : DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);
                 return;

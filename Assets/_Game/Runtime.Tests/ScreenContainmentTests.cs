@@ -351,7 +351,14 @@ namespace CriticalMass.Runtime.Tests
                     Credits c = go.AddComponent<Credits>();
                     Invoke(c, "Build");
                     Invoke(c, "RefreshSound");
-                }, bad);
+                }, bad, (go, check) =>
+                {
+                    Credits c = go.GetComponent<Credits>();
+                    check("credits");
+                    c.ShowLicences(true);
+                    check("licences");
+                    MenuItem.SubmitBlockedUntil = 0f;
+                });
                 Build("Demo controls", go => Invoke(go.AddComponent<ControlsCardScreen>(), "Build"), bad, (go, check) =>
                 {
                     ControlsCardScreen s = go.GetComponent<ControlsCardScreen>();

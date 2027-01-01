@@ -76,10 +76,13 @@ namespace CriticalMass.Runtime.Menus
             return new[] { cls + "-" + UiIcons.Teams[(int)t], cls };
         }
 
-        public static string ForKaiju(KaijuState k) => "portrait-kaiju-" + (k == KaijuState.Azure ? "azure" : k == KaijuState.Crimson ? "crimson"
-            : k == KaijuState.Berserk ? "wild" : k == KaijuState.Egg ? "egg" : "none");
+        public static string ForKaiju(KaijuState k) => ForKaiju(k, false);
+        /// <summary>purple: the corruption has turned the egg (NewKaijuEgg.Purple).</summary>
+        public static string ForKaiju(KaijuState k, bool purple) => "portrait-kaiju-" + (k == KaijuState.Azure ? "azure" : k == KaijuState.Crimson ? "crimson"
+            : k == KaijuState.Berserk ? "wild" : k == KaijuState.Egg ? purple ? "egg-corrupt" : "egg" : "none");
 
-        public static string KaijuIcon(KaijuState k) => k == KaijuState.Egg ? UiIcons.Egg
+        public static string KaijuIcon(KaijuState k) => KaijuIcon(k, false);
+        public static string KaijuIcon(KaijuState k, bool purple) => k == KaijuState.Egg ? UiIcons.EggFor(UiIcons.Egg, purple)
             : UiIcons.Adult[k == KaijuState.Azure ? 1 : k == KaijuState.Crimson ? 2 : k == KaijuState.Berserk ? 3 : 0];
 
         public void Show(Color stone, string icon, params string[] files)

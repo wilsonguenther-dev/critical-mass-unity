@@ -67,9 +67,14 @@ namespace CriticalMass.Runtime.Hud.Player
             return b;
         }
 
+        /// <summary>HitLooks2: from above, the blow itself says that it landed (FxScene.Blow), so no X lies on him. In third person the X
+        /// stays: it sits on the reticle.</summary>
+        static bool BlowSaysIt => CriticalMass.Runtime.View.HitLooks2.On && !PxProject.ThirdPerson;
+
         /// <summary>A Hit by me on victim (tier 0 light, 1 heavy, 2 critical).</summary>
         public void OnMyHit(World w, int victim, int tier, double alpha)
         {
+            if (BlowSaysIt) return;
             _victim = victim;
             _age = 0f;
             _life = tier > 0 ? HeavyLife : Life;
@@ -93,6 +98,7 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>A hit by me on a structure or the Kaiju (no victim actor): the marker at the contact point.</summary>
         public void OnMyHitAt(Vector3 world, int tier)
         {
+            if (BlowSaysIt) return;
             _victim = -1;
             _age = 0f;
             _life = tier > 0 ? HeavyLife : Life;
@@ -171,6 +177,13 @@ namespace CriticalMass.Runtime.Hud.Player
                 }
             }
             int hit = AimAssist.HittableTarget, lk = AimAssist.LockTarget;
+            if (CriticalMass.Runtime.View.HitLooks2.On)   // the ring on the ground says it (UnitRings), no frame on his body
+            {
+                bool there = hit >= 0 && hit < w.ActorCount && hit != me && w.Actors[hit].Alive && !global::CriticalMass.Runtime.View.Fog.FogOfWar.Hides(hit);
+                if (there && hit != _hitShown) PlayerFeedback.Report(FeedbackChannel.HittableCue, hit, 1f);
+                _hitShown = there ? hit : -1;
+                return;
+            }
             bool hitOn = Place(_hittable, w, hit, me, alpha, cam, scale);
             if (hitOn && hit != _hitShown) PlayerFeedback.Report(FeedbackChannel.HittableCue, hit, 1f, _hittable);
             _hitShown = hitOn ? hit : -1;

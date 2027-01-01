@@ -652,6 +652,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         static bool UnderSlam(World w, int me)
         {
             Kaiju k = w.Kaiju;
+            if (CriticalMass.Runtime.View.HitLooks2.On && CriticalMass.Runtime.View.HitLooks2.SlamSpares(w, me)) return false;   // no JUMP for a slam that cannot hit me
             return k != null && k.State != KaijuState.Egg && k.TelegraphIn > 0 &&
                    SlamRead.Inside(w.X[me], w.Z[me], k.TelegraphX, k.TelegraphZ, w.Config.Kaiju.SlamRadius);
         }

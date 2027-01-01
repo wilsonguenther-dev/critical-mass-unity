@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.Menus
         {
             ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
             MatchState m = _world.Match;
-            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.YouLine(me));
+            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.YouLine(me), View.Art.NewKaijuEgg.Purple(_world));
         }
 
         void OpenStage()
@@ -757,6 +757,8 @@ namespace CriticalMass.Runtime.Menus
             return true;
         }
 
+        protected override bool KeepsEarlyPresses => false;   // it comes up in the middle of a fight
+
         protected override void OnShow()
         {
             HideStrayOverlays();
@@ -890,7 +892,7 @@ namespace CriticalMass.Runtime.Menus
             _bar.Fill01 = az + cr > 0 ? (float)(az / (az + cr)) : 0.5f;
 
             int adult = _sum.Kaiju == KaijuState.Azure ? 1 : _sum.Kaiju == KaijuState.Crimson ? 2 : _sum.Kaiju == KaijuState.Berserk ? 3 : 0;
-            _kaijuIcon.Set(_sum.Kaiju == KaijuState.Egg ? UiIcons.Egg : UiIcons.Adult[adult], _tier);
+            _kaijuIcon.Set(_sum.Kaiju == KaijuState.Egg ? UiIcons.EggFor(UiIcons.Egg, View.Art.NewKaijuEgg.Purple(_world)) : UiIcons.Adult[adult], _tier);
             HudText.Set(_kaijuCaption, _sum.KaijuCaption);
             HudText.Set(_kaijuReason, _sum.KaijuReason);
             HudText.Set(_kaijuKOs, _sum.KaijuKOLine);

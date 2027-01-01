@@ -1187,7 +1187,7 @@ namespace CriticalMass.Runtime.Audio.Sound
             {
                 string piece = ps[i].Piece;
                 if (piece == null) continue;
-                if (string.Equals(piece, "env_waterfall", StringComparison.Ordinal)) Add(ps[i], _fallX, _fallZ, ref _fallCount);
+                if (string.Equals(piece, "env_waterfall", StringComparison.Ordinal) && (!View.Dressing.WaterLight.On || View.Dressing.WaterLight.Pouring(ps[i], View.Dressing.WaterLight.Yaw, out _))) Add(ps[i], _fallX, _fallZ, ref _fallCount);
                 else if (piece.IndexOf("tree", StringComparison.Ordinal) >= 0) Add(ps[i], _treeX, _treeZ, ref _treeCount);
                 else if (piece.IndexOf("bridge", StringComparison.Ordinal) >= 0) Add(ps[i], _bridgeX, _bridgeZ, ref _bridgeCount);
             }

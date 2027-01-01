@@ -103,7 +103,7 @@ namespace CriticalMass.Runtime.View.Anim
             float side = mv.Spec != null && mv.Spec.WeaponBone != null ? FreeArmShare : 0.5f;
             Vector3 anchor = l != null && r != null ? Vector3.Lerp(l.position, r.position, side)
                 : (chest != null ? chest.position : mv.Transform.position + Vector3.up * 1.0f) + fwd * 0.35f;
-            anchor += fwd * ForwardOffset;
+            if (!load) anchor += fwd * ForwardOffset;   // the finished loads lie on his forearms, not before them
             // Vertical spring: the stack lags the hands a little on steps, starts and landings.
             float dt = (float)System.Math.Min(0.1, s.DeltaSim);
             if (!c.HasY) { c.Y = anchor.y; c.Vy = 0f; c.HasY = true; }

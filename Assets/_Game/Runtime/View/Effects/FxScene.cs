@@ -133,16 +133,18 @@ namespace CriticalMass.Runtime.View.Effects
         {
             double t = _lastHitAt;
             float k3 = _lastHitThird ? Anim.HitFeelTuning.Burst3PShare : 1f;   // fix round 2: behind and smaller in third person
-            AddBurst(t, _lastHitP, Anim.HitFeelTuning.BurstCritStage1 * k3, 4, _lastHitSeed + 11, _lastHitTan, S(Anim.HitFeelTuning.BurstCritLife));
-            AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, Anim.HitFeelTuning.BurstCritStage2 * k3, 1, _lastHitSeed + 12, _lastHitTan,
+            bool blow = HitLooks2.On;
+            if (!blow) AddBurst(t, _lastHitP, Anim.HitFeelTuning.BurstCritStage1 * k3, 4, _lastHitSeed + 11, _lastHitTan, S(Anim.HitFeelTuning.BurstCritLife));
+            if (blow) AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, BlowMost * k3, BlowHeavy, _lastHitSeed + 12, BlowWay(_lastHitDirX, _lastHitDirZ), S(Anim.HitFeelTuning.BurstCritLife));
+            else AddBurst(t + S(Anim.HitFeelTuning.BurstCritStage2Delay), _lastHitP, Anim.HitFeelTuning.BurstCritStage2 * k3, 1, _lastHitSeed + 12, _lastHitTan,
                 S(Anim.HitFeelTuning.BurstCritLife));
             int n = Anim.HitFeelTuning.CritRadialLines;
             for (int k = 0; k < n; k++)
             {
-                double a = k * Math.PI * 2 / n;
+                double a = blow ? Math.Atan2(_lastHitDirZ, _lastHitDirX) + ((k + 0.5) / n - 0.5) * Math.PI * 0.7 : k * Math.PI * 2 / n;   // a blow: all of them its own way
                 AddSpark(t, _lastHitP, Math.Cos(a), Math.Sin(a), _lastHitSeed + 13, (uint)(k + 120), 1);
             }
-            AddRing(t, _lastHitP, 0.3f, 1.2f, 0.12f, S(0.22), SparkWhite, 5);
+            if (!blow) AddRing(t, _lastHitP, 0.3f, 1.2f, 0.12f, S(0.22), SparkWhite, 5);
             // the swing's follow-through in the critical colour
             int best = -1; double born = double.NegativeInfinity;
             for (int i = 0; i < MaxTrails; i++)
@@ -622,7 +624,8 @@ namespace CriticalMass.Runtime.View.Effects
                 life = Math.Min(life, S(CriticalMass.Runtime.View.Anim.HitFeelTuning.Burst3PLife));
             }
             byte kind = tier >= 2 ? (byte)4 : own || tier == 1 ? (byte)1 : (byte)0;
-            AddBurst(t, contact, size, kind, seed, tan, life);
+            if (HitLooks2.On) AddBurst(t, contact, Mathf.Min(size, BlowMost), tier >= 1 ? BlowHeavy : BlowLight, seed, BlowWay(e.DirX, e.DirZ), life);
+            else AddBurst(t, contact, size, kind, seed, tan, life);
             LastBurstSize = own ? size : 0f;
             if (e.B == Damage.KaijuSource) AddBurst(t, contact + Vector3.up * 0.2f, 1.05f, 5, seed + 1, tan, S(0.24));
 
@@ -1105,6 +1108,10 @@ namespace CriticalMass.Runtime.View.Effects
                 Vector3 sU = Vector3.Cross(toCam, sR).normalized;
                 switch (b.Kind)
                 {
+                    case BlowLight:
+                    case BlowHeavy:
+                        DrawBlow(air, p, sR, sU, b.Size, b.Kind == BlowHeavy, t, fade, FeelGate.ReduceMotion);
+                        break;
                     case 4:
                         DrawImpactFrame(air, p, sR, sU, camRight, camUp, b, (float)age, t, fade);
                         break;
@@ -1343,7 +1350,11 @@ namespace CriticalMass.Runtime.View.Effects
             Vector3 gr = Vector3.right, gu = Vector3.forward;
             // Slam telegraph: the full ring appears at once at the real slam radius (the shape is the hitbox), the inner
             // disc fills as the wind-up runs out.
-            if (k.TelegraphIn > 0)
+            bool spares = HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor);
+            if (k.TelegraphIn > 0 && spares)
+                DrawSlamThatSpares(ground, W(k.TelegraphX, Ground(k.TelegraphX, k.TelegraphZ) + 0.04, k.TelegraphZ), (float)_cfg.Kaiju.SlamRadius,
+                    Mathf.Clamp01(1f - (float)(k.TelegraphIn / Telegraphs.SlamTotalSim(w))), CriticalMass.Runtime.Hud.Style.CMTokens.Team(k.State == KaijuState.Azure ? TeamId.Azure : TeamId.Crimson));
+            else if (k.TelegraphIn > 0)
             {
                 float R = (float)_cfg.Kaiju.SlamRadius;
                 // fix/kaiju-alive-1: the fill runs over the sim's real telegraph (floored to KaijuSlamMinRealSeconds at the
@@ -1549,7 +1560,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float ang = Mathf.Atan2(d.z, d.x);
                 ground.Ring(c, gr, gu, 0.4f, reach, ang - 0.42f, ang + 0.42f, 10, A(Warn, 0.06f), A(Warn, 0.14f));
             }
-            if (Telegraphs.SlamPreWarning(w, PaceNow))
+            if (Telegraphs.SlamPreWarning(w, PaceNow) && !(HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor)))
             {
                 float R = (float)_cfg.Kaiju.SlamRadius;
                 for (int s = 0; s < 16; s++)

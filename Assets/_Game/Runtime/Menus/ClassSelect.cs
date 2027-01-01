@@ -656,7 +656,7 @@ namespace CriticalMass.Runtime.Menus
                 return;
             }
             EventSystem es = EventSystem.current;
-            if (es != null && es.currentSelectedGameObject == null && ClassSelectNav.Pressed()) Select(_setupNav[(int)Focused]);
+            if (es != null && es.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || ClassSelectNav.Pressed())) Select(_setupNav[(int)Focused]);
             float stick = gp != null ? gp.rightStick.ReadValue().x : 0f;
             // controls-1 round 2 (veteran audit): the preview turns from the keyboard too, Q / E for the left hand and
             // , / . for the right (the mouse drags it, a controller uses the right stick).

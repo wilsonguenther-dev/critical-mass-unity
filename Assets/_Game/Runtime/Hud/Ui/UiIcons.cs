@@ -64,11 +64,18 @@ namespace CriticalMass.Runtime.Hud.Ui
         public const string Hatchling = "kaiju-hatchling";
         /// <summary>The frightened, purple one of a corrupted egg (KaijuLook.FrightenedBaby).</summary>
         public const string HatchlingWild = "kaiju-hatchling-wild";
+        /// <summary>The baby with every crystal lime, for the new set: one of its crystals is cyan. In today's drawing all are lime already.</summary>
+        public const string HatchlingLime = "kaiju-hatchling-lime";
+        /// <summary>A young one on nobody's side.</summary>
+        public static string Young => Menu.NewMenuPictures.On && CriticalMass.Runtime.View.Art.KaijuLook.Lime ? HatchlingLime : Hatchling;
         /// <summary>The baby's picture; a wild one has its own once the switch is on.</summary>
         public static string HatchlingFor(CriticalMass.Sim.Core.KaijuState state) =>
             state == CriticalMass.Sim.Core.KaijuState.Berserk && CriticalMass.Runtime.View.Art.KaijuLook.Fear ? HatchlingWild : Hatchling;
         /// <summary>hud-art-1: the egg in its last seconds before the hatch (GameHud.CrackSeconds).</summary>
         public const string EggCracking = "kaiju-egg-cracking";
+        /// <summary>The same three pictures of the egg once the corruption has turned it purple (NewKaijuEgg.Purple).</summary>
+        public const string EggCorrupt = "kaiju-egg-corrupt", EggCrackingCorrupt = "kaiju-egg-cracking-corrupt", MapEggCorrupt = "map-egg-corrupt";
+        public static string EggFor(string egg, bool purple) => !purple ? egg : egg == EggCracking ? EggCrackingCorrupt : egg == MapEgg ? MapEggCorrupt : EggCorrupt;
         /// <summary>hud-art-1: resource icons (coin chip, team stock).</summary>
         public const string Coin = "res-coin", Wood = "res-wood", Water = "res-water", Food = "res-food";
         public static readonly string[] Stock = { Wood, Water, Food };

@@ -24,6 +24,10 @@ cams-kaiju | 1200 | 0 | -demoTour -tourPart slam,hatch -soundVolume 1 -noDynamic
 cams-kaiju-new-egg | 700 | 0 | -demoTour -tourPart hatch -newEgg -soundVolume 1 -noDynamicScale -quality High
 cams-kaiju-new-looks | 700 | 0 | -demoTour -tourPart hatch -newEgg -limeCrystals -frightenedBaby -soundVolume 1 -noDynamicScale -quality High
 cams-loads-heavy | 600 | 2 | -demoTour -tourPart loads -heavyLoads -noDynamicScale -quality High
+# What HitLooks2 changes, without and with it, same cameras and names: two swings of each class, a dug bridge, the hill held and contested, a slam of our kaiju and
+# of theirs. compare-films.py hit-looks hit-looks-on.
+hit-looks | 1300 | 0 | -demoTour -tourPart hits -soundVolume 1 -noDynamicScale -quality High
+hit-looks-on | 1300 | 0 | -demoTour -tourPart hits -hitLooks2 -soundVolume 1 -noDynamicScale -quality High
 cams-crowd | 600 | 0 | -demoTour -tourPart crowd -noDynamicScale -quality High
 # Water, a fall, the clouds, the roofs and the egg from cameras that never move (WorldTour.Cameras), once as the build is and once with each look's switch on. The same
 # names each time: compare-films.py world-cams world-cams-water. A build without that look says SKIPPED and ends at once.

@@ -87,6 +87,8 @@ CBUFFER_START(UnityPerMaterial)
     half _GrainAmount;
     // The blue crystals of a base map in red: 1 on the red Miner only (ArtMaterials.ForTeam).
     half _CrystalRed;
+    // 1 on what a fighter carries in his arms and on his back: his gear, so no window is opened in it (CMToonIsBody).
+    half _CarriedGear;
     // World finish, step 6 (CMFinish.hlsl): x worn edges, y cliff, z 1 water 2 clouds, w line in its own colour. 0 = as before.
     half4 _Finish;
     // World polish 1: a fighter's lines (ArtMaterials.ForTeam). rgb the dark line inside the body, a 1 = on; _OutlineColor is then
@@ -140,7 +142,7 @@ float4 _CMWaterLight;   // WaterLight.cs (CMWaterLight.hlsl says what is in it):
 // A fighter, his gear or the kaiju: never opened by a window, so nobody has holes in him (they carry the rigged outline or a rim light).
 float CMToonIsBody()
 {
-    return abs(_OutlineSource - 3.0) < 0.5 || _RimStrength > 0.0h || _KaijuTone.a > 0.0h || _KaijuLook.x > 0.5h ? 1.0 : 0.0;
+    return abs(_OutlineSource - 3.0) < 0.5 || _RimStrength > 0.0h || _KaijuTone.a > 0.0h || _KaijuLook.x > 0.5h || _CarriedGear > 0.5h ? 1.0 : 0.0;
 }
 
 // Everything that takes pixels away, in every pass alike (the depth passes must leave the same holes): a dug bridge square, the

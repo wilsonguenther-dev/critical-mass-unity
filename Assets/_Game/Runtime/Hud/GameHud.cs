@@ -725,7 +725,7 @@ namespace CriticalMass.Runtime.Hud
             else
             {
                 ApplyMatch(State);
-                ApplyKaiju(State);
+                ApplyKaiju(w, State);
                 ApplyPlayer(State, dt);
             }
             ApplyMinimap(w, State);
@@ -962,7 +962,7 @@ namespace CriticalMass.Runtime.Hud
             return a;
         }
 
-        void ApplyKaiju(HudState s)
+        void ApplyKaiju(World w, HudState s)
         {
             // review fix (lane F): no Kaiju in this mode (Duel, Practice Range): no egg countdown, no meter, no panel
             RectTransform kc = Clusters[(int)HudCluster.Kaiju];
@@ -971,7 +971,7 @@ namespace CriticalMass.Runtime.Hud
             bool egg = !s.Hatched || s.Kaiju == KaijuState.Egg;
             Color state = KaijuColour(s.Kaiju);
             _eggFrame.SetRim(egg ? CMTokens.EggSeam.Color : state);
-            _kaijuHead.Set(KaijuIcon(s, egg), _tier);
+            _kaijuHead.Set(egg ? UiIcons.EggFor(KaijuIcon(s, true), View.Art.NewKaijuEgg.Purple(w)) : KaijuIcon(s, false), _tier);
             int lit = Mathf.CeilToInt(s.KaijuMeter01 * MeterSegments - 1e-4f);
             Color litColour = s.Kaiju == KaijuState.Berserk ? CMTokens.Corruption.Color : CMTokens.MeterOrange.Color;
             for (int i = 0; i < MeterSegments; i++) _segments[i].SetFill(i < lit ? litColour : Empty);
@@ -1218,7 +1218,7 @@ namespace CriticalMass.Runtime.Hud
             if (_mapEgg.Rt.gameObject.activeSelf == s.NoKaiju) _mapEgg.Rt.gameObject.SetActive(!s.NoKaiju);
             if (_mapHill.gameObject.activeSelf == s.NoHill) _mapHill.gameObject.SetActive(!s.NoHill);
             bool eggOnMap = !s.Hatched || s.Kaiju == KaijuState.Egg;
-            _mapEgg.Set(eggOnMap ? UiIcons.MapEgg : KaijuIcon(s, false), _tier);
+            _mapEgg.Set(eggOnMap ? UiIcons.EggFor(UiIcons.MapEgg, View.Art.NewKaijuEgg.Purple(w)) : KaijuIcon(s, false), _tier);
             if (s.Hatched) PlaceOnMap(_mapEgg.Rt, w.Kaiju.X, w.Kaiju.Z);
             else PlaceOnMap(_mapEgg.Rt, w.Map.Shrine.X, w.Map.Shrine.Z);
             int n = Math.Min(w.ActorCount, MaxDots);
@@ -1289,8 +1289,16 @@ namespace CriticalMass.Runtime.Hud
             double hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
             Vector3 hillWorld = SimSpace.ToWorld(hx, GroundHeight.At(w.Map, hx, hz) + 3.2, hz);
             bool hillOn = Project(cam, hillWorld, out Vector2 hp);
-            _hillMarker.transform.parent.gameObject.SetActive(hillOn);
-            if (hillOn)
+            bool hillMark = hillOn;
+            if (hillOn && DemoHud.Active)
+            {
+                // the mark over the hill is for finding it: never on a face, and not when he stands before it
+                double ax = hx - s.PlayerX, az = hz - s.PlayerZ;
+                hillMark = DemoHillMark.Over(Math.Sqrt(ax * ax + az * az), DemoHillMark.OnSomebody(w, cam,
+                    HudEdgeMarkers.Box(hp, new Vector2(60f, 44f) * hill, scale), Driver != null ? Driver.Alpha : 1.0));
+            }
+            _hillMarker.transform.parent.gameObject.SetActive(hillMark);
+            if (hillMark)
             {
                 var hm = (RectTransform)_hillMarker.transform.parent;
                 hm.anchoredPosition = hp / scale;
@@ -1300,7 +1308,7 @@ namespace CriticalMass.Runtime.Hud
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
-            HillTag = hillOn && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
+            HillTag = hillMark && DemoHud.Active ? HudEdgeMarkers.Box(((RectTransform)_hillMarker.transform.parent).anchoredPosition * scale, new Vector2(60f, 44f) * hill, scale) : default;
             Pointer(0, cam, hillWorld, hillOn, s, hx, hz, scale, sw, sh, hill);
             CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, 1, out double kx, out double kz);
             Vector3 kWorld = SimSpace.ToWorld(kx, GroundHeight.At(w.Map, kx, kz) + 2.0, kz);
