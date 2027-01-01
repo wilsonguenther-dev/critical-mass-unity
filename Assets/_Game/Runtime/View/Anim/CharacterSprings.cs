@@ -132,7 +132,9 @@ namespace CriticalMass.Runtime.View.Anim
     public sealed class CharacterSprings : MonoBehaviour, IPostPoseRootListener, IPostPoseListener
     {
         private static readonly string[] FighterJoints = { "spine", "chest", "head" };
-        private static readonly float[] FighterShare = { 0.8f, 0.6f, 1.0f };
+        // The whole body leans into a start now (BodyMotion); the chain's drag is a softness on top, no longer a bend the other way:
+        // at 0.8 / 0.6 / 1.0 the head hung back up to 24 degrees while the root tipped 3 forward.
+        private static readonly float[] FighterShare = { 0.25f, 0.15f, 0.1f };
         private static readonly float[] FighterMax = { 8f, 6f, 10f };
         private static readonly string[] KaijuJoints = { "Tail1", "Tail2", "Tail3", "Neck", "Head" };
 

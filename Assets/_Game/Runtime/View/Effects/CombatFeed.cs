@@ -32,6 +32,8 @@ namespace CriticalMass.Runtime.View.Effects
         /// <summary>Lane C fix round (defect 8): SimEventType.Terraform that changed the ground: A = the digger, B = the cell,
         /// (X, Z) = the cell centre, Value = Terraform.Dug (1) or Placed (2). Refusals are not sent (lane D words them).</summary>
         Dig,
+        /// <summary>SimEventType.Fall: the ground went from under A and he climbed out. B = the cell he fell through, (X, Z) = where he stands.</summary>
+        StepIn,
     }
 
     /// <summary>One decoded effect event. Tick is the sim tick the sim raised it in (exact: decoded once per tick).</summary>
@@ -122,6 +124,8 @@ namespace CriticalMass.Runtime.View.Effects
         public readonly int[] StructureTick;
         /// <summary>px lane C: true once any StructureHit event was decoded this world (polling then stands down).</summary>
         public bool StructureEventsSeen;
+        /// <summary>SolidAhead.Props of the dressed map, or null while there is none.</summary>
+        public byte[] Props;
 
         /// <summary>Events decoded since construction (tests).</summary>
         public long Decoded { get; private set; }
@@ -223,6 +227,19 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 int s = _pcA[k];
                 int hits = _pcHits[k] + (s < _capacity && StructureTick[s] == w.Tick ? 1 : 0);
+                if (hits <= 0 && s < w.ActorCount)
+                {
+                    // nobody, and nothing the rules name: a raised block, a tree, a crate, or a wall a computer player struck
+                    int solid = SolidAhead.Find(w, Props, s, _pcDx[k], _pcDz[k], CriticalMass.Runtime.View.Anim.HitFeelTuning.SimReach(w.Config, w.Actors[s].Cls), out double sx, out double sz);
+                    if (solid != SolidAhead.Nothing)
+                    {
+                        hits = 1;
+                        Begin(FxKind.StructureHit, w, s, solid, sx, sz, 0);
+                        _e.Extra = 1;
+                        Toward(w, s, sx, sz);
+                        Send(w, a, b, c);
+                    }
+                }
                 if (s < _capacity) { ContactTick[s] = w.Tick; ContactHits[s] = hits; }
                 Begin(FxKind.Contact, w, s, -1, _pcX[k], _pcZ[k], hits);
                 _e.DirX = _pcDx[k];
@@ -254,6 +271,17 @@ namespace CriticalMass.Runtime.View.Effects
             if (a != null) a.OnFx(ref _e, w);
             if (b != null) b.OnFx(ref _e, w);
             if (c != null) c.OnFx(ref _e, w);
+        }
+
+        /// <summary>The event's direction: from striker s to what stands at (x, z).</summary>
+        private void Toward(World w, int s, double x, double z)
+        {
+            if (s < 0 || s >= w.ActorCount) return;
+            double dx = x - w.X[s], dz = z - w.Z[s], d = Math.Sqrt(dx * dx + dz * dz);
+            if (d > 1e-6) { _e.DirX = dx / d; _e.DirZ = dz / d; }
+            _e.HasAttacker = true;
+            _e.AttCls = w.Actors[s].Cls;
+            _e.AttFacing = w.Actors[s].SwingFacing;
         }
 
         private void Begin(FxKind kind, World w, int a, int b, double x, double z, double value)
@@ -406,16 +434,24 @@ namespace CriticalMass.Runtime.View.Effects
                     if (s >= 0 && s < _capacity) StructureTick[s] = w.Tick;
                     Begin(FxKind.StructureHit, w, s, ev.B, ev.X, ev.Z, ev.Value);
                     _e.Extra = ev.Radius;
-                    if (s >= 0 && s < w.ActorCount)
-                    {
-                        double dx = ev.X - w.X[s], dz = ev.Z - w.Z[s], d = Math.Sqrt(dx * dx + dz * dz);
-                        if (d > 1e-6) { _e.DirX = dx / d; _e.DirZ = dz / d; }
-                        _e.HasAttacker = true;
-                        _e.AttCls = w.Actors[s].Cls;
-                        _e.AttFacing = w.Actors[s].SwingFacing;
-                    }
+                    Toward(w, s, ev.X, ev.Z);
                     return true;
                 }
+                case SimEventType.ToppleHit:
+                {
+                    // a pillar took a swing: stone flies, and the swing is no miss (the rules count no body in it)
+                    int s = ev.A;
+                    if (s < 0 || s >= w.ActorCount) return false;
+                    if (s < _capacity) StructureTick[s] = w.Tick;
+                    Begin(FxKind.StructureHit, w, s, SolidAhead.Pillar, ev.X, ev.Z, 1);
+                    _e.Extra = ev.Value / Math.Max(1, w.Config.Abilities.Topple.HitsToTopple);
+                    Toward(w, s, ev.X, ev.Z);
+                    return true;
+                }
+                case SimEventType.Fall:
+                    if (ev.A < 0 || ev.A >= w.ActorCount) return false;
+                    Begin(FxKind.StepIn, w, ev.A, ev.B, ev.X, ev.Z, 1);
+                    return true;
                 case SimEventType.Terraform:
                 {
                     int code = (int)Math.Round(ev.Value);
