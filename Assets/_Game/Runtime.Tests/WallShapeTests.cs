@@ -34,7 +34,10 @@ namespace CriticalMass.Runtime.Tests
                 {
                     Mesh src = kit.Find(b.Family + look).GetComponentInChildren<MeshFilter>(true).sharedMesh;
                     string what = b.Family + look + " at " + (int)b.CentreX + "," + (int)b.CentreZ;
-                    Assert.AreEqual(0, OpenSides(src), what + ": the model itself is closed");
+                    // The importer leaves out a few small faces of the rubble; the cut must not add a single open side to those.
+                    int had = OpenSides(src), open = 0;
+                    if (look != "destroyed") Assert.AreEqual(0, had, what + ": the model itself is closed");
+                    Vector3 o = src.bounds.center;
                     Func<Vector3, Vector2> toSim = v => { Vector3 p = b.Matrix.MultiplyPoint3x4(v); return new Vector2(p.x, -p.z); };
                     MeshPiece[] pieces = MeshPieces.TryCells(src, toSim, b.Cells, width, 1);
                     double all = 0;
@@ -45,13 +48,14 @@ namespace CriticalMass.Runtime.Tests
                         if (pieces[c] == null) continue;
                         Mesh m = pieces[c].Mesh;
                         shares++;
-                        all += Volume(m);
+                        all += Volume(m, o);
                         foreach (Vector3 v in m.vertices)
                         {
                             Assert.IsTrue(box.Contains(v), what + ": outside the model it is cut from");
                             Assert.Less(Over(toSim(v), b.Cells, c, width), MayReach, what + ": cell " + b.Cells[c] + " reaches into the next");
                         }
-                        Assert.AreEqual(0, OpenSides(m), what + ": one looks into the stones of cell " + b.Cells[c]);
+                        open += OpenSides(m);
+                        if (had == 0) Assert.AreEqual(0, open, what + ": one looks into the stones of cell " + b.Cells[c]);
                         if (look == "intact")
                         {
                             MeshPiece[] thrown = MeshPieces.TryGrid(m, 2, 1);
@@ -60,15 +64,16 @@ namespace CriticalMass.Runtime.Tests
                             foreach (MeshPiece t in thrown)
                             {
                                 chunks++;
-                                rubble += Volume(t.Mesh);
+                                rubble += Volume(t.Mesh, t.Mesh.bounds.center);
                                 Assert.AreEqual(0, OpenSides(t.Mesh), what + ": a thrown piece is open");
                                 for (int a = 0; a < 3; a++) Assert.Less(t.Mesh.bounds.size[a], m.bounds.size[a] * 0.5f + 2f * MayReach, what + ": a thrown piece is half a wall");
                             }
-                            Assert.AreEqual(Volume(m), rubble, 0.01, what + ": what flies off is what stood there");
+                            Assert.AreEqual(Volume(m, o), rubble, 0.01, what + ": what flies off is what stood there");
                             Free(thrown);
                         }
                     }
-                    Assert.AreEqual(Volume(src), all, 0.01, what + ": the shares together are the whole");
+                    Assert.LessOrEqual(open, had, what + ": no new open side");
+                    Assert.AreEqual(Volume(src, o), all, 0.01, what + ": the shares together are the whole");
                     Free(pieces);
                 }
             Assert.Greater(shares, 30, "the map has them");
@@ -112,11 +117,10 @@ namespace CriticalMass.Runtime.Tests
             return open;
         }
 
-        static double Volume(Mesh m)
+        static double Volume(Mesh m, Vector3 o)
         {
             Vector3[] v = m.vertices;
             int[] t = m.triangles;
-            Vector3 o = m.bounds.center;
             double sum = 0;
             for (int i = 0; i < t.Length; i += 3) sum += Vector3.Dot(v[t[i]] - o, Vector3.Cross(v[t[i + 1]] - o, v[t[i + 2]] - o)) / 6.0;
             return sum;

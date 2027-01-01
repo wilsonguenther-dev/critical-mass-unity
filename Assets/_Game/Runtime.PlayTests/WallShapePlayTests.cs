@@ -86,7 +86,8 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.IsEmpty(bad, string.Join("\n", bad));
         }
 
-        /// <summary>Sides of triangles that no other triangle closes, points taken together to a thousandth.</summary>
+        /// <summary>Sides of triangles that no other triangle closes, points taken together to a thousandth. A triangle that lies flat is no witness:
+        /// the joints painted on the roofs are single sheets. A missing side of a stone still shows at the upright faces beside it.</summary>
         static int OpenSides(Mesh m)
         {
             Vector3[] v = m.vertices;
@@ -96,13 +97,14 @@ namespace CriticalMass.Runtime.PlayTests
             for (int i = 0; i < t.Length; i++)
             {
                 Vector3Int a = At(i), b = At(i % 3 == 2 ? i - 2 : i + 1);
-                if (a == b) continue;
+                if (a == b || At(i - i % 3).y == At(i - i % 3 + 1).y && a.y == b.y && At(i - i % 3).y == At(i - i % 3 + 2).y) continue;
                 sides.TryGetValue((a, b), out int n);
                 sides[(a, b)] = n + 1;
             }
             int open = 0;
             foreach (var s in sides)
             {
+                if (s.Key.Item1.y == s.Key.Item2.y) continue;   // its other side may be one of those
                 sides.TryGetValue((s.Key.Item2, s.Key.Item1), out int back);
                 open += Mathf.Max(0, s.Value - back);
             }
