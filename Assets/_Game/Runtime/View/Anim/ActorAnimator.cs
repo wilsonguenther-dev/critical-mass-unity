@@ -861,7 +861,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// markers made the backward-diagonal blend slide 0.39 u/u). Only the ground speed comes from the class.</summary>
         public static float Plant(string source, string clip) => ClipFacts.LeftPlant(clip, IsRunClip(clip) ? 0.203f : 0.281f);
 
-        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
+        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.RunBack || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
 
         /// <summary>Adds a locomotion clip, resolving clips this model lacks (the 8-clip set) and merging duplicates.</summary>
         void AddEntry(ModelView m, Locomotion.Dir d, float w, int k, bool runBand)

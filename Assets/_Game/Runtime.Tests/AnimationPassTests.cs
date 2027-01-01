@@ -77,7 +77,7 @@ namespace CriticalMass.Runtime.Tests
             }
             Locomotion.DirectionWeights(180, w);
             Assert.AreEqual(1f, w[3], 1e-5f);
-            Assert.IsTrue(Locomotion.RunBand[3].Reversed && Locomotion.RunBand[3].Clip == ArtMapping.Run, "back = Run reversed");
+            Assert.IsTrue(!Locomotion.RunBand[3].Reversed && Locomotion.RunBand[3].Clip == ArtMapping.RunBack, "back = a run of its own");
             Assert.AreEqual(ArtMapping.WalkBack, Locomotion.WalkBand[3].Clip, "walking back = Walking_Backwards");
         }
 
@@ -204,6 +204,7 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(60, Locomotion.LegYawDeg(ClipFacts.Get(ArtMapping.StrafeL).moveDeg), 1.0);
             Assert.AreEqual(-60, Locomotion.LegYawDeg(ClipFacts.Get(ArtMapping.StrafeR).moveDeg), 1.0);
             Assert.AreEqual(0, Locomotion.LegYawDeg(ClipFacts.Get(ArtMapping.WalkBack).moveDeg), 1e-3, "walking backwards: toes forward");
+            Assert.AreEqual(0, Locomotion.LegYawDeg(ClipFacts.Get(ArtMapping.RunBack).moveDeg), 1e-3, "running backwards: toes forward");
             Assert.AreEqual(0, Locomotion.LegYawDeg(ClipFacts.Get(ArtMapping.Walk).moveDeg), 1e-3);
         }
 
@@ -251,7 +252,7 @@ namespace CriticalMass.Runtime.Tests
         public void WalkRunAndReversedClipsPlantTheLeftFootAtTheSamePhase()
         {
             float refPlant = ClipFacts.LeftPlant(ArtMapping.Run, 0);
-            foreach (string c in new[] { ArtMapping.Walk, ArtMapping.Run, ArtMapping.StrafeL, ArtMapping.StrafeR, ArtMapping.WalkBack })
+            foreach (string c in new[] { ArtMapping.Walk, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.StrafeL, ArtMapping.StrafeR, ArtMapping.WalkBack })
             {
                 ClipFact f = ClipFacts.Get(c);
                 foreach (bool rev in new[] { false, true })
@@ -280,7 +281,7 @@ namespace CriticalMass.Runtime.Tests
             foreach (string c in new[] { ArtMapping.Attack, ArtMapping.AttackSlice, ArtMapping.Attack2HChop, ArtMapping.Attack2HSlice,
                          ArtMapping.Block, ArtMapping.Blocking, ArtMapping.BlockHit, ArtMapping.Cast, ArtMapping.UseItem, ArtMapping.Hit, ArtMapping.Carry })
                 CollectionAssert.Contains(ArtMapping.UpperBodyClips, c);
-            foreach (string c in new[] { ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.StrafeL, ArtMapping.StrafeR, ArtMapping.WalkBack,
+            foreach (string c in new[] { ArtMapping.Idle, ArtMapping.Walk, ArtMapping.Run, ArtMapping.RunBack, ArtMapping.StrafeL, ArtMapping.StrafeR, ArtMapping.WalkBack,
                          ArtMapping.JumpAir, ArtMapping.HitHeavy, ArtMapping.GetUp })
                 CollectionAssert.DoesNotContain(ArtMapping.UpperBodyClips, c);
         }
