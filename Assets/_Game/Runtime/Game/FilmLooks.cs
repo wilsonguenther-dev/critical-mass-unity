@@ -9,7 +9,7 @@ namespace CriticalMass.Runtime.Game
     /// </summary>
     public static class FilmLooks
     {
-        public const string Egg = "-newEgg", Lime = "-limeCrystals", Fear = "-frightenedBaby", Loads = "-heavyLoads";
+        public const string Egg = "-newEgg", Lime = "-limeCrystals", Fear = "-frightenedBaby", Loads = "-heavyLoads", Hatch = "-hatchMoment";
 
         public static bool Asked(string look) => Asked(Environment.GetCommandLineArgs(), look);
 

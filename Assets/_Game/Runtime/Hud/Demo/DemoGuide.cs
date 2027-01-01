@@ -60,6 +60,7 @@ namespace CriticalMass.Runtime.Hud
                 _guide.Tick(w, LocalSeat.Actor);
                 _switchFirst = _guide.Step == GuideStep.PutBack && Terraform.ModeOf(w, LocalSeat.Actor) != TerraformMode.Place;
             }
+            LeadNews.Tick(w);
             bool egg = !w.Match.Hatched;
             if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
