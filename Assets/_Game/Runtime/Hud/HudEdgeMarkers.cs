@@ -69,9 +69,54 @@ namespace CriticalMass.Runtime.Hud
         static int _cacheFrame = -1, _cacheN;
         static float _cw, _ch, _ck, _cp;
 
+        /// <summary>Clear space between the hill's mark and a box: beside the health box it read as a part of it.</summary>
+        public const float HillAir = 34f;
+
+        /// <summary>The hill's mark: as far out as it fits on the line from the fighter that his arrow points along, so that it always stands on the side to
+        /// walk to. Where a box is in the way it comes further in instead of sliding along the edge to another side. Pure.</summary>
+        public static bool OnTheRay(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float inset, Rect[] panels, int n, out Vector2 at)
+        {
+            float hx = halfRef.x * k, hy = halfRef.y * k, ix = Mathf.Max(inset, hx + 2f * k), iy = Mathf.Max(inset, hy + 2f * k);
+            from = new Vector2(Mathf.Clamp(from.x, ix, Mathf.Max(ix, w - ix)), Mathf.Clamp(from.y, iy, Mathf.Max(iy, h - iy)));
+            dir = dir.sqrMagnitude < 1e-6f ? Vector2.up : dir.normalized;
+            float tx = dir.x > 1e-4f ? (w - ix - from.x) / dir.x : dir.x < -1e-4f ? (ix - from.x) / dir.x : float.MaxValue;
+            float ty = dir.y > 1e-4f ? (h - iy - from.y) / dir.y : dir.y < -1e-4f ? (iy - from.y) / dir.y : float.MaxValue;
+            float full = Mathf.Min(tx, ty), least = Mathf.Min(full, hy * 1.2f);
+            for (float t = full; t >= least; t -= Step * k)
+            {
+                at = from + dir * t;
+                if (Free(at, hx, hy, HillAir * k, w, h, panels, n)) return true;
+            }
+            at = from + dir * full;
+            return false;
+        }
+
+        /// <summary>The same on the screen as it is now, and the next marker keeps clear of it.</summary>
+        public static Vector2 PlaceHill(Vector2 from, Vector2 dir, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset)
+        {
+            Gather(w, h, k, pxPerUnit);
+            float free = DemoHud.PanelOpen ? FreeWidth(w, k) : w;
+            if (Style.TvSize.On) inset = TvInset(inset, halfRef, k);
+            if (!OnTheRay(from, dir, halfRef, free, h, k, inset, Buf, _cacheN, out Vector2 at)) at = Place(at, halfRef, free, h, k, inset, Buf, _cacheN);
+            Remember(at, halfRef, k, pxPerUnit, Time.frameCount);
+            return at;
+        }
+
         public static Vector2 PlaceLive(Vector2 want, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset)
         {
             using var scope = Game.FrameCostMarkers.HudEdge.Auto();
+            Gather(w, h, k, pxPerUnit);
+            int frame = Time.frameCount;
+            // the open demo board takes the right side: its left side is the screen's edge then
+            float free = DemoHud.Active && DemoHud.PanelOpen ? FreeWidth(w, k) : w;
+            if (DemoHud.Active && Style.TvSize.On) inset = TvInset(inset, halfRef, k);
+            Vector2 at = Place(want, halfRef, free, h, k, inset, Buf, _cacheN);
+            if (DemoHud.Active && Fitted) Remember(at, halfRef, k, pxPerUnit, frame);
+            return at;
+        }
+
+        static void Gather(float w, float h, float k, float pxPerUnit)
+        {
             int frame = Time.frameCount;
             if (frame != _cacheFrame || w != _cw || h != _ch || k != _ck || pxPerUnit != _cp)
             {
@@ -85,12 +130,6 @@ namespace CriticalMass.Runtime.Hud
                     for (int i = 0; i < _markN && n < MaxPanels; i++) Buf[n++] = new Rect(Marks[i].x * inv, Marks[i].y * inv, Marks[i].width * inv, Marks[i].height * inv);
                 _cacheFrame = frame; _cw = w; _ch = h; _ck = k; _cp = pxPerUnit; _cacheN = n;
             }
-            // the open demo board takes the right side: its left side is the screen's edge then
-            float free = DemoHud.Active && DemoHud.PanelOpen ? FreeWidth(w, k) : w;
-            if (DemoHud.Active && Style.TvSize.On) inset = TvInset(inset, halfRef, k);
-            Vector2 at = Place(want, halfRef, free, h, k, inset, Buf, _cacheN);
-            if (DemoHud.Active && Fitted) Remember(at, halfRef, k, pxPerUnit, frame);
-            return at;
         }
 
         /// <summary>The last marker found a free place. Without one it is not shown on the sandbox match screen: no marker lies on a

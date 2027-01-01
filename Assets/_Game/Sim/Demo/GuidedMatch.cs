@@ -19,7 +19,9 @@ namespace CriticalMass.Sim.Core
         Crown, Ring, Scores,
         Bush,
         Bridge, Dig, PutBack,
-        ThrowTnt, LandTnt, Crater,
+        ThrowTnt, LandTnt,
+        /// <summary>It went off and made no hole: he has to throw another one.</summary>
+        ThrowAgain, Crater,
         Wall, Stack, Walls,
         Friends, Heal, KeepUp,
 
@@ -103,7 +105,7 @@ namespace CriticalMass.Sim.Core
         bool _fresh, _jobs;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
-        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown;
+        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt;
         bool _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
@@ -198,8 +200,8 @@ namespace CriticalMass.Sim.Core
             _arrived |= _here;
             if (_here) _ring += dt;
             _stood |= a.HillSeconds >= StandDone;
-            if (a.Cls == ClassId.Demolitions && !_tnt)
-                foreach (Bomb b in w.Demolitions.Bombs) _tnt |= b.Active && b.Owner == me;
+            if (a.Cls == ClassId.Demolitions)
+                foreach (Bomb b in w.Demolitions.Bombs) if (b.Active && b.Owner == me) { _tnt = true; _flewAt = w.Match.Time; }
             _had |= Holds(w, me);
             if (_pillar) Did(GuideStep.Pillar);
             if (_stood) Did(GuideStep.Stand);
@@ -259,6 +261,7 @@ namespace CriticalMass.Sim.Core
             if (_job < job.Length)
             {
                 if (job[_job] == GuideStep.Throw && !Holds(w, me)) return GuideStep.Bush;   // his hands are empty and the egg got nothing: once more
+                if (job[_job] == GuideStep.LandTnt && _tnt && !_crater && now - _flewAt > 0.5) return GuideStep.ThrowAgain;
                 return job[_job] == GuideStep.Friends && HurtFriend(w) ? GuideStep.Heal : job[_job];
             }
             // a Healer whose friends were all well until now: the lesson comes when one is hurt, not by the clock
@@ -398,6 +401,7 @@ namespace CriticalMass.Sim.Core
                 case GuideStep.Bridge:
                 case GuideStep.Dig:
                 case GuideStep.ThrowTnt:
+                case GuideStep.ThrowAgain:
                 case GuideStep.LandTnt:
                 case GuideStep.Wall:
                     x = _spotX;

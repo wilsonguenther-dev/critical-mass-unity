@@ -342,13 +342,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void NobodyIsToldToHoldAHillFromFarAway()
         {
             HudState s = State();
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s));
+            Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.None, s));
             s.OffHill = true;
             foreach (HillState h in System.Enum.GetValues(typeof(HillState)))
             {
                 s.Hill = h;
                 foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.Scores })
-                    Assert.AreEqual("Stand on the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
+                    Assert.AreEqual("Go to the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
             }
         }
 

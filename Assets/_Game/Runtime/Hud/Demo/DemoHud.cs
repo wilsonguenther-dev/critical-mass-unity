@@ -189,17 +189,36 @@ namespace CriticalMass.Runtime.Hud
 
         public static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
 
-        /// <summary>The one goal of the match in its one wording, and what to do when they are on the hill with me.</summary>
-        public const string StandOnTheHill = "Stand on the hill", PushCrimson = "Push Crimson off the hill", PushAzure = "Push Azure off the hill";
+        /// <summary>The goal of the match for where he is. "Stand on the hill" was said everywhere, and a newcomer who began on the round healing spot of his
+        /// base stood there for a whole match. So nobody is told to stand anywhere: away from it he is sent there, with the metres and an arrow (HillGuide), and only in
+        /// the ring he reads that he is on it.</summary>
+        public const string GoToTheHill = "Go to the hill", HealingSpot = "This is your healing spot. The hill is that way",
+            OnTheHill = "You are on the hill: your team scores", StayOnTheHill = "You are on the hill. Stay in the ring", NowTheHill = "Now hold the hill",
+            PushCrimson = "Push Crimson off the hill", PushAzure = "Push Azure off the hill";
+
+        /// <summary>Does this line send him to the hill, so that the metres and the arrow belong beside it?</summary>
+        public static bool LeadsToTheHill(string line) =>
+            line != null && (ReferenceEquals(line, GoToTheHill) || ReferenceEquals(line, HealingSpot) || line.EndsWith(NowTheHill, System.StringComparison.Ordinal));
 
         /// <summary>What is worth doing now, as one quiet line. Empty where there is no hill to fight for. Who has the hill is said by
         /// the crown on the score, not by another way to say the same goal.</summary>
         public static string Goal(HillState hill, TeamId mine, bool noHill, bool away = false)
         {
             if (noHill) return string.Empty;
-            if (away || hill == HillState.Neutral || hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson)) return StandOnTheHill;
-            return mine == TeamId.Azure ? PushCrimson : PushAzure;
+            if (away) return GoToTheHill;
+            if (hill == HillState.Neutral) return StayOnTheHill;
+            return hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson) ? OnTheHill : mine == TeamId.Azure ? PushCrimson : PushAzure;
         }
+
+        /// <summary>The same for a moment on the screen: on the healing spot he is told what it is, and just beside the ring he is not on the hill yet.</summary>
+        static string TheHill(HudState s)
+        {
+            if (s.OffHill && s.OnPad && !s.NoHill) return HealingSpot;
+            return Goal(s.Hill, s.Team, s.NoHill, s.OffHill || (s.BesideHill && !Theirs(s)));
+        }
+
+        /// <summary>He is at the hill and it does not count: they have as many on it or more.</summary>
+        static bool Theirs(HudState s) => !s.NoHill && !s.OffHill && s.Hill != HillState.Neutral && s.Hill != (s.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson);
 
         /// <summary>The clock box once the demo board has been opened: this match does not end by itself.</summary>
         public const string FreePlay = "Free play";
@@ -275,16 +294,17 @@ namespace CriticalMass.Runtime.Hud
             if (s.KaijuBlocksHill >= 0)
                 return s.HasPlayer && (int)s.Team == s.KaijuBlocksHill ? NoScoreOurs : s.KaijuBlocksHill == 0 ? NoScoreAzure : NoScoreCrimson;
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
-            if ((step == GuideStep.Stand || step == GuideStep.Scores) && s.OffHill) return StandOnTheHill;   // he has left the ring
-            if ((step == GuideStep.Stand || step == GuideStep.Scores) && Goal(s.Hill, s.Team, s.NoHill) is string push && push != StandOnTheHill && push.Length > 0)
-                return push;   // he stands there and it does not count: they have as many on it or more
+            bool stand = step == GuideStep.Stand || step == GuideStep.Scores;
+            if (step == GuideStep.Follow || (stand && (s.OffHill || s.BesideHill || Theirs(s) || (step == GuideStep.Stand && !FirstMinutes.On)))) return TheHill(s);
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
             bool bulb = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed;
             if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);
             if (step == GuideStep.EggNews && !CanWinTheEgg(s)) step = GuideStep.None;
             if ((feed || (step == GuideStep.None && FarmerFeeds(s))) && bulb) return DemoGuide.FeedTheEgg;
-            if (step == GuideStep.None && s.GoalOpen && s.HasPlayer && !s.NoHill && s.Cls != ClassId.Farmer && Goal(s.Hill, s.Team, false, s.OffHill) == StandOnTheHill) return DemoGuide.GoalLine(s.Cls);
-            return (feed || step == GuideStep.Throw ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? Goal(s.Hill, s.Team, s.NoHill, s.OffHill);
+            // somebody who stands about in his base has not found out what to do: a goal without a mark of its own leads him nowhere, the hill does
+            bool lead = s.Still && s.OffHill && !GoalMark.Has(DemoAsks.OfClass(s.Cls));
+            if (step == GuideStep.None && s.GoalOpen && s.HasPlayer && !s.NoHill && s.Cls != ClassId.Farmer && !Theirs(s) && !lead) return DemoGuide.GoalLine(s.Cls);
+            return (feed || step == GuideStep.Throw ? null : DemoGuide.Line(step, s.Kaiju, s.Team)) ?? TheHill(s);
         }
 
         /// <summary>A big moment as a plain sentence, or null: a title that names a feat ("Overcharged") tells a first-time

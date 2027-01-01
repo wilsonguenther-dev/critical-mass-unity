@@ -90,6 +90,7 @@ namespace CriticalMass.Runtime.Hud
             if (!on) { YouRect = default; return; }
             SetTier(FeedUi.Refresh(_canvas));
             DemoGuide.Tick(_driver, w);
+            HillGuide.Tick(w, LocalSeat.Actor);
             Apply(w, _hud.State, DemoHud.PanelOpen, held || w.Match.Phase == MatchPhase.Ended, Time.unscaledDeltaTime);
             Follow(w);
         }
@@ -373,6 +374,7 @@ namespace CriticalMass.Runtime.Hud
         {
             _ribbon = DemoHudUi.Plate(rt, "Ribbon", 0f, 0f, 100f, DemoHudLayout.GoalH, At(0.8f, 0.72f), 9f, 0f);
             _goal = Label(rt, "Goal", CMTokens.Ui, LineWordsPx, TextAnchor.MiddleCenter, 0f, 28f, 700f, "", 2f);
+            BuildWay(rt);
             if (Bold) _paper = BoldLook.Flat(rt, "Paper", BoldLook.Gold, 0f, 0f, 200f, 46f, 14f, 4f);
             else _paper = WoodSprites.Put(rt, "Paper", "paper", 0f, 0f, 200f, DemoHudLayout.MessageH);
             _messageIcon = HudIcon.Make(rt, "Picture", 16f, 5f, 40f, 44f);
@@ -385,10 +387,38 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>May a message of this urgency take the line now?</summary>
         bool MayShow(Urgency level) => !(_quietStart && level < Urgency.Alarm) && !(_jobStart && level < Urgency.Answer) && !DemoGuide.Quiet;
 
-        void ApplyLine(string goal, bool panel, bool hidden)
+        // ---- beside "Go to the hill": how far, and an arrow that turns with the way
+
+        const float WayFarW = 92f, WayArrowW = 46f;
+        RectTransform _wayTurn;
+        Text _wayFar;
+        bool _wayAsked, _wayShown;
+
+        void BuildWay(RectTransform rt)
+        {
+            _wayFar = Label(rt, "Way Metres", Head, Size(30, 24), TextAnchor.MiddleCenter, 0f, 28f, WayFarW, "", 2f);
+            _wayFar.color = DemoHudLook.You;
+            _wayTurn = MenuUi.Rt(rt, "Way Arrow");
+            DemoHudUi.Shape(_wayTurn, "Shaft Edge", ShapeKind.RoundRect, -20f, -8f, 24f, 16f, DemoHudLook.Ink, 4f);
+            DemoHudUi.Shape(_wayTurn, "Head Edge", ShapeKind.TriangleRight, -3f, -18f, 27f, 36f, DemoHudLook.Ink);
+            DemoHudUi.Shape(_wayTurn, "Shaft", ShapeKind.RoundRect, -17f, -5f, 21f, 10f, DemoHudLook.You, 2f);
+            DemoHudUi.Shape(_wayTurn, "Head", ShapeKind.TriangleRight, 0f, -13f, 20f, 26f, DemoHudLook.You);
+        }
+
+        void PointTheWay(World w)
+        {
+            Set(_wayFar, DemoHudWords.Metres(HillGuide.Metres));
+            _wayTurn.localRotation = Quaternion.Euler(0f, 0f, HillGuide.Angle(_canvas.worldCamera, w, LocalSeat.Actor, _driver != null ? _driver.Alpha : 1.0));
+        }
+
+        /// <summary>The arrow beside the line, in degrees from "to the right"; not a number when there is none (tests, films).</summary>
+        public float WayArrow => _wayShown ? _wayTurn.localEulerAngles.z : float.NaN;
+
+        void ApplyLine(string goal, bool panel, bool hidden, bool way = false)
         {
             DemoHudUi.Show(_box[(int)DemoBox.Line], !hidden && (goal.Length > 0 || (DemoMessages.Text != null && MayShow(DemoMessages.Level))));
-            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen && _jobStart == _jobSeen)) return;
+            if (hidden || (DemoMessages.Version == _messageSeen && DemoMessages.Level == _levelSeen && ReferenceEquals(goal, _goalSeen) && panel == _linePanel && _quietStart == _quietSeen && _jobStart == _jobSeen && way == _wayAsked)) { _wayShown &= !hidden; return; }
+            _wayAsked = way;
             _quietSeen = _quietStart;
             _jobSeen = _jobStart;
             _messageSeen = DemoMessages.Version;
@@ -404,18 +434,25 @@ namespace CriticalMass.Runtime.Hud
             DemoHudUi.Show(_message, news);
             string icon = DemoMessages.Icon;
             DemoHudUi.Show(_messageIcon.Image, news && icon != null);
+            _wayShown = way && !news;
+            DemoHudUi.Show(_wayFar, _wayShown);
+            DemoHudUi.Show(_wayTurn, _wayShown);
             LineWords = m ?? goal;
             if (LineWords.Length == 0) return;
             Text t = news ? _message : _goal;
             HudText.Set(t, LineWords);
-            float max = DemoHudLayout.LineRoom(panel), room = !news ? 56f : icon != null ? 94f : 48f;
+            float max = DemoHudLayout.LineRoom(panel), beside = _wayShown ? WayFarW + WayArrowW + 8f : 0f, room = !news ? 56f + beside : icon != null ? 94f : 48f;
             float words = Mathf.Min(ContainedText.NaturalWidth(t) + 4f, max - room), w = words + room;
             Place(DemoBox.Line, new Rect((HudLayout.RefW - w) * 0.5f, DemoHudLayout.LineY, w, news ? DemoHudLayout.MessageH : DemoHudLayout.GoalH), panel);
             if (!news)
             {
                 if (Bold) MenuUi.Place(_ribbon.rectTransform, 3f, 1f, w - 6f, 38f);
                 else MenuUi.Place(_ribbon.rectTransform, 0f, 0f, w, DemoHudLayout.GoalH);
-                DemoHudUi.At(_goal, CMTokens.Ui, LineWordsPx, w * 0.5f, 28.5f, words);
+                DemoHudUi.At(_goal, CMTokens.Ui, LineWordsPx, (w - beside) * 0.5f, 28.5f, words);
+                if (!_wayShown) return;
+                float x = (w - beside) * 0.5f + words * 0.5f;
+                DemoHudUi.At(_wayFar, Head, Size(30, 24), x + 8f + WayFarW * 0.5f, 28.5f, WayFarW);
+                MenuUi.Place(_wayTurn, x + 8f + WayFarW + WayArrowW * 0.5f, DemoHudLayout.GoalH * 0.5f, 0f, 0f);
                 return;
             }
             if (_paper is BoldShape plate) WearNews(plate, w, _levelSeen >= Urgency.Alarm);
@@ -1192,11 +1229,14 @@ namespace CriticalMass.Runtime.Hud
             ApplyScore(s);
             ApplyChip(s, dt);
             s.GoalOpen = DemoGuide.GoalOpen;
+            s.Still = HillGuide.Still;
             string line = DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
-            ApplyLine(quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt), panel, quiet);
+            line = quiet ? line : GuideHatch.Speak(w, s, line, _canvas.worldCamera, dt);
+            ApplyLine(line, panel, quiet, HillGuide.Has && s.HasPlayer && (s.OffHill || s.BesideHill) && DemoHudWords.LeadsToTheHill(line));
+            if (_wayShown) PointTheWay(w);
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
