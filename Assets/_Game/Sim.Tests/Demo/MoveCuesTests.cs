@@ -157,6 +157,39 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.Greater(ticks, w.Config.SimHz / 5, "longer than MoveLessons.SureSeconds");
         }
 
+        /// <summary>The whole map has twelve low stones, all at the nest, so on the usual ways nothing low ever lies before anybody: in 24 played openings a jump
+        /// helped in one. A free run without an enemy comes in every one of them.</summary>
+        [Test]
+        public void InTheFirstTwoMinutesThereIsAFreeRunToReadAboutTheJump([Values] ClassId cls, [Values(1, 2, 3)] int seed)
+        {
+            World w = DemoKit.Sandbox(seed, cls, cfg => cfg.Depth.Demo.Bots.Play(BotMix.Balanced));
+            int hz = (int)w.Config.SimHz, run = 0, longest = 0;
+            DemoKit.Run(w, 120 * hz, null, v =>
+            {
+                run = v.Match.Time >= 20 && MoveCues.FreeRun(v, 0) ? run + 1 : 0;
+                if (run > longest) longest = run;
+            });
+            Assert.Greater(longest, hz / 2, "long enough to begin, and he goes on running");
+        }
+
+        [Test]
+        public void NoJumpIsExplainedToSomebodyWhoStandsOrHasAnEnemyBeforeHim()
+        {
+            World w = AtAWall(Cell.Floor);
+            Assert.IsTrue(MoveCues.FreeRun(w, 0));
+            w.Inputs[0].MoveX = 0;
+            Assert.IsFalse(MoveCues.FreeRun(w, 0));
+            w.Inputs[0].MoveX = 1;
+            int foe = Array.FindIndex(w.Actors, a => a.Team != w.Actors[0].Team);
+            w.Actors[foe].Alive = true;
+            w.X[foe] = w.X[0] + 4;
+            w.Z[foe] = w.Z[0];
+            Assert.IsFalse(MoveCues.FreeRun(w, 0));
+            w.X[foe] = w.X[0] + MoveCues.Calm + 1;
+            Assert.IsTrue(MoveCues.FreeRun(w, 0));
+            Assert.IsFalse(MoveCues.FreeRun(AtAWall(Cell.LowWall), 0), "there it says: jump over it");
+        }
+
         /// <summary>After the hatch, or when the egg will hatch wild, no bulb and no crystal is offered; who digs there all the same is told that it is for nothing.</summary>
         [Test]
         public void NothingIsOfferedToPickUpOnceNothingEatsIt([Values] bool crystal, [Values] bool wild)

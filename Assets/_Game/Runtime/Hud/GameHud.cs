@@ -1331,7 +1331,7 @@ namespace CriticalMass.Runtime.Hud
             bool kOn = Project(cam, kWorld, out _);
             if (_marks[1] != null && DemoHud.Active)
             {
-                kOn |= DemoGuide.OneThing || !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((kx - s.PlayerX) * (kx - s.PlayerX) + (kz - s.PlayerZ) * (kz - s.PlayerZ)));
+                kOn |= (DemoGuide.OneThing && s.Cls != ClassId.Farmer) || !DemoMarks.KaijuMatters(s, DemoGuide.Step, Math.Sqrt((kx - s.PlayerX) * (kx - s.PlayerX) + (kz - s.PlayerZ) * (kz - s.PlayerZ)));
                 _marks[1].Call(DemoMarks.KaijuName(s));
             }
             Pointer(1, cam, kWorld, kOn || quiet, s, kx, kz, scale, sw, sh);

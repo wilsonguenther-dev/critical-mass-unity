@@ -53,6 +53,33 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNull(Says(), "nothing there: the plain word is the true one");
         }
 
+        /// <summary>One step from the bulb, and with a load one step from the egg, he was told that there is nothing here.</summary>
+        [Test]
+        public void WhoPressesTooEarlyIsToldToGoCloserAndToWhat()
+        {
+            World w = Demo(ClassId.Farmer);
+            ResourceNode bulb = Array.Find(w.Nodes, n => n.Kind == NodeKind.Biomass);
+            Actor a = w.Actors[0];
+            string Says() => WhyNot.Press(w, 0, PlayerReasons.ButtonInteract, PlayerReasons.RefusedNoTarget);
+            double reach = w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, 0), egg = w.Config.KaijuFeed.ShrineInteractRange;
+            void From(double x, double z, double d) { w.X[0] = x + d; w.Z[0] = z; }
+            From(bulb.X, bulb.Z, reach + 0.3);
+            Assert.AreEqual("ONE STEP CLOSER TO THE BULB", Says());
+            From(bulb.X, bulb.Z, reach + 3);
+            Assert.AreEqual("CLOSER TO THE BULB", Says());
+            From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 0.3);
+            Assert.IsNull(Says(), "with empty hands there is nothing for him at the egg");
+            a.Carry = CarryKind.Biomass; a.CarryAmount = 4;
+            Assert.AreEqual("ONE STEP CLOSER TO THE EGG", Says());
+            From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 2);
+            Assert.AreEqual("CLOSER TO THE EGG", Says());
+            From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + WhyNot.InSight + 1);
+            Assert.IsNull(Says());
+            From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 0.3);
+            w.Match.Hatched = true;
+            Assert.IsNull(Says(), "no egg to go closer to");
+        }
+
         /// <summary>"Too close" and "Can't break" read like notes for somebody else: now a tag says what to do in four words, or is not there.</summary>
         [Test]
         public void ASmallTagSaysWhatToDoOrIsNotThere()
