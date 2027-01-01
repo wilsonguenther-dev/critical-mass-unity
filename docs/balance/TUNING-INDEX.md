@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1102 fields.
+1106 fields.
 
 ## (top level)
 
@@ -1179,6 +1179,10 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
 | `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
 | `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |
+| `Depth.Demo.Swings.SwingsLand` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | During a wind-up the feet keep up with the enemy who was within reach at the press. Every fighter of both teams has it. |
+| `Depth.Demo.Swings.Pace` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | How fast the feet may be while keeping up, as a share of the class's own walking speed (the walk itself counts). |
+| `Depth.Demo.Swings.MaxStep` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | The farthest the feet carry him in one swing beyond his own walk (sim units; a body is about 0.9 wide). |
+| `Depth.Demo.Swings.Inside` | 0.1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Swings.cs` | He stops this far inside his reach, so that the blow does not miss by a hair (sim units). |
 | `Depth.Demo.Bots.StepIn` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Computer fighters step in: a short wait for company well outside the circle instead of up to ten seconds at its edge, a fight with whoever is at arm's length, and a step out to an enemy just off the circle. |
 | `Depth.Demo.Bots.WaitFrom` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They wait for company between these two distances from the middle of the hill; nearer than that they go on in. |
 | `Depth.Demo.Bots.WaitTo` | 12.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They wait for company between these two distances from the middle of the hill; nearer than that they go on in. |

@@ -27,9 +27,11 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
         public const int SwingPoseFrames = 2;
         /// <summary>F6 / F7 / F31: share of swings that land on a moving Normal bot with only a stick, only keys, or a lagging cursor.</summary>
         public const double AssistLandMin = 0.60;
-        /// <summary>F6 / F7 / F31: swings measured (or the time cap below, whichever first).</summary>
-        public const int AssistSwings = 12;
-        public const double AssistMaxSeconds = 25;
+        /// <summary>F6 / F7 / F31: swings measured (or the time cap below, whichever first). It was 12 swings in 25 s, in truth nine: one
+        /// degree of camera at the start decided whether that one fight landed 8 or 5 of them, and half of all tries fell under the target
+        /// while 2,000 swings land 88 of 100 (build twenty-one, 2026-12-31). The target is the same; the fight is long enough to measure it.</summary>
+        public const int AssistSwings = 24;
+        public const double AssistMaxSeconds = 50;
         /// <summary>F6: the stick is held this many degrees off the enemy.</summary>
         public const double StickOffDegrees = 20;
         /// <summary>F7: the cursor sits where the enemy was this many ticks ago (0.2 s).</summary>
