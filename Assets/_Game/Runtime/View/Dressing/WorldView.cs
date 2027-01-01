@@ -1212,16 +1212,17 @@ namespace CriticalMass.Runtime.View.Dressing
                 var mf = go.AddComponent<MeshFilter>();
                 go.AddComponent<MeshRenderer>();
                 _breakables.Add((b, mf, null));
-                // wall-damage-1: one piece per Sim cell, cut from the authored intact / cracked / destroyed models.
+                // One piece per Sim cell, cut from the whole and the broken model. A struck one is the whole one with cracks: the model of a cracked
+                // wall has other stones, and the wall seemed to change its material.
                 CriticalMass.Runtime.View.WallDamage.BreakableCellSet set = null;
                 Material[] cellMats = null;
                 if (_map != null)
                 {
-                    Mesh bmI = StateMesh(b.Family + "intact", out cellMats), bmC = StateMesh(b.Family + "cracked", out _), bmD = StateMesh(b.Family + "destroyed", out _);
+                    Mesh bmI = StateMesh(b.Family + "intact", out cellMats), bmD = StateMesh(b.Family + "destroyed", out _);
                     bmI = Roofed(bmI);
-                    bmC = Roofed(bmC);
                     if (cellMats != null) for (int q = 0; q < cellMats.Length; q++) cellMats[q] = Resolve(cellMats[q], b.Team);
-                    set = CriticalMass.Runtime.View.WallDamage.BreakableCellSet.TryBuild(b.Cells, _map.Width, bmI, bmC, bmD, go.transform, _map.Cells.Length);
+                    set = CriticalMass.Runtime.View.WallDamage.BreakableCellSet.TryBuild(b.Cells, _map.Width, bmI, null, bmD, go.transform, _map.Cells.Length,
+                        _driver != null && _driver.World != null && _driver.World.Config.Abilities.MinerWallBreak.HitsPerState <= 1 ? CriticalMass.Runtime.View.WallDamage.MeshPieces.LastStep : CriticalMass.Runtime.View.WallDamage.MeshPieces.AllSteps);
                 }
                 _cellSets.Add(set);
                 _cellMats.Add(cellMats);
@@ -1678,10 +1679,10 @@ namespace CriticalMass.Runtime.View.Dressing
 
         private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
 
-        /// <summary>A breakable's own model with the detail on its roofs (a copy, made once), or the model itself when it has none.</summary>
+        /// <summary>A breakable's own model with the detail on its roofs and the marks for worn edges (a copy, made once), or the model itself when it has none.</summary>
         private Mesh Roofed(Mesh src)
         {
-            if (src == null || !src.isReadable || !WorldSwitches.On(WorldSwitch.Edges) || !CapDetail.Wanted(src.name)) return src;
+            if (src == null || !src.isReadable || !WorldSwitches.On(WorldSwitch.Edges)) return src;
             if (_roofed.TryGetValue(src, out Mesh made)) return made;
             var d = new MeshData { V = src.vertices, N = src.normals, C = src.colors32, UV = src.uv, Subs = new int[src.subMeshCount][] };
             src.GetUVs(2, d.UV2);
@@ -1689,7 +1690,8 @@ namespace CriticalMass.Runtime.View.Dressing
             for (int k = 0; k < d.Subs.Length; k++) d.Subs[k] = src.GetTriangles(k);
             int old = d.V.Length;
             bool seated = WorldPolish2.On && WorldPolish2.HasWalk(src.name) && SeatBlocks(d, src.name);
-            DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(src.name) ? src.name : null);
+            MarkWorn(d);   // the light edges of the stones beside it
+            if (CapDetail.Wanted(src.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(src.name) ? src.name : null);
             if (d.V.Length == old && !seated) return _roofed[src] = src;
             made = new Mesh { name = src.name, indexFormat = d.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : src.indexFormat };
             made.SetVertices(d.V);

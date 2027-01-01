@@ -376,14 +376,9 @@ namespace CriticalMass.Runtime.View.WallDamage
         Material[] _mats;
         readonly Transform _section;
         readonly bool[] _shaking;
-        /// <summary>wall-damage-2: the cracked stage's darker tint, and each cell's resting pose (a cracked block sits askew).</summary>
-        readonly MeshFilter[] _tint;
+        /// <summary>Each cell's resting pose (a cracked block sits askew).</summary>
         readonly Vector3[] _basePos;
         readonly Quaternion[] _baseRot;
-        /// <summary>Darker tint over a cracked cell (drawn with the crack material: unlit, see-through).</summary>
-        // capture-gaps-1: alpha 0x6A to 0x9C, so a cracked block is clearly darker than its intact neighbours from the gameplay camera.
-        public static readonly Color32 CrackedTint = new Color32(0x16, 0x12, 0x1A, 0x9C);
-
         static BreakableCellSet[] _byCell = new BreakableCellSet[0];
         static int[] _localByCell = new int[0];
         static readonly List<BreakableCellSet> _all = new List<BreakableCellSet>();
@@ -412,7 +407,6 @@ namespace CriticalMass.Runtime.View.WallDamage
             {
                 if (p == null) continue;
                 FreeMesh(p.Mesh);
-                FreeMesh(p.Tint);
                 if (p.Cracks != null) foreach (Mesh m in p.Cracks) FreeMesh(m);
             }
         }
@@ -437,7 +431,6 @@ namespace CriticalMass.Runtime.View.WallDamage
             _look = new byte[n];
             _crackStage = new int[n];
             _shaking = new bool[n];
-            _tint = new MeshFilter[n];
             _basePos = new Vector3[n];
             _baseRot = new Quaternion[n];
             Material crack = MeshPieces.CrackMaterial();
@@ -455,18 +448,12 @@ namespace CriticalMass.Runtime.View.WallDamage
                 cr.sharedMaterial = crack;
                 cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _crackStage[c] = -1;
-                var tg = new GameObject("Tint");
-                tg.transform.SetParent(g.transform, false);
-                _tint[c] = tg.AddComponent<MeshFilter>();
-                var tr = tg.AddComponent<MeshRenderer>();
-                tr.sharedMaterial = crack;
-                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _baseRot[c] = Quaternion.identity;
             }
         }
 
         /// <summary>Cuts the three state meshes by cell. section = the section's transform (already placed). Null if unreadable.</summary>
-        public static BreakableCellSet TryBuild(List<int> cells, int width, Mesh intact, Mesh cracked, Mesh destroyed, Transform section, int mapCells)
+        public static BreakableCellSet TryBuild(List<int> cells, int width, Mesh intact, Mesh cracked, Mesh destroyed, Transform section, int mapCells, int steps = MeshPieces.AllSteps)
         {
             if (cells == null || cells.Count == 0 || intact == null || !intact.isReadable) return null;
             Matrix4x4 toWorld = section.localToWorldMatrix;
@@ -477,19 +464,15 @@ namespace CriticalMass.Runtime.View.WallDamage
             };
             int seed = cells[0] * 7 + 1;
             var byLook = new MeshPiece[3][];
-            byLook[0] = MeshPieces.TryCells(intact, toSim, cells, width, seed);
-            byLook[1] = cracked != null && cracked.isReadable ? MeshPieces.TryCells(cracked, toSim, cells, width, seed + 1) : null;
-            byLook[2] = destroyed != null && destroyed.isReadable ? MeshPieces.TryCells(destroyed, toSim, cells, width, seed + 2) : null;
+            byLook[0] = MeshPieces.TryCells(intact, toSim, cells, width, seed, steps);
+            byLook[1] = cracked != null && cracked.isReadable ? MeshPieces.TryCells(cracked, toSim, cells, width, seed + 1, steps) : null;
+            byLook[2] = destroyed != null && destroyed.isReadable ? MeshPieces.TryCells(destroyed, toSim, cells, width, seed + 2, 0) : null;
             if (byLook[0] == null) return null;
             // wall-damage-2: the break throws several chunky pieces (a 2 x 2 x 2 cut of the cell's slice, in the wall's own
-            // materials), not the whole block as one slab; the cracked stage gets a darker tint shell.
+            // materials), not the whole block as one slab.
             var chunks = new MeshPiece[cells.Count][];
             for (int c = 0; c < cells.Count; c++)
                 chunks[c] = byLook[0][c] != null ? MeshPieces.TryGrid(byLook[0][c].Mesh, 2, seed + c * 3) : null;
-            for (int k = 0; k < 2; k++)
-                if (byLook[k] != null)
-                    foreach (MeshPiece pc in byLook[k])
-                        if (pc != null) pc.Tint = MeshPieces.TintShell(pc.Mesh, CrackedTint, 0.012f);
             var set = new BreakableCellSet(cells.ToArray(), byLook, chunks, section);
             if (_byCell.Length != mapCells) { _byCell = new BreakableCellSet[mapCells]; _localByCell = new int[mapCells]; }
             for (int c = 0; c < cells.Count; c++)
@@ -519,14 +502,13 @@ namespace CriticalMass.Runtime.View.WallDamage
                     _look[c] = (byte)look;
                 }
                 // Crack strips: from the hit points left. wall-damage-2: a cracked cell (one hit from breaking with the usual 2
-                // hits) shows the heaviest stage at once: the widest strokes, the dark tint and the block knocked askew.
+                // hits) shows the last step at once: cracks right through, and the block knocked askew. The stone itself stays as it is.
                 double left = WorldReactions.WallLeft01(w, i);
                 int stage = look == CellLook.Rubble ? 0 : System.Math.Max(DamageLook.Stage(left), look == CellLook.Cracked ? 3 : 0);
                 if (stage != _crackStage[c])
                 {
                     MeshPiece piece = Piece(look, c);
                     _crack[c].sharedMesh = stage > 0 && piece != null && piece.Cracks != null ? piece.Cracks[Mathf.Clamp(stage, 1, 3) - 1] : null;
-                    _tint[c].sharedMesh = stage >= 2 && piece != null ? piece.Tint : null;
                     Pose(w, c, stage >= 2 ? stage : 0, piece);
                     _crackStage[c] = stage;
                 }

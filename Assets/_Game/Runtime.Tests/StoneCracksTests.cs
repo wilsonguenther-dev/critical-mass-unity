@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.IO;
+using CriticalMass.Runtime.View.WallDamage;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests
+{
+    /// <summary>A struck wall is the same stone with cracks in it. Plain arithmetic: no mesh is made.</summary>
+    public sealed class StoneCracksTests
+    {
+        /// <summary>A wall one cell wide, three high, 0.8 thick.</summary>
+        static readonly Vector3[] V =
+        {
+            new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(1, 3, 0), new Vector3(0, 3, 0), new Vector3(0, 0, 0.8f), new Vector3(1, 0, 0.8f), new Vector3(1, 3, 0.8f), new Vector3(0, 3, 0.8f),
+        };
+        static readonly int[] T = { 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4 };
+
+        static float Lay(int seed, int stage, out List<Vector3> p, out List<int> t)
+        {
+            StoneCracks.Lay(V, T, seed, stage, 0.012f, p = new List<Vector3>(), t = new List<int>());
+            float area = 0;
+            for (int k = 0; k < t.Count; k += 3) area += Vector3.Cross(p[t[k + 1]] - p[t[k]], p[t[k + 2]] - p[t[k]]).magnitude * 0.5f;
+            return area;
+        }
+
+        [Test]
+        public void TheyGrowWithEachStepAndLieOnTheStone()
+        {
+            const float stone = 2 * 3f + 2 * 2.4f + 2 * 0.8f;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                Assert.AreEqual(0f, Lay(seed, 0, out _, out _), "whole: none");
+                float one = Lay(seed, 1, out _, out _), two = Lay(seed, 2, out _, out _), three = Lay(seed, 3, out List<Vector3> p, out _);
+                Assert.Greater(one, 0.005f * stone, "seed " + seed);
+                Assert.Greater(two, 1.5f * one, "seed " + seed);
+                Assert.Greater(three, 1.5f * two, "seed " + seed);
+                Assert.Less(three, 0.25f * stone, "most of the stone stays to be seen");
+                foreach (Vector3 q in p)
+                {
+                    float x = Mathf.Max(-q.x, q.x - 1f), y = Mathf.Max(-q.y, q.y - 3f), z = Mathf.Max(-q.z, q.z - 0.8f);
+                    Assert.AreEqual(0.012f, Mathf.Max(x, Mathf.Max(y, z)), 1e-4f, "just off a face, never in the air");
+                }
+            }
+        }
+
+        [Test]
+        public void TheLastStepGoesRightThroughAndTheFirstDoesNot()
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                Lay(seed, 1, out List<Vector3> one, out _);
+                Lay(seed, 3, out List<Vector3> last, out _);
+                float Lowest(List<Vector3> p) { float y = 9f; foreach (Vector3 q in p) if (q.z < 0f) y = Mathf.Min(y, q.y); return y; }
+                Assert.Greater(Lowest(one), 0.9f, "seed " + seed);
+                Assert.Less(Lowest(last), 0.05f, "seed " + seed);
+            }
+        }
+
+        /// <summary>The ink line runs along UV3; a cut that lost it gave every wall that can break a look of its own, whole or struck.</summary>
+        [Test]
+        public void ACutPieceKeepsItsInkLineAlsoRoundTheCut()
+        {
+            var points = new StoneCut.Point[V.Length];
+            for (int i = 0; i < V.Length; i++) points[i] = new StoneCut.Point { P = V[i], N = Vector3.up, L = (V[i] - new Vector3(0.5f, 1.5f, 0.4f)).normalized };
+            StoneCut.Share[] shares = new StoneCut(points, new[] { T }).Cut(StoneCut.Grid(Vector3.zero, new Vector3(1, 3, 0.8f), 2));
+            int cut = 0;
+            foreach (StoneCut.Share s in shares)
+                foreach (StoneCut.Point p in s.Points)
+                {
+                    Assert.Greater(p.L.magnitude, 0.5f, "a point without its line");
+                    if (p.N == Vector3.up || p.C.a != 0) continue;
+                    cut++;
+                    Assert.Greater(Vector3.Dot(p.L, p.N), 0.1f, "out of the cut's face");
+                }
+            Assert.Greater(cut, 0);
+        }
+
+        /// <summary>On 1 January a struck piece wore a dark skin over its colours and its ink lines and had the stones of another model.</summary>
+        [Test]
+        public void NothingCoversTheStoneAndItIsTheSameStone()
+        {
+            string dir = "Assets/_Game/Runtime/View/";
+            foreach (string f in new[] { "WallDamage/StructureDamage.cs", "WallDamage/MeshPieces.cs" }) StringAssert.DoesNotContain("Tint", File.ReadAllText(dir + f));
+            string view = File.ReadAllText(dir + "Dressing/WorldView.cs");
+            StringAssert.Contains("TryBuild(b.Cells, _map.Width, bmI, null, bmD,", view);
+        }
+    }
+}
