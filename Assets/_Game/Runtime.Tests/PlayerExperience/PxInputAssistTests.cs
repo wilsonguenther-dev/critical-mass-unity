@@ -131,7 +131,11 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             b.Active = true; b.Cx = cx; b.Cz = cz; b.Hp = 50; b.Team = enemyWall ? w.Actors[w.ActorCount - 1].Team : w.Actors[0].Team;
             Assert.AreEqual(counts, AimWall.Ahead(w, 0, 1, 0, 1.8, out int gx, out int gz));
             if (counts) { Assert.AreEqual(cx, gx); Assert.AreEqual(cz, gz); }
-            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "out of reach");
+            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.45, out _, out _), "out of reach");
+            Assert.AreEqual(counts, AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "its face is in reach, its middle is not: a swing counts there");
+            cfg.Depth.Demo.Breaks.TouchFaces = false;
+            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "and without that rule it does not");
+            cfg.Depth.Demo.Breaks.TouchFaces = true;
             Assert.IsFalse(AimWall.Ahead(w, 0, -1, 0, 1.8, out _, out _), "behind him");
             w.Map.Cells[cz * w.Map.Width + cx] = Cell.Wall;
             Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 1.8, out _, out _), "rock nobody can break");
