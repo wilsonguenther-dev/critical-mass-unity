@@ -274,7 +274,7 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void EveryPlaceTheStripCutsIsInAPartThatKnowsIt()
         {
-            var rnd = new Random(7);
+            var rnd = new System.Random(7);
             int yes = 0, boxes = 0;
             for (int n = 0; n < 4000; n++)
             {
@@ -296,7 +296,7 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void ABigGroupIsSortedByPlaceAndLosesNothing()
         {
-            var rnd = new Random(3);
+            var rnd = new System.Random(3);
             var v = new List<Vector3>();
             var tri = new List<int>();
             for (int i = 0; i < 12000; i++)
