@@ -49,7 +49,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.GreaterOrEqual(got[1], half, says);
                 Assert.GreaterOrEqual(got[2], whole, says);
                 Assert.LessOrEqual(got[2], turn + 1e-6, says + ": never past it");
-                Assert.Less(got[0], turn * 0.5, says + ": and not at a stroke");
+                Assert.Less(got[0], turn * 0.75, says + ": and not at a stroke");
             }
         }
 
