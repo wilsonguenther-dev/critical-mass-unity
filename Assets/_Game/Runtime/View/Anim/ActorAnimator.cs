@@ -433,7 +433,7 @@ namespace CriticalMass.Runtime.View.Anim
             if (_fresh == 1 && i == LocalSeat.Actor && !corpse) MeasureAhead(m, actor, cfg);
             if (_shieldModel != m) { _shieldModel = null; _shieldW = 0f; }
             bool shieldUp = !corpse && ShieldHold.IsUp(w, actor);
-            if (shieldUp && _shieldModel == null && ShieldHold.Fits(m) && PoseAt(m, ArtMapping.Blocking, 0)) { _shieldSlot = ShieldHold.Measure(m); _shieldModel = m; }
+            if (shieldUp && _shieldModel == null && ShieldHold.Fits(m) && PoseAt(m, ArtMapping.Blocking, 0)) { _shieldSlot = ShieldHold.Measure(m); _shieldAt = m.Bone(ShieldHold.Slot).localPosition; _shieldModel = m; }
             m.BeginPose();
             Vector3 scale = Vector3.one * (hasFx ? fx.Scale : 1f);
             float idleW = 0f;
@@ -574,7 +574,9 @@ namespace CriticalMass.Runtime.View.Anim
                 float was = _shieldW;
                 _shieldW = corpse ? 0f : ShieldHold.Weight(_shieldW, shieldUp, (float)Math.Max(0, dSim));
                 bool felt = feed != null && i < feed.BlockTick.Length;
-                if (_shieldW > 0f || was > 0f) ShieldHold.Apply(m, _shieldSlot, _shieldW, felt ? ShieldHold.Kick((w.Tick + alpha - feed.BlockTick[i]) / w.Config.SimHz) : 0f);
+                if (was <= 0f) _shieldView = default;
+                if (_shieldW > 0f) ShieldHold.Look(ref _shieldView, ShieldHold.Eye(m), (float)Math.Max(0, dSim));
+                if (_shieldW > 0f || was > 0f) ShieldHold.Apply(m, _shieldSlot, _shieldAt, _shieldW, felt ? ShieldHold.Kick((w.Tick + alpha - feed.BlockTick[i]) / w.Config.SimHz) : 0f, _shieldView, i);
             }
             {
                 // Breathing: a 2% chest swell at 0.3 Hz while idle. fix/model-scale: set from the chest's rest scale, never
@@ -624,6 +626,9 @@ namespace CriticalMass.Runtime.View.Anim
         ModelView _shieldModel;   // demo/shield-seen: the model whose shield arm was measured, its slot's turn in the clip, how far the shield is up
         Quaternion _shieldSlot;
         float _shieldW;
+        Vector3 _shieldAt;
+        public ShieldHold.View ShieldView => _shieldView;
+        ShieldHold.View _shieldView;   // demo/shield-up: how it is turned to the camera
         public float ShieldWeight => _shieldW;
         float _mvGuardW, _mvChargeW, _mvChargeShare, _mvGlideW;   // class moves lane 6: guard, charge and glide pose weights
         /// <summary>Class moves lane 6 (tests, reviewer): the drawn guard / charge / glide pose weights this frame.</summary>
@@ -1582,7 +1587,8 @@ namespace CriticalMass.Runtime.View.Anim
         {
             float k = Mathf.Clamp01(_mvGuardW) * 0.9f;
             Transform root = m.Transform;
-            Vector3 f = root.forward, u = root.up, r = root.right;
+            Quaternion front = ShieldHold.Front(m);   // where he looks: the root itself looks out of his back, and so did this guard
+            Vector3 f = front * Vector3.forward, u = front * Vector3.up, r = front * Vector3.right;
             Arm(m.Bone("upperarm.r"), m.Bone("lowerarm.r"), m.Bone("hand.r"), true);
             Arm(m.Bone("upperarm.l"), m.Bone("lowerarm.l"), m.Bone("hand.l"), false);
 

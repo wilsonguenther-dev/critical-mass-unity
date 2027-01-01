@@ -33,6 +33,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
         public void TearDown()
         {
             GroundView.ViewOverride = null;
+            ShieldHold.EyeForTests = null;
             SanityWorld.Reset();
             _w = null;
         }
@@ -111,6 +112,43 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
             Run(30);
             Assert.AreEqual(rest.x, slot.localScale.x, 1e-3f, "down again, its own size");
+        }
+
+        /// <summary>Eight facings under the high camera and under one behind him in third person: a big round, clear of his head, before him.</summary>
+        [UnityTest]
+        public IEnumerator FromEverySideItIsABigRoundBesideHisHead()
+        {
+            yield return Demo();
+            ModelView m = _w.Views.ModelOf(0);
+            ActorAnimator anim = _w.Views.AnimatorOf(0);
+            Transform head = m.Bone("head"), slot = m.Bone(ShieldHold.Slot);
+            Vector3 at = slot.localPosition;
+            var bad = new List<string>();
+            foreach (float above in new[] { 55f, 14f })
+                for (int k = 0; k < 8; k++)
+                {
+                    _w.W.Actors[0].AbilityCd = 0;
+                    RaiseShield();
+                    float a = k * 45f * Mathf.Deg2Rad, p = above * Mathf.Deg2Rad, far = above > 50f ? 23.4f : 4.4f;
+                    Vector3 feet = m.Transform.position, way = new Vector3(Mathf.Cos(p) * Mathf.Cos(a), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Sin(a));
+                    ShieldHold.EyeForTests = feet + Vector3.up * (above > 50f ? 1.1f : 2.2f) + way * far;
+                    Run(15);
+                    Assert.IsTrue(ShieldHold.Where(0, out Vector3 middle), "drawn");
+                    Vector3 eye = (ShieldHold.EyeForTests.Value - middle).normalized, front = ShieldHold.Front(m) * Vector3.forward;
+                    Vector3 skull = head.position + Vector3.up * 0.25f, seen = (ShieldHold.EyeForTests.Value - skull).normalized, off = middle - skull;
+                    string where = $"{above:0} up, {k * 45} round: ";
+                    float round = Mathf.Abs(Vector3.Dot(ShieldHold.Front(m) * ShieldHold.Face(anim.ShieldView), eye));
+                    if (round < 0.55f) bad.Add(where + $"{round:0.00} of the round is seen");
+                    float ahead = Vector3.Dot(middle - feet, front);
+                    if (ahead < 0.5f) bad.Add(where + $"its middle is {ahead:0.00} u before him");
+                    if (off.magnitude < 0.6f) bad.Add(where + $"its middle is {off.magnitude:0.00} u from his head");
+                    float beside = (off - seen * Vector3.Dot(off, seen)).magnitude;
+                    if (Vector3.Dot(seen, front) < -0.5f && beside < 0.4f) bad.Add(where + $"it stands behind his head, {beside:0.00} u beside it");
+                    for (int t = 0; t < 200 && _w.W.Actors[0].AbilityActive > 0; t++) Run(1);
+                    Run(30);
+                    if ((slot.localPosition - at).magnitude > 1e-4f) bad.Add(where + "down again, the shield is not back in his hand");
+                }
+            CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
         }
 
         /// <summary>What there was instead of the word: the blows the sim told of, the words up, the length of the last frame.</summary>

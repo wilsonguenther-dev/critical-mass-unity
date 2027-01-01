@@ -17,15 +17,104 @@ namespace CriticalMass.Runtime.View.Anim
         public const float Larger = 1.3f;
         /// <summary>It is almost there on the first frame and whole one or two later (sim seconds).</summary>
         public const float FirstFrame = 0.8f, RiseSeconds = 0.06f, FallSeconds = 0.16f, KickSeconds = 0.22f;
-        /// <summary>Where the held shield's middle is, ahead of his feet and above them (u): blows on it flash there.</summary>
+        /// <summary>Where the held shield's middle is, ahead of his feet and above them (u), while nobody has drawn it (see Where).</summary>
         public const float Ahead = 1.1f, Up = 1.3f;
 
         /// <summary>In his own space (x right, y up, z ahead): the upper arm, the forearm, the face of the shield.</summary>
         static readonly Vector3 Elbow = new Vector3(0.25f, -0.25f, 0.93f).normalized, Fore = new Vector3(0.30f, 0.20f, 0.93f).normalized;
-        public static readonly Vector3 Face = new Vector3(0f, 0.5f, 0.866f);
+        /// <summary>The same arm while the eye is behind him, in third person or as he walks up the screen: lower and out on his shield side, so
+        /// half of the round shows beside his shoulder and his head stays free (straight behind his head it read as a big hat); and the arm across
+        /// him, for an eye behind his right shoulder, from where the shield side is hidden by his own back.</summary>
+        static readonly Vector3 ElbowOut = new Vector3(-0.50f, -0.45f, 0.80f).normalized, ForeOut = new Vector3(-0.45f, -0.10f, 0.90f).normalized;
+        static readonly Vector3 ElbowOver = new Vector3(0.48f, -0.25f, 0.84f).normalized, ForeOver = new Vector3(0.52f, 0.10f, 0.85f).normalized;
         /// <summary>Where the face points in the Blocking clip's first pose, measured on WarriorNew.fbx, in his own space.</summary>
         public static readonly Vector3 FaceInClip = new Vector3(0.114f, -0.323f, 0.939f);
         public const string Slot = "handslot.l";
+
+        /// <summary>How far the face may turn aside, lean back and tip forward to be seen (degrees): it still stands between him and the blow.</summary>
+        public const float MostYaw = 34f, MostLean = 36f, LeastLean = -12f;
+        /// <summary>The share of the whole round an eye sees: he shows its front while that is at least Leave, and again from Back on; else its back.</summary>
+        public const float Leave = 0.47f, Back = 0.57f;
+        /// <summary>The eye this far (degrees) behind his right shoulder: the arm goes across him; nearer to straight behind him by Near: out again.</summary>
+        public const float Over = 18f, Near = 8f;
+        /// <summary>It turns to a new place in about three times this (sim seconds).</summary>
+        public const float TurnSeconds = 0.07f;
+        /// <summary>The disc (half its width at Larger), his head with the hair (its middle over the head bone, its size) and the most the shield goes out from the hand to clear it: model units.</summary>
+        const float Radius = 0.64f, HeadUp = 0.22f, HeadClear = 0.52f, MostOut = 0.25f;
+        /// <summary>The shield's middle from the hand slot in the clip's first pose, in his own space, at its own size.</summary>
+        static readonly Vector3 MiddleInClip = new Vector3(-0.082f, -0.135f, 0.273f);
+
+        /// <summary>How he holds it for the eye that looks at him: side 0 in front of him, 1 out on his shield side, -1 across him.</summary>
+        public struct View { public bool Set, Inner; public float Side, Yaw, Lean; }
+
+        /// <summary>The turn of the face for an eye (a direction from him, in his own space) that sees its front (+1) or its back (-1), and the share of the round that eye sees.</summary>
+        public static float Best(Vector3 eye, float side, out float yaw, out float lean)
+        {
+            eye *= side;
+            float level = Mathf.Sqrt(eye.x * eye.x + eye.z * eye.z), at = Mathf.Atan2(eye.x, eye.z) * Mathf.Rad2Deg;
+            yaw = Mathf.Clamp(at, -MostYaw, MostYaw);
+            float along = level * Mathf.Cos((at - yaw) * Mathf.Deg2Rad);
+            lean = Mathf.Clamp(Mathf.Atan2(eye.y, along) * Mathf.Rad2Deg, LeastLean, MostLean);
+            return eye.y * Mathf.Sin(lean * Mathf.Deg2Rad) + along * Mathf.Cos(lean * Mathf.Deg2Rad);
+        }
+
+        /// <summary>
+        /// Turns the held shield to the eye: from every side a big round, never its rim. One lean cannot do it: leant back 30 degrees
+        /// it was a thin bar to the high camera as soon as he looked up the screen. He changes between its front and its back at one place when
+        /// he turns one way and at another when he turns back, so it never flutters, and it gets there smoothly. dt: sim seconds.
+        /// </summary>
+        public static void Look(ref View v, Vector3 eye, float dt)
+        {
+            eye = eye.normalized;
+            float front = Best(eye, 1f, out float fy, out float fl), back = Best(eye, -1f, out float by, out float bl);
+            v.Inner = front < (v.Inner || !v.Set ? Back : Leave) && back > front;
+            float side = 0f;
+            if (v.Inner)
+            {
+                float at = Mathf.Atan2(eye.x, eye.z) * Mathf.Rad2Deg;
+                side = at > 0f && 180f - at > (v.Set && v.Side < 0f ? Near : Over) ? -1f : 1f;
+            }
+            float k = v.Set ? 1f - Mathf.Exp(-Mathf.Max(0f, dt) / TurnSeconds) : 1f;
+            v.Set = true;
+            v.Side += (side - v.Side) * k;
+            v.Yaw += ((v.Inner ? by : fy) - v.Yaw) * k;
+            v.Lean += ((v.Inner ? bl : fl) - v.Lean) * k;
+        }
+
+        /// <summary>Where the face points, in his own space.</summary>
+        public static Vector3 Face(View v)
+        {
+            float y = v.Yaw * Mathf.Deg2Rad, l = v.Lean * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(l) * Mathf.Sin(y), Mathf.Sin(l), Mathf.Cos(l) * Mathf.Cos(y));
+        }
+
+        /// <summary>Tests: the eye instead of the camera.</summary>
+        public static Vector3? EyeForTests;
+
+        /// <summary>The way from the shield before him to the eye, in his own space (third person stands so near that his chest would tell
+        /// another angle). Inside his own eyes: against the look.</summary>
+        public static Vector3 Eye(ModelView m)
+        {
+            Quaternion front = Front(m), own = Quaternion.Inverse(front);
+            Vector3 held = m.Transform.position + Vector3.up * Up + front * Vector3.forward * Ahead;
+            if (EyeForTests.HasValue) return own * (EyeForTests.Value - held);
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
+            if (cam == null) return new Vector3(0f, 0.5f, 0.866f);
+            Vector3 to = cam.transform.position - held;
+            return own * (to.sqrMagnitude > 2f * 2f ? to : -cam.transform.forward);
+        }
+
+        static readonly Vector3[] Middles = new Vector3[64];
+        static readonly int[] DrawnAt = new int[64];   // frame + 1; 0 = never
+
+        /// <summary>The middle of actor's raised shield as it was last drawn, in the world: a blow flashes there. False when it is not up.</summary>
+        public static bool Where(int actor, out Vector3 middle)
+        {
+            middle = default;
+            if (actor < 0 || actor >= Middles.Length || DrawnAt[actor] == 0 || Time.frameCount + 1 - DrawnAt[actor] > 1) return false;
+            middle = Middles[actor];
+            return true;
+        }
 
         public static bool IsUp(World w, Actor a) => a.Alive && a.Cls == ClassId.Warrior && a.AbilityActive > 0 && DemoHooks.On(w);
 
@@ -49,18 +138,35 @@ namespace CriticalMass.Runtime.View.Anim
         public static Quaternion Measure(ModelView m) => Quaternion.Inverse(Front(m)) * m.Bone(Slot).rotation;
 
         /// <summary>After the clips and everything else that turns the arms. Absolute, so nothing adds up.</summary>
-        public static void Apply(ModelView m, Quaternion slotInClip, float k, float kick)
+        public static void Apply(ModelView m, Quaternion slotInClip, Vector3 slotAt, float k, float kick, View v, int actor)
         {
             Transform ul = m.Bone("upperarm.l"), ll = m.Bone("lowerarm.l"), hl = m.Bone("hand.l"), slot = m.Bone(Slot);
             if (slot == null) return;
+            slot.localPosition = slotAt;   // no clip moves it, so what the last frame put it out by comes off here
             slot.localScale = m.RestScale(slot) * Mathf.Lerp(1f, Larger, k);
             if (k <= 0f || ul == null || ll == null || hl == null) return;
             Quaternion front = Front(m);
             var back = new Vector3(0f, 0.15f * kick, -0.45f * kick);
-            Aim(ul, ll, front * (Elbow + back).normalized, k);
-            Aim(ll, hl, front * (Fore + back).normalized, k);
-            Quaternion want = front * (Quaternion.FromToRotation(FaceInClip, Face) * slotInClip);
-            slot.rotation = Quaternion.Slerp(slot.rotation, want, k);
+            float side = Mathf.Abs(v.Side);
+            Aim(ul, ll, front * (Vector3.Lerp(Elbow, v.Side < 0f ? ElbowOver : ElbowOut, side).normalized + back).normalized, k);
+            Aim(ll, hl, front * (Vector3.Lerp(Fore, v.Side < 0f ? ForeOver : ForeOut, side).normalized + back).normalized, k);
+            Vector3 face = Face(v);
+            Quaternion turn = Quaternion.FromToRotation(FaceInClip, face);
+            slot.rotation = Quaternion.Slerp(slot.rotation, front * (turn * slotInClip), k);
+
+            // out from the hand as far as his head needs, leaning into a run or a swing
+            float size = m.Transform.lossyScale.y;
+            Vector3 n = front * face, middle = slot.position + front * (turn * MiddleInClip) * (Larger * size);
+            Transform head = m.Bone("head");
+            if (head != null)
+            {
+                Vector3 from = middle - head.position - Vector3.up * (HeadUp * size);
+                float ahead = Vector3.Dot(from, n), past = Mathf.Max(0f, (from - n * ahead).magnitude - Radius * size), clear = HeadClear * size;
+                float most = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, clear * clear - past * past)) - ahead, 0f, MostOut * size) * k;
+                slot.position += n * most;
+                middle += n * most;
+            }
+            if (actor >= 0 && actor < Middles.Length) { Middles[actor] = middle; DrawnAt[actor] = Time.frameCount + 1; }
         }
 
         static void Aim(Transform bone, Transform child, Vector3 want, float k)

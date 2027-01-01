@@ -7,7 +7,7 @@ namespace CriticalMass.Runtime.Audio.Sound
     /// <summary>
     /// The mix of the egg's great moment, as plain functions of t = seconds from the break (negative = before it; NaN = no hatch
     /// near). Everything else makes room: the crowd and the score sink before the break, one held breath of near silence, then
-    /// the crack, the roar and the landing at full level, and only then the announcer.
+    /// the crack, the roar and the landing alone, and only then the announcer.
     /// </summary>
     public static class HatchMix
     {
@@ -29,6 +29,13 @@ namespace CriticalMass.Runtime.Audio.Sound
         public const float WildGap = 0.3f;
         /// <summary>The hatch line is kept fresh this long while an earlier line's cooldown runs out.</summary>
         public const float VoiceKeep = 9f;
+
+        /// <summary>
+        /// How loud the hatch's own sounds are. At full level the shell, the roar and the sting came to -7 LUFS in a match of -18, flattened
+        /// by the limiter. So together they are about -11: still 7 dB over the match around them, and under the limiter, where the roar
+        /// lies on the sting too.
+        /// </summary>
+        public const float ShellLevel = 0.56f, LandLevel = 0.71f, RoarLevel = 0.5f, StingLevel = 0.6f;
 
         public static bool Active(double t) => t >= -Knocks && t < Back + BackOver;
 
