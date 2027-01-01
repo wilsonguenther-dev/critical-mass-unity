@@ -221,16 +221,35 @@ namespace CriticalMass.Runtime.PlayTests
                 yield return null;
                 yield return Quiet("class page", said);
                 CriticalMass.Runtime.Menu.CharacterPanel.Show();
+                CamerasHaveTheirPictures("a page over it");   // before the first frame is drawn
                 yield return null;
                 yield return Quiet("a page over it", said);
+                CriticalMass.Runtime.Menu.CharacterPanel.Hide();
+                yield return null;
+                Assert.IsNull(GameObject.Find("Character Preview"), "the closed page leaves nothing of its fighter's picture behind");
+                CamerasHaveTheirPictures("the page closed");
             }
-            finally { CriticalMass.Runtime.Audio.Sound.SoundDirector.CaptionShown -= hear; }
+            finally
+            {
+                CriticalMass.Runtime.Audio.Sound.SoundDirector.CaptionShown -= hear;
+                CriticalMass.Runtime.Menu.CharacterPanel.Hide();
+            }
+        }
+
+        /// <summary>No camera that is on draws into a picture that is not there. One did on the page over the class page: where there is no graphics
+        /// card it logged errors every frame, and the twelve tests after it failed before their own scene had loaded.</summary>
+        static void CamerasHaveTheirPictures(string page)
+        {
+            foreach (UnityEngine.Camera c in UnityEngine.Camera.allCameras)
+                if (c.targetTexture != null)
+                    Assert.IsTrue(CriticalMass.Runtime.Menu.PagePicture.HasGraphics && c.targetTexture.IsCreated(), page + ": " + c.name + " draws into " + c.targetTexture.name + ", which is not there");
         }
 
         static IEnumerator Quiet(string page, System.Collections.Generic.List<string> said)
         {
             SimDriverBehaviour driver = Driver();
             Assert.IsTrue(driver.Request.Backdrop, page + ": a match runs behind it");
+            CamerasHaveTheirPictures(page);
             CriticalMass.Runtime.Audio.Sound.SoundDirector sounds = CriticalMass.Runtime.Audio.Sound.SoundDirector.Instance;
             World w = driver.World;
             driver.TimeScale = 0;

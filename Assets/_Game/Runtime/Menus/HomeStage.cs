@@ -1,4 +1,5 @@
 using CriticalMass.Runtime.Hud.Style;
+using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Progression;
 using CriticalMass.Runtime.View;
 using CriticalMass.Runtime.View.Art;
@@ -46,7 +47,7 @@ namespace CriticalMass.Runtime.Menus
         public bool HasEgg => _egg != null;
         public bool Built => _rig != null;
 
-        static bool HasGraphics => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+        static bool HasGraphics => PagePicture.HasGraphics;
 
         /// <summary>Shows cls for team; false when there is no stage (no graphics) or the class has no model yet (portrait instead).</summary>
         public bool Show(ClassId cls, TeamId team)
@@ -74,7 +75,7 @@ namespace CriticalMass.Runtime.Menus
                 SetLayer(_fighter.Root.transform, Layer);
             }
             SetActive(true);
-            return _fighter != null;
+            return _fighter != null && _rt != null;
         }
 
         ModelView MakeModel(ArtCatalog cat, string key, string name, Vector3 at, float yaw)
@@ -104,8 +105,7 @@ namespace CriticalMass.Runtime.Menus
             _plate = Prim(PrimitiveType.Cylinder, "Hill Plate", new Vector3(-0.2f, 0.03f, 0.2f), new Vector3(2.8f, 0.03f, 2.8f), Palette.Azure);
             Prim(PrimitiveType.Cylinder, "Egg Pedestal", new Vector3(EggAt.x, 0.12f, EggAt.z), new Vector3(1.0f, 0.12f, 1.0f), Palette.Stone);
 
-            _rt = new RenderTexture(TexW, TexH, 24, RenderTextureFormat.ARGB32) { name = "Home Stage", antiAliasing = 4 };
-            _rt.Create();
+            _rt = PagePicture.Make("Home Stage", TexW, TexH, 24, 4);   // null: the camera stays off and home shows the portrait
             var camGo = new GameObject("Home Stage Camera");
             camGo.transform.SetParent(_rig.transform, false);
             _cam = camGo.AddComponent<UnityEngine.Camera>();
@@ -116,6 +116,7 @@ namespace CriticalMass.Runtime.Menus
             _cam.nearClipPlane = 0.1f;
             _cam.farClipPlane = 40f;
             _cam.targetTexture = _rt;
+            _cam.enabled = false;
             _cam.transform.localPosition = new Vector3(0.25f, 2.1f, 7.4f);
             _cam.transform.localRotation = Quaternion.LookRotation(new Vector3(0.35f, 0.95f, 0f) - _cam.transform.localPosition, Vector3.up);
         }
@@ -139,7 +140,7 @@ namespace CriticalMass.Runtime.Menus
         public void SetActive(bool on)
         {
             if (_rig != null) _rig.SetActive(on);
-            if (_cam != null) _cam.enabled = on && HasGraphics;
+            if (_cam != null) _cam.enabled = on && _rt != null;
         }
 
         /// <summary>
@@ -241,11 +242,7 @@ namespace CriticalMass.Runtime.Menus
             _dresser?.Clear();
             _dresser = null;
             if (_cam != null) _cam.targetTexture = null;
-            if (_rt != null)
-            {
-                _rt.Release();
-                Object.Destroy(_rt);
-            }
+            PagePicture.Drop(_rt);
             _rt = null;
             if (_rig != null) Object.Destroy(_rig);
             _rig = null;

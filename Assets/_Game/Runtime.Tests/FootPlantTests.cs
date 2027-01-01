@@ -117,6 +117,25 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(off.magnitude, 0.001f, "in the air the clip has the foot back");
         }
 
+        /// <summary>A mix of two clips in a sharp turn puts the toes into the ground for a frame: that is no floor.</summary>
+        [Test]
+        public void ToesInTheGroundAreNoFloorAndComeUp()
+        {
+            bool down = false, has = false;
+            float floor = 0, lift = 0;
+            Vector2 at = default, off = default;
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, Vector2.zero, 0.04f, true, true, Dt);
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, Vector2.zero, -0.01f, true, true, Dt);
+            Assert.AreEqual(FootPlant.LeastFloor, floor, 1e-5f);
+            Assert.AreEqual(FootPlant.LeastFloor, -0.01f + lift, 1e-5f, "the standing toes are on the ground, not in it");
+            FootPlant.Step(ref down, ref has, ref floor, ref at, ref off, ref lift, Vector2.one, 0f, false, true, Dt);
+            Assert.AreEqual(FootPlant.LeastFloor + FootPlant.SwingClear, lift, 1e-5f, "and the swinging foot clears the real floor");
+        }
+
+        [TestCase(0.05f, 0.6f, 0f)] [TestCase(0.6f, 0.22f, 0f)] [TestCase(0.32f, 0.5f, 0.1f)]
+        public void TheLowerFootIsNeverFurtherOffTheGroundThanAStride(float left, float right, float over) =>
+            Assert.AreEqual(over, FootPlant.Over(left, right), 1e-5f);
+
         [Test]
         public void ASwingingFootClearsTheGroundAndNeverCountsAsDown()
         {

@@ -60,10 +60,31 @@ namespace CriticalMass.Sim.Tests.Demo
             return worst;
         }
 
-        /// <summary>The hill's ring: every outer face of every wall cell, run at from 15 to 60 degrees off straight.</summary>
-        static void HillRing(World w, out int runs, out int stops)
+        /// <summary>Walks n ticks with (ux, uz) held: does he get nowhere for half a second, less than a quarter of his way? Trembling on the
+        /// spot is that too, however fast each single tick is.</summary>
+        static bool GetsNowhere(World w, double ux, double uz, int n)
         {
-            runs = stops = 0;
+            const int Half = 15;
+            var x = new double[n + 1];
+            var z = new double[n + 1];
+            x[0] = w.X[0];
+            z[0] = w.Z[0];
+            bool held = false;
+            for (int t = 1; t <= n; t++)
+            {
+                Walk(w, ux, uz, 1);
+                x[t] = w.X[0];
+                z[t] = w.Z[0];
+                if (t >= Half) held |= Math.Sqrt((x[t] - x[t - Half]) * (x[t] - x[t - Half]) + (z[t] - z[t - Half]) * (z[t] - z[t - Half])) < 0.25 * Half * Pace(w);
+            }
+            return held;
+        }
+
+        /// <summary>The hill's ring: every outer face of every wall cell, run at from 15 to 60 degrees off straight. slanting: those that go at
+        /// least 35 degrees off straight at the round wall as it is drawn.</summary>
+        static void HillRing(World w, out int runs, out int stops, out int slanting)
+        {
+            runs = stops = slanting = 0;
             MapDef m = w.Map;
             double r = Collide.ActorRadius(w, 0);
             int[,] side = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
@@ -84,7 +105,10 @@ namespace CriticalMass.Sim.Tests.Demo
                             if (!Collide.FootprintClear(w, 0, x, z)) continue;
                             Put(w, x, z, ux, uz);
                             runs++;
-                            if (Walk(w, ux, uz, 45) > 15) stops++;
+                            if (!GetsNowhere(w, ux, uz, 45)) continue;
+                            stops++;
+                            double ox = w.X[0] - 56, oz = w.Z[0] - 40;
+                            if (Math.Abs(ox * ux + oz * uz) < Math.Cos(35 * Deg) * Math.Sqrt(ox * ox + oz * oz)) slanting++;
                         }
                     }
                 }
@@ -93,13 +117,62 @@ namespace CriticalMass.Sim.Tests.Demo
         [Test]
         public void AtTheHillsWallsAPlayerIsHardlyEverStopped()
         {
-            HillRing(Alone(c => c.Depth.Demo.Slide.Players = false), out int runs, out int before);
-            HillRing(Alone(), out int again, out int after);
-            TestContext.WriteLine("runs " + runs + ", stopped over half a second: before " + before + ", now " + after);
+            HillRing(Alone(c => c.Depth.Demo.Slide.Players = false), out int runs, out int before, out int slantingBefore);
+            HillRing(Alone(), out int again, out int after, out int slanting);
+            TestContext.WriteLine("runs " + runs + ", nowhere for half a second: before " + before + ", now " + after + "; 35 degrees and more off the round wall: before " + slantingBefore + ", now " + slanting);
             Assert.AreEqual(runs, again);
             Assert.Greater(before, runs / 3, "the measure sees the old fault");
-            // What is left is 45 degrees into a stair of the round wall: straight at the wall as it is drawn.
-            Assert.Less(after * 5, before);
+            // What is left is straight at the round wall as it is drawn, or nearly.
+            Assert.Less(after * 3, before * 2);
+            Assert.Less(slanting * 5, slantingBefore);
+        }
+
+        /// <summary>Places on the map where a held key left him standing although there was a way round within a step: all eight directions of
+        /// the keys from a little field round each. (x, z) and the direction that held him, in degrees from +x to +z.</summary>
+        [TestCase(58.25, 28.55, 90, TestName = "the foot of the hill's gate tower")]
+        [TestCase(33.55, 53.05, 0, TestName = "beside the bridge at the bulb island")]
+        [TestCase(78.45, 53.05, 180, TestName = "beside the bridge across from it")]
+        [TestCase(18.55, 39.0, 0, TestName = "a bridge's mouth in the west")]
+        [TestCase(93.45, 39.0, 180, TestName = "a bridge's mouth in the east")]
+        [TestCase(46.45, 13.0, 180, TestName = "the egg island's bridge, west")]
+        [TestCase(65.55, 13.0, 0, TestName = "the egg island's bridge, east")]
+        [TestCase(46.45, 29.08, 180, TestName = "the hill island's bridge")]
+        [TestCase(46.45, 51.45, 180, TestName = "the hill island's other bridge")]
+        [TestCase(54.55, 7.25, 0, TestName = "the egg's west stones")]
+        [TestCase(55.25, 9.45, 270, TestName = "the egg's front stones")]
+        [TestCase(54.55, 13.45, 270, TestName = "the stones before the egg")]
+        public void WhereThereIsAWayRoundHeIsNotHeld(double x, double z, int deg)
+        {
+            World w = Alone();
+            double ux = Math.Round(Math.Cos(deg * Deg), 12), uz = Math.Round(Math.Sin(deg * Deg), 12), pace = Pace(w);
+            int runs = 0;
+            for (double side = -0.1; side <= 0.11; side += 0.05)
+                for (double back = 0.1; back <= 1.3; back += 0.3)
+                {
+                    double x0 = x - uz * side - ux * back, z0 = z + ux * side - uz * back;
+                    if (!Collide.FootprintClear(w, 0, x0, z0)) continue;
+                    Put(w, x0, z0, ux, uz);
+                    runs++;
+                    Walk(w, ux, uz, 60);
+                    double on = (w.X[0] - x0) * ux + (w.Z[0] - z0) * uz;
+                    Assert.Greater(on, back + 0.5, "held at " + w.X[0] + ", " + w.Z[0]);
+                }
+            Assert.Greater(runs, 5);
+        }
+
+        /// <summary>A post of one square in the open, run at with any part of the body, straight or slanting.</summary>
+        [Test]
+        public void APostNeverHoldsHim([Values(-20, -5, 0, 5, 20)] int deg)
+        {
+            World w = Alone();
+            w.Map.Cells[33 * w.Map.Width + 9] = Cell.Wall;
+            double ux = Math.Sin(deg * Deg), uz = -Math.Cos(deg * Deg);
+            for (double at = -0.9; at <= 0.91; at += 0.1)
+            {
+                Put(w, 9.5 + at - ux * 1.2, 34.46 + 1.2, ux, uz);
+                Assert.LessOrEqual(Walk(w, ux, uz, 60), 15, "met " + at + " u beside its middle");
+                Assert.Less(w.Z[0], 32.6, "past it, met " + at + " u beside its middle");
+            }
         }
 
         [Test]

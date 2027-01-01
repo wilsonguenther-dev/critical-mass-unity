@@ -209,6 +209,37 @@ namespace CriticalMass.Runtime.PlayTests
         [UnityTest]
         public IEnumerator APushFromTheSideDoesNotDragTheNewFightersStandingFoot([ValueSource(nameof(AllClasses))] ClassId cls) => NewFighter(cls, true);
 
+        /// <summary>A strike is drawn from the spine up: below it the legs keep the run or the low side step, a foot on the ground.</summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterKeepsAFootOnTheGroundWhileHeStrikes([ValueSource(nameof(AllClasses))] ClassId cls)
+        {
+            _strike = true;
+            return NewFighter(cls, false);
+        }
+
+        /// <summary>
+        /// From diagonally backward straight into the forward run, at six moments of the step: the foot that comes off the ground is
+        /// swung clear of it. It used to scrape half a unit along the floor in one tick, at one moment in ten.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterTurnsFromBackwardIntoTheRunWithoutDraggingAFoot([ValueSource(nameof(AllClasses))] ClassId cls)
+        {
+            _turns = true;
+            return NewFighter(cls, false);
+        }
+
+        /// <summary>He presses attack every 20 ticks of the row; he turns into the forward run at this tick of it (-1: never).</summary>
+        bool _strike, _turns;
+        int _turnAt = -1, _struck;
+
+        [SetUp]
+        public void PlainRows()
+        {
+            _strike = _turns = false;
+            _turnAt = -1;
+            _struck = 0;
+        }
+
         IEnumerator NewFighter(ClassId cls, bool pushed)
         {
             NewModel(cls, true);
@@ -255,6 +286,20 @@ namespace CriticalMass.Runtime.PlayTests
                     if (d < far) { far = d; x0 = pad.X; z0 = pad.Z; }
                 }
                 Debug.Log($"[AnimationPass] {who} stood at {w.X[0]:0.0}, {w.Z[0]:0.0}; the middle of his pad is {x0:0.0}, {z0:0.0}");
+                if (_turns)
+                {
+                    for (int k = 0; k < 12; k++)
+                    {
+                        _turnAt = 20 + k / 2;
+                        int from = k % 2 == 0 ? 5 : 7;
+                        double drag = Row(from, false, model, tl, tr, x0, z0, out _, out int down, out _, out _);
+                        string turn = $"{who} from moving {SanityWorld.ScreenWord(from)} into the run up at tick {_turnAt}";
+                        Debug.Log($"[AnimationPass] {turn}: slide {drag:0.000} u/u over {down} pairs");
+                        Assert.Greater(down, 3, turn + ": feet on the ground");
+                        if (drag > MotionSanityPlayTests.MaxSlide) _bad.Add($"{turn}: a foot drags {drag:0.00} u/u");
+                    }
+                    continue;
+                }
                 for (int k = 0; k <= 8; k++)
                 {
                     double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs, out double up, out double hang);
@@ -262,6 +307,11 @@ namespace CriticalMass.Runtime.PlayTests
                     Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs, both feet up {100 * up:0} percent of the time, at most {hang:0.00} s on end");
                     if (k == 0) first = slide;
                     planted += pairs;
+                    if (_strike)
+                    {
+                        if (up > MostBothUp || hang > LongestHang) _bad.Add($"{what}, striking: both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
+                        continue;
+                    }
                     if (k == 8)
                     {
                         if (Math.Abs(slide - first) > 0.02) _bad.Add($"{what}: the same row read {first:0.000} and then {slide:0.000} u/u: the measurement depends on more than the code");
@@ -275,6 +325,8 @@ namespace CriticalMass.Runtime.PlayTests
                 }
             }
             CollectionAssert.IsEmpty(_bad, string.Join("\n", _bad));
+            if (_strike) Assert.Greater(_struck, 60, "ticks with a strike on the body: with none there is nothing to judge");
+            if (_strike || _turns) yield break;
             Assert.GreaterOrEqual(rows, classes.Count * 6, "most rows must have been walkable");
             Assert.GreaterOrEqual(planted, classes.Count * 18, "feet on the ground: with none there is nothing to judge");
         }
@@ -321,7 +373,11 @@ namespace CriticalMass.Runtime.PlayTests
                     w.Z[0] += rx * side;
                 }
                 inp.SetAim(w.X[0] + 4 * ax, w.Z[0] + 4 * az);
+                if (_turnAt >= 0 && t == warm + _turnAt) inp.SetMove(0, 1);
+                if (_strike && t % 20 == 0) inp.ButtonDown(HumanInputState.HumanButton.Attack);
+                if (_strike && t % 20 == 2) inp.ButtonUp(HumanInputState.HumanButton.Attack);
                 _w.Tick(1);
+                if (_strike && _w.Views.AnimatorOf(0).ActionWeightNow > 0.3f) _struck++;
                 if (t < warm) continue;
                 pl[t - warm] = tl.position;
                 pr[t - warm] = tr.position;

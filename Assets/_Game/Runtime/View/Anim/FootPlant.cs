@@ -155,6 +155,13 @@ namespace CriticalMass.Runtime.View.Anim
         public const double ReleaseTau = 0.05;
         /// <summary>The highest a toe bone can be and still be taken for the floor when nothing is known yet (u; it rests at 0.035 to 0.045).</summary>
         public const float FirstFloor = 0.05f;
+        /// <summary>No floor is lower than this (u): in a sharp turn a mix of two clips pushes the toes into the ground for a frame, and
+        /// read as the floor that left the other, swinging foot scraping along the real one.</summary>
+        public const float LeastFloor = 0.03f;
+        /// <summary>The lower foot of a walking or running fighter is never further than this off the ground (u, toe or ankle joint; they
+        /// rest at 0.04 to 0.13): what is more goes off his hips. The old fighters of a plain match leap in their side steps and runs,
+        /// both feet up to 0.32 u in the air; the new ones stay under it by themselves (0.15 in the run, 0.08 in the side step).</summary>
+        public const float MostFlight = 0.22f;
         /// <summary>A foot swinging past the other clears the ground by this much (u): several class clips scrape the toes there.</summary>
         public const float SwingClear = 0.06f;
         /// <summary>Above this speed the body is thrown or dodging, and its feet do slide (u/s; the fastest class runs 4.2).</summary>
@@ -189,9 +196,21 @@ namespace CriticalMass.Runtime.View.Anim
         {
             float rootY = m.Transform.position.y;
             bool walking = Locomotion.MoveWeight(speed) >= 0.5f && speed <= MaxSpeed;
+            if (walking) KeepLow(m, rootY + groundL, rootY + groundR);
             Leg(m, ref _l, "upperleg.l", "lowerleg.l", "foot.l", "toes.l", phase - refPlant, walking, rootY + groundL, dt);
             Leg(m, ref _r, "upperleg.r", "lowerleg.r", "foot.r", "toes.r", phase - refPlant - 0.5, walking, rootY + groundR, dt);
         }
+
+        static void KeepLow(ModelView m, float floorL, float floorR)
+        {
+            Transform hips = m.Bone("hips"), footL = m.Bone("foot.l"), toesL = m.Bone("toes.l"), footR = m.Bone("foot.r"), toesR = m.Bone("toes.r");
+            if (hips == null || footL == null || toesL == null || footR == null || toesR == null) return;
+            float over = Over(Mathf.Min(footL.position.y, toesL.position.y) - floorL, Mathf.Min(footR.position.y, toesR.position.y) - floorR);
+            if (over > 0f) hips.position -= Vector3.up * over;
+        }
+
+        /// <summary>How far he hangs too high with his feet this far off the ground (pure).</summary>
+        public static float Over(float left, float right) => Mathf.Max(0f, Mathf.Min(left, right) - MostFlight);
 
         static void Leg(ModelView m, ref Foot f, string upperName, string lowerName, string footName, string toesName, double fromStance,
             bool walking, float rootY, double dt)
@@ -203,7 +222,8 @@ namespace CriticalMass.Runtime.View.Anim
             if (f.Stepping)
             {
                 float gone = (float)Math.Exp(-Math.Max(0, dt) / ReleaseTau);
-                f.Off *= gone; f.Lift *= gone;
+                f.Off *= gone;
+                f.Lift = Mathf.Max(f.Lift * gone, walking && !near ? f.Floor + SwingClear - (toe.y - rootY) : 0f);   // and he swings it clear of the ground to its next place
                 f.Stepping = walking && f.Lift > StepDone;
             }
             else Step(ref f.Down, ref f.HasFloor, ref f.Floor, ref f.At, ref f.Off, ref f.Lift, new Vector2(toe.x, toe.z), toe.y - rootY,
@@ -238,14 +258,14 @@ namespace CriticalMass.Runtime.View.Anim
             float gone = (float)Math.Exp(-Math.Max(0, dt) / ReleaseTau);
             // A foot that is in the air when he sets off is no floor: read as one, the other way through its swing lifted it 0.3 to
             // 0.5 u too high for a few frames (the knee snapped up to 150 degrees just after a start, a stop or a landing).
-            if (!hasFloor) { floor = Mathf.Min(height, FirstFloor); hasFloor = true; }
-            else if (near) floor = Mathf.Min(height, floor + FloorRise * (float)dt);
+            if (!hasFloor) { floor = Mathf.Clamp(height, LeastFloor, FirstFloor); hasFloor = true; }
+            else if (near) floor = Mathf.Max(LeastFloor, Mathf.Min(height, floor + FloorRise * (float)dt));
             if (!down)
             {
                 if (near && height <= floor + DownHeight) { down = true; at = toe + off; }
             }
             else if (!near || height > floor + UpHeight) down = false;
-            lift = down ? 0f : Mathf.Max(lift * gone, walking && !near ? floor + SwingClear - height : 0f);
+            lift = down ? Mathf.Max(0f, LeastFloor - height) : Mathf.Max(lift * gone, walking && !near ? floor + SwingClear - height : 0f);
             if (!down) { off *= gone; return; }
             off = at - toe;
             float n = off.magnitude;
