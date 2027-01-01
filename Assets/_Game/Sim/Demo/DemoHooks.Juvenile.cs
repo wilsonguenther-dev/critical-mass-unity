@@ -556,7 +556,15 @@ namespace CriticalMass.Sim.Core
         static void Coast(World w, JuvenileDemoState s, double dt)
         {
             s.Speed = Math.Max(0, s.Speed - BrakeU * dt);
-            if (s.Speed > 0) StepAlong(w, s, s.Nav.StandCx + 0.5, s.Nav.StandCz + 0.5, dt);
+            if (s.Speed <= 0) return;
+            double ax = s.Nav.StandCx + 0.5, az = s.Nav.StandCz + 0.5;
+            // Stopped by a swing when that point was already behind it: on the way it faces, never backwards.
+            if (Math.Abs(PhysicsFeel.AngleDelta(JsMath.Atan2(az - s.Z, ax - s.X), s.Facing)) >= 1.2)
+            {
+                ax = s.X + JsMath.Cos(s.Facing) * 0.6;
+                az = s.Z + JsMath.Sin(s.Facing) * 0.6;
+            }
+            StepAlong(w, s, ax, az, dt);
         }
 
         /// <summary>Turns toward err (radians still to go) with weight: it speeds up, and slows down in time to stop on the mark.</summary>
