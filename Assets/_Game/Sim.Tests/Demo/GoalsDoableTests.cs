@@ -29,6 +29,7 @@ namespace CriticalMass.Sim.Tests.Demo
             public double MarkX = double.NaN, MarkZ;
             FlowField _way;
             bool _builtOne;
+            PadDef _refuge;
 
             public Player(World w) { W = w; }
 
@@ -84,10 +85,11 @@ namespace CriticalMass.Sim.Tests.Demo
             void Carry(NodeKind kind)
             {
                 int room = (int)Math.Min(3, kind == NodeKind.Biomass ? 3 : W.Config.Class(Me.Cls).CarryCapacity);   // of crystals he can carry only so many
-                bool full = Me.CarryAmount >= room && Me.Carry == (kind == NodeKind.Biomass ? CarryKind.Biomass : CarryKind.Corruption);
+                bool other = Me.CarryAmount > 0 && Me.Carry != (kind == NodeKind.Biomass ? CarryKind.Biomass : CarryKind.Corruption);   // first away with what he has, as the line says
+                bool full = other || Me.CarryAmount >= room;
                 if (full || (Me.CarryAmount > 0 && To(W.Map.Shrine.X, W.Map.Shrine.Z) < 8))
                     Keys.Interact = Go(W.Map.Shrine.X, W.Map.Shrine.Z, W.Config.KaijuFeed.ShrineInteractRange - 0.3);
-                else if (Node(kind, out double x, out double z)) Keys.Interact = Go(x, z, 1.5);
+                else if (Node(kind, out double x, out double z)) Keys.Interact = Go(x, z, W.Config.Resources.NodeInteractRange + Collide.ActorRadius(W, 0) - 0.1);   // where the prompt comes up
             }
 
             /// <summary>One tick of doing what the line asks.</summary>
@@ -121,9 +123,8 @@ namespace CriticalMass.Sim.Tests.Demo
                         return;
                     case DemoAsk.KeepAway:
                     {
-                        PadDef far = W.Map.Pads.OrderByDescending(q => (q.X - W.Kaiju.X) * (q.X - W.Kaiju.X) + (q.Z - W.Kaiju.Z) * (q.Z - W.Kaiju.Z)).First();
-                        Go(far.X, far.Z, 1);
-                        if (W.Tick % 45 == 0) Console.WriteLine($"[away] {Me.Cls} {W.Match.Time:F1} s: he {X:F1},{Z:F1} move {Keys.MoveX:F1},{Keys.MoveZ:F1} kaiju {W.Kaiju.X:F1},{W.Kaiju.Z:F1} target {W.Kaiju.TargetId} far {far.X:F0},{far.Z:F0} apart {To(W.Kaiju.X, W.Kaiju.Z):F1}");   // TRACE
+                        _refuge = _refuge ?? W.Map.Pads.OrderByDescending(q => (q.X - W.Kaiju.X) * (q.X - W.Kaiju.X) + (q.Z - W.Kaiju.Z) * (q.Z - W.Kaiju.Z)).First();
+                        Go(_refuge.X, _refuge.Z, 1);   // one way, and he keeps to it
                         return;
                     }
                     case DemoAsk.HandOver:
