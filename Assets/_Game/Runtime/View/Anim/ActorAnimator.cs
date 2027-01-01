@@ -413,6 +413,7 @@ namespace CriticalMass.Runtime.View.Anim
                     Radius = Footfalls.LandRadius, Team = actor.Team });
             }
             if (newTick && !air && _wasAir) _body.Land(1f);
+            if (newTick && !air && !corpse && Demo.HatchMoment.AirHits(w, i, out Vector2 tip)) _body.Push(tip);
             if (newTick) _wasAir = air;
             if (BodyMotion.On && !corpse)
             {
@@ -769,6 +770,9 @@ namespace CriticalMass.Runtime.View.Anim
             _prevPhase = _phase;
         }
 
+        /// <summary>Metres: an enemy nearer than this is watched, whatever hatches.</summary>
+        const double HatchLooksPast = 4;
+
         /// <summary>demo/move-feel: the nearest enemy he can look at, five times a second (view only; it turns his head, not his aim).</summary>
         void Watch(World w, int i, double simTime)
         {
@@ -784,6 +788,12 @@ namespace CriticalMass.Runtime.View.Anim
                 double dx = w.X[k] - w.X[i], dz = w.Z[k] - w.Z[i], d = dx * dx + dz * dz;
                 if (d >= best) continue;
                 best = d; bx = dx; bz = dz; found = true;
+            }
+            // The hatch: who has nobody at his throat looks at the egg, and bends his knees when its air comes.
+            if (!(best < HatchLooksPast * HatchLooksPast) && Demo.HatchMoment.Calls(w, i, 0, out double ex, out double ez, out bool brace))
+            {
+                _body.Watch(true, brace, SimSpace.YawDeg(Math.Atan2(ez, ex)));
+                return;
             }
             double near = BodyMotion.GuardRange + (_body.Near ? 1 : 0);
             _body.Watch(found, best < near * near, found ? SimSpace.YawDeg(Math.Atan2(bz, bx)) : 0f);

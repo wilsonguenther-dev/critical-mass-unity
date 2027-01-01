@@ -15,6 +15,10 @@ namespace CriticalMass.Runtime.View.Demo
     {
         /// <summary>Seconds from the hatch: he is out and lands on the pedestal; he leaves it; he is where the rules have him.</summary>
         public const double OutSeconds = 0.65, LeavesAt = 1.25, ArrivesAt = 2.6;
+        /// <summary>The same three for the hatch that is on (HatchMoment takes its time over them).</summary>
+        public static double Out => HatchMoment.Now ? HatchStory.Landed : OutSeconds;
+        public static double Leaves => HatchMoment.Now ? HatchStory.Leaves : LeavesAt;
+        public static double Arrives => HatchMoment.Now ? HatchStory.Arrives : ArrivesAt;
         /// <summary>The hurried way there.</summary>
         public const double HurrySeconds = 0.3;
         /// <summary>While he stands on the pedestal he faces the match camera (Unity yaw).</summary>
@@ -58,7 +62,7 @@ namespace CriticalMass.Runtime.View.Demo
                 _gate = new Vector3(egg.x, rules.y, rules.z + Math.Sign(egg.z - rules.z));
             }
             if (since < _hurry && double.IsPositiveInfinity(_hurry) == false) _hurry = double.PositiveInfinity;   // the clock went back
-            if (hurry && since >= 0 && since < ArrivesAt && double.IsPositiveInfinity(_hurry)) _hurry = since;
+            if (hurry && since >= 0 && since < Arrives && double.IsPositiveInfinity(_hurry)) _hurry = since;
             Away = since >= 0 && since < Arrival(_hurry);
             Down = Landings(since, _hurry);
             if (!Away)
@@ -82,7 +86,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (way <= 0) { Yaw = FaceYaw; Speed = 0; }
             _was = since;
             At = p;
-            Climbing = since < OutSeconds && since <= _hurry;
+            Climbing = since < Out && since <= _hurry;
             Bounding = !Climbing && way > 0;
             _shownIn = w;
             _shownAt = p;
@@ -96,15 +100,15 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>When he is where the rules have him (pure). hurry: seconds after the hatch at which he had to, infinity = never.</summary>
         public static double Arrival(double hurry) =>
-            hurry < ArrivesAt ? Math.Min(ArrivesAt, hurry + HurrySeconds) : ArrivesAt;
+            hurry < Arrives ? Math.Min(Arrives, hurry + HurrySeconds) : Arrives;
 
         /// <summary>Seconds after the hatch as his climb counts them (pure): when he had to leave before he was out, the rest of the climb is
         /// over when he lands, so that he is up, at his full size and free to strike there.</summary>
         public static double Clock(double since, double hurry)
         {
             double lands = hurry + HurrySeconds;
-            if (!(since > hurry) || lands >= OutSeconds) return since;
-            return since < lands ? hurry + (OutSeconds - hurry) * (since - hurry) / HurrySeconds : since + OutSeconds - lands;
+            if (!(since > hurry) || lands >= Out) return since;
+            return since < lands ? hurry + (Out - hurry) * (since - hurry) / HurrySeconds : since + Out - lands;
         }
 
         /// <summary>The same for this hatch.</summary>
@@ -129,7 +133,7 @@ namespace CriticalMass.Runtime.View.Demo
             return (int)(Calm(Math.Min(since, hurry)) * Bounds + 1e-9);
         }
 
-        static double Calm(double since) => Math.Max(0, Math.Min(1, (since - LeavesAt) / (ArrivesAt - LeavesAt)));
+        static double Calm(double since) => Math.Max(0, Math.Min(1, (since - Leaves) / (Arrives - Leaves)));
 
         /// <summary>His height over the ground he crosses, or over the pedestal (pure).</summary>
         public static float Lift(double since, double hurry)
@@ -138,17 +142,19 @@ namespace CriticalMass.Runtime.View.Demo
             if (since <= hurry) return CalmLift(since);
             double q = (since - hurry) / (Arrival(hurry) - hurry);
             // One leap from wherever he was.
-            return (float)(CalmLift(hurry) * (1 - q) + 4 * q * (1 - q) * (hurry < OutSeconds ? 2.4 : BoundHeight));
+            return (float)(CalmLift(hurry) * (1 - q) + 4 * q * (1 - q) * (hurry < Out ? 2.4 : BoundHeight));
         }
 
         static float CalmLift(double since)
         {
+            bool slow = HatchMoment.Now;
+            if (slow && since < Out) return HatchStory.Heave(since);
             // Up fast, over the rim of the shell, and down on the same spot.
             if (since < OutSeconds) { double u = Math.Pow(since / OutSeconds, 0.75); return (float)(4 * u * (1 - u) * OutHeight); }
             double way = Calm(since) * Bounds;
             if (way <= 0 || way >= Bounds) return 0;
             double f = way - Math.Floor(way);
-            return (float)(4 * f * (1 - f) * BoundHeight);
+            return (float)(4 * f * (1 - f) * (slow ? HatchStory.Bound((int)way) : BoundHeight));
         }
 
         /// <summary>The way on the ground: out under the arch on the side away from the camera, round its leg, through the gate, then to

@@ -3,6 +3,7 @@ using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Effects;
+using CriticalMass.Sim.Core;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Dressing
@@ -185,12 +186,12 @@ namespace CriticalMass.Runtime.View.Dressing
                 _meals = meals;
                 _left = EggStory.Smooth(jumped ? double.NaN : _left, secondsLeft, dt, tick);
                 if (_still) { _still = false; for (int i = 0; i < _pieces.Length; i++) { _fell[i] = false; _pieces[i].localScale = _size[i]; } }
-                Now = EggStory.Before(_left, stir, sim - _fedAt, FeelGate.ReduceMotion);
+                Now = HatchMoment.Now ? HatchStory.Egg(_left, sim - _fedAt, FeelGate.ReduceMotion) : EggStory.Before(_left, stir, sim - _fedAt, FeelGate.ReduceMotion);
             }
             else
             {
                 if (FeelGate.ReduceMotion) sinceHatch = double.PositiveInfinity;
-                Now = EggStory.After(sinceHatch);
+                Now = HatchMoment.Now ? HatchStory.EggAfter(sinceHatch) : EggStory.After(sinceHatch);
             }
 
             _model.BeginPose();
@@ -208,6 +209,27 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (_fell[i]) _pieces[i].localScale = _size[i] * left;
             }
             _still = EggStory.Over(sinceHatch);
+        }
+
+        Vector4 _glow, _light, _glowSet;
+        bool _tinted;
+
+        /// <summary>HatchMoment: its crystals, seams and heart in the colours of whom it leans to, as bright as the light inside. The change from
+        /// one side to the other takes about half a second.</summary>
+        public void Tint(KaijuState leans, float light, float dt)
+        {
+            // Purple climbs over it by itself (the corruption); until then a wild one is nobody's.
+            KaijuLook look = leans == KaijuState.Azure ? KaijuLook.Azures : leans == KaijuState.Crimson ? KaijuLook.Crimson : KaijuLook.Nobodys;
+            float k = _tinted ? 1f - Mathf.Exp(-6f * Mathf.Max(0f, dt)) : 1f;
+            _glow = Vector4.Lerp(_glow, look.Glow, k);
+            _light = Vector4.Lerp(_light, look.Light, k);
+            Vector4 set = _glow * (0.75f + 0.85f * light);
+            set.w = 1f;
+            if (_tinted && (set - _glowSet).sqrMagnitude < 1e-5f) return;
+            _tinted = true;
+            _glowSet = set;
+            KaijuLook.SetCrystals(_paint, set, _light);
+            foreach (Renderer r in _model.Renderers) if (r != null) r.SetPropertyBlock(_paint);
         }
 
         public void Dispose() => _model.Dispose();

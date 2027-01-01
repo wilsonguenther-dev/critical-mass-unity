@@ -58,6 +58,7 @@ namespace CriticalMass.Runtime.Hud
             }
             _guide.Tick(w, LocalSeat.Actor);
             Age(w, fresh);
+            LeadNews.Tick(w);
             _firstOver |= _guide.Over;
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);
             bool egg = !w.Match.Hatched;

@@ -804,12 +804,13 @@ namespace CriticalMass.Runtime.View
                 double baseY = m == _egg ? h + RaisedTop(map, x, z) : h;
                 m.Transform.localPosition = SimSpace.ToWorld(x, baseY, z);
                 double speed = Math.Sqrt((k.X - k.PrevX) * (k.X - k.PrevX) + (k.Z - k.PrevZ) * (k.Z - k.PrevZ)) * cfg.SimHz;
+                Demo.HatchMoment.See(w);
                 if (m != _egg && DemoHooks.On(w))
                 {
                     if (_groundUnder == null) _groundUnder = p => (float)GroundHeight(_groundMap, p.x, -p.z);
                     _groundMap = map;
                     _hatchWalk.Step(w, _hatchTime, simTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z),
-                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0, telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity), _groundUnder);
+                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0 || Demo.HatchMoment.Now && Demo.HatchStory.Struck(simTime - _hatchTime, k.Hp, k.MaxHp), telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity), _groundUnder);
                     if (_hatchWalk.Away)
                     {
                         m.Transform.localPosition = _hatchWalk.At;
