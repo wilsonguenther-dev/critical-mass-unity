@@ -96,13 +96,71 @@ namespace CriticalMass.Runtime.Tests
                 }
         }
 
+        static float Luma(Color32 c) => (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255f;
+        static float Saturation(Color32 c) => 1f - Mathf.Min(c.r, c.g, c.b) / (float)Mathf.Max(c.r, c.g, c.b);
+
+        /// <summary>The boards people fight on are one calm brown: close in value, a good deal darker and half as colourful as the model's.</summary>
         [Test]
-        public void PlanksAreOfDifferentWoods()
+        public void TheBoardsOfABridgeAreOneCalmBrown()
         {
             var tone = new WorldPolish2.Tone { Kind = WorldPolish2.Planks, Seed = 77 };
-            var seen = new HashSet<int>();
-            for (int plank = 0; plank < 24; plank++) { Color32 c = WorldPolish2.Shade(tone, plank, new Color32(150, 96, 52, 0)); seen.Add(c.r / 12 * 1000 + c.b / 12); }
-            Assert.Greater(seen.Count, 6);
+            var wood = new Color32(150, 96, 52, 0);
+            var seen = Enumerable.Range(0, 40).Select(plank => WorldPolish2.Shade(tone, plank | WorldPolish2.Deck, wood, 1f)).ToArray();
+            Assert.Greater(seen.Distinct().Count(), 4, "a plank is a little lighter or darker than the next");
+            Assert.Less(seen.Max(Luma) / seen.Min(Luma), 1.13f);
+            Assert.Less(seen.Max(Luma), 0.85f * Luma(wood));
+            Assert.Less(seen.Max(Saturation), 0.62f * Saturation(wood));
+            Assert.IsTrue(seen.All(c => c.r > c.g && c.g > c.b), "brown, never green or silver");
+            var iron = new Color32(70, 76, 92, 0);
+            Assert.AreEqual(iron, WorldPolish2.Shade(tone, 3 | WorldPolish2.Deck, iron, 1f));
+        }
+
+        [Test]
+        public void OnlyTheLongFlatLowPartsOfABridgeAreItsBoards()
+        {
+            Vector3[] Bar(float y0, float y1, float x, float z) => new[] { new Vector3(-x, y0, -z), new Vector3(x, y0, z), new Vector3(x, y1, -z), new Vector3(-x, y1, z) };
+            Vector3[] v = Bar(-0.1f, 0f, 1.4f, 0.15f).Concat(Bar(0.55f, 0.65f, 1.4f, 0.05f)).Concat(Bar(-0.3f, 0.8f, 0.08f, 0.08f)).ToArray();
+            int[] of = Enumerable.Range(0, 12).Select(k => k / 4).ToArray();
+            WorldPolish2.MarkDeck(v, of);
+            CollectionAssert.AreEqual(new[] { 0 | WorldPolish2.Deck, 1, 2 }, new[] { of[0], of[4], of[8] }, "the board; not the rail, not the post");
+        }
+
+        /// <summary>The hill's walls: planks that went through each other lie side by side, and their ends make two smooth lines.</summary>
+        [TestCase("cm_hill_arc_a")]
+        [TestCase("cm_hill_arc_b")]
+        [TestCase("cm_hill_breakable_intact")]
+        public void ThePiecesOfARoundWallMeet(string piece)
+        {
+            Assert.IsTrue(WorldPolish2.IsRound(piece));
+            bool found = false;
+            foreach (MeshFilter mf in WorldKitCatalog.Load().Find(piece).GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = mf.sharedMesh;
+                Vector3[] was = mesh.vertices, now = mesh.vertices, n = mesh.normals;
+                Color32[] c = mesh.colors32;
+                int laid = WorldPolish2.LayRound(now, n, null, c, mesh.triangles);
+                if (laid == 0) continue;
+                found = true;
+                Assert.Greater(laid, 15);
+                for (int i = 0; i < was.Length; i++)
+                {
+                    Assert.AreEqual(was[i].y, now[i].y, "heights stay");
+                    Assert.Less((now[i] - was[i]).magnitude, 0.45f);
+                    Assert.AreEqual(1f, n[i].magnitude, 0.02f);
+                }
+                int[] of = ShrineEgg.Islands(now, mesh.triangles, out _);
+                var planks = Enumerable.Range(0, now.Length).Where(i => of[i] >= 0).GroupBy(i => of[i])
+                    .Where(g => g.Max(i => now[i].y) - g.Min(i => now[i].y) < 0.14f && g.Max(i => now[i].y) > 2f && g.All(i => c[i].r > c[i].g && c[i].g > c[i].b))
+                    .Select(g => (From: g.Min(i => Mathf.Atan2(now[i].z, now[i].x)), To: g.Max(i => Mathf.Atan2(now[i].z, now[i].x)), Out: g.Max(i => new Vector2(now[i].x, now[i].z).magnitude)))
+                    .OrderBy(x => x.From).ToArray();
+                Assert.Greater(planks.Length, 8);
+                for (int i = 1; i < planks.Length; i++)
+                {
+                    Assert.GreaterOrEqual(planks[i].From, planks[i - 1].To - 1e-4f, "no plank goes through the next");
+                    Assert.Less(Mathf.Abs(planks[i].Out - planks[i - 1].Out), 0.13f, "no saw edge");
+                }
+            }
+            Assert.IsTrue(found);
         }
 
         /// <summary>A block that began under the planks stands on them; its top, and everything that is no block, stays.</summary>
@@ -130,20 +188,31 @@ namespace CriticalMass.Runtime.Tests
             Assert.Greater(moved, 0);
         }
 
-        [Test]
-        public void ARoofGetsTilesAndKeepsItsTeamTrim()
+        /// <summary>Team colour belongs on the big top surfaces: tiles, edge and cap are all the team's, and only the lines between are ink.</summary>
+        [TestCase(true, 78)]
+        [TestCase(false, 46)]   // Low: as many as before
+        public void ARoofGetsTilesInItsTeamsColour(bool fine, int triangles)
         {
             var v = new[] { new Vector3(0, 3, 0), new Vector3(1, 3, 0), new Vector3(1, 3, 1), new Vector3(0, 3, 1) };
             var n = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
             var team = new Color32(22, 199, 217, 255);
             var c = new[] { team, team, team, team };
             var oV = new List<Vector3>(); var oN = new List<Vector3>(); var oC = new List<Color32>();
-            Assert.AreEqual(1, CapDetail.Add(v, n, c, new[] { 0, 2, 1, 0, 3, 2 }, oV, oN, oC, "cm_gate_post"));
-            Assert.AreEqual(46, oV.Count / 3);
-            Assert.IsTrue(c.All(x => x.a == 255 && x.g < team.g), "the band round the tiles is the team's, darker");
-            Assert.AreEqual(2, oC.Count(x => x.a == 255) / 3, "the cap is the team's");
+            Assert.AreEqual(1, CapDetail.Add(v, n, c, new[] { 0, 2, 1, 0, 3, 2 }, oV, oN, oC, "cm_gate_post", fine));
+            Assert.AreEqual(triangles, oV.Count / 3);
+            Assert.IsTrue(c.All(x => x.a == 255 && x.g > 0.9f * team.g && x.g < team.g), "the lit edge round the tiles");
+            Assert.AreEqual(4, oC.Count(x => x.a == 0) / 3, "the dark under the tiles, one a side");
+            foreach (Color32 x in oC.Where(x => x.a != 0))
+            {
+                Assert.AreEqual(255, x.a);
+                Assert.AreEqual(x.g / (float)team.g, x.b / (float)team.b, 0.02f, "the team's hue");
+                Assert.That(x.g / (float)team.g, Is.InRange(0.55f, 0.92f), "calmer than the flag");
+            }
             Assert.IsTrue(oN.All(x => x.y > 0.5f));
             Assert.Less(oV.Max(x => x.y) - 3f, 0.35f, "low");
+            // The dark lies under the cap everywhere: it came through its middle before.
+            float dark = Enumerable.Range(0, oV.Count).Where(k => oC[k].a == 0).Max(k => oV[k].y), cap = Enumerable.Range(oV.Count - 6, 6).Min(k => oV[k].y);
+            Assert.Less(dark, cap - 0.01f);
         }
 
         [Test]
@@ -154,7 +223,7 @@ namespace CriticalMass.Runtime.Tests
             var c = Enumerable.Repeat(new Color32(22, 199, 217, 255), 12).ToArray();
             var oV = new List<Vector3>(); var oN = new List<Vector3>(); var oC = new List<Color32>();
             Assert.AreEqual(1, WorldPolish2.Hips(v, c, Enumerable.Range(0, 12).ToArray(), oV, oN, oC));
-            Assert.AreEqual(46, oV.Count / 3);
+            Assert.AreEqual(78, oV.Count / 3);
             Assert.Less(oV.Max(x => x.y), 3.85f, "the tiles lie on the old roof");
             Assert.IsTrue(c.All(x => x.a == 255), "still the team's");
         }
@@ -187,6 +256,36 @@ namespace CriticalMass.Runtime.Tests
                 for (int i = 0; i < q.V.Count; i++)
                     Assert.AreEqual(kv.Value.W[i].y + (kv.Value.W[i].y >= IslandSkirt.PaintedRock ? IslandSkirt.PlainRock - IslandSkirt.PaintedRock : 0f), q.W[i].y, 1e-3f);
             }
+        }
+
+        /// <summary>The rock has a line round its outline, one way out for all facets that meet in a corner, and gets darker towards its foot.</summary>
+        [Test]
+        public void TheHeavyRockHasALineAndADarkFoot()
+        {
+            WorldPlan plan = PlanNow(Map());
+            IslandSkirt.Heavy = true;
+            var rock = new IslandSkirt();
+            rock.Build(plan);
+            var ways = new Dictionary<Vector3, Vector3>();
+            int lined = 0, split = 0;
+            float high = 0f, low = 0f;
+            int highs = 0, lows = 0;
+            foreach (IslandSkirt.Part p in rock.Parts.Values)
+                for (int i = 0; i < p.V.Count; i++)
+                {
+                    float depth = p.W[i].y - IslandSkirt.PaintedRock;
+                    if (depth < 0f) continue;
+                    Assert.AreEqual(1f, p.W[i].x, "the line's weight");
+                    Assert.AreEqual(1f, p.Outline[i].magnitude, 0.02f);
+                    lined++;
+                    if (ways.TryGetValue(p.V[i], out Vector3 way)) { if ((way - p.Outline[i]).magnitude > 0.01f) split++; }
+                    else ways[p.V[i]] = p.Outline[i];
+                    if (depth < 2f) { high += Luma(p.C[i]); highs++; }
+                    else if (depth > 6f) { low += Luma(p.C[i]); lows++; }
+                }
+            Assert.Greater(lined, 3000);
+            Assert.Less(split, lined / 50, "the line does not come apart at the corners");
+            Assert.Less(low / lows, 0.7f * high / highs, "the drop is dark");
         }
 
         /// <summary>URP fills _MainLightShadowmapSize with the real map's size only where a level supports soft shadows. Otherwise it holds

@@ -252,6 +252,7 @@ Shader "CM/Toon"
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
                 float3 fogAt = input.positionWS;
+                [branch] if (_Finish.y > 0.0h && input.uv0.y > 19.5) fogAt.y *= 0.30;   // the heavy rock keeps its dark foot: a third of the haze of the drop
                 [branch] if (_Finish.y > 0.0h && _CMWaterLight.x > 0.5 && fogAt.y < -0.6) fogAt.y -= CMWlRise(fogAt) * (float)saturate((-0.6 - fogAt.y) * 0.8);   // mist climbs the rock
                 color = CMToonFog(color, fogAt);
                 [branch] if (_Finish.z > 1.5h && input.positionWS.y < -8.0)
@@ -294,6 +295,7 @@ Shader "CM/Toon"
                 if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
                 else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
+                if (_Finish.y > 0.0h && input.outlineW.y > 19.5) output.positionWS.y *= 0.30;   // the heavy rock's line is as clear of the haze as the rock
                 output.ink = _OutlineColor.rgb;
                 if (_Finish.w > 0.0h && _ColorMode > 0.5)   // world finish 6: scenery lines in a dark version of their own colour
                 {

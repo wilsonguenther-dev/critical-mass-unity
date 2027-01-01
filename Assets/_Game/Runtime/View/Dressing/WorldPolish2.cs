@@ -192,6 +192,29 @@ namespace CriticalMass.Runtime.View.Dressing
             return t;
         }
 
+        /// <summary>Set in a part's number when it is a board of the deck.</summary>
+        public const int Deck = 1 << 24;
+        /// <summary>How much of its colour a deck board keeps, and how bright it is.</summary>
+        public const float DeckColour = 0.50f, DeckValue = 0.77f;
+
+        /// <summary>Marks the boards people walk on in a bridge model's parts: long, flat and low. of is changed in place.</summary>
+        public static void MarkDeck(Vector3[] v, int[] of)
+        {
+            int count = 0;
+            foreach (int k in of) count = Math.Max(count, k + 1);
+            var lo = new Vector3[count];
+            var hi = new Vector3[count];
+            for (int k = 0; k < count; k++) { lo[k] = Vector3.one * 1e9f; hi[k] = Vector3.one * -1e9f; }
+            for (int i = 0; i < v.Length; i++) if (of[i] >= 0) { lo[of[i]] = Vector3.Min(lo[of[i]], v[i]); hi[of[i]] = Vector3.Max(hi[of[i]], v[i]); }
+            for (int i = 0; i < v.Length; i++)
+            {
+                int k = of[i];
+                if (k < 0) continue;
+                Vector3 size = hi[k] - lo[k];
+                if (size.y < 0.25f && hi[k].y < 0.2f && Mathf.Max(size.x, size.z) > 0.8f) of[i] = k | Deck;
+            }
+        }
+
         /// <summary>Pure arithmetic, any thread. part: which loose part of the model the point belongs to (a plank); up: how
         /// far it looks up, -1 to 1.</summary>
         public static Color32 Shade(in Tone t, int part, Color32 c, float up = 0f)
@@ -201,15 +224,13 @@ namespace CriticalMass.Runtime.View.Dressing
             if (t.Kind == Planks)
             {
                 if (r < b) return c;   // iron, rope and stone keep their colour
-                uint h = (t.Seed + (uint)part * 2654435761u) * 2246822519u;
+                // One weathered brown, a plank a little lighter or darker than the next (5% each way): fighters stand out on it, so the
+                // boards they walk on are the calmest and darkest wood; rails and posts keep more of their colour.
+                uint h = (t.Seed + (uint)(part & (Deck - 1)) * 2654435761u) * 2246822519u;
                 h ^= h >> 13;
-                uint k = h % 16;
-                float grey = 0.35f * r + 0.45f * g + 0.2f * b, v = 0.92f + 0.16f * ((h >> 8 & 255) / 255f);
-                if (k < 5) { r *= 1.16f; g *= 1.22f; b *= 1.18f; }                                                                        // honey
-                else if (k < 8) { r = (r * 0.35f + grey * 0.65f) * 1.22f; g = (g * 0.35f + grey * 0.65f) * 1.18f; b = (b * 0.35f + grey * 0.65f) * 1.12f; }   // silver, left in the rain
-                else if (k < 10) { r *= 0.70f; g *= 0.68f; b *= 0.74f; }                                                                   // tarred
-                else if (k == 10) { r *= 0.86f; g *= 1.16f; b *= 0.78f; }                                                                 // mossy
-                r *= v; g *= v; b *= v;
+                bool deck = (part & Deck) != 0;
+                float grey = 0.30f * r + 0.59f * g + 0.11f * b, own = deck ? DeckColour : 0.78f, v = (deck ? DeckValue : 0.97f) * (0.95f + 0.10f * ((h >> 8 & 255) / 255f));
+                r = (grey + (r - grey) * own) * v; g = (grey + (g - grey) * own) * v; b = (grey + (b - grey) * own) * v;
             }
             else if (t.Kind == Leaves)
             {
@@ -245,6 +266,143 @@ namespace CriticalMass.Runtime.View.Dressing
 
         // ------------------------------------------------------------------------------------------------- wall tops
         /// <summary>Walls with a walk of planks on top and stone blocks standing on it.</summary>
+        /// <summary>The hill's round walls: their pieces lie round the hill's middle, which is the model's own zero.</summary>
+        public static bool IsRound(string mesh) => mesh != null && mesh.StartsWith("cm_hill_", StringComparison.Ordinal);
+
+        /// <summary>Lays the pieces of a round wall so that they meet: each block and plank was a straight box, turned a little by chance, so
+        /// neighbours went through each other and the planks' ends made a saw edge. Now every box is bent to the round it stands in, ends
+        /// where its neighbour begins, and the walk's two edges are smooth lines; the blocks on the walk stand inside its outer edge.
+        /// Heights stay, and nothing moves by more than 0.4 u. v, n, line and c are changed in place.</summary>
+        public static int LayRound(Vector3[] v, Vector3[] n, IList<Vector3> line, Color32[] c, int[] tris)
+        {
+            if (c.Length != v.Length || tris.Length == 0) return 0;
+            int[] of = ShrineEgg.Islands(v, tris, out int count);
+            var corners = new List<int>[count];
+            for (int i = 0; i < v.Length; i++) if (of[i] >= 0) (corners[of[i]] ??= new List<int>()).Add(i);
+            var boxes = new List<Box>();
+            for (int k = 0; k < count; k++) if (corners[k] != null) boxes.Add(new Box(v, c, corners[k]));
+            var walk = boxes.FindAll(b => b.Plank);
+            if (walk.Count < 3 || walk.Exists(b => b.In < 4f || b.Deep > 2f)) return 0;   // no walk, or the model's zero is not the hill's middle
+            var stones = boxes.FindAll(b => !b.Plank && b.Wood == false && b.High - b.Low > 0.25f && b.Deep > 0.5f && b.High < 2.5f);
+            var caps = boxes.FindAll(b => !b.Plank && !b.Wood && b.High - b.Low > 0.4f && b.Low > 2f && b.High >= 2.5f);
+            walk.Sort((a, b) => a.Mid.CompareTo(b.Mid));
+            stones.Sort((a, b) => a.Mid.CompareTo(b.Mid));
+            Meet(walk, 0.012f);
+            Meet(stones, 0.010f);
+            float Edge(float angle, bool outer)
+            {
+                // The walk's edge at an angle: the planks' own ends, evened out over the neighbours.
+                float sum = 0f, weight = 0f;
+                foreach (Box b in walk)
+                {
+                    float w = Mathf.Exp(-(b.Mid - angle) * (b.Mid - angle) / (2f * 0.05f * 0.05f)) + 1e-9f;
+                    sum += w * (outer ? b.Out : b.In);
+                    weight += w;
+                }
+                return sum / weight;
+            }
+            foreach (Box b in walk) Bend(b, v, n, line, a => Edge(a, false), a => Edge(a, true));
+            foreach (Box b in stones) { float i = b.In, o = b.Out; Bend(b, v, n, line, a => Mathf.Lerp(i, Edge(a, false) + 0.06f, 0.6f), a => Mathf.Lerp(o, Edge(a, true) - 0.04f, 0.6f)); }
+            foreach (Box b in caps)
+            {
+                float back = Mathf.Min(0f, Edge(b.Mid, true) - 0.03f - b.Out);
+                if (back == 0f) continue;
+                var by = new Vector3(Mathf.Cos(b.Mid), 0f, Mathf.Sin(b.Mid)) * back;
+                foreach (Box x in boxes)   // with what lies on it
+                    if (x == b || (x.Low > b.High - 0.1f && Mathf.Abs(x.Mid - b.Mid) < b.Wide * 0.5f / b.Out)) foreach (int i in x.Of) v[i] += by;
+            }
+            // One wood, a plank a little lighter or darker than the next.
+            float r = 0f, g = 0f, bl = 0f;
+            int all = 0;
+            foreach (Box b in walk) foreach (int i in b.Of) { r += c[i].r; g += c[i].g; bl += c[i].b; all++; }
+            var wood = new Vector3(r, g, bl) / all;
+            float grey = 0.30f * wood.x + 0.59f * wood.y + 0.11f * wood.z;
+            for (int k = 0; k < walk.Count; k++)
+            {
+                float own = 0.95f + 0.10f * ((uint)(k + 1) * 2654435761u >> 24) / 255f;
+                foreach (int i in walk[k].Of)
+                {
+                    float shade = (0.30f * c[i].r + 0.59f * c[i].g + 0.11f * c[i].b) / Mathf.Max(1f, walk[k].Grey) * own * DeckValue;
+                    c[i] = new Color32(Byte((grey + (wood.x - grey) * DeckColour) * shade), Byte((grey + (wood.y - grey) * DeckColour) * shade), Byte((grey + (wood.z - grey) * DeckColour) * shade), c[i].a);
+                }
+            }
+            return walk.Count + stones.Count;
+        }
+
+        /// <summary>One piece of a round wall, as the box it was made from: Turn is the way of its depth, Mid its angle round the hill.</summary>
+        sealed class Box
+        {
+            public readonly List<int> Of;
+            public readonly bool Plank, Wood;
+            public readonly float Low = 1e9f, High = -1e9f, Mid, Turn, Deep, Wide, In, Out, Grey, AcrossFrom, DeepFrom;
+            public float From, To;   // the angles it may fill
+
+            public Box(Vector3[] v, Color32[] c, List<int> of)
+            {
+                Of = of;
+                Vector3 lo = Vector3.one * 1e9f, hi = Vector3.one * -1e9f;
+                float r = 0f, g = 0f, b = 0f;
+                bool cloth = false;
+                foreach (int i in of) { lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]); r += c[i].r; g += c[i].g; b += c[i].b; cloth |= WorldView.IsCloth(c[i]); }
+                r /= of.Count; g /= of.Count; b /= of.Count;
+                Grey = 0.30f * r + 0.59f * g + 0.11f * b;
+                Low = lo.y; High = hi.y;
+                Wood = cloth || g > r * 1.12f || (r > b * 1.7f && r > g * 1.25f);   // wood, moss and cloth: no stone
+                Plank = !cloth && g < r && Wood && High - Low < 0.14f && High > 1f && Mathf.Max(hi.x - lo.x, hi.z - lo.z) > 0.3f;
+                float about = Mathf.Atan2((lo.z + hi.z) * 0.5f, (lo.x + hi.x) * 0.5f), best = float.MaxValue;
+                for (int step = -40; step <= 40; step++)
+                {
+                    float turn = about + step * Mathf.Deg2Rad, cx = Mathf.Cos(turn), sx = Mathf.Sin(turn), d0 = 1e9f, d1 = -1e9f, w0 = 1e9f, w1 = -1e9f;
+                    foreach (int i in of)
+                    {
+                        float d = v[i].x * cx + v[i].z * sx, w = v[i].z * cx - v[i].x * sx;
+                        d0 = Mathf.Min(d0, d); d1 = Mathf.Max(d1, d); w0 = Mathf.Min(w0, w); w1 = Mathf.Max(w1, w);
+                    }
+                    float size = (d1 - d0) * (w1 - w0) * (1f + 0.0005f * Mathf.Abs(step));
+                    if (size >= best) continue;
+                    best = size; Turn = turn; Deep = d1 - d0; Wide = w1 - w0; DeepFrom = d0; AcrossFrom = w0;
+                }
+                float md = DeepFrom + Deep * 0.5f, mw = AcrossFrom + Wide * 0.5f, mid = Mathf.Sqrt(md * md + mw * mw);
+                Mid = Turn + Mathf.Atan2(mw, md);
+                In = mid - Deep * 0.5f; Out = mid + Deep * 0.5f;
+                From = Mid - Wide * 0.5f / mid; To = Mid + Wide * 0.5f / mid;
+            }
+        }
+
+        /// <summary>Neighbours in one course end at the same line, a hair apart. Sorted by Mid.</summary>
+        static void Meet(List<Box> course, float joint)
+        {
+            var from = new float[course.Count];
+            var to = new float[course.Count];
+            for (int i = 0; i < course.Count; i++)
+            {
+                Box b = course[i];
+                from[i] = b.From; to[i] = b.To;
+                Box next = null, last = null;
+                for (int j = i + 1; j < course.Count && next == null; j++) if (Beside(b, course[j])) next = course[j];
+                for (int j = i - 1; j >= 0 && last == null; j--) if (Beside(b, course[j])) last = course[j];
+                if (next != null && next.From - b.To < 0.04f) to[i] = (b.To + next.From) * 0.5f - joint / b.Out;
+                if (last != null && b.From - last.To < 0.04f) from[i] = (last.To + b.From) * 0.5f + joint / b.Out;
+            }
+            for (int i = 0; i < course.Count; i++) if (to[i] - from[i] > 0.01f) { course[i].From = from[i]; course[i].To = to[i]; }
+        }
+
+        static bool Beside(Box a, Box b) => Mathf.Min(a.High, b.High) - Mathf.Max(a.Low, b.Low) > 0.05f && Mathf.Abs(a.Mid - b.Mid) > 0.25f * Mathf.Min(a.Wide, b.Wide) / a.Out;
+
+        static void Bend(Box b, Vector3[] v, Vector3[] n, IList<Vector3> line, Func<float, float> inner, Func<float, float> outer)
+        {
+            float cx = Mathf.Cos(b.Turn), sx = Mathf.Sin(b.Turn);
+            foreach (int i in b.Of)
+            {
+                float d = (v[i].x * cx + v[i].z * sx - b.DeepFrom) / b.Deep, w = (v[i].z * cx - v[i].x * sx - b.AcrossFrom) / b.Wide;
+                float angle = Mathf.Lerp(b.From, b.To, w), r = Mathf.Lerp(inner(angle), outer(angle), d), c1 = Mathf.Cos(angle), s1 = Mathf.Sin(angle);
+                v[i] = new Vector3(r * c1, v[i].y, r * s1);
+                float c2 = Mathf.Cos(angle - b.Turn), s2 = Mathf.Sin(angle - b.Turn);
+                if (n.Length > i) n[i] = new Vector3(n[i].x * c2 - n[i].z * s2, n[i].y, n[i].z * c2 + n[i].x * s2);
+                if (line != null && line.Count > i) line[i] = new Vector3(line[i].x * c2 - line[i].z * s2, line[i].y, line[i].z * c2 + line[i].x * s2);
+            }
+        }
+
         public static bool HasWalk(string mesh) => mesh != null && (mesh.StartsWith("cm_hill_arc", StringComparison.Ordinal) || mesh.StartsWith("cm_hill_breakable_intact", StringComparison.Ordinal)
             || mesh.StartsWith("cm_district_walls", StringComparison.Ordinal) || mesh.StartsWith("cm_wall_", StringComparison.Ordinal));
 
@@ -297,7 +455,7 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The square posts either side of a base's gates (not the low ones round the shrine): the largest flat roofs of all.</summary>
         public static bool GatePost(string mesh) => mesh != null && mesh.StartsWith("cm_gate_post", StringComparison.Ordinal) && !mesh.StartsWith("cm_gate_post_ring", StringComparison.Ordinal);
 
-        /// <summary>The stepped round roofs of the towers: two courses of slate, then one in the team's colour, a little darker than before.</summary>
+        /// <summary>The stepped round roofs of the towers: courses in three values of the team's colour, a lit one over two calm ones.</summary>
         public static void Cone(string mesh, Vector3[] v, Color32[] c)
         {
             if (!mesh.StartsWith("cm_tower", StringComparison.Ordinal) || c.Length != v.Length) return;
@@ -308,11 +466,11 @@ namespace CriticalMass.Runtime.View.Dressing
             {
                 if (!WorldView.IsCloth(c[i])) continue;
                 int step = Mathf.Max(0, Mathf.CeilToInt((v[i].y - low) / 0.25f - 0.3f)) % 3;
-                c[i] = step == 0 ? new Color32((byte)(c[i].r * TrimValue), (byte)(c[i].g * TrimValue), (byte)(c[i].b * TrimValue), c[i].a) : step == 1 ? Tiles[0] : Tiles[1];
+                c[i] = Team(c[i], step == 0 ? EavesValue : step == 1 ? TileValues[2] : TileValues[0]);
             }
         }
         /// <summary>Tiles on the pointed square roofs of the gate posts: four slopes of the team's colour that meet in one point. Returns the roofs.</summary>
-        public static int Hips(Vector3[] v, Color32[] c, int[] tris, List<Vector3> oV, List<Vector3> oN, List<Color32> oC)
+        public static int Hips(Vector3[] v, Color32[] c, int[] tris, List<Vector3> oV, List<Vector3> oN, List<Color32> oC, bool fine = true)
         {
             var tops = new Dictionary<Vector3Int, List<int>>();
             for (int t = 0; t + 2 < tris.Length; t += 3)
@@ -347,19 +505,24 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int k = 0; k < 4; k++) { q[k] = new Vector2(foot[k].x, foot[k].z); low += foot[k].y * 0.25f; }
                 Color32 own = c[tris[four[0]]];
                 foreach (int t in four)
-                    for (int k = 0; k < 3; k++) c[tris[t + k]] = new Color32((byte)(own.r * TrimValue), (byte)(own.g * TrimValue), (byte)(own.b * TrimValue), own.a);
-                Tile(q, low + CapDetail.Lift, own, oV, oN, oC, top.y - low);
+                    for (int k = 0; k < 3; k++) c[tris[t + k]] = Team(own, EavesValue);
+                Tile(q, low + CapDetail.Lift, own, oV, oN, oC, top.y - low, fine);
                 roofs++;
             }
             return roofs;
         }
 
-        public const float RoofRise = 0.24f, RoofTrim = 0.80f, TrimValue = 0.74f;
-        static readonly Color32[] Tiles = { new Color32(88, 92, 108, 0), new Color32(104, 104, 114, 0), new Color32(120, 110, 98, 0), new Color32(78, 80, 96, 0), new Color32(98, 90, 84, 0), new Color32(112, 126, 74, 0) };
+        public const float RoofRise = 0.24f, RoofTrim = 0.84f;
+        /// <summary>How bright a roof's parts are against the old flat slab, all in the team's own colour: the lit edge round it, the tiles
+        /// (three close values, so that the rows read and no single tile does) and the cap where the slopes meet.</summary>
+        public const float EavesValue = 0.96f, CapValue = 0.88f;
+        static readonly float[] TileValues = { 0.60f, 0.66f, 0.73f };
+        static Color32 Team(Color32 own, float value) => new Color32(Byte(own.r * value - 0.5f), Byte(own.g * value - 0.5f), Byte(own.b * value - 0.5f), own.a);
 
-        /// <summary>A low tiled hip roof on a flat square roof: two rows of tiles a side, a cap in the team's colour. The band outside
-        /// RoofTrim is the old roof, which stays the team's. q: the four corners in order, y the height. 46 triangles.</summary>
-        public static void Tile(Vector2[] q, float y, Color32 own, List<Vector3> oV, List<Vector3> oN, List<Color32> oC, float hip = 0f)
+        /// <summary>A low tiled hip roof on a flat square roof, in the team's colour: rows of tiles that lie over each other like scales,
+        /// dark lines between them, a cap on top. The band outside RoofTrim is the old roof, its lit edge. q: the four corners in order,
+        /// y the height. fine: three rows a side, 78 triangles; else two, 46 (Low).</summary>
+        public static void Tile(Vector2[] q, float y, Color32 own, List<Vector3> oV, List<Vector3> oN, List<Color32> oC, float hip = 0f, bool fine = true)
         {
             // hip: the roof already rises that much to a point in the middle, so the tiles lie on it.
             float side = Mathf.Min((q[1] - q[0]).magnitude, (q[2] - q[1]).magnitude), rise = hip > 0f ? hip : Mathf.Min(RoofRise, side * 0.2f), foot = hip > 0f ? 1f : RoofTrim;
@@ -377,32 +540,36 @@ namespace CriticalMass.Runtime.View.Dressing
                 for (int k = 0; k < 3; k++) { oN.Add(n); oC.Add(col); }
             }
             uint seed = (uint)(int)(q[0].x * 977f) * 31u + (uint)(int)(q[0].y * 613f);
-            float[] ring = { RoofTrim, 0.50f, 0.20f };
-            var gap = new Color32(48, 48, 58, 0);   // the dark between the tiles
+            float[] ring = fine ? new[] { RoofTrim, 0.60f, 0.38f, 0.17f } : new[] { RoofTrim, 0.50f, 0.20f };
+            int rows = ring.Length - 1;
+            var line = new Color32(27, 35, 51, 0);   // the same ink as every other line
+            // The dark under the tiles ends below the cap, so that it does not come through it.
+            Vector3 under = P(0f, 0f) - new Vector3(0f, rise * 0.25f, 0f);
             for (int s = 0; s < 4; s++)
             {
                 // a runs along the side, d is how far out it is.
                 Vector3 S(float a, float d) => s == 0 ? P(a, d) : s == 1 ? P(d, -a) : s == 2 ? P(-a, -d) : P(-d, a);
-                Tri(S(-RoofTrim, RoofTrim), S(RoofTrim, RoofTrim), S(0f, 0f), gap);
-                for (int k = 0; k < 2; k++)
+                Tri(S(-RoofTrim, RoofTrim), S(RoofTrim, RoofTrim), under, line);
+                for (int k = 0; k < rows; k++)
                 {
-                    int n = 3 - k;
-                    float o = ring[k], i = ring[k + 1];
+                    int n = rows + 1 - k;
+                    float o = ring[k] - 0.02f, i = ring[k + 1], slit = fine ? 0.028f : 0.035f;
                     for (int j = 0; j < n; j++)
                     {
-                        float a0 = -1f + 2f * j / n + 0.05f, a1 = -1f + 2f * (j + 1) / n - 0.05f;
+                        float a0 = -1f + 2f * j / n + (j == 0 ? 0.01f : slit), a1 = -1f + 2f * (j + 1) / n - (j == n - 1 ? 0.01f : slit);
                         uint h = (seed + (uint)(s * 16 + k * 5 + j)) * 2654435761u;
                         h ^= h >> 15;
-                        Color32 col = Tiles[h % 11 < 10 ? h % 5 : 5];
-                        // Its foot lifts a little over the course below, so every row has an edge.
-                        Vector3 up = new Vector3(0f, 0.045f, 0f), A = S(a0 * o, o) + up, B = S(a1 * o, o) + up, C = S(a1 * i, i + 0.03f) + up * 0.4f, D = S(a0 * i, i + 0.03f) + up * 0.4f;
+                        Color32 col = Team(own, TileValues[h % 3]);
+                        // Its foot lies over the course below, so every row has an edge.
+                        Vector3 up = new Vector3(0f, 0.05f, 0f), A = S(a0 * o, o) + up, B = S(a1 * o, o) + up, C = S(a1 * i, i + 0.02f) + up * 0.3f, D = S(a0 * i, i + 0.02f) + up * 0.3f;
                         Tri(A, B, C, col); Tri(A, C, D, col);
                     }
                 }
             }
-            var lift = new Vector3(0f, 0.05f, 0f);
-            Vector3 u0 = P(-0.22f, -0.22f) + lift, u1 = P(0.22f, -0.22f) + lift, u2 = P(0.22f, 0.22f) + lift, u3 = P(-0.22f, 0.22f) + lift;
-            var cap = new Color32((byte)(own.r * 0.9f), (byte)(own.g * 0.9f), (byte)(own.b * 0.9f), own.a);
+            float top = ring[rows] + 0.03f;
+            var lift = new Vector3(0f, 0.06f, 0f);
+            Vector3 u0 = P(-top, -top) + lift, u1 = P(top, -top) + lift, u2 = P(top, top) + lift, u3 = P(-top, top) + lift;
+            Color32 cap = Team(own, CapValue);
             Tri(u0, u1, u2, cap); Tri(u0, u2, u3, cap);
         }
     }

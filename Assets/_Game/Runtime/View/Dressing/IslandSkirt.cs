@@ -52,6 +52,16 @@ namespace CriticalMass.Runtime.View.Dressing
         static readonly float[] RockInset = { 0.06f, -0.22f, 0.10f, 0.95f, 2.30f };
         static readonly float[] RockStray = { 0.12f, 0.45f, 0.75f, 0.90f, 0.80f };
         static readonly int[] RockSmooth = { 0, 1, 1, 2, 4 };
+        /// <summary>Bays: how far a course steps back where the rock has one (only ever inwards, so no wall stands straight for long and
+        /// nothing comes nearer to what falls past it), and how bright a course is: the drop is dark.</summary>
+        static readonly float[] RockBay = { 0f, 0.30f, 0.95f, 1.25f, 0.70f };
+        static readonly float[] RockValue = { 0.96f, 0.86f, 0.70f, 0.54f, 0.42f };
+        /// <summary>0 on a buttress to 1 in a bay, some 6 u from one to the next.</summary>
+        static double Bay(double x, double z)
+        {
+            double a = Math.Sin(x * 0.95 + 1.6 * Math.Sin(z * 0.43)) + Math.Sin(z * 1.05 + 1.6 * Math.Sin(x * 0.37) + 2.0);
+            return Math.Max(0, Math.Min(1, 0.5 + 0.45 * a));
+        }
         /// <summary>Facet width, u. Most of the rock anyone sees is the side that faces the match camera, about 2 to 4 u of it.</summary>
         public const float Facet = 1.45f;
         /// <summary>Added to the depth in UV4.y, for the cliff paint (CMCliff): large courses and moss ledges, or plain facets.</summary>
@@ -302,6 +312,8 @@ namespace CriticalMass.Runtime.View.Dressing
             var at = new int[n + 1];
             for (int i = 0; i <= n; i++) at[i] = (int)((long)i * segs / n);
             Vector3[] above = null;
+            var line = new Vector3[points];   // the ink line's way out at each corner, one for all facets that meet there
+            for (int i = 0; i < points; i++) line[i] = OutlineDir(_s[at[i] % m]);
             for (int k = 0; k < RockDepth.Length; k++)
             {
                 _ring.Clear();
@@ -309,7 +321,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     Sample s = _s[at[i] % m];
                     double stray = (Hash01(s.X, s.Z, 131 + k) - 0.5) * RockStray[k], drop = (Hash01(s.X, s.Z, 161 + k) - 0.5) * (k == 4 ? 4.2 : 0.35 * RockDepth[k]);
-                    double ins = Math.Max(RockInset[k] + stray, k == 0 ? 0.02 : -0.45);
+                    double ins = Math.Max(RockInset[k] + stray, k == 0 ? 0.02 : -0.45) + Bay(s.X, s.Z) * RockBay[k];
                     _ring.Add(new Vector3((float)(s.X - s.Mx * ins), (float)(s.H - RockDepth[k] - drop), (float)(s.Z - s.Mz * ins)));
                 }
                 for (int it = 0; it < RockSmooth[k]; it++) Smooth(_ring, closed);
@@ -324,29 +336,44 @@ namespace CriticalMass.Runtime.View.Dressing
                     {
                         // Fan the fine edge of the lip into the facet's two corners.
                         int half = (at[i] + at[i + 1]) / 2;
-                        for (int j = at[i]; j < at[i + 1]; j++) Facing(part, top[j % m], top[(j + 1) % m], j < half ? here[i] : here[i1], facing, s, k, i);
-                        Facing(part, top[half % m], here[i1], here[i], facing, s, k, i);
+                        for (int j = at[i]; j < at[i + 1]; j++) Facing(part, top[j % m], top[(j + 1) % m], j < half ? here[i] : here[i1], facing, s, k, i, line[i], line[i1], j < half ? line[i] : line[i1]);
+                        Facing(part, top[half % m], here[i1], here[i], facing, s, k, i, line[i], line[i1], line[i]);
                     }
-                    else if (((i + k) & 1) == 0) { Facing(part, above[i], above[i1], here[i1], facing, s, k, i); Facing(part, above[i], here[i1], here[i], facing, s, k, i + 7); }
-                    else { Facing(part, above[i], above[i1], here[i], facing, s, k, i); Facing(part, above[i1], here[i1], here[i], facing, s, k, i + 7); }
+                    else if (((i + k) & 1) == 0)
+                    {
+                        Facing(part, above[i], above[i1], here[i1], facing, s, k, i, line[i], line[i1], line[i1]);
+                        Facing(part, above[i], here[i1], here[i], facing, s, k, i + 7, line[i], line[i1], line[i]);
+                    }
+                    else
+                    {
+                        Facing(part, above[i], above[i1], here[i], facing, s, k, i, line[i], line[i1], line[i]);
+                        Facing(part, above[i1], here[i1], here[i], facing, s, k, i + 7, line[i1], line[i1], line[i]);
+                    }
                 }
                 above = here;
             }
             _rings.Add(above);
         }
 
-        void Facing(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Sample s, int k, int salt)
+        void Facing(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Sample s, int k, int salt, Vector3 lineA, Vector3 lineB, Vector3 lineC)
         {
             Vector3 n = Vector3.Cross(b - a, c - a);
             if (n.sqrMagnitude < 1e-10f) return;
             if (Vector3.Dot(n, facing) < 0f) n = -n;
             n.Normalize();
             float lit = n.x * 0.35f + n.y * 0.80f - n.z * 0.45f + (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f;   // sim z runs south
-            Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, 1.02f - 0.05f * k);
+            Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, RockValue[k]);
             if (Plain && k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);   // the painted rock has its own moss
             int from = part.V.Count;
             Tri(part, a, b, c, facing, col, 0f);
-            for (int i = from; i < part.V.Count; i++) part.W[i] = new Vector2(0f, k == 0 ? Math.Max(0f, (float)s.H - part.V[i].y) : (Plain ? PlainRock : PaintedRock) + Math.Max(0f, (float)s.H - part.V[i].y));
+            for (int i = from; i < part.V.Count; i++)
+            {
+                // The line runs round the rock's outline and its foot; the first course hangs in the lip's own line.
+                float down = Math.Max(0f, (float)s.H - part.V[i].y);
+                part.W[i] = new Vector2(k == 0 ? 0f : 1f, k == 0 ? down : (Plain ? PlainRock : PaintedRock) + down);
+                Vector3 way = i == from ? lineA : i == from + 1 ? lineB : lineC;
+                part.Outline[i] = new Vector3(way.x, way.y, -way.z);   // sim z runs south
+            }
             RockTris++;
         }
 
