@@ -248,6 +248,14 @@ namespace CriticalMass.Runtime.PlayTests
                 yield return null;
             }
             CollectionAssert.IsEmpty(said, page + ": captions");
+            if (Banner.Instance != null)
+            {
+                Banner.Show(new BannerSpec { Headline = "HATCHED", HoldSeconds = 3 });
+                yield return null;
+                yield return null;
+                var g = (CanvasGroup)typeof(Banner).GetField("_group", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(Banner.Instance);
+                Assert.IsTrue(g == null || g.alpha <= 0f, page + ": a banner");
+            }
             Assert.IsFalse(CriticalMass.Runtime.Audio.Announcer.IsSpeaking, page + ": the announcer speaks");
             Assert.IsNull(DemoMessages.Text, page + ": news");
             Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.IsShowing, page + ": " + CriticalMass.Runtime.Codex.CaptionBar.Current);
