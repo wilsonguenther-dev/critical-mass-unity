@@ -535,7 +535,7 @@
     -6.8,
     45.4
    ],
-   "tool": 447.9
+   "tool": 851.0
   },
   "Carry": {
    "body": [
@@ -563,28 +563,28 @@
     -5.4,
     61.0
    ],
-   "tool": 324.1
+   "tool": 958.0
   },
   "WalkBack": {
    "body": [
     -12.4,
     66.1
    ],
-   "tool": 258.6
+   "tool": 912.0
   },
   "StrafeL": {
    "body": [
     -26.2,
     159.3
    ],
-   "tool": 435.4
+   "tool": 847.3
   },
   "StrafeR": {
    "body": [
     -27.7,
     253.8
    ],
-   "tool": 301.4
+   "tool": 697.8
   },
   "JumpStart": {
    "body": [
@@ -699,7 +699,7 @@
    "tool": 278.8
   }
  },
- "written_mm": 0.002,
+ "written_mm": 0.022,
  "round_trip": {
   "rig": "Rig",
   "bones": 54,
@@ -717,7 +717,7 @@
    "Run": {
     "seconds": 0.5333,
     "want": 0.5333,
-    "worst_mm": 0.001
+    "worst_mm": 0.002
    },
    "Carry": {
     "seconds": 0.8,
@@ -752,7 +752,7 @@
    "StrafeR": {
     "seconds": 0.8,
     "want": 0.8,
-    "worst_mm": 0.002
+    "worst_mm": 0.022
    },
    "JumpStart": {
     "seconds": 0.5833,
@@ -942,14 +942,14 @@
   "worst_mm": 0.328,
   "shape_mm": 0.0
  },
- "bytes": 10028812,
+ "bytes": 10035724,
  "from": {
-  "Idle": "the kit, farmer v3, Idle",
-  "IdleLook": "the kit, farmer v3, IdleLook",
-  "Run": "the kit, farmer v3, Run",
-  "Carry": "the kit, farmer v3, Carry",
-  "Hit": "the kit, farmer v3, Hit",
-  "Attack2HSlice": "the kit, farmer v3, Chop",
+  "Idle": "the kit, farmer v4, Idle",
+  "IdleLook": "the kit, farmer v4, IdleLook",
+  "Run": "the kit, farmer v4, Run",
+  "Carry": "the kit, farmer v4, Carry",
+  "Hit": "the kit, farmer v4, Hit",
+  "Attack2HSlice": "the kit, farmer v4, Chop",
   "Walk": "the game, Walk of Warrior_Clips.fbx",
   "WalkBack": "the game, WalkBack of Warrior_Clips.fbx",
   "StrafeL": "the game, StrafeL of Warrior_Clips.fbx",

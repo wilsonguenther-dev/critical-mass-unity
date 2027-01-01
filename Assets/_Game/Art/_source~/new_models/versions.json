@@ -1,8 +1,8 @@
 {
- "miner": "v7",
+ "miner": "v8",
  "warrior": "v5",
- "farmer": "v3",
+ "farmer": "v4",
  "demolitionist": "v3",
  "builder": "v3",
- "healer": "v4"
+ "healer": "v5"
 }

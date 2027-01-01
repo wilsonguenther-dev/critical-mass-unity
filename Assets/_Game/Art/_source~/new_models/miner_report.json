@@ -549,7 +549,7 @@
     -8.4,
     43.8
    ],
-   "tool": 440.0
+   "tool": 552.1
   },
   "Carry": {
    "body": [
@@ -577,28 +577,28 @@
     -5.4,
     58.7
    ],
-   "tool": 284.9
+   "tool": 423.3
   },
   "WalkBack": {
    "body": [
     -13.2,
     58.4
    ],
-   "tool": 227.6
+   "tool": 355.5
   },
   "StrafeL": {
    "body": [
     -12.8,
     194.5
    ],
-   "tool": 313.9
+   "tool": 452.5
   },
   "StrafeR": {
    "body": [
     -14.6,
     223.1
    ],
-   "tool": 215.1
+   "tool": 416.0
   },
   "JumpStart": {
    "body": [
@@ -713,7 +713,7 @@
    "tool": 33.1
   }
  },
- "written_mm": 0.002,
+ "written_mm": 0.005,
  "round_trip": {
   "rig": "Rig",
   "bones": 55,
@@ -959,14 +959,14 @@
   "worst_mm": 0.214,
   "shape_mm": 0.0
  },
- "bytes": 10292828,
+ "bytes": 10293388,
  "from": {
-  "Idle": "the kit, miner v7, Idle",
-  "IdleLook": "the kit, miner v7, IdleLook",
-  "Run": "the kit, miner v7, Run",
-  "Carry": "the kit, miner v7, Carry",
-  "Hit": "the kit, miner v7, Hit",
-  "Attack2HChop": "the kit, miner v7, Chop",
+  "Idle": "the kit, miner v8, Idle",
+  "IdleLook": "the kit, miner v8, IdleLook",
+  "Run": "the kit, miner v8, Run",
+  "Carry": "the kit, miner v8, Carry",
+  "Hit": "the kit, miner v8, Hit",
+  "Attack2HChop": "the kit, miner v8, Chop",
   "Walk": "the game, Walk of Miner_Clips.fbx",
   "WalkBack": "the game, WalkBack of Miner_Clips.fbx",
   "StrafeL": "the game, StrafeL of Miner_Clips.fbx",
