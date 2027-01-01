@@ -17,7 +17,9 @@
 //   Water and light (only made while it is on; kinds 0 and 5 are soft then too):
 //   9 spray where a fall pours over (UV3: x z the way it pours, half width). 10 the bank of mist at a fall's foot.
 //   11 a leaf or a mote sinking past the island's edge (UV3: how far down, how far with the wind, turning, hue).
-// Alpha kinds: 0, 1, 5, 7 to 11. Additive kinds: 2, 3, 4, 6.
+//   12 falling water: one of CM_WL_FALL_ROWS pieces of a fall's strip (seed: which piece, size: how far it falls; UV3: x z the way it
+//   pours, half width, which fall).
+// Alpha kinds: 0, 1, 5, 7 to 12. Additive kinds: 2, 3, 4, 6.
 // Alpha-blended material: kinds 0 and 1; additive material: kinds 2, 3 and 4 (_SrcBlend / _DstBlend). No outline
 // (ink is for solids, never light). Motion time: _CMAmbientTime (AmbientLife.Clock). Visual only.
 Shader "CM/AmbientSprite"
@@ -162,9 +164,16 @@ Shader "CM/AmbientSprite"
                 {
                     float c = frac(t * 0.13 + seed);
                     extra = c;
-                    P += float3(sin(seed * 50.0) * 0.55, c * 0.9, cos(seed * 70.0) * 0.55);
+                    P += right * (sin(seed * 50.0) * 0.28) + float3(0.0, c * 0.9, 0.0);   // about the water's own foot, and wider than high
                     intensity = sin(3.14159 * c) * 0.62;
-                    w = P + (right * q.x + up * q.y) * (size * (0.75 + 0.45 * c));
+                    w = P + (right * (q.x * 1.35) + up * (q.y * 0.80)) * (size * (0.75 + 0.45 * c));
+                }
+                else if (kind > 11.5)
+                {
+                    float down = (seed + 0.5 - 0.5 * q.y) / CM_WL_FALL_ROWS;   // 0 where it wells up .. 1 at its end
+                    q.y = down * (1.0 + CM_WL_FALL_LEAD) - CM_WL_FALL_LEAD;
+                    w = CMWlFallAt(P, i.uv3.xy, i.uv3.z, size, q.x, q.y, right);
+                    extra = i.uv3.w;
                 }
                 else if (kind > 10.5)
                 {
@@ -239,6 +248,12 @@ Shader "CM/AmbientSprite"
                     half lens = saturate(1.0 - abs(q.y) / max(0.05, 1.0 - q.x * q.x));
                     half3 c = CMTodGrade(SRGBToLinear(half3(0.97, 0.98, 1.0)), 1.0h, 0.0h);
                     return half4(c, lens * 0.38 * k);
+                }
+                if (kind > 11.5)
+                {
+                    half4 water = CMWlFall(q.x, q.y, i.data.w);
+                    water.rgb = CMTodGrade(water.rgb, 1.0h, 0.0h);
+                    return water;
                 }
                 if (kind > 8.5)
                 {

@@ -43,6 +43,7 @@ namespace CriticalMass.Runtime.Game
             new Cam("cam-roofs-crimson", 93f, 33f),
             new Cam("cam-egg", 56f, 8f),
             new Cam("cam-egg-near", 56f, 8f, false, 1.5f, 28f, 11f),
+            new Cam("cam-two-falls", 18.5f, 23f, true),
         };
 
         /// <summary>After the others, so that their numbers stay: the hill, only with -stressHill, which draws every fighter there.</summary>

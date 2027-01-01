@@ -667,6 +667,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
+                if (WaterLight.On && p.Piece == WaterLight.Fall) continue;   // poured by the ambient sprites (WaterLight.Pours)
                 if (p.Piece == "env_cloud_puff" && WorldSwitches.On(WorldSwitch.Clouds)) continue;   // painted soft on the cloud floor (CMQuietClouds)
                 if (PoolsPainted && p.Piece == GroundMarks.Puddle) continue;   // painted too, as water
                 if (_groundPainted && WorldField.IsPlate(p.Piece)) continue;   // world finish 2: painted into the ground
@@ -1019,6 +1020,7 @@ namespace CriticalMass.Runtime.View.Dressing
             yield return null;
             _stage = "plan";
             TerrainEdits.Sync(w);
+            WaterLight.Yaw = (float)MatchYaw();
             Plan = PlanEdited();
             double tPlan = st.Elapsed.TotalMilliseconds;
             _stage = "field start";
@@ -1656,16 +1658,6 @@ namespace CriticalMass.Runtime.View.Dressing
             return Mathf.Clamp01((max.y - v.y) / (max.y - min.y));
         }
 
-        /// <summary>Water and light: the kit's fall becomes one smooth sheet, painted by CMWlFall (this build's copy only).</summary>
-        private static void PaintedFall(MeshData d)
-        {
-            WaterLight.FallSheet(out d.V, out d.N, out d.UV, out int[] tri);
-            d.C = new Color32[d.V.Length];   // alpha 0: a plain colour, lit like the rest, so it darkens at night
-            d.UV2.Clear();
-            d.UV3.Clear();
-            for (int s = 0; s < d.Subs.Length; s++) d.Subs[s] = s == 0 ? tri : Array.Empty<int>();
-        }
-
         private MeshData Data(Mesh mesh)
         {
             if (mesh == null) return null;
@@ -1683,7 +1675,6 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(2, d.UV2);
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
-            if (WaterLight.On && mesh.name.StartsWith(WaterLight.Fall, StringComparison.Ordinal)) PaintedFall(d);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) DropOldPool(d);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d);
@@ -1793,11 +1784,6 @@ namespace CriticalMass.Runtime.View.Dressing
                                     Vector3 round = m.MultiplyPoint3x4(new Vector3(d.Sway[i].x, 0f, d.Sway[i].y));
                                     px = round.x;
                                     pz = round.z;
-                                }
-                                if (sw.Kind == 7 && job.WaterLight)   // painted falls (WaterLight.FallSheet): each corner knows its place across and down
-                                {
-                                    px = d.UV[i].x + 8f * WaterLight.Which(sw.PivotX, sw.PivotZ);
-                                    wgt = d.UV[i].y;
                                 }
                                 if (wgt > 0f) sways = true;
                                 uv5.Add(new Vector4(px, pz, wgt, sw.Kind == 5 && job.WaterLight ? 5f + 0.4f * WaterLight.Rope(d.V[i]) : sw.Kind));

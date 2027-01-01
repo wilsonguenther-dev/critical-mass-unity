@@ -136,7 +136,7 @@ Shader "CM/Toon"
             #else
                 output.uv0 = _DecalOn > 0.5 || _Finish.x > 0.0h ? input.uv0 : float2(0, 0);
                 if (_Finish.y > 0.0h) output.uv0 = float2(0, input.outlineW.y);                              // depth below the island's edge
-                else if (_Finish.z > 0.5h && _Finish.z < 1.5h) output.uv0 = float2(input.sway.x, input.sway.z);          // height in the waterfall (x: across it, -1..1, and 8 for each step of which fall it is, only with water and light)
+                else if (_Finish.z > 0.5h && _Finish.z < 1.5h) output.uv0 = float2(0, input.sway.z);          // height in the waterfall
             #endif
                 return output;
             }
@@ -197,15 +197,7 @@ Shader "CM/Toon"
                 [branch] if (_Finish.y > 0.0h) albedo = lerp(albedo, CMCliff(albedo, input.grainWS, normalWS, dpx, dpy, input.uv0.y), _Finish.y);
                 [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h)
                 {
-                    [branch] if (_CMWaterLight.x > 0.5)
-                    {
-                        float cut, one = round(input.uv0.x * 0.125), across = input.uv0.x - 8.0 * one, place = one * 0.61;   // each fall its own piece of the sheet (WorldView)
-                        half first = SAMPLE_TEXTURE2D_LOD(_CMGrainTex, sampler_CMGrainTex, CMWlFallUv(across, 7.0 - 7.0 * input.uv0.y, place, 0.0), 1).b, second = first;
-                        [branch] if (_CMWaterTier.x > 0.5) second = SAMPLE_TEXTURE2D_LOD(_CMGrainTex, sampler_CMGrainTex, CMWlFallUv(across, 7.0 - 7.0 * input.uv0.y, place, 1.0), 1).b;
-                        albedo = CMWlFall(across, input.uv0.y, first, second, _FogColor.rgb, cut);
-                        clip(cut);
-                    }
-                    else albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);
+                    albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);   // (not drawn with water and light: the sprites pour instead)
                 }
 
                 // The corruption island and the stain round the egg (CMCorrupt.hlsl): scenery only, team colours and glows keep theirs.

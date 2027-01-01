@@ -156,13 +156,12 @@ Shader "CM/WorldBeyond"
                 half glow = step(0.5h, i.color.a);
                 half3 col;
                 half thin = 0.0h;   // where a fall is torn or fades out: it takes the colour behind it (no holes are cut, so nothing here gets slower)
-                [branch] if (flag > 0.5 && flag < 1.5 && _CMWaterLight.x > 0.5 && _CMHillFloor.w > 0.0)
+                [branch] if (flag > 0.5 && flag < 1.5 && _CMWaterLight.x > 0.5)
                 {
-                    float up = min(saturate((i.positionWS.y + 11.0) / 7.0), max(0.86, 1.0 - 0.3 * i.uv.y)), across = i.uv.x * 2.0 - 1.0, cut;   // they all end near y -11
-                    half a = SAMPLE_TEXTURE2D_LOD(_CMGrainTex, sampler_CMGrainTex, CMWlFallUv(across, i.uv.y, 0.23, 0.0), 1).b;
-                    half b = SAMPLE_TEXTURE2D_LOD(_CMGrainTex, sampler_CMGrainTex, CMWlFallUv(across, i.uv.y, 0.23, 1.0), 1).b;
-                    col = CMTodGrade(CMWlFall(across, up, a, b, _FogColor.rgb, cut), 1.0h, 0.0h);
-                    thin = max((half)smoothstep(0.10, -0.02, cut), (half)smoothstep(0.32, 0.0, up));
+                    float up = min(saturate((i.positionWS.y + 11.0) / 7.0), max(0.86, 1.0 - 0.3 * i.uv.y));   // they all end near y -11
+                    half4 water = CMWlFall(i.uv.x * 2.0 - 1.0, sqrt(1.0 - up), 0.23);
+                    col = CMTodGrade(water.rgb, 1.0h, 0.0h);
+                    thin = 1.0h - water.a;
                 }
                 else if (flag > 0.5 && flag < 1.5)
                 {

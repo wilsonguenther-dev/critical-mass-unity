@@ -576,7 +576,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 WorldBeyondLayout.Build(new BeyondMesh(), WorldBeyondBudget.For(level), mapW, mapH, plan != null ? plan.Rim : null, tips, feetOfFalls);
                 anchored.AddRange(AmbientLayout.WorldExtras(b, mapW, mapH, tips, feetOfFalls));
             }
-            if (_builtWater) alpha.AddRange(WaterLight.Sprites(WaterLight.For(level), Pours(plan), trees, mapW, mapH));   // same mesh, same draw
+            if (_builtWater) alpha.AddRange(WaterLight.Sprites(WaterLight.For(level), WaterLight.Pours(plan, WaterLight.Yaw), trees, mapW, mapH));   // same mesh, same draw
             var add = new List<AmbientSprite>();
             if (_builtWater) anchored.RemoveAll(s => s.Kind == 7);   // no wind streaks: they cross the fights, and what they cost pays for the softer clouds
             foreach (AmbientSprite s in anchored) (s.Kind == 1 || s.Kind == 5 || s.Kind == 7 || s.Kind == 8 ? alpha : add).Add(s);
@@ -657,22 +657,6 @@ namespace CriticalMass.Runtime.View.Atmosphere
             return m;
         }
 
-        /// <summary>The island's falls as the water and light sprites need them (world).</summary>
-        static List<WaterLight.Pour> Pours(WorldPlan plan)
-        {
-            var o = new List<WaterLight.Pour>();
-            if (plan == null) return o;
-            foreach (WorldPlacement p in plan.Placements)
-            {
-                if (p.Piece != WaterLight.Fall) continue;
-                Vector3 way = p.Matrix.MultiplyVector(Vector3.forward);
-                way.y = 0f;
-                way = way.sqrMagnitude > 1e-6f ? way.normalized : Vector3.forward;
-                o.Add(new WaterLight.Pour { Lip = p.Matrix.MultiplyPoint3x4(new Vector3(0f, 0f, 0.25f)), Out = new Vector2(way.x, way.z), Half = WaterLight.FallHalf });
-            }
-            return o;
-        }
-
         /// <summary>Edge trees, waterfall lips and light heads / feet from the plan (world positions).</summary>
         static void CollectAnchors(WorldPlan plan, List<Vector3> trees, List<Vector3> falls, List<Vector3> heads, List<Vector3> feet)
         {
@@ -683,7 +667,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 if (p.Piece == null) continue;
                 Vector3 pos = p.Matrix.GetColumn(3);
                 if (p.Cat == "tree") { trees.Add(pos); continue; }
-                if (p.Piece == "env_waterfall") { falls.Add(pos); continue; }
+                if (p.Piece == "env_waterfall") { if (!WaterLight.On || WaterLight.Pouring(p, WaterLight.Yaw, out _)) falls.Add(pos); continue; }
                 bool light = p.Cat == "light" || p.Piece.Contains("lantern") || p.Piece.Contains("torch") || p.Piece.Contains("brazier");
                 if (!light) continue;
                 if (!tops.TryGetValue(p.Piece, out float top)) tops[p.Piece] = top = LightHeadY(cat, p.Piece);
