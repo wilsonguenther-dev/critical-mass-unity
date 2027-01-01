@@ -227,7 +227,9 @@ namespace CriticalMass.Runtime.View.Dressing
             else ShowPainted(hatched, sim, left, 1.0 / w.Config.SimHz, Meals(w.Match), DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax);
             if (!big) return;
             Rock(hatched ? double.NaN : left);
-            if (_painted != null && !hatched) _painted.Tint(HatchMoment.Leans(w), HatchStory.Light(left), Time.deltaTime);
+            if (_painted == null) return;
+            double since = sim - _brokeAt;
+            if (!hatched || since < 1.5) _painted.Tint(HatchMoment.Leans(w), hatched ? HatchStory.LightAfter(since) : HatchStory.Light(left), Time.deltaTime);
         }
 
         Vector3? _restAt;

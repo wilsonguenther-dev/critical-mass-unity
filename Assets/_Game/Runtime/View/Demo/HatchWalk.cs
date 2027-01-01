@@ -42,6 +42,7 @@ namespace CriticalMass.Runtime.View.Demo
 
         double _hatchTime = double.NaN, _hurry = double.PositiveInfinity, _was = double.NaN;
         Vector3 _gate;
+        float _face = FaceYaw;
 
         // What the rest of the picture asks: one kaiju, one match.
         static World _shownIn;
@@ -58,6 +59,7 @@ namespace CriticalMass.Runtime.View.Demo
                 _hatchTime = hatchTime;
                 _hurry = double.PositiveInfinity;
                 _was = double.NaN;
+                _face = HatchMoment.FacesYaw(w);
                 // Between the two towers of the open side, just short of the place the rules chose.
                 _gate = new Vector3(egg.x, rules.y, rules.z + Math.Sign(egg.z - rules.z));
             }
@@ -83,7 +85,7 @@ namespace CriticalMass.Runtime.View.Demo
                 if (way > 0 && d.x * d.x + d.z * d.z > 1e-6f) Yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             }
             if (double.IsNaN(_was)) Speed = 0;
-            if (way <= 0) { Yaw = FaceYaw; Speed = 0; }
+            if (way <= 0) { Yaw = _face; Speed = 0; }
             _was = since;
             At = p;
             Climbing = since < Out && since <= _hurry;

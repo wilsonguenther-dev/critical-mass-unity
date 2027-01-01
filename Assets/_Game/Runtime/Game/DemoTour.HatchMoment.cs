@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         /// <summary>Seconds of film before the hatch and after it, and how far from the egg the player stands.</summary>
-        const double MomentBefore = 31, MomentAfter = 17, MomentStand = 6.5;
+        const double MomentBefore = 31, MomentAfter = 17, MomentStand = 4.5;
 
         IEnumerator HatchMomentStops()
         {
@@ -38,7 +38,7 @@ namespace CriticalMass.Runtime.Game
             double at = World.Config.HatchSeconds;
             yield return Until(() => World.Match.Hatched || at - World.Match.Time <= MomentBefore + 2, at + 60, true);
             if (World.Match.Hatched) { Miss(name, "it had hatched before the film was ready"); yield break; }
-            double ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - 2, pz = ez + MomentStand;
+            double ex = World.Map.Shrine.X, ez = World.Map.Shrine.Z, px = ex - 1, pz = ez + MomentStand;
             CameraView? was = GroundView.ViewOverride;
             try
             {

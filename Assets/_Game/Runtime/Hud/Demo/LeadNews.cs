@@ -12,7 +12,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>From one such banner to the next (match seconds), and how many points ahead is a lead.</summary>
         public const double Every = 10, Ahead = 1;
         public const float Seconds = 3f, EggSeconds = 5f;
-        public const string EggIsFor = "The egg is stirring. Whoever feeds it most gets the kaiju";
+        public const string EggIsFor = "Feed the egg the most and the kaiju is yours";
 
         static readonly string[] Takes = { "Azure takes the lead", "Crimson takes the lead" };
         public static string Words(TeamId t) => Takes[t == TeamId.Azure ? 0 : 1];
@@ -54,6 +54,7 @@ namespace CriticalMass.Runtime.Hud
             if (leads.HasValue) DemoMessages.Say(Words(leads.Value), Urgency.News, Seconds);
             if (_eggTold || w.Match.Hatched || !(View.Demo.HatchMoment.Left(w, 0) < View.Demo.HatchStory.StirFrom)) return;
             _eggTold = true;
+            if (View.Demo.HatchMoment.Leans(w) == KaijuState.Berserk) return;   // it will be nobody's, and that has its own banner
             DemoMessages.Say(EggIsFor, Urgency.Tip, EggSeconds, Ui.UiIcons.EggFor(Ui.UiIcons.Egg, View.Art.NewKaijuEgg.Purple(w)));
         }
 

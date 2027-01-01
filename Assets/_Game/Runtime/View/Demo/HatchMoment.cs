@@ -47,6 +47,16 @@ namespace CriticalMass.Runtime.View.Demo
         /// <summary>Whose the egg would be now: the rules' own answer.</summary>
         public static KaijuState Leans(World w) => w.Match.Hatched ? w.Kaiju.State : Kaiju.ResolveHatch(w.Match);
 
+        /// <summary>The way he looks as he comes out (Unity yaw): at the camera above, as ever; but to a player who sees the match from behind his
+        /// own fighter, and stands near enough, he turns his face, not his back.</summary>
+        public static float FacesYaw(World w)
+        {
+            int me = LocalSeat.Actor;
+            if (!Now || !Camera.GroundView.IsActive || HatchShot.On || me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) return HatchWalk.FaceYaw;
+            double dx = w.X[me] - w.Map.Shrine.X, dz = w.Z[me] - w.Map.Shrine.Z, d = dx * dx + dz * dz;
+            return d < 1 || d > 20 * 20 ? HatchWalk.FaceYaw : SimSpace.YawDeg(Math.Atan2(dz, dx));
+        }
+
         /// <summary>Fighter i stops to look: where the egg or the new kaiju is from him (rules' coordinates). brace: he bends his knees.</summary>
         public static bool Calls(World w, int i, double alpha, out double dx, out double dz, out bool brace)
         {
