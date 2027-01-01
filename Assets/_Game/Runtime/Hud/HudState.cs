@@ -35,6 +35,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>I am at the hill and not in its ring, so I do not count; I stand on the healing spot of my base; I have stood about for a while
         /// (HillLead.Still; the screen sets it).</summary>
         public bool BesideHill, OnPad, Still;
+        /// <summary>The first seconds: the line says what wins (DemoHudWords.WinsNow; the screen sets it).</summary>
+        public bool Wins;
         /// <summary>I stand where the egg takes what I carry.</summary>
         public bool AtEgg;
         /// <summary>My hands are empty and what I threw lies on the ground: did it miss the egg?</summary>
@@ -96,7 +98,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; Loose = o.Loose; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; Loose = o.Loose; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;

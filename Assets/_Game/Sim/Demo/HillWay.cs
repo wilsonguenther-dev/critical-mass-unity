@@ -73,9 +73,10 @@ namespace CriticalMass.Sim.Core
             bool moved = false;
             for (double gone = 0; gone < metres; gone += Stride)
             {
+                double step = Math.Min(Stride, metres - gone);
                 if (_field == null || !FlowField.SampleFlowDir(_field, w.Map, x, z, out double dx, out double dz)) break;
-                x += dx * Stride;
-                z += dz * Stride;
+                x += dx * step;
+                z += dz * step;
                 moved = true;
             }
             return moved;

@@ -196,6 +196,22 @@ namespace CriticalMass.Runtime.Hud
             OnTheHill = "You are on the hill: your team scores", StayOnTheHill = "You are on the hill. Stay in the ring", NowTheHill = "Now hold the hill",
             PushCrimson = "Push Crimson off the hill", PushAzure = "Push Azure off the hill";
 
+        /// <summary>What wins, before anything else is asked of him: a newcomer found out on the results page. Then the line goes to what he can do.</summary>
+        public const double WinsSeconds = 4.5;
+        static readonly string[,] WinsLines = new string[2, 100];
+        public static string Wins(TeamId mine, double clock)
+        {
+            int min = Mathf.Clamp(Mathf.CeilToInt((float)(clock / 60.0) - 0.05f), 1, 99), t = mine == TeamId.Azure ? 0 : 1;
+            return WinsLines[t, min] ??= "Hold the hill longer than " + TeamName(t == 0 ? TeamId.Crimson : TeamId.Azure) + " to win. " + min + (min == 1 ? " minute" : " minutes");
+        }
+
+        /// <summary>Is it time to say it? From the first second; with the first minutes on after the quiet and who he is. Pure.</summary>
+        public static bool WinsNow(double matchTime, bool jobs)
+        {
+            double since = matchTime - (jobs ? GuidedMatch.QuietFor + GuidedMatch.WhoFor : 0);
+            return since >= 0 && since < WinsSeconds;
+        }
+
         /// <summary>Does this line send him to the hill, so that the metres and the arrow belong beside it?</summary>
         public static bool LeadsToTheHill(string line) =>
             line != null && (ReferenceEquals(line, GoToTheHill) || ReferenceEquals(line, HealingSpot) || line.EndsWith(NowTheHill, System.StringComparison.Ordinal));
@@ -289,6 +305,7 @@ namespace CriticalMass.Runtime.Hud
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
             if (Danger(s) is string danger) return danger;
+            if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
             if (!DemoGuide.OneThing && Load(s, leftoverTold) is string load) return load;   // he picks up what lies on the hill by walking over it: that can wait
             if (!DemoGuide.OneThing && s.Loose != DemoHooks.LooseLoad.None && CanWinTheEgg(s)) return s.Loose == DemoHooks.LooseLoad.MissedTheEgg ? Missed : OnTheGround;
             if (s.KaijuBlocksHill >= 0)
@@ -354,6 +371,14 @@ namespace CriticalMass.Runtime.Hud
             if (crimson > azure) return "Crimson has fed it more";
             return azure > 0 ? "Both have fed it the same" : "Nobody has fed it yet";
         }
+
+        /// <summary>The last line of the egg's box: what somebody has to do for it, in the words of the goal line, and where the food is.</summary>
+        public const string FeedIt = "Bring glowing bulbs", BringIt = "Bring it your biomass", NoFood = "All the food is eaten", WillBeWild = "It will hatch wild", WildWord = "Wild";
+        public static string ForTheEgg(HudState s) => s.BerserkLocked ? WillBeWild : s.CarryAmount > 0 && s.Carry == CarryKind.Biomass ? BringIt : s.NoBulb ? NoFood : FeedIt;
+
+        /// <summary>How near the egg is to hatching wild. "35" beside a bar told nobody anything.</summary>
+        static readonly string[] Share = new string[101];
+        public static string Percent(int n) { n = Mathf.Clamp(n, 0, 100); return Share[n] ??= n.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%"; }
 
         /// <summary>Over the egg when you feed it, in the box's own words (WorldWords writes it as "Azure fed it +25").</summary>
         public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "AZURE" : "CRIMSON") + " FED IT +" + gain;

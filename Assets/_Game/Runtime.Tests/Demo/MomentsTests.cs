@@ -549,11 +549,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             v.Apply(w, s, false, false, 0.016f);
             Assert.IsFalse(v.Box(DemoBox.Kaiju).gameObject.activeSelf, "a quiet start");
             Text chip = v.Box(DemoBox.Score).Find("Who Scores/Words").GetComponent<Text>();
-            Assert.AreEqual("Azure is scoring", chip.text);
+            Assert.AreEqual("Azure is on the hill and scores", chip.text);
             s.ClockRemaining = 20;
             s.ScoreAzure = 40;
             s.ScoreCrimson = 43;
-            Assert.AreEqual("Crimson leads by 3. Azure is scoring", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Crimson leads by 3. Azure is on the hill", MatchScreenTwo.Chip(s));
             Assert.AreSame(MatchScreenTwo.Chip(s), MatchScreenTwo.Chip(s), "built once");
             Assert.AreEqual(0f, MatchScreenTwo.Shows(DemoBox.Map, 5, false));
             Assert.AreEqual(1f, MatchScreenTwo.Shows(DemoBox.Map, 11, false));

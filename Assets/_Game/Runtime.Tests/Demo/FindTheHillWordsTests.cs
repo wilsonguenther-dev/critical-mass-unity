@@ -81,6 +81,53 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>What wins stood only on the results page. Now it is the first thing said, once, and it is gone within ten seconds.</summary>
+        [Test]
+        public void WhatWinsIsSaidInTheFirstTenSeconds([Values] bool jobs)
+        {
+            FirstMinutes.Override = jobs;
+            Assert.AreEqual("Hold the hill longer than Crimson to win. 8 minutes", DemoHudWords.Wins(TeamId.Azure, 480));
+            Assert.AreEqual("Hold the hill longer than Crimson to win. 8 minutes", DemoHudWords.Wins(TeamId.Azure, 473));
+            Assert.AreEqual("Hold the hill longer than Azure to win. 1 minute", DemoHudWords.Wins(TeamId.Crimson, 55));
+            Assert.AreSame(DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Azure, 479), "built once");
+            int said = 0;
+            for (double t = 0; t < 60; t += 0.5)
+            {
+                HudState s = Far();
+                s.ClockRemaining = 480 - t;
+                s.Wins = DemoHudWords.WinsNow(t, jobs);
+                if (DemoHudWords.Line(GuideStep.Follow, s) != DemoHudWords.Wins(TeamId.Azure, 480)) continue;
+                said++;
+                Assert.Less(t, 11);
+            }
+            Assert.GreaterOrEqual(said, 8, "long enough to read it");
+            HudState d = Far();
+            d.Wins = d.KaijuNear = d.Hatched = true; d.Kaiju = KaijuState.Crimson;
+            Assert.AreEqual(DemoHudWords.KeepOffCrimson, DemoHudWords.Line(GuideStep.None, d), "danger first");
+            d.KaijuNear = false; d.FreePlay = true;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(GuideStep.None, d), "nobody wins a match without an end");
+        }
+
+        [Test]
+        public void TheScoreAndTheEggSayWhoDoesWhat()
+        {
+            HudState s = Far();
+            s.Hill = HillState.Crimson;
+            Assert.AreEqual("Crimson is on the hill and scores", MatchScreenTwo.Chip(s));
+            s.Hill = HillState.Neutral;
+            Assert.AreEqual("Nobody is on the hill", MatchScreenTwo.Chip(s));
+            s.Hill = HillState.Contested;
+            Assert.AreEqual("Both teams are on the hill: no points", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Bring glowing bulbs", DemoHudWords.ForTheEgg(s));
+            StringAssert.Contains("glowing bulb", DemoGuide.FeedTheEgg, "the line has the same word");
+            s.Carry = CarryKind.Biomass; s.CarryAmount = 2;
+            Assert.AreEqual("Bring it your biomass", DemoHudWords.ForTheEgg(s));
+            s.BerserkLocked = true;
+            Assert.AreEqual("It will hatch wild", DemoHudWords.ForTheEgg(s));
+            Assert.AreEqual("Feed it more to win", MatchScreenTwo.FedLine(4, 4));
+            Assert.AreEqual("35%", DemoHudWords.Percent(35));
+        }
+
         static readonly Vector2 Me = new Vector2(960f, 540f);
 
         /// <summary>On every side: it stands exactly where the arrow points, clear of every box with air between, and inside the picture.</summary>
