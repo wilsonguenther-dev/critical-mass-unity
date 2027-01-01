@@ -38,6 +38,8 @@ namespace CriticalMass.Runtime.View.Anim
         public const double CorruptEaseSeconds = 3;
 
         public static double Awake(double sinceFirstSeen) => Clamp01((sinceFirstSeen - StumbleSeconds) / WakeSeconds);
+        /// <summary>The same with HatchMoment, from the end of its roar on: each step a little firmer.</summary>
+        public static double Firm(double sinceRoar) => Clamp01(sinceRoar / WakeSeconds);
 
         readonly double[] _seconds = new double[5];
         /// <summary>The weights of Walks and of Idles now; each set adds up to 1.</summary>

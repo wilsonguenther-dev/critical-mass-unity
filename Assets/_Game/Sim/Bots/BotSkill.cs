@@ -22,7 +22,7 @@ namespace CriticalMass.Sim.Bots
         /// <summary>The difficulty of actor id's brain.</summary>
         public static BotDifficulty Of(World w, int id)
         {
-            return w.Actors[id].Team == w.Opts.HumanTeam ? w.Opts.AllyBotDifficulty : w.Opts.BotDifficulty;
+            return w.Actors[id].Team == w.Opts.HumanTeam ? DemoHooks.FriendSkill(w, id, w.Opts.AllyBotDifficulty) : DemoHooks.EnemySkill(w, id, w.Opts.BotDifficulty);   // demo-hook
         }
 
         /// <summary>The skill profile of actor id's brain; null for Normal (the browser bots).</summary>

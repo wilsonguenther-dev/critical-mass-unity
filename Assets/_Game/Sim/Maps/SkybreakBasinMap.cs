@@ -313,6 +313,13 @@ namespace CriticalMass.Sim.Maps
                 if (cells[i] == Cell.BreakableIntact) map.WallHp[i] = (byte)hp;
         }
 
+        /// <summary>Cell (cx, cz) lies on the low ring of stones round the egg's nest (step 4 of the painting), its open way in included.</summary>
+        public static bool OnYardRing(int cx, int cz)
+        {
+            double dx = cx + 0.5 - ShrineX, dz = cz + 0.5 - ShrineZ, d2 = dx * dx + dz * dz;
+            return dz > 0 && d2 >= YardInner * YardInner && d2 < YardOuter * YardOuter;
+        }
+
         /// <summary>West pillars then their mirrored Crimson copies (index order is stable: world.Topple slots key on it).</summary>
         private static DecorationDef[] BuildDecorations(int width)
         {

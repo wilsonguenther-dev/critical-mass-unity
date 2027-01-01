@@ -51,6 +51,7 @@ namespace CriticalMass.Sim.Bots
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
                 if (t.CarryAmount <= 0 && t.CarryMeat <= 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window
                 double dx = w.X[j] - sx;
                 double dz = w.Z[j] - sz;
@@ -134,6 +135,7 @@ namespace CriticalMass.Sim.Bots
                 if (j >= w.ActorCount) continue;
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window: the human is not an enemy yet
                 double dx = w.X[j] - x;
                 double dz = w.Z[j] - z;
@@ -284,6 +286,7 @@ namespace CriticalMass.Sim.Bots
             st.PostX[id] = JsMath.F32(hill.X + JsMath.Cos(ang) * r);
             st.PostZ[id] = JsMath.F32(hill.Z + JsMath.Sin(ang) * r);
             st.PostUntil[id] = now + 2 + 2 * Rng.NextFloat(st.Rng);
+            HillWatch.NewPost(w, st, id);   // demo-hook
         }
 
         private static void StartUnstick(World w, BotsState st, int id, double now)
@@ -713,7 +716,7 @@ namespace CriticalMass.Sim.Bots
             // --- utilities ---
             double uFight = 0;
             int fightTarget = -1;
-            double engage = job == TeamBrain.JobKite ? w.Config.Depth.BotBrain.KiteEngageRange : KaijuEngageRange;   // b15: a kiter goes to the Kaiju
+            double engage = job == TeamBrain.JobKite ? DemoHooks.GoesForItFrom(w, w.Config.Depth.BotBrain.KiteEngageRange) : KaijuEngageRange;   // b15: a kiter goes to the Kaiju
             if (role == BotsState.RoleFightKaiju && P.KaijuHostile && P.KaijuD2 <= engage * engage)
             {
                 // CM-19: 1.0 above LowHp (0.95 x hp never beat holdHill 0.7 + 0.25 inertia under strict gt).
@@ -754,6 +757,8 @@ namespace CriticalMass.Sim.Bots
             if (job == TeamBrain.JobCalled) uHill = Math.Max(uHill, CalledHillUtility);   // b15 bot brain: a Miner / Builder called to a lost hill
             bool holding = cur == AiState.HoldHill ? hillD < hill.R + 2 : hillD < hill.R - 1;
             AiState hillState = holding ? AiState.HoldHill : AiState.ToHill;
+            if (IsHillState(cur) && P.Enemy >= 0 && fightTarget == P.Enemy && hpFrac >= lowHp)   // demo-hook
+                uFight = DemoHooks.HillFight(w, id, P.Enemy, P.EnemyD2, cur == AiState.HoldHill, uFight, uHill + B.InertiaBonus);
 
             double uGather = 0;
             int gatherNode = -1;
@@ -865,8 +870,25 @@ namespace CriticalMass.Sim.Bots
                     uCleanse = CleanseUtility;
             }
 
-            if (hpFrac >= lowHp && DemoHooks.GoesForPlayer(w, id)) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
+            if (hpFrac >= lowHp && (DemoHooks.GoesForPlayer(w, id) || DemoHooks.VisitsPlayer(w, id))) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
+            else if (hpFrac >= lowHp && DemoHooks.HelpsHim(w, id, out int foe)) { uFight = 2; fightTarget = foe; }   // demo-hook
+            else if (hpFrac >= lowHp && DemoHooks.HuntsCarrier(w, id, out int carrier)) { uFight = 2; fightTarget = carrier; }   // demo-hook
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
+            bool letsGo = P.Enemy == 0 && fightTarget <= 0 && DemoHooks.LetsGo(w, id);   // demo-hook
+            if (letsGo) uFight = 0;
+            if (!letsGo && P.Enemy >= 0 && (fightTarget < 0 || fightTarget == P.Enemy) && DemoHooks.FightsOn(w, id, P.EnemyD2, cur == AiState.Fight))   // demo-hook
+            {
+                uRetreat = 0;
+                fightTarget = P.Enemy;
+                uFight = Math.Max(uFight, uHill + (cur == AiState.Fight ? 0.01 - B.InertiaBonus : B.InertiaBonus + 0.01));
+            }
+
+            if (!letsGo && P.Enemy >= 0 && hpFrac >= lowHp && fightTarget == P.Enemy)   // demo-hook
+            {
+                double going = cur == AiState.Gather ? uGather : cur == AiState.Deliver ? uDeliver : cur == AiState.Corrupt ? uCorrupt : cur == AiState.Escort ? uEscort : 0;
+                if (going > 0) uFight = DemoHooks.ErrandFight(w, P.EnemyD2, uFight, going + B.InertiaBonus);
+                else if (cur == AiState.Fight) uFight = DemoHooks.ErrandFight(w, P.EnemyD2, uFight, Math.Max(uGather, Math.Max(uDeliver, uCorrupt)) - B.InertiaBonus);
+            }
 
             // --- current state's own utility (0 = its task is over) ---
             double curU;

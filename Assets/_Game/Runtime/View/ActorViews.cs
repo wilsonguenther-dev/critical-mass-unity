@@ -755,6 +755,8 @@ namespace CriticalMass.Runtime.View
         private readonly Anim.ViewShiverProbe _kaijuMoveProbe = new Anim.ViewShiverProbe("Kaiju");
         private double _kaijuDrawnX = double.NaN, _kaijuDrawnZ;
         readonly Demo.HatchWalk _hatchWalk = new Demo.HatchWalk();
+        readonly Demo.GrowingUp _growing = new Demo.GrowingUp();
+        float _grewYaw;
         Func<Vector3, float> _groundUnder;
         MapDef _groundMap;
 
@@ -778,13 +780,24 @@ namespace CriticalMass.Runtime.View
             _wasTelegraph = telegraph;
 
             string key = ArtMapping.KaijuModel(k.State, simTime - _hatchTime);
+            Demo.HatchMoment.See(w);
+            double blowIn = telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity;
+            bool grows = Demo.HatchMoment.Now && k.State != KaijuState.Egg && _hatchling != null && _adult != null && ArtMapping.NewKaijuHatchling;
+            if (grows)
+            {
+                bool strikes = blowIn < double.PositiveInfinity || simTime - _slamAt < Anim.KaijuAnimator.StrikeSeconds || simTime - _kaijuAnim.LastStrikeAt < Anim.KaijuAnimator.StrikeSeconds;
+                _growing.Step(_hatchTime, simTime, dSim, SimSpace.ToWorld(x, h, z), strikes, Demo.HatchWalk.MustBeThere(false, blowIn), k.KoIn > 0 || _kaijuAnim.Stays(_hatchling, w, simTime), DemoHooks.GrowingFor(w, a));
+                key = _growing.Grown ? ArtMapping.KaijuAdult : ArtMapping.KaijuHatchling;
+            }
+            _kaijuAnim.Growing = grows ? _growing : null;
             if (key == ArtMapping.KaijuAdult && KaijuStage == ArtMapping.KaijuHatchling && _kaijuAnim.Stays(_hatchling, w, simTime)) key = ArtMapping.KaijuHatchling;
             ModelView m = key == ArtMapping.KaijuEgg ? _egg : key == ArtMapping.KaijuHatchling ? (_hatchling ?? _adult) : _adult;
             if (m == null && key != ArtMapping.KaijuEgg) m = _hatchling;
             if (ArtMapping.NewKaijuHatchling && KaijuStage == ArtMapping.KaijuHatchling && key == ArtMapping.KaijuAdult)
             {
                 if (_fx == null) _fx = GetComponent<Effects.CombatFx>();
-                if (_fx != null) _fx.HatchDust(x, z);
+                if (_fx != null && grows) _fx.GrowDust(_growing.At.x, -_growing.At.z);
+                else if (_fx != null) _fx.HatchDust(x, z);
             }
             KaijuStage = key;
             _kaijuDrawn = m;
@@ -819,17 +832,34 @@ namespace CriticalMass.Runtime.View
                     if (_groundUnder == null) _groundUnder = p => (float)GroundHeight(_groundMap, p.x, -p.z);
                     _groundMap = map;
                     _hatchWalk.Step(w, _hatchTime, simTime, SimSpace.ToWorld(map.Shrine.X, GroundHeight(map, map.Shrine.X, map.Shrine.Z) + RaisedTop(map, map.Shrine.X, map.Shrine.Z), map.Shrine.Z),
-                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0 || Demo.HatchMoment.Now && Demo.HatchStory.Struck(simTime - _hatchTime, k.Hp, k.MaxHp), telegraph ? k.TelegraphIn : k.MeleeWindupIn > 0 ? k.MeleeWindupIn / cfg.SimHz : double.PositiveInfinity), _groundUnder);
+                        m.Transform.localPosition, Demo.HatchWalk.MustBeThere(k.KoIn > 0 || Demo.HatchMoment.Now && Demo.HatchStory.Struck(simTime - _hatchTime, k.Hp, k.MaxHp), blowIn), _groundUnder);
                     if (_hatchWalk.Away)
                     {
                         m.Transform.localPosition = _hatchWalk.At;
                         facing = Quaternion.Euler(0f, _hatchWalk.Yaw, 0f);
                         speed = _hatchWalk.Speed;
                     }
+                    else if (grows && !double.IsNaN(_growing.U))
+                    {
+                        double u = _growing.U;
+                        if (_growing.Held || _growing.Behind)
+                        {
+                            Vector3 at = _growing.At;
+                            if (_growing.Behind) at.y = _groundUnder(at);
+                            m.Transform.localPosition = at;
+                            speed = _growing.Speed;
+                            Demo.HatchWalk.Stays(w, at);
+                        }
+                        // It turns to who is to see its face as it curls up, then not again before it stands: its fists and feet hold the ground.
+                        if (u < Demo.GrowingUp.StopsAt) _grewYaw = (float)Demo.HatchMoment.RoarYaw(w, m.Transform.localPosition.x, -m.Transform.localPosition.z);
+                        else if (blowIn == double.PositiveInfinity && u < Demo.GrowingUp.Up && _growing.Held) facing = Quaternion.Euler(0f, _grewYaw, 0f);
+                        else if (blowIn == double.PositiveInfinity && u >= Demo.GrowingUp.Up && speed < 0.3) facing = Quaternion.Euler(0f, (float)Demo.HatchMoment.RoarYaw(w, m.Transform.localPosition.x, -m.Transform.localPosition.z), 0f);
+                    }
                 }
                 if (m != _egg && !_hatchWalk.Away && BridgeGive.Count > 0) m.Transform.localPosition += Vector3.down * BridgeGive.Dip(map, x, z);
                 _kaijuAnim.OnHisWay = m == _egg ? null : _hatchWalk;
                 m.SetFacing(facing);
+                if (m != _egg) Dressing.BodyGhost.Turned(Dressing.BodyGhost.Hatched, facing);
                 // Kaiju v4 face swap (art landing): berserk, hurt after a hit or knock-out, angry while it telegraphs, winds
                 // up or strikes, sleepy just after the hatch, happy when allied, else neutral with a blink. View only.
                 bool kaijuAttacking = telegraph || k.MeleeWindupIn > 0 || simTime - _slamAt < Anim.KaijuAnimator.StrikeSeconds ||
@@ -837,6 +867,9 @@ namespace CriticalMass.Runtime.View
                 bool kaijuHurt = k.KoIn > 0 || simTime - _kaijuAnim.LastFlinchAt < ArtMapping.KaijuHurtSeconds;
                 KaijuExpression face = ArtMapping.KaijuExpressionFor(k.State, m == _hatchling ? simTime - _hatchTime : double.NegativeInfinity,
                     kaijuAttacking, kaijuHurt, false, simTime);
+                if (grows && !kaijuAttacking && !kaijuHurt && _growing.U >= 0 && _growing.U < Demo.GrowingUp.RoarAt) face = KaijuExpression.Sleepy;
+                if (!DemoHooks.KaijuAwake(w) && !kaijuAttacking && !kaijuHurt) face = KaijuExpression.Sleepy;   // the waking rule: who looks at it sees that it is not awake yet
+                m.SeeThrough = m == _egg ? 0 : Dressing.BodyGhost.ModeOf(Dressing.BodyGhost.Hatched);
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
                 if (painted) { }   // ShrineEgg poses it
@@ -853,6 +886,8 @@ namespace CriticalMass.Runtime.View
                 {
                     // Animation pass (DG-92, DG-93): strike, flinch, growth tween, measured stride, footfalls.
                     _kaijuAnim.Pose(m, _hatchling, _adult, w, cfg, facing, simTime, dSim, speed, telegraph, _slamAt, _berserkAt);
+                    KaijuMoments.DrawnHeight = (m.Spec != null && m.Spec.Height > 0 ? m.Spec.Height : (float)cfg.Render.KaijuHeight) * _kaijuAnim.Scale;
+                    Demo.GrowingUp.Shines(w, grows ? _growing.U : double.NaN, m, m == _adult ? _kaijuAnim.Scale : ArtMapping.HatchlingHeight / ArtMapping.Spec(ArtMapping.KaijuAdult).Height);
                     _poseState = default;
                     _poseState.Actor = -2;
                     _poseState.IsKaiju = true;

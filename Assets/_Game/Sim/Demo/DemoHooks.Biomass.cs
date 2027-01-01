@@ -121,16 +121,93 @@ namespace CriticalMass.Sim.Core
             return amount <= 0 || amount > a.CarryAmount ? a.CarryAmount : amount;
         }
 
+        /// <summary>A throw goes into the egg when its line passes this near to the egg's middle, u: about 6 degrees at full range.</summary>
+        public const double EggAimSlack = 0.75;
+
+        /// <summary>There is an egg that still takes what it is given.</summary>
+        static bool EggTakes(World w) => w.Demo != null && !w.Match.Hatched && w.Kaiju.State == KaijuState.Egg;
+
+        /// <summary>Fighter id stands at the egg with something he may feed it: holding the button feeds it, and does nothing else.</summary>
+        public static bool FeedsHere(World w, int id)
+        {
+            Actor a = w.Actors[id];
+            if (!EggTakes(w) || !a.Alive || a.StandUp > 0 || a.CarryAmount <= 0 || !Roles.MayDeliver(w, a, a.Carry)) return false;
+            double dx = w.X[id] - w.Map.Shrine.X, dz = w.Z[id] - w.Map.Shrine.Z, r = w.Config.KaijuFeed.ShrineInteractRange;
+            return dx * dx + dz * dz <= r * r;
+        }
+
+        static double ThrowReach(World w, int units)
+        {
+            BiomassDemoConfig b = Cfg(w).Biomass;
+            double range = b.ThrowRange / (1 + b.RangeDropPerUnit * units);
+            return range < b.ThrowMinRange ? b.ThrowMinRange : range;
+        }
+
+        /// <summary>Would units thrown by fighter id toward (x, z) go into the egg? He stands beside it, as near as for feeding by hand: then always, wherever he points.
+        /// From further away: it is in reach, and he points at it, or past it with the line of the throw on it. A throw that is meant to fall short of it is not for the egg.</summary>
+        public static bool ThrowFeeds(World w, int id, int units, double x, double z)
+        {
+            if (!EggTakes(w) || !Roles.MayFeed(w, w.Actors[id].Cls)) return false;
+            ShrineDef egg = w.Map.Shrine;
+            double ex = egg.X - w.X[id], ez = egg.Z - w.Z[id], far = Math.Sqrt(ex * ex + ez * ez);
+            if (far <= w.Config.KaijuFeed.ShrineInteractRange) return true;
+            if (far > ThrowReach(w, units) + egg.SolidR) return false;
+            double dx = x - w.X[id], dz = z - w.Z[id], d = Math.Sqrt(dx * dx + dz * dz);
+            if (!double.IsFinite(d) || d < 1e-6)
+            {
+                dx = JsMath.Cos(w.Actors[id].Facing);
+                dz = JsMath.Sin(w.Actors[id].Facing);
+            }
+            else
+            {
+                if ((x - egg.X) * (x - egg.X) + (z - egg.Z) * (z - egg.Z) <= egg.SolidR * egg.SolidR) return true;
+                if (d < far - egg.SolidR) return false;
+                dx /= d;
+                dz /= d;
+            }
+            return ex * dx + ez * dz > 0 && Math.Abs(ex * dz - ez * dx) <= EggAimSlack;
+        }
+
+        /// <summary>Pile k was thrown into the egg. No other pile can lie there: nobody can stand in it.</summary>
+        static bool ForTheEgg(World w, int k) => w.Demo.Biomass.PileX[k] == w.Map.Shrine.X && w.Demo.Biomass.PileZ[k] == w.Map.Shrine.Z;
+
+        /// <summary>What fighter id threw and nobody has picked up yet.</summary>
+        public enum LooseLoad { None, OnTheGround, MissedTheEgg }
+
+        /// <summary>It is news for this long after it landed, s.</summary>
+        public const int LooseSeconds = 12;
+
+        /// <summary>Does something fighter id threw lie on the ground, and did he throw it toward the egg?</summary>
+        public static LooseLoad Loose(World w, int id)
+        {
+            if (!EggTakes(w)) return LooseLoad.None;
+            BiomassDemoState s = w.Demo.Biomass;
+            int last = -1;
+            for (int k = 0; k < BiomassDemoState.PileCapacity; k++)
+                if (s.PileUnits[k] > 0 && s.PileOwner[k] == id && !ForTheEgg(w, k) && w.Tick - s.PileLandTick[k] < LooseSeconds * w.Config.SimHz
+                    && (last < 0 || s.PileLandTick[k] > s.PileLandTick[last])) last = k;
+            if (last < 0) return LooseLoad.None;
+            double ex = w.Map.Shrine.X - s.PileFromX[last], ez = w.Map.Shrine.Z - s.PileFromZ[last], far = Math.Sqrt(ex * ex + ez * ez);
+            double dx = s.PileX[last] - s.PileFromX[last], dz = s.PileZ[last] - s.PileFromZ[last], d = Math.Sqrt(dx * dx + dz * dz);
+            bool toward = far <= Cfg(w).Biomass.ThrowRange * 1.5 && ex * dx + ez * dz > 0.7 * far * d;
+            return toward ? LooseLoad.MissedTheEgg : LooseLoad.OnTheGround;
+        }
+
         /// <summary>
-        /// Where units thrown by fighter id toward (x, z) land. A point with no number = straight ahead, at full range. The spot is
-        /// always ground somebody can stand on: a throw over the edge is pulled back to the last ground on its line. The view
-        /// draws its arc to this very point.
+        /// Where units thrown by fighter id toward (x, z) land. A point with no number = straight ahead, at full range. A throw at the egg
+        /// lands in it (ThrowFeeds). Any other spot is ground somebody can stand on: a throw over the edge is pulled back to the last
+        /// ground on its line. The view draws its arc to this very point.
         /// </summary>
         public static void ThrowLanding(World w, int id, int units, double x, double z, out double lx, out double lz)
         {
+            if (ThrowFeeds(w, id, units, x, z))
+            {
+                lx = w.Map.Shrine.X;
+                lz = w.Map.Shrine.Z;
+                return;
+            }
             BiomassDemoConfig b = Cfg(w).Biomass;
-            double ox = w.X[id], oz = w.Z[id], range = b.ThrowRange / (1 + b.RangeDropPerUnit * units);
-            if (range < b.ThrowMinRange) range = b.ThrowMinRange;
+            double ox = w.X[id], oz = w.Z[id], range = ThrowReach(w, units);
             double dx = x - ox, dz = z - oz, d = Math.Sqrt(dx * dx + dz * dz);
             if (!double.IsFinite(d) || d < 1e-6)
             {
@@ -314,6 +391,7 @@ namespace CriticalMass.Sim.Core
             Delivery.CancelDelivery(a);
             s.Throws++;
             int k = FreePile(s);
+            if (k < 0 && lx == w.Map.Shrine.X && lz == w.Map.Shrine.Z) { SimResources.ApplyDelivery(w, a.Team, CarryKind.Biomass, units, id); return; }
             if (k < 0) { AddToNearest(s, lx, lz, units); return; }
             double dx = lx - w.X[id], dz = lz - w.Z[id];
             int flight = Math.Max(Durations.T30(w.Config, b.FlightMinTicks), (int)Math.Ceiling(Math.Sqrt(dx * dx + dz * dz) / b.FlightSpeed * w.Config.SimHz));
@@ -382,6 +460,17 @@ namespace CriticalMass.Sim.Core
         {
             BiomassDemoConfig b = Cfg(w).Biomass;
             bool air = w.Tick < s.PileLandTick[k];
+            if (ForTheEgg(w, k))
+            {
+                if (air) return;   // nobody catches what is meant for the egg
+                if (EggTakes(w) && s.PileOwner[k] >= 0)
+                {
+                    SimResources.ApplyDelivery(w, w.Actors[s.PileOwner[k]].Team, CarryKind.Biomass, s.PileUnits[k], s.PileOwner[k]);
+                    s.Free(k);
+                    return;
+                }
+                // it hatched while the load was in the air: on the ground beside it, like any other pile
+            }
             if (!air)
             {
                 // Ground dug, cratered or built on under it: it moves to the nearest place somebody can stand.

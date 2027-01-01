@@ -342,13 +342,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void NobodyIsToldToHoldAHillFromFarAway()
         {
             HudState s = State();
-            Assert.AreEqual("Stand on the hill", DemoHudWords.Line(GuideStep.None, s));
+            Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.None, s));
             s.OffHill = true;
             foreach (HillState h in System.Enum.GetValues(typeof(HillState)))
             {
                 s.Hill = h;
                 foreach (GuideStep step in new[] { GuideStep.None, GuideStep.Follow, GuideStep.Stand, GuideStep.Scores })
-                    Assert.AreEqual("Stand on the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
+                    Assert.AreEqual("Go to the hill", DemoHudWords.Line(step, s), h + " " + step + ": one goal, one wording");
             }
         }
 
@@ -498,8 +498,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual("1", BuildInfo.Parse(BuildInfo.Serialize("1.0.1", "abc", false, "now", "x", false, true))["demo"]);
             Assert.AreEqual("0", BuildInfo.Parse(BuildInfo.Serialize("1.0.1", "abc", false, "now", "x", false))["demo"]);
-            string sh = File.ReadAllText(Path.Combine(Application.dataPath, "../tools/release/package-demo.sh"));
-            Assert.AreEqual(3, sh.Split(new[] { "demo_only" }, System.StringSplitOptions.None).Length - 1, "made once, asked for the Mac and for Windows");
+            string release = Path.Combine(Application.dataPath, "../tools/release/"), sh = File.ReadAllText(release + "package-demo.sh"), py = File.ReadAllText(release + "demo_package.py");
+            // the Mac's stamp is read before anything is signed; both folders go through demo_package.py, which reads it again
+            StringAssert.Contains("demo_only \"$SAPP/Contents/Resources/Data/resources.assets\" Mac", sh);
+            StringAssert.Contains("\"$CHECKER\" check \"$ROOTD\" --kind mac", sh);
+            StringAssert.Contains("\"$CHECKER\" windows --from \"$WINDIR\"", sh);
+            StringAssert.Contains("if s.get(\"demo\") != \"1\":", py);
         }
 
         // ---- the switch
@@ -545,11 +549,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             v.Apply(w, s, false, false, 0.016f);
             Assert.IsFalse(v.Box(DemoBox.Kaiju).gameObject.activeSelf, "a quiet start");
             Text chip = v.Box(DemoBox.Score).Find("Who Scores/Words").GetComponent<Text>();
-            Assert.AreEqual("Azure is scoring", chip.text);
+            Assert.AreEqual("Azure is on the hill and scores", chip.text);
             s.ClockRemaining = 20;
             s.ScoreAzure = 40;
             s.ScoreCrimson = 43;
-            Assert.AreEqual("Crimson leads by 3. Azure is scoring", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Crimson leads by 3. Azure is on the hill", MatchScreenTwo.Chip(s));
             Assert.AreSame(MatchScreenTwo.Chip(s), MatchScreenTwo.Chip(s), "built once");
             Assert.AreEqual(0f, MatchScreenTwo.Shows(DemoBox.Map, 5, false));
             Assert.AreEqual(1f, MatchScreenTwo.Shows(DemoBox.Map, 11, false));

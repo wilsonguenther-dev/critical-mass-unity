@@ -73,7 +73,9 @@ BINARY = {".dll", ".exe", ".dylib", ".so", ".mp4", ".ress", ".resource", ".asset
 GENERIC = (("an e-mail address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")),
            ("a folder of somebody's computer", re.compile(r"/Users/\w|/home/\w|/github/workspace|[A-Za-z]:\\Users\\\w")),
            ("a price", re.compile(r"[$\u20ac\u00a3]\s?\d|\b\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros)\b", re.I)),
-           ("a key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk|ghp|gho|github_pat|xox[bp]|AKIA)[-_]?[A-Za-z0-9_-]{16,}")))
+           ("the switch that lets a program play", re.compile(r"(?<![\w-])-hands\b", re.I)),
+           ("a key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk|ghp|gho|github_pat|xox[bp]|AKIA)[-_]?[A-Za-z0-9_-]{16,}")),
+           ("the switch that writes a match record", re.compile(r"(?<![\w-])-matchRecord\b", re.I)))
 
 
 def sha(p):
@@ -373,7 +375,9 @@ def self_test():
         ("an e-mail address", "private", put("CriticalMass_Data/app.info", b"write to a.person@example.com\n")),
         ("a price", "private", put("CriticalMass_Data/app.info", b"it costs $1,500\n")),
         ("somebody's folder", "private", put("CriticalMass_Data/app.info", b"/Users/person/game\n")),
+        ("a start file that lets a program play", "private", put("CriticalMass_Data/app.info", b"CriticalMass.exe -hands C:\\play\n")),
         ("a price in 16-bit text", "private", put("CriticalMass_Data/app.info", "it costs $20".encode("utf-16"))),
+        ("a start file that writes a match record", "private", put("CriticalMass_Data/app.info", b"CriticalMass.exe -matchRecord C:\\play\n")),
     ]
     fails = 0
 

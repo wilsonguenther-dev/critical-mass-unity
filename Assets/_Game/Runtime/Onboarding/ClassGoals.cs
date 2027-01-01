@@ -30,6 +30,13 @@ namespace CriticalMass.Runtime.Onboarding
         /// <summary>The line worth saying now: once the egg has hatched nobody can feed it.</summary>
         public static string Tip(ClassId cls, ControlDevice device, bool hatched) => hatched && cls == ClassId.Farmer ? string.Empty : Line(cls, device);
 
+        /// <summary>The line when it is done: it names what he did.</summary>
+        public static string DoneLine(ClassId cls)
+        {
+            string[] lines = CriticalMass.Runtime.Hud.DemoHud.Active ? MatchWords.ShortGoalsDone : MatchWords.GoalsDone;
+            return (int)cls >= 0 && (int)cls < lines.Length ? lines[(int)cls] : string.Empty;
+        }
+
         public static bool IsDone(PlayerProfile p, ClassId cls) => p != null && (p.ClassGoalsDone & (1 << (int)cls)) != 0;
 
         /// <summary>Sets the class's bit; true when it was not set before.</summary>
@@ -48,6 +55,7 @@ namespace CriticalMass.Runtime.Onboarding
         public static bool Done(ClassId cls, SimEvent e, World w, int me)
         {
             if (e == null || w == null || me < 0) return false;
+            if (DemoHooks.On(w)) return DemoAsks.Did(DemoAsks.OfClass(cls), e, w, me);   // the sandbox has its own goals, without the hut
             switch (cls)
             {
                 case ClassId.Warrior:
@@ -73,7 +81,7 @@ namespace CriticalMass.Runtime.Onboarding
     /// <summary>
     /// b15 item 3: shows ClassGoals on the caption bar (the HUD's one-line slot under the middle, so it adds no new HUD
     /// panel): at the first tick of a match and on each of the player's respawns while the class goal is not done, then
-    /// "Goal done" once when it is. Never in a replay, the guided match (it teaches its own steps) or while spectating.
+    /// which goal is done, once, when it is. Never in a replay, the guided match (it teaches its own steps) or while spectating.
     /// Reads the world's event ring after each tick; writes only the profile. Added by FlowDirector.Install.
     /// </summary>
     public sealed class ClassGoalView : MonoBehaviour
@@ -118,7 +126,8 @@ namespace CriticalMass.Runtime.Onboarding
             PlayerProfile p = Profile.Current;
             ClassId cls = w.Actors[me].Cls;
             if (p == null || ClassGoals.IsDone(p, cls)) { _head = w.EventHead; return; }
-            if (fresh) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
+            bool can = !DemoHooks.On(w) || DemoAsks.CanDo(DemoAsks.OfClass(cls), w);   // no cracked wall left, no egg left: nothing to ask for
+            if (fresh && can) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), StartSeconds);
             int head = w.EventHead;
             if (head - _head > World.EventCapacity) _head = head - World.EventCapacity;
             for (; _head < head; _head++)
@@ -127,11 +136,11 @@ namespace CriticalMass.Runtime.Onboarding
                 if (ClassGoals.Done(cls, e, w, me))
                 {
                     if (ClassGoals.MarkDone(p, cls)) Profile.Commit();
-                    Show(MatchWords.GoalDone, DoneSeconds);
+                    Show(ClassGoals.DoneLine(cls), DoneSeconds);
                     _head = head;
                     return;
                 }
-                if (e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
+                if (can && e.Type == SimEventType.Respawn && e.A == me) Show(ClassGoals.Tip(cls, ControlBindings.ActiveDevice, w.Match.Hatched), RespawnSeconds);
             }
         }
 

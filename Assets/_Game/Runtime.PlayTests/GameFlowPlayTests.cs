@@ -194,6 +194,94 @@ namespace CriticalMass.Runtime.PlayTests
             LogAssert.NoUnexpectedReceived();
         }
 
+        /// <summary>A newcomer read "Hill lost" and "Hut levelled up" on the menu: news of the match that runs behind it. Through all the pages: on each one
+        /// that match makes its loudest news, and nothing may come of it, no sound, no caption, no line, no banner.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheMatchBehindTheMenuSaysNothingOnAnyPage()
+        {
+            var said = new System.Collections.Generic.List<string>();
+            Action<string> hear = said.Add;
+            CriticalMass.Runtime.Audio.Sound.SoundDirector.CaptionShown += hear;
+            try
+            {
+                yield return BootToTitle();
+                FlowDirector d = FlowDirector.Current;
+                yield return Until(() => CriticalMass.Runtime.Audio.Sound.SoundDirector.Instance != null && CriticalMass.Runtime.Audio.Sound.SoundDirector.Instance.Ready, 20f, "the sounds are ready");
+                yield return Quiet("title", said);
+                UnityEngine.Object.FindAnyObjectByType<TitleScreen>().Hide();
+                yield return null;
+                Assert.AreEqual(FlowState.Menu, GameFlow.State);
+                yield return Quiet("home", said);
+                yield return Press(d.MainMenu.ChangeModeItem);
+                yield return Quiet("modes", said);
+                yield return Press(d.Modes.Card(MatchMode.Custom));
+                Assert.AreEqual(FlowState.Setup, GameFlow.State);
+                yield return Quiet("match setup", said);
+                CriticalMass.Runtime.Menus.ClassSelect.ShowSetup(TeamId.Azure);
+                yield return null;
+                yield return Quiet("class page", said);
+                CriticalMass.Runtime.Menu.CharacterPanel.Show();
+                CamerasHaveTheirPictures("a page over it");   // before the first frame is drawn
+                yield return null;
+                yield return Quiet("a page over it", said);
+                CriticalMass.Runtime.Menu.CharacterPanel.Hide();
+                yield return null;
+                Assert.IsNull(GameObject.Find("Character Preview"), "the closed page leaves nothing of its fighter's picture behind");
+                CamerasHaveTheirPictures("the page closed");
+            }
+            finally
+            {
+                CriticalMass.Runtime.Audio.Sound.SoundDirector.CaptionShown -= hear;
+                CriticalMass.Runtime.Menu.CharacterPanel.Hide();
+            }
+        }
+
+        /// <summary>No camera that is on draws into a picture that is not there. One did on the page over the class page: where there is no graphics
+        /// card it logged errors every frame, and the twelve tests after it failed before their own scene had loaded.</summary>
+        static void CamerasHaveTheirPictures(string page)
+        {
+            foreach (UnityEngine.Camera c in UnityEngine.Camera.allCameras)
+                if (c.targetTexture != null)
+                    Assert.IsTrue(CriticalMass.Runtime.Menu.PagePicture.HasGraphics && c.targetTexture.IsCreated(), page + ": " + c.name + " draws into " + c.targetTexture.name + ", which is not there");
+        }
+
+        static IEnumerator Quiet(string page, System.Collections.Generic.List<string> said)
+        {
+            SimDriverBehaviour driver = Driver();
+            Assert.IsTrue(driver.Request.Backdrop, page + ": a match runs behind it");
+            CamerasHaveTheirPictures(page);
+            CriticalMass.Runtime.Audio.Sound.SoundDirector sounds = CriticalMass.Runtime.Audio.Sound.SoundDirector.Instance;
+            World w = driver.World;
+            driver.TimeScale = 0;
+            yield return null;
+            said.Clear();
+            for (int round = 0; round < 3; round++)
+            {
+                int before = sounds.Played;
+                World.PushEvent(w, SimEventType.HillOwnerChange, round % 2, 1 - round % 2, w.Map.Hill.X, w.Map.Hill.Z, round);
+                World.PushEvent(w, SimEventType.HutLevel, 0, 0, w.Map.Pads[0].X, w.Map.Pads[0].Z, 2);
+                World.PushEvent(w, SimEventType.Explosion, 0, -1, w.Map.Hill.X, w.Map.Hill.Z, 3);
+                driver.StepTicks(4);
+                Assert.AreEqual(before, sounds.Played, page + ": a sound of the match behind it");
+                yield return null;
+                yield return null;
+            }
+            CollectionAssert.IsEmpty(said, page + ": captions");
+            if (Banner.Instance != null)
+            {
+                Banner.Show(new BannerSpec { Headline = "HATCHED", HoldSeconds = 3 });
+                yield return null;
+                yield return null;
+                var g = (CanvasGroup)typeof(Banner).GetField("_group", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(Banner.Instance);
+                Assert.IsTrue(g == null || g.alpha <= 0f, page + ": a banner");
+            }
+            Assert.IsFalse(CriticalMass.Runtime.Audio.Announcer.IsSpeaking, page + ": the announcer speaks");
+            Assert.IsNull(DemoMessages.Text, page + ": news");
+            Assert.IsFalse(CriticalMass.Runtime.Codex.CaptionBar.IsShowing, page + ": " + CriticalMass.Runtime.Codex.CaptionBar.Current);
+            GameHud hud = driver.GetComponent<GameHud>();
+            Assert.IsTrue(hud == null || !hud.enabled, page + ": the match's own screen is off");
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator TimerExpiryAtCloseScoresShowsResultsWithinASecondAndPlayAgainWorks()
         {

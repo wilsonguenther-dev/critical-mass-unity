@@ -49,7 +49,13 @@ namespace CriticalMass.Runtime.Hud
             if (g.alpha != a) g.alpha = a;
         }
 
-        static readonly string[] Scoring = { "The hill is empty", "Azure is scoring", "Crimson is scoring", "Both teams are on the hill" };
+        // Why the points go up: who is on the hill. "Crimson is scoring" did not say it, and somebody in his base thought that he was on it.
+        static readonly string[] Scoring = { "Nobody is on the hill", "Azure is on the hill and scores", "Crimson is on the hill and scores", "Both teams are on the hill: no points" };
+        /// <summary>The same behind "Azure leads by 12.", where there is less room.</summary>
+        static readonly string[] Holds = { "Nobody is on the hill", "Azure is on the hill", "Crimson is on the hill", "Both are on the hill" };
+        /// <summary>Both teams are in the ring and one of them scores all the same: why. By heads, or, with as many heads or fewer, by a Warrior (MechRules.HillWeight).</summary>
+        static readonly string[] More = { "More Azure on the hill: they score", "More Crimson on the hill: they score" },
+            Double = { "Warriors count twice: Azure scores", "Warriors count twice: Crimson scores" };
         static readonly string[,,] Leads = new string[4, 2, 1000];
         static readonly string[] Tied = new string[4];
 
@@ -59,11 +65,19 @@ namespace CriticalMass.Runtime.Hud
             if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
             int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
             if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
-            if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Scoring[i];
+            if (s.FreePlay || s.ClockRemaining > LastSeconds) return i == 0 && s.KaijuBlocksHill >= 0 ? "Nobody is scoring" : Why(s, i) ?? Scoring[i];
             int by = Mathf.Min(999, Mathf.Abs(s.ScoreAzure - s.ScoreCrimson));
-            if (by == 0) return Tied[i] ??= "Tied. " + Scoring[i];
+            if (by == 0) return Tied[i] ??= "Tied. " + Holds[i];
             int t = s.ScoreAzure > s.ScoreCrimson ? 0 : 1;
-            return Leads[i, t, by] ??= DemoHudWords.TeamName((TeamId)t) + " leads by " + NumberCache.Int(by) + ". " + Scoring[i];
+            return Leads[i, t, by] ??= DemoHudWords.TeamName((TeamId)t) + " leads by " + NumberCache.Int(by) + ". " + Holds[i];
+        }
+
+        static string Why(HudState s, int i)
+        {
+            if ((i != 1 && i != 2) || s.OnHillAzure <= 0 || s.OnHillCrimson <= 0) return null;
+            int heads = s.OnHillAzure - s.OnHillCrimson, counted = s.CountedAzure - s.CountedCrimson;
+            if (i == 2) { heads = -heads; counted = -counted; }
+            return heads > 0 ? More[i - 1] : counted > 0 ? Double[i - 1] : null;
         }
 
         /// <summary>The egg box's two lines.</summary>
@@ -81,7 +95,7 @@ namespace CriticalMass.Runtime.Hud
         }
 
         public static string FedLine(double azure, double crimson) =>
-            azure > crimson ? "Azure fed it more" : crimson > azure ? "Crimson fed it more" : azure > 0 ? "Both fed it the same" : "Nobody has fed it yet";
+            azure > crimson ? "Azure fed it more" : crimson > azure ? "Crimson fed it more" : azure > 0 ? "Feed it more to win" : "Nobody has fed it yet";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()

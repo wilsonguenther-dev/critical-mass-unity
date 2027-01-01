@@ -52,13 +52,24 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The whole run stops here, whatever it is waiting for (wall seconds).</summary>
         public const float RunLimit = 1200f;
 
+        /// <summary>In the Unity Editor the tour runs only while this key holds its parts ("water", "hatch-moment", "whole" for the whole match)
+        /// and -demoTour stands on the Editor's own start line (tools/hands/tour.py); an ordinary Play never starts it.</summary>
+        public const string EditorKey = "cm.tour.parts";
+#if UNITY_EDITOR
+        static string EditorParts => UnityEditor.SessionState.GetString(EditorKey, "");
+#else
+        static string EditorParts => "";
+#endif
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
-            if (Application.isEditor || Application.isBatchMode || !(AutoplayArgs.HasAutomationFlag(Flag) || AutoplayArgs.HasAutomationFlag(DoctorFlag))) return;
+            if ((Application.isEditor && EditorParts.Length == 0) || Application.isBatchMode || !(AutoplayArgs.HasAutomationFlag(Flag) || AutoplayArgs.HasAutomationFlag(DoctorFlag))) return;
             CriticalMass.Runtime.View.Art.PoseDoctor.On = true;
+            if (Application.isEditor) DemoBuild.On = true;   // the demo's own menus, as in the build
             GameFlow.ForceEnabled = true;
             StoryIntro.PlayOnFirstLaunch = false;
+            ClassFirst.First = false;   // PLAY goes straight in; the part class-first asks for the page itself
             Application.runInBackground = true;
             if (ParseSize(Word(SizeFlag), out int w, out int h)) (W, H) = (w, h);
             else if (Word(SizeFlag) != null) Debug.LogWarning($"{LogTag} {SizeFlag} {Word(SizeFlag)} is not a size like 1280x720; using {W}x{H}");
@@ -71,6 +82,7 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The word after a flag on the command line, or null.</summary>
         static string Word(string flag)
         {
+            if (EditorParts.Length > 0 && flag == PartFlag) return EditorParts == "whole" ? null : EditorParts;
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++) if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
             return null;
@@ -93,7 +105,7 @@ namespace CriticalMass.Runtime.Game
         IEnumerator Start()
         {
             _startedAt = Time.realtimeSinceStartup;
-            _whole = AutoplayArgs.HasAutomationFlag(WholeFlag);
+            _whole = EditorParts == "whole" || AutoplayArgs.HasAutomationFlag(WholeFlag);
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
             if (Word(PartFlag) != null) { yield return Parts(Word(PartFlag)); Finish("done"); yield break; }
@@ -118,6 +130,9 @@ namespace CriticalMass.Runtime.Game
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
             Application.Quit(code);
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#endif
         }
 
         // ---------------------------------------------------------------- what is on screen

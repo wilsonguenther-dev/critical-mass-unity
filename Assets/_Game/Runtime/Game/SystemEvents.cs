@@ -81,7 +81,7 @@ namespace CriticalMass.Runtime.Game
 
         void OnApplicationFocus(bool focus)
         {
-            if (focus || Application.isEditor) return;
+            if (focus || Application.isEditor || WindowFocus.Ignored) return;
             PauseMenu menu = FindMenu(out _, out bool live);
             if (!live || menu == null || menu.IsOpen) return;
             menu.Pause();

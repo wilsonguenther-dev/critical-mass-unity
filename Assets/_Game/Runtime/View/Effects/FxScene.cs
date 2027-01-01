@@ -439,7 +439,11 @@ namespace CriticalMass.Runtime.View.Effects
                     double h = Ground(e.X, e.Z);
                     double facing = e.A >= 0 && e.A < w.ActorCount ? w.Actors[e.A].Facing : Math.Atan2(-e.DirZ, -e.DirX);
                     double fx = JsMath.Cos(facing), fz = JsMath.Sin(facing);
-                    Vector3 p = W(e.X + fx * 0.7, h + 0.95, e.Z + fz * 0.7);
+                    // the demo: on the shield he holds out in front (ShieldHold)
+                    bool held = DemoHooks.On(w);
+                    double reach = held ? CriticalMass.Runtime.View.Anim.ShieldHold.Ahead : 0.7;
+                    Vector3 p = W(e.X + fx * reach, h + (held ? CriticalMass.Runtime.View.Anim.ShieldHold.Up : 0.95), e.Z + fz * reach);
+                    if (held && CriticalMass.Runtime.View.Anim.ShieldHold.Where(e.A, out Vector3 drawn)) p = drawn;
                     // lane C fix round (defect 6): a block must read as a BLOCK in both cameras: a steel clang star, a wide
                     // shield-face ripple and a camera-facing steel ring, 0.3 s or longer (bigger when it is my block or my hit).
                     bool own = e.Local;
@@ -498,6 +502,7 @@ namespace CriticalMass.Runtime.View.Effects
                     Vector3 c = W(e.X, h + 0.08, e.Z);
                     Color32 col = e.Kind == FxKind.BerserkLock ? Berserk : e.Kind == FxKind.Hatch ? DustLight : Warn;
                     float big = e.Kind == FxKind.KaijuRoar ? 1f : 1.6f;
+                    if (e.Kind == FxKind.Hatch && Demo.HatchMoment.Now) { RustleArea(e.X, e.Z, 4.0, t, seed); break; }   // light and one wave of dust instead (EggOpens)
                     AddRing(t, c, 1.2f, 4.5f * big, 0.22f, S(0.45), col, 1);
                     AddRing(t + S(0.12), c, 1.2f, 3.4f * big, 0.16f, S(0.4), col, 1);
                     if (e.Kind != FxKind.KaijuRoar) AddRing(t + S(0.24), c, 1.0f, 6.5f, 0.3f, S(0.6), col, 1);
@@ -986,7 +991,10 @@ namespace CriticalMass.Runtime.View.Effects
                 if (r.Kind == 0) ground.Ring(c, gr, gu, rad - wd * 0.5f, rad - wd * 0.1f, 0, Mathf.PI * 2f, seg, A(SparkWhite, fade * 0.8f));
             }
 
+            HatchLightGlow = Color.clear;
             DrawEgg(w, ground, air, now, camRight, camUp);
+            DrawGrowingUp(w, ground, air, camRight, camUp);
+            DrawKaijuSide(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
             DrawShields(w, air, now);
@@ -1599,6 +1607,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         private void DrawShields(World w, FxMeshBuilder air, double now)
         {
+            if (DemoHooks.On(w)) return;   // there the shield itself is held out to be seen, with the wall of light round it (SkillFxCore)
             double half = Damage.ShieldHalfArcDeg * Math.PI / 180;
             for (int i = 0; i < w.ActorCount; i++)
             {

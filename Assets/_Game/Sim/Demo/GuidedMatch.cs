@@ -19,12 +19,19 @@ namespace CriticalMass.Sim.Core
         Crown, Ring, Scores,
         Bush,
         Bridge, Dig, PutBack,
-        ThrowTnt, LandTnt, Crater,
+        ThrowTnt, LandTnt,
+        /// <summary>It went off and made no hole: he has to throw another one.</summary>
+        ThrowAgain, Crater,
         Wall, Stack, Walls,
         Friends, Heal, KeepUp,
 
+        /// <summary>A Builder's first wall of the match stands: a wrong one can be broken again. Said once, with the first jobs or without.</summary>
+        BreakOwn,
+
         // for everybody
-        Pillar, Follow, Stand, HillWins, EggNews, Gather, Throw, Feed,
+        /// <summary>Only for who stands beside one, has been on the hill, and would make a ramp of it from where he stands. Never the first thing.</summary>
+        Pillar,
+        Follow, Stand, HillWins, EggNews, Gather, Throw, Feed,
         /// <summary>Who the kaiju chose.</summary>
         Hatch,
     }
@@ -52,8 +59,14 @@ namespace CriticalMass.Sim.Core
         public const double ReadFor = 4;
         /// <summary>A walk to a job gives up after this; a job on the spot after that.</summary>
         public const double WalkWait = 40, HandWait = 20;
-        /// <summary>The pillar line gives up at this moment of the match; the next ones this long after they came up.</summary>
-        public const double PillarUntil = 55, PillarUntilAlone = 40, StandWait = 40, GatherWait = 45;
+        /// <summary>A line of everybody's gives up this long after it came up.</summary>
+        public const double StandWait = 40, GatherWait = 45;
+        /// <summary>Without the first jobs: for this long there is one thing to do, for every class, and it is the one that wins: the hill.</summary>
+        public const double OneThingFor = 30;
+        /// <summary>Then the goal of his own class has the line for this long, before the bulbs that everybody is told about: a Healer heard of bulbs first.</summary>
+        public const double OwnFor = 30;
+        /// <summary>The pillar is worth a line this near to it, and for so long in a match.</summary>
+        public const double PillarNear = 4.5, PillarFor = 8;
         /// <summary>A Warrior has felt the ring after this; this much scoring counts as having understood the hill.</summary>
         public const double RingDone = 5, StandDone = 10;
         /// <summary>A friend with less than this share of his health is hurt.</summary>
@@ -74,6 +87,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>The first job is still going on: nothing else may take the line but an alarm or an answer.</summary>
         public bool OnTheJob => Step >= GuideStep.Quiet && Step <= GuideStep.KeepUp;
 
+        /// <summary>The first seconds of his match, with the hill as the one thing to do: no other job, mark or tip comes now.</summary>
+        public bool OneThing => !_jobs && _last < OneThingFor && (Step == GuideStep.Follow || Step == GuideStep.Stand);
+
         static readonly GuideStep[][] Jobs =
         {
             new[] { GuideStep.Crown, GuideStep.Ring, GuideStep.Scores },
@@ -84,25 +100,28 @@ namespace CriticalMass.Sim.Core
             new[] { GuideStep.Friends, GuideStep.KeepUp },
         };
         static readonly GuideStep[] Shared =
-            { GuideStep.Pillar, GuideStep.Follow, GuideStep.Stand, GuideStep.HillWins, GuideStep.EggNews, GuideStep.Gather, GuideStep.Feed };
+            { GuideStep.Follow, GuideStep.Stand, GuideStep.HillWins, GuideStep.EggNews, GuideStep.Gather, GuideStep.Feed };
 
         World _world;
         GuideMemory _memory;
-        bool _fresh, _jobs;
+        bool _fresh, _jobs, _own;
         int _head, _tick, _job, _at, _known, _did;
         ClassId _cls;
-        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown;
-        bool _pillar, _arrived, _stood, _thrown, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here;
+        double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt, _ownShown;
+        bool _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
         // the place of the class's job, and the last square he changed himself
         bool _hasSpot, _hasMine;
         double _spotX, _spotZ, _mineX, _mineZ;
         int _friend = -1;
 
+        /// <summary>He has fed the egg himself in this match.</summary>
+        public bool HasFed => _fed;
+
         /// <summary>True when w is not the match this guide is following (another one, or the same one started again).</summary>
         public bool IsNew(World w) => w != _world || w.Tick < _tick;
 
-        /// <summary>jobs = with the quiet start, who he is, his class's first job and the two sentences about winning. Without: the pillar,
-        /// the hill and the egg from the first second, for every class.</summary>
+        /// <summary>jobs = with the quiet start, who he is, his class's first job and the two sentences about winning. Without: the hill
+        /// from the first second, for every class, and then the egg.</summary>
         public void Begin(World w, GuideMemory memory = null, bool jobs = true)
         {
             _jobs = jobs;
@@ -114,18 +133,20 @@ namespace CriticalMass.Sim.Core
             _since = _last;
             _whoAt = _last < QuietFor ? QuietFor : _last;   // switched on in the middle of a match: no quiet
             _hatchedAt = -1;
-            _ring = _healShown = 0;
-            _pillar = _arrived = _stood = _thrown = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = false;
+            _ring = _healShown = _breakShown = _pillarShown = _ownShown = 0;
+            _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
             _fresh = true;
             Step = GuideStep.None;
         }
 
-        /// <summary>Looks at the match as it is now (any number of ticks later) and decides the step for fighter me.</summary>
-        public void Tick(World w, int me)
+        /// <summary>Looks at the match as it is now (any number of ticks later) and decides the step for fighter me. ownGoal: the goal of his class is not
+        /// done yet and can be done now, so without a step the line is that goal.</summary>
+        public void Tick(World w, int me, bool ownGoal = false)
         {
             _tick = w.Tick;
+            _own = ownGoal;
             if (me < 0 || me >= w.ActorCount) { Step = GuideStep.None; return; }
             Actor a = w.Actors[me];
             double now = w.Match.Time, dt = Math.Max(0, now - _last);
@@ -142,7 +163,7 @@ namespace CriticalMass.Sim.Core
             if (!a.Alive) _since += dt;
             if (w.Match.Hatched && _hatchedAt < 0) _hatchedAt = now;
             if (w.Match.Phase == MatchPhase.Ended) Step = GuideStep.None;
-            else if (w.Match.Hatched) Step = now - _hatchedAt < HatchShown ? GuideStep.Hatch : GuideStep.None;
+            else if (w.Match.Hatched) Step = now - _hatchedAt < HatchShown ? GuideStep.Hatch : TellBreak(w, me, dt) ? GuideStep.BreakOwn : GuideStep.None;
             else Step = BeforeTheHatch(w, me, now, dt);
         }
 
@@ -186,13 +207,9 @@ namespace CriticalMass.Sim.Core
             _arrived |= _here;
             if (_here) _ring += dt;
             _stood |= a.HillSeconds >= StandDone;
-            if (a.Cls == ClassId.Demolitions && !_tnt)
-                foreach (Bomb b in w.Demolitions.Bombs) _tnt |= b.Active && b.Owner == me;
-            if (!_thrown && w.Demo != null)
-            {
-                BiomassDemoState piles = w.Demo.Biomass;
-                for (int k = 0; k < BiomassDemoState.PileCapacity && !_thrown; k++) _thrown = piles.PileUnits[k] > 0 && piles.PileOwner[k] == me;
-            }
+            if (a.Cls == ClassId.Demolitions)
+                foreach (Bomb b in w.Demolitions.Bombs) if (b.Active && b.Owner == me) { _tnt = true; _flewAt = w.Match.Time; }
+            _had |= Holds(w, me);
             if (_pillar) Did(GuideStep.Pillar);
             if (_stood) Did(GuideStep.Stand);
             if (_fed) Did(GuideStep.Gather);
@@ -208,7 +225,37 @@ namespace CriticalMass.Sim.Core
                 _warned = true;
                 Warnings++;
             }
-            return (_jobs ? FirstJob(w, me, now, dt) : GuideStep.None) is GuideStep first && first != GuideStep.None ? first : Common(w, me, now);
+            GuideStep first = _jobs ? FirstJob(w, me, now, dt) : GuideStep.None;
+            if (first != GuideStep.None) return first;
+            bool one = !_jobs && now < OneThingFor;
+            GuideStep aside = one ? GuideStep.None : TellBreak(w, me, dt) ? GuideStep.BreakOwn : TellPillar(w, me, dt) ? GuideStep.Pillar : GuideStep.None;
+            if (aside == GuideStep.None) return Common(w, me, now, dt);
+            _since += dt;   // the step it stands in front of waits
+            return aside;
+        }
+
+        /// <summary>He is a Builder, has built, and his blows break it again (DemoHooks.Breaks): true for ReadFor seconds of the match, once.</summary>
+        bool TellBreak(World w, int me, double dt)
+        {
+            if (_breakTold || !_wall || _cls != ClassId.Builder || w.Demo == null || !DemoHooks.Cfg(w).Breaks.OwnWalls) return false;
+            _breakTold = Is(_known, GuideStep.BreakOwn) || _breakShown >= ReadFor;
+            if (_breakTold) return false;
+            if (w.Actors[me].Alive) _breakShown += dt;
+            Did(GuideStep.BreakOwn);
+            return true;
+        }
+
+        /// <summary>He stands beside a pillar and a blow from here makes a ramp of it: that is worth a line, once he knows the hill.</summary>
+        bool TellPillar(World w, int me, double dt)
+        {
+            if (_pillar || !_arrived || _here || _pillarShown >= PillarFor || Is(_known, GuideStep.Pillar) || !w.Actors[me].Alive || w.Actors[me].CarryAmount > 0) return false;
+            int k = Pillar(w, me);
+            if (k < 0) return false;
+            DecorationDef d = w.Map.Decorations[k];
+            double dx = d.Cx + 0.5 - w.X[me], dz = d.Cz + 0.5 - w.Z[me];
+            if (dx * dx + dz * dz > PillarNear * PillarNear || Topple.ModeFor(d, w.X[me], w.Z[me]) != Topple.Ramp) return false;
+            _pillarShown += dt;
+            return true;
         }
 
         /// <summary>The quiet seconds, who he is and his class's job; None when that is over.</summary>
@@ -218,7 +265,12 @@ namespace CriticalMass.Sim.Core
             if (now < _whoAt + WhoFor) return GuideStep.Who;
             GuideStep[] job = Jobs[(int)_cls];
             while (_job < job.Length && JobPassed(w, me, job[_job], now)) { _job++; _since = now; }
-            if (_job < job.Length) return job[_job] == GuideStep.Friends && HurtFriend(w) ? GuideStep.Heal : job[_job];
+            if (_job < job.Length)
+            {
+                if (job[_job] == GuideStep.Throw && !Holds(w, me)) return GuideStep.Bush;   // his hands are empty and the egg got nothing: once more
+                if (job[_job] == GuideStep.LandTnt && _tnt && !_crater && now - _flewAt > 0.5) return GuideStep.ThrowAgain;
+                return job[_job] == GuideStep.Friends && HurtFriend(w) ? GuideStep.Heal : job[_job];
+            }
             // a Healer whose friends were all well until now: the lesson comes when one is hurt, not by the clock
             if (_cls == ClassId.Healer && !Is(_known, GuideStep.Friends) && !_healed && _healShown < HandWait && HurtFriend(w))
             {
@@ -229,10 +281,16 @@ namespace CriticalMass.Sim.Core
             return GuideStep.None;
         }
 
-        GuideStep Common(World w, int me, double now)
+        GuideStep Common(World w, int me, double now, double dt)
         {
             for (; _at < Shared.Length && Passed(w, me, Shared[_at], now); _at++) _since = now;
             if (_at >= Shared.Length) return GuideStep.None;
+            if (_own && !_jobs && _cls != ClassId.Farmer && Shared[_at] == GuideStep.Gather && !Holds(w, me) && _ownShown < OwnFor)
+            {
+                _ownShown += dt;
+                _since += dt;   // the bulbs wait for it
+                return GuideStep.None;
+            }
             return Holds(w, me) && (Shared[_at] == GuideStep.Gather || Shared[_at] == GuideStep.Feed) ? GuideStep.Throw : Shared[_at];
         }
 
@@ -251,7 +309,7 @@ namespace CriticalMass.Sim.Core
                 case GuideStep.Bush: return Holds(w, me) || _fed || wait >= WalkWait;
                 case GuideStep.Throw:
                     if (_fed) Finished(s);
-                    return _fed || !Holds(w, me);
+                    return _fed || (!Holds(w, me) && (!_had || wait >= WalkWait));   // who never picked anything up is not sent a second time
                 case GuideStep.Bridge: return _dug || !_hasSpot || Terraform.CircleHitsCell(w.X[me], w.Z[me], w.Config.Abilities.MinerTerraform.Reach, (int)_spotX, (int)_spotZ) || wait >= WalkWait;
                 case GuideStep.Dig:
                     if (_dug) Finished(s);
@@ -283,23 +341,24 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>Done, known from earlier matches, or it has waited long enough. Who fed the egg has learned to carry: he is not
-        /// sent back to a bush. The hill is the Warrior's own job and the egg the Farmer's: no pillar on their way.</summary>
+        /// sent back to a bush.</summary>
         bool Passed(World w, int me, GuideStep s, double now)
         {
             double wait = now - _since;
             switch (s)
             {
-                case GuideStep.Pillar:
-                    return _pillar || Is(_known, s) || now >= (_jobs ? PillarUntil : PillarUntilAlone) || (_jobs && (_cls == ClassId.Warrior || _cls == ClassId.Farmer)) || Pillar(w, me) < 0;
                 case GuideStep.Follow: return _arrived || Is(_known, GuideStep.Stand);
-                case GuideStep.Stand: return _stood || Is(_known, s) || (_jobs && _cls == ClassId.Warrior && _ring >= RingDone) || wait >= StandWait;
+                case GuideStep.Stand:
+                    if (!_jobs && now < OneThingFor) return false;   // nothing new before he has found his feet
+                    return _stood || Is(_known, s) || (_jobs && _cls == ClassId.Warrior && _ring >= RingDone) || wait >= StandWait;
                 case GuideStep.HillWins:
                 case GuideStep.EggNews:
                     if (!_jobs || Is(_known, s)) return true;
                     if (wait < ReadFor) return false;
                     Did(s);
                     return true;
-                case GuideStep.Gather: return _thrown || _fed || Is(_known, s) || wait >= GatherWait;
+                case GuideStep.Gather: return _fed ||   // a throw that missed is not a feeding
+                    Is(_known, s) || wait >= GatherWait;
                 default: return _fed || Is(_known, GuideStep.Gather);
             }
         }
@@ -355,6 +414,7 @@ namespace CriticalMass.Sim.Core
                 case GuideStep.Bridge:
                 case GuideStep.Dig:
                 case GuideStep.ThrowTnt:
+                case GuideStep.ThrowAgain:
                 case GuideStep.LandTnt:
                 case GuideStep.Wall:
                     x = _spotX;
@@ -380,10 +440,12 @@ namespace CriticalMass.Sim.Core
         public bool Ground(World w, int me, out double x, out double z)
         {
             if (Place(w, me, out x, out z)) return true;
-            if ((Step != GuideStep.Crown && Step != GuideStep.Follow) || me < 0 || me >= w.ActorCount) return false;
+            // Told to stand in the ring and knocked out of it: the mark shows the way back in.
+            bool inRing = Step == GuideStep.Ring || Step == GuideStep.Stand;
+            if ((!inRing && Step != GuideStep.Crown && Step != GuideStep.Follow) || me < 0 || me >= w.ActorCount) return false;
             HillDef hill = w.Map.Hill;
             double dx = w.X[me] - hill.X, dz = w.Z[me] - hill.Z, d = Math.Sqrt(dx * dx + dz * dz), r = w.Config.Hill.Radius - 1;
-            if (d <= r) return false;
+            if (d <= (inRing ? w.Config.Hill.Radius : r)) return false;
             x = hill.X + dx / d * r;
             z = hill.Z + dz / d * r;
             return true;

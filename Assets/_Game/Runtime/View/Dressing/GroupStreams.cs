@@ -11,7 +11,9 @@ namespace CriticalMass.Runtime.View.Dressing
     /// </summary>
     public sealed class GroupStreams
     {
-        public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>(), UV2 = new List<Vector3>(), UV3 = new List<Vector3>();
+        public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>(), UV2 = new List<Vector3>();
+        /// <summary>The line's direction, and whose the vertex is (FadeOwner).</summary>
+        public readonly List<Vector4> UV3 = new List<Vector4>();
         public readonly List<Color32> C = new List<Color32>();
         public readonly List<Vector2> UV = new List<Vector2>();
         /// <summary>Sway: only filled (and only then given room) for a mesh whose material moves.</summary>

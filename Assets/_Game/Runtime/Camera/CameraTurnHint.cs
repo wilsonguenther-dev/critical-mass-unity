@@ -16,17 +16,19 @@ namespace CriticalMass.Runtime.Camera
         public const double LearnDeg = 30;
         /// <summary>For this long into a match it goes before the words about the ground; after that it takes the line when it is free.</summary>
         public const double FirstSeconds = 30;
+        /// <summary>It has been read after so many seconds on the screen: who leaves the camera alone is not told again until the next player.</summary>
+        public const double ShowSeconds = 8;
         /// <summary>After the stick's picture, by itself, and before the pictures of the two keys.</summary>
         public const string WithStick = "looks around", WithMouse = "Move the mouse to look around", WithKeys = "Look around with";
 
         static bool _read, _done;
-        static double _turned;
+        static double _turned, _shown;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Forget()
         {
             _read = _done = false;
-            _turned = 0;
+            _turned = _shown = 0;
         }
 
         public static bool Done
@@ -38,8 +40,14 @@ namespace CriticalMass.Runtime.Camera
             }
         }
 
+        /// <summary>There is still something to say: he has not turned the camera, and the words were not there long enough to be read.</summary>
+        public static bool Fresh => _shown < ShowSeconds && !Done;
+
         /// <summary>He plays in third person and has not turned the camera yet.</summary>
-        public static bool Due => GroundView.ActiveView == CameraView.ThirdPerson && !Done;
+        public static bool Due => GroundView.ActiveView == CameraView.ThirdPerson && Fresh;
+
+        /// <summary>The words stood on the screen for this long more.</summary>
+        public static void Showed(double seconds) { if (seconds > 0) _shown += seconds; }
 
         /// <summary>His hand turned the camera by so many degrees.</summary>
         public static void Note(double degrees)

@@ -45,7 +45,7 @@ namespace CriticalMass.Runtime.View.Demo
             _hud = GetComponent<GameHud>();
             _canvas = InteractUi.MakeHudCanvas(transform, "Young Kaiju HUD", 12, out _root, out _space);
 
-            _tag = InteractUi.Centred(_space, "Young Kaiju Name", 180f, 60f);
+            _tag = InteractUi.Centred(_space, "Young Kaiju Name", NameW, NameH);
             MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, Name, 2.5f);
             _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 0f, 24f, 180f, 20f, "F5: back to you", 2.5f);
             VectorShape point = MenuUi.Shape(_tag, "Point", ShapeKind.TriangleDown, 82f, 44f, 16f, 14f, Gold, 2f);
@@ -94,6 +94,14 @@ namespace CriticalMass.Runtime.View.Demo
             Point(w);
         }
 
+        const float NameW = 180f, NameH = 60f;
+
+        /// <summary>Where its name and the hint under it lie (screen px, y up): on this head, up canvas units higher; px = pixels in a unit.</summary>
+        public static Rect NameOnScreen(Vector2 head, float up, float px) => new Rect(head.x - NameW * 0.5f * px, head.y + up * px, NameW * px, NameH * px);
+
+        /// <summary>No part of the name would lie over a box of the match screen.</summary>
+        public static bool NameFits(Vector2 head, float up, float px) => !HudKeepOut.Covers(NameOnScreen(head, up, px));
+
         /// <summary>The one pointer: over its head while that is on screen, else on the screen's edge toward it.</summary>
         void Point(World w)
         {
@@ -106,27 +114,27 @@ namespace CriticalMass.Runtime.View.Demo
             if (behind) screen = new Vector2(cam.pixelWidth, cam.pixelHeight) - screen;
             Vector2 local = InteractUi.PixelToCanvas(screen, cam.pixelRect, _canvas.scaleFactor);
             bool inside = !behind && r.Contains(local) && local.y < r.yMax - 60f;
+            float up = 0f;
+            if (inside)
+            {
+                float px = _canvas.scaleFactor;
+                // the hill's own mark is in view: the name steps up over it, never through it
+                Rect hill = GameHud.HillTag, mine = NameOnScreen(screen, 0f, px);
+                if (hill.width > 0f && mine.Overlaps(hill)) up = (hill.yMax - mine.yMin) / px;
+                inside = NameFits(screen, up, px);   // it is behind the score, the clock or the egg's box: the edge marker, which keeps off them, points at it
+            }
             Show(_tag, inside);
             Show(_edge, !inside);
             if (inside)
             {
-                Vector2 at = local + new Vector2(0f, 30f);
-                // the hill's own mark is in view: the name steps up over it, never through it
-                Rect hill = GameHud.HillTag;
-                if (hill.width > 0f)
-                {
-                    float px = _canvas.scaleFactor;
-                    var mine = new Rect(screen.x - 90f * px, screen.y, 180f * px, 60f * px);
-                    if (mine.Overlaps(hill)) at.y += (hill.yMax - mine.yMin) / px;
-                }
-                _tag.anchoredPosition = at;
+                _tag.anchoredPosition = local + new Vector2(0f, NameH * 0.5f + up);
                 Show(_tagHint.rectTransform, HintDue(JuvenileFollow.On, DemoHud.PanelOpen));
                 return;
             }
             int me = LocalSeat.Actor;
             double dx = JuvenileView.DrawnX - w.X[me], dz = JuvenileView.DrawnZ - w.Z[me];
             float dist = (float)Math.Sqrt(dx * dx + dz * dz);
-            if (!DemoMarks.YoungMatters(dist, JuvenileFollow.On, HudEdgeMarkers.PlacedNow)) { Show(_edge, false); return; }
+            if (DemoGuide.OneThing || !DemoMarks.YoungMatters(dist, JuvenileFollow.On, HudEdgeMarkers.PlacedNow)) { Show(_edge, false); return; }
             Vector2 d = local.sqrMagnitude > 1e-4f ? local : Vector2.up;
             float kx = Mathf.Abs(d.x) > 1e-4f ? (r.width * 0.5f - EdgePad) / Mathf.Abs(d.x) : float.MaxValue;
             float ky = Mathf.Abs(d.y) > 1e-4f ? (r.height * 0.5f - EdgePad) / Mathf.Abs(d.y) : float.MaxValue;

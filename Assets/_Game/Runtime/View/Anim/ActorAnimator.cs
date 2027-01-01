@@ -431,6 +431,9 @@ namespace CriticalMass.Runtime.View.Anim
 
             _hitAgeForPose = hasFx ? fx.HitT - (fx.Holding ? fx.HoldOffset : 0) : 1e9;
             if (_fresh == 1 && i == LocalSeat.Actor && !corpse) MeasureAhead(m, actor, cfg);
+            if (_shieldModel != m) { _shieldModel = null; _shieldW = 0f; }
+            bool shieldUp = !corpse && ShieldHold.IsUp(w, actor);
+            if (shieldUp && _shieldModel == null && ShieldHold.Fits(m) && PoseAt(m, ArtMapping.Blocking, 0)) { _shieldSlot = ShieldHold.Measure(m); _shieldAt = m.Bone(ShieldHold.Slot).localPosition; _shieldModel = m; }
             m.BeginPose();
             Vector3 scale = Vector3.one * (hasFx ? fx.Scale : 1f);
             float idleW = 0f;
@@ -521,6 +524,8 @@ namespace CriticalMass.Runtime.View.Anim
             else _load = 0f;
             _pitch += _load;
             Quaternion rot = Quaternion.Euler(0f, (float)_yaw + twist + _whiffTwist, 0f) * Quaternion.Euler(_pitch + _whiffPitch, 0f, _roll);
+            _body.Strike = _whiffPitch == 0f ? Quaternion.identity
+                : rot * Quaternion.Inverse(Quaternion.Euler(0f, (float)_yaw + twist + _whiffTwist, 0f) * Quaternion.Euler(_pitch, 0f, _roll));
             if (!corpse && BodyMotion.On) rot = _body.LeanRotation() * rot;
             if (hasFx) rot = fx.Lean * rot;
             // class moves lane 6 (T2-5): the slide reads as a slide: low, leaning back along the slide, in fast and out over the end
@@ -565,6 +570,16 @@ namespace CriticalMass.Runtime.View.Anim
             if (evaluated) _body.After();
             if (evaluated && !corpse && _demoK > 0) HitFeelDemo.Apply(m, _demoP, (float)_demoK, _tipHand, _tipFar);   // demo: the held wind-up, the strike, the follow-through
             if (evaluated && !corpse && _mvGuardW > 0.01f) ApplyGuardRaise(m);   // class moves readability item 1
+            if (_shieldModel != null)
+            {
+                // demo/shield-seen: the raised shield out in front, whatever the rest of him does; also the frame it is down again, for its size
+                float was = _shieldW;
+                _shieldW = corpse ? 0f : ShieldHold.Weight(_shieldW, shieldUp, (float)Math.Max(0, dSim));
+                bool felt = feed != null && i < feed.BlockTick.Length;
+                if (was <= 0f) _shieldView = default;
+                if (_shieldW > 0f) ShieldHold.Look(ref _shieldView, ShieldHold.Eye(m, Quaternion.Euler(0f, (float)_yaw, 0f)), (float)Math.Max(0, dSim));
+                if (_shieldW > 0f || was > 0f) ShieldHold.Apply(m, _shieldSlot, _shieldAt, _shieldW, felt ? ShieldHold.Kick((w.Tick + alpha - feed.BlockTick[i]) / w.Config.SimHz) : 0f, _shieldView, i);
+            }
             {
                 // Breathing: a 2% chest swell at 0.3 Hz while idle. fix/model-scale: set from the chest's rest scale, never
                 // multiplied in place (a clip without a chest scale curve, or a frozen simTime in a hit-stop, compounded it).
@@ -610,6 +625,13 @@ namespace CriticalMass.Runtime.View.Anim
         }
 
         double _actStart;
+        ModelView _shieldModel;   // demo/shield-seen: the model whose shield arm was measured, its slot's turn in the clip, how far the shield is up
+        Quaternion _shieldSlot;
+        float _shieldW;
+        Vector3 _shieldAt;
+        public ShieldHold.View ShieldView => _shieldView;
+        ShieldHold.View _shieldView;   // demo/shield-up: how it is turned to the camera
+        public float ShieldWeight => _shieldW;
         float _mvGuardW, _mvChargeW, _mvChargeShare, _mvGlideW;   // class moves lane 6: guard, charge and glide pose weights
         /// <summary>Class moves lane 6 (tests, reviewer): the drawn guard / charge / glide pose weights this frame.</summary>
         public float MovesGuardWeight => _mvGuardW;
@@ -685,7 +707,7 @@ namespace CriticalMass.Runtime.View.Anim
             string gatherClip = m.HasClip(set.Gather) ? set.Gather : ArtMapping.Gather;
             float gatherRate = m.HasClip(set.Gather) ? set.GatherRate : 1f;
             bool gathering = actor.GatherProgress > 0 && speed < 0.3;
-            if (BodyMotion.On) _moveShown = BodyMotion.EaseMove(_moveShown, move, loopDt);
+            if (BodyMotion.On) _moveShown = BodyMotion.EaseMove(_moveShown, move, loopDt, _body.Turning || Math.Abs(_yawVel) > BodyMotion.FastTurn);
             else _moveShown = move;
             _gather = Approach(_gather, gathering ? 1f : 0f, loopDt, GatherFade);
             if (_gather > 0f) _gatherT += loopDt * gatherRate;
@@ -815,6 +837,7 @@ namespace CriticalMass.Runtime.View.Anim
             }
             Watch(w, i, _lastPoseT);
             float busy = Mathf.Max(_actClip != null ? _lastActW : 0f, Mathf.Max(_mvGuardW, hit ? 1f : 0f));
+            _body.Walking = _moveShown;
             _body.Apply(m, BodyFeel.Of(actor.Cls), _yaw, air ? 0f : 1f - Mathf.Clamp01(_legActW), air ? 0f : _settled, 1f - Mathf.Clamp01(busy), groundL, groundR, i, (float)dt);
             groundL = _body.GroundUnder(0);
             groundR = _body.GroundUnder(1);
@@ -846,7 +869,7 @@ namespace CriticalMass.Runtime.View.Anim
         /// markers made the backward-diagonal blend slide 0.39 u/u). Only the ground speed comes from the class.</summary>
         public static float Plant(string source, string clip) => ClipFacts.LeftPlant(clip, IsRunClip(clip) ? 0.203f : 0.281f);
 
-        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
+        static bool IsRunClip(string c) => c == ArtMapping.Run || c == ArtMapping.RunBack || c == ArtMapping.StrafeL || c == ArtMapping.StrafeR;
 
         /// <summary>Adds a locomotion clip, resolving clips this model lacks (the 8-clip set) and merging duplicates.</summary>
         void AddEntry(ModelView m, Locomotion.Dir d, float w, int k, bool runBand)
@@ -1149,7 +1172,7 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 _actAge = age;
                 double since = rawAge - windup;
-                double ws = whiff && !_feinting ? HitFeelTuning.WhiffShape(since) : 0;
+                double ws = whiff && !_feinting ? HitFeelTuning.WhiffShape(since) * ShieldHold.Stumble(_shieldW) : 0;
                 float sign = actor.Cls == ClassId.Farmer ? -1f : 1f;
                 _whiffTwist = (float)(sign * HitFeelTuning.WhiffOverRotateDeg * ws);
                 _whiffPitch = (float)(HitFeelTuning.WhiffLeanDeg * ws);
@@ -1566,7 +1589,8 @@ namespace CriticalMass.Runtime.View.Anim
         {
             float k = Mathf.Clamp01(_mvGuardW) * 0.9f;
             Transform root = m.Transform;
-            Vector3 f = root.forward, u = root.up, r = root.right;
+            Quaternion front = ShieldHold.Front(m);   // where he looks: the root itself looks out of his back, and so did this guard
+            Vector3 f = front * Vector3.forward, u = front * Vector3.up, r = front * Vector3.right;
             Arm(m.Bone("upperarm.r"), m.Bone("lowerarm.r"), m.Bone("hand.r"), true);
             Arm(m.Bone("upperarm.l"), m.Bone("lowerarm.l"), m.Bone("hand.l"), false);
 

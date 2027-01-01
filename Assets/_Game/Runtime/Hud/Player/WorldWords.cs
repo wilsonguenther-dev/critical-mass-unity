@@ -191,7 +191,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case "PARRY": case "PARRIED": return 6;
                 case "GUARD BREAK": case "GUARD BROKEN": return 5;
                 case "FINISHER": return 4;
-                case "BLOCKED": return 3;
+                case ActionTags.Blocked: case ActionTags.FirstBlockWord: case ActionTags.HeBlocked: case ActionTags.IBlocked: return 3;
                 case "COUNTER!": case "PUNISH!": return 2;
                 default: return 1;
             }
@@ -305,6 +305,10 @@ namespace CriticalMass.Runtime.Hud.Player
             for (int i = 0; i < Keys; i++) _keyAt[i] = 0f;
         }
 
+        /// <summary>One frame of a word's life counts at most this much (s): a word raised next to a long frame was over before anybody saw it.</summary>
+        public const float LongestFrame = 0.1f;
+        public static float Aged(float age, float dt) => age + Mathf.Min(dt, LongestFrame);
+
         public void Tick(World w, double alpha, UnityEngine.Camera cam, float scale, float dt)
         {
             bool calm = CriticalMass.Runtime.Menu.GameSettings.ReduceMotion;
@@ -312,7 +316,7 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 Slot s = _slots[i];
                 if (!s.Active) continue;
-                s.Age += dt;
+                s.Age = Aged(s.Age, dt);
                 if (s.Age >= s.Life) { s.Active = false; PxUi.Show(s.Rt, false); continue; }
                 float t = s.Age / s.Life;
                 if (s.Row && s.Actor < w.ActorCount)
@@ -326,11 +330,11 @@ namespace CriticalMass.Runtime.Hud.Player
                         // readability-3 item 1: BESIDE the name tag (its height, clear of the name and the bar under it), on
                         // the side away from the other fighter of the pair (me / my opponent), never above the tag
                         float side = SideFor(w, s.Actor, alpha, cam, hp);
-                        float half = s.Rt.sizeDelta.x * 0.5f;
+                        float half = s.Rt.sizeDelta.x * 0.5f * s.Rt.localScale.x;   // a word drawn larger keeps clear of the tag too
                         s.Rt.anchoredPosition = hp / scale + new Vector2(side * (UnitStack.NameHalfWMax * tag + 8f + half), 0f);
                     }
                     else if (DemoHud.Active && s.Actor == HudBinder.LocalActor && DemoHudView.YouRect.width > 0f)   // over my own tag, never on my body
-                        s.Rt.anchoredPosition = new Vector2(hp.x / scale, DemoHudView.YouRect.yMax + 4f + PillH * 0.5f + s.Stack * (PillH + 4f));
+                        s.Rt.anchoredPosition = new Vector2(hp.x / scale, DemoHudView.YouRect.yMax + 4f + PillH * 0.5f * s.Rt.localScale.y + s.Stack * (PillH + 4f));
                     else s.Rt.anchoredPosition = hp / scale + new Vector2(0f, UnitStack.TagRowUp(tag, s.Stack));
                 }
                 else

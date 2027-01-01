@@ -229,7 +229,7 @@ namespace CriticalMass.Runtime.View.Dressing
             Rock(hatched ? double.NaN : left);
             if (_painted == null) return;
             double since = sim - _brokeAt;
-            if (!hatched || since < 1.5) _painted.Tint(HatchMoment.Leans(w), hatched ? HatchStory.LightAfter(since) : HatchStory.Light(left), Time.deltaTime);
+            if (!hatched || since < 1.5) _painted.Tint(HatchMoment.Leans(w), HatchStory.Shown(hatched ? double.NaN : left, since, Effects.FeelGate.ReduceFlashing), Time.deltaTime);
         }
 
         Vector3? _restAt;

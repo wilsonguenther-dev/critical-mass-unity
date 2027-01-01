@@ -979,7 +979,9 @@ namespace CriticalMass.Runtime.Menu
 
         public const string DemoControls = "DEMO CONTROLS", DemoRestart = "RESTART";
         /// <summary>The demo build's whole pause menu, top to bottom.</summary>
-        public static readonly string[] DemoRoot = { "RESUME", "CHANGE CLASS", DemoControls, GuideRow, "SETTINGS", DemoRestart, "QUIT" };
+        public static readonly string[] DemoRoot = { "RESUME", "CHANGE CLASS", DemoControls, GuideRow, "CONTROLS", "SETTINGS", DemoRestart, "QUIT" };
+        /// <summary>The demo's lines under RESUME: from y on, one every so much, each so high.</summary>
+        public const float DemoTop = 275f, DemoStride = 88f, DemoHigh = 78f;
         const string GuideRow = "GUIDE";
         static string GuideWords => GameSettings.GuideOn ? "Guide: On" : "Guide: Off";
 
@@ -1030,7 +1032,7 @@ namespace CriticalMass.Runtime.Menu
             if (demo)
             {
                 labels = new List<string>(DemoRoot);
-                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, SwitchGuide, () => ShowSettings(FirstTab), RestartMatch, QuitToTitle };
+                acts = new List<Action> { Resume, ShowClassPicker, OpenDemoPanel, SwitchGuide, ShowControls, () => ShowSettings(FirstTab), RestartMatch, QuitToTitle };
             }
             for (int e = 0; !demo && e < _extraDefs.Count; e++)
             {
@@ -1076,10 +1078,10 @@ namespace CriticalMass.Runtime.Menu
             var items = new List<MenuItem>();
             for (int i = 0; i < n; i++)
             {
-                float y = i == 0 ? 226f : 258f + i * 105f;
+                float y = i == 0 ? 226f : DemoTop + i * DemoStride;
                 MenuItem it = demo
-                    ? MenuUi.Item(page, labels[i], bold ? 170f + MenuLook.Slide(y, 226f) : 690f, y, 540f, i == 0 ? 122f : 92f, labels[i], MenuItem.Kind.Button,
-                        i == 0 ? 78 : 56, true, CMTokens.Display, i == 0 ? "gold-l" : null)
+                    ? MenuUi.Item(page, labels[i], bold ? 170f + MenuLook.Slide(y, 226f) : 690f, y, 540f, i == 0 ? 122f : DemoHigh, labels[i], MenuItem.Kind.Button,
+                        i == 0 ? 78 : 52, true, CMTokens.Display, i == 0 ? "gold-l" : null)
                     : MenuUi.Item(page, labels[i], 700f, y0 + i * stride, 520f, itemH, labels[i], MenuItem.Kind.Button,
                     n <= 10 ? 28 : 26, true, CMTokens.Display);
                 it.Body.Radius = 16f;
@@ -1683,7 +1685,7 @@ namespace CriticalMass.Runtime.Menu
                 Slider(tab, 6, "ANNOUNCER", () => GameSettings.AnnouncerVolume, v => GameSettings.AnnouncerVolume = v),
                 Stepper(tab, 7, "LESS SOUND", () => GameSettings.LessSound ? "ON" : "OFF", d => GameSettings.LessSound = !GameSettings.LessSound),
             };
-            Note(tab, 8, "A mute keeps the slider's level. Less sound keeps your own sounds, threats and big moments.");
+            Note(tab, 8, "A mute keeps the slider's level. Less sound keeps your own sounds, threats and the big events.");
             ChainInTab(items);
             return tab.gameObject;
         }

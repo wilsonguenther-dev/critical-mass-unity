@@ -33,7 +33,24 @@ namespace CriticalMass.Runtime.PlayTests
         {
             SanityWorld.Reset();
             _w = null;
+            foreach (ClassId c in ClassIds.All) NewModel(c, null);
         }
+
+        /// <summary>Which model the class shows: the new fighter of the demo (true), the old one (false), or what the match says (null).</summary>
+        static void NewModel(ClassId c, bool? on)
+        {
+            switch (c)
+            {
+                case ClassId.Warrior: ArtMapping.SetNewWarriorForTests(on); break;
+                case ClassId.Miner: ArtMapping.SetNewMinerForTests(on); break;
+                case ClassId.Farmer: ArtMapping.SetNewFarmerForTests(on); break;
+                case ClassId.Demolitions: ArtMapping.SetNewDemolitionsForTests(on); break;
+                case ClassId.Builder: ArtMapping.SetNewBuilderForTests(on); break;
+                case ClassId.Healer: ArtMapping.SetNewHealerForTests(on); break;
+            }
+        }
+
+        static ClassId[] AllClasses() => ClassIds.All.ToArray();
 
         static List<ClassId> ModelClasses()
         {
@@ -183,20 +200,73 @@ namespace CriticalMass.Runtime.PlayTests
         public IEnumerator APushFromTheSideDoesNotDragTheStandingFoot() => EightDirections(true);
 
         /// <summary>
+        /// The same eight rows, the same limits, on the fighters the demo shows. Outside a sandbox match ClassModel gives the old ones,
+        /// so the two tests above never walked these. One test per fighter: a red one names its model.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterDoesNotMoonwalkInEightDirections([ValueSource(nameof(AllClasses))] ClassId cls) => NewFighter(cls, false);
+
+        [UnityTest]
+        public IEnumerator APushFromTheSideDoesNotDragTheNewFightersStandingFoot([ValueSource(nameof(AllClasses))] ClassId cls) => NewFighter(cls, true);
+
+        /// <summary>A strike is drawn from the spine up: below it the legs keep the run or the low side step, a foot on the ground.</summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterKeepsAFootOnTheGroundWhileHeStrikes([ValueSource(nameof(AllClasses))] ClassId cls)
+        {
+            _strike = true;
+            return NewFighter(cls, false);
+        }
+
+        /// <summary>
+        /// From diagonally backward straight into the forward run, at six moments of the step: the foot that comes off the ground is
+        /// swung clear of it. It used to scrape half a unit along the floor in one tick, at one moment in ten.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheNewFighterTurnsFromBackwardIntoTheRunWithoutDraggingAFoot([ValueSource(nameof(AllClasses))] ClassId cls)
+        {
+            _turns = true;
+            return NewFighter(cls, false);
+        }
+
+        /// <summary>He presses attack every 20 ticks of the row; he turns into the forward run at this tick of it (-1: never).</summary>
+        bool _strike, _turns;
+        int _turnAt = -1, _struck;
+
+        [SetUp]
+        public void PlainRows()
+        {
+            _strike = _turns = false;
+            _turnAt = -1;
+            _struck = 0;
+        }
+
+        IEnumerator NewFighter(ClassId cls, bool pushed)
+        {
+            NewModel(cls, true);
+            string key = ArtMapping.ClassModel(cls);
+            StringAssert.EndsWith("New", key, "the demo's model of " + cls);
+            Assert.IsTrue(SanityWorld.HasModel(key), key + " is not in the catalog");
+            Assert.IsTrue(ModelHasClip(cls, ArtMapping.StrafeL), key + " has no side step");
+            return EightDirections(pushed, cls);
+        }
+
+        /// <summary>
         /// Every class walks the 8 rows alone, one sim tick and one view update per sample. Nothing here depends on the
         /// machine: the crowd is taken off the field (it is somewhere else after every load), and each row starts at rest
         /// from the same spot with the legs' cycle at its start, so the same code reads the same number. The first row is
         /// walked again at the end to prove it.
         /// </summary>
-        IEnumerator EightDirections(bool pushed)
+        IEnumerator EightDirections(bool pushed, ClassId? only = null)
         {
-            var classes = ModelClasses().Where(c => ModelHasClip(c, ArtMapping.StrafeL)).ToList();
+            var classes = only.HasValue ? new List<ClassId> { only.Value } : ModelClasses().Where(c => ModelHasClip(c, ArtMapping.StrafeL)).ToList();
             if (classes.Count == 0) Assert.Inconclusive("no class has strafe clips yet: re-run tools/art/build_kaykit_clips.py");
-            int rows = 0;
+            int rows = 0, planted = 0;
             foreach (ClassId cls in classes)
             {
                 _w = new SanityWorld();
                 yield return _w.Load(cls);
+                string who = ArtMapping.ClassModel(cls);
+                Assert.AreEqual(who, _w.ActorModelKey(0), "the model that walks");
                 World w = _w.W;
                 for (int j = 1; j < w.ActorCount; j++)
                 {
@@ -208,29 +278,66 @@ namespace CriticalMass.Runtime.PlayTests
                 Transform model = _w.ActorModel(0);
                 Transform tl = SanityRig.Find(model, "toes.l"), tr = SanityRig.Find(model, "toes.r");
                 Assert.IsNotNull(tl, cls + ": no toes.l");
-                double x0 = w.X[0], z0 = w.Z[0], first = 0;
+                // From the middle of his pad, not from where the crowd had pushed him by now: that changes with every change to the others.
+                double x0 = w.X[0], z0 = w.Z[0], first = 0, far = double.MaxValue;
+                foreach (var pad in w.Map.Pads)
+                {
+                    double d = (pad.X - w.X[0]) * (pad.X - w.X[0]) + (pad.Z - w.Z[0]) * (pad.Z - w.Z[0]);
+                    if (d < far) { far = d; x0 = pad.X; z0 = pad.Z; }
+                }
+                Debug.Log($"[AnimationPass] {who} stood at {w.X[0]:0.0}, {w.Z[0]:0.0}; the middle of his pad is {x0:0.0}, {z0:0.0}");
+                if (_turns)
+                {
+                    for (int k = 0; k < 12; k++)
+                    {
+                        _turnAt = 20 + k / 2;
+                        int from = k % 2 == 0 ? 5 : 7;
+                        double drag = Row(from, false, model, tl, tr, x0, z0, out _, out int down, out _, out _);
+                        string turn = $"{who} from moving {SanityWorld.ScreenWord(from)} into the run up at tick {_turnAt}";
+                        Debug.Log($"[AnimationPass] {turn}: slide {drag:0.000} u/u over {down} pairs");
+                        Assert.Greater(down, 3, turn + ": feet on the ground");
+                        if (drag > MotionSanityPlayTests.MaxSlide) _bad.Add($"{turn}: a foot drags {drag:0.00} u/u");
+                    }
+                    continue;
+                }
                 for (int k = 0; k <= 8; k++)
                 {
-                    double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs);
-                    string what = $"{cls} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}";
-                    Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs");
+                    double slide = Row(k % 8, pushed, model, tl, tr, x0, z0, out double body, out int pairs, out double up, out double hang);
+                    string what = $"{who} moving {SanityWorld.ScreenWord(k % 8)} while aiming up{(pushed ? ", pushed" : "")}{(_strike ? ", striking" : "")}";
+                    Debug.Log($"[AnimationPass] {what}: slide {slide:0.000} u/u over {pairs} pairs, both feet up {100 * up:0} percent of the time, at most {hang:0.00} s on end");
                     if (k == 0) first = slide;
+                    planted += pairs;
+                    if (_strike)
+                    {
+                        if (up > MostBothUp || hang > LongestHang) _bad.Add($"{what}: both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
+                        continue;
+                    }
                     if (k == 8)
                     {
                         if (Math.Abs(slide - first) > 0.02) _bad.Add($"{what}: the same row read {first:0.000} and then {slide:0.000} u/u: the measurement depends on more than the code");
                         continue;
                     }
-                    if (body < 0.3) continue; // blocked by the map this way: nothing to judge
+                    if (body < 3) continue; // blocked by the map this way (a free row is 8 u): nothing to judge
                     rows++;
                     if (slide > MotionSanityPlayTests.MaxSlide) _bad.Add($"{what}: the planted foot slides {slide:0.00} u/u");
+                    if (only.HasValue && !pushed && (up > MostBothUp || hang > LongestHang))
+                        _bad.Add($"{what}: he floats, both feet are more than {FeetUp} u off the ground for {100 * up:0} percent of the time and {hang:0.00} s on end");
                 }
             }
             CollectionAssert.IsEmpty(_bad, string.Join("\n", _bad));
+            if (_strike) Assert.Greater(_struck, 60, "ticks with a strike on the body: with none there is nothing to judge");
+            if (_strike || _turns) yield break;
             Assert.GreaterOrEqual(rows, classes.Count * 6, "most rows must have been walkable");
+            Assert.GreaterOrEqual(planted, classes.Count * 18, "feet on the ground: with none there is nothing to judge");
         }
 
+        /// <summary>A foot is up when toe and heel are both this far above where they are as he stands, in units.</summary>
+        const float FeetUp = 0.08f;
+        /// <summary>The runs have both feet up for 0 to 3 percent of the time, one tick at a time; the side steps that were seen to float had 50 to 80 percent, 0.3 to 0.6 s on end.</summary>
+        const double MostBothUp = 0.06, LongestHang = 0.07;
+
         /// <summary>One 8.5 u row on open ground, centred on the spawn spot: 12 ticks to get going, 60 measured.</summary>
-        double Row(int k, bool pushed, Transform model, Transform tl, Transform tr, double x0, double z0, out double body, out int pairs)
+        double Row(int k, bool pushed, Transform model, Transform tl, Transform tr, double x0, double z0, out double body, out int pairs, out double up, out double hang)
         {
             // The spawn island is 17 u wide: from the spot itself the down-right row ended on the wall corner by the bridge.
             const double HalfRow = 4.2, Push = 0.1;
@@ -249,6 +356,10 @@ namespace CriticalMass.Runtime.PlayTests
             w.Vz[0] = 0;
             _w.Views.AnimatorOf(0).Reset();
             _w.Tick(2);
+            Transform fl = SanityRig.Find(model, "foot.l"), fr = SanityRig.Find(model, "foot.r");
+            float Above(Transform t) => t.position.y - model.position.y;
+            float tl0 = Above(tl), tr0 = Above(tr), fl0 = Above(fl), fr0 = Above(fr); // as he stands
+            int off = 0, run = 0, longest = 0;
             inp.SetMove(Math.Cos(ang), Math.Sin(ang));
             var pl = new Vector3[n];
             var pr = new Vector3[n];
@@ -262,14 +373,28 @@ namespace CriticalMass.Runtime.PlayTests
                     w.Z[0] += rx * side;
                 }
                 inp.SetAim(w.X[0] + 4 * ax, w.Z[0] + 4 * az);
+                if (_turnAt >= 0 && t == warm + _turnAt) inp.SetMove(0, 1);
+                if (_strike && t % 20 == 0) inp.ButtonDown(HumanInputState.HumanButton.Attack);
+                if (_strike && t % 20 == 2) inp.ButtonUp(HumanInputState.HumanButton.Attack);
                 _w.Tick(1);
+                if (_strike && _w.Views.AnimatorOf(0).ActionWeightNow > 0.3f) _struck++;
                 if (t < warm) continue;
                 pl[t - warm] = tl.position;
                 pr[t - warm] = tr.position;
                 pb[t - warm] = model.position;
+                bool left = Mathf.Min(Above(tl) - tl0, Above(fl) - fl0) > FeetUp, right = Mathf.Min(Above(tr) - tr0, Above(fr) - fr0) > FeetUp;
+                run = left && right ? run + 1 : 0;
+                off += run > 0 ? 1 : 0;
+                longest = Math.Max(longest, run);
             }
-            MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out body, out pairs);
-            return body > 0 ? foot / body : 0;
+            up = off / (double)n;
+            hang = longest / 30.0;
+            MotionSanityPlayTests.PlantedSlide(pl, pr, pb, out double foot, out double planted, out pairs);
+            // Walked or blocked is a question for the whole way, not for the part of it with a foot down: a side step stands so short that
+            // some rows have one or two such frames in two seconds.
+            body = 0;
+            for (int t = 1; t < n; t++) body += new Vector2(pb[t].x - pb[t - 1].x, pb[t].z - pb[t - 1].z).magnitude;
+            return planted > 0 ? foot / planted : 0;
         }
 
         /// <summary>A 180 degree aim flip: the drawn yaw turns at most 45 degrees a frame and settles within 5 degrees by 0.2 sim s.</summary>

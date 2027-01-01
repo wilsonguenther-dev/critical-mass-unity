@@ -137,6 +137,12 @@ namespace CriticalMass.Runtime.Online
         bool _naming { get => s_naming; set { s_naming = value; if (!value) s_namingEnded = Time.frameCount; } }
         static bool s_naming;
         static int s_namingEnded = -10;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetNaming()
+        {
+            s_naming = false;
+            s_namingEnded = -10;
+        }
         /// <summary>b17-chat: the room's name field is being typed in (or closed this frame): its letters are not chat keys.</summary>
         public static bool TypingName => s_naming || Time.frameCount <= s_namingEnded + 1;
         string _nameTyped = "";

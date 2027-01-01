@@ -37,6 +37,7 @@ namespace CriticalMass.Runtime.Game
     /// and once with -bridgeGive.</item>
     /// <item>camera-hands: the third-person camera: turns of 45, 90 and 180 while walking, turned by hand, a strafe before an enemy, and
     /// the top-down camera that stays as it is (DemoTour.CameraHands).</item>
+    /// <item>zoom-above: the view from above near, in the middle and far, and the hand that changes it (DemoTour.ZoomAbove); with -zoomAbove.</item>
     /// <item>crowd: 16 against 16 on the hill, one stopped moment on Low, Medium and High.</item>
     /// </list>
     /// The film puts people and the kaiju in place (as DemoTour.Walls does); what they then do comes from the keys and the rules. The camera
@@ -45,7 +46,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "clear-screen" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -72,11 +73,17 @@ namespace CriticalMass.Runtime.Game
             yield return Seconds(1f);
             if (!MenuUp() && D != null) D.ShowMenu();
             yield return WaitFor(MenuUp, 10f);
-            bool menus = parts.Remove("menus"), crowd = parts.Remove("crowd");
+            bool menus = parts.Remove("menus"), crowd = parts.Remove("crowd"), classFirst = parts.Remove("class-first");
             if (menus) yield return MenuStops();
+            if (classFirst) yield return ClassFirstStops();
             if (menus || parts.Count > 0)
             {
                 if (MenuUp() && D.MainMenu.PlayItem != null) D.MainMenu.PlayItem.Submitted?.Invoke();   // PLAY
+                if (menus)
+                {
+                    yield return WaitFor(() => LoadingScreen.IsOpen, 10f);
+                    yield return Shoot("loading", () => LoadingScreen.IsOpen, "no loading screen after PLAY");
+                }
                 yield return WaitFor(() => InSandbox() && World.Match.Time > 0.5, 90f);
                 yield return Shoot("match-start", InSandbox, "PLAY did not lead to a sandbox match");
                 if (!InSandbox()) yield break;
@@ -100,13 +107,19 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "hits") yield return HitStops();
                     else if (parts[i] == "bridge") yield return BridgeStops();
                     else if (parts[i] == "hatch-moment") yield return HatchMomentStops();
+                    else if (parts[i] == "kaiju-side") yield return KaijuSideStops();
                     else if (parts[i] == "breaks") yield return BreakStops();
                     else if (parts[i] == "own-walls") yield return OwnWallStops();
+                    else if (parts[i] == "wall-falls") yield return WallFallStops();
                     else if (parts[i] == "camera-hands") yield return CameraHandsStops();
                     else if (parts[i] == "first-minutes") yield return FirstMinutesStops();
                     else if (parts[i] == "water") yield return WaterStops();
                     else if (parts[i] == "class-fun") yield return ClassFunStops();
                     else if (parts[i] == "clear-screen") yield return ClearScreenStops();
+                    else if (parts[i] == "egg-race") yield return EggRaceStops();
+                    else if (parts[i] == "find-the-hill") yield return FindTheHillStops();
+                    else if (parts[i] == "zoom-above") yield return ZoomAboveStops();
+                    else if (parts[i] == "heal-spot") yield return HealSpotStops();
                     EndClip();
                     _slow = 1;
                 }

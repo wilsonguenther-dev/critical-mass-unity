@@ -45,9 +45,9 @@ namespace CriticalMass.Runtime.Tests
             foreach (ControlRow r in ControlBindings.Rows)
             {
                 Console.WriteLine("[CM.DodgeInput] row: " + r.Label + " (" + (r.Keyboard != null ? r.Keyboard.Length : 0) + " key slots, " + (r.Gamepad != null ? r.Gamepad.Length : 0) + " pad slots)");
-                if (r.Label == "Dodge") row = true;
+                if (r.Label == "Dash") row = true;
             }
-            Assert.IsTrue(row, "ControlBindings has a Dodge row");
+            Assert.IsTrue(row, "ControlBindings has a Dash row");
             UnityEngine.Object.DestroyImmediate(asset);
         }
 

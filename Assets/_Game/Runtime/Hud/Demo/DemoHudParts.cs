@@ -64,10 +64,10 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>Lays a marker's words out f times as big.</summary>
-        public static void AtMark(Text t, float f, float y, float w)
+        public static void AtMark(Text t, float f, float y, float w, float x = 44f)
         {
             int size = Mathf.RoundToInt(DistancePx * f);
-            At(t, CMTokens.Ui, size, 44f * f, y * f, w * f);
+            At(t, CMTokens.Ui, size, x * f, y * f, w * f);
             ContainedText.Of(t)?.Configure(size, size / 2, 1);
         }
 
@@ -166,10 +166,16 @@ namespace CriticalMass.Runtime.Hud
     {
         public const string Word = "HILL";
         public const double FirstSeconds = 60;
-        public const float Big = 1.4f;
+        public const float Big = 1.6f, Later = 1.2f;
+        /// <summary>Half of its box at size 1: the arrow reaches beyond the disc on every side, and never out of the box.</summary>
+        public static readonly Vector2 Half = new Vector2(62f, 72f);
 
-        /// <summary>How much bigger than the other markers it is at this moment of the match.</summary>
-        public static float SizeAt(double matchTime) => matchTime < FirstSeconds ? Big : 1f;
+        /// <summary>How much bigger than the other markers it is at this moment of the match: most until he has been there.</summary>
+        public static float SizeAt(double matchTime, bool been = true) => matchTime < FirstSeconds || !been ? Big : Later;
+
+        /// <summary>Its colour: whose hill it is, and gold while it is nobody's. Grey was taken for a part of the box beside it.</summary>
+        public static Color Strong(HillState h) => h == HillState.Azure ? CMTokens.Team(CriticalMass.Sim.Config.TeamId.Azure) : h == HillState.Crimson ? CMTokens.Team(CriticalMass.Sim.Config.TeamId.Crimson) : Gold;
+        static readonly Color Gold = CMTokens.ParseHex("#F2A20C");
 
         /// <summary>Nearer than this to the middle of the hill (u) the painted floor says it, and the mark over it is put away.</summary>
         public const double NearU = 14;
@@ -187,11 +193,11 @@ namespace CriticalMass.Runtime.Hud
         {
             if (w.Match.Hatched && w.Kaiju.State != KaijuState.Egg)
             {
-                float r = (float)w.Config.Kaiju.Radius * KaijuCover.Wide, high = (float)w.Config.Render.KaijuHeight + 1f;
-                if (On(cam, mark, SimSpace.ToWorld(w.Kaiju.X, GroundHeight.At(w.Map, w.Kaiju.X, w.Kaiju.Z), w.Kaiju.Z), high, r)) return true;
+                float r = (float)w.Config.Kaiju.Radius * KaijuCover.Wide;
+                if (On(cam, mark, KaijuFoot(w, alpha), KaijuHigh(w) + 1f, r)) return true;
             }
             for (int i = 0; i < w.ActorCount; i++)
-                if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), 2.1f, 0.6f)) return true;
+                if (w.Actors[i].Alive && On(cam, mark, CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, i, alpha, 0f), BodyHigh, BodyWide)) return true;
             return false;
         }
 
@@ -201,9 +207,69 @@ namespace CriticalMass.Runtime.Hud
             return a.z > 0.1f && b.z > 0.1f && Covers(mark, a, b, Mathf.Abs(c.x - a.x));
         }
 
+        /// <summary>How high and how wide (half) a fighter is for the marks (u).</summary>
+        public const float BodyHigh = 2.1f, BodyWide = 0.6f;
+
+        /// <summary>Where his body stands on the screen, in px: from under his feet to the top of his head. flat = how much of the ground's depth the camera sees
+        /// (0 = level, 1 = straight down). Pure.</summary>
+        public static Rect BodyBox(Vector2 feet, Vector2 head, float wide, float flat)
+        {
+            float deep = wide * Mathf.Clamp01(Mathf.Abs(flat));
+            return Rect.MinMaxRect(Mathf.Min(feet.x, head.x) - wide, Mathf.Min(feet.y, head.y) - deep, Mathf.Max(feet.x, head.x) + wide, Mathf.Max(feet.y, head.y) + deep);
+        }
+
+        /// <summary>My own body on the screen, for the marks at the edge: none when it is not drawn (out of his own eyes) or not before the camera.</summary>
+        public static Rect MyBody(World w, UnityEngine.Camera cam, int me, double alpha)
+        {
+            if (me < 0 || me >= w.ActorCount || CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.FirstPerson) return HudEdgeMarkers.Nowhere;
+            Vector3 foot = CriticalMass.Runtime.Hud.Player.PxProject.Actor(w, me, alpha, 0f);
+            Vector3 a = cam.WorldToScreenPoint(foot), b = cam.WorldToScreenPoint(foot + Vector3.up * BodyHigh), c = cam.WorldToScreenPoint(foot + cam.transform.right * BodyWide);
+            return a.z > 0.1f && b.z > 0.1f ? BodyBox(a, b, Mathf.Abs(c.x - a.x), cam.transform.forward.y) : HudEdgeMarkers.Nowhere;
+        }
+
+        /// <summary>Head and chest of the kaiju begin at this share of its height.</summary>
+        public const float ChestFrom = 0.45f;
+
+        static float KaijuHigh(World w) => CriticalMass.Runtime.View.KaijuMoments.DrawnHeight > 0f ? CriticalMass.Runtime.View.KaijuMoments.DrawnHeight : (float)w.Config.Render.KaijuHeight;
+
+        /// <summary>Under the kaiju that is drawn: on its way from the egg the rules have it somewhere else.</summary>
+        static Vector3 KaijuFoot(World w, double alpha)
+        {
+            bool away = CriticalMass.Runtime.View.Demo.HatchWalk.Shown(w, alpha, out double x, out double z);
+            return SimSpace.ToWorld(x, away ? CriticalMass.Runtime.View.Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z), z);
+        }
+
+        /// <summary>The hatched kaiju on the screen, as large as it is drawn now, and its head and chest alone; Nowhere when there is none before the camera.</summary>
+        public static Rect KaijuBody(World w, UnityEngine.Camera cam, double alpha, out Rect face)
+        {
+            face = HudEdgeMarkers.Nowhere;
+            if (!w.Match.Hatched || w.Kaiju.State == KaijuState.Egg) return face;
+            float high = KaijuHigh(w), half = (float)w.Config.Kaiju.Radius * KaijuCover.Wide * Mathf.Clamp(high / (float)w.Config.Render.KaijuHeight, 0.3f, 1.2f);
+            Vector3 foot = KaijuFoot(w, alpha), a = cam.WorldToScreenPoint(foot), m = cam.WorldToScreenPoint(foot + Vector3.up * (high * ChestFrom)),
+                b = cam.WorldToScreenPoint(foot + Vector3.up * high), c = cam.WorldToScreenPoint(foot + cam.transform.right * half);
+            if (a.z <= 0.1f || b.z <= 0.1f) return face;
+            float wide = Mathf.Abs(c.x - a.x), flat = cam.transform.forward.y;
+            face = BodyBox(m, b, wide, flat);
+            return BodyBox(a, b, wide, flat);
+        }
+
         readonly RectTransform _edge, _disc, _crown, _pivot, _arrow, _over, _overDisc, _overCrown;
         readonly Text _name, _far, _overName;
         float _size;
+        bool _under;
+        readonly VectorShape _discLook, _arrowLook;
+
+        /// <summary>Turns the arrow outwards and paints the mark for who holds the hill. An arrow that points down has the words over it, not under it.</summary>
+        public void Point(float degrees, HillState hill)
+        {
+            _pivot.localRotation = Quaternion.Euler(0f, 0f, degrees);
+            float down = -Mathf.Sin(degrees * Mathf.Deg2Rad);
+            bool under = down > (_under ? 0.2f : 0.35f);
+            if (under != _under) { _under = under; float f = _size; _size = 0f; Size(f); }
+            Color c = Strong(hill);
+            _discLook.SetFill(c);
+            _arrowLook.SetFill(c);
+        }
 
         /// <summary>edge = the pointer on the screen's edge, over = the mark above the hill, as GameHud builds them.</summary>
         public DemoHillMark(RectTransform edge, RectTransform over)
@@ -213,6 +279,12 @@ namespace CriticalMass.Runtime.Hud
             _crown = (RectTransform)_disc.Find("Crown");
             _pivot = (RectTransform)edge.Find("Arrow Pivot");
             _arrow = (RectTransform)_pivot.Find("Arrow");
+            _discLook = _disc.GetComponent<VectorShape>();
+            _arrowLook = _arrow.GetComponent<VectorShape>();
+            _arrowLook.RimPx = 2.5f;
+            _arrowLook.OutlineColor = DemoHudLook.Ink;
+            _arrowLook.OutlinePx = 4f;
+            _discLook.RimPx = 4f;
             _far = edge.Find("Distance").GetComponent<Text>();
             DemoHudUi.AsDistance(_far);
             _name = DemoHudUi.MarkName(edge, Word);
@@ -224,19 +296,23 @@ namespace CriticalMass.Runtime.Hud
             Size(1f);
         }
 
+        /// <summary>The mark over the hill would be written through the kaiju's line: that one goes first (pure).</summary>
+        public static bool UnderLine(Rect mark, Rect line) => line.width > 0f && mark.Overlaps(line);
+
         /// <summary>Lays both marks out f times as big; nothing happens while f stays the same.</summary>
         public void Size(float f)
         {
             if (f == _size) return;
             _size = f;
-            _edge.sizeDelta = 2f * f * HudEdgeMarkers.MarkerHalf;
-            MenuUi.Place(_disc, 14f * f, 11f * f, 60f * f, 60f * f);
+            _edge.sizeDelta = 2f * f * Half;
+            float mid = _under ? 82f : 62f;
+            MenuUi.Place(_disc, 32f * f, (mid - 30f) * f, 60f * f, 60f * f);
             MenuUi.Place(_crown, 8f * f, 8f * f, 44f * f, 44f * f);
-            MenuUi.Place(_pivot, 44f * f, 41f * f, 0f, 0f);
-            _arrow.sizeDelta = new Vector2(18f * f, 24f * f);
-            _arrow.anchoredPosition = new Vector2(37f * f, 0f);
-            DemoHudUi.AtMark(_name, f, DemoHudUi.MarkNameY, 88f);
-            DemoHudUi.AtMark(_far, f, DemoHudUi.MarkFarY, 88f);
+            MenuUi.Place(_pivot, 62f * f, mid * f, 0f, 0f);
+            _arrow.sizeDelta = new Vector2(30f * f, 34f * f);
+            _arrow.anchoredPosition = new Vector2(45f * f, 0f);
+            DemoHudUi.AtMark(_name, f, _under ? 14f : 105f, 124f, 62f);
+            DemoHudUi.AtMark(_far, f, _under ? 38f : 129f, 124f, 62f);
             _over.sizeDelta = new Vector2(120f * f, 76f * f);
             MenuUi.Place(_overDisc, 38f * f, 0f, 44f * f, 44f * f);
             MenuUi.Place(_overCrown, 4f * f, 4f * f, 36f * f, 36f * f);

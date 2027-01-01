@@ -89,6 +89,9 @@ namespace CriticalMass.Sim.Core
         public double[] HoldCd, HoldAnim;
         /// <summary>Per class: the row's own damage while a player's blow of that class lands this tick (0 = the row is untouched).</summary>
         public double[] RowDamage;
+        /// <summary>Per actor, while SwingsLand is on: the enemy this swing is meant for (-1 = nobody), and how far the feet have carried him in it.</summary>
+        public int[] SwingAt;
+        public double[] SwingStep;
 
         public void Init(World w)
         {
@@ -99,6 +102,8 @@ namespace CriticalMass.Sim.Core
             CastAt = new int[cap];
             HoldCd = new double[cap];
             HoldAnim = new double[cap];
+            SwingAt = new int[cap];
+            SwingStep = new double[cap];
             RowDamage = new double[w.Config.Depth.CombatFeel.Classes.Length];
             Reset(w);
         }
@@ -110,6 +115,8 @@ namespace CriticalMass.Sim.Core
                 CastKind[i] = LastCast[i] = FeelCast.None;
                 CastStart[i] = CastAt[i] = Never;
                 HoldCd[i] = HoldAnim[i] = 0;
+                SwingAt[i] = -1;
+                SwingStep[i] = 0;
             }
             for (int c = 0; c < RowDamage.Length; c++) RowDamage[c] = 0;
         }

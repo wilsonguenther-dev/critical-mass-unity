@@ -21,15 +21,16 @@ namespace CriticalMass.Runtime.Demo.Rows
             });
         }
 
-        /// <summary>Trying out what a blow can take down (BreakRules): a line for each setting, there only when the game was started with one.</summary>
+        /// <summary>Comparing what a blow can take down (BreakRules): a line for each setting, there only when the game was started without one; and SWINGS, only when it was started with it (SwingRules).</summary>
         static void BreakLines()
         {
+            if (SwingRules.On) Line("swings.land", "SWINGS", 482, DemoCommandKind.SetSwingsLand, w => DemoHooks.Cfg(w).Swings.SwingsLand, "AS BEFORE", "LAND");
             if (!BreakRules.Offered) return;
             Line("walls.own", "OWN WALLS", 480, DemoCommandKind.SetOwnWalls, w => DemoHooks.Cfg(w).Breaks.OwnWalls);
             Line("walls.blocks", "BLOCKS", 481, DemoCommandKind.SetHitBlocks, w => DemoHooks.Cfg(w).Breaks.HitBlocks);
         }
 
-        static void Line(string id, string heading, int order, DemoCommandKind kind, System.Func<World, bool> on) => DemoPanelRows.Add(new DemoPanelRow
+        static void Line(string id, string heading, int order, DemoCommandKind kind, System.Func<World, bool> on, string no = "STAND", string yes = "CAN BE BROKEN") => DemoPanelRows.Add(new DemoPanelRow
         {
             Id = id,
             Section = heading,
@@ -37,8 +38,8 @@ namespace CriticalMass.Runtime.Demo.Rows
             Look = DemoRowLook.Aside,
             Buttons = new[]
             {
-                new DemoPanelButton("STAND", c => c.Send(new DemoCommand(kind, 0)), c => on(c.World)) { On = c => !on(c.World) },
-                new DemoPanelButton("CAN BE BROKEN", c => c.Send(new DemoCommand(kind, 1)), c => !on(c.World)) { On = c => on(c.World) },
+                new DemoPanelButton(no, c => c.Send(new DemoCommand(kind, 0)), c => on(c.World)) { On = c => !on(c.World) },
+                new DemoPanelButton(yes, c => c.Send(new DemoCommand(kind, 1)), c => !on(c.World)) { On = c => on(c.World) },
             },
         });
 

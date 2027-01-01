@@ -73,6 +73,12 @@ Shader "CM/Toon"
         _GrainAmount ("Paint Grain (scenery copies only; 0 off)", Range(0, 1)) = 0
         _CrystalRed ("Painted Blue Crystals In Red (the red Miner)", Range(0, 1)) = 0
         _CarriedGear ("Carried By A Fighter (no see-through window in it)", Range(0, 1)) = 0
+        _Ghost ("See-Through Stone (0 none, 1 without the strip, 2 the strip, 3 both, 4 the egg, 5 and 6 a kaiju, 7 a piece; StoneGhost, BodyGhost, PieceGhost)", Range(0, 7)) = 0
+        _GhostSrc ("See-Through Stone: Blend Source", Float) = 1
+        _GhostDst ("See-Through Stone: Blend Destination", Float) = 0
+        _GhostCull ("Lit Pass: Cull (2 back; 0 beside a see-through strip, whose stones would show hollow)", Float) = 2
+        _HullCull ("Outline Pass: Cull (1 front, 2 back)", Float) = 1
+        _HullMask ("Outline Pass: Colour Mask", Float) = 15
         _Finish ("World finish: worn edges, cliff, 1 water 2 clouds, own line (0 off)", Vector) = (0, 0, 0, 0)
         _LineInside ("Fighter Line Inside The Body (rgb, a 1 = on; the outline colour is then the outer line)", Color) = (0, 0, 0, 0)
         [NoScaleOffset] _KaijuGlowMap ("Grown Kaiju Light (alpha: stone and hide)", 2D) = "black" {}
@@ -94,7 +100,8 @@ Shader "CM/Toon"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
+            Blend [_GhostSrc] [_GhostDst]   // One Zero but on see-through stone
+            Cull [_GhostCull]
             ZWrite On
 
             HLSLPROGRAM
@@ -122,11 +129,13 @@ Shader "CM/Toon"
                 float3 grainWS    : TEXCOORD3;   // world finish 3: before sway, so the paint stays on a bending surface
                 half2  air        : TEXCOORD4;   // water and light: cloud shadow, light on the hill (0 on fighters)
                 half4  color      : COLOR;
+                nointerpolation float owner : TEXCOORD5;   // whose it is (FadeOwner.cs)
             };
 
             CMToonForwardVaryings CMToonForwardVertex(CMToonAttributes input)
             {
                 CMToonForwardVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 output.grainWS = TransformObjectToWorld(input.positionOS.xyz);
@@ -143,12 +152,12 @@ Shader "CM/Toon"
                 return output;
             }
 
-            half4 CMToonForwardFragment(CMToonForwardVaryings input) : SV_Target
+            half4 CMToonForwardFragment(CMToonForwardVaryings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                float windowEdge = CMToonFade(input.positionWS, 0.0);   // what stands before a hidden body is opened in a clean window
-                // Handles cascades and screen-space shadows itself.
-                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
+                half ghost, opacity = CMToonGhost(input.positionWS, input.owner, ghost);
+                bool stone = _Ghost > 0.5h && _Ghost < 3.5h;
+                bool inner = stone && IS_FRONT_VFACE(facing, false, true);   // the inside of a stone that is cut by the strip, else its lines' hull shows as dark slabs
+                bool cut = CMToonGhostCut(ghost) || (inner && _Ghost > 1.5h && ghost >= 0.004h);
 
                 float3 normalWS = normalize(input.normalWS);
                 float3 viewDirWS = GetCameraPositionWS() - input.positionWS;
@@ -179,6 +188,16 @@ Shader "CM/Toon"
                 half kaijuW = CMToonKaijuW();
                 // World finish 3: brush strokes and cracks on stone, wood and cliff. Team colours (mask codes) take half, glows none.
                 float3 dpx = ddx(input.grainWS), dpy = ddy(input.grainWS);
+                // See-through stone is one light, even stone: no dark side, no team's colour. Most of the strip is nothing else, so nothing else is worked out for it (here, after the last picture that is read without a given size).
+                half even = stone ? saturate(2.0h * ghost) : 0.0h;
+                [branch] if (cut)
+                {
+                    discard;
+                    return half4(0.0h, 0.0h, 0.0h, 0.0h);
+                }
+                float windowEdge = CMToonFade(input.positionWS, 0.0, input.owner);   // what stands before a hidden body is opened in a clean window
+                [branch] if (even > 0.995h)
+                    return half4(CMToonFog(CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, CMToonTodLift()), input.positionWS), opacity);
                 half grain = 1.0h;
                 [branch] if (_GrainAmount > 0.0h)
                 {
@@ -194,12 +213,18 @@ Shader "CM/Toon"
                     grain = CMGrain(input.grainWS, normalWS, dpx, dpy, _GrainAmount * share);
                     albedo *= grain;
                 }
+                // The inside of a cut stone: the same stone, painted as it is, neither in the sun nor in the dark.
+                [branch] if (inner)
+                {
+                    half3 in1 = selfLit > 0.5h ? albedo : CMTodGrade(CMToonBandColor(albedo, 1.0h), 0.5h, CMToonTodLift());
+                    return half4(CMToonFog(in1, input.positionWS), 1.0h);
+                }
                 // World finish 6: worn edges, the island's sides, falling water (CMFinish.hlsl); still before the light bands.
                 [branch] if (_Finish.x > 0.0h && selfLit < 0.5h) albedo = CMWornEdge(albedo, input.uv0, grain, _Finish.x);
                 [branch] if (_Finish.y > 0.0h) albedo = lerp(albedo, CMCliff(albedo, input.grainWS, normalWS, dpx, dpy, input.uv0.y), _Finish.y);
                 [branch] if (_Finish.z > 0.5h && _Finish.z < 1.5h)
                 {
-                    albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w);   // (not drawn with water and light: the sprites pour instead)
+                    albedo = CMFallingWater(input.grainWS, input.uv0.y, _CMSwayParams.w, dpx, dpy);   // (not drawn with water and light: the sprites pour instead)
                 }
 
                 // What the match has left on the floors that are models: the hill's stone, the bridges' planks. Scenery's flat tops at the
@@ -228,6 +253,9 @@ Shader "CM/Toon"
                     }
                 }
 
+                // Handles cascades and screen-space shadows itself.
+                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                Light mainLight = GetMainLight(shadowCoord);
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).
                 float ndl = dot(normalWS, mainLight.direction);
@@ -237,6 +265,7 @@ Shader "CM/Toon"
                 half cast = lerp(1.0h, step(0.5, mainLight.shadowAttenuation), _ReceiveShadows);
                 half band = CMToonBand(ndl) * cast;
                 band = min(2.0h, band + _TopBandLift * smoothstep(0.65, 0.75, normalWS.y) * max(cast, (half)CMToonIsBody()));
+                [branch] if (stone) band = max(band, (half)CMGhostNear(input.positionWS));   // beside the strip one looks into the building: no stone in there is left in the dark
                 // b15 world look: fighters and the Kaiju (rim above 0) lift their shadow and mid bands (characters are the
                 // brightest layer at every time of day; three tones stay distinct).
                 // b15 view polish r2: the Kaiju keeps its rim (team edge) but not the character band fill and gain (they
@@ -267,8 +296,18 @@ Shader "CM/Toon"
                 color += kaijuLight;
             #endif
                 color = CMToonWater(color, input.positionWS, normalWS);
+                [branch] if (_CMHatchGlow.w > 0.0 && selfLit < 0.5h) color += CMToonHatchLight(albedo, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
+                if (stone) color = lerp(color, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, todLift), even);
+                [branch] if (_Ghost > 3.5h && _Ghost < 4.5h)   // the egg: what shines on it stays to be seen
+                {
+                    half shines = selfLit;
+                #if defined(_CMTOON_BASEMAP)
+                    shines = max(shines, saturate(2.0h * max(kaijuLight.r, max(kaijuLight.g, kaijuLight.b))));
+                #endif
+                    opacity = max(opacity, 1.0h - ghost * (1.0h - 0.40h * shines));
+                }
                 float3 fogAt = input.positionWS;
                 [branch] if (_Finish.y > 0.0h && input.uv0.y > 19.5) fogAt.y *= 0.30;   // the heavy rock keeps its dark foot: a third of the haze of the drop
                 [branch] if (_Finish.y > 0.0h && _CMWaterLight.x > 0.5 && fogAt.y < -0.6) fogAt.y -= CMWlRise(fogAt) * (float)saturate((-0.6 - fogAt.y) * 0.8);   // mist climbs the rock
@@ -279,7 +318,7 @@ Shader "CM/Toon"
                     else color = CMQuietClouds(color, input.positionWS - float3(_CMWind.x, 0.0, _CMWind.y) * (_CMSwayParams.w * 0.45 * _CMLife * saturate(_CMSwayParams.x)));
                     [branch] if (_CMBackdrop.x > 0.5) color = CMBdFloor(color, input.positionWS, GetCameraPositionWS(), mainLight.direction);
                 }
-                return half4(color, 1.0);
+                return half4(color, opacity);
             }
             ENDHLSL
         }
@@ -289,7 +328,8 @@ Shader "CM/Toon"
         {
             Name "Outline"
             Tags { "LightMode" = "SRPDefaultUnlit" }
-            Cull Front
+            Cull [_HullCull]   // Front; see-through stone lays its depth with this pass first: Back, no colour
+            ColorMask [_HullMask]
             ZWrite On
 
             HLSLPROGRAM
@@ -305,13 +345,16 @@ Shader "CM/Toon"
                 float3 positionWS : TEXCOORD0;
                 half3  ink        : TEXCOORD1;
                 half   outer      : TEXCOORD2;
+                nointerpolation float owner : TEXCOORD3;
             };
 
             CMToonOutlineVaryings CMToonOutlineVertex(CMToonAttributes input)
             {
                 CMToonOutlineVaryings output;
+                output.owner = input.outlineOS.w;
                 output.outer = 1.0h;
-                if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
+                if (_HullMask < 0.5h) output.positionCS = CMToonPositionCS(input);   // the surface itself
+                else if (_LineInside.a > 0.5h) output.positionCS = CMToonFighterLineCS(input, output.outer);
                 else output.positionCS = CMToonOutlinePositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 if (_Finish.y > 0.0h && input.outlineW.y > 19.5) output.positionWS.y *= 0.30;   // the heavy rock's line is as clear of the haze as the rock
@@ -328,7 +371,13 @@ Shader "CM/Toon"
 
             half4 CMToonOutlineFragment(CMToonOutlineVaryings input) : SV_Target
             {
-                CMToonFade(input.positionWS, 3.0);
+                CMToonFade(input.positionWS, _HullMask < 0.5h ? 0.0 : 3.0, input.owner);
+                half ghost;
+                CMToonGhost(input.positionWS, input.owner, ghost);
+                if (CMToonGhostCut(ghost)) discard;
+                if (_Ghost > 2.5h && _Ghost < 3.5h) clip(0.004h - ghost);   // no line on see-through stone
+                if (_Ghost > 4.5h && _HullMask > 0.5h) clip(0.3h - ghost);   // a kaiju's line goes first: with the lens in it one would look at the hull's dark inside
+                if (_Ghost > 3.5h && _Ghost < 4.5h && input.outer < 0.5h) clip(0.5h - ghost);   // the egg keeps its outer line, so that one still sees where it is
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour
                 return _OutlineColor;
@@ -392,7 +441,7 @@ Shader "CM/Toon"
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
-            Cull Back
+            Cull [_GhostCull]
             ZWrite On
             ColorMask R
 
@@ -407,11 +456,13 @@ Shader "CM/Toon"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                nointerpolation float owner : TEXCOORD1;
             };
 
             CMToonDepthVaryings CMToonDepthVertex(CMToonAttributes input)
             {
                 CMToonDepthVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 return output;
@@ -419,7 +470,7 @@ Shader "CM/Toon"
 
             half CMToonDepthFragment(CMToonDepthVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);   // the depth prepass must leave the same holes
+                CMToonFadeClip(input.positionWS, input.positionCS, input.owner);   // the depth prepass must leave the same holes
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -430,7 +481,7 @@ Shader "CM/Toon"
         {
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
-            Cull Back
+            Cull [_GhostCull]
             ZWrite On
 
             HLSLPROGRAM
@@ -445,11 +496,13 @@ Shader "CM/Toon"
                 float4 positionCS : SV_POSITION;
                 float3 normalWS   : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
+                nointerpolation float owner : TEXCOORD2;
             };
 
             CMToonDepthNormalsVaryings CMToonDepthNormalsVertex(CMToonAttributes input)
             {
                 CMToonDepthNormalsVaryings output;
+                output.owner = input.outlineOS.w;
                 output.positionCS = CMToonPositionCS(input);
                 output.positionWS = CMToonWorldPos(input);
                 output.normalWS = TransformObjectToWorldNormal(CMToonSmoothNormalOS(input));
@@ -458,7 +511,7 @@ Shader "CM/Toon"
 
             half4 CMToonDepthNormalsFragment(CMToonDepthNormalsVaryings input) : SV_Target
             {
-                CMToonFadeClip(input.positionWS, input.positionCS);
+                CMToonFadeClip(input.positionWS, input.positionCS, input.owner);
                 return half4(normalize(input.normalWS), 0.0);
             }
             ENDHLSL

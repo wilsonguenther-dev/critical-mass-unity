@@ -242,12 +242,37 @@ def results(path):
     root = ET.parse(path).getroot()
     top = root.find("test-suite")
     fx = {s.get("fullname"): int(s.get("testcasecount") or 0) for s in root.iter("test-suite") if s.get("type") == "TestFixture"}
+    # A test inherited from an abstract base carries the BASE as its class name; the fixture it ran in is the suite around it.
+    inside = {id(c): s.get("fullname").split("(")[0] for s in root.iter("test-suite") if s.get("type") == "TestFixture" and s.get("fullname")
+              for c in s.iter("test-case")}
     cases = []
     for c in root.iter("test-case"):
         m = c.find("failure/message")
-        cases.append((c.get("fullname"), c.get("classname"), c.get("result"), float(c.get("duration") or 0),
+        cases.append((c.get("fullname"), inside.get(id(c), c.get("classname")), c.get("result"), float(c.get("duration") or 0),
                       " ".join((m.text or "").split())[:300] if m is not None else ""))
     return int(top.get("testcasecount") if top is not None else 0), fx, cases
+
+
+CROWD = re.compile(r"\[crowd part\] (\d+)/(\d+) minutes (\S+) stuck (\S+) (\S+) trembling (\S+) (\S+) kaiju (\S+) (\S+)")
+
+
+def crowd(texts):
+    """(problems, lines): CrowdSeenTests counts its matches in parts, one in every shard; its limits are for the sum of all of them."""
+    parts, total = {}, 0
+    for t in texts:
+        for m in CROWD.finditer(t):
+            parts[int(m.group(1))] = [float(x) for x in m.groups()[2:]]
+            total = int(m.group(2))
+    if not total or set(parts) != set(range(1, total + 1)):
+        return [f"CrowdSeenTests: {len(parts)} of {total or '?'} parts gave their count, so there is no sum to judge"], []
+    minutes = sum(p[0] for p in parts.values())
+    bad, out = [], []
+    for name, at in (("stuck in one another", 1), ("trembling", 3), ("the Kaiju trembling", 5)):
+        rate, limit = sum(p[at] for p in parts.values()) / minutes, min(p[at + 1] for p in parts.values())
+        out.append(f"crowd, {name}: {rate:.3f} a minute on one player's screen, limit {limit}")
+        if rate > limit:
+            bad.append(f"CrowdSeenTests, all {total} parts together: {name} {rate:.3f} a minute, limit {limit}")
+    return bad, out
 
 
 def xmls(d):
@@ -295,6 +320,12 @@ def verify(shards, fx, d, category):
             bad.append("cannot count these left-out tests from the source: " + ", ".join(unknown))
         elif full != ran + skipped:
             bad.append(f"full list {full}, but {ran} ran and {skipped} are left out by category: {full - ran - skipped} unaccounted for")
+    if any(re.search(r"\.CrowdSeen\d+Tests$", f) for f in fx):
+        # Unity writes what a test prints to the console into the log beside the results, not into the XML.
+        logs = sorted(glob.glob(os.path.join(d, "**", "*.log"), recursive=True))
+        b, lines = crowd(open(p, encoding="utf-8", errors="replace").read() for p in paths + logs)
+        bad += b
+        out += lines
     kinds = collections.Counter(c[2] for r in runs for c in r[3])
     out.append("results: " + ", ".join(f"{v} {k}" for k, v in sorted(kinds.items())))
     out += [f"- FAIL `{c[0]}`: {c[4]}" for r in runs for c in r[3] if c[2] == "Failed"]

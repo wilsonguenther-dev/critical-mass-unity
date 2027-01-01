@@ -45,11 +45,8 @@ half3 CMRockBlocks(half3 c, float3 p, float3 n, float px, float down, float tall
     return c * (0.90h + 0.20h * h) * (1.0h + 0.34h * lip) * (1.0h - 0.46h * dark);
 }
 
-/// The island's sides: rough courses of rock blocks, grass hanging ragged over the lip, paler and cooler with depth.
-/// depth: u below the ground's edge (IslandSkirt, UV4.y).
-half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
+half3 CMCliffPainted(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 {
-    [branch] if (depth > 39.5) return lerp(c, half3(0.016h, 0.024h, 0.044h), (half)saturate((depth - 41.0) / 7.0) * 0.55h);   // IslandSkirt.PlainRock (Low): plain facets, nothing read
     half deep = (half)step(19.5, depth);   // IslandSkirt.PaintedRock, the heavy rock of the second polish: the same courses, larger and rougher, and moss ledges of its own
     depth -= 20.0 * deep;
     half3 d = CMSheet(p, n, dpx, dpy, 2.6);
@@ -66,10 +63,20 @@ half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
     return lerp(c, lerp(half3(0.275h, 0.456h, 0.604h), half3(0.016h, 0.024h, 0.044h), deep), (half)saturate((depth - lerp(0.5, 1.0, deep)) / lerp(6.0, 7.0, deep)) * 0.55h);
 }
 
-/// Falling water: long pale streaks running down, and foam that churns at the foot. up: 0 at the foot .. 1 at the top of the fall.
-half3 CMFallingWater(float3 p, float up, float time)
+/// The island's sides: rough courses of rock blocks, grass hanging ragged over the lip, paler and cooler with depth.
+/// depth: u below the ground's edge (IslandSkirt, UV4.y).
+half3 CMCliff(half3 c, float3 p, float3 n, float3 dpx, float3 dpy, float depth)
 {
-    half f = SAMPLE_TEXTURE2D(_CMGrainTex, sampler_CMGrainTex, float2((p.x + p.z) * 0.22, p.y * 0.09 + time * 0.16)).b;
+    half3 o = c;   // one way out of the function: the compiler warns of an early return in a branch
+    [branch] if (depth > 39.5) o = lerp(c, half3(0.016h, 0.024h, 0.044h), (half)saturate((depth - 41.0) / 7.0) * 0.55h);   // IslandSkirt.PlainRock (Low): plain facets, nothing read
+    else o = CMCliffPainted(c, p, n, dpx, dpy, depth);
+    return o;
+}
+
+/// Falling water: long pale streaks running down, and foam that churns at the foot. up: 0 at the foot .. 1 at the top of the fall.
+half3 CMFallingWater(float3 p, float up, float time, float3 dpx, float3 dpy)
+{
+    half f = SAMPLE_TEXTURE2D_GRAD(_CMGrainTex, sampler_CMGrainTex, float2((p.x + p.z) * 0.22, p.y * 0.09 + time * 0.16), float2((dpx.x + dpx.z) * 0.22, dpx.y * 0.09), float2((dpy.x + dpy.z) * 0.22, dpy.y * 0.09)).b;
     half3 c = lerp(half3(0.109h, 0.479h, 0.791h), half3(0.381h, 0.723h, 0.913h), smoothstep(0.47h, 0.53h, f));
     c = lerp(c, half3(0.888h, 0.965h, 1.0h), smoothstep(0.64h, 0.70h, f));
     half foam = 1.0h - (half)smoothstep(0.12, 0.26, up + f * 0.12);

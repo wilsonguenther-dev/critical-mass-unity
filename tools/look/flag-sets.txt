@@ -51,15 +51,27 @@ class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -no
 # for a yes): compare-films.py clear-screen clear-screen-hill. The light of a hit is in hit-looks-on.
 clear-screen | 900 | 0 | -demoTour -tourPart clear-screen -noDynamicScale -quality High
 clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -noDynamicScale -quality High
+# Jump and dash with their keys on the loading card (the picture "loading") and in a small box over the swing and the skill, without and with MovesCorner, which
+# waits for a yes: compare-films.py moves-corner-off moves-corner.
+moves-corner-off | 1000 | 0 | -demoTour -tourPart menus,clear-screen -noDynamicScale -quality High
+moves-corner | 1000 | 0 | -demoTour -tourPart menus,clear-screen -movesCorner -noDynamicScale -quality High
 # The egg's last half minute and its hatch by its own clock, for each side, wild, and in third person; without and with HatchMoment (the painted egg both times), and the
 # old egg with it: compare-films.py hatch-moment hatch-moment-on.
 hatch-moment | 1300 | 0 | -demoTour -tourPart hatch-moment -soundVolume 1 -noDynamicScale -quality High
 hatch-moment-on | 1300 | 0 | -demoTour -tourPart hatch-moment -hatchMoment -soundVolume 1 -noDynamicScale -quality High
 hatch-moment-old-egg-low | 1300 | 0 | -demoTour -tourPart hatch-moment -without newEgg -hatchMoment -soundVolume 1 -noDynamicScale -quality Low
-# What answers when something solid is struck: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
-break-things | 700 | 0 | -demoTour -tourPart breaks -soundVolume 1 -noDynamicScale -quality High
-# The two settings the owners decide on: his own wall falls to his own swings, a raised block comes down swing by swing.
-own-walls | 600 | 0 | -demoTour -tourPart own-walls -ownWalls -hitBlocks -soundVolume 1 -noDynamicScale -quality High
+# Whose kaiju it is, from above and in third person, then knocked out with 65 seconds left: without and with KaijuSide and the last-act rule (both wait for a yes):
+# compare-films.py kaiju-side kaiju-side-on.
+kaiju-side | 900 | 0 | -demoTour -tourPart kaiju-side -soundVolume 1 -noDynamicScale -quality High
+kaiju-side-on | 900 | 0 | -demoTour -tourPart kaiju-side -kaijuSide -lastAct -soundVolume 1 -noDynamicScale -quality High
+# The race for the egg from above and in third person: nobody has fed it, early, the lead flipping and flipped, the last ten seconds, a flip in them, and the box
+# after the hatch; then "One minute left". Without and with EggRace, which waits for a yes: compare-films.py egg-race egg-race-on.
+egg-race | 1200 | 0 | -demoTour -tourPart egg-race -soundVolume 1 -noDynamicScale -quality High
+egg-race-on | 1200 | 0 | -demoTour -tourPart egg-race -eggRace -soundVolume 1 -noDynamicScale -quality High
+# What answers when something solid is struck, without the two settings of own-walls: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
+break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
+# On in the demo (-noOwnWalls, -noHitBlocks without): his own wall falls to his own swings, a raised block comes down swing by swing.
+own-walls | 600 | 0 | -demoTour -tourPart own-walls -soundVolume 1 -noDynamicScale -quality High
 camera-hands | 600 | 0 | -demoTour -tourPart camera-hands -noDynamicScale -quality High
 # The first 40 seconds of a match for each class, played by somebody who does what the line says; the log has the second of every line. First as the
 # build is, then with FirstMinutes, which waits for a yes (compare-films.py first-minutes-now first-minutes), then also with the hatchling in the corner.

@@ -87,17 +87,37 @@ namespace CriticalMass.Runtime.Game
             "Builder goal: put a ladder on the hill wall so your team gets in. Pick it with {Switch}, build with {DigPlace}",
             "Healer goal: heal a hurt teammate. Mend with {Attack}",
         };
-        /// <summary>The same goals for the sandbox match screen's one line: short, and without the hut (off there).</summary>
+        /// <summary>The goals of the sandbox match (DemoAsks.OfClass), for its one line: what to do and with which button. The hut is off there, so the
+        /// Miner opens a wall. Each can be finished in the demo's rules by doing just this: GoalsDoableTests plays them.</summary>
         public static string[] ShortGoals =
         {
-            "Stand on the hill. Swing your blade with {Attack}",
-            "Hold {Interact} at a bush, then feed the egg",
-            "Dig and place blocks with {DigPlace}",
-            "Throw a bomb with {DigPlace}",
-            "Pick a piece with {Switch}, build it with {DigPlace}",
-            "Heal your friends with {Attack}",
+            "Knock them out on the hill. Your blade is on {Attack}",
+            "Hold {Interact} at a glowing bulb, then feed the egg",
+            "Break a cracked wall by the hill with {Attack}",
+            "Hit an enemy with TNT. Throw it with {DigPlace}",
+            "Build a wall to block them. Press {DigPlace}",
+            "When a friend is hurt, heal with {Attack}",
         };
-        public static string GoalDone = "Goal done. Nice work.";
+        /// <summary>The same, done.</summary>
+        public static string[] ShortGoalsDone =
+        {
+            "Goal done: you knocked one out on the hill",
+            "Goal done: you fed the egg",
+            "Goal done: you opened a way to the hill",
+            "Goal done: you hit an enemy with TNT",
+            "Goal done: you built a wall",
+            "Goal done: you healed a friend",
+        };
+        /// <summary>What he has just done, for each class (ClassGoals.Done): "goal done" alone made a player ask which goal.</summary>
+        public static string[] GoalsDone =
+        {
+            "Goal done: you knocked out an enemy on the hill",
+            "Goal done: you fed the egg",
+            "Goal done: you brought ore to your hut",
+            "Goal done: you hit something with a bomb",
+            "Goal done: you built something for your team",
+            "Goal done: you healed a friend",
+        };
 
         // ---------------------------------------------------------------- honest profile (Barracks, character panel)
 
@@ -157,13 +177,16 @@ namespace CriticalMass.Runtime.Game
             {
                 StoryTab, StoryHeading, AwardsHeading, AxisSeconds, LegendAzure, LegendCrimson, LegendHatch, LegendHut, LegendLead,
                 TeamAzure, TeamCrimson, TurnLedAndHeld, TurnRetook, TurnComeback, TurnLate, TurnDraw, TurnNobody, TurnNoMark,
-                AwardNobody, BestPrefix, BestRank, BestOnCard, BestKnockOuts, BestNothing, You, GoalDone, MinerAbility, MoreComing, TopLevelNothingNew,
+                AwardNobody, BestPrefix, BestRank, BestOnCard, BestKnockOuts, BestNothing, You, MinerAbility, MoreComing, TopLevelNothingNew,
                 NoLookYet, OutfitNote, OutfitNoteMore, HowSkill, HowSkillCoins,
             }) yield return s;
             foreach (string s in AwardTitles) yield return s;
             foreach (string s in AwardLines) yield return s;
             foreach (string s in BestLines) yield return s;
             foreach (string s in ClassGoals) yield return s;
+            foreach (string s in GoalsDone) yield return s;
+            foreach (string s in ShortGoals) yield return s;
+            foreach (string s in ShortGoalsDone) yield return s;
         }
     }
 }

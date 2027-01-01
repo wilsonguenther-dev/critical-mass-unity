@@ -312,7 +312,7 @@ namespace CriticalMass.Runtime.View.Art
         /// clip to these names, build_kaykit_clips.py exports them into KayKit_Clips.fbx, measure_clips.py writes their facts
         /// (Resources/Anim/clip_facts.json). Every view falls back to the original 8 clips when one is missing.
         /// </summary>
-        public const string StrafeL = "StrafeL", StrafeR = "StrafeR", WalkBack = "WalkBack", JumpStart = "JumpStart",
+        public const string StrafeL = "StrafeL", StrafeR = "StrafeR", WalkBack = "WalkBack", RunBack = "RunBack", JumpStart = "JumpStart",
             JumpAir = "JumpAir", JumpLand = "JumpLand", KnockDown = "KnockDown", GetUp = "GetUp", HitHeavy = "HitHeavy",
             Block = "Block", Blocking = "Blocking", BlockHit = "BlockHit", DeathB = "DeathB", AttackSlice = "AttackSlice",
             Attack2HChop = "Attack2HChop", Attack2HSlice = "Attack2HSlice", Cast = "Cast", UseItem = "UseItem", Throw = "Throw",
@@ -378,7 +378,7 @@ namespace CriticalMass.Runtime.View.Art
         /// <summary>Clips that loop (Loop Time on import).</summary>
         public static readonly string[] LoopingClips =
         {
-            Idle, Walk, Run, Gather, Shake, Berserk, WalkSqueeze, StrafeL, StrafeR, WalkBack, JumpAir, Blocking, Carry, IdleLook, SitIdle,
+            Idle, Walk, Run, Gather, Shake, Berserk, WalkSqueeze, StrafeL, StrafeR, WalkBack, RunBack, JumpAir, Blocking, Carry, IdleLook, SitIdle,
             TurnLeft, TurnRight,
             Anim.KaijuGait.WakeIdle, Anim.KaijuGait.WakeWalk, Anim.KaijuGait.WakeWalkHalf, Anim.KaijuGait.CorruptIdle, Anim.KaijuGait.CorruptIdleHalf,
             Anim.KaijuGait.CorruptWalk, Anim.KaijuGait.CorruptWalkHalf,

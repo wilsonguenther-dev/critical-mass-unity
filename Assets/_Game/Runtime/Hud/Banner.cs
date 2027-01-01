@@ -231,7 +231,8 @@ namespace CriticalMass.Runtime.Hud
         {
             if (DemoHud.Active)   // the sandbox match screen: one line, one place
             {
-                DemoMessages.Say(spec.Headline, DemoMessages.UrgencyOf(spec), 4f, spec.Icon);
+                Urgency u = DemoMessages.UrgencyOf(spec);
+                DemoMessages.Say(spec.Headline, u, 4f, spec.Icon, u == Urgency.Alarm ? Game.Shout.KaijuNews : u == Urgency.News ? Game.Shout.Rule : Game.Shout.None);
                 return;
             }
             Queue.Show(spec, Now());
@@ -400,7 +401,7 @@ namespace CriticalMass.Runtime.Hud
             else if (!_wallHidden && Time.unscaledTimeAsDouble - _wallShownAt >= MaxWallSeconds) { _wallHidden = true; Queue.Hide(now); }
             bool blocked = HudZones.Blocked(HudZone.Callout, HudPriority.Banner) || Scoreboard.AnyOpen ||
                            CriticalMass.Runtime.Hud.Interact.FullMap.IsOpen ||
-                           CriticalMass.Runtime.Flow.GameFlow.State == CriticalMass.Runtime.Flow.FlowState.Results;
+                           CriticalMass.Runtime.Flow.GameFlow.State == CriticalMass.Runtime.Flow.FlowState.Results || CriticalMass.Runtime.Flow.GameFlow.MenuIdle;
             float alpha = blocked ? 0f : Queue.Alpha(now);
             if (alpha > 0f) HudZones.Hold(HudZone.Callout, HudPriority.Banner);
             _group.alpha = alpha;

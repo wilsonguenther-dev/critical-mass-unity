@@ -30,12 +30,18 @@ namespace CriticalMass.Sim.Core
         /// <summary>Lane 5.</summary>
         public FeelDemoState Feel = new FeelDemoState();
 
+        /// <summary>The computer fighters.</summary>
+        public BotsDemoState Bots = new BotsDemoState();
+
+        /// <summary>How awake the kaiju is; null (and not hashed) unless DemoConfig.Waking is on.</summary>
+        public WakingDemoState Waking;
+
         /// <summary>The world's demo state, or null when the switch is off or the rules are not Full.</summary>
         public static DemoState Create(GameConfig cfg)
         {
             DemoConfig d = cfg.Depth.Demo;
             if (d == null || !d.On || cfg.Depth.Classic || cfg.Physics.Classic) return null;
-            return new DemoState();
+            return new DemoState { Waking = d.Waking.On ? new WakingDemoState() : null };
         }
 
         /// <summary>World.CreateWorld, once the actor arrays exist: size every array here, never in a tick.</summary>
@@ -45,6 +51,7 @@ namespace CriticalMass.Sim.Core
             Biomass.Init(w);
             Juvenile.Init(w);
             Feel.Init(w);
+            Bots.Init(w);
         }
 
         /// <summary>World.InitWorld (CreateWorld and ResetWorld), after every fighter stands at its spawn: back to the match start.</summary>
@@ -59,6 +66,8 @@ namespace CriticalMass.Sim.Core
             Biomass.Reset(w);
             Juvenile.Reset(w);
             Feel.Reset(w);
+            Bots.Reset();
+            Waking?.Reset();
         }
     }
 }

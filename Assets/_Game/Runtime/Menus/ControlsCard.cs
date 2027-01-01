@@ -48,7 +48,12 @@ namespace CriticalMass.Runtime.Menus
         public bool Wide { get; }
         readonly List<Line> _lines = new List<Line>();
         readonly Text[] _heads = new Text[4];
-        Text _device;
+        Text _device, _footer;
+        /// <summary>The table as it was built: its box, where its lines start and how high one is.</summary>
+        float _x, _y, _w, _h, _top, _lineH;
+        const float Pad = 32f, Gap = 10f;
+        /// <summary>At TV size a line of the table is as high as the larger letters, as far as the card's height lets it.</summary>
+        const float TvTop = 122f, TvBottom = 14f, TvLine = 40f;
 
         static Color Navy => CMTokens.VoidNavy.Color;
         static Color Cream => CMTokens.WarmCream.Color;
@@ -68,15 +73,38 @@ namespace CriticalMass.Runtime.Menus
 
         const string GuardLine = "Guard / parry";
         /// <summary>The third-person camera's lines (a first-time player asked how to turn it and this page did not say).</summary>
-        public const string LookLine = "Look around", BehindLine = "Camera behind you", ViewLine = "Change view";
+        public const string LookLine = "Look around", BehindLine = "Camera behind you", ViewLine = "Change view", ZoomLine = "Zoom from above";
         const string OnlyInThird = " (3RD PERSON)";
         static bool ThirdPerson => CriticalMass.Runtime.Menu.GameSettings.CameraView != CriticalMass.Runtime.Camera.CameraView.TopDown;
         /// <summary>The demo's match: X and B throw biomass there and nothing else, and Guard is off, so its line shows the throw.
         /// (In the demo build PLAY always starts that match.) Settable for tests; null = ask the game.</summary>
         public static bool? SandboxOverride;
         public static bool Sandbox => SandboxOverride ?? (CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.PlayModes.SessionMode == CriticalMass.Runtime.Flow.MatchMode.Sandbox);
+        const string AbilityLine = "Class ability";
+        /// <summary>The class he plays while this page lies over the demo's match, or null: then no class is meant. Settable for tests.</summary>
+        public static Func<CriticalMass.Sim.Config.ClassId?> Plays = PlaysNow;
+
+        static CriticalMass.Sim.Config.ClassId? PlaysNow()
+        {
+            if (!CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.GameFlow.State != CriticalMass.Runtime.Flow.FlowState.Match) return null;
+            SimDriverBehaviour d = CriticalMass.Runtime.Flow.FlowDirector.Current != null ? CriticalMass.Runtime.Flow.FlowDirector.Current.Driver : null;
+            int me = LocalSeat.Actor;
+            return d != null && d.World != null && me >= 0 && me < d.World.ActorCount ? d.World.Actors[me].Cls : (CriticalMass.Sim.Config.ClassId?)null;
+        }
+
+        /// <summary>What a class's own button does under the demo's rules (Abilities.AbilitiesSystem), in class order: a player who looks here for it reads that and not
+        /// "Class ability". The class cards' words are for the full game, where the Miner hauls with this button.</summary>
+        static readonly string[] Abilities = { "Shield up", "Slowing seeds", "Barricade", "Land mine", "Build", "Heal friends" };
+        public static string AbilityOf(CriticalMass.Sim.Config.ClassId cls) => Abilities[(int)cls];
+
         /// <summary>The words a line shows now.</summary>
-        public static string Words(string label) => label == GuardLine && Sandbox ? "Throw biomass" : label;
+        public static string Words(string label)
+        {
+            if (label == GuardLine && Sandbox) return "Throw biomass";
+            CriticalMass.Sim.Config.ClassId? mine = label == AbilityLine ? Plays() : null;
+            return mine.HasValue ? AbilityOf(mine.Value) : label;
+        }
+
         internal static bool Throws(string path) => Sandbox && (string.Equals(path, BiomassThrow.KeyPath, StringComparison.OrdinalIgnoreCase) || string.Equals(path, BiomassThrow.PadPath, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The lines this build shows: the demo leaves out what does nothing there.</summary>
@@ -85,7 +113,8 @@ namespace CriticalMass.Runtime.Menus
         static string[] BuildLineLabels()
         {
             var l = new List<string> { "Move", LookLine, BehindLine, ViewLine, "Aim", "Lock facing (hold)", "Attack", "Class ability", "Jump" };
-            if (RowIndex("Dodge") >= 0) l.Add("Dodge");
+            if (ViewZoom.On) l.Insert(4, ZoomLine);
+            if (RowIndex("Dash") >= 0) l.Add("Dash");
             if (RowIndex("Guard / parry") >= 0) l.Add("Guard / parry");   // class moves T2-1
             if (CriticalMass.Runtime.View.B17.MovesHelp.CardOn) l.AddRange(CriticalMass.Runtime.View.B17.MovesHelp.CardLines);   // mv-6: heavy, combo, slide, glide, TNT (play build only)
             if (RowIndex("Cancel attack (feint)") >= 0) l.Add("Cancel attack (feint)");   // b16 CANCEL (test feature)
@@ -122,8 +151,8 @@ namespace CriticalMass.Runtime.Menus
         {
             VectorShape body = MenuUi.Panel(parent, name, x, y, w, h);
             bool wide = w >= WideMin;
-            float pad = 32f;
-            var card = new ControlsCard(body.rectTransform, body, wide);
+            const float pad = Pad, gap = Gap;
+            var card = new ControlsCard(body.rectTransform, body, wide) { _x = x, _y = y, _w = w, _h = h };
             RectTransform rt = body.rectTransform;
             MenuUi.Label(rt, "Title", CMTokens.Display, wide ? 40 : 34, Cream, TextAnchor.MiddleLeft, pad, 18f, w * 0.5f, 52f, "CONTROLS", 4f);
             card._device = MenuUi.Label(rt, "Device", CMTokens.Ui, wide ? 20 : 18, Brass, TextAnchor.MiddleRight, w * 0.4f, 18f, w * 0.6f - pad, 52f, "", 2f);
@@ -132,7 +161,7 @@ namespace CriticalMass.Runtime.Menus
             rule.RimPx = 0f;
 
             int cols = wide ? 4 : 2;
-            float labelW = wide ? 250f : 210f, gap = 10f;
+            float labelW = wide ? 250f : 210f;
             float chipW = (w - pad * 2f - labelW - gap * (cols - 1)) / cols;
             float top = wide ? 128f : 92f, bottom = h - 60f;
             if (wide)
@@ -146,6 +175,8 @@ namespace CriticalMass.Runtime.Menus
             }
             string[] shown = ShownLines();
             float lineH = Mathf.Min(52f, (bottom - top) / shown.Length);
+            card._top = top;
+            card._lineH = lineH;
             for (int i = 0; i < shown.Length; i++)
             {
                 float ly = top + i * lineH;
@@ -165,9 +196,50 @@ namespace CriticalMass.Runtime.Menus
                 }
                 card._lines.Add(line);
             }
-            MenuUi.Label(rt, "Footer", CMTokens.Ui, wide ? 20 : 18, CMTokens.WithAlpha(Cream, 0.9f), TextAnchor.MiddleCenter, pad, h - 52f, w - pad * 2f, 40f, Footer, 2f);
+            card._footer = MenuUi.Label(rt, "Footer", CMTokens.Ui, wide ? 20 : 18, CMTokens.WithAlpha(Cream, 0.9f), TextAnchor.MiddleCenter, pad, h - 52f, w - pad * 2f, 40f, Footer, 2f);
             card.Refresh(ControlBindings.ActiveDevice);
             return card;
+        }
+
+        /// <summary>
+        /// TV size: the card is h high, every line as high as the letters that are read from a sofa, and the line under the table gives
+        /// way to them. The letters of a key never grow over their chip, however many lines the table has. Off: as it was built.
+        /// </summary>
+        public void LayForTv(bool on, float h)
+        {
+            int cols = Wide ? 4 : 2;
+            float high = on ? h : _h, top = on ? TvTop : _top, lineH = on ? Mathf.Min(TvLine, (h - TvTop - TvBottom) / _lines.Count) : _lineH;
+            float labelW = Wide ? 250f : 210f, chipW = (_w - Pad * 2f - labelW - Gap * (cols - 1)) / cols, air = on ? 3f : 6f, chipH = lineH - air;
+            MenuUi.FitPanel(Body, _w, high);
+            MenuUi.Place(Root, _x, _y, _w, high);
+            _footer.gameObject.SetActive(!on);
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                Line l = _lines[i];
+                float ly = top + i * lineH;
+                Seat(l.Name, Pad, ly, labelW, lineH - 4f);
+                for (int k = 0; k < cols; k++)
+                {
+                    MenuUi.Place(l.Chips[k].rectTransform, Pad + labelW + k * (chipW + Gap), ly + (on ? 0.5f : 2f), chipW, chipH);
+                    Seat(l.Keys[k], 0f, 0f, chipW, chipH).GrowTo = on ? TallestIn(l.Keys[k], chipH) : 0;
+                }
+            }
+        }
+
+        static ContainedText Seat(Text t, float x, float y, float w, float h)
+        {
+            MenuUi.Place(t.rectTransform, x, y, w, h);
+            ContainedText c = ContainedText.Of(t);
+            c.BoxPlaced();
+            return c;
+        }
+
+        /// <summary>The largest letters whose line is no higher than h.</summary>
+        static int TallestIn(Text t, float h)
+        {
+            int size = 1;
+            while (size < 60 && TextFit.LineHeightOf(t, size + 1) <= h + 1f) size++;
+            return size;
         }
 
         /// <summary>Redraws every key from the current bindings for the scheme in use (ControlBindings.ActiveScheme).</summary>
@@ -183,7 +255,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _lines.Count; i++)
             {
                 Line l = _lines[i];
-                if (l.Label == GuardLine) HudText.Set(l.Name, Words(l.Label).ToUpperInvariant());
+                if (l.Label == GuardLine || l.Label == AbilityLine) HudText.Set(l.Name, Words(l.Label).ToUpperInvariant());
                 if (Wide)
                 {
                     for (int c = 0; c < 4; c++)
@@ -229,6 +301,7 @@ namespace CriticalMass.Runtime.Menus
             if (label == LookLine) return col == Col.Pad ? "R STICK" : hands && GroundView.TurnKeysFree ? "< >" : "MOUSE";
             if (label == BehindLine)
                 return col == Col.Mouse ? "MIDDLE CLICK" : hands ? GroundView.BehindKeyFree ? "/" : "MIDDLE CLICK" : GroundView.BehindPadFree ? ControlBindings.DisplayPath(GroundView.BehindPadPath) : "BY ITSELF";
+            if (label == ZoomLine) return col == Col.Pad ? ControlBindings.LeftOut("HUD cursor") ? ControlBindings.DisplayPath("<Gamepad>/dpad/down") : "-" : col == Col.Mouse ? "WHEEL  (BUILDER: - =)" : "- =";
             if (map == null || rows.Length == 0 || rows[0] < 0) return "";
             if (label == ViewLine && col == Col.Pad) return "IN SETTINGS";   // no button: a stick click changed the view in mid-run
             if (label == "Aim" && ThirdPerson) return "WHERE THE CAMERA LOOKS";
@@ -490,7 +563,7 @@ namespace CriticalMass.Runtime.Menus
             _space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
 
             TvSpace tv = TvSpace.Add(_space);
-            const float w = 1400f, h = 720f, x = (1920f - w) * 0.5f, y = 130f;
+            const float w = PageW, h = PageH, x = (1920f - w) * 0.5f, y = PageY;
             if (MenuLook.Bold)
             {
                 _bars = MenuUi.Rt(_space, "Bars").gameObject;
@@ -612,13 +685,21 @@ namespace CriticalMass.Runtime.Menus
 
         Text _padHelpHead;
 
-        /// <summary>TV size: the button list takes the whole height, one line a button, and the steps to connect a controller
-        /// give way to it (whoever reads this page at a television is holding one).</summary>
+        /// <summary>Both pages' box; at TV size they reach down to the BACK button's new place, just over the key hints.</summary>
+        const float PageW = 1400f, PageH = 720f, PageY = 130f, TvPageH = 816f;
+
+        /// <summary>TV size: both pages are taller, for larger letters. The button list takes the whole height, one line a button, and the
+        /// steps to connect a controller give way to it (whoever reads this page at a television is holding one).</summary>
         void LayForTv(bool on)
         {
+            float x = (1920f - PageW) * 0.5f, h = on ? TvPageH : PageH;
+            Card.LayForTv(on, TvPageH);
+            MenuUi.FitPanel(_padPage.GetComponent<VectorShape>(), PageW, h);
+            MenuUi.Place(_padPage, x, PageY, PageW, h);
+            MenuUi.Place((RectTransform)_back.transform, (1920f - 320f) * 0.5f, PageY + h + (on ? 10f : 24f), 320f, 64f);
             _padHelpHead.gameObject.SetActive(!on);
             _padHelp.gameObject.SetActive(!on);
-            MenuUi.Place(_padLayout.rectTransform, 32f, 122f, on ? 650f : 620f, on ? 580f : 380f);
+            MenuUi.Place(_padLayout.rectTransform, 32f, 122f, on ? 650f : 620f, on ? 676f : 380f);
             HudText.Set(_padLayout, LayoutText());
         }
 
@@ -697,6 +778,7 @@ namespace CriticalMass.Runtime.Menus
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
                 if (controls[c] == "rightStick") names.Add(ControlsCard.LookLine);
                 if (path == GroundView.BehindPadPath && GroundView.BehindPadFree) names.Add(ControlsCard.BehindLine);
+                if (ViewZoom.On && path == "<Gamepad>/dpad/down" && ControlBindings.LeftOut("HUD cursor")) names.Add(ControlsCard.ZoomLine);
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");
                 if (controls[c] == "buttonEast") names.Add("Menus: back");
                 if (names.Count == 0 && TvSize.On) continue;   // a button without a job costs a line

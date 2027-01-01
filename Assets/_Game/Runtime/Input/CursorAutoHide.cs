@@ -26,7 +26,7 @@ namespace CriticalMass.Runtime.Input
         void Update()
         {
             ControlBindings.Sample();
-            bool focused = Application.isFocused;
+            bool focused = CriticalMass.Runtime.Game.WindowFocus.Now;
             // controls-1 round 2: the same per-frame focus read drives "Mute when in background" (GameSettings.Mix).
             CriticalMass.Runtime.Menu.GameSettings.SetAppFocused(focused);
             bool want = CursorWanted(ControlBindings.ActiveScheme) || !focused;

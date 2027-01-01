@@ -23,6 +23,9 @@ namespace CriticalMass.Runtime.Camera
         public double ExtraX, ExtraZ;
         /// <summary>DG-20: drop the cursor look-ahead this frame (hold-to-look already moves the view).</summary>
         public bool SuppressAim;
+        /// <summary>The camera's distance as a share of GameplayCamera.Distance (ViewZoom): the player keeps the same place on the screen. 0 = 1.</summary>
+        public double Scale;
+        public double UpOffset => GameplayCamera.ScreenUpOffset * (Scale > 0 ? Scale : 1);
     }
 
     /// <summary>
@@ -83,8 +86,8 @@ namespace CriticalMass.Runtime.Camera
         /// <summary>A cut: the view stands over the human now instead of flying there.</summary>
         public void CutTo(in CameraFollowInput f)
         {
-            Snap(Clamp(f.HumanX + _upX * GameplayCamera.ScreenUpOffset, f.MinX, f.MaxX), f.HumanY,
-                Clamp(f.HumanZ + _upZ * GameplayCamera.ScreenUpOffset, f.MinZ, f.MaxZ));
+            Snap(Clamp(f.HumanX + _upX * f.UpOffset, f.MinX, f.MaxX), f.HumanY,
+                Clamp(f.HumanZ + _upZ * f.UpOffset, f.MinZ, f.MaxZ));
             _wasOverride = false;
         }
 
@@ -93,7 +96,7 @@ namespace CriticalMass.Runtime.Camera
         {
             double dt = f.Dt;
             double hx = f.HumanX, hz = f.HumanZ;
-            double screenOffset = GameplayCamera.ScreenUpOffset;
+            double screenOffset = f.UpOffset;
 
             // A new match: start framed on the human again.
             if (!_hasEpoch || f.Epoch != _epoch)

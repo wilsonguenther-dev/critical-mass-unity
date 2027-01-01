@@ -510,7 +510,8 @@ namespace CriticalMass.Runtime.View
         private void ApplySpotlight(World w, UnityEngine.Camera cam, float scale)
         {
             // M11: reduce motion turns the full-screen spotlight dim off (FeelGate table: Motion | Flashing).
-            bool on = Tracker.SpotlightActive(w.Tick) && Effects.FeelGate.Allowed(Effects.FeelEffect.KaijuSpotlight);
+            Demo.HatchMoment.See(w);
+            bool on = Tracker.SpotlightActive(w.Tick) && !Demo.HatchMoment.Now && Effects.FeelGate.Allowed(Effects.FeelEffect.KaijuSpotlight);
             SpotlightOn = on;
             if (_spot.gameObject.activeSelf != on) _spot.gameObject.SetActive(on);
             if (!on) return;
@@ -618,8 +619,15 @@ namespace CriticalMass.Runtime.View
         public static Vector3 BarPoint(World w, double alpha)
         {
             bool away = Demo.HatchWalk.Shown(w, alpha, out double x, out double z);
-            return SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + w.Config.Render.KaijuHeight + 0.9, z);
+            return SimSpace.ToWorld(x, (away ? Demo.HatchWalk.ShownHeight : GroundHeight.At(w.Map, x, z)) + (DemoHud.Active && DrawnHeight > 0f ? DrawnHeight + CrestAir : w.Config.Render.KaijuHeight + 0.9), z);
         }
+
+        /// <summary>How tall the kaiju is drawn now (ActorViews): the young one is not half as tall as the grown one.</summary>
+        public static float DrawnHeight;
+        /// <summary>Metres between its crest and the lowest thing of its name line on the sandbox screen.</summary>
+        public const float CrestAir = 0.35f;
+        /// <summary>His bar with his word, in pixels, y up; empty while it is not shown. The hill's mark keeps off it.</summary>
+        public static UnityEngine.Rect BarRect { get; private set; }
 
         private void ApplyHealthBar(World w, UnityEngine.Camera cam, float scale, double simNow)
         {
@@ -627,15 +635,16 @@ namespace CriticalMass.Runtime.View
             bool hatched = w.Match.Hatched && k.State != KaijuState.Egg;
             bool on = false;
             Vector2 p = Vector2.zero;
-            if (hatched) on = Project(cam, BarPoint(w, Driver.Alpha), out p);
+            if (hatched) on = Project(cam, BarPoint(w, Driver.Alpha), out p) && !Demo.HatchMoment.FaceToFace(w, Driver.Alpha);
             bool mine = _myHit;
             _myHit = false;
             if (_bar.gameObject.activeSelf != on) _bar.gameObject.SetActive(on);
+            BarRect = default;
             if (!hatched) { _chip = 1f; return; }
 
             bool ko = k.KoIn > 0;
             float hp = k.MaxHp > 0 ? Mathf.Clamp01((float)(k.Hp / k.MaxHp)) : 0f;
-            float shown = ko ? Mathf.Clamp01(1f - (float)(k.KoIn / Math.Max(1e-6, w.Config.Kaiju.KoSeconds))) : hp;
+            float shown = ko ? Mathf.Clamp01(1f - (float)(k.KoIn / Math.Max(1e-6, Demo.KaijuSide.KoLength(w)))) : hp;
             // damage chip: holds 0.4 sim s after the last full frame, then drains at 60% per sim second (sim time, so a
             // capture replays it)
             double dSim = Math.Max(0, simNow - _chipLast);
@@ -647,15 +656,16 @@ namespace CriticalMass.Runtime.View
             }
             else if (simNow >= _chipHoldUntil) _chip = Mathf.Max(shown, _chip - 0.6f * (float)dSim);
             if (!on) return;
-            _bar.anchoredPosition = DemoHud.Active ? ClearOfYou(p / scale, DemoHudView.YouRect) : p / scale;
+            _bar.anchoredPosition = DemoHud.Active ? ClearOfBoxes(ClearOfYou(OverCrest(p / scale), DemoHudView.YouRect), scale, cam.pixelHeight / scale) : p / scale;
             // fix/hud-containment-5 (owner: the bar and portrait sat under and touching the WOOD / WATER / FOOD chips):
             // slide off the HUD's panels and dim while displaced
             bool displaced = CriticalMass.Runtime.Hud.HudZones.SlideOffPanels(_bar, _worldCanvas);
+            if (DemoHud.Active) BarRect = BarArea(_bar.anchoredPosition, scale);
             CanvasGroup bg = _bar.GetComponent<CanvasGroup>();
             if (bg == null) bg = _bar.gameObject.AddComponent<CanvasGroup>();
             float ba = displaced ? 0.7f : 1f;
             if (Mathf.Abs(bg.alpha - ba) > 1e-3f) bg.alpha = ba;
-            Color c = ko ? CMTokens.Stone.Color : KaijuColour(k.State);
+            Color c = ko && !(Demo.KaijuSide.In(w) && k.State != KaijuState.Neutral) ? CMTokens.Stone.Color : KaijuColour(k.State);   // whose it is also while it lies there
             _barFill.SetFill(c);
             _barFill.Fill01 = shown;
             _barChip.Fill01 = _chip;
@@ -675,7 +685,7 @@ namespace CriticalMass.Runtime.View
             HudText.Set(_barWord, ko ? WordDown : StateWord(k.State));
             _barWord.color = ko || k.State == KaijuState.Neutral ? CMTokens.WarmCream.Color : c;
             if (!DemoHud.Active) return;
-            HudText.Set(_barWord, ko ? DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
+            HudText.Set(_barWord, ko ? Demo.KaijuSide.In(w) ? Demo.KaijuSide.Word(w) : DemoHudWords.KaijuOut : DemoHudWords.OverHead(k.State));   // the kaiju box's own words, and cream: purple on purple ground was not readable
             _barWord.color = DemoHudLook.Cream;
             if (!_barWordDemo)
             {
@@ -691,14 +701,44 @@ namespace CriticalMass.Runtime.View
         const int DemoWordPx = 26;
         const float DemoWordY = -35f, DemoWordEnd = 54f;
 
+        /// <summary>The word hangs under the bar: its foot, not the bar, stands on the point over the crest (pure).</summary>
+        public static Vector2 OverCrest(Vector2 at) => new Vector2(at.x, at.y + DemoWordEnd);
+
+        /// <summary>What bar, picture and word cover when the middle of the bar is here, in pixels (pure).</summary>
+        public static UnityEngine.Rect BarArea(Vector2 at, float scale)
+        {
+            float half = (BarWidth + 70f) * 0.5f;
+            return UnityEngine.Rect.MinMaxRect((at.x - half) * scale, (at.y - DemoWordEnd) * scale, (at.x + half) * scale, (at.y + 28f) * scale);
+        }
+
         /// <summary>The bar steps up over my own tag when I stand in him: neither his word nor mine is written over the other. Both in the same
         /// units, y up; at is the middle of the bar (pure; tests).</summary>
         public static Vector2 ClearOfYou(Vector2 at, UnityEngine.Rect you)
         {
             if (you.width <= 0f) return at;
-            float half = (BarWidth + 70f) * 0.5f;
-            if (!UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f).Overlaps(you)) return at;
-            return new Vector2(at.x, you.yMax + DemoWordEnd + 4f);
+            return BarBox(at).Overlaps(you) ? new Vector2(at.x, you.yMax + DemoWordEnd + 4f) : at;
+        }
+
+        /// <summary>The bar with the word under it.</summary>
+        static UnityEngine.Rect BarBox(Vector2 at)
+        {
+            const float half = (BarWidth + 70f) * 0.5f;
+            return UnityEngine.Rect.MinMaxRect(at.x - half, at.y - DemoWordEnd, at.x + half, at.y + 28f);
+        }
+
+        /// <summary>Off a box of the match's screen, with its word: over one in the lower half (my health, the map), under one in the upper half (the clock, his own box).
+        /// high = the height of the screen (pure; tests).</summary>
+        public static Vector2 ClearOfBox(Vector2 at, UnityEngine.Rect box, float high)
+        {
+            if (box.width <= 0f || !BarBox(at).Overlaps(box)) return at;
+            return new Vector2(at.x, box.center.y < high * 0.5f ? box.yMax + DemoWordEnd + 4f : box.yMin - 32f);
+        }
+
+        static Vector2 ClearOfBoxes(Vector2 at, float scale, float high)
+        {
+            for (int i = 0; i < HudKeepOut.Count; i++)
+                if (HudKeepOut.ScreenRect(i, out UnityEngine.Rect r)) at = ClearOfBox(at, new UnityEngine.Rect(r.position / scale, r.size / scale), high);
+            return at;
         }
 
         public const string WordDown = "DOWN";
@@ -725,7 +765,7 @@ namespace CriticalMass.Runtime.View
                 if (on && _calloutAt != _calloutSaid && _calloutKind != KaijuMomentKind.HatchSoon)
                 {
                     _calloutSaid = _calloutAt;
-                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.KaijuDown : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State));
+                    DemoMessages.Say(_calloutKind == KaijuMomentKind.KnockedOut ? DemoHudWords.KaijuDown : DemoHudWords.KaijuUp, Urgency.Alarm, 4f, KaijuIcon(w.Kaiju.State), Game.Shout.KaijuNews);
                 }
                 on = false;
             }

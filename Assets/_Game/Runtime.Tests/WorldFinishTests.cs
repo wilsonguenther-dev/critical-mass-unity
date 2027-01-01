@@ -225,6 +225,44 @@ namespace CriticalMass.Runtime.Tests
             }
         }
 
+        /// <summary>Anisotropic reads of a tile whose place jumps (the lane's cobbles, the grain) cost a software renderer minutes a picture.</summary>
+        [Test]
+        public void ASoftwareRendererReadsNoTileSideways()
+        {
+            foreach (string cpu in new[] { "llvmpipe (LLVM 15.0.7, 256 bits)", "Microsoft Basic Render Driver", "SwiftShader Device (LLVM 10.0.0)" })
+                Assert.AreEqual(0, WorldFinish.SidewaysReads(2, cpu), cpu);
+            foreach (string chip in new[] { "Intel(R) UHD Graphics 620", "Apple M1", "NVIDIA GeForce GTX 1050", "AMD Radeon(TM) Graphics" })
+                Assert.AreEqual(2, WorldFinish.SidewaysReads(2, chip), chip + " keeps the sharper picture");
+        }
+
+        /// <summary>Every tile the world's shaders are handed has gone through that.</summary>
+        [Test]
+        public void EveryTileComesThroughTheOneDoor()
+        {
+            var m = new Material(Shader.Find("CM/WorldGround"));
+            try
+            {
+                WorldSwitches.Set(WorldSwitch.None);
+                Assert.IsTrue(WorldFinish.BindGround(m));
+                foreach (var (prop, tile) in WorldFinish.GroundTiles)
+                {
+                    Texture t = m.GetTexture(prop);
+                    Assert.AreSame(WorldFinish.Tile(tile), t, tile);
+                    Assert.AreEqual(WorldFinish.SidewaysReads(t.anisoLevel, SystemInfo.graphicsDeviceName), t.anisoLevel, tile);
+                }
+                Texture2D grain = WorldFinish.GrainSheet();
+                Assert.AreSame(WorldFinish.Tile(WorldFinish.GrainTile), grain);
+                Assert.AreEqual(WorldFinish.SidewaysReads(grain.anisoLevel, SystemInfo.graphicsDeviceName), grain.anisoLevel, "the grain");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+            // A tile loaded past WorldFinish.Tile would miss it.
+            foreach (string f in Directory.GetFiles(Path.Combine(Application.dataPath, "_Game/Runtime"), "*.cs", SearchOption.AllDirectories))
+                if (Path.GetFileName(f) != "WorldFinish.cs") StringAssert.DoesNotContain("World/Finish", File.ReadAllText(f), Path.GetFileName(f));
+        }
+
         // ------------------------------------------------------------------------------------------- step 3: the grain
         [Test]
         public void TheGrainSheetIsBalanced()
@@ -308,6 +346,24 @@ namespace CriticalMass.Runtime.Tests
                 Assert.IsTrue(a.N.All(n => Mathf.Abs(n.magnitude - 1f) < 0.01f), piece + " normals");
                 Assert.IsTrue(a.V.All(v => !float.IsNaN(v.x + v.y + v.z)), piece);
             }
+        }
+
+        /// <summary>In the demo only a bulb looks as if there were something to pick up: no bush has berries, and none is as bright a yellow-green.</summary>
+        [Test]
+        public void InTheDemoABushLooksLikeNothingToUse()
+        {
+            WorldKitCatalog kit = WorldKitCatalog.Load();
+            if (kit == null || kit.Find("env_bush_berry") == null) Assert.Ignore("kit not imported");
+            foreach (string piece in new[] { "env_bush", "env_bush_berry" })
+            {
+                Mesh m = kit.Find(piece).GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                CrownMesh.Kind own = CrownMesh.KindOf(piece).Value, demo = CrownMesh.InTheDemo(own);
+                CrownMesh.Shape a = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Middle, 0, own);
+                CrownMesh.Shape b = CrownMesh.Grow(m.vertices, m.normals, m.colors32, null, m.GetTriangles(0), CrownMesh.Detail.Middle, 0, demo);
+                Assert.IsFalse(b.C.Any(c => c.b > c.g), piece + " has berries");
+                Assert.Less(b.C.Max(c => c.r + c.g), a.C.Max(c => c.r + c.g) * 0.85f, piece + " is duller than in the full game");
+            }
+            foreach (CrownMesh.Kind k in new[] { CrownMesh.Kind.Round, CrownMesh.Kind.Tall, CrownMesh.Kind.Oak, CrownMesh.Kind.Bent, CrownMesh.Kind.Pine, CrownMesh.Kind.Stump }) Assert.AreEqual(k, CrownMesh.InTheDemo(k), "the trees stay");
         }
 
         static Bounds BoundsOf(Vector3[] v, int[] tri)

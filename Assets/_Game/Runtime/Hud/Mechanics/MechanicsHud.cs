@@ -130,7 +130,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         /// <summary>The dodge ring 0..1: full when ready, else how far it has recharged (maxSeen = the cooldown it started at).</summary>
         public static float DodgeFill(int ticksLeft, int maxSeen) => ticksLeft <= 0 ? 1f : maxSeen <= 0 ? 0f : 1f - Mathf.Clamp01(ticksLeft / (float)maxSeen);
 
-        public static string DodgeLabel(string key) => "DODGE " + key;
+        public static string DodgeLabel(string key) => "DASH " + key;
 
         /// <summary>The key words of an action from the current bindings, upper case, or the fallback (allocates; rebinds only).</summary>
         public static string KeyOr(string action, string fallback)
@@ -535,10 +535,10 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         }
 
         bool _mvSlide;   // mv-6
-        string MvDodgeLabel()   // mv-6: the dodge chip word (SLIDE key while TRAVEL is lit, else DODGE key)
+        string MvDodgeLabel()   // mv-6: the dodge chip word (SLIDE key while TRAVEL is lit, else DASH key)
         {
             string k = B13Kit.KeyOr("Dodge", ControlBindings.ActiveDevice == ControlDevice.Gamepad ? "RB" : "SHIFT");
-            if (_mvBack) return "DODGE BACK";   // readability-2 item 2
+            if (_mvBack) return "DASH BACK";   // readability-2 item 2
             return _mvSlide ? CriticalMass.Runtime.View.B17.MovesRead.DodgeSlotWord(true, k) : B13Kit.DodgeLabel(k);
         }
 

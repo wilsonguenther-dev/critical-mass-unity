@@ -546,7 +546,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(1f, KaijuLook.Purple(1));
         }
 
-        /// <summary>Blue is Azure's on every other part of the screen: nobody's and a wild kaiju have lime crystals.</summary>
+        /// <summary>Blue is Azure's on every other part of the screen: nobody's kaiju has lime crystals, a wild one purple ones, for lime is food.</summary>
         [Test]
         public void OnlyAzuresCrystalsAreBlue()
         {
@@ -561,8 +561,17 @@ namespace CriticalMass.Runtime.Tests.Demo
                     else
                     {
                         Assert.AreEqual(1f, k.Glow.w, s.ToString());
-                        Assert.Greater(k.Glow.x, k.Glow.z, s + ": not blue");
-                        Assert.Greater(k.Light.x, k.Light.z, s + ": nor the light in it");
+                        if (s == KaijuState.Berserk)
+                        {
+                            Assert.Greater(k.Glow.z, 2f * k.Glow.y, "purple: no lime");
+                            Assert.Greater(k.Glow.x, 2f * k.Glow.y, "purple: no blue");
+                            Assert.Greater(k.Light.x, k.Light.y, "and so is the light in it");
+                        }
+                        else
+                        {
+                            Assert.Greater(k.Glow.x, k.Glow.z, s + ": not blue");
+                            Assert.Greater(k.Light.x, k.Light.z, s + ": nor the light in it");
+                        }
                     }
                     Assert.AreEqual(k.Glow, KaijuLook.OfGlow(ArtMapping.KaijuGlow(s)).Glow, s + ": the same without a match");
                     Assert.AreEqual(Vector4.one, k.Tone, s + ": stone and hide as painted");

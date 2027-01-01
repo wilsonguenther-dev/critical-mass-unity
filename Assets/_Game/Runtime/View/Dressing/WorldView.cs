@@ -121,6 +121,7 @@ namespace CriticalMass.Runtime.View.Dressing
             public float PivotX, PivotZ, SpanA, SpanB;
             public int Span;
             public byte Kind;
+            public float Owner;
             public WorldPolish2.Tone Tone;
         }
 
@@ -258,6 +259,63 @@ namespace CriticalMass.Runtime.View.Dressing
             LastTriangles = shown + _groundTris + SkirtTriangles;
         }
 
+        private readonly List<MeshRenderer> _wallParts = new List<MeshRenderer>();
+        private ShrineEgg _egg;
+
+        private readonly Dictionary<Renderer, StoneCells> _ranges = new Dictionary<Renderer, StoneCells>();
+
+        /// <summary>The ranges a big group's mesh is sorted in (StoneGhost).</summary>
+        public bool CellsOf(Renderer r, out StoneCells cells) => _ranges.TryGetValue(r, out cells);
+
+        private readonly Dictionary<Renderer, HashSet<float>> _pieces = new Dictionary<Renderer, HashSet<float>>();
+        private readonly HashSet<Renderer> _onlyPieces = new HashSet<Renderer>();
+
+        /// <summary>The groups drawn now that hold the piece with this number (FadeOwner), added to a list (PieceGhost).</summary>
+        public void ShownWith(float owner, List<Renderer> into)
+        {
+            foreach (KeyValuePair<Renderer, HashSet<float>> g in _pieces)
+                if (g.Key != null && g.Key.enabled && g.Key.gameObject.activeInHierarchy && g.Value.Contains(owner) && !into.Contains(g.Key)) into.Add(g.Key);
+        }
+
+        public void EggForTests(ShrineEgg egg) => _egg = egg;
+
+        /// <summary>Whatever draws the egg: the old one is made of pieces, the painted one is a body with bones. False without an egg.</summary>
+        public bool ShownEgg(List<Renderer> into, out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (_egg == null || !_egg.isActiveAndEnabled) return false;
+            at = _egg.transform.position;
+            _egg.GetComponentsInChildren(false, into);
+            for (int i = into.Count - 1; i >= 0; i--) if (!into[i].enabled) into.RemoveAt(i);
+            return true;
+        }
+
+        private void Parts(Component of, List<Renderer> into)
+        {
+            of.GetComponentsInChildren(false, _wallParts);
+            for (int i = 0; i < _wallParts.Count; i++) if (_wallParts[i].enabled && !into.Contains(_wallParts[i])) into.Add(_wallParts[i]);
+        }
+
+        /// <summary>The scenery groups and breakable walls drawn now that reach into this box (StoneGhost); leaves, which sway, are not stone, nor is a
+        /// group of nothing but pieces that go as a whole (PieceGhost).</summary>
+        public void ShownScenery(Bounds box, List<Renderer> into)
+        {
+            foreach (KeyValuePair<int, Chunk> g in _groups)
+            {
+                Chunk ch = g.Value;
+                if (g.Key >= SkyKeyBase || ch.Shown < 0 || !ch.HasBounds || !ch.Bounds.Intersects(box)) continue;
+                List<MeshRenderer> rs = ch.ByLevel[ch.Shown];
+                for (int i = 0; i < rs.Count; i++)
+                    if (rs[i] != null && rs[i].enabled && rs[i].bounds.Intersects(box) && !_swayMats.ContainsValue(rs[i].sharedMaterial) && !_onlyPieces.Contains(rs[i]) && !into.Contains(rs[i])) into.Add(rs[i]);
+            }
+            for (int k = 0; k < _breakables.Count; k++)
+            {
+                MeshFilter mf = _breakables[k].mf;
+                if (mf == null || !box.Contains(new Vector3(mf.transform.position.x, box.center.y, mf.transform.position.z))) continue;
+                Parts(mf, into);
+            }
+        }
+
         /// <summary>The nearest level to "want" that quality q builds (pure; tests).</summary>
         public static int BuiltLevel(int q, int want)
         {
@@ -337,7 +395,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (slice > LastBuildWorstSliceMs)
                 {
                     LastBuildWorstSliceMs = slice;
-                    LastBuildWorstStage = _stage;
+                    LastBuildWorstStage = _piece != null ? _stage + " " + _piece : _stage;
                 }
                 BuildProgress = done ? 1f : Mathf.Clamp01((float)_buildDone / Math.Max(1, _buildTotal));
                 if (!done) return;
@@ -636,7 +694,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (go == null) continue;
                 Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
                 Renderer r = go.GetComponent<Renderer>();
-                if (r != null) Renderers--;
+                if (r != null) { Renderers--; _ranges.Remove(r); _pieces.Remove(r); _onlyPieces.Remove(r as MeshRenderer); }
                 if (mesh != null)
                 {
                     Triangles -= (int)(mesh.GetIndexCount(0) / 3);
@@ -670,13 +728,14 @@ namespace CriticalMass.Runtime.View.Dressing
             var groups = new Dictionary<(int chunk, int level, Material mat), List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             var shadows = new Dictionary<int, List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             Func<string, bool> hasFile = n => _catalog.Find(n) != null;
-            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> parts = _parts;
+            List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> parts = new List<(int, Material, MeshData, int, Matrix4x4)>();   // its own: a piece is collected over several frames
             _stage = "collect";
             // World polish 2 adds its own things after the plan's; the plan, and everything that reads it, stays as it was.
             bool polish = WorldPolish2.On;
-            IEnumerable<WorldPlacement> drawnNow = polish ? System.Linq.Enumerable.Concat(Plan.Placements, _extras ??= WorldPolish2.Extras(Plan, _map)) : Plan.Placements;
-            foreach (WorldPlacement p in drawnNow)
+            foreach (WorldPlacement p in Drawn(polish))
             {
+                if (p.Piece == null) { yield return null; continue; }   // the plants are still being worked out on their worker
+                _piece = p.Piece;
                 if (polish && (WorldPolish2.Drops(p.Piece) || WorldPolish2.Uprooted(p, Plan))) continue;
                 if (p.Piece == "env_ground_cell") continue; // drawn per chunk by BuildGroundChunk
                 if (p.Piece == ShrineEgg.Piece) continue;   // its own object: it breaks at the hatch
@@ -693,7 +752,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool layout = p.Piece.StartsWith("cm_layout_", StringComparison.Ordinal);
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
-                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Owner = CriticalMass.Runtime.Camera.FadeOwner.Of(p), Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
                 if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
@@ -702,7 +761,8 @@ namespace CriticalMass.Runtime.View.Dressing
                     if (drawn < 0) continue; // tiny on screen: culled at the far level
                     int crown = SceneryLod.CrownAt(p.Piece, q, level);
                     bool blocks = StoneBlocks.Draws(p.Piece, drawn);
-                    CollectParts(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 || blocks ? 0 : drawn), chunk, layout, only, parts, crown, blocks);
+                    IEnumerator some = CollectSteps(p, SceneryLod.LevelPiece(p.Piece, crown >= 0 || blocks ? 0 : drawn), chunk, layout, only, parts, crown, blocks);
+                    while (some.MoveNext()) yield return null;
                     foreach (var (pc, mat, d, sub, m) in parts)
                     {
                         Material look = SwayMaterial(mat, sw.Kind);
@@ -710,10 +770,12 @@ namespace CriticalMass.Runtime.View.Dressing
                         list.Add((d, sub, m, sw));
                     }
                 }
-                if (!SceneryLod.LargeEnoughToCast(p.Piece)) continue;
-                int lightest = SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile);
-                if (lightest < 0) continue;
-                CollectParts(p, SceneryLod.LevelPiece(p.Piece, lightest), chunk, layout, only, parts);
+                // A piece too small for a shadow is a step of its own too: without this the 700 plants of the second polish, which come one
+                // after the other, were all one step (build twenty-one: one loading frame of 390 ms).
+                int lightest = SceneryLod.LargeEnoughToCast(p.Piece) ? SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile) : -1;
+                if (lightest < 0) { _buildDone++; yield return null; continue; }
+                IEnumerator casts = CollectSteps(p, SceneryLod.LevelPiece(p.Piece, lightest), chunk, layout, only, parts);
+                while (casts.MoveNext()) yield return null;
                 foreach (var (pc, mat, d, sub, m) in parts)
                 {
                     if (!CastsShadows(mat)) continue;
@@ -723,6 +785,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 _buildDone++;
                 yield return null;
             }
+            _piece = null;
             _collectMs = bgw.Elapsed.TotalMilliseconds;
             _buildTotal += groups.Count + shadows.Count;
             // perf-smooth-1: every group's vertex streams are computed on worker threads; the main thread only makes the
@@ -795,8 +858,21 @@ namespace CriticalMass.Runtime.View.Dressing
             UpdateLods();
         }
 
-        private readonly List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> _parts =
-            new List<(int, Material, MeshData, int, Matrix4x4)>();
+        /// <summary>The plan's things, then the second polish's plants. They are worked out on a worker while the plan's things are collected
+        /// (BuildSteps starts it); should they not be ready by then, a thing without a name says "wait a frame".</summary>
+        private IEnumerable<WorldPlacement> Drawn(bool polish)
+        {
+            foreach (WorldPlacement p in Plan.Placements) yield return p;
+            if (!polish) yield break;
+            if (_extras == null && _extrasTask != null)
+            {
+                while (!_extrasTask.IsCompleted) yield return default;
+                _extras = _extrasTask.Result;   // rethrows a worker exception here, on the main thread
+                _extrasTask = null;
+            }
+            _extras ??= WorldPolish2.Extras(Plan, _map);
+            foreach (WorldPlacement p in _extras) yield return p;
+        }
 
         private Chunk ChunkFor(int key, GameObject go, Dictionary<int, Chunk> into = null)
         {
@@ -809,19 +885,34 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The look material every shadow proxy uses (a structure: it has the toon ShadowCaster pass).</summary>
         private static Material ShadowMaterial() => Resources.Load<Material>(WorldKit.ResourcePath(WorldLook.Structure));
 
+        /// <summary>A mesh of fewer points is done at once: handing it over costs more.</summary>
+        private const int BesideFrom = 400;
+
         /// <summary>The meshes of one placement drawn with the file "file" (a level of its piece): chunk, team-resolved
         /// material, mesh data, sub-mesh and world matrix per part. Layouts draw only their cm_district_* children, each in
-        /// the chunk of its own centre.</summary>
-        private void CollectParts(WorldPlacement p, string file, int chunk, bool layout, HashSet<int> only,
+        /// the chunk of its own centre. In steps: a mesh seen for the first time is read in one and worked on beside the main thread, for one
+        /// wall of a base is more than a third of its district, and a district in one frame is a loading picture that stands still.</summary>
+        private IEnumerator CollectSteps(WorldPlacement p, string file, int chunk, bool layout, HashSet<int> only,
             List<(int chunk, Material mat, MeshData d, int sub, Matrix4x4 m)> into, int crown = -1, bool blocks = false)
         {
             into.Clear();
             GameObject model = _catalog.Find(file);
-            if (model == null) return;
+            if (model == null) yield break;
             foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (layout && !mf.name.Contains("cm_district_")) continue; // listed items are placed on their own
-                MeshData d = Data(mf.sharedMesh);
+                Mesh mesh = mf.sharedMesh;
+                if (mesh != null && mesh.vertexCount >= BesideFrom && mesh.isReadable && !_meshData.ContainsKey(mesh))
+                {
+                    MeshData raw = Read(mesh);
+                    Action<MeshData> finish = Finishing(mesh.name);
+                    yield return null;
+                    var work = System.Threading.Tasks.Task.Run(() => finish(raw));
+                    while (!work.IsCompleted) yield return null;
+                    work.GetAwaiter().GetResult();   // rethrows a worker exception here, on the main thread
+                    if (!_meshData.ContainsKey(mesh)) _meshData[mesh] = raw;
+                }
+                MeshData d = Data(mesh);
                 if (d == null) continue;
                 var r = mf.GetComponent<MeshRenderer>();
                 Material[] mats = r != null ? r.sharedMaterials : new Material[0];
@@ -830,7 +921,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 int pieceChunk = chunk;
                 if (layout)
                 {
-                    Vector3 c = m.MultiplyPoint3x4(mf.sharedMesh.bounds.center);
+                    Vector3 c = m.MultiplyPoint3x4(mesh.bounds.center);
                     pieceChunk = GroupOf(c.x, -c.z);
                     if (only != null && !only.Contains(pieceChunk)) continue;
                 }
@@ -838,8 +929,18 @@ namespace CriticalMass.Runtime.View.Dressing
                 {
                     Material mat = Resolve(s < mats.Length ? mats[s] : null, p.Team);
                     if (mat == null) continue;
-                    MeshData leaves = crown >= 0 && (mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) || p.Piece == "env_stump") ? Crown(mf.sharedMesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), CrownMesh.KindOf(p.Piece).Value) : null;
-                    MeshData stones = blocks ? Stones(mf.sharedMesh, d, s) : null;
+                    int grown = _crowns.Count;
+                    MeshData leaves = crown >= 0 && (mats[s].name.StartsWith("WorldFoliage", StringComparison.Ordinal) || p.Piece == "env_stump") ? Crown(mesh, d, s, crown, SceneryLod.CrownShape(p.SimX, p.SimZ), Sim.Core.DemoHooks.On(_world) ? CrownMesh.InTheDemo(CrownMesh.KindOf(p.Piece).Value) : CrownMesh.KindOf(p.Piece).Value) : null;
+                    if (_crowns.Count > grown) yield return null;   // a crown grown now
+                    if (blocks && !_stones.ContainsKey((mesh, s)))
+                    {
+                        int sub = s;
+                        var work = System.Threading.Tasks.Task.Run(() => MakeStones(d, sub));
+                        while (!work.IsCompleted) yield return null;
+                        MeshData made = work.GetAwaiter().GetResult();
+                        if (!_stones.ContainsKey((mesh, s))) _stones[(mesh, s)] = made;
+                    }
+                    MeshData stones = blocks ? _stones[(mesh, s)] : null;
                     if (leaves != null) into.Add((pieceChunk, mat, leaves, 0, m));
                     else if (stones != null) into.Add((pieceChunk, mat, stones, 0, m));
                     else into.Add((pieceChunk, mat, d, s, m));
@@ -932,6 +1033,7 @@ namespace CriticalMass.Runtime.View.Dressing
             _cellMats.Clear();
             CriticalMass.Runtime.View.WallDamage.BreakableCellSet.ClearAll();
             _extras = null;
+            _extrasTask = null;
             foreach (KeyValuePair<Mesh, Mesh> kv in _roofed) if (kv.Value != kv.Key) Destroy(kv.Value);
             _roofed.Clear();
             _groups.Clear();
@@ -1057,6 +1159,7 @@ namespace CriticalMass.Runtime.View.Dressing
             MapDef paintMap = _map.WithCells((byte[])_map.Cells.Clone());
             BasesFile paintBases = _bases;
             StartShade();
+            if (WorldPolish2.On) _extrasTask = System.Threading.Tasks.Task.Run(() => WorldPolish2.Extras(fieldPlan, paintMap));   // pure arithmetic on the plan
             var fieldTask = System.Threading.Tasks.Task.Run(() =>
             {
                 Color[] fpx = WorldField.Compute(fieldPlan, out int fc, out int fr);
@@ -1099,7 +1202,7 @@ namespace CriticalMass.Runtime.View.Dressing
             double tGround = st.Elapsed.TotalMilliseconds;
             LastStages = $"catalog+bases+kit warm {tLoad:0}, plan {tPlan - tLoad:0}, field start {tField - tPlan:0} (then waited {tFieldWait:0}), groups {tGroups - tField:0} (collect {_collectMs:0}, combine {_combineMs:0}), ground {tGround - tGroups:0} ms";
             foreach (WorldPlacement p in Plan.Placements)
-                if (p.Piece == ShrineEgg.Piece) ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
+                if (p.Piece == ShrineEgg.Piece) _egg = ShrineEgg.Build(_root, _catalog.Find(p.Piece), p.Matrix, src => Resolve(src, p.Team), _driver, Art.ArtMapping.PaintedEggFor(_driver != null ? _driver.World : null));
             foreach (WorldBreakable b in Plan.Breakables)
             {
                 var go = new GameObject("Breakable " + b.Family);
@@ -1572,6 +1675,9 @@ namespace CriticalMass.Runtime.View.Dressing
 
         /// <summary>World polish 2: what it adds, worked out once a world (a dig only leaves out what stood on the dug cell).</summary>
         private List<WorldPlacement> _extras;
+        private System.Threading.Tasks.Task<List<WorldPlacement>> _extrasTask;
+        /// <summary>What the build is collecting now (LastBuildWorstStage names it).</summary>
+        private string _piece;
 
         private readonly Dictionary<Mesh, Mesh> _roofed = new Dictionary<Mesh, Mesh>();
 
@@ -1644,12 +1750,12 @@ namespace CriticalMass.Runtime.View.Dressing
             d.V = Join(was, v);
         }
 
-        private readonly Dictionary<(Mesh, int, int, int), MeshData> _crowns = new Dictionary<(Mesh, int, int, int), MeshData>();
+        private readonly Dictionary<(Mesh, int, int, int, CrownMesh.Kind), MeshData> _crowns = new Dictionary<(Mesh, int, int, int, CrownMesh.Kind), MeshData>();
 
         /// <summary>World finish 5: the grown crown of one leaf sub-mesh (made once), or null when it has nothing to grow.</summary>
         private MeshData Crown(Mesh mesh, MeshData d, int sub, int detail, int shape, CrownMesh.Kind kind)
         {
-            var key = (mesh, sub, detail, shape);
+            var key = (mesh, sub, detail, shape, kind);
             if (_crowns.TryGetValue(key, out MeshData k)) return k;
             CrownMesh.Shape s = CrownMesh.Grow(d.V, d.N, d.C, d.UV3.ToArray(), d.Subs[sub], (CrownMesh.Detail)detail, shape, kind);
             if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, Sway = s.Sway };
@@ -1658,13 +1764,11 @@ namespace CriticalMass.Runtime.View.Dressing
 
         private readonly Dictionary<(Mesh, int), MeshData> _stones = new Dictionary<(Mesh, int), MeshData>();
 
-        /// <summary>World finish: one sub-mesh of a stone building as plain blocks (made once), or null when it has no stones.</summary>
-        private MeshData Stones(Mesh mesh, MeshData d, int sub)
+        /// <summary>World finish: one sub-mesh of a stone building as plain blocks (kept in _stones), or null when it has no stones. No engine call (any thread).</summary>
+        private static MeshData MakeStones(MeshData d, int sub)
         {
-            if (_stones.TryGetValue((mesh, sub), out MeshData k)) return k;
             CrownMesh.Shape s = StoneBlocks.Make(d.V, d.N, d.C, d.Subs[sub]);
-            if (s != null) k = new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, ClothMin = d.ClothMin, ClothMax = d.ClothMax };
-            return _stones[(mesh, sub)] = k;
+            return s == null ? null : new MeshData { V = s.V, N = s.N, C = s.C, UV = Array.Empty<Vector2>(), UV3 = new List<Vector3>(s.Line), Subs = new[] { s.T }, Min = d.Min, Max = d.Max, ClothMin = d.ClothMin, ClothMax = d.ClothMax };
         }
 
         /// <summary>The team cloth of the bases kit, light and dark (vertex colour mask codes 8 and 4).</summary>
@@ -1698,23 +1802,46 @@ namespace CriticalMass.Runtime.View.Dressing
                 _meshData[mesh] = null;
                 return null;
             }
-            d = new MeshData { V = mesh.vertices, N = mesh.normals, C = mesh.colors32, UV = mesh.uv, Subs = new int[mesh.subMeshCount][] };
-            d.Min = mesh.bounds.min;
-            d.Max = mesh.bounds.max;
-            for (int i = 0; i < d.C.Length; i++)
-                if (IsCloth(d.C[i])) { d.ClothMin = Vector3.Min(d.ClothMin, d.V[i]); d.ClothMax = Vector3.Max(d.ClothMax, d.V[i]); }
-            mesh.GetUVs(2, d.UV2);
-            mesh.GetUVs(3, d.UV3);
-            for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
-            if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) { DropOldPool(d); if (WaterLight.On) WaterLight.CalmBasin(d.V, d.C); }
-            if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
-            if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
-            if (ContestedHill.Shown && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);
-            if (WorldSwitches.On(WorldSwitch.Edges)) MarkWorn(d);
-            if (WorldSwitches.On(WorldSwitch.Clear) && StoneMoss.Wanted(mesh.name)) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
-            if (WorldSwitches.On(WorldSwitch.Edges) && CapDetail.Wanted(mesh.name)) DetailRoofs(d, WorldPolish2.On && WorldPolish2.TilesRoof(mesh.name) ? mesh.name : null);
+            d = Read(mesh);
+            Finishing(mesh.name)(d);
             _meshData[mesh] = d;
             return d;
+        }
+
+        /// <summary>The mesh as it is in the file (engine calls: main thread).</summary>
+        private static MeshData Read(Mesh mesh)
+        {
+            var d = new MeshData { V = mesh.vertices, N = mesh.normals, C = mesh.colors32, UV = mesh.uv, Subs = new int[mesh.subMeshCount][] };
+            d.Min = mesh.bounds.min;
+            d.Max = mesh.bounds.max;
+            mesh.GetUVs(2, d.UV2);
+            mesh.GetUVs(3, d.UV3);
+            for (int s = 0; s < d.Subs.Length; s++) d.Subs[s] = mesh.GetTriangles(s);
+            return d;
+        }
+
+        /// <summary>What is done to a mesh with this name before it is drawn. The switches are asked here, on the main thread; what comes back only
+        /// reckons on the arrays it is given and may run on any.</summary>
+        private Action<MeshData> Finishing(string name)
+        {
+            bool pad = name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal), clear = WorldSwitches.On(WorldSwitch.Clear), edges = WorldSwitches.On(WorldSwitch.Edges),
+                pool = PoolsPainted && name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal), water = WaterLight.On, heal = HealSpot.On && pad,
+                seat = WorldPolish2.On && WorldPolish2.HasWalk(name), ring = ContestedHill.Shown && name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal),
+                moss = clear && StoneMoss.Wanted(name), roofs = edges && CapDetail.Wanted(name);
+            string tiled = WorldPolish2.On && WorldPolish2.TilesRoof(name) ? name : null;
+            return d =>
+            {
+                for (int i = 0; i < d.C.Length; i++)
+                    if (IsCloth(d.C[i])) { d.ClothMin = Vector3.Min(d.ClothMin, d.V[i]); d.ClothMax = Vector3.Max(d.ClothMax, d.V[i]); }
+                if (pool) { DropOldPool(d); if (water) WaterLight.CalmBasin(d.V, d.C); }
+                if (heal) HealSpot.Paint(d.V, d.C);
+                if (clear && pad) CalmPad(d.C);
+                if (seat) SeatBlocks(d, name);
+                if (ring) HitLooks2.InTurns(d.V, d.C);
+                if (edges) MarkWorn(d);
+                if (moss) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
+                if (roofs) DetailRoofs(d, tiled);
+            };
         }
 
         /// <summary>World finish: half the light of the start pad's glow (the shader scales the team's glow by the painted brightness), so
@@ -1741,7 +1868,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 int[] t = d.Subs[s];
                 var keep = new List<int>(t.Length);
                 for (int k = 0; k + 2 < t.Length; k += 3)
-                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]])) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                    if (!GroundMarks.IsOldPool(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]) && !(WaterLight.On && WaterLight.BasinUnderside(d.V[t[k]], d.V[t[k + 1]], d.V[t[k + 2]]))) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
                 if (keep.Count < t.Length) d.Subs[s] = keep.ToArray();
             }
         }
@@ -1757,6 +1884,12 @@ namespace CriticalMass.Runtime.View.Dressing
             public (MeshData d, int sub, Matrix4x4 m, Matrix4x4 nm, SwayInfo sw)[] Parts;
             /// <summary>The vertex streams (a set of the view's pool from the start of Compute to the end of Finish).</summary>
             public GroupStreams S;
+            /// <summary>A big still group's triangles sorted by place; null for the others.</summary>
+            public StoneCells Cells;
+            /// <summary>The numbers of the pieces in it that may go (FadeOwner); null for none.</summary>
+            public HashSet<float> Pieces;
+            /// <summary>Something in it is nobody's: stone, ground.</summary>
+            public bool Stone;
             public volatile bool Done;
             public Exception Error;
         }
@@ -1793,7 +1926,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 s.Begin(verts, indices, job.SwayMat);
                 List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
                 bool sways = false;
-                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+                List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+                List<Vector4> uv3 = s.UV3;
                 List<Color32> c = s.C;
                 List<Vector2> uv = s.UV;
                 List<int> tri = s.Tri;
@@ -1801,6 +1935,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 foreach (var (d, sub, m, nm, sw) in job.Parts)
                 {
                     map.Clear();
+                    job.Stone |= sw.Owner < 1.5f;
+                    if (sw.Owner > 1.5f && job.Casting != ShadowCastingMode.ShadowsOnly) (job.Pieces ??= new HashSet<float>()).Add(sw.Owner);
                     foreach (int i in d.Subs[sub])
                     {
                         if (!map.TryGetValue(i, out int j))
@@ -1813,7 +1949,8 @@ namespace CriticalMass.Runtime.View.Dressing
                             c.Add(sw.Tone.Kind == 0 ? paintC : WorldPolish2.Shade(sw.Tone, d.Part != null ? d.Part[i] : 0, paintC, n[j].y));
                             uv.Add(d.UV.Length > i ? d.UV[i] : Vector2.zero);
                             uv2.Add(d.UV2.Count > i && d.UV2[i].sqrMagnitude > 0.25f ? nm.MultiplyVector(d.UV2[i]).normalized : Vector3.zero);
-                            uv3.Add(d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j]);
+                            Vector3 line = d.UV3.Count > i ? nm.MultiplyVector(d.UV3[i]).normalized : n[j];
+                            uv3.Add(new Vector4(line.x, line.y, line.z, sw.Owner));
                             if (uv5 != null)
                             {
                                 bool own = d.Sway != null && sw.Kind > 0;
@@ -1833,6 +1970,7 @@ namespace CriticalMass.Runtime.View.Dressing
                     }
                 }
                 job.Sways = sways;
+                if (!job.SwayMat && job.Casting != ShadowCastingMode.ShadowsOnly) job.Cells = StoneCells.Sort(v, tri);
             }
             catch (Exception e) { job.Error = e; }
             finally { job.Done = true; }
@@ -1857,8 +1995,6 @@ namespace CriticalMass.Runtime.View.Dressing
             _meshData.Clear();
             _crowns.Clear();
             _stones.Clear();
-            _parts.Clear();
-            _parts.TrimExcess();
             _streams = new StreamPool();
         }
 
@@ -1872,6 +2008,22 @@ namespace CriticalMass.Runtime.View.Dressing
             return FinishGroup(job);
         }
 
+        /// <summary>Gives the mesh, whose sub-mesh 0 is already all of its triangles, the leaves of its ranges as sub-meshes of their own (StoneCells).
+        /// The only place that sets a sub-mesh beyond the first by hand: at no moment do two of them share an index.</summary>
+        public static void LayParts(Mesh mesh, List<int> tri, StoneCells cells)
+        {
+            const MeshUpdateFlags asIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+            List<(int start, int count)> at = cells.Layout();
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tri, 1, false);   // the second copy, as one; the first leaf then shrinks it, the others lie behind that one
+            mesh.subMeshCount = cells.Parts;
+            for (int i = 0; i < cells.All.Count; i++)
+            {
+                StoneCells.Range q = cells.All[i];
+                if (q.Part > 0) mesh.SetSubMesh(q.Part, new SubMeshDescriptor(at[q.Part].start, at[q.Part].count) { bounds = q.Box, firstVertex = q.FirstVertex, vertexCount = q.Vertices }, asIs);
+            }
+        }
+
         /// <summary>The mesh and GameObject of a computed group (main thread).</summary>
         private GameObject FinishGroup(GroupJob job)
         {
@@ -1880,7 +2032,8 @@ namespace CriticalMass.Runtime.View.Dressing
             Material mat = job.Mat;
             ShadowCastingMode? casting = job.Casting;
             GroupStreams s = job.S;
-            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2, uv3 = s.UV3;
+            List<Vector3> v = s.V, n = s.N, uv2 = s.UV2;
+            List<Vector4> uv3 = s.UV3;
             List<Color32> c = s.C;
             List<Vector2> uv = s.UV;
             List<Vector4> uv5 = job.SwayMat ? s.UV5 : null;
@@ -1901,6 +2054,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 b.Expand(1.2f); // the sway clamps at 0.6 u: never culled while bent
                 mesh.bounds = b;
             }
+            if (job.Cells != null) LayParts(mesh, tri, job.Cells);
             mesh.UploadMeshData(true);
             var go = new GameObject(name);
             go.transform.SetParent(_makeParent != null ? _makeParent : _root, false);
@@ -1908,6 +2062,9 @@ namespace CriticalMass.Runtime.View.Dressing
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             bool casts = CastsShadows(mat) && RenderTier.Policy(RenderTier.Level).sceneryShadows;
+            if (job.Cells != null) _ranges[r] = job.Cells;
+            if (job.Pieces != null) _pieces[r] = job.Pieces;
+            if (job.Pieces != null && !job.Stone) _onlyPieces.Add(r);
             r.shadowCastingMode = casting ?? (casts ? ShadowCastingMode.On : ShadowCastingMode.Off);
             if (mat != _ground && casting != ShadowCastingMode.ShadowsOnly && _sceneryMats.Add(mat) && !Application.isEditor)
                 mat.SetShaderPassEnabled("SRPDefaultUnlit", RenderTier.Policy(RenderTier.Level).sceneryOutline);

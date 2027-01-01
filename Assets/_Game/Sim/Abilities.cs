@@ -16,7 +16,7 @@ namespace CriticalMass.Sim.Core
         private const double AngleEps = 1e-9;
 
         /// <summary>Cosine of the +/-45 degree arc in front of the miner (browser WALL_BREAK_COS).</summary>
-        private static readonly double WallBreakCos = JsMath.Cos(Math.PI / 4);
+        internal static readonly double WallBreakCos = JsMath.Cos(Math.PI / 4);
 
         /// <summary>Scratch ability target point (browser module-scope `target`).</summary>
         private static double TargetX;
@@ -142,9 +142,9 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>
         /// Miner pick vs breakable walls (called by Combat for a miner's swing): every BreakableIntact or
-        /// BreakableCracked cell within reach and +/-45 degrees of facing loses one hit, applied with MapGrid.SetCell.
+        /// BreakableCracked cell within reach and +/-45 degrees of facing loses one hit, applied with MapGrid.SetCell. ground, touched: DemoHooks.NearestTouched.
         /// </summary>
-        public static void MinerWallBreak(World w, int minerId, double ax, double az, double fx, double fz)
+        public static void MinerWallBreak(World w, int minerId, double ax, double az, double fx, double fz, int ground = int.MaxValue, int touched = -1)
         {
             MapDef map = w.Map;
             double reach = w.Config.Abilities.MinerWallBreak.Reach;
@@ -164,10 +164,10 @@ namespace CriticalMass.Sim.Core
                     double dx = cx + 0.5 - ax;
                     double dz = cz + 0.5 - az;
                     double d2 = dx * dx + dz * dz;
-                    if (d2 > r2) continue;
-                    if (d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < WallBreakCos - AngleEps) continue;
                     // DG-83: a pick cannot break a wall behind another wall.
-                    if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(map, ax, az, cx + 0.5, cz + 0.5, cx, cz)) continue;
+                    bool middle = d2 <= r2 && !(d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < WallBreakCos - AngleEps)
+                        && (!Phys.On(w, w.Config.Physics.WallsBlockHits) || SegmentClear.Clear(map, ax, az, cx + 0.5, cz + 0.5, cx, cz, ground));
+                    if (!middle && i != touched) continue;
                     // A breakable painted without hit points (e.g. by a test or a gate helper) gets the ones its state implies.
                     double hp = map.WallHp[i];
                     if (hp == 0) hp = t == Cell.BreakableIntact ? 2 * hps : hps;

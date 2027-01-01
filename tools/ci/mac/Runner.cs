@@ -1,5 +1,6 @@
 // Minimal NUnit runner for the Mac's no-Unity Sim gate (tools/ci/sim-tests-mac.sh). Lives outside Assets/, so Unity never
-// compiles it. Runs every [Test] and [TestCase] of every fixture in this assembly with SetUp/TearDown and
+// compiles it. Runs every [Test] and [TestCase] of every fixture in this assembly, [Values] parameters in every combination,
+// a [TestCase] with its own category in that category only, with SetUp/TearDown and
 // OneTimeSetUp/OneTimeTearDown; skips [Explicit] and [Ignore]. Args: [--slow|--all] [fixture substrings...].
 // CI uses NUnitLite instead (tools/ci/sim-tests.sh), which has the full NUnit semantics.
 using System;
@@ -15,6 +16,19 @@ public static class Runner
         t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Where(Has<T>);
     static bool IsSlow(MemberInfo m) => m.GetCustomAttributes(typeof(CategoryAttribute), true).Cast<CategoryAttribute>().Any(c => c.Name == "Slow");
 
+    /// <summary>Every combination of a [Test]'s [Values] parameters (NUnit's default); one empty case for a method without parameters.</summary>
+    static List<object[]> Combinations(Type t, MethodInfo m)
+    {
+        var all = new List<object[]> { new object[0] };
+        foreach (ParameterInfo p in m.GetParameters())
+        {
+            var values = p.GetCustomAttributes(typeof(ValuesAttribute), false).Cast<ValuesAttribute>()
+                .SelectMany(v => v.GetData(new NUnit.Framework.Internal.ParameterWrapper(new NUnit.Framework.Internal.MethodWrapper(t, m), p)).Cast<object>()).ToList();
+            all = all.SelectMany(head => values.Select(v => head.Concat(new[] { v }).ToArray())).ToList();
+        }
+        return all;
+    }
+
     public static int Main(string[] args)
     {
         string mode = args.Contains("--all") ? "all" : args.Contains("--slow") ? "slow" : "fast";
@@ -28,15 +42,18 @@ public static class Runner
             object inst = null; bool setupFailed = false;
             foreach (MethodInfo m in t.GetMethods().OrderBy(x => x.Name))
             {
-                var cases = m.GetCustomAttributes(typeof(TestCaseAttribute), true).Cast<TestCaseAttribute>().Select(c => c.Arguments).ToList();
-                if (cases.Count == 0 && Has<TestAttribute>(m)) cases.Add(new object[0]);
+                var cases = m.GetCustomAttributes(typeof(TestCaseAttribute), true).Cast<TestCaseAttribute>()
+                    .Select(c => new { Args = c.Arguments, Slow = (c.Category ?? "").Split(',').Contains("Slow") }).ToList();
+                if (cases.Count == 0 && Has<TestAttribute>(m)) cases.AddRange(Combinations(t, m).Select(a => new { Args = a, Slow = false }));
                 if (cases.Count == 0) continue;
                 string onlyMethods = Environment.GetEnvironmentVariable("CM_TEST_METHOD");   // optional: method-name substrings, comma separated
                 if (!string.IsNullOrEmpty(onlyMethods) && !onlyMethods.Split(',').Any(x => m.Name.Contains(x))) continue;
-                bool slow = fixtureSlow || IsSlow(m);
-                if ((mode == "fast" && slow) || (mode == "slow" && !slow) || Has<ExplicitAttribute>(m) || Has<IgnoreAttribute>(m) || Has<IgnoreAttribute>(t)) { skip += cases.Count; continue; }
-                foreach (object[] a in cases)
+                if (Has<ExplicitAttribute>(m) || Has<IgnoreAttribute>(m) || Has<IgnoreAttribute>(t)) { skip += cases.Count; continue; }
+                foreach (var one in cases)
                 {
+                    object[] a = one.Args;
+                    bool slow = fixtureSlow || one.Slow || IsSlow(m);
+                    if ((mode == "fast" && slow) || (mode == "slow" && !slow)) { skip++; continue; }
                     string name = t.Name + "." + m.Name + (a.Length > 0 ? "(" + string.Join(",", a.Select(x => x?.ToString() ?? "null")) + ")" : "");
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     NUnit.Framework.Internal.TestResult ctxResult = null;

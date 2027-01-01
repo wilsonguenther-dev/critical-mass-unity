@@ -77,8 +77,20 @@ namespace CriticalMass.Runtime.Hud.Player
             return Blocked;
         }
 
+        /// <summary>The demo says whose blow it was: one word over two fighters left a newcomer guessing.</summary>
+        public const string HeBlocked = "BLOCKED YOUR HIT", IBlocked = "YOU BLOCKED IT";
+        public static string Whose(string word, bool demo, bool mine) => !demo || word != Blocked ? word : mine ? IBlocked : HeBlocked;
+
         public const string Blocked = "BLOCKED", Dodged = "DODGED", TooClose = "TOO CLOSE";
         public const float GlanceRepeat = 2f;
+        /// <summary>In the demo a tag says what to do, in four words at most.</summary>
+        public const string StepBack = "STEP BACK A BIT", GoAround = "GO AROUND IT", JumpOver = "JUMP OVER IT";
+
+        /// <summary>A blow from too near, which hit for less. mine: I struck it. The demo tells the striker what to do, and says nothing to the one who was hit: "too close" was no help to him. Pure.</summary>
+        public static string GlanceWords(bool demo, bool mine) => !demo ? TooClose : mine ? StepBack : null;
+
+        /// <summary>The answer to a swing at something that stands (word: SolidWord). In the demo bare rock says how to get past it, and in a fight nothing: there the blow was meant for somebody. Pure.</summary>
+        public static string SolidAnswer(string word, bool low, bool demo, bool fight) => !demo || word != CantBreak ? word : fight ? null : low ? JumpOver : GoAround;
 
         static System.Collections.Generic.Dictionary<int, string> _blockedNames;
         /// <summary>The PlayerReasons Blocked* constant with this value (null when none), read once by reflection.</summary>
@@ -113,7 +125,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case PlayerReasons.ButtonAbility: return "SKILL";
                 case PlayerReasons.ButtonDigPlace: return "DIG";
                 case PlayerReasons.ButtonInteract: return "USE";
-                case PlayerReasons.ButtonDodge: return "DODGE";
+                case PlayerReasons.ButtonDodge: return "DASH";
                 case PlayerReasons.ButtonCancel: return "CANCEL";
                 case PlayerReasons.ButtonJump: return "JUMP";
                 case ButtonStationBuy: return "UPGRADE";
@@ -144,15 +156,15 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (builder || dig) return "NEED WOOD";
                     if (cls == ClassId.Demolitions) return "NO TNT READY";
                     return "NOTHING TO SPEND";
-                case PlayerReasons.RefusedBlockedPlace when button == PlayerReasons.ButtonDodge: return "NO ROOM TO DODGE";   // lane DM: a dodge into a wall
+                case PlayerReasons.RefusedBlockedPlace when button == PlayerReasons.ButtonDodge: return "NO ROOM TO DASH";   // lane DM: a dodge into a wall
                 case PlayerReasons.RefusedBlockedPlace: return builder || button == PlayerReasons.ButtonAbility ? "CAN'T BUILD HERE" : dig ? "CAN'T DIG HERE" : "NOT HERE";
                 case PlayerReasons.RefusedStaggered: return "STAGGERED";
                 case PlayerReasons.RefusedCarryFull: return "CARRY FULL";
                 case PlayerReasons.RefusedOutOfRange: return "OUT OF RANGE";
                 case PlayerReasons.RefusedNothingToCancel: return "NOTHING TO CANCEL";
                 case PlayerReasons.RefusedTeamLimit: return "TEAM LIMIT REACHED";
-                case RefusedCarrying: return button == PlayerReasons.ButtonDodge ? "CAN'T DODGE WHILE CARRYING" : "PUT YOUR LOAD DOWN FIRST";
-                case RefusedInAir: return button == PlayerReasons.ButtonDodge ? "CAN'T DODGE IN THE AIR" : "ALREADY IN THE AIR";
+                case RefusedCarrying: return button == PlayerReasons.ButtonDodge ? "CAN'T DASH WHILE CARRYING" : "PUT YOUR LOAD DOWN FIRST";
+                case RefusedInAir: return button == PlayerReasons.ButtonDodge ? "CAN'T DASH IN THE AIR" : "ALREADY IN THE AIR";
                 case RefusedRuleOff: return button == ButtonStationBuy ? "STATION UPGRADES ARE OFF: THE HUT LEVELS THE TEAM" : "OFF IN THIS MATCH";
                 case PlayerReasons.RefusedGuarding: return "LOWER YOUR GUARD FIRST";
                 case PlayerReasons.RefusedGliding: return "NOT WHILE GLIDING";
@@ -182,7 +194,7 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 case -1: return "OFF THE MAP";
                 case -2: return "CAN'T BUILD ON THIS GROUND";
-                case -3: return "TOO CLOSE TO A BASE";
+                case -3: return "KEEP THIS SPOT FREE";   // which place it is: WhyNot.Wall
                 case -4: return "SOMEONE IS IN THE WAY";
                 case -5: reason = PlayerReasons.RefusedNoResource; return "NEED WOOD";
                 case -7: return "WOULD BLOCK THE PATH";
@@ -236,9 +248,9 @@ namespace CriticalMass.Runtime.Hud.Player
         public void OnBlocked(World w, int target, int code, double x, double z, double lost)
         {
             int amount = Mathf.RoundToInt((float)lost);
-            string text = BlockedWords(code, amount);
-            Vector3 at = PxProject.Point(w, x, z, TargetLift);
             bool glance = code == BlockedGlancing;
+            string text = glance ? GlanceWords(DemoHud.Active, true) : Whose(BlockedWords(code, amount), DemoHud.Active, false);
+            Vector3 at = PxProject.Point(w, x, z, TargetLift);
             Text t = glance
                 ? _words.Show(text, 1500 + (target & 63), target >= 0 && target < w.ActorCount ? target : -1, at, TargetLift,
                     PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, false, 0.8f, GlanceRepeat)
@@ -261,7 +273,7 @@ namespace CriticalMass.Runtime.Hud.Player
             if (code == BlockedGlancing)
             {
                 // review fix round 3 (pass-3 defect 4): a glance on my raised shield is BLOCKED only, one pill
-                if (Time.unscaledTime - _defendedWordAt < 0.6f) return;
+                if (Time.unscaledTime - _defendedWordAt < 0.6f || GlanceWords(DemoHud.Active, false) == null) return;
                 // review fix round 2 (pass-2 defect 6): a glancing hit ON me says it too, small and rate-limited (one word per
                 // GlanceRepeat seconds), the same soft stone pill my glancing hit on him shows
                 Text g = _words.Show(BlockedWords(code, 0), GlanceOnMeKey, me, Vector3.zero, SelfLift, PxPalette.Cream,
@@ -275,8 +287,32 @@ namespace CriticalMass.Runtime.Hud.Player
             bool perfect = tier >= 1 && code == PlayerReasons.BlockedDodge;
             if (perfect) _words.NextSize = Mathf.RoundToInt(WorldWords.StrongSize * 1.25f);
             if (code == PlayerReasons.BlockedParried) _words.NextSize = Mathf.RoundToInt(WorldWords.StrongSize * LargeWordScale);   // class moves: PARRY is large
-            Text t = _words.Show(perfect ? PerfectWord : BlockedWords(code, 0), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, Seconds);
+            bool first = code == PlayerReasons.BlockedShield && FirstBlock(w);
+            if (first) _words.NextScale = FirstBlockScale;
+            Text t = _words.Show(perfect ? PerfectWord : first ? FirstBlockWord : Whose(BlockedWords(code, 0), DemoHud.Active, true), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, first ? FirstBlockSeconds : Seconds);
+            if (first && t != null)
+            {
+                _blockSaid = true;
+                LoudOrder.Start(Shout.MyFeat, Time.unscaledTimeAsDouble);
+            }
             if (t != null) PlayerFeedback.Report(FeedbackChannel.BlockedTag, me, Mathf.RoundToInt((float)lost), t, code);
+        }
+
+        /// <summary>The demo: the first blow my raised shield takes in a match says so large, once: it is how a player learns what the
+        /// button does. It is a feat of mine (LoudOrder): while something louder has the moment it stays the small word, and the next one is told.</summary>
+        public const string FirstBlockWord = "BLOCKED!";
+        public const float FirstBlockScale = 2f, FirstBlockSeconds = 1.8f;
+        World _blockWorld;
+        int _blockTick;
+        bool _blockSaid;
+
+        bool FirstBlock(World w)
+        {
+            if (!DemoHud.Active) return false;
+            if (!ReferenceEquals(w, _blockWorld) || w.Tick < _blockTick) _blockSaid = false;   // a new match, or the same one begun again
+            _blockWorld = w;
+            _blockTick = w.Tick;
+            return !_blockSaid && LoudOrder.Free(Shout.MyFeat, Time.unscaledTimeAsDouble);
         }
 
         public void OnInterrupted(World w, int me)
@@ -388,7 +424,7 @@ namespace CriticalMass.Runtime.Hud.Player
             int cd = 0;
             if (why == PlayerReasons.RefusedCooldown)
                 cd = Mathf.CeilToInt((float)(button == PlayerReasons.ButtonAttack ? a.AttackCd : button == PlayerReasons.ButtonAbility ? a.AbilityCd : 0.0));
-            OnRefused(w, me, RefusalWords(button, why, a.Cls, cd), why, button * 32 + why);
+            OnRefused(w, me, (DemoHud.Active ? WhyNot.Press(w, me, button, why) : null) ?? RefusalWords(button, why, a.Cls, cd), why, button * 32 + why);
         }
 
         /// <summary>lane S3: the idle autopilot took my fighter (on) or handed it back (off): a short tag over my fighter.</summary>
@@ -410,7 +446,8 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>A structure that cannot be broken (StructureSolid, Value 0) answered my swing.</summary>
         public void OnCantBreak(World w, double x, double z, int kind)
         {
-            string word = kind == PlayerReasons.StructureBlock ? HoldsPath : SolidWord(w, x, z);
+            string word = kind == PlayerReasons.StructureBlock ? HoldsPath : SolidAnswer(SolidWord(w, x, z), DemoHooks.JumpsStone(w, (int)System.Math.Floor(x), (int)System.Math.Floor(z)), DemoHud.Active, PxFight.Active);
+            if (word == null) return;
             if (DemoHud.Active) { DemoMessages.Say(word, Urgency.Answer, 1.8f); return; }
             Text t = _words.Show(word, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);
             if (t != null) PlayerFeedback.Report(FeedbackChannel.WorldActionPop, -1, 0f, t, kind);

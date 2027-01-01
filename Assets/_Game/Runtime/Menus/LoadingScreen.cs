@@ -128,8 +128,13 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The demo build's words: how to win and why there is an egg, and what the bar is doing.</summary>
         public const string DemoLine = "Getting the island ready";
         public static string DemoStory => Hud.FirstMinutes.On ? "Hold the hill to win.\nFeed the egg. It fights for you." : "Two teams. One hill. One egg.";
-        /// <summary>The only keys a first match needs (action, word). The caps follow the player's own keys or pad.</summary>
-        public static readonly (string action, string word)[] DemoKeys = { ("Move", "Move"), ("Attack", "Swing"), ("Interact", "Pick up") };
+        /// <summary>The only keys a first match needs (action, word). The caps follow the player's own keys or pad. With MovesCorner, which waits for the owners, a second row has the
+        /// two moves that nobody finds by himself, and the letters are a little smaller.</summary>
+        public static (string action, string word)[] DemoKeys => Hud.MovesCorner.On ? AllKeys : ThreeKeys;
+        static readonly (string action, string word)[] ThreeKeys = { ("Move", "Move"), ("Attack", "Swing"), ("Interact", "Pick up") };
+        static readonly (string action, string word)[] AllKeys = { ("Move", "Move"), ("Attack", "Swing"), ("Interact", "Pick up"), ("Jump", "Jump"), ("Dodge", "Dash") };
+        /// <summary>So many of them stand in the first row.</summary>
+        const int FirstRow = 3;
 
         /// <summary>Key art for the slot; null = Resources "UI/KeyArt/loading", then the gradient and logo.</summary>
         public static Texture KeyArt;
@@ -422,7 +427,7 @@ namespace CriticalMass.Runtime.Menus
             _bar.Fill01 = 0f;
             if (wood)
             {
-                // The demo's screen is the title painting, the story, three keys, one line and the bar.
+                // The demo's screen is the title painting, the story, the keys, one line and the bar.
                 foreach (Component c in new Component[] { _lore, tipPanel, Controls.Root, _step, _pct, _speed }) c.gameObject.SetActive(false);
                 MenuUi.Place(_bar.rectTransform, 110f, 955f, 1590f, 30f);
                 // Three dots that take turns after the bar: it still works when the bar stands still for a moment.
@@ -432,10 +437,16 @@ namespace CriticalMass.Runtime.Menus
             Canvas.enabled = false;
         }
 
-        // ---- the demo's three keys ----
+        // ---- the demo's keys ----
 
-        const float KeysLeft = 84f, KeysTop = 634f, KeysW = 760f, KeysH = 104f, KeyGap = 14f, KeyGroupGap = 44f, KeyScale = 1.5f;
-        const int KeyWordSize = 34;
+        const float KeysLeft = 84f, KeysW = 760f, KeyGap = 14f, KeyGroupGap = 44f, KeyRow = 50f;
+        /// <summary>Two rows: as tall as the sheets over and under it leave room for, with the torn edge of the painted ones (8 over, 20 under).</summary>
+        float KeysTop => _twoRows ? 631f : 634f;
+        float KeysH => _twoRows ? 110f : 104f;
+        float KeyScale => _twoRows ? 1.2f : 1.5f;
+        int KeyWordSize => _twoRows ? 30 : 34;
+        bool _twoRows;
+        (string action, string word)[] _signs;
         Hud.DemoKey[] _keys;
         float _keysLeft = KeysLeft;
         Text[] _keyWords;
@@ -443,35 +454,43 @@ namespace CriticalMass.Runtime.Menus
 
         void BuildKeys(RectTransform space)
         {
+            _signs = DemoKeys;
+            _twoRows = _signs.Length > FirstRow;
             _keysLeft = KeysLeft + MenuLook.Slide(KeysTop, 498f);
             MenuLook.Put(space, "Keys Paper", "paper", _keysLeft, KeysTop, KeysW, KeysH);
-            _keys = new Hud.DemoKey[DemoKeys.Length];
-            _keyWords = new Text[DemoKeys.Length];
-            for (int i = 0; i < DemoKeys.Length; i++)
+            _keys = new Hud.DemoKey[_signs.Length];
+            _keyWords = new Text[_signs.Length];
+            for (int i = 0; i < _signs.Length; i++)
             {
-                _keys[i] = new Hud.DemoKey(space, "Key " + DemoKeys[i].action, KeyScale, 14f);
-                _keyWords[i] = MenuUi.Label(space, "Key Word " + DemoKeys[i].action, CMTokens.Ui, KeyWordSize, MenuLook.OnPaper, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, DemoKeys[i].word);
+                _keys[i] = new Hud.DemoKey(space, "Key " + _signs[i].action, KeyScale, 14f);
+                _keyWords[i] = MenuUi.Label(space, "Key Word " + _signs[i].action, CMTokens.Ui, KeyWordSize, MenuLook.OnPaper, TextAnchor.MiddleLeft, 0f, 0f, 200f, 50f, _signs[i].word);
             }
             PlaceKeys();
         }
 
-        /// <summary>Sets the caps for the keys or pad in use now and puts the row in the middle of its paper.</summary>
+        /// <summary>Sets the caps for the keys or pad in use now and puts the row, or both, in the middle of the paper.</summary>
         void PlaceKeys()
         {
             if (_keys == null) return;
-            float total = KeyGroupGap * (_keys.Length - 1);
-            for (int i = 0; i < _keys.Length; i++)
+            PlaceRow(0, FirstRow, KeysTop + KeysH * 0.48f - (_twoRows ? KeyRow * 0.5f : 0f));
+            if (_twoRows) PlaceRow(FirstRow, _keys.Length, KeysTop + KeysH * 0.48f + KeyRow * 0.5f);
+        }
+
+        void PlaceRow(int from, int to, float mid)
+        {
+            float total = KeyGroupGap * (to - from - 1);
+            for (int i = from; i < to; i++)
             {
-                _keys[i].Set(InputGlyphs.ForAction(DemoKeys[i].action));
+                _keys[i].Set(InputGlyphs.ForAction(_signs[i].action));
                 total += _keys[i].Width + KeyGap + Mathf.Ceil(_keyWords[i].preferredWidth);
             }
-            float x = _keysLeft + (KeysW - total) * 0.5f, mid = KeysTop + KeysH * 0.48f;
-            for (int i = 0; i < _keys.Length; i++)
+            float x = _keysLeft + (KeysW - total) * 0.5f;
+            for (int i = from; i < to; i++)
             {
                 float w = Mathf.Ceil(_keyWords[i].preferredWidth);
                 _keys[i].At(x, mid - 16.5f * KeyScale);
                 x += _keys[i].Width + KeyGap;
-                MenuUi.Place(_keyWords[i].rectTransform, x, mid - 25f, w + 4f, 50f);
+                MenuUi.Place(_keyWords[i].rectTransform, x, mid - (_twoRows ? 23f : 25f), w + 4f, _twoRows ? 46f : 50f);
                 x += w + KeyGroupGap;
             }
         }

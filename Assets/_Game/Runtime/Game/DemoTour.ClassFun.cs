@@ -74,6 +74,8 @@ namespace CriticalMass.Runtime.Game
                 double dx = World.X[id] - hill.X, dz = World.Z[id] - hill.Z;
                 if (id != foe && World.Actors[id].Alive && dx * dx + dz * dz < 100) StandAt(id, World.Map.Shrine.X + 3 * rx, World.Map.Shrine.Z + 3 * rz);
             }
+            // the others stand still and the clock with them, so a hill that opens some seconds after the start would never open
+            World.Config.Depth.Demo.HillOpensAfter = 0;
             HillState theirs = Me.Team == TeamId.Azure ? HillState.Crimson : HillState.Azure, ours = Me.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson;
             StandAt(foe, hill.X + 2.5 * rx, hill.Z + 2.5 * rz);
             List<PointXZ> outside = TourRoute.Around(World, hill.X, hill.Z, hill.R + 0.8, hill.R + 2.2);
@@ -186,9 +188,20 @@ namespace CriticalMass.Runtime.Game
         {
             yield return Become(ClassId.Builder);
             yield return Up();
-            StandAt(0, at.X - 2 * rx, at.Z - 2 * rz);
-            yield return Until(() => false, 0.5);
-            int code = BuilderWalls.Build(World, 0, at.X - 4 * rx, at.Z - 4 * rz);
+            // his wall may be refused (too close to the egg, the hill, a pad): then the next place
+            var places = new List<TourPlaces.Spot> { at };
+            places.AddRange(TourPlaces.Rows(World, 5, 2, rx, rz));
+            int code = BuilderWalls.RefusedGround;
+            foreach (TourPlaces.Spot p in places)
+            {
+                at = p;
+                StandAt(0, at.X - 2 * rx, at.Z - 2 * rz);
+                yield return Until(() => false, 0.7);
+                code = BuilderWalls.Build(World, 0, at.X - 4 * rx, at.Z - 4 * rz);
+                if (code >= 0) break;
+            }
+            if (code < 0) { Miss("class-builder", "no place takes his wall: " + code); yield break; }
+            _lens.CutHome();
             yield return Until(() => false, 1);
             yield return BeginClip("class-builder");
             foreach (bool home in new[] { true, false })

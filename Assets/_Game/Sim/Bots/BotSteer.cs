@@ -344,7 +344,7 @@ namespace CriticalMass.Sim.Bots
                 double d = Math.Sqrt(d2);
                 if (d == 0 || double.IsNaN(d)) d = 1;
                 double side = (id & 1) == 0 ? 1 : -1;
-                double want = reach * 0.7;
+                double want = reach * 0.7, circle = DemoHooks.Footing(w, id, cc.AttackRange, ref want);   // demo-hook
                 double pull = (d - want) / reach;
                 if (PhysicsFeel.On(w))
                 {
@@ -353,11 +353,11 @@ namespace CriticalMass.Sim.Bots
                     double off = d - want, db = PhysicsFeel.Cfg(w).BotPullDeadband;
                     pull = off > db ? (off - db) / reach : off < -db ? (off + db) / reach : 0;
                 }
-                Mv.X = (-dz / d) * side * 0.6 + (dx / d) * pull;
-                Mv.Z = (dx / d) * side * 0.6 + (dz / d) * pull;
+                Mv.X = (-dz / d) * side * circle + (dx / d) * pull;
+                Mv.Z = (dx / d) * side * circle + (dz / d) * pull;
             }
             else if (mode == 1) Toward(w, id, tx, tz, 0);
-            else if (!Follow(w, st, id, st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill))
+            else if (!Follow(w, st, id, WayTo(w, st, id, t)))   // demo-hook (WayTo)
             {
                 // fix/movement-shiver-3: the route is the hill (or shrine) field; standing in its goal disc it gives no step.
                 // Round 2 left the bot standing there for good while its target stood behind a wall (34.9 s in BotsMatchTests).
@@ -365,6 +365,13 @@ namespace CriticalMass.Sim.Bots
                 // and its unstick walk and the FSM's next think take it on.
                 Toward(w, id, tx, tz, 0);
             }
+        }
+
+        /// <summary>The field to a target behind a wall: his duty's place; for one who visits the player the place nearest to him.</summary>
+        private static int WayTo(World w, BotsState st, int id, int t)
+        {
+            int way = st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill;
+            return t == 0 ? DemoHooks.WayRound(w, id, way) : DemoHooks.WayToHelp(w, id, t, way);
         }
 
         private static bool Toward(World w, int id, double tx, double tz, double stopDist)
@@ -664,6 +671,13 @@ namespace CriticalMass.Sim.Bots
                             break;
                         }
                     }
+                    if (t == 0 && DemoHooks.LooksForPlayer(w, id, out double lookX, out double lookZ, out int lookField))   // demo-hook: nobody sees him
+                    {
+                        aimX = lookX;
+                        aimZ = lookZ;
+                        if (WideLineClear(map, x, z, lookX, lookZ, cc.Radius * 0.9, 1) || !Follow(w, st, id, lookField)) Toward(w, id, lookX, lookZ, 0.5);
+                        break;
+                    }
                     if (calm)
                     {
                         FightCalm(w, st, id, t, tx, tz, reach, output);
@@ -687,7 +701,7 @@ namespace CriticalMass.Sim.Bots
                     }
                     else
                     {
-                        Follow(w, st, id, st.Role[id] == BotsState.RoleKaiju ? BotFields.FieldShrine : BotFields.FieldHill);
+                        Follow(w, st, id, WayTo(w, st, id, t));   // demo-hook (WayTo)
                     }
                     break;
                 }
@@ -1095,8 +1109,9 @@ namespace CriticalMass.Sim.Bots
                         oz = hx * sn + hz * turnCos;
                     }
                 }
-                output.MoveX = ox;
-                output.MoveZ = oz;
+                double pace = DemoHooks.CirclePace(w, a.AiState == AiState.Fight && st.InReach[id] != 0);   // demo-hook
+                output.MoveX = ox * pace;
+                output.MoveZ = oz * pace;
                 st.WantMove[id] = 1;
             }
 
@@ -1109,7 +1124,7 @@ namespace CriticalMass.Sim.Bots
             BotSkillConfig dsk = BotSkill.Profile(w, id);
             // b15 bot brain: a kiter uses the dodge step and the slam jump at every skill level.
             bool kiter = TeamBrain.On(w) && st.Job[id] == TeamBrain.JobKite;
-            if (((dsk != null && dsk.DodgeKaiju) || kiter) && Phys.On(w, true) && DodgeKaiju(w, id, output)) st.WantMove[id] = 1;
+            if (((dsk != null && dsk.DodgeKaiju) || kiter || DemoHooks.StepsOutOfIt(w)) && Phys.On(w, true) && DodgeKaiju(w, id, output)) st.WantMove[id] = 1;
             // b13 r3 [K]: a bot the SHROUD would blind leaves the cloud and skirts it, unless it is contesting the hill.
             if (BotKaijuFeed.AvoidCloud(w, id, output)) st.WantMove[id] = 1;
             // b15 combat feel: a bot that has pressed for JamSeconds and covered under a quarter of its walk side-steps.
@@ -1132,6 +1147,11 @@ namespace CriticalMass.Sim.Bots
             {
                 output.AimX = aimX;
                 output.AimZ = aimZ;
+            }
+            else if (a.AiState == AiState.HoldHill && HillWatch.Look(w, id, st.WantMove[id] == 1, out double lookX, out double lookZ))
+            {
+                output.AimX = lookX;
+                output.AimZ = lookZ;
             }
             else if (st.WantMove[id] == 1)
             {

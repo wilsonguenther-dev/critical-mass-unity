@@ -55,9 +55,11 @@ namespace CriticalMass.Sim.Bots
         {
             BotBrainConfig b = w.Config.Depth.BotBrain;
             int quota = count <= 10 ? b.KiteSquad : b.KiteSquadLarge;
+            if (count > 0) quota = DemoHooks.KaijuFighters(w, (int)w.Actors[ids[0]].Team, quota);   // demo-hook
             if (quota > count - 1) quota = Math.Max(0, count - 1);
             Kaiju k = w.Kaiju;
             for (int c = 0; c < count; c++) desired[c] = (byte)BotsState.RoleHill;
+            if (count > 0 && DemoHooks.KaijuHitters(w, (int)w.Actors[ids[0]].Team, ids, count, desired)) return;   // demo-hook
             for (int q = 0; q < quota; q++)
             {
                 int best = -1;
@@ -89,7 +91,7 @@ namespace CriticalMass.Sim.Bots
         {
             BotBrainConfig b = w.Config.Depth.BotBrain;
             int guards = 0;
-            bool lost = HillDeficit(st, team) >= b.CallToHillDeficit;
+            bool lost = HillDeficit(st, team) >= b.CallToHillDeficit || DemoHooks.AllToHill(w, team);   // demo-hook
             for (int id = 0; id < w.ActorCount; id++)
             {
                 Actor a = w.Actors[id];
@@ -129,8 +131,9 @@ namespace CriticalMass.Sim.Bots
                 if (dx * dx + dz * dz <= hill.R * hill.R) st.HillBodies[TeamIndex(a.Team)]++;
             }
             double now = w.Match.Time;
-            double stage2 = (b.StageRadius + 1.5) * (b.StageRadius + 1.5);
-            double near2 = (b.StageRadius + 4) * (b.StageRadius + 4);
+            double stageR = DemoHooks.WaitRadius(w, b.StageRadius), rallySeconds = DemoHooks.WaitSeconds(w, b.RallySeconds);   // demo-hook
+            double stage2 = (stageR + 1.5) * (stageR + 1.5);
+            double near2 = (stageR + 4) * (stageR + 4);
             double in2 = (hill.R + 1) * (hill.R + 1);
             for (int t = 0; t < 2; t++)
             {
@@ -139,7 +142,7 @@ namespace CriticalMass.Sim.Bots
                 HillCapJobs(w, st, team, t);   // b16-hook: bots past the hill cap intercept instead of piling on
                 int staged = 0, teamSize = 0;
                 double oldest = double.PositiveInfinity;
-                bool outnumbered = st.HillBodies[1 - t] - st.HillBodies[t] >= b.RallyOutnumberedBy;
+                bool outnumbered = st.HillBodies[1 - t] - st.HillBodies[t] >= b.RallyOutnumberedBy || DemoHooks.Regroups(w, t, st.HillBodies[t], st.HillBodies[1 - t]);   // demo-hook
                 for (int id = 0; id < n; id++)
                 {
                     Actor a = w.Actors[id];
@@ -165,20 +168,22 @@ namespace CriticalMass.Sim.Bots
                     if (st.Rally[id] == RallyGo && d2 <= in2) st.Rally[id] = RallyNone;
                     if (st.Rally[id] != RallyStage) continue;
                     if (d2 <= stage2) staged++;
+                    else if (DemoHooks.WaitsFromTheRing(w, t)) st.RallySince[id] = now;   // demo-hook: the wait begins when he is there
                     if (st.RallySince[id] < oldest) oldest = st.RallySince[id];
                 }
                 if (oldest == double.PositiveInfinity) continue;
                 // v2: the group goes in once it can match the holders (their disc bodies minus one), at least GroupMin and at
                 // most GroupShare of the team (v1 sent groups of 4 at a hill held by 12).
-                int need = Math.Max(b.GroupMin, Math.Min(st.HillBodies[1 - t] - 1, (int)Math.Ceiling(b.GroupShare * teamSize - 1e-9)));
-                bool go = !outnumbered || staged + st.HillBodies[t] >= need || now - oldest >= b.RallySeconds;
+                int need = Math.Max(DemoHooks.WaitGroup(w, b.GroupMin), Math.Min(st.HillBodies[1 - t] - 1, (int)Math.Ceiling(b.GroupShare * teamSize - 1e-9)));
+                double patience = DemoHooks.RegroupWait(w, t, rallySeconds, ref need);   // demo-hook
+                bool go = !outnumbered || staged + st.HillBodies[t] >= need || now - oldest >= patience;
                 bool released = false;
                 for (int id = 0; id < n; id++)
                 {
                     if (w.Actors[id].Team != team || st.Rally[id] != RallyStage) continue;
                     double dx = w.X[id] - hill.X, dz = w.Z[id] - hill.Z, d2 = dx * dx + dz * dz;
                     // The group goes in together; a straggler still walking in keeps coming, a long-stuck one gives up waiting.
-                    if ((go && d2 <= near2) || !outnumbered || now - st.RallySince[id] >= b.RallySeconds + 4)
+                    if ((go && d2 <= near2) || !outnumbered || now - st.RallySince[id] >= patience + 4)
                     {
                         st.Rally[id] = RallyGo;
                         released = true;
@@ -259,13 +264,13 @@ namespace CriticalMass.Sim.Bots
         }
 
         /// <summary>(b) Steering: true when bot id should wait at the staging ring now (it has reached StageRadius).</summary>
-        internal static bool HoldsAtStage(World w, BotsState st, int id)
+        public static bool HoldsAtStage(World w, BotsState st, int id)
         {
             if (st.Rally[id] != RallyStage) return false;
             HillDef hill = w.Map.Hill;
-            double r = w.Config.Depth.BotBrain.StageRadius;
-            double dx = w.X[id] - hill.X, dz = w.Z[id] - hill.Z;
-            return dx * dx + dz * dz <= r * r;
+            double r = DemoHooks.WaitRadius(w, w.Config.Depth.BotBrain.StageRadius);
+            double dx = w.X[id] - hill.X, dz = w.Z[id] - hill.Z, d2 = dx * dx + dz * dz;
+            return d2 <= r * r && !DemoHooks.TooNearToWait(w, d2);
         }
 
         /// <summary>
@@ -310,6 +315,7 @@ namespace CriticalMass.Sim.Bots
             }
             px = k.X + ox / l * reach * 0.75;
             pz = k.Z + oz / l * reach * 0.75;
+            DemoHooks.HitsFromTheHill(w, ox, oz, l, reach, ref px, ref pz);   // demo-hook
         }
 
         /// <summary>

@@ -190,6 +190,7 @@ namespace CriticalMass.Sim.Bots
                     if (ahead) kaijuQuota += MechRules.FeedExtra(world, (int)AdvantageExtra);
                     if (m.HillSeconds[otherT] - m.HillSeconds[team] >= GambitDeficitSeconds) kaijuQuota += MechRules.FeedExtra(world, (int)GambitExtra);
                 }
+                if (DemoHooks.AllToHill(world, team)) kaijuQuota = Math.Min(kaijuQuota, DemoHooks.Cfg(world).Bots.CallLeaves);   // demo-hook
                 if (kaijuQuota > count - hillQuota) kaijuQuota = Math.Max(0, count - hillQuota);
                 // CM-64: a Kaiju-duty bot that died keeps its duty while it respawns.
                 kaijuQuota = Math.Max(0, kaijuQuota - DeadKaijuDuty(world, st, team));

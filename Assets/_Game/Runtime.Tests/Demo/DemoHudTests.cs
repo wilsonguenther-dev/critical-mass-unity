@@ -455,11 +455,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("HILL", DemoHillMark.Word);
             Assert.Greater(DemoHillMark.SizeAt(0), 1.3f);
             Assert.Greater(DemoHillMark.SizeAt(59.9), 1.3f);
-            Assert.AreEqual(1f, DemoHillMark.SizeAt(60));
+            Assert.AreEqual(DemoHillMark.Later, DemoHillMark.SizeAt(60));
+            Assert.Greater(DemoHillMark.Later, 1f, "it is the one mark everybody needs");
+            Assert.AreEqual(DemoHillMark.Big, DemoHillMark.SizeAt(200, false), "he has not been there yet");
             // Bigger or not, it finds a place on the edge that is clear of every box, and the next marker keeps clear of it.
             var boxes = new Rect[HudEdgeMarkers.MaxPanels];
             foreach (bool panel in new[] { false, true })
-            foreach (float size in new[] { DemoHillMark.Big, 1f })
+            foreach (float size in new[] { DemoHillMark.Big, DemoHillMark.Later, 1f })
             {
                 int n = 0;
                 foreach (DemoBox b in System.Enum.GetValues(typeof(DemoBox)))
@@ -550,11 +552,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
                 StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
-                StringAssert.Contains("35", box, "the corruption number stays");
+                StringAssert.DoesNotContain("35", box, "its corruption can change nothing any more");
+                StringAssert.DoesNotContain(DemoHudWords.Corruption, box);
                 StringAssert.DoesNotContain("chose", box, "said once");
                 StringAssert.DoesNotContain("hatched", box, "said once");
                 StringAssert.DoesNotContain("1:12", box, "nothing left to count down");
-                Assert.AreEqual("Stand on the hill", v.LineWords);
+                Assert.AreEqual(DemoHudWords.Goal(State(KaijuState.Azure, true).Hill, State(KaijuState.Azure, true).Team, false), v.LineWords);
 
                 HudState still = State(KaijuState.Azure, true);
                 v.Apply(w, still, false, false, 0.016f);
@@ -646,11 +649,59 @@ namespace CriticalMass.Runtime.Tests.Demo
             });
         }
 
+        /// <summary>The jump and the dash stand on the one prompt like every other key, with the key of the device in his hand.</summary>
+        [Test]
+        public void AMoveIsNamedLikeEveryOtherKey([Values] bool tv)
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
+            try
+            {
+                WithView((v, w) =>
+                {
+                    v.SetPrompt(14, MoveHints.JumpWords, "Jump", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over it", v.PromptLine);
+                    v.SetPrompt(14, MoveHints.JumpFor, "Jump", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over low walls", v.PromptLine);
+                    v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash", v.PromptLine);
+                    Assert.Greater(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words.Length, 0);
+                    Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, 300f);
+                });
+            }
+            finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>The corner that waits for the owners: both keys from the first second, and the seconds until he can dash again.</summary>
+        [Test]
+        public void TheCornerShowsBothKeysAndCountsTheDash()
+        {
+            WithView((v, w) => Assert.IsNull(v.Box(DemoBox.Moves), "off: nothing new is even built"));
+            MovesCorner.Override = true;
+            try
+            {
+                WithView((v, w) =>
+                {
+                    HudState s = State(KaijuState.Egg, false);
+                    v.Apply(w, s, false, false, 0.016f);
+                    Assert.IsTrue(v.Box(DemoBox.Moves).gameObject.activeSelf);
+                    string At() => "|" + string.Join("|", System.Array.ConvertAll(v.Box(DemoBox.Moves).GetComponentsInChildren<Text>(false), t => t.text)) + "|";
+                    StringAssert.Contains("|Jump|", At());
+                    StringAssert.Contains("|Dash|", At());
+                    StringAssert.DoesNotContain("|3|", At());
+                    w.Dodges.Ensure(w);
+                    w.Dodges.Ready[0] = w.Tick + (int)(3 * w.Config.SimHz);
+                    v.Apply(w, s, false, false, 0.016f);
+                    StringAssert.Contains("|3|", At());
+                });
+            }
+            finally { MovesCorner.Override = null; }
+        }
+
         [Test]
         public void HowToWalkIsSaidOnceAtTheStartAndNeverAfterAReturn([Values] bool look)
         {
             FirstMinutes.Override = look;
-            Assert.IsTrue(DemoHudWords.MoveDue(0, "Stand on the hill"));
+            Assert.IsTrue(DemoHudWords.MoveDue(0, DemoHudWords.GoToTheHill));
             Assert.IsTrue(DemoHudWords.MoveDue(1, null));
             Assert.IsFalse(DemoHudWords.MoveDue(1, "Move with W A S D to the hill"), "the line at the top says it already");
             Assert.IsFalse(DemoHudWords.MoveDue(DemoHudWords.MoveSeconds, null));
@@ -658,8 +709,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             WithView((v, w) =>
             {
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.StartsWith("Move with", v.PromptLine, "the line at the top says who he is");
-                Assert.Greater(v.PromptLine.Length, "Move with".Length, "and the keys");
+                // With the first minutes on, the line at the top has just said who he is; without them nothing else does, so this line says it.
+                string start = look ? "Move with" : "You are on team Azure. Move with";
+                StringAssert.StartsWith(start, v.PromptLine, "who he is, said once");
+                Assert.Greater(v.PromptLine.Length, start.Length, "and the keys");
                 Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
                 w.Match.Time = 100;
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
@@ -735,6 +788,34 @@ namespace CriticalMass.Runtime.Tests.Demo
             float d = BoldShape.Out(100f, lean);
             Assert.AreEqual(4, into.Count);
             CollectionAssert.AreEquivalent(new[] { new Vector2(-d, 0f), new Vector2(200f - d, 0f), new Vector2(200f + d, 100f), new Vector2(d, 100f) }, into);
+        }
+
+        /// <summary>A label that was emptied or set while hidden knew only its words from before: it was set again every frame, and stayed empty
+        /// when the same words came back.</summary>
+        [Test]
+        public void WordsThatWentAwayComeBackAndAHiddenLabelIsSetOnce([Values] bool two)
+        {
+            MatchScreenTwo.Override = two;
+            WithView((v, w) =>
+            {
+                w.Match.Time = MatchScreenTwo.QuietSeconds + 1;
+                HudState s = State(KaijuState.Egg, false), none = State(KaijuState.Egg, false);
+                none.NoHill = true;
+                v.Apply(w, s, false, false, 0.016f);
+                StringAssert.Contains("152|", Shown(v.Box(DemoBox.Score)));
+                v.Apply(w, none, false, false, 0.016f);
+                StringAssert.DoesNotContain("152|", Shown(v.Box(DemoBox.Score)), "no hill, no score");
+                v.Apply(w, s, false, false, 0.016f);
+                StringAssert.Contains("152|", Shown(v.Box(DemoBox.Score)), "the same score is there again");
+                foreach (HudState still in new[] { s, none, State(KaijuState.Azure, true) })
+                {
+                    v.Apply(w, still, false, false, 0.016f);
+                    v.Apply(w, still, false, false, 0.016f);
+                    int before = v.Changes;
+                    for (int i = 0; i < 20; i++) v.Apply(w, still, false, false, 0.016f);
+                    Assert.AreEqual(before, v.Changes, "nothing changed");
+                }
+            });
         }
 
         static void WithView(System.Action<DemoHudView, World> look)

@@ -334,6 +334,7 @@ namespace CriticalMass.Net
             M(ref h, o.Applied);
             H_BiomassDemoState(ref h, o.Biomass);
             M(ref h, o.BoardOpened ? 1 : 2);
+            H_BotsDemoState(ref h, o.Bots);
             M(ref h, o.Dropped);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);
@@ -356,6 +357,7 @@ namespace CriticalMass.Net
             }
             M(ref h, o.QueueCount);
             H_RosterDemoState(ref h, o.Roster);
+            if (o.Waking != null) H_WakingDemoState(ref h, o.Waking);
         }
 
         private static void H_DemolitionsState(ref ulong h, global::CriticalMass.Sim.Core.DemolitionsState o)
@@ -1108,6 +1110,42 @@ namespace CriticalMass.Net
             A(ref h, o.WasAlive);
         }
 
+        private static void H_BotsDemoState(ref ulong h, global::CriticalMass.Sim.Core.BotsDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            M(ref h, o.Alone);
+            A(ref h, o.Awake);
+            M(ref h, o.Back ? 1 : 2);
+            A(ref h, o.Called);
+            A(ref h, o.Chase);
+            A(ref h, o.DigTick);
+            M(ref h, o.DoneTick);
+            M(ref h, o.Down ? 1 : 2);
+            M(ref h, o.DownTick);
+            D(ref h, o.DownX);
+            D(ref h, o.DownZ);
+            M(ref h, o.EventsRead);
+            M(ref h, o.FirstDone ? 1 : 2);
+            M(ref h, o.Guess ? 1 : 2);
+            M(ref h, o.KnockOuts);
+            M(ref h, o.Level);
+            M(ref h, o.LevelTick);
+            M(ref h, o.LookAt);
+            M(ref h, o.One);
+            M(ref h, o.Rest);
+            D(ref h, o.RunWay);
+            M(ref h, o.Runs);
+            M(ref h, o.SeenTick);
+            D(ref h, o.SeenX);
+            D(ref h, o.SeenZ);
+            A(ref h, o.Sharp);
+            M(ref h, o.Stay);
+            M(ref h, o.Struck);
+            M(ref h, o.StruckTick);
+            M(ref h, o.Unseen);
+            M(ref h, o.Wave ? 1 : 2);
+        }
+
         private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)
         {
             if (o == null) { M(ref h, 0x4E554C4CL); return; }
@@ -1118,6 +1156,8 @@ namespace CriticalMass.Net
             A(ref h, o.HoldCd);
             A(ref h, o.LastCast);
             A(ref h, o.RowDamage);
+            A(ref h, o.SwingAt);
+            A(ref h, o.SwingStep);
         }
 
         private static void H_JuvenileDemoState(ref ulong h, global::CriticalMass.Sim.Core.JuvenileDemoState o)
@@ -1159,6 +1199,15 @@ namespace CriticalMass.Net
             M(ref h, o.Frozen ? 1 : 2);
             A(ref h, o.Settle);
             A(ref h, o.StillUntil);
+        }
+
+        private static void H_WakingDemoState(ref ulong h, global::CriticalMass.Sim.Core.WakingDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            D(ref h, o.BusyUntil);
+            M(ref h, o.Calm ? 1 : 2);
+            D(ref h, o.GrowsFrom);
+            D(ref h, o.HatchedAt);
         }
 
         private static void H_Bomb(ref ulong h, global::CriticalMass.Sim.Core.Bomb o)

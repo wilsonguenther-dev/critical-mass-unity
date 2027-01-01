@@ -6,6 +6,7 @@ using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Spectator;
+using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Runtime.View.Dressing;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -171,7 +172,7 @@ namespace CriticalMass.Runtime.Camera
             VolCountId = Shader.PropertyToID("_CMFadeVolCount"), LensId = Shader.PropertyToID("_CMFadeLens"), SelfId = Shader.PropertyToID("_CMFadeSelf");
         /// <summary>How far a window opens for a crown or prop in the way (FadeInWay = fully; above it the whole piece goes, the lens is in it), the
         /// lens sphere radius (nothing closer is drawn) and the local fighter's keep radius.</summary>
-        public const float FadeInWay = 0.75f, LensClearU = 0.8f, SelfKeepU = 0.75f, FadeRate = 5f;
+        public const float FadeInWay = 0.75f, LensClearU = 0.3f, SelfKeepU = 0.75f, FadeRate = 5f;
         // fix/px-combat-camera-3: the let-go assist (shoulder to the enemy's side, a little more pitch) and its side
         double _assist;
         int _assistSide = 1;
@@ -451,7 +452,8 @@ namespace CriticalMass.Runtime.Camera
             bool robust = (Mode == GroundViewMode.Play || Mode == GroundViewMode.Watch) && _view != CameraView.FirstPerson && !RobustOffForDiagnostics;
             RobustThirdPerson = robust;
             _hardCount = 0;
-            for (int i = 0; i < _folCount; i++) if (!robust || !_fol[i].Soft) _hard[_hardCount++] = _fol[i];
+            StoneShape stone = robust ? Stone() : null;
+            for (int i = 0; i < _folCount; i++) if (!robust || (stone == null ? !_fol[i].Soft : _fol[i].Id == 0)) _hard[_hardCount++] = _fol[i];
             // fix/px-rough-spots (item 1): the two-shot fit. With an enemy framed (or, unframed, one within FitRange) the lens
             // moves back until both whole bodies sit inside the safe frame, at this frame's drawn yaw and pitch.
             if (robust && !paused)
@@ -508,11 +510,18 @@ namespace CriticalMass.Runtime.Camera
                 SlowOut = Mode == GroundViewMode.Play,
                 SightOn = !robust && Mode == GroundViewMode.Play && target >= 0,
                 Robust = robust,
+                Stone = stone,
                 BodyRule = 1,   // pass 5: the whole fighter stays in frame in a framed fight too (the chest-only rule cut his legs)
                 SightX = tx0,
                 SightY = gy0 + 1.2,
                 SightZ = tz0,
                 VFovDeg = _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault,
+                FaceX = Math.Cos(facing),
+                FaceZ = Math.Sin(facing),
+                HandPitch = _ownPitch,
+                Strict = Mode == GroundViewMode.Watch,
+                Keep = _cyl,
+                KeepCount = _cylCount,
                 Aspect = _cam != null ? _cam.aspect : 16.0 / 9.0,
             };
             _follow.Step(f);
@@ -564,6 +573,7 @@ namespace CriticalMass.Runtime.Camera
             bool haveLine = _lastFramed >= 0;
             double ex = _lastFramedX, ez = _lastFramedZ;
             double lineYaw = haveLine ? GroundCamera.YawToward(mx, mz, ex, ez, _ownYaw) : _ownYaw;
+            FightFrame.Silhouette(w.Actors[me].Cls, 0, out _, out double tall);
             double clearPlus = 1, clearMinus = 1, clearNone = 1, plusHalf = 0, minusHalf = 0, plusQuarter = 0, minusQuarter = 0;
             if (enabled && haveLine)
             {
@@ -581,7 +591,7 @@ namespace CriticalMass.Runtime.Camera
                 if (!CombatFrame.Orbit)
                 {
                     // fix/px-rough-spots pass 3: the no-turn pose at his own yaw; Turn +1 = the lens on the left (side -1)
-                    double NoTurn(int side) => CombatFrame.NoTurnClear(w.Map, fx, gyM + FollowCamera.ThirdPivotHeight, fz, _ownYaw, side, k1, mx, myC, mz, ex, eyC, ez, _scn, _scnCount);
+                    double NoTurn(int side) => CombatFrame.NoTurnClear(w.Map, fx, gyM + FollowCamera.ThirdPivotHeight, fz, _ownYaw, side, k1, mx, myC, mz, ex, eyC, ez, _scn, _scnCount, tall);
                     clearPlus = NoTurn(-1);
                     clearMinus = NoTurn(1);
                     clearNone = Math.Max(clearPlus, clearMinus) >= CombatFrame.WallShare ? 1 : NoTurn(0);
@@ -619,6 +629,7 @@ namespace CriticalMass.Runtime.Camera
                 ClearPlusQuarter = plusQuarter,
                 ClearMinusQuarter = minusQuarter,
                 Manual = _manual,
+                Tall = tall,
                 NoClearFrame = clearNone < CombatFrame.WallShare,
             };
             _combat.Step(input);
@@ -785,16 +796,13 @@ namespace CriticalMass.Runtime.Camera
                 InFight(w, id);
                 FilmYaw(dt, behind);
             }
-            else if (!rig.FirstPerson && InFight(w, id))
+            else if (!rig.FirstPerson && !AimAt.HasValue && InFight(w, id))
             {
-                // fix/px-rough-spots (B): in a fight (and FightAfterSeconds after) the view belongs to the player. Standing
-                // or swinging, the camera does not turn at all (the fighter turns, the camera stays). Running, it drifts
-                // behind the travel at most FightDriftDegPerSec, never within FightLookQuietSeconds of his own look input
-                // and never reversing within a second.
+                // fix/px-rough-spots (B): in a fight (and FightAfterSeconds after) the view belongs to the player: the camera does
+                // not turn by itself at all (the fighter turns, the camera stays).
                 _sinceLook += dt;
                 _runFor = moving ? _runFor + dt : 0;
-                if (_runFor >= FightDriftAfterRunSeconds && _sinceLook >= FightLookQuietSeconds) CappedYaw(dt, behind, FightDriftDegPerSec, FightDriftDeadDeg);
-                else _yawFollow.Reset(_yawFollow.Yaw);
+                _yawFollow.Reset(_yawFollow.Yaw);
             }
             else
             {
@@ -827,8 +835,7 @@ namespace CriticalMass.Runtime.Camera
 
         /// <summary>
         /// demo/camera-hands: third person in AUTO. The mouse, the trackpad, the right stick or the two keys turn it at once; else it
-        /// comes round behind the way he walks (CameraHands has the numbers). In a fight it stays his, as before: it drifts
-        /// at most FightDriftDegPerSec behind a long run.
+        /// comes slowly round behind a walk ahead with the stick (CameraHands has the numbers). In a fight it stays his.
         /// </summary>
         void HandsFollow(World w, int id, double dt, bool moving, double behind, double lookYaw, double lookPitch, double defPitch, GroundRig rig, bool reduce)
         {
@@ -849,6 +856,7 @@ namespace CriticalMass.Runtime.Camera
                 Want = want,
                 Going = moving && Math.Abs(GroundCamera.DeltaAngle(want, behind)) <= WallSlideDeg,
                 Hold = fight || BiomassThrow.Aiming || (keys != null && (keys.AttackIntent || keys.GuardIntent || keys.AbilityIntent)),
+                Stick = ControlBindings.ActiveDevice == ControlDevice.Gamepad,
                 EnemyAhead = Math.Abs(GroundCamera.DeltaAngle(0, angle)) > CameraHands.SlantDeg && EnemyAhead(w, id, _yawFollow.Yaw),
                 Speed = _sens,
                 ReduceMotion = reduce,
@@ -863,10 +871,7 @@ namespace CriticalMass.Runtime.Camera
                 _ownPitch += (defPitch - _ownPitch) * (1 - Math.Exp(-dt / 0.12));
                 _pitchHome = Math.Abs(defPitch - _ownPitch) > 0.3;
             }
-            else if (fight)
-            {
-                if (_hands.Rate == 0 && _runFor >= FightDriftAfterRunSeconds && _sinceLook >= FightLookQuietSeconds) CappedYaw(dt, behind, FightDriftDegPerSec, FightDriftDeadDeg);
-            }
+            else if (fight) { }   // his: nothing turns or tips it
             else if (held && dt > 0 && _sinceLook >= CameraHands.AfterHandSide)
                 _ownPitch = Math.Max(rig.MinPitch, Math.Min(rig.MaxPitch, _ownPitch + (defPitch - _ownPitch) * (1 - Math.Exp(-dt / PitchHomeTau))));
         }
@@ -899,9 +904,8 @@ namespace CriticalMass.Runtime.Camera
             return false;
         }
 
-        /// <summary>fix/px-rough-spots (B): camera-caused yaw in a fight: drift cap (deg/s), dead band (deg), quiet time after his
-        /// look input (s), how long a fight lasts after the last sign of one (s). (D) the filmed round: smoothing (s) and cap.</summary>
-        public const double FightDriftDegPerSec = 3, FightDriftDeadDeg = 30, FightDriftAfterRunSeconds = 1.0, FightLookQuietSeconds = 2.0, FightAfterSeconds = 2.0;
+        /// <summary>fix/px-rough-spots (B): how long a fight lasts for the camera after the last sign of one (s). (D) the filmed round: smoothing (s) and cap.</summary>
+        public const double FightAfterSeconds = 2.0;
         public const double FilmYawTau = 1.5, FilmYawDegPerSec = 20, FilmFightDegPerSec = 8, FilmDeadDeg = 10, NoReverseSeconds = 1.0;
         double _fightUntil = -1, _lastYawSign, _lastYawTurnT = -9, _runFor;
 
@@ -916,15 +920,6 @@ namespace CriticalMass.Runtime.Camera
             if (_combat.Active || NearestEnemy(w, id, CombatFrame.KeepRange) >= 0 || FightState.SinceCombat(now) < CombatFrame.RecentSeconds)
                 _fightUntil = now + FightAfterSeconds;
             return now < _fightUntil;
-        }
-
-        /// <summary>Turn the player's own yaw toward want at most capDegPerSec, nothing inside deadDeg, never reversing the last
-        /// turn's direction within NoReverseSeconds.</summary>
-        void CappedYaw(double dt, double want, double capDegPerSec, double deadDeg)
-        {
-            double err = GroundCamera.DeltaAngle(_yawFollow.Yaw, want);
-            double step = Math.Abs(err) <= deadDeg ? 0 : Math.Max(-capDegPerSec * dt, Math.Min(capDegPerSec * dt, err));
-            Turn(step, dt);
         }
 
         /// <summary>
@@ -1150,7 +1145,7 @@ namespace CriticalMass.Runtime.Camera
 
         void UpdateCursor(bool paused)
         {
-            bool want = Mode == GroundViewMode.Play && !paused && !Menus.DemoPanel.IsOpen && Application.isFocused && !SimDriverBehaviour.CaptureMode;
+            bool want = Mode == GroundViewMode.Play && !paused && !Menus.DemoPanel.IsOpen && CriticalMass.Runtime.Game.WindowFocus.Now && !SimDriverBehaviour.CaptureMode;
             if (want == _cursorLocked) return;
             _cursorLocked = want;
             _lockFrame = Time.frameCount;
@@ -1369,6 +1364,7 @@ namespace CriticalMass.Runtime.Camera
                 {
                     SeeThroughCylinder c = _fol[i];
                     if (c.Id == 0) continue;   // the Kaiju is never faded
+                    if (_stone != null && c.Keep == KeepWhole.Stone) continue;   // stone has its own rule: StoneGhost
                     double dlx = lx - c.X, dlz = lz - c.Z, dpx = px - c.X, dpz = pz - c.Z;
                     bool lensIn = dlx * dlx + dlz * dlz < (c.R + 0.35) * (c.R + 0.35) && ly > c.Y0 - 0.35 && ly < c.Y1 + 0.35;
                     bool meIn = dpx * dpx + dpz * dpz < (c.R + 0.2) * (c.R + 0.2) && c.Y1 > py + 1.0 && c.Y0 < py + 2.6;
@@ -1376,15 +1372,61 @@ namespace CriticalMass.Runtime.Camera
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.0, pz, 0.0, c)
                                || GroundCollision.Crosses(lx, ly, lz, px, py + 1.8, pz, 0.0, c);
                     bool foe = duel && GroundCollision.Crosses(lx, ly, lz, ex, ey, ez, 0.3, c);
+                    double edge = Math.Sqrt(dlx * dlx + dlz * dlz) - c.R;
+                    if (edge < AtLens && (way || GroundCollision.Crosses(lx, ly, lz, px, py + 0.3, pz, 0.0, c))) lensIn = way = true;
                     // Beside the line, but so near the lens that it fills much of the picture: gone too, until it has shrunk well below that.
-                    if (!lensIn && c.Soft && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
+                    if (!lensIn && c.Keep == 0) lensIn = GroundCollision.ViewShare(lx, ly, lz, px, py + 1.8, pz, c, vfov, aspect) > (Gone(c.Id) ? CrownClears : CrownFills);
+                    if (!lensIn && meIn && c.Soft && GroundCollision.AtHim(lx, lz, px, pz, c.X, c.Z, Gone(c.Id))) lensIn = way = true;
+                    if (c.Owner > 1.5f) lensIn |= way || foe;   // never cut open: a piece goes as a whole (PieceGhost)
                     WantFade(c, lensIn ? 1f : way || foe ? FadeInWay : 0f, (way ? 1 : 0) | (foe ? 2 : 0));
                 }
             }
             EaseFades(dt, target >= 0);
             if (target < 0) { ClearVolumes(); return; }
-            SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU);
+            {
+                bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
+                Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
+                Vector2 ahead = StoneGhost.Ahead(lens, (float)dt);
+                bool egg = EggHides(px, py, pz), atLens = _follow.StoneAtLens(_stone, StoneGhost.DiscSoft + 0.2, ahead.x, -ahead.y);   // world z = -sim z
+                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), egg || _follow.HiddenByStone(w.Map, _stone, px, py, pz), atLens, (float)dt);
+                Vector3 foe = duel ? _duelChest : lens;
+                SimSpace.ToSim(foe, out double fx, out double fz);
+                StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz)), atLens, (float)dt);
+                _sinceHatch = w.Match.Hatched ? _sinceHatch + dt : 0.0;
+                bool shown = !HatchShot.On && !(w.Match.Hatched && HatchShot.Shows(_sinceHatch));   // never while the hatch is shown
+                BodyGhost.Want(BodyGhost.Young, shown && JuvenileView.Shown && BodyHides(w, BodyGhost.Young, JuvenileView.DrawnX, JuvenileView.DrawnZ, JuvenileFollow.BodyRadius, JuvenileModel.HeightU, px, py, pz), (float)dt);
+                bool there = shown && w.Match.Hatched && w.Kaiju.State != KaijuState.Egg;
+                double hx = 0, hz = 0;
+                if (there) HatchWalk.Shown(w, Driver.Alpha, out hx, out hz);
+                BodyGhost.Want(BodyGhost.Hatched, there && BodyHides(w, BodyGhost.Hatched, hx, hz, w.Config.Kaiju.Radius, w.Config.Render.KaijuHeight, px, py, pz), (float)dt);
+                StoneGhost.Draw(_world, !w.Match.Hatched && w.Map.Shrine != null, (float)dt);
+            }
+            SendFades(SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ), LensClearU, SimSpace.ToWorld(px, py, pz), SelfKeepU, true);
         }
+
+        double _sinceHatch;
+
+        bool BodyHides(World w, int who, double x, double z, double radius, double height, double px, double py, double pz)
+        {
+            double y = GroundHeight.At(w.Map, x, z);
+            bool gone = BodyGhost.AmountOf(who) > 0f;
+            Vector2 looks = BodyGhost.Looks(who);
+            return BodyGhost.Covers(who, _follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, x, y, z, looks.x, looks.y, height, gone)
+                || BodyGhost.Hides(_follow.CamX, _follow.CamY, _follow.CamZ, px, py, pz, new SeeThroughCylinder { X = x, Z = z, R = radius, Y0 = y, Y1 = y + height },
+                _cam != null ? _cam.fieldOfView : FollowCamera.FovDefault, _cam != null ? _cam.aspect : 16.0 / 9.0, gone);
+        }
+
+        /// <summary>The egg on its stand is between the lens and this body.</summary>
+        bool EggHides(double x, double y, double z)
+        {
+            for (int i = 0; i < _hardCount; i++)
+                if (_hard[i].Keep == KeepWhole.EggStand && (GroundCollision.Crosses(_follow.CamX, _follow.CamY, _follow.CamZ, x, y + 1.9, z, 0.0, _hard[i])
+                                                          || GroundCollision.Crosses(_follow.CamX, _follow.CamY, _follow.CamZ, x, y + 0.9, z, 0.0, _hard[i]))) return true;
+            return false;
+        }
+
+        /// <summary>A tree, a crystal or a bush this near the lens (u from its edge) that covers any of him goes as a whole: an opening in it would show its inside.</summary>
+        const double AtLens = 1.3;
 
         /// <summary>The share of the picture from which a crown beside the line is taken away whole, and the share below which it comes back.</summary>
         public const double CrownFills = 0.18, CrownClears = 0.11;
@@ -1433,7 +1475,7 @@ namespace CriticalMass.Runtime.Camera
             for (int i = 0; i < n; i++)
                 if (_clearView[i].Soft && Covers(lx, lens.y, lz, x, y, z, radius, height, _clearView[i])) WantFade(_clearView[i], FadeInWay, 1);
             EaseFades(Time.unscaledDeltaTime, true);
-            SendFades(Vector3.zero, 0f, Vector3.zero, 0f);
+            SendFades(Vector3.zero, 0f, Vector3.zero, 0f, false);
         }
 
         /// <summary>How many buildings, rocks and landmarks (they never fade) stand between a lens and this body.</summary>
@@ -1491,18 +1533,21 @@ namespace CriticalMass.Runtime.Camera
             _fadeCount = m;
         }
 
-        void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius)
+        void SendFades(Vector3 lens, float lensRadius, Vector3 feet, float keepRadius, bool owned)
         {
             // one window for each body something hides, then the pieces the lens itself stands in (they go as a whole)
             int sent = 0;
             for (int who = 0; who < _windows.Length; who++)
             {
                 float open = 0f;
-                for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0) open = Mathf.Max(open, _fadeAmt[k]);
-                if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++);
+                for (int k = 0; k < _fadeCount; k++) if ((_fadeFor[k] & (1 << who)) != 0 && !(owned && _fadeCyl[k].Owner > -0.5f)) open = Mathf.Max(open, _fadeAmt[k]);
+                if (open > 0f) _windows[who].Write(open / FadeInWay, FadeWindow.Foot, _volA, _volB, sent++, owned);
             }
             for (int k = 0; k < _fadeCount && sent < ShaderFades; k++)
-                if (_fadeAmt[k] > FadeInWay) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
+                if (_fadeAmt[k] > FadeInWay && !(owned && _fadeCyl[k].Owner > -0.5f)) FadeWindow.WriteWhole(_fadeCyl[k], (_fadeAmt[k] - FadeInWay) / (1f - FadeInWay), _volA, _volB, sent++);
+            PieceGhost.Begin();
+            for (int k = 0; owned && k < _fadeCount; k++) PieceGhost.Add(_fadeCyl[k], _fadeAmt[k]);
+            PieceGhost.Draw(_world);
             for (int k = sent; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);
             Shader.SetGlobalVectorArray(VolYId, _volB);
@@ -1514,6 +1559,9 @@ namespace CriticalMass.Runtime.Camera
 
         void ClearVolumes()
         {
+            StoneGhost.Off();
+            PieceGhost.Off();
+            BodyGhost.Off();
             if (!_volSet) return;
             for (int k = 0; k < ShaderFades; k++) { _volA[k] = Vector4.zero; _volB[k] = Vector4.zero; }
             Shader.SetGlobalVectorArray(VolId, _volA);
@@ -1575,7 +1623,7 @@ namespace CriticalMass.Runtime.Camera
                 double dx = sx - fx, dz = sz - fz, reach = near + GroveRadiusU;
                 if (dx * dx + dz * dz > reach * reach) continue;
                 double gy = GroundHeight.At(w.Map, sx, sz);
-                _scn[n++] = new SeeThroughCylinder { X = sx, Z = sz, R = GroveRadiusU, Y0 = gy, Y1 = gy + GroveHeightU, Soft = true, Id = -(i + 1) };
+                _scn[n++] = new SeeThroughCylinder { X = sx, Z = sz, R = GroveRadiusU, Y0 = gy, Y1 = gy + GroveHeightU, Soft = true, Id = -(i + 1), Owner = FadeOwner.Grove };
             }
             Kaiju k = w.Kaiju;
             if (target != GroundDirector.KaijuTarget && w.Match.Hatched && k.State != KaijuState.Egg)
@@ -1585,14 +1633,16 @@ namespace CriticalMass.Runtime.Camera
                 double ky = GroundHeight.At(w.Map, kx, kz);
                 _scn[n++] = new SeeThroughCylinder { X = kx, Z = kz, R = w.Config.Kaiju.Radius, Y0 = ky, Y1 = ky + w.Config.Render.KaijuHeight };
             }
+            // The egg on its stand: nothing takes it away, so the lens stays out of it like out of a stone. After the hatch it is gone.
+            if (!w.Match.Hatched && w.Map.Shrine != null)
+            {
+                double ey = GroundHeight.At(w.Map, w.Map.Shrine.X, w.Map.Shrine.Z);
+                _scn[n++] = new SeeThroughCylinder { X = w.Map.Shrine.X, Z = w.Map.Shrine.Z, R = EggRadiusU, Y0 = ey, Y1 = ey + EggTopU, Keep = KeepWhole.EggStand };
+            }
             return n;
         }
-
-        /// <summary>fix/px-combat-camera-2: the dressing categories that stand solid in the camera's way (the walkable
-        /// surface, decals, edges, lights and the sky are not).</summary>
-        static bool SolidScenery(in WorldPlacement p) =>
-            !p.Surface && p.Cat != null && (p.Cat == "tree" || p.Cat == "rock_big" || p.Cat == "crystal" || p.Cat == "landmark" || p.Cat == "decor"
-                                            || p.Cat == "dress_tall" || p.Cat == "small_tall" || p.Cat == "small" || p.Cat == "base" || p.Cat == "struct" || p.Cat == "deco");
+        /// <summary>The egg on its stand: as wide, and its top as high over the ground (u).</summary>
+        const double EggRadiusU = 1.7, EggTopU = 4.8;
 
         /// <summary>fix/px-camera-in-editor: only buildings, landmarks and big rocks stop the third-person boom; trees,
         /// crystals and props fade instead (fewer collisions: no pumping, no steep views over a crystal).</summary>
@@ -1680,6 +1730,33 @@ namespace CriticalMass.Runtime.Camera
             }
         }
 
+        /// <summary>How long the work on the stones may take of one frame (ms).</summary>
+        const double StoneMs = 1.5;
+        StoneShape _stone, _stoneNext;
+        System.Collections.IEnumerator _stoneWork;
+        int _stoneVersion = -1, _stoneKey;
+        static readonly System.Diagnostics.Stopwatch StoneWatch = System.Diagnostics.Stopwatch.StartNew();
+        static readonly Func<double> StoneClock = () => StoneWatch.Elapsed.TotalMilliseconds;
+
+        /// <summary>Where stone is, for the boom; null until the first time it is worked out. The old one serves until a new one is ready.</summary>
+        StoneShape Stone()
+        {
+            if (_world == null || _world.Plan == null) return _stone;
+            if (_stoneVersion != WorldView.DressVersion && !WorldView.Building)
+            {
+                _stoneVersion = WorldView.DressVersion;
+                int key = StoneShape.KeyOf(_world.Plan.Placements);
+                if (key != _stoneKey || (_stone == null && _stoneWork == null))
+                {
+                    _stoneKey = key;
+                    _stoneNext = new StoneShape(_world.Plan.Width, _world.Plan.Height);
+                    _stoneWork = _stoneNext.Fill(_world.Plan.Placements, WorldKitCatalog.Load());
+                }
+            }
+            if (_stoneWork != null && FrameBudget.Run(_stoneWork, StoneMs, StoneClock)) { _stone = _stoneNext; _stoneNext = null; _stoneWork = null; }
+            return _stone;
+        }
+
         /// <summary>Trees and landmarks (towers) from the dressed world as cylinders (rebuilt when the dressing changes).</summary>
         void RefreshStatic()
         {
@@ -1697,17 +1774,21 @@ namespace CriticalMass.Runtime.Camera
             for (int i = 0; i < ps.Count && _sceneryCount < MaxScenery; i++)
             {
                 WorldPlacement p = ps[i];
-                if (!SolidScenery(p)) continue;
+                if (!FadeOwner.Solid(p)) continue;
                 // breakable states come and go with the match; the grid (SolidTop) already stands them up like walls
                 if (p.Piece != null && (p.Piece.IndexOf("intact", StringComparison.Ordinal) >= 0 || p.Piece.IndexOf("cracked", StringComparison.Ordinal) >= 0
                                         || p.Piece.IndexOf("destroyed", StringComparison.Ordinal) >= 0)) continue;
+                float owner = FadeOwner.Of(p);
                 Vector3[] corners = PieceCorners(cat, p.Piece);
                 if (corners.Length > 0)
                 {
                     // pass 5: small props (barrels, banners, lamps, stakes) fade like trees; only big ones move the boom
                     double ext = 0;
                     for (int c = 0; c < corners.Length; c++) ext = Math.Max(ext, Math.Sqrt(corners[c].x * corners[c].x + corners[c].z * corners[c].z));
+                    int first = _sceneryCount;
                     AddScenery(p, corners, SoftScenery(p.Cat) || ext < HardPropExtent || SoftPiece(p.Piece));
+                    if (StoneShape.Is(p)) for (int q = first; q < _sceneryCount; q++) _scenery[q].Keep = KeepWhole.Stone;
+                    for (int q = first; q < _sceneryCount; q++) _scenery[q].Owner = owner;
                     continue;
                 }
                 double r, h;
@@ -1716,7 +1797,7 @@ namespace CriticalMass.Runtime.Camera
                 else if (p.Cat == "crystal") { r = 0.6; h = 1.6; }
                 else if (p.Cat == "landmark") { r = 1.6; h = 9.0; }
                 else continue;
-                _scenery[_sceneryCount] = new SeeThroughCylinder { X = p.SimX, Z = p.SimZ, R = r, Y0 = p.Y - 1, Y1 = p.Y + h, Soft = SoftScenery(p.Cat), Id = _sceneryCount + 1 };
+                _scenery[_sceneryCount] = new SeeThroughCylinder { X = p.SimX, Z = p.SimZ, R = r, Y0 = p.Y - 1, Y1 = p.Y + h, Soft = SoftScenery(p.Cat), Id = _sceneryCount + 1, Owner = owner };
                 _sceneryCount++;
             }
             for (int i = 0; i < ps.Count && _staticCount < MaxStatic; i++)
@@ -1780,11 +1861,23 @@ namespace CriticalMass.Runtime.Camera
             return g._cam.ScreenToWorldPoint(new Vector3(sh.x, y, sh.z));
         }
 
+        /// <summary>From the lens to my head (u), for a tag whose anchor is lift u over my feet.</summary>
+        static float MyHeadDistance(UnityEngine.Camera cam, Vector3 anchor, float lift) => (new Vector3(anchor.x, anchor.y - lift + 1.85f, anchor.z) - cam.transform.position).magnitude;
+
+        /// <summary>How much of my own tag shows (0..1): away while the third-person lens is right behind me (CombatFrame.TagShown).</summary>
+        public static float MyTagShown(Vector3 anchor, float lift)
+        {
+            GroundView g = Current;
+            if (g == null || g._cam == null || g.Mode != GroundViewMode.Play || g._view != CameraView.ThirdPerson) return 1f;
+            return (float)CombatFrame.TagShown(MyHeadDistance(g._cam, anchor, lift));
+        }
+
         /// <summary>The framed rule's screen y for fighter id's tag (CombatFrame.TagScreenY).</summary>
         static bool FitY(UnityEngine.Camera cam, World w, int id, Vector3 head, float lift, out float y)
         {
             y = 0f;
             FightFrame.Silhouette(w.Actors[id].Cls, 0, out _, out double h);
+            if (id == LocalSeat.Actor) h = CombatFrame.TagHeadTop(h, MyHeadDistance(cam, head, lift));
             Vector3 top = new Vector3(head.x, head.y - lift + (float)h, head.z);
             Vector3 sh = cam.WorldToScreenPoint(head), st = cam.WorldToScreenPoint(top);
             if (sh.z <= 0f || st.z <= 0f) return false;
@@ -1929,7 +2022,8 @@ namespace CriticalMass.Runtime.Camera
                 _style.fontSize = Mathf.RoundToInt(26 * s);
                 GUI.Label(ToastLane.PixelRect(Screen.width, Screen.height, 40 * s), toast, _style);
             }
-            if (Mode == GroundViewMode.Play) { DrawAimTrail(s); DrawPlayAids(s); DrawViewCone(s); }
+            // this is drawn over every canvas: with a page open the aim's dots stood on the pause page
+            if (Mode == GroundViewMode.Play && !CriticalMass.Runtime.Menus.MenuGate.AnyOpen) { DrawAimTrail(s); DrawPlayAids(s); DrawViewCone(s); }
             GUI.color = old;
         }
 

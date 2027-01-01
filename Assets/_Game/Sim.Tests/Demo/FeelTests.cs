@@ -403,14 +403,15 @@ namespace CriticalMass.Sim.Tests.Demo
 
         struct Impact { public double Kills, Damage, Lead; }
 
-        /// <summary>Whole-team 5v5 sandbox matches with the player's seat played well (Hard) or like the others (Normal):
-        /// the player's share of the team's kills and damage, and the team's lead in kills.</summary>
+        /// <summary>5v5 sandbox fights with the player's seat played well (Hard) or like the others (Normal): the player's share of
+        /// the team's kills and damage, and the team's lead in kills. The teams start face to face, so nearly every tick is fighting.</summary>
         static Impact Play5v5(bool strong, int seeds, int ticks, Action<GameConfig> tweak)
         {
             double k0 = 0, kt = 0, d0 = 0, dt = 0, lead = 0;
             for (int seed = 0; seed < seeds; seed++)
             {
                 World w = DemoKit.Sandbox(9000 + seed, Six[seed % 6], tweak);
+                LineUp(w, 4);
                 var f = new InputFrame();
                 int head = w.EventHead;
                 for (int t = 0; t < ticks && w.Match.Phase != MatchPhase.Ended; t++)
@@ -440,6 +441,32 @@ namespace CriticalMass.Sim.Tests.Demo
             return new Impact { Kills = k0 / Math.Max(1, kt), Damage = d0 / Math.Max(1, dt), Lead = lead / seeds };
         }
 
+        /// <summary>Both teams in two rows, gap apart, on the open ground nearest to the middle of the map.</summary>
+        static void LineUp(World w, double gap)
+        {
+            const int Half = 5;
+            double mx = w.Map.Width / 2.0, mz = w.Map.Height / 2.0, best = double.MaxValue;
+            int bx = -1, bz = -1;
+            for (int z = Half; z < w.Map.Height - Half; z++)
+            for (int x = Half; x < w.Map.Width - Half; x++)
+            {
+                double d = (x - mx) * (x - mx) + (z - mz) * (z - mz);
+                if (d >= best) continue;
+                bool open = true;
+                for (int cz = z - Half; cz <= z + Half && open; cz++)
+                for (int cx = x - Half; cx <= x + Half && open; cx++) open = w.Map.Cells[cz * w.Map.Width + cx] == Cell.Floor;
+                if (open) { best = d; bx = x; bz = z; }
+            }
+            Assert.GreaterOrEqual(bx, 0, "open ground for ten");
+            int ours = 0, theirs = 0;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                bool mine = w.Actors[i].Team == w.Actors[0].Team;
+                int k = mine ? ours++ : theirs++;
+                Place(w, i, bx + 0.5 + (k - 2) * 1.8, bz + 0.5 + (mine ? -gap / 2 : gap / 2), mine ? Math.PI / 2 : -Math.PI / 2);
+            }
+        }
+
         static void AsBefore(GameConfig c)
         {
             GameConfig plain = GameConfig.CreateDefault();
@@ -455,12 +482,13 @@ namespace CriticalMass.Sim.Tests.Demo
 
         /// <summary>The slower, readable swings cost the player influence (measured over 36 matches: 0.20 of the team's kills before,
         /// 0.15 with the new times alone, 0.22 with PlayerHitPower 1.5). This keeps the number from slipping back.</summary>
-        [Test, Timeout(900000)]   // 216 bot matches: over three minutes on a build machine
+        [Test, Timeout(300000)]   // 288 short fights: about a minute on a build machine
         public void ThePlayersBlowsCountForMoreThanABots()
         {
-            // 12 matches were too few: blocks of 12 give 0.00 to 0.10 more damage with the hit power, 0.055 over all 72 (and more
-            // kills in every block), so which seats the match has could decide this test.
-            const int seeds = 72, ticks = 5400;
+            // Ten seconds from face to face say as much as a whole match of three minutes, most of which is walking and carrying, and
+            // cost an eighteenth of it. Few fights are not enough: drawn at random out of 144 of them, 12 fail this test one time in
+            // five without any fault. With a hit power of 1 both sides are the same and it always fails.
+            const int seeds = 96, ticks = 300;
             Impact with = Play5v5(true, seeds, ticks, null), without = Play5v5(true, seeds, ticks, c => c.Depth.Demo.Feel.PlayerHitPower = 1), before = Play5v5(true, seeds, ticks, AsBefore);
             foreach (var (name, r) in new[] { ("before this lane", before), ("new times only", without), ("with hit power", with) })
                 Console.WriteLine("[impact] " + name + ": player's share of kills " + r.Kills.ToString("0.00") + ", of damage " + r.Damage.ToString("0.00") + ", team kill lead " + r.Lead.ToString("0.0"));

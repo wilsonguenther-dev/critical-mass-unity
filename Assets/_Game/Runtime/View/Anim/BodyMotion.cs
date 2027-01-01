@@ -74,11 +74,21 @@ namespace CriticalMass.Runtime.View.Anim
         public const float StepAway = 0.13f, StepTurn = 32f, StepTurnFast = 12f, FastTurn = 240f;
         /// <summary>The second foot may leave the ground when the first is this far through its step.</summary>
         public const float Overlap = 0.45f;
+        /// <summary>After a fast turn the feet keep its quick steps and its small angle this long, until both point his way (s).</summary>
+        public const float QuickFor = 0.2f;
+        /// <summary>In a fast turn: the most a standing foot may point away from where the body does (degrees). Turned further, it pivots on its
+        /// ball along with him: the toes keep their place, so nothing slides, and whoever aims left points left at once.</summary>
+        public const float MostTwist = 20f;
         public const float StepHeight = 0.07f;
         /// <summary>The height a floor step is smoothed over (s), and the tallest one that is a step and not a fall or a lift (u).</summary>
         public const float RiseTau = 0.06f, MaxRise = 0.3f;
         /// <summary>An enemy this near (u) is watched; this near he is on guard.</summary>
         public const float WatchRange = 9f, GuardRange = 6.5f;
+        /// <summary>He watches whom he faces: an enemy further to the side than WatchFull (degrees) turns the head less, one past WatchNone
+        /// not at all. Where he aims comes first, and the head never looks back the way he turned from.</summary>
+        public const float WatchFull = 50f, WatchNone = 90f, WatchMost = 50f;
+        /// <summary>Having turned or struck he looks where he aims for this long before he glances about again (s).</summary>
+        public const float GlanceAfter = 1.2f;
         const float MaxFrame = 0.1f, SubStep = 1f / 120f;
 
         // ---- lean
@@ -108,6 +118,10 @@ namespace CriticalMass.Runtime.View.Anim
         }
         Foot _l, _r;
         bool _standing;
+        float _quickFor, _restL, _restR;
+        bool _restKnown;
+        /// <summary>How much of a walk or run the clips still show, 0..1 (EaseMove). The animator says it before Apply.</summary>
+        public float Walking;
         double _stood, _nextShift;
         int _shifts;
         Vector2 _stanceL, _stanceR;
@@ -117,7 +131,7 @@ namespace CriticalMass.Runtime.View.Anim
         public float GroundUnder(int foot) => foot == 0 ? _l.Ground : _r.Ground;
 
         // ---- chest and head
-        float _look, _lookV, _guard, _still;
+        float _look, _lookV, _guard, _still, _calm;
         float _threatYaw;
         bool _threat, _near;
         double _clock;
@@ -151,7 +165,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             _has = _hasYaw = _standing = false;
             _quick = _slow = _lean = _leanV = _swing = _swingV = Vector2.zero;
-            _rise = _sink = _sinkV = _hipLag = _look = _lookV = _guard = _still = _swinging = 0f;
+            _rise = _sink = _sinkV = _hipLag = _look = _lookV = _guard = _still = _calm = _quickFor = _swinging = 0f;
             _l = _r = default;
             _stanceL = _stanceR = Vector2.zero;
             _stood = 0;
@@ -163,10 +177,13 @@ namespace CriticalMass.Runtime.View.Anim
         /// How much of the walking pose shows: it follows the speed, but takes UpSeconds to come and DownSeconds to go, so the
         /// legs grow out of the stand and back into it (they used to change in two frames, 40 to 110 degrees of thigh each).
         /// The body itself moves at once; only the pose eases.
+        /// turning: he stops and turns fast; then a fading side step would hold hips and feet off the way he aims, so it goes sooner.
         /// </summary>
-        public static float EaseMove(float shown, float want, double dt) =>
-            want > shown ? Mathf.Min(want, shown + (float)dt / UpSeconds) : Mathf.Max(want, shown - (float)dt / DownSeconds);
-        public const float UpSeconds = 0.1f, DownSeconds = 0.14f;
+        public static float EaseMove(float shown, float want, double dt, bool turning = false) =>
+            want > shown ? Mathf.Min(want, shown + (float)dt / UpSeconds) : Mathf.Max(want, shown - (float)dt / (turning ? DownTurning : DownSeconds));
+        public const float UpSeconds = 0.1f, DownSeconds = 0.14f, DownTurning = 0.07f;
+        /// <summary>He is in a fast turn on the spot, or has just been.</summary>
+        public bool Turning => _standing && _quickFor > 0f;
 
         /// <summary>One damped spring toward target, in small fixed pieces so every frame rate gives the same swing.</summary>
         public static void Swing(ref Vector2 x, ref Vector2 v, Vector2 target, float omega, float zeta, float dt)
@@ -217,6 +234,23 @@ namespace CriticalMass.Runtime.View.Anim
             if (f.T < 1f) return;
             f.Stepping = false;
             f.Height = 0f;
+        }
+
+        /// <summary>A standing foot turned too far from the body comes round on its ball (pure).</summary>
+        public static void Pivot(ref Foot f, float homeYaw)
+        {
+            float over = Mathf.DeltaAngle(homeYaw, f.Yaw);
+            if (Mathf.Abs(over) <= MostTwist) return;
+            float by = Mathf.Sign(over) * MostTwist - over;
+            f.Yaw += by;
+            f.FromYaw += by;   // a foot already on its way goes on from there
+        }
+
+        /// <summary>How much of an enemy `off` degrees from where he faces his head follows, in degrees (pure).</summary>
+        public static float WatchTurn(float off)
+        {
+            float a = Mathf.Abs(off);
+            return Mathf.Clamp(off, -WatchMost, WatchMost) * Mathf.Clamp01((WatchNone - a) / (WatchNone - WatchFull));
         }
 
         static void BeginStep(ref Foot f)
@@ -271,6 +305,11 @@ namespace CriticalMass.Runtime.View.Anim
             return n < 0.01f ? Quaternion.identity : Quaternion.AngleAxis(n, new Vector3(_lean.y / n, 0f, -_lean.x / n));
         }
 
+        /// <summary>How far a swing at nothing tips the whole model this frame (up to 9 degrees forward about his feet). Set before Apply, which
+        /// makes it a bend in the hips: hips and feet stay where the run or the stand has them. They used to go along, so the pushing
+        /// foot of a runner came up with the swing and the toes of a standing one went 0.026 u into the ground.</summary>
+        public Quaternion Strike = Quaternion.identity;
+
         /// <summary>Something pushes him: his body tips that way (degrees a second) and the spring of the lean brings him back.</summary>
         public void Push(Vector2 degPerSecond) => _leanV += degPerSecond;
 
@@ -317,6 +356,7 @@ namespace CriticalMass.Runtime.View.Anim
         {
             if (ReferenceEquals(_for, m)) return;
             _for = m;
+            _restKnown = false;
             _l.Has = _r.Has = _stoodFeet = false;   // another body: its feet are not where the last one's were
             _hips = m.Bone("hips"); _spine = m.Bone("spine"); _chest = m.Bone("chest"); _head = m.Bone("head");
             for (int s = 0; s < 2; s++)
@@ -360,10 +400,10 @@ namespace CriticalMass.Runtime.View.Anim
             dt = Mathf.Min(Mathf.Max(0f, dt), MaxFrame);
             Transform root = m.Transform;
             Vector3 origin = root.position;
-            Quaternion unlean = Quaternion.Inverse(LeanRotation());
+            Quaternion unlean = Quaternion.Inverse(LeanRotation() * Strike);
             float y = (float)yaw;
             float yawRate = _hasYaw && dt > 0f ? Mathf.DeltaAngle(_prevYaw, y) / dt : 0f;
-            // The ankles and toes as the clip has them, upright: the lean is the body's, the feet stay flat on the floor.
+            // The ankles and toes as the clip has them, upright: the lean and the tip of a swing are the body's, the feet stay flat on the floor.
             Vector3 toeL = origin + unlean * (_leg[3].position - origin), toeR = origin + unlean * (_leg[7].position - origin);
             Quaternion footL = unlean * _leg[2].rotation, footR = unlean * _leg[6].rotation;
             Vector3 ankleL = origin + unlean * (_leg[2].position - origin), ankleR = origin + unlean * (_leg[6].position - origin);
@@ -391,6 +431,8 @@ namespace CriticalMass.Runtime.View.Anim
             else _carry *= Mathf.Exp(-dt / 0.05f);
             _hipsY = hipsUp + _carry;
             Vector3 shift = face * new Vector3(side, _sink + _carry, 0f);
+            Vector3 hipsAt = _hips.position - origin;
+            shift += LeanRotation() * (unlean * hipsAt) - hipsAt;
 
             // In a turn on the spot the chest and head come first and the hips follow.
             if (_hasYaw) _hipLag = Mathf.Clamp(_hipLag - Mathf.DeltaAngle(_prevYaw, y) * _still, -24f, 24f);
@@ -417,26 +459,32 @@ namespace CriticalMass.Runtime.View.Anim
                 }
                 homeL += _stanceL - wide * _guard;
                 homeR += _stanceR + wide * _guard;
-                float limit = Mathf.Abs(yawRate) > FastTurn ? StepTurnFast : StepTurn;
-                float pace = f.Step * (Mathf.Abs(yawRate) > FastTurn || _l.Stepping && _r.Stepping ? 0.7f : 1f);
+                // A side step fading out still has the hips and toes 60 degrees round: the feet go where they will stand, not along with it.
+                if (Walking <= 0f && settled > 0.99f && legs > 0.99f) { _restL = Mathf.DeltaAngle(y, yawL); _restR = Mathf.DeltaAngle(y, yawR); _restKnown = true; }
+                float standL = _restKnown ? y + _restL : yawL, standR = _restKnown ? y + _restR : yawR;
+                // Both steps of one fast turn are quick, also when the body is round already.
+                _quickFor = Mathf.Abs(yawRate) > FastTurn ? QuickFor : _quickFor - dt;
+                float limit = _quickFor > 0f ? StepTurnFast : StepTurn;
+                float pace = f.Step * (_quickFor > 0f || _l.Stepping && _r.Stepping ? 0.7f : 1f);
                 Begin(ref _l, toeL, yawL);
                 Begin(ref _r, toeR, yawR);
                 bool busyL = _l.Stepping && _l.T < Overlap, busyR = _r.Stepping && _r.T < Overlap;
                 bool guardStep = _guard > 0.5f && _still > 0.5f;
                 // The foot further off goes first.
-                bool leftFirst = Off(_l, homeL, yawL) >= Off(_r, homeR, yawR);
+                bool leftFirst = Off(_l, homeL, standL) >= Off(_r, homeR, standR);
                 bool fixL = shiftNow && (_shifts & 1) == 0 || guardStep && (homeL - _l.At).sqrMagnitude > 0.045f * 0.045f;
                 bool fixR = shiftNow && (_shifts & 1) != 0 || guardStep && (homeR - _r.At).sqrMagnitude > 0.045f * 0.045f;
                 if (leftFirst)
                 {
-                    StepFoot(ref _l, homeL, yawL, busyR, fixL, limit, pace, dt);
-                    StepFoot(ref _r, homeR, yawR, _l.Stepping && _l.T < Overlap, fixR, limit, pace, dt);
+                    StepFoot(ref _l, homeL, standL, busyR, fixL, limit, pace, dt);
+                    StepFoot(ref _r, homeR, standR, _l.Stepping && _l.T < Overlap, fixR, limit, pace, dt);
                 }
                 else
                 {
-                    StepFoot(ref _r, homeR, yawR, busyL, fixR, limit, pace, dt);
-                    StepFoot(ref _l, homeL, yawL, _r.Stepping && _r.T < Overlap, fixL, limit, pace, dt);
+                    StepFoot(ref _r, homeR, standR, busyL, fixR, limit, pace, dt);
+                    StepFoot(ref _l, homeL, standL, _r.Stepping && _r.T < Overlap, fixL, limit, pace, dt);
                 }
+                if (_quickFor > 0f) { Pivot(ref _l, standL); Pivot(ref _r, standR); }
                 Hold(ref _l, toeL, yawL);
                 Hold(ref _r, toeR, yawR);
             }
@@ -465,9 +513,10 @@ namespace CriticalMass.Runtime.View.Anim
             Glance(f, y, yawRate, upper, id, dt);
             Vector3 right = face * Vector3.right;
             int s0 = HangNames.Length;
-            // The chest stays where the clip has it, whatever the hips do; breath and guard tip it, the look turns it a little.
+            // The chest stays where the clip has it, on the aim, whatever the hips do; breath and guard tip it. A look is the head's alone:
+            // turned by a glance, the chest carried the weapon a hand's width off the aim.
             Turn(s0, _spine, Quaternion.Inverse(hipTurn) * Quaternion.AngleAxis(-breath * 0.5f + 3f * _guard * _still * _free, right));
-            Turn(s0 + 1, _chest, Quaternion.AngleAxis(_look * _free * 0.28f, Vector3.up) * Quaternion.AngleAxis(-breath, right));
+            Turn(s0 + 1, _chest, Quaternion.AngleAxis(-breath, right));
             Turn(s0 + 2, _head, Quaternion.AngleAxis(_look * _free * 0.72f, Vector3.up) * Quaternion.AngleAxis(breath * 0.9f - 3f * _guard * _still * _free, right));
 
             // ---- hanging things: bottoms trail the change of speed
@@ -494,14 +543,15 @@ namespace CriticalMass.Runtime.View.Anim
         void Glance(BodyFeel f, float yaw, float yawRate, float upper, int id, float dt)
         {
             float want;
-            if (_threat) want = Mathf.Clamp(Mathf.DeltaAngle(yaw, _threatYaw), -75f, 75f) * (0.45f + 0.55f * _still);
+            _calm = Mathf.Abs(yawRate) > 60f || upper < 0.5f ? 0f : _calm + dt;
+            if (_threat) want = WatchTurn(Mathf.DeltaAngle(yaw, _threatYaw)) * (0.45f + 0.55f * _still);
             else
             {
                 // At rest: about one glance in four seconds, left or right, held for a good second.
                 double slot = _clock / 1.3 + id * 0.61;
                 int n = (int)Math.Floor(slot);
                 double pick = Hash(n * 13 + id * 7);
-                want = pick < 0.34 ? f.Glance * _still * (Hash(n * 5 + id) < 0.5 ? -1f : 1f) * (float)(0.6 + 0.4 * Hash(n + 3)) : 0f;
+                want = pick < 0.34 && _calm > GlanceAfter ? f.Glance * _still * (Hash(n * 5 + id) < 0.5 ? -1f : 1f) * (float)(0.6 + 0.4 * Hash(n + 3)) : 0f;
             }
             // Turning, the head goes ahead of the body.
             want += Mathf.Clamp(yawRate * 0.02f, -14f, 14f);
@@ -558,7 +608,10 @@ namespace CriticalMass.Runtime.View.Anim
             {
                 Vector3 across = _leg[4].position - _leg[0].position;
                 Vector3 wasAnkle = foot.position, ahead = new Vector3(-across.z, 0f, across.x);
-                if (FootPlant.Fold(upper.position, lower.position, wasAnkle, ahead, f.Ground, _swinging, out Vector3 k2, out Vector3 a2))
+                // Only as far down as the toes stay clear of the floor: the old Healer's foot points down in mid-swing, and let down
+                // by the whole fold it skimmed the ground for three frames (0.2 to 0.4 u of slide for each u walked).
+                float clear = Mathf.Min(toeWas.y, toes.position.y) - _for.Transform.position.y - f.Ground - ToeRest - FootPlant.SwingClear;
+                if (FootPlant.Fold(upper.position, lower.position, wasAnkle, ahead, f.Ground, _swinging, out Vector3 k2, out Vector3 a2, clear))
                 {
                     upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, k2 - upper.position) * upper.rotation;
                     lower.rotation = Quaternion.FromToRotation(foot.position - lower.position, a2 - lower.position) * lower.rotation;

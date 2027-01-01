@@ -28,6 +28,7 @@ namespace CriticalMass.Runtime.Game
     ///   -autoplayTimeout S       per match: quit with exit 4 when it has not ended after S wall seconds (default 900)
     ///   -perfLog PATH            match 1's report as JSON; match n writes PATH with "-m{n}" before the extension
     ///                            (default persistentDataPath/perf-last.json)
+    ///   -hands FOLDER            an outside program plays with a virtual keyboard, mouse and controller (PlayerHands, tools/hands)
     ///   -novsync                 no frame cap at all (FrameGovernor steps aside): measures the real frame cost
     ///   -safe                    lowest settings (read by FrameGovernor)
     ///   -dataDir PATH            the game's files go to PATH, not the player's folder (GamePaths; smoke and soak isolation)

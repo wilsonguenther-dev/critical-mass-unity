@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.Game
             yield return Until(() => false, CameraHands.AfterHandSide + 0.2);   // his hand is long still
         }
 
-        /// <summary>He walks ahead, then another way: along the lane.</summary>
+        /// <summary>He walks ahead, then another way, with the keys: the view stays as it is.</summary>
         IEnumerator CameraTurn(string name, double x, double z, double along, double turn, params Key[] keys)
         {
             StandAt(0, x, z);
@@ -89,8 +89,8 @@ namespace CriticalMass.Runtime.Game
                 got[i] = Math.Abs(GroundCamera.DeltaAngle(from, GroundView.AimYaw));
             }
             Debug.Log(string.Format(CultureInfo.InvariantCulture, "{0} {1}: {2:0} degrees after 0.25 s, {3:0} after 0.5 s, {4:0} after 1 s", LogTag, name, got[0], got[1], got[2]));
-            yield return Shoot(name + "-after", () => got[2] >= turn * 0.9 && got[2] <= turn + 3, $"the camera came {F(got[2])} of {F(turn)} degrees round in a second");
-            SetMoveKeys(true, false, false, false);   // ahead is ahead on the screen he sees now
+            yield return Shoot(name + "-after", () => got[2] < 1, $"the camera turned {F(got[2])} degrees by itself");
+            SetMoveKeys(true, false, false, false);
             yield return Until(() => false, 0.4);
             SetMoveKeys(false, false, false, false);
             EndClip();

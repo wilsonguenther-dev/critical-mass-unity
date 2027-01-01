@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CriticalMass.Net;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -374,7 +375,9 @@ namespace CriticalMass.Sim.Tests.Demo
                     {
                         double ax = w.X[0] + 30 * Math.Cos(k * Math.PI / 4), az = w.Z[0] + 30 * Math.Sin(k * Math.PI / 4);
                         DemoHooks.ThrowLanding(w, 0, 1, ax, az, out double lx, out double lz);
-                        Assert.IsTrue(Terraform.WalkableAt(w.Map, lx, lz), $"from ({cx}, {cz}) direction {k}");
+                        bool egg = DemoHooks.ThrowFeeds(w, 0, 1, ax, az);   // into the egg, on purpose
+                        if (egg) Assert.IsTrue(lx == w.Map.Shrine.X && lz == w.Map.Shrine.Z, $"from ({cx}, {cz}) direction {k}");
+                        else Assert.IsTrue(Terraform.WalkableAt(w.Map, lx, lz), $"from ({cx}, {cz}) direction {k}");
                         spots++;
                         double dx = lx - w.X[0], dz = lz - w.Z[0];
                         if (dx * dx + dz * dz < 49) pulled++;
@@ -382,6 +385,151 @@ namespace CriticalMass.Sim.Tests.Demo
                 }
             Assert.Greater(spots, 1000);
             Assert.Greater(pulled, 50, "the check can fail: many of these throws aim off the edge");
+        }
+
+        // ------------------------------------------------------------------ the egg
+
+        /// <summary>A free place this far from the egg, in direction deg.</summary>
+        static bool FromTheEgg(World w, double deg, double far, out double x, out double z)
+        {
+            x = w.Map.Shrine.X + far * Math.Cos(deg * Math.PI / 180);
+            z = w.Map.Shrine.Z + far * Math.Sin(deg * Math.PI / 180);
+            return Terraform.WalkableAt(w.Map, x, z);
+        }
+
+        [Test]
+        public void AThrowAtTheEggFeedsItFromBesideItAndFromAfar([Values(2.4, 4.5, 7.5)] double far, [Values(0, 5)] int amount)
+        {
+            int tried = 0;
+            for (int deg = 0; deg < 360; deg += 45)
+                foreach (double past in new[] { 0.0, 1.2, 9.0 })   // on its middle, on its edge, far behind it
+                    foreach (double off in new[] { 0.0, 3.0, -3.0 })
+                    {
+                        World w = Alone();
+                        if (!FromTheEgg(w, deg, far, out double x, out double z)) continue;
+                        Stand(w, 0, x, z);
+                        SetHands(w, 8);
+                        double a = (deg + 180 + off) * Math.PI / 180, tx = x + (far + past) * Math.Cos(a), tz = z + (far + past) * Math.Sin(a);
+                        int head = w.EventHead, fed = 0, want = amount == 0 ? 8 : amount;
+                        Send(w, DemoCommandKind.ThrowBiomass, amount, tx, tz);
+                        DemoKit.Run(w, 2 * Hz, DemoKit.Still());
+                        for (; head < w.EventHead; head++)
+                        {
+                            SimEvent e = w.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.DeliverBiomass && e.A == 0) fed += (int)e.Value;
+                        }
+                        Assert.AreEqual(want, fed, $"from {deg} degrees, {far} away, aimed {past} past its middle, {off} degrees beside it");
+                        Assert.AreEqual(8 - want, w.Actors[0].CarryAmount);
+                        Assert.AreEqual(0, Piled(w), "nothing lies about");
+                        Assert.Greater(w.Match.Allegiance.Azure, 0);
+                        Assert.AreEqual(DemoHooks.LooseLoad.None, DemoHooks.Loose(w, 0));
+                        tried++;
+                    }
+            Assert.Greater(tried, 20);
+        }
+
+        /// <summary>The same throw without an egg there is the throw as it always was.</summary>
+        [Test]
+        public void EveryThrowThatIsNotAtTheEggStaysAsItWas()
+        {
+            World w = Alone(), none = Alone();
+            none.Match.Hatched = true;
+            int same = 0, egg = 0;
+            for (int deg = 0; deg < 360; deg += 15)
+                for (double far = 2.4; far < 14; far += 1.1)
+                {
+                    if (!FromTheEgg(w, deg, far, out double x, out double z)) continue;
+                    w.X[0] = none.X[0] = x;
+                    w.Z[0] = none.Z[0] = z;
+                    for (int aim = 0; aim < 360; aim += 10)
+                        foreach (double to in new[] { 1.0, 3.0, 20.0 })
+                        {
+                            double tx = x + to * Math.Cos(aim * Math.PI / 180), tz = z + to * Math.Sin(aim * Math.PI / 180);
+                            DemoHooks.ThrowLanding(none, 0, 8, tx, tz, out double ox, out double oz);
+                            DemoHooks.ThrowLanding(w, 0, 8, tx, tz, out double lx, out double lz);
+                            bool standsAtIt = far <= w.Config.KaijuFeed.ShrineInteractRange;
+                            if (standsAtIt) Assert.IsTrue(DemoHooks.ThrowFeeds(w, 0, 8, tx, tz), $"beside the egg it goes into it, wherever he points ({deg}, {aim}, {to})");
+                            if (DemoHooks.ThrowFeeds(w, 0, 8, tx, tz))
+                            {
+                                egg++;
+                                double beside = Math.Abs(((aim - deg - 180) % 360 + 540) % 360 - 180);
+                                Assert.Less(far, 8 / 1.16 + w.Map.Shrine.SolidR + 1e-9, "out of reach");
+                                if (!standsAtIt) Assert.Less(beside, 90, "he throws away from it");
+                                if (far > 7) Assert.LessOrEqual(beside, 15, "a few degrees, or the point is on it");
+                                continue;
+                            }
+                            same++;
+                            Assert.AreEqual(ox, lx);
+                            Assert.AreEqual(oz, lz);
+                        }
+                }
+            Assert.Greater(same, 2000);
+            Assert.Greater(egg, 50);
+        }
+
+        [Test]
+        public void AMissSaysSoUntilItIsPickedUp()
+        {
+            World w = Alone();
+            Assert.IsTrue(FromTheEgg(w, 90, 6, out double x, out double z));
+            Stand(w, 0, x, z);
+            SetHands(w, 8);
+            double sx = w.Map.Shrine.X - x, sz = w.Map.Shrine.Z - z, c = Math.Cos(0.5), s = Math.Sin(0.5);
+            Send(w, DemoCommandKind.ThrowBiomass, 0, x + sx * c - sz * s, z + sx * s + sz * c);   // 29 degrees beside it
+            DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.AreEqual(DemoHooks.LooseLoad.MissedTheEgg, DemoHooks.Loose(w, 0));
+            DemoKit.Run(w, 3 * Hz, DemoKit.Still());
+            Assert.AreEqual(8, Piled(w));
+            Assert.AreEqual(DemoHooks.LooseLoad.MissedTheEgg, DemoHooks.Loose(w, 0));
+            DemoKit.Run(w, 10 * Hz, DemoKit.Still());
+            Assert.AreEqual(DemoHooks.LooseLoad.None, DemoHooks.Loose(w, 0), "not for ever");
+
+            SetHands(w, 3);
+            Send(w, DemoCommandKind.ThrowBiomass, 0, x - sx, z - sz);
+            DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.AreEqual(DemoHooks.LooseLoad.OnTheGround, DemoHooks.Loose(w, 0), "away from the egg is no miss");
+        }
+
+        [Test]
+        public void WhatIsInTheAirWhenItHatchesFallsBesideIt()
+        {
+            World w = Alone();
+            Assert.IsTrue(FromTheEgg(w, 90, 6, out double x, out double z));
+            Stand(w, 0, x, z);
+            SetHands(w, 8);
+            Send(w, DemoCommandKind.ThrowBiomass, 0, w.Map.Shrine.X, w.Map.Shrine.Z);
+            DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.AreEqual(8, Piled(w));
+            DemoHooks.Queue(w, new DemoCommand(DemoCommandKind.HatchNow));
+            DemoKit.Run(w, 2 * Hz, DemoKit.Still());
+            Assert.IsTrue(w.Match.Hatched);
+            Assert.AreEqual(8, Piled(w) + w.Actors[0].CarryAmount, "nothing is lost");
+        }
+
+        /// <summary>A friend who feeds best stands beside him: the button still does what the prompt says.</summary>
+        [Test]
+        public void AtTheEggTheButtonFeedsItAlsoBesideAFarmer()
+        {
+            World w = Alone();
+            int friend = Enumerable.Range(1, w.ActorCount - 1).First(j => w.Actors[j].Team == w.Actors[0].Team);
+            Assert.IsTrue(FromTheEgg(w, 90, 2.6, out double x, out double z));
+            Stand(w, 0, x, z);
+            Stand(w, friend, x + 1.2, z);
+            w.Actors[friend].Cls = ClassId.Farmer;
+            SetHands(w, 5);
+            Assert.AreEqual(HandJob.FeedBiomass, DemoAsks.AtHand(w, 0));
+            int head = w.EventHead, fed = 0, given = 0;
+            InputFrame keys = DemoKit.Still();
+            keys.Interact = true;
+            DemoKit.Run(w, Hz, keys);
+            for (; head < w.EventHead; head++)
+            {
+                SimEvent e = w.Events[head % World.EventCapacity];
+                if (e.Type == SimEventType.DeliverBiomass && e.A == 0) fed += (int)e.Value;
+                if (e.Type == SimEventType.Handoff && e.A == 0) given++;
+            }
+            Assert.AreEqual(5, fed);
+            Assert.AreEqual(0, given);
         }
 
         [Test]
@@ -470,9 +618,9 @@ namespace CriticalMass.Sim.Tests.Demo
                     Send(w, DemoCommandKind.SetBiomass, 3);
                     DemoKit.Run(w, 1, DemoKit.Still());
                     Send(w, DemoCommandKind.ThrowBiomass, 0, cx + 3.5, cz + 0.5);
-                    int before = Piled(w);
+                    int before = Piled(w), events = w.EventHead;
                     DemoKit.Run(w, 1, DemoKit.Still());
-                    thrown = Piled(w) - before;
+                    thrown = Piled(w) - before + Eaten(w, events);   // from beside the egg they go into it, the last one on this tick
                     Assert.AreEqual(3, thrown + w.Actors[0].CarryAmount, $"throw {walk}");
                     most = Math.Max(most, PileCount(w));
                 }
@@ -481,6 +629,15 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         // ------------------------------------------------------------------ nothing is ever lost
+
+        /// <summary>What the egg has taken since that place in the match's event list.</summary>
+        static int Eaten(World w, int since)
+        {
+            int n = 0;
+            for (int k = since; k < w.EventHead; k++)
+                if (w.Events[k % w.Events.Length].Type == SimEventType.DeliverBiomass) n += (int)w.Events[k % w.Events.Length].Value;
+            return n;
+        }
 
         /// <summary>
         /// A whole random match: bots fight, feed and are knocked out while random buttons are pressed for random fighters. Every
@@ -534,7 +691,8 @@ namespace CriticalMass.Sim.Tests.Demo
                 int inHand = 0;   // killed above: the load waits in LostCargo until this tick ends
                 for (int i = 0; i < w.ActorCount; i++)
                     if (!w.Actors[i].Alive && w.Demo.Biomass.WasAlive[i] != 0 && w.Actors[i].LostCargo.Kind == CarryKind.Biomass) inHand += w.Actors[i].LostCargo.Amount;
-                int before = Carried(w) + Piled(w) + inHand, throwsBefore = w.Demo.Biomass.Throws, pilesBefore = PileCount(w);
+                int early = Eaten(w, head);   // a button that went in above may have thrown into the egg with no slot free: gone already, and its event is read below
+                int before = Carried(w) + Piled(w) + inHand + early, throwsBefore = w.Demo.Biomass.Throws, pilesBefore = PileCount(w);
                 for (int k = 0; k < orbUnits.Length; k++) { orbUnits[k] = w.Orbs[k].Active ? w.Orbs[k].Units : 0; orbTtl[k] = w.Orbs[k].Ttl; }
 
                 if (rng.Next(4) == 0) DemoKit.Run(w, 1, still);

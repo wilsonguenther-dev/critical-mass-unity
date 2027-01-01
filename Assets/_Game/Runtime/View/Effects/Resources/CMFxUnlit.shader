@@ -58,7 +58,7 @@ Shader "CM/FxUnlit"
 
             half4 frag(Varyings i) : SV_Target
             {
-                if (_CMVolFade > 0.5) CMFadeVolumesClip(i.positionWS, i.positionCS, 0.0);
+                if (_CMVolFade > 0.5) CMFadeVolumesClip(i.positionWS, i.positionCS, 0.0, -1.0);
                 half a = i.color.a;
                 // Premultiplied: alpha-blended shapes keep alpha a; additive ones write alpha 0 (dest kept, colour added).
                 return half4(i.color.rgb * a, a * (1.0h - i.add));

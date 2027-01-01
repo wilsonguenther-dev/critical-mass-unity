@@ -203,6 +203,13 @@ namespace CriticalMass.Runtime.View.Effects
             }
         }
 
+        /// <summary>How thick the navy line of a thrown piece is, u. In the high view 0.035; seen from beside him the same line would be a dozen
+        /// pixels wide on a stone at his feet, so there it narrows with the distance.</summary>
+        static float PieceLine(Vector3 p) => 0.035f * (CriticalMass.Runtime.Camera.ViewCull.On ? Mathf.Clamp((p - CriticalMass.Runtime.Camera.ViewCull.CamPos).magnitude / 16f, 0.3f, 1f) : 1f);
+
+        /// <summary>The dark edge of a small piece is never more than a quarter of it: wider, a pale chip looked like an empty frame (pure).</summary>
+        public static float StoneLine(float line, float half) => Mathf.Min(line, 0.25f * half);
+
         private static void ChunkColours(byte mat, out Color32 l, out Color32 m, out Color32 d)
         {
             switch (mat)

@@ -43,6 +43,104 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             Assert.AreEqual(-1, b.Lock);
         }
 
+        // ---- pointing at a wall (2026-12-31: at High 76 of 100 swings meant for a wall went to an enemy within reach)
+
+        static AimAssistFrame AtWall()
+        {
+            var f = Press();
+            f.WallAhead = true; f.WallX = 1; f.WallZ = 0;
+            return f;
+        }
+
+        [TestCase(AimHelpLevel.Low)]
+        [TestCase(AimHelpLevel.High)]
+        public void WhoPointsAtAWallHitsTheWallWhoeverStandsBesideIt(AimHelpLevel lv)
+        {
+            foreach (var e in new[] { Enemy(3, 1.2, 0.8), Enemy(3, 0, 1.2), Enemy(3, -1, 0), Enemy(3, 2.2, 0) })
+            {
+                Assert.AreEqual(0, Run(lv, AtWall(), new[] { e }, out AimAssistBrain b), 1e-9, lv + " enemy at " + e.X + ", " + e.Z);
+                Assert.AreEqual(-1, b.Lock);
+                Assert.IsTrue(b.AtWall);
+            }
+        }
+
+        [Test]
+        public void AnEnemyBeforeTheWallIsMeantAndNotTheWall()
+        {
+            var f = AtWall();
+            f.WallX = 1.6;
+            Run(AimHelpLevel.High, f, new[] { Enemy(3, 1, 0.2) }, out AimAssistBrain b);
+            Assert.AreEqual(3, b.Lock);
+            Assert.IsFalse(b.AtWall);
+        }
+
+        [Test]
+        public void WhatThePressWasMeantForStandsThroughTheWindUp()
+        {
+            var b = new AimAssistBrain();
+            var c = new[] { Enemy(3, 1.2, 0.8) };
+            var tun = AimAssistTuning.For(AimHelpLevel.High);
+            b.Step(AtWall(), c, 1, tun, out _, out _);
+            var f = Press();   // the wall is down or he is nudged: the line no longer meets it
+            f.Swinging = true;
+            b.Step(f, c, 1, tun, out _, out _);
+            Assert.AreEqual(-1, b.Lock, "a blow for the wall stays there");
+
+            b.Reset();
+            b.Step(Press(), c, 1, tun, out _, out _);
+            f = AtWall();
+            f.Swinging = true;
+            b.Step(f, c, 1, tun, out _, out _);
+            Assert.AreEqual(3, b.Lock, "a blow for an enemy stays with him");
+        }
+
+        [Test]
+        public void WithKeysTheWalkingDirectionPointsAtTheWall()
+        {
+            var f = AtWall();
+            f.RawX = 5; f.RawZ = 3;   // the camera behind him lags
+            f.HasIntent = true; f.IntentX = 1; f.IntentZ = 0;
+            Assert.AreEqual(0, Run(AimHelpLevel.High, f, new[] { Enemy(3, 1.2, 0.8) }, out _), 1e-9);
+        }
+
+        [Test]
+        public void AHealerAtAWallStillTurnsToAHurtFriend()
+        {
+            var f = AtWall();
+            f.Kind = AimPressKind.Healer; f.MendRange = 4;
+            var mate = Enemy(4, 1.5, 0.9);
+            mate.Enemy = false; mate.Hurt = true;
+            Run(AimHelpLevel.High, f, new[] { Enemy(3, 1.2, -0.8), mate }, out AimAssistBrain b);
+            Assert.AreEqual(4, b.Lock);
+            Assert.IsTrue(b.LockIsAlly);
+        }
+
+        [TestCase(true, false, true)]
+        [TestCase(false, false, false)]
+        [TestCase(false, true, true)]
+        public void OnlyAWallHeCanBreakCounts(bool enemyWall, bool ownBreaks, bool counts)
+        {
+            CriticalMass.Sim.Config.GameConfig cfg = CriticalMass.Sim.Config.GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            cfg.Depth.Demo.Breaks.OwnWalls = ownBreaks;
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = 5, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            int cx = (int)Math.Floor(w.X[0]) + 1, cz = (int)Math.Floor(w.Z[0]);
+            w.X[0] = cx - 0.5; w.Z[0] = cz + 0.5;
+            w.Map.Cells[cz * w.Map.Width + cx] = Cell.Barricade;
+            Barricade b = w.Barricades[0];
+            b.Active = true; b.Cx = cx; b.Cz = cz; b.Hp = 50; b.Team = enemyWall ? w.Actors[w.ActorCount - 1].Team : w.Actors[0].Team;
+            Assert.AreEqual(counts, AimWall.Ahead(w, 0, 1, 0, 1.8, out int gx, out int gz));
+            if (counts) { Assert.AreEqual(cx, gx); Assert.AreEqual(cz, gz); }
+            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.45, out _, out _), "out of reach");
+            Assert.AreEqual(counts, AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "its face is in reach, its middle is not: a swing counts there");
+            cfg.Depth.Demo.Breaks.TouchFaces = false;
+            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 0.9, out _, out _), "and without that rule it does not");
+            cfg.Depth.Demo.Breaks.TouchFaces = true;
+            Assert.IsFalse(AimWall.Ahead(w, 0, -1, 0, 1.8, out _, out _), "behind him");
+            w.Map.Cells[cz * w.Map.Width + cx] = Cell.Wall;
+            Assert.IsFalse(AimWall.Ahead(w, 0, 1, 0, 1.8, out _, out _), "rock nobody can break");
+        }
+
         [Test]
         public void NoCandidateLeavesTheRawAimUntouched()
         {

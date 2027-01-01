@@ -490,7 +490,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             if (_muted || _paused) return;
             World w = _driver != null ? _driver.World : null;
-            if (w == null) return;
+            if (w == null || CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver.Request)) return;
             int cue = SoundTable.ForceCue(f.Source, out Pick pick);
             if (cue >= 0)
             {
@@ -519,7 +519,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         public void Fuse(int slot, double x, double z, int endTick, int cue)
         {
-            if (_muted || cue < 0 || _clips[cue].Length == 0) return;
+            if (_muted || cue < 0 || !Ready || _clips[cue].Length == 0) return;
             int k = -1, oldest = 0;
             for (int i = 0; i < FuseVoices; i++)
             {
@@ -549,27 +549,28 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         // ---- the hatch (HatchMix): the egg's own sounds, and the room everything else makes for them
         static readonly string[] HeroCues = { "kaiju_hatch", "kaiju_roar", "kaiju_roar_wild", "hatch_land", "egg_knock", KaijuVoice.BabyRoar };
+        static readonly float[] HeroLevels = { HatchMix.ShellLevel, HatchMix.RoarLevel, HatchMix.RoarLevel, HatchMix.LandLevel, 1f, HatchMix.RoarLevel };
         readonly int[] _heroCue = new int[6];
         bool _heroKnown;
         double _hatchT = double.NaN, _hatchWas = double.NaN, _nextKnock = double.NegativeInfinity;
         float _rawSfx = 1f, _rawAmb = 1f, _rawOwn = 1f;
 
-        /// <summary>One of the hatch's own sounds while the hatch is on: never lowered, never far away, never late.</summary>
-        bool Hero(int cue)
+        /// <summary>One of the hatch's own sounds while the hatch is on: never ducked, never far away, never late. Its level, or 0 for any other.</summary>
+        float Hero(int cue)
         {
-            if (!HatchMix.Active(_hatchT)) return false;
+            if (!HatchMix.Active(_hatchT)) return 0f;
             if (!_heroKnown)
             {
                 _heroKnown = true;
                 for (int i = 0; i < HeroCues.Length; i++) _heroCue[i] = SoundTable.IndexOf(HeroCues[i]);
             }
-            for (int i = 0; i < _heroCue.Length; i++) if (_heroCue[i] == cue) return true;
-            return false;
+            for (int i = 0; i < _heroCue.Length; i++) if (_heroCue[i] == cue) return HeroLevels[i];
+            return 0f;
         }
 
         int _eggStir = -1, _eggBeat;
 
-        /// <summary>HatchMoment: a knock with every stir of the egg and its low heart, both louder and quicker to the end.</summary>
+        /// <summary>HatchMoment: a knock with every stir of the egg and its low heart, both louder and quicker to the end. Needs a world.</summary>
         void EggSounds(World w)
         {
             double left = HatchMoment.Left(w, _driver != null ? _driver.Alpha : 0.0);
@@ -588,6 +589,14 @@ namespace CriticalMass.Runtime.Audio.Sound
             _hatchT = HatchClock.Now(w, _driver != null ? _driver.Alpha : 0.0);
             double t = _hatchT, was = _hatchWas;
             _hatchWas = t;
+            if (w == null)
+            {
+                // No match is built yet (the first frames of the game, or of a scene): no egg, so nothing of the last one may live on.
+                _eggStir = -1;
+                _eggBeat = 0;
+                _nextKnock = double.NegativeInfinity;
+                return;
+            }
             bool big = HatchMoment.Now;
             if (big) EggSounds(w);
             if (!HatchMix.Active(t)) { _nextKnock = double.NegativeInfinity; return; }
@@ -614,11 +623,21 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         private void OnTicked(World w)
         {
+            // "Hill lost" and "Hut levelled up" stood on the menu: they were the match behind it. Its events are never read at all.
+            if (CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver != null ? _driver.Request : null)) { _skipped = true; return; }
+            if (_skipped) { _skipped = false; _feed.Reset(); }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             _captionMs = 0;
-            UpdateHatch(w);   // before the feed: the crack on this tick already plays as the hatch's own
-            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            _feed.OnTick(w, this);
+            long t1 = t0;
+            try
+            {
+                UpdateHatch(w);   // before the feed: the crack on this tick already plays as the hatch's own
+            }
+            finally   // a fault there still goes to the log, but it never costs the tick its sounds
+            {
+                t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                _feed.OnTick(w, this);
+            }
             for (int i = 0; i < FuseVoices; i++)
                 if (_fuseSlot[i] >= 0 && w.Tick >= _fuseEnd[i])
                 {
@@ -635,6 +654,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         // ticks in one frame ask it once for each voice and not once for each tick, and a slow answer never sits inside a tick.
 
         private double _captionMs, _slowMs;
+        private bool _skipped;
         private string _slowWhat;
 
         static double Ms(long from, long to) => (to - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -829,6 +849,7 @@ namespace CriticalMass.Runtime.Audio.Sound
         {
             CueDef c = SoundTable.Cue(cue);
             if (c == null || c.Loop) return false;
+            if (!Ready) { Refused++; return false; }   // asked from outside before the voices are built; InitCore has logged why
             bool uiBus = c.Bus == SoundBus.Ui || c.Bus == SoundBus.Stinger;
             if (_muted || (_paused && !uiBus)) { Refused++; return false; }
             AudioClip[] clips = _clips[cue];
@@ -849,10 +870,11 @@ namespace CriticalMass.Runtime.Audio.Sound
             // b15: LESS SOUND keeps your own sounds, threats and the big ones (priority 50+) from the crowd
             if (GameSettings.LessSound && !own && !threat && c.Bus == SoundBus.Sfx && c.Priority < 50) { Refused++; return false; }
             float g = Audible(c, x, z, own, out float pan, out float cutoff);
-            if (g < 0.02f && !Hero(cue)) { Refused++; return false; }
+            float heroLevel = Hero(cue);
+            bool hero = heroLevel > 0f;
+            if (g < 0.02f && !hero) { Refused++; return false; }
             float below = _below;
             float delay = c.Range >= SoundRange.Far ? SoundSpace.Delay(dist) : 0f;
-            bool hero = Hero(cue);
             if (hero) { g = Mathf.Max(g, 0.85f); cutoff = SoundSpace.OpenCutoff; delay = 0f; }
 
             uint seed = (uint)tick * 0x9E3779B1u ^ (uint)cue * 0x85EBCA77u ^ ++_serial * 0xC2B2AE3Du;
@@ -868,10 +890,14 @@ namespace CriticalMass.Runtime.Audio.Sound
             float worldGain = uiBus ? 1f : TitleWorldGain(_title, MusicDirector.CurrentState, CriticalMass.Runtime.Menus.StoryIntro.IsPlaying) * FilmWorldGain;
             if (worldGain <= 0f) { Refused++; return false; }
             float gain = Mathf.Clamp01(c.Gain * gainScale * g * (1f + vj) * worldGain * (own ? 1.1f : 1f));
+            CriticalMass.Runtime.Game.Shout about = _title || c.Range != SoundRange.Ui && !hero && dist > NearNews ? CriticalMass.Runtime.Game.Shout.None : CriticalMass.Runtime.Game.LoudOrder.Of(c.Id);
+            gain *= CriticalMass.Runtime.Game.LoudOrder.Level(about, now);
+            if (hero) gain *= heroLevel;
 
             _plan.BeginFrame(Time.frameCount);
             int slot = _plan.Request(cue, SoundSpace.Priority(c.Priority, g, own, threat), now, clip.length / pitch + delay, own);
             if (slot < 0) { Refused++; return false; }
+            CriticalMass.Runtime.Game.LoudOrder.Rings(about, now);
             _lastSlot = slot;
             _lastGain = gain;
             _base[slot] = gain;
@@ -884,6 +910,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (SoundSpace.BehindYou(threat, own, below, now, _lastBehind)) PlayBehindTick(pan, tick);
             return true;
         }
+
+        /// <summary>A kaiju's blow or fall farther away than this (sim units) is no news to this player: it stays a sound of the world.</summary>
+        private const float NearNews = 20f;
 
         private bool PlaySub(int cue, float intensity, bool shakeOff)
         {
@@ -930,7 +959,7 @@ namespace CriticalMass.Runtime.Audio.Sound
 
         // ------------------------------------------------------------------ per frame (mixing only: no allocation)
 
-        private void LateUpdate() { var c = CriticalMass.Runtime.Game.FrameCost.Enter(); LateUpdateBody(); CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Sound, c); }
+        private void LateUpdate() { var c = CriticalMass.Runtime.Game.FrameCost.Enter(); try { LateUpdateBody(); } finally { CriticalMass.Runtime.Game.FrameCost.Exit(CriticalMass.Runtime.Game.FrameCost.Slot.Sound, c); } }
 
         private void LateUpdateBody()
         {
@@ -955,7 +984,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 bus?.Subscribe(this);
             }
             World w = _driver != null ? _driver.World : null;
-            _title = _driver != null && _driver.TryGetComponent(out TitleScreen _);
+            _title = _driver != null && (CriticalMass.Runtime.Flow.GameFlow.SaysNothing(_driver.Request) || _driver.TryGetComponent(out TitleScreen _));   // the home and class pages too, not only the title
 
             bool paused = _input != null && _input.State.Paused;
             if (paused != _paused)
@@ -988,7 +1017,13 @@ namespace CriticalMass.Runtime.Audio.Sound
             _rawSfx = DuckMix.Step(_rawSfx, DuckMix.Target(SoundBus.Sfx, false, announcer, moment), dt);
             _rawOwn = DuckMix.Step(_rawOwn, DuckMix.Target(SoundBus.Sfx, true, announcer, moment), dt);
             _rawAmb = DuckMix.Step(_rawAmb, DuckMix.Target(SoundBus.Ambience, false, announcer, moment), dt);
-            UpdateHatch(w);
+            try { UpdateHatch(w); }
+            finally { AfterHatch(w, now); }   // a fault there still goes to the log, but it never costs the frame its other sounds
+        }
+
+        /// <summary>The rest of the frame: the levels, what starts now, the loops and the small sounds of the place.</summary>
+        private void AfterHatch(World w, float now)
+        {
             float hush = HatchMix.World(_hatchT, HatchClock.Shared.Berserk);
             _duckSfx = _rawSfx * hush;
             _duckAmb = _rawAmb * hush;

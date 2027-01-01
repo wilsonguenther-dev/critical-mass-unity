@@ -611,7 +611,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 if (m == null) continue;
                 long idx = 0;
-                for (int i = 0; i < m.subMeshCount; i++) idx += m.GetIndexCount(i);
+                for (int i = 0; i < m.subMeshCount; i++) idx = Math.Max(idx, m.GetIndexStart(i) + (long)m.GetIndexCount(i));   // as it lies in memory: a big scenery group holds its triangles twice (StoneCells)
                 long vb = 0;
                 for (int i = 0; i < m.vertexBufferCount; i++) vb += (long)m.GetVertexBufferStride(i) * m.vertexCount;
                 long bytes = vb + idx * (m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);

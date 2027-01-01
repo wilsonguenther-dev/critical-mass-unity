@@ -36,6 +36,26 @@ namespace CriticalMass.Sim.Config
         /// <summary>What a player's blow can take down (his own side's walls, raised blocks): DemoHooks.Breaks.cs. Fingerprinted only while
         /// one of its settings is on.</summary>
         public BreaksDemoConfig Breaks = new BreaksDemoConfig();
+        /// <summary>Sliding along walls, round corners and over the nest's stones: DemoHooks.Slide.cs. Fingerprinted only while one of its
+        /// settings is on.</summary>
+        public SlideDemoConfig Slide = new SlideDemoConfig();
+        /// <summary>An enemy within reach at the press cannot simply walk out of the swing: DemoHooks.Swings.cs. Fingerprinted only while it is on.</summary>
+        public SwingsDemoConfig Swings = new SwingsDemoConfig();
+        /// <summary>How the computer fighters carry themselves at five a side: DemoHooks.Bots.cs.</summary>
+        public BotsDemoConfig Bots = new BotsDemoConfig();
+
+        /// <summary>The kaiju is on its feet for the last minute: DemoHooks.LastAct.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public LastActDemoConfig LastAct = new LastActDemoConfig();
+
+        /// <summary>The kaiju wakes up before it fights: Kaiju.Waking.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public WakingDemoConfig Waking = new WakingDemoConfig();
+
+        /// <summary>The computer fighters keep the hill when the other side has the kaiju: DemoHooks.KaijuSense.cs. Fingerprinted only while it is on.</summary>
+        public KaijuSenseDemoConfig KaijuSense = new KaijuSenseDemoConfig();
+
+        /// <summary>The side without the kaiju can take it out of the other side's hands: DemoHooks.SecondHalf.cs. Off; waits for a yes.
+        /// Fingerprinted only while it is on.</summary>
+        public SecondHalfDemoConfig SecondHalf = new SecondHalfDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -45,6 +65,13 @@ namespace CriticalMass.Sim.Config
             c.Juvenile = Juvenile.Clone();
             c.Feel = Feel.Clone();
             c.Breaks = Breaks.Clone();
+            c.Slide = Slide.Clone();
+            c.Swings = Swings.Clone();
+            c.Bots = Bots.Clone();
+            c.LastAct = LastAct.Clone();
+            c.Waking = Waking.Clone();
+            c.KaijuSense = KaijuSense.Clone();
+            c.SecondHalf = SecondHalf.Clone();
             return c;
         }
     }

@@ -53,6 +53,9 @@ namespace CriticalMass.Runtime.View.B13
             if (said == AffWords.StepBack) return "Step back";
             if (said == AffWords.LadderThere) return "Something is there";
             if (said == AffordanceScan.HillKeepoutWord) return "Not on the hill";
+            if (why == BuilderWalls.RefusedKeepOut)
+                for (KeepOut k = KeepOut.Base; k <= KeepOut.Spring; k++)
+                    if (said == Hud.Player.WhyNot.PlaceSmall(k)) return Menu.MenuWords.Sentence(Hud.Player.WhyNot.Place(k));
             switch (why)
             {
                 case TerrainHeight.RefusedTooHigh: return "Too high";

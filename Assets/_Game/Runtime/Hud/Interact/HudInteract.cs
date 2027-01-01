@@ -426,6 +426,7 @@ namespace CriticalMass.Runtime.Hud.Interact
         void TickCard(Vector2 rootLocal, Gamepad pad, Mouse mouse, bool swallow, ref GateReason reasons)
         {
             reasons |= GateReason.Modal;
+            if (DemoHud.Active && Card.Id == "kaiju" && !_kaijuSaid.Equals(KaijuFacts())) KaijuCard();   // it hatched, was fed or changed sides while the card was open
             if (!swallow && mouse != null && mouse.leftButton.wasPressedThisFrame && !Card.Contains(_root, rootLocal)) Card.Close();
             if (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame)) Card.Close();
         }
@@ -612,8 +613,21 @@ namespace CriticalMass.Runtime.Hud.Interact
             return (s / 60) + ":" + (s % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        (KaijuState, bool, int, int, int, int) _kaijuSaid;
+
+        /// <summary>Everything the sandbox's kaiju card tells.</summary>
+        (KaijuState, bool, int, int, int, int) KaijuFacts()
+        {
+            World w = Driver.World;
+            MatchState m = w.Match;
+            bool egg = !m.Hatched || w.Kaiju.State == KaijuState.Egg;
+            return (w.Kaiju.State, m.Hatched, (int)Math.Round(m.Allegiance.Azure), (int)Math.Round(m.Allegiance.Crimson), egg ? DemoHooks.CorruptionNumber(w) : 0,
+                egg ? (int)Math.Round(Math.Max(0, global::CriticalMass.Runtime.Flow.MatchSpeed.ToReal(w.Config.HatchSeconds - m.Time))) : 0);
+        }
+
         void KaijuCard()
         {
+            _kaijuSaid = KaijuFacts();
             World w = Driver.World;
             GameConfig c = Cfg;
             MatchState m = w.Match;
@@ -658,7 +672,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 Card.Open("ability-2", "CARRY", ClassUpper[cls], new[]
                 {
                     carrying,
-                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass at a green bush, or dark crystals at a purple rock. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
+                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass at a glowing bulb, or dark crystals where they grow. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
                     Hatched ? DemoHudWords.CarrySlows : DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);

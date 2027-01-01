@@ -113,9 +113,11 @@ Put it in your `<Lane>DemoConfig` with a one-line summary. Every config field ne
   Add fixture names to filter; `--all` includes the slow ones.
 - These pins must never move: `SimVersionTests`, `BotDifficultyTests`, `CombatFeelTests`, `B15RulesTests`,
   `SimPhysicsSoakTests`. If one does, a demo change leaked into the normal game: find it, do not re-pin.
-- Five tests failed on the starting commit (078b7648) on this Mac, before any demo work, with the same numbers since: three in
-  `MovementShiverTests`, `PhysicsFeelTests.Items3678...` and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed`. A sixth,
-  `SimTickCostTests.HeavyTicks...`, measures speed and comes and goes with the machine's load.
+- Three tests that were red since the starting commit (078b7648) asked one match, or eight fights, and got luck for an answer. They ask the
+  same over many now: `CrowdSeenTests` (fused bodies and trembling, 120 matches) and `PlayerSeatDuelTests.S45_MiddleClasses_Mixed` (48 fights a
+  pair). How the limits were chosen, the old numbers and what is still not solved: `docs/testing/DEMO-BASELINE.md`.
+- `SimTickCostTests.HeavyTicks...` measures speed: it fails on a busy machine, and its limits come from the CI runner. The release is no slower
+  than the starting commit.
 - `DemoSoakTests` plays whole sandbox matches with bots. Run it after any sim change.
 
 ## Notes per lane
@@ -161,17 +163,71 @@ wood because gathering is off.
   acts on the last minute must ask one of the two. A restart brings the clock back.
 - **The guide.** `Sim/Demo/GuidedMatch.cs` decides the step (it only reads the match, so it is not in the fingerprint),
   `Hud/Demo/DemoGuide.cs` has the words, `View/Demo/GuideGroundView.cs` the ring, the arrow and the dots on the ground. Every match
-  until the hatch, whoever played before: the pillar, the hill, the egg. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
+  until the hatch, whoever played before: the hill, and nothing else in the first 30 seconds (`OneThing`: no tip, no other mark), then the egg.
+  The pillar is a line of 8 seconds for who has been on the hill and stands beside one where a blow makes a ramp. Behind the switch `FirstMinutes` (off; `-firstMinutes`):
   three quiet seconds, who you are, one job of your class with a ring in the world, dots from a load to the egg, the loading words.
   What the player did in two matches is passed over until somebody goes back to the title. Off: pause page or Game settings
   (`GameSettings.GuideOn`). `HillOpens` (off; `-hillOpens`): nobody holds the hill or
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
+  for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
+- **Zoom from above:** `ViewZoom` (off; `-zoomAbove`; `Camera/ViewZoom.cs`): the player's own distance in the view from above, 0.77 to 1.3 of the usual one,
+  which is the start and the middle. Wheel (the Builder keeps it for the tools), `-` and `=`, D-pad down in steps. Kept as `cm.camera.above`. With it on, the
+  step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.
+- **Jump and dash:** `MoveHints` (on; `Hud/Demo/MoveHints.cs`) names the key on the prompt when the move helps (`Sim/Demo/MoveCues.cs`, which only reads the match): "jump over it"
+  at a short wall or the nest's stones, "dash" on a free stretch of the way to the hill in the first 40 seconds or when an enemy comes near; and, because low things lie only at the nest, "jump over low walls" once on the first free run after 20 seconds (`MoveCues.FreeRun`). Six seconds, once more later, never a third time,
+  and never to who has used it, until somebody goes back to the title. `MovesCorner` (off; `-movesCorner`): both keys and the dash's seconds in a small box over the swing and the skill, and both keys in a second row on the loading card.
+- **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
+  minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
+- **It wakes up first:** `KaijuWakes` (off; `-kaijuWakes`): for its first 5 seconds and while it grows up the hatched kaiju neither strikes nor chases
+  (`DemoConfig.Waking`, `Sim/Demo/Kaiju.Waking.cs`). Its face is sleepy as long. When the grown one has roared it walks unsurely for `Unsure` seconds, from `Pace` up to its full speed, and still fights
+  nobody; the picture's walk is made of the same number (`DemoHooks.KaijuFirm`), so it can strike from the moment it walks firmly. With `HatchMoment` the picture keeps the rule's time. Measured with `tools/data/waking.sh`.
+- **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
+  shows that it is done; the demo has its own class goals (`MatchWords.ShortGoals`), because the hut is off. `GoalsDoableTests` plays every ask in real
+  matches (no Unity needed), `DemoAskWordsTests` holds the words against the list. A new line without an ask, or one nobody can finish, fails.
+- **Computer fighters:** `DemoConfig.Bots` (`DemoHooks.Bots.cs`). `StepIn` is on: at five a side they wait less at the hill, fight whoever is
+  at arm's length and turn on a chaser. How hard the other side plays: balanced; for the owners to choose with `-reds off`, `-reds gentle` or
+  `-reds hard` (`Runtime/Demo/RedsPlay.cs`, `BotsDemoConfig.Play`): more of them play at Normal while the player's side leads, fewer when it is
+  behind, and both sides fight for the egg. Gentle, Balanced and Hard also have: `FightOn` (nobody turns his back on an enemy beside him),
+  `Regroup` (the enemies come back to a lost hill together: up to three, waiting at most `RegroupSeconds` just outside it) and the visits
+  (`VisitAfter`, `VisitBySight`: one enemy comes when the player has been alone; he knows only what one of them has seen, and nobody is sent
+  to the player's base). While the player's side is behind, the first two rest (`EaseBehind`; not at Hard). At Balanced and Hard a lead can
+  raise them past Normal to Hard, one at a time. `-reds balancedBefore` is Balanced without all this, as the first newcomers played it.
+  For the first minutes: `CallBehind` (before the hatch the side that is 15 points behind, either one, comes to the hill with everybody until
+  it is half as far behind), `ScoutAfter` (nobody has seen the player in the first 8 s of his life: one enemy looks at the egg, then at the bushes), `VisitRound` (a visitor
+  who sees him past the end of a wall walks round it instead of to and fro), `LetGoAfter` (away from the hill nobody
+  fights him longer than 12 s on end, then leaves him for 6 s), and the
+  enemies follow the score from the start instead of after a minute. `-reds balancedSecond` is Balanced without these.
+  The first life (`FirstLife`): for 60 s, or until the player has knocked out an enemy and had a breath, one enemy at a time fights
+  him, one who plays at Easy, or the one he strikes; in Balanced his friends start at Easy too, so that the hill stays even. Who scores fast
+  gets no breath (`FirstQuick`, `FirstSlow`), and with three knock-outs all of it is over. Health, damage and speed are never touched.
+  `ScoutFarmer`: against a Farmer the enemy's first look at the egg comes at once. `MeetBack`: while the hill is theirs, one of them comes to
+  meet a player on his way back from a knock-out. A Farmer away from the hill (`DemoHooks.Garden.cs`): in the first 150 s an enemy gives up when he runs for 1.5 s (`FarmerRuns`), the nearest friend with free hands comes to help (`FarmerHelp`), and where he was knocked out the enemies leave him alone for 70 s unless he strikes (`FarmerSpare`, the whole match). None of this in Hard. `-reds balancedThird` is Balanced without these.
+  Off: `GroundWork` (Builders and Miners change the ground), `SharpEnemies` (a fixed number at Normal).
+- **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
+  flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
-- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both off; start
-  flags `-ownWalls` and `-hitBlocks`, and then a line for each on the panel. Computer players never do either. Numbers:
-  `tools/ci/sim-tests-mac.sh --all WallNumbers`.
+- **A player slides along walls and round corners / jumps the low stones round the nest:** `DemoConfig.Slide` (`DemoHooks.Slide.cs`:
+  the switches and every number; the rule itself is `Collide.Round.cs`), `Players` and `JumpStones` on in `DemoRules.ApplySandbox`,
+  `Computers` off (measured: no help to them, and it moved the results). Straight at a wall still stops. Tests: `SlideTests`.
+- **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
+  every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
+  the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
+  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him nearly every piece
+  goes up out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+- **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
+  too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the face, not at the middle of the square. Only the nearest
+  square in the arc counts so; the others must be struck at the middle, as in a normal match, or a wall would fall all at once;
+  nothing solid may stand between, and raised ground counts as solid here. Fighters, the egg, the kaiju and TNT are measured as before.
+  To compare: `-noWallTouch`. Numbers: `WallTouchTests`, and `CM_TEST_METHOD=WholeMatchesTouch tools/ci/sim-tests-mac.sh --all WallNumbers`.
+- **Swings land:** `DemoConfig.Swings` (`DemoHooks.Swings.cs`), off. During a wind-up the feet keep up with the enemy who was within reach at
+  the press: no faster than the class walks, at most 0.6 further, the same for every fighter of both teams. Reach, arc, damage and timing stay.
+  To feel it: tick Critical Mass, Demo, Swings land in the Editor, or start with `-swingsLand`; the panel then has a line to turn it on and
+  off. Numbers: `tools/ci/sim-tests-mac.sh --all SwingsLand`.
+- **Aim help and walls** (not a switch): who points at a wall or block he can break and reach hits it; no enemy beside it takes the swing
+  over, unless one stands before the wall on that line (`AimWall`, `AimAssistBrain.AtWall`).
 - **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
   `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 
@@ -191,5 +247,25 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **Restart** builds or resets the whole world; lane state must be cleared in its own `Reset`.
 - **Biomass is never lost.** A fighter who leaves the field (removed, cleared) or is stood up again by a class pick drops his load
   first: call `DemoHooks.LeaveLoad` before emptying his arms. `BiomassTests.BiomassIsNeverLostWhileFightersComeAndGo` keeps the books.
+- **The egg.** Who stands at it with a load reads "Hold E to feed the egg" in the prompt and in the goal line, with a bar that fills; after a press that
+  was too short "Keep holding". `DemoAsks.AtHand` is the one rule for what holding the button does, for the prompt and for the player in
+  `GoalsDoableTests` who presses only what the screen names (`DemoAsks.KeyOf`: in the line, in the prompt, or beside his weapon). At the egg the
+  button never passes the load to a Farmer. A throw at the egg goes into it (`DemoHooks.ThrowFeeds`: in reach, and the pointer on it or the line of the throw
+  within `EggAimSlack` of its middle) and counts as fed when it lands. One that misses finishes no step: the line says "Missed" (`DemoHooks.Loose`) until it is picked up, for 12 seconds.
+- **The goal of a class.** While a player has not done it once, it is his goal line whenever the guide has no step for him and nothing is more urgent (`DemoGuide.GoalOpen`, `DemoHudWords.Line`), and a mark leads to the nearest thing it names: a bulb that has something, a cracked wall by the hill, a hurt friend (`GoalMark`; at the edge of the screen in `GameHud`, on the thing itself in `GuideGroundView`). The hill and, for whoever holds something, the egg have marks of their own. Bushes have no berries and duller leaves in the demo (`CrownMesh.InTheDemo`), so that only a bulb looks ripe. After the first half minute the goal of his own class comes before the bulbs, for up to 30 seconds (`GuidedMatch.OwnFor`).
+- **The Farmer's line.** Before the hatch it is his egg, from the first second after what wins (`DemoHudWords.FarmersEgg`, without the first minutes): the nearest bulb; at the bulb until he holds three (`WorthTheWalk`, `HudState.AtBulb`); then the egg. Once he has fed it himself in this match and his team leads there, it is the hill like for everybody, and after the hatch too. The other five start with the hill, where what they are best at is done.
+- **Too early at a bulb or the egg:** "One step closer to the bulb", "Closer to the egg" (`WhyNot.TooFar`, up to 4 m past the reach).
+- **Both teams in the ring:** the line under the score says why one of them scores all the same: "More Azure on the hill: they score", or "Warriors count twice: Azure scores" when it is not by heads (`MatchScreenTwo.Why`).
+- **"Wild 4%":** the last line of the egg box says "At 100% it fights all" for eight seconds when the number first moves, and again when it has risen by ten (`WildNews`).
+- **Finding the hill.** Nobody is told to stand anywhere. The goal line goes by where he is (`DemoHudWords.Line`, `HudState.OffHill`, `BesideHill`, `OnPad`, `Still`): "Go to the hill" with the metres and a turning arrow, "This is your healing spot. The hill is that way" on the round pad of his base, "You are on the hill: your team scores" only inside the ring. The line, the mark at the edge of the screen and the trail all ask `HillGuide`, which asks `HillWay` (the way that can be walked), so they never point different ways. The mark stands near the edge on that side, clear of every box and of his own body (`HudEdgeMarkers.NearTheRay`, `DemoHillMark.MyBody`; with the hill straight behind him in third person it stands beside his legs). For the first 4.5 seconds the line says what wins. Somebody who stands still for 10 seconds in his base is sent to the hill again, unless the goal of his class has a mark of its own. `FindTheHillTests` starts on the pad, knows nothing of the map, follows only the arrow and has to be on the hill within 25 seconds, as every class. The hill's mark also keeps off the kaiju that is drawn (`DemoHillMark.KaijuBody`, `HudEdgeMarkers.Beast`, `OffTheKaiju`): off head and chest at any time, off all of it from the held breath to the end of the roar (`HatchMoment.OnStage`), and then it is put away when there is no room; the other marks at the edge keep off head and chest.
+- **How to turn the camera** (`CameraTurnHint`) is said for 8 seconds in all, then not again until the next player, and never from ten seconds before the hatch until the kaiju has roared (`HatchMoment.NoHints`).
+- **The way in the world.** `HillTrail`, off, for the owners: painted arrowheads from his feet along the way and a banner in the holder's colour at the hill, until he has been there once; back when he gets no nearer for 10 seconds. Start with `-hillTrail`; film with `-demoTour -tourPart find-the-hill`. Pictures, painted over the game: `docs/demo/find-the-hill/`. There is also one proposal for the healing spot, as a picture only.
+- **The first start.** Two questions for the owners, both off. `ClassFirst` (`-classFirst`): the very first PLAY opens the class page with the Warrior chosen, one press goes on; later ones go straight in with the last class (`PlayNow.Go`; `-sandbox` and films never stop there). `HealSpot` (`-healSpot`): the ring of both start pads is plain stone and the cross is green (`HealSpot.Paint` on the model's points, in `WorldView`), and small green crosses rise from whoever the spot is healing (`HealSpotView`, the rule's own question). Film them with `-demoTour -tourPart heal-spot,class-first`, with and without the switches: the pictures have the same names.
+- **Words where somebody looks for them.** The line over the six faces on the knocked-out board names the face under the mouse, or the one the keys or a controller are on (`KnockedOutWords.Says`). The pause page has CONTROLS, and that page names what the class's own button does in this match (`ControlsCard.AbilityOf`). Under the six faces stand their names and one word each (`KnockedOutWords.Does`).
+- **What happened to him, in a line.** `SelfNews`: "The egg ate 8" whenever it took something from him (the number over the egg and the egg's own pulse are as before), the first shield of a match ("Shield up: blocks hits from the front", then that it comes back), and who knocked him out once he stands in his base again. A throw from beside the egg goes into it wherever he points (`DemoHooks.ThrowFeeds`, as near as for feeding by hand). The tag over a fighter says whose hit was blocked (`ActionTags.Whose`). The kaiju's bar keeps off the boxes of the screen with its word (`KaijuMoments.ClearOfBox`).
+- **The other side's kaiju.** The computer fighters of both sides keep the hill when the other side has it (`DemoConfig.KaijuSense`, `DemoHooks.KaijuSense.cs`, on in every sandbox match; `-kaijuHunt`: as before). At most three hit it, from nearby, and only if it is nearly down, or three are near it and nobody else is on the hill, or a person on their side hits it: then his friends near him join. They hit it from the hill's side and step out of its slam. The goal line says "Hit it together to knock it down" (`DemoAsk.KnockItDown`), and "Keep away from it" only about a wild one. What it changes: `docs/demo/SECOND-HALF.md`.
+- **A rule for the second half**, off, for the owners: `SecondHalf` (`-secondHalf`, `DemoConfig.SecondHalf`, `DemoHooks.SecondHalf.cs`). Off it is in no fingerprint and changes nothing (`SecondHalfTests`).
+- **Refusals.** `WhyNot` says why a wall, a dig, a throw or a pick-up did not happen, from the place where it was tried; `KeepOuts` names the place, and `RefusalTests` holds it against the rules on every square of the map.
+- **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.
