@@ -217,8 +217,12 @@ Shader "CM/Toon"
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).
                 float ndl = dot(normalWS, mainLight.direction);
-                half band = CMToonBand(ndl) * lerp(1.0h, step(0.5, mainLight.shadowAttenuation), _ReceiveShadows);
-                band = min(2.0h, band + _TopBandLift * smoothstep(0.65, 0.75, normalWS.y));
+                // In a cast shadow a floor (planks, the hill, the base yards) is not lifted: it used to lose one band only, 8 % on the
+                // screen beside the ground's 20 %, so a shadow stopped at the edge of the grass and who stood on planks seemed to float.
+                // Fighters and the kaiju keep their lift: they stay the brightest thing in the shade.
+                half cast = lerp(1.0h, step(0.5, mainLight.shadowAttenuation), _ReceiveShadows);
+                half band = CMToonBand(ndl) * cast;
+                band = min(2.0h, band + _TopBandLift * smoothstep(0.65, 0.75, normalWS.y) * max(cast, (half)CMToonIsBody()));
                 // b15 world look: fighters and the Kaiju (rim above 0) lift their shadow and mid bands (characters are the
                 // brightest layer at every time of day; three tones stay distinct).
                 // b15 view polish r2: the Kaiju keeps its rim (team edge) but not the character band fill and gain (they

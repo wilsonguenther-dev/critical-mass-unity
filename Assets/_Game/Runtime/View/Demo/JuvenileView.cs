@@ -109,7 +109,7 @@ namespace CriticalMass.Runtime.View.Demo
 
             float ground = (float)GroundHeight.Body(w.Map, x, z);
             _y = _placed ? Mathf.Lerp(_y, ground, 1f - Mathf.Exp(-12f * (float)dt)) : ground;
-            Vector3 at = SimSpace.ToWorld(x, _y, z);
+            Vector3 at = SimSpace.ToWorld(x, _y - BridgeGive.Dip(w.Map, x, z), z);
             float hop = (float)((sim - _hopAt) / HopSeconds);
             bool hopping = hop >= 0f && hop < 1f;
             if (hopping)

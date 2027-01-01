@@ -49,7 +49,7 @@ namespace CriticalMass.Runtime.PlayTests
             _root = new GameObject("Ground shadow test");
             _root.transform.position = new Vector3(56f, 0f, -36f);
             _ground = new Material(Shader.Find("CM/WorldGround"));
-            _toon = new Material(Shader.Find("CM/Toon"));
+            _toon = new Material(CriticalMass.Runtime.View.ToonMaterials.Structure("#A08060"));   // the game's own look of bridges and walls; the shader's defaults are a fighter's, who stays bright in the shade
             MeshRenderer floor = Piece(PrimitiveType.Plane, Vector3.zero, _ground);   // 10 x 10 u
             Piece(PrimitiveType.Cube, Vector3.up, _toon).shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             floor.shadowCastingMode = ShadowCastingMode.Off;
@@ -97,6 +97,7 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.Greater(polished, least, "ground with the second polish");
             Assert.Greater(piece, least, "toon floor (bridges, hill, bases)");
             Assert.AreEqual(plain, polished, plain * 0.15f, "the same shadow, only with a smoother edge");
+            Assert.AreEqual(plain, piece, plain * 0.15f, "the shadow goes on over planks and stones");
         }
 
         MeshRenderer Piece(PrimitiveType type, Vector3 at, Material mat)
@@ -122,11 +123,12 @@ namespace CriticalMass.Runtime.PlayTests
             return _read.GetPixels32();
         }
 
+        /// <summary>At least a tenth darker on the screen: the eighth part less (0.924) that a floor lost before did not read as a shadow.</summary>
         static int Darker(Color32[] before, Color32[] after)
         {
             int n = 0;
             for (int i = 0; i < before.Length; i++)
-                if (after[i].r + after[i].g + after[i].b < 0.93f * (before[i].r + before[i].g + before[i].b)) n++;
+                if (after[i].r + after[i].g + after[i].b < 0.90f * (before[i].r + before[i].g + before[i].b)) n++;
             return n;
         }
     }
