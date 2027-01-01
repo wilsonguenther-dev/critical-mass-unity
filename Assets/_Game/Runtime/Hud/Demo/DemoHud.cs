@@ -117,8 +117,8 @@ namespace CriticalMass.Runtime.Hud
                     float w = panel ? LineMaxPanel : LineMax;
                     return new Rect((HudLayout.RefW - w) * 0.5f, LineY, w, MessageH);
                 }
-                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, MatchScreenTwo.On ? 118f : 100f)   // the board's title hangs where it was
-                     : new Rect(1556f, 14f, 340f, hot ? 162f : 146f);
+                case DemoBox.Kaiju: return panel ? new Rect(24f, 118f, 340f, EggRace.On ? EggRace.BoxH : MatchScreenTwo.On ? 118f : 100f)   // the board's title hangs where it was
+                     : new Rect(1556f, 14f, 340f, hot ? 162f : EggRace.On ? EggRace.BoxH : 146f);
                 case DemoBox.Load: return new Rect(24f, 860f, 404f, 64f);
                 case DemoBox.Player: return new Rect(24f, 932f, 548f, 124f);
                 case DemoBox.Map: return new Rect(1656f, 808f, 240f, 248f);
@@ -331,7 +331,13 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The kaiju card's sub line and lines.</summary>
         public static string CardSub(KaijuState k) => Kaiju(k, true).ToUpperInvariant();
-        public static string[] CardLines(KaijuState k, bool hatched, double azure, double crimson, int corruption) => new[]
+        /// <summary>The card about the kaiju. Once it has hatched it says the box's own sentence about whose it is now; what it was fed is told as
+        /// what it was, never as the reason, and its corruption, which can change nothing any more, not at all.</summary>
+        public static string[] CardLines(KaijuState k, bool hatched, double azure, double crimson, int corruption) => hatched && k != KaijuState.Egg ? new[]
+        {
+            MatchScreenTwo.EggLine(k, true) + ".",
+            "As an egg it was fed " + (int)System.Math.Round(azure) + " by Azure and " + (int)System.Math.Round(crimson) + " by Crimson.",
+        } : new[]
         {
             Fed(k, hatched, azure, crimson) + ". Azure " + (int)System.Math.Round(azure) + ", Crimson " + (int)System.Math.Round(crimson) + ".",
             "It fights for the team that fed it more before it hatched.",
@@ -375,6 +381,7 @@ namespace CriticalMass.Runtime.Hud
                 case Audio.AnnouncerTrigger.HillContested:
                 case Audio.AnnouncerTrigger.KaijuHill:
                 case Audio.AnnouncerTrigger.EggSoon:
+                case Audio.AnnouncerTrigger.FinalMinute:   // LastMinute writes it, by the clock on the screen
                 case Audio.AnnouncerTrigger.MultiKo2:
                 case Audio.AnnouncerTrigger.MultiKo3:
                 case Audio.AnnouncerTrigger.MultiKo4:

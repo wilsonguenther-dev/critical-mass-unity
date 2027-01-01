@@ -439,7 +439,10 @@ namespace CriticalMass.Runtime.View.Effects
                     double h = Ground(e.X, e.Z);
                     double facing = e.A >= 0 && e.A < w.ActorCount ? w.Actors[e.A].Facing : Math.Atan2(-e.DirZ, -e.DirX);
                     double fx = JsMath.Cos(facing), fz = JsMath.Sin(facing);
-                    Vector3 p = W(e.X + fx * 0.7, h + 0.95, e.Z + fz * 0.7);
+                    // the demo: on the shield he holds out in front (ShieldHold)
+                    bool held = DemoHooks.On(w);
+                    double reach = held ? CriticalMass.Runtime.View.Anim.ShieldHold.Ahead : 0.7;
+                    Vector3 p = W(e.X + fx * reach, h + (held ? CriticalMass.Runtime.View.Anim.ShieldHold.Up : 0.95), e.Z + fz * reach);
                     // lane C fix round (defect 6): a block must read as a BLOCK in both cameras: a steel clang star, a wide
                     // shield-face ripple and a camera-facing steel ring, 0.3 s or longer (bigger when it is my block or my hit).
                     bool own = e.Local;
@@ -1599,6 +1602,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         private void DrawShields(World w, FxMeshBuilder air, double now)
         {
+            if (DemoHooks.On(w)) return;   // there the shield itself is held out to be seen, with the wall of light round it (SkillFxCore)
             double half = Damage.ShieldHalfArcDeg * Math.PI / 180;
             for (int i = 0; i < w.ActorCount; i++)
             {

@@ -275,8 +275,32 @@ namespace CriticalMass.Runtime.Hud.Player
             bool perfect = tier >= 1 && code == PlayerReasons.BlockedDodge;
             if (perfect) _words.NextSize = Mathf.RoundToInt(WorldWords.StrongSize * 1.25f);
             if (code == PlayerReasons.BlockedParried) _words.NextSize = Mathf.RoundToInt(WorldWords.StrongSize * LargeWordScale);   // class moves: PARRY is large
-            Text t = _words.Show(perfect ? PerfectWord : BlockedWords(code, 0), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, Seconds);
+            bool first = code == PlayerReasons.BlockedShield && FirstBlock(w);
+            if (first) _words.NextScale = FirstBlockScale;
+            Text t = _words.Show(perfect ? PerfectWord : first ? FirstBlockWord : BlockedWords(code, 0), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, first ? FirstBlockSeconds : Seconds);
+            if (first && t != null)
+            {
+                _blockSaid = true;
+                LoudOrder.Start(Shout.MyFeat, Time.unscaledTimeAsDouble);
+            }
             if (t != null) PlayerFeedback.Report(FeedbackChannel.BlockedTag, me, Mathf.RoundToInt((float)lost), t, code);
+        }
+
+        /// <summary>The demo: the first blow my raised shield takes in a match says so large, once: it is how a player learns what the
+        /// button does. It is a feat of mine (LoudOrder): while something louder has the moment it stays the small word, and the next one is told.</summary>
+        public const string FirstBlockWord = "BLOCKED!";
+        public const float FirstBlockScale = 2f, FirstBlockSeconds = 1.8f;
+        World _blockWorld;
+        int _blockTick;
+        bool _blockSaid;
+
+        bool FirstBlock(World w)
+        {
+            if (!DemoHud.Active) return false;
+            if (!ReferenceEquals(w, _blockWorld) || w.Tick < _blockTick) _blockSaid = false;   // a new match, or the same one begun again
+            _blockWorld = w;
+            _blockTick = w.Tick;
+            return !_blockSaid && LoudOrder.Free(Shout.MyFeat, Time.unscaledTimeAsDouble);
         }
 
         public void OnInterrupted(World w, int me)

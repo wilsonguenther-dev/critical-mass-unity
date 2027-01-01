@@ -83,9 +83,15 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void TheWordsTableHasNoEmptyEntryAndEveryGoalNamesItself()
         {
-            // the view shows only lines from the words table (ClassGoals.Line and MatchWords.GoalDone)
+            // the view shows only lines from the words table (ClassGoals.Line and ClassGoals.DoneLine)
             foreach (string s in MatchWords.All()) Assert.IsFalse(string.IsNullOrEmpty(s), "no empty entry in the words table");
             foreach (string g in MatchWords.ClassGoals) StringAssert.Contains("goal:", g);
+            var done = new System.Collections.Generic.HashSet<string>();
+            foreach (ClassId c in ClassIds.All)
+            {
+                StringAssert.StartsWith("Goal done: you ", ClassGoals.DoneLine(c), "it names the goal");
+                Assert.IsTrue(done.Add(ClassGoals.DoneLine(c)), c + " has its own");
+            }
         }
     }
 }
