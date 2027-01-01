@@ -156,5 +156,23 @@ namespace CriticalMass.Sim.Tests.Demo
             DemoKit.Run(w, (int)(40 * w.Config.SimHz), null, v => { if (MoveCues.DashHelps(v, 0, v.Map.Hill.X, v.Map.Hill.Z)) ticks++; });
             Assert.Greater(ticks, w.Config.SimHz / 5, "longer than MoveLessons.SureSeconds");
         }
+
+        /// <summary>After the hatch, or when the egg will hatch wild, no bulb and no crystal is offered; who digs there all the same is told that it is for nothing.</summary>
+        [Test]
+        public void NothingIsOfferedToPickUpOnceNothingEatsIt([Values] bool crystal, [Values] bool wild)
+        {
+            World w = Alone();
+            ResourceNode n = Array.Find(w.Nodes, k => k.Kind == (crystal ? NodeKind.Corruption : NodeKind.Biomass));
+            w.X[0] = JsMath.F32(n.X);
+            w.Z[0] = JsMath.F32(n.Z + 0.5);
+            Assert.AreEqual(crystal ? HandJob.PickUpCrystals : HandJob.PickUpBiomass, DemoAsks.AtHand(w, 0));
+            w.Actors[0].GatherNodeId = Array.IndexOf(w.Nodes, n);
+            Assert.IsFalse(DemoAsks.DigsForNothing(w, 0), "the egg takes it");
+            if (wild) w.Match.BerserkLocked = true; else w.Match.Hatched = true;
+            Assert.AreEqual(HandJob.None, DemoAsks.AtHand(w, 0));
+            Assert.IsTrue(DemoAsks.DigsForNothing(w, 0));
+            w.Actors[0].GatherNodeId = -1;
+            Assert.IsFalse(DemoAsks.DigsForNothing(w, 0), "he only walks past");
+        }
     }
 }

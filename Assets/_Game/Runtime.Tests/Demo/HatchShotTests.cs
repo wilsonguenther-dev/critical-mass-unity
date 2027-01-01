@@ -32,6 +32,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void After()
         {
             DemoBuild.On = _demo;
+            Hud.MovesCorner.Override = null;
             MenuLook.WoodMenus = false;
             ShrineEgg.Stir = 0f;
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
@@ -403,8 +404,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheDemoLoadingScreenIsThePaintingTheStoryTheKeysAndTheBar([Values] bool wood)
+        public void TheDemoLoadingScreenIsThePaintingTheStoryThreeKeysAndTheBar([Values] bool wood, [Values] bool moves)
         {
+            Hud.MovesCorner.Override = moves;
+            Assert.AreEqual(moves ? 5 : 3, LoadingScreen.DemoKeys.Length, "the two moves wait for the owners");
             DemoBuild.On = true;
             MenuLook.WoodMenus = wood;
             var go = new GameObject("Loading Test", typeof(RectTransform));
@@ -413,7 +416,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             typeof(LoadingScreen).GetMethod("Build", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(s, null);
             string[] words = s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0).Select(t => t.text).ToArray();
             Assert.AreEqual("Two teams. One hill. One egg.", LoadingScreen.DemoStory);
-            foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up", "Jump", "Dash" }) CollectionAssert.Contains(words, must);
+            foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up" }.Concat(LoadingScreen.DemoKeys.Select(k => k.word))) CollectionAssert.Contains(words, must);
             Assert.LessOrEqual(words.Length, 5 + LoadingScreen.DemoKeys.Length, "nothing else but the letters on the key caps");
             // Readable on a 768-line laptop, inside the left column (the fighters stand on the right), and nothing overlaps.
             foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0)) Assert.GreaterOrEqual(t.fontSize * 768f / 1080f, 16f, t.name);
@@ -431,6 +434,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Rect paper = On(papers.Single(p => p.name == "Keys Paper").rectTransform);
             Rect[] signs = s.Canvas.GetComponentsInChildren<RectTransform>(false).Where(t => LoadingScreen.DemoKeys.Any(k => t.name == "Key " + k.action || t.name == "Key Word " + k.action)).Select(On).ToArray();
             Assert.AreEqual(2 * LoadingScreen.DemoKeys.Length, signs.Length);
+            if (!moves)   // the card the owners approved
+            {
+                Assert.AreEqual(104f, papers.Single(p => p.name == "Keys Paper").rectTransform.sizeDelta.y, 0.01f);
+                foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false)) if (t.name.StartsWith("Key Word ")) Assert.AreEqual(34, t.fontSize, t.name);
+            }
             for (int i = 0; i < signs.Length; i++)
             {
                 Assert.IsTrue(signs[i].xMin >= paper.xMin && signs[i].xMax <= paper.xMax && signs[i].yMin >= paper.yMin && signs[i].yMax <= paper.yMax, signs[i] + " off the paper " + paper);

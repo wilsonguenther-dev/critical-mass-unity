@@ -27,7 +27,7 @@ namespace CriticalMass.Runtime.Hud.Player
             NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
             SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
             NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG",
-            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST";
+            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST", NothingEats = "NOTHING EATS THIS NOW";
         /// <summary>The throw button with crystals in hand (a sentence already: it is the prompt's).</summary>
         public const string CrystalsStay = "Dark crystals can't be thrown", NothingToThrow = "Nothing to throw yet";
 
@@ -110,6 +110,7 @@ namespace CriticalMass.Runtime.Hud.Player
         {
             ResourceNode n = KeepOuts.NodeThatGivesNothing(w, me);
             if (n == null) return null;
+            if (DemoAsks.NothingEats(w)) return NothingEats;   // there is no egg to take anything to
             Actor a = w.Actors[me];
             bool crystal = n.Kind == NodeKind.Corruption;
             if (crystal && !Roles.MayCorrupt(w, a.Cls)) return NotForHim;

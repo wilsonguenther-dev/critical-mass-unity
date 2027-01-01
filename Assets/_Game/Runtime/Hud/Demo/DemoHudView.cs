@@ -1023,6 +1023,7 @@ namespace CriticalMass.Runtime.Hud
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
             else if (hand != HandJob.None) { kind = 4; action = "Interact"; text = hand == HandJob.PickUpCrystals ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (DemoAsks.DigsForNothing(w, me)) { kind = 8; text = DemoGuide.NothingEats; }
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (walk && FirstMinutes.On && GameSettings.GuideOn) { kind = 9; text = DemoHudWords.JustMoveWith; }
             else if (walk) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }

@@ -178,7 +178,7 @@ wood because gathering is off.
   step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.
 - **Jump and dash:** `MoveHints` (on; `Hud/Demo/MoveHints.cs`) names the key on the prompt when the move helps (`Sim/Demo/MoveCues.cs`, which only reads the match): "jump over it"
   at a short wall or the nest's stones, "dash" on a free stretch of the way to the hill in the first 40 seconds or when an enemy comes near. Six seconds, once more later, never a third time,
-  and never to who has used it, until somebody goes back to the title. `MovesCorner` (off; `-movesCorner`): both keys and the dash's seconds in a small box over the swing and the skill.
+  and never to who has used it, until somebody goes back to the title. `MovesCorner` (off; `-movesCorner`): both keys and the dash's seconds in a small box over the swing and the skill, and both keys in a second row on the loading card.
 - **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
   minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **It wakes up first:** `KaijuWakes` (off; `-kaijuWakes`): for its first 5 seconds and while it grows up the hatched kaiju neither strikes nor chases

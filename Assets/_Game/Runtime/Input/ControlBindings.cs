@@ -120,7 +120,7 @@ namespace CriticalMass.Runtime.Input
                 new[] { new RebindSlot("Ability", G) }), // class moves (owner default, QUESTIONS.md 2): LT only; B (east face) is GUARD now
             new ControlRow("Jump", new[] { new RebindSlot("Jump", K, 0, column: SlotColumn.Wasd), new RebindSlot("Jump", K, 1, column: SlotColumn.Arrows) }, new[] { new RebindSlot("Jump", G) }),
             // CM b13 J: dodge for every class. b14: Left Shift / Right Ctrl / right bumper (HumanInputSource.DodgeDefaults)
-            new ControlRow("Dodge", new[] { new RebindSlot("Dodge", K, 0, column: SlotColumn.Wasd), new RebindSlot("Dodge", K, 1, column: SlotColumn.Arrows) }, new[] { new RebindSlot("Dodge", G) }),
+            new ControlRow("Dash", new[] { new RebindSlot("Dodge", K, 0, column: SlotColumn.Wasd), new RebindSlot("Dodge", K, 1, column: SlotColumn.Arrows) }, new[] { new RebindSlot("Dodge", G) }),
             // b16 CANCEL (test feature): mouse forward side button / P by J K L / \ by Enter and the arrows; LB on a controller,
             // shared by context with Next tool (HumanInputState: inside your own swing window LB cancels, else it switches).
             // class moves T2-1: hold to guard, tap inside the window to parry. Q (mouse column), ; (by J K L), Right Shift (by the
