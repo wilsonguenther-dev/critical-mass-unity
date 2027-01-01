@@ -9,8 +9,9 @@ using CriticalMass.Sim.Grid;
 namespace CriticalMass.Sim.Config
 {
     /// <summary>How hard the other side plays against a player (BotsDemoConfig.Play). Off: always Easy. BalancedBefore: Balanced as the
-    /// first newcomers played it. BalancedSecond: the one after it, without the scout and the call to the hill.</summary>
-    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore, BalancedSecond }
+    /// first newcomers played it. BalancedSecond: the one after it, without the scout and the call to the hill. BalancedThird:
+    /// the one after that, without the first life.</summary>
+    public enum BotMix { Off, Gentle, Balanced, Hard, BalancedBefore, BalancedSecond, BalancedThird }
 
     /// <summary>The settings and their numbers (DemoConfig.Bots).</summary>
     public sealed class BotsDemoConfig
@@ -57,6 +58,8 @@ namespace CriticalMass.Sim.Config
         /// <summary>Away from the hill an enemy who has fought the player this long, s, leaves him for LetGoRest and does his own work. 0 = never.</summary>
         public double LetGoAfter = 0;
         public double LetGoRest = 6;
+        /// <summary>... and only the time within this distance of him counts, not the way to him. 0 = all of it.</summary>
+        public double LetGoNear = 0;
         /// <summary>... except this many, who go on feeding the egg.</summary>
         public int CallLeaves = 0;
 
@@ -88,6 +91,44 @@ namespace CriticalMass.Sim.Config
         /// at the bushes of his side. 0 = off.</summary>
         public double ScoutAfter = 0;
 
+        /// <summary>For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and
+        /// easiest within FirstNear, or the one he strikes; the others keep to their own work and to his friends; and no more than FirstLevel
+        /// of the steps of FollowMost are taken. 0 = off.</summary>
+        public double FirstLife = 0;
+        public double FirstNear = 10;
+        public int FirstLevel = 0;
+        /// <summary>... and this many against a Farmer, whose first minute is the food and the egg, not the hill.</summary>
+        public int FirstFarmer = 0;
+        /// <summary>A Farmer: this many seconds of the match an enemy lets him go when he runs (FarmerRuns) and a friend comes to help (FarmerHelp).</summary>
+        public double FarmerCare = 0;
+        /// <summary>Seconds he has to keep away from the enemy who is after him until that one gives up. 0 = never.</summary>
+        public double FarmerRuns = 0;
+        /// <summary>A friend within this distance comes when an enemy is at him, u. 0 = nobody.</summary>
+        public double FarmerHelp = 0;
+        /// <summary>Seconds after a knock-out in which the enemies leave him alone at the place where it happened (FarmerSpareNear, u), never at the hill. 0 = off.</summary>
+        public double FarmerSpare = 0;
+        public double FarmerSpareNear = 12;
+        /// <summary>After his first knock-out the others come only this many seconds later.</summary>
+        public double FirstBreath = 45;
+        /// <summary>... and the limit of FirstLevel holds this much longer, s.</summary>
+        public double FirstEasy = 35;
+        /// <summary>With this many knock-outs he needs none of it any more: all of it ends at once.</summary>
+        public int FirstEnough = 3;
+        /// <summary>FirstBreath and FirstEasy in full for who needed FirstSlow seconds of the match for his first knock-out, nothing for who needed
+        /// FirstQuick, in between by share.</summary>
+        public double FirstQuick = 15, FirstSlow = 20;
+        /// <summary>This many of his friends, the first in the line-up, start at Easy like the enemies, and go to their own level once that limit is
+        /// over, each at a return or out of sight.</summary>
+        public int FirstFriends = 0;
+        /// <summary>The player is a Farmer: the first look at the egg after this many seconds already. 0 = as ScoutAfter.</summary>
+        public double ScoutFarmer = 0;
+        /// <summary>Who goes to look at a place by a guess goes all the way and waits there for SightMemory seconds.</summary>
+        public bool ScoutStays = false;
+        /// <summary>He comes back after a knock-out: an enemy goes to meet him MeetBack u before the hill, on the way from his base. 0 = off.</summary>
+        public double MeetBack = 0;
+        /// <summary>... only while the hill is theirs, and somebody can be spared.</summary>
+        public bool MeetOwners = false;
+
         /// <summary>Before the hatch they fight for the egg: of each side, the nearest fighter with free hands goes for an enemy carrying
         /// food within HuntRange. In the last HuntLate seconds he comes from up to HuntLateRange for one who is at the egg.</summary>
         public bool EggFights = false;
@@ -103,10 +144,11 @@ namespace CriticalMass.Sim.Config
         /// <summary>The settings to choose from. In all of them the enemies play better when the player's side leads and ease off when it falls
         /// behind, and both sides fight for the egg. In Gentle, Balanced and Hard they also come back to a lost hill together, look for a player
         /// who has been alone, and nobody turns his back on an enemy beside him; the side that falls behind, his own too, comes to the hill with
-        /// everybody, and one enemy looks for a player nobody has seen. BalancedBefore and BalancedSecond: see BotMix.</summary>
+        /// everybody, and one enemy looks for a player nobody has seen. But in Hard the player's first life is an easier one (FirstLife).
+        /// BalancedBefore, BalancedSecond and BalancedThird: see BotMix.</summary>
         public void Play(BotMix mix)
         {
-            BotMix old = mix == BotMix.BalancedBefore || mix == BotMix.BalancedSecond ? BotMix.Balanced : mix;
+            BotMix old = mix == BotMix.BalancedBefore || mix == BotMix.BalancedSecond || mix == BotMix.BalancedThird ? BotMix.Balanced : mix;
             FollowMost = old == BotMix.Off ? 0 : old == BotMix.Gentle ? 3 : 5;
             FollowFrom = old == BotMix.Gentle ? 0 : old == BotMix.Balanced ? -20 : 10;
             FollowStep = old == BotMix.Gentle ? 10 : old == BotMix.Balanced ? 5 : 20;
@@ -127,6 +169,18 @@ namespace CriticalMass.Sim.Config
             CallBehind = awake ? 15 : 0;
             VisitRound = awake;
             LetGoAfter = awake ? 12 : 0;
+            bool young = awake && mix != BotMix.BalancedThird && mix != BotMix.Hard;
+            LetGoNear = young ? 8 : 0;
+            ScoutFarmer = young ? 2 : 0;
+            ScoutStays = MeetOwners = young;
+            MeetBack = young ? 15 : 0;
+            FirstLife = young ? 60 : 0;
+            FirstFriends = young && mix == BotMix.Balanced ? 4 : 0;
+            FirstFarmer = young && mix == BotMix.Balanced ? 3 : 0;
+            FarmerCare = young ? 150 : 0;
+            FarmerRuns = young ? 1.5 : 0;
+            FarmerHelp = young ? 35 : 0;
+            FarmerSpare = young ? 70 : 0;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -164,6 +218,22 @@ namespace CriticalMass.Sim.Core
         public int SeenTick, LookAt;
         /// <summary>Steps since he came to life without one of them having seen him.</summary>
         public int Unseen;
+        /// <summary>First life: he has had his first knock-out; the enemy who is with him (-1 nobody); the one he struck last and when; events read so far.</summary>
+        public bool FirstDone;
+        /// <summary>Per friend: he already plays at his own level.</summary>
+        public bool[] Awake = new bool[0];
+        public int One = -1, Struck = -1, StruckTick, EventsRead, DoneTick, KnockOuts;
+        /// <summary>He has been knocked out and is on his way back; nobody has met him yet.</summary>
+        public bool Back;
+        /// <summary>SeenX, SeenZ is a guess, and nobody has been there yet.</summary>
+        public bool Guess;
+        /// <summary>Where and when he was knocked out last (NeverTick = not yet), and whether he is down now.</summary>
+        public double DownX, DownZ;
+        public int DownTick = World.NeverTick;
+        public bool Down;
+        /// <summary>A Farmer who runs: steps he has kept away from the one who is after him, and how far that one was a step ago.</summary>
+        public int Runs;
+        public double RunWay;
         /// <summary>Per fighter: World.Tick of a computer Miner's last dig.</summary>
         public int[] DigTick = new int[0];
         /// <summary>Per fighter: steps he has fought the player away from the hill; below 0 the steps he still leaves him alone.</summary>
@@ -178,6 +248,7 @@ namespace CriticalMass.Sim.Core
             Sharp = new byte[w.Actors.Length];
             DigTick = new int[w.Actors.Length];
             Chase = new int[w.Actors.Length];
+            Awake = new bool[w.Actors.Length];
         }
 
         public void Reset()
@@ -185,11 +256,18 @@ namespace CriticalMass.Sim.Core
             Level = LevelTick = Alone = Stay = Rest = LookAt = 0;
             SeenX = SeenZ = 0;
             SeenTick = World.NeverTick;
-            Unseen = 0;
+            Unseen = StruckTick = EventsRead = DoneTick = KnockOuts = 0;
+            One = Struck = -1;
+            DownX = DownZ = RunWay = 0;
+            DownTick = World.NeverTick;
+            Down = false;
+            Runs = 0;
+            FirstDone = Back = Guess = false;
             Called[0] = Called[1] = false;
             Wave = false;
             Array.Clear(Sharp, 0, Sharp.Length);
             Array.Clear(Chase, 0, Chase.Length);
+            Array.Clear(Awake, 0, Awake.Length);
             for (int i = 0; i < DigTick.Length; i++) DigTick[i] = World.NeverTick;
         }
     }
@@ -234,7 +312,7 @@ namespace CriticalMass.Sim.Core
             if (!(k.VisitAfter > 0) || !w.Demo.Bots.Wave) return false;
             Actor p = w.Actors[0];
             if (!p.Alive || p.SpawnProtect > 0 || !CanVisit(w, id)) return false;
-            if (AtHome(w)) return false;
+            if (AtHome(w) || LeavesHim(w, id)) return false;
             double mine = VisitWay(w, id);
             if (mine > k.VisitRange) return false;
             int before = 0;
@@ -264,6 +342,8 @@ namespace CriticalMass.Sim.Core
             {
                 s.SeenTick = World.NeverTick;
                 s.LookAt = s.Unseen = 0;
+                s.Back = k.MeetBack > 0;
+                s.Guess = false;
                 return;
             }
             for (int i = 0; i < w.ActorCount; i++)
@@ -276,21 +356,39 @@ namespace CriticalMass.Sim.Core
                 s.SeenZ = w.Z[0];
                 s.SeenTick = w.Tick;
                 s.LookAt = 0;
+                s.Back = s.Guess = false;
                 return;
             }
-            if (s.SeenTick == World.NeverTick && k.ScoutAfter > 0 && ++s.Unseen >= k.ScoutAfter * w.Config.SimHz)
+            if (s.Back && s.SeenTick == World.NeverTick && (!k.MeetOwners || w.Match.HillState == (w.Actors[0].Team == TeamId.Azure ? HillState.Crimson : HillState.Azure)))
+            {
+                PadDef pad = w.Map.Pads[(int)w.Actors[0].Team];   // not seen: where everybody comes along who comes back
+                double bx = pad.X - w.Map.Hill.X, bz = pad.Z - w.Map.Hill.Z, b = Math.Sqrt(bx * bx + bz * bz);
+                s.SeenX = w.Map.Hill.X + bx / b * k.MeetBack;
+                s.SeenZ = w.Map.Hill.Z + bz / b * k.MeetBack;
+                s.SeenTick = w.Tick - 1;
+                s.Guess = k.ScoutStays;
+            }
+            double scout = k.ScoutFarmer > 0 && w.Actors[0].Cls == ClassId.Farmer ? k.ScoutFarmer : k.ScoutAfter;
+            if (s.SeenTick == World.NeverTick && k.ScoutAfter > 0 && ++s.Unseen >= scout * w.Config.SimHz)
             {
                 s.SeenX = w.Map.Shrine.X;   // not seen: a guess
                 s.SeenZ = w.Map.Shrine.Z;
                 s.SeenTick = w.Tick - 1;
+                s.Guess = k.ScoutStays;
             }
-            if (s.SeenTick == World.NeverTick || w.Tick - s.SeenTick <= k.SightMemory * w.Config.SimHz) return;
+            if (s.SeenTick == World.NeverTick || (!s.Guess && w.Tick - s.SeenTick <= k.SightMemory * w.Config.SimHz)) return;
             LooksFor(w, out double x, out double z, out _);
             for (int i = 0; i < w.ActorCount; i++)   // one of them stands there and sees nobody: the next place
             {
                 if (!w.Actors[i].Alive || w.Actors[i].Team == w.Actors[0].Team || Benched(w, i)) continue;
                 double dx = w.X[i] - x, dz = w.Z[i] - z;
                 if (dx * dx + dz * dz > 9) continue;
+                if (s.Guess)   // he waits there; for a Farmer he goes on at once, towards the bush he brings his food from (never after a knock-out)
+                {
+                    s.Guess = false;
+                    s.SeenTick = w.Tick - 1 - (k.ScoutFarmer > 0 && !s.Back && w.Actors[0].Cls == ClassId.Farmer ? (int)(k.SightMemory * w.Config.SimHz) : 0);
+                    return;
+                }
                 s.LookAt++;
                 return;
             }
@@ -307,7 +405,7 @@ namespace CriticalMass.Sim.Core
             BotsDemoState s = w.Demo.Bots;
             x = s.SeenX;
             z = s.SeenZ;
-            bool old = w.Tick - s.SeenTick > k.SightMemory * w.Config.SimHz;
+            bool old = !s.Guess && w.Tick - s.SeenTick > k.SightMemory * w.Config.SimHz;
             int[] fieldOf = BotBrain.GetBotsState(w).Fields.FieldOfNode;
             int node = -1, skip = s.LookAt;
             double after = -1;
@@ -422,7 +520,7 @@ namespace CriticalMass.Sim.Core
             if (s.Rest > 0) s.Rest--;
             if (!s.Wave)
             {
-                if (s.Rest == 0 && s.Alone >= k.VisitAfter * hz && (!k.VisitBySight || s.SeenTick != World.NeverTick))
+                if (((s.Rest == 0 && s.Alone >= k.VisitAfter * hz) || (s.Back && s.Guess)) && (!k.VisitBySight || s.SeenTick != World.NeverTick))
                 {
                     s.Wave = true;
                     s.Stay = 0;
@@ -447,7 +545,7 @@ namespace CriticalMass.Sim.Core
                 if (a.Team == w.Actors[0].Team) continue;
                 if (!a.Alive) chase[i] = 0;
                 else if (chase[i] < 0) chase[i]++;
-                else if (a.AiState == AiState.Fight && st.Target[i] == 0 && !ByTheHill(w))
+                else if (a.AiState == AiState.Fight && st.Target[i] == 0 && !ByTheHill(w) && (k.LetGoNear <= 0 || Way(w, i) <= k.LetGoNear))
                 {
                     if (++chase[i] >= k.LetGoAfter * w.Config.SimHz) chase[i] = -(int)(k.LetGoRest * w.Config.SimHz);
                 }
@@ -514,10 +612,10 @@ namespace CriticalMass.Sim.Core
                     s.LevelTick = w.Tick;
                 }
             }
-            int sharp = 0;
+            int sharp = 0, level = FirstEasy(w) ? Math.Min(w.Actors[0].Cls == ClassId.Farmer ? k.FirstFarmer : k.FirstLevel, s.Level) : s.Level;   // in his first life it counts on, and waits
             for (int i = 0; i < w.ActorCount; i++) sharp += s.Sharp[i];
-            if (sharp == s.Level) return;
-            int step1 = sharp < s.Level ? 1 : -1, from = step1 > 0 ? 2 : 0;   // up: the weakest first; down: the strongest first
+            if (sharp == level) return;
+            int step1 = sharp < level ? 1 : -1, from = step1 > 0 ? 2 : 0;   // up: the weakest first; down: the strongest first
             for (int i = 0; i < w.ActorCount; i++)
                 if (w.Actors[i].Team != w.Actors[0].Team && !Benched(w, i)) from = step1 > 0 ? Math.Min(from, s.Sharp[i]) : Math.Max(from, s.Sharp[i]);
             if (from + step1 < 0 || from + step1 > 2) return;
@@ -550,7 +648,7 @@ namespace CriticalMass.Sim.Core
             for (int j = 0; j < w.ActorCount; j++)
             {
                 Actor c = w.Actors[j];
-                if (!c.Alive || c.Team == w.Actors[id].Team || c.CarryAmount <= 0 || c.SpawnProtect > 0 || Benched(w, j)) continue;
+                if (!c.Alive || c.Team == w.Actors[id].Team || c.CarryAmount <= 0 || c.SpawnProtect > 0 || Benched(w, j) || (j == 0 && LeavesHim(w, id))) continue;
                 double sx = w.X[j] - w.Map.Shrine.X, sz = w.Z[j] - w.Map.Shrine.Z, mine = HuntWay(w, id, j);
                 bool atEgg = sx * sx + sz * sz <= k.HuntRange * k.HuntRange;
                 if (mine >= best || mine > (late && atEgg ? k.HuntLateRange : k.HuntRange)) continue;

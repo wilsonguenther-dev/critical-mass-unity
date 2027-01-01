@@ -200,6 +200,11 @@ wood because gathering is off.
   who sees him past the end of a wall walks round it instead of to and fro), `LetGoAfter` (away from the hill nobody
   fights him longer than 12 s on end, then leaves him for 6 s), and the
   enemies follow the score from the start instead of after a minute. `-reds balancedSecond` is Balanced without these.
+  The first life (`FirstLife`): for 60 s, or until the player has knocked out an enemy and had a breath, one enemy at a time fights
+  him, one who plays at Easy, or the one he strikes; in Balanced his friends start at Easy too, so that the hill stays even. Who scores fast
+  gets no breath (`FirstQuick`, `FirstSlow`), and with three knock-outs all of it is over. Health, damage and speed are never touched.
+  `ScoutFarmer`: against a Farmer the enemy's first look at the egg comes at once. `MeetBack`: while the hill is theirs, one of them comes to
+  meet a player on his way back from a knock-out. A Farmer away from the hill (`DemoHooks.Garden.cs`): in the first 150 s an enemy gives up when he runs for 1.5 s (`FarmerRuns`), the nearest friend with free hands comes to help (`FarmerHelp`), and where he was knocked out the enemies leave him alone for 70 s unless he strikes (`FarmerSpare`, the whole match). None of this in Hard. `-reds balancedThird` is Balanced without these.
   Off: `GroundWork` (Builders and Miners change the ground), `SharpEnemies` (a fixed number at Normal).
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.

@@ -97,6 +97,7 @@ namespace CriticalMass.Sim.Core
             BiomassStep(w, dt);
             JuvenileStep(w, dt);
             FeelStep(w, dt);
+            FirstLifeStep(w);
             BotsStep(w);
             SightStep(w);
             CallStep(w);

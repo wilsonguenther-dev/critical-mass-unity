@@ -51,6 +51,7 @@ namespace CriticalMass.Sim.Bots
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
                 if (t.CarryAmount <= 0 && t.CarryMeat <= 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window
                 double dx = w.X[j] - sx;
                 double dz = w.Z[j] - sz;
@@ -134,6 +135,7 @@ namespace CriticalMass.Sim.Bots
                 if (j >= w.ActorCount) continue;
                 Actor t = w.Actors[j];
                 if (!t.Alive || t.Team == a.Team || t.SpawnProtect > 0) continue;
+                if (j == 0 && DemoHooks.LeavesHim(w, id)) continue;   // demo-hook
                 if (PassiveTarget(w, j)) continue; // DG-16 passive window: the human is not an enemy yet
                 double dx = w.X[j] - x;
                 double dz = w.Z[j] - z;
@@ -869,6 +871,7 @@ namespace CriticalMass.Sim.Bots
             }
 
             if (hpFrac >= lowHp && (DemoHooks.GoesForPlayer(w, id) || DemoHooks.VisitsPlayer(w, id))) { uFight = 2; fightTarget = 0; }   // demo-hook: over every duty
+            else if (hpFrac >= lowHp && DemoHooks.HelpsHim(w, id, out int foe)) { uFight = 2; fightTarget = foe; }   // demo-hook
             else if (hpFrac >= lowHp && DemoHooks.HuntsCarrier(w, id, out int carrier)) { uFight = 2; fightTarget = carrier; }   // demo-hook
             double uRetreat = hpFrac < lowHp && (sk == null ? P.Within6 : WithinRange(sk.RetreatRange)) > 0 ? 0.9 : 0;
             bool letsGo = P.Enemy == 0 && fightTarget <= 0 && DemoHooks.LetsGo(w, id);   // demo-hook

@@ -100,21 +100,22 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.LessOrEqual(met[1][7], 32);
         }
 
-        /// <summary>A start of 35 points ahead after a minute and a half: the rule before, now the exception. And nobody is faster or tougher.</summary>
+        /// <summary>A start of 35 points ahead after a minute and a half: the rule before, the exception since the enemies follow the score from the
+        /// start; with the first life, which keeps them at Easy for a while, still less than half as often as before.</summary>
         [Test]
-        public void AStrongStartWakesUpTheOtherSide()
+        public void AStrongStartWakesUpTheOtherSide([Values(BotMix.BalancedThird, BotMix.Balanced)] BotMix mix)
         {
             int[] far = new int[2];
-            const int n = 36;
+            const int n = 24;
             for (int arm = 0; arm < 2; arm++)
                 for (int m = 0; m < n; m++)
                 {
-                    World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), As(arm == 0 ? BotMix.BalancedSecond : BotMix.Balanced));
+                    World w = DemoKit.Sandbox(1000 + 77 * m, (ClassId)(m % 6), As(arm == 0 ? BotMix.BalancedSecond : mix));
                     DemoKit.Run(w, 90 * Hz);
                     if (Math.Abs(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson) >= 35) far[arm]++;
                 }
-            Console.WriteLine($"[first two minutes] 35 points apart after 90 s, of {n} matches, before | now: {far[0]} | {far[1]}");
-            Assert.LessOrEqual(far[1], n / 6);
+            Console.WriteLine($"[first two minutes] 35 points apart after 90 s, of {n} matches, before | {mix}: {far[0]} | {far[1]}");
+            if (mix == BotMix.BalancedThird) Assert.LessOrEqual(far[1], n / 6);
             Assert.Less(far[1], far[0] * 0.5);
         }
 
