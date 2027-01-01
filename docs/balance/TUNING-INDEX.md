@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1094 fields.
+1102 fields.
 
 ## (top level)
 
@@ -1179,3 +1179,11 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
 | `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
 | `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |
+| `Depth.Demo.Bots.StepIn` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Computer fighters step in: a short wait for company well outside the circle instead of up to ten seconds at its edge, a fight with whoever is at arm's length, and a step out to an enemy just off the circle. |
+| `Depth.Demo.Bots.WaitFrom` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They wait for company between these two distances from the middle of the hill; nearer than that they go on in. |
+| `Depth.Demo.Bots.WaitTo` | 12.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | They wait for company between these two distances from the middle of the hill; nearer than that they go on in. |
+| `Depth.Demo.Bots.WaitSeconds` | 2.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
+| `Depth.Demo.Bots.WaitGroup` | 2 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | This many together are enough to go in. |
+| `Depth.Demo.Bots.StepOut` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | A holder goes for an enemy this far outside the circle. |
+| `Depth.Demo.Bots.TurnOnChaser` | 2.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | On an errand, with an enemy this near: he turns and fights him instead of running on with him at his heels. |
+| `Depth.Demo.Bots.CirclePace` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | In reach of each other they circle at this share of a full run, so that blows line up. |

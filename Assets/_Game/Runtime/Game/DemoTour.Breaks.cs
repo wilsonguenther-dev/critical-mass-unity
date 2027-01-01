@@ -1,5 +1,6 @@
 using System.Collections;
 using CriticalMass.Runtime.Camera;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
@@ -120,11 +121,20 @@ namespace CriticalMass.Runtime.Game
                     yield return Become(ClassId.Builder);
                     StandAt(0, at.StandX, z);
                     Aim(wallX, z);
-                    World.Walls.Piece[0] = (byte)BuildPiece.Wall;
-                    World.Walls.Tall[0] = (byte)(what == "own-tall" ? 1 : 0);
+                    // on his wheel, as a player does: written into the match behind the wheel's back, the wheel turns it back to its own piece
+                    BuilderToolbelt.Local?.Pick(World, 0, what == "own-tall" ? BuilderTool.TallWall : BuilderTool.ShortWall);
                     yield return Seconds(0.8f);
                     int code = BuilderWalls.Build(World, 0, wallX, z);
                     yield return Seconds(1f);
+                    byte kind = 0;
+                    for (int s = 0; s < World.Barricades.Length; s++) if (World.Barricades[s].Active && World.Walls.SlotCell[s] == cell) kind = BuilderWalls.SlotKind(World, s);
+                    if (kind != (what == "own-tall" ? BuilderWalls.KindTall : BuilderWalls.KindShort))
+                    {
+                        Miss($"wall-{who}-{what}".ToLowerInvariant(), $"another wall went up: kind {kind}, code {code}");
+                        foreach (Barricade w in World.Barricades) if (w.Active) w.Ttl = 0;
+                        yield return Seconds(1.2f);
+                        continue;
+                    }
                     if (what == "block") { code = BuilderWalls.Build(World, 0, wallX, z); yield return Seconds(0.8f); }
                     if (what == "their-short") foreach (Barricade w in World.Barricades) if (w.Active) w.Team = theirs;
                     if (who != ClassId.Builder) yield return Become(who);
