@@ -1401,6 +1401,20 @@ namespace CriticalMass.Runtime.Menu
                 "Keys follow the map: W, A, S and D move along the map's grid instead of the screen.",
                 "Keys follow the screen: W moves up the screen.");
             if (assist == null) assist = keys;
+            MenuItem speed = null;
+            if (DemoBuild.On)
+            {
+                speed = MenuUi.Item(tab, "Camera Speed", ContentX + ToggleW + 20f, y, ToggleW, ToggleH, "CAMERA SPEED", MenuItem.Kind.Button, MenuLook.Bold ? UiScale.TypeBody : UiScale.TypeSmall, true, CMTokens.Display);
+                Action say = () => HudText.Set(speed.Label, "CAMERA SPEED   " + SpeedText());
+                speed.Submitted = () =>
+                {
+                    StepSpeed();
+                    say();
+                    SetStatus(Camera.GroundView.TurnKeysFree ? "Third person: the mouse, the right stick or the keys , and . turn the camera." : "Third person: the mouse or the right stick turns the camera.", false);
+                };
+                _refreshers.Add(say);
+                say();
+            }
 
             WireGrid(grid, reset);
             _gridFirst = grid.Count > 0 ? grid[0] : null;
@@ -1419,7 +1433,7 @@ namespace CriticalMass.Runtime.Menu
                     MenuItem it = grid[r][c];
                     if (it == null || it.navigation.selectOnDown != reset) continue;
                     Navigation n = it.navigation;
-                    n.selectOnDown = c < KeyCols ? assist : keys;
+                    n.selectOnDown = c < KeyCols ? assist : speed ?? keys;
                     it.navigation = n;
                 }
             }
@@ -1430,10 +1444,12 @@ namespace CriticalMass.Runtime.Menu
             keys.navigation = new Navigation
             {
                 mode = Navigation.Mode.Explicit, selectOnUp = lastRight ?? lastLeft ?? (Selectable)_tabButtons[0], selectOnDown = reset,
-                selectOnLeft = assist,
+                selectOnLeft = assist, selectOnRight = speed,
             };
+            if (speed != null)
+                speed.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = lastRight ?? lastLeft ?? (Selectable)_tabButtons[0], selectOnDown = reset, selectOnLeft = keys };
             Navigation rn = reset.navigation;
-            rn.selectOnUp = keys;
+            rn.selectOnUp = speed ?? keys;
             reset.navigation = rn;
             _refreshers.Add(RefreshCells);
             return tab.gameObject;
@@ -1825,16 +1841,33 @@ namespace CriticalMass.Runtime.Menu
             if (i < 2) CriticalMass.Runtime.Camera.CameraHeading.ClassicChosen = i == 1;
         }
 
-        /// <summary>CAMERA FOLLOW line (Video tab): AUTO (default) / MANUAL / MANUAL, INVERT Y, for the third- and first-person views.</summary>
-        public static string FollowText() => !GameSettings.CameraManual ? "AUTO, BEHIND YOU" : GameSettings.CameraInvertY ? "MANUAL, INVERT Y" : "MANUAL, MOUSE OR STICK";
+        /// <summary>CAMERA FOLLOW line (Video tab): AUTO (default), MANUAL, and each with up and down the other way round. The mouse, the
+        /// trackpad and the right stick turn the camera in all four.</summary>
+        public static string FollowText() => !GameSettings.CameraManual ? GameSettings.CameraInvertY ? "AUTO, INVERT Y" : "AUTO, BEHIND YOU"
+            : GameSettings.CameraInvertY ? "MANUAL, INVERT Y" : "MANUAL, MOUSE OR STICK";
 
         public static void StepFollow(int d)
         {
-            int i = !GameSettings.CameraManual ? 0 : GameSettings.CameraInvertY ? 2 : 1;
-            i = ((i + (d >= 0 ? 1 : -1)) % 3 + 3) % 3;
-            GameSettings.CameraManual = i > 0;
-            if (i > 0) GameSettings.CameraInvertY = i == 2;
+            int i = (GameSettings.CameraManual ? 2 : 0) + (GameSettings.CameraInvertY ? 1 : 0);
+            i = ((i + (d >= 0 ? 1 : -1)) % 4 + 4) % 4;
+            GameSettings.CameraManual = i >= 2;
+            GameSettings.CameraInvertY = i % 2 == 1;
         }
+
+        /// <summary>CAMERA SPEED on the demo's Controls tab: the LOOK SENSITIVITY of the Video tab in four words.</summary>
+        public static readonly string[] SpeedNames = { "SLOW", "NORMAL", "FAST", "VERY FAST" };
+        public static readonly float[] Speeds = { 0.5f, 1f, 1.75f, 2.5f };
+
+        static int SpeedIndex()
+        {
+            int best = 0;
+            for (int i = 1; i < Speeds.Length; i++)
+                if (Mathf.Abs(Speeds[i] - GameSettings.CameraSensitivity) < Mathf.Abs(Speeds[best] - GameSettings.CameraSensitivity)) best = i;
+            return best;
+        }
+
+        public static string SpeedText() => SpeedNames[SpeedIndex()];
+        public static void StepSpeed() => GameSettings.CameraSensitivity = Speeds[(SpeedIndex() + 1) % Speeds.Length];
 
         static string SensText() => GameSettings.CameraSensitivity.ToString("0.00") + "x";
         static void StepSens(int d) => GameSettings.CameraSensitivity = Mathf.Clamp(GameSettings.CameraSensitivity + (d >= 0 ? 0.25f : -0.25f), 0.25f, 3f);
