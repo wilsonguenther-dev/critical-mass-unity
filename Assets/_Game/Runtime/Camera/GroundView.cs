@@ -2022,7 +2022,8 @@ namespace CriticalMass.Runtime.Camera
                 _style.fontSize = Mathf.RoundToInt(26 * s);
                 GUI.Label(ToastLane.PixelRect(Screen.width, Screen.height, 40 * s), toast, _style);
             }
-            if (Mode == GroundViewMode.Play) { DrawAimTrail(s); DrawPlayAids(s); DrawViewCone(s); }
+            // this is drawn over every canvas: with a page open the aim's dots stood on the pause page
+            if (Mode == GroundViewMode.Play && !CriticalMass.Runtime.Menus.MenuGate.AnyOpen) { DrawAimTrail(s); DrawPlayAids(s); DrawViewCone(s); }
             GUI.color = old;
         }
 
