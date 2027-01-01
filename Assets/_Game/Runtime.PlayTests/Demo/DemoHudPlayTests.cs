@@ -108,7 +108,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             string all = Shown();
             Has(all, "Crimson took the hill", two ? "It fights for Azure" : "Fights for Azure");
-            Has(all, "Corruption");
+            StringAssert.DoesNotContain("Corruption", all, "once it has hatched its corruption can change nothing any more, so the number goes with the egg");
             StringAssert.DoesNotContain("The kaiju chose Azure", all, "its first line says whom it fights for, once");
             StringAssert.DoesNotContain("It has hatched", all, "its first line says it");
             StringAssert.DoesNotContain("Goal:", all, "one message at a time");
