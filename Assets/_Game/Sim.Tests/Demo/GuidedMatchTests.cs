@@ -67,7 +67,7 @@ namespace CriticalMass.Sim.Tests.Demo
                 steps.Add(_g.Step + " " + Math.Round(w.Match.Time));
             }
             DemoKit.Run(_w, 481 * Hz, DemoKit.Still(), Look);
-            Assert.AreEqual("Pillar 0, Follow 40, Hatch 240, None 260, Dig 300, None 360, HoldToTheEnd 390, None 480", string.Join(", ", steps));
+            Assert.AreEqual("Pillar 0, Follow 40, Hatch 240, None 260, HoldToTheEnd 390, None 480", string.Join(", ", steps));
             Assert.AreEqual(230, warnedAt, 1, "the egg hatches in 10");
             Assert.AreEqual(1, _g.Warnings, "said once");
             Assert.IsTrue(_g.Over);
