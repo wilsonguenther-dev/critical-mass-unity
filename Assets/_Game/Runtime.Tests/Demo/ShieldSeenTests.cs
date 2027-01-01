@@ -40,6 +40,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ALongFrameDoesNotEatAWord()
+        {
+            Assert.Less(WorldWords.Aged(WorldWords.Aged(0f, 1.5f), 1.5f), ActionTags.Seconds * 0.5f, "two frames of a second and a half: the word is still there");
+            Assert.AreEqual(0.016f, WorldWords.Aged(0f, 0.016f), 1e-6f, "an ordinary frame counts whole");
+        }
+
+        [Test]
         public void TheFirstWordRanksLikeTheSmallOne() => Assert.AreEqual(WorldWords.Rank("BLOCKED"), WorldWords.Rank(ActionTags.FirstBlockWord));
     }
 }
