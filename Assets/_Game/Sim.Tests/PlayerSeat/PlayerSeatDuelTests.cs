@@ -415,7 +415,7 @@ namespace CriticalMass.Sim.Tests.PlayerSeat
 
         /// <summary>The same count is out of the same band when a class is half again as tough, or has two thirds of its health. It does not see
         /// everything: a Farmer with two thirds of its health still wins 56%, in the band. 16 fights a pair
-        /// are enough here: each case is off by 0.3 or more.</summary>
+        /// are enough here: each case is off by a quarter or more.</summary>
         [TestCase(ClassId.Farmer, 1.5), TestCase(ClassId.Miner, 1.5), TestCase(ClassId.Demolitions, 0.667), TestCase(ClassId.Builder, 0.667), Timeout(1800000)]
         public void S45_TheBandGoesRed(ClassId cls, double health)
         {
