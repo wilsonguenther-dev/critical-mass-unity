@@ -94,6 +94,7 @@ namespace CriticalMass.Runtime.Hud
             }
             LeadNews.Tick(w);
             EggRace.Tick(w);
+            SelfNews.Tick(w, me);
             bool egg = !w.Match.Hatched;
             if (w != _seen || (egg && !_egg)) { _seen = w; _told = false; }
             double until = MatchSpeed.ToReal(w.Config.HatchSeconds - w.Match.Time);

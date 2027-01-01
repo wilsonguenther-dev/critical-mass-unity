@@ -447,12 +447,14 @@ namespace CriticalMass.Sim.Tests.Demo
                             double tx = x + to * Math.Cos(aim * Math.PI / 180), tz = z + to * Math.Sin(aim * Math.PI / 180);
                             DemoHooks.ThrowLanding(none, 0, 8, tx, tz, out double ox, out double oz);
                             DemoHooks.ThrowLanding(w, 0, 8, tx, tz, out double lx, out double lz);
+                            bool standsAtIt = far <= w.Config.KaijuFeed.ShrineInteractRange;
+                            if (standsAtIt) Assert.IsTrue(DemoHooks.ThrowFeeds(w, 0, 8, tx, tz), $"beside the egg it goes into it, wherever he points ({deg}, {aim}, {to})");
                             if (DemoHooks.ThrowFeeds(w, 0, 8, tx, tz))
                             {
                                 egg++;
                                 double beside = Math.Abs(((aim - deg - 180) % 360 + 540) % 360 - 180);
                                 Assert.Less(far, 8 / 1.16 + w.Map.Shrine.SolidR + 1e-9, "out of reach");
-                                Assert.Less(beside, 90, "he throws away from it");
+                                if (!standsAtIt) Assert.Less(beside, 90, "he throws away from it");
                                 if (far > 7) Assert.LessOrEqual(beside, 15, "a few degrees, or the point is on it");
                                 continue;
                             }
@@ -616,9 +618,9 @@ namespace CriticalMass.Sim.Tests.Demo
                     Send(w, DemoCommandKind.SetBiomass, 3);
                     DemoKit.Run(w, 1, DemoKit.Still());
                     Send(w, DemoCommandKind.ThrowBiomass, 0, cx + 3.5, cz + 0.5);
-                    int before = Piled(w);
+                    int before = Piled(w), events = w.EventHead;
                     DemoKit.Run(w, 1, DemoKit.Still());
-                    thrown = Piled(w) - before;
+                    thrown = Piled(w) - before + Eaten(w, events);   // from beside the egg they go into it, the last one on this tick
                     Assert.AreEqual(3, thrown + w.Actors[0].CarryAmount, $"throw {walk}");
                     most = Math.Max(most, PileCount(w));
                 }
@@ -627,6 +629,15 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         // ------------------------------------------------------------------ nothing is ever lost
+
+        /// <summary>What the egg has taken since that place in the match's event list.</summary>
+        static int Eaten(World w, int since)
+        {
+            int n = 0;
+            for (int k = since; k < w.EventHead; k++)
+                if (w.Events[k % w.Events.Length].Type == SimEventType.DeliverBiomass) n += (int)w.Events[k % w.Events.Length].Value;
+            return n;
+        }
 
         /// <summary>
         /// A whole random match: bots fight, feed and are knocked out while random buttons are pressed for random fighters. Every
@@ -680,7 +691,8 @@ namespace CriticalMass.Sim.Tests.Demo
                 int inHand = 0;   // killed above: the load waits in LostCargo until this tick ends
                 for (int i = 0; i < w.ActorCount; i++)
                     if (!w.Actors[i].Alive && w.Demo.Biomass.WasAlive[i] != 0 && w.Actors[i].LostCargo.Kind == CarryKind.Biomass) inHand += w.Actors[i].LostCargo.Amount;
-                int before = Carried(w) + Piled(w) + inHand, throwsBefore = w.Demo.Biomass.Throws, pilesBefore = PileCount(w);
+                int early = Eaten(w, head);   // a button that went in above may have thrown into the egg with no slot free: gone already, and its event is read below
+                int before = Carried(w) + Piled(w) + inHand + early, throwsBefore = w.Demo.Biomass.Throws, pilesBefore = PileCount(w);
                 for (int k = 0; k < orbUnits.Length; k++) { orbUnits[k] = w.Orbs[k].Active ? w.Orbs[k].Units : 0; orbTtl[k] = w.Orbs[k].Ttl; }
 
                 if (rng.Next(4) == 0) DemoKit.Run(w, 1, still);

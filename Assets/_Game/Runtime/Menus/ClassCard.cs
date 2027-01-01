@@ -558,6 +558,8 @@ namespace CriticalMass.Runtime.Menus
         public ClassId Class;
         /// <summary>Draws the focus itself (the demo build's rack); the tile then keeps its size.</summary>
         public Action<bool> Painted;
+        /// <summary>The mouse came over it, also when it was the chosen one already.</summary>
+        public Action Pointed;
         /// <summary>The painted look's yellow ring, in place of the brass rim (null = the rim).</summary>
         public GameObject Ring;
         bool _focus;
@@ -593,6 +595,7 @@ namespace CriticalMass.Runtime.Menus
         {
             base.OnPointerEnter(e);
             if (MenuItem.PointerCounts() && IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
+            if (MenuItem.PointerCounts() && IsInteractable()) Pointed?.Invoke();
         }
 
         /// <summary>A controller is in use, or no longer: the one that is chosen is drawn again, with or without its ring.</summary>

@@ -143,13 +143,14 @@ namespace CriticalMass.Sim.Core
             return range < b.ThrowMinRange ? b.ThrowMinRange : range;
         }
 
-        /// <summary>Would units thrown by fighter id toward (x, z) go into the egg? It is in reach, and he points at it, or past it with the
-        /// line of the throw on it. A throw that is meant to fall short of it is not for the egg.</summary>
+        /// <summary>Would units thrown by fighter id toward (x, z) go into the egg? He stands beside it, as near as for feeding by hand: then always, wherever he points.
+        /// From further away: it is in reach, and he points at it, or past it with the line of the throw on it. A throw that is meant to fall short of it is not for the egg.</summary>
         public static bool ThrowFeeds(World w, int id, int units, double x, double z)
         {
             if (!EggTakes(w) || !Roles.MayFeed(w, w.Actors[id].Cls)) return false;
             ShrineDef egg = w.Map.Shrine;
             double ex = egg.X - w.X[id], ez = egg.Z - w.Z[id], far = Math.Sqrt(ex * ex + ez * ez);
+            if (far <= w.Config.KaijuFeed.ShrineInteractRange) return true;
             if (far > ThrowReach(w, units) + egg.SolidR) return false;
             double dx = x - w.X[id], dz = z - w.Z[id], d = Math.Sqrt(dx * dx + dz * dz);
             if (!double.IsFinite(d) || d < 1e-6)

@@ -80,8 +80,31 @@ namespace CriticalMass.Runtime.Menus
         /// (In the demo build PLAY always starts that match.) Settable for tests; null = ask the game.</summary>
         public static bool? SandboxOverride;
         public static bool Sandbox => SandboxOverride ?? (CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.PlayModes.SessionMode == CriticalMass.Runtime.Flow.MatchMode.Sandbox);
+        const string AbilityLine = "Class ability";
+        /// <summary>The class he plays while this page lies over the demo's match, or null: then no class is meant. Settable for tests.</summary>
+        public static Func<CriticalMass.Sim.Config.ClassId?> Plays = PlaysNow;
+
+        static CriticalMass.Sim.Config.ClassId? PlaysNow()
+        {
+            if (!CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.GameFlow.State != CriticalMass.Runtime.Flow.FlowState.Match) return null;
+            SimDriverBehaviour d = CriticalMass.Runtime.Flow.FlowDirector.Current != null ? CriticalMass.Runtime.Flow.FlowDirector.Current.Driver : null;
+            int me = LocalSeat.Actor;
+            return d != null && d.World != null && me >= 0 && me < d.World.ActorCount ? d.World.Actors[me].Cls : (CriticalMass.Sim.Config.ClassId?)null;
+        }
+
+        /// <summary>What a class's own button does under the demo's rules (Abilities.AbilitiesSystem), in class order: a player who looks here for it reads that and not
+        /// "Class ability". The class cards' words are for the full game, where the Miner hauls with this button.</summary>
+        static readonly string[] Abilities = { "Shield up", "Slowing seeds", "Barricade", "Land mine", "Build", "Heal friends" };
+        public static string AbilityOf(CriticalMass.Sim.Config.ClassId cls) => Abilities[(int)cls];
+
         /// <summary>The words a line shows now.</summary>
-        public static string Words(string label) => label == GuardLine && Sandbox ? "Throw biomass" : label;
+        public static string Words(string label)
+        {
+            if (label == GuardLine && Sandbox) return "Throw biomass";
+            CriticalMass.Sim.Config.ClassId? mine = label == AbilityLine ? Plays() : null;
+            return mine.HasValue ? AbilityOf(mine.Value) : label;
+        }
+
         internal static bool Throws(string path) => Sandbox && (string.Equals(path, BiomassThrow.KeyPath, StringComparison.OrdinalIgnoreCase) || string.Equals(path, BiomassThrow.PadPath, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The lines this build shows: the demo leaves out what does nothing there.</summary>
@@ -232,7 +255,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _lines.Count; i++)
             {
                 Line l = _lines[i];
-                if (l.Label == GuardLine) HudText.Set(l.Name, Words(l.Label).ToUpperInvariant());
+                if (l.Label == GuardLine || l.Label == AbilityLine) HudText.Set(l.Name, Words(l.Label).ToUpperInvariant());
                 if (Wide)
                 {
                     for (int c = 0; c < 4; c++)

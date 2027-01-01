@@ -191,7 +191,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case "PARRY": case "PARRIED": return 6;
                 case "GUARD BREAK": case "GUARD BROKEN": return 5;
                 case "FINISHER": return 4;
-                case "BLOCKED": case "BLOCKED!": return 3;
+                case ActionTags.Blocked: case ActionTags.FirstBlockWord: case ActionTags.HeBlocked: case ActionTags.IBlocked: return 3;
                 case "COUNTER!": case "PUNISH!": return 2;
                 default: return 1;
             }
