@@ -8,6 +8,7 @@ using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View;
+using CriticalMass.Runtime.View.Art;
 using CriticalMass.Runtime.View.Moments;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -30,7 +31,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void SetUp()
         {
             DemoBuild.On = true;
-            NewMenuPictures.On = true;
+            NewMenuPictures.On = NewKaijuEgg.On = true;   // the egg has a switch of its own: EggPicturesTests
             MomentArt.ResetLoader();
         }
 
@@ -40,6 +41,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
             NewMenuPictures.On = NewMenuPictures.Default;
+            NewKaijuEgg.On = NewKaijuEgg.Default;
             DemoBuild.On = false;
         }
 
@@ -228,7 +230,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void OffNothingChanges()
         {
-            NewMenuPictures.On = false;
+            NewMenuPictures.On = NewKaijuEgg.On = false;
             foreach (string folder in Folders)
                 foreach (string file in Files(folder)) Assert.AreEqual(folder + file, NewMenuPictures.Path(folder, file));
             foreach (ClassId c in ClassIds.All)
