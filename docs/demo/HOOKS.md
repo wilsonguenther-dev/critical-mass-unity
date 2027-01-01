@@ -171,6 +171,9 @@ wood because gathering is off.
 - **The race for the egg:** `EggRace` (off; `-eggRace` in a film): the egg box shows one bar in both teams' colours with both numbers, says when the lead
   flips, and in the last ten seconds who gets the kaiju now (`Hud/Demo/EggRace.cs`). `Hud/Demo/LastMinute.cs` writes "One minute left" by the clock on the screen.
 - **Relics and their story cards:** `DemoConfig.StoryRelics`, off. View only (`RelicField.InMatch`); a normal match always has them.
+- **A player slides along walls and round corners / jumps the low stones round the nest:** `DemoConfig.Slide` (`DemoHooks.Slide.cs`:
+  the switches and every number; the rule itself is `Collide.Round.cs`), `Players` and `JumpStones` on in `DemoRules.ApplySandbox`,
+  `Computers` off (measured: no help to them, and it moved the results). Straight at a wall still stops. Tests: `SlideTests`.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,

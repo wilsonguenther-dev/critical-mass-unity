@@ -95,6 +95,7 @@ namespace CriticalMass.Sim.Core
             if (a.UnsupportedTicks > CoyoteTicks(w.Config)) return false;
             double jvx = w.Vx[id], jvz = w.Vz[id];
             if (w.Moves != null) MovesHooks.MovementJumpTakeoff(w, id, ref jvx, ref jvz);   // class moves T2-4 (lane 3): travel's extra speed stays on the ground
+            bool spring = DemoHooks.StoneSpring(w, id, dt, ref jvx, ref jvz);   // demo-hook: enough of a leap for the stones round the nest
             int k = PlanJump(w, id, jvx, jvz, dt);
             // class moves T2-6 (lane 3): a Healer holding Jump whose plain jump has no full-length landing may take off on a glide plan
             if (w.Moves != null && k < AirTicks(w.Config) && MovesHooks.MovementGlidePlan(w, id, jvx, jvz, dt, out int gk, out double gx, out double gz))
@@ -110,7 +111,7 @@ namespace CriticalMass.Sim.Core
                 return true;
             }
             if (k == 0) return false;
-            if (w.Moves != null)
+            if (w.Moves != null || spring)
             {
                 w.Vx[id] = jvx;
                 w.Vz[id] = jvz;
