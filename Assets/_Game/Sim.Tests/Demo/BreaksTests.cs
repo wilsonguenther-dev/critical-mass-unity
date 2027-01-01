@@ -103,7 +103,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             GameConfig demo = GameConfig.CreateDefault(), plain = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(demo);
-            Assert.IsTrue(demo.Depth.Demo.Breaks.OwnWalls && demo.Depth.Demo.Breaks.HitBlocks);
+            Assert.IsTrue(demo.Depth.Demo.Breaks.OwnWalls && demo.Depth.Demo.Breaks.HitBlocks && demo.Depth.Demo.Breaks.TouchFaces);
             Assert.AreEqual(57, demo.Depth.Build.ShortHp);
             Assert.IsFalse(plain.Depth.Demo.Breaks.AnyOn, "off by default");
             Assert.AreEqual(60, plain.Depth.Build.ShortHp, "a normal match's wall");
@@ -171,12 +171,15 @@ namespace CriticalMass.Sim.Tests.Demo
             GameConfig a = GameConfig.CreateDefault(), b = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(a);
             DemoRules.ApplySandbox(b);
-            foreach (GameConfig c in new[] { a, b }) c.Depth.Demo.Breaks.OwnWalls = c.Depth.Demo.Breaks.HitBlocks = false;
+            foreach (GameConfig c in new[] { a, b }) c.Depth.Demo.Breaks.OwnWalls = c.Depth.Demo.Breaks.HitBlocks = c.Depth.Demo.Breaks.TouchFaces = false;
             b.Depth.Demo.Breaks.OwnWallShare = 0.9;
             b.Depth.Demo.Breaks.BlockHits = 7;
             Assert.AreEqual(ConfigHash.Of(a), ConfigHash.Of(b), "numbers of a switched-off setting");
             b.Depth.Demo.Breaks.OwnWalls = true;
             Assert.AreNotEqual(ConfigHash.Of(a), ConfigHash.Of(b));
+            b = a.Clone();
+            b.Depth.Demo.Breaks.TouchFaces = true;
+            Assert.AreNotEqual(ConfigHash.Of(a), ConfigHash.Of(b), "where a blow meets a wall");
         }
 
         [Test]

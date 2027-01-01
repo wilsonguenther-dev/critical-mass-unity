@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Input
         const double Step = 0.05;
 
         /// <summary>The first solid cell on the line from fighter id along (ux, uz) is breakable for him and near enough for the blow (the rules
-        /// measure to the cell's centre).</summary>
+        /// measure to the cell's centre; in a sandbox match to its face, where this line meets it).</summary>
         public static bool Ahead(World w, int id, double ux, double uz, double reach, out int cx, out int cz)
         {
             cx = cz = -1;
@@ -38,7 +38,7 @@ namespace CriticalMass.Runtime.Input
                 bool breaks = Breaks(w, id, i, x, z, level, out bool solid);
                 if (!solid) continue;
                 double dx = x + 0.5 - ox, dz = z + 0.5 - oz;
-                if (!breaks || dx * dx + dz * dz > reach * reach) return false;
+                if (!breaks || dx * dx + dz * dz > reach * reach && !DemoHooks.TouchesFaces(w)) return false;
                 cx = x; cz = z;
                 return true;
             }

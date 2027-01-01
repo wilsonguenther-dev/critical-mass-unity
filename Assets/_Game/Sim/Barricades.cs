@@ -288,8 +288,8 @@ namespace CriticalMass.Sim.Core
             return true;
         }
 
-        /// <summary>Cleave damage to ENEMY barricades (called by CombatSystem after a swing's actor hits): every active barricade of another team whose cell centre is within range and inside the arc loses damage hp.</summary>
-        public static void DamageBarricadesInArc(World w, int attackerId, double ax, double az, double fx, double fz, double range, double cosHalf, double damage, bool skipWalls = false)
+        /// <summary>Cleave damage to ENEMY barricades (called by CombatSystem after a swing's actor hits): every active barricade of another team whose cell centre is within range and inside the arc loses damage hp. ground, touched = DemoHooks.NearestTouched: raised ground above it stands in the way, and this one cell counts by its face.</summary>
+        public static void DamageBarricadesInArc(World w, int attackerId, double ax, double az, double fx, double fz, double range, double cosHalf, double damage, bool skipWalls = false, int ground = int.MaxValue, int touched = -1)
         {
             TeamId team = w.Actors[attackerId].Team;
             bool ownToo = DemoHooks.BreaksOwnWalls(w, attackerId);   // demo-hook: false outside a sandbox match
@@ -303,10 +303,10 @@ namespace CriticalMass.Sim.Core
                 double dx = b.Cx + 0.5 - ax;
                 double dz = b.Cz + 0.5 - az;
                 double d2 = dx * dx + dz * dz;
-                if (d2 > r2) continue;
-                if (d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9) continue;
                 // DG-83: no chip through another wall or barricade (its own cell excepted).
-                if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !SegmentClear.Clear(w.Map, ax, az, b.Cx + 0.5, b.Cz + 0.5, b.Cx, b.Cz)) continue;
+                bool middle = d2 <= r2 && !(d2 > 1e-12 && (dx * fx + dz * fz) / Math.Sqrt(d2) < cosHalf - 1e-9)
+                    && (!Phys.On(w, w.Config.Physics.WallsBlockHits) || SegmentClear.Clear(w.Map, ax, az, b.Cx + 0.5, b.Cz + 0.5, b.Cx, b.Cz, ground));
+                if (!middle && b.Cz * w.Map.Width + b.Cx != touched) continue;
                 double harm = b.Team == team ? DemoHooks.OwnWallDamage(w, damage) : damage;   // demo-hook
                 b.Hp -= harm;
                 // lane S2: the structure answers (and the swing is no longer a whiff: Combat counts the event)

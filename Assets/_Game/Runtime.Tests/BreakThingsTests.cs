@@ -192,7 +192,16 @@ namespace CriticalMass.Runtime.Tests
             try
             {
                 BreakRules.Set(null, null);
-                Assert.IsTrue(BreakRules.OwnWalls && BreakRules.HitBlocks, "on without a flag");
+                Assert.IsTrue(BreakRules.OwnWalls && BreakRules.HitBlocks && BreakRules.WallTouch, "on without a flag");
+                foreach (bool touch in new[] { true, false })
+                {
+                    BreakRules.Set(null, null, touch);
+                    GameConfig g = GameConfig.CreateDefault();
+                    DemoRules.ApplySandbox(g);
+                    BreakRules.ApplyTo(g);
+                    Assert.AreEqual(touch, g.Depth.Demo.Breaks.TouchFaces, "-noWallTouch");
+                }
+                BreakRules.Set(null, null);
                 foreach (bool on in new[] { false, true })
                 {
                     BreakRules.Set(on, true);

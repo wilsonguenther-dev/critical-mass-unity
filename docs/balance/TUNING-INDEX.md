@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1148 fields.
+1149 fields.
 
 ## (top level)
 
@@ -1179,6 +1179,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Breaks.OwnWallShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | The share of the damage his own side's walls take (1 = as much as an enemy's). |
 | `Depth.Demo.Breaks.HitBlocks` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A player's swing chips the nearest raised block in front of him, whoever put it there. |
 | `Depth.Demo.Breaks.BlockHits` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | Swings that take one level off a raised block, the same for every class (a Miner's dig still takes one at once). |
+| `Depth.Demo.Breaks.TouchFaces` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Breaks.cs` | A swing counts on a wall, a crate or a raised block as soon as it reaches the nearest face in its arc, not only its middle. |
 | `Depth.Demo.Slide.Players` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A walking player slides along every wall he does not run straight at, and round the corners he brushes (Collide.RoundWall). |
 | `Depth.Demo.Slide.Computers` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | The same for computer players. Off: they find their way round walls already. |
 | `Depth.Demo.Slide.JumpStones` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Slide.cs` | A jump goes over the hip-high stones round the egg's nest. |
