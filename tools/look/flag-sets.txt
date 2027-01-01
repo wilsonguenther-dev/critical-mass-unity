@@ -56,6 +56,10 @@ clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -n
 hatch-moment | 1300 | 0 | -demoTour -tourPart hatch-moment -soundVolume 1 -noDynamicScale -quality High
 hatch-moment-on | 1300 | 0 | -demoTour -tourPart hatch-moment -hatchMoment -soundVolume 1 -noDynamicScale -quality High
 hatch-moment-old-egg-low | 1300 | 0 | -demoTour -tourPart hatch-moment -without newEgg -hatchMoment -soundVolume 1 -noDynamicScale -quality Low
+# Whose kaiju it is, from above and in third person, then knocked out with 65 seconds left: without and with KaijuSide and the last-act rule (both wait for a yes):
+# compare-films.py kaiju-side kaiju-side-on.
+kaiju-side | 900 | 0 | -demoTour -tourPart kaiju-side -soundVolume 1 -noDynamicScale -quality High
+kaiju-side-on | 900 | 0 | -demoTour -tourPart kaiju-side -kaijuSide -lastAct -soundVolume 1 -noDynamicScale -quality High
 # The race for the egg from above and in third person: nobody has fed it, early, the lead flipping and flipped, the last ten seconds, a flip in them, and the box
 # after the hatch; then "One minute left". Without and with EggRace, which waits for a yes: compare-films.py egg-race egg-race-on.
 egg-race | 1200 | 0 | -demoTour -tourPart egg-race -noDynamicScale -quality High

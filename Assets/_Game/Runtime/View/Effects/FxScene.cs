@@ -990,6 +990,7 @@ namespace CriticalMass.Runtime.View.Effects
             }
 
             DrawEgg(w, ground, air, now, camRight, camUp);
+            DrawKaijuSide(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
             DrawShields(w, air, now);

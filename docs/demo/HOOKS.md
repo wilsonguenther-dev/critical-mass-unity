@@ -169,6 +169,10 @@ wood because gathering is off.
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
+  for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
+- **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
+  minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **Every line can be done.** `Sim/Demo/DemoAsks.cs` says what each step of the guide and each class's goal asks for, with which button, and which event
   shows that it is done; the demo has its own class goals (`MatchWords.ShortGoals`), because the hut is off. `GoalsDoableTests` plays every ask in real
   matches (no Unity needed), `DemoAskWordsTests` holds the words against the list. A new line without an ask, or one nobody can finish, fails.
