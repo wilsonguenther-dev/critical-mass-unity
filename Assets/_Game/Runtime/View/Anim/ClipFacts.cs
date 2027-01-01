@@ -63,6 +63,7 @@ namespace CriticalMass.Runtime.View.Anim
             (ArtMapping.Run, 0.8f, 4.57f, 0f, 0.203f, 0.1667f, 0.6667f, 0.067f),
             (ArtMapping.StrafeL, 0.8f, 4.54f, 60.1f, 0.203f, 0.1667f, 0.6667f, 0.158f),
             (ArtMapping.StrafeR, 0.8f, 4.50f, -60.1f, 0.203f, 0.1667f, 0.6562f, 0.292f),
+            (ArtMapping.RunBack, 0.533f, 3.2f, -180f, 0.203f, 0.1667f, 0.6667f, 0.067f),   // the six new fighters' own (ClassStrides has each one's speed)
             (ArtMapping.WalkBack, 1.067f, 0.86f, -180f, 0.719f, 0.5312f, 0.0547f, 0.833f),
             (ArtMapping.Attack, 1.067f, 0f, 0f, -1f, -1f, -1f, 0.567f),
             (ArtMapping.AttackSlice, 1.067f, 0f, 0f, -1f, -1f, -1f, 0.242f),
