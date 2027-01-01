@@ -296,7 +296,8 @@ def end(a):
         stop_editor(box, s)
     elif s["kind"] == "app":
         box.run(f"cd {shlex.quote(s['folder'])}/.. && for i in $(seq 1 60); do grep -q '^done' state && break; sleep 0.5; done")
-    for f in ("truth.jsonl", "../Player.log", "../fake.log"):
+    records = box.run(f"cd {shlex.quote(s['folder'])} && /bin/ls | grep -E '^match-[A-Za-z0-9_-]+[.]tsv$'").stdout.decode().split()   # tools/data/README.md
+    for f in ("truth.jsonl", "../Player.log", "../fake.log", *records):
         r = box.run(f"cat {shlex.quote(s['folder'] + '/' + f)}", timeout=300)
         if r.returncode == 0:
             (pathlib.Path(s["out"]) / pathlib.Path(f).name).write_bytes(r.stdout)
