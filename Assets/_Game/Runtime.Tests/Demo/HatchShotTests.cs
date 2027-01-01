@@ -403,7 +403,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheDemoLoadingScreenIsThePaintingTheStoryThreeKeysAndTheBar([Values] bool wood)
+        public void TheDemoLoadingScreenIsThePaintingTheStoryTheKeysAndTheBar([Values] bool wood)
         {
             DemoBuild.On = true;
             MenuLook.WoodMenus = wood;
@@ -413,7 +413,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             typeof(LoadingScreen).GetMethod("Build", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(s, null);
             string[] words = s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0).Select(t => t.text).ToArray();
             Assert.AreEqual("Two teams. One hill. One egg.", LoadingScreen.DemoStory);
-            foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up" }) CollectionAssert.Contains(words, must);
+            foreach (string must in new[] { LoadingScreen.DemoStory, LoadingScreen.DemoLine, "Move", "Swing", "Pick up", "Jump", "Dash" }) CollectionAssert.Contains(words, must);
             Assert.LessOrEqual(words.Length, 5 + LoadingScreen.DemoKeys.Length, "nothing else but the letters on the key caps");
             // Readable on a 768-line laptop, inside the left column (the fighters stand on the right), and nothing overlaps.
             foreach (Text t in s.Canvas.GetComponentsInChildren<Text>(false).Where(t => t.text.Length > 0)) Assert.GreaterOrEqual(t.fontSize * 768f / 1080f, 16f, t.name);
@@ -426,6 +426,17 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Transform key = s.Canvas.GetComponentsInChildren<RectTransform>(false).Single(t => t.name == "Key " + action);
                 Assert.IsTrue(drawn.Any(g => !(g is Text) && g.transform.IsChildOf(key)), "a key or a mouse is drawn for " + word);
             }
+            // Every key and its word stands on the paper, clear of the next one.
+            Rect On(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); for (int i = 0; i < 4; i++) c[i] = s.Canvas.transform.InverseTransformPoint(c[i]); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            Rect paper = On(papers.Single(p => p.name == "Keys Paper").rectTransform);
+            Rect[] signs = s.Canvas.GetComponentsInChildren<RectTransform>(false).Where(t => LoadingScreen.DemoKeys.Any(k => t.name == "Key " + k.action || t.name == "Key Word " + k.action)).Select(On).ToArray();
+            Assert.AreEqual(2 * LoadingScreen.DemoKeys.Length, signs.Length);
+            for (int i = 0; i < signs.Length; i++)
+            {
+                Assert.IsTrue(signs[i].xMin >= paper.xMin && signs[i].xMax <= paper.xMax && signs[i].yMin >= paper.yMin && signs[i].yMax <= paper.yMax, signs[i] + " off the paper " + paper);
+                for (int j = 0; j < i; j++) Assert.IsFalse(signs[i].Overlaps(signs[j]), signs[i] + " on " + signs[j]);
+            }
+            foreach (Graphic p in papers) if (p.name != "Keys Paper") Assert.IsFalse(On(p.rectTransform).Overlaps(paper), p.name);
             Assert.IsTrue(drawn.Any(g => g is VectorShape && g.name == "Bar"), "the bar");
             string painting = wood ? "bg-main" : "bg-hill";
             Assert.IsTrue(drawn.Any(g => g is RawImage i && i.texture != null && i.texture.name == painting), "the title painting");

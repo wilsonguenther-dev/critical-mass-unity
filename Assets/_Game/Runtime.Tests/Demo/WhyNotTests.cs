@@ -50,6 +50,32 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNull(Says(), "nothing there: the plain word is the true one");
         }
 
+        /// <summary>"Staggered", and nobody near: "by what?" A dash that does not come says whose blow it was, or that he is still swinging.</summary>
+        [Test]
+        public void ADashThatDoesNotHappenSaysWhoseFaultItIs()
+        {
+            World w = Demo(ClassId.Warrior);
+            Actor a = w.Actors[0];
+            string Says() => WhyNot.Press(w, 0, PlayerReasons.ButtonDodge, PlayerReasons.RefusedStaggered);
+            a.SwingPending = true;
+            Assert.AreEqual(WhyNot.SwingFirst, Says());
+            a.SwingPending = false;
+            Assert.AreEqual(WhyNot.Wait, Says());
+            int enemy = Array.FindIndex(w.Actors, x => x != null && x.Team != a.Team);
+            w.Actors[enemy].Cls = ClassId.Farmer;
+            a.HitStunTicks = 5;
+            a.LastAttacker = enemy; a.LastCause = DamageCause.Melee;
+            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says());
+            a.HitStunTicks = 0; a.KVx = 2;
+            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says(), "he still slides from it");
+            a.LastCause = DamageCause.KaijuSlam;
+            Assert.AreEqual(WhyNot.KaijuHit, Says());
+            a.LastAttacker = 0; a.LastCause = DamageCause.Melee;
+            Assert.AreEqual(WhyNot.JustHit, Says(), "nobody is accused who did not do it");
+            a.StandUp = 1;
+            Assert.AreEqual(WhyNot.GettingUp, Says());
+        }
+
         /// <summary>The Miner's press that dug nothing had no words at all.</summary>
         [Test]
         public void ADigThatDoesNotHappenSaysWhy()

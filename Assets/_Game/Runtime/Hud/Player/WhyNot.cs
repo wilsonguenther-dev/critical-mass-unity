@@ -27,7 +27,7 @@ namespace CriticalMass.Runtime.Hud.Player
             NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
             SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
             NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG",
-            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT";
+            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST";
         /// <summary>The throw button with crystals in hand (a sentence already: it is the prompt's).</summary>
         public const string CrystalsStay = "Dark crystals can't be thrown", NothingToThrow = "Nothing to throw yet";
 
@@ -84,7 +84,7 @@ namespace CriticalMass.Runtime.Hud.Player
             switch (why)
             {
                 case PlayerReasons.RefusedCooldown: return ReadyIn(a.Cls == ClassId.Demolitions && dig ? "TNT READY" : "READY", Seconds(w, a, me, button));
-                case PlayerReasons.RefusedStaggered: return a.StandUp > 0 ? GettingUp : a.HitStunTicks > 0 ? JustHit : Wait;
+                case PlayerReasons.RefusedStaggered: return a.StandUp > 0 ? GettingUp : a.HitStunTicks > 0 || a.KVx != 0 || a.KVz != 0 ? HitBy(w, a) : button == PlayerReasons.ButtonDodge && a.SwingPending ? SwingFirst : Wait;
                 case PlayerReasons.RefusedNotYourClass: return dig ? NoButton : null;
                 case PlayerReasons.RefusedOutOfRange: return dig && a.Cls == ClassId.Healer ? AtTheEgg : null;
                 case PlayerReasons.RefusedCarryFull: return HandsFull;
@@ -93,6 +93,16 @@ namespace CriticalMass.Runtime.Hud.Player
                     return button == PlayerReasons.ButtonInteract ? PickUp(w, me) : null;
                 default: return null;
             }
+        }
+
+        static readonly string[] HitByClass = Array.ConvertAll(KillWords.ClassUpper, s => "THE ENEMY " + s + " JUST HIT YOU");
+
+        /// <summary>He is still reeling from a blow: whose? Somebody read "Staggered" with nobody beside him and asked by what.</summary>
+        static string HitBy(World w, Actor a)
+        {
+            if (a.LastCause == DamageCause.KaijuMelee || a.LastCause == DamageCause.KaijuSlam) return KaijuHit;
+            int by = a.LastAttacker;
+            return by >= 0 && by < w.ActorCount && w.Actors[by].Team != a.Team ? HitByClass[(int)w.Actors[by].Cls] : JustHit;
         }
 
         /// <summary>Why the bulb or the crystal beside him gives him nothing, or null when there is none.</summary>

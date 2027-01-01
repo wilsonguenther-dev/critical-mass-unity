@@ -113,6 +113,7 @@ namespace CriticalMass.Runtime.Hud
         {
             Memory.Forget();
             Camera.CameraTurnHint.Forget();
+            MoveHints.Forget();
             GuideHatch.NewPlayer();
         }
 

@@ -51,6 +51,8 @@ class-fun | 900 | 0 | -demoTour -tourPart class-fun -classFun -soundVolume 1 -no
 # for a yes): compare-films.py clear-screen clear-screen-hill. The light of a hit is in hit-looks-on.
 clear-screen | 900 | 0 | -demoTour -tourPart clear-screen -noDynamicScale -quality High
 clear-screen-hill | 900 | 0 | -demoTour -tourPart clear-screen -contestedHill -noDynamicScale -quality High
+# The same with jump and dash, their keys and the dash's seconds in a small box over the swing and the skill (MovesCorner, which waits for a yes): compare-films.py clear-screen moves-corner.
+moves-corner | 900 | 0 | -demoTour -tourPart clear-screen -movesCorner -noDynamicScale -quality High
 # The egg's last half minute and its hatch by its own clock, for each side, wild, and in third person; without and with HatchMoment (the painted egg both times), and the
 # old egg with it: compare-films.py hatch-moment hatch-moment-on.
 hatch-moment | 1300 | 0 | -demoTour -tourPart hatch-moment -soundVolume 1 -noDynamicScale -quality High
