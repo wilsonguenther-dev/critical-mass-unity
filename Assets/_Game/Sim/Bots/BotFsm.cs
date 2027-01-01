@@ -284,6 +284,7 @@ namespace CriticalMass.Sim.Bots
             st.PostX[id] = JsMath.F32(hill.X + JsMath.Cos(ang) * r);
             st.PostZ[id] = JsMath.F32(hill.Z + JsMath.Sin(ang) * r);
             st.PostUntil[id] = now + 2 + 2 * Rng.NextFloat(st.Rng);
+            HillWatch.NewPost(w, st, id);   // demo-hook
         }
 
         private static void StartUnstick(World w, BotsState st, int id, double now)
