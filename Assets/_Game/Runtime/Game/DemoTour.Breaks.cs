@@ -97,6 +97,66 @@ namespace CriticalMass.Runtime.Game
             _wallCamera.CutHome();
         }
 
+        /// <summary>-tourPart wall-falls: what a Warrior, a Miner and a Builder feel when they strike a wall: each of them breaks his own short
+        /// wall, his own tall one, the other team's and a raised block, in a clip each, and the log counts the swings.</summary>
+        IEnumerator WallFallStops()
+        {
+            yield return Press("roster.others", "CLEAR");
+            yield return Become(ClassId.Builder);
+            _wallCamera = FindAnyObjectByType<CameraFollowTarget>();
+            if (_wallCamera == null || !FindGround(out TourRoute.WallPlace at, out _wallYaw)) { Miss("wall-falls", "no camera, or no open ground on the map"); yield break; }
+            double near = at.WallX - 1.15 * at.Side, wallX = at.WallX, z = at.WallZ(0);
+            int cell = (int)System.Math.Floor(z) * World.Map.Width + (int)System.Math.Floor(wallX);
+            byte ground = World.Map.Cells[cell];
+            TeamId mine = Me.Team, theirs = mine == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            _aiming = false;
+            LookAt(wallX, z, 6.5f);
+            Coroutine look = StartCoroutine(KeepLooking());
+            int[] tiers = World.Config.Depth.Build.TierAtHutLevel;
+            World.Config.Depth.Build.TierAtHutLevel = new[] { 1 };   // tall walls without the hut's level; the film's own match only
+            foreach (ClassId who in new[] { ClassId.Builder, ClassId.Miner, ClassId.Warrior })
+                foreach (string what in new[] { "own-short", "own-tall", "their-short", "block" })
+                {
+                    yield return Become(ClassId.Builder);
+                    StandAt(0, at.StandX, z);
+                    Aim(wallX, z);
+                    World.Walls.Piece[0] = (byte)BuildPiece.Wall;
+                    World.Walls.Tall[0] = (byte)(what == "own-tall" ? 1 : 0);
+                    yield return Seconds(0.8f);
+                    int code = BuilderWalls.Build(World, 0, wallX, z);
+                    yield return Seconds(1f);
+                    if (what == "block") { code = BuilderWalls.Build(World, 0, wallX, z); yield return Seconds(0.8f); }
+                    if (what == "their-short") foreach (Barricade w in World.Barricades) if (w.Active) w.Team = theirs;
+                    if (who != ClassId.Builder) yield return Become(who);
+                    string name = $"wall-{who}-{what}".ToLowerInvariant();
+                    bool Down() => World.Map.Cells[cell] == ground && (World.Map.Lift == null || World.Map.Lift[cell] == 0);
+                    Aim(wallX, z);
+                    StandAt(0, near, z);
+                    yield return Seconds(0.4f);
+                    yield return BeginClip(name);
+                    int swings = 0;
+                    for (; swings < 12 && !Down(); swings++)
+                    {
+                        int before = Me.SwingTick;
+                        Mouse(true);
+                        yield return WaitFor(() => Me.SwingTick != before, 2f);
+                        Mouse(false);
+                        yield return Seconds(0.9f);
+                    }
+                    yield return Seconds(1f);
+                    Debug.Log($"{LogTag} {name}: code {code}, {swings} swings, down {Down()}");
+                    yield return Shoot(name + "-after", Down, $"it still stands after {swings} swings, code {code}");
+                    EndClip();
+                    foreach (Barricade w in World.Barricades) if (w.Active) w.Ttl = 0;
+                    yield return Seconds(1.2f);
+                    if (!Down()) { z = at.WallZ(1); cell = (int)System.Math.Floor(z) * World.Map.Width + (int)System.Math.Floor(wallX); LookAt(wallX, z, 6.5f); }
+                }
+            World.Config.Depth.Build.TierAtHutLevel = tiers;
+            _aiming = false;
+            StopCoroutine(look);
+            _wallCamera.CutHome();
+        }
+
         /// <summary>So many swings from here at what he aims at, in one clip, and a picture of what they left.</summary>
         IEnumerator Strikes(string name, double x, double z, int swings, System.Func<bool> ok, string why)
         {

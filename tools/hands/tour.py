@@ -34,7 +34,14 @@ def code(text, timeout=60):
 
 
 def playing():
-    return code("return UnityEditor.EditorApplication.isPlaying ? \"yes\" : \"no\";").splitlines()[-1].strip().strip('"') == "yes"
+    """Asked again when the Editor was too busy to answer: it closes the connection while it loads a scene."""
+    for left in range(9, -1, -1):
+        try:
+            return code("return UnityEditor.EditorApplication.isPlaying ? \"yes\" : \"no\";").splitlines()[-1].strip().strip('"') == "yes"
+        except (SystemExit, subprocess.TimeoutExpired):
+            if not left:
+                raise
+            time.sleep(3)
 
 
 def open_editor(log):
@@ -53,7 +60,7 @@ def run(part, out, switches, limit):
     fresh = DATA.parent / "empty-settings.txt"      # as on a computer that never ran the game; the Editor's own file stays as it is
     fresh.unlink(missing_ok=True)
     code("UnityEditor.EditorUtility.audioMasterMute = true; UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, \"hands\");"
-         f"CriticalMass.Runtime.Game.CmPrefs.SetFileForTests(\"{fresh}\");"
+         f"CriticalMass.Runtime.CmPrefs.SetFileForTests(\"{fresh}\");"
          "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(UnityEditor.EditorBuildSettings.scenes[0].path);"
          f"UnityEditor.SessionState.SetString(\"cm.tour.parts\", \"{part}\"); return 0;")
     unity("command", "--project-path", str(ROOT), "editor", "set_auto_tick")
@@ -73,7 +80,7 @@ def run(part, out, switches, limit):
             unity("command", "--project-path", str(ROOT), "editor.playmode", "stop")
         except SystemExit as e:
             print(e, file=sys.stderr)
-        code("UnityEditor.SessionState.EraseString(\"cm.tour.parts\"); CriticalMass.Runtime.Game.CmPrefs.SetFileForTests(null); return 0;")
+        code("UnityEditor.SessionState.EraseString(\"cm.tour.parts\"); CriticalMass.Runtime.CmPrefs.SetFileForTests(null); return 0;")
     for p in sorted(DATA.iterdir()):
         if p.name not in before or p.name.startswith("tour-") or p.name == "match-frames.csv":
             shutil.move(str(p), str(out / p.name))
