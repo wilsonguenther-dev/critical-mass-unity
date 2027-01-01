@@ -1,6 +1,6 @@
 // Demo tools: the kaiju is there for the last minute of a sandbox match. Off by default; while it is off this block is not in the
-// config fingerprint and a knocked-out kaiju stays down as long as ever. Measured with tools/data/last-act.sh, 240 seeds against even
-// computer enemies, 15 seconds down at the least, also inside the last minute: the side ahead at 1:00 won 78 in 100 (80 without).
+// config fingerprint and a knocked-out kaiju stays down as long as ever. Measured with tools/data/last-act.sh, 300 seeds, the enemies the
+// demo starts with: on its feet for 48 of the last 60 seconds (21 without); the side ahead at 1:00 won 88 in 100 (89 without).
 using System;
 using CriticalMass.Sim.Config;
 
