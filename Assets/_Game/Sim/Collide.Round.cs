@@ -50,8 +50,8 @@ namespace CriticalMass.Sim.Core
             if (onX && onZ)
             {
                 // In a notch: back out along the one wall or the other, whichever leads on.
-                TraceWall(w, x, z, 0, -dz, dx, 0, r, c.Look, ux, uz, out _, out _, out double a, out int endA, out double leadA);
-                TraceWall(w, x, z, -dx, 0, 0, dz, r, c.Look, ux, uz, out _, out _, out double b, out int endB, out double leadB);
+                TraceWall(w, x, z, 0, -dz, dx, 0, r, c.Look, ux, uz, out _, out _, out double a, out int endA, out double leadA, out _);
+                TraceWall(w, x, z, -dx, 0, 0, dz, r, c.Look, ux, uz, out _, out _, out double b, out int endB, out double leadB, out _);
                 if (endA != EndOpen || a > c.NotchReach) leadA = 0;
                 if (endB != EndOpen || b > c.NotchReach) leadB = 0;
                 if (leadA >= leadB) { tx = 0; tz = -dz; nx = dx; nz = 0; lead = leadA; }
@@ -66,14 +66,17 @@ namespace CriticalMass.Sim.Core
                 tz = onX ? dz : 0;
                 if (onX ? sz == 0 : sx == 0) { tx = onX ? 0 : 1; tz = onX ? 1 : 0; }
                 double with = ux * tx + uz * tz;   // 0 = straight at the wall, 1 = along it
-                TraceWall(w, x, z, tx, tz, nx, nz, r, c.Look, ux, uz, out _, out _, out double near, out int end, out double leadWith);
-                TraceWall(w, x, z, -tx, -tz, nx, nz, r, c.Look, ux, uz, out _, out _, out double far, out int endBack, out double leadBack);
+                TraceWall(w, x, z, tx, tz, nx, nz, r, c.Look, ux, uz, out _, out _, out double near, out int end, out double leadWith, out double onWith);
+                TraceWall(w, x, z, -tx, -tz, nx, nz, r, c.Look, ux, uz, out _, out _, out double far, out int endBack, out double leadBack, out double onBack);
                 lead = Math.Max(with, end == EndOpen ? leadWith : 0);
                 bool lean = with <= c.BrushMaxLean;
                 // Straight on, the two sides are equals: the nearer corner.
-                bool brushWith = end == EndOpen && near <= c.BrushReach, brushBack = lean && endBack == EndOpen && far <= c.BrushReach && !(brushWith && near <= far);
+                double reach = with < c.LeanFrom ? c.StraightReach : c.BrushReach;
+                bool brushWith = end == EndOpen && near <= reach, brushBack = lean && endBack == EndOpen && far <= reach && !(brushWith && near <= far);
                 bool stair = near + far <= c.NotchReach;   // one stair of a round wall: closed at one end, open at the other
-                if (end == EndPocket && endBack == EndOpen && stair && leadBack >= c.LeanFrom || brushBack && leadBack > lead)
+                // Back out of a stair only when that gets him further than its closed end does: from both ends of one stair the same answer,
+                // or he trembles on the spot between two of them.
+                if (end == EndPocket && endBack == EndOpen && stair && leadBack >= c.LeanFrom && onBack > onWith + 1e-3 || brushBack && leadBack > lead)
                 {
                     tx = -tx;
                     tz = -tz;
@@ -90,7 +93,7 @@ namespace CriticalMass.Sim.Core
             double budget = step * keep - Math.Sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
             double plain = (lx - px) * ux + (lz - pz) * uz;
             if (budget <= 0) return false;
-            TraceWall(w, x, z, tx, tz, nx, nz, r, budget, ux, uz, out double ox, out double oz, out _, out _, out _);
+            TraceWall(w, x, z, tx, tz, nx, nz, r, budget, ux, uz, out double ox, out double oz, out _, out _, out _, out _);
             if (!BoxFits(w, ox, oz, r)) return false;
             // The plain push-out already did as well on the same side (a corner it has just passed): keep it.
             if ((lx - px) * tx + (lz - pz) * tz >= 0 && plain >= (ox - px) * ux + (oz - pz) * uz && plain >= step * keep * lead) return false;
@@ -109,18 +112,22 @@ namespace CriticalMass.Sim.Core
             return keep > lead ? keep : lead;
         }
 
-        /// <summary>Along the rail of a slanting bridge (aStep: the step's own part along it, dl: what is left of its part across): the same share as along a wall.</summary>
-        private static double RailPace(World w, double aStep, double dl, double sx, double sz)
+        /// <summary>Along the rail of a slanting bridge (aStep: the step's own part along it, dl: what is left of its part across): the same share as along a wall,
+        /// and round the bridge's end, when that is as near as a corner he goes round.</summary>
+        private static double RailPace(World w, BridgeSpan s, double x, double z, double aStep, double dl, double sx, double sz)
         {
             double len = Math.Sqrt(sx * sx + sz * sz);
-            double along = len * PaceAlong(DemoHooks.Cfg(w).Slide, Math.Abs(aStep) / len);
+            SlideDemoConfig c = DemoHooks.Cfg(w).Slide;
+            double keep = PaceAlong(c, Math.Abs(aStep) / len), a = BridgeSpans.Along(s, x, z), end = aStep < 0 ? a : s.Len - a;
+            if (keep < c.KeepRound && end <= c.StraightReach && Math.Abs(aStep) > 1e-6 * len) keep = c.KeepRound;
+            double along = len * keep;
             double room = Math.Sqrt(Math.Max(0, len * len - dl * dl));
             if (along > room) along = Math.Max(room, Math.Abs(aStep));
             return aStep < 0 ? -along : along;
         }
 
-        /// <summary>Cosines and sines of 20, 40 and 60 degrees (literal constants, no trig call).</summary>
-        internal static readonly double[] AsideCos = { 0.93969262078590843, 0.76604444311897801, 0.5 }, AsideSin = { 0.34202014332566871, 0.64278760968653925, 0.86602540378443871 };
+        /// <summary>Cosines and sines of 20, 40, 60 and 80 degrees (literal constants, no trig call).</summary>
+        internal static readonly double[] AsideCos = { 0.93969262078590843, 0.76604444311897801, 0.5, 0.17364817766693041 }, AsideSin = { 0.34202014332566871, 0.64278760968653925, 0.86602540378443871, 0.98480775301220802 };
 
         /// <summary>Half on a slanting bridge, half on the land's stairs, where no rule above has an answer: the step turned by as little
         /// as gets it to a place he may stand.</summary>
@@ -144,6 +151,21 @@ namespace CriticalMass.Sim.Core
         /// <summary>The step does not head along the bridge (more than 65 degrees off its line, the rail's own measure): he is not crossing it.
         /// Anyone who is keeps the rail rules untouched, or he stalls at its mouth (BridgeCrossingSweepTests under the sandbox rules).</summary>
         private static bool AcrossRail(BridgeSpan s, double sx, double sz) => Math.Abs(sx * s.Ux + sz * s.Uz) < RailAlongFraction * Math.Sqrt(sx * sx + sz * sz);
+
+        /// <summary>Somebody who wants over bridge s stands beside its mouth with the land's edge before him: a step along the edge towards the bridge's line.</summary>
+        private static bool BesideMouth(World w, BridgeSpan s, double px, double pz, double sx, double sz, double r, bool xHit, bool zHit, out double ox, out double oz)
+        {
+            double l0 = BridgeSpans.Lateral(s, px, pz), go = Math.Min(Math.Abs(l0), DemoHooks.Cfg(w).Slide.KeepRound * Math.Sqrt(sx * sx + sz * sz));
+            if (xHit)
+            {
+                ox = px;
+                oz = JsMath.F32(pz + (l0 * s.Ux > 0 ? -go : go));
+                if (go > 1e-4 && ActorFits(w, ox, oz, r)) return true;
+            }
+            ox = JsMath.F32(px + (l0 * s.Uz > 0 ? go : -go));
+            oz = pz;
+            return zHit && go > 1e-4 && ActorFits(w, ox, oz, r);
+        }
 
         /// <summary>What stopped the sub-step is something that stands there (a wall, a crate, a raised block), not the land's edge.</summary>
         private static bool HitsSolid(World w, double px, double pz, double sx, double sz, double r, bool xHit, bool zHit)
@@ -191,15 +213,16 @@ namespace CriticalMass.Sim.Core
         /// Walks the body's square along the outline of the blocked cells for `length`, hand on the wall: from (x, z), going (tx, tz)
         /// with the wall on its (nx, nz) side; where the wall ends it turns round the corner, where another stands in the way it
         /// turns along that. Out: where it gets to, how long the first stretch was and how it ended, and the best share of the
-        /// distance walked that leads along (ux, uz), looked at from one unit on.
+        /// distance walked that leads along (ux, uz), looked at from one unit on; on = the furthest it gets along (ux, uz).
         /// </summary>
         private static void TraceWall(World w, double x, double z, int tx, int tz, int nx, int nz, double r, double length, double ux, double uz,
-            out double ex, out double ez, out double first, out int firstEnd, out double lead)
+            out double ex, out double ez, out double first, out int firstEnd, out double lead, out double on)
         {
             double x0 = x, z0 = z, gone = 0;
             first = 0;
             firstEnd = EndNone;
             lead = 0;
+            on = 0;
             for (int leg = 0; leg < 16 && length - gone > 1e-6; leg++)
             {
                 double trail = (tx != 0 ? x * tx : z * tz) - r;   // the back edge, counted along the way it goes
@@ -207,6 +230,7 @@ namespace CriticalMass.Sim.Core
                 double go = Math.Min(next, length - gone);
                 double went = Glide(w, ref x, ref z, tx, tz, go, r);
                 gone += went;
+                on = Math.Max(on, (x - x0) * ux + (z - z0) * uz);
                 if (firstEnd == EndNone) first += went;
                 bool stopped = went < go - 1e-4;
                 bool open = !stopped && go == next && !FaceBlocked(w, x, z, nx, nz, r);
