@@ -40,7 +40,7 @@ def spread(v, n=2000):
 
 def main():
     rows = read(sys.argv[1])
-    for enemy in ('Easy', 'Normal'):
+    for enemy in sorted({r['enemy'] for r in rows}):
         base = {r['seed']: r for r in rows if r['enemy'] == enemy and r['rule'] == 'off'}
         rules = []
         for r in rows:

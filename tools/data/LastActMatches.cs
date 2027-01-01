@@ -16,16 +16,17 @@ public static class LastActMatches
         int n = int.Parse(a[1]), seed0 = int.Parse(a[2]), first = int.Parse(a[3]), step = int.Parse(a[4]);
         using (var o = new StreamWriter(Path.Combine(a[0], "part-" + first + ".tsv")) { NewLine = "\n" })
             for (int k = first; k < n; k += step)
-                foreach (BotDifficulty enemy in new[] { BotDifficulty.Easy, BotDifficulty.Normal })
+                foreach (string enemy in a[6].Split(','))
                     foreach (string rule in a[5].Split(',')) Play(o, seed0 + k, Classes[k % Classes.Length], enemy, rule);
         return 0;
     }
 
     /// rule: off | SECONDS:LEAST:INSIDE
-    static void Play(StreamWriter o, int seed, ClassId cls, BotDifficulty enemy, string rule)
+    static void Play(StreamWriter o, int seed, ClassId cls, string enemy, string rule)
     {
         GameConfig c = GameConfig.CreateDefault();
         DemoRules.ApplySandbox(c);
+        if (enemy == "Balanced") c.Depth.Demo.Bots.Play(BotMix.Balanced);   // the demo as it starts: Easy ones that play better while the player's side leads
         if (rule != "off")
         {
             string[] p = rule.Split(':');
@@ -34,7 +35,7 @@ public static class LastActMatches
             c.Depth.Demo.LastAct.LeastDown = D(p[1]);
             c.Depth.Demo.LastAct.Inside = p[2] == "1";
         }
-        World w = World.CreateWorld(new WorldOptions { Seed = seed, TeamSize = DemoRules.TeamSize(c), HumanTeam = TeamId.Azure, HumanClass = cls, Config = c, BotDifficulty = enemy, Pace = 1 });
+        World w = World.CreateWorld(new WorldOptions { Seed = seed, TeamSize = DemoRules.TeamSize(c), HumanTeam = TeamId.Azure, HumanClass = cls, Config = c, BotDifficulty = enemy == "Normal" ? BotDifficulty.Normal : BotDifficulty.Easy, Pace = 1 });
         InputFrame scratch = SimInput.EmptyInput();
         int lead = 0, turns = 0, lateTurns = 0, head = 0, koA = 0, koC = 0, byKaiju = 0, kaijuKos = 0, lateKaijuKos = 0, lateUps = 0;
         double a60 = -1, c60 = 0, upLate = 0, hitsLate = 0;
