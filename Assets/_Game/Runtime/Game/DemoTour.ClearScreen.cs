@@ -18,7 +18,8 @@ namespace CriticalMass.Runtime.Game
 {
     /// <summary>
     /// -demoTour -tourPart clear-screen: one picture for each thing that was in a player's way on the match screen. In order: the bots
-    /// stand still with the demo controls closed and then open; the stray with its name; a small and a big load; the last hit on a
+    /// stand still with the demo controls closed and then open; the young kaiju, unmarked for a player and with its name for
+    /// a presenter; a small and a big load; the last hit on a
     /// pillar; an enemy in reach and then gone, with no frame left behind; both teams on the hill (with -contestedHill the ring says so);
     /// the kaiju's box after the hatch; and the player inside his own kaiju.
     /// </summary>
@@ -47,9 +48,14 @@ namespace CriticalMass.Runtime.Game
                 if (beside.Count > 0) StandAt(0, beside[0].X, beside[0].Z);
                 _lens.CutHome();
                 yield return Until(() => false, 0.6);
-                yield return Shoot("clear-stray", () => JuvenileView.Shown, "the stray is not drawn");
+                var young = FindAnyObjectByType<JuvenileHud>();
+                yield return Shoot("clear-young-player", () => JuvenileView.Shown && young != null && !young.Marked, "the young kaiju is marked like a goal");
+                yield return Tap(Key.F1);
+                yield return Seconds(0.5f);
+                yield return Shoot("clear-young-presenter", () => young != null && young.Marked, "the presenter does not see where it is");
+                yield return Tap(Key.F1);
             }
-            else Miss("clear-stray", "there is no stray in this match");
+            else Miss("clear-young-player", "there is no young kaiju in this match");
 
             foreach (int load in new[] { 4, 40 })
             {

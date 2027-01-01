@@ -56,17 +56,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheStrayHasOneNameThatIsNotTheEggsAndIsNeverCalledWild()
+        public void TheSmallKaijuIsYoungAndNeverCalledWild()
         {
             World w = World.CreateWorld(new WorldOptions { Config = GameConfig.CreateDefault(), Seed = 7, TeamSize = 2 });
             var c = new DemoPanelContext { World = w };
-            Assert.AreEqual("Stray: a small kaiju. It takes no side.", KaijuRows.YoungOne(c));
+            Assert.AreEqual("Young kaiju. It has no side yet.", KaijuRows.YoungOne(c));
             w.Match.Hatched = true;
             StringAssert.Contains("Egg hatched", KaijuRows.YoungOne(c));
-            foreach (string s in new[] { "kaiju", "young", "hatch", "baby" }) StringAssert.DoesNotContain(s, JuvenileHud.Name.ToLowerInvariant(), "that is the one in the egg");
             foreach (string s in new[] { KaijuRows.YoungOne(c), JuvenileHud.Name })
             {
-                StringAssert.Contains(JuvenileHud.Name.ToLowerInvariant(), s.ToLowerInvariant());
+                StringAssert.Contains("Young kaiju", s);
                 StringAssert.DoesNotContain("wild", s.ToLowerInvariant());
             }
         }

@@ -32,6 +32,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(RosterKeys.BadgeDue(true, true, false));
             Assert.IsFalse(RosterKeys.BadgeDue(false, true, false));
             Assert.IsFalse(RosterKeys.BadgeDue(true, true, true), "nor on the loading screen");
+            Assert.IsFalse(JuvenileHud.MarksDue(true, false), "the young kaiju is no goal: a player meets it, nothing points at it");
+            Assert.IsTrue(JuvenileHud.MarksDue(true, true));
+            Assert.IsFalse(JuvenileHud.MarksDue(false, true), "none in this match");
             Assert.IsFalse(JuvenileHud.HintDue(true, false));
             Assert.IsTrue(JuvenileHud.HintDue(true, true));
             Assert.IsFalse(JuvenileHud.HintDue(false, true));

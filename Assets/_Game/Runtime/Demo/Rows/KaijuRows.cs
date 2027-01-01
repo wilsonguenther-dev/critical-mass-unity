@@ -11,7 +11,7 @@ namespace CriticalMass.Runtime.Demo.Rows
         /// <summary>Two kaiju share the island: the big one from the egg and a small one that walks about from the start. Only a
         /// corrupted kaiju is ever called wild; the small one is harmless.</summary>
         public static string YoungOne(DemoPanelContext c) =>
-            c.World.Match.Hatched ? "Egg hatched. The stray takes no side." : "Stray: a small kaiju. It takes no side.";
+            c.World.Match.Hatched ? "Egg hatched. Young kaiju: no side yet." : "Young kaiju. It has no side yet.";
 
         public static void Register()
         {

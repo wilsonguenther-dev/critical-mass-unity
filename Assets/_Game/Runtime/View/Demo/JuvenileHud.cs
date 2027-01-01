@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.View.Demo
 {
     /// <summary>
-    /// The stray's one pointer (the small kaiju that walks about; "young kaiju" in the code) (a name over its head, or its face, an arrow and a distance on the screen's edge) and its one
+    /// For the presenter, while the demo controls are open: the young kaiju's one pointer (a name over its head, or its face, an arrow and a distance on the screen's edge) and its one
     /// icon on the minimap. The corruption number is in DemoHudView's kaiju box. Reads the World, never writes it.
     /// </summary>
     [DefaultExecutionOrder(210)]   // after the camera and GameHud
@@ -20,12 +20,18 @@ namespace CriticalMass.Runtime.View.Demo
     {
         const float EdgePad = 70f;
         const int SpreadId = 500;
-        /// <summary>Its one name, wherever a player reads it. Not "kaiju", "young" or "hatchling": those are the one in the egg. Never "wild":
-        /// that word means corrupted.</summary>
-        public const string Name = "Stray";
+        /// <summary>Never "wild": that word means corrupted.</summary>
+        public const string Name = "Young kaiju";
 
-        /// <summary>The way back from following it is a presenter's key: only beside the open demo controls (pure; tests).</summary>
+        /// <summary>Its name, its edge marker and its distance are a presenter's. A mark says "go there", and there is nothing to do there: a
+        /// player simply meets it, and "kaiju" on his screen is always the one from the egg (pure; tests).</summary>
+        public static bool MarksDue(bool shown, bool toolsOpen) => shown && toolsOpen;
+
+        /// <summary>The way back from following it is a presenter's key (pure; tests).</summary>
         public static bool HintDue(bool following, bool toolsOpen) => following && toolsOpen;
+
+        /// <summary>Its name or its edge marker is on the screen (films, tests).</summary>
+        public bool Marked => _tag != null && (_tag.gameObject.activeInHierarchy || _edge.gameObject.activeInHierarchy);
 
         public SimDriverBehaviour Driver;
         Canvas _canvas;
@@ -77,13 +83,14 @@ namespace CriticalMass.Runtime.View.Demo
             InteractUi.UpdateScale(_canvas);
             int tier = UiIcons.TierFor(_canvas.scaleFactor);
             if (!young) { Show(_tag, false); Show(_edge, false); return; }
-            _edgeIcon.Set(UiIcons.Young, tier);
             if (_map != null)
             {
                 _mapIcon.Set(UiIcons.Young, tier);
                 Vector2 px = _hud.MapProjection.ToPixel(JuvenileView.DrawnX, JuvenileView.DrawnZ);
                 _map.anchoredPosition = new Vector2(px.x, -px.y);
             }
+            if (!MarksDue(young, DemoHud.PanelOpen)) { Show(_tag, false); Show(_edge, false); return; }
+            _edgeIcon.Set(UiIcons.Young, tier);
             Point(w);
         }
 
