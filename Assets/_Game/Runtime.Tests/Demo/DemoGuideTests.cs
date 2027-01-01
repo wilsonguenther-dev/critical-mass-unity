@@ -251,14 +251,16 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void AFarmerFeedsUntilHisTeamLeadsAndNobodyStartsTooLate()
+        public void AFarmerFeedsUntilTheEggIsSafeAndNobodyStartsTooLate()
         {
             HudState s = State(false, -1, TeamId.Azure);
             s.Hatched = false; s.Kaiju = KaijuState.Egg; s.UntilHatch = 100; s.Cls = ClassId.Farmer;
             Assert.AreEqual(DemoGuide.FeedTheEgg, DemoHudWords.Line(GuideStep.None, s));
             s.AllegianceAzure = 5;
-            Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(GuideStep.None, s), "fed more than they did");
-            s.Team = TeamId.Crimson;
+            Assert.AreEqual(DemoGuide.FeedTheEgg, DemoHudWords.Line(GuideStep.None, s), "one piece more than they did is no reason to stop");
+            s.EggSafe = true;
+            Assert.AreEqual(DemoHudWords.Goal(s.Hill, s.Team, false), DemoHudWords.Line(GuideStep.None, s), "they cannot catch up any more");
+            s.Team = TeamId.Crimson; s.EggSafe = false;
             Assert.AreEqual(DemoGuide.FeedTheEgg, DemoHudWords.Line(GuideStep.None, s));
             s.UntilHatch = DemoHudWords.TooLateToFeed;
             Assert.AreEqual("Push Azure off the hill", DemoHudWords.Line(GuideStep.None, s));
@@ -287,10 +289,25 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoHudWords.TakeToTheEgg, Now(), "he has left the bulb: what he has goes to the egg");
             s.AtEgg = true;
             Assert.AreEqual(DemoGuide.HoldToFeed, Now());
-            s.AtEgg = false; s.Carry = CarryKind.None; s.CarryAmount = 0;
-            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(), "he has fed it and his team leads: one more on the hill");
-            s.AllegianceCrimson = 90;
-            Assert.AreEqual(DemoGuide.FeedTheEgg, Now(GuideStep.Stand));
+            s.AtEgg = false; s.Carry = CarryKind.None; s.CarryAmount = 0; s.HasFed = true;
+            foreach (GuideStep step in new[] { GuideStep.Follow, GuideStep.Stand, GuideStep.None }) Assert.AreEqual(DemoGuide.FetchMore, Now(step), "he has fed it: the next round, not the hill");
+            Assert.AreEqual(DemoAsk.FeedTheEgg, DemoHudWords.AskOf(Now(), s.Cls), "and the mark is at the next bulb");
+            s.InAFight = true;
+            Assert.AreEqual(DemoGuide.FetchMore, Now(), "a fight on his way does not send him to the hill");
+            s.OffHill = false;
+            Assert.AreEqual(DemoHudWords.OnTheHill, Now(GuideStep.None), "on the hill the bulbs wait for the end of the fight");
+            s.InAFight = false;
+            Assert.AreEqual(DemoGuide.FetchMore, Now(GuideStep.None));
+            s.OffHill = s.EggSafe = true;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(GuideStep.None), "they cannot catch up at the egg");
+            s.EggSafe = false; s.HillSlips = true;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(GuideStep.None), "they run away with the hill");
+            s.AtBulb = true;
+            Assert.AreEqual(DemoGuide.FetchMore, Now(GuideStep.None), "but nobody calls him away from the bulb he stands at");
+            s.AtBulb = s.HillSlips = false; s.UntilHatch = DemoHudWords.TooLateToFeed;
+            Assert.AreEqual(DemoHudWords.GoToTheHill, Now(GuideStep.None), "he would come too late");
+            s.UntilHatch = 230;
+            Assert.AreEqual(DemoGuide.FetchMore, Now(GuideStep.Stand));
             s.OffHill = false;
             Assert.AreEqual(DemoHudWords.OnTheHill, Now(GuideStep.Stand), "he stands there and it scores");
             s.OffHill = true; s.Hatched = true; s.Kaiju = KaijuState.Azure; s.UntilHatch = 0;
@@ -304,6 +321,21 @@ namespace CriticalMass.Runtime.Tests.Demo
                 s.Cls = c;
                 Assert.AreEqual(DemoHudWords.GoToTheHill, Now(), c + ": what he is best at is done there");
             }
+        }
+
+        /// <summary>Both take hold once and let go later, so the line does not go to and fro with every piece and every point.</summary>
+        [Test]
+        public void TheHillCallsAFarmerLateAndDoesNotFlicker()
+        {
+            Assert.IsFalse(HudState.IsEggSafe(false, 150, 60, 60), "nine pieces ahead and a minute to go");
+            Assert.IsTrue(HudState.IsEggSafe(false, 220, 60, 60));
+            Assert.IsTrue(HudState.IsEggSafe(true, 220, 80, 60), "two pieces for them do not change it back");
+            Assert.IsFalse(HudState.IsEggSafe(true, 220, 100, 60), "four do");
+            Assert.IsFalse(HudState.IsHillSlipping(false, 20, 49));
+            Assert.IsTrue(HudState.IsHillSlipping(false, 20, 50));
+            Assert.IsTrue(HudState.IsHillSlipping(true, 30, 50));
+            Assert.IsFalse(HudState.IsHillSlipping(true, 31, 50));
+            StringAssert.Contains("glowing bulb", DemoGuide.FetchMore);
         }
 
         [Test]

@@ -338,6 +338,7 @@ namespace CriticalMass.Net
             M(ref h, o.Dropped);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);
+            if (o.Picks != null) H_QuickPicksDemoState(ref h, o.Picks);
             {
                 var a6 = o.Queue;
                 if (a6 == null) M(ref h, -1);
@@ -1193,6 +1194,12 @@ namespace CriticalMass.Net
             A(ref h, o.Visits);
             D(ref h, o.X);
             D(ref h, o.Z);
+        }
+
+        private static void H_QuickPicksDemoState(ref ulong h, global::CriticalMass.Sim.Core.QuickPicksDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.Run);
         }
 
         private static void H_RosterDemoState(ref ulong h, global::CriticalMass.Sim.Core.RosterDemoState o)

@@ -85,7 +85,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var known = new Dictionary<string, DemoAsk>
             {
                 { DemoHudWords.GoToTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.HealingSpot, DemoAsk.StandOnTheHill }, { DemoHudWords.OnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.StayOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
-                { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
+                { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoGuide.FetchMore, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
                 { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
                 { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.HitAzures, DemoAsk.KnockItDown }, { DemoHudWords.HitCrimsons, DemoAsk.KnockItDown },
                 { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.KeepAway }, { DemoHudWords.NoScoreCrimson, DemoAsk.KeepAway },
@@ -102,13 +102,13 @@ namespace CriticalMass.Runtime.Tests.Demo
                     foreach (HillState h in Enum.GetValues(typeof(HillState)))
                         foreach (KaijuState k in Enum.GetValues(typeof(KaijuState)))
                             foreach (CarryKind carry in new[] { CarryKind.None, CarryKind.Biomass, CarryKind.Corruption })
-                                for (int bits = 0; bits < (carry == CarryKind.None ? 48 : 16); bits++)
+                                for (int bits = 0; bits < (carry == CarryKind.None ? 96 : 32); bits++)
                                 {
                                     var s = new HudState
                                     {
                                         HasPlayer = true, Alive = true, Hp = 80, MaxHp = 100, Team = TeamId.Azure, Cls = c, Hill = h, Kaiju = k, Hatched = k != KaijuState.Egg, UntilHatch = k == KaijuState.Egg ? 120 : 0,
                                         Carry = carry, CarryAmount = carry == CarryKind.None ? 0 : 5, ClockRemaining = 200,
-                                        OffHill = (bits & 1) != 0, AtEgg = (bits & 2) != 0, KaijuNear = (bits & 4) != 0, KaijuBlocksHill = (bits & 8) != 0 ? 0 : -1, Loose = (DemoHooks.LooseLoad)(bits >> 4),
+                                        OffHill = (bits & 1) != 0, AtEgg = (bits & 2) != 0, KaijuNear = (bits & 4) != 0, KaijuBlocksHill = (bits & 8) != 0 ? 0 : -1, Loose = (DemoHooks.LooseLoad)(carry == CarryKind.None ? bits / 16 % 3 : 0), HasFed = bits >= (carry == CarryKind.None ? 48 : 16),
                                     };
                                     string line = DemoHudWords.Line(step, s);
                                     Assert.IsTrue(known.ContainsKey(line), "nobody has said what this line asks for: " + line);

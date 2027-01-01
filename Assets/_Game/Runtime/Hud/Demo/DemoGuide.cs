@@ -33,6 +33,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>He has not done the goal of his class yet and can do it now: then it is his line whenever nothing is more urgent.</summary>
         public static bool GoalOpen { get; private set; }
+        /// <summary>He has fed the egg himself in this match.</summary>
+        public static bool HasFed => _guide != null && _guide.HasFed;
         /// <summary>The goal the line on the screen names now; the screen sets it with the line, so the mark never leads elsewhere than the words.</summary>
         public static DemoAsk Goal { get; internal set; }
         /// <summary>The goal the mark is for; None = it is the guide's step that has the mark.</summary>
@@ -169,7 +171,7 @@ namespace CriticalMass.Runtime.Hud
         {
             System.Array.Clear(Lines, 0, Lines.Length);
             System.Array.Clear(GoalLines, 0, GoalLines.Length);
-            _noUse = _feed = _hold = _putBack = null;
+            _noUse = _feed = _more = _hold = _putBack = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -188,7 +190,7 @@ namespace CriticalMass.Runtime.Hud
 
         public const string EggWarning = "The egg hatches in 10";
 
-        static string _noUse, _feed, _hold, _putBack;
+        static string _noUse, _feed, _more, _hold, _putBack;
 
         /// <summary>For whoever holds biomass no egg can take any more.</summary>
         public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
@@ -198,6 +200,10 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
         public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);
         public static string FeedWords(ControlDevice device) => TrialText.FillPlain(MatchWords.ShortGoals[(int)ClassId.Farmer], device);
+
+        /// <summary>A Farmer's next round, once he has fed it: the same bulb and the same button.</summary>
+        public static string FetchMore => _more ??= MoreWords(ControlBindings.ActiveDevice);
+        public static string MoreWords(ControlDevice device) => TrialText.FillPlain("The egg wants more. Hold {Interact} at a glowing bulb", device);
 
         /// <summary>He stands at the egg with something it takes.</summary>
         public static string HoldToFeed => _hold ??= HoldWords(ControlBindings.ActiveDevice);

@@ -55,6 +55,17 @@ namespace CriticalMass.Runtime.Hud
         public bool NoBulb;
         /// <summary>He has not done the goal of his class yet, and it can be done now (DemoGuide.GoalOpen; the screen sets it).</summary>
         public bool GoalOpen;
+        /// <summary>He has fed the egg himself in this match (DemoGuide.HasFed; the screen sets it): then he is told to fetch more.</summary>
+        public bool HasFed;
+        /// <summary>The egg needs no more from us: the other side cannot catch up before it hatches.</summary>
+        public bool EggSafe;
+        /// <summary>The other side runs away with the hill: every one of us is needed there, whatever he was doing.</summary>
+        public bool HillSlips;
+        /// <summary>What the egg got from us must lead by this much and by this much for each second left (a piece of biomass is 10; a side seldom brings more than one in
+        /// ten seconds); by how many points the hill slips; and both let go later than they take hold, so no line flickers.</summary>
+        public const double SafeLead = 100, SafePerSecond = 1, SafeSlack = 30, SlipsBy = 30, SlipsSlack = 10;
+        public static bool IsEggSafe(bool was, double ours, double theirs, double untilHatch) => ours - theirs >= SafeLead + SafePerSecond * untilHatch - (was ? SafeSlack : 0);
+        public static bool IsHillSlipping(bool was, double ours, double theirs) => theirs - ours >= SlipsBy - (was ? SlipsSlack : 0);
         /// <summary>Seconds on the clock until the hill opens, 0 = it is open (DemoConfig.HillOpensAfter).</summary>
         public int HillOpensIn;
         public const double HillSlack = 4, NearMetres = 12, NearLetsGo = 16;
@@ -108,7 +119,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HasFed = o.HasFed; EggSafe = o.EggSafe; HillSlips = o.HillSlips; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
@@ -173,6 +184,9 @@ namespace CriticalMass.Runtime.Hud
             Actor a = w.Actors[localId];
             ClassConfig cc = c.Class(a.Cls); // b15: the live row (combat feel rows in Full)
             s.Team = a.Team;
+            TeamId other = a.Team == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
+            s.EggSafe = HudState.IsEggSafe(s.EggSafe, m.Allegiance[a.Team], m.Allegiance[other], s.UntilHatch);
+            s.HillSlips = !s.NoHill && HudState.IsHillSlipping(s.HillSlips, m.HillSeconds[a.Team], m.HillSeconds[other]);
             s.Cls = a.Cls;
             s.Alive = a.Alive;
             s.Hp = (float)Math.Max(0, a.Hp);

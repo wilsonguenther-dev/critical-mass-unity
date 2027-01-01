@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1216 fields.
+1219 fields.
 
 ## (top level)
 
@@ -1301,3 +1301,6 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.KaijuSense.StepOut` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | Everybody steps out of its slam and its claw, not only who hunts it. |
 | `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out stays down for most of what is left: then nobody has it. |
 | `Depth.Demo.SecondHalf.DownSeconds` | 105 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | For this long, instead of KaijuConfig.KoSeconds. |
+| `Depth.Demo.QuickPicks.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | Each further pick without letting go of the button is faster; a hit, or a load handed in, starts from the beginning. For every class and both sides the same, and for the computer fighters too. |
+| `Depth.Demo.QuickPicks.Faster` | 0.82 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
+| `Depth.Demo.QuickPicks.Least` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
