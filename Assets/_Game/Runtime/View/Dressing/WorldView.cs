@@ -1731,6 +1731,7 @@ namespace CriticalMass.Runtime.View.Dressing
             mesh.GetUVs(3, d.UV3);
             for (int s = 0; s < mesh.subMeshCount; s++) d.Subs[s] = mesh.GetTriangles(s);
             if (PoolsPainted && mesh.name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal)) { DropOldPool(d); if (WaterLight.On) WaterLight.CalmBasin(d.V, d.C); }
+            if (HealSpot.On && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) HealSpot.Paint(d.V, d.C);
             if (WorldSwitches.On(WorldSwitch.Clear) && mesh.name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal)) CalmPad(d.C);
             if (WorldPolish2.On && WorldPolish2.HasWalk(mesh.name)) SeatBlocks(d, mesh.name);
             if (ContestedHill.Shown && mesh.name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal)) HitLooks2.InTurns(d.V, d.C);

@@ -789,7 +789,7 @@ namespace CriticalMass.Runtime.Menus
         double _idleT;
 
         public Texture Texture => _rt;
-        public bool HasModel => _current != null;
+        public bool HasModel => _current != null && _rt != null;
 
         void EnsureRig()
         {
@@ -807,20 +807,15 @@ namespace CriticalMass.Runtime.Menus
             _cam.fieldOfView = 26f;
             _cam.nearClipPlane = 0.05f;
             _cam.farClipPlane = 60f;
-            _rt = new RenderTexture(TexW, TexH, 24, RenderTextureFormat.ARGB32) { name = "Class Preview", antiAliasing = 4 };
-            _rt.Create();
+            _rt = PagePicture.Make("Class Preview", TexW, TexH, 24, 4);   // null: the camera stays off and the page shows the portrait
             _cam.targetTexture = _rt;
             _cam.enabled = false;
         }
 
-        // Integration batch 2 (#25 fix): with no graphics device (the -nographics test run) a camera that draws into a texture
-        // makes the pipeline log "RenderTexture.Create failed"; the preview simply stays off there.
-        static bool HasGraphics => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
-
         public void SetActive(bool on)
         {
             if (on) EnsureRig();
-            if (_cam != null) _cam.enabled = on && _current != null && HasGraphics;
+            if (_cam != null) _cam.enabled = on && HasModel;
         }
 
         public void Show(ClassId cls, TeamId team)
@@ -848,7 +843,7 @@ namespace CriticalMass.Runtime.Menus
                     Frame(m);
                 }
             }
-            if (_cam != null) _cam.enabled = _current != null && HasGraphics;
+            if (_cam != null) _cam.enabled = HasModel;
         }
 
         /// <summary>Points the camera at the model's bounds, three-quarter from slightly above.</summary>
@@ -891,8 +886,7 @@ namespace CriticalMass.Runtime.Menus
             if (_rt != null)
             {
                 if (_cam != null) _cam.targetTexture = null;
-                _rt.Release();
-                UnityEngine.Object.Destroy(_rt);
+                PagePicture.Drop(_rt);
                 _rt = null;
             }
             if (_rig != null) UnityEngine.Object.Destroy(_rig);

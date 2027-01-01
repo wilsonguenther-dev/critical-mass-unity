@@ -123,6 +123,7 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 case SimEventType.DeliverBiomass:
                     if (e.A != me) return;
+                    if (DemoHud.Active) SelfNews.Ate(w, Mathf.RoundToInt((float)e.Value));
                     {
                         float now = Allegiance(w, w.Actors[me].Team);
                         int gain = Mathf.RoundToInt(now - _allegiancePrev);

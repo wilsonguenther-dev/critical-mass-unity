@@ -44,6 +44,12 @@ namespace CriticalMass.Runtime.View.Demo
             return double.IsNaN(button) ? left : Math.Min(left, HatchStory.Pressed(button));
         }
 
+        /// <summary>Everybody looks at the kaiju now: from the held breath until it has grown up and roared.</summary>
+        public static bool OnStage(World w, double alpha) => HatchStory.OnStage(HatchClock.Now(w, alpha), HatchStory.Breath) || GrowingUp.Shining(w, out _, out _, out _);
+
+        /// <summary>The same with the last ten seconds before it: no hint stands on the screen then.</summary>
+        public static bool NoHints(World w, double alpha) => HatchStory.OnStage(HatchClock.Now(w, alpha), HatchStory.CountFrom) || GrowingUp.Shining(w, out _, out _, out _);
+
         /// <summary>Whose the egg would be now: the rules' own answer.</summary>
         public static KaijuState Leans(World w) => w.Match.Hatched ? w.Kaiju.State : Kaiju.ResolveHatch(w.Match);
 
@@ -318,6 +324,8 @@ namespace CriticalMass.Runtime.View.Demo
 
         /// <summary>t: seconds from the break, negative before. From the breath until he has roared.</summary>
         public static bool Looked(double t) => t >= -Breath && t < Roars + 0.7;
+        /// <summary>t: seconds from the break; lead: from so long before it. Until the growing up, which says for itself how long it lasts.</summary>
+        public static bool OnStage(double t, double lead) => t >= -lead && t < Awake + 1;
         public static double AirAt(double metres) => metres / AirSpeed;
         /// <summary>Degrees a second a body is tipped with.</summary>
         public static float AirTip(double metres) => (float)(130 * (1 - Clamp01(metres / AirReach)));

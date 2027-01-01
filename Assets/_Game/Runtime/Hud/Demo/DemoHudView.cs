@@ -954,6 +954,7 @@ namespace CriticalMass.Runtime.Hud
             float progress = -1f;
             int me = LocalSeat.Actor;
             bool view = ViewHintGate.Due(w.Match.Time, ViewHintGate.SinceChange((int)(Camera.GroundView.ViewOverride ?? GameSettings.CameraView), Time.unscaledTime), ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            bool turn = CameraTurnHint.Due && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             HandJob hand = s.HasPlayer ? DemoAsks.AtHand(w, me) : HandJob.None;
             int feeding = s.HasPlayer ? w.Actors[me].DeliverTicks : 0;
             if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or was hit: the egg got nothing
@@ -975,13 +976,14 @@ namespace CriticalMass.Runtime.Hud
             else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (FirstMinutes.On && GameSettings.GuideOn && w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds) { kind = 9; text = DemoHudWords.JustMoveWith; }
             else if (!(FirstMinutes.On && GameSettings.GuideOn) && DemoHudWords.MoveDue(w.Match.Time, LineWords)) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
-            else if (CameraTurnHint.Due && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
+            else if (turn && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
             else if (DemoPrompts.Ground.Fresh)
             {
                 kind = DemoPrompts.Ground.Action == null ? 3 : DemoPrompts.Ground.Hold ? 7 : 6; text = DemoPrompts.Ground.Words; action = DemoPrompts.Ground.Action; count = DemoPrompts.Ground.Count;
             }
             else if (Time.unscaledTime - BiomassThrow.EmptyPressAt < 2.5f) { kind = 8; text = load > 0 && s.Carry == CarryKind.Corruption ? Player.WhyNot.CrystalsStay : Player.WhyNot.NothingToThrow; }
-            else if (CameraTurnHint.Due) { kind = 10; text = TurnWords(); }
+            else if (turn) { kind = 10; text = TurnWords(); }
+            if (kind == 10) CameraTurnHint.Showed(Time.deltaTime);
             SetPrompt(kind, text, action, count, progress);
         }
 

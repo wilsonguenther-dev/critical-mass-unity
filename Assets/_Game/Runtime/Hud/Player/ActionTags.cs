@@ -77,6 +77,10 @@ namespace CriticalMass.Runtime.Hud.Player
             return Blocked;
         }
 
+        /// <summary>The demo says whose blow it was: one word over two fighters left a newcomer guessing.</summary>
+        public const string HeBlocked = "BLOCKED YOUR HIT", IBlocked = "YOU BLOCKED IT";
+        public static string Whose(string word, bool demo, bool mine) => !demo || word != Blocked ? word : mine ? IBlocked : HeBlocked;
+
         public const string Blocked = "BLOCKED", Dodged = "DODGED", TooClose = "TOO CLOSE";
         public const float GlanceRepeat = 2f;
 
@@ -236,7 +240,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public void OnBlocked(World w, int target, int code, double x, double z, double lost)
         {
             int amount = Mathf.RoundToInt((float)lost);
-            string text = BlockedWords(code, amount);
+            string text = Whose(BlockedWords(code, amount), DemoHud.Active, false);
             Vector3 at = PxProject.Point(w, x, z, TargetLift);
             bool glance = code == BlockedGlancing;
             Text t = glance
@@ -277,7 +281,7 @@ namespace CriticalMass.Runtime.Hud.Player
             if (code == PlayerReasons.BlockedParried) _words.NextSize = Mathf.RoundToInt(WorldWords.StrongSize * LargeWordScale);   // class moves: PARRY is large
             bool first = code == PlayerReasons.BlockedShield && FirstBlock(w);
             if (first) _words.NextScale = FirstBlockScale;
-            Text t = _words.Show(perfect ? PerfectWord : first ? FirstBlockWord : BlockedWords(code, 0), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, first ? FirstBlockSeconds : Seconds);
+            Text t = _words.Show(perfect ? PerfectWord : first ? FirstBlockWord : Whose(BlockedWords(code, 0), DemoHud.Active, true), 2400 + code, me, Vector3.zero, SelfLift, PxPalette.Cream, PxPalette.Brass, true, first ? FirstBlockSeconds : Seconds);
             if (first && t != null)
             {
                 _blockSaid = true;

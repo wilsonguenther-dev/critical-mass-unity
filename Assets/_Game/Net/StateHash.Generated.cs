@@ -1117,7 +1117,11 @@ namespace CriticalMass.Net
             A(ref h, o.DigTick);
             M(ref h, o.Level);
             M(ref h, o.LevelTick);
+            M(ref h, o.LookAt);
             M(ref h, o.Rest);
+            M(ref h, o.SeenTick);
+            D(ref h, o.SeenX);
+            D(ref h, o.SeenZ);
             A(ref h, o.Sharp);
             M(ref h, o.Stay);
             M(ref h, o.Wave ? 1 : 2);

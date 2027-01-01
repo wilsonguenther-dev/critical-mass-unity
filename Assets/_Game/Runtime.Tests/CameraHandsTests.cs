@@ -345,6 +345,15 @@ namespace CriticalMass.Runtime.Tests
                 Assert.IsTrue(CameraTurnHint.Done);
                 CameraTurnHint.Forget();
                 Assert.IsTrue(CameraTurnHint.Done, "remembered");
+                CmPrefs.DeleteKey(CameraTurnHint.PrefKey);
+                CameraTurnHint.Forget();
+                CameraTurnHint.Showed(CameraTurnHint.ShowSeconds - 1);
+                Assert.IsTrue(CameraTurnHint.Fresh);
+                CameraTurnHint.Showed(1);
+                Assert.IsFalse(CameraTurnHint.Fresh, "he never turned it: the words go all the same");
+                Assert.IsFalse(CameraTurnHint.Done, "but he has not learned it: the next player is told");
+                CameraTurnHint.Forget();
+                Assert.IsTrue(CameraTurnHint.Fresh);
             }
             finally
             {

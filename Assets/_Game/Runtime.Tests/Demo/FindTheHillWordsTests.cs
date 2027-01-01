@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     public sealed class FindTheHillWordsTests
     {
         [TearDown]
-        public void TearDown() => FirstMinutes.Override = HillTrail.Override = null;
+        public void TearDown() => CriticalMass.Runtime.Hud.Style.TvSize.Override = FirstMinutes.Override = HillTrail.Override = null;
 
         static HudState Far() => new HudState
         {
@@ -165,6 +165,153 @@ namespace CriticalMass.Runtime.Tests.Demo
                     }
             }
             finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>Where a height over his feet is drawn on a 1920 x 1080 screen by the camera that follows him (px from the bottom left), and px per u there.</summary>
+        static Vector2 Seen(double lift, double pitch, double distance, double pivot, double fov, out float perU)
+        {
+            double p = pitch * Math.PI / 180, back = distance * Math.Cos(p), down = lift - pivot - distance * Math.Sin(p);
+            double depth = back * Math.Cos(p) - down * Math.Sin(p);
+            perU = (float)(540 / Math.Tan(fov * Math.PI / 360) / depth);
+            return new Vector2(960f, 540f + (float)(back * Math.Sin(p) + down * Math.Cos(p)) * perU);
+        }
+
+        /// <summary>The hill on every side of him, in both views, with and without the boxes and at TV size: the mark is never on his own body, at no box, and inside
+        /// the picture; and it stands on his side of the hill, so the arrow on it leads on and not back over him.</summary>
+        [Test]
+        public void TheMarkIsNeverOnTheFighterHimself([Values] bool third, [Values] bool tv, [Values] bool prompt, [Values(50, 65, 90)] int fov, [Values(-10, 5, 14, 30, 50)] int pitch)
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = tv;
+            try
+            {
+                double tip = third ? pitch : CriticalMass.Runtime.Camera.GameplayCamera.PitchDeg, far = third ? CriticalMass.Runtime.Camera.FollowCamera.ThirdDistance : CriticalMass.Runtime.Camera.GameplayCamera.Distance,
+                    pivot = third ? CriticalMass.Runtime.Camera.FollowCamera.ThirdPivotHeight : 0, lens = third ? fov : CriticalMass.Runtime.Camera.GameplayCamera.FovDeg;
+                Vector2 feet = Seen(0, tip, far, pivot, lens, out float perU), head = Seen(DemoHillMark.BodyHigh, tip, far, pivot, lens, out _), chest = Seen(1, tip, far, pivot, lens, out _);
+                var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+                int n = 0;
+                Rect him = boxes[n++] = DemoHillMark.BodyBox(feet, head, DemoHillMark.BodyWide * perU, Mathf.Sin((float)tip * Mathf.Deg2Rad));
+                foreach (DemoBox b in Enum.GetValues(typeof(DemoBox)))
+                    if (DemoHudLayout.Shown(b, false) && (prompt || b != DemoBox.Prompt)) boxes[n++] = HudEdgeMarkers.ToSpace(DemoHudLayout.Of(b, true, false), 1920f, 1080f, 1f);
+                foreach (float size in new[] { DemoHillMark.Big, DemoHillMark.Later })
+                    for (int deg = 0; deg < 360; deg++)
+                    {
+                        string where = deg + " degrees at size " + size;
+                        var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
+                        int side = 0;
+                        Vector2 half = DemoHillMark.Half * size, at = HudEdgeMarkers.NearTheRay(chest, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, 0, ref side);
+                        Rect mine = HudEdgeMarkers.Box(at, half, 1f);
+                        Assert.IsTrue(mine.xMin >= 0f && mine.yMin >= 0f && mine.xMax <= 1920f && mine.yMax <= 1080f, where + ": out of the picture");
+                        Assert.AreEqual(him, boxes[0], "his body is still in the list");
+                        for (int i = 0; i < n; i++) Assert.IsFalse(mine.Overlaps(boxes[i]), where + (i == 0 ? ": on himself" : ": at box " + i));
+                        // at his shoulder only where the boxes leave no room lower down on that side of him
+                        if (Vector2.Angle(at - chest, dir) > 91f)
+                            for (float x = half.x; x <= 1920f - half.x; x += 12f)
+                                for (float y = half.y; y <= 1080f - half.y; y += 12f)
+                                    Assert.IsFalse(Vector2.Angle(new Vector2(x, y) - chest, dir) < 60f && Clear(new Vector2(x, y), half, boxes, n), where + ": there is room at " + x + ", " + y);
+                    }
+            }
+            finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        static bool Clear(Vector2 p, Vector2 half, Rect[] boxes, int n)
+        {
+            Rect r = HudEdgeMarkers.Box(p, half + new Vector2(36f, 36f), 1f);
+            if (p.x < 102f || p.y < 118f || p.x > 1818f || p.y > 962f) return false;
+            for (int i = 0; i < n; i++) if (r.Overlaps(boxes[i])) return false;
+            return true;
+        }
+
+        /// <summary>The kaiju anywhere round him, small, grown and as large as it is from behind him, and the hill on every side: in its moment the mark is never on its
+        /// head or chest, and off all of it wherever that leaves a place; after the moment never on head and chest while there is a place.</summary>
+        [Test]
+        public void TheMarkIsNeverOnTheKaijusHeadAndChest([Values] bool strict, [Values(150, 320, 620)] int wide, [Values(-500, -200, 0, 300, 600)] int beside, [Values(-250, 0, 200)] int up)
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = false;
+            try
+            {
+                var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+                Vector2 me = new Vector2(960f, 540f);
+                boxes[0] = DemoHillMark.BodyBox(new Vector2(960f, 505f), new Vector2(960f, 575f), 28f, 0.8f);
+                int n = 2;
+                foreach (DemoBox b in Enum.GetValues(typeof(DemoBox)))
+                    if (DemoHudLayout.Shown(b, false) && b != DemoBox.Prompt) boxes[n++] = HudEdgeMarkers.ToSpace(DemoHudLayout.Of(b, true, false), 1920f, 1080f, 1f);
+                var whole = new Rect(960f + beside - wide * 0.5f, 540f + up - wide * 0.6f, wide, wide * 1.2f);
+                var face = Rect.MinMaxRect(whole.xMin, whole.yMin + whole.height * DemoHillMark.ChestFrom, whole.xMax, whole.yMax);
+                Vector2 half = DemoHillMark.Half * DemoHillMark.Later;
+                int hidden = 0, onLegs = 0;
+                for (int deg = 0; deg < 360; deg += 3)
+                {
+                    var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
+                    int side = 0;
+                    Vector2? last = null;
+                    bool shown = HudEdgeMarkers.OffTheKaiju(me, dir, half, 1920f, 1080f, 1f, 70f, boxes, n, 0, 1, whole, face, strict, ref side, ref last, out Vector2 at);
+                    Assert.AreEqual(face, boxes[1], "the other marks keep off head and chest");
+                    if (!shown) { hidden++; continue; }
+                    Rect mine = HudEdgeMarkers.Box(at, half, 1f);
+                    Assert.IsFalse(mine.Overlaps(face), deg + " degrees: on head or chest");
+                    if (strict && mine.Overlaps(whole)) onLegs++;
+                }
+                Assert.AreEqual(0, hidden, "there is room for it beside the kaiju");
+                Assert.AreEqual(0, onLegs, "and off its legs as well");
+            }
+            finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>It fills the picture: in its moment the mark is put away, later it may stand there. And while it sways the mark does not leap from one side to the other.</summary>
+        [Test]
+        public void TheMarkGivesWayToAKaijuThatFillsThePictureAndDoesNotLeap()
+        {
+            var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+            boxes[0] = HudEdgeMarkers.Nowhere;
+            Vector2 half = DemoHillMark.Half * DemoHillMark.Later, me = new Vector2(960f, 540f);
+            var all = new Rect(0f, 0f, 1920f, 1080f);
+            int side = 0;
+            Vector2? last = null;
+            Assert.IsFalse(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, all, all, true, ref side, ref last, out _));
+            Assert.IsTrue(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, all, all, false, ref side, ref last, out _));
+            last = null;
+            Vector2 before = Vector2.zero;
+            for (int f = 0; f < 240; f++)
+            {
+                float sway = 25f * Mathf.Sin(f * 0.2f);
+                var kaiju = new Rect(760f + sway, 640f, 400f, 440f);
+                Assert.IsTrue(HudEdgeMarkers.OffTheKaiju(me, Vector2.up, half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, 1, kaiju, kaiju, true, ref side, ref last, out Vector2 at));
+                Assert.IsFalse(HudEdgeMarkers.Box(at, half, 1f).Overlaps(kaiju));
+                if (f > 0) Assert.Less((at - before).magnitude, 200f, "frame " + f);
+                before = at;
+            }
+        }
+
+        /// <summary>The hill straight behind him in third person: beside his legs, low, and it does not jump from side to side while he sways.</summary>
+        [Test]
+        public void BehindHimTheMarkKeepsItsSide()
+        {
+            CriticalMass.Runtime.Hud.Style.TvSize.Override = false;
+            Vector2 feet = Seen(0, 14, 4.4, 2.2, 65, out float perU), head = Seen(DemoHillMark.BodyHigh, 14, 4.4, 2.2, 65, out _), chest = Seen(1, 14, 4.4, 2.2, 65, out _);
+            var boxes = new Rect[HudEdgeMarkers.MaxPanels];
+            boxes[0] = DemoHillMark.BodyBox(feet, head, DemoHillMark.BodyWide * perU, 0.24f);
+            boxes[1] = HudEdgeMarkers.ToSpace(DemoHudLayout.Of(DemoBox.Prompt, true, false), 1920f, 1080f, 1f);
+            Vector2 half = DemoHillMark.Half * DemoHillMark.Big;
+            var others = new[] { boxes[1] };
+            Assert.IsTrue(HudEdgeMarkers.Box(HudEdgeMarkers.NearTheRay(chest, Vector2.down, half, 1920f, 1080f, 1f, 70f, others, 1), half, 1f).Overlaps(boxes[0]), "without his body in the list it lies on his legs");
+            foreach (int start in new[] { -40, 40 })
+            {
+                int side = 0;
+                Vector2 Put(float lean) => HudEdgeMarkers.NearTheRay(chest, new Vector2(Mathf.Sin(lean * Mathf.Deg2Rad), -Mathf.Cos(lean * Mathf.Deg2Rad)), half, 1920f, 1080f, 1f, 70f, boxes, 2, 0, ref side);
+                Put(start);
+                int kept = side;
+                Assert.AreEqual(Math.Sign(start), kept, "on the side the hill is on");
+                Vector2 rest = Put(0f);
+                Assert.Less(rest.y, chest.y, "low, beside his legs");
+                for (int i = 0; i < 60; i++)
+                {
+                    Vector2 at = Put(12f * Mathf.Sin(i * 0.7f));
+                    Assert.AreEqual(kept, side, "it jumped over him");
+                    Assert.Less((at - rest).magnitude, 1f, "it is at rest while he sways");
+                }
+                Put(-start);
+                Assert.AreEqual(-kept, side, "the hill is on the other side now");
+            }
         }
 
         [Test]

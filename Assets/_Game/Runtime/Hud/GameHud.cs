@@ -1298,6 +1298,13 @@ namespace CriticalMass.Runtime.Hud
                 hillMark = DemoHillMark.Over(Math.Sqrt(ax * ax + az * az), DemoHillMark.OnSomebody(w, cam,
                     HudEdgeMarkers.Box(hp, new Vector2(60f, 44f) * hill, scale), Driver != null ? Driver.Alpha : 1.0));
             }
+            if (DemoHud.Active) HudEdgeMarkers.Himself(DemoHillMark.MyBody(w, cam, LocalSeat.Actor, Driver != null ? Driver.Alpha : 1.0));
+            if (DemoHud.Active)
+            {
+                double now = Driver != null ? Driver.Alpha : 1.0;
+                Rect whole = DemoHillMark.KaijuBody(w, cam, now, out Rect face);
+                HudEdgeMarkers.Beast(whole, face, CriticalMass.Runtime.View.Demo.HatchMoment.OnStage(w, now));
+            }
             bool quiet = DemoHud.Active && DemoGuide.Quiet;   // no mark at all in the first seconds
             hillMark &= !quiet;
             var hm = (RectTransform)_hillMarker.transform.parent;
@@ -1348,17 +1355,22 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The hill's mark of the sandbox match: on the side he has to walk to, with the metres of the way, and never put away while the hill is out of
-        /// the picture.</summary>
+        /// the picture, but for a moment when the kaiju that hatches or roars leaves it no room.</summary>
         void HillPointer(World w, UnityEngine.Camera cam, HudState s, bool on, float scale, float sw, float sh, float size)
         {
             RectTransform p = _ptr[0];
-            if (p.gameObject.activeSelf != on) p.gameObject.SetActive(on);
-            if (!on) return;
+            if (!on)
+            {
+                if (p.gameObject.activeSelf) p.gameObject.SetActive(false);
+                return;
+            }
             double alpha = Driver != null ? Driver.Alpha : 1.0;
             float angle = HillGuide.Angle(cam, w, LocalSeat.Actor, alpha), rad = angle * Mathf.Deg2Rad;
             Vector3 me = cam.WorldToScreenPoint(SimSpace.ToWorld(s.PlayerX, GroundHeight.At(w.Map, s.PlayerX, s.PlayerZ) + 1.0, s.PlayerZ));
             Vector2 from = me.z > 0f ? new Vector2(me.x, me.y) : new Vector2(sw * 0.5f, sh * 0.5f);
-            Vector2 pos = HudEdgeMarkers.PlaceHill(from, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), DemoHillMark.Half * size, sw, sh, scale, 1f, 70f * scale);
+            on = HudEdgeMarkers.PlaceHill(from, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), DemoHillMark.Half * size, sw, sh, scale, 1f, 70f * scale, out Vector2 pos);
+            if (p.gameObject.activeSelf != on) p.gameObject.SetActive(on);
+            if (!on) return;   // no room beside the kaiju while everybody looks at it
             p.anchoredPosition = pos / scale;
             _hillMark.Point(angle, s.Hill);
             HudText.Set(_ptrDist[0], DemoHudWords.Metres(HillGuide.Metres));
