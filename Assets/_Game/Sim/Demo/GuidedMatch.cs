@@ -380,10 +380,12 @@ namespace CriticalMass.Sim.Core
         public bool Ground(World w, int me, out double x, out double z)
         {
             if (Place(w, me, out x, out z)) return true;
-            if ((Step != GuideStep.Crown && Step != GuideStep.Follow) || me < 0 || me >= w.ActorCount) return false;
+            // Told to stand in the ring and knocked out of it: the mark shows the way back in.
+            bool inRing = Step == GuideStep.Ring || Step == GuideStep.Stand;
+            if ((!inRing && Step != GuideStep.Crown && Step != GuideStep.Follow) || me < 0 || me >= w.ActorCount) return false;
             HillDef hill = w.Map.Hill;
             double dx = w.X[me] - hill.X, dz = w.Z[me] - hill.Z, d = Math.Sqrt(dx * dx + dz * dz), r = w.Config.Hill.Radius - 1;
-            if (d <= r) return false;
+            if (d <= (inRing ? w.Config.Hill.Radius : r)) return false;
             x = hill.X + dx / d * r;
             z = hill.Z + dz / d * r;
             return true;
