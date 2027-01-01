@@ -90,8 +90,9 @@ namespace CriticalMass.Runtime.View.Demo
         public bool Now { get; private set; }
 
         /// <summary>One picture. rules: where the rules have it; busy: it winds up, slams, or has just struck; hurry: HatchWalk.MustBeThere;
-        /// down: it is knocked out or getting up.</summary>
-        public void Step(double hatchTime, double simTime, double dSim, Vector3 rules, bool busy, bool hurry, bool down)
+        /// down: it is knocked out or getting up. age: with the waking rule on, the seconds since the rules let it begin to grow up (below 0: not
+        /// yet); the picture then keeps their time. NaN without that rule: the picture finds its own moment.</summary>
+        public void Step(double hatchTime, double simTime, double dSim, Vector3 rules, bool busy, bool hurry, bool down, double age = double.NaN)
         {
             Now = false;
             if (!hatchTime.Equals(_hatch))
@@ -103,15 +104,17 @@ namespace CriticalMass.Runtime.View.Demo
                 _drawn = rules;
             }
             double since = simTime - hatchTime;
+            bool ruled = !double.IsNaN(age);
             if (!_known)
             {
                 _known = true;
-                if (!(since < ArtMapping.HatchlingSeconds)) { Grown = true; _at = double.NegativeInfinity; }   // who joins later sees it grown
+                if (ruled ? age >= Charge : !(since < ArtMapping.HatchlingSeconds)) { Grown = true; _at = double.NegativeInfinity; }   // who joins later sees it grown
             }
             if (!Grown)
             {
                 if (simTime < _at - Charge || down) _at = double.NaN;   // the clock went back; it was knocked out: later, when it is up
-                if (double.IsNaN(_at) && !down && since >= ArtMapping.HatchlingSeconds - Charge && (!busy || since >= ArtMapping.HatchlingSeconds - Charge + Patience)) _at = simTime + Charge;
+                if (ruled) _at = age >= 0 && !down ? simTime - age + Charge : double.NaN;
+                else if (double.IsNaN(_at) && !down && since >= ArtMapping.HatchlingSeconds - Charge && (!busy || since >= ArtMapping.HatchlingSeconds - Charge + Patience)) _at = simTime + Charge;
                 if (simTime >= _at) { Grown = Now = true; }
             }
             U = double.IsInfinity(_at) ? double.NaN : simTime - _at;

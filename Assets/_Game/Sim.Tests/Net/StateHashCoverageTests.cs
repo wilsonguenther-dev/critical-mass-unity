@@ -66,6 +66,7 @@ namespace CriticalMass.Sim.Tests.Net
         {
             ["World.Moves"] = "class moves state: allocated only when a MovesConfig switch is on (Full rules)",
             ["World.Demo"] = "demo tools state: allocated only in a sandbox match (DemoConfig.On, Full rules)",
+            ["DemoState.Waking"] = "how awake the kaiju is: allocated only with DemoConfig.Waking on",
             ["InputFrame.Guard"] = "class moves GUARD held: false unless the player holds it",
             ["InputFrame.JumpHeld"] = "class moves JUMP held: false unless the player holds it",
         };

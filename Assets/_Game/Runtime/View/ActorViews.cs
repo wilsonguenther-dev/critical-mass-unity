@@ -786,7 +786,7 @@ namespace CriticalMass.Runtime.View
             if (grows)
             {
                 bool strikes = blowIn < double.PositiveInfinity || simTime - _slamAt < Anim.KaijuAnimator.StrikeSeconds || simTime - _kaijuAnim.LastStrikeAt < Anim.KaijuAnimator.StrikeSeconds;
-                _growing.Step(_hatchTime, simTime, dSim, SimSpace.ToWorld(x, h, z), strikes, Demo.HatchWalk.MustBeThere(false, blowIn), k.KoIn > 0 || _kaijuAnim.Stays(_hatchling, w, simTime));
+                _growing.Step(_hatchTime, simTime, dSim, SimSpace.ToWorld(x, h, z), strikes, Demo.HatchWalk.MustBeThere(false, blowIn), k.KoIn > 0 || _kaijuAnim.Stays(_hatchling, w, simTime), DemoHooks.GrowingFor(w, a));
                 key = _growing.Grown ? ArtMapping.KaijuAdult : ArtMapping.KaijuHatchling;
             }
             _kaijuAnim.Growing = grows ? _growing : null;
@@ -867,6 +867,7 @@ namespace CriticalMass.Runtime.View
                 KaijuExpression face = ArtMapping.KaijuExpressionFor(k.State, m == _hatchling ? simTime - _hatchTime : double.NegativeInfinity,
                     kaijuAttacking, kaijuHurt, false, simTime);
                 if (grows && !kaijuAttacking && !kaijuHurt && _growing.U >= 0 && _growing.U < Demo.GrowingUp.RoarAt) face = KaijuExpression.Sleepy;
+                if (!DemoHooks.KaijuAwake(w) && !kaijuAttacking && !kaijuHurt) face = KaijuExpression.Sleepy;   // the waking rule: who looks at it sees that it is not awake yet
                 m.SetMaterial(ArtMaterials.ForGlow(m.Spec, glow, face));
                 _kaijuAnim.Face = face;   // rig-kaiju-2: the vertex-colour face shows it with the jaw and head
                 if (painted) { }   // ShrineEgg poses it
