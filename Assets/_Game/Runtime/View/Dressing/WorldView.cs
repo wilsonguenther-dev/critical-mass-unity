@@ -119,6 +119,7 @@ namespace CriticalMass.Runtime.View.Dressing
         private struct SwayInfo
         {
             public float PivotX, PivotZ, SpanA, SpanB;
+            public int Span;
             public byte Kind;
             public WorldPolish2.Tone Tone;
         }
@@ -691,7 +692,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 bool layout = p.Piece.StartsWith("cm_layout_", StringComparison.Ordinal);
                 if (only != null && !layout && !only.Contains(chunk)) continue;
                 Vector3 pivot = p.Matrix.MultiplyPoint3x4(Vector3.zero);
-                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
+                var sw = new SwayInfo { PivotX = pivot.x, PivotZ = pivot.z, SpanA = p.SpanA, SpanB = p.SpanB, Span = p.Span, Kind = layout ? (byte)0 : WorldKit.SwayKind(p.Piece) };
                 if (polish) sw.Tone = WorldPolish2.ToneOf(p, _map.Width);
                 for (int level = 0; level < SceneryLod.Levels; level++)
                 {
@@ -1034,6 +1035,7 @@ namespace CriticalMass.Runtime.View.Dressing
             TerrainEdits.Sync(w);
             WaterLight.Yaw = (float)MatchYaw();
             Plan = PlanEdited();
+            BridgeGive.Use(Plan.Spans);
             double tPlan = st.Elapsed.TotalMilliseconds;
             _stage = "field start";
             int chunksX0 = (_map.Width + ChunkSize - 1) / ChunkSize, chunksZ0 = (_map.Height + ChunkSize - 1) / ChunkSize;
@@ -1814,6 +1816,7 @@ namespace CriticalMass.Runtime.View.Dressing
                                     px = round.x;
                                     pz = round.z;
                                 }
+                                if (sw.Kind == 5 && BridgeGive.On) wgt = BridgeGive.Weight(sw.Span - 1, v[j].x, -v[j].z);   // the very number the feet use
                                 if (wgt > 0f) sways = true;
                                 uv5.Add(new Vector4(px, pz, wgt, sw.Kind == 5 && job.WaterLight ? 5f + 0.4f * WaterLight.Rope(d.V[i]) : sw.Kind));
                             }

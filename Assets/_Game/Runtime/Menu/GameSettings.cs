@@ -54,6 +54,7 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Reduce motion (1 on, default 0): no camera shake, no combat zoom, no Kaiju spotlight.</summary>
         public const string ReduceMotionKey = "cm.reducedMotion";   // one key: StoryIntro, AttractMode, big moments and world reactions read it too
         public const string DamageNumbersKey = "cm.damagenumbers";
+        public const string GuideKey = "cm.demo.guide";
         /// <summary>px lane C (2026-11-22): the directional hit kick's scale (0 off .. 1.5; default 1). Separate from the
         /// accessibility CAMERA SHAKE slider; REDUCE MOTION zeroes the kick whatever this says.</summary>
         public const string HitKickKey = "cm.access.hitKick";
@@ -90,7 +91,7 @@ namespace CriticalMass.Runtime.Menu
         public static readonly string[] AllKeys =
         {
             MasterKey, MusicKey, EffectsKey, MuteMusicKey, MuteEffectsKey, MuteInBackgroundKey, AnnouncerKey, LessSoundKey, ColourBlindTeamsKey, WidthKey, HeightKey, FullScreenKey, VSyncKey, QualityKey, ShakeKey,
-            DamageNumbersKey, BloodKey, GoreKey, FpsCapKey, BgThrottleKey, MoveAssistKey, KeysFollowMapKey, CancelButtonKey, GroundCameraKey, "cm.camera.heading", CameraViewKey, CameraManualKey, CameraSensKey, CameraFovKey, CameraInvertYKey, PrefsVersionKey,
+            DamageNumbersKey, GuideKey, BloodKey, GoreKey, FpsCapKey, BgThrottleKey, MoveAssistKey, KeysFollowMapKey, CancelButtonKey, GroundCameraKey, "cm.camera.heading", CameraViewKey, CameraManualKey, CameraSensKey, CameraFovKey, CameraInvertYKey, PrefsVersionKey,
             ShakeScaleKey, ReduceFlashingKey, IntenseFlashingKey, ReduceMotionKey, IntroAtLaunchKey, IntroSubtitlesKey, HitKickKey,
             CombatCameraKey, CombatCameraStrengthKey,
         };
@@ -193,6 +194,8 @@ namespace CriticalMass.Runtime.Menu
         /// <summary>Same setting as ReduceMotion (world reactions' name): sway, springs, launches and the edge flash at 25%.</summary>
         public static bool ReducedMotion { get => ReduceMotion; set => ReduceMotion = value; }
         /// <summary>Floating damage numbers shown.</summary>
+        /// <summary>The demo's guide: who you are, a first job, what wins. Every match until the egg hatches.</summary>
+        public static bool GuideOn { get => GetB(GuideKey, true); set => SetB(GuideKey, value); }
         public static bool DamageNumbers { get => GetB(DamageNumbersKey, true); set => SetB(DamageNumbersKey, value); }
         /// <summary>px lane C: the hit kick scale (HitKickKey), clamped 0..HitKickMax; tests may pin it with HitKickOverride.</summary>
         public static float HitKickScale

@@ -107,6 +107,20 @@ namespace CriticalMass.Runtime.Game
             });
         }
 
+        /// <summary>The middles of the longer planked bridges, all of them deck for 4 u each way along it.</summary>
+        public static List<Spot> Bridges(World w)
+        {
+            var found = new List<Spot>();
+            foreach (CriticalMass.Sim.Maps.BridgeSpan s in CriticalMass.Sim.Maps.BridgeSpans.All)
+            {
+                double x = (s.X0 + s.X1) * 0.5, z = (s.Z0 + s.Z1) * 0.5;
+                bool deck = true;
+                for (int k = -4; k <= 4 && deck; k++) deck = MapGrid.CellAt(w.Map, (int)Math.Floor(x + s.Ux * k), (int)Math.Floor(z + s.Uz * k)) == Cell.Bridge;
+                if (deck && found.Count < Most) found.Add(new Spot(x, z, x, z));
+            }
+            return found;
+        }
+
         /// <summary>n places round him that his slam reaches, as far from each other as the ground allows; fewer when there is no room.</summary>
         public static List<PointXZ> Round(World w, double x, double z, int n)
         {

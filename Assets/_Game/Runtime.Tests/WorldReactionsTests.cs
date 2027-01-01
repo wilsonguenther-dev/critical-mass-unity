@@ -226,6 +226,9 @@ namespace CriticalMass.Runtime.Tests
                 // the filmed demo match (capture runs only, like GoreShots): once per tick it counts what the rules say its own player
                 // did, refused topples and digs among them. Those carry no WorldForce, and nothing is drawn or pushed from them
                 "Game/DemoTour.WholeMatch.cs",
+                // the class signs (ClassFun, sandbox only, behind its switch): once per tick a heal on a friend who was nearly gone, a
+                // load into the egg, who a blast hurt. HealLanded and DeliverBiomass carry no WorldForce, and nothing is pushed
+                "View/ClassFun/ClassFunCore.cs",
             };
             var readers = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\.EventHead\b"))

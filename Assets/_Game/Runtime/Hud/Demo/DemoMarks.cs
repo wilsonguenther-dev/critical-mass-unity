@@ -18,13 +18,13 @@ namespace CriticalMass.Runtime.Hud
         public const int Most = 3;
         /// <summary>The egg's mark comes this long before it hatches; a grown and a young kaiju's within these metres.</summary>
         public const double HatchSoon = 20, KaijuMetres = 40, YoungMetres = 25;
-        public const string Egg = "Egg", Kaiju = "Kaiju", Wild = "Wild kaiju", Pillar = "Pillar", Bush = "Bush", Bridge = "Bridge";
+        public const string Egg = "Egg", Kaiju = "Kaiju", Wild = "Wild kaiju", Pillar = "Pillar", Bush = "Bush", Bridge = "Bridge", Here = "Here", Friend = "Friend";
 
         /// <summary>Is the mark of the egg or the grown kaiju worth its place now? Pure.</summary>
         public static bool KaijuMatters(HudState s, GuideStep step, double metres)
         {
             if (s.NoKaiju) return false;
-            if (!s.Hatched || s.Kaiju == KaijuState.Egg) return s.Carry != CarryKind.None || step == GuideStep.Feed || s.UntilHatch <= HatchSoon;
+            if (!s.Hatched || s.Kaiju == KaijuState.Egg) return s.Carry != CarryKind.None || step == GuideStep.Feed || step == GuideStep.EggNews || s.UntilHatch <= HatchSoon;
             return metres <= KaijuMetres;
         }
 
@@ -34,8 +34,21 @@ namespace CriticalMass.Runtime.Hud
         public static string KaijuName(HudState s) =>
             !s.Hatched || s.Kaiju == KaijuState.Egg ? Egg : s.Kaiju == KaijuState.Berserk ? Wild : Kaiju;
 
-        /// <summary>What the guided match's mark points at.</summary>
-        public static string GoalName(GuideStep step) => step == GuideStep.Pillar ? Pillar : step == GuideStep.Gather ? Bush : Bridge;
+        /// <summary>What the guide's mark points at.</summary>
+        public static string GoalName(GuideStep step)
+        {
+            switch (step)
+            {
+                case GuideStep.Pillar: return Pillar;
+                case GuideStep.Bush:
+                case GuideStep.Gather: return Bush;
+                case GuideStep.Bridge:
+                case GuideStep.Dig: return Bridge;
+                case GuideStep.Friends:
+                case GuideStep.Heal: return Friend;
+                default: return Here;
+            }
+        }
     }
 
     /// <summary>One of GameHud's edge pointers in the hill's shape and size, with its name over the distance.</summary>
