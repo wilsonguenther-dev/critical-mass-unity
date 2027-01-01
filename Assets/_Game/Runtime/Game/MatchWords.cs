@@ -103,9 +103,9 @@ namespace CriticalMass.Runtime.Game
             "Goal done: you knocked out an enemy on the hill",
             "Goal done: you fed the egg",
             "Goal done: you brought ore to your hut",
-            "Goal done: you hit something with TNT",
+            "Goal done: you hit something with a bomb",
             "Goal done: you built something for your team",
-            "Goal done: you healed a teammate",
+            "Goal done: you healed a friend",
         };
 
         // ---------------------------------------------------------------- honest profile (Barracks, character panel)
