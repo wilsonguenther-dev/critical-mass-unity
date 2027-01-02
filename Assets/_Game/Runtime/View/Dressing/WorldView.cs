@@ -387,7 +387,7 @@ namespace CriticalMass.Runtime.View.Dressing
             if (_building != null)
             {
                 CriticalMass.Runtime.Game.FrameRecorder.Loading = true;
-                double budget = Application.isEditor && !SliceInEditor ? double.PositiveInfinity : BuildBudgetMs;
+                double budget = Application.isEditor && !SliceInEditor ? double.PositiveInfinity : BuildSliceMs(Menus.LoadingScreen.Opaque);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 bool done = CriticalMass.Runtime.Game.FrameBudget.Run(_building, budget, StepClock());
                 double slice = sw.Elapsed.TotalMilliseconds;
@@ -1079,6 +1079,13 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Main-thread milliseconds the world build may use per frame in a player (the loading screen stays smooth).
         /// The editor and tests build in one frame (PlayMode tests read the world a few frames after load).</summary>
         public static double BuildBudgetMs = 6.0;
+
+        /// <summary>a1-faster-start S3: the slice while the loading screen is fully opaque (nobody can see a long frame there; the bar
+        /// and its dots still move every frame). The same steps in the same order, only more of them a frame.</summary>
+        public const double OpaqueBuildBudgetMs = 20.0;
+
+        /// <summary>The world build's slice for this frame (pure; tests): the big one behind the opaque loading screen, else the small one.</summary>
+        public static double BuildSliceMs(bool loadingScreenOpaque) => loadingScreenOpaque ? OpaqueBuildBudgetMs : BuildBudgetMs;
 
         /// <summary>A world build is running (the sim waits: SimDriverBehaviour, the loading screen bar: BuildProgress).</summary>
         public static bool Building { get; private set; }

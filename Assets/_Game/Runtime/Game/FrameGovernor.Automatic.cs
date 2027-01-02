@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using CriticalMass.Runtime.Hud;
 using UnityEngine;
@@ -7,7 +8,8 @@ namespace CriticalMass.Runtime.Game
     /// <summary>
     /// "Automatic" picture quality: the engine side of <see cref="AutoQuality"/> (the rules, tests). It looks at real frames in
     /// three places a player cannot see a change in: behind the painted menu (the match behind it is drawn for a moment; the
-    /// answer is used by the next match), behind the first loading screen (down only, at once), and after a slow match.
+    /// answer is used by the next match), behind a later loading screen while the check is still owed (down only, at once;
+    /// never the first match's, a1-faster-start S1: see <see cref="QualityCheck"/>), and after a slow match.
     /// Off when the player chose a level, in safe mode, with -quality, and in measurement runs (-dataDir) without -autoQuality.
     /// Every decision is one "[CM.Quality]" line.
     /// </summary>
@@ -17,6 +19,8 @@ namespace CriticalMass.Runtime.Game
         public const string AutoFlag = "-autoQuality";
         /// <summary>The first loading screen waits at most this long for the looks (each is under a second when it runs well).</summary>
         public const double LoadingLookCapSeconds = 6.0;
+        /// <summary>a1 S1 ruling 2: the first match's card, when PLAY came before the menu's check, looks at most this long.</summary>
+        public const double FirstCardLookCapSeconds = 2.5;
         /// <summary>Looks behind one loading screen: enough to walk from Medium down to the lightest step.</summary>
         public const int LoadingLooks = 4;
 
@@ -32,14 +36,35 @@ namespace CriticalMass.Runtime.Game
         float _fixedScale;
         double _dots = AutoQuality.DotsOf(AutoQuality.HighStep);
         int _appliedStep = -1, _looks;
+        /// <summary>a1 S1: the highest step seen running well on this machine this start (-1 = none yet), and the step-down
+        /// looks taken for the check this start.</summary>
+        int _provenStep = -1, _checkLooks;
         double _lookFrom = -1;
         readonly FrameSampler _sampler = new FrameSampler();
         readonly SlowWatch _slowMatch = new SlowWatch();
 
-        bool Automatic => _autoReady && _choice < 0 && !_fixedByRun && !SafeMode;
+        bool Automatic => QualityCheck.IsAutomatic(_autoReady, _choice, _fixedByRun, SafeMode);
+
+        /// <summary>a1 S1: this start runs the check the new way (a player on a screen, not the editor or a batch run).</summary>
+        static bool CheckHere => !Application.isEditor && !Application.isBatchMode;
+
+        /// <summary>a1 S1: the check is still owed on this profile.</summary>
+        bool CheckOwed => QualityCheck.Owed(Automatic, _measures, _auto.Checked);
+
+        /// <summary>a1 S1: the scene being built now is a real match of the game flow (not the backdrop behind the menus).</summary>
+        static bool MatchBuild => Flow.GameFlow.Enabled && Flow.GameFlow.State == Flow.FlowState.Match;
+
+        /// <summary>a1 S1: this match's loading card may finish the check (never the first match of a start).</summary>
+        bool CardLooksNow => QualityCheck.CardMayLook(CheckOwed, MatchBuild, Flow.GameFlow.MatchesStarted, !CheckHere, _provenStep < 0);
+
+        /// <summary>a1 S1 ruling 2: the longest look this card may take (the short one on the first match of a start).</summary>
+        double CardLookCap => QualityCheck.CardLookCapSeconds(CheckHere && Flow.GameFlow.MatchesStarted < 2);
+
+        /// <summary>a1 S1: the step the scene being built is drawn at: the safe step for a match while the check is owed.</summary>
+        int WantedStep() => CheckHere ? QualityCheck.StepForScene(_auto.Step, _provenStep, CheckOwed, MatchBuild, CardLooksNow) : _auto.Step;
 
         /// <summary>The level Automatic stands at now, for the words in Settings.</summary>
-        public static int AutomaticLevel => _live != null && _live._autoReady ? AutoQuality.LevelOf(_live._auto.Step) : QualitySettings.GetQualityLevel();
+        public static int AutomaticLevel => _live != null && _live._autoReady ? AutoQuality.LevelOf(_live._appliedStep >= 0 ? _live._appliedStep : _live._auto.Step) : QualitySettings.GetQualityLevel();
 
         /// <summary>Settings: the player picked a level, or -1 for Automatic. Used on the next frame.</summary>
         public static void ChooseQuality(int level)
@@ -62,6 +87,7 @@ namespace CriticalMass.Runtime.Game
                 _auto = AutoMemory.Fresh(_facts);
                 SaveAutomatic();
             }
+            _provenStep = _auto.Checked ? _auto.Step : -1;   // a1 S1: a check done on an earlier start proved its step
             _autoReady = true;
         }
 
@@ -74,11 +100,12 @@ namespace CriticalMass.Runtime.Game
         /// <summary>Draws at the remembered step from now on. Only where nobody sees it: it may rebuild the scenery.</summary>
         void UseAutomaticStep()
         {
-            _appliedStep = _auto.Step;
-            _dots = AutoQuality.DotsOf(_auto.Step);
+            int step = WantedStep();   // a1 S1: the remembered step, or the safe one for a match while the check is owed
+            _appliedStep = step;
+            _dots = AutoQuality.DotsOf(step);
             _fixedScale = 0f;
             ResetDynamicScale();
-            _baseLevel = AutoQuality.LevelOf(_auto.Step);
+            _baseLevel = AutoQuality.LevelOf(step);
             RequestedQuality = QualitySettings.names[_baseLevel];
             _thermalDropped = false;
             SetLevel(_baseLevel);
@@ -126,7 +153,9 @@ namespace CriticalMass.Runtime.Game
         {
             if (_live == null || !_live.Automatic) return;
             _live.EndMatch();
-            if (_live._auto.Step != _live._appliedStep || _live._slowMatch.Softer > 0) _live.UseAutomaticStep();
+            // a1 S1: every menu gives the owed check a look (a quiet moment); with the check done, one look a start as before.
+            if (_live.CheckOwed && !MatchBuild) _live._menuLooked = false;
+            if (_live.WantedStep() != _live._appliedStep || _live._slowMatch.Softer > 0) _live.UseAutomaticStep();
             _live._slowMatch.NewMatch();
         }
 
@@ -142,25 +171,27 @@ namespace CriticalMass.Runtime.Game
         /// <summary>He may close the game right after a slow match: it still counts.</summary>
         void OnApplicationQuit() => EndMatch();
 
-        /// <summary>How much of the look behind the loading screen is over, 0 to 1, by its longest time; -1 = none is made.</summary>
+        /// <summary>How much of the look behind the loading screen is over, 0 to 1, by its longest time; -1 = none is made
+        /// (a1 S1: never on the first match's card).</summary>
         public static float LoadingLookShare
         {
             get
             {
                 FrameGovernor g = _live;
-                if (g == null || !g._measures || !g.Automatic || g._auto.Checked || !g._focused) return -1f;
-                return g._lookFrom < 0 ? 0f : Mathf.Clamp01((float)((Time.realtimeSinceStartupAsDouble - g._lookFrom) / LoadingLookCapSeconds));
+                if (g == null || !g.CardLooksNow || !g._focused) return -1f;
+                return g._lookFrom < 0 ? 0f : Mathf.Clamp01((float)((Time.realtimeSinceStartupAsDouble - g._lookFrom) / g.CardLookCap));
             }
         }
 
         /// <summary>
-        /// The first loading screen asks every frame once the world is warm: true = nothing (more) to look at, the match may
-        /// start. A step down is made at once, behind the opaque picture, and looked at again.
+        /// The loading screen asks every frame once the world is warm: true = nothing (more) to look at, the match may
+        /// start. A step down is made at once, behind the opaque picture, and looked at again. a1 S1: only on a card that may
+        /// finish an owed check (never the first match's: that check is made behind the menu, see QualityCheck).
         /// </summary>
         public static bool LoadingLookDone()
         {
             FrameGovernor g = _live;
-            if (g == null || !g._measures || !g.Automatic || g._auto.Checked || !g._focused) return true;
+            if (g == null || !g.CardLooksNow || !g._focused) return true;
             double now = Time.realtimeSinceStartupAsDouble;
             if (g._lookFrom < 0)
             {
@@ -169,10 +200,10 @@ namespace CriticalMass.Runtime.Game
                 g._sampler.Reset();
             }
             g._looking = true;
-            bool over = now - g._lookFrom > LoadingLookCapSeconds;
+            bool over = now - g._lookFrom > g.CardLookCap;   // a1 S1 ruling 2: out of time with too few frames = no answer: the step stays, the check stays owed
             if (!over && (FirstRunWarm.Running || !g.EnoughSeen())) return false;
             (int step, string reason) = AutoQuality.Judge(g._auto.Step, g._auto.Step, g._sampler.Look(g.PacedMs()));
-            if (!over && step < g._auto.Step && ++g._looks <= LoadingLooks)
+            if (!over && step < g._auto.Step && QualityCheck.MayChangeLevel(Flow.GameFlow.LiveMatchView, Menus.LoadingScreen.IsOpen) && ++g._looks <= LoadingLooks)
             {
                 bool otherLevel = AutoQuality.LevelOf(step) != AutoQuality.LevelOf(g._auto.Step);
                 g._auto.Move(step, reason);
@@ -186,7 +217,8 @@ namespace CriticalMass.Runtime.Game
             g._sampler.Reset();
             g._lookFrom = -1;
             g._auto.Move(step, reason);          // out of time or looks: the last answer is used by the next match
-            g._auto.Checked = seen >= AutoQuality.MinFrames;
+            g._auto.Checked = QualityCheck.Answered(seen);   // a1 S1 ruling 2: no answer in time = still owed
+            if (g._auto.Checked) g._provenStep = g._auto.Step;   // a1 S1
             g.SaveAutomatic();
             g.LogAutomatic("looked at behind the loading screen, " + reason);
             return true;
@@ -232,7 +264,11 @@ namespace CriticalMass.Runtime.Game
             Debug.Log($"[CM.Quality] softer picture for the rest of this match (render scale {AppliedRenderScale:0.00}), because: {_slowMatch.Reason}");
         }
 
-        /// <summary>The menu's picture is up and the match behind it is still drawn: a free look, once a start.</summary>
+        /// <summary>
+        /// The menu's picture is up and the match behind it is still drawn: a free look (once a start when the check is done,
+        /// once a menu while it is owed). a1 S1: this look is the check. Judged here, it only moves the remembered step; the
+        /// level changes at the next scene build (BetweenScenes), never on the menu and never in a match.
+        /// </summary>
         bool LookBehindMenu(double ms, float dt)
         {
             bool open = Flow.MenuCover.Settling;
@@ -243,13 +279,110 @@ namespace CriticalMass.Runtime.Game
                 _sampledFor += dt;
                 if (!_sampler.Full) return true;
             }
-            else if (_sampler.Frames < AutoQuality.MinFrames) return false;
+            else if (_sampler.Frames < AutoQuality.MinFrames)
+            {
+                // a1 S1: the picture went (PLAY, or the menu covered its match) before there was enough to judge: the check
+                // stays owed for the next quiet moment, and these few frames are not carried into the match.
+                if (_sampler.Frames > 0) _sampler.Reset();
+                return false;
+            }
             _menuLooked = true;
+            int frames = _sampler.Frames;
+            int before = _auto.Step;
+            bool wasChecked = _auto.Checked;
             (int step, string reason) = AutoQuality.Judge(_auto.Step, _auto.Ceiling, _sampler.Look(PacedMs()));
             _sampler.Reset();
-            if (_auto.Move(step, reason)) SaveAutomatic();
-            LogAutomatic("looked at behind the menu, " + reason);
+            (AutoMemory m, int proven) = QualityCheck.AfterLook(_auto, _provenStep, step, reason, frames, _checkLooks, LoadingLooks);
+            if (m.Step < before) _checkLooks++;
+            _auto = m;
+            _provenStep = proven;
+            if (_auto.Step != before || _auto.Checked != wasChecked) SaveAutomatic();
+            LogAutomatic("looked at behind the menu, " + reason + (_auto.Checked ? "" : "; still to be checked"));
             return true;
+        }
+    }
+
+    /// <summary>
+    /// a1-faster-start S1: the automatic quality check, pure so tests can step it. The check is a look at real frames of the
+    /// real world behind an opaque picture; until it is done a first match could not know how fast the machine draws. It used
+    /// to hold the first match's loading card for up to six seconds. Now it runs behind the menu, where the player waits
+    /// anyway, and costs the menu nothing (it only measures frames the menu draws in any case).
+    /// <list type="bullet">
+    /// <item>Done once per profile: "checked" in machine-profile.json. A second start finds it done and never checks again
+    /// (the menu's one look a start stays as before: it may still move the step, exactly as it did).</item>
+    /// <item>PLAY before the check is done: the match is drawn at the safe step, the highest step proven on this machine,
+    /// or on a fresh profile the lower of the first guess and Low. The first match may look simpler; it does not stutter.</item>
+    /// <item>The check finishes only at a quiet moment: the next menu, or the loading card of a later match.</item>
+    /// <item>The level never changes while a match is live: only when a scene is built or behind an opaque card.</item>
+    /// <item>A level chosen in Settings, safe mode, -quality and the fixed levels of films and the look tools are not
+    /// Automatic: nothing here touches them. Runs that do not measure never owe a check.</item>
+    /// </list>
+    /// </summary>
+    public static class QualityCheck
+    {
+        /// <summary>Automatic is on: nothing chose a fixed level (pure).</summary>
+        public static bool IsAutomatic(bool ready, int playerChoice, bool fixedByRun, bool safeMode) =>
+            ready && playerChoice < 0 && !fixedByRun && !safeMode;
+
+        /// <summary>A check is owed: Automatic, a run that measures, not done on this profile (pure).</summary>
+        public static bool Owed(bool automatic, bool measures, bool checkedDone) => automatic && measures && !checkedDone;
+
+        /// <summary>The safe step (pure): the highest proven step (proven -1 = none), else the step itself, the machine's own
+        /// first guess. a1 S1 ruling 2: Low only for a machine whose first guess is Low; nobody plays at Low for pressing PLAY early.</summary>
+        public static int SafeStep(int step, int proven)
+        {
+            step = AutoQuality.Clamp(step);
+            return proven >= 0 ? Math.Min(step, AutoQuality.Clamp(proven)) : step;
+        }
+
+        /// <summary>a1 S1 ruling 2: the longest look a card may take (pure): 2.5 s on the first match of a start, else 6 s as before.</summary>
+        public static double CardLookCapSeconds(bool firstMatch) => firstMatch ? FrameGovernor.FirstCardLookCapSeconds : FrameGovernor.LoadingLookCapSeconds;
+
+        /// <summary>a1 S1 ruling 2: a look has an answer only with enough frames (pure); out of time without one, the step stays
+        /// and the check stays owed for the next quiet moment.</summary>
+        public static bool Answered(int frames) => frames >= AutoQuality.MinFrames;
+
+        /// <summary>The step a new scene is drawn at (pure): the safe step for a real match while the check is owed and its
+        /// card will not finish it; else the remembered step (the backdrop behind the menu shows it, so the menu can judge it).</summary>
+        public static int StepForScene(int step, int proven, bool owed, bool match, bool cardLooks) =>
+            owed && match && !cardLooks ? SafeStep(step, proven) : AutoQuality.Clamp(step);
+
+        /// <summary>Whether a match's loading card may look (pure): only while the check is owed. The first match of a start only
+        /// when nothing was ever proven on this machine (PLAY came before the menu's check on a fresh profile: a short look from the
+        /// first guess, down only); a step-up still to be proven plays the proven step there instead. Later cards always.
+        /// firstCardToo: the editor and batch runs, which keep the old way.</summary>
+        public static bool CardMayLook(bool owed, bool match, int matchesStarted, bool firstCardToo, bool neverProven) =>
+            owed && match && (firstCardToo || matchesStarted >= 2 || neverProven);
+
+        /// <summary>A quiet moment, where the check may finish (pure): the menu's settling picture, or a card that may look.</summary>
+        public static bool QuietMoment(bool menuSettling, bool cardOpen, bool cardMayLook) => menuSettling || (cardOpen && cardMayLook);
+
+        /// <summary>Whether the level may change now (pure): never while a match is live, unless an opaque picture hides it.</summary>
+        public static bool MayChangeLevel(bool matchLive, bool opaquePicture) => !matchLive || opaquePicture;
+
+        /// <summary>
+        /// What one look decides (pure). frames under MinFrames: cut short, nothing changes (still owed). Judged the same: the
+        /// step is proven and the check is done. Better: the step it ran at is proven; the better one is owed a look at the next
+        /// quiet moment. Worse: the step goes down (and the steps above it close for good); it is owed a look again, until
+        /// maxLooks step-down looks have been taken, as behind the loading card before.
+        /// </summary>
+        public static (AutoMemory memory, int proven) AfterLook(AutoMemory m, int proven, int judged, string reason, int frames, int looksSoFar, int maxLooks)
+        {
+            if (frames < AutoQuality.MinFrames) return (m, proven);
+            int before = m.Step;
+            if (!m.Move(judged, reason))
+            {
+                m.Checked = true;
+                return (m, Math.Max(proven, before));
+            }
+            if (m.Step > before) return (m, Math.Max(proven, before));
+            int p = proven >= 0 ? Math.Min(proven, m.Step) : -1;
+            if (looksSoFar + 1 >= maxLooks)
+            {
+                m.Checked = true;
+                p = m.Step;
+            }
+            return (m, p);
         }
     }
 }

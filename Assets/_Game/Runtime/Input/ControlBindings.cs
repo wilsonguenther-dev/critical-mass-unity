@@ -588,6 +588,9 @@ namespace CriticalMass.Runtime.Input
             ActiveDeviceChanged?.Invoke(_active);
         }
 
+        /// <summary>A key changed its job without a rebind (BiomassThrow): every prompt looks its key up again.</summary>
+        internal static void RedrawPrompts() => ActiveDeviceChanged?.Invoke(_active);
+
         /// <summary>Sets the hand position (tests, HumanInputSource); prompts redraw on a change.</summary>
         public static void SetHand(KeyboardHand h)
         {

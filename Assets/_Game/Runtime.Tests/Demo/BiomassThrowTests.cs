@@ -57,6 +57,20 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(BiomassThrow.Takes(BiomassThrow.PadPath));
         }
 
+        /// <summary>The last match's mode outlives the match; the page must not.</summary>
+        [Test]
+        public void AfterTheMatchThePagesGiveXAndBBack()
+        {
+            const MatchMode sandbox = MatchMode.Sandbox;
+            Assert.IsTrue(BiomassThrow.Claims(false, false, sandbox, FlowState.Match, true), "being loaded");
+            Assert.IsTrue(BiomassThrow.Claims(false, true, sandbox, FlowState.Results, true), "the results page lies over it");
+            foreach (FlowState s in new[] { FlowState.Title, FlowState.Menu, FlowState.Setup, FlowState.Off })
+                Assert.IsFalse(BiomassThrow.Claims(false, false, sandbox, s, true), s.ToString());
+            Assert.IsFalse(BiomassThrow.Claims(false, false, sandbox, FlowState.Match, false), "play has stopped in the Editor");
+            Assert.IsFalse(BiomassThrow.Claims(false, false, MatchMode.Quick, FlowState.Match, true));
+            Assert.IsTrue(BiomassThrow.Claims(true, false, MatchMode.Custom, FlowState.Menu, true), "the demo build plays nothing else");
+        }
+
         [Test]
         public void ABiggerLoadIsNeverDrawnSmaller()
         {

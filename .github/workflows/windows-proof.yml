@@ -1,0 +1,71 @@
+# Tests 1 to 12 of the demo on an already built Windows player, on a Windows machine, with the game cut off from the network.
+# Builds nothing and needs no Unity licence. It starts when tools/windows-proof/build-run.txt changes on demo/windows-proof (that file
+# names the build), or by hand with a run number once this file is on the default branch.
+name: windows-proof
+on:
+  push:
+    branches: [demo/windows-proof]
+    paths: [tools/windows-proof/build-run.txt]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'unity-ci run with the Windows player (empty: tools/windows-proof/build-run.txt)'
+        required: false
+        default: ''
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: windows-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: tools/windows-proof
+      - name: Which build, and from which commit
+        id: build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.run }}
+        run: |
+          $run = $env:ASKED
+          if (-not $run) { $run = Get-Content tools/windows-proof/build-run.txt | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1 }
+          if ($run -notmatch '^\d+$') { throw "no run number" }
+          $sha = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha
+          "the build of run $run was made from $sha"
+          "run=$run" >> $env:GITHUB_OUTPUT
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-StandaloneWindows64
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Unpack the player
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path player, proof | Out-Null
+          tar -xzf player-StandaloneWindows64.tgz -C player
+          if ($LASTEXITCODE -ne 0) { throw "the player did not unpack" }
+          "build run ${{ steps.build.outputs.run }}, commit ${{ steps.build.outputs.sha }}" | Set-Content proof/build.txt
+          Get-ChildItem player | Format-Table Name, Length
+      - name: Cut the game off from the network, and prove it
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./tools/windows-proof/cut-off.ps1 -Player "$PWD/player" -Out "$PWD/proof"
+      - name: Play the tests
+        shell: pwsh
+        timeout-minutes: 45
+        run: ./tools/windows-proof/play.ps1 -Player "$PWD/player" -Out "$PWD/proof" -Minutes 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-proof
+          path: proof
+          if-no-files-found: warn
+          retention-days: 30
