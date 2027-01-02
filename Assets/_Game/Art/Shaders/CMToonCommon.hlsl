@@ -114,6 +114,7 @@ CBUFFER_START(UnityPerMaterial)
     half4 _KaijuLookGlow;
     half4 _KaijuLookLight;
     half4 _KaijuLookTone;
+    half _NoMask;   // the picture has no alpha (the young kaiju): nothing in it is team cloth or light
 CBUFFER_END
 
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
@@ -362,6 +363,7 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
 #else
     half3 srgb = LinearToSRGB(t.rgb);
 #endif
+    if (_NoMask > 0.5h) t.a = 0.0h;
     half cloth = saturate(t.a * 2.0h);
     half glow = saturate(t.a * 2.0h - 1.0h);
     half3 c = lerp(srgb, CMToonSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);
@@ -445,11 +447,45 @@ half3 CMToonKaijuFear(half3 albedo)
 #endif
 }
 
+// The grown kaiju fills half the screen in third person: a texel of his skin is then several pixels wide. _KaijuCorruptMap.a is a soft height over the
+// moss (0.5 = its edge), so the edge itself is worked out here, one pixel wide, and what lies beside it is read a texel and a half away from it.
+// Only where a texel is wider than a pixel: from above nothing of this happens. Every other map has an even alpha there, and no edge.
+// Texels of his skin that one pixel crosses. Asked of the picture on the graphics card: Very Low and Low load only its half-size step
+// (the mip limit group KaijuClose), and its _TexelSize is not promised to know that.
+float CMToonKaijuTexels(float2 dx, float2 dy)
+{
+    uint side, height;
+    _BaseMap.GetDimensions(side, height);
+    return side * sqrt(max(dot(dx, dx), dot(dy, dy)));
+}
+
+void CMToonKaijuMoss(float2 uv, float2 dx, float2 dy, float texels, float moss, half close, inout half4 b, inout half4 e)
+{
+    float2 g = float2(ddx(moss), ddy(moss));
+    float slope = length(g);
+    if (close > 0.0h && slope > 1e-5)
+    {
+        float off = (moss - 0.5) / slope;   // pixels to the edge, above 0 on the moss
+        float beside = min(1.5 / max(texels, 1e-4), 24.0);
+        if (abs(off) < beside)
+        {
+            float2 pixel = (dx * g.x + dy * g.y) / slope, on = uv + pixel * (beside - off), out_ = uv - pixel * (beside + off);
+            half k = saturate(off + 0.5);
+            b = lerp(b, lerp(SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, out_, dx, dy), SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, on, dx, dy), k), close);
+            e = lerp(e, lerp(SAMPLE_TEXTURE2D_GRAD(_KaijuGlowMap, sampler_KaijuGlowMap, out_, dx, dy), SAMPLE_TEXTURE2D_GRAD(_KaijuGlowMap, sampler_KaijuGlowMap, on, dx, dy), k), close);
+        }
+    }
+}
+
 void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
 {
     half4 b = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
     half4 e = SAMPLE_TEXTURE2D(_KaijuGlowMap, sampler_KaijuGlowMap, uv);
-    half3 map = SAMPLE_TEXTURE2D(_KaijuCorruptMap, sampler_KaijuCorruptMap, uv).rgb;
+    float4 map = SAMPLE_TEXTURE2D(_KaijuCorruptMap, sampler_KaijuCorruptMap, uv);
+    float2 dx = ddx(uv), dy = ddy(uv);
+    float texels = CMToonKaijuTexels(dx, dy);
+    half close = saturate(2.0 - 2.0 * texels);
+    CMToonKaijuMoss(uv, dx, dy, texels, map.a, close, b, e);
 #if !defined(UNITY_COLORSPACE_GAMMA)
     b.rgb = LinearToSRGB(b.rgb);
     e.rgb = LinearToSRGB(e.rgb);
@@ -464,8 +500,18 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
         half cyan = b.a * CMToonKaijuCyan(b.rgb);   // crystals and seams; the lime crown and eyes stay
         if (_KaijuLookGlow.a > 1.5h) cyan = max(cyan, CMToonKaijuLime(b.rgb));   // the egg (PaintedEgg.Tint): its lime seams too
         half3 glow = _KaijuLookGlow.rgb;
-        c = lerp(c, CMToonKaijuCrystal(l), cyan);
-        emit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);
+        half3 was = c, lit = lerp(emit, 0.7h * pow(max(glow, 1e-3h), 1.5h) * saturate(dot(emit, grey) / 0.62h), cyan);
+        c = lerp(was, CMToonKaijuCrystal(l), cyan);
+        emit = lit;
+        if (_KaijuLookGlow.a < 1.5h && cyan > 0.02h)
+        {
+            // Close by, the rim of a seam is a mix of stone and the painted cyan, and half of that cyan stood as a teal fringe beside the red light: take it out first.
+            half s = max(min(cyan, 0.3h), smoothstep(0.3h, 0.7h, cyan));
+            half3 stone = saturate((was - cyan * half3(0.208h, 0.812h, 0.878h)) / max(1.0h - cyan, 0.3h));
+            half light = saturate((l - (1.0h - cyan) * dot(stone, grey)) / cyan);
+            c = lerp(c, lerp(stone, CMToonKaijuCrystal(light), s), close);
+            if (cyan > 0.05h) emit = lerp(lit, lit * min(s / cyan, 1.6h), close);
+        }
     }
     if (_KaijuLook.y > 0.0h)
     {

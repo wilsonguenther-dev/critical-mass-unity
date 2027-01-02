@@ -146,7 +146,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float scale = Mathf.Clamp(0.7f + 0.15f * R, 0.7f, 1.4f);
                 for (int k = 0; k < n; k++)
                 {
-                    byte mat = kind == ExplosionKind.WallBreak ? (byte)0 : kind == ExplosionKind.Mine ? (k % 3 == 0 ? (byte)0 : (byte)2) :
+                    byte mat = kind == ExplosionKind.WallBreak ? WallStone : kind == ExplosionKind.Mine ? (k % 3 == 0 ? (byte)0 : (byte)2) :
                         kind == ExplosionKind.Barrel ? (byte)1 : (k % 2 == 0 ? (byte)1 : (byte)3);
                     AddChunk(t, c + up * (kind == ExplosionKind.WallBreak ? 0.9f : 0.3f), R * 0.35f, seed, (uint)k, mat, scale, speed);
                 }

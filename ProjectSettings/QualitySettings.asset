@@ -20,7 +20,9 @@ QualitySettings:
     shadowmaskMode: 0
     skinWeights: 1
     globalTextureMipmapLimit: 1
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 1
+      limitBiasMode: 0
     anisotropicTextures: 0
     antiAliasing: 0
     softParticles: 0
@@ -73,7 +75,9 @@ QualitySettings:
     shadowmaskMode: 0
     skinWeights: 2
     globalTextureMipmapLimit: 0
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 1
+      limitBiasMode: 0
     anisotropicTextures: 0
     antiAliasing: 0
     softParticles: 0
@@ -126,7 +130,9 @@ QualitySettings:
     shadowmaskMode: 0
     skinWeights: 2
     globalTextureMipmapLimit: 0
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 0
+      limitBiasMode: 0
     anisotropicTextures: 1
     antiAliasing: 0
     softParticles: 0
@@ -179,7 +185,9 @@ QualitySettings:
     shadowmaskMode: 1
     skinWeights: 2
     globalTextureMipmapLimit: 0
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 0
+      limitBiasMode: 0
     anisotropicTextures: 1
     antiAliasing: 0
     softParticles: 0
@@ -232,7 +240,9 @@ QualitySettings:
     shadowmaskMode: 1
     skinWeights: 4
     globalTextureMipmapLimit: 0
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 0
+      limitBiasMode: 0
     anisotropicTextures: 2
     antiAliasing: 2
     softParticles: 1
@@ -285,7 +295,9 @@ QualitySettings:
     shadowmaskMode: 1
     skinWeights: 255
     globalTextureMipmapLimit: 0
-    textureMipmapLimitSettings: []
+    textureMipmapLimitSettings:
+    - limitBias: 0
+      limitBiasMode: 0
     anisotropicTextures: 2
     antiAliasing: 2
     softParticles: 1
@@ -324,7 +336,8 @@ QualitySettings:
     terrainFadeLength: 5
     terrainMaxTrees: 50
     excludedTargetPlatforms: []
-  m_TextureMipmapLimitGroupNames: []
+  m_TextureMipmapLimitGroupNames:
+  - KaijuClose
   m_PerPlatformDefaultQuality:
     Android: 2
     EmbeddedLinux: 5

@@ -829,11 +829,12 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Texture2D t = ArtMaterials.BaseMapOf(spec);
             Assert.IsNotNull(t);
-            Assert.LessOrEqual(Mathf.Max(t.width, t.height), ArtImportPostprocessor.BaseMapMax);
+            Assert.LessOrEqual(Mathf.Max(t.width, t.height), kaiju ? ArtImportPostprocessor.KaijuSkinMax : ArtImportPostprocessor.BaseMapMax);
             Assert.Greater(t.mipmapCount, 1);
             Assert.IsFalse(t.isReadable);
             var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t));
-            Assert.AreEqual(TextureImporterFormat.DXT5, ti.GetPlatformTextureSettings("Standalone").format, "1 byte a pixel on desktop");
+            Assert.AreEqual(!kaiju ? TextureImporterFormat.DXT5 : spec.GlowMap != null ? TextureImporterFormat.BC7 : TextureImporterFormat.DXT1, ti.GetPlatformTextureSettings("Standalone").format, "at most 1 byte a pixel on desktop");
+            Assert.AreEqual(kaiju ? ArtImportPostprocessor.KaijuCloseGroup : "", ti.mipmapLimitGroupName ?? "");
         }
 
         [TestCaseSource(nameof(NewFighters))]

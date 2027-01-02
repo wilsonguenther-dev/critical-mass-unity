@@ -240,7 +240,7 @@ namespace CriticalMass.Runtime.View.WallDamage
         {
             if (piece == null || stage <= 0) return null;
             var tris = new List<int>();
-            StoneCracks.Lay(piece.vertices, piece.triangles, seed, stage, CrackLift, V, tris);
+            StoneCracks.Lay(piece.vertices, piece.triangles, seed, stage, CrackLift, V, tris, 0f, Pull);
             if (tris.Count == 0) return null;
             UV.Clear(); C.Clear();
             for (int k = 0; k < V.Count; k++) { UV.Add(new Vector2(0.5f, 0.5f)); C.Add(CrackColour); }
@@ -248,6 +248,7 @@ namespace CriticalMass.Runtime.View.WallDamage
             if (V.Count > 65000) m.indexFormat = IndexFormat.UInt32;
             m.SetVertices(V);
             m.SetUVs(0, UV);
+            m.SetUVs(1, Pull);
             m.SetColors(C);
             m.SetTriangles(tris, 0, true);
             return m;
@@ -257,6 +258,9 @@ namespace CriticalMass.Runtime.View.WallDamage
         public const int AllSteps = 0b1110, LastStep = 0b1000;
         /// <summary>So far the cracks lie off the stone (u).</summary>
         const float CrackLift = 0.012f;
+        static readonly List<Vector3> Pull = new List<Vector3>();
+        /// <summary>So much of a crack's width goes when the lens is beside it: what reads from above as a crack is a thick black Y in third person.</summary>
+        public const float CrackNarrow = 0.5f;
 
         static int Find(int[] p, int i)
         {
@@ -280,6 +284,7 @@ namespace CriticalMass.Runtime.View.WallDamage
             Shader s = Shader.Find("CM/Affordance");
             if (s == null) return null;
             _crackMat = new Material(s) { name = "CM Cracks", mainTexture = Texture2D.whiteTexture };
+            _crackMat.SetFloat("_Narrow", CrackNarrow);
             return _crackMat;
         }
     }

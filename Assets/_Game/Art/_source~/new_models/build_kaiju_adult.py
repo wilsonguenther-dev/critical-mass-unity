@@ -1,16 +1,22 @@
 """The grown kaiju for the game (walks, attacks, waking up, corrupted):
-  blender -b --factory-startup -P build_kaiju_adult.py -- STORY_BLEND MASK_PNG CORRUPT_PNG SCRATCH_DIR ASSETS_GAME_DIR
+  blender -b --factory-startup -P build_kaiju_adult.py -- STORY_BLEND MASK_PNG CORRUPT_PNG SCRATCH_DIR ASSETS_GAME_DIR FINE_NPZ MOSS_NPY
 Run it again with a newer STORY_BLEND or CORRUPT_PNG and the game's files are replaced; nothing else has to change.
 Out: Art/Kaiju/Grown/Kaiju_Grown.fbx, a report, and three pictures in Art/Kaiju/Grown/Resources/KaijuGrown:
   Kaiju_Grown_Base     rgb the painted colour, alpha = crystals, seams and eyes (mask red)
   Kaiju_Grown_Glow     rgb its light, alpha = stone and hide (mask green)
-  Kaiju_Grown_Corrupt  red when a place turns, green how purple, blue how dark (plain numbers, no colour space)
+  Kaiju_Grown_Corrupt  red when a place turns, green how purple, blue how dark (plain numbers, no colour space),
+                       alpha = a soft height over the moss, 0.5 at its edge (the shader draws that edge)
+Base and Glow are 2048. FINE_NPZ (base, glow, mask at 2048) and MOSS_NPY (the height at 1024) are not in the repository, they are made again in two minutes:
+  blender -b --factory-startup -P fine_kaiju_pictures.py -- PAINTER_DIR adult PAINTER_DIR/adult.blend 1024 SCRATCH_DIR/adult
+gives SCRATCH_DIR/adult_fine.npz and SCRATCH_DIR/adult_moss.npy. PAINTER_DIR is the folder "painter" beside the pictures of this round (studio/KAIJU-CLOSE, with the
+other working files of 30 December 2026): the scripts that painted the kaiju, and the four match models. Without it the finished pictures in Resources/KaijuGrown are the
+source: the moss height is the alpha of Kaiju_Grown_Corrupt.
 The mask rides in the two alphas, so the game loads three pictures and not four. The clips are the artist's own, but for the frame a fist lands on (landings.py)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import shape_points, shape_check
 from landings import soft_landings, played
-SRC, MASK, CORRUPT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:5]; NAME = 'Kaiju_Grown'
+SRC, MASK, CORRUPT, OUT, GAME, FINE, MOSS = sys.argv[sys.argv.index('--') + 1:][:7]; NAME = 'Kaiju_Grown'
 bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.fps
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
 assert arm.matrix_world == Matrix.Identity(4) and FPS == 30, (arm.matrix_world, FPS)
@@ -40,7 +46,9 @@ mask, corrupt = plain(MASK), plain(CORRUPT)
 assert base.shape == glow.shape == mask.shape == corrupt.shape == (1024, 1024, 3), (base.shape, glow.shape, mask.shape, corrupt.shape)
 number = lambda a: np.clip(np.round(a * 255), 0, 255)
 RES = f'{GAME}/Art/Kaiju/Grown/Resources/KaijuGrown/{NAME}'
-save_png(RES + '_Base.png', base, number(mask[..., 0])); save_png(RES + '_Glow.png', glow, number(mask[..., 1])); save_png(RES + '_Corrupt.png', corrupt, np.full((1024, 1024), 255.))
+fine = np.load(FINE); moss = np.load(MOSS); assert fine['base'].shape == fine['glow'].shape == (2048, 2048, 3) and moss.shape == (1024, 1024)
+half = fine['base'].reshape(1024, 2, 1024, 2, 3).mean((1, 3)); assert abs(half - base).mean() < .04, 'the fine picture is another kaiju than the story one'
+save_png(RES + '_Base.png', fine['base'], number(fine['mask'][..., 0])); save_png(RES + '_Glow.png', fine['glow'], number(fine['mask'][..., 1])); save_png(RES + '_Corrupt.png', corrupt, number(moss))
 for m in list(body.modifiers):
     if m.type != 'ARMATURE': log('dropping preview step', m.name, m.type); body.modifiers.remove(m)
 lod0, shapes = near_body(body, NAME + '_LOD0')

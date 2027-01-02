@@ -103,6 +103,28 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(area, 0.5f);
         }
 
+        /// <summary>Close by a crack is drawn half as wide: each of its points knows the way to the middle, along the stone. The corners of one end go to one place.</summary>
+        [Test]
+        public void EachPointOfACrackKnowsTheWayToItsMiddle()
+        {
+            var v = new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(1, 3, 0), new Vector3(0, 3, 0) };
+            List<Vector3> p = new List<Vector3>(), pull = new List<Vector3>();
+            var t = new List<int>();
+            StoneCracks.Lay(v, new[] { 0, 2, 1, 0, 3, 2 }, 5, 3, 0f, p, t, 0f, pull);
+            Assert.AreEqual(p.Count, pull.Count);
+            Assert.Greater(p.Count, 20);
+            float most = 0, full = 0, half = 0;
+            foreach (Vector3 w in pull) { most = Mathf.Max(most, w.magnitude); Assert.AreEqual(0f, w.z, 1e-5f, "along the stone"); }
+            Assert.AreEqual(StoneCracks.HalfWidth(Mathf.Sqrt(10f)), most, 0.003f, "the widest place is the mouth");
+            for (int k = 0; k < t.Count; k += 3)
+            {
+                Vector3 At(int i, float share) => p[t[k + i]] + pull[t[k + i]] * share;
+                full += Vector3.Cross(At(1, 0f) - At(0, 0f), At(2, 0f) - At(0, 0f)).magnitude;
+                half += Vector3.Cross(At(1, MeshPieces.CrackNarrow) - At(0, MeshPieces.CrackNarrow), At(2, MeshPieces.CrackNarrow) - At(0, MeshPieces.CrackNarrow)).magnitude;
+            }
+            Assert.AreEqual(0.5f, half / full, 0.03f);
+        }
+
         /// <summary>The ink line runs along UV3; a cut that lost it gave every wall that can break a look of its own, whole or struck.</summary>
         [Test]
         public void ACutPieceKeepsItsInkLineAlsoRoundTheCut()

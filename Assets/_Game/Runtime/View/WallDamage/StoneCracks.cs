@@ -98,11 +98,12 @@ namespace CriticalMass.Runtime.View.WallDamage
             return new Vector2(d.x * c - d.y * s, d.x * s + d.y * c);
         }
 
-        /// <summary>The cracks laid on the piece v, t at a step: points and triangles, lifted off the stone by lift. hair: only the one line without branches, this half as wide (u); 0 = the crack of a blow, by the size of the piece.</summary>
-        public static void Lay(Vector3[] v, int[] t, int seed, int stage, float lift, List<Vector3> points, List<int> tris, float hair = 0f)
+        /// <summary>The cracks laid on the piece v, t at a step: points and triangles, lifted off the stone by lift. hair: only the one line without branches, this half as wide (u); 0 = the crack of a blow, by the size of the piece. pull: gets the way from each point to the middle of its crack.</summary>
+        public static void Lay(Vector3[] v, int[] t, int seed, int stage, float lift, List<Vector3> points, List<int> tris, float hair = 0f, List<Vector3> pull = null)
         {
             points.Clear();
             tris.Clear();
+            pull?.Clear();
             if (v.Length == 0 || t.Length < 3) return;
             Vector3 lo = v[t[0]], hi = lo;
             foreach (int i in t) { lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]); }
@@ -166,6 +167,14 @@ namespace CriticalMass.Runtime.View.WallDamage
                             p[b] = q.y;
                             p[axis] = p0[axis] - (n[k][a] * (q.x - q0.x) + n[k][b] * (q.y - q0.y)) / n[k][axis];
                             points.Add(p + n[k] * lift);
+                            if (pull == null) continue;
+                            // the way from here to the middle of the crack, along the stone: half of it, and the crack is half as wide
+                            Vector2 in2 = -o * Vector2.Dot(q - s.A, o);
+                            Vector3 w3 = Vector3.zero;
+                            w3[a] = in2.x;
+                            w3[b] = in2.y;
+                            w3[axis] = -(n[k][a] * in2.x + n[k][b] * in2.y) / n[k][axis];
+                            pull.Add(w3);
                         }
                         for (int j = 1; j + 1 < poly.Count; j++)
                         {
