@@ -25,6 +25,24 @@ namespace CriticalMass.Runtime.Menus
         public static bool Plays(InputFrame f, bool onBoard) =>
             f.MoveX * f.MoveX + f.MoveZ * f.MoveZ > 0.01 || (f.Attack && !onBoard) || f.Ability || f.Interact || f.Terraform || f.Jump || f.Dodge || f.Guard || f.Cancel;
 
+        /// <summary>An enemy this near (u) takes the row away: he needs his health card, and his click belongs to the fight, not to a face under it.</summary>
+        public const double EnemyNear = 9;
+
+        /// <summary>He cannot read in peace any more: somebody hurt him (hp: his health when the row began to stay), or an enemy is near. Pure.</summary>
+        public static bool Trouble(World w, int me, double hp)
+        {
+            Actor a = w.Actors[me];
+            if (!a.Alive || a.Hp < hp - 1e-6 || a.HitStunTicks > 0) return true;
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor o = w.Actors[i];
+                if (i == me || !o.Alive || o.Team == a.Team) continue;
+                double x = w.X[i] - w.X[me], z = w.Z[i] - w.Z[me];
+                if (x * x + z * z < EnemyNear * EnemyNear) return true;
+            }
+            return false;
+        }
+
         public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", BackAs = "Back as: ", Now = "Now", Then = "then";
 
         static readonly string[] Hits =

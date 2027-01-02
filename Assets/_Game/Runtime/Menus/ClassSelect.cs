@@ -501,6 +501,7 @@ namespace CriticalMass.Runtime.Menus
         World _outIn;
         int _outTick;
         bool _mayStay, _staying, _picked;
+        double _stayHp;
 
         /// <summary>He is back in the match, and the row of classes stays until he picks one or plays on. When he comes back is the match's own business and no later for it.</summary>
         public bool Staying => _staying;
@@ -511,8 +512,11 @@ namespace CriticalMass.Runtime.Menus
             EventSystem es = EventSystem.current;
             bool plays = w == null || !ReferenceEquals(w, _outIn) || KnockedOutWords.Plays(w.Inputs[LocalSeat.Actor], es != null && es.IsPointerOverGameObject());
             if (!_mayStay || _picked || plays || !RespawnPage()) { CloseRespawn(true); return; }
+            if (!_staying) _stayHp = w.Actors[LocalSeat.Actor].Hp;
+            if (KnockedOutWords.Trouble(w, LocalSeat.Actor, _stayHp)) { CloseRespawn(true); return; }
             if (_staying) return;
             _staying = true;
+            DeselectIfOurs();   // he stands: a controller's A is his jump again, until he turns to the faces with the D-pad
             _board.Stay();
         }
 
@@ -700,7 +704,7 @@ namespace CriticalMass.Runtime.Menus
             EventSystem es = EventSystem.current;
             // controls-1: the keyboard gets the focus too (arrows, W A S D, TAB or ENTER), not only a controller.
             if (es != null && es.currentSelectedGameObject == null &&
-                ((Gamepad.current != null && ControlBindings.ActiveDevice == ControlDevice.Gamepad) || ClassSelectNav.Pressed()))
+                (_staying ? ClassSelectNav.Turns() : (Gamepad.current != null && ControlBindings.ActiveDevice == ControlDevice.Gamepad) || ClassSelectNav.Pressed()))
                 Select(RespawnTile(NextClass(w)));
         }
 
@@ -797,6 +801,15 @@ namespace CriticalMass.Runtime.Menus
 
         static class ClassSelectNav
         {
+            /// <summary>He turns to the faces while he stands in the match: only keys that do nothing else to his fighter.</summary>
+            public static bool Turns()
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null && (kb.leftArrowKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) return true;
+                Gamepad gp = Gamepad.current;
+                return gp != null && (gp.dpad.left.wasPressedThisFrame || gp.dpad.right.wasPressedThisFrame);
+            }
+
             public static bool Pressed()
             {
                 Keyboard kb = Keyboard.current;

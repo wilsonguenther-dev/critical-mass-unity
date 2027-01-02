@@ -265,6 +265,30 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>The row hides his health card and a click on a face is a choice: so it goes when he is hurt or an enemy comes.</summary>
+        [Test]
+        public void TheRowOfClassesGoesWhenThereIsTrouble()
+        {
+            World w = Demo();
+            Actor me = w.Actors[0];
+            int foe = -1, friend = -1;
+            for (int i = 1; i < w.ActorCount; i++)
+            {
+                w.X[i] = w.X[0] + 60; w.Z[i] = w.Z[0];
+                if (w.Actors[i].Team != me.Team) foe = i; else friend = i;
+            }
+            double hp = me.Hp;
+            Assert.IsFalse(KnockedOutWords.Trouble(w, 0, hp), "nobody near: he reads");
+            w.X[friend] = w.X[0] + 1;
+            Assert.IsFalse(KnockedOutWords.Trouble(w, 0, hp), "a friend beside him");
+            w.X[foe] = w.X[0] + KnockedOutWords.EnemyNear - 0.5;
+            Assert.IsTrue(KnockedOutWords.Trouble(w, 0, hp), "an enemy near");
+            w.Actors[foe].Alive = false;
+            Assert.IsFalse(KnockedOutWords.Trouble(w, 0, hp), "he is knocked out himself");
+            me.Hp = hp - 5;
+            Assert.IsTrue(KnockedOutWords.Trouble(w, 0, hp), "hurt from afar");
+        }
+
         /// <summary>The rules take a class from somebody who is knocked out, and from nobody who stands: so the row says "next time".</summary>
         [Test]
         public void AClassPickedWhileHeStandsIsForTheNextTime()
