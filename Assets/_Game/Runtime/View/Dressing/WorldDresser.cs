@@ -700,6 +700,15 @@ namespace CriticalMass.Runtime.View.Dressing
             return new WorldEdge { Px = px, Pz = pz, Qx = qx, Qz = qz, Nx = nx, Nz = nz };
         }
 
+        /// <summary>The edge of the land alone (WorldPlan.Rim), without the rest of the plan. Pure.</summary>
+        public static List<WorldEdge> RimOf(MapDef map)
+        {
+            var g = new G { M = map, W = map.Width, H = map.Height };
+            var rim = new List<WorldEdge>();
+            Boundary(g, Fills(g), LedgeFills(g), rim, new List<WorldEdge>());
+            return rim;
+        }
+
         static void Boundary(G g, List<int[]> fl, List<int[]> lfl, List<WorldEdge> rim, List<WorldEdge> ledge)
         {
             var fillAt = new Dictionary<long, int[]>();

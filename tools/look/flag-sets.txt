@@ -75,6 +75,8 @@ cracked-stone | 900 | 0 | -demoTour -tourPart cracked-stone -tourSize 1920x1080 
 # What can be broken, whole, and the rock that cannot, without and with the sign: compare-films.py weak-walls weak-walls-on.
 weak-walls | 900 | 0 | -demoTour -tourPart weak-walls -tourSize 1920x1080 -noDynamicScale -quality High
 weak-walls-on | 900 | 0 | -demoTour -tourPart weak-walls -weakWalls -tourSize 1920x1080 -noDynamicScale -quality High
+# The foot of two falls and the points of the rock beside it, from above, in third person from across the gap, and close. As the build is.
+falls-feet | 600 | 0 | -demoTour -tourPart falls-feet -tourSize 1920x1080 -noDynamicScale -quality High
 # All six classes in one knot on the hill, the same with the sides changed, and a pair, from above and in third person, everybody standing still; without a
 # switch also why-*: the same frame with one thing taken away. Two looks that wait for a yes, each alone: ClearKnot (the colours) and PlayerOnTop (the player
 # over his neighbours): compare-films.py clear-knot clear-knot-on, compare-films.py clear-knot player-on-top.

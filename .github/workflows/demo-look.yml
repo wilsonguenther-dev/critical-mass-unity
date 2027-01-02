@@ -69,6 +69,7 @@ jobs:
           - { part: egg-race, sets: 'egg-race|egg-race-on' }
           - { part: cracked-stone, sets: 'cracked-stone' }
           - { part: weak-walls, sets: 'weak-walls|weak-walls-on' }
+          - { part: falls-feet, sets: 'falls-feet' }
           - { part: clear-knot, sets: 'clear-knot|clear-knot-on|player-on-top' }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
           # - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }   # needs a build with DemoTour part egg-feels (release after e2ae038f)

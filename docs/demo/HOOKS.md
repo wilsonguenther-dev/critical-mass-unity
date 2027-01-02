@@ -181,7 +181,10 @@ wood because gathering is off.
   step. Rock that cannot break answers with sparks and words only. Film: `-demoTour -tourPart cracked-stone`.
 - **What can be broken** `WeakWalls` (off; `-weakWalls` in a film): one sign on the walls of hill and shrine, a Builder's whole low wall and a standing pillar
   (`WeakSign`: hairline, one stone out of line, loose stones at the foot), put into the whole mesh at load; a struck or broken one has other meshes, without it.
+  A Builder's wall beside a hole or the end of the island has a second ready mesh whose loose stones lie inside its cell (`BuilderBlocks.BesideHole`).
   The hill's rock that never breaks loses its joints (`GrownStone`). Film: `-demoTour -tourPart weak-walls`.
+- **Under the islands** (`IslandSkirt`): every face of the heavy rock carries its mark (`PaintedRock` or `PlainRock`) plus its depth in UV4.y, the cap underneath too;
+  a face without it gets the pale paint of the old thin rings (`CMCliff`) beside the dark one and stands out as a grey triangle. Film: `-demoTour -tourPart falls-feet`.
 - **Zoom from above:** `ViewZoom` (off; `-zoomAbove`; `Camera/ViewZoom.cs`): the player's own distance in the view from above, 0.77 to 1.3 of the usual one,
   which is the start and the middle. Wheel (the Builder keeps it for the tools), `-` and `=`, D-pad down in steps. Kept as `cm.camera.above`. With it on, the
   step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.

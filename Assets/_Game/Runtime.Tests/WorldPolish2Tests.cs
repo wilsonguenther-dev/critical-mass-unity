@@ -279,7 +279,7 @@ namespace CriticalMass.Runtime.Tests
             var rock = new IslandSkirt();
             rock.Build(plan);
             var ways = new Dictionary<Vector3, Vector3>();
-            int lined = 0, split = 0;
+            int lined = 0, split = 0, lid = 0;
             float high = 0f, low = 0f;
             int highs = 0, lows = 0;
             foreach (IslandSkirt.Part p in rock.Parts.Values)
@@ -287,6 +287,7 @@ namespace CriticalMass.Runtime.Tests
                 {
                     float depth = p.W[i].y - IslandSkirt.PaintedRock;
                     if (depth < 0f) continue;
+                    if (p.W[i].x == 0f) { lid++; continue; }   // what closes it underneath has no line of its own
                     Assert.AreEqual(1f, p.W[i].x, "the line's weight");
                     Assert.AreEqual(1f, p.Outline[i].magnitude, 0.02f);
                     lined++;
@@ -296,8 +297,37 @@ namespace CriticalMass.Runtime.Tests
                     else if (depth > 6f) { low += Luma(p.C[i]); lows++; }
                 }
             Assert.Greater(lined, 3000);
+            Assert.AreEqual(rock.CapTris * 3, lid);
             Assert.Less(split, lined / 50, "the line does not come apart at the corners");
             Assert.Less(low / lows, 0.7f * high / highs, "the drop is dark");
+        }
+
+        /// <summary>Two faces of the heavy rock that meet in a point are painted alike there: both dark with depth. What closes the rock underneath had the pale blue of
+        /// the old thin rings: grey triangles at the foot of the falls.</summary>
+        [Test]
+        public void TheHeavyRockHasNoPaleFaceBetweenItsPoints()
+        {
+            // CMCliff's last line: over 0 the share of the old rings' pale blue, under 0 that of the heavy rock's dark blue.
+            float Tint(float depth, float mark) => depth < 19.5f ? Mathf.Clamp01((depth - 0.5f) / 6f) * 0.55f : -Mathf.Clamp01((depth - mark - 1f) / 7f) * 0.55f;
+            List<WorldEdge> rim = WorldDresser.RimOf(Map());
+            IslandSkirt.Heavy = true;
+            foreach (bool plain in new[] { false, true })
+            {
+                IslandSkirt.Plain = plain;
+                var rock = new IslandSkirt();
+                rock.Build(rim);
+                Assert.Greater(rock.CapTris, 20);
+                var least = new Dictionary<Vector3, float>();
+                var most = new Dictionary<Vector3, float>();
+                foreach (IslandSkirt.Part p in rock.Parts.Values)
+                    for (int i = 0; i < p.V.Count; i++)
+                    {
+                        float tint = Tint(p.W[i].y, plain ? IslandSkirt.PlainRock : IslandSkirt.PaintedRock);
+                        least[p.V[i]] = least.TryGetValue(p.V[i], out float a) ? Mathf.Min(a, tint) : tint;
+                        most[p.V[i]] = most.TryGetValue(p.V[i], out float b) ? Mathf.Max(b, tint) : tint;
+                    }
+                Assert.Less(most.Max(q => q.Value - least[q.Key]), 0.12f, "it was 0.9");
+            }
         }
 
         /// <summary>URP fills _MainLightShadowmapSize with the real map's size only where a level supports soft shadows. Otherwise it holds
