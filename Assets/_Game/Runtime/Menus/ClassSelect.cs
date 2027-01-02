@@ -487,10 +487,18 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Bind(ClassIds.All[i], Team, _scale);
             _shownPending = (ClassId)(-1);
             ClassId next = NextClass(w);
-            _staying = _picked = KnockedOutBoard.Standing = KnockedOutBoard.FaceChosen = false;
-            _mayStay = _board != null && (!ReferenceEquals(w, _outIn) || w.Tick < _outTick);
-            _outIn = w;
-            _outTick = w.Tick;
+            _staying = KnockedOutBoard.Standing = KnockedOutBoard.FaceChosen = false;
+            // a pause, the controls card or a loading screen closed the page of this same knock-out: it opens again as it was,
+            // with the first knock-out's longer reading time and a class he has picked already
+            int deaths = w.Actors[LocalSeat.Actor].Deaths;
+            if (!SameKnockOut(ReferenceEquals(w, _outIn), deaths, _outDeaths, w.Tick, _outTick))
+            {
+                _picked = false;
+                _mayStay = _board != null && (!ReferenceEquals(w, _outIn) || w.Tick < _outTick);
+                _outIn = w;
+                _outTick = w.Tick;
+                _outDeaths = deaths;
+            }
             _board?.Open(w, LocalSeat.Actor);
             ShowPending(next);
             Select(RespawnTile(next));
@@ -499,9 +507,14 @@ namespace CriticalMass.Runtime.Menus
 
         // the first knock-out of a match: five seconds are too short to read six classes for the first time
         World _outIn;
-        int _outTick;
+        int _outTick, _outDeaths;
         bool _mayStay, _staying, _picked;
         double _stayHp;
+
+        /// <summary>The page opens again for the knock-out it showed last: the same world, no new knock-out since, and no earlier tick
+        /// (a match that started again goes back in time). Pure; tests.</summary>
+        public static bool SameKnockOut(bool sameWorld, int deaths, int outDeaths, int tick, int outTick) =>
+            sameWorld && deaths == outDeaths && tick >= outTick;
 
         /// <summary>He is back in the match, and the row of classes stays until he picks one or plays on. When he comes back is the match's own business and no later for it.</summary>
         public bool Staying => _staying;
