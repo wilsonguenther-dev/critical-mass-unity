@@ -190,7 +190,7 @@ namespace CriticalMass.Runtime.Game
 
         /// <summary>
         /// The cursor goes to the button and stays two frames, once the button is where it is drawn. A hit kicks the camera for
-        /// 0.18 s and the pages hang 0.4 u before it: CameraShakeReset puts the camera back before the clicks are read, the page
+        /// 0.18 s and the pages hang 0.36 u before it: CameraShakeReset puts the camera back before the clicks are read, the page
         /// follows only with the next picture, so until the kick is over a button is measured (and clicked) hundreds of pixels
         /// beside its picture. Waited for, and said in the log.
         /// </summary>
