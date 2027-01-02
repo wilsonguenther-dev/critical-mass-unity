@@ -338,3 +338,4 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
   settings page is never held: "Changing the picture quality..." goes up first and the change follows one frame later. Each rebuild
   writes `[CM.Load] scenery rebuilt in one frame: <ms> ms, quality <a> to <b>, ...; why: ...; where: ...`. `-pretendHot` reports
   heat from a minute after the start, to watch it.
+- **A swing at me is orange**, and alone: the wedge, its light edge and a line round the one who swings at full strength (capped under reduced flashing); other swings draw no wedge, mine fades while an orange one is up, and in third person my sign steps back: `SwingAtMe` (`-paleSwings` brings the old look back)
