@@ -1241,16 +1241,24 @@ namespace CriticalMass.Runtime.Hud.Interact
             _reticle.anchoredPosition = Vector2.zero;
         }
 
+        PromptStrip _hintsPad, _closePad;
+
         /// <summary>Key hints for the device (allocates; call on open and on a device or binding change only).</summary>
         public void SetHints(ControlDevice d, string mapKey, string pingKey)
         {
             if (_hints == null) return;
             bool pad = d == ControlDevice.Gamepad;
             string ping = DemoHud.Active || Demo.DemoBuild.On ? "" : pingKey + "  HOLD TO PING      ";
-            HudText.Set(_hints, pad
-                ? "L STICK  PAN      LT / RT  ZOOM      " + ping + mapKey + " / B  CLOSE"
-                : "WHEEL  ZOOM      DRAG  PAN      " + ping + mapKey + " / ESC  CLOSE");
-            HudText.Set(_closeKey, (pad ? "B" : mapKey) + "  CLOSE");
+            // pad walk: with a controller the key words are its own glyphs (PromptStrip.PadHint), one part between each dot
+            string padClose = mapKey == "D-PAD UP" ? "B / UP  CLOSE" : "B  CLOSE";
+            string hints = pad
+                ? "L STICK  PAN   ·   LT / RT  ZOOM   ·   " + (ping.Length > 0 ? ping.TrimEnd() + "   ·   " : "") + padClose
+                : "WHEEL  ZOOM      DRAG  PAN      " + ping + mapKey + " / ESC  CLOSE";
+            HudText.Set(_hints, hints);
+            _hintsPad = PromptStrip.PadHint(_hints, _hintsPad, hints, d, 22f);
+            string chip = (pad ? "B" : mapKey) + "  CLOSE";
+            HudText.Set(_closeKey, chip);
+            _closePad = PromptStrip.PadHint(_closeKey, _closePad, chip, d, 30f);
         }
 
         /// <summary>Whether a viewport-space point is on the close chip (top right of the panel).</summary>

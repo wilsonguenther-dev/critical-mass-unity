@@ -365,5 +365,19 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreSame(lines[0], lines[1].navigation.selectOnUp);
             Assert.AreSame(tab, lines[2].navigation.selectOnDown, "down from the last line: round to its own tab");
         }
+        [Test]
+        public void APlainHintLineShowsTheControllersOwnButtonsWhileAControllerIsInUse()
+        {
+            Text label = new GameObject("Hint", typeof(RectTransform)).AddComponent<Text>();
+            label.transform.SetParent(_go.transform, false);
+            PromptStrip strip = PromptStrip.PadHint(label, null, "A SELECT   ·   LB / RB PAGE   ·   B BACK", ControlDevice.Gamepad, 30f);
+            Assert.IsNotNull(strip);
+            Assert.IsFalse(label.enabled, "the letters give way to the glyphs");
+            Assert.IsTrue(strip.gameObject.activeSelf);
+            Assert.GreaterOrEqual(strip.GetComponentsInChildren<InputGlyphView>(true).Length, 4, "A, LB, RB and B are glyphs");
+            Assert.AreSame(strip, PromptStrip.PadHint(label, strip, "ENTER SELECT   ·   ESC BACK", ControlDevice.KeyboardMouse, 30f));
+            Assert.IsTrue(label.enabled, "with the keys the line shows as before");
+            Assert.IsFalse(strip.gameObject.activeSelf);
+        }
     }
 }

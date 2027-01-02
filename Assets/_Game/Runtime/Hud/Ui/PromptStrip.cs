@@ -76,6 +76,36 @@ namespace CriticalMass.Runtime.Hud.Ui
         }
         readonly System.Text.StringBuilder _plain = new System.Text.StringBuilder(64);
 
+        /// <summary>
+        /// Pad walk: a hint label whose key words ("A", "B", "LB / RB", "LT / RT") are drawn as the controller's own glyphs while a
+        /// controller is in use, so a cross and circle controller sees its own buttons, not letters. The label keeps the plain
+        /// line (hidden while the strip shows); with the keys it shows as before. Returns the strip (made on the first controller
+        /// use, a child of the label so it hides with it); pass it back next time.
+        /// </summary>
+        public static PromptStrip PadHint(Text label, PromptStrip strip, string hint, ControlDevice device, float glyphHeight)
+        {
+            if (label == null) return strip;
+            bool pad = device == ControlDevice.Gamepad;
+            if (pad && strip == null)
+            {
+                strip = Make(label.transform, "Pad Prompts", glyphHeight, label.fontSize, label.color);
+                RectTransform sr = strip.Rect;
+                sr.anchorMin = Vector2.zero;
+                sr.anchorMax = Vector2.one;
+                sr.pivot = label.rectTransform.pivot;
+                sr.sizeDelta = Vector2.zero;
+                sr.anchoredPosition = Vector2.zero;
+                strip.Align = label.alignment;
+            }
+            if (strip != null)
+            {
+                if (strip.gameObject.activeSelf != pad) strip.gameObject.SetActive(pad);
+                if (pad) strip.SetHint(hint, device);
+            }
+            label.enabled = !pad;
+            return strip;
+        }
+
         /// <summary>A strip stretched over parent's rect (or placed by the caller afterwards).</summary>
         public static PromptStrip Make(Transform parent, string name, float glyphHeight, int fontSize, Color textColor,
             Typeface? face = null)

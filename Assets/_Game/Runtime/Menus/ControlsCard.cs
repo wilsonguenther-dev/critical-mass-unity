@@ -972,12 +972,15 @@ namespace CriticalMass.Runtime.Menus
             Closed?.Invoke();
         }
 
+        PromptStrip _hintPad;
+
         void UpdateHint()
         {
             if (_hint == null) return;
             bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
             string s = pad ? "A SELECT   ·   LB / RB PAGE   ·   B BACK" : "ENTER SELECT   ·   TAB PAGE   ·   ESC BACK";
             HudText.Set(_hint, s);
+            _hintPad = PromptStrip.PadHint(_hint, _hintPad, s, ControlBindings.ActiveDevice, 30f);   // pad walk: the controller's own glyphs
         }
 
         void Update()
