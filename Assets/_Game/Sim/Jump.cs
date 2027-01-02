@@ -93,24 +93,9 @@ namespace CriticalMass.Sim.Core
             if (!a.Alive || a.StandUp > 0 || a.AirLen > 0) return false;
             if (MovesHooks.JumpLocked(w, id)) return false;   // mv-hook: relock after an evading jump (lane 3)
             if (a.UnsupportedTicks > CoyoteTicks(w.Config)) return false;
-            double jvx = w.Vx[id], jvz = w.Vz[id];
-            if (w.Moves != null) MovesHooks.MovementJumpTakeoff(w, id, ref jvx, ref jvz);   // class moves T2-4 (lane 3): travel's extra speed stays on the ground
-            bool spring = DemoHooks.StoneSpring(w, id, dt, ref jvx, ref jvz);   // demo-hook: enough of a leap for the stones round the nest
-            int k = PlanJump(w, id, jvx, jvz, dt);
-            // class moves T2-6 (lane 3): a Healer holding Jump whose plain jump has no full-length landing may take off on a glide plan
-            if (w.Moves != null && k < AirTicks(w.Config) && MovesHooks.MovementGlidePlan(w, id, jvx, jvz, dt, out int gk, out double gx, out double gz))
-            {
-                w.Vx[id] = jvx;
-                w.Vz[id] = jvz;
-                a.AirLen = gk;
-                a.AirTick = 0;
-                a.AirFromX = w.X[id];
-                a.AirFromZ = w.Z[id];
-                a.AirToX = gx;
-                a.AirToZ = gz;
-                return true;
-            }
+            int k = Flight(w, id, dt, w.Inputs[id].JumpHeld, w.Tick, out double jvx, out double jvz, out double toX, out double toZ, out bool spring, out bool glide);
             if (k == 0) return false;
+            if (glide) MovesHooks.MovementGlideTaken(w, id);
             if (w.Moves != null || spring)
             {
                 w.Vx[id] = jvx;
@@ -120,9 +105,32 @@ namespace CriticalMass.Sim.Core
             a.AirTick = 0;
             a.AirFromX = w.X[id];
             a.AirFromZ = w.Z[id];
-            a.AirToX = PathX[k];
-            a.AirToZ = PathZ[k];
+            a.AirToX = toX;
+            a.AirToZ = toZ;
             return true;
+        }
+
+        /// <summary>
+        /// What a jump taken off at `tick` with the velocity actor id has now would be: its air ticks (0 = refused, no place to land), takeoff velocity and landing.
+        /// held: the key is down at takeoff (a Healer's glide asks). StartJump's whole sum, and the leap's question whether a press would be a plain jump
+        /// (DemoHooks.NextPressLeaps). Reads the world only.
+        /// </summary>
+        internal static int Flight(World w, int id, double dt, bool held, int tick, out double jvx, out double jvz, out double toX, out double toZ, out bool spring, out bool glide)
+        {
+            jvx = w.Vx[id];
+            jvz = w.Vz[id];
+            if (w.Moves != null) MovesHooks.MovementJumpTakeoff(w, id, ref jvx, ref jvz);   // class moves T2-4 (lane 3): travel's extra speed stays on the ground
+            spring = DemoHooks.StoneSpring(w, id, dt, ref jvx, ref jvz);   // demo-hook: enough of a leap for the stones round the nest
+            int k = PlanJump(w, id, jvx, jvz, dt);
+            toX = PathX[k];
+            toZ = PathZ[k];
+            // class moves T2-6 (lane 3): a Healer holding Jump whose plain jump has no full-length landing may take off on a glide plan
+            glide = false;
+            if (w.Moves == null || k >= AirTicks(w.Config) || !MovesHooks.MovementGlidePlan(w, id, jvx, jvz, dt, held, tick, out int gk, out double gx, out double gz)) return k;
+            glide = true;
+            toX = gx;
+            toZ = gz;
+            return gk;
         }
 
         /// <summary>Back on the ground (also used on death / get-up). No position change.</summary>

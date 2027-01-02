@@ -344,13 +344,28 @@ namespace CriticalMass.Sim.Core
         /// <summary>True = refuse a jump start (the relock after an evading jump; it covers the landing recovery too).</summary>
         static bool MovementJumpLocked(World w, int id)
         {
-            if (!On(w, Cfg(w).JumpEvade)) return false;
+            if (!JumpLockedAt(w, id, w.Tick)) return false;
+            PlayerSeat.Refuse(w, id, PlayerReasons.ButtonJump, PlayerReasons.RefusedLanding);
+            return true;
+        }
+
+        /// <summary>The relock after an evading jump still holds at this tick. Reads only: it says nothing to the player.</summary>
+        internal static bool JumpLockedAt(World w, int id, int tick)
+        {
+            if (w.Moves == null || !On(w, Cfg(w).JumpEvade)) return false;
             // integrator: lane 2's relock (Defence.JumpRelockUntil, set when its hit test saw the evade) counts as well
             int until = w.Moves.Movement.JumpRelockUntil[id], d2 = w.Moves.Defence.JumpRelockUntil[id];
             if (d2 > until) until = d2;
-            if (w.Tick >= until) return false;
-            PlayerSeat.Refuse(w, id, PlayerReasons.ButtonJump, PlayerReasons.RefusedLanding);
-            return true;
+            return tick < until;
+        }
+
+        /// <summary>A slide or its recovery has actor id when this tick begins. MovementGroundStep then takes the tick before a jump is looked at, but for one: a slide stopped
+        /// by a wall or the rim hands that same tick over to the walk. Nobody leaps in it (DemoHooks.LeapHolds). Reads only.</summary>
+        internal static bool SlideHolds(World w, int id, int tick)
+        {
+            if (w.Moves == null) return false;
+            MovementMovesState m = w.Moves.Movement;
+            return m.SlideStart[id] >= 0 && tick - m.SlideStart[id] < Durations.T30(w.Config, Cfg(w).SlideTicks) || tick < m.SlideRecoverUntil[id];
         }
 
         /// <summary>A jump landed: the landing recovery and relock after an evading jump; a glide that is still on ends.</summary>
@@ -655,9 +670,9 @@ namespace CriticalMass.Sim.Core
         /// length (shortened or refused) may take off with a glide plan instead: the ascent to the apex at the takeoff velocity,
         /// then up to GlideExtraTicks of glide at GlideSpeedMul x walk along that line, then the descent. The shortest such glide
         /// that lands on walkable ground is the plan; none = the plain plan stands (the landing guard, as JumpRefused works).
-        /// Returns the air ticks to use (full length) and the landing, or false.
+        /// Returns the air ticks to use (full length) and the landing, or false. Reads only; held and tick: the key and the clock at that takeoff.
         /// </summary>
-        internal static bool MovementGlidePlan(World w, int id, double vx, double vz, double dt, out int airLen, out double toX, out double toZ)
+        internal static bool MovementGlidePlan(World w, int id, double vx, double vz, double dt, bool held, int tick, out int airLen, out double toX, out double toZ)
         {
             airLen = 0;
             toX = toZ = 0;
@@ -666,7 +681,7 @@ namespace CriticalMass.Sim.Core
             if (!On(w, c.Glide)) return false;
             MovementMovesState m = w.Moves.Movement;
             Actor a = w.Actors[id];
-            if (!MovementGlideClass(w, a) || !w.Inputs[id].JumpHeld || w.Tick < m.GlideReady[id] || !MovementGlideFree(a)) return false;
+            if (!MovementGlideClass(w, a) || !held || tick < m.GlideReady[id] || !MovementGlideFree(a)) return false;
             int air = Jump.AirTicks(w.Config);
             int apex = Durations.T30(w.Config, c.GlideFromAirTick);
             if (apex < 1 || apex >= air) return false;
@@ -686,12 +701,14 @@ namespace CriticalMass.Sim.Core
             double gvx = JsMath.F32(dx * speed), gvz = JsMath.F32(dz * speed);
             int left = Durations.T30(w.Config, c.GlideExtraTicks);
             if (!MovementGlideSafe(w, id, x, z, gvx, gvz, left, air - apex, dt, out double gx, out double gz)) return false;
-            m.GlidePlanned[id] = 1;
             airLen = air;
             toX = gx;
             toZ = gz;
             return true;
         }
+
+        /// <summary>Jump.StartJump takes off on the plan MovementGlidePlan found (that one only reads).</summary>
+        internal static void MovementGlideTaken(World w, int id) => w.Moves.Movement.GlidePlanned[id] = 1;
 
         /// <summary>
         /// Jump.StartJump (lane 3's own file), before the plan: a travelling actor takes off at its walk speed, not the travel

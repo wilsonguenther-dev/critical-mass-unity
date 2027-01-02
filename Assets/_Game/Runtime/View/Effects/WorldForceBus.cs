@@ -239,7 +239,7 @@ namespace CriticalMass.Runtime.View.Effects
                 case FxKind.Death:
                 {
                     ForceSource s = e.Kind == FxKind.Block ? ForceSource.Block
-                                  : e.B == Damage.KaijuSource ? ForceSource.KaijuMelee
+                                  : e.B == Damage.KaijuSource && e.Cause != DamageCause.Fall ? ForceSource.KaijuMelee   // hunt 4 (V1): a fall is no blow
                                   : e.Kind == FxKind.Death ? ForceSource.Death
                                   : e.Tier == 0 ? ForceSource.HitLight : e.Tier == 1 ? ForceSource.HitHeavy : ForceSource.HitCritical;
                     f = Make(w, s, ForceShape.Cone, e.X, e.Z, e.DirX, e.DirZ, 0f, ExplosionKind.Tnt);

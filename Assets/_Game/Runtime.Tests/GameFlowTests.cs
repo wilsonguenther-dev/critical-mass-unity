@@ -314,6 +314,23 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(8, s.Mvp(TeamId.Crimson), "30 hill seconds (300) beat 2 corruption (20)");
         }
 
+        /// <summary>hunt 4: "Players it knocked out" counts a stomp that knocks out outright (credit -1, cause KaijuSlam), its claws, and a throw over the rim, once each.</summary>
+        [Test]
+        public void TheKaijusKnockOutsCountItsStompsToo()
+        {
+            World w = SmallWorld();
+            MatchStats s = MatchStats.Begin(w);
+            World.PushEvent(w, SimEventType.Death, 5, -1, 0, 0, 10, null, DamageCause.KaijuSlam);
+            World.PushEvent(w, SimEventType.Death, 6, Damage.KaijuSource, 0, 0, 10, null, DamageCause.KaijuMelee);
+            World.PushEvent(w, SimEventType.Death, 7, Damage.KaijuSource, 0, 0, 10, null, DamageCause.Fall);
+            World.PushEvent(w, SimEventType.Death, 4, 1, 0, 0, 10, null, DamageCause.Melee);
+            s.Finish(w);
+            int[] want = new int[2];
+            foreach (int v in new[] { 5, 6, 7 }) want[(int)w.Actors[v].Team]++;
+            Assert.AreEqual(want[0], s.KaijuKillsOfTeam[0]);
+            Assert.AreEqual(want[1], s.KaijuKillsOfTeam[1]);
+        }
+
         [Test]
         public void TimerExpiryEndsTheMatchAndTheReasonNamesBothHillTotals()
         {

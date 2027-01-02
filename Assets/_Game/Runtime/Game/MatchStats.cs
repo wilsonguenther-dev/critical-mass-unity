@@ -263,7 +263,8 @@ namespace CriticalMass.Runtime.Game
                             down.LongestLife = Math.Max(down.LongestLife, w.Match.Time - down.LifeFrom);
                             down.Down = true;
                         }
-                        if (e.B == Damage.KaijuSource && Valid(w, e.A)) KaijuKillsOfTeam[(int)w.Actors[e.A].Team]++;
+                        // hunt 4: a stomp that knocks him out outright carries no credit (-1) but is the kaiju's all the same
+                        if ((e.B == Damage.KaijuSource || e.Cause == DamageCause.KaijuSlam) && Valid(w, e.A)) KaijuKillsOfTeam[(int)w.Actors[e.A].Team]++;
                         if (Valid(w, e.B) && e.B < ActorCount && e.B != e.A)
                         {
                             ActorStats by = Actors[e.B];

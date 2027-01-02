@@ -128,7 +128,9 @@ namespace CriticalMass.Sim.Core
 
         static int EdgeTicks(World w, double seconds) => Durations.RealSeconds(w.Config, seconds, w.Dur.Pace);
 
-        static bool Within(World w, int tick, int ticks) => tick != World.NeverTick && w.Tick - tick <= ticks;
+        static bool Within(World w, int tick, int ticks) => WithinAt(w.Tick, tick, ticks);
+
+        static bool WithinAt(int now, int tick, int ticks) => tick != World.NeverTick && now - tick <= ticks;
 
         /// <summary>Fighter id went over the rim and his body still falls: the board waits for it.</summary>
         public static bool Falling(World w, int id) =>
@@ -137,9 +139,11 @@ namespace CriticalMass.Sim.Core
         /// <summary>He leapt with no enemy at him, so he comes back beside the spot he leapt from.</summary>
         public static bool BackBeside(World w, int id) => EdgeOn(w) && !w.Actors[id].Alive && w.Demo.Edge.Near[id] != 0;
 
-        /// <summary>A jump of his into the open was refused just now, and the next one that way leaps.</summary>
-        public static bool LeapOffered(World w, int id) =>
-            EdgeOn(w) && id >= 0 && id < w.ActorCount && w.Actors[id].Alive && Within(w, w.Demo.Edge.ToldTick[id], EdgeTicks(w, Cfg(w).Edge.AgainSeconds));
+        /// <summary>A jump of his into the open was refused just now, and the next one that way can leap. Whether it would from where he is now: NextPressLeaps.</summary>
+        public static bool LeapOffered(World w, int id) => LeapOfferedAt(w, id, w == null ? 0 : w.Tick);
+
+        static bool LeapOfferedAt(World w, int id, int tick) =>
+            EdgeOn(w) && id >= 0 && id < w.ActorCount && w.Actors[id].Alive && WithinAt(tick, w.Demo.Edge.ToldTick[id], EdgeTicks(w, Cfg(w).Edge.AgainSeconds));
 
         /// <summary>Damage.ApplyHit, a blow of an enemy reached him.</summary>
         internal static void EdgeHit(World w, int id, int source)
@@ -218,11 +222,11 @@ namespace CriticalMass.Sim.Core
         // ================================================================== the leap
 
         /// <summary>He jumps with the speed he has now: nowhere to land, and at the end of it nothing but sky. Which way, as a unit vector.</summary>
-        static bool IntoTheOpen(World w, int id, double dt, out double ux, out double uz)
+        static bool IntoTheOpen(World w, int id, double dt, int unsupported, out double ux, out double uz)
         {
             double vx = w.Vx[id], vz = w.Vz[id], l = Math.Sqrt(vx * vx + vz * vz);
             ux = uz = 0;
-            if (!(l > 1e-6) || w.Actors[id].UnsupportedTicks > Jump.CoyoteTicks(w.Config)) return false;
+            if (!(l > 1e-6) || unsupported > Jump.CoyoteTicks(w.Config)) return false;
             ux = vx / l;
             uz = vz / l;
             double x = w.X[id], z = w.Z[id];
@@ -245,23 +249,59 @@ namespace CriticalMass.Sim.Core
         /// <summary>Movement: his press ran out with no place to land. Into the open sky it is the first of the two a leap takes.</summary>
         internal static void JumpIntoTheOpen(World w, int id, double dt)
         {
-            if (!EdgeOn(w) || !MayLeap(w, id) || !IntoTheOpen(w, id, dt, out double ux, out double uz)) return;
+            if (!EdgeOn(w) || !MayLeap(w, id) || !IntoTheOpen(w, id, dt, w.Actors[id].UnsupportedTicks, out double ux, out double uz)) return;
             EdgeDemoState s = w.Demo.Edge;
             s.ToldTick[id] = w.Tick;
             s.ToldX[id] = ux;
             s.ToldZ[id] = uz;
         }
 
+        /// <summary>Everything a leap takes at this tick but the press itself and that no plain jump is possible: the first press was refused just now, he may leap, no jump
+        /// lock holds him, he goes the same way into the open sky, and the rim holds him. slid = a slide had him when this tick began: one that stops at the rim hands the tick
+        /// over to the walk, and where it stops nobody knew before, so he could not be warned and a press in that tick is no leap; the next tick is like any other.
+        /// The press (Leaps) and the question (NextPressLeaps) both ask here. Reads only.</summary>
+        static bool LeapHolds(World w, int id, double dt, int tick, int unsupported, bool slid, out double ux, out double uz)
+        {
+            ux = uz = 0;
+            if (slid || !LeapOfferedAt(w, id, tick) || !MayLeap(w, id) || MovesHooks.JumpLockedAt(w, id, tick)) return false;
+            EdgeDemoState s = w.Demo.Edge;
+            return IntoTheOpen(w, id, dt, unsupported, out ux, out uz) && ux * s.ToldX[id] + uz * s.ToldZ[id] >= SameWay && HeldByTheRim(w, id, dt, ux, uz);
+        }
+
+        /// <summary>
+        /// A new press of the jump key in the next step takes this fighter off the island, if he goes on the way he goes now. The same sums as the press itself
+        /// (LeapHolds, and Jump.Flight for the plain jump that would come first), asked between two steps. Reads only: the World is as before, and so is what the mover
+        /// remembers of its last look. No allocation; cheap while no leap is offered, two looked-ahead jumps while one is, so for one fighter it can be asked every frame.
+        /// </summary>
+        public static bool NextPressLeaps(World w, int id)
+        {
+            int tick = w == null ? 0 : w.Tick + 1;   // the step that reads the press counts itself first
+            if (!LeapOfferedAt(w, id, tick)) return false;
+            Actor a = w.Actors[id];
+            // a press in these is a press for later or for nothing: Movement does not come to the jump
+            if (w.Match.Phase == MatchPhase.Ended || a.StandUp > 0 || a.AirLen > 0 || a.HitStunTicks > 0 || Dodge.TicksLeft(w, id, true) > 1) return false;
+            int mover = Mover, level = TerrainHeight.MoverLevel, up = TerrainHeight.MoverUp, climb = TerrainHeight.MoverClimbUp;
+            bool air = TerrainHeight.MoverAir, seen = TerrainHeight.ClimbSeen;
+            double dt = SimStep.Dt(w.Config);
+            int unsupported = Collide.FootprintClear(w, id, w.X[id], w.Z[id]) ? 0 : a.UnsupportedTicks + 1;
+            bool leaps = LeapHolds(w, id, dt, tick, unsupported, MovesHooks.SlideHolds(w, id, tick), out _, out _) && Jump.Flight(w, id, dt, true, tick, out _, out _, out _, out _, out _, out _) == 0;
+            Mover = mover;
+            TerrainHeight.MoverLevel = level;
+            TerrainHeight.MoverUp = up;
+            TerrainHeight.MoverClimbUp = climb;
+            TerrainHeight.MoverAir = air;
+            TerrainHeight.ClimbSeen = seen;
+            return leaps;
+        }
+
         /// <summary>Movement, a jump found no place to land: true = it was the second press the same way, and he is off the island.</summary>
-        internal static bool Leaps(World w, int id, double dt)
+        internal static bool Leaps(World w, int id, double dt, bool slid)
         {
             if (!EdgeOn(w)) return false;
             EdgeDemoState s = w.Demo.Edge;
             Actor a = w.Actors[id];
             if (a.JumpBuffer != Jump.BufferTicks(w.Config)) return false;   // a new press, never one still waiting
-            if (!LeapOffered(w, id) || !MayLeap(w, id) || MovesHooks.JumpLocked(w, id)) return false;
-            if (!IntoTheOpen(w, id, dt, out double ux, out double uz) || ux * s.ToldX[id] + uz * s.ToldZ[id] < SameWay) return false;
-            if (!HeldByTheRim(w, id, dt, ux, uz)) return false;
+            if (!LeapHolds(w, id, dt, w.Tick, a.UnsupportedTicks, slid, out double ux, out double uz)) return false;
             s.RimX[id] = w.X[id];
             s.RimZ[id] = w.Z[id];
             FallOff(w, id, ux, uz, true);
@@ -276,7 +316,7 @@ namespace CriticalMass.Sim.Core
         {
             EdgeDemoState s = w.Demo.Edge;
             Actor a = w.Actors[id];
-            int credit = FallCredit(w, id);
+            int credit = leap ? FallCredit(w, id) : Damage.KaijuSource;   // hunt 4 (H1): the 5 s rule is for leaps; thrown by the stomp, the kaiju did it
             w.X[id] = JsMath.F32(s.RimX[id]);
             w.Z[id] = JsMath.F32(s.RimZ[id]);
             w.Vx[id] = JsMath.F32(0);

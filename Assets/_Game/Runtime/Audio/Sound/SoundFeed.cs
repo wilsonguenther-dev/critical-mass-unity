@@ -451,7 +451,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             {
                 // cues: death, finishing hit, Kaiju blow; px: my death, kill sting, kill confirm, assist sting.
                 Emit(sink, cues[0], w, ev.X, ev.Z, own, threat, 1f, 1f, t);
-                if (ev.Cause == DamageCause.KaijuMelee || ev.B == Damage.KaijuSource) Emit(sink, cues[2], w, ev.X, ev.Z, own, threat, 0.9f, 1f, t);
+                // hunt 4 (V1): a fall's credit is who sent him over, not a blow landing now: no kaiju blow for it
+                if (ev.Cause == DamageCause.KaijuMelee || ev.B == Damage.KaijuSource && ev.Cause != DamageCause.Fall) Emit(sink, cues[2], w, ev.X, ev.Z, own, threat, 0.9f, 1f, t);
                 else if (ev.Cause == DamageCause.Melee) Emit(sink, cues[1], w, ev.X, ev.Z, own, threat, 0.85f, 1f, t);
                 if (cues.Length > 6)
                 {

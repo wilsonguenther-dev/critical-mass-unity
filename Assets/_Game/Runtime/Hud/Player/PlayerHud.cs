@@ -157,6 +157,7 @@ namespace CriticalMass.Runtime.Hud.Player
             ScanBlasts(w, head);
             Pops.BeforeEvents(w, me);
             for (; _cursor < head; _cursor++) OnEvent(w, w.Events[_cursor % World.EventCapacity], me);
+            if (DemoHud.Active) EdgeFall.Watch(w, me);
             Bars.Tick(w, me, alpha, cam, scale, dt);
             Marker.Tick(w, me, alpha, cam, scale, dt);
             Direction.Tick(w, me, alpha, cam, scale, dt);

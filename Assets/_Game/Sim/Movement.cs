@@ -52,6 +52,7 @@ namespace CriticalMass.Sim.Core
                 else a.UnsupportedTicks++;
                 // DG-09 fall rule (U-053): ground gone under the centre for longer than the coyote window = fall in, climb out.
                 if (Terraform.FallIfUnsupported(w, i)) continue;
+                bool slid = MovesHooks.SlideHolds(w, i, w.Tick);   // demo-hook: read before the slide can end and hand this step over to the walk
                 if (MovesHooks.GroundStep(w, i, dt)) continue;   // mv-hook: SLIDE (lane 3), before the dodge takes the press
                 if (B13Hooks.DodgeStep(w, i, dt)) continue;   // b13-hook
                 double mx = inp.MoveX;
@@ -122,7 +123,7 @@ namespace CriticalMass.Sim.Core
                     FlyTick(w, i, dt);
                     continue;
                 }
-                if (wantJump && DemoHooks.Leaps(w, i, dt)) continue;   // demo-hook: off the island, by choice
+                if (wantJump && DemoHooks.Leaps(w, i, dt, slid)) continue;   // demo-hook: off the island, by choice
                 if (wantJump && a.JumpBuffer == 0) DemoHooks.JumpIntoTheOpen(w, i, dt);   // demo-hook
                 // b16 [11]: a press the sim refused for its whole buffer (no clear landing, or past the coyote window) tells the view
                 // once, so a refused jump at the island edge is not silent. Value: 2 = past the coyote window, 1 = no landing.
