@@ -321,6 +321,30 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(1, Thrown(w), "one press, one throw");
         }
 
+        [Test]
+        public void AThrowKnockedOutOfHerHandSaysSo()
+        {
+            // Played 2026-12-31: F for the TNT did nothing while she was being hit, and nothing on the screen said why.
+            World w = FaceToFace(ClassId.Demolitions, ClassId.Miner, 4, out int e);
+            InputFrame dig = Press(w, e, 0, false);
+            dig.Terraform = true;
+            Step(w, dig, e);
+            w.Actors[0].HitStunTicks = 12;
+            bool said = false;
+            for (int t = 0; t < 4; t++)
+            {
+                long from = w.EventHead;
+                Step(w, Press(w, e, 0, false), e);
+                for (long k = from; k < w.EventHead; k++)
+                {
+                    SimEvent v = w.Events[k % World.EventCapacity];
+                    said |= v.Type == SimEventType.ActionRefused && v.A == 0 && v.B == PlayerReasons.ButtonDigPlace && (int)v.Value == PlayerReasons.RefusedStaggered;
+                }
+            }
+            Assert.AreEqual(0, Thrown(w), "the blow took it");
+            Assert.IsTrue(said, "and the screen can say so");
+        }
+
         static int Thrown(World w) => w.Demolitions.TntReadyTick[0] > w.Tick + 5 ? 1 : 0;
 
         // ---- the three beats as they are drawn (pure arithmetic, FeelBeat)

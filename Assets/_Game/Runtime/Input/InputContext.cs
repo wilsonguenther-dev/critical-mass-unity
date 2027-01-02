@@ -50,7 +50,22 @@ namespace CriticalMass.Runtime.Input
 
         /// <summary>A controller is choosing from the demo controls or from the knocked-out board.</summary>
         public static bool PadBoard => CriticalMass.Runtime.Menus.DemoPanel.PadDrives ||
-            (CriticalMass.Runtime.Menus.KnockedOutBoard.Shown && ControlBindings.ActiveDevice == ControlDevice.Gamepad);
+            (CriticalMass.Runtime.Menus.KnockedOutBoard.Shown && ControlBindings.ActiveDevice == ControlDevice.Gamepad &&
+             BoardTakesPad(CriticalMass.Runtime.Menus.KnockedOutBoard.Standing, CriticalMass.Runtime.Menus.KnockedOutBoard.FaceChosen, TurnsToFaces));
+
+        /// <summary>The board has the controller while he is down. Once he stands again and its row only stays, every button and stick is his fighter's, until he
+        /// turns to the faces with the D-pad and for as long as one is chosen. Pure.</summary>
+        public static bool BoardTakesPad(bool standing, bool chosen, bool turns) => !standing || chosen || turns;
+
+        /// <summary>D-pad left or right is held: with the row on screen that is a turn to its faces, not a ping or the small map's zoom.</summary>
+        static bool TurnsToFaces
+        {
+            get
+            {
+                UnityEngine.InputSystem.Gamepad gp = UnityEngine.InputSystem.Gamepad.current;
+                return gp != null && (gp.dpad.left.isPressed || gp.dpad.right.isPressed);
+            }
+        }
 
         /// <summary>The live context (full map, spectator and board state read from their owners).</summary>
         public static InputContextKind Current =>

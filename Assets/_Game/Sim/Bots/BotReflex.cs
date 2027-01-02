@@ -342,7 +342,7 @@ namespace CriticalMass.Sim.Bots
                 if (!MapGrid.InBounds(map, cx, cz)) return false;
                 byte c = map.Cells[cz * map.Width + cx];
                 if (MapGrid.IsWalkableType(c)) continue;
-                if (c != Cell.LowWall) return false;
+                if (c != Cell.LowWall && !DemoHooks.HopsTall(w, id, cx, cz)) return false;   // demo-hook
                 int fx = JsMath.FloorToInt(x + mx * (d + 1.0)), fz = JsMath.FloorToInt(z + mz * (d + 1.0));
                 if (!MapGrid.IsWalkable(map, fx, fz)) return false;
                 o.Jump = true;

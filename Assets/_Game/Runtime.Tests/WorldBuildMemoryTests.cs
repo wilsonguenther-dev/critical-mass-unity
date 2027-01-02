@@ -96,6 +96,19 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(HeapTidy.Collections * HeapTidy.MaxSlices, frames, "it still ends");
         }
 
+        [Test]
+        public void TheResultsPageTidiesInSmallerSlicesWithTheSameWorkAtMost()
+        {
+            var tidy = new HeapTidy(HeapTidy.ResultsSliceNs, HeapTidy.ResultsMaxSlices);
+            Assert.LessOrEqual(HeapTidy.ResultsSliceNs, 1000000UL, "at most 1 ms of a results frame");
+            Assert.AreEqual(HeapTidy.SliceNs * (ulong)HeapTidy.MaxSlices, tidy.Slice * (ulong)tidy.MostSlices, "one collection may still do as much work");
+            tidy.Begin();
+            int frames = 0;
+            while (tidy.Busy && frames++ < 100000) tidy.Step(ns => { Assert.AreEqual(HeapTidy.ResultsSliceNs, ns); return true; });
+            Assert.AreEqual(HeapTidy.Collections * HeapTidy.ResultsMaxSlices, frames, "it still ends");
+            Assert.AreEqual(HeapTidy.SliceNs, new HeapTidy().Slice, "the menu's tidy is as it was");
+        }
+
         [TestCase(-2.0, false)]   // mains power
         [TestCase(-1.0, true)]    // on battery, time not worked out yet
         [TestCase(0.0, true)]

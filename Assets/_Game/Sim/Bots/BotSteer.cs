@@ -215,6 +215,70 @@ namespace CriticalMass.Sim.Bots
             return true;
         }
 
+        static int _followed;
+        /// <summary>This press is for a tall wall in his way: the pauses a computer makes in a fight with the player are not for stones. Read only inside one SteerBot.</summary>
+        static bool _atWall;
+
+        /// <summary>
+        /// Demo rule (DemoHooks.TallWalls): his step runs into a tall wall. Round it when that is not much longer, else through it with blows when
+        /// it is an enemy's. Where he is going: the fighter he is after, or the first open square behind the wall on his field's way. false = the
+        /// old sidestep.
+        /// </summary>
+        static bool MeetTallWall(World w, BotsState st, int id, int hit, InputFrame output, ref double aimX, ref double aimZ)
+        {
+            MapDef map = w.Map;
+            Barricade[] list = w.Barricades;
+            int wall = -1;
+            for (int s = 0; s < list.Length && wall < 0; s++) if (list[s].Active && list[s].Cz * map.Width + list[s].Cx == hit) wall = s;
+            if (!BuilderWalls.IsWallSlot(w, wall) || list[wall].Team == w.Actors[id].Team) return false;   // a Miner's crate, or his own side's wall, which he jumps: as always
+            int goal = -1, t = st.Target[id];
+            if (w.Actors[id].AiState == AiState.Fight && !Followed && t >= 0 && t < w.ActorCount && w.Actors[t].Alive)
+                goal = JsMath.FloorToInt(w.Z[t]) * map.Width + JsMath.FloorToInt(w.X[t]);
+            else
+            {
+                // on along the way he was going (his field's, else straight on) to the first open square behind the wall
+                double x = w.X[id], z = w.Z[id];
+                bool behind = false;
+                for (int k = 0; k < 10 && goal < 0; k++)
+                {
+                    if (Followed && BotFields.FlowStepAt(st.Fields, w, _followed, x, z, out FlowStep f)) { x = f.Cell % map.Width + 0.5; z = f.Cell / map.Width + 0.5; }
+                    else { x += Mv.X; z += Mv.Z; }
+                    int cx = JsMath.FloorToInt(x), cz = JsMath.FloorToInt(z);
+                    if (!MapGrid.InBounds(map, cx, cz)) break;
+                    byte c = map.Cells[cz * map.Width + cx];
+                    if (c == Cell.Barricade) behind = true;
+                    else if (behind && MapGrid.IsWalkableType(c)) goal = cz * map.Width + cx;
+                }
+            }
+            if (goal < 0) return false;
+            int what = DemoHooks.TallWallStep(w, id, goal, out double dx, out double dz);
+            if (what == 1) { Mv.X = dx; Mv.Z = dz; return true; }
+            if (what != 2) return false;
+            // the square within reach that falls first: blows spread over three squares open nothing
+            double reach = w.Config.Class(w.Actors[id].Cls).AttackRange + 0.5, least = double.PositiveInfinity;
+            for (int k = 0; k < list.Length; k++)
+            {
+                Barricade o = list[k];
+                if (!BuilderWalls.IsWallSlot(w, k) || BuilderWalls.SlotKind(w, k) != BuilderWalls.KindTall || o.Team == w.Actors[id].Team) continue;
+                double ex = o.Cx + 0.5 - w.X[id], ez = o.Cz + 0.5 - w.Z[id], far = Math.Sqrt(ex * ex + ez * ez);
+                if (far > reach || o.Hp + far >= least) continue;
+                least = o.Hp + far;
+                wall = k;
+            }
+            Barricade b = list[wall];
+            double bx = b.Cx + 0.5 - w.X[id], bz = b.Cz + 0.5 - w.Z[id], l = Math.Sqrt(bx * bx + bz * bz);
+            bool close = l <= 1 + w.Config.Class(w.Actors[id].Cls).Radius;
+            Mv.X = close || l < 1e-6 ? 0 : bx / l;   // he stands and strikes: pushing on, he was sent sideways as one who is jammed
+            Mv.Z = close || l < 1e-6 ? 0 : bz / l;
+            if (l <= reach && !output.Attack)
+            {
+                aimX = b.Cx + 0.5;
+                aimZ = b.Cz + 0.5;
+                output.Attack = _atWall = true;
+            }
+            return true;
+        }
+
         /// <summary>
         /// Follow field `field` from the bot's position into Mv; returns false at the goal. Sets Fs.Cell (the plain step's
         /// next cell, which the miner's breakable-wall check reads). The direction is the bilinear blend (CM-21 (2)) when
@@ -224,6 +288,7 @@ namespace CriticalMass.Sim.Bots
         {
             bool ok = BotFields.FlowStepAt(st.Fields, w, field, w.X[id], w.Z[id], out Fs);
             Followed = ok;
+            _followed = field;
             Mv.X = Fs.X;
             Mv.Z = Fs.Z;
             // b15 combat feel (audit stuck hot spots 75,52 and 65,45): in a narrow spot the raw next-cell step, not the blend,
@@ -975,12 +1040,14 @@ namespace CriticalMass.Sim.Bots
             }
 
             double ml = Mv.X * Mv.X + Mv.Z * Mv.Z;
+            _atWall = false;
             if (ml > 1e-8)
             {
                 // Barricade avoidance: probe ahead; sidestep around a BARRICADE, chip an enemy one in reach.
                 int W = map.Width;
                 int hit = FirstBlockedCell(map, x, z, x + Mv.X * BarricadeProbe, z + Mv.Z * BarricadeProbe);
-                if (hit >= 0 && hit < map.Cells.Length && (map.Cells[hit] == Cell.Barricade || map.Cells[hit] == Cell.LowWall))   // b13-hook
+                if (hit >= 0 && hit < map.Cells.Length && map.Cells[hit] == Cell.Barricade && DemoHooks.TallWalls(w) && MeetTallWall(w, st, id, hit, output, ref aimX, ref aimZ)) { }   // demo-hook
+                else if (hit >= 0 && hit < map.Cells.Length && (map.Cells[hit] == Cell.Barricade || map.Cells[hit] == Cell.LowWall))   // b13-hook
                 {
                     double bx = (hit % W) + 0.5;
                     double bz = JsMath.FloorToInt((double)hit / W) + 0.5;
@@ -1129,7 +1196,7 @@ namespace CriticalMass.Sim.Bots
             // that would mend is kept); every other class, and the rule off, is unchanged.
             if (output.Attack && !LightWeapons.BotKeepsPress(w, id, aimX, aimZ)) output.Attack = false;
             // DG-21 hesitation: an Easy bot holds its swing in SwingHesitation of 1/3-second windows (never for Normal).
-            if (output.Attack && BotSkill.HoldsSwing(w, id, st.Target[id]) && !DemoHooks.OpensFight(w, id, st.Target[id]) && !DemoHooks.Impatient(w, id, st.Target[id])) output.Attack = false;   // demo-hook: the last part
+            if (output.Attack && !_atWall && BotSkill.HoldsSwing(w, id, st.Target[id]) && !DemoHooks.OpensFight(w, id, st.Target[id]) && !DemoHooks.Impatient(w, id, st.Target[id])) output.Attack = false;   // demo-hook: the last part
             if (output.Attack && DemoHooks.LetsOneStrike(w, id)) output.Attack = false;   // demo-hook
             // Sim-physics lane (DG-84 / DG-85): a Hard bot steps out of a telegraphed claw cone or slam ring, and jumps a slam.
             BotSkillConfig dsk = BotSkill.Profile(w, id);

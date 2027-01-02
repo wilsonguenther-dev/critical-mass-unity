@@ -88,6 +88,7 @@ namespace CriticalMass.Runtime.Flow
             if (Hud.HillOpens.On) cfg.Depth.Demo.HillOpensAfter = CriticalMass.Sim.Core.DemoRules.HillOpensAfter;
             if (Hud.LastAct.On) cfg.Depth.Demo.LastAct.On = true;
             if (Hud.SecondHalf.On) cfg.Depth.Demo.SecondHalf.On = true;
+            if (Hud.TallWalls.On) cfg.Depth.Demo.TallWalls.On = true;
             if (Hud.QuickPicks.On) cfg.Depth.Demo.QuickPicks.On = true;
             if (Hud.FairClasses.On) cfg.Depth.Demo.FairClasses.On = true;
             if (Hud.FairClaw.On) cfg.Depth.Demo.FairClaw.On = true;

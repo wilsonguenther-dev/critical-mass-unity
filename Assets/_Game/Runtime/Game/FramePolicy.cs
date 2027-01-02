@@ -605,11 +605,86 @@ namespace CriticalMass.Runtime.Game
         public static (bool sceneryOutline, bool sceneryShadows) Policy(int level) =>
             level <= FramePolicy.LevelLow ? (false, false) : level == FramePolicy.LevelMedium ? (true, false) : (true, true);
 
-        public static void Set(int level)
+        /// <summary>a1-calm-drop: why the tier last changed and at what moment, for the scenery's "[CM.Load] scenery rebuilt" line.</summary>
+        public static string LastWhy { get; private set; } = "the start";
+        public static string LastWhere { get; private set; } = "the start";
+
+        public static void Set(int level) => Set(level, "the start", "the start");
+
+        public static void Set(int level, string why, string where)
         {
             if (level == Level) return;
+            LastWhy = why;
+            LastWhere = where;
             Level = level;
             Changed?.Invoke();
+        }
+    }
+
+    /// <summary>a1-calm-drop: a quiet moment, when nobody sees a frame that stands still for the scenery to be rebuilt. The knocked-out
+    /// wait is not one: the match goes on behind its page (ClassSelect's respawn page has no wash and no backdrop), and a standing
+    /// picture there is the hill he watches standing still.</summary>
+    public enum QuietMoment { None = 0, NewMatch, LoadingCard, Results, Pause, Menu }
+
+    /// <summary>
+    /// a1-calm-drop: the tier waits for a quiet moment. A quality level the governor decides (a drop for heat, a step back up when it
+    /// cools) is applied at once where it costs no rebuild (the Unity quality level: its shadows and pipeline asset; the render
+    /// scale; the frames queued); the tier (RenderTier: the scenery's levels of detail and clutter, its outlines and shadows, the
+    /// ambient life) is what rebuilds the scenery, and it waits while he stands in a fight. It lands at the first quiet moment, once;
+    /// a second decision while one is owed replaces it (the newest level is the one owed); the player's own choice is never held.
+    /// Pure; tests.
+    /// </summary>
+    public sealed class TierWait
+    {
+        /// <summary>The tier owed, -1 none.</summary>
+        public int Owed { get; private set; } = -1;
+        /// <summary>How many decisions the owed one stands for (a drop and a second drop: 2).</summary>
+        public int Merged { get; private set; }
+
+        /// <summary>A level was decided while the tier in force is tier. Returns the tier to set now, or -1: nothing to set now
+        /// (it is the tier already, or it waits for a quiet moment).</summary>
+        public int Ask(int level, int tier, QuietMoment now, bool player)
+        {
+            if (level == tier) { Owed = -1; Merged = 0; return -1; }   // back where it is: nothing is owed any more
+            if (player || now != QuietMoment.None) { Owed = -1; Merged = 0; return level; }
+            Owed = level;
+            Merged++;
+            return -1;
+        }
+
+        /// <summary>Every frame: the owed tier to set at this quiet moment, or -1. It is handed out once.</summary>
+        public int Land(QuietMoment now)
+        {
+            if (Owed < 0 || now == QuietMoment.None) return -1;
+            int l = Owed;
+            Owed = -1;
+            Merged = 0;
+            return l;
+        }
+
+        /// <summary>Which quiet moment this is (pure): the old scene gone and the new one not built (a new match), the opaque loading
+        /// card, the results page, the pause page, a menu; otherwise none (a match on screen, his knocked-out wait, a fading card).</summary>
+        public static QuietMoment Moment(bool betweenScenes, bool cardOpaque, bool results, bool paused, bool matchOnScreen)
+        {
+            if (betweenScenes) return QuietMoment.NewMatch;
+            if (cardOpaque) return QuietMoment.LoadingCard;
+            if (results) return QuietMoment.Results;
+            if (paused) return QuietMoment.Pause;
+            return matchOnScreen ? QuietMoment.None : QuietMoment.Menu;
+        }
+
+        /// <summary>The moment in words, for the log.</summary>
+        public static string Words(QuietMoment m)
+        {
+            switch (m)
+            {
+                case QuietMoment.NewMatch: return "between two scenes, before the next match is built";
+                case QuietMoment.LoadingCard: return "behind the loading card";
+                case QuietMoment.Results: return "on the results page";
+                case QuietMoment.Pause: return "on the pause page";
+                case QuietMoment.Menu: return "on a menu";
+                default: return "in the match";
+            }
         }
     }
 

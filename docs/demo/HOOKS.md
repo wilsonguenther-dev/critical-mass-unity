@@ -198,6 +198,8 @@ wood because gathering is off.
   enemy is, once more later, and never to who has hit somebody. `ReachCues.Lands` (`Sim/Demo/ReachCues.cs`, only reads) asks whether he is still within reach when the blow lands, not only at the press: of a
   Warrior's presses with an enemy within reach who runs away, none lands while he stands and about one in four while he follows. `InReach` (off; `-inReach`): that one enemy gets a light, thicker line round his
   body with a short pop and a closed ring, in place of the small corner frames. Film it with `-demoTour -tourPart in-reach`.
+- **Walls that stop:** `TallWalls` (off; `-tallWalls`; `DemoConfig.TallWalls`, `Sim/Demo/DemoHooks.TallWalls.cs`): the second press on a short wall raises the whole piece to a tall one. The other side cannot
+  jump it, the builder's own side can; it is refused where it would cut ground off. Computers go round it or break it (`BotSteer.MeetTallWall`). What was measured: WALLS-THAT-STOP.md. Film: `-demoTour -tourPart tall-walls`.
 - **The last act:** `LastAct` (off; `-lastAct`): a kaiju knocked out late is up with a minute to go, and after 15 seconds when it falls inside the last
   minute (`DemoConfig.LastAct`, `Sim/Demo/DemoHooks.LastAct.cs`). Not in free play. Measured with `tools/data/last-act.sh`.
 - **It wakes up first:** `KaijuWakes` (off; `-kaijuWakes`): for its first 5 seconds and while it grows up the hatched kaiju neither strikes nor chases
@@ -329,3 +331,10 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.
+- **A quality drop never freezes a fight.** When the machine reports heat (or cools again), the quality level, the render scale and the
+  frames queued change at once; the scenery's tier (`RenderTier`, the part that rebuilds every scenery group in one frame) waits for a
+  quiet moment: between scenes, the opaque loading card, the results page, the pause page or a menu, never his knocked-out wait (the
+  match goes on behind it). `TierWait` holds the rule; a second decision replaces the owed one, and it lands once. His own change on a
+  settings page is never held: "Changing the picture quality..." goes up first and the change follows one frame later. Each rebuild
+  writes `[CM.Load] scenery rebuilt in one frame: <ms> ms, quality <a> to <b>, ...; why: ...; where: ...`. `-pretendHot` reports
+  heat from a minute after the start, to watch it.
