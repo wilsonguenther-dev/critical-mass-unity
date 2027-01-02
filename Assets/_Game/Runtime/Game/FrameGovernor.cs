@@ -482,7 +482,10 @@ namespace CriticalMass.Runtime.Game
         static QuietMoment QuietNow()
         {
             Flow.FlowState f = Flow.GameFlow.State;
-            return TierWait.Moment(false, Menus.LoadingScreen.Opaque, f == Flow.FlowState.Results, CriticalMass.Runtime.Menu.PauseMenu.AnyOpen,
+            // hunt 2 (F1): results and pause count only once their page is fully faded in; closed before that, the rebuild stays owed
+            // to the next quiet moment (the next match is built at it between scenes in any case).
+            bool results = f == Flow.FlowState.Results && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
+            return TierWait.Moment(false, Menus.LoadingScreen.Opaque, results, CriticalMass.Runtime.Menu.PauseMenu.Opaque,
                 f == Flow.FlowState.Match || f == Flow.FlowState.Off);
         }
 

@@ -97,10 +97,13 @@ namespace CriticalMass.Runtime.Menu
 
         public HumanInputSource Input;
         public Canvas Canvas { get; private set; }
-        public bool IsOpen { get => _isOpen; private set { _isOpen = value; AnyOpen = value; } }
+        public bool IsOpen { get => _isOpen; private set { _isOpen = value; AnyOpen = value; if (!value) Opaque = false; } }
         bool _isOpen;
         /// <summary>b15 view polish (item 4): the pause menu is open (MenuGate).</summary>
         public static bool AnyOpen { get; private set; }
+        /// <summary>hunt 2 (F1): the pause page is open and fully faded in, so nothing behind it moves where he can see it
+        /// (FrameGovernor lands an owed scenery rebuild only then).</summary>
+        public static bool Opaque { get; private set; }
         public Page CurrentPage { get; private set; } = Page.Root;
         public Tab CurrentTab { get; private set; } = Tab.Controls;
         /// <summary>A rebinding is waiting for a key or button.</summary>
@@ -184,7 +187,7 @@ namespace CriticalMass.Runtime.Menu
             if (Input != null && Input.PauseHandler == (Func<bool>)OnPausePressed) Input.PauseHandler = null;
             ControlBindings.BindingsChanged -= RefreshCells;
             CancelRebind();
-            if (_isOpen) AnyOpen = false;   // a destroyed scene's menu never leaves the gate shut
+            if (_isOpen) AnyOpen = Opaque = false;   // a destroyed scene's menu never leaves the gate shut
         }
 
         // perf/start-hitch-1: timed for the scene-start report (LoadTimer).
@@ -364,6 +367,7 @@ namespace CriticalMass.Runtime.Menu
                 return;
             }
             if (_group != null && _group.alpha < 1f) _group.alpha = UiMotion.Reduced ? 1f : UiMotion.Enter(Time.unscaledTime - _openedAt);
+            Opaque = _group == null || _group.alpha >= 0.999f;
             UpdateScale();
             UpdateHint();
 
