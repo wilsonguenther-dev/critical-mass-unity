@@ -21,7 +21,7 @@ namespace CriticalMass.Runtime.View.Effects
         public const byte RingShock = 10;
         /// <summary>The ring runs from the foot to the slam's real radius in ShockSeconds and stands there for ShockStay while it goes out (s wall).</summary>
         public const double ShockSeconds = 0.25, ShockStay = 0.2;
-        public const int ShockSegments = 56, ThrowStones = 22, ThrowPuffs = 24;
+        public const int ShockSegments = 56, ThrowStones = 64, ThrowPuffs = 24;
         /// <summary>The ring's width, its dark rim inside the real radius, and how far it lies under the warning of a swing (u).</summary>
         public const float ShockWide = 0.9f, ShockRim = 0.09f, UnderWarnings = 0.01f;
         /// <summary>No dust and no stone of the blow starts this near my own fighter (u): the orange warning of a swing at me lies there.</summary>
@@ -58,7 +58,7 @@ namespace CriticalMass.Runtime.View.Effects
             return dx * dx + dz * dz < ClearOfMe * ClearOfMe;
         }
 
-        /// <summary>The blow of a stomp that throws: the ring, and as it passes the ground jumps, more and bigger than under a plain one. The cracks and the
+        /// <summary>The blow of a stomp that throws: the ring, and as it passes the ground breaks into many small flat pieces (FxScene.Broken.cs). The cracks and the
         /// ring lie over the hill's paving, where the warning lay (DiscLift); a plain stomp's lie under it and are not seen there.</summary>
         private void SpawnThrow(double t, double x, double z, float R, uint seed, World w)
         {
@@ -67,7 +67,7 @@ namespace CriticalMass.Runtime.View.Effects
             bool calm = FeelGate.ReduceMotion;
             AddRing(t, c, 0.5f, R, ShockWide, S(ShockSeconds + ShockStay), DustLight, RingShock);
             AddMark(t, c + Vector3.up * (DiscLift(x, z, R) - SwingTelegraph.GroundLift), R, 0, seed, calm ? 0.0 : S(0.09), S(Dressing.GroundMarks.Kept ? HandedOver : 7.0));
-            int puffs = calm ? SlamPuffs : ThrowPuffs, stones = calm ? SlamStones / 3 : ThrowStones;
+            int puffs = calm ? SlamPuffs : ThrowPuffs, stones = calm ? ThrowStones / 4 : ThrowStones;
             for (int k = 0; k < puffs; k++)
             {
                 float a = (k + R01(seed, (uint)k) * 0.6f) / puffs * Mathf.PI * 2f, d = R * (k % 2 == 0 ? 0.68f + 0.24f * R01(seed, (uint)k + 90) : 0.3f + 0.3f * R01(seed, (uint)k + 90));
@@ -77,10 +77,10 @@ namespace CriticalMass.Runtime.View.Effects
             }
             for (int k = 0; k < stones; k++)
             {
-                float a = (k + 0.7f * R01(seed, (uint)k + 40)) / stones * Mathf.PI * 2f, d = R * (0.2f + 0.68f * R01(seed, (uint)k + 50));
+                float a = (k + 0.7f * R01(seed, (uint)k + 40)) / stones * Mathf.PI * 2f, d = R * Mathf.Sqrt(0.04f + 0.73f * R01(seed, (uint)k + 150));   // as thick in the middle as outside
                 double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (!IsGround(px, pz) || AtMyFeet(w, px, pz)) continue;
-                AddChunk(t + S(ShockSeconds * 0.8 * d / R), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(StuffAt(_map, px, pz)), 1.5f + 0.7f * R01(seed, (uint)k + 140), 0.36f);
+                AddBroken(t, ShockSeconds * 0.8 * d / R, px, pz, a, seed, (uint)k);
             }
         }
 
