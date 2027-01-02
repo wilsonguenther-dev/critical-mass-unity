@@ -44,7 +44,7 @@ namespace CriticalMass.Runtime.Hud
 
         static readonly string[] Leads = { "Azure leads", "Crimson leads" }, Front = { "Azure in front!", "Crimson in front!" },
             Gets = { "Azure gets it now", "Crimson gets it now" }, News = { "Azure is ahead at the egg", "Crimson is ahead at the egg" };
-        public const string NobodyGets = "Nobody gets it now", Wild = "It will hatch wild";
+        public const string NobodyGets = "Nobody gets it now", Wild = "It will attack all";
 
         /// <summary>Over a team's end of the bar. now = whose the egg would be this moment, by the rules' own answer.</summary>
         public static string Name(TeamId t, KaijuState now) => now == Of(t) ? Leads[(int)t] : DemoHudWords.TeamName(t);

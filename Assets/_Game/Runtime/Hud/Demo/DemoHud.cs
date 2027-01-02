@@ -515,7 +515,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The line under the corruption bar. None after the hatch: the head in the box and its first line say it.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
-            if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
+            if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will attack all" : AtFull;
             return string.Empty;
         }
 
