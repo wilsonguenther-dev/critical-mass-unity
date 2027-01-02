@@ -110,6 +110,50 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             Assert.Greater(DamageNumbers.SizeFor(DamageNumbers.Kind.Crit, true), DamageNumbers.SizeFor(DamageNumbers.Kind.Heavy, true));
         }
 
+        /// <summary>Drawn frames a number of this life is up for, and how many of them before it begins to fade. first: the time the frame that shows it took.</summary>
+        static (int up, int full) Drawn(float first, float dt, float life)
+        {
+            int up = 0, full = 0;
+            float age = 0f;
+            for (; up < 10000; up++)
+            {
+                age = DamageNumbers.NextAge(age, up == 0 ? first : dt, up == 0);
+                if (age >= life) break;
+                if (age / life < 0.55f) full++;
+            }
+            return (up, full);
+        }
+
+        [Test]
+        public void ANumberIsUpForItsRealTimeAndForSevenDrawnFramesOnASlowComputer()
+        {
+            foreach (float life in new[] { DamageNumbers.Life, DamageNumbers.HeavyLife })
+            {
+                foreach (float fps in new[] { 144f, 60f, 30f, 20f, 10f })
+                    foreach (float first in new[] { 1f / fps, 0.3f, 2f })   // the blast's own frame, however long it took
+                    {
+                        (int up, int full) = Drawn(first, 1f / fps, life);
+                        Assert.That(up / fps, Is.InRange(life - 0.01f, life + 2f / fps + 0.01f), $"{life} s at {fps} frames a second, after a frame of {first} s");
+                        Assert.GreaterOrEqual(up, 7);
+                        Assert.GreaterOrEqual(full, 4);
+                    }
+                foreach (float dt in new[] { 0.15f, 0.25f, 0.5f, 1f })
+                {
+                    (int up, int full) = Drawn(dt, dt, life);
+                    Assert.GreaterOrEqual(up, 7, "frames of " + dt + " s");
+                    Assert.GreaterOrEqual(full, 4, "frames of " + dt + " s");
+                }
+            }
+            Assert.GreaterOrEqual(DamageNumbers.NextAge(0f, 10f, true), DamageNumbers.HeavyLife, "a picture with every movement finished shows none, as before");
+        }
+
+        [Test]
+        public void AFilmedFrameCountsAsTheFilmsOwn()
+        {
+            Assert.AreEqual(1f / 30f, CriticalMass.Runtime.Hud.GameHud.FrameSeconds(1f / 30f, 0.28f), "a picture is being saved: the film's frame");
+            Assert.AreEqual(0.28f, CriticalMass.Runtime.Hud.GameHud.FrameSeconds(0f, 0.28f), "a game that is played: real time");
+        }
+
         [Test]
         public void HurtAndDamageColoursSitOutsideBothTeamHues()
         {

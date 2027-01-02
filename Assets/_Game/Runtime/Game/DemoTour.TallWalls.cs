@@ -79,7 +79,7 @@ namespace CriticalMass.Runtime.Game
                 StandAt(0, at.StandX, at.StandZ);
                 Me.Facing = Math.Atan2(uz, ux);
                 if (!third) MouseAt(at.X, at.Z);
-                yield return Seconds(0.4f);
+                yield return Until(() => false, 0.4);
                 code = BuilderWalls.Refusal(World, 0, World.Inputs[0].AimX, World.Inputs[0].AimZ);
                 if (code == 0) break;
             }
@@ -90,19 +90,27 @@ namespace CriticalMass.Runtime.Game
                 yield break;
             }
 
+            // One press that builds. All in match time: a filmed frame is 1/30 s of the match and, on a slow machine, 0.1 s and more of real time, so after 1.2 real
+            // seconds only a third of a second of the match was over. Free: his aim has arrived and the rules let him build (the lock after the last piece is over).
             IEnumerator Build()
             {
                 StandAt(0, at.StandX, at.StandZ);
                 Me.Facing = Math.Atan2(uz, ux);
                 if (!third) MouseAt(at.X, at.Z);
-                yield return Seconds(0.3f);
-                Hold(Key.F, true);
-                yield return Frames(2);
-                Hold(Key.F, false);
-                yield return Seconds(1.2f);
+                yield return Until(() => false, 0.3);
+                yield return Until(() => BuilderWalls.Refusal(World, 0, World.Inputs[0].AimX, World.Inputs[0].AimZ) == 0, 2);
+                int lockedTo = World.Walls.ReadyTick[0];   // every piece that is built or raised moves it
+                for (int press = 0; press < 3 && World.Walls.ReadyTick[0] == lockedTo; press++)
+                {
+                    Hold(Key.F, true);
+                    yield return Frames(2);
+                    Hold(Key.F, false);
+                    yield return Until(() => World.Walls.ReadyTick[0] != lockedTo, 0.5);
+                }
+                yield return Until(() => false, 1.2);
             }
 
-            yield return Seconds(1f);
+            yield return Until(() => false, 1);
             yield return BeginClip(name + "-build");
             yield return Build();
             int one = WallStones(out _, out _);
@@ -122,15 +130,16 @@ namespace CriticalMass.Runtime.Game
             StandAt(foe, wx + ux * 4, wz + uz * 4);
             World.Actors[foe].Hp = World.Actors[foe].MaxHp;
             if (DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
-            float from = Time.realtimeSinceStartup, took = -1f;
+            int from = World.Tick;
+            double took = -1, hz = World.Config.SimHz;
             bool shot = false;
-            while (Time.realtimeSinceStartup - from < 7f && Me.Alive)
+            while (Playing && World.Tick - from < 7 * hz && Me.Alive)
             {
                 Me.Hp = Me.MaxHp;
                 double left = (World.X[foe] - wx) * ux + (World.Z[foe] - wz) * uz;
                 if (!shot && left < 1.3) { shot = true; yield return Shoot(name + "-at-it", () => true, ""); }
-                if (left < -0.6 && took < 0) took = Time.realtimeSinceStartup - from;
-                if (took >= 0 && Time.realtimeSinceStartup - from > took + 1f) break;
+                if (left < -0.6 && took < 0) took = (World.Tick - from) / hz;
+                if (took >= 0 && (World.Tick - from) / hz > took + 1) break;
                 yield return null;
             }
             EndClip();
@@ -140,15 +149,16 @@ namespace CriticalMass.Runtime.Game
 
             // he himself goes over his own
             StandAt(0, at.StandX, at.StandZ);
-            yield return Seconds(0.5f);
+            yield return Until(() => false, 0.5);
             yield return BeginClip(name + "-own-jump");
             Hold(Key.W, true);
-            yield return Seconds(0.15f);
+            yield return Until(() => false, 0.15);
             Hold(Key.Space, true);
-            yield return Seconds(0.25f);
+            yield return Until(() => Me.AirLen > 0, 1);
+            yield return Until(() => false, 0.1);
             yield return Shoot(name + "-over", () => Me.AirLen > 0, "he does not jump");
             Hold(Key.Space, false);
-            yield return Seconds(0.5f);
+            yield return Until(() => false, 0.5);
             Hold(Key.W, false);
             EndClip();
 
@@ -160,7 +170,7 @@ namespace CriticalMass.Runtime.Game
             int cell = (int)System.Math.Floor(wz) * World.Map.Width + (int)System.Math.Floor(wx);
             StandAt(0, wx - ux * 1.15, wz - uz * 1.15);
             if (!third) MouseAt(wx, wz);
-            yield return Seconds(0.5f);
+            yield return Until(() => false, 0.5);
             yield return BeginClip(name + "-breaks");
             int swings = 0;
             bool Down() => World.Map.Cells[cell] != Cell.LowWall && World.Map.Cells[cell] != Cell.Barricade && (World.Map.Lift == null || World.Map.Lift[cell] == 0);
@@ -168,16 +178,16 @@ namespace CriticalMass.Runtime.Game
             {
                 int before = Me.SwingTick;
                 Mouse(true);
-                yield return WaitFor(() => Me.SwingTick != before, 2f);
+                yield return Until(() => Me.SwingTick != before, 2);
                 Mouse(false);
-                yield return Seconds(0.9f);
+                yield return Until(() => false, 0.9);
                 if (swings == 1) yield return Shoot(name + "-cracks", () => true, "");
             }
             yield return Shoot(name + "-down", Down, $"it still stands after {swings} swings");
             EndClip();
             Debug.Log($"{LogTag} {name}: {swings} swings, down {Down()}");
             foreach (Barricade b in World.Barricades) if (b.Active) b.Ttl = 0;
-            yield return Seconds(0.5f);
+            yield return Until(() => false, 0.5);
         }
 
         /// <summary>Open ground for a wall, outward from (x, z): a floor square to stand on, the squares of a wall as long as a tall one WallAhead

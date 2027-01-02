@@ -6,7 +6,7 @@ namespace CriticalMass.Runtime.View
     /// <summary>
     /// Which squares of the painted world's bridges are dug out or mended, as one small map-sized texture the scenery shader reads
     /// (CMDugBridge.hlsl): the deck is cut there at once, whatever bridge model lies on the square, instead of waiting for (or
-    /// needing) a new plan of the world. <see cref="TerrainEditMesh"/> draws the torn boards and the dark drop in the hole, and the
+    /// needing) a new plan of the world. <see cref="TerrainEditMesh"/> draws the torn boards and the cut edge of the hole, and the
     /// new boards when it is put back. View only: it reads the cells, never writes them. The texture and its numbers are made
     /// with the map (behind the loading screen); a dig only writes into them.
     /// </summary>
