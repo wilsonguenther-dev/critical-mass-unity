@@ -40,7 +40,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Wasd), "Class ability: K");
                 foreach (ControlsCard.Col c in new[] { ControlsCard.Col.Wasd, ControlsCard.Col.Arrows, ControlsCard.Col.Mouse, ControlsCard.Col.Pad })
                     foreach (string l in ControlsCard.Describe(c))
-                        if (c != ControlsCard.Col.Mouse || !l.StartsWith("Lock facing", StringComparison.Ordinal)) Assert.IsFalse(l.EndsWith(": ", StringComparison.Ordinal), c + ": '" + l + "' shows no key");
+                        if ((c != ControlsCard.Col.Mouse && c != ControlsCard.Col.Pad) || !l.StartsWith("Lock facing", StringComparison.Ordinal)) Assert.IsFalse(l.EndsWith(": ", StringComparison.Ordinal), c + ": '" + l + "' shows no key");
                 foreach (string l in pad) StringAssert.DoesNotStartWith("Guard", l);
                 ControlsCard.SandboxOverride = false;
                 CollectionAssert.Contains(ControlsCard.Describe(ControlDevice.Gamepad), "Guard / parry: " + ControlBindings.DisplayPath(BiomassThrow.PadPath));

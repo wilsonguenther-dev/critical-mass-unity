@@ -25,7 +25,7 @@ namespace CriticalMass.Runtime.Menus
     /// </summary>
     public sealed class ControlsCard
     {
-        public const string Footer = "Change these in Settings, Controls";
+        public const string Footer = "Change most of these in Settings, Controls";
         public const float WideMin = 1100f;
 
         /// <summary>The table's columns (wide card) in screen order.</summary>
@@ -352,8 +352,8 @@ namespace CriticalMass.Runtime.Menus
             }
             if (label == "Lock facing (hold)")
             {
-                if (col == Col.Pad) return "R STICK";
-                if (col == Col.Mouse) return "";
+                // read-me check: no controller button locks the facing, so its cell stays empty (as the mouse column's)
+                if (col == Col.Pad || col == Col.Mouse) return "";
             }
             switch (col)
             {
@@ -816,7 +816,11 @@ namespace CriticalMass.Runtime.Menus
                 if (Demo.DemoBuild.On) names.Remove(Verb("HudCursor"));   // no pointer for a controller in the demo
                 if (Demo.DemoBuild.On && path == DemoPanel.PadPath) names.Add(DemoControlsName);
                 if (controls[c] == "rightStick" && !names.Contains("Aim")) names.Add("Aim");
-                if (controls[c] == "rightStick") names.Add(ControlsCard.LookLine);
+                // read-me check: behind the fighter the right stick turns the camera; from above it aims, and looking around is a
+                // hold of its press (CameraFollowTarget), so the press carries the line there
+                bool behind = CriticalMass.Runtime.Menu.GameSettings.CameraView != CriticalMass.Runtime.Camera.CameraView.TopDown;
+                if (controls[c] == "rightStick" && behind) names.Add(ControlsCard.LookLine);
+                if (path == ControlsCard.LookPadPath && !behind) names.Add(ControlsCard.LookLine + " (hold)");
                 if (path == GroundView.BehindPadPath && GroundView.BehindPadFree) names.Add(ControlsCard.BehindLine);
                 if (ViewZoom.On && path == "<Gamepad>/dpad/down" && ControlBindings.LeftOut("HUD cursor")) names.Add(ControlsCard.ZoomLine);
                 if (controls[c] == "buttonSouth") names.Add("Menus: confirm");

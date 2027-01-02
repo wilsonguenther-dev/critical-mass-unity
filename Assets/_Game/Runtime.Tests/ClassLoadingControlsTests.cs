@@ -237,7 +237,7 @@ namespace CriticalMass.Runtime.Tests
         [Test]
         public void TheFooterLineIsTheOwnersWording()
         {
-            Assert.AreEqual("Change these in Settings, Controls", ControlsCard.Footer);
+            Assert.AreEqual("Change most of these in Settings, Controls", ControlsCard.Footer);
         }
 
         // ---------------------------------------------------------------- DG-10 words and glyphs
