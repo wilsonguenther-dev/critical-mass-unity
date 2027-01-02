@@ -312,10 +312,20 @@ namespace CriticalMass.Runtime.Menus
         /// (a keyboard binding that names no hand) so every action shows a key in both hand positions. Keys and mouse: the
         /// mouse slot, else the left-hand key. Controller: its slots joined with " / ".
         /// </summary>
+        /// <summary>
+        /// Pad walk: the controller's Look around. From above the right stick aims, and looking around is a hold of the right
+        /// stick's press (CameraFollowTarget's hold-to-look); behind the fighter the right stick turns the camera. The press is
+        /// named for the connected controller (RS, or R3 on a cross and circle controller). Pure; tests.
+        /// </summary>
+        public static string PadLookWords(bool thirdPerson) => thirdPerson ? "R STICK" : "HOLD " + ControlBindings.DisplayPath(LookPadPath);
+
+        /// <summary>The controller's hold-to-look press (read as a button by CameraFollowTarget).</summary>
+        public const string LookPadPath = "<Gamepad>/rightStickPress";
+
         static string CellText(InputActionMap map, string label, int[] rows, Col col)
         {
             bool hands = col == Col.Wasd || col == Col.Arrows;
-            if (label == LookLine) return col == Col.Pad ? "R STICK" : hands && GroundView.TurnKeysFree ? "< >" : "MOUSE";
+            if (label == LookLine) return col == Col.Pad ? PadLookWords(ThirdPerson) : hands && GroundView.TurnKeysFree ? "< >" : "MOUSE";
             if (label == BehindLine)
                 return col == Col.Mouse ? "MIDDLE CLICK" : hands ? GroundView.BehindKeyFree ? "/" : "MIDDLE CLICK" : GroundView.BehindPadFree ? ControlBindings.DisplayPath(GroundView.BehindPadPath) : "BY ITSELF";
             if (label == ZoomLine) return col == Col.Pad ? ControlBindings.LeftOut("HUD cursor") ? ControlBindings.DisplayPath("<Gamepad>/dpad/down") : "-" : col == Col.Mouse ? "WHEEL  (BUILDER: - =)" : "- =";
