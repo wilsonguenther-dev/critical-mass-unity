@@ -250,6 +250,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(18f, QualityNotice.Top(false, 1f), "in a match: near the top, as before");
             Assert.GreaterOrEqual(QualityNotice.Top(true, 1f), 136f, "F3: under a menu's title band");
             Assert.AreEqual(2f * QualityNotice.Top(true, 1f), QualityNotice.Top(true, 2f), 0.001f, "scaled with the screen");
+            // hunt 3 G4: on the settings page neither the title band (0 to 136) nor the tab row (170 to 230) nor the panel (to 1010)
+            float h = 24f * 1.3f + 14f, top = QualityNotice.Top(true, true, 1f, 1080f, h);
+            Assert.GreaterOrEqual(top, CriticalMass.Runtime.Menu.PauseMenu.PanelY + CriticalMass.Runtime.Menu.PauseMenu.PanelH, "under the settings panel");
+            Assert.LessOrEqual(top + h, 1080f, "on the screen");
+            Assert.AreEqual(QualityNotice.Top(true, 1f), QualityNotice.Top(true, false, 1f, 1080f, h), "other menus: under the band, as before");
         }
     }
 }
