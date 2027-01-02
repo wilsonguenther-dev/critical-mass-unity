@@ -432,6 +432,7 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 case FxKind.Hit:
                 case FxKind.Death:
+                    if (e.Kind == FxKind.Death && e.Cause == DamageCause.Fall) { OverTheRim(ref e, t, seed); break; }
                     SpawnHit(ref e, w, t, seed);
                     break;
                 case FxKind.Block:
@@ -584,6 +585,14 @@ namespace CriticalMass.Runtime.View.Effects
                 case ClassId.Farmer: return -across;
                 default: return across;
             }
+        }
+
+        /// <summary>He went over the edge: one puff where his feet left the rim. No blow, no blood, and nothing at the end: he is gone in the clouds.</summary>
+        private void OverTheRim(ref FxEvent e, double t, uint seed)
+        {
+            LastBurstSize = 0f;
+            Vector3 feet = W(e.X + e.DirX * 0.4, Ground(e.X, e.Z) + 0.12, e.Z + e.DirZ * 0.4);
+            for (int k = 0; k < PopPuffs; k++) AddPuff(t, feet, seed, (uint)(k + 60), 0.36f, DustMid, 2, e.DirX, e.DirZ);
         }
 
         private void SpawnHit(ref FxEvent e, World w, double t, uint seed)

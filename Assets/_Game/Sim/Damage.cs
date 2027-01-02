@@ -136,6 +136,7 @@ namespace CriticalMass.Sim.Core
                 DemoHooks.PickBreaks(w, targetId);   // demo-hook
                 t.LastAttacker = credit;
                 t.LastCause = cause;
+                DemoHooks.EdgeHit(w, targetId, sourceId);   // demo-hook
                 Delivery.InterruptDelivery(w, targetId, credit);
                 return 0;
             }
@@ -145,6 +146,7 @@ namespace CriticalMass.Sim.Core
             DemoHooks.PickBreaks(w, targetId);   // demo-hook
             t.LastAttacker = credit;
             t.LastCause = cause;
+            DemoHooks.EdgeHit(w, targetId, sourceId);   // demo-hook
             MovesHooks.Damaged(w, targetId, sourceId, cause, dmg);   // mv-hook: every lane hears a landed hit
             double tx = w.X[targetId];
             double tz = w.Z[targetId];
@@ -166,23 +168,7 @@ namespace CriticalMass.Sim.Core
 
             if (t.Hp <= 0)
             {
-                t.Hp = 0;
-                t.Alive = false;
-                t.RespawnIn = Comeback.RespawnDelay(w, t.Team);   // b15-hook: the respawn curve and QUICK RETURN (exactly DelaySeconds with both b15 rules off)
-                t.Deaths++;
-                if (fromActor) w.Actors[sourceId].Kills++;
-                // Cargo is lost (no dropped orb in the demo). CM-28: what was lost is recorded for the respawn card and the toast.
-                t.LostCargo.Kind = t.CarryAmount > 0 ? t.Carry : CarryKind.None;
-                t.LostCargo.Amount = t.CarryAmount > 0 ? t.CarryAmount : 0;
-                t.Carry = CarryKind.None;
-                t.CarryAmount = 0;
-                t.GatherProgress = 0;
-                t.GatherNodeId = -1;
-                // A corpse has no shield, slow or swing in flight.
-                t.AbilityActive = 0;
-                t.SlowTimer = 0;
-                t.Moving = false;
-                if (Phys.On(w, true)) World.ClearSwing(t); // DG-69: a corpse has no swing in flight
+                Down(w, targetId, fromActor ? sourceId : -1);
                 if (physics) Knock.Clear(t);
                 if (physics) World.PushEvent(w, SimEventType.Death, targetId, credit, tx, tz, dmg, null, cause, 0, dirX, dirZ, eff, tier, 0, 0);
                 else World.PushEvent(w, SimEventType.Death, targetId, credit, tx, tz, dmg, null, cause);
@@ -197,6 +183,29 @@ namespace CriticalMass.Sim.Core
             }
             if (physics && (eff > 0 || stunTicks > 0)) Knock.Push(w, targetId, sourceId, dirX, dirZ, eff, stunTicks, tier, cause);
             return dmg;
+        }
+
+        /// <summary>Knocked out, whatever did it: the wait, the counts (killer: a fighter or under 0), the load. The caller says so with the Death event.</summary>
+        internal static void Down(World w, int targetId, int killer)
+        {
+            Actor t = w.Actors[targetId];
+            t.Hp = 0;
+            t.Alive = false;
+            t.RespawnIn = Comeback.RespawnDelay(w, t.Team);   // b15-hook: the respawn curve and QUICK RETURN (exactly DelaySeconds with both b15 rules off)
+            t.Deaths++;
+            if (killer >= 0) w.Actors[killer].Kills++;
+            // Cargo is lost (no dropped orb in the demo). CM-28: what was lost is recorded for the respawn card and the toast.
+            t.LostCargo.Kind = t.CarryAmount > 0 ? t.Carry : CarryKind.None;
+            t.LostCargo.Amount = t.CarryAmount > 0 ? t.CarryAmount : 0;
+            t.Carry = CarryKind.None;
+            t.CarryAmount = 0;
+            t.GatherProgress = 0;
+            t.GatherNodeId = -1;
+            // A corpse has no shield, slow or swing in flight.
+            t.AbilityActive = 0;
+            t.SlowTimer = 0;
+            t.Moving = false;
+            if (Phys.On(w, true)) World.ClearSwing(t); // DG-69: a corpse has no swing in flight
         }
 
         /// <summary>Lane S2: HitBlocked: A = the target, B = the attacker, (X, Z) = the target, Value = PlayerReasons.Blocked*,

@@ -122,6 +122,8 @@ namespace CriticalMass.Sim.Core
                     FlyTick(w, i, dt);
                     continue;
                 }
+                if (wantJump && DemoHooks.Leaps(w, i, dt)) continue;   // demo-hook: off the island, by choice
+                if (wantJump && a.JumpBuffer == 0) DemoHooks.JumpIntoTheOpen(w, i, dt);   // demo-hook
                 // b16 [11]: a press the sim refused for its whole buffer (no clear landing, or past the coyote window) tells the view
                 // once, so a refused jump at the island edge is not silent. Value: 2 = past the coyote window, 1 = no landing.
                 if (wantJump && a.JumpBuffer == 0 && PhysicsFeel.On(w) && PhysicsFeel.Cfg(w).JumpRefusedEvent)
