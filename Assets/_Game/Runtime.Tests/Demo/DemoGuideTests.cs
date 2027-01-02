@@ -96,14 +96,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach ((GuideStep step, string words) in new[]
             {
                 (GuideStep.Crown, "Follow the crown marker to the hill"), (GuideStep.Ring, "Stand on the hill. A Warrior counts as two"), (GuideStep.Scores, "Your team scores every second here"),
-                (GuideStep.Bush, "Glowing bulbs are biomass. Hold E at one"), (GuideStep.Throw, "Biomass. Take it to the egg"),
+                (GuideStep.Bush, "Hold E at biomass to pick it up"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),
-                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, "Walls block them. Ladders climb up"), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
+                (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, null), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your team"), (GuideStep.Heal, "Left click a hurt teammate to heal"), (GuideStep.KeepUp, "Heal your team: that's your job"),
                 (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing in the ring scores"),
-                (GuideStep.HillWins, "Most hill time at the end wins"), (GuideStep.EggNews, "Whoever feeds the egg more gets the kaiju"),
-                (GuideStep.Gather, "Glowing bulbs are biomass. Hold E at one, feed the egg"), (GuideStep.Feed, "Glowing bulbs are biomass. Hold E at one, feed the egg"),
+                (GuideStep.HillWins, null), (GuideStep.EggNews, null),
+                (GuideStep.Gather, "Hold E at biomass to pick it up, then feed the egg"), (GuideStep.Feed, "Hold E at biomass to pick it up, then feed the egg"),
             })
                 Assert.AreEqual(words, Say(step), step.ToString());
             Assert.AreEqual("You're the Demolitionist, on Azure", DemoGuide.Who(ClassId.Demolitions, TeamId.Azure));
@@ -250,7 +250,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s), "nobody wins a wild one with food");
             s.BerserkLocked = false; s.Hatched = true; s.Kaiju = KaijuState.Azure;
             Assert.AreEqual(DemoGuide.NoUse, DemoHudWords.Line(GuideStep.None, s));
-            Assert.AreEqual("No egg now. X throws it away", DemoGuide.NoUseWords("X"));
+            Assert.AreEqual("Biomass is no use now. X throws it down", DemoGuide.NoUseWords("X"));
             s.Kaiju = KaijuState.Crimson; s.KaijuNear = true;
             Assert.AreEqual(DemoHudWords.HitCrimsons, DemoHudWords.Line(GuideStep.None, s), "danger first");
             s.Alive = false;
@@ -450,11 +450,11 @@ namespace CriticalMass.Runtime.Tests.Demo
                     DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.HitAzures, DemoHudWords.HitCrimsons,
                     DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
                     DemoHudWords.StayOnTheHill, DemoHudWords.OnTheHill, DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Crimson, 900),
-                    DemoHudWords.BulbsAre, FirstLines.Giant, FirstLines.FightsForYou(TeamId.Azure), FirstLines.FightsForYou(TeamId.Crimson), FirstLines.OurPoints, "Crimson holds the hill: " + FirstLines.ASecond,
+                    DemoHudWords.BulbsAre, FirstLines.EggBeat, FirstLines.OurPoints,
                 };
                 goals.Add(FirstLines.YouFed);
                 foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson }) goals.Add(GuardNest.Line(t));
-                foreach (ClassId c in ClassIds.All) foreach (HillFree.Use u in System.Enum.GetValues(typeof(HillFree.Use))) goals.Add(HillFree.Line(c, u));
+                foreach (ClassId c in ClassIds.All) foreach (HillFree.Use u in System.Enum.GetValues(typeof(HillFree.Use))) { string l = HillFree.Line(c, u); if (l != null) goals.Add(l); }
                 foreach (string line in new[] { DemoHudWords.GoToTheHill, DemoHudWords.HealingSpot, "It chose Crimson. " + DemoHudWords.NowTheHill }) Fits(goal, line, GoalAir + DemoHudView.WayRoom);
                 foreach (HudState s in Moments())
                     foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));

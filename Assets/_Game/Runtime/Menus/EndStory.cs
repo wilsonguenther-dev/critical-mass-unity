@@ -240,7 +240,7 @@ namespace CriticalMass.Runtime.Menus
                     return (f.IWon ? "You were " : "You led by ") + N((int)Math.Round(f.WinnerWorstDeficit)) +
                            (f.IWon ? " seconds down. " : " seconds. ") + score;
                 case EndReason.PushFellShort:
-                    return (f.IWon ? "They cut your lead by " : "You cut their lead by ") + N((int)Math.Round(f.LoserWonBackLate)) + " seconds late on. " + score;
+                    return (f.IWon ? "They cut your lead by " : "You cut their lead by ") + N((int)Math.Round(f.LoserWonBackLate)) + " seconds. " + score;   // round 2: the words of the reach line (ReachLine.WinBackLine), the same goal (LatePushLeast)
                 default:
                     return f.Early ? "It ended early, at " + Clock(f.EndTime) + ". " + score : score;
             }

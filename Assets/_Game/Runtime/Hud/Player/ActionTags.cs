@@ -149,7 +149,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (button == PlayerReasons.ButtonInteract) return "Nothing to use here";
                     return "Nothing in reach: get closer";
                 case PlayerReasons.RefusedNotYourClass:
-                    if (dig) return "Only Miners and Builders dig";
+                    if (dig) return "Your class can't dig";
                     if (button == PlayerReasons.ButtonAbility) return "This class has no skill";
                     return "Your class can't do that";
                 case PlayerReasons.RefusedNoResource:
@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string JumpRefusal(int code) => code == 2 ? "Too late to jump" : "No room to land";
         /// <summary>lane S3: the words of SimEventType.AutopilotChanged for the local player (Value 1 took over, 0 handed back).</summary>
         public const string AutopilotOn = "Autopilot on: press any key", AutopilotOff = "You have control";
-        public const string Interrupted = "Swing cut by a hit", Feint = "Fake swing: wait, then hit", CantBreak = "Can't break this", OwnWall = "Can't break your own wall", MinerBreaks = "Only a Miner can break this", HoldsPath = "This block keeps the path open", NeedWoodRepair = "Need wood to repair";
+        public const string Interrupted = "A hit stopped your swing", Feint = "Fake swing: wait, then hit", CantBreak = "Can't break this", OwnWall = "Can't break your own wall", MinerBreaks = "Only a Miner can break this", HoldsPath = "This block keeps the path open", NeedWoodRepair = "Need wood to repair";
 
         static readonly string[] CooldownWords = BuildCooldown();
         static string[] BuildCooldown()

@@ -672,7 +672,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 Card.Open("ability-2", "CARRY", ClassUpper[cls], new[]
                 {
                     carrying,
-                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass at a glowing bulb, or dark crystals where they grow. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
+                    Hatched ? "The egg has hatched. " + DemoHudWords.NoEggLeft : DemoHud.Active ? "Pick up biomass, or dark crystals where they grow. Then take it to the egg." : "Gather at a green biomass plant or a violet corruption growth, then bring it to the egg at the shrine.",
                     Hatched ? DemoHudWords.CarrySlows : DemoHud.Active ? DemoHudWords.CarryCard : LoreText.Tip("tip-05", c) ?? "Biomass wins the Kaiju's allegiance for your team. Corruption can turn it wild.",
                     "Key: " + Hotspots.KeyText(IndexOf("ability-carry")),
                 }, CardHint);

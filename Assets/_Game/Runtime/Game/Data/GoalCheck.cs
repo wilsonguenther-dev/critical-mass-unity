@@ -71,12 +71,13 @@ namespace CriticalMass.Runtime.Game
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
             if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
+            if (Says("feed the egg") && !f.Egg) return "there is no egg to feed";
             if (Says("point a second"))
             {
                 HillState whose = Says("your team") ? (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) : Says("azure") ? HillState.Azure : HillState.Crimson;
                 return f.Hill != whose ? "they do not hold the hill" : null;
             }
-            if (line.StartsWith("A teammate holds the hill", StringComparison.Ordinal))
+            if (line.StartsWith("Hill is covered", StringComparison.Ordinal))
             {
                 if (f.Hill != (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) || f.FoesOnHill > 0) return "they do not hold the hill unchallenged";
                 if (f.FriendsOnHill == 0) return "no teammate is on the hill";
@@ -93,7 +94,7 @@ namespace CriticalMass.Runtime.Game
             if (Says("biomass") && Says("to the egg") && (f.Carry == CarryKind.Corruption || f.Load == 0)) return "he carries no biomass";
             if (Says("to feed the egg")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
             if (Says("to pick it up")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
-            if ((Says("glowing bulb") || Says("at the biomass")) && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
+            if ((Says("glowing bulb") || Says("at the biomass") || Says("at biomass")) && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
             if (Says("the pillar") && !f.PillarStands) return "no pillar stands any more";
             if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;
             if (Says("dig it away") && f.Cls != ClassId.Miner) return "he is not a Miner";

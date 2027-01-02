@@ -201,8 +201,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>For whoever holds biomass no egg can take any more.</summary>
         public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
-        public const string NothingEats = "No egg now";
-        public static string NoUseWords(string throwKey) => NothingEats + ". " + throwKey + " throws it away";
+        public const string NothingEats = "Biomass is no use now";   // round 2: "No egg now" out
+        public static string NoUseWords(string throwKey) => NothingEats + ". " + throwKey + " throws it down";
 
         /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
         public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);
@@ -225,18 +225,6 @@ namespace CriticalMass.Runtime.Hud
             WhoLines[(int)cls, team == TeamId.Crimson ? 1 : 0] ??= "You're the " + KillWords.ClassNames[(int)cls] + ", on " + DemoHudWords.TeamName(team);
 
         /// <summary>The goal line for a step, or null when the ordinary goal line should show. Each is built once per set of keys.</summary>
-        /// <summary>A Healer on the pad before anybody has scored: how he heals, the one thing his class page did not tell him (three classes: "how do I heal?").
-        /// He holds the attack on a teammate; it takes the place of what the pad is, which every other class still reads there.</summary>
-        public static string HealOnPad(ControlDevice device)
-        {
-            string key = TrialText.Glyph("Attack", device);
-            if (string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase)) return HealOnPadMouse;
-            if (key != _padKey) { _padKey = key; _padLine = "Hold " + TrialText.Plain(key) + " on a teammate to heal"; }
-            return _padLine;
-        }
-        public const string HealOnPadMouse = "Hold the left button on a teammate to heal";
-        static string _padKey, _padLine;
-
         public static string Line(GuideStep s, KaijuState kaiju, TeamId mine, ClassId cls = ClassId.Warrior)
         {
             if (s == GuideStep.None || s == GuideStep.Quiet) return null;
@@ -271,7 +259,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Crown: return "Follow the crown marker to the hill";
                 case GuideStep.Ring: return "Stand on the hill. A Warrior counts as two";
                 case GuideStep.Scores: return "Your team scores every second here";
-                case GuideStep.Bush: return TrialText.FillPlain("Glowing bulbs are biomass. Hold {Interact} at one", device);
+                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at biomass to pick it up", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
                 case GuideStep.Dig: return TrialText.FillPlain("Press {DigPlace} to dig it away", device);
                 case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);
@@ -281,7 +269,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Crater: return "Holes stop anyone walking through";
                 case GuideStep.Wall: return TrialText.FillPlain("Press {DigPlace} to build a wall", device);
                 case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
-                case GuideStep.Walls: return "Walls block them. Ladders climb up";
+                case GuideStep.Walls: return null;   // round 2: ladders are never taught: not shown
                 case GuideStep.BreakOwn: return "Wall in your way? Step up and swing";
                 case GuideStep.Friends: return "Stay close to your team";
                 case GuideStep.Heal:
@@ -291,8 +279,8 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Pillar: return "Hit the pillar: it falls into a slope you can climb";
                 case GuideStep.Follow: return DemoHudWords.GoToTheHill;
                 case GuideStep.Stand: return FirstMinutes.On ? "Standing on the hill scores" : DemoHudWords.OnTheHill;
-                case GuideStep.HillWins: return "Most hill time at the end wins";
-                case GuideStep.EggNews: return "Feed the egg most: its kaiju fights for your team";
+                case GuideStep.HillWins: return null;   // round 2: the first sentence says it
+                case GuideStep.EggNews: return null;   // round 2: the egg beat (FirstLines.EggBeat) says it
                 case GuideStep.Gather:
                 case GuideStep.Feed: return FeedWords(device);
                 case GuideStep.Throw: return DemoHudWords.TakeToTheEgg;

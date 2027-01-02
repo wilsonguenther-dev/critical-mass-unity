@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Hud
         static readonly KeyValuePair<string, string>[] TipsBuiltIn =
         {
             new KeyValuePair<string, string>("tip-01", "Your team scores only while it has more living players on the hill than the enemy."),
-            new KeyValuePair<string, string>("tip-02", "An even hill scores nothing. Bring one more friend than they did."),
+            new KeyValuePair<string, string>("tip-02", "An even hill scores nothing. Bring one more teammate than they did."),
             new KeyValuePair<string, string>("tip-08", "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder."),
             new KeyValuePair<string, string>("tip-11", "A raised Warrior shield takes {cfg:shieldReductionPct}% off hits from the front. Face the trouble, not the exit."),
             new KeyValuePair<string, string>("tip-14", "Knocked out? You are back in {cfg:respawnSeconds} s, and nothing can hurt you for {cfg:protectionSeconds} s after."),

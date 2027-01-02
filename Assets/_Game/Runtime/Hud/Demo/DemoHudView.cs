@@ -1069,7 +1069,7 @@ namespace CriticalMass.Runtime.Hud
                 && !(turn && w.Match.Time < CameraTurnHint.FirstSeconds) && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             MoveHint move = MoveHints.Step(w, me, still, !view && !ViewHintGate.ComesSoon(w.Match.Time, pad), Time.deltaTime);
             if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet || Menus.KnockedOutBoard.Shown) kind = 0;
-            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; if (BiomassThrow.AtTheEgg) text = DemoHudWords.ToFeed; }
+            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }   // round 2: feeding has one prompt, Hold E; a throw is a throw
             else if (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)
             {
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;

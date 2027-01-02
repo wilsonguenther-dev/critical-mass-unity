@@ -141,7 +141,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Crimson can't be caught now", ReachLine.WinsLine(-1));
             Assert.AreEqual("Cut their lead by 15 seconds", ReachLine.WinBackLine);
             Assert.AreEqual("Lead cut by 6 of 15 seconds", ReachLine.SoFarLine(6));
-            Assert.AreEqual("You cut their lead by 17 seconds", ReachLine.WonLine(17));
+            Assert.AreEqual("Goal reached", ReachLine.WonLine(17));
+            Assert.AreEqual("Goal reached", ReachLine.SoFarLine(15), "never a number above the goal");
             Assert.AreEqual("Tied. Take the hill to win", ReachLine.LevelWords);
             Assert.IsTrue(ReferenceEquals(ReachLine.HoldLine(40), ReachLine.HoldLine(40)), "each line is built once");
         }

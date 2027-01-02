@@ -63,7 +63,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 return line;
             }
 
-            public string Says(HillFree.Use u) => HillFree.Line(W.Actors[Friend].Cls, u);
+            public string Says(HillFree.Use u) => HillFree.Line(W.Actors[Friend].Cls, u, W.Actors[Friend].Team) ?? DemoHudWords.Goal(S.Hill, S.Team, false, S.OffHill || S.BesideHill);   // round 2: Go has no line of its own
         }
 
         [Test]
