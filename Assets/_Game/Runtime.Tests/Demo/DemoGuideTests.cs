@@ -110,7 +110,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("You're the Warrior, on Crimson", DemoGuide.Who(ClassId.Warrior, TeamId.Crimson));
             Assert.AreEqual("Hold E to feed the egg", DemoGuide.HoldWords(ControlDevice.KeyboardMouse));
             Assert.AreEqual("Turn the mouse wheel, then F puts it back", DemoGuide.PutBackWords(ControlDevice.KeyboardMouse, false), "after one square his tool still digs");
-            Assert.AreEqual("It chose Azure. Now hold the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure));
+            Assert.AreEqual("It chose Azure. No points while it is on the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), "the rule, once before it matters");
+            try
+            {
+                KaijuHillRule.Override = false;
+                Assert.AreEqual("It chose Azure. Now hold the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), "without the rule nothing of it is said");
+            }
+            finally { KaijuHillRule.Override = null; }
             Assert.AreEqual("It chose Crimson. Hit it together to knock it down", DemoGuide.Chose(KaijuState.Crimson, TeamId.Azure));
             Assert.AreEqual("It chose nobody. Now hold the hill", DemoGuide.Chose(KaijuState.Neutral, TeamId.Azure));
             Assert.AreEqual("The kaiju is wild. Keep away from it", DemoGuide.Chose(KaijuState.Berserk, TeamId.Azure));
@@ -450,7 +456,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     DemoHudWords.NoScoreOurs, DemoHudWords.NoScoreAzure, DemoHudWords.NoScoreCrimson, DemoHudWords.WildHill, DemoHudWords.KeepOut, DemoHudWords.HitAzures, DemoHudWords.HitCrimsons,
                     DemoHudWords.TakeToTheEgg, DemoHudWords.TakeCrystals, DemoHudWords.Missed, DemoHudWords.OnTheGround, DemoHudWords.PushAzure, DemoHudWords.PushCrimson, DemoGuide.NoUseWords("Right stick"), HillOpens.In(15),
                     DemoHudWords.StayOnTheHill, DemoHudWords.OnTheHill, DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Crimson, 900),
-                    DemoHudWords.BulbsAre, FirstLines.EggBeat, FirstLines.OurPoints,
+                    DemoHudWords.BulbsAre, FirstLines.EggBeat, FirstLines.OurPoints, DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), DemoGuide.Chose(KaijuState.Crimson, TeamId.Crimson),
                 };
                 goals.Add(FirstLines.YouFed);
                 foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson }) goals.Add(GuardNest.Line(t));
@@ -522,10 +528,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheScoreThatStandsStillIsExplained()
         {
-            Assert.AreEqual("Your kaiju on the hill stops your points", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
-            Assert.AreEqual("Azure's kaiju on the hill stops their points. Keep away", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
-            Assert.AreEqual("Crimson's kaiju on the hill stops their points. Keep away", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
-            Assert.AreEqual("It chose Azure. Now hold the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
+            Assert.AreEqual("Your kaiju is on the hill: no points until it leaves", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
+            Assert.AreEqual("Azure's kaiju is on the hill: no points for Azure", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
+            Assert.AreEqual("Crimson's kaiju is on the hill: no points for Crimson", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
+            Assert.AreEqual("It chose Azure. No points while it is on the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
             Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
         }
 

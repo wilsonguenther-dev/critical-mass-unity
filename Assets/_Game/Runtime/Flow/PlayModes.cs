@@ -85,6 +85,7 @@ namespace CriticalMass.Runtime.Flow
             CriticalMass.Runtime.Demo.RedsPlay.ApplyTo(cfg);   // balanced; -reds off, gentle or hard
             CriticalMass.Runtime.Demo.KaijuSense.ApplyTo(cfg);   // on; -kaijuHunt
             CriticalMass.Runtime.Demo.SwingRules.ApplyTo(cfg);   // off; -swingsLand
+            Hud.KaijuHillRule.ApplyTo(cfg);   // on; -kaijuHillScores
             if (Hud.HillOpens.On) cfg.Depth.Demo.HillOpensAfter = CriticalMass.Sim.Core.DemoRules.HillOpensAfter;
             if (Hud.LastAct.On) cfg.Depth.Demo.LastAct.On = true;
             if (Hud.SecondHalf.On) cfg.Depth.Demo.SecondHalf.On = true;

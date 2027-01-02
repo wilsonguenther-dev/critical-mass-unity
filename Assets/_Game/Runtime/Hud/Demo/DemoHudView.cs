@@ -358,7 +358,7 @@ namespace CriticalMass.Runtime.Hud
                 DemoHudUi.At(_clock, DemoHudLook.Letters, _freePlay ? Size(32, 26) : Size(46, 38), 246f, _freePlay ? At(46f, 44f) : 48f, 140f);
             }
             Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : DemoHudWords.Clock(s.ClockRemaining));
-            int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
+            int holder = s.HillColour == HillState.Azure ? 0 : s.HillColour == HillState.Crimson ? 1 : -1;
             if (holder != _holder)
             {
                 _holder = holder;

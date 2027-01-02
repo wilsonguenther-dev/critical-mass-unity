@@ -248,8 +248,12 @@ wood because gathering is off.
   off. Numbers: `tools/ci/sim-tests-mac.sh --all SwingsLand`.
 - **Aim help and walls** (not a switch): who points at a wall or block he can break and reach hits it; no enemy beside it takes the swing
   over, unless one stands before the wall on that line (`AimWall`, `AimAssistBrain.AtWall`).
-- **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore`, off. The goal line says why. Numbers:
-  `tools/ci/sim-tests-mac.sh --all HillNumbers`.
+- **A kaiju on the hill stops its own team's score:** `DemoConfig.KaijuStopsHillScore` (`KaijuHillRule`), on in every sandbox match;
+  a game started with `-kaijuHillScores` is without it, to compare. Only a side's own kaiju, standing in the ring while that side holds the hill: not a wild one,
+  not the other side's, not one that is knocked out. While it lasts the line under the score says "Your kaiju is on the hill: no points" (or whose it is), the goal
+  line the same with what ends it, and the ring, the flag, the crown and the map show nobody's colour (`HillSays.Colour`). The line at the hatch says the rule once
+  before it matters, the voice once a match when it first happens. The results page counts points and not seconds then (`EndFacts.InPoints`), and so does `-reachLine`.
+  Pictures: `-demoTour -tourPart his-hill-rule`. Numbers: `tools/ci/sim-tests-mac.sh --all HillNumbers`.
 
 ## Where the lanes meet
 
