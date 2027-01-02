@@ -564,11 +564,24 @@ namespace CriticalMass.Runtime.Menus
 
         static ClassId NextClass(World w) => w.Actors[LocalSeat.Actor].PendingClass ?? w.Actors[LocalSeat.Actor].Cls;
 
-        /// <summary>Respawn: queue cls for the next life (HumanInputState.QueueClassPick; the sim accepts it while dead).</summary>
+        /// <summary>In a sandbox match 1 to 6 make him that class there and then, down or standing (RosterKeys); so does a click on its face, or a
+        /// controller's A. False: this match has no such command, and the pick waits for the next life.</summary>
+        public static bool AtOnce(World w, ClassId cls) => DemoHooks.On(w) && Demo.Rows.RosterRows.Play(w, LocalSeat.Actor, cls);
+
+        /// <summary>Respawn: cls at once (AtOnce), else queued for the next life (HumanInputState.QueueClassPick; the sim accepts it while dead).</summary>
         public void PickRespawn(ClassId cls)
         {
             FindGame();
             if (_input == null) return;
+            if (AtOnce(_driver.World, cls))
+            {
+                _picked = true;   // the row goes as soon as he stands
+                Spectator.ClassSwitch.Clear();
+                SelectedClass = cls;
+                if (_staying) CloseRespawn(true);
+                RespawnPicked?.Invoke(cls);
+                return;
+            }
             if (_staying)   // he stands: the rules take a class only from who is knocked out, so it is kept for then, like a pick in the pause menu
             {
                 CloseRespawn(true);

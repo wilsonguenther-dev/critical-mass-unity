@@ -111,6 +111,7 @@ namespace CriticalMass.Runtime.Flow
         {
             if (Current == this) Current = null;
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
             if (Input != null && Input.PauseHandler == _onPause) Input.PauseHandler = null;
             MatchEnding.Stop();
         }
@@ -153,7 +154,8 @@ namespace CriticalMass.Runtime.Flow
 
         double _heldPace = -1;
 
-        /// <summary>The loading screen is up (GameFlow.BeginMatch): no sim tick runs until it hides.</summary>
+        /// <summary>The loading screen is up (GameFlow.BeginMatch): no sim tick runs until it starts to fade (a1-faster-start S4:
+        /// the 0.2 s fade no longer waits; the hold itself is unchanged, and Hidden still releases it if no fade came first).</summary>
         void HoldForLoading()
         {
             if (!Menus.LoadingScreen.IsOpen || Driver == null) return;
@@ -161,12 +163,16 @@ namespace CriticalMass.Runtime.Flow
             Driver.TimeScale = 0;
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
             Menus.LoadingScreen.Hidden += ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting += ReleaseLoadingHold;
             Menus.LoadingScreen.WatchBuilt();
+            LoadSteps.BarFree(LoadTimer.Now());   // a1 PA: from here the bar can move
         }
 
         void ReleaseLoadingHold()
         {
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
             if (_heldPace >= 0 && Driver != null) Driver.TimeScale = _heldPace;
             _heldPace = -1;
         }
@@ -399,9 +405,42 @@ namespace CriticalMass.Runtime.Flow
         {
             if (_loadPath != null) return;
             _loadPath = scenePath;
+            _resultsTidy.Stop();
+            long t0 = LoadTimer.Now();
+            LoadSteps.Asked(GameFlow.State.ToString(), t0);
             HideScreens();
+            LoadSteps.Part(LoadSteps.Hide, t0);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-            StartFade(_fade != null ? _fade.color.a : 0f, CurtainAlpha(Menus.LoadingScreen.IsOpen));
+            float from = _fade != null ? _fade.color.a : 0f, to = CurtainAlpha(Menus.LoadingScreen.IsOpen);
+            StartFade(from, to);
+            // a1 PA: the loading screen already covers the screen and the curtain stays clear: there is nothing to fade, so the
+            // 0.16 s were a wait with the bar empty. The old world is still released a frame before the load, as before.
+            if (NothingToFade(from, to)) _fadeStart = Time.unscaledTime - FadeSeconds;
+        }
+
+        /// <summary>a1 PA: a fade from clear to clear draws nothing, so it need not take its time (pure; tests).</summary>
+        public static bool NothingToFade(float from, float to) => from <= 0.001f && to <= 0.001f;
+
+        // ---- a1 PA: tidy the heap behind the results page, as the menu does behind its picture ----
+
+        readonly HeapTidy _resultsTidy = new HeapTidy();
+        bool _resultsTidied;
+
+        /// <summary>
+        /// A fresh start comes from a menu whose picture covered the backdrop, where MenuCover had already run HeapTidy; Play again
+        /// comes from eight minutes of match with nothing handed back, and the load's own clean-up (the scene change unloads what
+        /// nothing uses, with a full collection) then had all of it to do while the picture stood still and the bar was empty.
+        /// The results page gives the same few-millisecond slices a frame their time, once a results page; a press stops them.
+        /// </summary>
+        void TidyBehindResults()
+        {
+            if (!UnityEngine.Scripting.GarbageCollector.isIncremental) return;
+            if (!_resultsTidied && Time.unscaledTime - _resultsAt >= ResultsDelaySeconds + 1f)
+            {
+                _resultsTidied = true;
+                _resultsTidy.Begin();
+            }
+            if (_resultsTidy.Busy) _resultsTidy.Step(UnityEngine.Scripting.GarbageCollector.CollectIncremental);
         }
 
         /// <summary>How dark the curtain gets for a load: full, or clear when the loading screen (opaque) already covers the
@@ -453,13 +492,21 @@ namespace CriticalMass.Runtime.Flow
                 if (!_worldReleased)
                 {
                     _worldReleased = true;
+                    LoadSteps.Part(LoadSteps.Fade, LoadSteps.AskedAt);
+                    long r0 = LoadTimer.Now();
                     CriticalMass.Runtime.View.Dressing.WorldView.ReleaseAllForLoad();
+                    LoadSteps.Part(LoadSteps.Release, r0);
+                    LoadSteps.Mark(LoadTimer.Now());   // its destroys run at this frame's end: counted until the next frame
                     return;
                 }
+                LoadSteps.Part(LoadSteps.Destroys, LoadSteps.MarkAt);
                 _loadIssued = true;
                 _fadeInNext = true;
                 LoadTimer.LoadIssued();
+                long l0 = LoadTimer.Now();
                 SceneManager.LoadScene(_loadPath);
+                LoadSteps.Part(LoadSteps.LoadCall, l0);
+                LoadSteps.Mark(LoadTimer.Now());
                 return;
             }
             if (_fadeTo <= 0f) _fadeCanvas.enabled = false;
@@ -512,6 +559,7 @@ namespace CriticalMass.Runtime.Flow
                     }
                     break;
                 case FlowState.Results:
+                    TidyBehindResults();   // a1 PA
                     if (GameFlow.Autoplay && !CriticalMass.Runtime.Game.MatchVideo.Active && Time.unscaledTime - _resultsAt >= GameFlow.AutoplayResultsSeconds) PlayAgain();   // b13: the match video holds the results
                     else if (!Results.IsVisible && _external == null) Results.Show();   // never left without a screen
                     break;
@@ -609,5 +657,80 @@ namespace CriticalMass.Runtime.Flow
             if (pm != null && pm.IsOpen) pm.Resume();
             ShowMenu(_settingsReturnId);
         }
+    }
+
+    /// <summary>
+    /// a1-faster-start PA: one "[CM.Load]" line per match start naming each step that runs before the loading bar can move (the
+    /// bar waits for LoadingScreen.WatchBuilt, which the new scene's FlowDirector calls): the screens hidden, the fade, the old
+    /// world's art released, its destroys at that frame's end, the load call, the old scene's teardown (up to sceneUnloaded) and
+    /// the new scene until the bar is free (its boot build has its own "[CM.Load] boot build" line). Statics: it spans the load.
+    /// </summary>
+    public static class LoadSteps
+    {
+        public const string Hide = "screens hidden", Fade = "fade", Release = "old world released", Destroys = "its destroys",
+            LoadCall = "load call", Teardown = "old scene torn down", NewScene = "new scene to the bar";
+        static readonly string[] Names = { Hide, Fade, Release, Destroys, LoadCall, Teardown, NewScene };
+        static readonly double[] Ms = new double[Names.Length];
+        static string _from;
+        static bool _on;
+        public static long AskedAt { get; private set; }
+        public static long MarkAt { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset()
+        {
+            _on = false;
+            SceneManager.sceneUnloaded -= OnUnloaded;
+            SceneManager.sceneUnloaded += OnUnloaded;
+        }
+
+        static double ToMs(long t0, long t1) => (t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        public static void Asked(string from, long t)
+        {
+            _from = from;
+            _on = true;
+            AskedAt = MarkAt = t;
+            for (int i = 0; i < Ms.Length; i++) Ms[i] = 0;
+        }
+
+        public static void Mark(long t) { if (_on) MarkAt = t; }
+
+        public static void Part(string name, long t0)
+        {
+            if (!_on) return;
+            int i = System.Array.IndexOf(Names, name);
+            if (i >= 0) Ms[i] += ToMs(t0, LoadTimer.Now());
+        }
+
+        static void OnUnloaded(Scene s)
+        {
+            if (!_on) return;
+            Part(Teardown, MarkAt);
+            Mark(LoadTimer.Now());
+        }
+
+        public static void BarFree(long t)
+        {
+            if (!_on) return;
+            _on = false;
+            int i = System.Array.IndexOf(Names, NewScene);
+            Ms[i] = ToMs(MarkAt, t);
+            if (!Application.isEditor) Debug.Log(Line(_from, Names, Ms, ToMs(AskedAt, t)));
+        }
+
+        /// <summary>The line (pure; tests).</summary>
+        public static string Line(string from, string[] names, double[] ms, double total)
+        {
+            var sb = new System.Text.StringBuilder("[CM.Load] before the bar can move (from ").Append(from).Append("): ");
+            for (int i = 0; i < names.Length && i < ms.Length; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(names[i]).Append(' ').Append(ms[i].ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(" ms");
+            }
+            return sb.Append("; total ").Append(total.ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(" ms").ToString();
+        }
+
+        public static string[] StepNames => (string[])Names.Clone();
     }
 }

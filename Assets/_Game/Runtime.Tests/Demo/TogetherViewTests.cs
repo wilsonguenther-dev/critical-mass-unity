@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Demo.Rows;
@@ -26,18 +27,29 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             if (InputSystem.actions == null) Assert.Ignore("no project-wide actions in this editor");
             bool? keep = ControlsCard.SandboxOverride;
+            string saved = InputSystem.actions.SaveBindingOverridesAsJson();   // the keys as shipped, not as somebody set them
             try
             {
+                InputSystem.actions.RemoveAllBindingOverrides();
                 ControlsCard.SandboxOverride = true;
                 List<string> pad = ControlsCard.Describe(ControlDevice.Gamepad), keys = ControlsCard.Describe(ControlDevice.KeyboardMouse), arrows = ControlsCard.Describe(ControlsCard.Col.Arrows);
                 CollectionAssert.Contains(pad, "Throw biomass: " + ControlBindings.DisplayPath(BiomassThrow.PadPath));
                 CollectionAssert.Contains(keys, "Throw biomass: X");
                 CollectionAssert.DoesNotContain(arrows, "Class ability: X", "X throws, so no other line may claim it");
+                CollectionAssert.Contains(arrows, "Class ability: K", "K does it whichever hand moves");
+                CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Wasd), "Class ability: K");
+                foreach (ControlsCard.Col c in new[] { ControlsCard.Col.Wasd, ControlsCard.Col.Arrows, ControlsCard.Col.Mouse, ControlsCard.Col.Pad })
+                    foreach (string l in ControlsCard.Describe(c))
+                        if (c != ControlsCard.Col.Mouse || !l.StartsWith("Lock facing", StringComparison.Ordinal)) Assert.IsFalse(l.EndsWith(": ", StringComparison.Ordinal), c + ": '" + l + "' shows no key");
                 foreach (string l in pad) StringAssert.DoesNotStartWith("Guard", l);
                 ControlsCard.SandboxOverride = false;
                 CollectionAssert.Contains(ControlsCard.Describe(ControlDevice.Gamepad), "Guard / parry: " + ControlBindings.DisplayPath(BiomassThrow.PadPath));
             }
-            finally { ControlsCard.SandboxOverride = keep; }
+            finally
+            {
+                ControlsCard.SandboxOverride = keep;
+                if (!string.IsNullOrEmpty(saved)) InputSystem.actions.LoadBindingOverridesFromJson(saved);
+            }
         }
 
         [Test]

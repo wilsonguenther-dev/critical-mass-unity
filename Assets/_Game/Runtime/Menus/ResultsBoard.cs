@@ -244,7 +244,7 @@ namespace CriticalMass.Runtime.Menus
                 for (int i = 0; i < 3; i++) _panels = BoldLook.Plate(p, "Panel " + i, BoldLook.Navy, BoldX(i), BoldY(i), 1120f, 206f, 0f, i == 0 ? 30f : 22f).rectTransform;
 
                 HillPicture = new PictureSlot(p, "Hill Picture", BoldX(0) + 30f, BoldY(0) + 28f, 150f);
-                _hillHeading = Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 60f);
+                _hillHeading = Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 54f);
                 HillLine = Line(p, "Hill Line", 42, BoldX(0) + 222f, BoldY(0) + 112f);
                 Rect b = BoldBar;
                 BoldShape barPlate = BoldLook.Plate(p, "Hill Bar", BoldLook.Crimson, b.x, b.y, b.width, b.height, 0f, 0f, 4f);
@@ -260,12 +260,12 @@ namespace CriticalMass.Runtime.Menus
                 CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 31, MenuLook.Cream, TextAnchor.MiddleRight, b.xMax - 20f, b.y + 36f, 400f);
 
                 YouPicture = new PictureSlot(p, "You Picture", BoldX(1) + 30f, BoldY(1) + 28f, 150f);
-                _youHeading = Heading(p, "You Heading", ResultsWords.You, 54, BoldX(1) + 222f, BoldY(1) + 86f);
+                _youHeading = Heading(p, "You Heading", ResultsWords.You, 54, BoldX(1) + 222f, BoldY(1) + 80f);
                 YouLine = Line(p, "You Line", 44, BoldX(1) + 222f, BoldY(1) + 148f);
                 YouTally = Line(p, "You Tally", TallyPx, BoldX(1) + 222f, BoldY(1) + 168f);
 
                 KaijuPicture = new PictureSlot(p, "Kaiju Picture", BoldX(2) + 30f, BoldY(2) + 28f, 150f);
-                _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
+                _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 80f);
                 KaijuLine = Line(p, "Kaiju Line", 44, BoldX(2) + 222f, BoldY(2) + 148f);
                 TipLine = Line(p, "Tip Line", TallyPx, BoldX(2) + 222f, BoldY(2) + 168f);
                 DemoHudUi.Show(TipLine, false);
@@ -369,7 +369,7 @@ namespace CriticalMass.Runtime.Menus
             if (praise != null) You(praise, praise2);
             bool three = !string.IsNullOrEmpty(tip);
             float kx = _bold ? BoldX(2) + 222f : TextX, ky = _bold ? BoldY(2) : 650f;
-            DemoHudUi.At(_kaijuHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, kx, ky + (three ? (_bold ? 60f : 66f) : _bold ? 86f : 88f), 900f);
+            DemoHudUi.At(_kaijuHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, kx, ky + (three ? (_bold ? 54f : 66f) : _bold ? 80f : 88f), 900f);
             DemoHudUi.At(KaijuLine, CMTokens.Ui, three && _bold ? 42 : 44, kx, ky + (three ? (_bold ? 112f : 122f) : _bold ? 148f : 146f), _bold ? 850f : 940f);
             DemoHudUi.Show(TipLine, three);
             if (three) HudText.Set(TipLine, tip);
@@ -396,7 +396,7 @@ namespace CriticalMass.Runtime.Menus
         {
             bool three = !string.IsNullOrEmpty(tally);
             float x = _bold ? BoldX(1) + 222f : TextX, y = _bold ? BoldY(1) : WoodYou, w = _bold ? 850f : 940f;
-            DemoHudUi.At(_youHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, x, y + (three ? (_bold ? 60f : 66f) : _bold ? 86f : 88f), 900f);
+            DemoHudUi.At(_youHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, x, y + (three ? (_bold ? 54f : 66f) : _bold ? 80f : 88f), 900f);
             DemoHudUi.At(YouLine, CMTokens.Ui, three && _bold ? 42 : 44, x, y + (three ? (_bold ? 112f : 122f) : _bold ? 148f : 146f), w);
             DemoHudUi.Show(YouTally, three);
             HudText.Set(_youHeading, ResultsWords.You);

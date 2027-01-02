@@ -1,8 +1,10 @@
+using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.View;
+using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -488,6 +490,23 @@ namespace CriticalMass.Runtime.Hud
         }
 
         public void At(float x, float y) => MenuUi.Place(Rt, x, y, Mathf.Max(1f, Width), 33f * _k);
+    }
+
+    /// <summary>The wait behind the dig key, which has no place of its own on the player's card: the Demolitionist's TNT, and the Healer's cleansing at
+    /// the egg. The other classes dig and build without one. Pure.</summary>
+    public static class DigKeyWait
+    {
+        /// <summary>Seconds until the key works again, as WhyNot answers a press; 0 = now, or no wait at all.</summary>
+        public static float Seconds(World w, int me)
+        {
+            if (w == null || me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) return 0f;
+            ClassId cls = w.Actors[me].Cls;
+            int ticks = cls == ClassId.Demolitions ? Demolitions.TntWaitTicks(w, me) : cls == ClassId.Healer ? Healer.PurifyWaitTicks(w, me) : 0;
+            return (float)MatchSpeed.ToReal(ticks / (double)w.Config.SimHz);
+        }
+
+        /// <summary>The bomb; cleansing has no picture of its own and wears the class's.</summary>
+        public static string Icon(ClassId cls, int team) => cls == ClassId.Demolitions ? UiIcons.Attack[(int)cls, team] : UiIcons.ClassBadge[(int)cls, team];
     }
 
     /// <summary>

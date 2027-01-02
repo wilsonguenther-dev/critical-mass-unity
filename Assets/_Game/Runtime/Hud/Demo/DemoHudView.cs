@@ -203,7 +203,7 @@ namespace CriticalMass.Runtime.Hud
             if (tier == _tier) return;
             _tier = tier;
             UiIcons.WarmKaiju(tier);
-            foreach (HudIcon i in new[] { _crest[0], _crest[1], _crown, _messageIcon, _kaijuIcon, _loadIcon, _heart, _attack, _ability, _woodIcon }) i?.SetTier(tier);
+            foreach (HudIcon i in new[] { _crest[0], _crest[1], _crown, _messageIcon, _kaijuIcon, _loadIcon, _heart, _attack, _ability, _dig, _woodIcon }) i?.SetTier(tier);
         }
 
         void Icon(HudIcon i, string name)
@@ -847,8 +847,32 @@ namespace CriticalMass.Runtime.Hud
             _abilityShade = DemoHudUi.Shape(rt, "Skill Wait", ShapeKind.Circle, 463f, 15f, 70f, 70f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.72f));
             _attackWait = DemoHudUi.Words(rt, "Attack Seconds", DemoHudLook.Letters, Size(50, 42), DemoHudLook.Cream, TextAnchor.MiddleCenter, 412f, At(67f, 65f), 76f, "", At(3f, -1f));
             _abilityWait = DemoHudUi.Words(rt, "Skill Seconds", DemoHudLook.Letters, Size(50, 42), DemoHudLook.Cream, TextAnchor.MiddleCenter, 498f, At(67f, 65f), 76f, "", At(3f, -1f));
+            _dig = HudIcon.Make(rt, "Dig", DigX, DigY, DigSize, DigSize);
+            _digShade = DemoHudUi.Shape(rt, "Dig Wait", ShapeKind.Circle, DigX + 3f, DigY + 3f, DigSize - 6f, DigSize - 6f, CMTokens.WithAlpha(DemoHudLook.Ink, 0.3f));   // small: as dark as the others nobody could tell what it is
+            _digWait = DemoHudUi.Words(rt, "Dig Seconds", DemoHudLook.Letters, Size(34, 28), DemoHudLook.Cream, TextAnchor.MiddleCenter, DigX + 44f, At(62f, 60f), DigSize, "", At(3f, -1f));
+            DemoHudUi.Show(_dig.Image, false);
+            DemoHudUi.Show(_digShade, false);
+            DemoHudUi.Show(_digWait, false);
             _attackKey = new DemoKey(rt, "Attack Key", 0.86f);
             _abilityKey = new DemoKey(rt, "Skill Key", 0.86f);
+        }
+
+        // The dig key's wait (DigKeyWait): a small picture between the health and the swing, there only while it counts. "Low!" makes room for it.
+        const float DigSize = 52f, DigX = 300f, DigY = 11f;
+        HudIcon _dig;
+        VectorShape _digShade;
+        Text _digWait;
+        bool _digShown;
+
+        void ApplyDig(HudState s, float left)
+        {
+            bool on = left > 0.05f;
+            if (on) Icon(_dig, DigKeyWait.Icon(s.Cls, s.Team == TeamId.Crimson ? 1 : 0));
+            DemoHudUi.Show(_dig.Image, on);
+            Wait(_digShade, _digWait, left);
+            if (on == _digShown) return;
+            _digShown = on;
+            DemoHudUi.At(_lowWord, Head, on ? Size(26, 22) : Size(34, 26), on ? DigX - 6f : At(350f, 352f), At(52f, 48f), 70f);
         }
 
         void ApplyPlayer(HudState s, bool low, string attackIcon, float attackWait, float shake, float dt)
@@ -1414,6 +1438,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
+            ApplyDig(s, s.HasPlayer && wait <= 0f ? DigKeyWait.Seconds(w, LocalSeat.Actor) : 0f);
             DemoHudUi.Show(_box[(int)DemoBox.Player], !Menus.KnockedOutBoard.Shown);   // it lies where the board is
             ApplyMoves(w, s);
             ApplyPrompt(w, s, load, quiet);

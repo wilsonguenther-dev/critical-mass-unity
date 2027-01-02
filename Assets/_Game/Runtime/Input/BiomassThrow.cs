@@ -59,6 +59,14 @@ namespace CriticalMass.Runtime.Input
 
         /// <summary>This is a sandbox match, so the two buttons belong to the throw.</summary>
         public static bool On { get; private set; }
+        /// <summary>
+        /// Do the pages show the two buttons as the throw's (pure)? In the demo build always (PLAY starts nothing else); else while such a match
+        /// runs or is being loaded. mode is that of the last match played and stays after it: back in the menu the page went on
+        /// calling X and B the throw's, though they had long been the ability's and the guard's again. flow = the game flow is alive.
+        /// </summary>
+        public static bool Claims(bool demoBuild, bool on, Flow.MatchMode mode, Flow.FlowState state, bool flow) =>
+            demoBuild || on || (flow && mode == Flow.MatchMode.Sandbox && state == Flow.FlowState.Match);
+
         /// <summary>The button is down with something to throw: draw the arc to (LandX, LandZ).</summary>
         public static bool Aiming { get; private set; }
         /// <summary>Held long enough: letting go throws everything.</summary>
@@ -87,7 +95,9 @@ namespace CriticalMass.Runtime.Input
         /// otherwise it is only a direction and the throw goes to full range.</summary>
         internal static void Step(World w, int me, bool mayThrow, bool pointer)
         {
+            bool was = On;
             On = w != null && me >= 0 && me < w.ActorCount && DemoHooks.On(w);
+            if (On != was) ControlBindings.RedrawPrompts();   // the prompts were drawn before the match ran: one may name X for the ability
             Aiming = All = AtTheEgg = false;
             Units = 0;
             if (!On || !mayThrow || !w.Actors[me].Alive || w.Match.Phase == MatchPhase.Ended)

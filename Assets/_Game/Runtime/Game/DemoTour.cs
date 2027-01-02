@@ -64,7 +64,7 @@ namespace CriticalMass.Runtime.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
-            if ((Application.isEditor && EditorParts.Length == 0) || Application.isBatchMode || !(AutoplayArgs.HasAutomationFlag(Flag) || AutoplayArgs.HasAutomationFlag(DoctorFlag))) return;
+            if ((Application.isEditor && EditorParts.Length == 0) || Application.isBatchMode || !(AutoplayArgs.HasAutomationFlag(Flag) || AutoplayArgs.HasAutomationFlag(DoctorFlag) || AutoplayArgs.HasAutomationFlag(ProofFlag))) return;
             CriticalMass.Runtime.View.Art.PoseDoctor.On = true;
             if (Application.isEditor) DemoBuild.On = true;   // the demo's own menus, as in the build
             GameFlow.ForceEnabled = true;
@@ -105,9 +105,11 @@ namespace CriticalMass.Runtime.Game
         IEnumerator Start()
         {
             _startedAt = Time.realtimeSinceStartup;
+            _proof = AutoplayArgs.HasAutomationFlag(ProofFlag);
             _whole = EditorParts == "whole" || AutoplayArgs.HasAutomationFlag(WholeFlag);
             if (Screen.width != W || Screen.height != H) Screen.SetResolution(W, H, FullScreenMode.Windowed);
             TakeTheControls();
+            if (_proof) { yield return Proof(); Finish("done"); yield break; }
             if (Word(PartFlag) != null) { yield return Parts(Word(PartFlag)); Finish("done"); yield break; }
             yield return Menus();
             if (_whole) { StartRecorder(); yield return WholeMatch(); }
@@ -118,13 +120,14 @@ namespace CriticalMass.Runtime.Game
 
         void Update()
         {
-            if (Time.realtimeSinceStartup - _startedAt > (_whole ? WholeRunLimit : RunLimit)) Finish("STOPPED at the run limit");
+            if (Time.realtimeSinceStartup - _startedAt > (_proof ? ProofRunLimit : _whole ? WholeRunLimit : RunLimit)) Finish("STOPPED at the run limit");
         }
 
         void Finish(string why)
         {
             if (_quitting) return;
             _quitting = true;
+            if (_proof) CloseProof();
             if (_whole) CloseWholeMatch(); else StopRecorder();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;

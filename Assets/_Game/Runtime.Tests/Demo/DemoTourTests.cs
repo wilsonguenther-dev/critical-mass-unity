@@ -30,6 +30,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-demoTour" }, DemoTour.DoctorFlag), "the tour alone is not the doctor's run");
         }
 
+        [Test]
+        public void TheProofFlagIsAnAutomationFlagOfItsOwn()
+        {
+            CollectionAssert.Contains(AutomationWindow.AutomationFlags, DemoTour.ProofFlag);
+            Assert.IsTrue(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-proofTour" }, DemoTour.ProofFlag));
+            Assert.IsFalse(AutoplayArgs.HasAutomationFlag(new[] { "Game", "-demoTour" }, DemoTour.ProofFlag), "the tour alone is not the proof");
+        }
+
         /// <summary>The built game's frozen Miner: the swing wrote bones (the jump into its last moment, and the measuring), and the
         /// clip's time stood still up to the hit. The doctor called that "moves" once.</summary>
         [Test]
