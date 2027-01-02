@@ -25,7 +25,8 @@ def calm(B,G,res):   # single bright texels where two triangles of one flat face
     far=ok&(G[...,15]>1.4); print('OUT calmed',int((far&(abs(m-e)>.05)).sum()),'of',int(ok.sum())); B[...,1]=np.where(far,m,e)
 for res in (was,2*was):
     paintk.paint.fld=None
-    G=bake.raster(ob,LOC,res); B=bake.bake_ao(ob,res,None,16); B[...,1]=bake.bake_edge(ob,res)
+    G=bake.raster(ob,LOC,res); B=bake.bake_ao(ob,res,None,256 if res>was and stage!='adult' else 16);   # 16 a texel at the finer grid left speckles where pieces touch, plainest on the egg; the grown one's picture shows none and stays as it is
+    B[...,1]=bake.bake_edge(ob,res)
     if res>was: calm(B,G,res)
     O,E=paintk.paint(G,B,P,T,res); cov=G[...,14]>0; fld=paintk.paint.fld
     half=lambda a:a if res==was else a.reshape(was,2,was,2,3).mean((1,3))
