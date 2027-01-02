@@ -316,6 +316,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         void Build()
         {
             _canvas = InteractUi.MakeHudCanvas(transform, "Depth HUD Canvas", SortingOrder, out _root, out _space);
+            CriticalMass.Runtime.Hud.CanvasCount.Watch(_canvas, "depth");   // measurement only (-canvasCount); nothing without the flag
             Color cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color, panel = CMTokens.PanelNavy.Color;
 
             // the "your job now" line: top centre, small and steady
