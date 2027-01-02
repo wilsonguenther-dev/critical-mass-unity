@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests
 {
-    /// <summary>The four looks behind HitLooks2, as far as numbers can hold them. Whether they look right needs a person.</summary>
+    /// <summary>The looks behind HitLooks2, as far as numbers can hold them. Whether they look right needs a person.</summary>
     public class HitLooks2Tests
     {
         [TearDown]
@@ -204,51 +204,6 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0, ours.inside, "nothing filled");
             Assert.That(ours.far, Is.EqualTo(r).Within(0.1f), "the same circle");
             Assert.Less(ours.tris, theirs.tris);
-        }
-
-        [Test]
-        public void AHoleInABridgeIsOpenToTheSky()
-        {
-            GameConfig cfg = GameConfig.CreateDefault();
-            MapDef map = SkybreakBasinMap.BuildSkybreakBasin(cfg);
-            byte[] was = (byte[])map.Cells.Clone();
-            int found = 0;
-            for (int i = 0; i < was.Length && found < 40; i++)
-            {
-                int x = i % map.Width, z = i / map.Width;
-                if (was[i] != Cell.Bridge || x < 1 || z < 1 || x >= map.Width - 1 || z >= map.Height - 1) continue;
-                found++;
-                var now = (byte[])was.Clone();
-                now[i] = Cell.Void;
-                var dug = new bool[was.Length];
-                dug[i] = true;
-                int closed = 0, open = 0;
-                for (int k = 0; k < 2; k++)
-                {
-                    HitLooks2.Set(k == 1);
-                    var m = new TerrainEditMesh();
-                    m.Build(map.Width, map.Height, now, map.Height01, was, dug, x, z, x + 1, z + 1);
-                    Assert.AreEqual(1, m.BridgeHoles);
-                    float deep = 0f, deck = (float)map.Height01[i];
-                    foreach (Vector3 p in m.Verts) deep = Mathf.Max(deep, deck - p.y);
-                    if (k == 0) { closed = m.Tris.Count / 3; continue; }
-                    open = m.Tris.Count / 3;
-                    Assert.Less(deep, 0.35f, x + "," + z + ": nothing hangs under the deck but the boards and beams");
-                    // nothing of the hole's own lies under its middle
-                    var mid = new Vector2(x + 0.5f, -(z + 0.5f));
-                    for (int t = 0; t < m.Tris.Count; t += 3)
-                        Assert.IsFalse(Inside(mid, m.Verts[m.Tris[t]], m.Verts[m.Tris[t + 1]], m.Verts[m.Tris[t + 2]]), x + "," + z + ": the middle is open");
-                }
-                Assert.Less(open, closed, "fewer triangles than before");
-            }
-            Assert.Greater(found, 20);
-        }
-
-        static bool Inside(Vector2 p, Vector3 a, Vector3 b, Vector3 c)
-        {
-            float s(Vector3 u, Vector3 v) => (v.x - u.x) * (p.y - u.z) - (v.z - u.z) * (p.x - u.x);
-            float x = s(a, b), y = s(b, c), z = s(c, a);
-            return x > 1e-6f && y > 1e-6f && z > 1e-6f || x < -1e-6f && y < -1e-6f && z < -1e-6f;
         }
     }
 }

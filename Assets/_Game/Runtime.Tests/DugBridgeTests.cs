@@ -44,7 +44,7 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
-        public void EveryDugSquareHasTornBoardsAndADarkDropInsideItsOwnSquare()
+        public void EveryDugSquareHasTornBoardsAndIsOpenToTheSky()
         {
             MapDef map = Map();
             int seen = 0;
@@ -56,23 +56,30 @@ namespace CriticalMass.Runtime.Tests
                 Assert.LessOrEqual(m.Tris.Count / 3, TerrainEditMesh.MaxTrisPerBridgeHole, x + "," + z);
                 Assert.Greater(m.TornBoards, 2, x + "," + z + ": torn ends");
                 float top = (float)map.Height01[i], lowest = float.MaxValue;
-                bool dark = false;
                 for (int v = 0; v < m.Verts.Count; v++)
                 {
                     Vector3 p = m.Verts[v];
                     Assert.That(p.x, Is.InRange(x - 0.35f, x + 1.35f), "stays by its square");
                     Assert.That(-p.z, Is.InRange(z - 0.35f, z + 1.35f), "stays by its square");
                     lowest = Mathf.Min(lowest, p.y);
-                    Color32 c = m.Colors[v];
-                    if (p.y < top - 0.3f && c.r < 40 && c.g < 40 && c.b < 50) dark = true;
                     // The middle of the square is open: nothing at the deck's height covers it.
                     if (p.y > top - 0.1f) Assert.Greater(Mathf.Max(Mathf.Abs(p.x - x - 0.5f), Mathf.Abs(-p.z - z - 0.5f)), 0.15f, x + "," + z + ": the hole's middle");
                 }
-                Assert.IsTrue(dark, x + "," + z + ": a dark drop");
-                Assert.Less(lowest, top - 0.3f);
+                Assert.Greater(lowest, top - 0.4f, x + "," + z + ": nothing hangs under the deck but the boards and beams");
+                // and nothing of the hole's own lies under its middle, at any height: one sees through it
+                var mid = new Vector2(x + 0.5f, -(z + 0.5f));
+                for (int t = 0; t < m.Tris.Count; t += 3)
+                    Assert.IsFalse(Inside(mid, m.Verts[m.Tris[t]], m.Verts[m.Tris[t + 1]], m.Verts[m.Tris[t + 2]]), x + "," + z + ": the middle is open");
                 seen++;
             }
             Assert.Greater(seen, 100);
+        }
+
+        static bool Inside(Vector2 p, Vector3 a, Vector3 b, Vector3 c)
+        {
+            float s(Vector3 u, Vector3 v) => (v.x - u.x) * (p.y - u.z) - (v.z - u.z) * (p.x - u.x);
+            float x = s(a, b), y = s(b, c), z = s(c, a);
+            return x > 1e-6f && y > 1e-6f && z > 1e-6f || x < -1e-6f && y < -1e-6f && z < -1e-6f;
         }
 
         [Test]

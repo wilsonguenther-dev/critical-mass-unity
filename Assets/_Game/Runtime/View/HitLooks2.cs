@@ -8,12 +8,11 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View
 {
     /// <summary>
-    /// Four looks behind one switch that waits for the owners' yes. A yes is one line: <see cref="Default"/> = true.
+    /// Three looks behind one switch that waits for the owners' yes. A yes is one line: <see cref="Default"/> = true.
     /// <list type="bullet">
     /// <item>A HIT: a splash that opens the way the blow goes (FxScene.Blow) and a short warm white light that leaves
     /// his team's colours, his shading and his outline (CombatFx). Seen from above there is no X on him, and no frame round the enemy a press would hit: his ring
     /// on the ground closes, thickens and points at him instead (UnitRings).</item>
-    /// <item>A HOLE IN A BRIDGE: open to the sky, with a narrow cut edge and the torn boards (TerrainEditMesh.Bridge).</item>
     /// <item>A SLAM THAT SPARES YOU: a thin broken ring of the kaiju's side. Nothing filled, no safe line, no arrow. Whoever it can hit, and
     /// everybody when he is wild, sees the full warning as before.</item>
     /// <item>A CONTESTED HILL: the ring carries both teams' colours in turn (WorldView). Gold is you.</item>
