@@ -191,4 +191,77 @@ namespace CriticalMass.Runtime.Tests
             CollectionAssert.AllItemsAreUnique(WorldTour.RimCams.Concat(WorldTour.FixedCams).Select(c => c.Name));
         }
     }
+
+    /// <summary>The living world: off until the owners say yes, each part alone, gusts that run with the wind, high flocks far outside the map.</summary>
+    public sealed class LivingWorldTests
+    {
+        const int MapW = 112, MapH = 72;
+
+        [TearDown]
+        public void Reset() { LivingWorld.ResetForTests(); Backdrop2.ResetForTests(); }
+
+        [Test]
+        public void OffUntilAskedForAndEachPartAlone()
+        {
+            Assert.IsFalse(LivingWorld.Default);
+            Assert.AreEqual(LivingPart.None, LivingWorld.Parse(new[] { "Game", "-backdrop2" }));
+            Assert.AreEqual(LivingPart.All, LivingWorld.Parse(new[] { "Game", "-LIVINGWORLD" }));
+            Assert.AreEqual(LivingPart.All, LivingWorld.Parse(new[] { "Game", "-livingWorld", "-quality", "Low" }));
+            Assert.AreEqual(LivingPart.Wind | LivingPart.Birds, LivingWorld.Parse(new[] { "Game", "-livingWorld", "wind, birds" }));
+            Assert.AreEqual(LivingPart.None, LivingWorld.Parse(null));
+            Assert.AreEqual(Vector4.zero, LivingWorld.ForShaders(LivingPart.None, FramePolicy.LevelHigh), "off: no shader takes the new branch");
+            Assert.AreEqual(new Vector4(1f, 0f, 0f, 0f), LivingWorld.ForShaders(LivingPart.All, FramePolicy.LevelLow), "no glints on Low");
+            Assert.AreEqual(new Vector4(1f, 1f, 0f, 0f), LivingWorld.ForShaders(LivingPart.All, FramePolicy.LevelMedium));
+        }
+
+        [Test]
+        public void TheSkyPartTurnsTheSecondBackdropOn()
+        {
+            LivingWorld.Set(LivingPart.Sky);
+            Backdrop2.ResetForTests();
+            Assert.IsTrue(Backdrop2.On);
+            LivingWorld.Set(LivingPart.Wind | LivingPart.Shore);
+            Backdrop2.ResetForTests();
+            Assert.AreEqual(Backdrop2.Parse(System.Environment.GetCommandLineArgs()), Backdrop2.On);
+        }
+
+        [Test]
+        public void GustsRunDownwindOnlyWhenOn()
+        {
+            Assert.AreEqual(0.22f, LivingWorld.Gust(false, 0.22f));
+            Assert.AreEqual(0.6f, LivingWorld.Strength(false, 0.6f));
+            Assert.Less(LivingWorld.Gust(true, 0.22f), 0f, "negative: the crests of sin(2 pi w t + dot(pivot, k)) move along +k");
+            Assert.LessOrEqual(LivingWorld.Strength(true, 0.9f), 1f);
+            // The sway shader's gust phase runs along k = (0.11, 0.07): it must point with the wind, so the crests travel downwind.
+            Vector2 k = new Vector2(0.11f, 0.07f).normalized, wind = new Vector2(0.8f, 0.6f).normalized;
+            Assert.Greater(Vector2.Dot(k, wind), 0.99f);
+            float speed = 2f * Mathf.PI * LivingWorld.GustHz / new Vector2(0.11f, 0.07f).magnitude;
+            Assert.That(speed, Is.InRange(4f, 12f), "a gust crosses the island in seconds, not in a blink");
+        }
+
+        [Test]
+        public void HighFlocksFlyFarOutsideTheMapAndNeverOnLow()
+        {
+            Assert.AreEqual(0, LivingWorld.HighFlocks(LivingPart.All, FramePolicy.LevelLow));
+            Assert.AreEqual(0, LivingWorld.HighFlocks(LivingPart.Wind, FramePolicy.LevelHigh));
+            int high = LivingWorld.HighFlocks(LivingPart.All, FramePolicy.LevelHigh);
+            Assert.Greater(high, 0);
+            AmbientBudget b = AmbientBudget.For(FramePolicy.LevelHigh);
+            List<AmbientCreature> before = AmbientLayout.Creatures(b, MapW, MapH), with = AmbientLayout.Creatures(b, MapW, MapH, high);
+            Assert.AreEqual(before.Count + high * LivingWorld.HighFlockBirds, with.Count);
+            for (int i = 0; i < before.Count; i++) Assert.AreEqual(before[i].CentreX, with[i].CentreX, "the old creatures keep their numbers");
+            for (int i = before.Count; i < with.Count; i++)
+            {
+                AmbientCreature c = with[i];
+                Assert.AreEqual(2, c.Kind);
+                Assert.GreaterOrEqual(c.Height, LivingWorld.HighFrom - 0.5f);
+                for (int step = 0; step < 64; step++)
+                {
+                    Vector3 p = AmbientLayout.PositionAt(c, step * 2.5f);
+                    float dx = Mathf.Abs(p.x - MapW * 0.5f) - MapW * 0.5f, dz = Mathf.Abs(p.z + MapH * 0.5f) - MapH * 0.5f;
+                    Assert.Greater(Mathf.Max(dx, dz), 8f, $"a high bird at {p} is over or beside the map");
+                }
+            }
+        }
+    }
 }

@@ -25,7 +25,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
         public const float SeaY = -11f;
 
         static bool? _on;
-        public static bool On => _on ?? (_on = Default || Parse(Environment.GetCommandLineArgs())).Value;
+        /// <summary>On with its own flag, or as the far world of the living world (<see cref="LivingPart.Sky"/>).</summary>
+        public static bool On => _on ?? (_on = Default || Parse(Environment.GetCommandLineArgs()) || LivingWorld.Has(LivingPart.Sky)).Value;
         public static bool Parse(string[] args) => args != null && Array.Exists(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
         /// <summary>Films and tests; the world beyond makes itself again by the next frame.</summary>
         public static void Set(bool on) => _on = on;

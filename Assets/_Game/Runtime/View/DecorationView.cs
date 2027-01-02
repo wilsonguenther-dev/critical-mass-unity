@@ -136,6 +136,13 @@ namespace CriticalMass.Runtime.View
                     Arrow(m, decs[k].Ramp, rampMat, "Ramp arrow");
                     Arrow(m, decs[k].Block, wallMat, "Wall arrow");
                 }
+                if (Demo.WeakWalls.On && _pivots[k].GetComponentInChildren<MeshFilter>() is MeshFilter column && column.sharedMesh == Dressing.PillarModel.Shared)
+                {
+                    var loose = new GameObject("Foot stones");   // with the marks: they are there while it stands, and do not tip over with it
+                    loose.transform.SetParent(m, false);
+                    loose.AddComponent<MeshFilter>().sharedMesh = Dressing.PillarModel.FootMesh;
+                    loose.AddComponent<MeshRenderer>().sharedMaterial = column.GetComponent<MeshRenderer>().sharedMaterial;
+                }
                 _markers[k] = m;
                 _lastHp[k] = w.Topple.Hp != null && k < w.Topple.Hp.Length ? w.Topple.Hp[k] : (byte)0;
                 _hitAt[k] = -10f;

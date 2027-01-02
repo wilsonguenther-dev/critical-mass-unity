@@ -80,7 +80,7 @@ namespace CriticalMass.Runtime.View.B13
                 if (at < 0 || f.sharedMesh == null || !f.sharedMesh.isReadable) continue;
                 Mesh m = f.sharedMesh;
                 _pieces[at] = Cut(m.vertices, m.normals, m.colors32, m.uv, m.triangles, f.transform.localToWorldMatrix);
-                if (at < 6) _wallMesh[at] = ToMesh(_pieces[at], Names[at]);
+                if (at < 6) _wallMesh[at] = ToMesh(at % 3 == Whole && Demo.WeakWalls.On ? Weak(_pieces[at], at) : _pieces[at], Names[at]);
                 found++;
             }
             _have = found == Names.Length;
@@ -116,6 +116,22 @@ namespace CriticalMass.Runtime.View.B13
                 p.Outline[i] = d.sqrMagnitude > 1e-8f ? d.normalized : p.Normals[i];
             }
             return p;
+        }
+
+        /// <summary>The loose stones at a wall's foot stay this near it (u): the next cell may be a hole.</summary>
+        const float WeakFoot = 0.16f;
+
+        /// <summary>The wall with the sign that it can be broken; the piece itself is not touched. Pure.</summary>
+        public static Piece Weak(Piece p, int seed)
+        {
+            var v = (Vector3[])p.Verts.Clone();
+            var c = (Color32[])p.Colors.Clone();
+            WallDamage.WeakSign.Shape s = WallDamage.WeakSign.Make(v, p.Tris, c, seed, WeakFoot);
+            T[] Join<T>(T[] a, List<T> b) { var j = new T[a.Length + b.Count]; a.CopyTo(j, 0); b.CopyTo(j, a.Length); return j; }
+            var w = new List<Vector2>(s.V.Count);
+            for (int i = 0; i < s.V.Count; i++) w.Add(new Vector2(i < s.Hairline ? 1f : 0f, 0f));
+            return new Piece { Verts = Join(v, s.V), Normals = Join(p.Normals, s.N), Outline = Join(p.Outline, s.Line), Colors = Join(c, s.C), Weights = Join(p.Weights, w),
+                Tris = Join(p.Tris, s.Tris.ConvertAll(i => i + p.Verts.Length)) };
         }
 
         static Vector3Int Key(Vector3 v) => new Vector3Int(Mathf.RoundToInt(v.x * 1e4f), Mathf.RoundToInt(v.y * 1e4f), Mathf.RoundToInt(v.z * 1e4f));

@@ -1,5 +1,5 @@
 // Demo tools: nobody stands beside the player with nothing to do. An enemy who has him in reach and has not struck for a moment strikes now, or
-// springs back a step and comes again with a blow. And a hurt friend does not walk away in the moment a fight with the player begins.
+// springs back a step and comes again with a blow; one who is a step too far runs that step. In the player's first life two do not strike him together. And a hurt friend does not walk away in the moment a fight with the player begins.
 // Only when they strike and where they step: no number of a fight is touched, and every blow keeps its wind-up.
 using System;
 using CriticalMass.Sim.Bots;
@@ -30,9 +30,10 @@ namespace CriticalMass.Sim.Core
                 if (!a.Alive || !p.Alive || Benched(w, i) || a.AiState != AiState.Fight || st.Target[i] != 0) { s.Beside[i] = s.StepBack[i] = 0; s.Feinted[i] = false; continue; }
                 if (a.SwingPending || a.HitStunTicks > 0) { s.Beside[i] = s.StepBack[i] = 0; s.Feinted[i] = false; continue; }
                 if (s.StepBack[i] > 0) { s.StepBack[i]--; continue; }
-                if (p.SpawnProtect > 0 || Way(w, i) > w.Config.Class(a.Cls).AttackRange + 0.5) { s.Beside[i] = 0; continue; }
-                if (++s.Beside[i] != (int)(k.Patience * w.Config.SimHz) || s.Feinted[i]) continue;
-                if (BotSkill.Roll(w, i, SaltFeint, w.Tick) >= (FirstLife(w) ? k.FeintsFirst : k.Feints)) continue;
+                if (p.SpawnProtect > 0 || Way(w, i) > w.Config.Class(a.Cls).AttackRange * (k.StepsUp ? 1.5 : 1) + (k.StepsUp ? 0 : 0.5)) { s.Beside[i] = 0; continue; }
+                int near = ++s.Beside[i], enough = (int)(k.Patience * w.Config.SimHz);
+                if (near < enough || (s.Feinted[i] ? !LetsOneStrike(w, i) && a.Cls != ClassId.Healer : near != enough)) continue;   // who has to wait for another one keeps moving, and so does a Healer: her presses mend
+                if (a.Cls != ClassId.Healer && BotSkill.Roll(w, i, SaltFeint, w.Tick) >= (FirstLife(w) ? k.FeintsFirst : k.Feints)) continue;
                 s.StepBack[i] = (int)(k.FeintSeconds * w.Config.SimHz);
                 s.Beside[i] = 0;
                 s.Feinted[i] = true;
@@ -46,6 +47,30 @@ namespace CriticalMass.Sim.Core
 
         /// <summary>BotSteer: he springs back a step, his face to the player.</summary>
         public static bool StepsBack(World w, int id, int target) => target == 0 && w.Demo != null && w.Demo.Bots.StepBack[id] > 0;
+
+        /// <summary>BotSteer: he is at the player, but d is too far for his blow: he runs the last step.</summary>
+        internal static bool RunsUp(World w, int id, int target, double d, double range) =>
+            target == 0 && d > range && w.Demo != null && Cfg(w).Bots.StepsUp && w.Actors[id].Team != w.Actors[0].Team;
+
+        /// <summary>BotSteer: it is the player's first life, this enemy's blow would reach him, and another one is striking him or has just done so: this one waits.</summary>
+        internal static bool LetsOneStrike(World w, int id)
+        {
+            if (w.Demo == null || !(Cfg(w).Bots.SecondWaits > 0) || !IsEnemy(w, id) || !FirstLife(w) || !w.Actors[0].Alive || !CouldHit(w, id)) return false;
+            BotsDemoState s = w.Demo.Bots;
+            if (s.Struck > 0 && s.Struck != id && w.Tick - s.StruckTick < Cfg(w).Bots.SecondWaits * w.Config.SimHz) return true;
+            for (int i = 1; i < w.ActorCount; i++)
+                if (i != id && IsEnemy(w, i) && w.Actors[i].Alive && (w.Actors[i].SwingPending || w.Tick - w.Actors[i].SwingTick <= w.Dur.AttackWindup[(int)w.Actors[i].Cls] + 2 || (i < id && w.Inputs[i].Attack && w.Actors[i].AttackCd <= 0)) && CouldHit(w, i)) return true;   // his blow lands now, or he begins it in this very step
+            return false;
+        }
+
+        /// <summary>His blow, begun now, could reach the player: he is after him, or stands near with his face to him.</summary>
+        static bool CouldHit(World w, int id)
+        {
+            Actor a = w.Actors[id];
+            double d = Way(w, id), range = w.Config.Class(a.Cls).AttackRange;
+            if (BotBrain.GetBotsState(w).Target[id] == 0) return d <= range + 2;   // he walks on while he winds up
+            return d <= range + 1.2 && (w.X[0] - w.X[id]) * JsMath.Cos(a.Facing) + (w.Z[0] - w.Z[id]) * JsMath.Sin(a.Facing) >= 0;
+        }
 
         /// <summary>Since when an enemy the player can see has been at him, away from the hill; three seconds without one end it.</summary>
         static void FoeStep(World w)

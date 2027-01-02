@@ -142,6 +142,46 @@ namespace CriticalMass.Runtime.Menus
             ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
             MatchState m = _world.Match;
             _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.BestLine(me), View.Art.NewKaijuEgg.Purple(_world), ResultsWords.TallyLine(me));
+            TellStory(me, m);
+        }
+
+        // ---- the end page's story (EndStory): why, what you did well, one thing to try ----
+        readonly EndPraise[] _praise = new EndPraise[3];
+        EndFacts _facts;
+        EndReason _reason2;
+        EndTip _tip;
+        ClassId _tryClass;
+        bool _hasTry;
+        public EndFacts Facts => _facts;
+        public EndReason StoryReason => _reason2;
+        public EndTip StoryTip => _tip;
+        /// <summary>The class CHANGE CLASS opens on: one not yet played this session, else the one just played.</summary>
+        public bool ClassToTry(out ClassId c) { c = _tryClass; return _hasTry; }
+
+        void TellStory(ActorStats me, MatchState m)
+        {
+            MatchTimeline tl = _stats.Timeline;
+            int fedAzure = 0, fedCrimson = 0;
+            for (int i = 0; i < _stats.ActorCount; i++)
+            {
+                ActorStats a = _stats.Actors[i];
+                if (a == null) continue;
+                if (a.Team == TeamId.Azure) fedAzure += a.Biomass; else fedCrimson += a.Biomass;
+            }
+            bool whole = _stats.EventsMissed == 0;
+            double length = tl != null ? tl.MatchSeconds : _world.Config.MatchSeconds;
+            _facts = EndStory.Read(tl, _sum.Winner, _sum.PlayerTeam, m.HillSeconds.Azure, m.HillSeconds.Crimson, m.Time, length, whole, fedAzure, fedCrimson);
+            _reason2 = EndStory.Reason(_facts);
+            ClassId cls = me != null ? me.Cls : _stats.StartClass;
+            EndStory.Remember(cls);
+            _hasTry = EndStory.Untried(EndStory.Tried, cls, out _tryClass);
+            if (!_hasTry) _tryClass = cls;
+            int n = EndStory.Praise(me, _stats.Actors, _stats.ActorCount, _facts, whole, _praise);
+            string p1 = n > 0 ? EndStory.Line(_praise[0], me, _stats.Actors, _stats.ActorCount, _facts, whole) : null;
+            string p2 = n > 1 ? EndStory.Line(_praise[1], me, _stats.Actors, _stats.ActorCount, _facts, whole) : null;
+            _tip = EndStory.Tip(_reason2, _facts, me, _hasTry);
+            _board.Tell(EndStory.Big(_reason2, _facts), EndStory.Small(_reason2, _facts), p1, p2, EndStory.TipLine(_tip, _tryClass), tl,
+                _facts.HasSwing ? _facts.SwingFrom : -1, _facts.HasSwing ? _facts.SwingTo : -1);
         }
 
         void OpenStage()
@@ -783,12 +823,18 @@ namespace CriticalMass.Runtime.Menus
                 FlowDirector d = Director;
                 d.HideFlowScreens();
                 GameFlow.Enter(FlowState.Setup);
-                ClassSelect.SelectedClass = GameFlow.LastSetup.Class;
-                ClassSelect.ShowSetup(GameFlow.LastSetup.Team, picked => PlayFlow.StartSandbox(picked), () => d.ReturnToResults());
+                // the end page's nudge: the picker opens focused on a class not played yet this session; only a confirmed
+                // class is kept, and Play again after backing out is still the class just played (GameFlow.LastSetup)
+                ClassId focus = _board != null && ClassToTry(out ClassId next) ? next : GameFlow.LastSetup.Class;
+                OpenChangeClass(GameFlow.LastSetup.Team, focus, picked => PlayFlow.StartSandbox(picked), () => d.ReturnToResults());
                 return;
             }
             Director.ShowSetup(true);
         }
+
+        /// <summary>CHANGE CLASS in the demo: the class picker focused on focus, which is a suggestion and is not stored.</summary>
+        public static ClassSelect OpenChangeClass(TeamId team, ClassId focus, System.Action<ClassId> onConfirm, System.Action onBack) =>
+            ClassSelect.ShowSetup(team, focus, onConfirm, onBack);
 
         static float Top => ResultsLayout.CardsTop;
 

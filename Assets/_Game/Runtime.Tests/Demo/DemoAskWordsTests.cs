@@ -85,7 +85,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             var known = new Dictionary<string, DemoAsk>
             {
                 { DemoHudWords.GoToTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.HealingSpot, DemoAsk.StandOnTheHill }, { DemoHudWords.OnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.StayOnTheHill, DemoAsk.StandOnTheHill }, { DemoHudWords.PushCrimson, DemoAsk.PushThemOff }, { DemoHudWords.PushAzure, DemoAsk.PushThemOff },
-                { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoGuide.FetchMore, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
+                { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoGuide.FetchMore, DemoAsk.FeedTheEgg }, { DemoGuide.FillArms, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
                 { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
                 { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.HitAzures, DemoAsk.KnockItDown }, { DemoHudWords.HitCrimsons, DemoAsk.KnockItDown },
                 { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.KeepAway }, { DemoHudWords.NoScoreCrimson, DemoAsk.KeepAway },

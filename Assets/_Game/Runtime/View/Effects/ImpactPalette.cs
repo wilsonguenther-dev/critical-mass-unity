@@ -124,6 +124,15 @@ namespace CriticalMass.Runtime.View.Effects
             return dx * dx + dz * dz <= HillPavingRadius * HillPavingRadius ? HillPavingTop + GroundLift : GroundLift;
         }
 
+        /// <summary>A flat mark of this radius (the kaiju's stomp and claw): over the hill paving as soon as any part of it
+        /// reaches the paving, else the plain ground lift. The stomp's ring lay 0.11 under the paving and was not seen on the hill.</summary>
+        public static float DiscLift(double x, double z, double radius, double hillX, double hillZ, bool hasHill)
+        {
+            if (!hasHill) return GroundLift;
+            double dx = x - hillX, dz = z - hillZ, r = HillPavingRadius + System.Math.Max(0, radius);
+            return dx * dx + dz * dz <= r * r ? HillPavingTop + GroundLift : GroundLift;
+        }
+
         public Color32 Fill, Grow, Lead;
         public float BaseIn, BaseOut, GrowIn, GrowOut, LeadA, InkA, EdgeA;
 

@@ -168,7 +168,7 @@ namespace CriticalMass.Runtime.Menus
             _entries = new List<MenuEntry>();
             List<MenuEntry> all = OverlayRegistry.MenuEntries();
             for (int i = 0; i < all.Count; i++)
-                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id) && !(Application.isConsolePlatform && all[i].Id == OverlayRegistry.Quit)) _entries.Add(all[i]);   // a console closes its games itself
+                if (all[i].Available && !PlayFlowIds.Contains(all[i].Id) && !(Sofa.ClosesItsOwnGamesHere && all[i].Id == OverlayRegistry.Quit)) _entries.Add(all[i]);   // a console closes its games itself
         }
 
         void BuildPrimary(RectTransform space)
@@ -301,7 +301,7 @@ namespace CriticalMass.Runtime.Menus
             _className = MenuUi.Fit(_plate.Label, 26);
             MenuUi.Place(_className.rectTransform, 20f, 0f, plateW - 230f, plateH);
             _plate.Value = MenuUi.Label(_plate.transform, "Change", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, plateW - 210f, 0f, 190f, plateH,
-                "CHANGE CLASS  >", 2f);
+                "CHANGE  >", 2f);   // a-screens: CHANGE CLASS did not fit its 190 px at a readable size; the plate names the class
             _plate.Submitted = OpenClassSelect;
         }
 

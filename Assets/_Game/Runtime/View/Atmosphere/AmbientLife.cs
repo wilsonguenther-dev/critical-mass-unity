@@ -8,6 +8,102 @@ using UnityEngine.Rendering;
 
 namespace CriticalMass.Runtime.View.Atmosphere
 {
+    /// <summary>The parts of the living world, each one alone on or off (<see cref="LivingWorld"/>).</summary>
+    [Flags]
+    public enum LivingPart
+    {
+        None = 0,
+        /// <summary>Gusts roll across the island the way the wind blows, slower and a little stronger, so the leaves and grass read as wind.</summary>
+        Wind = 1,
+        /// <summary>A thin broken foam line laps at every waterline, and a slow swell rolls across the pools and streams.</summary>
+        Shore = 2,
+        /// <summary>The far world: far islands at three depths in haze, clouds that drift round the map (turns Backdrop2 on).</summary>
+        Sky = 4,
+        /// <summary>A few small flocks crossing high and far, outside the map, beside the low flocks that are there already.</summary>
+        Birds = 8,
+        /// <summary>Small soft glints of the sun on the water that come and go (Medium and High).</summary>
+        Glints = 16,
+        All = Wind | Shore | Sky | Birds | Glints,
+    }
+
+    /// <summary>
+    /// The living world: one switch, OFF unless the game is started with <c>-livingWorld</c> (all of it) or <c>-livingWorld wind,shore,sky,birds,glints</c>
+    /// (any comma list). Everything it adds is around and above the play space, or the motion of what already stands: nothing new on the
+    /// ground where fighters walk, nothing that can hide one, and no rule of the match is read or changed. It adds no material, texture,
+    /// draw call or shader variant: a shader global (_CMLiving), the wind numbers ForceField already publishes, and a few birds in the one
+    /// creature mesh AmbientLife builds with the world. View only.
+    /// </summary>
+    public static class LivingWorld
+    {
+        public const string Flag = "-livingWorld";
+        /// <summary>The owners' yes: true turns all of it on for everyone.</summary>
+        public const bool Default = false;
+
+        static LivingPart? _parts;
+
+        /// <summary>The parts on for this run.</summary>
+        public static LivingPart Parts => _parts ?? (_parts = (Default ? LivingPart.All : LivingPart.None) | Parse(Environment.GetCommandLineArgs())).Value;
+        public static bool On => Parts != LivingPart.None;
+        public static bool Has(LivingPart p) => (Parts & p) != 0;
+
+        /// <summary>The parts a command line asks for (pure; tests). A bare flag, or one followed by another flag, means all.</summary>
+        public static LivingPart Parse(string[] args)
+        {
+            if (args == null) return LivingPart.None;
+            int i = Array.FindIndex(args, a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
+            if (i < 0) return LivingPart.None;
+            if (i + 1 >= args.Length || args[i + 1] == null || args[i + 1].StartsWith("-", StringComparison.Ordinal)) return LivingPart.All;
+            LivingPart o = LivingPart.None;
+            foreach (string raw in args[i + 1].Split(','))
+            {
+                string n = raw.Trim().ToLowerInvariant();
+                o |= n == "wind" ? LivingPart.Wind : n == "shore" ? LivingPart.Shore : n == "sky" ? LivingPart.Sky : n == "birds" ? LivingPart.Birds
+                    : n == "glints" ? LivingPart.Glints : n == "all" ? LivingPart.All : LivingPart.None;
+            }
+            return o;
+        }
+
+        /// <summary>Films and tests; the world takes it with its next build, the wind and the water at once.</summary>
+        public static void Set(LivingPart parts) => _parts = parts;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetForTests() => _parts = null;
+
+        // ------------------------------------------------------------------------------------------- wind
+
+        /// <summary>
+        /// How often a gust comes (Hz). The sway shader (CMToonSwayOffset) puts a gust's phase at dot(pivot, (0.11, 0.07)), which lies
+        /// almost along the wind (0.8, 0.6): with a positive frequency the gusts ran against the wind, which reads as jitter. Published
+        /// NEGATIVE, the crests run downwind at 2 pi f / 0.13 = about 7.7 u a second: a band of bending grass and trees that crosses the
+        /// island in about fifteen seconds. Costs nothing: the same numbers, another value.
+        /// </summary>
+        public const float GustHz = 0.16f;
+        public const float StrengthScale = 1.25f;
+
+        /// <summary>The gust frequency ForceField publishes in _CMWind.w.</summary>
+        public static float Gust(bool on, float baseHz) => on ? -GustHz : baseHz;
+        /// <summary>The wind strength ForceField publishes in _CMWind.z.</summary>
+        public static float Strength(bool on, float baseStrength) => on ? Mathf.Min(1f, baseStrength * StrengthScale) : baseStrength;
+
+        // ------------------------------------------------------------------------------------------- water
+
+        public static readonly int ShaderId = Shader.PropertyToID("_CMLiving");
+
+        /// <summary>What the shaders read (CMWaterLight.hlsl, CMWlPool): x shore foam and swell, y glints (never on Low). All 0 when off.</summary>
+        public static Vector4 ForShaders(LivingPart parts, int level) =>
+            new Vector4((parts & LivingPart.Shore) != 0 ? 1f : 0f, (parts & LivingPart.Glints) != 0 && level > FramePolicy.LevelLow ? 1f : 0f, 0f, 0f);
+
+        public static void Tell(int level) => Shader.SetGlobalVector(ShaderId, ForShaders(Parts, level));
+
+        // ------------------------------------------------------------------------------------------- birds
+
+        /// <summary>High flocks for a quality level: none on Low (Low draws no creatures at all), one on Medium, two on High.</summary>
+        public static int HighFlocks(LivingPart parts, int level) =>
+            (parts & LivingPart.Birds) == 0 || level <= FramePolicy.LevelLow ? 0 : level == FramePolicy.LevelMedium ? 1 : 2;
+        public const int HighFlockBirds = 5;
+        /// <summary>How high they fly over the island's grass (u) and how far out their ring lies, as a share of the map's size.</summary>
+        public const float HighFrom = 9f, HighSpread = 2.5f, HighRingX = 1.05f, HighRingZ = 1.2f;
+    }
+
     /// <summary>
     /// Per-quality budget of the ambient life (arena night life 1). Pure; EditMode tests hold it. Everything is off or
     /// reduced on Low (the other agent's frame-cost work must never pay for scenery): no creatures, birds, fireflies or
@@ -297,7 +393,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
         }
 
         /// <summary>mapW, mapH: sim size (x east, z south; Unity z = -sim z).</summary>
-        public static List<AmbientCreature> Creatures(in AmbientBudget b, int mapW, int mapH)
+        /// <param name="highFlocks">The living world's high flocks (<see cref="LivingWorld.HighFlocks"/>); 0 leaves the list as it always was.</param>
+        public static List<AmbientCreature> Creatures(in AmbientBudget b, int mapW, int mapH, int highFlocks = 0)
         {
             var o = new List<AmbientCreature>();
             uint s = (uint)Seed;
@@ -351,6 +448,23 @@ namespace CriticalMass.Runtime.View.Atmosphere
                         Speed = speed, Phase = phase, Scale = 0.9f + 0.3f * R(ref s),
                         Offset = new Vector2((R(ref s) - 0.5f) * 2.4f, -i * 1.3f),
                     });
+            }
+            // The living world: small flocks crossing high and far, on a ring well outside the map, so they are never over the fighting and
+            // never in the height a thrown thing flies. Last, so everything above keeps its own numbers when they are off.
+            for (int f = 0; f < highFlocks; f++)
+            {
+                float rx = mapW * (LivingWorld.HighRingX + 0.15f * R(ref s)), rz = mapH * (LivingWorld.HighRingZ + 0.2f * R(ref s));
+                float speed = (f % 2 == 0 ? -1f : 1f) * 4.2f / ((rx + rz) * 0.5f), phase = R(ref s) * 6.2832f, h = LivingWorld.HighFrom + LivingWorld.HighSpread * R(ref s);
+                for (int i = 0; i < LivingWorld.HighFlockBirds; i++)
+                {
+                    int rank = (i + 1) / 2;
+                    float side = i == 0 ? 0f : (i % 2 == 1 ? 1f : -1f);
+                    o.Add(new AmbientCreature
+                    {
+                        Kind = 2, Seed = R(ref s), CentreX = cx, CentreZ = cz, RadiusX = rx, RadiusZ = rz, Height = h + (R(ref s) - 0.5f) * 0.5f,
+                        Speed = speed, Phase = phase, Scale = 1.6f, Offset = new Vector2(side * rank * 1.1f, -rank * 0.95f + (R(ref s) - 0.5f) * 0.3f),
+                    });
+                }
             }
             return o;
         }
@@ -458,6 +572,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         CriticalMass.Sim.Core.World _waitWorld;
         int _waitFrames;
         bool _builtShown = true, _builtWater, _builtBackdrop;
+        LivingPart _builtLiving;
         GameObject _root;
         Material _creatureMat, _alphaMat, _addMat;
         readonly List<Mesh> _meshes = new List<Mesh>();
@@ -496,6 +611,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
         {
             Clock = ClockOverride ?? Clock + Time.unscaledDeltaTime * (CriticalMass.Runtime.Menu.GameSettings.ReducedMotion ? 0.35f : 1f);
             Shader.SetGlobalFloat(ClockId, Clock);
+            LivingWorld.Tell(RenderTier.Level);   // one vector a frame, all 0 while the living world is off
             if (_driver == null)
             {
                 _driver = GetComponent<SimDriverBehaviour>();
@@ -508,7 +624,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             // the sky still gets its life.
             if (_driver.World != _waitWorld) { _waitWorld = _driver.World; _waitFrames = 0; }
             if (_view != null && _view.Plan == null && ++_waitFrames < 120) return;
-            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown && WaterLight.On == _builtWater && Backdrop2.On == _builtBackdrop) return;
+            if (_driver.World == _builtWorld && RenderTier.Level == _builtLevel && WorldBeyond.Shown == _builtShown && WaterLight.On == _builtWater && Backdrop2.On == _builtBackdrop && LivingWorld.Parts == _builtLiving) return;
             Build(_driver.World, _view != null ? _view.Plan : null, RenderTier.Level);
         }
 
@@ -547,6 +663,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             _builtShown = WorldBeyond.Shown;
             _builtWater = WaterLight.On;
             _builtBackdrop = Backdrop2.On;
+            _builtLiving = LivingWorld.Parts;
             AmbientBudget b = AmbientBudget.For(level);
             if (!_builtShown) b = b.WithoutWorldExtras();
             int mapW = w.Map.Width, mapH = w.Map.Height;
@@ -562,7 +679,7 @@ namespace CriticalMass.Runtime.View.Atmosphere
             _root.transform.SetParent(transform, false);
             Creatures = Sprites = Triangles = Draws = 0;
 
-            List<AmbientCreature> cs = AmbientLayout.Creatures(b, mapW, mapH);
+            List<AmbientCreature> cs = AmbientLayout.Creatures(b, mapW, mapH, _builtShown ? LivingWorld.HighFlocks(_builtLiving, level) : 0);
             _lastCreatures.Clear();
             _lastCreatures.AddRange(cs);
             if (cs.Count > 0 && _creatureMat != null) Layer("Creatures", CreatureMesh(cs), _creatureMat);

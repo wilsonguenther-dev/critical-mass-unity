@@ -157,7 +157,8 @@ namespace CriticalMass.Runtime.View.Reactions
             Shader.SetGlobalVectorArray(ForcesId, _forces);
             Shader.SetGlobalFloat(ForceCountId, count);
             Vector2 wd = WindDir.sqrMagnitude > 1e-6f ? WindDir.normalized : Vector2.right;
-            Shader.SetGlobalVector(WindId, new Vector4(wd.x, wd.y, WindStrength, WindGustHz));
+            bool living = Atmosphere.LivingWorld.Has(Atmosphere.LivingPart.Wind);   // the living world: gusts that roll downwind (LivingWorld.GustHz)
+            Shader.SetGlobalVector(WindId, new Vector4(wd.x, wd.y, Atmosphere.LivingWorld.Strength(living, WindStrength), Atmosphere.LivingWorld.Gust(living, WindGustHz)));
 
             bool tex = _a != null && w != null && bus != null;
             if (tex) DrawTexture(w, bus, now);

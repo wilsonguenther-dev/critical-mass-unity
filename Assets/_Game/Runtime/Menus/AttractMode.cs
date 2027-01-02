@@ -4,6 +4,7 @@ using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -131,7 +132,6 @@ namespace CriticalMass.Runtime.Menus
         const string CrimsonLine = "Crimson fed it most. It fights for Crimson.";
         const string BerserkTitle = "WILD";
         const string BerserkLine = "Corruption won. It attacks everyone.";
-        const string PressAnyKey = "PRESS ANY KEY";
 
         SimDriverBehaviour _driver;
         TitleScreen _title;
@@ -301,6 +301,7 @@ namespace CriticalMass.Runtime.Menus
             dc.a = Mathf.Clamp01(a);
             _dip.color = dc;
 
+            HudText.Set(_press, Sofa.PressWords(ControlBindings.ActiveDevice));   // a controller player is never told to press a key
             if (!_reduced)
             {
                 _breathe += dt;
@@ -453,6 +454,9 @@ namespace CriticalMass.Runtime.Menus
             space.anchorMin = space.anchorMax = new Vector2(0.5f, 0.5f);
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
+            // a-screens: like every other page, the first picture's logo, caption and press line clear a television's outer
+            // 5 % at TV SIZE (they sat 48 to 64 px from the sides) and its small words keep to the reading floor.
+            TvSpace.Add(space);
 
             RawImage logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
             MenuUi.Place(logo.rectTransform, 64f, 48f, 300f, 300f * 470f / 600f);
@@ -472,7 +476,7 @@ namespace CriticalMass.Runtime.Menus
             _capLine.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             _press = MenuUi.Label(space, "Press", CMTokens.Display, UiScale.TypeHeading, CMTokens.WarmCream.Color, TextAnchor.MiddleRight,
-                HudLayout.RefW - 664f, 940f, 600f, 50f, PressAnyKey, CMTokens.OutlinePx);
+                HudLayout.RefW - 664f, 940f, 600f, 50f, Sofa.PressWords(ControlBindings.ActiveDevice), CMTokens.OutlinePx);
 
             _dip = MenuUi.Rt(root, "Dip").gameObject.AddComponent<Image>();
             MenuUi.Stretch(_dip.rectTransform);

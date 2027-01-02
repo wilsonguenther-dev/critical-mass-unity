@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Hud
     /// <summary>
     /// DG-05 performance overlay and frame recorder. F3 toggles a small box (frame ms now, p50, p95 and worst over the
     /// last 10 s, main-thread ms, batches, SetPass calls, triangles, GC bytes per frame, build stamp). The version label
-    /// sits in the bottom-right corner while the title screen is up. Autoplay (AutoplayArgs) records every frame of a
+    /// sits in the bottom-right corner while the title screen is up, in the Editor and development builds only (VersionWanted). Autoplay (AutoplayArgs) records every frame of a
     /// match with BeginRecording/EndRecording and writes the report as JSON. Reads only; never writes game or Sim state.
     /// Installed by AutoplayArgs on the "CriticalMass Services" object, so the HUD files are untouched.
     /// </summary>
@@ -26,6 +26,12 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The overlay box (F3).</summary>
         public bool Visible;
+
+        /// <summary>
+        /// a-screens: the version stamp shows in the title's corner only where the F3 box is allowed (the Editor, development
+        /// builds, -debugHud): a player build shows no "v dev" or commit line. The F3 box always carries it. Pure; tests.
+        /// </summary>
+        public static bool VersionWanted(bool titleUp, bool boxShown, bool developer) => boxShown || titleUp && developer;
 
         static PerfOverlay _instance;
         readonly float[] _ring = new float[RingFrames];
@@ -124,7 +130,7 @@ namespace CriticalMass.Runtime.Hud
 
             bool title = !Application.isBatchMode && FindTitleCached();
             _gui.ShowBox = Visible;
-            _gui.ShowVersion = title || Visible;
+            _gui.ShowVersion = VersionWanted(title, Visible, CriticalMass.Runtime.Hud.Player.DebugGate.Allowed);
             _gui.enabled = _gui.ShowBox || _gui.ShowVersion;
             _textAge += Time.unscaledDeltaTime;
             if (Visible && _textAge >= 0.25f)

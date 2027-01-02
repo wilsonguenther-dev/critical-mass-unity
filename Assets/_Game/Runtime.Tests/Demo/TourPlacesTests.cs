@@ -37,6 +37,25 @@ namespace CriticalMass.Runtime.Tests.Demo
         /// <summary>How far toward the camera he stands from what is filmed: above half a unit he would cover it.</summary>
         static double Before(in TourPlaces.Spot s) => (s.StandX - s.X) * Up - (s.StandZ - s.Z) * Up;
 
+        /// <summary>-tourPart cracked-stone: one wall for each view, and two blows from where he is put break it.</summary>
+        [Test]
+        public void TheWallsOfTheHillAndTheShrineBreakInTwoBlowsFromWhereHeStands([Values(false, true)] bool shrine)
+        {
+            World w = Sandbox(ClassId.Miner);
+            List<TourPlaces.Spot> walls = TourPlaces.MapWalls(w, shrine, -Up, Up);
+            Assert.GreaterOrEqual(walls.Count, 2, "one from above, one in third person");
+            for (int k = 0; k < 2; k++)
+            {
+                TourPlaces.Spot s = TourPlaces.MapWalls(w, shrine, -Up, Up)[0];
+                Put(w, 0, s.StandX, s.StandZ);
+                foreach (byte then in new[] { Cell.BreakableCracked, Cell.BreakableDestroyed })
+                {
+                    Abilities.MinerWallBreak(w, 0, s.StandX, s.StandZ, (s.X - s.StandX) / 1.15, (s.Z - s.StandZ) / 1.15);
+                    Assert.AreEqual(then, MapGrid.CellAt(w.Map, s.Cx, s.Cz), $"({s.X}, {s.Z})");
+                }
+            }
+        }
+
         [Test]
         public void ABridgeAndTheGroundAreDugAndPutBackAtEveryPlace([Values(Cell.Bridge, Cell.Floor)] byte type)
         {

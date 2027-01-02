@@ -111,8 +111,8 @@ namespace CriticalMass.Runtime.View.WallDamage
 
         public static bool RubbleAlive(float age) => age >= 0f && age < RubbleSeconds;
 
-        /// <summary>Crack lines on each side of a piece at a stage (cumulative): 0, 4, 9, 16; every eighth is a crack of its own, the others fork from it (StoneCracks).</summary>
-        public static int CrackLines(int stage) => stage <= 0 ? 0 : stage == 1 ? 4 : stage == 2 ? 9 : 16;
+        /// <summary>Crack lines on each side of a piece at a stage (cumulative): 0, 2, 3, 5: one crack, the others branch from it (StoneCracks).</summary>
+        public static int CrackLines(int stage) => stage <= 0 ? 0 : stage == 1 ? 2 : stage == 2 ? 3 : 5;
 
         /// <summary>Resting lean of a cracked wall block (degrees) at the heaviest stage, and at stage 2 (was 7 and 4).</summary>
         public const float CrackedLeanDeg = 10f, DamagedLeanDeg = 5f;

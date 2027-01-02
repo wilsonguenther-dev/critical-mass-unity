@@ -81,7 +81,8 @@ namespace CriticalMass.Net
                 if (f.FieldType == typeof(KaijuSenseDemoConfig) && !(f.GetValue(o) is KaijuSenseDemoConfig ks && ks.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SecondHalfDemoConfig) && !(f.GetValue(o) is SecondHalfDemoConfig sh && sh.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(QuickPicksDemoConfig) && !(f.GetValue(o) is QuickPicksDemoConfig qp && qp.AnyOn)) continue;   // demo-hook
-                if (f.FieldType == typeof(FairClawDemoConfig) && !(f.GetValue(o) is FairClawDemoConfig fc && fc.AnyOn)) continue;   // demo-hook
+                if (f.FieldType == typeof(FairClassesDemoConfig) && !(f.GetValue(o) is FairClassesDemoConfig fc && fc.AnyOn)) continue;   // demo-hook
+                if (f.FieldType == typeof(FairClawDemoConfig) && !(f.GetValue(o) is FairClawDemoConfig fw && fw.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SlideDemoConfig) && !(f.GetValue(o) is SlideDemoConfig sl && sl.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SwingsDemoConfig) && !(f.GetValue(o) is SwingsDemoConfig sw && sw.SwingsLand)) continue;   // demo-hook
                 if (f.FieldType.IsPointer || typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;
