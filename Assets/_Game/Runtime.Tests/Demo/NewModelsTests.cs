@@ -830,7 +830,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Texture2D t = ArtMaterials.BaseMapOf(spec);
             Assert.IsNotNull(t);
             bool grown = spec.BaseMap.StartsWith("KaijuGrown/", StringComparison.Ordinal);
-            Assert.LessOrEqual(Mathf.Max(t.width, t.height), grown ? ArtImportPostprocessor.GrownKaijuMax : ArtImportPostprocessor.BaseMapMax);
+            Assert.LessOrEqual(Mathf.Max(t.width, t.height), grown ? ArtImportPostprocessor.KaijuSkinMax : ArtImportPostprocessor.BaseMapMax);
             Assert.Greater(t.mipmapCount, 1);
             Assert.IsFalse(t.isReadable);
             var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t));

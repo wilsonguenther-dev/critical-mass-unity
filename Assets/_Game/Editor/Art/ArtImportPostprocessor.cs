@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 25;   // 25: the grown kaiju's skin at 2048, his moss edge in an alpha; 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 26;   // 26: a mip limit group for the grown kaiju, so Low keeps the old size; 25: the grown kaiju's skin at 2048, his moss edge in an alpha; 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -129,9 +129,24 @@ namespace CriticalMass.Editor.Art
         public const int BaseMapMax = 1024;
         /// <summary>The same for the results page's detailed fighter, a metre high on the screen: BC7, as many bytes as DXT5 and no colour steps.</summary>
         public const int ResultPictureMax = 2048;
-        /// <summary>The grown kaiju's skin and light: in third person he fills half the screen, at 1024 one texel was eight pixels wide.</summary>
-        public const int GrownKaijuMax = 2048;
-        static bool IsGrownSkin(string path) => path.Contains("/KaijuGrown/");
+        /// <summary>The kaiju in third person: the grown one fills half the screen, and the hatching is watched from close by. Twice the grain they had: the skins of the
+        /// young and the grown one, and the egg.</summary>
+        public const int KaijuSkinMax = 2048, KaijuEggMax = 1024;
+        /// <summary>These pictures' mip limit group (QualitySettings.asset): Very Low and Low leave the largest step out, so they pay nothing for the finer ones.</summary>
+        public const string KaijuCloseGroup = "KaijuClose";
+
+        /// <summary>The settings of a finer kaiju picture. One without a mask has no alpha: DXT1, the same colours as DXT5 in half the bytes.</summary>
+        void KaijuSkinSettings(bool egg, bool mask)
+        {
+            BaseMapSettings(egg ? KaijuEggMax : KaijuSkinMax, smooth: true);
+            var ti = (TextureImporter)assetImporter;
+            ti.mipmapLimitGroupName = KaijuCloseGroup;
+            if (mask) return;
+            ti.alphaSource = TextureImporterAlphaSource.None;
+            TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
+            s.format = TextureImporterFormat.DXT1;
+            ti.SetPlatformTextureSettings(s);
+        }
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
@@ -160,7 +175,10 @@ namespace CriticalMass.Editor.Art
         private void OnPreprocessTexture()
         {
             if (ArtMapping.IsResultPicture(assetPath)) { BaseMapSettings(ResultPictureMax, fine: true); return; }
-            if (IsGrownSkin(assetPath) && (IsBaseMap(assetPath) || IsGlowMap(assetPath))) { BaseMapSettings(GrownKaijuMax, smooth: true); return; }
+            if (IsBaseMap(assetPath) || IsGlowMap(assetPath))
+            {
+                if (assetPath.Contains("/KaijuGrown/")) { KaijuSkinSettings(false, true); return; }
+            }
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsGlowMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsCorruptMap(assetPath)) { BaseMapSettings(BaseMapMax, false); return; }

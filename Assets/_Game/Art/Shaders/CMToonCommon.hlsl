@@ -448,20 +448,23 @@ half3 CMToonKaijuFear(half3 albedo)
 // The grown kaiju fills half the screen in third person: a texel of his skin is then several pixels wide. _KaijuCorruptMap.a is a soft height over the
 // moss (0.5 = its edge), so the edge itself is worked out here, one pixel wide, and what lies beside it is read a texel and a half away from it.
 // Only where a texel is wider than a pixel: from above nothing of this happens. Every other map has an even alpha there, and no edge.
-#define KAIJU_SKIN_TEXELS 2048.0   // the side of Kaiju_Grown_Base.png (GrownKaijuTests)
-half CMToonKaijuNear(float2 dx, float2 dy)
+// Texels of his skin that one pixel crosses. Asked of the picture on the graphics card: Very Low and Low load only its half-size step
+// (the mip limit group KaijuClose), and its _TexelSize is not promised to know that.
+float CMToonKaijuTexels(float2 dx, float2 dy)
 {
-    return saturate(2.0 - 2.0 * KAIJU_SKIN_TEXELS * sqrt(max(dot(dx, dx), dot(dy, dy))));
+    uint side, height;
+    _BaseMap.GetDimensions(side, height);
+    return side * sqrt(max(dot(dx, dx), dot(dy, dy)));
 }
 
-void CMToonKaijuMoss(float2 uv, float2 dx, float2 dy, float moss, half close, inout half4 b, inout half4 e)
+void CMToonKaijuMoss(float2 uv, float2 dx, float2 dy, float texels, float moss, half close, inout half4 b, inout half4 e)
 {
     float2 g = float2(ddx(moss), ddy(moss));
     float slope = length(g);
     if (close > 0.0h && slope > 1e-5)
     {
         float off = (moss - 0.5) / slope;   // pixels to the edge, above 0 on the moss
-        float beside = min(1.5 / max(KAIJU_SKIN_TEXELS * sqrt(max(dot(dx, dx), dot(dy, dy))), 1e-4), 24.0);
+        float beside = min(1.5 / max(texels, 1e-4), 24.0);
         if (abs(off) < beside)
         {
             float2 pixel = (dx * g.x + dy * g.y) / slope, on = uv + pixel * (beside - off), out_ = uv - pixel * (beside + off);
@@ -478,8 +481,9 @@ void CMToonKaijuLook(float2 uv, out half3 albedo, out half3 emitLinear)
     half4 e = SAMPLE_TEXTURE2D(_KaijuGlowMap, sampler_KaijuGlowMap, uv);
     float4 map = SAMPLE_TEXTURE2D(_KaijuCorruptMap, sampler_KaijuCorruptMap, uv);
     float2 dx = ddx(uv), dy = ddy(uv);
-    half close = CMToonKaijuNear(dx, dy);
-    CMToonKaijuMoss(uv, dx, dy, map.a, close, b, e);
+    float texels = CMToonKaijuTexels(dx, dy);
+    half close = saturate(2.0 - 2.0 * texels);
+    CMToonKaijuMoss(uv, dx, dy, texels, map.a, close, b, e);
 #if !defined(UNITY_COLORSPACE_GAMMA)
     b.rgb = LinearToSRGB(b.rgb);
     e.rgb = LinearToSRGB(e.rgb);
