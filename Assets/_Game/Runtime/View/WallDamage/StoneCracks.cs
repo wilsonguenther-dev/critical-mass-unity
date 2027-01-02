@@ -83,7 +83,8 @@ namespace CriticalMass.Runtime.View.WallDamage
             // the line between two sides lies 10 degrees off the diagonal: the two faces of a wall that stands on it get a crack each, not one round their corner
             bool mostX = Mathf.Abs(n.x - 0.176f * n.z) >= Mathf.Abs(n.z + 0.176f * n.x);
             Vector3 d = Way(way);
-            if (Vector3.Dot(p, d) >= reach[way] - OuterShare * (reach[way] + reach[(way + Ways / 2) % Ways])) return mostX ? x : z;
+            // a flat slanted wall has no depth, so both sides of this are the same number: without the small step the rounding of the machine chose whether it cracks
+            if (Vector3.Dot(p, d) >= reach[way] - OuterShare * (reach[way] + reach[(way + Ways / 2) % Ways]) - 1e-4f) return mostX ? x : z;
             bool outX = Mathf.Abs(n.x) > 0.4f && (x == 0 ? hi.x - p.x : p.x - lo.x) <= OuterShare * (hi.x - lo.x);
             bool outZ = Mathf.Abs(n.z) > 0.4f && (z == 4 ? hi.z - p.z : p.z - lo.z) <= OuterShare * (hi.z - lo.z);
             return outX && (mostX || !outZ) ? x : outZ ? z : -1;

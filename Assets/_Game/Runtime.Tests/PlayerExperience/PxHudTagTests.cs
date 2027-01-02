@@ -37,16 +37,16 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
                 Assert.IsFalse(string.IsNullOrEmpty(w), c.Key);
                 // A raised guard says BLOCKED on purpose since the class moves (dbd80776, 2026-11-22: "a frontal guard cut the
                 // hit"; 8ca5941e ranks PARRY > GUARD BREAK > FINISHER > BLOCKED). Every other code still needs its own word.
-                if (c.Value != PlayerReasons.BlockedShield && c.Value != PlayerReasons.BlockedGuard) Assert.AreNotEqual("BLOCKED", w, c.Key + " falls through to the generic word (only a shield or a guard says BLOCKED)");
+                if (c.Value != PlayerReasons.BlockedShield && c.Value != PlayerReasons.BlockedGuard) Assert.AreNotEqual("Blocked", w, c.Key + " falls through to the generic word (only a shield or a guard says BLOCKED)");
                 Assert.LessOrEqual(w.Length, 16, c.Key + " fits one pill");
             }
-            Assert.AreEqual("BLOCKED", ActionTags.BlockedWords(PlayerReasons.BlockedShield, 12), "a shield that takes the hit says BLOCKED");
-            Assert.AreEqual("BLOCKED", ActionTags.BlockedWords(PlayerReasons.BlockedGuard, 12), "a guard that cuts the hit says BLOCKED");
+            Assert.AreEqual("Blocked", ActionTags.BlockedWords(PlayerReasons.BlockedShield, 12), "a shield that takes the hit says BLOCKED");
+            Assert.AreEqual("Blocked", ActionTags.BlockedWords(PlayerReasons.BlockedGuard, 12), "a guard that cuts the hit says BLOCKED");
             Assert.IsTrue(ActionTags.IsDefence(PlayerReasons.BlockedGuard), "and it is my defence working: shown over me");
-            Assert.AreEqual("DODGED", ActionTags.BlockedWords(PlayerReasons.BlockedDodge, 0));
+            Assert.AreEqual("Dodged", ActionTags.BlockedWords(PlayerReasons.BlockedDodge, 0));
             Assert.IsTrue(ActionTags.IsDefence(PlayerReasons.BlockedDodge) && ActionTags.IsDefence(PlayerReasons.BlockedShield));
             Assert.IsFalse(ActionTags.IsDefence(PlayerReasons.BlockedWall) || ActionTags.IsDefence(PlayerReasons.BlockedSpawnProtect));
-            Assert.AreEqual("TOO CLOSE", ActionTags.BlockedWords(ActionTags.BlockedGlancing, 5), "the glancing word is small and has no number");
+            Assert.AreEqual("Too close: step back", ActionTags.BlockedWords(ActionTags.BlockedGlancing, 5), "the glancing word is small and has no number");
         }
 
         [Test]
@@ -60,11 +60,11 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
                     for (int cls = 0; cls < 6; cls++)
                     {
                         string w = ActionTags.RefusalWords(b.Value, r.Value, (ClassId)cls, 3);
-                        Assert.AreNotEqual("CAN'T DO THAT NOW", w, r.Key + " / " + b.Key + " / " + (ClassId)cls);
+                        Assert.AreNotEqual("Can't do that now", w, r.Key + " / " + b.Key + " / " + (ClassId)cls);
                         Assert.LessOrEqual(w.Length, 52, r.Key + " fits one pill (520 px)");
                     }
-            Assert.AreEqual("ON COOLDOWN 3 s", ActionTags.RefusalWords(PlayerReasons.ButtonAbility, PlayerReasons.RefusedCooldown, ClassId.Warrior, 3));
-            Assert.AreEqual("NO ORE VEIN HERE", ActionTags.RefusalWords(PlayerReasons.ButtonDigPlace, PlayerReasons.RefusedNoTarget, ClassId.Miner, 0));
+            Assert.AreEqual("Ready in 3 seconds", ActionTags.RefusalWords(PlayerReasons.ButtonAbility, PlayerReasons.RefusedCooldown, ClassId.Warrior, 3));
+            Assert.AreEqual("No ore here", ActionTags.RefusalWords(PlayerReasons.ButtonDigPlace, PlayerReasons.RefusedNoTarget, ClassId.Miner, 0));
         }
 
         [Test]
@@ -73,10 +73,10 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             // S2 (67b56400) adds these to PlayerReasons; the words exist by number before and after the combine
             Assert.AreEqual("UPGRADE", ActionTags.ButtonWords(8));
             Assert.AreEqual("STATION UPGRADES ARE OFF: THE HUT LEVELS THE TEAM", ActionTags.RefusalWords(8, 13, ClassId.Miner, 0));
-            Assert.AreEqual("CAN'T DASH WHILE CARRYING", ActionTags.RefusalWords(PlayerReasons.ButtonDodge, 11, ClassId.Farmer, 0));
-            Assert.AreEqual("ALREADY IN THE AIR", ActionTags.RefusalWords(PlayerReasons.ButtonJump, 12, ClassId.Warrior, 0));
+            Assert.AreEqual("Can't dash while carrying", ActionTags.RefusalWords(PlayerReasons.ButtonDodge, 11, ClassId.Farmer, 0));
+            Assert.AreEqual("Already in the air", ActionTags.RefusalWords(PlayerReasons.ButtonJump, 12, ClassId.Warrior, 0));
             Assert.AreEqual("GATHERED", WorldPops.WorldWordsFor(10, 1));
-            Assert.AreEqual("TOO CLOSE", ActionTags.BlockedWords(8, 4));
+            Assert.AreEqual("Too close: step back", ActionTags.BlockedWords(8, 4));
             // never an exception, always words
             foreach (int code in new[] { -999, -1, 0, 99, int.MaxValue })
             {

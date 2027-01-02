@@ -124,21 +124,27 @@ namespace CriticalMass.Runtime.Hud
 
         // ---- the words: each built once
 
-        public const string LevelWords = "Level: the hill decides it";
-        static readonly string[] WinsWords = { "Out of reach: Azure wins", "Out of reach: Crimson wins" };
-        static readonly string WinBackWords = "Win back " + Goal + " s before the whistle";
-        static readonly string[,] NeedsWords = new string[2, 1000];
-        static readonly string[] HoldWords = new string[1000], SoFarWords = new string[64], WonWords = new string[1000], LateWords = new string[1000];
+        public const string LevelWords = "Tied. Take the hill to win";
+        static readonly string[] WinsWords = { "Azure can't be caught now", "Crimson can't be caught now" };
+        static readonly string WinBackWords = "Cut their lead by " + Goal + " seconds";
+        static readonly string[,,] NeedsWords = new string[2, 2, 1000];
+        static readonly string[,] HoldWords = new string[2, 1000];
+        static string Sec(int n) => n == 1 ? "1 second" : n + " seconds";
+        static readonly string[] SoFarWords = new string[64], WonWords = new string[1000], LateWords = new string[1000];
 
         static int Cap(int n, int size) => n < 0 ? 0 : n >= size ? size - 1 : n;
-        public static string NeedsLine(int behind, int seconds) =>
-            NeedsWords[behind, Cap(seconds, 1000)] ??= DemoHudWords.TeamName((TeamId)behind) + " needs " + Cap(seconds, 1000) + " s of hill";
-        public static string HoldLine(int seconds) => HoldWords[Cap(seconds, 1000)] ??= "Out of reach. Hold on: " + Cap(seconds, 1000) + " s";
+        /// <summary>mine: the player's team (0 Azure, 1 Crimson, -1 nobody's); his own team is "Your team". The seconds are what the side behind must
+        /// hold the hill, with the side ahead off it, to draw level (Needs): to tie, not to lead or to win.</summary>
+        public static string NeedsLine(int behind, int seconds, int mine = -1) =>
+            NeedsWords[behind, behind == mine ? 1 : 0, Cap(seconds, 1000)] ??= (behind == mine ? "Your team" : DemoHudWords.TeamName((TeamId)behind)) + " needs " + Sec(Cap(seconds, 1000)) + " of hill to tie";
+        public static string HoldLine(int seconds, int loser = 1) => HoldWords[loser == 0 ? 0 : 1, Cap(seconds, 1000)] ??= DemoHudWords.TeamName(loser == 0 ? TeamId.Azure : TeamId.Crimson) + " can't catch up. " + Sec(Cap(seconds, 1000)) + " left";
         public static string WinsLine(int lead) => WinsWords[lead > 0 ? 0 : 1];
         public static string WinBackLine => WinBackWords;
-        public static string SoFarLine(int wonBack) => SoFarWords[Cap(wonBack, 64)] ??= "Won back " + Cap(wonBack, 64) + " of " + Goal + " s";
-        public static string WonLine(int wonBack) => WonWords[Cap(wonBack, 1000)] ??= "You won back " + Cap(wonBack, 1000) + " s late on";
-        public static string LateLine(int wonBack) => LateWords[Cap(wonBack, 1000)] ??= "Out of reach. Won back " + Cap(wonBack, 1000) + " s";
+        public static string SoFarLine(int wonBack) => wonBack >= Goal ? GoalReached : SoFarWords[Cap(wonBack, 64)] ??= "Lead cut by " + Cap(wonBack, 64) + " of " + Goal + " seconds";
+        /// <summary>Round 2: the counter goes up to the goal and then says so, never a number above it.</summary>
+        public const string GoalReached = "Goal reached";
+        public static string WonLine(int wonBack) => GoalReached;
+        public static string LateLine(int wonBack) => LateWords[Cap(wonBack, 1000)] ??= "You cut their lead by " + Sec(Cap(wonBack, 1000));
 
         /// <summary>The whole choice (pure; tests): what to say to a player of team mine (-1: nobody's), the line's side and number.</summary>
         public static ReachSay Say(bool inWindow, bool outOfReach, int behind, int lead, int mine, double wonBack, bool possible)
@@ -194,12 +200,12 @@ namespace CriticalMass.Runtime.Hud
             switch (say)
             {
                 case ReachSay.Level: words = LevelWords; colour = DemoHudLook.Cream; break;
-                case ReachSay.Behind: words = NeedsLine(_behind, Needs(gap, MatchSpeed.DisplayPace)); colour = CMTokens.TeamInk((TeamId)_behind); break;
-                case ReachSay.HoldOn: words = HoldLine((int)Math.Ceiling(s.ClockRemaining - 1e-6)); colour = CMTokens.TeamInk((TeamId)mine); break;
-                case ReachSay.Wins: words = WinsLine(lead); colour = CMTokens.TeamInk(lead > 0 ? TeamId.Azure : TeamId.Crimson); break;
+                case ReachSay.Behind: words = NeedsLine(_behind, Needs(gap, MatchSpeed.DisplayPace), mine); colour = CMTokens.TeamInk((TeamId)_behind); break;
+                case ReachSay.HoldOn:   // round 2: 'can't catch up' made people stop playing: the leader is told nothing
+                case ReachSay.Wins:     // and the side behind nothing the results page would not praise
+                case ReachSay.WonBackLate: _view.Hide(); return;
                 case ReachSay.WinBack: words = WinBackLine; colour = CMTokens.TeamInk((TeamId)mine); break;
                 case ReachSay.WonBackSoFar: words = SoFarLine((int)Math.Floor(wonBack)); colour = CMTokens.TeamInk((TeamId)mine); break;
-                case ReachSay.WonBackLate: words = LateLine((int)Math.Floor(wonBack)); colour = CMTokens.TeamInk((TeamId)mine); break;
                 case ReachSay.WonBack: words = WonLine((int)Math.Round(wonBack)); colour = DemoHudLook.You; break;
                 default: _view.Hide(); return;
             }

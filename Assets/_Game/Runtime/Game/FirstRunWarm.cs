@@ -282,6 +282,9 @@ namespace CriticalMass.Runtime.Game
             Stage before = _stage;
             if (_stage != Stage.Idle && _stage != Stage.Done) Step();
             else if (_auto) AutoBegin();
+            // a1-faster-start S5: the sounds and the letters, once each, on a menu nobody is touching (nothing on it moves, so
+            // a long frame is not seen); a press ends the rest at once and the loading screen's warm-up does what is left.
+            if (!Active && MenuMayWarm(Flow.MenuCover.AtRest, Menus.LoadingScreen.IsOpen, _auto, _menuStep)) MenuStep();
             _lastCause = StageCause[(int)before];   // the warm step that ran in this frame (null: none)
             UpdateCounter();
         }
@@ -436,6 +439,44 @@ namespace CriticalMass.Runtime.Game
                     break;
                 }
             }
+        }
+
+        // ---- a1-faster-start S5: warmed on the menu ----
+
+        /// <summary>The menu steps, in order: 0 the sounds (the same loading as the Audio stage), 1 the letters (GlyphWarmup); 2 = done.</summary>
+        public const int MenuSteps = 2;
+        static int _menuStep;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetMenuWarm() => _menuStep = 0;
+
+        /// <summary>Whether a menu warm step may run now (pure; tests): the menu is at rest (covered and untouched, the idle rate,
+        /// nothing moves), no loading screen, not an automated run (it warms per match as before), and a step is left.</summary>
+        public static bool MenuMayWarm(bool menuAtRest, bool loadingOpen, bool automated, int stepsDone) =>
+            menuAtRest && !loadingOpen && !automated && stepsDone >= 0 && stepsDone < MenuSteps;
+
+        /// <summary>One menu step a frame, each once a start. The loading screen's own stages skip what is warm already: loaded clips
+        /// are not loaded again, and a warmed font size is not asked for again (GlyphWarmup's set).</summary>
+        void MenuStep()
+        {
+            long t0 = Now();
+            int n = 0;
+            try
+            {
+                if (_menuStep == 0)
+                {
+                    foreach (AudioClip c in Resources.FindObjectsOfTypeAll<AudioClip>())
+                        if (c != null && c.loadState == AudioDataLoadState.Unloaded && c.LoadAudioData()) n++;
+                    Log("menu audio " + Ms(t0).ToString("0") + " (" + n + " clips loaded on the menu)");
+                }
+                else
+                {
+                    n = CriticalMass.Runtime.Hud.Style.GlyphWarmup.WarmScene();
+                    Log("menu glyphs " + Ms(t0).ToString("0") + " (" + n + " font sizes on the menu)");
+                }
+            }
+            catch (Exception e) { Log("menu step failed: " + e.Message); }
+            _menuStep++;
         }
 
         void Finish()

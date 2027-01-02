@@ -91,22 +91,22 @@ namespace CriticalMass.Runtime.Game
         /// Miner opens a wall. Each can be finished in the demo's rules by doing just this: GoalsDoableTests plays them.</summary>
         public static string[] ShortGoals =
         {
-            "Knock them out on the hill. Your blade is on {Attack}",
-            "Hold {Interact} at a glowing bulb, then feed the egg",
+            "Knock out enemies on the hill. Attack with {Attack}",
+            "Hold {Interact} at biomass to pick it up, then feed the egg",
             "Break a cracked wall by the hill with {Attack}",
             "Hit an enemy with TNT. Throw it with {DigPlace}",
-            "Build a wall to block them. Press {DigPlace}",
-            "When a friend is hurt, heal with {Attack}",
+            "Build a wall with {DigPlace}: enemies must jump or break it",
+            "When a teammate is hurt, heal with {Attack}",
         };
         /// <summary>The same, done.</summary>
         public static string[] ShortGoalsDone =
         {
-            "Goal done: you knocked one out on the hill",
-            "Goal done: you fed the egg",
-            "Goal done: you opened a way to the hill",
-            "Goal done: you hit an enemy with TNT",
-            "Goal done: you built a wall",
-            "Goal done: you healed a friend",
+            "Well done: you knocked one out on the hill",
+            "Well done: you fed the egg",
+            "Well done: you opened a way to the hill",
+            "Well done: you hit an enemy with TNT",
+            "Well done: you built a wall",
+            "Well done: you healed a teammate",
         };
         /// <summary>What he has just done, for each class (ClassGoals.Done): "goal done" alone made a player ask which goal.</summary>
         public static string[] GoalsDone =

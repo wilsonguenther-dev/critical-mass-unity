@@ -18,7 +18,7 @@ namespace CriticalMass.Runtime.Hud
         public const int Most = 3;
         /// <summary>The egg's mark comes this long before it hatches; a grown and a young kaiju's within these metres.</summary>
         public const double HatchSoon = 20, KaijuMetres = 40, YoungMetres = 25;
-        public const string Egg = "Egg", Kaiju = "Kaiju", Wild = "Wild kaiju", Pillar = "Pillar", Bush = "Bulb", CrackedWall = "Wall", Bridge = "Bridge", Here = "Here", Friend = "Friend";
+        public const string Egg = "Egg", Kaiju = "Kaiju", Wild = "Wild kaiju", Pillar = "Pillar", Bush = "Biomass", CrackedWall = "Wall", Bridge = "Bridge", Here = "Here", Friend = "Teammate";
 
         /// <summary>Is the mark of the egg or the grown kaiju worth its place now? Pure.</summary>
         public static bool KaijuMatters(HudState s, GuideStep step, double metres)

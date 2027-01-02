@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Hud
         static readonly KeyValuePair<string, string>[] TipsBuiltIn =
         {
             new KeyValuePair<string, string>("tip-01", "Your team scores only while it has more living players on the hill than the enemy."),
-            new KeyValuePair<string, string>("tip-02", "An even hill scores nothing. Bring one more friend than they did."),
+            new KeyValuePair<string, string>("tip-02", "An even hill scores nothing. Bring one more teammate than they did."),
             new KeyValuePair<string, string>("tip-08", "A wild Kaiju attacks both sides, but it hunts the bigger biomass feeder harder."),
             new KeyValuePair<string, string>("tip-11", "A raised Warrior shield takes {cfg:shieldReductionPct}% off hits from the front. Face the trouble, not the exit."),
             new KeyValuePair<string, string>("tip-14", "Knocked out? You are back in {cfg:respawnSeconds} s, and nothing can hurt you for {cfg:protectionSeconds} s after."),
@@ -116,7 +116,7 @@ namespace CriticalMass.Runtime.Hud
         public static string ClassName(ClassId c) { Init(null); return _className[Ix(c)]; }
         public static string Attack(ClassId c) { Init(null); return _attack[Ix(c)]; }
 
-        /// <summary>"Knocked out by Crimson Warrior: Cleave"; "Knocked out by the Kaiju: Slam"; "Knocked out" when unknown.</summary>
+        /// <summary>"Knocked out by Crimson Warrior: Cleave"; "Knocked out by the kaiju: Slam"; "Knocked out" when unknown.</summary>
         public static string Recap(int killer, TeamId killerTeam, ClassId killerClass)
         {
             Init(null);
@@ -157,8 +157,8 @@ namespace CriticalMass.Runtime.Hud
                 string who = "Knocked out by " + Team[t] + " " + _className[c];
                 _recap[t, c] = _attack[c].Length > 0 ? who + ": " + _attack[c] : who;
             }
-            _recapKaijuSlam = "Knocked out by the Kaiju: Slam";
-            _recapKaiju = "Knocked out by the Kaiju";
+            _recapKaijuSlam = "Knocked out by the kaiju: Slam";
+            _recapKaiju = "Knocked out by the kaiju";
         }
 
         // ---- words pack (DG-04), read when the files exist (in the Editor and any build that ships them)

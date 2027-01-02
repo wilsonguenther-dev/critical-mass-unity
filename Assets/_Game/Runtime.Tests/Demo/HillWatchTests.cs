@@ -167,12 +167,12 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TheLineSaysHowTheHillStands()
         {
             Assert.AreEqual("Nobody is on the hill", HillWatch.Words(TeamId.Crimson, HillState.Neutral, 0, 0));
-            Assert.AreEqual("Your side holds the hill: Crimson 2", HillWatch.Words(TeamId.Crimson, HillState.Crimson, 0, 2));
-            Assert.AreEqual("Your side holds the hill: Crimson 3, Azure 1", HillWatch.Words(TeamId.Crimson, HillState.Crimson, 1, 3));
+            Assert.AreEqual("Your team holds the hill: Crimson 2", HillWatch.Words(TeamId.Crimson, HillState.Crimson, 0, 2));
+            Assert.AreEqual("Your team holds the hill: Crimson 3, Azure 1", HillWatch.Words(TeamId.Crimson, HillState.Crimson, 1, 3));
             Assert.AreEqual("Azure holds the hill: Azure 3, Crimson 1", HillWatch.Words(TeamId.Crimson, HillState.Azure, 3, 1));
             Assert.AreEqual("Azure holds the hill: Azure 1, Crimson 1", HillWatch.Words(TeamId.Crimson, HillState.Azure, 1, 1), "a Warrior counts double: the rules' owner, the real bodies");
             Assert.AreEqual("Crimson holds the hill: Crimson 4", HillWatch.Words(TeamId.Azure, HillState.Crimson, 0, 4));
-            Assert.AreEqual("Tied, nobody scores: Azure 2, Crimson 2", HillWatch.Words(TeamId.Azure, HillState.Contested, 2, 2));
+            Assert.AreEqual("Even: nobody scores: Azure 2, Crimson 2", HillWatch.Words(TeamId.Azure, HillState.Contested, 2, 2));
             Assert.AreEqual("Nobody scores: Crimson 2", HillWatch.Words(TeamId.Azure, HillState.Neutral, 0, 2), "bodies on a hill that does not score");
             Assert.LessOrEqual(HillWatch.Words(TeamId.Crimson, HillState.Crimson, 15, 16).Length, 46, "one line, even with everybody there");
         }
@@ -187,13 +187,13 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Match.HillState = HillState.Azure;
             HillWatch.Read(w, TeamId.Azure);
             string first = HillWatch.Line;
-            Assert.AreEqual("Your side holds the hill: Azure 3, Crimson 1", first);
+            Assert.AreEqual("Your team holds the hill: Azure 3, Crimson 1", first);
             HillWatch.Read(w, TeamId.Azure);
             Assert.AreSame(first, HillWatch.Line, "nothing changed: the same string");
             w.Match.HillCount.Crimson = 3;
             w.Match.HillState = HillState.Contested;
             HillWatch.Read(w, TeamId.Azure);
-            Assert.AreEqual("Tied, nobody scores: Azure 3, Crimson 3", HillWatch.Line, "it follows the hill while the picture rests there");
+            Assert.AreEqual("Even: nobody scores: Azure 3, Crimson 3", HillWatch.Line, "it follows the hill while the picture rests there");
             HillWatch.Clear();
             Assert.AreEqual(string.Empty, HillWatch.Line);
         }

@@ -49,6 +49,7 @@ namespace CriticalMass.Runtime.View.B17
         readonly int[] _lastVictimOfMe = { -1 };
         // first-use hints (MovesHelp): shown this match, wall time of the last one, my airborne edge
         readonly bool[] _hinted = new bool[(int)MovesHelp.Verb.Count];
+        bool _usedKit;   // he laid a plate or threw TNT in this match: the TNT hint is stale
         float _hintAt = -100f;
         bool _wasAir;
         /// <summary>Tests: hints shown this match, by verb.</summary>
@@ -463,7 +464,7 @@ namespace CriticalMass.Runtime.View.B17
             int mine = HudBinder.LocalActor;
             if (mine >= 0 && mine < n && w.Actors[mine].Alive)
             {
-                if (w.Actors[mine].Cls == ClassId.Demolitions && !CriticalMass.Runtime.Hud.DemoGuide.OneThing) Hint(w, mine, MovesHelp.Verb.Tnt);
+                if (MovesHelp.TntHintDue(w.Actors[mine].Cls == ClassId.Demolitions, CriticalMass.Runtime.Hud.DemoGuide.OneThing, _usedKit)) Hint(w, mine, MovesHelp.Verb.Tnt);
                 bool air = w.Actors[mine].AirLen > 0;
                 if (air && !_wasAir) Hint(w, mine, MovesHelp.Verb.Glide);
                 _wasAir = air;
@@ -532,9 +533,9 @@ namespace CriticalMass.Runtime.View.B17
             _hintChip.gameObject.SetActive(false);
         }
 
-        void ShowHintLine(string text)
+        void ShowHintLine(string text, CriticalMass.Runtime.Hud.Urgency level = CriticalMass.Runtime.Hud.Urgency.Tip)
         {
-            if (CriticalMass.Runtime.Hud.DemoHud.Active) { CriticalMass.Runtime.Hud.DemoMessages.Say(text, CriticalMass.Runtime.Hud.Urgency.Tip, 4f); return; }
+            if (CriticalMass.Runtime.Hud.DemoHud.Active) { CriticalMass.Runtime.Hud.DemoMessages.Say(text, level, 4f); return; }
             if (_hintCanvas == null) BuildHintLine();
             _hintNow = text;
             _hintLeft = MovesHelp.HintSeconds;
@@ -590,7 +591,7 @@ namespace CriticalMass.Runtime.View.B17
             if (seen >= MovesHelp.HintShows && !HintsAlways) return;
             string key = CriticalMass.Runtime.Input.InputGlyphs.Words(MovesHelp.HintAction(v));
             string text = CriticalMass.Runtime.Hud.DemoHud.Active ? MovesHelp.PlainHint(v, key) : MovesHelp.HintText(v, key);
-            ShowHintLine(text);   // item 2: the fixed hint row, never in world space over a fighter
+            ShowHintLine(text, MovesHelp.HintLevel(v));   // item 2: the fixed hint row, never in world space over a fighter
             _hintAt = Time.unscaledTime;
             CmPrefs.SetInt(pref, seen + 1);
             Said(text);
@@ -760,6 +761,10 @@ namespace CriticalMass.Runtime.View.B17
                 SimEvent e = w.Events[_cursor % World.EventCapacity];
                 switch (e.Type)
                 {
+                    case SimEventType.MinePlaced:
+                    case SimEventType.TntThrown:
+                        if (e.A == me) _usedKit = true;
+                        break;
                     case SimEventType.Hit:
                         if (e.A == me && e.B >= 0 && e.B != me) { _focus = e.B; _focusAt = Time.unscaledTime; WorldWords.Focus = _focus; }   // he hit me (rough-spots pass 3: the words of this same frame see it)
                         if (e.B == me && e.A != me)

@@ -63,7 +63,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 return line;
             }
 
-            public string Says(HillFree.Use u) => HillFree.Line(W.Actors[Friend].Cls, u);
+            public string Says(HillFree.Use u) => HillFree.Line(W.Actors[Friend].Cls, u, W.Actors[Friend].Team) ?? DemoHudWords.Goal(S.Hill, S.Team, false, S.OffHill || S.BesideHill);   // round 2: Go has no line of its own
         }
 
         [Test]
@@ -84,9 +84,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             c.Run(5);
             c.Put(c.Foe, c.W.Map.Hill.X - 5, c.W.Map.Hill.Z);
             string line = c.Run(0.1);
-            StringAssert.DoesNotContain("You can go", line);
+            StringAssert.DoesNotContain("free to leave", line);
             c.Put(c.Foe, c.W.Map.Pads[1].X, c.W.Map.Pads[1].Z);
-            StringAssert.DoesNotContain("You can go", c.Run(1), "and it takes its time to come back");
+            StringAssert.DoesNotContain("free to leave", c.Run(1), "and it takes its time to come back");
         }
 
         [Test]

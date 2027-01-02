@@ -162,12 +162,12 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The last seconds before the hatch, when the kaiju box turns orange and shows whole seconds.</summary>
         public const double HotSeconds = 10;
 
-        public const string HatchesIn = "Egg opens", Corruption = "Corruption", AtFull = "At 100 it goes wild";
+        public const string HatchesIn = "Egg opens", Corruption = "Corruption", AtFull = "100%: attacks all";
         /// <summary>The load's box names what is in his arms: "Carrying 2" left open of what.</summary>
-        public const string Carrying = "Biomass", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string Carrying = "Biomass", Low = "Low!", You = "You", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
-            BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
+            BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "Down until the end";
         /// <summary>The news that it was knocked out. With the owners' rule of the second half (SecondHalf) a side's kaiju is gone for most of the rest.</summary>
         public const string NobodyHasIt = KaijuDown + ". Now nobody has it";
         public static string Fell(KaijuState whose) => Nobodys(whose) ? NobodyHasIt : KaijuDown;
@@ -184,7 +184,7 @@ namespace CriticalMass.Runtime.Hud
             speed >= SlowerUnder ? string.Empty : speed >= MuchSlowerUnder || brief ? Slower : MuchSlower;
 
         /// <summary>What has just happened to me, in the small chip over the YOU tag.</summary>
-        public const string Stunned = "Stunned", JumpNow = "Jump now: ", GetReady = "Stomp! Get ready";
+        public const string Stunned = "Stunned", JumpNow = "Jump now: ", GetReady = "Stomp! Jump soon";
 
         /// <summary>The first prompt of a match, before the keys to walk with. By team.</summary>
         public static readonly string[] MoveWith = { "You are on team Azure. Move with", "You are on team Crimson. Move with" };
@@ -203,9 +203,9 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The goal of the match for where he is. "Stand on the hill" was said everywhere, and a newcomer who began on the round healing spot of his
         /// base stood there for a whole match. So nobody is told to stand anywhere: away from it he is sent there, with the metres and an arrow (HillGuide), and only in
         /// the ring he reads that he is on it.</summary>
-        public const string GoToTheHill = "Go to the hill", HealingSpot = "This is your healing spot. The hill is that way",
-            OnTheHill = "You are on the hill: your team scores", StayOnTheHill = "You are on the hill. Stay in the ring", NowTheHill = "Now hold the hill",
-            PushCrimson = "Push Crimson off the hill", PushAzure = "Push Azure off the hill";
+        public const string GoToTheHill = "Go to the hill", HealingSpot = "You heal on this pad. The hill is that way",
+            OnTheHill = "You are on the hill: your team scores", StayOnTheHill = "You are on the hill. Stay on it", NowTheHill = "Now hold the hill",
+            PushCrimson = "Fight Crimson off the hill", PushAzure = "Fight Azure off the hill";
 
         /// <summary>What wins, before anything else is asked of him: a newcomer found out on the results page. Then the line goes to what he can do.</summary>
         public const double WinsSeconds = 4.5;
@@ -213,7 +213,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Wins(TeamId mine, double clock)
         {
             int min = Mathf.Clamp(Mathf.CeilToInt((float)(clock / 60.0) - 0.05f), 1, 99), t = mine == TeamId.Azure ? 0 : 1;
-            return WinsLines[t, min] ??= "Hold the hill longer than " + TeamName(t == 0 ? TeamId.Crimson : TeamId.Azure) + " to win. " + min + (min == 1 ? " minute" : " minutes");
+            return WinsLines[t, min] ??= "Hold the hill. Most time there wins";   // round 2: beat one of the first sentence, while the hill is marked; the egg is beat two (FirstLines.EggBeat)
         }
 
         /// <summary>Is it time to say it? From the first second; with the first minutes on after the quiet and who he is. Pure.</summary>
@@ -251,8 +251,8 @@ namespace CriticalMass.Runtime.Hud
         public const string FreePlay = "Free play";
 
         /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds.</summary>
-        public const string NoScoreOurs = "No score: your kaiju is on the hill. Guard the hill",
-            NoScoreAzure = "No score for Azure: its kaiju is on the hill. Keep away", NoScoreCrimson = "No score for Crimson: its kaiju is on the hill. Keep away";
+        public const string NoScoreOurs = "Your kaiju on the hill stops your points",
+            NoScoreAzure = "Azure's kaiju on the hill stops their points. Keep away", NoScoreCrimson = "Crimson's kaiju on the hill stops their points. Keep away";
 
         public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KnockItDown = "Hit it together to knock it down", HitAzures = "Azure's kaiju is close. " + KnockItDown, HitCrimsons = "Crimson's kaiju is close. " + KnockItDown;
@@ -266,9 +266,9 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
-        public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
+        public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg";
         /// <summary>The first time he holds some: what he saw glow and the game's own word for it are the same thing. Said until he has fed the egg once.</summary>
-        public const string BulbsAre = "Glowing bulbs are biomass. Feed them to the egg";
+        public const string BulbsAre = "Take your biomass to the egg";
         static string Take(HudState s) => s.NewToFood ? BulbsAre : TakeToTheEgg;
         public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
 
@@ -276,7 +276,7 @@ namespace CriticalMass.Runtime.Hud
         public const string Missed = "Missed. Walk over the biomass to pick it up", OnTheGround = "Walk over your biomass to pick it up";
 
         /// <summary>The prompt at the egg, behind "Hold" and the button; after a press that was too short it starts with "Keep holding".</summary>
-        public const string ToFeed = "to feed the egg", KeepHolding = "Keep holding";
+        public const string ToFeed = "to feed the egg", KeepHolding = "Hold";   // round 2: one prompt for feeding, the same after a press too short
 
         /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
         public const double TooLateToFeed = 15;
@@ -371,7 +371,7 @@ namespace CriticalMass.Runtime.Hud
             {
                 case View.Moments.MomentId.Hatch: return News(k);
                 case View.Moments.MomentId.Berserk: return hatched ? News(KaijuState.Berserk) : WildEgg;
-                case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed sides";
+                case View.Moments.MomentId.AllegianceTurns: return "The kaiju changed teams";
                 case View.Moments.MomentId.KaijuDown: return Fell(k);
                 default: return null;
             }
@@ -411,9 +411,9 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The last line of the egg's box: what somebody has to do for it, in the words of the goal line, and where the food is.</summary>
-        public const string FeedIt = "Bring glowing bulbs", BringIt = "Bring it your biomass", NoFood = "All the food is eaten", WillBeWild = "It will hatch wild", WildWord = "Wild";
+        public const string FeedIt = "Bring it biomass", BringIt = "Bring it your biomass", NoFood = "No biomass left", WillBeWild = "It will attack all", WildWord = "Wild";
         /// <summary>What "Wild 4%" is, in the place of that line while it is news (WildNews). Everybody who played asked.</summary>
-        public const string WildMeans = "100%: it hits us all";
+        public const string WildMeans = "100%: attacks all";
         public static string ForTheEgg(HudState s) => s.BerserkLocked ? WillBeWild : s.CarryAmount > 0 && s.Carry == CarryKind.Biomass ? BringIt : s.NoBulb ? NoFood : FeedIt;
 
         /// <summary>How near the egg is to hatching wild. "35" beside a bar told nobody anything.</summary>
@@ -421,12 +421,12 @@ namespace CriticalMass.Runtime.Hud
         public static string Percent(int n) { n = Mathf.Clamp(n, 0, 100); return Share[n] ??= n.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%"; }
 
         /// <summary>Over the egg when you feed it, in the box's own words (WorldWords writes it as "Azure fed it +25").</summary>
-        public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "AZURE" : "CRIMSON") + " FED IT +" + gain;
+        public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "Azure" : "Crimson") + " fed it +" + gain;
 
         /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
         public const string DarkCrystals = "Dark crystals", CrystalSource = "Dark crystals: can turn it wild";
         /// <summary>At a bulb; before he has fed the egg for the first time in the words of what he sees.</summary>
-        public const string PickUpBulbs = "to pick up glowing bulbs";
+        public const string PickUpBulbs = "to pick up biomass";
         public const string PickUpBiomass = "to pick up biomass", PickUpCrystals = "to pick up dark crystals";
         public const string FedBy = "FED BY", FeedSource = "Biomass: pick it up, feed the egg", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
         public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; dark crystals can turn it wild.";
@@ -504,7 +504,7 @@ namespace CriticalMass.Runtime.Hud
         public static string FirstKnockOut(World w, int by, int who, int me)
         {
             if (by >= 0 && by < w.ActorCount && by != who) return (by == me ? "You" : NameOf(w, by)) + " got the first knock-out";
-            return who < 0 || who >= w.ActorCount ? null : who == me ? "You are the first one out" : NameOf(w, who) + " is the first one out";
+            return who < 0 || who >= w.ActorCount ? null : who == me ? "You were knocked out first" : NameOf(w, who) + " was knocked out first";
         }
 
         static string NameOf(World w, int id) => View.Mechanics.DepthNames.OrFallback(id, TeamName(w.Actors[id].Team) + " " + KillWords.ClassName(w.Actors[id].Cls));
@@ -512,7 +512,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The line under the corruption bar. None after the hatch: the head in the box and its first line say it.</summary>
         public static string Note(KaijuState k, bool hatched, int corruption)
         {
-            if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will hatch wild" : AtFull;
+            if (!hatched || k == KaijuState.Egg) return corruption >= DemoHooks.CorruptionMax ? "It will attack all" : AtFull;
             return string.Empty;
         }
 

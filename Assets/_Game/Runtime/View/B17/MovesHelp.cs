@@ -120,6 +120,12 @@ namespace CriticalMass.Runtime.View.B17
             }
         }
 
+        /// <summary>The TNT hint is for a Demolitionist who has not used his kit in this match: once he has laid a plate or thrown, "Throw TNT with F" came late and
+        /// wrong (three classes, a right click that had laid a plate). Pure.</summary>
+        public static bool TntHintDue(bool demolitionist, bool oneThing, bool usedKit) => demolitionist && !oneThing && !usedKit;
+        /// <summary>How loud a first-use hint is on the demo line. The TNT one is the one line about his new class: at Answer, the news that he is back waits its turn
+        /// behind it instead of covering it after 1.4 s (a line of the same level takes its turn then: DemoMessages.Tick). Pure.</summary>
+        public static CriticalMass.Runtime.Hud.Urgency HintLevel(Verb v) => v == Verb.Tnt ? CriticalMass.Runtime.Hud.Urgency.Answer : CriticalMass.Runtime.Hud.Urgency.Tip;
         public static string PrefKey(Verb v) => "cm.moves.hint." + v;
     }
 }

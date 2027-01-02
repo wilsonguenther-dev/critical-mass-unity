@@ -64,15 +64,15 @@ namespace CriticalMass.Runtime.Tests.Demo
             double reach = w.Config.Resources.NodeInteractRange + Collide.ActorRadius(w, 0), egg = w.Config.KaijuFeed.ShrineInteractRange;
             void From(double x, double z, double d) { w.X[0] = x + d; w.Z[0] = z; }
             From(bulb.X, bulb.Z, reach + 0.3);
-            Assert.AreEqual("ONE STEP CLOSER TO THE BULB", Says());
+            Assert.AreEqual("One step closer to the biomass", Says());
             From(bulb.X, bulb.Z, reach + 3);
-            Assert.AreEqual("CLOSER TO THE BULB", Says());
+            Assert.AreEqual("Closer to the biomass", Says());
             From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 0.3);
             Assert.IsNull(Says(), "with empty hands there is nothing for him at the egg");
             a.Carry = CarryKind.Biomass; a.CarryAmount = 4;
-            Assert.AreEqual("ONE STEP CLOSER TO THE EGG", Says());
+            Assert.AreEqual("One step closer to the egg", Says());
             From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 2);
-            Assert.AreEqual("CLOSER TO THE EGG", Says());
+            Assert.AreEqual("Closer to the egg", Says());
             From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + WhyNot.InSight + 1);
             Assert.IsNull(Says());
             From(w.Map.Shrine.X, w.Map.Shrine.Z, egg + 0.3);
@@ -95,7 +95,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ActionTags.CantBreak, ActionTags.SolidAnswer(ActionTags.CantBreak, true, false, true));
         }
 
-        /// <summary>The move has one name wherever a player reads it. "DODGED" may stay: it is what happened to a blow, not a button.</summary>
+        /// <summary>The move has one name wherever a player reads it. "Dodged" may stay: it is what happened to a blow, not a button.</summary>
         [Test]
         public void TheDashHasOneNameEverywhere()
         {
@@ -130,9 +130,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Actors[enemy].Cls = ClassId.Farmer;
             a.HitStunTicks = 5;
             a.LastAttacker = enemy; a.LastCause = DamageCause.Melee;
-            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says());
+            Assert.AreEqual("The enemy Farmer just hit you", Says());
             a.HitStunTicks = 0; a.KVx = 2;
-            Assert.AreEqual("THE ENEMY FARMER JUST HIT YOU", Says(), "he still slides from it");
+            Assert.AreEqual("The enemy Farmer just hit you", Says(), "he still slides from it");
             a.LastCause = DamageCause.KaijuSlam;
             Assert.AreEqual(WhyNot.KaijuHit, Says());
             a.LastAttacker = 0; a.LastCause = DamageCause.Melee;
@@ -165,8 +165,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             World w = Demo(ClassId.Miner);
             int At(double x, double z) => (int)z * w.Map.Width + (int)x;
             string Says(int code, int cell) => WhyNot.Dig(w, 0, code, cell, out _);
-            Assert.AreEqual("NOT ON THE HILL", Says(Terraform.RefusedOccupied, At(w.Map.Hill.X, w.Map.Hill.Z)));
-            Assert.AreEqual("TOO CLOSE TO A BASE", Says(Terraform.RefusedOccupied, At(w.Map.Pads[0].X, w.Map.Pads[0].Z)));
+            Assert.AreEqual("Not on the hill", Says(Terraform.RefusedOccupied, At(w.Map.Hill.X, w.Map.Hill.Z)));
+            Assert.AreEqual("Too close to a base", Says(Terraform.RefusedOccupied, At(w.Map.Pads[0].X, w.Map.Pads[0].Z)));
             foreach (int code in new[] { Terraform.RefusedOutside, Terraform.RefusedTarget, Terraform.RefusedRoute, Terraform.RefusedRate, TerrainHeight.RefusedTooDeep, TerrainHeight.RefusedTooHigh, TerrainHeight.RefusedSomeone, -99 })
                 foreach (int cell in new[] { -1, At(w.Map.Hill.X, w.Map.Hill.Z) })
                     Assert.That(Says(code, cell).Length, Is.InRange(5, 40), code + " " + cell);
@@ -182,7 +182,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.LessOrEqual(WhyNot.Place(k).Length, 30);
                 Assert.AreEqual(WhyNot.Place(k).ToLowerInvariant(), WhyNot.PlaceSmall(k));
             }
-            Assert.AreEqual("NOT ON THE HILL", WhyNot.Place(KeepOut.Hill));
+            Assert.AreEqual("Not on the hill", WhyNot.Place(KeepOut.Hill));
             StringAssert.DoesNotContain("BASE", ActionTags.WallRefusal(BuilderWalls.RefusedKeepOut, out _), "the code alone does not know that it is a base");
         }
 

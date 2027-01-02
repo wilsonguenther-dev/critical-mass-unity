@@ -21,8 +21,9 @@ namespace CriticalMass.Runtime.Hud.Style
         /// <summary>No smaller than this on screen, px at 1080p, where the words' own box has the room.</summary>
         public const float Words = 26f;
         /// <summary>The size of a menu page. Pages keep their words at least 31 px from the sides and 17 from the top and bottom,
-        /// so at this size those are outside the edge.</summary>
-        public const float Page = 0.93f;
+        /// so at this size those are inside the edge. 486 / (540 - 17) = 0.92925 and 864 / (960 - 31) = 0.93003: rounded down, never up
+        /// (0.93 left the top and bottom words 0.4 units in the edge).</summary>
+        public const float Page = 0.929f;
 
         /// <summary>Tests and pictures: on or off whatever the setting says. Null = the setting.</summary>
         public static bool? Override;

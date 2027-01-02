@@ -234,8 +234,9 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him nearly every piece
-  goes up out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  after his first wall, when he walks into one his blows break and no enemy is within 7 u (`GuideStep.BreakOwn`, `GuidedMatch.WallInTheWay`): his own side's
+  when his body is against it, the other side's when it lies on his next 3 u. "Wall in your way? Step up and swing", because from behind him nearly every
+  piece goes up out of his hammer's reach (`WallPlaceTests`). It goes at once when an enemy comes or the wall falls. The pillar's line too waits until no enemy is near. A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
   too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the face, not at the middle of the square. Only the nearest
   square in the arc counts so; the others must be struck at the middle, as in a normal match, or a wall would fall all at once;
@@ -297,7 +298,9 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **The Miner's block.** With a block in hand at a hole the line that it fills the hole comes whatever else he carries and in the first half minute too (`DigWords.FreeAtAHole`); only a fight, a kaiju or the last seconds go first. The dig key with
   the tool on "place" and no block says "No block to place: dig one first" (`WhyNot.NoBlock`).
 - **The classes after the first knock-out of a match.** When he comes back is the match's own business: five seconds, whatever he reads or picks. Then the row of faces stays (`ClassSelect.Staying`, `KnockedOutBoard.Stay`) until he picks or
-  plays on (`KnockedOutWords.Plays`). The rules take no class from somebody who stands, so a pick then is kept for the next time (`ClassSwitch.Request`), and the row says so. Later knock-outs as before.
+  plays on (`KnockedOutWords.Plays`). In a sandbox match a click on a face (or a controller's A) is the same command as its key, 1 to 6, and changes him there and then, down or standing (`ClassSelect.AtOnce`). In another match the rules take no class from somebody who stands, so a pick then is kept for the next time (`ClassSwitch.Request`). The row says which (`KnockedOutWords.ForNow`, `ForNext`). Later knock-outs as before.
+- **The wait of the dig key** (`DigKeyWait`): the bomb, small, on the player's card between the health and the swing, with the seconds on it, only while it counts; the Healer's cleansing the same. Ready, the prompt says the key.
+- **The line over the six faces** is about the golden one. Only the mouse on a face or a controller's ring makes it speak of another (`KnockedOutBoard.About`); with the keyboard the faces have no steps, because A and D are the keys he walks with.
 - **Find me in a crowd.** `FindMe`, off, for the owners (`-findMe`; `View/Demo/FindMe.cs`): with three others within 3.5 u his ring and the YOU sign are larger and the line round those beside him is thicker; it eases in and out and never
   blinks. Film: `-demoTour -tourPart clear-knot -findMe`, beside `clear-knot` (`find-me-on`).
 - **What happened to him, in a line.** `SelfNews`: "The egg ate 8" whenever it took something from him (the number over the egg and the egg's own pulse are as before), the first shield of a match ("Shield up: blocks hits from the front", then that it comes back), and who knocked him out once he stands in his base again. A throw from beside the egg goes into it wherever he points (`DemoHooks.ThrowFeeds`, as near as for feeding by hand). The tag over a fighter says whose hit was blocked (`ActionTags.Whose`). The kaiju's bar keeps off the boxes of the screen with its word (`KaijuMoments.ClearOfBox`).

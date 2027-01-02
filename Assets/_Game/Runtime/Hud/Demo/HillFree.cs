@@ -31,16 +31,19 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>An enemy with food this near the egg (u) makes it worth guarding; and with less time than this until it hatches nobody is sent to fetch food (s).</summary>
         public const double NearEgg = 20, TimeToFeed = 40;
 
-        static readonly string[] End = { "Feed the egg", "Guard the egg", "You can go" };
+        static readonly string[] End = { "Hill is covered. Go get biomass", "Hill is covered. Stop {0}'s carriers", null };   // round 2: the ruled lines; Go has no line
         static readonly string[,] Lines = Build();
         static string[,] Build()
         {
             var l = new string[ClassIds.All.Count, End.Length];
             for (int c = 0; c < l.GetLength(0); c++)
-                for (int u = 0; u < End.Length; u++) l[c, u] = "Your " + KillWords.ClassNames[c] + " holds the hill. " + End[u];
+                for (int u = 0; u < End.Length; u++) l[c, u] = End[u] == null ? null : string.Format(End[u], "Crimson");   // [class, use] for an Azure player; Crimson's own in Theirs
             return l;
         }
         public static string Line(ClassId friend, Use use) => Lines[(int)friend, (int)use];
+        /// <summary>The same for a player of team mine: the carriers named are the other team's.</summary>
+        public static string Line(ClassId friend, Use use, TeamId mine) => mine == TeamId.Crimson && use == Use.GuardTheEgg ? StopAzure : Line(friend, use);
+        public const string StopAzure = "Hill is covered. Stop Azure's carriers";
         public static bool SendsToFeed(string line)
         {
             for (int c = 0; c < Lines.GetLength(0); c++) if (ReferenceEquals(line, Lines[c, 0])) return true;
@@ -101,12 +104,12 @@ namespace CriticalMass.Runtime.Hud
                 bool still = _use == Use.FeedTheEgg ? behind : _use == Use.GuardTheEgg ? guard : _told;
                 _for += dt;
                 if (best != _use && (!still || (best < _use && _for >= Keep))) { _use = best; _for = 0f; }
-                string now = Line(w.Actors[_friend].Cls, _use);
-                if (line == DemoHudWords.OnTheHill) { _told = true; _gone = 0f; return now; }
+                string now = Line(w.Actors[_friend].Cls, _use, w.Actors[_friend].Team);
+                if (line == DemoHudWords.OnTheHill) { _told = true; _gone = 0f; return now ?? line; }
                 // he went because of it: "Go to the hill" would call him straight back
                 if (!_told || line != DemoHudWords.GoToTheHill) return line;
                 _gone += dt;
-                if (_gone < Gone) return now;
+                if (_gone < Gone) return now ?? line;
                 _told = false;
                 return line;
             }

@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Menus
         public const double JobTipAfter = 120.0;
         public const int StayUpDeaths = 6;
 
-        public static readonly string[] ClassNames = { "Warrior", "Farmer", "Miner", "Demolitions", "Builder", "Healer" };
+        public static readonly string[] ClassNames = { "Warrior", "Farmer", "Miner", "Demolitionist", "Builder", "Healer" };
         public static string ClassName(ClassId c) => (int)c >= 0 && (int)c < ClassNames.Length ? ClassNames[(int)c] : "fighter";
         static string TeamName(TeamId t) => t == TeamId.Azure ? "Azure" : "Crimson";
         static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Menus
             switch (r)
             {
                 case EndReason.NobodyHeld: return "Nobody held the hill.";
-                case EndReason.Draw: return "Dead level at the end.";
+                case EndReason.Draw: return "Tied at the end.";
                 case EndReason.EggNeverFed: return won ? TeamName(f.LoseTeam) + " never fed the egg." : "Your team never fed the egg.";
                 case EndReason.KaijuSwung: return won ? "Your kaiju swung it." : "Their kaiju swung it.";
                 case EndReason.CameBack: return won ? "You came back and won." : winner + " came back to win.";
@@ -231,16 +231,16 @@ namespace CriticalMass.Runtime.Menus
             switch (r)
             {
                 case EndReason.NobodyHeld:
-                    return f.Early ? "It ended at " + Clock(f.EndTime) + ", before anyone scored." : "Stand in the circle to score.";
+                    return f.Early ? "It ended at " + Clock(f.EndTime) + ", before anyone scored." : "Stand on the hill to score.";
                 case EndReason.Draw: return score;
                 case EndReason.EggNeverFed:
                 case EndReason.KaijuSwung:
-                    return "It hatched for " + TeamName(f.WinTeam) + " at " + Clock(f.HatchAt) + ". " + score;
+                    return "The egg opened for " + TeamName(f.WinTeam) + " at " + Clock(f.HatchAt) + ". " + score;
                 case EndReason.CameBack:
                     return (f.IWon ? "You were " : "You led by ") + N((int)Math.Round(f.WinnerWorstDeficit)) +
                            (f.IWon ? " seconds down. " : " seconds. ") + score;
                 case EndReason.PushFellShort:
-                    return (f.IWon ? "They won back " : "You won back ") + N((int)Math.Round(f.LoserWonBackLate)) + " seconds late on. " + score;
+                    return (f.IWon ? "They cut your lead by " : "You cut their lead by ") + N((int)Math.Round(f.LoserWonBackLate)) + " seconds. " + score;   // round 2: the words of the reach line (ReachLine.WinBackLine), the same goal (LatePushLeast)
                 default:
                     return f.Early ? "It ended early, at " + Clock(f.EndTime) + ". " + score : score;
             }
@@ -417,7 +417,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.Hill: return "You held the hill for " + (v == 1 ? "1 second" : N(v) + " seconds") + most;
                 case EndPraise.Feeds: return (v == 1 ? "You fed the egg once" : "You fed the egg " + N(v) + " times") + most;
                 case EndPraise.Heals: return "You healed " + N(v) + " health" + most;
-                case EndPraise.Saves: return v == 1 ? "You saved a team mate who was nearly down." : "You saved " + N(v) + " team mates who were nearly down.";
+                case EndPraise.Saves: return v == 1 ? "You saved a teammate who was nearly knocked out." : "You saved " + N(v) + " teammates who were nearly knocked out.";
                 case EndPraise.Built: return (v == 1 ? "You built 1 thing for your team" : "You built " + N(v) + " things for your team") + most;
                 case EndPraise.Blown: return (v == 1 ? "You blew up one of their builds" : "You blew up " + N(v) + " of their builds") + most;
                 case EndPraise.WallsOpened: return (v == 1 ? "You opened 1 wall" : "You opened " + N(v) + " walls") + most;
@@ -426,7 +426,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.HutLevels: return v == 1 ? "Your ore paid for a hut level." : "Your ore paid for " + N(v) + " hut levels.";
                 case EndPraise.KaijuKO: return v == 1 ? "You knocked out the kaiju!" : "You knocked out the kaiju " + N(v) + " times!";
                 case EndPraise.KaijuDamage: return "You hit the kaiju for " + N(v) + " damage" + most;
-                case EndPraise.NeverDown: return "You never went down.";
+                case EndPraise.NeverDown: return "You were never knocked out.";
                 case EndPraise.LongestLife:
                     return v >= 120 ? "You stayed up " + N(v / 60) + " minutes in one go." : "You stayed up " + N(v) + " seconds in one go.";
                 case EndPraise.Damage: return "You dealt " + N(v) + " damage" + most;
@@ -476,13 +476,13 @@ namespace CriticalMass.Runtime.Menus
             string s;
             switch (t)
             {
-                case EndTip.JobFarmer: s = "carry a load to the egg."; break;
-                case EndTip.JobHealer: s = "stay by team mates and heal them."; break;
+                case EndTip.JobFarmer: s = "carry biomass to the egg."; break;
+                case EndTip.JobHealer: s = "stay by teammates and heal them."; break;
                 case EndTip.JobBuilder: s = "build a wall to guard the hill."; break;
                 case EndTip.JobMiner: s = "dig ore and bank it at the hut."; break;
                 case EndTip.JobDemolitions: s = "blow up their walls."; break;
                 case EndTip.JobWarrior: s = "get in close and swing first."; break;
-                case EndTip.StandInCircle: s = "stand in the circle to score."; break;
+                case EndTip.StandInCircle: s = "stand on the hill to score."; break;
                 case EndTip.FeedEarly: s = "feed the egg early to win the kaiju."; break;
                 case EndTip.HoldWhenAhead: s = "stay on the hill when you lead."; break;
                 case EndTip.PushEarlier: s = "push for the hill sooner."; break;

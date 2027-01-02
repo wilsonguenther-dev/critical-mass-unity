@@ -71,39 +71,38 @@ namespace CriticalMass.Runtime.Game
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
             if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
+            if (Says("feed the egg") && !f.Egg) return "there is no egg to feed";
             if (Says("point a second"))
             {
                 HillState whose = Says("your team") ? (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) : Says("azure") ? HillState.Azure : HillState.Crimson;
                 return f.Hill != whose ? "they do not hold the hill" : null;
             }
-            if (line.StartsWith("Your ", StringComparison.Ordinal) && Says("holds the hill"))
+            if (line.StartsWith("Hill is covered", StringComparison.Ordinal))
             {
                 if (f.Hill != (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) || f.FoesOnHill > 0) return "they do not hold the hill unchallenged";
-                bool named = false;
-                for (int c = 0; c < 6; c++) named |= (f.FriendsOnHill & (1 << c)) != 0 && Says("Your " + CriticalMass.Runtime.Hud.KillWords.ClassNames[c] + " ");
-                if (!named) return "no such friend is on the hill";
+                if (f.FriendsOnHill == 0) return "no teammate is on the hill";
                 if (Says("feed the egg") && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
             }
-            if (Says("carrier")) return Says(f.Team.ToString()) ? "that is his own team" : !f.FoodComes ? "nobody brings food" : null;
+            if (Says("carrying biomass")) return Says(f.Team.ToString()) ? "that is his own team" : !f.FoodComes ? "nobody brings food" : null;
             if (Says("more than") && Says(f.Team.ToString())) return "that is his own team";
-            if (Says("healing spot")) return !f.OnPad ? "he is not on the healing spot" : null;
-            if (Says("nothing eats this")) return f.Load == 0 ? "he carries nothing" : f.Egg ? "there is an egg to feed" : null;
+            if (Says("heal on this pad")) return !f.OnPad ? "he is not on the healing spot" : null;
+            if (Says("no egg now")) return f.Load == 0 ? "he carries nothing" : f.Egg ? "there is an egg to feed" : null;
             if (Says("it chose") || Says("the kaiju chose"))
                 return Says("nobody") ? null : Says("azure") && f.Kaiju != KaijuState.Azure || Says("crimson") && f.Kaiju != KaijuState.Crimson ? "the kaiju is not theirs" : null;
             if ((Says("egg") || Says("feed")) && !f.Egg) return "there is no egg any more";
             if (Says("crystal") && Says("egg") && (f.Carry != CarryKind.Corruption || f.Load == 0)) return "he carries no dark crystal";
             if (Says("biomass") && Says("to the egg") && (f.Carry == CarryKind.Corruption || f.Load == 0)) return "he carries no biomass";
-            if (Says("here to feed")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
+            if (Says("to feed the egg")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
             if (Says("to pick it up")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
-            if (Says("glowing bulb") && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
-            if (Says("over the pillar") && !f.PillarStands) return "no pillar stands any more";
+            if ((Says("glowing bulb") || Says("at the biomass") || Says("at biomass")) && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
+            if (Says("the pillar") && !f.PillarStands) return "no pillar stands any more";
             if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;
             if (Says("dig it away") && f.Cls != ClassId.Miner) return "he is not a Miner";
             if (Says("put it back") || Says("puts it back")) return f.Cls != ClassId.Miner ? "he is not a Miner" : f.Blocks == 0 ? "he has no ground to put back" : null;
             if ((Says("throw TNT") || Says("with TNT")) && f.Cls != ClassId.Demolitions) return "he has no TNT";
             if ((Says("build a wall") || Says("stack it")) && f.Cls != ClassId.Builder) return "he is not a Builder";
-            if (Says("hurt friend")) return f.Cls != ClassId.Healer ? "he is not a Healer" : !f.FriendHurt ? "no friend is hurt" : null;
-            if (Says("off the hill") && Says("push")) return !f.EnemyOnHill ? "no enemy is on the hill" : Says(f.Team.ToString()) ? "that is his own team" : null;
+            if (Says("hurt teammate")) return f.Cls != ClassId.Healer ? "he is not a Healer" : !f.FriendHurt ? "no friend is hurt" : null;
+            if (Says("off the hill") && Says("fight")) return !f.EnemyOnHill ? "no enemy is on the hill" : Says(f.Team.ToString()) ? "that is his own team" : null;
             if (Says("your kaiju") && f.Kaiju != (f.Team == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson)) return "the kaiju is not his team's";
             if ((Says("wild kaiju") || Says("kaiju is wild")) && f.Kaiju != KaijuState.Berserk) return "the kaiju is not wild";
             if (Says("'s kaiju is close")) return f.KaijuDown ? "the kaiju is down" : Says("azure") != (f.Kaiju == KaijuState.Azure) ? "the kaiju is not theirs" : null;

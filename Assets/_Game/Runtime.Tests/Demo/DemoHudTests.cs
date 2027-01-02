@@ -551,7 +551,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.Contains("Egg opens|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
-                StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
+                StringAssert.Contains(two ? "It fights for your team" : "Fights for Azure", box);
                 StringAssert.DoesNotContain("35", box, "its corruption can change nothing any more");
                 StringAssert.DoesNotContain(DemoHudWords.Corruption, box);
                 StringAssert.DoesNotContain("chose", box, "said once");
@@ -698,6 +698,56 @@ namespace CriticalMass.Runtime.Tests.Demo
                 });
             }
             finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
+        }
+
+        /// <summary>"My panel shows only the crowbar and the plate; the TNT with its wait is nowhere on it": he threw, and learned of the wait from the
+        /// refusal, twice, with two reds standing together.</summary>
+        [Test]
+        public void TheWaitOfTheTntCountsOnTheCard([Values] bool low)
+        {
+            WithView((v, w) =>
+            {
+                HudState s = State(KaijuState.Egg, false);
+                s.Cls = w.Actors[0].Cls = ClassId.Demolitions;
+                s.HasPlayer = s.Alive = true;
+                s.MaxHp = 120;
+                s.Hp = low ? 24 : 120;
+                RectTransform card = v.Box(DemoBox.Player);
+                T Part<T>(string name) where T : Graphic => System.Array.Find(card.GetComponentsInChildren<T>(true), g => g.name == name);
+                w.Demolitions.TntReadyTick[0] = w.Tick;
+                v.Apply(w, s, false, false, 0.016f);
+                Text seconds = Part<Text>("Dig Seconds"), lowWord = Part<Text>("Low"), health = Part<Text>("Health");
+                RawImage bomb = Part<RawImage>("Dig");
+                Assert.IsFalse(bomb.enabled || seconds.enabled, "ready: the prompt says F, and the card is as it was");
+                Vector2 lowAt = lowWord.rectTransform.anchoredPosition;
+
+                w.Demolitions.TntReadyTick[0] = w.Tick + (int)(2.5 * w.Config.SimHz);
+                v.Apply(w, s, false, false, 0.016f);
+                Assert.IsTrue(bomb.enabled && seconds.enabled);
+                Assert.AreEqual("3", seconds.text, "the seconds the refusal would say");
+                Rect at = In(card, bomb.rectTransform);
+                foreach (string name in new[] { "Attack", "Skill" }) Assert.IsFalse(at.Overlaps(In(card, Part<RawImage>(name).rectTransform)), name);
+                Assert.Less(In(card, health.rectTransform).xMin + health.preferredWidth, at.xMin, "clear of the health");
+                if (low)
+                {
+                    Rect word = In(card, lowWord.rectTransform);
+                    Assert.Less(word.xMax, at.xMin);
+                    Assert.Less(In(card, health.rectTransform).xMin + health.preferredWidth, word.xMax - lowWord.preferredWidth, "and the warning between the two");
+                }
+
+                w.Demolitions.TntReadyTick[0] = w.Tick;
+                v.Apply(w, s, false, false, 0.016f);
+                Assert.IsFalse(bomb.enabled || seconds.enabled);
+                Assert.AreEqual(lowAt, lowWord.rectTransform.anchoredPosition);
+            });
+        }
+
+        static Rect In(RectTransform box, RectTransform part)
+        {
+            var c = new Vector3[4];
+            part.GetWorldCorners(c);
+            Vector3 a = box.InverseTransformPoint(c[0]), b = box.InverseTransformPoint(c[2]);
+            return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
         }
 
         /// <summary>The corner that waits for the owners: both keys from the first second, and the seconds until he can dash again.</summary>
