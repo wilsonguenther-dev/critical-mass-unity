@@ -100,7 +100,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>How far it moves left while the demo controls are open on the right.</summary>
         public const float PanelShift = 278f;
         /// <summary>TV size: the board without its title plank, and the class row, stand in the lower third.</summary>
-        public const float TvY = 602f, TvClassY = 826f, TvUp = 36f, TvPickUp = 11f, TvNameDown = 10f, TvDoesDown = 7f;
+        public const float TvY = 602f, TvClassY = 826f, TvUp = 36f, TvPickUp = 11f, TvNameDown = 10f;
 
         /// <summary>The board is on screen now: the player's own card, under it, rests.</summary>
         public static bool Shown { get; private set; }
@@ -243,8 +243,8 @@ namespace CriticalMass.Runtime.Menus
             // here the class you were wears a frame: the line over the faces and the words under them make room for it
             foreach (Transform t in _row)
             {
-                bool over = t == _pick.transform || t == _keys.transform || t == _pad, name = t.name.StartsWith("Name ", StringComparison.Ordinal), does = t.name.StartsWith("Does ", StringComparison.Ordinal);
-                float up = over ? TvPickUp : name ? -TvNameDown : does ? -TvDoesDown : 0f;
+                bool over = t == _pick.transform || t == _keys.transform || t == _pad, under = t.name.StartsWith("Name ", StringComparison.Ordinal) || t.name.StartsWith("Does ", StringComparison.Ordinal);
+                float up = over ? TvPickUp : under ? -TvNameDown : 0f;
                 if (up != 0f) ((RectTransform)t).anchoredPosition += new Vector2(0f, on ? up : -up);
             }
             Line();

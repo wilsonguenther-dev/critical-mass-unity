@@ -285,6 +285,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             World w = Sandbox();
             int inside = w.ActorCount - 1, rim = w.ActorCount - 2;
+            w.Actors[inside].Alive = w.Actors[rim].Alive = true;   // the sandbox's other places stand empty
             double r = w.Config.Hill.Radius;
             w.X[inside] = w.Map.Hill.X + r * 0.5;
             w.Z[inside] = w.Map.Hill.Z;
