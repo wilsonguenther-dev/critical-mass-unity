@@ -347,5 +347,26 @@ namespace CriticalMass.Runtime.Tests
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        /// <summary>Low tier cost: a health bar is written once a frame, and not at all when it is already exactly there; where
+        /// it ends is the same value as before.</summary>
+        [Test]
+        public void HealthBarMoveToWritesOnlyWhenThePlaceChanges()
+        {
+            var go = new GameObject("Bar", typeof(RectTransform));
+            try
+            {
+                var rt = (RectTransform)go.transform;
+                var a = new Vector2(12.5f, -40.25f);
+                Assert.IsTrue(CriticalMass.Runtime.Hud.Player.HealthBars.MoveTo(rt, a), "a new place is written");
+                Assert.AreEqual(a, rt.anchoredPosition);
+                Assert.IsFalse(CriticalMass.Runtime.Hud.Player.HealthBars.MoveTo(rt, a), "the same place: no write");
+                Assert.AreEqual(a, rt.anchoredPosition);
+                var b = new Vector2(12.5f, -40.24f);
+                Assert.IsTrue(CriticalMass.Runtime.Hud.Player.HealthBars.MoveTo(rt, b), "any change is written");
+                Assert.AreEqual(b, rt.anchoredPosition);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

@@ -24,6 +24,23 @@ namespace CriticalMass.Runtime.Hud.Player
     /// </summary>
     public sealed class HealthBars
     {
+        /// <summary>Low tier cost: bar moves left out this session because the bar was already exactly there (the log line
+        /// "[CM.HudMoves] health bars" at a match end reads it).</summary>
+        public static long MovesSkipped, MovesMade;
+        bool _movesLogged;
+
+        /// <summary>Low tier cost: puts a bar at a place only when it is not exactly there already (true when it wrote). Every
+        /// RectTransform write marks its canvas for re-batching, even when the value is the same; the place a bar ends on
+        /// is the same value either way, so what is drawn is the same (pure; tests).</summary>
+        public static bool MoveTo(RectTransform rt, Vector2 at)
+        {
+            Vector2 now = rt.anchoredPosition;
+            if (now.x == at.x && now.y == at.y) { MovesSkipped++; return false; }
+            rt.anchoredPosition = at;
+            MovesMade++;
+            return true;
+        }
+
         public const int MaxBars = 32, MaxStructures = 4;
         /// <summary>Fill size at scale 1 (px at 1080p); the frame adds FramePx round it.</summary>
         public const float BaseW = 52f, BaseH = 7.4f, FramePx = 1.5f;
@@ -365,10 +382,11 @@ namespace CriticalMass.Runtime.Hud.Player
                 if (Mathf.Abs(b.Scale - k) > 0.01f) { b.Scale = k; b.Rt.localScale = new Vector3(k, k, 1f); }
                 float tag = low ? TagLens.Scale(dist) : 1f;
                 Vector2 half = demo ? b.Rt.sizeDelta * 0.5f : new Vector2(BaseW * k * 0.5f + FramePx, (BaseH + 2f * FramePx) * k * 0.5f);
-                b.Rt.anchoredPosition = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
+                Vector2 barAt = UnitStack.BarCentre(p / scale, tag, 2f * half.y);   // review fix: one layout owner
                 bool named = demo && CrowdTags.NameShown(w, me, i);
-                if (crowd || demo) b.Rt.anchoredPosition = Separate(b.Rt.anchoredPosition, half, named ? DamageNumbers.DemoNameRoom : 0f, named ? DemoNameHalf : 0f);   // mv-6
-                if (demo) { Tops[i] = b.Rt.anchoredPosition.y + half.y; Ends[i] = b.Rt.anchoredPosition + new Vector2(half.x, 0f); }
+                if (crowd || demo) barAt = Separate(barAt, half, named ? DamageNumbers.DemoNameRoom : 0f, named ? DemoNameHalf : 0f);   // mv-6
+                MoveTo(b.Rt, barAt);   // one write, and none when the bar is already there (was two writes every frame)
+                if (demo) { Tops[i] = barAt.y + half.y; Ends[i] = barAt + new Vector2(half.x, 0f); }
                 Color fill = enemy && !demo ? PxPalette.Strike : CMTokens.Team(a.Team);
                 if (b.Glow > 0f) fill = Color.Lerp(fill, PxPalette.Heal, b.Glow / HealGlowSeconds);
                 if (demo && CriticalMass.Runtime.View.ClassFun.On) fill = ClassLook(b, w, me, i, fill, focus);
@@ -394,6 +412,9 @@ namespace CriticalMass.Runtime.Hud.Player
             }
             VisibleCount = shown;
             TickWalls(w, cam, cp, scale, dt, low);
+            bool ended = w.Match.Phase == MatchPhase.Ended;
+            if (ended && !_movesLogged) Debug.Log("[CM.HudMoves] health bars: moved " + MovesMade + ", left as they were " + MovesSkipped);
+            _movesLogged = ended;
         }
 
         /// <summary>Pure (tests): does a wall's small bar show? Never beside the progress bar of the same wall (progress: those bars
@@ -426,7 +447,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 b.Visible = true;
                 float k = WidthFor(dist) / BaseW;
                 if (Mathf.Abs(b.Scale - k) > 0.01f) { b.Scale = k; b.Rt.localScale = new Vector3(k, k, 1f); }
-                b.Rt.anchoredPosition = p / scale;
+                MoveTo(b.Rt, p / scale);
                 b.Fill.Fill01 = b.Shown;
                 b.Chunk.Fill01 = b.Ghost;
                 float t = _wallAge[i] / StructureSeconds;
