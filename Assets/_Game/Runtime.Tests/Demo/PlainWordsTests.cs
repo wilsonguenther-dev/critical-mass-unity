@@ -277,6 +277,30 @@ namespace CriticalMass.Runtime.Tests.Demo
             StringAssert.Contains("next time", KnockedOutWords.ForNext);
         }
 
+        /// <summary>A click on a face said "Next life" and he came back as his old class; the key beside it changed him at once. In a sandbox match both
+        /// do what the key did, whether he is down or stands again.</summary>
+        [Test]
+        public void AClickOnAFaceDoesWhatItsKeyDoes([Values] bool down)
+        {
+            World w = Demo();
+            Actor a = w.Actors[0];
+            Assert.AreNotEqual(ClassId.Demolitions, a.Cls);
+            if (down)
+            {
+                a.Alive = false;
+                a.Hp = 0;
+                a.RespawnIn = 4;
+            }
+            Assert.IsTrue(ClassSelect.AtOnce(w, ClassId.Demolitions));
+            SimStep.Step(w);
+            Assert.IsTrue(a.Alive);
+            Assert.AreEqual(ClassId.Demolitions, a.Cls);
+            StringAssert.DoesNotContain("next time", KnockedOutWords.ForNow);
+
+            World match = World.CreateWorld(new WorldOptions { Config = GameConfig.CreateDefault(), Seed = 7, TeamSize = 2 });
+            Assert.IsFalse(ClassSelect.AtOnce(match, ClassId.Demolitions), "another match has no such command: there the pick waits");
+        }
+
         // ---------------------------------------------------------------- -findMe
 
         [Test]

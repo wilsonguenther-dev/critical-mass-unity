@@ -311,7 +311,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(Find("Seconds").gameObject.activeInHierarchy, "he is back: no seconds");
             Assert.IsFalse(Find("Title").gameObject.activeInHierarchy, "nor is he knocked out");
             Assert.IsTrue(Find("Pick").gameObject.activeInHierarchy);
-            Assert.AreEqual(KnockedOutWords.ForNext, Find("Pick").text);
+            Assert.AreEqual(KnockedOutWords.ForNow, Find("Pick").text, "here he changes on the spot, so not a word of a next time");
             Assert.LessOrEqual(Find("Pick").preferredWidth, KnockedOutBoard.PickW, "it fits beside the keys");
             Assert.IsTrue(KnockedOutBoard.Shown, "his own card, which lies there, rests");
             c.Board.Tiles[3].Pointed();

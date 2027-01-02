@@ -18,6 +18,8 @@ namespace CriticalMass.Runtime.Menus
     {
         /// <summary>Over the faces once he is back (KnockedOutBoard.Stay): a class counts from the next time.</summary>
         public const string ForNext = "For next time: pick a class, or just move";
+        /// <summary>The same in a sandbox match, where he changes on the spot (ClassSelect.AtOnce).</summary>
+        public const string ForNow = "Pick a class, or just move";
 
         /// <summary>He wants to play: he walks, hits, jumps or does anything else. onBoard: the mouse is on the board, and its click is a choice. Pure.</summary>
         public static bool Plays(InputFrame f, bool onBoard) =>
@@ -204,7 +206,7 @@ namespace CriticalMass.Runtime.Menus
         /// another (the keys he walks with, still held, moved the words to a class he had not chosen). -1: the invitation.</summary>
         int About() => Pad ? _ringMoved ? _at : -1 : _under >= 0 ? _under : _goldMoved ? _chosen : -1;
 
-        void Line() => HudText.Set(_pick, About() >= 0 ? KnockedOutWords.Says(ClassIds.All[About()]) : _stays ? KnockedOutWords.ForNext : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
+        void Line() => HudText.Set(_pick, About() >= 0 ? KnockedOutWords.Says(ClassIds.All[About()]) : _stays ? _atOnce ? KnockedOutWords.ForNow : KnockedOutWords.ForNext : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
 
         /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it (BoldFocus on: and gold is not a choice).</summary>
         void Lay(bool on)
@@ -319,7 +321,7 @@ namespace CriticalMass.Runtime.Menus
             _skins.Add(skin);
         }
 
-        bool _stays;
+        bool _stays, _atOnce;
 
         /// <summary>He is back and has not read the classes yet: their row stays, who did it and the seconds go.</summary>
         public void Stay()
@@ -357,6 +359,7 @@ namespace CriticalMass.Runtime.Menus
             else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             Shown = true;
             _stays = false;
+            _atOnce = DemoHooks.On(w);
             Parts();
             _was = (int)a.Cls;
             _at = _under = -1;
