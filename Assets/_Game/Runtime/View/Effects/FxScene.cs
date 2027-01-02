@@ -1467,11 +1467,12 @@ namespace CriticalMass.Runtime.View.Effects
                 {
                     ground.Ring(c, gr, gu, r0, front, ang - half, ang + half, seg, A(st.Grow, st.GrowIn), A(st.Grow, st.GrowOut));
                     ground.Ring(c, gr, gu, Mathf.Max(r0, front - leadW), front, ang - half, ang + half, seg, A(st.Lead, st.LeadA));
+                    if (alone && atMe) ground.Ring(c, gr, gu, Mathf.Max(r0, front - SwingAtMe.CoreW), front, ang - half, ang + half, seg, A(SparkHot, st.LeadA));   // light on dark: it reads without its colour
                 }
                 if (shape > 0f)
                 {
                     ground.Ring(c, gr, gu, reach - SwingTelegraph.InkW, reach + 0.02f, ang - half, ang + half, seg, A(Navy, st.InkA));
-                    ground.Ring(c, gr, gu, reach - SwingTelegraph.EdgeW, reach, ang - half, ang + half, seg, A(st.Lead, st.EdgeA));
+                    ground.Ring(c, gr, gu, reach - SwingTelegraph.EdgeW, reach, ang - half, ang + half, seg, A(alone && atMe ? SparkHot : st.Lead, st.EdgeA));
                 }
 
                 // b15 view polish r2: the primary cues ON THE ATTACKER (air layer, depth-tested: over ground and paving).
