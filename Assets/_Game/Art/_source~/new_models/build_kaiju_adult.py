@@ -6,8 +6,11 @@ Out: Art/Kaiju/Grown/Kaiju_Grown.fbx, a report, and three pictures in Art/Kaiju/
   Kaiju_Grown_Glow     rgb its light, alpha = stone and hide (mask green)
   Kaiju_Grown_Corrupt  red when a place turns, green how purple, blue how dark (plain numbers, no colour space),
                        alpha = a soft height over the moss, 0.5 at its edge (the shader draws that edge)
-Base and Glow are 2048: FINE_NPZ is the same painter run on the same mesh, patches and seed at 2048 (arrays base, glow, mask; first row = lowest v), MOSS_NPY the height at 1024.
-In that run the lines keep the width they have at 1024, and single bright texels of the edge bake away from any edge take the middle of their 25 neighbours.
+Base and Glow are 2048. FINE_NPZ (base, glow, mask at 2048) and MOSS_NPY (the height at 1024) are not in the repository, they are made again in two minutes:
+  blender -b --factory-startup -P fine_kaiju_pictures.py -- PAINTER_DIR adult PAINTER_DIR/adult.blend 1024 SCRATCH_DIR/adult
+gives SCRATCH_DIR/adult_fine.npz and SCRATCH_DIR/adult_moss.npy. PAINTER_DIR is the folder "painter" beside the pictures of this round (studio/KAIJU-CLOSE, with the
+other working files of 30 December 2026): the scripts that painted the kaiju, and the four match models. Without it the finished pictures in Resources/KaijuGrown are the
+source: the moss height is the alpha of Kaiju_Grown_Corrupt.
 The mask rides in the two alphas, so the game loads three pictures and not four. The clips are the artist's own, but for the frame a fist lands on (landings.py)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *

@@ -1,13 +1,14 @@
 """The painted kaiju's egg for the game:
-  blender -b --factory-startup -P build_kaiju_egg.py -- EGG_MATCH_BLEND CORRUPT_PNG SCRATCH_DIR ASSETS_GAME_DIR
+  blender -b --factory-startup -P build_kaiju_egg.py -- EGG_MATCH_BLEND CORRUPT_PNG SCRATCH_DIR ASSETS_GAME_DIR FINE_NPZ
 Out: Art/Kaiju/Egg/Kaiju_Egg_Painted.fbx, a report, and three pictures in Art/Kaiju/Egg/Resources/KaijuEgg (as build_kaiju_adult.py).
+Base and Glow are 1024: FINE_NPZ is made by fine_kaiju_pictures.py with the stage egg and the old side 512 (build_kaiju_adult.py says where its PAINTER_DIR is).
 The clips are the artist's own up to the moment a piece of shell lets go. The artist's pieces then land on one flat floor; in the game
 the egg stands on the shrine's pedestal, 1.5 m over the ground, so from there on they fall again here, with the same push and spin,
 on to the shrine as it is built (cm_shrine_core.fbx). The glowing heart's change of size is not in the clips: ShrineEgg.cs does it."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from mathutils.bvhtree import BVHTree
-SRC, CORRUPT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]; NAME = 'Kaiju_Egg_Painted'
+SRC, CORRUPT, OUT, GAME, FINE = sys.argv[sys.argv.index('--') + 1:][:5]; NAME = 'Kaiju_Egg_Painted'
 LIFT = 1.54            # the egg's foot over the ground (EggStory.Lift + the placement's 1.45)
 FACING = math.radians(-45)    # game yaw 45: the file's front (-Y here) looks at the match camera (EggStory.YawDeg)
 QUARTER = Matrix.Rotation(math.radians(-90), 4, 'Z')   # the game turns the shrine's arch a quarter round the egg (ClearFloor.QuarterTurn)
@@ -50,6 +51,8 @@ arm.name = arm.data.name = 'Rig'; R = rest(arm)
 own = [n.image for m in body.data.materials if m and m.use_nodes for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
 base, glow = (pixels([i for i in own if k in i.name][0]) for k in ('base', 'glow'))
 i = bpy.data.images.load(CORRUPT); i.colorspace_settings.name = 'Non-Color'; corrupt = pixels(i); assert base.shape == glow.shape == corrupt.shape == (512, 512, 3)
+fine = np.load(FINE); assert fine['base'].shape == fine['glow'].shape == (1024, 1024, 3) and abs(fine['base'].reshape(512, 2, 512, 2, 3).mean((1, 3)) - base).mean() < .04, 'the fine picture is of another egg'
+base, glow = fine['base'], fine['glow']
 for m in list(body.modifiers):
     if m.type != 'ARMATURE': body.modifiers.remove(m)
 # the puddle and the rubble stay on the pedestal: every loose part of them comes in as a whole
@@ -73,16 +76,16 @@ lod = copy_mesh(body, NAME); finish_mesh(lod, arm)
 W = weights(lod); names, WE, V = W; own_ = np.array(names)[WE.argmax(1)]
 col = lod.data.color_attributes['Col'].data
 # the heart and the puddle shine by themselves (code 2) and have no ink line; half their light goes, because they are no longer shaded
-lit = np.zeros((512, 512), bool); lp = {t.index: 0 for t in lod.data.polygons}
+lit = np.zeros((1024, 1024), bool); lp = {t.index: 0 for t in lod.data.polygons}
 puddle = {k for ids in loose.values() if np.hypot(*np.mean([np.array(body.data.vertices[k].co)[:2] for k in ids], 0)) < .3 for k in ids}
-for poly, vs, y, x in tri_pixels(lod, 512):
+for poly, vs, y, x in tri_pixels(lod, 1024):
     if own_[vs[0]] == 'Core' or vs[0] in puddle: lit[y, x] = True; lp[poly] = 1
 for p in lod.data.polygons:
     if lp[p.index]:
         for l in p.loop_indices: col[l].color_srgb = (1, 1, 1, 2 / 8)
 glow = np.where(lit[..., None], glow * .5, glow)
-RES = f'{GAME}/Art/Kaiju/Egg/Resources/KaijuEgg/{NAME}'; none, full = np.zeros((512, 512)), np.full((512, 512), 255.); os.makedirs(os.path.dirname(RES), exist_ok=True)
-save_png(RES + '_Base.png', base, none); save_png(RES + '_Glow.png', glow, full); save_png(RES + '_Corrupt.png', corrupt, full)
+RES = f'{GAME}/Art/Kaiju/Egg/Resources/KaijuEgg/{NAME}'; none, full = np.zeros((1024, 1024)), lambda n: np.full((n, n), 255.); os.makedirs(os.path.dirname(RES), exist_ok=True)
+save_png(RES + '_Base.png', base, none); save_png(RES + '_Glow.png', glow, full(1024)); save_png(RES + '_Corrupt.png', corrupt, full(512))
 
 # ---- the pieces fall on to the shrine
 LINE = [('Crack1', 45), ('Crack2', 45), ('Crack3', 45), ('Burst', 61)]; END = 135 + 81          # the burst gets 20 frames more: the way down is longer
