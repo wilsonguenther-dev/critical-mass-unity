@@ -11,6 +11,7 @@ Shader "CM/Affordance"
     {
         _MainTex ("Atlas", 2D) = "white" {}
         _Opacity ("Opacity", Range(0, 1)) = 1
+        _Narrow ("Cracks: share of the width that goes close by", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -33,15 +34,19 @@ Shader "CM/Affordance"
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
                 half _Opacity;
+                float _Narrow;
             CBUFFER_END
 
-            struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
+            struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float3 pull : TEXCOORD1; half4 color : COLOR; };
             struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
 
             V Vert(A i)
             {
                 V o;
-                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                float3 at = i.positionOS.xyz;
+                if (_Narrow > 0.0)   // a crack (StoneCracks): full width from 16 m on, as from above; narrowest within 8 m
+                    at += i.pull * (_Narrow * (1.0 - smoothstep(8.0, 16.0, distance(TransformObjectToWorld(at), GetCameraPositionWS()))));
+                o.positionCS = TransformObjectToHClip(at);
                 o.uv = i.uv;
                 o.color = i.color;
                 return o;

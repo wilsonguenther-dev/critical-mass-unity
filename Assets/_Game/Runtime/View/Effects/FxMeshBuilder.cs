@@ -312,6 +312,7 @@ namespace CriticalMass.Runtime.View.Effects
             AddBox(c - ax * half, rot, knob, light, mid, dark, false);
         }
 
+        private static readonly Vector3[] FaceWay = { Vector3.up, Vector3.down, Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
         private readonly Vector3[] _corner = new Vector3[8];
 
         private void AddBox(Vector3 c, Quaternion rot, Vector3 h, Color32 top, Color32 side, Color32 bottom, bool inverted)
@@ -324,7 +325,10 @@ namespace CriticalMass.Runtime.View.Effects
             // corner layout: bit0 x, bit1 y, bit2 z -> remap the face table (written for 0..7 = x-y-z cube order below)
             for (int f = 0; f < 6; f++)
             {
-                Color32 col = f == 0 ? top : f == 1 ? bottom : side;
+                // the light comes from above, whichever way the piece has turned: by its own top a tumbling one was one flat tone
+                Vector3 n = rot * FaceWay[f];
+                float lit = n.x * 0.35f + n.y * 0.80f - n.z * 0.45f;
+                Color32 col = lit > 0.4f ? top : lit < -0.3f ? bottom : side;
                 int s = VertCount;
                 for (int k = 0; k < 4; k++) V(_corner[Remap[CubeFaces[f * 4 + k]]], col);
                 if (inverted) { T(s, s + 2, s + 1); T(s, s + 3, s + 2); }

@@ -336,8 +336,10 @@ namespace CriticalMass.Runtime.View.Dressing
                     {
                         // Fan the fine edge of the lip into the facet's two corners.
                         int half = (at[i] + at[i + 1]) / 2;
-                        for (int j = at[i]; j < at[i + 1]; j++) Facing(part, top[j % m], top[(j + 1) % m], j < half ? here[i] : here[i1], facing, s, k, i, line[i], line[i1], j < half ? line[i] : line[i1]);
-                        Facing(part, top[half % m], here[i1], here[i], facing, s, k, i, line[i], line[i1], line[i]);
+                        Vector3 a = top[at[i] % m], b = top[at[i + 1] % m], flat = Vector3.Cross(b - a, here[i] + here[i1] - a - b);
+                        flat = (Vector3.Dot(flat, facing) < 0f ? -flat : flat).normalized;   // one stone value for the whole fan: each thin triangle with its own hung there as a pale spike
+                        for (int j = at[i]; j < at[i + 1]; j++) Facing(part, top[j % m], top[(j + 1) % m], j < half ? here[i] : here[i1], facing, s, k, i, line[i], line[i1], j < half ? line[i] : line[i1], flat);
+                        Facing(part, top[half % m], here[i1], here[i], facing, s, k, i, line[i], line[i1], line[i], flat);
                     }
                     else if (((i + k) & 1) == 0)
                     {
@@ -355,13 +357,14 @@ namespace CriticalMass.Runtime.View.Dressing
             _rings.Add(above);
         }
 
-        void Facing(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Sample s, int k, int salt, Vector3 lineA, Vector3 lineB, Vector3 lineC)
+        void Facing(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Sample s, int k, int salt, Vector3 lineA, Vector3 lineB, Vector3 lineC, Vector3 flat = default)
         {
             Vector3 n = Vector3.Cross(b - a, c - a);
             if (n.sqrMagnitude < 1e-10f) return;
             if (Vector3.Dot(n, facing) < 0f) n = -n;
             n.Normalize();
-            float lit = n.x * 0.35f + n.y * 0.80f - n.z * 0.45f + (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f;   // sim z runs south
+            Vector3 to = k == 0 ? flat : n;
+            float lit = to.x * 0.35f + to.y * 0.80f - to.z * 0.45f + (k == 0 ? 0f : (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f);   // sim z runs south
             Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, RockValue[k]);
             if (Plain && k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);   // the painted rock has its own moss
             int from = part.V.Count;

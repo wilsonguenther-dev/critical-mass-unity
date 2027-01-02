@@ -149,9 +149,10 @@ namespace CriticalMass.Runtime.PlayTests
             LoadingScreen.Report(LoadStep.World, 0.2f);
             Assert.AreEqual(t1, ls.Target, "a lower report never moves it back");
             LoadingScreen.Complete(LoadStep.Dressing);
-            Assert.AreEqual(0.65f, ls.Target, 1e-4f, "world and dressing done");
+            float two = LoadingScreen.Weights[0] + LoadingScreen.Weights[1];   // the shares themselves are LoadingScreen's to choose
+            Assert.AreEqual(two, ls.Target, 1e-4f, "world and dressing done");
             LoadingScreen.Report(LoadStep.World, 0.1f);
-            Assert.AreEqual(0.65f, ls.Target, 1e-4f);
+            Assert.AreEqual(two, ls.Target, 1e-4f);
 
             LoadingScreen.Finish(() => hiddenAt = Time.unscaledTime);
             float last = 0f;

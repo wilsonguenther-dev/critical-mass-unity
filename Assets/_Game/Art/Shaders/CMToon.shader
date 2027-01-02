@@ -57,6 +57,7 @@ Shader "CM/Toon"
         [Toggle] _DecalOn ("Face Decal (UV0, alpha mix)", Float) = 0
         [NoScaleOffset] _FaceTex ("Face Decal", 2D) = "black" {}
         [NoScaleOffset] _BaseMap ("Base Colour (textured pilot: rgb colour, alpha team mask 0 / 0.5 cloth / 1 glow)", 2D) = "white" {}
+        _NoMask ("The base colour has no alpha", Float) = 0
         _Berserk ("Berserk (fixed colours darken)", Range(0, 1)) = 0
         _BerserkMul ("Berserk Multiplier (sRGB)", Vector) = (0.82, 0.56, 0.78, 1)
         _BerserkTint ("Berserk Tint (Corruption)", Color) = (0.556863, 0.247059, 0.819608, 1)

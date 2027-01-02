@@ -57,7 +57,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "big-bang" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "kaiju-close", "young-close", "big-bang" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -119,6 +119,8 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "bridge") yield return BridgeStops();
                     else if (parts[i] == "hatch-moment") yield return HatchMomentStops();
                     else if (parts[i] == "kaiju-side") yield return KaijuSideStops();
+                    else if (parts[i] == "kaiju-close") yield return KaijuCloseStops();
+                    else if (parts[i] == "young-close") yield return YoungCloseStops();
                     else if (parts[i] == "breaks") yield return BreakStops();
                     else if (parts[i] == "own-walls") yield return OwnWallStops();
                     else if (parts[i] == "wall-falls") yield return WallFallStops();

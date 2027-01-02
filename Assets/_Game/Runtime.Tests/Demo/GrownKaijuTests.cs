@@ -621,6 +621,54 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(ArtMaterials.AsPainted(ArtMapping.Spec(ArtMapping.WarriorNew)), "and so do the fighters");
         }
 
+        /// <summary>The soft edge of the moss rides in the corruption picture: a picture of one even number there has no edge.</summary>
+        [Test]
+        public void TheSkinIsFineAndTheMossHasItsEdge()
+        {
+            const string dir = "Assets/_Game/Art/Kaiju/Grown/Resources/KaijuGrown/Kaiju_Grown_";
+            StringAssert.Contains("_BaseMap.GetDimensions(", System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/CMToonCommon.hlsl"), "Low loads a smaller one: ask the picture");
+            foreach ((string file, int side) in new[] { (dir + "Base", 2048), (dir + "Glow", 2048), (dir + "Corrupt", 1024),
+                         ("Assets/_Game/Art/YoungKaiju/Resources/YoungKaiju/YoungKaijuHatchling_Base", 2048), ("Assets/_Game/Art/YoungKaiju/Resources/YoungKaiju/YoungKaijuJuvenile_Base", 2048),
+                         ("Assets/_Game/Art/Kaiju/Egg/Resources/KaijuEgg/Kaiju_Egg_Painted_Base", 1024), ("Assets/_Game/Art/Kaiju/Egg/Resources/KaijuEgg/Kaiju_Egg_Painted_Glow", 1024) })
+            {
+                byte[] head = System.IO.File.ReadAllBytes(file + ".png");
+                Assert.AreEqual(side, head[16] << 24 | head[17] << 16 | head[18] << 8 | head[19], file);
+            }
+            var skin = new Texture2D(2, 2);
+            var map = new Texture2D(2, 2);
+            try
+            {
+                skin.LoadImage(System.IO.File.ReadAllBytes(dir + "Base.png"));
+                map.LoadImage(System.IO.File.ReadAllBytes(dir + "Corrupt.png"));
+                int moss = 0, green = 0, soft = 0;
+                for (int y = 4; y < 1024; y += 8)
+                    for (int x = 4; x < 1024; x += 8)
+                    {
+                        float a = map.GetPixel(x, y).a;
+                        if (a > 0.02f && a < 0.98f) soft++;
+                        if (a < 0.6f) continue;
+                        moss++;
+                        Color c = skin.GetPixel(x * 2, y * 2);
+                        if (c.g > c.r && c.g > 1.5f * c.b) green++;
+                    }
+                Assert.Greater(moss, 300);
+                Assert.Greater(soft, 300, "a soft height, not a yes or no");
+                Assert.Greater(green, moss * 0.7f, "over the moss of the skin");
+            }
+            finally { Object.DestroyImmediate(skin); Object.DestroyImmediate(map); }
+        }
+
+        /// <summary>Low is over its 95 MB of pictures as it is: the two lowest levels leave the finest step of these out and load them as large as they were.</summary>
+        [Test]
+        public void TheLowLevelsLoadTheKaijuAtTheOldSize()
+        {
+            string q = System.IO.File.ReadAllText("ProjectSettings/QualitySettings.asset");
+            StringAssert.Contains("m_TextureMipmapLimitGroupNames:\n  - " + ArtImportPostprocessor.KaijuCloseGroup + "\n", q.Replace("\r", ""));
+            var bias = System.Text.RegularExpressions.Regex.Matches(q, @"- limitBias: (\d)").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
+            CollectionAssert.AreEqual(new[] { "1", "1", "0", "0", "0", "0" }, bias, "Very Low, Low, Medium, High, Very High, Ultra");
+            Assert.IsTrue(TextureMipmapLimitGroups.HasGroup(ArtImportPostprocessor.KaijuCloseGroup));
+        }
+
         [Test]
         public void ThePicturesAreOnAndCorruptionIsPlainNumbers()
         {
@@ -631,7 +679,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 var t = (Texture2D)m.GetTexture(p);
                 Assert.IsNotNull(t, p);
-                Assert.AreEqual(1024, t.width, p);
+                Assert.AreEqual(p == "_KaijuCorruptMap" ? 1024 : ArtImportPostprocessor.KaijuSkinMax, t.width, p);
                 Assert.Greater(t.mipmapCount, 1, p);
                 Assert.IsFalse(t.isReadable, p);
                 Assert.AreEqual(p != "_KaijuCorruptMap", ((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t))).sRGBTexture, p);
