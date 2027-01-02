@@ -2,6 +2,7 @@ using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
