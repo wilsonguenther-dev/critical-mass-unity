@@ -177,6 +177,8 @@ wood because gathering is off.
   weapon of a painted fighter; a share of it on his pack and broad back (`<Class>New_Back.png` says where), the rest as before. `PlayerOnTop` (off;
   `-playerOnTop`): from above the player's own fighter lies over those within 2.6 m, not beside the kaiju or behind a wall. A shader
   that draws his renderers and looks at the depth has `_OwnNear` and uses `CMOwnNear.hlsl`; the number comes with his renderers. Film `-tourPart clear-knot`.
+- **Struck walls:** a struck piece is the same stone with one crack that grows (`StoneCracks`); the walls of the map break in two blows, so the first shows the last
+  step. Rock that cannot break answers with sparks and words only. Film: `-demoTour -tourPart cracked-stone`.
 - **Zoom from above:** `ViewZoom` (off; `-zoomAbove`; `Camera/ViewZoom.cs`): the player's own distance in the view from above, 0.77 to 1.3 of the usual one,
   which is the start and the middle. Wheel (the Builder keeps it for the tools), `-` and `=`, D-pad down in steps. Kept as `cm.camera.above`. With it on, the
   step back in a fight and at the hatch is not taken. Film: `-demoTour -tourPart zoom-above -zoomAbove`.

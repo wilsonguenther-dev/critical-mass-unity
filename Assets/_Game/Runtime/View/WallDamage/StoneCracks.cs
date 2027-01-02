@@ -18,18 +18,21 @@ namespace CriticalMass.Runtime.View.WallDamage
             public Bit(Vector2 a, Vector2 b, float halfA, float halfB) { A = a; B = b; HalfA = halfA; HalfB = halfB; }
         }
 
-        /// <summary>A face counts for a side when it looks that way at least so much.</summary>
-        const float Facing = 0.4f;
-        /// <summary>How far a crack has come through the piece at step 1, 2, 3, and how wide it is there.</summary>
+        /// <summary>A face looks up when it looks so much that way. Cracks lie on the outer share of the piece, not on every ledge and joint inside.</summary>
+        const float LooksUp = 0.8f, OuterShare = 0.3f, TopShare = 0.2f;
+        /// <summary>The directions round the piece in which its reach is measured.</summary>
+        const int Ways = 16;
+        /// <summary>How far the crack has come through the piece at step 1, 2, 3, and how wide it is there.</summary>
         static readonly float[] Through = { 0f, 0.45f, 0.75f, 1f }, Wide = { 0f, 0.6f, 0.8f, 1f };
-        /// <summary>Every eighth line of DamageLook.CrackLines is a crack of its own, the others fork from its corners, in this order.</summary>
-        const int Forks = 8, Steps = 8;
-        static readonly int[] Corner = { 0, 2, 5, 1, 4, 7, 3, 6 };
+        /// <summary>The first line of DamageLook.CrackLines is the crack, the others are branches out of its corners, in this order.</summary>
+        static readonly int[] Corner = { 0, 2, 5, 3, 6 };
+        const int Steps = 8;
 
-        /// <summary>Half the width of a crack at its mouth, for a piece of this size (u).</summary>
-        public static float HalfWidth(float size) => Mathf.Clamp(size * 0.016f, 0.034f, 0.066f);
+        /// <summary>Half the width of the crack at its mouth, for a piece of this size (u).</summary>
+        public static float HalfWidth(float size) => Mathf.Clamp(size * 0.0141f, 0.03f, 0.058f);
 
-        /// <summary>The cracks of one side at a step: lo to hi is the side, they run along its longer way from its upper end.</summary>
+        /// <summary>The crack of one side at a step: lo to hi is the side, it runs along its longer way from its upper end. One line with a few branches, all of
+        /// one piece: no bit stands alone.</summary>
         public static void Lines(Vector2 lo, Vector2 hi, int seed, int stage, float half, List<Bit> into)
         {
             into.Clear();
@@ -40,48 +43,51 @@ namespace CriticalMass.Runtime.View.WallDamage
             float run = tall ? size.y : size.x, across = tall ? size.x : size.y;
             if (run < 0.05f || across < 0.05f) return;
             Vector2 At(float along, float side) => tall ? new Vector2(lo.x + side * across, hi.y - along * run) : new Vector2(hi.x - along * run, lo.y + side * across);
-            int lines = DamageLook.CrackLines(stage);
+            // the line is the same at every step; only how much of it is open changes
             var spine = new Vector2[Steps + 1];
-            for (int l = 0; l < lines; l++)
+            float at = 0.3f + 0.4f * DamageLook.Hash01(seed + 3), first = DamageLook.Hash01(seed + 7) < 0.5f ? 1f : -1f;
+            for (int k = 0; k <= Steps; k++)
             {
-                int main = l / Forks, s = seed + main * 977;
-                // the spine is the same at every step; only how much of it is open changes
-                float side = 0.25f + 0.5f * DamageLook.Hash01(s + 3);
-                if (main % 2 == 1) side = 1f - side;
-                bool up = main % 2 == 1;   // every other one comes from the far end to meet it
-                float reach = (main == 0 ? 1f : 0.45f + 0.25f * DamageLook.Hash01(s + 5)) * Through[stage];
-                for (int k = 0; k <= Steps; k++)
-                {
-                    float along = k / (float)Steps;
-                    spine[k] = At(up ? 1f - along : along, side);
-                    side = Mathf.Clamp(side + (k % 2 == 0 ? 1f : -1f) * (0.06f + 0.2f * DamageLook.Hash01(s + 11 + k)) * (DamageLook.Hash01(s + 7) < 0.5f ? 1f : -1f), 0.06f, 0.94f);
-                }
-                float mouth = half * Wide[stage] * (main == 0 ? 1f : 0.75f);
-                int from = l % Forks;
-                if (from == 0)
-                {
-                    float end = reach * Steps;
-                    for (int k = 0; k < end; k++)
-                    {
-                        float t0 = k / end, t1 = Mathf.Min(1f, (k + 1) / end);
-                        Vector2 b = k + 1 <= end ? spine[k + 1] : Vector2.Lerp(spine[k], spine[k + 1], end - k);
-                        into.Add(new Bit(spine[k], b, Taper(mouth, t0), Taper(mouth, t1)));
-                    }
-                    continue;
-                }
-                // a fork: out of a corner of the spine, two bits long
-                int c = Corner[from];
-                if (c >= reach * Steps) continue;
-                Vector2 dir = (spine[c] - spine[c - 1]).normalized, p = spine[c];
-                float bend = (from % 2 == 0 ? 1f : -1f) * (40f + 30f * DamageLook.Hash01(s + 31 + from)), wide = Taper(mouth, c / (reach * Steps)) * 0.6f;
-                float length = Mathf.Min(across * 0.3f, run * 0.14f) * (0.7f + 0.6f * DamageLook.Hash01(s + 41 + from)) * Wide[stage];
-                Vector2 q = p + Turn(dir, bend) * length, r = q + Turn(dir, bend * 0.35f) * (length * 0.8f);
-                into.Add(new Bit(p, q, wide, wide * 0.6f));
-                into.Add(new Bit(q, r, wide * 0.6f, 0.008f));
+                spine[k] = At(k / (float)Steps, at);
+                at = Mathf.Clamp(at + (k % 2 == 0 ? first : -first) * (0.06f + 0.2f * DamageLook.Hash01(seed + 11 + k)), 0.06f, 0.94f);
+            }
+            float mouth = half * Wide[stage], end = Through[stage] * Steps;
+            for (int k = 0; k < end; k++)
+                into.Add(new Bit(spine[k], k + 1 <= end ? spine[k + 1] : Vector2.Lerp(spine[k], spine[k + 1], end - k), Taper(mouth, k / end), Taper(mouth, Mathf.Min(1f, (k + 1) / end))));
+            for (int l = 1; l < DamageLook.CrackLines(stage) && l < Corner.Length; l++)
+            {
+                int c = Corner[l];
+                if (c >= end) continue;
+                // out of the corner's outer side, where a stone would split
+                Vector2 came = (spine[c] - spine[c - 1]).normalized, goes = (spine[c + 1] - spine[c]).normalized, p = spine[c];
+                float bend = (Cross(came, goes) >= 0f ? -1f : 1f) * (18f + 22f * DamageLook.Hash01(seed + 31 + l)), wide = Taper(mouth, c / end) * 0.6f;
+                float length = Mathf.Min(across * 0.3f, run * 0.14f) * (0.8f + 0.6f * DamageLook.Hash01(seed + 41 + l)) * Wide[stage];
+                Vector2 q = p + Turn(came, bend) * length, r = q + Turn(came, bend * 0.3f) * (length * 0.8f);
+                into.Add(new Bit(p, q, wide, wide * 0.5f));
+                into.Add(new Bit(q, r, wide * 0.5f, Mathf.Min(0.003f, wide * 0.5f)));
             }
         }
 
-        static float Taper(float mouth, float t) => Mathf.Max(0.01f, mouth * (1f - 0.8f * t));
+        /// <summary>Thick where the blow landed, running out thin.</summary>
+        static float Taper(float mouth, float t) => mouth * (0.16f + 0.84f * Mathf.Pow(1f - t, 1.8f));
+
+        /// <summary>The one side a face belongs to (x and -x, up, z and -z), -1 = none: a bevel or a slanted wall that took the cracks of two sides showed scraps of
+        /// both. The bevel of a joint in the middle goes with the side it lies on, so the crack runs on over the joint; what faces another stone inside has none.</summary>
+        static int SideOf(Vector3 n, Vector3 p, Vector3 lo, Vector3 hi, float[] reach)
+        {
+            if (Mathf.Abs(n.y) > LooksUp) return n.y > 0f && p.y >= hi.y - TopShare * (hi.y - lo.y) ? 2 : -1;
+            int x = n.x > 0f ? 0 : 1, z = n.z > 0f ? 4 : 5, way = Mathf.RoundToInt(Mathf.Atan2(n.z, n.x) / (2f * Mathf.PI) * Ways + Ways) % Ways;
+            // the line between two sides lies 10 degrees off the diagonal: the two faces of a wall that stands on it get a crack each, not one round their corner
+            bool mostX = Mathf.Abs(n.x - 0.176f * n.z) >= Mathf.Abs(n.z + 0.176f * n.x);
+            Vector3 d = Way(way);
+            if (Vector3.Dot(p, d) >= reach[way] - OuterShare * (reach[way] + reach[(way + Ways / 2) % Ways])) return mostX ? x : z;
+            bool outX = Mathf.Abs(n.x) > 0.4f && (x == 0 ? hi.x - p.x : p.x - lo.x) <= OuterShare * (hi.x - lo.x);
+            bool outZ = Mathf.Abs(n.z) > 0.4f && (z == 4 ? hi.z - p.z : p.z - lo.z) <= OuterShare * (hi.z - lo.z);
+            return outX && (mostX || !outZ) ? x : outZ ? z : -1;
+        }
+
+        static Vector3 Way(int k) => new Vector3(Mathf.Cos(k * 2f * Mathf.PI / Ways), 0f, Mathf.Sin(k * 2f * Mathf.PI / Ways));
+
         static Vector2 Turn(Vector2 d, float degrees)
         {
             float a = degrees * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
@@ -99,18 +105,41 @@ namespace CriticalMass.Runtime.View.WallDamage
             float half = HalfWidth((hi - lo).magnitude);
             int count = t.Length / 3;
             var n = new Vector3[count];
-            for (int k = 0; k < count; k++) n[k] = Vector3.Cross(v[t[k * 3 + 1]] - v[t[k * 3]], v[t[k * 3 + 2]] - v[t[k * 3]]).normalized;
+            var of = new int[count];
+            var reach = new float[Ways];
+            for (int w = 0; w < Ways; w++)
+            {
+                Vector3 d = Way(w);
+                reach[w] = float.NegativeInfinity;
+                foreach (int i in t) reach[w] = Mathf.Max(reach[w], Vector3.Dot(v[i], d));
+            }
+            for (int k = 0; k < count; k++)
+            {
+                Vector3 p0 = v[t[k * 3]], p1 = v[t[k * 3 + 1]], p2 = v[t[k * 3 + 2]];
+                n[k] = Vector3.Cross(p1 - p0, p2 - p0).normalized;
+                of[k] = n[k] == Vector3.zero ? -1 : SideOf(n[k], (p0 + p1 + p2) / 3f, lo, hi, reach);
+            }
             var bits = new List<Bit>();
             var poly = new List<Vector2>(10);
             var next = new List<Vector2>(10);
             for (int side = 0; side < 6; side++)
             {
+                if (side == 3) continue;   // nobody sees it from below
                 int axis = side / 2, a = axis == 0 ? 2 : 0, b = axis == 1 ? 2 : 1;   // b is the height, except from above
-                float sign = side % 2 == 0 ? 1f : -1f;
-                Lines(new Vector2(lo[a], lo[b]), new Vector2(hi[a], hi[b]), seed + side * 131, stage, half, bits);
+                // as far as this side's own faces go: a slanted wall fills only a part of the piece's box
+                Vector2 from = new Vector2(float.MaxValue, float.MaxValue), to = -from;
+                for (int i = 0; i < count * 3; i++)
+                {
+                    if (of[i / 3] != side) continue;
+                    var q = new Vector2(v[t[i]][a], v[t[i]][b]);
+                    from = Vector2.Min(from, q);
+                    to = Vector2.Max(to, q);
+                }
+                if (from.x > to.x) continue;
+                Lines(from, to, seed + side * 131, stage, half, bits);
                 for (int k = 0; k < count; k++)
                 {
-                    if (n[k][axis] * sign < Facing) continue;
+                    if (of[k] != side) continue;
                     Vector3 p0 = v[t[k * 3]], p1 = v[t[k * 3 + 1]], p2 = v[t[k * 3 + 2]];
                     Vector2 q0 = new Vector2(p0[a], p0[b]), q1 = new Vector2(p1[a], p1[b]), q2 = new Vector2(p2[a], p2[b]);
                     Vector2 tl = Vector2.Min(q0, Vector2.Min(q1, q2)), th = Vector2.Max(q0, Vector2.Max(q1, q2));

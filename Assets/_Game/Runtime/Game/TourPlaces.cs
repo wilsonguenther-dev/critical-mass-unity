@@ -63,6 +63,36 @@ namespace CriticalMass.Runtime.Game
             });
         }
 
+        /// <summary>Walls of the map that a Miner breaks, those round the hill or those at the shrine, each with the floor before it that he strikes from and room to
+        /// step aside; the side nearest the camera where there is a choice.</summary>
+        public static List<Spot> MapWalls(World w, bool shrine, double upX, double upZ)
+        {
+            MapDef m = w.Map;
+            double Far(double x, double z, double px, double pz) => (x - px) * (x - px) + (z - pz) * (z - pz);
+            var all = new List<(double D, int Cell, Spot At)>();
+            for (int i = 0; i < m.Cells.Length; i++)
+            {
+                if (m.Cells[i] != Cell.BreakableIntact) continue;
+                double x = i % m.Width + 0.5, z = i / m.Width + 0.5, hill = Far(x, z, m.Hill.X, m.Hill.Z), egg = Far(x, z, m.Shrine.X, m.Shrine.Z), best = double.PositiveInfinity;
+                if (egg < hill != shrine) continue;
+                Spot? at = null;
+                for (int k = 0; k < 4; k++)
+                {
+                    int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                    double up = dx * upX + dz * upZ;
+                    if (up >= best || !All(w, x + dx * 2.5, z + dz * 2.5, 1.6, MapGrid.IsWalkableType) || MapGrid.CellAt(m, (int)Math.Floor(x + dx), (int)Math.Floor(z + dz)) != Cell.Floor) continue;
+                    best = up;
+                    at = new Spot(x, z, x + dx * 1.15, z + dz * 1.15);
+                }
+                if (at.HasValue) all.Add((shrine ? egg : hill, i, at.Value));
+            }
+            all.Sort((a, b) => a.D != b.D ? a.D.CompareTo(b.D) : a.Cell.CompareTo(b.Cell));
+            var found = new List<Spot>();
+            foreach ((double D, int Cell, Spot At) c in all)
+                if (found.Count < Most && !found.Exists(f => Near(c.At.X, c.At.Z, f.X, f.Z, Apart))) found.Add(c.At);
+            return found;
+        }
+
         /// <summary>Middles of a row of n fighters, gap apart along the screen (right = to the right on the screen), all on open floor.</summary>
         public static List<Spot> Rows(World w, int n, double gap, double rightX, double rightZ)
         {

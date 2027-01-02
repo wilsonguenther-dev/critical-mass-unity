@@ -40,6 +40,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>zoom-above: the view from above near, in the middle and far, and the hand that changes it (DemoTour.ZoomAbove); with -zoomAbove.</item>
     /// <item>in-reach: an enemy too far away, within reach, three of them and a fight, from above and in third person (DemoTour.InReach); once as it is and once with
     /// -inReach.</item>
+    /// <item>cracked-stone: a wall of the hill and one at the shrine: whole, one blow, broken, from above and in third person (DemoTour.CrackedStone).</item>
     /// <item>clear-knot: all six classes in one knot and a pair, from above and in third person (DemoTour.ClearKnot); once as it is and once with -clearKnot.</item>
     /// <item>crowd: 16 against 16 on the hill, one stopped moment on Low, Medium and High.</item>
     /// </list>
@@ -49,7 +50,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "clear-knot" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "clear-knot" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -124,6 +125,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "zoom-above") yield return ZoomAboveStops();
                     else if (parts[i] == "heal-spot") yield return HealSpotStops();
                     else if (parts[i] == "in-reach") yield return InReachStops();
+                    else if (parts[i] == "cracked-stone") yield return CrackedStoneStops();
                     EndClip();
                     _slow = 1;
                 }
