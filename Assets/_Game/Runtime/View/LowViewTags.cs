@@ -64,7 +64,7 @@ namespace CriticalMass.Runtime.View
                 RectTransform rt = marks[k];
                 if (rt == null || !rt.gameObject.activeSelf) continue;
                 Canvas c = canvases[k];
-                if (root && c != null) c = c.rootCanvas;
+                if (root && c != null && !c.isRootCanvas) c = c.rootCanvas;   // -tagLayer only: off, the tags sit on the root itself
                 UnityEngine.Camera uiCam = c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
                 Vector2 at = RectTransformUtility.WorldToScreenPoint(uiCam, rt.position);
                 // The fighter this mark was placed for: the one whose head projects onto it.

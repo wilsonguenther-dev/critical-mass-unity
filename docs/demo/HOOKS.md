@@ -348,3 +348,7 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
   the calls and ms of the engine's `Canvas.BuildBatch` and `PostLateUpdate.PlayerUpdateCanvases` where the player records
   them ("n/a" otherwise). `-canvasStillAt S` holds the clock for 10 s from match second S, as the film shots do; those lines
   say STILL. Without the flag nothing is hooked. A canvas that writes only on change shows about 0 in a still second.
+  Each line names the mode: `tagLayer on|off`.
+- **`-tagLayer` (OFF by default; `TagLayer.Override` for tests):** the name tags, the stun chip and the damage chevrons on
+  canvases of their own, written only on change (`Hud/TagLayer.cs`). Off, the HUDs are exactly the release's. Read when a
+  HUD is built. Measure it with two runs of one build, with and without the flag (docs/LOW-TIER-COST-LEDGER.md, item 4).

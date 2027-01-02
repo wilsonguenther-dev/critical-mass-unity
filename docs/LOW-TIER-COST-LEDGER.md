@@ -65,21 +65,23 @@ compressed in memory or streamed, effects are small.
    also rebuilds when that policy changes. Before, they were built and switched off (`ch.Shadow.enabled = shadowsOn`), so they
    drew nothing. Saves their mesh memory and one loading step per casting piece and per chunk. High is unchanged.
 
-4. **Name tags, stun chip and damage chevrons on canvases of their own, written only on change (branch demo/a1-tags-canvas;
-   merge only after the measurement below).** Before, the 20 name tags shared the depth HUD canvas with its panels and were
-   written twice a frame (DepthHud TickTags, then the late pass), and the stun chip and the chevrons were written every frame
-   on the mechanics HUD canvas, so those two canvases built their batches again every frame even in a still second (the
-   belief). Now the tags sit on a nested canvas that fills the same space and stands where they stood, each place, turn,
-   scale and alpha is written only when it changed (exact compare), and the panel test tries its places on an empty probe.
-   Same picture: same order among the panels (the nested canvas keeps its place in the hierarchy; sorting, camera, scale and
-   pixel snapping inherited), same scale at 1280x720, 1920x1080 and TV SIZE (the root canvas's scale factor; no scaler on
-   nested canvases), no masks anywhere above the tags, no raycaster needed (nothing here takes clicks).
-   **The one measurement that decides it** (older laptop, release player, Low): `-autoplay -autoplaySpeed 1 -quality Low
-   -canvasCount -canvasStillAt 75`, one match, on the build before the branch (commit 1 only) and the build with it. Read the
-   ten `[CM.Canvas] ... STILL` lines: before, "depth" and "mechanics" should show about one changed frame per frame; after,
-   "depth" near 0 and "depth tags" near 0. Then the perf report's PlayerUpdateCanvases p50 (and Canvas.BuildBatch in the line
-   where the player records it) over the whole match, and the NameTags slot. **Drop the change if PlayerUpdateCanvases p50
-   falls by less than 0.15 ms, or if the still "depth" count does not fall below half its frame count.**
+4. **Name tags, stun chip and damage chevrons on canvases of their own, written only on change, behind `-tagLayer` (OFF;
+   branch demo/a1-tags-canvas).** Off, DepthHud, MechanicsHud and LowViewTags build and write exactly as the release does:
+   no extra canvas is made, and every old write runs every frame. Before, the 20 name tags shared the depth HUD canvas with
+   its panels and were written twice a frame (DepthHud TickTags, then the late pass), and the stun chip and the chevrons
+   were written every frame on the mechanics HUD canvas, so those two canvases built their batches again every frame even
+   in a still second (the belief). On, the tags sit on a nested canvas that fills the same space and stands where they
+   stood, each place, turn, scale and alpha is written only when it changed (exact compare), and the panel test tries its
+   places on an empty probe. Same picture: same order among the panels (the nested canvas keeps its place in the
+   hierarchy; sorting, camera, scale and pixel snapping inherited), same scale at 1280x720, 1920x1080 and TV SIZE (the root
+   canvas's scale factor), no masks above the tags, no raycaster needed (nothing here takes clicks).
+   **The one measurement that decides it:** the SAME build, older laptop, release player, Low, two runs back to back:
+   `-autoplay -autoplaySpeed 1 -quality Low -canvasCount -canvasStillAt 75` and the same line with `-tagLayer` added.
+   Each `[CM.Canvas]` line names its mode. Read the ten STILL lines: off, "depth" and "mechanics" should show about one
+   changed frame per frame; on, "depth" and "depth tags" near 0. Then the perf report's PlayerUpdateCanvases p50 over the
+   match (and Canvas.BuildBatch where the player records it), and the NameTags slot. **Keep it off (and take it out) if
+   PlayerUpdateCanvases p50 falls by less than 0.15 ms, or if the still "depth" count does not fall below half its frame
+   count.** If it wins, `TagLayer.Default` becomes true.
 
 ## 4. For the integrator: changes that would show, not made
 

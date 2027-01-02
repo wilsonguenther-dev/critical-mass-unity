@@ -12,6 +12,8 @@ namespace CriticalMass.Runtime.Hud
     /// <summary>
     /// Measurement only: with <c>-canvasCount</c> on the command line, one "[CM.Canvas]" line a second; without it nothing is
     /// hooked and <see cref="Watch"/> returns at once (zero cost).
+    /// <para>Watched: "depth" and "mechanics" (the two HUD canvases) always; with -tagLayer also "depth tags", "stun" and
+    /// "chevrons" (the canvases that switch adds). Every line says which mode the build is in.</para>
     /// <para>What it counts, per watched HUD canvas: the frames in which at least one active RectTransform that belongs to that
     /// canvas (not to a canvas nested in it) was written. The engine sets Transform.hasChanged on every write, even one that
     /// puts the same value back (documented), and the same change notice is what tells a canvas to build its batch again. The
@@ -69,7 +71,7 @@ namespace CriticalMass.Runtime.Hud
             _update = StartByName("PostLateUpdate.PlayerUpdateCanvases");
             _stillAt = Number(Environment.GetCommandLineArgs(), StillFlag);
             Canvas.willRenderCanvases += Frame;
-            Debug.Log("[CM.Canvas] counting: Canvas.BuildBatch " + (_batch.Valid ? "recorded" : "n/a in this player") +
+            Debug.Log("[CM.Canvas] counting (tagLayer " + (TagLayer.On ? "on" : "off") + "): Canvas.BuildBatch " + (_batch.Valid ? "recorded" : "n/a in this player") +
                       ", PlayerUpdateCanvases " + (_update.Valid ? "recorded" : "n/a in this player") +
                       (_stillAt >= 0 ? ", clock held " + StillSeconds.ToString("0", CultureInfo.InvariantCulture) + " s from match second " +
                                        _stillAt.ToString("0.#", CultureInfo.InvariantCulture) : ""));
@@ -154,7 +156,7 @@ namespace CriticalMass.Runtime.Hud
             Still(dt);
             if (_since < 1f) return;
             var sb = new StringBuilder(160);
-            sb.Append("[CM.Canvas] ").Append(_frames).Append(" frames in ").Append(_since.ToString("0.00", CultureInfo.InvariantCulture)).Append(" s");
+            sb.Append("[CM.Canvas] tagLayer ").Append(TagLayer.On ? "on" : "off").Append(", ").Append(_frames).Append(" frames in ").Append(_since.ToString("0.00", CultureInfo.InvariantCulture)).Append(" s");
             if (_held) sb.Append(" STILL");
             sb.Append(": changed frames");
             for (int k = 0; k < Canvases.Count; k++)

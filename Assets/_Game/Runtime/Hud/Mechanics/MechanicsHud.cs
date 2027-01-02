@@ -199,6 +199,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         readonly CanvasGroup[] _chevGroup = new CanvasGroup[DamageDirection.Slots];
         /// <summary>The angle each chevron was last turned to (NaN: never), so it is turned only when the angle changes.</summary>
         readonly float[] _chevAngle = new float[DamageDirection.Slots];
+        /// <summary>TagLayer.On when this HUD was built: off, the stun chip and the chevrons are built and written as before.</summary>
+        bool _layered;
 
         // recap
         RectTransform _recap;
@@ -347,9 +349,14 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             MenuUi.Label(_stun, "Word", CMTokens.Display, UiScale.TypeBody, cream, TextAnchor.MiddleLeft, 56f, 0f, 180f, 52f, "STUNNED", 3f);
             // a canvas of its own (sorting, scale and pixel snapping inherited, no raycaster: it takes no clicks): it follows
             // the head every frame and its pie fills, and neither makes the panels' canvas build again
-            Canvas stunCanvas = _stun.gameObject.AddComponent<Canvas>();
-            stunCanvas.overrideSorting = false;
-            CriticalMass.Runtime.Hud.CanvasCount.Watch(stunCanvas, "stun");   // measurement only (-canvasCount)
+            // (-tagLayer only)
+            _layered = CriticalMass.Runtime.Hud.TagLayer.On;
+            if (_layered)
+            {
+                Canvas stunCanvas = _stun.gameObject.AddComponent<Canvas>();
+                stunCanvas.overrideSorting = false;
+                CriticalMass.Runtime.Hud.CanvasCount.Watch(stunCanvas, "stun");   // measurement only (-canvasCount)
+            }
             _stun.gameObject.SetActive(false);
 
             _dodge = MenuUi.Rt(_space, "Dodged");
@@ -371,14 +378,19 @@ namespace CriticalMass.Runtime.Hud.Mechanics
 
             // off-screen damage chevrons, on a canvas of their own that fills _space exactly and stands where they stood
             // (same places, same draw order; sorting, scale and pixel snapping inherited; no raycaster: no clicks)
-            RectTransform chevLayer = MenuUi.Rt(_space, "Damage Chevrons");
-            chevLayer.anchorMin = Vector2.zero;
-            chevLayer.anchorMax = Vector2.one;
-            chevLayer.pivot = new Vector2(0.5f, 0.5f);
-            chevLayer.offsetMin = chevLayer.offsetMax = Vector2.zero;
-            Canvas chevCanvas = chevLayer.gameObject.AddComponent<Canvas>();
-            chevCanvas.overrideSorting = false;
-            CriticalMass.Runtime.Hud.CanvasCount.Watch(chevCanvas, "chevrons");   // measurement only (-canvasCount)
+            // (-tagLayer only; off, they are _space's own children as before)
+            RectTransform chevLayer = _space;
+            if (_layered)
+            {
+                chevLayer = MenuUi.Rt(_space, "Damage Chevrons");
+                chevLayer.anchorMin = Vector2.zero;
+                chevLayer.anchorMax = Vector2.one;
+                chevLayer.pivot = new Vector2(0.5f, 0.5f);
+                chevLayer.offsetMin = chevLayer.offsetMax = Vector2.zero;
+                Canvas chevCanvas = chevLayer.gameObject.AddComponent<Canvas>();
+                chevCanvas.overrideSorting = false;
+                CriticalMass.Runtime.Hud.CanvasCount.Watch(chevCanvas, "chevrons");   // measurement only (-canvasCount)
+            }
             for (int i = 0; i < DamageDirection.Slots; i++)
             {
                 _chevAngle[i] = float.NaN;
@@ -665,6 +677,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     at = new Vector2(Mathf.Clamp(local.x, -halfW, halfW), Mathf.Clamp(local.y + up, -halfH, halfH));
                 }
             }
+            if (!_layered) { _stun.anchoredPosition = at; return; }
             Vector2 now = _stun.anchoredPosition;
             if (now.x != at.x || now.y != at.y) _stun.anchoredPosition = at;   // exact compare: written only when it moved
         }
@@ -777,15 +790,26 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                         {
                             Vector2 dir = DamageDirection.ScreenDir(vp);
                             RectTransform rt = _chev[i];
-                            // written only when the value changed (exact compare)
-                            Vector2 edge = DamageDirection.EdgePoint(dir, half, 46f), was = rt.anchoredPosition;
-                            if (was.x != edge.x || was.y != edge.y) rt.anchoredPosition = edge;
-                            float turn = DamageDirection.AngleDeg(dir) + 180f;
-                            if (!(turn == _chevAngle[i])) { _chevAngle[i] = turn; rt.localEulerAngles = new Vector3(0f, 0f, turn); }
-                            float s = DamageDirection.Scale(h.Dmg);
-                            Vector3 sc = rt.localScale;
-                            if (sc.x != s || sc.y != s || sc.z != 1f) rt.localScale = new Vector3(s, s, 1f);
-                            if (_chevGroup[i].alpha != alpha) _chevGroup[i].alpha = alpha;
+                            if (!_layered)
+                            {
+                                rt.anchoredPosition = DamageDirection.EdgePoint(dir, half, 46f);
+                                rt.localEulerAngles = new Vector3(0f, 0f, DamageDirection.AngleDeg(dir) + 180f);
+                                float s0 = DamageDirection.Scale(h.Dmg);
+                                rt.localScale = new Vector3(s0, s0, 1f);
+                                _chevGroup[i].alpha = alpha;
+                            }
+                            else
+                            {
+                                // -tagLayer: written only when the value changed (exact compare)
+                                Vector2 edge = DamageDirection.EdgePoint(dir, half, 46f), was = rt.anchoredPosition;
+                                if (was.x != edge.x || was.y != edge.y) rt.anchoredPosition = edge;
+                                float turn = DamageDirection.AngleDeg(dir) + 180f;
+                                if (!(turn == _chevAngle[i])) { _chevAngle[i] = turn; rt.localEulerAngles = new Vector3(0f, 0f, turn); }
+                                float s = DamageDirection.Scale(h.Dmg);
+                                Vector3 sc = rt.localScale;
+                                if (sc.x != s || sc.y != s || sc.z != 1f) rt.localScale = new Vector3(s, s, 1f);
+                                if (_chevGroup[i].alpha != alpha) _chevGroup[i].alpha = alpha;
+                            }
                             on = true;
                             shown++;
                         }

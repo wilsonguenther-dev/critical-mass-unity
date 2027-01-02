@@ -374,6 +374,24 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void TagLayerIsOffUnlessAsked()
+        {
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Default, "off by default until the measurement wins");
+            Assert.IsTrue(CriticalMass.Runtime.Hud.TagLayer.Asked(new[] { "x", "-TAGLAYER" }));
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Asked(new[] { "-tagLayers" }));
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Asked(null));
+            bool? was = CriticalMass.Runtime.Hud.TagLayer.Override;
+            try
+            {
+                CriticalMass.Runtime.Hud.TagLayer.Override = true;
+                Assert.IsTrue(CriticalMass.Runtime.Hud.TagLayer.On);
+                CriticalMass.Runtime.Hud.TagLayer.Override = false;
+                Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.On);
+            }
+            finally { CriticalMass.Runtime.Hud.TagLayer.Override = was; }
+        }
+
+        [Test]
         public void CanvasCountFlagsAreReadExactly()
         {
             Assert.IsTrue(CriticalMass.Runtime.Hud.CanvasCount.Has(new[] { "x", "-CANVASCOUNT" }, CriticalMass.Runtime.Hud.CanvasCount.Flag));
