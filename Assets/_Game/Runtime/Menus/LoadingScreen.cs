@@ -158,6 +158,8 @@ namespace CriticalMass.Runtime.Menus
         static LoadingScreen _instance;
         public static LoadingScreen Instance => _instance;
         public static bool IsOpen => _instance != null && _instance._open;
+        /// <summary>a1-faster-start S3: the screen covers everything (open, not fading, fully drawn): a long frame is not seen.</summary>
+        public static bool Opaque => _instance != null && _instance._open && !_instance._closing && _instance._group != null && _instance._group.alpha >= 0.999f;
         public static event Action Hidden;
         /// <summary>a1-faster-start S4: the screen starts its fade (FadeOutSeconds before Hidden): the match may run from here.</summary>
         public static event Action Lifting;
