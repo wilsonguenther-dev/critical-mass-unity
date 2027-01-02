@@ -1,4 +1,5 @@
 using System;
+using CriticalMass.Sim.Core;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Effects
@@ -15,6 +16,16 @@ namespace CriticalMass.Runtime.View.Effects
         public const float CrackStep = 0.5f;
         public const byte RingOnGround = 7;
 
+        // ---- a stomp that throws (-stompThrow)
+        public const byte RingShock = 10;
+        /// <summary>The ring runs from the foot to the slam's real radius in ShockSeconds and stands there for ShockStay while it goes out (s wall).</summary>
+        public const double ShockSeconds = 0.25, ShockStay = 0.2;
+        public const int ShockSegments = 56, ThrowStones = 22, ThrowPuffs = 24;
+        /// <summary>The ring's width, its dark rim inside the real radius, and how far it lies under the warning of a swing (u).</summary>
+        public const float ShockWide = 0.9f, ShockRim = 0.09f, UnderWarnings = 0.01f;
+        /// <summary>No dust and no stone of the blow starts this near my own fighter (u): the orange warning of a swing at me lies there.</summary>
+        public const double ClearOfMe = 2.2;
+
         /// <summary>The dark in a crack: warm, so it reads as depth in the ground and not as ink.</summary>
         public static readonly Color32 CrackDark = new Color32(48, 36, 42, 255);
 
@@ -22,8 +33,87 @@ namespace CriticalMass.Runtime.View.Effects
         private readonly Vector3[] _net = new Vector3[SlamCracks * 4];
         private readonly float[] _netShare = new float[SlamCracks * 4];
 
-        private void SpawnSlam(double t, double x, double z, float R, uint seed)
+        /// <summary>Where the outer edge of the ring is (u) at this share of its life: at r1 exactly after ShockSeconds and from then on. Reduced motion: at once.</summary>
+        public static float ShockAt(float r0, float r1, float t, bool calm)
         {
+            float u = calm ? 1f : Mathf.Clamp01(t * (float)((ShockSeconds + ShockStay) / ShockSeconds));
+            return Mathf.Lerp(r0, r1, 1f - (1f - u) * (1f - u));
+        }
+
+        private static bool AtMyFeet(World w, double x, double z)
+        {
+            int me = LocalSeat.Actor;
+            if (w == null || me < 0 || me >= w.ActorCount || !w.Actors[me].Alive) return false;
+            double dx = x - w.X[me], dz = z - w.Z[me];
+            return dx * dx + dz * dz < ClearOfMe * ClearOfMe;
+        }
+
+        /// <summary>The blow of a stomp that throws: the ring, and as it passes the ground jumps, more and bigger than under a plain one. The cracks and the
+        /// ring lie over the hill's paving, where the warning lay (DiscLift); a plain stomp's lie under it and are not seen there.</summary>
+        private void SpawnThrow(double t, double x, double z, float R, uint seed, World w)
+        {
+            double h = Ground(x, z);
+            Vector3 c = W(x, h, z);
+            bool calm = FeelGate.ReduceMotion;
+            AddRing(t, c, 0.5f, R, ShockWide, S(ShockSeconds + ShockStay), DustLight, RingShock);
+            AddMark(t, c + Vector3.up * (DiscLift(x, z, R) - SwingTelegraph.GroundLift), R, 0, seed, calm ? 0.0 : S(0.09), S(Dressing.GroundMarks.Kept ? HandedOver : 7.0));
+            int puffs = calm ? SlamPuffs : ThrowPuffs, stones = calm ? SlamStones / 3 : ThrowStones;
+            for (int k = 0; k < puffs; k++)
+            {
+                float a = (k + R01(seed, (uint)k) * 0.6f) / puffs * Mathf.PI * 2f, d = R * (k % 2 == 0 ? 0.68f + 0.24f * R01(seed, (uint)k + 90) : 0.3f + 0.3f * R01(seed, (uint)k + 90));
+                double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
+                if (!IsGround(px, pz) || AtMyFeet(w, px, pz)) continue;
+                AddPuff(t + S(ShockSeconds * 0.8 * d / R), W(px, Ground(px, pz) + 0.2, pz), seed, (uint)k, 0.78f, DustMid, 1);
+            }
+            for (int k = 0; k < stones; k++)
+            {
+                float a = (k + 0.7f * R01(seed, (uint)k + 40)) / stones * Mathf.PI * 2f, d = R * (0.2f + 0.68f * R01(seed, (uint)k + 50));
+                double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
+                if (!IsGround(px, pz) || AtMyFeet(w, px, pz)) continue;
+                AddChunk(t + S(ShockSeconds * 0.8 * d / R), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(GroundKinds.At(_map, px, pz)), 1.5f + 0.7f * R01(seed, (uint)k + 140), 0.36f);
+            }
+        }
+
+        /// <summary>The ring of a throw: cream behind a hard edge, a thin dark rim outside, its outermost line on the slam's radius and never past it; no team's
+        /// colour and not the orange of a warning. Nothing where there is no ground. It is drawn before, and lies under, every warning. 5 vertices a step.</summary>
+        private void DrawShockRing(FxMeshBuilder g, in Ring r, float t)
+        {
+            const int seg = ShockSegments;
+            if (!g.Room((seg + 1) * 5, seg * 18)) return;
+            float outer = ShockAt(r.R0, r.R1, t, FeelGate.ReduceMotion), run = (float)(ShockSeconds / (ShockSeconds + ShockStay));
+            float left = t <= run ? 1f : Mathf.Clamp01((1f - t) / (1f - run));
+            double x = SimX(r.P), z = SimZ(r.P);
+            float lift = DiscLift(x, z, r.R1) - UnderWarnings, edge = Mathf.Max(0f, outer - ShockRim), mid = Mathf.Max(0f, outer - r.Width * 0.4f), back = Mathf.Max(0f, outer - r.Width);
+            bool had = false;
+            float hadY = 0f;
+            for (int k = 0; k <= seg; k++)
+            {
+                float a = k % seg * Mathf.PI * 2f / seg, cos = Mathf.Cos(a), sin = Mathf.Sin(a);
+                double ox = x + cos * outer, oz = z + sin * outer;
+                bool on = IsGround(ox, oz) && IsGround(x + cos * mid, z + sin * mid);
+                float y = on ? (float)Ground(ox, oz) + lift : 0f;
+                if (on)
+                {
+                    int v = g.V(new Vector3((float)(x + cos * back), y, -(float)(z + sin * back)), A(r.Col, 0f));
+                    g.V(new Vector3((float)(x + cos * mid), y, -(float)(z + sin * mid)), A(r.Col, 0.5f * left));
+                    g.V(new Vector3((float)(x + cos * edge), y, -(float)(z + sin * edge)), A(r.Col, 0.95f * left));
+                    g.V(new Vector3((float)(x + cos * edge), y, -(float)(z + sin * edge)), A(Navy, 0.85f * left));
+                    g.V(new Vector3((float)ox, y, -(float)oz), A(Navy, 0.85f * left));
+                    if (had && Mathf.Abs(hadY - y) < CrackStep)
+                        for (int j = 0; j < 4; j++)
+                        {
+                            if (j == 2) continue;   // from the cream to the rim: the same line twice
+                            g.T(v - 5 + j, v + j, v + j + 1);
+                            g.T(v - 5 + j, v + j + 1, v - 4 + j);
+                        }
+                }
+                had = on; hadY = y;
+            }
+        }
+
+        private void SpawnSlam(double t, double x, double z, float R, uint seed, World w)
+        {
+            if (DemoHooks.StompThrows(w)) { SpawnThrow(t, x, z, R, seed, w); return; }
             double h = Ground(x, z);
             Vector3 c = W(x, h, z);
             bool calm = FeelGate.ReduceMotion;
