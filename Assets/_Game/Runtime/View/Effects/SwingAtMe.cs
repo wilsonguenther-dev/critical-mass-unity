@@ -15,6 +15,7 @@ namespace CriticalMass.Runtime.View.Effects
     /// </summary>
     public static class SwingAtMe
     {
+        /// <summary>hunt 3 (U5): it does not bring back the old word placement (a word beside a tag keeps its side, WorldWords).</summary>
         public const string PaleFlag = "-paleSwings";
         /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
         public static bool? Override;
