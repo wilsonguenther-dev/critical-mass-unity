@@ -173,6 +173,10 @@ namespace CriticalMass.Editor
                 d |= SetInt(so, "m_AdditionalLightShadowsSupported", 0);
                 d |= SetInt(so, "m_AdditionalLightsPerObjectLimit", 2);
                 d |= SetFloat(so, "m_ShadowDistance", 0f);
+                // Low tier: no camera renders post-processing (WorldLookBudgets.Low.Post is false, WorldPost turns the
+                // camera's post and its volume off), so nothing reads the volume stack. 1 = ViaScripting: URP stops
+                // blending every volume for every camera each frame and keeps one snapshot per camera instead.
+                d |= SetInt(so, "m_VolumeFrameworkUpdateMode", 1);
                 return d;
             });
             var medium = EnsureTier(UrpMediumPath, so =>
