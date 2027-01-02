@@ -798,8 +798,10 @@ namespace CriticalMass.Runtime.Menus
             _role = MenuUi.Label(Root, "Role", CMTokens.Ui, UiScale.TypeButton, Brass, TextAnchor.MiddleLeft, tx, 98f, tw, 38f, "", 3f);
             Fit(_name, 30);
             Fit(_role, UiScale.TypeMin);   // finisher: the two-line role ran past the panel and over DIFFICULTY
-            _diffLabel = MenuUi.Label(Root, "Difficulty", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft, tx, 140f, 130f, 26f, "DIFFICULTY", 2f);
-            BuildPips(Root, tx + 132f, 145f, 16f, 8f);
+            _diffLabel = MenuUi.Label(Root, "Difficulty", CMTokens.Ui, UiScale.TypeSmall, CMTokens.WithAlpha(Cream, 0.85f), TextAnchor.MiddleLeft, tx, 140f, 170f, 26f, "DIFFICULTY", 2f);
+            // a-screens: 130 px held DIFFICULTY only at 18, under the reading floor; 170 holds it at 24 (27 on a 720p picture
+            // shrinks it back a step inside the box) and the pips move along with it
+            BuildPips(Root, tx + 172f, 145f, 16f, 8f);
             _bio = MenuUi.Fit(MenuUi.Label(Root, "Bio", CMTokens.Ui, UiScale.TypeBody, Cream, TextAnchor.UpperLeft, tx, 176f, tw, 70f, "", 2f), 21);
             _bio.horizontalOverflow = HorizontalWrapMode.Wrap;
             _bio.lineSpacing = 1.05f;
