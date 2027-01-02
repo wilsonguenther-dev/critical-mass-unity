@@ -117,6 +117,8 @@ namespace CriticalMass.Runtime.Tests.Demo
                 };
                 tv.Refresh();   // a-screens: the page as a player sees it with the setting off, the reading floor on
                 List<string> before = all();
+                foreach (Text t in words)
+                    if (t.name == "Key") Assert.LessOrEqual(TextFit.LineHeightOf(t, t.fontSize), ((RectTransform)t.transform.parent).rect.height + 1f, "on its chip without TV size too: '" + t.text + "'");
                 TvSize.Override = true;
                 tv.Refresh();
                 foreach (Text t in words)

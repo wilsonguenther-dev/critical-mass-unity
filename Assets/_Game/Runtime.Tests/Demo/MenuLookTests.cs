@@ -68,6 +68,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase("ENTER   PRESS      ESC   BACK", "Enter   Press      Esc   Back")]
         [TestCase("31 SOUNDS   ·   CC0 1.0", "31 sounds   ·   CC0 1.0")]
         [TestCase("FREEZE BOTS (F2)", "Freeze bots (F2)")]
+        [TestCase("MOUSE (3RD PERSON)", "Mouse (3rd person)")]
+        [TestCase("SECOND 2ND, F2, R1", "Second 2nd, F2, R1")]
         [TestCase("MVP", "MVP")]
         [TestCase("KO", "KO")]
         [TestCase("+10", "+10")]
