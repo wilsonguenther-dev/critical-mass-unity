@@ -219,5 +219,25 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(QuietMoment.Menu, TierWait.Moment(false, false, false, false, false));
             StringAssert.StartsWith("Changing the picture quality", FrameGovernor.QualityLine, "sentence case, plain words");
         }
+
+        [Test]
+        public void TheQualityLineKeepsAFailureAndLeavesWithItsPage()
+        {
+            Assert.AreEqual("Settings could not be saved.\n" + FrameGovernor.QualityLine,
+                QualityNotice.Add("Settings could not be saved.", FrameGovernor.QualityLine), "hunt 2 T2: a failed save's warning stays beside it");
+            Assert.AreEqual(FrameGovernor.QualityLine, QualityNotice.Add(null, FrameGovernor.QualityLine));
+            Assert.AreEqual("a", QualityNotice.Add("a", null));
+            Assert.AreEqual(0, QualityNotice.Lines(null));
+            Assert.AreEqual(3, QualityNotice.Lines("a\nb\nc"), "the box is as tall as its lines");
+            int settings = QualityNotice.Page(5, true, true);
+            Assert.IsTrue(QualityNotice.Stays(1f, 3f, settings, settings), "T3: on the page it was raised on, for its seconds");
+            Assert.IsFalse(QualityNotice.Stays(4f, 3f, settings, settings), "its seconds are up");
+            Assert.IsFalse(QualityNotice.Stays(1f, 3f, settings, QualityNotice.Page(5, true, false)), "back to the pause page's first list");
+            Assert.IsFalse(QualityNotice.Stays(1f, 3f, settings, QualityNotice.Page(5, false, false)), "back in the match");
+            Assert.IsFalse(QualityNotice.Stays(1f, 3f, settings, QualityNotice.Page(3, true, true)), "another flow state");
+            Assert.AreEqual(18f, QualityNotice.Top(false, 1f), "in a match: near the top, as before");
+            Assert.GreaterOrEqual(QualityNotice.Top(true, 1f), 136f, "F3: under a menu's title band");
+            Assert.AreEqual(2f * QualityNotice.Top(true, 1f), QualityNotice.Top(true, 2f), 0.001f, "scaled with the screen");
+        }
     }
 }
