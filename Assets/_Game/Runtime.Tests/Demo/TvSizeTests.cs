@@ -158,22 +158,31 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             TvSize.Override = true;
             var bad = new List<string>();
-            var shape = new Vector2(1920f, 1080f);
-            ScreenContainmentTests.EachDemoPage((page, host) =>
+            try
             {
-                foreach (TvSpace s in host.GetComponentsInChildren<TvSpace>(true)) s.Refresh();
-                foreach (Canvas c in host.GetComponentsInChildren<Canvas>(true))
+                // The letters are as large as THIS screen asks for. Without the scale a page reads it from the screen the test
+                // happens to run on: one without a display is 640 x 480 and asks for 59 px letters that no television shows.
+                foreach (Vector2 shape in new[] { new Vector2(1280f, 720f), new Vector2(1920f, 1080f) })
                 {
-                    if (c.GetComponentsInParent<Canvas>(true).Length != 1) continue;
-                    foreach (KeyValuePair<Text, Rect> l in ScreenContainmentTests.Lines(c, shape))
+                    TvSize.ScaleOverride = HudLayout.Scale(shape.x, shape.y);
+                    ScreenContainmentTests.EachDemoPage((page, host) =>
                     {
-                        Rect r = l.Value;
-                        if (r.xMin < -864f - 2f || r.xMax > 864f + 2f || r.yMin < -486f - 2f || r.yMax > 486f + 2f)
-                            bad.Add(page + ": " + l.Key.name + " '" + l.Key.text + "' is in the outer edge " + r);
-                    }
-                    ScreenContainmentTests.CheckOne(page, c, shape, bad);
+                        foreach (TvSpace s in host.GetComponentsInChildren<TvSpace>(true)) s.Refresh();
+                        foreach (Canvas c in host.GetComponentsInChildren<Canvas>(true))
+                        {
+                            if (c.GetComponentsInParent<Canvas>(true).Length != 1) continue;
+                            foreach (KeyValuePair<Text, Rect> l in ScreenContainmentTests.Lines(c, shape))
+                            {
+                                Rect r = l.Value;
+                                if (r.xMin < -864f - 2f || r.xMax > 864f + 2f || r.yMin < -486f - 2f || r.yMax > 486f + 2f)
+                                    bad.Add(page + " @" + shape.x + "x" + shape.y + ": " + l.Key.name + " '" + l.Key.text + "' is in the outer edge " + r);
+                            }
+                            ScreenContainmentTests.CheckOne(page, c, shape, bad);
+                        }
+                    });
                 }
-            });
+            }
+            finally { TvSize.ScaleOverride = null; }
             Assert.IsEmpty(bad, string.Join("\n", bad));
         }
 
