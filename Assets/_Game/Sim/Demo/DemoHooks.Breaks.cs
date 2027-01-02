@@ -132,6 +132,17 @@ namespace CriticalMass.Sim.Core
             return at;
         }
 
+        /// <summary>Does a wall or crate stand on square i that fighter id's blows break? own = it is his own side's.</summary>
+        public static bool BreaksWallAt(World w, int id, int i, out bool own)
+        {
+            own = false;
+            byte t = w.Map.Cells[i];
+            if (t != Cell.Barricade && t != Cell.LowWall || !Breakable(w, id, i % w.Map.Width, i / w.Map.Width)) return false;
+            foreach (Barricade b in w.Barricades) if (b.Active && b.Cz * w.Map.Width + b.Cx == i) own = b.Team == w.Actors[id].Team;
+            return true;
+        }
+        public static bool BreaksWallAt(World w, int id, int i) => BreaksWallAt(w, id, i, out _);
+
         /// <summary>The wall or crate on that square is one fighter id's blows damage.</summary>
         static bool Breakable(World w, int id, int cx, int cz)
         {

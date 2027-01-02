@@ -25,7 +25,7 @@ namespace CriticalMass.Sim.Core
         Wall, Stack, Walls,
         Friends, Heal, KeepUp,
 
-        /// <summary>A Builder's first wall of the match stands: a wrong one can be broken again. Said once, with the first jobs or without.</summary>
+        /// <summary>A Builder who has built runs into a wall his blows break, and no enemy is near. Said once, with the first jobs or without.</summary>
         BreakOwn,
 
         // for everybody
@@ -107,7 +107,7 @@ namespace CriticalMass.Sim.Core
         World _world;
         GuideMemory _memory;
         bool _fresh, _jobs, _own;
-        int _head, _tick, _job, _at, _known, _did;
+        int _head, _tick, _job, _at, _known, _did, _breakAt;
         ClassId _cls;
         double _last, _whoAt, _since, _hatchedAt, _ring, _healShown, _breakShown, _pillarShown, _flewAt, _ownShown, _wallShown;
         bool _atWall, _pillar, _arrived, _stood, _had, _fed, _dug, _back, _tnt, _crater, _wall, _stack, _healed, _warned, _here, _breakTold;
@@ -138,6 +138,7 @@ namespace CriticalMass.Sim.Core
             _ring = _healShown = _breakShown = _pillarShown = _ownShown = _wallShown = 0;
             _atWall = _pillar = _arrived = _stood = _had = _fed = _dug = _back = _tnt = _crater = _wall = _stack = _healed = _warned = _breakTold = false;
             _known = _did = _at = 0;
+            _breakAt = -1;
             for (int s = 1; s <= (int)GuideStep.Hatch; s++) if (memory != null && memory.Knows((GuideStep)s)) _known |= 1 << s;
             _fresh = true;
             Step = GuideStep.None;
@@ -243,15 +244,74 @@ namespace CriticalMass.Sim.Core
             return aside;
         }
 
-        /// <summary>He is a Builder, has built, and his blows break it again (DemoHooks.Breaks): true for ReadFor seconds of the match, once.</summary>
+        /// <summary>He is a Builder, has built, and a wall his blows break (DemoHooks.Breaks) is in the way he is going, with no enemy near: true for
+        /// ReadFor seconds, once a match. It goes at once when an enemy comes or the wall falls, and when he leaves the wall and has had time to read it; without that time it may come once more.</summary>
         bool TellBreak(World w, int me, double dt)
         {
             if (_breakTold || !_wall || _cls != ClassId.Builder || w.Demo == null || !DemoHooks.Cfg(w).Breaks.OwnWalls) return false;
-            _breakTold = Is(_known, GuideStep.BreakOwn) || _breakShown >= ReadFor;
+            _breakTold = Is(_known, GuideStep.BreakOwn);
             if (_breakTold) return false;
-            if (w.Actors[me].Alive) _breakShown += dt;
-            Did(GuideStep.BreakOwn);
-            return true;
+            bool calm = w.Actors[me].Alive && !EnemyNear(w, me);
+            if (_breakAt >= 0 && !(calm && DemoHooks.BreaksWallAt(w, me, _breakAt) && (_breakShown < ReadFor * 0.5 || Away(w, me, _breakAt) <= WallLeft)))
+            {
+                _breakAt = -1;
+                _breakTold = _breakShown >= ReadFor * 0.5;
+                return false;
+            }
+            if (_breakAt < 0)
+            {
+                _breakAt = calm ? WallInTheWay(w, me) : -1;
+                if (_breakAt < 0) return false;
+                Did(GuideStep.BreakOwn);
+                return true;
+            }
+            _breakShown += dt;
+            _breakTold = _breakShown >= ReadFor;
+            return !_breakTold;
+        }
+
+        /// <summary>His own side's wall is in the way when he pushes against it: he has just built it, and is not to break it for walking up to it. The
+        /// other side's already when it lies on his next steps.</summary>
+        public const double WallTouch = 0.35, WallSteps = 3, WallLeft = 4, EnemyIsNear = 7;
+
+        /// <summary>The square of the wall fighter me is walking into and can break, -1 when there is none. He has to be walking, and it has to be the first
+        /// thing in his way.</summary>
+        public static int WallInTheWay(World w, int me)
+        {
+            Actor a = w.Actors[me];
+            double mx = w.Inputs[me].MoveX, mz = w.Inputs[me].MoveZ, len = Math.Sqrt(mx * mx + mz * mz);
+            if (!a.Alive || a.AirLen > 0 || len < 0.3) return -1;
+            mx /= len;
+            mz /= len;
+            double body = Collide.ActorRadius(w, me);
+            for (double d = 0; d <= body + WallSteps; d += 0.1)
+            {
+                int cx = JsMath.FloorToInt(w.X[me] + mx * d), cz = JsMath.FloorToInt(w.Z[me] + mz * d);
+                if (!MapGrid.InBounds(w.Map, cx, cz)) return -1;
+                int i = cz * w.Map.Width + cx;
+                if (TerrainHeight.LiftAt(w.Map, cx, cz) > TerrainHeight.ActorLevel(w, me)) return -1;   // raised ground comes first
+                if (MapGrid.IsWalkableType(w.Map.Cells[i])) continue;
+                return DemoHooks.BreaksWallAt(w, me, i, out bool own) && (!own || d <= body + WallTouch) ? i : -1;
+            }
+            return -1;
+        }
+
+        static double Away(World w, int me, int i)
+        {
+            double dx = i % w.Map.Width + 0.5 - w.X[me], dz = i / w.Map.Width + 0.5 - w.Z[me];
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        /// <summary>Somebody of the other side is a few steps away: not the moment to read about walls and pillars.</summary>
+        static bool EnemyNear(World w, int me)
+        {
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                if (!w.Actors[i].Alive || w.Actors[i].Team == w.Actors[me].Team || DemoHooks.Benched(w, i)) continue;
+                double dx = w.X[i] - w.X[me], dz = w.Z[i] - w.Z[me];
+                if (dx * dx + dz * dz <= EnemyIsNear * EnemyIsNear) return true;
+            }
+            return false;
         }
 
         /// <summary>He is a Miner who has not opened a wall yet and comes by one.</summary>
@@ -266,7 +326,7 @@ namespace CriticalMass.Sim.Core
             if (k < 0) return false;
             DecorationDef d = w.Map.Decorations[k];
             double dx = d.Cx + 0.5 - w.X[me], dz = d.Cz + 0.5 - w.Z[me];
-            if (dx * dx + dz * dz > PillarNear * PillarNear || Topple.ModeFor(d, w.X[me], w.Z[me]) != Topple.Ramp) return false;
+            if (dx * dx + dz * dz > PillarNear * PillarNear || Topple.ModeFor(d, w.X[me], w.Z[me]) != Topple.Ramp || EnemyNear(w, me)) return false;
             _pillarShown += dt;
             return true;
         }
