@@ -45,7 +45,7 @@ namespace CriticalMass.Runtime.Input
         /// <summary>Action names in the Player map bound to game buttons, parallel to Buttons.</summary>
         private static readonly string[] ButtonActions = { "Jump", "Attack", "Ability", "Interact", "DigPlace", "Pause", "Scoreboard", "Dodge", "Cancel", "Guard" };
         private static readonly B[] Buttons = { B.Jump, B.Attack, B.Ability, B.Interact, B.DigPlace, B.Pause, B.Scoreboard, B.Dodge, B.Cancel, B.Guard };
-        private const int AttackAction = 1, AbilityAction = 2;   // their places in the two arrays above
+        private const int AttackAction = 1, AbilityAction = 2, DigPlaceAction = 4;   // their places in the two arrays above
 
         /// <summary>The human's input between two sim steps; SimDriverBehaviour calls State.Fill once per tick.</summary>
         public HumanInputState State { get; } = new HumanInputState();
@@ -394,8 +394,10 @@ namespace CriticalMass.Runtime.Input
             // An attack or ability button held on the mouse goes on aiming at the cursor, however long the player walks on the keys.
             bool attackHeld = cursorView && HeldByMouse(_actions[AttackAction]);
             bool mouseHeld = attackHeld || (cursorView && HeldByMouse(_actions[AbilityAction]));
+            // The Builder's tool is used where his box stands: using it is not aiming, with either button (AimDeviceArbiter.ButtonAims).
+            bool usesTool = UsesTool();
             // The walk-to-pointer KEY (Y) follows the mouse-button rule: it takes the aim only when the mouse has moved this match.
-            if (mousePressed || mouseHeld || walkPressed) _devices.NotePointerPressed(nowT);
+            if (AimDeviceArbiter.ButtonAims(attackHeld || walkPressed, mousePressed || mouseHeld, usesTool)) _devices.NotePointerPressed(nowT);
             if (fromKeys || keyAim) _devices.NoteKeys(nowT, keyAim, arrowsMove);
             AimResolver.Mode aimWas = Aim.Current;
             AimResolver.Mode aimNow = _devices.Decide(nowT, aimWas);
@@ -408,9 +410,9 @@ namespace CriticalMass.Runtime.Input
             // attack at the cursor (a held attack is input to the idle rule already): his swings follow the cursor while the camera catches up.
             Gamepad padNow = Gamepad.current;
             _touched = pointerMoved || stickUsed || CriticalMass.Runtime.Camera.GroundView.HandTurned || m.sqrMagnitude > 0f || (attackHeld && Aim.Current == AimResolver.Mode.Pointer)
-                       || (kbd != null && kbd.anyKey.wasPressedThisFrame)
-                       || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
-                           || mouse.middleButton.wasPressedThisFrame || mouse.scroll.ReadValue().sqrMagnitude > 0f))
+                       || (kbd != null && kbd.anyKey.wasPressedThisFrame && !usesTool)
+                       || (mouse != null && (((mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
+                           || mouse.middleButton.wasPressedThisFrame) && !usesTool) || mouse.scroll.ReadValue().sqrMagnitude > 0f))
                        || (padNow != null && ControlBindings.GamepadUsed(padNow));
 
             // Walk to pointer acts only while the mouse aims; lock facing only while the keys aim (b14: they no longer share a key).
@@ -518,6 +520,15 @@ namespace CriticalMass.Runtime.Input
             if (PointerGround(cam, w, out double sx, out double sz)) State.SetAim(sx, sz);
             else State.ClearAim();
             FinishAim(w, AimDevice.Mouse, false, false, 0, 0);
+        }
+
+        /// <summary>A Builder on his feet presses or holds F or the ability button and nothing else of the mouse: he uses his tool.</summary>
+        bool UsesTool()
+        {
+            World w = _driver != null ? _driver.World : null;
+            InputAction use = _actions[AbilityAction], dig = _actions[DigPlaceAction], hit = _actions[AttackAction];
+            bool on = (use != null && use.IsPressed()) || (dig != null && dig.IsPressed());
+            return on && !(hit != null && hit.IsPressed()) && BuilderToolbelt.Applies(w, LocalSeat.Actor) && w.Actors[LocalSeat.Actor].Alive;
         }
 
         /// <summary>The control driving this action now is on the mouse.</summary>
@@ -637,7 +648,7 @@ namespace CriticalMass.Runtime.Input
                 Reach = abilityPress ? cfg.Abilities.FarmerRoots.CastRange : lw != null ? lw.Range : cc.AttackRange,
                 ArcDeg = lw != null ? lw.ArcDeg : cc.AttackArcDeg,
                 TntRange = cfg.Abilities.DemolitionsTnt.ThrowRange + cfg.Abilities.DemolitionsTnt.BlastRadius,
-                TntLead = Math.Min(cfg.Abilities.DemolitionsTnt.FuseTicks / cfg.SimHz, AimAssistTunables.TntLeadMaxSeconds),
+                TntLead = Math.Min(DemoHooks.TntFuse(w, cfg.Abilities.DemolitionsTnt.FuseTicks) / cfg.SimHz, AimAssistTunables.TntLeadMaxSeconds),
                 MendRange = CombatFeel.MendRange(cfg),
                 ThirdPerson = thirdPerson,
                 Swinging = self.SwingPending,

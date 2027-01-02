@@ -485,7 +485,7 @@ namespace CriticalMass.Sim.Core
             b.FromX = w.X[id];
             b.FromZ = w.Z[id];
             b.ThrownTick = w.Tick;
-            b.BlastTick = w.Tick + Durations.T30(w.Config, cfg.FuseTicks * HutChoices.FuseScale(w, a.Team));   // b15-hook: SHORT FUSE (x 1 with the rule off)
+            b.BlastTick = w.Tick + Durations.T30(w.Config, DemoHooks.TntFuse(w, cfg.FuseTicks) * HutChoices.FuseScale(w, a.Team));   // b15-hook: SHORT FUSE (x 1 with the rule off); demo-hook
             b.LandTick = Math.Min(b.BlastTick, w.Tick + Durations.T30(w.Config, cfg.FlightTicks));
             s.TntReadyTick[id] = w.Tick + CombatFeel.TntCooldown(w.Config); // b15: the combat feel TNT cooldown under the rule (through Durations.T30)
             s.Stats.TntThrown++;

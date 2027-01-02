@@ -204,7 +204,12 @@ namespace CriticalMass.Sim.Core
 
         static void StepThrow(World w, FeelDemoState s, int i, Actor a)
         {
-            if (CastBroken(w, s, i, a, ClassId.Demolitions)) return;
+            if (CastBroken(w, s, i, a, ClassId.Demolitions))
+            {
+                // his press was taken and then knocked out of his hand: say so (the press itself was never refused, so nobody else would)
+                if (a.Alive && a.Cls == ClassId.Demolitions) PlayerSeat.Refuse(w, i, PlayerReasons.ButtonDigPlace, PlayerReasons.RefusedStaggered);
+                return;
+            }
             bool now = w.Tick >= s.CastAt[i];
             w.Inputs[i].Terraform = now;   // the held-back press reaches the shared throw on this tick, along the aim of this tick
             if (now) s.CastKind[i] = FeelCast.None;

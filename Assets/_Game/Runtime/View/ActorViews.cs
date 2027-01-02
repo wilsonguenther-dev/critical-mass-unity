@@ -1086,12 +1086,13 @@ namespace CriticalMass.Runtime.View
                 ModelView m = _barricades[i];
                 if (m == null) continue;
                 m.SetActive(on);
-                if (!on) { CriticalMass.Runtime.View.WallDamage.BarricadeDamage.Sync(i, m, b, cfg.Abilities.MinerBarricade.MaxHp, false); continue; }
+                double full = on ? CriticalMass.Runtime.View.Affordance.WorldReactions.FullHp(w, i) : cfg.Abilities.MinerBarricade.MaxHp;   // a Builder's tall wall has its own
+                if (!on) { CriticalMass.Runtime.View.WallDamage.BarricadeDamage.Sync(i, m, b, full, false); continue; }
                 count++;
                 double x = b.Cx + 0.5, z = b.Cz + 0.5;
                 m.Transform.localPosition = SimSpace.ToWorld(x, GroundHeight(map, x, z) - BridgeGive.Dip(map, x, z), z);
                 m.Transform.localRotation = Quaternion.identity;
-                string state = ArtMapping.BarricadeState(b.Hp, cfg.Abilities.MinerBarricade.MaxHp);
+                string state = ArtMapping.BarricadeState(b.Hp, full);
                 for (int k = 0; k < m.Renderers.Length; k++)
                 {
                     Renderer r = m.Renderers[k];
@@ -1100,7 +1101,7 @@ namespace CriticalMass.Runtime.View
                 }
                 m.SetMaterial(ArtMaterials.ForTeam(m.Spec, b.Team));
                 // wall-damage-1: damage stages ON the barricade (pieces askew, cracks, lean), the per-hit shake, the break.
-                CriticalMass.Runtime.View.WallDamage.BarricadeDamage.Sync(i, m, b, cfg.Abilities.MinerBarricade.MaxHp, true);
+                CriticalMass.Runtime.View.WallDamage.BarricadeDamage.Sync(i, m, b, full, true);
             }
             return count;
         }

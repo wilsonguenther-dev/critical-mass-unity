@@ -98,7 +98,7 @@ namespace CriticalMass.Runtime.Game
             Debug.Log($"[CM.Quality] automatic: {QualitySettings.names[AutoQuality.LevelOf(_auto.Step)]} (step {_auto.Step + 1} of {AutoQuality.Steps}, {when}), because: {_auto.Reason}");
 
         /// <summary>Draws at the remembered step from now on. Only where nobody sees it: it may rebuild the scenery.</summary>
-        void UseAutomaticStep()
+        void UseAutomaticStep(bool player = false)
         {
             int step = WantedStep();   // a1 S1: the remembered step, or the safe one for a match while the check is owed
             _appliedStep = step;
@@ -108,7 +108,7 @@ namespace CriticalMass.Runtime.Game
             _baseLevel = AutoQuality.LevelOf(step);
             RequestedQuality = QualitySettings.names[_baseLevel];
             _thermalDropped = false;
-            SetLevel(_baseLevel);
+            SetLevel(_baseLevel, player: player);
         }
 
         void ResetDynamicScale()
@@ -125,7 +125,7 @@ namespace CriticalMass.Runtime.Game
             if (choice >= QualitySettings.names.Length) choice = -1;
             if (choice == _choice || _fixedByRun)
             {
-                SetLevel(QualitySettings.GetQualityLevel());
+                SetLevel(QualitySettings.GetQualityLevel(), mayWait: true);   // another setting: a tier still owed keeps waiting
                 return;
             }
             _choice = choice;
@@ -134,7 +134,7 @@ namespace CriticalMass.Runtime.Game
                 if (!_autoReady) LoadAutomatic();   // safe mode never read it
                 _auto.Forget();
                 SaveAutomatic();
-                UseAutomaticStep();
+                UseAutomaticStep(player: true);
                 LogAutomatic("chosen again in Settings");
                 return;
             }
@@ -144,13 +144,14 @@ namespace CriticalMass.Runtime.Game
             _baseLevel = choice;
             RequestedQuality = QualitySettings.names[choice];
             _thermalDropped = false;
-            SetLevel(choice);
+            SetLevel(choice, player: true);
             Debug.Log($"[CM.Quality] the player chose {QualitySettings.names[choice]}");
         }
 
         /// <summary>The old scene is gone and the next one is not built yet: a waiting step costs nothing here (GameBootstrap.Build, so every restart).</summary>
         public static void BetweenScenes()
         {
+            LandBetweenScenes();   // a1-calm-drop: a tier owed since a fight lands before the next world is built
             if (_live == null || !_live.Automatic) return;
             _live.EndMatch();
             // a1 S1: every menu gives the owed check a look (a quiet moment); with the check done, one look a start as before.

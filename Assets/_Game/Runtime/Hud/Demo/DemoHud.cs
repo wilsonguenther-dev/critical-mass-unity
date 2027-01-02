@@ -420,8 +420,8 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[] Share = new string[101];
         public static string Percent(int n) { n = Mathf.Clamp(n, 0, 100); return Share[n] ??= n.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%"; }
 
-        /// <summary>Over the egg when you feed it, in the box's own words (WorldWords writes it as "Azure fed it +25").</summary>
-        public static string FedPop(TeamId team, int gain) => (team == TeamId.Azure ? "Azure" : "Crimson") + " fed it +" + gain;
+        /// <summary>Over the egg when you feed it: who did. How much he gave stands at the top ("The egg ate 10"); the egg's own sum beside it (+100) was a second number for one meal.</summary>
+        public static string FedPop(TeamId team) => team == TeamId.Azure ? "Azure fed it" : "Crimson fed it";
 
         /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
         public const string DarkCrystals = "Dark crystals", CrystalSource = "Dark crystals: can turn it wild";

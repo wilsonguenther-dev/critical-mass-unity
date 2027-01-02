@@ -212,6 +212,8 @@ namespace CriticalMass.Runtime.Game
                 Application.Quit(0);
                 return;
             }
+            _me = this;
+            _pretendHot = GamePaths.HasFlag(PretendHotFlag);
             _dataDir = GamePaths.DataDir;
             if (SessionKeeper.ToolRun) return;
             string[] args = Environment.GetCommandLineArgs();
@@ -276,11 +278,32 @@ namespace CriticalMass.Runtime.Game
             SetLevel(level);
         }
 
-        void SetLevel(int level)
+        /// <summary>
+        /// Puts a quality level in force. a1-calm-drop: what costs no rebuild applies at once (the Unity quality level, with its
+        /// shadows and pipeline asset; the render scale, whose pixel budget and floor follow the level; the frames queued). The tier
+        /// (RenderTier), which rebuilds the scenery, follows at once too unless mayWait: then, while he stands in a fight, it waits
+        /// for a quiet moment (TierWait; LandTier). player: his own choice on a settings page, never held: the line that says so
+        /// goes up first, and the whole change (the quality level's own expensive changes and the rebuild) is made one frame later,
+        /// so the line is on the screen before the frame that stands still.
+        /// </summary>
+        void SetLevel(int level, bool mayWait = false, bool player = false)
         {
             level = Mathf.Clamp(level, 0, QualitySettings.names.Length - 1);
+            if (player && !_playerNow && (level != QualitySettings.GetQualityLevel() || level != RenderTier.Level))
+            {
+                _playerLevel = level;
+                _playerAt = Time.frameCount + 1;
+                ShowNotice(QualityLine, 3f);
+                return;
+            }
             if (level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, true);
-            RenderTier.Set(level);
+            QuietMoment now = mayWait ? QuietNow() : QuietMoment.None;
+            int tier = _tierWait.Ask(level, RenderTier.Level, now, player || !mayWait);
+            if (tier >= 0)
+                RenderTier.Set(tier, player ? "the player's own choice" : mayWait ? "the automatic drop" : "the start, a new match or the loading card",
+                    player ? "at once, with the line on the screen" : mayWait ? TierWait.Words(now) : "at once");
+            else if (_tierWait.Owed >= 0)
+                Debug.Log($"[CM.Quality] {QualitySettings.names[level]} at once (render scale, shadows); the scenery's level waits for a quiet moment, not in the fight (owed: {_tierWait.Merged})");
             ApplyPixels();
             int queued = FramePolicy.MaxQueuedFrames(level, SafeMode);
             if (QualitySettings.maxQueuedFrames != queued) QualitySettings.maxQueuedFrames = queued;
@@ -446,15 +469,60 @@ namespace CriticalMass.Runtime.Game
             _thermalThread.Start();
         }
 
+        // ── a1-calm-drop: the tier that rebuilds the scenery waits for a moment nobody sees ──
+
+        /// <summary>The one line on the screen while his own quality change rebuilds the scenery (sentence case, the reading floor).</summary>
+        public const string QualityLine = "Changing the picture quality...";
+
+        readonly TierWait _tierWait = new TierWait();
+        int _playerLevel = -1, _playerAt;
+        bool _playerNow;
+        static FrameGovernor _me;
+
+        static QuietMoment QuietNow()
+        {
+            Flow.FlowState f = Flow.GameFlow.State;
+            return TierWait.Moment(false, Menus.LoadingScreen.Opaque, f == Flow.FlowState.Results, CriticalMass.Runtime.Menu.PauseMenu.AnyOpen,
+                f == Flow.FlowState.Match || f == Flow.FlowState.Off);
+        }
+
+        /// <summary>Every frame: his own change one frame after its line; an owed tier at the first quiet moment, once.</summary>
+        void LandTier(QuietMoment now)
+        {
+            if (_playerLevel >= 0)
+            {
+                if (Time.frameCount < _playerAt && now != QuietMoment.NewMatch) return;
+                int p = _playerLevel;
+                _playerLevel = -1;
+                _playerNow = true;
+                try { SetLevel(p, player: true); }
+                finally { _playerNow = false; }
+                return;
+            }
+            int t = _tierWait.Land(now);
+            if (t >= 0) RenderTier.Set(t, "the automatic drop, owed since the fight", TierWait.Words(now));
+        }
+
+        /// <summary>The old scene is gone and the next is not built: whatever is owed lands now, so the next world is built at it once.</summary>
+        static void LandBetweenScenes()
+        {
+            if (_me != null && _me.enabled) _me.LandTier(QuietMoment.NewMatch);
+        }
+
+        /// <summary>a1-calm-drop, to see it: -pretendHot makes the machine report a serious thermal state from a minute after the start
+        /// (any platform), so the drop and its owed rebuild can be watched in a match. Never on without the flag.</summary>
+        public const string PretendHotFlag = "-pretendHot";
+        bool _pretendHot;
+
         void UpdateThermal()
         {
-            bool hot = _thermal >= 2;
+            bool hot = _thermal >= 2 || _pretendHot && Time.realtimeSinceStartup > 60f;
             if (hot && !_thermalDropped && _baseLevel > 0)
             {
                 _thermalDropped = true;
                 RuntimeCounters.ThermalDrops++;
                 Debug.LogWarning("[CM.Governor] the machine reports a serious thermal state; one quality step lower until it cools");
-                SetLevel(QualitySettings.GetQualityLevel() - 1);
+                SetLevel(QualitySettings.GetQualityLevel() - 1, mayWait: true);
                 _coolSince = -1f;
             }
             else if (!hot && _thermalDropped)
@@ -463,7 +531,7 @@ namespace CriticalMass.Runtime.Game
                 else if (Time.realtimeSinceStartup - _coolSince > 300f)
                 {
                     _thermalDropped = false;
-                    SetLevel(QualitySettings.GetQualityLevel() + 1);
+                    SetLevel(QualitySettings.GetQualityLevel() + 1, mayWait: true);
                 }
             }
         }
@@ -529,6 +597,7 @@ namespace CriticalMass.Runtime.Game
                 if (slow != null) Debug.Log("[CM.Governor] " + slow);
             }
 
+            LandTier(QuietNow());
             TickDynamicScale(dt);
             TickAutomatic(dt);
 
@@ -680,9 +749,9 @@ namespace CriticalMass.Runtime.Game
             if (string.IsNullOrEmpty(Notice)) return;
             float s = Mathf.Max(0.5f, Screen.height / 1080f);
             if (_style == null) _style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            _style.fontSize = Mathf.RoundToInt(18 * s);
-            float w = 760 * s;
-            GUI.Box(new Rect((Screen.width - w) / 2f, 18 * s, w, (Notice.Contains("\n") ? 64 : 38) * s), Notice, _style);
+            _style.fontSize = Mathf.RoundToInt(Mathf.Max(18f, 24f * s));   // a1-calm-drop: the reading floor (24 at 1080p, 18 at the least)
+            float w = 760 * s, line = Mathf.Max(_style.fontSize * 1.3f, 30f * s);
+            GUI.Box(new Rect((Screen.width - w) / 2f, 18 * s, w, (Notice.Contains("\n") ? 2f : 1f) * line + 14f * s), Notice, _style);
         }
     }
 }

@@ -56,6 +56,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>The side without the kaiju can take it out of the other side's hands: DemoHooks.SecondHalf.cs. Off; waits for a yes.
         /// Fingerprinted only while it is on.</summary>
         public SecondHalfDemoConfig SecondHalf = new SecondHalfDemoConfig();
+        /// <summary>The second press on a short wall makes the whole piece a tall one: DemoHooks.TallWalls.cs. Off; waits for a yes.
+        /// Fingerprinted only while it is on.</summary>
+        public TallWallsDemoConfig TallWalls = new TallWallsDemoConfig();
 
         /// <summary>Picking in one go gets faster: DemoHooks.QuickPicks.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public QuickPicksDemoConfig QuickPicks = new QuickPicksDemoConfig();
@@ -65,7 +68,7 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju does not strike somebody it has just stunned: DemoHooks.FairClaw.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public FairClawDemoConfig FairClaw = new FairClawDemoConfig();
 
-        /// <summary>A TNT's own share at the edge: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        /// <summary>A TNT's own share at the edge and its own fuse: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public BigBangDemoConfig BigBang = new BigBangDemoConfig();
 
         public DemoConfig Clone()
@@ -83,6 +86,7 @@ namespace CriticalMass.Sim.Config
             c.Waking = Waking.Clone();
             c.KaijuSense = KaijuSense.Clone();
             c.SecondHalf = SecondHalf.Clone();
+            c.TallWalls = TallWalls.Clone();
             c.QuickPicks = QuickPicks.Clone();
             c.FairClasses = FairClasses.Clone();
             c.FairClaw = FairClaw.Clone();

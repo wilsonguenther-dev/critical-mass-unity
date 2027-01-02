@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1223 fields.
+1231 fields.
 
 ## (top level)
 
@@ -1303,6 +1303,12 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.KaijuSense.StepOut` | true | bool | `Assets/_Game/Sim/Demo/DemoHooks.KaijuSense.cs` | Everybody steps out of its slam and its claw, not only who hunts it. |
 | `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out stays down for most of what is left: then nobody has it. |
 | `Depth.Demo.SecondHalf.DownSeconds` | 105 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | For this long, instead of KaijuConfig.KoSeconds. |
+| `Depth.Demo.TallWalls.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | The second press on a short wall makes the whole piece a tall one, which only the builder's own side clears with a jump. |
+| `Depth.Demo.TallWalls.RaiseReach` | 1.25 | double | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | He means the wall when he aims this near to the middle of one of its squares (from above, the top of a wall lies over the ground behind it). |
+| `Depth.Demo.TallWalls.PocketCells` | 3 | int | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | A wall may close off a corner of so many squares with nobody in it; a bigger piece of ground never. |
+| `Depth.Demo.TallWalls.BotBreakCells` | 12 | double | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | A computer player walks round a tall wall when that is at most so many squares longer than straight on; else it breaks an enemy's. |
+| `Depth.Demo.TallWalls.BotRaiseEnemyRange` | 8 | double | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | A computer Builder raises his own short wall while an enemy is this near on its other side. |
+| `Depth.Demo.TallWalls.BotTallMost` | 1 | int | `Assets/_Game/Sim/Demo/DemoHooks.TallWalls.cs` | And has at most so many tall ones standing. |
 | `Depth.Demo.QuickPicks.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | Each further pick without letting go of the button is faster; a hit, or a load handed in, starts from the beginning. For every class and both sides the same, and for the computer fighters too. |
 | `Depth.Demo.QuickPicks.Faster` | 0.82 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five and a half seconds, and from the sixth on he has time to let go at the number he wants. |
 | `Depth.Demo.QuickPicks.Least` | 0.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five and a half seconds, and from the sixth on he has time to let go at the number he wants. |
@@ -1310,5 +1316,6 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.FairClasses.MakesRoom` | Miner | ClassId | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | The class that makes room, if the side has one. |
 | `Depth.Demo.FairClaw.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | Whom the grown kaiju's stomp or claw has stunned, neither of them hits again before he could do something about it. For both sides the same. |
 | `Depth.Demo.FairClaw.After` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | This long after the stun is over (real s). |
-| `Depth.Demo.BigBang.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | The thrown TNT has its own share at the edge. Both sides the same; her plate, every other blast and what she does to herself are not touched. |
+| `Depth.Demo.BigBang.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | The thrown TNT has its own share at the edge and its own fuse. Both sides the same; her plate, every other blast and what she does to herself are not touched. |
 | `Depth.Demo.BigBang.EdgeShare` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | What is left of a TNT's damage at its edge, instead of PhysicsConfig.BlastEdgeDamageShare. |
+| `Depth.Demo.BigBang.FuseTicks` | 33 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | From the throw to the blast, in ticks of 1/30 s, instead of DemolitionsTntConfig.FuseTicks (45). It flies for 12 of them, so the red ring is seen for 0.7 s after it has landed: no shorter. |

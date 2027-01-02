@@ -512,6 +512,41 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(-1, WorldReactions.BarricadeLeft01(w, slot));
         }
 
+        /// <summary>A Builder's wall has its own full health (short 40, tall 120, a Miner's barricade another), and a class does not hit stone as hard as people: bar and count
+        /// must use the wall's and the last blow's.</summary>
+        [Test]
+        public void TheBarOnABuildersWallCountsItsOwnHealthAndTheLastBlow()
+        {
+            World w = Field(ClassId.Builder, true);
+            w.Walls.Piece[Me] = (byte)BuildPiece.Wall;
+            int code = 0;
+            for (int k = 0; k < 64 && code != BuilderWalls.Built; k++)
+            {
+                double turn = k * Math.PI / 8, far = 1.6 + 0.4 * (k / 16);
+                code = BuilderWalls.Build(w, Me, w.X[Me] + Math.Cos(turn) * far, w.Z[Me] + Math.Sin(turn) * far);
+            }
+            if (code != BuilderWalls.Built) Assert.Ignore("no room for a wall where he starts");
+            int slot = -1;
+            for (int i = 0; i < w.Barricades.Length; i++) if (BuilderWalls.IsWallSlot(w, i)) slot = i;
+            Barricade b = w.Barricades[slot];
+            double full = BuilderWalls.SlotMaxHp(w, slot), blow = full / 4;
+            Assert.AreEqual(full, WorldReactions.FullHp(w, slot), 1e-9);
+            Assert.AreEqual(1.0, WorldReactions.BarricadeLeft01(w, slot), 1e-9, "a new wall is whole");
+            b.Team = TeamId.Crimson;
+            w.X[Me] = b.Cx + 1.5;
+            w.Z[Me] = b.Cz + 0.5;
+            var rx = new WorldReactions();
+            rx.Read(w, 1);
+            b.Hp -= blow;
+            rx.Read(w, 2);
+            var focus = new ProgressFocus();
+            focus.Update(w, Me, rx, 2.2);
+            Assert.IsTrue(focus.Has);
+            Assert.AreEqual(0.75, focus.Value01, 1e-9);
+            Assert.AreEqual(0.5, focus.Next01, 1e-9);
+            Assert.AreEqual(3, focus.HitsLeft, "three more of the same");
+        }
+
         [Test]
         public void WallHitStagesAndProgressAreTheSims()
         {
