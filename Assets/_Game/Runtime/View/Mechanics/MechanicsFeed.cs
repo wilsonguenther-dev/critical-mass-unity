@@ -360,6 +360,12 @@ namespace CriticalMass.Runtime.View.Mechanics
             double len = e.Value > 0 ? e.Value / w.Config.SimHz : 0.4 * Math.Max(0.01, Pace);
             StunStart[v] = now;
             StunLen[v] = len;
+            if (e.Cause == DamageCause.KaijuSlam && DemoHooks.StompThrows(w) && e.DirX * e.DirX + e.DirZ * e.DirZ > 1e-9)
+            {
+                StunDirX[v] = e.DirX;   // the way he flies. Below, a stomp has no source to come from and he would fall on his back wherever he looked
+                StunDirZ[v] = e.DirZ;
+                return;
+            }
             double sx = e.B >= 0 && e.B < w.ActorCount ? w.X[e.B] : e.X, sz = e.B >= 0 && e.B < w.ActorCount ? w.Z[e.B] : e.Z;
             double dx = w.X[v] - sx, dz = w.Z[v] - sz, d = Math.Sqrt(dx * dx + dz * dz);
             StunDirX[v] = d > 1e-6 ? dx / d : -Math.Cos(w.Actors[v].Facing);
