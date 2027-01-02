@@ -1195,6 +1195,15 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Put(0, ClassId.Builder, aimX - dd * dx, aimZ - dd * dz);
             W.Terraform.Mode[0] = (byte)TerraformMode.Dig;   // the DIG tool, empty-handed: a Place with nothing carried is -2 too
             W.Terraform.Carried[0] = 0;
+            // The camera is a spring on the frame clock (CameraFollow.Step, FollowOmega 9; CameraFollowTarget feeds it the driver's
+            // FrameDt, real time up to 0.1 s): the Puts above took him ~50 u from his pad in one frame, six quick frames leave the
+            // camera still flying after him, and a cursor worked out on this frame was ray-cast on the next one through a camera
+            // that had moved on (online run: "v-2 at 48,4 (type 0)" for cell 46,6: 2-3 u along the pad-to-him line). A player's
+            // camera is never behind a teleport when he digs: cut it home and let it settle before the cursor is placed.
+            var lens = Object.FindAnyObjectByType<global::CriticalMass.Runtime.Camera.CameraFollowTarget>();
+            if (lens != null) lens.CutHome();
+            yield return null;
+            yield return null;
             // The game reads the cursor on the plane at the ground height of HIS cell (HumanInputSource.PointerGround ->
             // GroundHeight.TryAimPoint), not of the aimed cell; ScreenOf draws the point at the aimed cell's own height, so on
             // raised or sunk ground the aim landed on a neighbouring cell (a wall or a keep-out: refused). Put the cursor where
