@@ -336,7 +336,7 @@ namespace CriticalMass.Runtime.Hud
             for (int t = 0; t < 2; t++)
             {
                 bool on = t == _plusTeam && _plusAge < PlusSeconds;
-                DemoHudUi.Show(_plus[t], false);   // round 2: a bare +1 was never explained: out
+                DemoHudUi.Show(_plus[t], on);
                 if (!on) continue;
                 float k = _plusAge / PlusSeconds;
                 _plus[t].canvasRenderer.SetAlpha(Mathf.Clamp01((1f - k) * 2.5f));

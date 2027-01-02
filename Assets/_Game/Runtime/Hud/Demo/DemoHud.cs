@@ -164,7 +164,7 @@ namespace CriticalMass.Runtime.Hud
 
         public const string HatchesIn = "Egg opens", Corruption = "Corruption", AtFull = "100%: attacks all";
         /// <summary>The load's box names what is in his arms: "Carrying 2" left open of what.</summary>
-        public const string Carrying = "Biomass", Low = "", You = "You", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string Carrying = "Biomass", Low = "Low!", You = "You", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "Down until the end";
