@@ -347,5 +347,23 @@ namespace CriticalMass.Runtime.Tests.Demo
             // the pad's words become glyphs: B is a key word of the hint line
             Assert.IsFalse(InputGlyphs.ForToken("B", ControlDevice.Gamepad).IsEmpty);
         }
+        [Test]
+        public void ASettingsTabsLinesLeadUpAndRoundToItsOwnTabButton()
+        {
+            MenuItem tab = new GameObject("Own tab", typeof(RectTransform)).AddComponent<MenuItem>();
+            tab.transform.SetParent(_go.transform, false);
+            var lines = new List<MenuItem>();
+            for (int i = 0; i < 3; i++)
+            {
+                MenuItem it = new GameObject("Line " + i, typeof(RectTransform)).AddComponent<MenuItem>();
+                it.transform.SetParent(_go.transform, false);
+                lines.Add(it);
+            }
+            PauseMenu.ChainLines(lines, tab);
+            Assert.AreSame(tab, lines[0].navigation.selectOnUp, "up from the first line: its own tab, never CONTROLS");
+            Assert.AreSame(lines[1], lines[0].navigation.selectOnDown);
+            Assert.AreSame(lines[0], lines[1].navigation.selectOnUp);
+            Assert.AreSame(tab, lines[2].navigation.selectOnDown, "down from the last line: round to its own tab");
+        }
     }
 }

@@ -1201,6 +1201,7 @@ namespace CriticalMass.Runtime.Menu
             int tabs = tabNames.Count;
             _tabPages = new GameObject[tabs];
             _tabButtons = new MenuItem[tabs];
+            _tabFirst = new MenuItem[tabs];
             // Four tabs keep the original layout; more share the row up to the Back button.
             float tabStride = tabs <= 4 ? 250f : 1060f / tabs, tabW = tabs <= 4 ? 230f : tabStride - 14f;
             for (int i = 0; i < tabs; i++)
@@ -1215,11 +1216,21 @@ namespace CriticalMass.Runtime.Menu
                 MenuItem.Kind.Button, UiScale.TypeButton, true, CMTokens.Display);
             back.Submitted = ShowRoot;
 
+            // Pad walk: each tab's lines lead up and round to that tab's own button (ChainInTab reads _chainTab).
+            _chainTab = 0;
             _tabPages[0] = BuildControls(page);
+            _chainTab = 1;
             _tabPages[1] = BuildAudio(page);
+            _chainTab = 2;
             _tabPages[2] = BuildVideo(page);
+            _chainTab = 3;
             _tabPages[3] = BuildGame(page);
-            for (int e = 0; e < extraTabs.Count; e++) _tabPages[4 + e] = BuildExtraTab(page, extraTabs[e]);
+            for (int e = 0; e < extraTabs.Count; e++)
+            {
+                _chainTab = 4 + e;
+                _tabPages[4 + e] = BuildExtraTab(page, extraTabs[e]);
+            }
+            _chainTab = 0;
             // hud-containment-1: a tab taller than the panel scrolls inside it (above the status line), never past its edge
             for (int i = 0; i < tabs; i++)
                 if (_tabPages[i] != null)
@@ -1246,7 +1257,7 @@ namespace CriticalMass.Runtime.Menu
             }
             for (int i = 0; i < tabs; i++)
             {
-                MenuItem first = FirstItem(_tabPages[i]);
+                MenuItem first = _tabFirst[i] != null ? _tabFirst[i] : FirstItem(_tabPages[i]);   // pad walk: the line its first line leads up from
                 Navigation n = _tabButtons[i].navigation;
                 n.selectOnDown = first;
                 _tabButtons[i].navigation = n;
@@ -1988,15 +1999,32 @@ namespace CriticalMass.Runtime.Menu
             GameSettings.ShakeScale = steps[((at + (d < 0 ? -1 : 1)) % n + n) % n];
         }
 
+        /// <summary>The settings tab whose lines are being built now (BuildSettings sets it): ChainInTab leads them to its button.</summary>
+        int _chainTab;
+
+        /// <summary>Each settings tab's first chained line: down from the tab's button goes there.</summary>
+        MenuItem[] _tabFirst;
+
         void ChainInTab(List<MenuItem> items)
+        {
+            bool known = _tabButtons != null && _chainTab >= 0 && _chainTab < _tabButtons.Length;
+            ChainLines(items, known ? _tabButtons[_chainTab] : null);
+            if (known && items.Count > 0 && _tabFirst != null && _chainTab < _tabFirst.Length && _tabFirst[_chainTab] == null) _tabFirst[_chainTab] = items[0];
+        }
+
+        /// <summary>
+        /// Pad walk: a tab's lines in a column, up from the first and down from the last to the tab's OWN button (it was always
+        /// the CONTROLS button, whose down led into a hidden page and did nothing). Pure; tests.
+        /// </summary>
+        public static void ChainLines(IList<MenuItem> items, Selectable ownTab)
         {
             for (int i = 0; i < items.Count; i++)
             {
                 var n = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = i == 0 ? (Selectable)_tabButtons[0] : items[i - 1],
-                    selectOnDown = i + 1 < items.Count ? items[i + 1] : (Selectable)_tabButtons[0],
+                    selectOnUp = i == 0 ? ownTab : items[i - 1],
+                    selectOnDown = i + 1 < items.Count ? items[i + 1] : ownTab,
                 };
                 items[i].navigation = n;
             }
