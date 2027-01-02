@@ -183,7 +183,11 @@ namespace CriticalMass.Runtime.Hud.Player
                 else if (e.Type == SimEventType.AttackStart) _answered = false;
                 else if (e.Type == SimEventType.AttackContact)
                 {
-                    if (!_answered && e.Value <= 0 && RockAnswer.Touched(w, me, e.DirX, e.DirZ, out double rx, out double rz)) Tags.OnCantBreak(w, rx, rz, PlayerReasons.StructureSolid);
+                    if (!_answered && e.Value <= 0)
+                    {
+                        if (RockAnswer.Touched(w, me, e.DirX, e.DirZ, out double rx, out double rz)) Tags.OnCantBreak(w, rx, rz, PlayerReasons.StructureSolid);
+                        else if (Tags.Rock.FellShort(w, me, e.DirX, e.DirZ)) Tags.OnRefused(w, me, ActionTags.StepCloser, PlayerReasons.RefusedBlockedPlace, 970);
+                    }
                     _answered = false;
                 }
             }

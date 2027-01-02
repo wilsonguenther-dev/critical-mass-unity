@@ -63,6 +63,9 @@ namespace CriticalMass.Runtime.View.Affordance
         public double LocalBarricadeAt = -1;
         /// <summary>What his last blow took off it: a class hits stone harder or softer than people.</summary>
         public double LocalBlow;
+        /// <summary>The raised block he struck last (the sandbox), and the most hits it has had left since he began on it.</summary>
+        public int LocalBlock = -1, LocalBlockMost;
+        public double LocalBlockAt = -1;
         /// <summary>Counters for tests and the report.</summary>
         public int Hits, Breaks, Builds;
 
@@ -78,8 +81,8 @@ namespace CriticalMass.Runtime.View.Affordance
             for (int i = 0; i < Pulses.Length; i++) Pulses[i].T0 = double.NegativeInfinity;
             _next = 0;
             Hits = Breaks = Builds = 0;
-            LocalWallCell = LocalPillar = LocalBarricade = -1;
-            LocalWallAt = LocalPillarAt = LocalBarricadeAt = -1;
+            LocalWallCell = LocalPillar = LocalBarricade = LocalBlock = -1;
+            LocalWallAt = LocalPillarAt = LocalBarricadeAt = LocalBlockAt = -1;
         }
 
         public WorldReactions() { Reset(); }
@@ -169,6 +172,9 @@ namespace CriticalMass.Runtime.View.Affordance
                         if (e.A == LocalActor) { LocalWallCell = e.B; LocalWallAt = now; }
                         break;
                     }
+                    case SimEventType.StructureHit:
+                        if (e.A == LocalActor && e.B == PlayerReasons.StructureBlock) StruckBlock(w, (int)Math.Floor(e.Z) * w.Map.Width + (int)Math.Floor(e.X), e.Value > 0, now);
+                        break;
                     case SimEventType.ToppleHit:
                     {
                         Dir(w, e.A, e.X, e.Z, out double dx, out double dz);
@@ -323,6 +329,23 @@ namespace CriticalMass.Runtime.View.Affordance
             return (int)Math.Round(l * Math.Max(1, 2 * w.Config.Abilities.MinerWallBreak.HitsPerState));
         }
 
+        void StruckBlock(World w, int cell, bool gave, double now)
+        {
+            int left = gave ? BlockHitsLeft(w, LocalActor, cell) : -1;   // the last level of a path stays whatever he does: no count then
+            if (cell != LocalBlock || now - LocalBlockAt > ProgressFocus.FocusSeconds || left + 1 > LocalBlockMost) LocalBlockMost = left + 1;
+            (LocalBlock, LocalBlockAt) = (cell, left > 0 ? now : -1);
+        }
+
+        /// <summary>Swings until the raised block on this square is down to the ground fighter me stands on, one per swing that reaches it. -1 = none stands there.</summary>
+        public static int BlockHitsLeft(World w, int me, int cell)
+        {
+            MapDef m = w.Map;
+            if (w.Demo == null || cell < 0 || cell >= m.Cells.Length || !TerrainHeight.Raised(m, cell)) return -1;
+            int levels = m.Lift[cell] - DemoHooks.GroundUnder(w, w.X[me], w.Z[me]), full = Math.Max(1, Math.Min(255, (int)w.Config.Depth.Demo.Breaks.BlockHits));
+            if (levels <= 0) return -1;
+            return (levels - 1) * full + (m.WallHp[cell] > 0 && m.WallHp[cell] < full ? m.WallHp[cell] : full);
+        }
+
         /// <summary>Health share left of barricade slot i (-1 = inactive).</summary>
         public static double BarricadeLeft01(World w, int i)
         {
@@ -418,6 +441,7 @@ namespace CriticalMass.Runtime.View.Affordance
             if (rx.LocalWallAt > best && WorldReactions.WallLeft01(w, rx.LocalWallCell) >= 0) { best = rx.LocalWallAt; pick = 1; }
             if (rx.LocalPillarAt > best && WorldReactions.PillarLeft01(w, rx.LocalPillar) >= 0) { best = rx.LocalPillarAt; pick = 2; }
             if (rx.LocalBarricadeAt > best && WorldReactions.BarricadeLeft01(w, rx.LocalBarricade) >= 0) { best = rx.LocalBarricadeAt; pick = 3; }
+            if (rx.LocalBlockAt > now - FocusSeconds && rx.LocalBlockAt >= best && WorldReactions.BlockHitsLeft(w, me, rx.LocalBlock) > 0) pick = 4;   // one blow on a block and the walls beside it: the block stands longer
             if (pick == 1)
             {
                 int i = rx.LocalWallCell;
@@ -433,6 +457,14 @@ namespace CriticalMass.Runtime.View.Affordance
                 Hit(dd.Cx + 0.5, dd.Cz + 0.5, WorldReactions.PillarLeft01(w, k), 1.0 / Math.Max(1, c.Abilities.Topple.HitsToTopple), ReactKind.Pillar);
                 HitsLeft = w.Topple.Hp[k];
                 Lift = 2.6;
+            }
+            else if (pick == 4)
+            {
+                int i = rx.LocalBlock, left = WorldReactions.BlockHitsLeft(w, me, i);
+                double most = Math.Max(left, rx.LocalBlockMost);
+                Hit(i % w.Map.Width + 0.5, i / w.Map.Width + 0.5, left / most, 1 / most, ReactKind.Block);
+                HitsLeft = left;
+                Lift = 0.9;
             }
             else if (pick == 3)
             {
