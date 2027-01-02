@@ -18,7 +18,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
     /// The HUD side of the new classes and the physics lane, on its own canvas (sorting 13: over the HUD and the kill feed,
     /// under the interactive layer): the class kit panel for Demolitions, Builder and Healer (the second ability, its
     /// cooldown, charges and the binding through InputGlyphs; the team biomass bank for a Builder's team), the stun badge,
-    /// the "DODGED" tick and the "JUMP" hint inside a slam, off-screen damage chevrons, the "you were hit by" recap while
+    /// the "Dodged" tick and the "JUMP" hint inside a slam, off-screen damage chevrons, the "you were hit by" recap while
     /// down, and the minimap and full map markers for ladders, bridges, your team's mines, drops and TNT, with legend rows.
     /// View only; never writes the sim. Added to the driver by MechanicsWorldViewInstaller.
     /// </summary>
@@ -350,7 +350,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             _dodgeGroup.blocksRaycasts = false;
             VectorShape dp = MenuUi.Shape(_dodge, "Panel", ShapeKind.Banner, 0f, 0f, 220f, 56f, brass, 10f);
             dp.OutlinePx = 4f;
-            MenuUi.Label(_dodge, "Word", CMTokens.Display, UiScale.TypeButton, navy, TextAnchor.MiddleCenter, 0f, 0f, 220f, 56f, "DODGED", 0f);
+            MenuUi.Label(_dodge, "Word", CMTokens.Display, UiScale.TypeButton, navy, TextAnchor.MiddleCenter, 0f, 0f, 220f, 56f, "Dodged", 0f);
             _dodge.gameObject.SetActive(false);
 
             _jump = MenuUi.Rt(_space, "Jump Hint");

@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Hud.Player
     {
         static readonly string[] Places =
         {
-            "CAN'T BUILD HERE", "TOO CLOSE TO A BASE", "TOO CLOSE TO THE EGG", "NOT ON THE HILL", "TOO CLOSE TO THE HILL", "TOO CLOSE TO A BULB", "TOO CLOSE TO THE CRYSTALS", "TOO CLOSE TO A SPRING",
+            "Can't build here", "Too close to a base", "Too close to the egg", "Not on the hill", "Too close to the hill", "Too close to biomass", "Too close to the crystals", "Too close to a spring",
         };
         static readonly string[] PlacesSmall = Array.ConvertAll(Places, s => s.ToLowerInvariant());
 
@@ -23,11 +23,11 @@ namespace CriticalMass.Runtime.Hud.Player
         /// <summary>The same for the prompt, which writes small.</summary>
         public static string PlaceSmall(KeepOut k) => PlacesSmall[(int)k];
 
-        public const string StepBack = "STEP BACK, YOU'RE IN THE WAY", Wait = "WAIT A MOMENT", NoGroundThere = "NO GROUND THERE", NotOnABridge = "NOT ON A BRIDGE", SomethingThere = "SOMETHING STANDS THERE",
-            NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoBlock = "NO BLOCK TO PLACE: DIG ONE FIRST", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
-            SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
-            NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG", BringBiomass = "FIRST PICK UP BIOMASS FOR THE EGG",
-            NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST", NothingEats = "NOTHING EATS THIS NOW";
+        public const string StepBack = "Step back, you're in the way", Wait = "Wait a moment", NoGroundThere = "No ground there", NotOnABridge = "Not on a bridge", SomethingThere = "Something stands there",
+            NoGroundInReach = "No ground in reach", LoadFull = "You can't carry more ground", NoBlock = "No block to place: dig one first", NoHole = "No hole there to fill", NotGround = "Only ground can be dug", ClosesTheWay = "That would close the way",
+            SomeoneThere = "Someone is standing there", HoldsBiomass = "First take your biomass to the egg", HoldsCrystals = "First take your crystals to the egg", NothingLeft = "Nothing left here",
+            NotForHim = "Your class can't take dark crystals", HandsFull = "Arms full", NoButton = "Your class has nothing on this button", AtTheEgg = "This only works at the egg", BringBiomass = "First pick up biomass for the egg",
+            NothingToClean = "Nothing to clean now", GettingUp = "You're getting up", JustHit = "You've just been hit", KaijuHit = "The kaiju just hit you", SwingFirst = "Finish your swing first", NothingEats = "No egg to feed now";
         /// <summary>The throw button with crystals in hand (a sentence already: it is the prompt's).</summary>
         public const string CrystalsStay = "Dark crystals can't be thrown", NothingToThrow = "Nothing to throw yet";
 
@@ -84,7 +84,7 @@ namespace CriticalMass.Runtime.Hud.Player
             bool dig = button == PlayerReasons.ButtonDigPlace;
             switch (why)
             {
-                case PlayerReasons.RefusedCooldown: return ReadyIn(a.Cls == ClassId.Demolitions && dig ? "TNT READY" : "READY", Seconds(w, a, me, button));
+                case PlayerReasons.RefusedCooldown: return ReadyIn(a.Cls == ClassId.Demolitions && dig ? "TNT ready" : "Ready", Seconds(w, a, me, button));
                 case PlayerReasons.RefusedStaggered: return a.StandUp > 0 ? GettingUp : a.HitStunTicks > 0 || a.KVx != 0 || a.KVz != 0 ? HitBy(w, a) : button == PlayerReasons.ButtonDodge && a.SwingPending ? SwingFirst : Wait;
                 case PlayerReasons.RefusedNotYourClass: return dig ? NoButton : null;
                 case PlayerReasons.RefusedOutOfRange: return dig && a.Cls == ClassId.Healer ? AtTheEgg : null;
@@ -96,7 +96,7 @@ namespace CriticalMass.Runtime.Hud.Player
             }
         }
 
-        static readonly string[] HitByClass = Array.ConvertAll(KillWords.ClassUpper, s => "THE ENEMY " + s + " JUST HIT YOU");
+        static readonly string[] HitByClass = Array.ConvertAll(KillWords.ClassNames, s => "The enemy " + s + " just hit you");
 
         /// <summary>He is still reeling from a blow: whose? Somebody read "Staggered" with nobody beside him and asked by what.</summary>
         static string HitBy(World w, Actor a)
@@ -108,7 +108,7 @@ namespace CriticalMass.Runtime.Hud.Player
 
         /// <summary>He pressed before he was there: how far past the reach it is still one step, and how far it is worth a word.</summary>
         public const double AStep = 1.3, InSight = 4;
-        static readonly string[] Step = { "ONE STEP CLOSER TO THE EGG", "ONE STEP CLOSER TO THE BULB", "ONE STEP CLOSER TO THE CRYSTALS" }, Closer = { "CLOSER TO THE EGG", "CLOSER TO THE BULB", "CLOSER TO THE CRYSTALS" };
+        static readonly string[] Step = { "One step closer to the egg", "One step closer to the biomass", "One step closer to the crystals" }, Closer = { "Closer to the egg", "Closer to the biomass", "Closer to the crystals" };
 
         /// <summary>The nearest thing a little too far off that would take his load or give him something, or null. What he carries goes before what he could pick up.</summary>
         static string TooFar(World w, int me)
@@ -164,7 +164,7 @@ namespace CriticalMass.Runtime.Hud.Player
         static string ReadyIn(string what, double seconds)
         {
             int n = (int)Math.Ceiling(seconds);
-            return n <= 0 ? Wait : what + " IN " + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " s";
+            return n <= 0 ? Wait : what + " in " + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + (n == 1 ? " second" : " seconds");
         }
     }
 }

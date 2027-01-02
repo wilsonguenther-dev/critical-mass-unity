@@ -191,7 +191,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void EveryFaceHasItsNameAndOneShortSentence()
         {
-            Assert.AreEqual("Healer: keeps everyone standing", Face(ClassId.Healer));
+            Assert.AreEqual("Healer: heals the team", Face(ClassId.Healer));
             Assert.AreEqual("Warrior: holds the hill", Face(ClassId.Warrior));
             foreach (ClassId c in ClassIds.All)
             {
@@ -330,10 +330,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheWordBlockedSaysWhoseHitItWas()
         {
-            Assert.AreEqual("BLOCKED", ActionTags.Whose("BLOCKED", false, false), "the full game keeps its word");
-            Assert.AreEqual("BLOCKED YOUR HIT", ActionTags.Whose("BLOCKED", true, false));
-            Assert.AreEqual("YOU BLOCKED IT", ActionTags.Whose("BLOCKED", true, true));
-            Assert.AreEqual("DODGED", ActionTags.Whose("DODGED", true, false));
+            Assert.AreEqual("Blocked", ActionTags.Whose("Blocked", false, false), "the full game keeps its word");
+            Assert.AreEqual("They blocked your hit", ActionTags.Whose("Blocked", true, false));
+            Assert.AreEqual("You blocked it", ActionTags.Whose("Blocked", true, true));
+            Assert.AreEqual("Dodged", ActionTags.Whose("Dodged", true, false));
             foreach (string s in new[] { ActionTags.HeBlocked, ActionTags.IBlocked }) Assert.AreEqual(WorldWords.Rank("BLOCKED"), WorldWords.Rank(s));
         }
 

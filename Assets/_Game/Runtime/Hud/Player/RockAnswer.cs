@@ -16,7 +16,7 @@ namespace CriticalMass.Runtime.Hud.Player
     public sealed class RockAnswer
     {
         /// <summary>For a Miner with a cracked wall beside the dark one: that is the piece he is looking for.</summary>
-        public const string LightStones = "HIT THE LIGHT STONES";
+        public const string LightStones = "Hit the cracked wall";
 
         public const int AgainTicks = 90;   // 3 s from one blow to the next: still the same try
         public const double SamePlace = 2, EnemyNear = 3, LightNear = 3, QuietSeconds = 20;
