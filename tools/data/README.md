@@ -4,12 +4,20 @@ One record of a match, the same from a headless, a played and a filmed one, and 
 nothing happens, where nobody goes, what is broken.
 
     tools/data/run-matches.sh --matches 48 --out /tmp/a                     # headless, about a second a match; bots play every seat
+    tools/data/run-matches.sh --matches 48 --player middling --out /tmp/a   # a stand-in for a person: newcomer, middling or strong
     tools/data/match_report.py /tmp/a --out a.html                          # many matches; give one file for one match
     tools/data/match_report.py /tmp/a --against /tmp/b --names "old,new" --out ab.html
     python3 tools/data/test_match_data.py                                   # the format and the formulas
 
 `run-matches.sh --root CHECKOUT` plays another checkout with this recorder. Same seeds in both folders: the report then compares match
 by match, which finds smaller differences. Needs Unity 6000.3.28f1 installed, not running.
+
+**Who plays.** The enemies are those of the demo (`--reds Balanced`; also Gentle, Hard and Off). Records made before this was an option had
+them Off: then the player's side runs away with the match, and those numbers say nothing about the demo of today. With `--player` a stand-in
+for a person plays (`Person.cs`): late hands, and a side that does not count him as one of its computer fighters.
+
+**Is it still open near the end?** The page says, with 4:00, 2:00, 1:30 and 1:00 left: how far apart the sides are, who leads, in how many
+matches the gap can still be caught (a hill second is one point), how often the lead changes after that, and how often who leads then wins.
 
 **A played or filmed match** writes a record only when asked, into a folder that exists:
 in the Editor, menu Critical Mass / Dev / Match record (files in `Logs/match-records`); in a built game, `-matchRecord FOLDER`; a game

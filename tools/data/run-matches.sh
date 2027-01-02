@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Headless matches, one record each: the C# compiler and the Mono that come with Unity, no Editor, no graphics, no licence.
-#   tools/data/run-matches.sh --matches 40 --out DIR [--seed0 7001] [--class all|Warrior|...] [--rules demo|normal] [--jobs 4] [--root CHECKOUT]
+#   tools/data/run-matches.sh --matches 40 --out DIR [--seed0 7001] [--class all|Warrior|...] [--rules demo|normal] [--reds Balanced|Gentle|Hard|Off] [--player bot|newcomer|middling|strong] [--jobs 4] [--root CHECKOUT]
 # --root measures another checkout of the game with this recorder (to compare two versions: same seeds, two folders).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; MINE="$(cd "$HERE/../.." && pwd)"; ROOT="$MINE"
@@ -8,7 +8,7 @@ N=6; OUT=""; JOBS=4; MORE=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --matches) N="${2:?}" ;; --out) OUT="${2:?}" ;; --jobs) JOBS="${2:?}" ;; --root) ROOT="$(cd "${2:?}" && pwd)" ;;
-    --seed0|--class|--rules) MORE+=("$1" "${2:?}") ;;
+    --seed0|--class|--rules|--reds|--player) MORE+=("$1" "${2:?}") ;;
     *) sed -n '2,5p' "${BASH_SOURCE[0]}" >&2; exit 64 ;;
   esac
   shift 2
@@ -26,7 +26,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/cm-match-data.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 "$S/NetCoreRuntime/dotnet" "$S/DotNetSdkRoslyn/csc.dll" -nologo -nostdlib -noconfig -langversion:9 -nowarn:1591,0618,0649,0169,0414 -optimize+ \
   "-define:${DEFINES}" -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" \
   -r:"$API/Facades/netstandard.dll" -r:"$API/Facades/System.Runtime.dll" \
-  -target:exe -out:"$T/matches.exe" "$HERE/HeadlessMatches.cs" @"$T/files.txt" > "$T/csc.txt" 2>&1 \
+  -target:exe -out:"$T/matches.exe" "$HERE/HeadlessMatches.cs" "$HERE/Person.cs" @"$T/files.txt" > "$T/csc.txt" 2>&1 \
   || { grep -E 'error CS' "$T/csc.txt" | sed "s#$ROOT/##" | head -20; echo "run-matches: it does not compile" >&2; exit 2; }
 BUILD="$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)"
 [[ -z "$(git -C "$ROOT" status --porcelain -- Assets/_Game/Sim 2>/dev/null)" ]] || BUILD="$BUILD+changes"
