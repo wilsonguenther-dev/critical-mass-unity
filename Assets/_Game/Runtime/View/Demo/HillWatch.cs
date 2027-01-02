@@ -162,6 +162,13 @@ namespace CriticalMass.Runtime.View.Demo
             _line = Words(mine, state, azure, crimson, stopped);
         }
 
+        /// <summary>The picture is at the hill, or on its way there, and the board says how the hill stands.</summary>
+        public static bool AtHill => On && _line.Length > 0;
+
+        /// <summary>Is fighter i drawn though the fog hides them? Only while the picture is at the hill, and only who stands in the ring: the ones the board counts
+        /// ("Crimson 3" over an empty hill read as a mistake). Their bodies and the ring at their feet; not their health, not their name, not the map.</summary>
+        public static bool Shows(World w, int i) => AtHill && w != null && i >= 0 && i < w.ActorCount && w.Actors[i].Alive && Hill.Inside(w, i);
+
         /// <summary>The wait is over, or the picture is not at the hill: no line.</summary>
         public static void Clear()
         {

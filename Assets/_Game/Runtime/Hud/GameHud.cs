@@ -1439,7 +1439,8 @@ namespace CriticalMass.Runtime.Hud
                 // the opaque copy only while dead (GetUniversalAdditionalCameraData adds the component if it is missing)
                 if (gc != null) UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(gc).requiresColorTexture = dead;
             }
-            if (_koRing.gameObject.activeSelf != dead) _koRing.gameObject.SetActive(dead);
+            bool ring = dead && !CriticalMass.Runtime.View.Demo.HillWatch.AtHill;   // where he fell is not in the picture of the hill: the ring stood still on the screen
+            if (_koRing.gameObject.activeSelf != ring) _koRing.gameObject.SetActive(ring);
             if (!dead) return;
             bool words = !CriticalMass.Runtime.Menus.KnockedOutBoard.Replaces(Driver != null && Driver.HumanAutopilot);
             if (_respawnWords.activeSelf != words) _respawnWords.SetActive(words);

@@ -104,7 +104,7 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>How far it moves left while the demo controls are open on the right.</summary>
         public const float PanelShift = 278f;
         /// <summary>TV size: the board without its title plank, and the class row, stand in the lower third.</summary>
-        public const float TvY = 602f, TvClassY = 826f, TvUp = 36f;
+        public const float TvY = 602f, TvClassY = 826f, TvUp = 36f, TvPickUp = 12f, TvFaceUp = 2f, TvNameDown = 6f;
 
         /// <summary>The board is on screen now: the player's own card, under it, rests.</summary>
         public static bool Shown { get; private set; }
@@ -244,6 +244,13 @@ namespace CriticalMass.Runtime.Menus
             BoldLook.FitBox(_top.Find("Wood").GetComponent<BoldShape>(), W - 8f, h - 4f, 4f, 4f);
             MenuUi.Place(_row, X, on ? TvClassY : ClassY, W, RowH);
             _watching.color = on ? BoldLook.Cream : BoldLook.Soft;
+            // here the class you were wears a frame: the line over the faces and the words under them make room for it (no lower: the outer 5 % stays empty)
+            foreach (Transform t in _row)
+            {
+                bool over = t == _pick.transform || t == _keys.transform || t == _pad, under = t.name.StartsWith("Name ", StringComparison.Ordinal) || t.name.StartsWith("Does ", StringComparison.Ordinal);
+                float up = over ? TvPickUp : under ? -TvNameDown : t.GetComponent<ClassTile>() != null ? TvFaceUp : 0f;
+                if (up != 0f) ((RectTransform)t).anchoredPosition += new Vector2(0f, on ? up : -up);
+            }
             Line();
             for (int i = 0; i < _skins.Count; i++)
             {
