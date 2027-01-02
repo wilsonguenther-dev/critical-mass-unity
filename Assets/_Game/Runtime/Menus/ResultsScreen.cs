@@ -823,13 +823,18 @@ namespace CriticalMass.Runtime.Menus
                 FlowDirector d = Director;
                 d.HideFlowScreens();
                 GameFlow.Enter(FlowState.Setup);
-                // the end page's nudge: the picker opens on a class not played yet this session
-                ClassSelect.SelectedClass = _board != null && ClassToTry(out ClassId next) ? next : GameFlow.LastSetup.Class;
-                ClassSelect.ShowSetup(GameFlow.LastSetup.Team, picked => PlayFlow.StartSandbox(picked), () => d.ReturnToResults());
+                // the end page's nudge: the picker opens focused on a class not played yet this session; only a confirmed
+                // class is kept, and Play again after backing out is still the class just played (GameFlow.LastSetup)
+                ClassId focus = _board != null && ClassToTry(out ClassId next) ? next : GameFlow.LastSetup.Class;
+                OpenChangeClass(GameFlow.LastSetup.Team, focus, picked => PlayFlow.StartSandbox(picked), () => d.ReturnToResults());
                 return;
             }
             Director.ShowSetup(true);
         }
+
+        /// <summary>CHANGE CLASS in the demo: the class picker focused on focus, which is a suggestion and is not stored.</summary>
+        public static ClassSelect OpenChangeClass(TeamId team, ClassId focus, System.Action<ClassId> onConfirm, System.Action onBack) =>
+            ClassSelect.ShowSetup(team, focus, onConfirm, onBack);
 
         static float Top => ResultsLayout.CardsTop;
 

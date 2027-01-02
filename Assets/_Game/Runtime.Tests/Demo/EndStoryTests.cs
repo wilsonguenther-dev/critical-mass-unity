@@ -1,10 +1,12 @@
 using System;
+using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Menus;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace CriticalMass.Runtime.Tests.Demo
 {
@@ -248,6 +250,47 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ClassId.Miner, c);
             foreach (ClassId k in StarterPick.Order) EndStory.Remember(k);
             Assert.IsFalse(EndStory.Untried(EndStory.Tried, ClassId.Warrior, out _));
+        }
+
+        [Test]
+        public void ChangeClassSuggestsAClassButKeepsOnlyAConfirmedOne()
+        {
+            bool hadKey = CmPrefs.HasKey(ClassSelect.PrefsKey);
+            int had = CmPrefs.GetInt(ClassSelect.PrefsKey, 0);
+            MatchSetupChoice last = GameFlow.LastSetup;
+            var host = new GameObject("End Story Class Select");
+            try
+            {
+                host.AddComponent<ClassSelect>().Build();
+                ClassSelect.SelectedClass = ClassId.Builder;   // the class kept from before
+                MatchSetupChoice played = MatchSetupChoice.Default;
+                played.Class = ClassId.Farmer;                 // the class just played
+                GameFlow.LastSetup = played;
+
+                bool backed = false;
+                ClassId? confirmed = null;
+                ClassSelect pick = ResultsScreen.OpenChangeClass(TeamId.Azure, ClassId.Healer, c => confirmed = c, () => backed = true);
+                Assert.AreEqual(ClassId.Healer, pick.Focused, "the untried class is the focused suggestion");
+                Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "opening on a suggestion keeps nothing");
+                pick.BackItem.Submitted();
+                Assert.IsTrue(backed);
+                Assert.IsNull(confirmed);
+                Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "backing out leaves the kept class exactly as it was");
+                Assert.AreEqual(ClassId.Farmer, GameFlow.LastSetup.Class, "Play again after backing out is the class just played");
+
+                pick = ResultsScreen.OpenChangeClass(TeamId.Azure, ClassId.Healer, c => confirmed = c, () => backed = true);
+                Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass);
+                pick.ConfirmItem.Submitted();
+                Assert.AreEqual(ClassId.Healer, confirmed);
+                Assert.AreEqual(ClassId.Healer, ClassSelect.SelectedClass, "a confirmed class is the one kept");
+            }
+            finally
+            {
+                ClassSelect.Hide();
+                UnityEngine.Object.DestroyImmediate(host);
+                if (hadKey) CmPrefs.SetInt(ClassSelect.PrefsKey, had); else CmPrefs.DeleteKey(ClassSelect.PrefsKey);
+                GameFlow.LastSetup = last;
+            }
         }
 
         [Test]
