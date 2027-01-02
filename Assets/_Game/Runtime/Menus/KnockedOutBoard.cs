@@ -8,6 +8,7 @@ using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CriticalMass.Runtime.Menus
@@ -172,19 +173,38 @@ namespace CriticalMass.Runtime.Menus
         readonly List<Text> _now = new List<Text>();
         bool _tv;
         int _was = -1;
-        /// <summary>The face the focus is on, and whether the line over them says who that is. The focus the page opens with says nothing yet: the
-        /// invitation stands there first.</summary>
-        int _at = -1;
-        bool _told;
+        /// <summary>The face a controller's ring is on, the one under the mouse (-1: none), and whether the ring or the gold has moved since the board
+        /// opened: until then the invitation stands over the faces.</summary>
+        int _at = -1, _under = -1;
+        bool _ringMoved, _goldMoved, _fresh;
 
-        void At(int i, bool pointed)
+        void At(int i)
         {
-            if (pointed || (_at >= 0 && _at != i)) _told = true;
+            if (_at >= 0 && _at != i) _ringMoved = true;
             _at = i;
             Line();
         }
 
-        void Line() => HudText.Set(_pick, _told && _at >= 0 ? KnockedOutWords.Says(ClassIds.All[_at]) : _stays ? KnockedOutWords.ForNext : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
+        void Under(int i)
+        {
+            _under = i;
+            Line();
+        }
+
+        /// <summary>The mouse is off a face again. The focus it brought goes back to the gold one, or ENTER would take a class nobody points at.</summary>
+        void Left(int i)
+        {
+            if (_under != i) return;
+            Under(-1);
+            EventSystem es = EventSystem.current;
+            if (!Pad && _chosen >= 0 && i != _chosen && es != null && es.currentSelectedGameObject == _tiles[i].gameObject) _tiles[_chosen].Select();
+        }
+
+        /// <summary>Whom the line is about: the face under the mouse, or the one a controller's ring is on; with neither it is the gold one, and never
+        /// another (the keys he walks with, still held, moved the words to a class he had not chosen). -1: the invitation.</summary>
+        int About() => Pad ? _ringMoved ? _at : -1 : _under >= 0 ? _under : _goldMoved ? _chosen : -1;
+
+        void Line() => HudText.Set(_pick, About() >= 0 ? KnockedOutWords.Says(ClassIds.All[About()]) : _stays ? KnockedOutWords.ForNext : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
 
         /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it (BoldFocus on: and gold is not a choice).</summary>
         void Lay(bool on)
@@ -231,6 +251,19 @@ namespace CriticalMass.Runtime.Menus
             DemoHudUi.Show(_keys, !_padShown);
             DemoHudUi.Show(_pad, _padShown);
             for (int i = 0; i < _skins.Count; i++) Paint(i, _tiles[i].HasFocus);
+            Steps();
+            if (_pick != null) Line();
+        }
+
+        /// <summary>The cross of a controller goes from face to face. The keyboard has 1 to 6 for that: its steps are the keys he walks with.</summary>
+        void Steps()
+        {
+            foreach (ClassTile t in _tiles)
+            {
+                Navigation n = t.navigation;
+                n.mode = _padShown ? Navigation.Mode.Explicit : Navigation.Mode.None;
+                t.navigation = n;
+            }
         }
 
         /// <summary>With the keys the gold one says enough by itself; with a controller the item it is on always has the ring. At TV
@@ -278,8 +311,9 @@ namespace CriticalMass.Runtime.Menus
             t.transition = Selectable.Transition.None;
             t.targetGraphic = hit;
             t.Class = cls;
-            t.Painted = on => { Paint(i, on); if (on) At(i, false); };
-            t.Pointed = () => At(i, true);
+            t.Painted = on => { Paint(i, on); if (on) At(i); };
+            t.Pointed = () => Under(i);
+            t.Unpointed = () => Left(i);
             t.Submitted = () => pick(cls);
             _tiles.Add(t);
             _skins.Add(skin);
@@ -325,8 +359,10 @@ namespace CriticalMass.Runtime.Menus
             _stays = false;
             Parts();
             _was = (int)a.Cls;
-            _at = -1;
-            _told = false;
+            _at = _under = -1;
+            _ringMoved = _goldMoved = false;
+            _fresh = true;
+            Steps();
             Line();
             Now();
         }
@@ -353,8 +389,11 @@ namespace CriticalMass.Runtime.Menus
 
         void Choose(ClassId cls)
         {
+            bool first = _fresh;
+            _fresh = false;
             if ((int)cls == _chosen) return;
             _chosen = (int)cls;
+            _goldMoved = !first;
             for (int i = 0; i < _skins.Count; i++)
             {
                 _skins[i].Use(i == _chosen && !(_tv && BoldFocus.On) ? "tile-gold" : "tile-stone");
