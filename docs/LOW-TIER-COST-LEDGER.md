@@ -65,11 +65,29 @@ compressed in memory or streamed, effects are small.
    also rebuilds when that policy changes. Before, they were built and switched off (`ch.Shadow.enabled = shadowsOn`), so they
    drew nothing. Saves their mesh memory and one loading step per casting piece and per chunk. High is unchanged.
 
+4. **Name tags, stun chip and damage chevrons on canvases of their own, written only on change, behind `-tagLayer` (OFF;
+   branch demo/a1-tags-canvas).** Off, DepthHud, MechanicsHud and LowViewTags build and write exactly as the release does:
+   no extra canvas is made, and every old write runs every frame. Before, the 20 name tags shared the depth HUD canvas with
+   its panels and were written twice a frame (DepthHud TickTags, then the late pass), and the stun chip and the chevrons
+   were written every frame on the mechanics HUD canvas, so those two canvases built their batches again every frame even
+   in a still second (the belief). On, the tags sit on a nested canvas that fills the same space and stands where they
+   stood, each place, turn, scale and alpha is written only when it changed (exact compare), and the panel test tries its
+   places on an empty probe. Same picture: same order among the panels (the nested canvas keeps its place in the
+   hierarchy; sorting, camera, scale and pixel snapping inherited), same scale at 1280x720, 1920x1080 and TV SIZE (the root
+   canvas's scale factor), no masks above the tags, no raycaster needed (nothing here takes clicks).
+   **The one measurement that decides it:** the SAME build, older laptop, release player, Low, two runs back to back:
+   `-autoplay -autoplaySpeed 1 -quality Low -canvasCount -canvasStillAt 75` and the same line with `-tagLayer` added.
+   Each `[CM.Canvas]` line names its mode. Read the ten STILL lines: off, "depth" and "mechanics" should show about one
+   changed frame per frame; on, "depth" and "depth tags" near 0. Then the perf report's PlayerUpdateCanvases p50 over the
+   match (and Canvas.BuildBatch where the player records it), and the NameTags slot. **Keep it off (and take it out) if
+   PlayerUpdateCanvases p50 falls by less than 0.15 ms, or if the still "depth" count does not fall below half its frame
+   count.** If it wins, `TagLayer.Default` becomes true.
+
 ## 4. For the integrator: changes that would show, not made
 
 | Change | Saving (estimated) | What the owner would notice |
 |---|---|---|
-| Name tags in their own nested canvas: after the canvas is made at `Hud/Mechanics/DepthHud.cs:318`, give the tags' parent `AddComponent<Canvas>()` as `DemoHudView.cs:1221` does | part of cost 1, perhaps 0.3 to 1 ms on the console | nothing expected, but it is a HUD file: look at tag order over panels once |
+| Name tags in their own nested canvas | see item 4 of section 3 (made on its branch, merged only on the measured number) | nothing |
 | End-screen render targets (Result Figure, Result Figure Shadows) created when the results open and released after | about 27 MB GPU memory during the match | nothing, if the first results frame does not hitch; end-screen lane |
 | Low quality level `globalTextureMipmapLimit: 1` (half-size textures, as Very Low has) | about 40 to 50 MB texture memory | softer textures on close-ups (character screen, result figure); the gameplay camera already reads small mips |
 | Read/Write off on imported models the runtime never reads | part of cost 12 | nothing, but WorldView reads kit meshes to combine them: needs a list of which are read, checked in Unity |

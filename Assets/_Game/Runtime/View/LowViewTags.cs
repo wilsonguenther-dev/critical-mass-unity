@@ -49,11 +49,13 @@ namespace CriticalMass.Runtime.View
             World w = _driver != null ? _driver.World : null;
             if (cam == null || w == null) return;
             Hidden = 0;
-            Pass(cam, w, _tags, _tagCanvas, _tagN, TagLift, TagLens.TagMaxDistance);
-            Pass(cam, w, _hearts, _heartCanvas, _heartN, HeartLift, TagLens.BarMaxDistance);
+            Pass(cam, w, _tags, _tagCanvas, _tagN, TagLift, TagLens.TagMaxDistance, true);
+            Pass(cam, w, _hearts, _heartCanvas, _heartN, HeartLift, TagLens.BarMaxDistance, false);
         }
 
-        void Pass(UnityEngine.Camera cam, World w, RectTransform[] marks, Canvas[] canvases, int n, float lift, float max)
+        /// <param name="root">Read the camera from the mark's root canvas: the name tags sit on a nested canvas of their own
+        /// (DepthHud), and the root is the canvas they sat on before, so the projection is the one it always was.</param>
+        void Pass(UnityEngine.Camera cam, World w, RectTransform[] marks, Canvas[] canvases, int n, float lift, float max, bool root)
         {
             double a = _driver.Alpha;
             Vector3 cp = cam.transform.position;
@@ -62,6 +64,7 @@ namespace CriticalMass.Runtime.View
                 RectTransform rt = marks[k];
                 if (rt == null || !rt.gameObject.activeSelf) continue;
                 Canvas c = canvases[k];
+                if (root && c != null && !c.isRootCanvas) c = c.rootCanvas;   // -tagLayer only: off, the tags sit on the root itself
                 UnityEngine.Camera uiCam = c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
                 Vector2 at = RectTransformUtility.WorldToScreenPoint(uiCam, rt.position);
                 // The fighter this mark was placed for: the one whose head projects onto it.

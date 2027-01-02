@@ -109,18 +109,48 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         /// <summary>pass 2 item 6: each tag's step off a panel plus its declutter step (canvas px). The late reprojection
         /// used to put every tag back on the head and so undid both: a clashing priority name sat on the other again.</summary>
         readonly Vector2[] _tagOff = new Vector2[Tags];
+        /// <summary>Where each tag stands (what its anchoredPosition held when TickTags and Declutter wrote it every frame);
+        /// the tag itself is moved only when this differs from where it is.</summary>
+        readonly Vector2[] _tagAt = new Vector2[Tags];
+        /// <summary>The tags sit on a canvas of their own (one that moves every frame no longer makes the panels' canvas build
+        /// again). The probe, same size as a tag and on an empty canvas of its own, takes the trial places of the
+        /// panel test so the tags are not written back and forth.</summary>
+        RectTransform _tagLayer, _tagProbe;
+        Canvas _tagCanvas;
+        /// <summary>TagLayer.On when this HUD was built: off, everything below runs exactly as before the switch existed.</summary>
+        bool _layered;
+        DepthHudTagsLate _late;
+
+        /// <summary>Writes the place only when it changed (exact compare; Vector2 == is approximate).</summary>
+        static void MoveTag(RectTransform rt, Vector2 to)
+        {
+            Vector2 now = rt.anchoredPosition;
+            if (now.x != to.x || now.y != to.y) rt.anchoredPosition = to;
+        }
 
         /// <summary>Fix round 6: put every shown name tag back on its fighter's head through the camera as it renders now
         /// (after the kick), the same projection the health bars use. Positions only; what shows was decided earlier.</summary>
         public void ReprojectTags()
         {
             UnityEngine.Camera cam = UnityEngine.Camera.main;
-            if (cam == null || _canvas == null || !_canvas.enabled) return;
+            if (!_layered)
+            {
+                if (cam == null || _canvas == null || !_canvas.enabled) return;
+                for (int i = 0; i < Tags; i++)
+                {
+                    RectTransform rt = _tag[i];
+                    if (rt == null || _tagActor[i] < 0 || !rt.gameObject.activeSelf) continue;
+                    if (ToLocal(cam, _tagHead[i], out Vector2 at)) rt.anchoredPosition = at + _tagOff[i];
+                }
+                return;
+            }
+            if (_canvas == null || !_canvas.enabled) return;
             for (int i = 0; i < Tags; i++)
             {
                 RectTransform rt = _tag[i];
                 if (rt == null || _tagActor[i] < 0 || !rt.gameObject.activeSelf) continue;
-                if (ToLocal(cam, _tagHead[i], out Vector2 at)) rt.anchoredPosition = at + _tagOff[i];
+                if (ToLocal(cam, _tagHead[i], out Vector2 at)) _tagAt[i] = at + _tagOff[i];   // else it stays where TickTags put it
+                MoveTag(rt, _tagAt[i]);
             }
         }
 
@@ -235,6 +265,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             DepthHudTagsLate late = GetComponent<DepthHudTagsLate>();
             if (late == null) late = gameObject.AddComponent<DepthHudTagsLate>();
             late.Hud = this;
+            _late = late;
             DepthWords.Ensure();
             Build();
             _onLine = OnLine;
@@ -316,6 +347,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         void Build()
         {
             _canvas = InteractUi.MakeHudCanvas(transform, "Depth HUD Canvas", SortingOrder, out _root, out _space);
+            CriticalMass.Runtime.Hud.CanvasCount.Watch(_canvas, "depth");   // measurement only (-canvasCount); nothing without the flag
             Color cream = CMTokens.WarmCream.Color, brass = CMTokens.ToolBrass.Color, panel = CMTokens.PanelNavy.Color;
 
             // the "your job now" line: top centre, small and steady
@@ -446,9 +478,29 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             HudKeepOut.Add(_power);
 
             // name tags, speech marks, floating pops
+            // the tags' own canvas: it fills _space exactly (so a tag's place means what it meant on _space), stands where the
+            // tags stood among _space's children (same draw order), inherits the camera, sorting, scale and pixel snapping
+            // (overrideSorting and overridePixelPerfect off), and has no raycaster (the tags take no clicks)
+            // (-tagLayer only; off, the tags are _space's own children as before)
+            _layered = CriticalMass.Runtime.Hud.TagLayer.On;
+            Transform tagParent = _space;
+            if (_layered)
+            {
+                _tagLayer = MenuUi.Rt(_space, "Name Tags");
+                _tagLayer.anchorMin = Vector2.zero;
+                _tagLayer.anchorMax = Vector2.one;
+                _tagLayer.pivot = new Vector2(0.5f, 0.5f);
+                _tagLayer.offsetMin = _tagLayer.offsetMax = Vector2.zero;
+                _tagCanvas = _tagLayer.gameObject.AddComponent<Canvas>();
+                _tagCanvas.overrideSorting = false;
+                _tagProbe = InteractUi.Centred(_tagLayer, "Name Tag Probe", 200f, 26f);
+                _tagProbe.gameObject.AddComponent<Canvas>();   // empty: its trial moves draw nothing
+                CriticalMass.Runtime.Hud.CanvasCount.Watch(_tagCanvas, "depth tags");   // measurement only (-canvasCount)
+                tagParent = _tagLayer;
+            }
             for (int i = 0; i < Tags; i++)
             {
-                RectTransform rt = InteractUi.Centred(_space, "Name Tag " + i, 200f, 26f);
+                RectTransform rt = InteractUi.Centred(tagParent, "Name Tag " + i, 200f, 26f);
                 _tagText[i] = MenuUi.Label(rt, "Name", CMTokens.Ui, 16, cream, TextAnchor.MiddleCenter, 0f, 0f, 200f, 26f, "", 2.5f);
                 _tagOrder[i] = Chip(rt, "Order", ShapeKind.TriangleDown, 92f, -20f, 16f, 16f, CMTokens.MeterOrange.Color, 3f);
                 _tagOrder[i].OutlinePx = 2f;
@@ -896,7 +948,7 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                 int i = _order[k];
                 RectTransform rt = _tag[i];
                 float half = Mathf.Max(24f, _tagText[i].preferredWidth * 0.5f + 6f), h = 26f;
-                Vector2 at = rt.anchoredPosition;
+                Vector2 at = _layered ? _tagAt[i] : rt.anchoredPosition;
                 Rect r = new Rect(at.x - half, at.y - h * 0.5f, half * 2f, h);
                 bool clash = false;
                 // pass 2 item 6 (target + two nearest named and clear in 47% of fight frames): a priority name tries up to
@@ -919,7 +971,11 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     r.y = at.y - h * 0.5f + (row + 1) * (h + 1f);
                 }
                 if (clash) { rt.gameObject.SetActive(false); _tagActor[i] = -1; continue; }
-                if (r.center.y != at.y || r.center.x != at.x) { rt.anchoredPosition = new Vector2(r.center.x, r.center.y); _tagOff[i] += rt.anchoredPosition - at; }
+                if (r.center.y != at.y || r.center.x != at.x)
+                {
+                    if (_layered) { _tagAt[i] = new Vector2(r.center.x, r.center.y); _tagOff[i] += _tagAt[i] - at; }
+                    else { rt.anchoredPosition = new Vector2(r.center.x, r.center.y); _tagOff[i] += rt.anchoredPosition - at; }
+                }
                 _placed[laid++] = r;
             }
         }
@@ -950,21 +1006,24 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     // owner walk 1: a tag that would sit on a HUD panel (the Kaiju panel, the feed, the minimap) waits
                     Vector3 hp = cam.WorldToScreenPoint(head);
                     if (HudKeepOut.Contains(new Vector2(hp.x, hp.y), 40f * _canvas.scaleFactor)) continue;
-                    RectTransform rt = _tag[used];
-                    rt.anchoredPosition = at;
+                    // -tagLayer: the trial places go to the probe and the tag moves once, in ReprojectTags; off, pr is the tag
+                    // itself and these are the writes as before
+                    RectTransform rt = _tag[used], pr = _layered ? _tagProbe : rt;
+                    pr.anchoredPosition = at;
                     _tagHead[used] = head;
                     // fix/hud-containment-4 (by eye: JUNO over the build bank box): no tag over a HUD panel (tested before
                     // it shows, so a hidden tag does not flick on and off every frame)
                     // pass 2 item 6: a priority name (my target, my aim, the two nearest enemies) under a panel (the hut vote
                     // card sits over the middle of a hill fight) steps down toward his body until it is clear, instead of hiding
-                    if (HudZones.OverPanel(rt, _canvas) && CriticalMass.Runtime.Hud.Player.CrowdTags.Priority(w, me, id))
+                    if (HudZones.OverPanel(pr, _canvas) && CriticalMass.Runtime.Hud.Player.CrowdTags.Priority(w, me, id))
                     {
-                        for (int st = 1; st <= PanelStepDown && HudZones.OverPanel(rt, _canvas); st++) rt.anchoredPosition = at - new Vector2(0f, st * 28f);
-                        for (int st = 1; st <= PanelStepDown && HudZones.OverPanel(rt, _canvas); st++) rt.anchoredPosition = at + new Vector2(0f, st * 28f);
-                        if (HudZones.OverPanel(rt, _canvas)) rt.anchoredPosition = at;
+                        for (int st = 1; st <= PanelStepDown && HudZones.OverPanel(pr, _canvas); st++) pr.anchoredPosition = at - new Vector2(0f, st * 28f);
+                        for (int st = 1; st <= PanelStepDown && HudZones.OverPanel(pr, _canvas); st++) pr.anchoredPosition = at + new Vector2(0f, st * 28f);
+                        if (HudZones.OverPanel(pr, _canvas)) pr.anchoredPosition = at;
                     }
-                    _tagOff[used] = rt.anchoredPosition - anchor;
-                    if (HudZones.OverPanel(rt, _canvas)) { if (rt.gameObject.activeSelf) rt.gameObject.SetActive(false); _tagActor[used] = -1; continue; }
+                    _tagAt[used] = pr.anchoredPosition;
+                    _tagOff[used] = _tagAt[used] - anchor;
+                    if (HudZones.OverPanel(pr, _canvas)) { if (rt.gameObject.activeSelf) rt.gameObject.SetActive(false); _tagActor[used] = -1; continue; }
                     if (!rt.gameObject.activeSelf) rt.gameObject.SetActive(true);
                     if (_tagActor[used] != id)
                     {
@@ -989,6 +1048,9 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             for (int i = used; i < Tags; i++)
                 if (_tag[i].gameObject.activeSelf) { _tag[i].gameObject.SetActive(false); _tagActor[i] = -1; }
             if (used > (DemoHud.Active ? 0 : 1) && CriticalMass.Runtime.Hud.Player.CrowdTags.On) Declutter(w, me, used);
+            // the late pass (DepthHudTagsLate, same object, later in the frame) moves the tags; without it they move here
+            if (_layered && (_late == null || !_late.isActiveAndEnabled))
+                for (int i = 0; i < used; i++) if (_tagActor[i] >= 0 && _tag[i].gameObject.activeSelf) MoveTag(_tag[i], _tagAt[i]);
 
             // speech marks: the newest answers (1.5 s), own team only (the feed only keeps those)
             DepthFeed f = view.Feed;

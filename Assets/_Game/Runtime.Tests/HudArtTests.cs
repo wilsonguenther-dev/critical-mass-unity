@@ -347,5 +347,57 @@ namespace CriticalMass.Runtime.Tests
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        /// <summary>The engine fact the canvas counter stands on (checked without the game): a RectTransform write that puts the
+        /// same value back still counts as a change (Transform.hasChanged); reading is not a change. What such a change costs a
+        /// canvas is measured in the running game (-canvasCount), not here.</summary>
+        [Test]
+        public void ASameValueRectTransformWriteStillCountsAsAChange()
+        {
+            var go = new GameObject("Tag", typeof(RectTransform));
+            try
+            {
+                var rt = (RectTransform)go.transform;
+                rt.anchoredPosition = new Vector2(40f, -12f);
+                rt.hasChanged = false;
+                rt.anchoredPosition = new Vector2(40f, -12f);
+                Assert.IsTrue(rt.hasChanged, "the same place written again is a change");
+                rt.hasChanged = false;
+                rt.localScale = rt.localScale;
+                Assert.IsTrue(rt.hasChanged, "the same scale written again is a change");
+                rt.hasChanged = false;
+                Vector2 read = rt.anchoredPosition;
+                Assert.AreEqual(new Vector2(40f, -12f), read);
+                Assert.IsFalse(rt.hasChanged, "reading is not a change");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void TagLayerIsOffUnlessAsked()
+        {
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Default, "off by default until the measurement wins");
+            Assert.IsTrue(CriticalMass.Runtime.Hud.TagLayer.Asked(new[] { "x", "-TAGLAYER" }));
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Asked(new[] { "-tagLayers" }));
+            Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.Asked(null));
+            bool? was = CriticalMass.Runtime.Hud.TagLayer.Override;
+            try
+            {
+                CriticalMass.Runtime.Hud.TagLayer.Override = true;
+                Assert.IsTrue(CriticalMass.Runtime.Hud.TagLayer.On);
+                CriticalMass.Runtime.Hud.TagLayer.Override = false;
+                Assert.IsFalse(CriticalMass.Runtime.Hud.TagLayer.On);
+            }
+            finally { CriticalMass.Runtime.Hud.TagLayer.Override = was; }
+        }
+
+        [Test]
+        public void CanvasCountFlagsAreReadExactly()
+        {
+            Assert.IsTrue(CriticalMass.Runtime.Hud.CanvasCount.Has(new[] { "x", "-CANVASCOUNT" }, CriticalMass.Runtime.Hud.CanvasCount.Flag));
+            Assert.IsFalse(CriticalMass.Runtime.Hud.CanvasCount.Has(new[] { "-canvasCounts" }, CriticalMass.Runtime.Hud.CanvasCount.Flag));
+            Assert.AreEqual(75.0, CriticalMass.Runtime.Hud.CanvasCount.Number(new[] { "-canvasStillAt", "75" }, CriticalMass.Runtime.Hud.CanvasCount.StillFlag));
+            Assert.AreEqual(-1.0, CriticalMass.Runtime.Hud.CanvasCount.Number(new[] { "-canvasStillAt" }, CriticalMass.Runtime.Hud.CanvasCount.StillFlag));
+        }
     }
 }
