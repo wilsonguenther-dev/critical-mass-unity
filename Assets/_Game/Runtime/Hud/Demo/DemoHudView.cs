@@ -592,6 +592,7 @@ namespace CriticalMass.Runtime.Hud
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
             Set(_kaijuNote, down ? HonestCard.Note(s.KaijuDownFor, s.ClockRemaining, s.FreePlay) : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
         }
 
         void Tug(bool on, double azure, double crimson)
