@@ -352,8 +352,8 @@ namespace CriticalMass.Runtime.Menus
             }
             if (label == "Lock facing (hold)")
             {
-                if (col == Col.Pad) return "R STICK";
-                if (col == Col.Mouse) return "";
+                // read-me check: no controller button locks the facing, so its cell stays empty (as the mouse column's)
+                if (col == Col.Pad || col == Col.Mouse) return "";
             }
             switch (col)
             {

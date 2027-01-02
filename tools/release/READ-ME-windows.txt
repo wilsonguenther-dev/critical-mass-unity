@@ -56,7 +56,8 @@ IF IT DOES NOT START
    the game was started from inside the zip, or a file was moved. Do step 1 again.
 
 It is slow or jerky:
-   plug in the charger, close other programs and start the game again.
+   plug in the charger, close other programs and start the game again. You can also set
+   Picture quality lower, as above.
 
 Anything else:
    take a photo of the screen and send it to us. Please also tell us the version at the top
