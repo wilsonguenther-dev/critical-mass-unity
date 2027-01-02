@@ -60,16 +60,17 @@ namespace CriticalMass.Runtime.Menus
         {
             if (ByFighter(killer, cause) || (HitThenFell(killer, cause) && killer >= 0)) return DemoHudWords.TeamName(team) + " " + KillWords.ClassName(cls);
             if (ByKaiju(cause) || HitThenFell(killer, cause)) return "The kaiju";
-            return cause == DamageCause.Fall ? "A long fall" : cause == DamageCause.Crush ? "Falling stone" : "An accident";
+            return cause == DamageCause.Fall ? "You jumped off" : cause == DamageCause.Crush ? "Falling stone" : "An accident";
         }
 
         /// <summary>The line under it: how.</summary>
-        public static string How(int killer, DamageCause cause, ClassId cls)
+        /// <param name="near">hunt 4 (H2): after a leap he comes back beside the spot (DemoHooks.BackBeside); at base when there was no ground for it.</param>
+        public static string How(int killer, DamageCause cause, ClassId cls, bool near = true)
         {
             if (cause == DamageCause.KaijuSlam) return "Slammed the ground next to you";
             if (cause == DamageCause.KaijuMelee) return "Hit you with its claws";
             if (HitThenFell(killer, cause)) return "Hit you, then you fell";
-            if (cause == DamageCause.Fall) return "You dropped too far";
+            if (cause == DamageCause.Fall) return near ? "You come back near here" : string.Empty;   // hunt 4 (H2): his own leap
             if (cause == DamageCause.Crush) return "A pillar came down on you";
             if (killer < 0) return string.Empty;
             return cause == DamageCause.Explosion ? "Blew you up" : Hits[Mathf.Clamp((int)cls, 0, Hits.Length - 1)];
@@ -380,7 +381,7 @@ namespace CriticalMass.Runtime.Menus
             TeamId team = fighter ? w.Actors[by].Team : a.Team;
             ClassId cls = fighter ? w.Actors[by].Cls : a.Cls;
             HudText.Set(_who, KnockedOutWords.Who(by, cause, team, cls));
-            HudText.Set(_how, KnockedOutWords.How(by, cause, cls));
+            HudText.Set(_how, KnockedOutWords.How(by, cause, cls, DemoHooks.BackBeside(w, me)));
             _who.color = fighter ? CMTokens.ParseHex(team == TeamId.Azure ? "#8CE8FF" : "#FF8C8C") : MenuLook.Heading;
             if (KnockedOutWords.ByKaiju(cause) || (fell && !fighter)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
             else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));

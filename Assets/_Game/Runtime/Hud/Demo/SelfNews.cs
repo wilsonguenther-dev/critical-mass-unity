@@ -20,9 +20,11 @@ namespace CriticalMass.Runtime.Hud
         public static string ShieldDown(int seconds) => seconds > 0 ? "Shield gone: back in " + seconds + (seconds == 1 ? " second" : " seconds") : "Shield ready again";
 
         /// <summary>Who or what it was, for the moment he is back: the board that said so may have been up while he looked away. Null when nobody knows.</summary>
-        public static string Back(int killer, DamageCause cause, string who)
+        /// <param name="near">hunt 4 (H2): he leapt and comes back beside the spot (DemoHooks.BackBeside, read as he goes over).</param>
+        public static string Back(int killer, DamageCause cause, string who, bool near = false)
         {
             if (KnockedOutWords.ByFighter(killer, cause) || KnockedOutWords.ByKaiju(cause)) return who + " knocked you out. You are back";
+            if (cause == DamageCause.Fall && killer < 0 && near) return "You are back near the edge";
             return cause == DamageCause.Fall ? "You fell. You are back" : cause == DamageCause.Crush ? "A pillar fell on you. You are back" : null;
         }
 
@@ -74,7 +76,8 @@ namespace CriticalMass.Runtime.Hud
                 if (_out) return;
                 _out = true;
                 int by = a.LastAttacker >= 0 && a.LastAttacker < w.ActorCount ? a.LastAttacker : -1;
-                _outBy = Back(by, a.LastCause, KnockedOutWords.Who(by, a.LastCause, by >= 0 ? w.Actors[by].Team : a.Team, by >= 0 ? w.Actors[by].Cls : a.Cls));
+                _outBy = Back(by, a.LastCause, KnockedOutWords.Who(by, a.LastCause, by >= 0 ? w.Actors[by].Team : a.Team, by >= 0 ? w.Actors[by].Cls : a.Cls),
+                    DemoHooks.BackBeside(w, me));
             }
             else if (_out)
             {

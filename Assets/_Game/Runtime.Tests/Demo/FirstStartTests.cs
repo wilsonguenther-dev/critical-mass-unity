@@ -360,7 +360,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual("Crimson Miner knocked you out. You are back", SelfNews.Back(9, DamageCause.Melee, "Crimson Miner"));
             Assert.AreEqual("The kaiju knocked you out. You are back", SelfNews.Back(-1, DamageCause.KaijuSlam, "The kaiju"));
-            Assert.AreEqual("You fell. You are back", SelfNews.Back(9, DamageCause.Fall, "A long fall"));
+            Assert.AreEqual("You fell. You are back", SelfNews.Back(9, DamageCause.Fall, "Crimson Miner"));
             Assert.AreEqual("A pillar fell on you. You are back", SelfNews.Back(-1, DamageCause.Crush, "Falling stone"));
             Assert.IsNull(SelfNews.Back(-1, DamageCause.None, "An accident"));
             Assert.AreEqual("The egg ate 8", SelfNews.EggAte(8));

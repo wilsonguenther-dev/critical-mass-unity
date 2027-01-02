@@ -48,8 +48,13 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheBoardNamesWhoeverHitHimBeforeHeFell()
         {
-            Assert.AreEqual("A long fall", KnockedOutWords.Who(-1, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
-            Assert.AreEqual("You dropped too far", KnockedOutWords.How(-1, DamageCause.Fall, ClassId.Miner));
+            // hunt 4 H2: a fall nobody caused is his own leap, and he is told where he comes back
+            Assert.AreEqual("You jumped off", KnockedOutWords.Who(-1, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
+            Assert.AreEqual("You come back near here", KnockedOutWords.How(-1, DamageCause.Fall, ClassId.Miner, true));
+            Assert.AreEqual(string.Empty, KnockedOutWords.How(-1, DamageCause.Fall, ClassId.Miner, false), "no ground near: back at base, nothing promised");
+            Assert.AreEqual("You are back near the edge", SelfNews.Back(-1, DamageCause.Fall, "You jumped off", true));
+            Assert.AreEqual("You fell. You are back", SelfNews.Back(-1, DamageCause.Fall, "You jumped off", false));
+            Assert.AreEqual("You fell. You are back", SelfNews.Back(Damage.KaijuSource, DamageCause.Fall, "The kaiju", true), "thrown: back at base");
             Assert.AreEqual("Crimson Miner", KnockedOutWords.Who(7, DamageCause.Fall, TeamId.Crimson, ClassId.Miner));
             Assert.AreEqual("The kaiju", KnockedOutWords.Who(Damage.KaijuSource, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
             Assert.AreEqual("Hit you, then you fell", KnockedOutWords.How(7, DamageCause.Fall, ClassId.Miner));

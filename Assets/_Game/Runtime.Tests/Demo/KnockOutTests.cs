@@ -192,7 +192,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Hit you with a pickaxe", KnockedOutWords.How(17, DamageCause.Melee, ClassId.Miner));
             Assert.AreEqual("Blew you up", KnockedOutWords.How(17, DamageCause.Explosion, ClassId.Demolitions));
             Assert.AreEqual("The kaiju", KnockedOutWords.Who(-2, DamageCause.KaijuMelee, TeamId.Azure, ClassId.Miner));
-            Assert.AreEqual("A long fall", KnockedOutWords.Who(-1, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
+            Assert.AreEqual("You jumped off", KnockedOutWords.Who(-1, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
             Assert.AreEqual("second", KnockedOutWords.Unit(1));
             Assert.AreEqual("seconds", KnockedOutWords.Unit(4));
         }
