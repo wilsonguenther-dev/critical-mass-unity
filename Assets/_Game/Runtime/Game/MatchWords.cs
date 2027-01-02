@@ -17,9 +17,9 @@ namespace CriticalMass.Runtime.Game
         // ---------------------------------------------------------------- the match story (results, STORY page)
 
         public static string StoryTab = "MATCH STORY";
-        public static string StoryHeading = "HILL TIME OVER THE MATCH";
+        public static string StoryHeading = "POINTS OVER THE MATCH";
         public static string AwardsHeading = "AWARDS";
-        public static string AxisSeconds = "{s} s";
+        public static string AxisSeconds = "{s}";
         public static string LegendAzure = "Azure";
         public static string LegendCrimson = "Crimson";
         public static string LegendHatch = "Kaiju hatch";
