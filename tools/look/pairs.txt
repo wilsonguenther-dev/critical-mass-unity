@@ -4,6 +4,7 @@
 find-the-hill | find-the-hill | find-the-hill-on | find-hill-*, +films
 heal-spot | heal-spot | heal-spot-on | heal-spot-*, +films
 in-reach | in-reach | in-reach-on | in-reach-*, +films
+big-bang | big-bang | big-bang-on | big-bang-*, +films
 class-first | class-first | class-first-on | class-first-*-menu, class-first-*-page, class-first-*-match, class-first-*-second
 zoom-above | zoom-above:middle | zoom-above:far | zoom-*
 zoom-above | zoom-above:middle | zoom-above:near | zoom-*

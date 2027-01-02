@@ -1310,3 +1310,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.FairClasses.MakesRoom` | Miner | ClassId | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | The class that makes room, if the side has one. |
 | `Depth.Demo.FairClaw.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | Whom the grown kaiju's stomp or claw has stunned, neither of them hits again before he could do something about it. For both sides the same. |
 | `Depth.Demo.FairClaw.After` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | This long after the stun is over (real s). |
+| `Depth.Demo.BigBang.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | The thrown TNT has its own share at the edge. Both sides the same; her plate, every other blast and what she does to herself are not touched. |
+| `Depth.Demo.BigBang.EdgeShare` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | What is left of a TNT's damage at its edge, instead of PhysicsConfig.BlastEdgeDamageShare. |

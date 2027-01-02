@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using CriticalMass.Net;
+using CriticalMass.Sim.Bots;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+
+namespace CriticalMass.Sim.Tests.Demo
+{
+    /// <summary>The rule behind -bigBang (DemoConfig.BigBang). Off in every match until the owners say yes.</summary>
+    public sealed class BigBangTests
+    {
+        static World Match(bool on, double edge = 0.7) => DemoKit.Sandbox(77, ClassId.Demolitions, c =>
+        {
+            c.Depth.Demo.Bots.Play(BotMix.Balanced);
+            c.Depth.Dodge.TntChance = new double[] { 0, 0, 0 };
+            c.Depth.Demo.BigBang.On = on;
+            c.Depth.Demo.BigBang.EdgeShare = edge;
+        });
+
+        /// <summary>A whole match with everybody's throws in it: with the switch off the rule's number changes nothing.</summary>
+        [Test]
+        public void OffIsTheOldMatchBitForBit()
+        {
+            Assert.IsFalse(new DemoConfig().BigBang.On);
+            Assert.IsFalse(DemoKit.Sandbox().Config.Depth.Demo.BigBang.On);
+            World a = Match(false), b = Match(false, 0.1);
+            Assert.AreEqual(ConfigHash.Of(a.Config), ConfigHash.Of(b.Config), "off: its number is in no fingerprint");
+            InputFrame throws = DemoKit.Still();
+            for (int t = 0; t < 200 * 30; t += 30)
+            {
+                throws.Terraform = t / 30 % 2 == 0;
+                DemoKit.Run(a, 30, throws);
+                DemoKit.Run(b, 30, throws);
+                Assert.AreEqual(StateHash.Of(a), StateHash.Of(b), "second " + t / 30);
+            }
+            Assert.Greater(a.Demolitions.Stats.TntBlasts, 0, "TNT went off on the way");
+            Assert.AreNotEqual(ConfigHash.Of(a.Config), ConfigHash.Of(Match(true).Config));
+        }
+
+        /// <summary>What a blast at the middle of the hill takes from an enemy who stays d units from it, or from the thrower herself.</summary>
+        static double Takes(bool on, double d, bool plate = false, bool herself = false)
+        {
+            World w = Match(on);
+            DemoKit.Run(w, 30);
+            w.Demo.Roster.Frozen = true;   // nobody walks between two looks
+            int foe = 1;
+            while (w.Actors[foe].Team == w.Actors[0].Team || !w.Actors[foe].Alive || DemoHooks.Benched(w, foe)) foe++;
+            int steps = foe + 1;   // who steps on the plate
+            while (w.Actors[steps].Team == w.Actors[0].Team || !w.Actors[steps].Alive || DemoHooks.Benched(w, steps)) steps++;
+            double x = System.Math.Floor(w.Map.Hill.X) + 0.5, z = System.Math.Floor(w.Map.Hill.Z) + 0.5;
+            void Stay()
+            {
+                for (int i = 0; i < w.ActorCount; i++)
+                {
+                    w.X[i] = i == foe && !herself || i == 0 && herself ? x + d : i == 0 ? x - 4 : plate && i == steps ? x : x + 40;
+                    w.Z[i] = z;
+                    w.Actors[i].Hp = w.Actors[i].MaxHp;
+                    w.Actors[i].SpawnProtect = 0;
+                }
+            }
+            if (plate) { w.X[0] = x; w.Z[0] = z; w.X[foe] = x + 40; Assert.IsTrue(Demolitions.CanPlaceMine(w, 0, x, z), "a plate fits there"); Demolitions.PlaceMine(w, 0, x, z); }
+            else
+            {
+                Stay();
+                Assert.AreEqual(Demolitions.TntThrownCode, Demolitions.ThrowTnt(w, 0, x, z));
+            }
+            int hurt = herself ? 0 : foe, head = w.EventHead;
+            for (int t = 0; t < 120; t++)
+            {
+                Stay();
+                DemoKit.Run(w, 1);
+                for (; head < w.EventHead; head++)
+                {
+                    SimEvent e = w.Events[head % World.EventCapacity];
+                    if (e.Type == SimEventType.Hit && e.A == hurt && e.Cause == DamageCause.Explosion) return e.Value;
+                }
+            }
+            return 0;
+        }
+
+        [Test]
+        public void TheEdgeOfATntHurtsNearlyAsMuchAsItsMiddle()
+        {
+            double middle = Takes(false, 0), edge = Takes(false, 2);
+            Assert.Greater(middle, 30);
+            Assert.AreEqual(0.35, edge / middle, 0.02, "off: as ever");
+            Assert.AreEqual(middle, Takes(true, 0), 1e-9, "the middle is the same");
+            Assert.AreEqual(0.7, Takes(true, 2) / middle, 0.02);
+            Assert.AreEqual(0.85, Takes(true, 1) / middle, 0.02, "half way");
+            Assert.AreEqual(0.7, Takes(true, 2.3) / middle, 0.02, "a body that touches the line");
+            Assert.AreEqual(0, Takes(true, 2.6), "it reaches no further");
+        }
+
+        [Test]
+        public void HerPlateAndWhatSheDoesToHerselfAreAsEver()
+        {
+            double plate = Takes(false, 0.9, plate: true), own = Takes(false, 1.5, herself: true);
+            Assert.Greater(plate, 0);
+            Assert.AreEqual(plate, Takes(true, 0.9, plate: true), 1e-9);
+            Assert.Greater(own, 0);
+            Assert.AreEqual(own, Takes(true, 1.5, herself: true), 1e-9);
+        }
+    }
+}

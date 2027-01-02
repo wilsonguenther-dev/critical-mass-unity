@@ -204,7 +204,7 @@ namespace CriticalMass.Runtime.Hud.Player
                         if (e.Cause != DamageCause.Explosion) MoveHints.HitSomebody();
                         if (CriticalMass.Runtime.View.ClassFun.On && e.Cause != DamageCause.Explosion && CriticalMass.Runtime.View.ClassFun.AtHome(w, me)) Numbers.NextScale = CriticalMass.Runtime.View.ClassFun.HomeNumber;
                         Numbers.Add(e.A, PxProject.Actor(w, e.A, _alpha, DamageNumbers.NumberLift), (float)e.Value,
-                            e.Tier >= 2 ? DamageNumbers.Kind.Crit : e.Tier == 1 ? DamageNumbers.Kind.Heavy : DamageNumbers.Kind.Hit);
+                            e.Tier >= 2 || BigBangHit(w, e) ? DamageNumbers.Kind.Crit : e.Tier == 1 ? DamageNumbers.Kind.Heavy : DamageNumbers.Kind.Hit);
                     }
                     else if (e.A == me && e.B != me && me >= 0 && me < w.ActorCount) { PxFight.Mark(); OnHurt(w, e, me); }
                     break;
@@ -301,6 +301,7 @@ namespace CriticalMass.Runtime.Hud.Player
         const int BlastCap = 8;
         readonly int[] _blastOwner = new int[BlastCap];
         readonly double[] _blastX = new double[BlastCap], _blastZ = new double[BlastCap];
+        readonly bool[] _blastTnt = new bool[BlastCap];
         int _blasts;
 
         /// <summary>This batch's explosions first (a blast's hits may precede its Explosion event in the ring).</summary>
@@ -314,8 +315,17 @@ namespace CriticalMass.Runtime.Hud.Player
                 _blastOwner[_blasts] = e.A;
                 _blastX[_blasts] = e.X;
                 _blastZ[_blasts] = e.Z;
+                _blastTnt[_blasts] = e.B == Demolitions.ExplosionTnt;
                 _blasts++;
             }
+        }
+
+        /// <summary>-bigBang: this hit of mine is a TNT's and takes more than any plain swing, so its number is a hard hit's.</summary>
+        bool BigBangHit(World w, SimEvent e)
+        {
+            if (e.Cause != DamageCause.Explosion || e.Value < BigBang.HardFrom || !DemoHooks.BigBang(w)) return false;
+            for (int i = 0; i < _blasts; i++) if (_blastTnt[i] && _blastOwner[i] == e.B) return true;
+            return false;
         }
 
         void OnHurt(World w, SimEvent e, int me)
