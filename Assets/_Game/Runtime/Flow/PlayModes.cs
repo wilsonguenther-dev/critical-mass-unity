@@ -221,7 +221,7 @@ namespace CriticalMass.Runtime.Flow
                 case MatchMode.Range:
                     return new ModeInfo { Mode = m, Title = "PRACTICE RANGE", Line = "A dummy that never hits back (unless you ask). Switch class any time.", Difficulty = 1, SkipsClassSelect = true };
                 case MatchMode.Sandbox:
-                    return new ModeInfo { Mode = m, Title = "DEMO MATCH", Line = "Five a side. Hold the hill longer than the other team.", Difficulty = 1, SkipsClassSelect = true };
+                    return new ModeInfo { Mode = m, Title = "DEMO MATCH", Line = "Five a side. Hold the hill. Most points wins.", Difficulty = 1, SkipsClassSelect = true };
                 default:
                     return new ModeInfo { Mode = MatchMode.Custom, Title = "CUSTOM", Line = "Your rules: team, size, speed, enemy bots and class.", Difficulty = 2, SkipsClassSelect = true };
             }

@@ -1,6 +1,6 @@
 """The Healer's lantern swing, made here in place of the kit's flick: there the lantern hardly moved between the held wind-up and the hit.
-She turns to her left with the lantern trailing low behind her (frame 6.6), whips it round across the front (the hit, frame 11.4: turned the
-other way, arm and lantern straight out), it carries on past her right side, and she floats back on guard. The frames of the wind-up, the
+She swings the lantern up over her head, where the camera above sees it from every side (there at frame 4.6, held to 7.4), and whips it over and
+down in front of her (the hit, frame 11.4: turned the other way, arm and lantern straight out), it carries on past her right side, and she floats back on guard. The frames of the wind-up, the
 hit and the end are those of FeelLook.Clips (0.11, 0.19 and 0.345 s); nothing about the game's timing is decided here.
 Everything is a turn or a place against her stance, the first frame of her idle, in metres and degrees: x her left, -y ahead, z up."""
 import math
@@ -8,14 +8,14 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 import wings
 
-LENGTH = 49
-KEYS = {   # frame: hips (yaw, ahead, down), then spine and chest together (yaw, lean ahead, tilt to her left), then the lantern arm from the shoulder
+LENGTH, HIT = 49, 11                                                        # frames; from this one on the swing is what it was
+KEYS = {   # frame: hips (yaw, ahead, down; before the hit OLDER's are used), then spine and chest together (yaw, lean ahead, tilt to her left), then the lantern arm from the shoulder
            # (yaw, up, how far of its full length), the lantern's own way from the fist (yaw, up), the other hand against the turned body (left, ahead, up)
     0:    ((0, 0, 0), (0, 0, 0), None, None, (0, 0, 0)),
-    3:    ((9, -.02, .02), (20, 0, 4), (76, -30, .90), (70, -46), (.04, .08, .03)),
-    6.6:  ((20, -.05, .05), (40, 4, 9), (124, -10, .97), (146, -12), (.12, .22, .10)),
-    7.4:  ((20, -.05, .055), (40, 5, 9), (122, -10, .98), (148, -10), (.12, .22, .10)),
-    9.4:  ((2, .05, .05), (4, 9, 3), (58, -12, .98), (86, -14), (.02, .06, .02)),
+    2.3:  ((7, -.02, .03), (13, -1, 0), (76, 12, .92), (84, -14), (.04, .06, .02)),
+    4.6:  ((15, -.05, .02), (25, -6, -3), (95, 43, .97), (122, 58), (.10, .16, .06)),
+    7.4:  ((17, -.06, .01), (28, -8, -4), (98, 46, .99), (128, 64), (.12, .20, .08)),
+    9.4:  ((2, .03, .04), (4, 4, -2), (50, 40, .98), (72, 34), (.02, .06, .02)),
     11.4: ((-16, .11, .05), (-32, 12, -4), (-8, -8, .99), (-10, -13), (-.12, -.16, -.02)),
     14.2: ((-20, .11, .045), (-42, 8, -7), (-46, -4, .86), (-66, -8), (-.14, -.18, 0)),
     17:   ((-12, .07, .03), (-24, 4, -4), (-20, -18, .80), (-40, -36), (-.08, -.10, 0)),
@@ -23,6 +23,9 @@ KEYS = {   # frame: hips (yaw, ahead, down), then spine and chest together (yaw,
     27:   ((2, 0, 0), (4, 0, 1), (44, -36, .86), (64, -78), (.01, .01, 0)),
     36:   ((0, 0, 0), (-1, 0, 0), None, (20, -86), (0, 0, 0)),
     48:   ((0, 0, 0), (0, 0, 0), None, None, (0, 0, 0))}
+# The older, flat wind-up. Her hips, and so her legs and feet, still move as they did in it, and from the hit on the swing is its: that was judged good.
+OLDER = {3: ((9, -.02, .02), (20, 0, 4), (76, -30, .90), (70, -46), (.04, .08, .03)), 6.6: ((20, -.05, .05), (40, 4, 9), (124, -10, .97), (146, -12), (.12, .22, .10)),
+         7.4: ((20, -.05, .055), (40, 5, 9), (122, -10, .98), (148, -10), (.12, .22, .10)), 9.4: ((2, .05, .05), (4, 9, 3), (58, -12, .98), (86, -14), (.02, .06, .02))}
 # sw, ra, to, lo (wings.py), left and right: the left one is raised and swept back out of the arm's way, both trail the turn
 WINGS = {0: (wings.REST, wings.REST), 6.6: ((22, -12, 0, -20), (-9, 7, 5, 2)), 11.4: ((16, -8, -4, -14), (10, 0, -4, -4)), 14.2: ((-4, 6, 4, 4), (24, -9, -9, -9)),
          20.7: ((10, -5, -5, -4), (2, 2, 0, 0)), 30: ((-3, 3, 2, 2), (-3, 3, 2, 2)), 48: (wings.REST, wings.REST)}
@@ -43,10 +46,11 @@ Z = Vector((0, 0, 1)); about = lambda axis, deg: Quaternion(axis, math.radians(d
 def make(idle, R, PAR, ORDER):
     """The poses of the whole swing. Cloth, hair and bags are left on their parents: the springs of faces.swing move them afterwards."""
     I = {b: idle[b][0] for b in ORDER}; at = lambda b: Vector(I[b][:3, 3].tolist()); rot = {b: Matrix(I[b][:3, :3].tolist()).to_quaternion() for b in ORDER}
-    n = LENGTH; P = {b: np.zeros((n, 4, 4)) for b in ORDER}; fr = sorted(KEYS); dist = lambda a, b: (at(b) - at(a)).length
+    n = LENGTH; P = {b: np.zeros((n, 4, 4)) for b in ORDER}; dist = lambda a, b: (at(b) - at(a)).length
     arm, fore = dist('upperarm.l', 'lowerarm.l'), dist('lowerarm.l', 'hand.l'); full = arm + fore; d0 = at('hand.l') - at('upperarm.l')
     guard = (*angles(d0), d0.length / full); hang = (guard[0], -89.)
-    C = eased(fr, [np.r_[KEYS[f][0], KEYS[f][1], KEYS[f][2] or guard, KEYS[f][3] or hang, KEYS[f][4]] for f in fr], n)
+    table = lambda K: eased(sorted(K), [np.r_[K[f][0], K[f][1], K[f][2] or guard, K[f][3] or hang, K[f][4]] for f in sorted(K)], n)
+    C, older = table(KEYS), table({**{f: k for f, k in KEYS.items() if f == 0 or f > HIT}, **OLDER}); C[:, :3] = older[:, :3]; C[HIT:] = older[HIT:]
     def bend(a, c, l1, l2, pole):
         """Where the elbow or knee is, for a limb from a to c."""
         v = c - a; d = min(v.length, (l1 + l2) * .999); u = v.normalized(); x = (l1 * l1 - l2 * l2 + d * d) / (2 * d); p = (pole - u * pole.dot(u)).normalized()
@@ -82,11 +86,11 @@ def make(idle, R, PAR, ORDER):
             if b.startswith('LegHalf'):
                 D[b] = D['hips'].slerp(D['upperleg' + s], .5) if 'upperleg' + s in D else D['hips']
             place(b)
-    P['_lantern'] = C[:, 9:11]; P['_turn'] = C[:, 0] + C[:, 3]; return P
+    P['_lantern'] = C[:, 9:11]; P['_late'] = np.array([(older if k >= HIT else C)[max(0, k - 1), 9:11] for k in range(n)]); P['_turn'] = C[:, 0] + C[:, 3]; return P
 
 def finish(P, I, R, PAR):
     """After the springs: the lantern where the keys want it (a loose one would arrive late), and the wings."""
-    L, turned = P.pop('_lantern'), P.pop('_turn'); n = len(L); down = Vector((0, 0, -1)); late = np.array([L[max(0, k - 1)] for k in range(n)])
+    L, late, turned = P.pop('_lantern'), P.pop('_late'), P.pop('_turn'); n = len(L); down = Vector((0, 0, -1))
     for b, W in (('ToolRing', L), ('ToolLantern', .5 * L + .5 * late)):
         r = Matrix(I[b][:3, :3].tolist()).to_quaternion()
         for k in range(n):

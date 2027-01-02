@@ -81,6 +81,8 @@ namespace CriticalMass.Runtime.Flow
         bool Painted => MenuLook.On && Backdrop != null;
         MenuCover _cover;
         /// <summary>The painted picture is fully up: nothing behind this screen can be seen.</summary>
+        /// <summary>hunt 2 (F1): shown and fully faded in (painted or not).</summary>
+        public bool FullyShown => IsVisible && _group != null && _group.alpha >= 0.999f;
         public bool PictureUp => IsVisible && _built && Painted && _group != null && _group.alpha >= 0.999f;
 
         public void EnsureBuilt()

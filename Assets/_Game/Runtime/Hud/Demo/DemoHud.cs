@@ -213,7 +213,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Wins(TeamId mine, double clock)
         {
             int min = Mathf.Clamp(Mathf.CeilToInt((float)(clock / 60.0) - 0.05f), 1, 99), t = mine == TeamId.Azure ? 0 : 1;
-            return WinsLines[t, min] ??= "Hold the hill. Most time there wins";   // round 2: beat one of the first sentence, while the hill is marked; the egg is beat two (FirstLines.EggBeat)
+            return WinsLines[t, min] ??= "Hold the hill. Most points wins";   // round 2: beat one of the first sentence, while the hill is marked; the egg is beat two (FirstLines.EggBeat)
         }
 
         /// <summary>Is it time to say it? From the first second; with the first minutes on after the quiet and who he is. Pure.</summary>
