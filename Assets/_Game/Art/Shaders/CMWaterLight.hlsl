@@ -104,10 +104,10 @@ half3 CMWlPool(half3 col, float2 sim, half shore, float2 xz)
             // Glints: here and there the sun catches a small soft point on the water for a moment. Cells of a quarter unit that drift slowly.
             float2 g = sim * 4.0 + float2(t * 0.12, t * 0.05), cell = floor(g);
             float h = CMWlHash(cell + 71.0);
-            float on = saturate(sin(t * 2.1 + h * 40.0) * 2.5 - 1.5) * step(0.88, h);
-            float2 off = g - cell - (0.25 + 0.5 * float2(h, frac(h * 7.31)));
-            float spot = saturate(1.0 - dot(off, off) * 40.0);
-            water += half3(0.30h, 0.32h, 0.32h) * (half)(on * spot * smoothstep(0.12, 0.30, w));
+            float blink = saturate(sin(t * 2.1 + h * 40.0) * 2.5 - 1.5) * step(0.88, h);
+            float2 dp = g - cell - (0.25 + 0.5 * float2(h, frac(h * 7.31)));
+            float spot = saturate(1.0 - dot(dp, dp) * 40.0);
+            water += half3(0.30h, 0.32h, 0.32h) * (half)(blink * spot * smoothstep(0.12, 0.30, w));
         }
     }
     float ring = 0.0;
