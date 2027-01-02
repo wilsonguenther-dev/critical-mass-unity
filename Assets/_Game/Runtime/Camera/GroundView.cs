@@ -379,6 +379,7 @@ namespace CriticalMass.Runtime.Camera
             if (Mode == GroundViewMode.Off)
             {
                 _lodValid = false;
+                if (InMatch()) StoneAhead();
                 return;
             }
             ActiveFrames++;
@@ -1364,7 +1365,7 @@ namespace CriticalMass.Runtime.Camera
                 {
                     SeeThroughCylinder c = _fol[i];
                     if (c.Id == 0) continue;   // the Kaiju is never faded
-                    if (_stone != null && c.Keep == KeepWhole.Stone) continue;   // stone has its own rule: StoneGhost
+                    if (c.Keep == KeepWhole.Stone) continue;   // stone has its own rule (StoneGhost), and until that is ready it stays whole: a window cut in it shows the dark hull of its lines
                     double dlx = lx - c.X, dlz = lz - c.Z, dpx = px - c.X, dpz = pz - c.Z;
                     bool lensIn = dlx * dlx + dlz * dlz < (c.R + 0.35) * (c.R + 0.35) && ly > c.Y0 - 0.35 && ly < c.Y1 + 0.35;
                     bool meIn = dpx * dpx + dpz * dpz < (c.R + 0.2) * (c.R + 0.2) && c.Y1 > py + 1.0 && c.Y0 < py + 2.6;
@@ -1763,6 +1764,17 @@ namespace CriticalMass.Runtime.Camera
             if (_stoneWork != null && FrameBudget.Run(_stoneWork, StoneMs, StoneClock)) { _stone = _stoneNext; _stoneNext = null; _stoneWork = null; }
             return _stone;
         }
+
+        /// <summary>Seen from above: the first shape is worked out already, or the first seconds after a change to third person would be without it.</summary>
+        void StoneAhead()
+        {
+            if (_stone != null && _stoneWork == null) return;
+            if (_world == null && Driver != null) _world = Driver.GetComponent<WorldView>();
+            Stone();
+        }
+
+        /// <summary>The stone is known (tests, pictures).</summary>
+        public bool StoneReady => _stone != null;
 
         /// <summary>Trees and landmarks (towers) from the dressed world as cylinders (rebuilt when the dressing changes).</summary>
         void RefreshStatic()
