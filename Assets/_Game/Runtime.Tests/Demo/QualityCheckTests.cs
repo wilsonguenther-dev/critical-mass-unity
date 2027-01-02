@@ -7,7 +7,8 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// that comes first gets a short look on the first card from the first guess (never Low for it), it finishes only at a quiet moment, never changes the level in a live match, the
     /// player's own choice and the fixed levels win, and it is done once per profile. a1-quality-menu: the engine no longer lets
     /// any card look (CardMayLook stays as a pure rule); only frames of a running match from its fifth second lower the step,
-    /// and a step the game lowered under the first guess is not kept for the next start.</summary>
+    /// a step a running match lowered is kept for the next start, an old build's lowered file is forgotten once, and the menu
+    /// may raise the step one step a start.</summary>
     public sealed class QualityCheckTests
     {
         static AutoMemory Fresh(int step) => new AutoMemory { Step = step, Ceiling = AutoQuality.Steps - 1, Reason = "guess" };
@@ -259,7 +260,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(QualityNotice.Top(true, 1f), QualityNotice.Top(true, false, 1f, 1080f, h), "other menus: under the band, as before");
         }
 
-        // ---- a1-quality-menu: only a running match lowers the step, and a lowered step lasts one start ----
+        // ---- a1-quality-menu: only a running match lowers the step; that step is remembered, the menu may raise it one step a start ----
 
         /// <summary>Every input in play: the flow in its match, a real match, clock running, no card, pause, menu or warm-up.</summary>
         static bool InPlay(bool flowInMatch = true, bool realMatch = true, bool ended = false, bool loading = false, bool paused = false, bool menuOrTitle = false, bool warming = false) =>
@@ -303,21 +304,37 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void ALevelTheGameLoweredIsNotKeptForTheNextStart()
+        public void AStepEarnedInAMatchIsKeptForTheNextStart()
         {
             int guess = AutoQuality.MediumStep;
-            var lowered = new AutoMemory { Step = guess, Ceiling = AutoQuality.Steps - 1, Checked = true, Reason = "8 GB memory" };
-            Assert.IsTrue(lowered.Move(AutoQuality.LowStep, "slow match"), "the game lowers it for this start");
-            Assert.IsTrue(QualityCheck.WasLoweredByTheGame(lowered, guess));
-            AutoMemory kept = QualityCheck.Remembered(lowered, guess, "8 GB memory");
-            Assert.AreEqual((guess, guess, false, "8 GB memory"), (kept.Step, kept.Ceiling, kept.Checked, kept.Reason),
-                "the file keeps the first guess, still to be checked, as a fresh profile");
-            Assert.AreEqual(AutoQuality.LowStep, lowered.Step, "this start stays lowered");
+            var m = new AutoMemory { Step = guess, Ceiling = AutoQuality.Steps - 1, Checked = true, Reason = "8 GB memory", Marked = true };
+            Assert.IsTrue(m.Move(AutoQuality.LowStep, "slow match"), "a slow running match lowers it");
+            Assert.IsFalse(QualityCheck.OldBuildMistake(m, guess), "a marked file: earned in a match");
+            AutoMemory next = QualityCheck.ReadBack(m, guess, "8 GB memory");
+            Assert.AreEqual((AutoQuality.LowStep, AutoQuality.LowStep, true, "slow match"), (next.Step, next.Ceiling, next.Checked, next.Reason),
+                "the next start begins where the match left it");
             var raised = new AutoMemory { Step = AutoQuality.HighStep, Ceiling = AutoQuality.HighStep, Checked = true, Reason = "room to spare" };
-            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.Remembered(raised, guess, "8 GB memory").Step, "at or above the guess: kept as it is");
-            Assert.IsFalse(QualityCheck.WasLoweredByTheGame(raised, guess));
-            var reopened = new AutoMemory { Step = AutoQuality.LowStep, Ceiling = AutoQuality.HighStep, Reason = "slow match" };
-            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.Remembered(reopened, guess, "g").Ceiling, "a ceiling above the guess stays");
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.ReadBack(raised, guess, "8 GB memory").Step, "unmarked at or above the guess: kept as it is");
+            Assert.IsFalse(QualityCheck.OldBuildMistake(raised, guess));
+        }
+
+        [Test]
+        public void TheMenuMayRaiseOneStepAStartUpToTheFirstGuess()
+        {
+            const double Hz60 = 1000.0 / 60;
+            int guess = AutoQuality.MediumStep;
+            var low = new AutoMemory { Step = AutoQuality.LowStep, Ceiling = AutoQuality.LowStep, Checked = true, Reason = "slow match", Marked = true };
+            var fast = new FrameLook(Hz60, 5.0, Hz60, 40);   // room to spare behind the menu
+            Assert.AreEqual(AutoQuality.LowStep, AutoQuality.Judge(low.Step, low.Ceiling, fast).step, "the closed ceiling alone would keep it");
+            int ceiling = QualityCheck.MenuCeiling(low, guess, false);
+            Assert.AreEqual(AutoQuality.MediumStep, ceiling, "one step, up to the first guess");
+            Assert.AreEqual(AutoQuality.MediumStep, AutoQuality.Judge(low.Step, ceiling, fast).step);
+            var medium = new AutoMemory { Step = AutoQuality.MediumStep, Ceiling = AutoQuality.MediumStep, Reason = "room to spare", Marked = true };
+            Assert.AreEqual(AutoQuality.MediumStep, QualityCheck.MenuCeiling(medium, guess, true), "raised already this start: no second step");
+            Assert.AreEqual(AutoQuality.MediumStep, QualityCheck.MenuCeiling(medium, guess, false), "a closed ceiling never opens above the guess");
+            var open = new AutoMemory { Step = AutoQuality.MediumStep, Ceiling = AutoQuality.HighStep, Reason = "8 GB memory" };
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.MenuCeiling(open, guess, false), "an open ceiling above the guess, as before");
+            Assert.AreEqual(AutoQuality.MediumStep, QualityCheck.MenuCeiling(open, guess, true));
         }
 
         [Test]
@@ -325,9 +342,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual(CriticalMass.Runtime.Menu.GameSettings.QualityKey, FrameGovernor.PrefQuality, "the pick is saved under the same key as before");
             var lowered = new AutoMemory { Step = AutoQuality.LowStep, Ceiling = AutoQuality.LowStep, Checked = true, Reason = "slow match", Gpu = "g", RamMb = 8192 };
-            string file = QualityCheck.Remembered(lowered, AutoQuality.MediumStep, "8 GB memory").Write();
+            string file = lowered.Write();
             StringAssert.DoesNotContain(FrameGovernor.PrefQuality, file, "the automatic level goes only to machine-profile.json");
-            StringAssert.Contains("step=" + AutoQuality.MediumStep + "\n", file);
+            StringAssert.Contains("step=" + AutoQuality.LowStep + "\n", file);
+            StringAssert.Contains(AutoMemory.MarkKey + "=" + AutoMemory.MarkValue + "\n", file, "every write carries the mark");
             Assert.IsFalse(QualityCheck.IsAutomatic(true, FramePolicy.LevelLow, false, false), "a picked level turns the automatic step off, as before");
             Assert.IsTrue(QualityCheck.IsAutomatic(true, -1, false, false), "never picked: Automatic, from the first guess");
         }

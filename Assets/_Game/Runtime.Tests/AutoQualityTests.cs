@@ -248,14 +248,29 @@ namespace CriticalMass.Runtime.Tests
             MachineFacts m = Pc("Apple M1", 5461, 8192);
             (int guess, string why) = AutoQuality.FirstGuess(m);
             Assert.AreEqual(AutoQuality.MediumStep, guess);
-            string old = "step=" + AutoQuality.LowStep + "\nceiling=" + AutoQuality.LowStep + "\nchecked=1\nreason=too slow: the picture takes 33.5 ms\ngpu=Apple M1\nram_mb=8192\n";
-            Assert.IsTrue(AutoMemory.TryRead(Lines(old), m, out AutoMemory a));
-            Assert.IsTrue(QualityCheck.WasLoweredByTheGame(a, guess), "only the game lowers this file's step, so it can tell");
-            AutoMemory b = QualityCheck.Remembered(a, guess, why);
-            Assert.AreEqual((guess, guess, false, why), (b.Step, b.Ceiling, b.Checked, b.Reason));
-            Assert.IsTrue(AutoMemory.TryRead(Lines(b.Write()), m, out AutoMemory again));
-            Assert.AreEqual(guess, again.Step, "written so, and read so on the start after");
-            Assert.IsFalse(QualityCheck.WasLoweredByTheGame(again, guess));
+            Assert.IsTrue(AutoMemory.TryRead(Lines(OldLowFile), m, out AutoMemory a));
+            Assert.IsFalse(a.Marked, "the old build wrote no mark");
+            Assert.IsTrue(QualityCheck.OldBuildMistake(a, guess), "unmarked and under the guess");
+            AutoMemory b = QualityCheck.ReadBack(a, guess, why);
+            Assert.AreEqual((guess, guess, false, why, true), (b.Step, b.Ceiling, b.Checked, b.Reason, b.Marked));
+        }
+
+        const string OldLowFile = "step=2\nceiling=2\nchecked=1\nreason=too slow: the picture takes 33.5 ms\ngpu=Apple M1\nram_mb=8192\n";
+
+        [Test]
+        public void AnOldFileIsForgottenOnlyOnce()
+        {
+            MachineFacts m = Pc("Apple M1", 5461, 8192);
+            (int guess, string why) = AutoQuality.FirstGuess(m);
+            Assert.IsTrue(AutoMemory.TryRead(Lines(OldLowFile), m, out AutoMemory a));
+            AutoMemory start1 = QualityCheck.ReadBack(a, guess, why);
+            Assert.IsTrue(AutoMemory.TryRead(Lines(start1.Write()), m, out AutoMemory again), "rewritten with the mark");
+            Assert.IsTrue(again.Marked);
+            Assert.AreEqual(guess, again.Step);
+            Assert.IsTrue(again.Move(AutoQuality.LowStep, "slow match"), "then a running match lowers it");
+            Assert.IsTrue(AutoMemory.TryRead(Lines(again.Write()), m, out AutoMemory start2));
+            Assert.IsFalse(QualityCheck.OldBuildMistake(start2, guess), "never forgotten a second time");
+            Assert.AreEqual(AutoQuality.LowStep, QualityCheck.ReadBack(start2, guess, why).Step, "the next start keeps it");
         }
     }
 }

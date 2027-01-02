@@ -11,8 +11,9 @@ namespace CriticalMass.Runtime.Game
     /// may only raise the step or confirm it. a1-quality-menu: the step goes DOWN only for frames of a running match
     /// (<see cref="QualityCheck.MatchInPlay"/>, from the match clock's fifth second, <see cref="QualityCheck.CountsFrame"/>):
     /// never for the menu, a loading card (no card looks any more), the results or a pause. The Air once lowered itself to Low
-    /// on a second of uneven frames behind the menu and stayed Low on the next start. A step the game lowered lasts this start
-    /// only: machine-profile.json never keeps a step below the machine's own first guess (<see cref="QualityCheck.Remembered"/>).
+    /// on a second of uneven frames behind the menu and stayed Low on the next start.
+    /// A step a running match lowered is remembered (marked in machine-profile.json); a file of the old build under the first guess
+    /// is forgotten once (<see cref="QualityCheck.ReadBack"/>); the menu's look may raise the step one step a start (<see cref="QualityCheck.MenuCeiling"/>).
     /// Off when the player chose a level, in safe mode, with -quality, and in measurement runs (-dataDir) without -autoQuality.
     /// Every decision is one "[CM.Quality]" line.
     /// </summary>
@@ -45,6 +46,8 @@ namespace CriticalMass.Runtime.Game
         /// <summary>a1-quality-menu: the machine's own first guess, the lowest step machine-profile.json may keep (0 until read).</summary>
         int _guessStep;
         string _guessReason = "";
+        /// <summary>a1-quality-menu: the menu's look raised the step this start (one step a start).</summary>
+        bool _raisedThisStart;
         double _lookFrom = -1;
         readonly FrameSampler _sampler = new FrameSampler();
         readonly SlowWatch _slowMatch = new SlowWatch();
@@ -96,24 +99,23 @@ namespace CriticalMass.Runtime.Game
                 _auto = AutoMemory.Fresh(_facts);
                 SaveAutomatic();
             }
-            else if (QualityCheck.WasLoweredByTheGame(_auto, _guessStep))
+            else if (!_auto.Marked)
             {
-                // a1-quality-menu: only the game ever lowers this file's step (the player's own pick is cm.video.quality), so a step
-                // under the first guess is one the game lowered on an earlier start (the old build also behind the menu): it is not
-                // kept. This start begins at the first guess, as on a fresh profile, and the file is written so.
+                // a1-quality-menu: a file of the old build. Under the first guess its step may come from frames behind the menu or a
+                // loading card: forgotten, once (the first guess, as on a fresh profile). Rewritten with the mark at once, so a step a
+                // running match lowers from now on is kept.
+                bool mistake = QualityCheck.OldBuildMistake(_auto, _guessStep);
                 int was = _auto.Step;
-                _auto = QualityCheck.Remembered(_auto, _guessStep, _guessReason);
+                _auto = QualityCheck.ReadBack(_auto, _guessStep, _guessReason);
                 SaveAutomatic();
-                Debug.Log($"[CM.Quality] a step the game lowered by itself on an earlier start is not kept: step {was + 1} back to step {_auto.Step + 1}, the first guess");
+                if (mistake) Debug.Log($"[CM.Quality] a step the old build lowered outside a match is forgotten once: step {was + 1} back to step {_auto.Step + 1}, the first guess");
             }
             _provenStep = _auto.Checked ? _auto.Step : -1;   // a1 S1: a check done on an earlier start proved its step
             _autoReady = true;
         }
 
-        /// <summary>a1-quality-menu: writes what the next start may begin from: a step the game lowered under the first guess stays
-        /// in _auto for this start only; the file keeps the first guess (QualityCheck.Remembered).</summary>
-        void SaveAutomatic() => SafeFile.TryWriteAtomic(Path.Combine(_dataDir, ProfileFile),
-            SafeFile.Versioned(ProfileVersion, QualityCheck.Remembered(_auto, _guessStep, _guessReason).Write()), true, out _);
+        /// <summary>Writes the step, with the a1-quality-menu mark: a step a running match lowered is read back at the next start.</summary>
+        void SaveAutomatic() => SafeFile.TryWriteAtomic(Path.Combine(_dataDir, ProfileFile), SafeFile.Versioned(ProfileVersion, _auto.Write()), true, out _);
 
         /// <summary>The one line: the choice and why, nothing personal.</summary>
         void LogAutomatic(string when) =>
@@ -343,7 +345,7 @@ namespace CriticalMass.Runtime.Game
             int frames = _sampler.Frames;
             int before = _auto.Step;
             bool wasChecked = _auto.Checked;
-            (int step, string reason) = AutoQuality.Judge(_auto.Step, _auto.Ceiling, _sampler.Look(PacedMs()));
+            (int step, string reason) = AutoQuality.Judge(_auto.Step, QualityCheck.MenuCeiling(_auto, _guessStep, _raisedThisStart), _sampler.Look(PacedMs()));
             _sampler.Reset();
             if (!QualityCheck.MenuMayMove(before, step))
             {
@@ -352,7 +354,9 @@ namespace CriticalMass.Runtime.Game
                 Debug.Log($"[CM.Quality] automatic: kept {QualitySettings.names[AutoQuality.LevelOf(before)]} behind the menu ({reason}); only a running match may lower it");
                 return true;
             }
+            if (step > _auto.Ceiling) _auto.Ceiling = step;   // a1-quality-menu: the one step a start may reopen (MenuCeiling)
             (AutoMemory m, int proven) = QualityCheck.AfterLook(_auto, _provenStep, step, reason, frames, _checkLooks, LoadingLooks);
+            if (m.Step > before) _raisedThisStart = true;
             if (m.Step < before) _checkLooks++;
             _auto = m;
             _provenStep = proven;
@@ -374,7 +378,7 @@ namespace CriticalMass.Runtime.Game
     /// or on a fresh profile the lower of the first guess and Low. The first match may look simpler; it does not stutter.</item>
     /// <item>The check finishes only at a quiet moment: the next menu. a1-quality-menu: no loading card looks any more, and the
     /// menu's look may raise or confirm the step, never lower it: only frames of a running match from its fifth second
-    /// lower it (SlowWatch, for the next match), and a step lowered under the first guess lasts that start only.</item>
+    /// lower it (SlowWatch, for the next match, remembered), and the menu may raise it one step a start.</item>
     /// <item>The level never changes while a match is live: only when a scene is built or behind an opaque card.</item>
     /// <item>A level chosen in Settings, safe mode, -quality and the fixed levels of films and the look tools are not
     /// Automatic: nothing here touches them. Runs that do not measure never owe a check.</item>
@@ -399,22 +403,37 @@ namespace CriticalMass.Runtime.Game
         /// <summary>a1-quality-menu: what the look behind the menu may do (pure): raise the step or confirm it, never lower it.</summary>
         public static bool MenuMayMove(int step, int judged) => judged >= step;
 
-        /// <summary>a1-quality-menu: a remembered step under the machine's own first guess (pure). Only the game lowers the step in
-        /// machine-profile.json (the player's own pick is another key), so such a step is one the game lowered by itself.</summary>
-        public static bool WasLoweredByTheGame(AutoMemory m, int guessStep) => m.Step < AutoQuality.Clamp(guessStep);
+        /// <summary>a1-quality-menu: the old build's mistake (pure): a file without the mark (AutoMemory.Marked) whose step is under
+        /// the machine's own first guess. Only the game lowers that file's step (the player's own pick is another key), and the old
+        /// build also lowered it for frames behind the menu or a loading card, so such a step is not trusted.</summary>
+        public static bool OldBuildMistake(AutoMemory m, int guessStep) => !m.Marked && m.Step < AutoQuality.Clamp(guessStep);
 
-        /// <summary>a1-quality-menu: what machine-profile.json keeps for the next start (pure). A step the game lowered under the
-        /// first guess lasts this start only: the file holds the first guess instead, still to be checked, as a fresh profile
-        /// does, and never a ceiling under it. A step at or above the guess (the menu may raise it) is kept as it is.</summary>
-        public static AutoMemory Remembered(AutoMemory m, int guessStep, string guessReason)
+        /// <summary>a1-quality-menu: what a file read at a start becomes (pure). Marked: as it is (a lowered step was earned in a
+        /// running match and is kept). Unmarked and under the first guess: forgotten, once: the first guess, still to be checked,
+        /// as a fresh profile, never a ceiling under it. Either way the result is marked, so the next write carries the mark
+        /// and it is never forgotten a second time.</summary>
+        public static AutoMemory ReadBack(AutoMemory m, int guessStep, string guessReason)
         {
             guessStep = AutoQuality.Clamp(guessStep);
-            if (!WasLoweredByTheGame(m, guessStep)) return m;
-            m.Step = guessStep;
-            m.Ceiling = Math.Max(AutoQuality.Clamp(m.Ceiling), guessStep);
-            m.Checked = false;
-            m.Reason = guessReason ?? "";
+            if (OldBuildMistake(m, guessStep))
+            {
+                m.Step = guessStep;
+                m.Ceiling = Math.Max(AutoQuality.Clamp(m.Ceiling), guessStep);
+                m.Checked = false;
+                m.Reason = guessReason ?? "";
+            }
+            m.Marked = true;
             return m;
+        }
+
+        /// <summary>a1-quality-menu: the highest step the menu's look may judge (pure). One step up a start: once raised this start,
+        /// none more. A ceiling a slow match closed opens by one step, up to the first guess; above the guess only as before
+        /// (an open ceiling, the existing rule).</summary>
+        public static int MenuCeiling(AutoMemory m, int guessStep, bool raisedThisStart)
+        {
+            int step = AutoQuality.Clamp(m.Step), ceiling = AutoQuality.Clamp(m.Ceiling);
+            if (raisedThisStart) return step;
+            return Math.Max(ceiling, Math.Min(step + 1, AutoQuality.Clamp(guessStep)));
         }
 
         /// <summary>Automatic is on: nothing chose a fixed level (pure).</summary>

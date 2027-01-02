@@ -39,7 +39,7 @@ namespace CriticalMass.Runtime.Game
     /// Very Low to High. The machine's own description gives the first step; a short look at real frames behind the menu
     /// picture may raise it; a match that ran slowly lowers it before the next one (a1-quality-menu: only frames of a running
     /// match lower it, see <see cref="QualityCheck.CountsFrame"/>). A step that was too slow is not tried again, so the choice
-    /// can only settle, not swing; a step lowered under the first guess lasts that start only (<see cref="QualityCheck.Remembered"/>).
+    /// can only settle, not swing; a step lowered in a running match is remembered; one the old build lowered elsewhere is forgotten once (<see cref="QualityCheck.ReadBack"/>).
     /// Choosing Automatic again in Settings forgets that. In a match the level never changes: only the sharpness may drop (<see cref="SlowWatch"/>).
     /// <para>The step says how many pixels to draw, not a share of the screen: a small laptop screen keeps every pixel.</para>
     /// </summary>
@@ -145,6 +145,9 @@ namespace CriticalMass.Runtime.Game
         public bool Checked;
         public string Reason, Gpu;
         public int RamMb;
+        /// <summary>a1-quality-menu: the file carried the mark "down_rule=match": it was written by a build in which only a running
+        /// match lowers the step, so a lowered step in it was earned in a match. Every write carries the mark.</summary>
+        public bool Marked;
 
         public static AutoMemory Fresh(MachineFacts m)
         {
@@ -171,7 +174,11 @@ namespace CriticalMass.Runtime.Game
             Checked = false;
         }
 
-        public string Write() => "step=" + Step + "\nceiling=" + Ceiling + "\nchecked=" + (Checked ? 1 : 0) + "\nreason=" + Reason + "\ngpu=" + Gpu + "\nram_mb=" + RamMb + "\n";
+        /// <summary>a1-quality-menu: the mark every write carries (see Marked).</summary>
+        public const string MarkKey = "down_rule", MarkValue = "match";
+
+        public string Write() => "step=" + Step + "\nceiling=" + Ceiling + "\nchecked=" + (Checked ? 1 : 0) + "\nreason=" + Reason + "\ngpu=" + Gpu + "\nram_mb=" + RamMb +
+            "\n" + MarkKey + "=" + MarkValue + "\n";
 
         /// <summary>What was written, or false when it is damaged or belongs to another machine.</summary>
         public static bool TryRead(System.Collections.Generic.IDictionary<string, string> f, MachineFacts m, out AutoMemory a)
@@ -184,8 +191,10 @@ namespace CriticalMass.Runtime.Game
             if ((gpu ?? "").Trim() != m.Gpu.Trim() || !int.TryParse(ram, out int mb) || Math.Abs(mb - m.RamMb) > 512) return false;
             f.TryGetValue("reason", out string reason);
             f.TryGetValue("checked", out string done);
+            f.TryGetValue(MarkKey, out string mark);
             ceiling = AutoQuality.Clamp(ceiling);
-            a = new AutoMemory { Step = Math.Min(AutoQuality.Clamp(step), ceiling), Ceiling = ceiling, Checked = done == "1", Reason = reason ?? "", Gpu = m.Gpu, RamMb = m.RamMb };
+            a = new AutoMemory { Step = Math.Min(AutoQuality.Clamp(step), ceiling), Ceiling = ceiling, Checked = done == "1", Reason = reason ?? "", Gpu = m.Gpu, RamMb = m.RamMb,
+                Marked = (mark ?? "").Trim() == MarkValue };
             return true;
         }
     }
