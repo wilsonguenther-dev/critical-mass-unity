@@ -35,8 +35,6 @@ namespace CriticalMass.Runtime.View.Effects
         public const float OwnFade = 0.1f;
         /// <summary>The orange wedge's leading edge (u); the quiet one's is SwingTelegraph.LeadW.</summary>
         public const float LeadW = 0.16f;
-        /// <summary>The light line on that edge (u). With the dark rim it shows the wedge to somebody who does not see the orange.</summary>
-        public const float CoreW = 0.06f;
         /// <summary>The line round the one who swings at me: its colour and width (px), as wide as the line round my own fighter in third person.</summary>
         public static readonly Color LineColour = new Color(1f, 0.74f, 0.2f, 1f);
         public const float LinePx = 4.5f;

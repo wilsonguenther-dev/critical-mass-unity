@@ -335,7 +335,7 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.
-- **A swing at me is orange**, and alone: the wedge, its light edge and a line round the one who swings at full strength (capped under reduced flashing); other swings draw no wedge, mine fades while an orange one is up, and in third person my sign steps back: `SwingAtMe` (`-paleSwings` brings the old look back)
+- **A swing at me is orange**, and alone: the wedge, its edge and a line round the one who swings at full strength (capped under reduced flashing); other swings draw no wedge, mine fades while an orange one is up, and in third person my sign steps back: `SwingAtMe` (`-paleSwings` brings the old look back)
 - **A quality drop never freezes a fight.** When the machine reports heat (or cools again), the quality level, the render scale and the
   frames queued change at once; the scenery's tier (`RenderTier`, the part that rebuilds every scenery group in one frame) waits for a
   quiet moment: between scenes, the opaque loading card, the results page, the pause page or a menu, never his knocked-out wait (the
