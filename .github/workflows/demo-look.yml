@@ -54,34 +54,36 @@ jobs:
       matrix:
         # every set of flag-sets.txt that should play is named in one part; pairs.txt says what the part's sheet shows
         include:
-          - { part: find-the-hill, sets: 'find-the-hill|find-the-hill-on' }
-          - { part: heal-spot, sets: 'heal-spot|heal-spot-on' }
+          # - { part: find-the-hill, sets: 'find-the-hill|find-the-hill-on' }   # seen with build 23; the owners have the pictures
+          # - { part: heal-spot, sets: 'heal-spot|heal-spot-on' }   # seen with build 23; the owners have the pictures
           - { part: in-reach, sets: 'in-reach|in-reach-on' }
           - { part: tall-walls, sets: 'tall-walls|tall-walls-on' }
           - { part: big-bang, sets: 'big-bang|big-bang-on' }
-          - { part: class-first, sets: 'class-first|class-first-on' }
-          - { part: zoom-above, sets: 'zoom-above' }
+          - { part: his-hill-rule, sets: 'his-hill-rule|his-hill-rule-without' }
+          - { part: living-world, sets: 'living-world-cams|living-world-match' }
+          # - { part: class-first, sets: 'class-first|class-first-on' }   # seen with build 23; the owners have the pictures
+          # - { part: zoom-above, sets: 'zoom-above' }   # seen with build 23; the owners have the pictures
           - { part: water-bridges, sets: 'water-close|bridge-give-off' }
           - { part: match, sets: 'whole-match' }
           - { part: match-third, sets: 'film-third', view: third, width: 960, height: 540 }   # a window over 1024x768 is squeezed there
-          - { part: bridge-give, sets: 'bridge-give-off|bridge-give' }
-          - { part: backdrop, sets: 'backdrop|backdrop-on' }
-          - { part: ground-marks, sets: 'ground-marks-parts-off|ground-marks-parts' }
-          - { part: kaiju-side, sets: 'kaiju-side|kaiju-side-on' }
-          - { part: egg-race, sets: 'egg-race|egg-race-on' }
+          # - { part: bridge-give, sets: 'bridge-give-off|bridge-give' }   # seen with build 23; the owners have the pictures
+          # - { part: backdrop, sets: 'backdrop|backdrop-on' }   # seen with build 23; the owners have the pictures
+          # - { part: ground-marks, sets: 'ground-marks-parts-off|ground-marks-parts' }   # seen with build 23; the owners have the pictures
+          # - { part: kaiju-side, sets: 'kaiju-side|kaiju-side-on' }   # seen with build 23; the owners have the pictures
+          # - { part: egg-race, sets: 'egg-race|egg-race-on' }   # seen with build 23; the owners have the pictures
           - { part: cracked-stone, sets: 'cracked-stone' }
           - { part: weak-walls, sets: 'weak-walls|weak-walls-on' }
           - { part: falls-feet, sets: 'falls-feet' }
           - { part: clear-knot, sets: 'clear-knot|clear-knot-on|player-on-top|find-me-on' }
           - { part: kaiju-close, sets: 'kaiju-close' }
           - { part: young-close, sets: 'young-close|young-close-low' }
+          - { part: my-number, sets: 'my-number|my-number-on' }
+          - { part: hill-free, sets: 'hill-free|hill-free-on' }
+          - { part: guard-nest, sets: 'guard-nest|guard-nest-on' }
+          - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }
+          - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }
+          - { part: reach-line, sets: 'reach-line|reach-line-on' }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
-          # - { part: my-number, sets: 'my-number|my-number-on' }   # needs a build with DemoTour part my-number (branch demo/plain-words-2)
-          # - { part: hill-free, sets: 'hill-free|hill-free-on' }   # needs a build with DemoTour part hill-free (branch demo/plain-words-2)
-          # - { part: guard-nest, sets: 'guard-nest|guard-nest-on' }   # needs a build with DemoTour part guard-nest (branch demo/plain-words-2)
-          # - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }   # needs a build with DemoTour part egg-feels (release after e2ae038f)
-          # - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }   # needs a build with DemoTour part hill-watch (branch demo/a1-look-at-the-hill)
-          # - { part: reach-line, sets: 'reach-line|reach-line-on' }   # needs a build with DemoTour part reach-line (branch demo/a1-reach-line)
           # - { part: match-two, sets: 'whole-match-before' }
           # - { part: tour, sets: 'smoke|demo-tour-720' }
           # - { part: signs, sets: 'demo-tour-signs' }
