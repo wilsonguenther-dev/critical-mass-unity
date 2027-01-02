@@ -136,8 +136,8 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
         {
             Assert.Greater(WorldWords.Rank(ActionTags.ParryWord), WorldWords.Rank(ActionTags.GuardBreakWord));
             Assert.Greater(WorldWords.Rank(ActionTags.GuardBreakWord), WorldWords.Rank(ActionTags.FinisherWord));
-            Assert.Greater(WorldWords.Rank(ActionTags.FinisherWord), WorldWords.Rank("BLOCKED"));
-            Assert.Greater(WorldWords.Rank("BLOCKED"), WorldWords.Rank(ActionTags.SecondWindWord));
+            Assert.Greater(WorldWords.Rank(ActionTags.FinisherWord), WorldWords.Rank(ActionTags.Blocked));
+            Assert.Greater(WorldWords.Rank(ActionTags.Blocked), WorldWords.Rank(ActionTags.SecondWindWord));
             Assert.AreEqual(WorldWords.Rank("STUNNED"), WorldWords.Rank("PERFECT"), "the rest share the lowest rank");
             Assert.AreEqual(1, WorldWords.MaxPerAnchor, "readability-3: one word per body");
         }
@@ -174,7 +174,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Assert.AreEqual(WorldWords.Group("COUNTERED"), WorldWords.Group(ActionTags.Interrupted), "near-duplicates merge");
             Assert.AreEqual(WorldWords.Group("COUNTER!"), WorldWords.Group("PUNISH!"));
             Assert.AreNotEqual(WorldWords.Group("COUNTER!"), WorldWords.Group("COUNTERED"), "mine and his are different words");
-            Assert.AreEqual(0, WorldWords.Group("BLOCKED"));
+            Assert.AreEqual(0, WorldWords.Group(ActionTags.Blocked));
             Assert.IsTrue(WorldWords.ShownInThirdPerson(3, 3, -1), "over me");
             Assert.IsTrue(WorldWords.ShownInThirdPerson(7, 3, 7), "over my opponent");
             Assert.IsFalse(WorldWords.ShownInThirdPerson(9, 3, 7), "someone else's fight stays quiet");
