@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string PlaceSmall(KeepOut k) => PlacesSmall[(int)k];
 
         public const string StepBack = "STEP BACK, YOU'RE IN THE WAY", Wait = "WAIT A MOMENT", NoGroundThere = "NO GROUND THERE", NotOnABridge = "NOT ON A BRIDGE", SomethingThere = "SOMETHING STANDS THERE",
-            NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
+            NoGroundInReach = "NO GROUND IN REACH", LoadFull = "YOU CAN'T CARRY MORE GROUND", NoBlock = "NO BLOCK TO PLACE: DIG ONE FIRST", NoHole = "NO HOLE THERE TO FILL", NotGround = "ONLY GROUND CAN BE DUG", ClosesTheWay = "THAT WOULD CLOSE THE WAY",
             SomeoneThere = "SOMEONE IS STANDING THERE", HoldsBiomass = "FIRST TAKE YOUR BIOMASS TO THE EGG", HoldsCrystals = "FIRST TAKE YOUR CRYSTALS TO THE EGG", NothingLeft = "NOTHING LEFT HERE",
             NotForHim = "YOUR CLASS CAN'T TAKE DARK CRYSTALS", HandsFull = "YOU CAN'T CARRY MORE", NoButton = "YOUR CLASS HAS NOTHING ON THIS BUTTON", AtTheEgg = "THIS ONLY WORKS AT THE EGG", BringBiomass = "FIRST PICK UP BIOMASS FOR THE EGG",
             NothingToClean = "NOTHING TO CLEAN NOW", GettingUp = "YOU'RE GETTING UP", JustHit = "YOU'VE JUST BEEN HIT", KaijuHit = "THE KAIJU JUST HIT YOU", SwingFirst = "FINISH YOUR SWING FIRST", NothingEats = "NOTHING EATS THIS NOW";
@@ -66,6 +66,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case Terraform.RefusedRoute: return ClosesTheWay;
                 case Terraform.RefusedTarget:
                     if (cell >= 0) return puts ? NoHole : NotGround;
+                    if (puts && w.Terraform.Carried[me] == 0) { reason = PlayerReasons.RefusedNoTarget; return NoBlock; }
                     reason = PlayerReasons.RefusedCarryFull;
                     return LoadFull;
                 case Terraform.RefusedOccupied:

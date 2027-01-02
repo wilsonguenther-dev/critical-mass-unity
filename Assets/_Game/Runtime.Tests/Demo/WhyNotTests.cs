@@ -141,6 +141,23 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(WhyNot.GettingUp, Says());
         }
 
+        /// <summary>His tool stood on "place", his hands were empty, and he read that he could not carry more.</summary>
+        [Test]
+        public void PlacingWithoutABlockSaysThatThereIsNone()
+        {
+            World w = Demo(ClassId.Miner);
+            string Pressed(TerraformMode mode, int blocks)
+            {
+                w.Terraform.Mode[0] = (byte)mode;
+                w.Terraform.Carried[0] = (byte)blocks;
+                int code = mode == TerraformMode.Place ? Terraform.Place(w, 0, double.NaN, double.NaN) : Terraform.Dig(w, 0, double.NaN, double.NaN);
+                return WhyNot.Dig(w, 0, code, (int)w.Events[(w.EventHead - 1) % World.EventCapacity].B, out _);
+            }
+            Assert.AreEqual(WhyNot.NoBlock, Pressed(TerraformMode.Place, 0));
+            Assert.AreEqual(WhyNot.LoadFull, Pressed(TerraformMode.Dig, (int)w.Config.Abilities.MinerTerraform.CarryMax), "his arms are full");
+            Assert.AreNotEqual(WhyNot.NoBlock, Pressed(TerraformMode.Place, 1), "he has one");
+        }
+
         /// <summary>The Miner's press that dug nothing had no words at all.</summary>
         [Test]
         public void ADigThatDoesNotHappenSaysWhy()

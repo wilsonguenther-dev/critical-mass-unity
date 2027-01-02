@@ -128,6 +128,7 @@ namespace CriticalMass.Runtime.Hud
             MoveHints.Forget();
             DigWords.Forget();
             FirstLines.NewPlayer();
+            GuardNest.NewPlayer();
             GuideHatch.NewPlayer();
         }
 

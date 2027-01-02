@@ -72,7 +72,7 @@ namespace CriticalMass.Runtime.Hud.Player
             new Vector2(x + (stack == 1 ? DemoSide : stack == 2 ? -DemoSide : 0f), top + DemoAir + size * 0.5f + Mathf.Clamp(rise, 0f, DemoClimb));
 
         /// <summary>The top of what already stands over this fighter: my YOU tag, or his bar and his name.</summary>
-        static float DemoTopOf(World w, int actor, float headY)
+        internal static float DemoTopOf(World w, int actor, float headY)
         {
             if (actor == HudBinder.LocalActor) return Mathf.Max(headY + DemoHudView.YouH, DemoHudView.YouRect.yMax);
             float bar = HealthBars.DemoTop(actor);

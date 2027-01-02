@@ -97,6 +97,30 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(0, Told(l, DigTell.Block, 5) + Told(l, DigTell.Hole, 5), 1e-6, "he has done both");
         }
 
+        /// <summary>Nearly every fight leaves him with some food, and the first bridge comes in the first half minute: the words never came.</summary>
+        [Test]
+        public void AtAHoleWithABlockItComesWhateverElseHeCarries()
+        {
+            AtABridge();
+            double x = _w.X[0], z = _w.Z[0];
+            double Hole(DigLesson l, double seconds)
+            {
+                double told = 0;
+                for (double t = 0; t < seconds - 1e-9; t += 0.1) { _w.Tick += 3; if (l.Step(_w, 0, false, false, 0.1, true) == DigTell.Block) told += 0.1; }
+                return told;
+            }
+            var l = new DigLesson();
+            _w.Actors[0].Carry = CarryKind.Biomass; _w.Actors[0].CarryAmount = 4;
+            Assert.AreEqual(0, Hole(l, 2), 1e-6, "he has no block");
+            _w.Terraform.Carried[0] = 1;
+            Assert.AreEqual(1, Hole(l, 1), 0.11);
+            StandAt(_w.Map.Hill.X, _w.Map.Hill.Z);
+            Assert.IsFalse(Terraform.FindPlaceCell(_w, 0, out _, out _));
+            Assert.AreEqual(DigLesson.Lingers, Hole(l, 5), 0.11, "no hole is near");
+            StandAt(x, z);
+            Assert.AreEqual(DigLesson.ReadSeconds - 2, Hole(l, 20), 0.25, "and then he has read it");
+        }
+
         [Test]
         public void NobodyElseIsToldAboutDigging()
         {

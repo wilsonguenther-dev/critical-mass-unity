@@ -282,7 +282,7 @@ namespace CriticalMass.Runtime.Hud
         public const double TooLateToFeed = 15;
 
         /// <summary>Is there an egg that food still wins? One that will hatch wild belongs to nobody, whoever fed it.</summary>
-        static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
+        internal static bool CanWinTheEgg(HudState s) => !s.NoKaiju && !s.Hatched && s.Kaiju == KaijuState.Egg && !s.BerserkLocked;
 
         /// <summary>I carry food and there is no egg left that it could win.</summary>
         public static bool Leftover(HudState s) => s.CarryAmount > 0 && s.Carry == CarryKind.Biomass && !CanWinTheEgg(s);
@@ -322,7 +322,7 @@ namespace CriticalMass.Runtime.Hud
         public static DemoAsk AskOf(string line, ClassId cls)
         {
             if (string.IsNullOrEmpty(line)) return DemoAsk.None;
-            if (line == DemoGuide.FeedTheEgg || line == DemoGuide.FetchMore || line == DemoGuide.FillArms) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
+            if (line == DemoGuide.FeedTheEgg || line == DemoGuide.FetchMore || line == DemoGuide.FillArms || HillFree.SendsToFeed(line)) return DemoAsk.FeedTheEgg;   // every class may be sent to feed it
             return line == DemoGuide.GoalLine(cls) ? DemoAsks.OfClass(cls) : DemoAsk.None;
         }
 

@@ -285,6 +285,21 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        [Test]
+        public void AtAHoleOnlyAFightAKaijuOrTheEndGoFirst()
+        {
+            HudState s = Farmer();
+            s.Cls = ClassId.Miner;
+            s.CarryAmount = 9;
+            Assert.IsTrue(DigWords.FreeAtAHole(s), "his load can wait");
+            foreach (Action<HudState> busy in new Action<HudState>[] { x => x.InAFight = true, x => x.KaijuNear = true, x => x.Alive = false, x => x.Wins = true, x => x.Ended = true })
+            {
+                HudState b = Farmer();
+                busy(b);
+                Assert.IsFalse(DigWords.FreeAtAHole(b));
+            }
+        }
+
         // ---------------------------------------------------------------- the others that remember
 
         /// <summary>A fight of the last match, or beside the place where he was knocked out, is no fight here.</summary>

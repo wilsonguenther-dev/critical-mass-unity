@@ -15,6 +15,7 @@ namespace CriticalMass.Runtime.Game
     public static class FilmLooks
     {
         public const string Egg = "-newEgg", Lime = "-limeCrystals", Fear = "-frightenedBaby", Loads = "-heavyLoads", Focus = "-boldFocus", Hatch = "-hatchMoment", Side = "-kaijuSide", Knot = "-clearKnot", OnTop = "-playerOnTop", Me = "-findMe", Weak = "-weakWalls";
+        public const string Number = "-yourNumber", Free = "-hillFree", Nest = "-guardNest";
         public const string WithoutFlag = "-without";
 
         /// <summary>The looks that have the owners' yes and can be taken away for a film. A name after -without is one of these, without its dash.</summary>
