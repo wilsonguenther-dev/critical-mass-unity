@@ -44,13 +44,25 @@ namespace CriticalMass.Runtime.Menus
         /// SettleWaitSeconds after Finish at the latest (a hidden or throttled window never holds the screen up).</summary>
         public const int SettleFrames = 8;
         public const float SettleFrameSeconds = 0.05f;
-        public const float SettleWaitSeconds = 1.5f;
+        /// <summary>a1-faster-start S2: was 1.5 s. The calm frames are still the real exit; this is only the bound, and from
+        /// here on it lets the screen go on a frame that is not a spike (at most SettleSpikeSeconds).</summary>
+        public const float SettleWaitSeconds = 0.5f;
+        /// <summary>a1 S2: a frame longer than this is a hitch: the shorter bound never lets the screen go on one.</summary>
+        public const float SettleSpikeSeconds = 0.1f;
+        /// <summary>a1 S2: the old bound, kept for a window that never calms (hidden or throttled): it goes then whatever the frame.</summary>
+        public const float SettleHardCapSeconds = 1.5f;
 
         /// <summary>Consecutive calm frames after this frame (pure; tests).</summary>
         public static int CalmFrames(int calm, float dtSeconds) => dtSeconds <= SettleFrameSeconds ? calm + 1 : 0;
         /// <summary>Whether the screen may start its fade (pure; tests).</summary>
-        public static bool Settled(int calmFrames, float secondsSinceFinish) =>
-            calmFrames >= SettleFrames || secondsSinceFinish >= SettleWaitSeconds;
+        public static bool Settled(int calmFrames, float secondsSinceFinish) => Settled(calmFrames, secondsSinceFinish, 0f);
+
+        /// <summary>a1 S2: the same, knowing the last frame's length: after the short bound only on a frame that is not a spike,
+        /// after the hard cap always (pure; tests).</summary>
+        public static bool Settled(int calmFrames, float secondsSinceFinish, float lastFrameSeconds) =>
+            calmFrames >= SettleFrames ||
+            (secondsSinceFinish >= SettleWaitSeconds && lastFrameSeconds <= SettleSpikeSeconds) ||
+            secondsSinceFinish >= SettleHardCapSeconds;
 
         /// <summary>Share of the bar per step (sums to 1).</summary>
         public static readonly float[] Weights = { 0.35f, 0.1f, 0.05f, 0.5f };
@@ -568,7 +580,7 @@ namespace CriticalMass.Runtime.Menus
                 HudText.Set(_pct, NumberCache.Int(Mathf.FloorToInt(Shown * 100f + 1e-3f)) + "%");
             }
             _calm = CalmFrames(_calm, Time.unscaledDeltaTime);
-            if (_finish && Shown >= 0.999f && OpenSeconds >= _minSeconds && Settled(_calm, Time.unscaledTime - _finishAt))
+            if (_finish && Shown >= 0.999f && OpenSeconds >= _minSeconds && Settled(_calm, Time.unscaledTime - _finishAt, Time.unscaledDeltaTime))
             {
                 _open = false;
                 _closing = true;
