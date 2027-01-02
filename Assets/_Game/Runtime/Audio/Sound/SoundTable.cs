@@ -275,6 +275,11 @@ namespace CriticalMass.Runtime.Audio.Sound
             // ---- egg, corruption, shrine, gathering
             C("egg_feed", F("confirmation_002"), S("egg_feed"), 0.45f, 1f, 0.03f, 2, 0.2f, 30, Mid),
             C("feed_note", F("confirmation_002"), null, 0.3f, 1f, 0f, 4, 0f, 45, Mid),   // ClassFun: one note a piece of the load, rising (no pitch of chance)
+            // EggFeels (off by default): the egg takes a load in (pitch from the hatch's nearness, no pitch of chance), the last
+            // stretch, and the moment it is full. Played by EggFeelsView only.
+            C("egg_grow", null, S("egg_grow"), 0.5f, 1f, 0f, 3, 0.06f, 44, Mid, variants: 1),
+            C("egg_near", null, S("egg_near"), 0.55f, 1f, 0f, 2, 0.12f, 50, Mid, variants: 1),
+            C("egg_full", null, S("egg_full"), 0.8f, 1f, 0f, 1, 1f, 88, Far, variants: 1),
             // Fed by amount (SoundFeed.FeedNotes): one note for a leaf, five for a heap.
             C("feed_1", null, S("feed_1"), 0.42f, 1f, 0f, 1, 0.08f, 34, Mid, variants: 1),
             C("feed_2", null, S("feed_2"), 0.44f, 1f, 0f, 1, 0.08f, 35, Mid, variants: 1),

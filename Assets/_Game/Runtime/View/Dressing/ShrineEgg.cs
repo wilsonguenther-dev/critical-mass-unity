@@ -225,11 +225,48 @@ namespace CriticalMass.Runtime.View.Dressing
             double left = big && !hatched ? HatchMoment.Left(w, _driver.Alpha) : w.Config.HatchSeconds - w.Match.Time;
             if (_painted == null) Show(hatched, sim, left);
             else ShowPainted(hatched, sim, left, 1.0 / w.Config.SimHz, Meals(w.Match), DemoHooks.CorruptionNumber(w) / (double)DemoHooks.CorruptionMax);
-            if (!big) return;
-            Rock(hatched ? double.NaN : left);
-            if (_painted == null) return;
-            double since = sim - _brokeAt;
-            if (!hatched || since < 1.5) _painted.Tint(HatchMoment.Leans(w), HatchStory.Shown(hatched ? double.NaN : left, since, Effects.FeelGate.ReduceFlashing), Time.deltaTime);
+            if (big)
+            {
+                Rock(hatched ? double.NaN : left);
+                double since = sim - _brokeAt;
+                if (_painted != null && (!hatched || since < 1.5)) _painted.Tint(HatchMoment.Leans(w), HatchStory.Shown(hatched ? double.NaN : left, since, Effects.FeelGate.ReduceFlashing), Time.deltaTime);
+            }
+            Swell(big);
+        }
+
+        Vector3? _restScale;
+        float _footDrop = float.NaN;
+        bool _swelled;
+
+        /// <summary>EggFeels (off by default): the egg's shape this frame (a squash as a load goes in, and the growth it keeps),
+        /// with its foot kept on the pedestal. rocked: Rock has placed it this frame. Off: it is put back exactly as it was, once.</summary>
+        void Swell(bool rocked)
+        {
+            if (!EggFeels.On)
+            {
+                if (!_swelled) return;
+                _swelled = false;
+                if (_restScale.HasValue) transform.localScale = _restScale.Value;
+                if (!rocked && _restAt.HasValue) transform.localPosition = _restAt.Value;
+                return;
+            }
+            Vector3 rest = _restAt ??= transform.localPosition, size = _restScale ??= transform.localScale;
+            if (float.IsNaN(_footDrop)) _footDrop = FootDrop();
+            Vector3 shape = EggFeels.Shape(Time.time);
+            transform.localScale = Vector3.Scale(size, shape);
+            // scaled about its own middle, the foot would sink into the stone or float over it: lift it by what it lost
+            Vector3 lift = Vector3.up * (_footDrop * (shape.y - 1f));
+            if (transform.parent != null) lift = transform.parent.InverseTransformVector(lift);
+            transform.localPosition = (rocked ? transform.localPosition : rest) + lift;
+            _swelled = true;
+        }
+
+        /// <summary>Metres from the egg's own point down to the lowest point drawn of it, at its resting size.</summary>
+        float FootDrop()
+        {
+            float low = float.PositiveInfinity;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(false)) if (r.enabled) low = Mathf.Min(low, r.bounds.min.y);   // a hidden one has no place
+            return float.IsInfinity(low) ? 0f : transform.position.y - low;
         }
 
         Vector3? _restAt;
