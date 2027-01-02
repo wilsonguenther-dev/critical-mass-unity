@@ -218,5 +218,106 @@ namespace CriticalMass.Runtime.Tests.Demo
             tv.Refresh();
             Assert.AreEqual(small, s.Width, 0.5f, "and goes back");
         }
+
+        // ---- the whole way from the sofa
+
+        [Test]
+        public void APressLineSaysButtonToAControllerAndKeyToTheKeys()
+        {
+            Assert.AreEqual(Sofa.PressAnyButton, Sofa.PressWords(ControlDevice.Gamepad));
+            Assert.AreEqual(Sofa.PressAnyKey, Sofa.PressWords(ControlDevice.KeyboardMouse));
+        }
+
+        [Test]
+        public void AConsoleClosesItsOwnGames()
+        {
+            Assert.IsTrue(Sofa.ClosesItsOwnGames(true, DeviceType.Console));
+            Assert.IsTrue(Sofa.ClosesItsOwnGames(false, DeviceType.Console), "an app build running on a console");
+            Assert.IsTrue(Sofa.ClosesItsOwnGames(true, DeviceType.Desktop));
+            Assert.IsFalse(Sofa.ClosesItsOwnGames(false, DeviceType.Desktop), "a computer keeps its QUIT");
+        }
+
+        [Test]
+        public void TheKnockedOutLineAndTheModelNoteNameTheControllerToAControllerPlayer()
+        {
+            foreach (CriticalMass.Sim.Config.ClassId c in CriticalMass.Sim.Config.ClassIds.All)
+            {
+                string pad = ClassSelect.RespawnLine(c, ControlDevice.Gamepad), keys = ClassSelect.RespawnLine(c, ControlDevice.KeyboardMouse);
+                StringAssert.DoesNotContain("1-", pad, "no number keys for a controller");
+                StringAssert.Contains("1-" + CriticalMass.Sim.Config.ClassIds.All.Count, keys);
+                StringAssert.StartsWith("NEXT LIFE: ", pad);
+            }
+            foreach (string pointerWord in new[] { "CLICK", "DRAG", "MOUSE" })
+                StringAssert.DoesNotContain(pointerWord, ClassSelect.PreviewWords(ControlDevice.Gamepad));
+            Assert.AreEqual(ClassSelect.PreviewKeys, ClassSelect.PreviewWords(ControlDevice.KeyboardMouse));
+        }
+
+        [Test]
+        public void APausePageGivesTheFocusBackToTheLineThatOpenedIt()
+        {
+            RectTransform page = MenuUi.Rt(_go.transform, "Page"), other = MenuUi.Rt(_go.transform, "Other");
+            Button first = MenuUi.Rt(page, "First").gameObject.AddComponent<Button>();
+            Button opener = MenuUi.Rt(page, "Settings").gameObject.AddComponent<Button>();
+            Button elsewhere = MenuUi.Rt(other, "Elsewhere").gameObject.AddComponent<Button>();
+            Assert.AreSame(opener, PauseMenu.ReturnFocus(opener, page, first));
+            Assert.AreSame(first, PauseMenu.ReturnFocus(null, page, first), "nothing opened it: the first line");
+            Assert.AreSame(first, PauseMenu.ReturnFocus(elsewhere, page, first), "never a line of another page");
+            opener.interactable = false;
+            Assert.AreSame(first, PauseMenu.ReturnFocus(opener, page, first), "a line that cannot be used any more");
+            opener.interactable = true;
+            opener.gameObject.SetActive(false);
+            Assert.AreSame(first, PauseMenu.ReturnFocus(opener, page, first), "a line that went away");
+        }
+
+        [Test]
+        public void TheMenuButtonClosesThePauseFromAnyPageAndEscapeGoesBackOne()
+        {
+            Assert.IsTrue(PauseMenu.StartCloses(true));
+            Assert.IsFalse(PauseMenu.StartCloses(false));
+        }
+
+        /// <summary>Screens a main-menu line opens that read B and Escape themselves (the rest take the pause press as Back).</summary>
+        static readonly string[] OwnBack = { "Credits", "CreatorsTourMenuScreen" };
+
+        [Test]
+        public void EveryScreenTheMenuOpensHasAWayBack()
+        {
+            var bad = new List<string>();
+            foreach (System.Type t in typeof(IMenuScreen).Assembly.GetTypes())
+            {
+                if (t.IsAbstract || t.IsInterface || !typeof(IMenuScreen).IsAssignableFrom(t)) continue;
+                if (!typeof(IMenuBack).IsAssignableFrom(t) && !OwnBack.Contains(t.Name)) bad.Add(t.FullName);
+            }
+            Assert.IsEmpty(bad, "screens with no Back: " + string.Join(", ", bad));
+        }
+
+        [Test]
+        public void OnEveryDemoPageTheStickStaysOnThePageAndNoItemIsAnIsland()
+        {
+            var bad = new List<string>();
+            int pages = 0;
+            ScreenContainmentTests.EachDemoPage((page, host) =>
+            {
+                Selectable[] all = host.GetComponentsInChildren<Selectable>(false).Where(x => x.IsInteractable() && x.isActiveAndEnabled).ToArray();
+                if (all.Length == 0) return;
+                pages++;
+                FlowScreen screen = host.GetComponent<FlowScreen>();
+                if (screen != null)
+                {
+                    MenuItem first = screen.DefaultItem;
+                    if (first == null || !first.transform.IsChildOf(host.transform)) bad.Add(page + ": no first focus of its own");
+                }
+                if (all.Length < 2) return;
+                foreach (Selectable x in all)
+                {
+                    Selectable[] next = { x.FindSelectableOnUp(), x.FindSelectableOnDown(), x.FindSelectableOnLeft(), x.FindSelectableOnRight() };
+                    foreach (Selectable n in next)
+                        if (n != null && !n.transform.IsChildOf(host.transform)) bad.Add(page + ": " + x.name + " leads off the page to " + n.name);
+                    if (next.All(n => n == null || n == x)) bad.Add(page + ": " + x.name + " has no way on in any direction");
+                }
+            });
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+            Assert.Greater(pages, 5, "the demo's pages were walked");
+        }
     }
 }

@@ -170,7 +170,7 @@ namespace CriticalMass.Runtime.Menus
         SimDriverBehaviour _driver;
         HumanInputSource _input;
         int _nextLook;
-        string[] _respawnLines;
+        string[] _respawnLines, _respawnLinesPad;
 
         static readonly string[] Hotkeys = { "1", "2", "3", "4", "5", "6" };
 
@@ -296,8 +296,12 @@ namespace CriticalMass.Runtime.Menus
             }
             WireRow(_respawnTiles.ConvertAll(t => t.Tile), null);
             _respawnLines = new string[ClassIds.All.Count];
+            _respawnLinesPad = new string[ClassIds.All.Count];
             for (int i = 0; i < _respawnLines.Length; i++)
-                _respawnLines[i] = "NEXT LIFE: " + LoreWords.Class(ClassIds.All[i]).Name.ToUpperInvariant() + "     1-" + ClassIds.All.Count + " TO SWITCH";
+            {
+                _respawnLines[i] = RespawnLine(ClassIds.All[i], ControlDevice.KeyboardMouse);
+                _respawnLinesPad[i] = RespawnLine(ClassIds.All[i], ControlDevice.Gamepad);
+            }
         }
 
         /// <summary>The demo build's setup page: the rack of six, PLAY AS and BACK.</summary>
@@ -354,7 +358,7 @@ namespace CriticalMass.Runtime.Menus
             _previewImage.gameObject.AddComponent<ClassPreviewDrag>().Owner = this;
             // Owner walk 1: the model on the class card is a control too: drag turns it, a click opens the Barracks for it.
             _previewNote = MenuUi.Label(frame.transform, "Customise Note", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleCenter,
-                12f, PrevH - 52f, PrevW - 24f, 36f, "DRAG TO TURN   ·   CLICK TO CUSTOMISE", 2f);
+                12f, PrevH - 52f, PrevW - 24f, 36f, PreviewWords(ControlDevice.KeyboardMouse), 2f);
             _previewNote.raycastTarget = false;
             _previewNote.color = CMTokens.WithAlpha(Cream, 0.7f);
             _confirm = MenuUi.Item(_setupPage, "Confirm", PrevX, PrevY + PrevH + 20f, PrevW - HowW - 12f, 70f, "PLAY AS WARRIOR", MenuItem.Kind.Button, UiScale.TypeHeading, true, CMTokens.Display);
@@ -547,11 +551,17 @@ namespace CriticalMass.Runtime.Menus
                 _board.Tick(w != null ? w.Actors[LocalSeat.Actor].RespawnIn : 0, cls, View.Demo.KnockOutWatch.Line, DemoPanel.IsOpen);
                 return;
             }
+            // the line follows the device used last (a controller player is never told to press 1 to 6)
+            HudText.Set(_respawnLine, ControlBindings.ActiveDevice == ControlDevice.Gamepad ? _respawnLinesPad[(int)cls] : _respawnLines[(int)cls]);
             if (cls == _shownPending) return;
             _shownPending = cls;
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Tile.SetPicked(ClassIds.All[i] == cls);
-            HudText.Set(_respawnLine, _respawnLines[(int)cls]);
         }
+
+        /// <summary>Sofa: the knocked-out page's NEXT LIFE line for a device (pure; tests).</summary>
+        public static string RespawnLine(ClassId cls, ControlDevice d) =>
+            "NEXT LIFE: " + LoreWords.Class(cls).Name.ToUpperInvariant() +
+            (d == ControlDevice.Gamepad ? "     D-PAD AND A TO SWITCH" : "     1-" + ClassIds.All.Count + " TO SWITCH");
 
         // ---------------------------------------------------------------- update
 
@@ -655,6 +665,13 @@ namespace CriticalMass.Runtime.Menus
                 GoBack();
                 return;
             }
+            // Sofa: the Barracks for the class on show, from a controller too (the demo's painted rack has no model to open)
+            if (_rack == null && _previewNote != null && gp != null && gp.buttonWest.wasPressedThisFrame)
+            {
+                OpenBarracks();
+                return;
+            }
+            if (_previewNote != null) HudText.Set(_previewNote, PreviewWords(ControlBindings.ActiveDevice));
             EventSystem es = EventSystem.current;
             if (es != null && es.currentSelectedGameObject == null && (ControlBindings.ActiveDevice == ControlDevice.Gamepad || ClassSelectNav.Pressed())) Select(_setupNav[(int)Focused]);
             float stick = gp != null ? gp.rightStick.ReadValue().x : 0f;
@@ -670,6 +687,12 @@ namespace CriticalMass.Runtime.Menus
             }
             _preview?.Tick(Time.unscaledDeltaTime, Time.unscaledTime - _lastDrag > 1.5f);
         }
+
+        public const string PreviewKeys = "DRAG TO TURN   ·   CLICK TO CUSTOMISE", PreviewPad = "R STICK TURNS   ·   X CUSTOMISE";
+
+        /// <summary>Sofa: the note on the turning model for a device (pure; tests). The Barracks it names opens with a click
+        /// or with the west button, so it is never reachable only by pointer.</summary>
+        public static string PreviewWords(ControlDevice d) => d == ControlDevice.Gamepad ? PreviewPad : PreviewKeys;
 
         /// <summary>The preview's turn speed at a full push or a held key, degrees per second.</summary>
         public const float PreviewTurnDegreesPerSecond = 180f;
