@@ -120,6 +120,35 @@ namespace CriticalMass.Runtime.PlayTests
             Assert.IsFalse(Driver().GetComponent<GameHud>().enabled, "no HUD behind the title");
         }
 
+        /// <summary>A match started in the title's first frames, and then again and again: the menu that comes after the title does not take the flow back, and
+        /// every time the loading screen goes. It stood on its first line for ever. A loading screen over a menu goes too.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryStartOfAMatchEndsItsLoadingScreen()
+        {
+            CriticalMass.Runtime.Menus.LoadingScreen.UseInFlow = true;
+            try
+            {
+                yield return BootToTitle();
+                MatchSetupChoice c = MatchSetupChoice.Default;
+                c.TeamSize = 5;
+                for (int n = 0; n < 4; n++)
+                {
+                    SimDriverBehaviour from = Driver();
+                    TitleScreen title = UnityEngine.Object.FindAnyObjectByType<TitleScreen>();
+                    GameFlow.BeginMatchWithSeed(c, 7, true);
+                    if (title != null) title.Hide();
+                    FlowDirector.Current.ShowMenu();
+                    Assert.AreEqual(FlowState.Match, GameFlow.State, "start " + n);
+                    yield return Until(() => Driver() != null && Driver() != from && Driver().World != null && !CriticalMass.Runtime.Menus.LoadingScreen.IsOpen, 90f, "start " + n + ": the loading screen stays");
+                    Assert.IsFalse(Driver().Request.Backdrop, "start " + n);
+                }
+                CriticalMass.Runtime.Menus.LoadingScreen.ShowForMatch(7);
+                GameFlow.ReturnTo(FlowState.Menu);
+                yield return Until(() => GameFlow.State == FlowState.Menu && !CriticalMass.Runtime.Menus.LoadingScreen.IsOpen, 90f, "the loading screen stays over the menu");
+            }
+            finally { CriticalMass.Runtime.Menus.LoadingScreen.UseInFlow = !Application.isBatchMode; }
+        }
+
         [UnityTest, Timeout(900000)]
         public IEnumerator TitleMenuSetupMatchResultsPlayAgainThreeTimes()
         {
