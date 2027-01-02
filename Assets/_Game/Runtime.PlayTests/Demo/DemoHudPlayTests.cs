@@ -97,7 +97,7 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             yield return null;
             Has(Shown(), DemoGuide.FeedTheEgg);
             free.Cls = ClassId.Warrior;
-            v.Apply(w, free, false, false, 0.016f);
+            for (int i = 0; i < 600; i++) v.Apply(w, free, false, false, 0.016f);   // the sentence about biomass stands its few seconds first
             yield return null;
             yield return null;
             Has(Shown(), "Fight Crimson off the hill");

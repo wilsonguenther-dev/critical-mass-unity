@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.Hud
         public const int Enough = 2;
 
         /// <summary>Beat two of the first sentence (round 2), the first time he picks biomass up: what the egg is for. Beat one is DemoHudWords.Wins.</summary>
-        public const string EggBeat = "Feed the egg. Its kaiju fights for the team that feeds it most";
+        public const string EggBeat = "Feed the egg most and its kaiju fights for you";
         /// <summary>Who fed the egg before he heard of it (a Farmer: his own line leads him there) learns it then, in place of his line, once.</summary>
         public const string YouFed = EggBeat;
         public const float FedFor = 5f;

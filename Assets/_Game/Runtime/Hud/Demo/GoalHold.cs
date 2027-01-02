@@ -10,7 +10,7 @@ namespace CriticalMass.Runtime.Hud
     public sealed class GoalHold
     {
         public const float HoldSeconds = 3f, LeastSeconds = 3f;
-        public const string BiomassIs = "at biomass to pick it up";
+        public const string BiomassIs = "to pick up biomass";
         /// <summary>The line that says what biomass is stood about 1 s once, then "Go to the hill" took it (three classes). It stands LeastSeconds even when something
         /// happens; only a fight, the kaiju near, a knock-out or the egg that has opened (nothing left to carry it to) take it sooner. Pure.</summary>
         public static bool MustStand(string shown, float shownFor, HudState s) =>

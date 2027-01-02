@@ -252,7 +252,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds. It walks off by itself. Nobody is told to keep away: the hill is still worth taking,
         /// and a kaiju that comes near has its own line (Danger).</summary>
-        public const string NoScoreOurs = "Your kaiju is on the hill: no points until it leaves",
+        public const string NoScoreOurs = "No points until your kaiju leaves the hill",
             NoScoreAzure = "Azure's kaiju is on the hill: no points for Azure", NoScoreCrimson = "Crimson's kaiju is on the hill: no points for Crimson";
 
         public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
@@ -339,7 +339,9 @@ namespace CriticalMass.Runtime.Hud
         {
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
-            if (Danger(s) is string danger) return danger;
+            // their kaiju on the hill stops THEIR points: nobody is told to knock that one down
+            bool stopsThem = s.HasPlayer && s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill != (int)s.Team;
+            if (!stopsThem && Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
             bool wait = LoadWaits(s), food = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed, bulb = food && !s.InAFight, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
             if (farmer && bulb && s.AtBulb && FillsHisArms(s)) return DemoGuide.FillArms;

@@ -96,14 +96,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             foreach ((GuideStep step, string words) in new[]
             {
                 (GuideStep.Crown, "Follow the crown marker to the hill"), (GuideStep.Ring, "Get on the hill. A Warrior counts as two"), (GuideStep.Scores, "Your team scores every second here"),
-                (GuideStep.Bush, "Hold E at biomass to pick it up"), (GuideStep.Throw, "Biomass. Take it to the egg"),
+                (GuideStep.Bush, "Hold E to pick up biomass"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),
                 (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, null), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your team"), (GuideStep.Heal, "Left click a hurt teammate to heal"), (GuideStep.KeepUp, "Heal your team: that's your job"),
                 (GuideStep.Pillar, "Hit the pillar: it falls into a slope to climb"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing on the hill scores"),
                 (GuideStep.HillWins, null), (GuideStep.EggNews, null),
-                (GuideStep.Gather, "Hold E at biomass to pick it up, then feed the egg"), (GuideStep.Feed, "Hold E at biomass to pick it up, then feed the egg"),
+                (GuideStep.Gather, "Hold E to pick up biomass, then feed the egg"), (GuideStep.Feed, "Hold E to pick up biomass, then feed the egg"),
             })
                 Assert.AreEqual(words, Say(step), step.ToString());
             Assert.AreEqual("You're the Demolitionist, on Azure", DemoGuide.Who(ClassId.Demolitions, TeamId.Azure));
@@ -529,7 +529,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheScoreThatStandsStillIsExplained()
         {
-            Assert.AreEqual("Your kaiju is on the hill: no points until it leaves", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
+            Assert.AreEqual("No points until your kaiju leaves the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
             Assert.AreEqual("Azure's kaiju is on the hill: no points for Azure", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
             Assert.AreEqual("Crimson's kaiju is on the hill: no points for Crimson", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
             Assert.AreEqual("It chose Azure. No points while it is on the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
