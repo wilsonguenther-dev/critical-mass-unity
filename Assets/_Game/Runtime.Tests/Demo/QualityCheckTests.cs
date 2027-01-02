@@ -142,5 +142,82 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(QualityCheck.MayChangeLevel(false, true), "behind an opaque card");
             Assert.IsTrue(QualityCheck.MayChangeLevel(false, false), "between scenes");
         }
+
+        // ---- a1-calm-drop: the tier that rebuilds the scenery waits for a moment nobody sees
+
+        [Test]
+        public void ADropInAFightOwesTheRebuildAndTheRestIsAtOnce()
+        {
+            var t = new TierWait();
+            Assert.AreEqual(-1, t.Ask(2, 3, QuietMoment.None, false), "in the fight: the tier waits (the quality level and render scale are SetLevel's at once)");
+            Assert.AreEqual(2, t.Owed);
+            Assert.AreEqual(-1, t.Land(QuietMoment.None), "still in the fight: nothing lands");
+            Assert.AreEqual(2, t.Owed, "and nothing is lost");
+        }
+
+        [Test]
+        public void TheOwedRebuildLandsAtEachQuietMomentAndOnlyOnce()
+        {
+            foreach (QuietMoment m in new[] { QuietMoment.NewMatch, QuietMoment.LoadingCard, QuietMoment.Results, QuietMoment.Pause, QuietMoment.Menu })
+            {
+                var t = new TierWait();
+                t.Ask(1, 2, QuietMoment.None, false);
+                Assert.AreEqual(1, t.Land(m), m + ": it lands");
+                Assert.AreEqual(-1, t.Land(m), m + ": once");
+                Assert.AreEqual(-1, t.Owed);
+            }
+        }
+
+        [Test]
+        public void TheOwedRebuildIsNotLostWhenTheMatchEnds()
+        {
+            var t = new TierWait();
+            t.Ask(1, 2, QuietMoment.None, false);
+            Assert.AreEqual(QuietMoment.Results, TierWait.Moment(false, false, true, false, false), "the whistle: the results page");
+            Assert.AreEqual(1, t.Land(TierWait.Moment(false, false, true, false, false)));
+            var u = new TierWait();
+            u.Ask(1, 2, QuietMoment.None, false);
+            Assert.AreEqual(1, u.Land(TierWait.Moment(true, false, false, false, true)), "or between the scenes, before the next world is built");
+        }
+
+        [Test]
+        public void ASecondDecisionWhileOneIsOwedMerges()
+        {
+            var t = new TierWait();
+            t.Ask(2, 3, QuietMoment.None, false);
+            t.Ask(1, 3, QuietMoment.None, false);   // hotter still
+            Assert.AreEqual(1, t.Owed, "the newest level is the one owed");
+            Assert.AreEqual(2, t.Merged);
+            Assert.AreEqual(1, t.Land(QuietMoment.Pause));
+            Assert.AreEqual(-1, t.Land(QuietMoment.Pause), "one rebuild for both");
+            var up = new TierWait();
+            up.Ask(2, 3, QuietMoment.None, false);
+            Assert.AreEqual(-1, up.Ask(3, 3, QuietMoment.None, false), "it cooled before a quiet moment: back where it is");
+            Assert.AreEqual(-1, up.Owed, "nothing is owed, nothing is rebuilt");
+            var step = new TierWait();
+            Assert.AreEqual(-1, step.Ask(3, 2, QuietMoment.None, false), "a step up in a fight waits the same way");
+            Assert.AreEqual(3, step.Land(QuietMoment.Results));
+        }
+
+        [Test]
+        public void ThePlayersOwnChangeIsImmediateAndAQuietMomentIsToo()
+        {
+            var t = new TierWait();
+            t.Ask(1, 3, QuietMoment.None, false);
+            Assert.AreEqual(2, t.Ask(2, 3, QuietMoment.None, true), "his own choice is never held");
+            Assert.AreEqual(-1, t.Owed, "and it replaces what was owed");
+            Assert.AreEqual(1, new TierWait().Ask(1, 2, QuietMoment.Pause, false), "a drop decided on the pause page applies there and then");
+            Assert.AreEqual(-1, new TierWait().Ask(2, 2, QuietMoment.None, true), "the same level: nothing to rebuild");
+        }
+
+        [Test]
+        public void TheKnockedOutWaitAndAFadingCardAreNotQuiet()
+        {
+            Assert.AreEqual(QuietMoment.None, TierWait.Moment(false, false, false, false, true), "a match on screen, knocked out or not: the world plays behind his page");
+            Assert.AreEqual(QuietMoment.LoadingCard, TierWait.Moment(false, true, false, false, true), "the opaque card");
+            Assert.AreEqual(QuietMoment.Pause, TierWait.Moment(false, false, false, true, true));
+            Assert.AreEqual(QuietMoment.Menu, TierWait.Moment(false, false, false, false, false));
+            StringAssert.StartsWith("Changing the picture quality", FrameGovernor.QualityLine, "sentence case, plain words");
+        }
     }
 }
