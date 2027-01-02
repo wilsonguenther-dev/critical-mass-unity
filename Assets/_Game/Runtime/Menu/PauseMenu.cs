@@ -1802,7 +1802,7 @@ namespace CriticalMass.Runtime.Menu
             }
             // DG-62: the safe-start notice lives here, neutral, never on the title screen.
             string safe = CriticalMass.Runtime.Game.FrameGovernor.SafeNotice;
-            Note(tab, 11, safe ?? (GameSettings.CanChangeWindow ? "Changes apply at once and are kept for the next launch." :
+            Note(tab, 11, safe ?? (GameSettings.CanChangeWindow ? "Changes apply at once, picture quality when you leave its line. All are kept for next time." :
                 "Video settings are saved here and apply in the built game."));
             ChainInTab(items);
             return tab.gameObject;
