@@ -164,7 +164,7 @@ namespace CriticalMass.Runtime.Hud
 
         public const string HatchesIn = "Egg opens", Corruption = "Corruption", AtFull = "100%: attacks all";
         /// <summary>The load's box names what is in his arms: "Carrying 2" left open of what.</summary>
-        public const string Carrying = "Biomass", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string Carrying = "Biomass", Low = "", You = "You", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "Down until the end";
@@ -213,7 +213,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Wins(TeamId mine, double clock)
         {
             int min = Mathf.Clamp(Mathf.CeilToInt((float)(clock / 60.0) - 0.05f), 1, 99), t = mine == TeamId.Azure ? 0 : 1;
-            return WinsLines[t, min] ??= "Most hill time wins. Feed the egg: its kaiju helps you";   // one-word: the hill and the egg in the first line (ruling 2); the clock box has the minutes
+            return WinsLines[t, min] ??= "Hold the hill. Most time there wins";   // round 2: beat one of the first sentence, while the hill is marked; the egg is beat two (FirstLines.EggBeat)
         }
 
         /// <summary>Is it time to say it? From the first second; with the first minutes on after the quiet and who he is. Pure.</summary>
@@ -237,13 +237,10 @@ namespace CriticalMass.Runtime.Hud
             return hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson) ? OnTheHill : mine == TeamId.Azure ? PushCrimson : PushAzure;
         }
 
-        /// <summary>A Healer on the pad in the calm start, before anybody has scored: he is told how he heals (DemoGuide.HealOnPad). Pure.</summary>
-        public static bool HealerFirst(HudState s) => s.Cls == ClassId.Healer && s.ScoreAzure + s.ScoreCrimson <= 0;
-
         /// <summary>The same for a moment on the screen: on the healing spot he is told what it is, and just beside the ring he is not on the hill yet.</summary>
         static string TheHill(HudState s)
         {
-            if (s.OffHill && s.OnPad && !s.NoHill) return HealerFirst(s) ? DemoGuide.HealOnPad(CriticalMass.Runtime.Input.ControlBindings.ActiveDevice) : HealingSpot;
+            if (s.OffHill && s.OnPad && !s.NoHill) return HealingSpot;
             return Goal(s.Hill, s.Team, s.NoHill, s.OffHill || (s.BesideHill && !Theirs(s)));
         }
 
@@ -279,7 +276,7 @@ namespace CriticalMass.Runtime.Hud
         public const string Missed = "Missed. Walk over the biomass to pick it up", OnTheGround = "Walk over your biomass to pick it up";
 
         /// <summary>The prompt at the egg, behind "Hold" and the button; after a press that was too short it starts with "Keep holding".</summary>
-        public const string ToFeed = "to feed the egg", KeepHolding = "Keep holding";
+        public const string ToFeed = "to feed the egg", KeepHolding = "Hold";   // round 2: one prompt for feeding, the same after a press too short
 
         /// <summary>Nobody is sent to a bush in the last seconds before the hatch: he would come too late.</summary>
         public const double TooLateToFeed = 15;

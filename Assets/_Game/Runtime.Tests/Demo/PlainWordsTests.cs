@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     public sealed class PlainWordsTests
     {
         const float Dt = 0.02f;
-        const string Feed = "Glowing bulbs are biomass. Hold E at one, feed the egg", Other = "the line that was there";
+        const string Feed = "Hold E at biomass to pick it up, then feed the egg", Other = "the line that was there";
 
         static World Demo(int seed = 7, ClassId cls = ClassId.Warrior, TeamId team = TeamId.Azure)
         {
@@ -38,10 +38,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             HudState s = Calm(ClassId.Warrior, mine);
             var f = new FirstLines();
             string Now(HillState h, int azure, int crimson) { w.Tick++; w.Match.HillState = s.Hill = h; s.ScoreAzure = azure; s.ScoreCrimson = crimson; return f.Step(w, s, Other, true, 5, Dt); }
-            string Side(TeamId t) => mine == t ? FirstLines.OurPoints : DemoHudWords.TeamName(t) + " holds the hill: 1 point a second";
+            string Side(TeamId t) => mine == t ? FirstLines.OurPoints : Other;   // round 2: only his own, on the hill
             Assert.AreEqual(Other, Now(HillState.Azure, 0, 0), "no point has fallen");
             Assert.AreEqual(Side(TeamId.Azure), Now(HillState.Azure, 1, 0));
-            Assert.AreEqual(Side(TeamId.Crimson), Now(HillState.Crimson, 1, 0), "always who holds it now");
+            Assert.AreEqual(Side(TeamId.Crimson), Now(HillState.Crimson, 1, 0), "only when it is true for him");
             Assert.AreEqual(Other, Now(HillState.Contested, 1, 0), "nobody wins one now");
             s.KaijuBlocksHill = 0;
             Assert.AreEqual(Other, Now(HillState.Azure, 1, 0), "its own kaiju stands in the way");
@@ -50,9 +50,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(Other, Now(HillState.Azure, 1, 0), "first what wins");
             s.Wins = false;
             int frames = 2;
-            while (Now(HillState.Azure, 2, 0) != Other && frames < 10000) frames++;
+            HillState his = mine == TeamId.Azure ? HillState.Azure : HillState.Crimson;
+            while (Now(his, 2, 0) != Other && frames < 10000) frames++;
             Assert.AreEqual(FirstLines.ScoreFor, frames * Dt, 0.1f, "long enough to read, and not longer");
-            for (int i = 0; i < 200; i++) Assert.AreEqual(Other, Now(HillState.Azure, 3, 0), "once in a match");
+            for (int i = 0; i < 200; i++) Assert.AreEqual(Other, Now(his, 3, 0), "once in a match");
         }
 
         // ---------------------------------------------------------------- the egg
@@ -80,17 +81,17 @@ namespace CriticalMass.Runtime.Tests.Demo
                 if (said.Count == 0 || said[said.Count - 1] != line) said.Add(line);
                 time[line] = (time.TryGetValue(line, out float t) ? t : 0f) + Dt;
             }
-            CollectionAssert.AreEqual(new[] { FirstLines.Giant, FirstLines.FightsForYou(mine), Feed }, said);
+            CollectionAssert.AreEqual(new[] { Feed }, said, "the calm time shows where biomass is; the egg beat waits for his first pick-up");
             foreach (string line in said) Assert.GreaterOrEqual(time[line], FirstLines.NewsFor - 0.1f, line);
-            StringAssert.DoesNotContain(mine.ToString(), FirstLines.FightsForYou(mine));
+            StringAssert.DoesNotContain(mine.ToString(), FirstLines.EggBeat);
             Assert.AreEqual(Other, Now(100), "once in a match");
             w.Tick = 0;   // the next match, and the one after it
-            Assert.AreEqual(FirstLines.Giant, Now(40));
+            Assert.AreEqual(Feed, Now(40));
             for (int i = 0; i < 2000; i++) Now(41);
             w.Tick = 0;
             Assert.AreEqual(Other, Now(40), "he knows it");
             f.Forget();
-            Assert.AreEqual(FirstLines.Giant, Now(40), "the next player does not");
+            Assert.AreEqual(Feed, Now(40), "the next player does not");
         }
 
         [Test]
@@ -139,14 +140,14 @@ namespace CriticalMass.Runtime.Tests.Demo
                 if (line == Other) continue;
                 Assert.IsNull(GoalCheck.Impossible(line, GoalFacts.Of(w, 0)), line + " at " + w.Match.Time);
                 if (!line.Contains("point")) Assert.IsFalse(s.InAFight, line);
-                string key = line.Contains("point") ? "points" : line == FirstLines.Giant ? "giant" : line == Feed ? "feed" : "for you";
+                string key = line.Contains("point") ? "points" : line == FirstLines.EggBeat ? "beat" : line == Feed ? "feed" : "other";
                 if (!first.ContainsKey(key)) first[key] = w.Match.Time;
             }
             string all = cls + " " + mine + ":";
             foreach (KeyValuePair<string, double> k in first) all += " " + k.Key + " " + k.Value.ToString("0");
             TestContext.WriteLine(all + (fed ? ", fed" : ""));
             Assert.Less(first["points"], 40, all);
-            Assert.IsTrue(first.ContainsKey("giant") || fed || w.Actors[0].CarryAmount > 0, all);
+            Assert.IsTrue(first.ContainsKey("feed") || first.ContainsKey("beat") || fed || w.Actors[0].CarryAmount > 0, all);
         }
 
         [Test]
@@ -157,13 +158,12 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNotNull(GoalCheck.Impossible("Crimson holds the hill: 1 point a second", f));
             f.Hill = HillState.Contested;
             Assert.IsNotNull(GoalCheck.Impossible(FirstLines.OurPoints, f));
-            Assert.IsNull(GoalCheck.Impossible(FirstLines.FightsForYou(TeamId.Azure), f));
-            Assert.IsNotNull(GoalCheck.Impossible(FirstLines.FightsForYou(TeamId.Crimson), f), "he would feed it against himself");
+            Assert.IsNull(GoalCheck.Impossible(FirstLines.EggBeat, f));
             Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.BulbsAre, f), "empty hands");
             f.Carry = CarryKind.Biomass; f.Load = 2;
             Assert.IsNull(GoalCheck.Impossible(DemoHudWords.BulbsAre, f));
             f.Egg = false;
-            foreach (string line in new[] { DemoHudWords.BulbsAre, FirstLines.Giant, FirstLines.FightsForYou(TeamId.Azure) }) Assert.IsNotNull(GoalCheck.Impossible(line, f), line);
+            foreach (string line in new[] { DemoHudWords.BulbsAre, FirstLines.EggBeat }) Assert.IsNotNull(GoalCheck.Impossible(line, f), line);
         }
 
         /// <summary>The Farmer's own line leads him to the egg before he hears what sleeps in it: he learns it when he has fed it.</summary>
@@ -356,6 +356,23 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(FindMe.Sign(0.8f, 1f), 1f);
         }
     
+        /// <summary>Round 2: beat two of the first sentence comes at his first pick-up, stands NewsFor, and once.</summary>
+        [Test]
+        public void TheEggBeatComesAtTheFirstPickUp()
+        {
+            World w = Demo();
+            HudState s = Calm();
+            var f = new FirstLines();
+            s.Carry = CarryKind.Biomass; s.CarryAmount = 3;
+            Assert.IsTrue(FirstLines.BeatNow(s));
+            float t = 0f;
+            while (f.Step(w, s, Other, true, 4, Dt) == FirstLines.EggBeat && t < 60f) { w.Tick++; t += Dt; }
+            Assert.AreEqual(FirstLines.NewsFor, t, 0.1f, "long enough to read");
+            for (int i = 0; i < 200; i++) Assert.AreNotEqual(FirstLines.EggBeat, f.Step(w, s, Other, true, 4, Dt), "once");
+            s.InAFight = true;
+            Assert.IsFalse(FirstLines.BeatNow(s), "not in a fight");
+        }
+
         /// <summary>Three classes, item f: the line that says what biomass is stands 3 s; a fight or a knock-out may still take it.</summary>
         [Test]
         public void BiomassLineStandsThreeSeconds()
@@ -381,18 +398,5 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(Urgency.Tip, CriticalMass.Runtime.View.B17.MovesHelp.HintLevel(CriticalMass.Runtime.View.B17.MovesHelp.Verb.Glide));
         }
 
-        /// <summary>Three classes, item a: a Healer on the pad at the calm start is told how to heal; later, and every other class, read what the pad is.</summary>
-        [Test]
-        public void HealerIsToldHowToHealAtTheStart()
-        {
-            HudState s = Calm(ClassId.Healer);
-            s.ScoreAzure = s.ScoreCrimson = 0;
-            Assert.IsTrue(DemoHudWords.HealerFirst(s));
-            s.ScoreAzure = 3;
-            Assert.IsFalse(DemoHudWords.HealerFirst(s), "the calm start is over");
-            Assert.IsFalse(DemoHudWords.HealerFirst(Calm(ClassId.Warrior)));
-            Assert.AreEqual("Hold the left button on a teammate to heal", DemoGuide.HealOnPadMouse);
-            Assert.LessOrEqual(DemoGuide.HealOnPadMouse.Length, DemoHudWords.HealingSpot.Length, "it fits where the pad line stands");
-        }
     }
 }

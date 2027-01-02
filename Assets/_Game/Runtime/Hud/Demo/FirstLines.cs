@@ -18,11 +18,10 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Whoever heard it in so many matches of this sitting knows it.</summary>
         public const int Enough = 2;
 
-        public const string Giant = "A giant sleeps in the egg: the kaiju";
-        static readonly string[] ForYou = { "Feed the egg most: its kaiju fights for your team", "Feed the egg most: its kaiju fights for your team" };
-        public static string FightsForYou(TeamId mine) => ForYou[mine == TeamId.Azure ? 0 : 1];
+        /// <summary>Beat two of the first sentence (round 2), the first time he picks biomass up: what the egg is for. Beat one is DemoHudWords.Wins.</summary>
+        public const string EggBeat = "Feed the egg. Its kaiju fights for the team that feeds it most";
         /// <summary>Who fed the egg before he heard of it (a Farmer: his own line leads him there) learns it then, in place of his line, once.</summary>
-        public const string YouFed = "Good. Feed the egg most: its kaiju fights for your team";
+        public const string YouFed = EggBeat;
         public const float FedFor = 5f;
         public const string ASecond = "1 point a second", OurPoints = "Your team holds the hill: " + ASecond;
         static readonly string[] TheirPoints = { "Azure holds the hill: " + ASecond, "Crimson holds the hill: " + ASecond };
@@ -31,7 +30,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.NoHill || s.HillOpensIn > 0 || (s.Hill != HillState.Azure && s.Hill != HillState.Crimson)) return null;
             int t = s.Hill == HillState.Azure ? 0 : 1;
-            return s.KaijuBlocksHill == t ? null : (int)s.Team == t ? OurPoints : TheirPoints[t];
+            return s.KaijuBlocksHill == t || (int)s.Team != t || s.OffHill ? null : OurPoints;   // round 2: on the hill, the first time it is true for him
         }
 
         /// <summary>The line with the key in it, for tests without the keys; null = the guide's own.</summary>
@@ -40,12 +39,13 @@ namespace CriticalMass.Runtime.Hud
         WatchGap _gap;
         float _score, _egg;
         float _fed;
-        bool _counted;
+        bool _counted, _beat;
+        float _beatFor;
         int _heard;
 
         /// <summary>Another player.</summary>
         public void Forget() { _heard = 0; _fed = 0f; Again(); }
-        void Again() { _score = _egg = 0f; _counted = false; }
+        void Again() { _score = _egg = _beatFor = 0f; _counted = _beat = false; }
 
         /// <summary>Can he read about the points now: he sees the match and nothing is more urgent. A fight is no reason to wait: it is on the hill that he wonders. Pure.</summary>
         public static bool FreeForPoints(HudState s) =>
@@ -54,6 +54,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Is it time for the egg? It is there to be won, food can still reach it, his hands are empty and nobody is near. Pure.</summary>
         public static bool FreeForEgg(HudState s, double matchTime, double onHill) => !s.HasFed && CalmWithAnEgg(s) && matchTime >= HillFirst && (onHill > 0 || matchTime >= HillEnough);
 
+        /// <summary>He has just picked biomass up and the egg can still be won: the moment the egg beat is true and of use. Pure.</summary>
+        public static bool BeatNow(HudState s) => s.HasPlayer && s.Alive && !s.Ended && !s.Wins && !s.KaijuNear && !s.InAFight && DemoHudWords.CanWinTheEgg(s);
         static bool CalmWithAnEgg(HudState s) =>
             s.HasPlayer && s.Alive && !s.Ended && !s.Hatched && !s.NoKaiju && !s.BerserkLocked && !s.NoBulb && !s.Wins && !s.KaijuNear && !s.InAFight && s.CarryAmount <= 0
             && s.UntilHatch > DemoHudWords.TooLateToFeed;
@@ -68,17 +70,23 @@ namespace CriticalMass.Runtime.Hud
                 _score += dt;
                 return points;
             }
-            if (s.HasFed && _heard == 0 && _egg < 2f * NewsFor && _fed < FedFor && CalmWithAnEgg(s))
+            if (!_beat && s.CarryAmount > 0 && s.Carry == CarryKind.Biomass && BeatNow(s))
+            {
+                _beatFor += dt;
+                if (_beatFor < NewsFor) return EggBeat;
+                _beat = true;
+            }
+            if (!_beat && s.HasFed && _heard == 0 && _egg < 2f * NewsFor && _fed < FedFor && CalmWithAnEgg(s))
             {
                 _fed += dt;
                 return YouFed;
             }
             if (s.HasFed || s.CarryAmount > 0 || _heard >= Enough) return line;   // his hands are full: his line says what to do with it
-            const float all = 2f * NewsFor + ShowFor;
+            const float all = ShowFor;
             if (_egg >= all || !FreeForEgg(s, w.Match.Time, onHill)) return line;
             _egg += dt;
             if (_egg >= all && !_counted) { _counted = true; _heard++; }
-            return _egg <= NewsFor ? Giant : _egg <= 2f * NewsFor ? FightsForYou(s.Team) : FeedLine ?? DemoGuide.FeedTheEgg;
+            return FeedLine ?? DemoGuide.FeedTheEgg;
         }
 
         // ---------------------------------------------------------------- the one on the screen
