@@ -1,5 +1,5 @@
 // Demo tools: a stomp of the grown kaiju that somebody has to reckon with. Off by default; while it is off this block is not in the config fingerprint and the
-// stomp, its place and the computer fighters' answer to it are as ever. It keeps nothing in the World. What it changes: docs/demo/HOOKS.md ("The stomp").
+// stomp, its place and the computer fighters' answer to it are as ever. Only Throw keeps something in the World (World.Demo.Fair). What it changes: docs/demo/HOOKS.md ("The stomp").
 using System;
 using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
@@ -29,6 +29,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>How long he can do nothing (real s, at most 1): 0.14 to go over, 0.3 on the ground, 0.36 to get up (KnockPose), and the push has run out by then.
         /// Below 0.55 the picture only staggers. As long as the get-up after a knock-out (RespawnConfig.StandUpSeconds).</summary>
         public double ThrowStunSeconds = 0.8;
+        /// <summary>Whom a stomp threw no claw of the kaiju hits before he could do something for this long after that stun (real s): it begins none at him that would
+        /// land sooner, and one meant for somebody else goes past him. The next stomp still hits him. FairClaw has the same number for every blow of it.</summary>
+        public double ThrowFreeSeconds = 0.6;
 
         public bool AnyOn => LateEyes || AtCrowd || Throw;
 

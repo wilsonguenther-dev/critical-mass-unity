@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using CriticalMass.Net;
+using CriticalMass.Sim.Bots;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
@@ -103,8 +105,10 @@ namespace CriticalMass.Sim.Tests.Demo
                 c.Depth.Demo.Stomp.ThrowCentre = 9;
                 c.Depth.Demo.Stomp.ThrowEdge = 9;
                 c.Depth.Demo.Stomp.ThrowStunSeconds = 3;
+                c.Depth.Demo.Stomp.ThrowFreeSeconds = 5;
             });
             Assert.IsFalse(a.Config.Depth.Demo.Stomp.Throw);
+            Assert.IsNull(a.Demo.Fair);
             Assert.AreEqual(ConfigHash.Of(a.Config), ConfigHash.Of(b.Config), "off: its numbers are in no fingerprint");
             Assert.AreNotEqual(ConfigHash.Of(a.Config), ConfigHash.Of(DemoKit.Sandbox(77, ClassId.Farmer, c => c.Depth.Demo.Stomp.Throw = true).Config));
             PhysicsConfig p = a.Config.Physics;
@@ -209,6 +213,108 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(0, a.HitStunTicks);
             Assert.AreEqual(0, a.KVx);
             Assert.AreEqual(0, a.KVz);
+        }
+
+        // ------------------------------------------------------------------ the get-up
+
+        /// <summary>A stomp catches somebody who stays two steps from the kaiju, which looks at nobody else. For its first claw on him after every stomp: the ticks he
+        /// could do something before it.</summary>
+        static List<int> FreeBeforeTheClaw(double free)
+        {
+            World w = DemoKit.Sandbox(77, ClassId.Warrior, c =>
+            {
+                c.Depth.Demo.Bots.Play(BotMix.Balanced);
+                c.Depth.Demo.Stomp.Throw = true;
+                c.Depth.Demo.Stomp.ThrowFreeSeconds = free;
+            });
+            DemoKit.Run(w, 241 * Hz);
+            Assert.IsTrue(w.Match.Hatched);
+            Kaiju k = w.Kaiju;
+            k.State = KaijuState.Crimson;
+            int id = 0;
+            while (w.Actors[id].Team != TeamId.Azure || !w.Actors[id].Alive || DemoHooks.Benched(w, id)) id++;
+            k.X = w.Map.Hill.X;
+            k.Z = w.Map.Hill.Z;
+            k.TelegraphX = k.X;
+            k.TelegraphZ = k.Z;
+            k.TelegraphIn = 0.01;
+            k.MeleeCd = 0;
+            k.Facing = 0;
+            w.Actors[id].HitStunTicks = 3;   // he cannot jump over it
+            int head = w.EventHead, over = -1;
+            var ticks = new List<int>();
+            void Stays()
+            {
+                w.X[id] = k.X + 2;
+                w.Z[id] = k.Z;
+                w.Actors[id].Hp = w.Actors[id].MaxHp;
+                w.Actors[id].SpawnProtect = 0;
+                k.Hp = k.MaxHp;
+                k.TargetId = id;
+                w.KaijuNav.RetargetIn = 9;
+            }
+            Stays();
+            DemoKit.Run(w, 10 * Hz, null, x =>
+            {
+                for (; head < x.EventHead; head++)
+                {
+                    SimEvent e = x.Events[head % x.Events.Length];
+                    if (e.Type != SimEventType.Hit || e.A != id) continue;
+                    if (e.Cause == DamageCause.KaijuSlam) over = 0;
+                    else if (e.Cause == DamageCause.KaijuMelee && over >= 0) { ticks.Add(over); over = -1; }
+                }
+                if (over >= 0 && x.Actors[id].HitStunTicks <= 0) over++;
+                Stays();
+            });
+            return ticks;
+        }
+
+        [Test]
+        public void WhoWasThrownCanActForSixTenthsOfASecondBeforeTheNextClaw()
+        {
+            List<int> without = FreeBeforeTheClaw(0), with = FreeBeforeTheClaw(new StompDemoConfig().ThrowFreeSeconds);
+            Assert.IsTrue(without.Exists(t => t < 18), "without the rule it strikes him as he gets up: " + string.Join(" ", without));
+            Assert.IsNotEmpty(with, "and with it, it still strikes");
+            Assert.IsFalse(with.Exists(t => t < 18), "ticks he had: " + string.Join(" ", with));
+        }
+
+        /// <summary>A claw meant for somebody beside him goes past him; the next stomp does not.</summary>
+        [Test]
+        public void InThatTimeAClawForSomebodyElseGoesPastHimAndAStompDoesNot()
+        {
+            World w = Hatched(true);
+            int mate = 1;
+            while (w.Actors[mate].Team != w.Actors[0].Team || !w.Actors[mate].Alive || DemoHooks.Benched(w, mate)) mate++;
+            for (int i = 1; i < w.ActorCount; i++) if (i != mate) w.Actors[i].Alive = false;
+            double hx = w.Map.Hill.X, hz = w.Map.Hill.Z;
+            void Beside(int id, double dz)
+            {
+                w.X[id] = w.PrevX[id] = (float)(hx + 2);
+                w.Z[id] = w.PrevZ[id] = (float)(hz + dz);
+                w.Actors[id].StandUp = 0;
+                w.Actors[id].SpawnProtect = 0;
+                w.Actors[id].Hp = w.Actors[id].MaxHp;
+            }
+            Beside(0, -0.6);
+            Beside(mate, 0.6);
+            Stomp(w, hx, hz);
+            Kaiju k = w.Kaiju;
+            k.TelegraphIn = 0;
+            k.Facing = k.ClawFacing = 0;
+            k.ClawX = k.X;
+            k.ClawZ = k.Z;
+            k.MeleeTargetId = mate;
+            k.MeleeWindupIn = 1;
+            w.Demo.Fair.Left[0] = 10;
+            w.Actors[mate].HitStunTicks = 3;   // it stays where it is
+            DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.Less(w.Actors[mate].Hp, w.Actors[mate].MaxHp, "the claw landed");
+            Assert.AreEqual(w.Actors[0].MaxHp, w.Actors[0].Hp, 1e-9, "past him");
+            Assert.Greater(w.Demo.Fair.Left[0], 0);
+            Stomp(w, hx, hz);
+            DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.Less(w.Actors[0].Hp, w.Actors[0].MaxHp, "the stomp hits him all the same");
+            Assert.AreEqual(Durations.RealSeconds(w.Config, 0.6, w.Dur.Pace), w.Demo.Fair.Left[0], "and his time begins anew");
         }
 
         // ------------------------------------------------------------------ with the fall off the island

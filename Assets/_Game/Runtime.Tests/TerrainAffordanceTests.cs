@@ -548,6 +548,39 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void ARaisedBlockCountsItsHitsDownToTheGround()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = CriticalMass.Sim.Core.DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            MapDef m = w.Map;
+            int at = -1;
+            for (int i = 0; i < m.Cells.Length && at < 0; i++)
+                if (i % m.Width > 2 && i / m.Width > 2 && m.Lift[i] == 0 && m.Lift[i + 2] == 0 && TerrainHeight.IsLiftType(m.Cells[i]) && MapGrid.IsWalkable(m, i % m.Width + 2, i / m.Width)) at = i;
+            double x = at % m.Width + 0.5, z = at / m.Width + 0.5;
+            w.X[Me] = x + 2; w.Z[Me] = z;
+            TerrainHeight.SetLift(w, at, 2);
+            var rx = new WorldReactions();
+            rx.Read(w, 1);
+            var focus = new ProgressFocus();
+            int full = (int)cfg.Depth.Demo.Breaks.BlockHits;
+            double now = 1;
+            for (int left = 2 * full - 1; left >= 0; left--)
+            {
+                // as DemoHooks.ChipBlock leaves it
+                int inLevel = left % full;
+                if (inLevel == 0) TerrainHeight.SetLift(w, at, m.Lift[at] - 1); else m.WallHp[at] = (byte)inLevel;
+                World.PushEvent(w, SimEventType.StructureHit, Me, PlayerReasons.StructureBlock, x, z, 1, null, DamageCause.Melee, inLevel / (double)full);
+                rx.Read(w, now += 0.5);
+                focus.Update(w, Me, rx, now + 0.1);
+                Assert.AreEqual(left > 0, focus.Has, left + " left");
+                if (left == 0) break;
+                Assert.AreEqual(left, focus.HitsLeft);
+                Assert.AreEqual(left / (2.0 * full), focus.Value01, 1e-9);
+            }
+        }
+
+        [Test]
         public void WallHitStagesAndProgressAreTheSims()
         {
             World w = Field(ClassId.Miner);

@@ -21,7 +21,7 @@ namespace CriticalMass.Sim.Config
 
 namespace CriticalMass.Sim.Core
 {
-    /// <summary>World.Demo.Fair: null unless the rule is on, so nothing of it is hashed in any other match.</summary>
+    /// <summary>World.Demo.Fair: null unless the rule or StompDemoConfig.Throw is on, so nothing of it is hashed in any other match.</summary>
     public sealed class FairClawDemoState
     {
         /// <summary>Per fighter: ticks the kaiju still spares him. They start to run when his stun is over.</summary>
@@ -45,14 +45,26 @@ namespace CriticalMass.Sim.Core
             }
         }
 
-        /// <summary>Kaiju.Ai, after a blow of the kaiju has landed on fighter id.</summary>
-        internal static void KaijuHit(World w, int id)
+        /// <summary>Kaiju.Ai, after a claw of the kaiju has landed on fighter id.</summary>
+        internal static void KaijuHit(World w, int id) => Spare(w, id, false);
+
+        /// <summary>Kaiju.Ai, after its stomp has landed on him: with StompDemoConfig.Throw he has his time before the next claw, FairClaw or not.</summary>
+        internal static void StompHit(World w, int id) => Spare(w, id, StompThrows(w));
+
+        static void Spare(World w, int id, bool thrown)
         {
             if (w.Demo == null || w.Demo.Fair == null || !w.Actors[id].Alive || w.Actors[id].HitStunTicks <= 0) return;
-            w.Demo.Fair.Left[id] = Durations.RealSeconds(w.Config, Cfg(w).FairClaw.After, w.Dur.Pace);
+            FairClawDemoConfig c = Cfg(w).FairClaw;
+            if (!c.On && !thrown) return;
+            int free = c.On ? Durations.RealSeconds(w.Config, c.After, w.Dur.Pace) : 0;
+            if (thrown) free = Math.Max(free, Durations.RealSeconds(w.Config, Cfg(w).Stomp.ThrowFreeSeconds, w.Dur.Pace));
+            w.Demo.Fair.Left[id] = free;
         }
 
-        /// <summary>Kaiju.Ai: this blow goes past him.</summary>
+        /// <summary>Kaiju.Ai: this stomp goes past him. Only with FairClaw itself; who was thrown is spared by the claw alone.</summary>
+        public static bool StompSpares(World w, int id) => KaijuSpares(w, id) && Cfg(w).FairClaw.On;
+
+        /// <summary>Kaiju.Ai: this claw goes past him.</summary>
         public static bool KaijuSpares(World w, int id) => w.Demo != null && w.Demo.Fair != null && w.Demo.Fair.Left[id] > 0;
 
         /// <summary>Kaiju.Ai: a claw that begins now would still go past him, so it waits.</summary>

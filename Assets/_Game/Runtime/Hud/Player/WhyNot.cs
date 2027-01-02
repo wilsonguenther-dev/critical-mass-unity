@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string PlaceSmall(KeepOut k) => PlacesSmall[(int)k];
 
         public const string StepBack = "Step back, you're in the way", Wait = "Wait a moment", NoGroundThere = "No ground there", NotOnABridge = "Not on a bridge", SomethingThere = "Something stands there",
-            NoGroundInReach = "No ground in reach", LoadFull = "You can't carry more ground", NoBlock = "No block to place: dig one first", NoHole = "No hole there to fill", NotGround = "Only ground can be dug", ClosesTheWay = "That would close the way",
+            NoGroundInReach = "No ground in reach", LoadFull = "You can't carry more ground", NoBlock = "No block to place: dig one first", NoHole = "No hole there to fill", NotGround = "Only ground can be dug", AHole = "Already a hole", ClosesTheWay = "That would close the way",
             SomeoneThere = "Someone is standing there", HoldsBiomass = "First take your biomass to the egg", HoldsCrystals = "First take your crystals to the egg", NothingLeft = "Nothing left here",
             NotForHim = "Your class can't take dark crystals", HandsFull = "Arms full", NoButton = "Your class has nothing on this button", AtTheEgg = "This only works at the egg", BringBiomass = "First pick up biomass for the egg",
             NothingToClean = "Nothing to clean now", GettingUp = "You're getting up", JustHit = "You've just been hit", KaijuHit = "The kaiju just hit you", SwingFirst = "Finish your swing first", NothingEats = "No egg to feed now";
@@ -54,6 +54,13 @@ namespace CriticalMass.Runtime.Hud.Player
             return t == Cell.Void || t == Cell.Water ? NoGroundThere : t == Cell.Bridge ? NotOnABridge : SomethingThere;
         }
 
+        /// <summary>Somebody has dug this square out: ground or a bridge when the match began, and nothing now. The sky and the water beside the island never were.</summary>
+        static bool Opened(World w, int cell)
+        {
+            byte was = CriticalMass.Runtime.View.TerrainEdits.Pristine(w.Map, cell);
+            return w.Map.Cells[cell] == Cell.Void && (was == Cell.Bridge || CriticalMass.Runtime.View.TerrainEdits.Land(was));
+        }
+
         /// <summary>A refused dig or a refused putting back: code of Terraform; cell -1 = it never got as far as a square.</summary>
         public static string Dig(World w, int me, int code, int cell, out int reason)
         {
@@ -65,7 +72,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case Terraform.RefusedRate: reason = PlayerReasons.RefusedCooldown; return Wait;
                 case Terraform.RefusedRoute: return ClosesTheWay;
                 case Terraform.RefusedTarget:
-                    if (cell >= 0) return puts ? NoHole : NotGround;
+                    if (cell >= 0) return puts ? NoHole : Opened(w, cell) ? AHole : NotGround;
                     if (puts && w.Terraform.Carried[me] == 0) { reason = PlayerReasons.RefusedNoTarget; return NoBlock; }
                     reason = PlayerReasons.RefusedCarryFull;
                     return LoadFull;

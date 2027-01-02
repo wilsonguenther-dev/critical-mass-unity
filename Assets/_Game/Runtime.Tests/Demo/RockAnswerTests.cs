@@ -158,5 +158,59 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Assert.LessOrEqual(RockAnswer.LightStones.Split(' ').Length, 4);
         }
+
+        /// <summary>An enemy Builder's ordinary wall on open ground, by the game's own rule. The middle square; he comes at it from larger z.</summary>
+        int EnemyWall(out double x, out double face)
+        {
+            int b = 0;
+            while (_w.Actors[b].Team == _w.Actors[0].Team) b++;
+            Actor a = _w.Actors[b];
+            a.Alive = true;
+            a.Cls = ClassId.Builder;
+            for (int cz = 8; cz < _w.Map.Height - 8; cz++)
+                for (int cx = 8; cx < _w.Map.Width - 8; cx++)
+                {
+                    bool open = true;
+                    for (int dz = -3; dz <= 4 && open; dz++)
+                        for (int dx = -1; dx <= 1 && open; dx++)
+                            open = MapGrid.IsWalkable(_w.Map, cx + dx, cz + dz) && TerrainHeight.LiftAt(_w.Map, cx + dx, cz + dz) == 0 && (dz != 0 || BuilderWalls.CellRefusal(_w, cx + dx, cz) == 0);
+                    if (!open) continue;
+                    _w.X[b] = cx + 0.5; _w.Z[b] = cz - 1.5;
+                    _w.X[0] = cx + 0.5; _w.Z[0] = cz + 4;
+                    if (BuilderWalls.Build(_w, b, cx + 0.5, cz + 0.5) != BuilderWalls.Built) continue;
+                    a.Alive = false;
+                    (x, face) = (cx + 0.5, cz + 1);
+                    return b;
+                }
+            throw new AssertionException("no room for a wall");
+        }
+
+        [Test]
+        public void ASwingThatFallsJustShortOfAWallSaysSoAndNotAgainForTwoSeconds()
+        {
+            New(ClassId.Warrior);
+            int enemy = EnemyWall(out double x, out double face);
+            double reach = _w.Config.Class(ClassId.Warrior).AttackRange;
+            bool Short(RockAnswer r, double off, double fz = -1) { _w.X[0] = x; _w.Z[0] = face + off; return r.FellShort(_w, 0, 0, fz); }
+            Assert.IsTrue(Short(new RockAnswer(), reach + 0.1));
+            Assert.IsTrue(Short(new RockAnswer(), reach + RockAnswer.JustShort - 0.01));
+            Assert.IsFalse(Short(new RockAnswer(), reach + RockAnswer.JustShort + 0.01), "too far off to be meant");
+            Assert.IsFalse(Short(new RockAnswer(), reach - 0.1), "that one hits");
+            Assert.IsFalse(Short(new RockAnswer(), reach + 0.1, 1), "he strikes the other way");
+
+            var r = new RockAnswer();
+            int wait = (int)(RockAnswer.ShortSeconds * _w.Config.SimHz);
+            Assert.IsTrue(Short(r, reach + 0.1));
+            _w.Tick += wait - 1;
+            Assert.IsFalse(Short(r, reach + 0.1), "not twice in two seconds");
+            _w.Tick++;
+            Assert.IsTrue(Short(r, reach + 0.1));
+
+            _w.Actors[enemy].Alive = true;
+            _w.X[enemy] = x; _w.Z[enemy] = face + 0.6;
+            Assert.IsFalse(Short(new RockAnswer(), reach + 0.1), "the blow was meant for somebody");
+            _w.Z[enemy] = face - 3;
+            Assert.IsTrue(Short(new RockAnswer(), reach + 0.1), "an enemy well behind the wall is not the nearer one");
+        }
     }
 }

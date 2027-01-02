@@ -24,7 +24,8 @@ namespace CriticalMass.Runtime.View.Effects
         {
             public double Born, Life;
             public Vector3 P0, V, Axis;
-            public float Size, Spin, TLand, GroundY;
+            public float Size, Spin, TLand, GroundY, High;   // High: a broken piece's half thickness (FxScene.Broken.cs)
+            public uint Seed;
             public byte Mat, Land, Type;
             public bool Done;
         }
@@ -258,6 +259,7 @@ namespace CriticalMass.Runtime.View.Effects
                 ref Chunk c = ref _chunks[i];
                 double age = now - c.Born;
                 if (age < 0 || age >= c.Life) continue;
+                if (c.Type == TypeBroken) { DrawBroken(c, (float)age, solid); continue; }
                 Vector3 p = SolidPos(c, (float)age, out float spinAge);
                 float tail = (float)((c.Life - age) / (c.Life * 0.25));
                 float sz = c.Size * Mathf.Clamp01(tail);

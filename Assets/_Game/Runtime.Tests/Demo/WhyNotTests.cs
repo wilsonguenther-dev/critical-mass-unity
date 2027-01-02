@@ -172,6 +172,23 @@ namespace CriticalMass.Runtime.Tests.Demo
                     Assert.That(Says(code, cell).Length, Is.InRange(5, 40), code + " " + cell);
         }
 
+        /// <summary>He pressed on the hole he had just dug in a bridge and read that only ground can be dug.</summary>
+        [TestCase(Cell.Bridge)]
+        [TestCase(Cell.Floor)]
+        public void ASquareThatIsOpenAlreadyIsAHole(byte was)
+        {
+            World w = Demo(ClassId.Miner);
+            CriticalMass.Runtime.View.TerrainEdits.Sync(w);
+            string Says(int cell) => WhyNot.Dig(w, 0, Terraform.RefusedTarget, cell, out _);
+            int dug = Array.IndexOf(w.Map.Cells, was), sky = Array.IndexOf(w.Map.Cells, Cell.Void), wall = Array.IndexOf(w.Map.Cells, Cell.Wall);
+            CriticalMass.Sim.Grid.MapGrid.SetCell(w, dug % w.Map.Width, dug / w.Map.Width, Cell.Void);
+            Assert.AreEqual("Already a hole", Says(dug));
+            Assert.AreEqual("Only ground can be dug", Says(sky), "nobody dug the sky");
+            Assert.AreEqual("Only ground can be dug", Says(wall));
+            w.Terraform.Mode[0] = (byte)TerraformMode.Place;
+            Assert.AreEqual(WhyNot.NoHole, Says(dug), "with a block in his hands the old words");
+        }
+
         [Test]
         public void EveryPlaceHasItsOwnFewWords()
         {

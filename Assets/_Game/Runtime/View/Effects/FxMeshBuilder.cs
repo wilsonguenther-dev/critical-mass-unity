@@ -292,6 +292,75 @@ namespace CriticalMass.Runtime.View.Effects
             AddBox(c, rot, half, light, mid, dark, false);
         }
 
+        public const int SlabCorners = 5, SlabVerts = SlabCorners * 8, SlabIndices = SlabCorners * 24 - 24;
+        private readonly Vector3[] _rim = new Vector3[SlabCorners], _foot = new Vector3[SlabCorners];
+
+        private static float Uneven(uint seed, uint k)
+        {
+            uint h = seed * 2654435761u ^ (k + 1u) * 2246822519u;
+            h ^= h >> 15;
+            h *= 3266489917u;
+            h ^= h >> 13;
+            return (h & 0xFFFFFF) / 16777216f;
+        }
+
+        /// <summary>
+        /// A flat broken piece: five uneven corners no farther than r from its middle, high half as thick, every upper corner chipped off a little differently and the
+        /// foot a little smaller than the top. narrow squeezes it across (1 = a flake, 0.25 = a splinter). The underside is always the dark one; the line round it is
+        /// the same shape inside out. 40 vertices, 32 triangles. Needs a Cull Back material.
+        /// </summary>
+        public void Slab(Vector3 c, Quaternion rot, float r, float narrow, float high, uint seed, float line, Color32 top, Color32 side, Color32 under, Color32 navy)
+        {
+            const int n = SlabCorners;
+            if (Grouped(ref c)) { r *= _gk; high *= _gk; line *= _gk; }
+            else if (ViewCulled) { float fk = CriticalMass.Runtime.Camera.ViewCull.FxScale(c, r + line, NearFade); if (fk <= 0f) return; r *= fk; high *= fk; line *= fk; }
+            if (!Room(SlabVerts, SlabIndices)) return;
+            for (int k = 0; k < n; k++)
+            {
+                float a = (k + 0.4f * Uneven(seed, (uint)k)) * Mathf.PI * 2f / n, w = r * (0.7f + 0.3f * Uneven(seed, (uint)k + 10)), foot = 0.8f + 0.2f * Uneven(seed, (uint)k + 20);
+                float x = Mathf.Cos(a) * w, z = Mathf.Sin(a) * w * narrow;
+                _rim[k] = new Vector3(x, high * (0.6f + 0.4f * Uneven(seed, (uint)k + 30)), z);
+                _foot[k] = new Vector3(x * foot, -high, z * foot);
+            }
+            int o = VertCount;
+            for (int k = 0; k < n; k++) V(c + rot * Wider(_rim[k], line), navy);
+            for (int k = 0; k < n; k++) V(c + rot * Wider(_foot[k], line), navy);
+            for (int k = 1; k < n - 1; k++) { T(o, o + k, o + k + 1); T(o + n, o + n + k + 1, o + n + k); }
+            for (int k = 0; k < n; k++)
+            {
+                int j = (k + 1) % n;
+                T(o + k, o + n + j, o + j);
+                T(o + k, o + n + k, o + n + j);
+            }
+            // the light from above, as on every thrown piece (AddBox)
+            float up = Lit(rot * Vector3.up);
+            Color32 face = up > 0.4f ? top : up < -0.3f ? under : side, back = up < -0.4f ? side : under;
+            o = VertCount;
+            for (int k = 0; k < n; k++) V(c + rot * _rim[k], face);
+            for (int k = 0; k < n; k++) V(c + rot * _foot[k], back);
+            for (int k = 1; k < n - 1; k++) { T(o, o + k + 1, o + k); T(o + n, o + n + k, o + n + k + 1); }
+            for (int k = 0; k < n; k++)
+            {
+                int j = (k + 1) % n;
+                Vector3 mid = _rim[k] + _rim[j];
+                Color32 col = Lit(rot * new Vector3(mid.x, 0f, mid.z).normalized) < -0.2f ? under : side;
+                int s = V(c + rot * _rim[k], col);
+                V(c + rot * _rim[j], col);
+                V(c + rot * _foot[j], col);
+                V(c + rot * _foot[k], col);
+                T(s, s + 1, s + 2);
+                T(s, s + 2, s + 3);
+            }
+        }
+
+        private static float Lit(Vector3 n) => n.x * 0.35f + n.y * 0.80f - n.z * 0.45f;
+
+        private static Vector3 Wider(Vector3 p, float line)
+        {
+            float d = Mathf.Sqrt(p.x * p.x + p.z * p.z), k = d > 1e-5f ? (d + line) / d : 1f;
+            return new Vector3(p.x * k, p.y + (p.y > 0f ? line : -line), p.z * k);
+        }
+
         /// <summary>
         /// A cartoon bone (gib): a shaft and two knuckle knobs, each an outlined toon box (144 vertices). `half` is the
         /// shaft half length along the rotated x axis, `thick` the shaft half thickness.

@@ -51,7 +51,7 @@ namespace CriticalMass.Sim.Core
                 if (!a.Alive || !KaijuHostileTo(w, id)) continue;
                 double dx = w.X[id] - k.TelegraphX;
                 double dz = w.Z[id] - k.TelegraphZ;
-                if (dx * dx + dz * dz > r2 || DemoHooks.KaijuSpares(w, id)) continue;   // demo-hook
+                if (dx * dx + dz * dz > r2 || DemoHooks.StompSpares(w, id)) continue;   // demo-hook
                 if (Damage.ApplyDamage(w, id, kc.SlamDamage, Damage.KaijuSlamSource, k.TelegraphX, k.TelegraphZ) > 0) hits++;
             }
             k.SlamCd = KaijuTypes.SlamCooldown(w);
@@ -83,7 +83,7 @@ namespace CriticalMass.Sim.Core
                 double d = Math.Sqrt(dx * dx + dz * dz);
                 if (d > R) continue;
                 if (p.AirDodgesSlam && a.AirLen > 0) continue;
-                if (DemoHooks.KaijuSpares(w, id)) continue;   // demo-hook
+                if (DemoHooks.StompSpares(w, id)) continue;   // demo-hook
                 if (walls && !SegmentClear.Clear(w.Map, k.TelegraphX, k.TelegraphZ, w.X[id], w.Z[id])) continue;
                 double share = d <= full ? 1 : 1 - (1 - p.SlamEdgeDamageShare) * (d - full) / (R - full);
                 double ux = d > 1e-6 ? dx / d : JsMath.Cos(id * 2.39996);
@@ -95,7 +95,7 @@ namespace CriticalMass.Sim.Core
                     hits++;
                     if (knock) DemoHooks.SlamOver(w, id, ux, uz, push);   // demo-hook
                 }
-                DemoHooks.KaijuHit(w, id);   // demo-hook
+                DemoHooks.StompHit(w, id);   // demo-hook
             }
             k.SlamCd = KaijuTypes.SlamCooldown(w);
             World.PushEvent(w, SimEventType.KaijuSlam, -1, hits, k.TelegraphX, k.TelegraphZ, R, null, DamageCause.None, R, 0, 0, knock ? p.SlamKnockCentre : 0, 2, 0, 0);
