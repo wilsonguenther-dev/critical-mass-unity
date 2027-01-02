@@ -174,7 +174,15 @@ namespace CriticalMass.Runtime.Game
             _slow = 0;
             Stand();
             yield return Frames(4);
+            bool shield = View.B17.MovesRead.GuardHeld(World, me), hidden = false;
+            UnityEngine.Camera lens = UnityEngine.Camera.main;
+            if (front >= 0 && lens != null)
+            {
+                SimSpace.ToSim(lens.transform.position, out double lx, out double lz);
+                hidden = TourChecks.Behind(lx, lz, World.X[front], World.Z[front], World.X[back], World.Z[back], 0.5, 2);
+            }
             yield return Shoot(name, () => Me.Alive, "he is down");
+            Scene(shield && hidden, $"{name}: shield {(shield ? "up" : "down")}, {(front < 0 ? "no pair" : hidden ? "a friend behind an enemy" : "the friend is not behind the enemy from the lens")}");
         }
 
         /// <summary>The same stopped frame with one thing taken away: the team colour from above, the line, the ring, the light on the edge, the shadow; and with

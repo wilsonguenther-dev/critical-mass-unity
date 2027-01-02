@@ -62,7 +62,27 @@ namespace CriticalMass.Runtime.Game
             { "hill-watch", 4 },   // he goes down and comes back, at each of the four places
             { "weak-walls", 8 },   // a wall square at each of the four kinds of place, from above and in third person, unchanged while filmed
             { "reach-line", 2 },   // the line shows with the switch on; the kaiju is down for the card
+            { "clear-knot", 6 },   // each knot picture: his shield up, and a friend behind an enemy as the lens sees them
+            { "in-reach", 4 },     // the one and the three: an enemy inside his reach as the picture is taken
+            { "his-hill-rule", 2 },// that side's kaiju awake on the hill it holds, no point for it with the rule on, and the line says so
+            { "kaiju-close", 6 },  // the kaiju awake, in the picture, and as near him as the part puts it
+            { "hatch-moment", 4 }, // the egg not hatched at the last picture before, hatched inside the film
         };
+
+        /// <summary>The one at (bx, bz) stands behind the one at (fx, fz) as a lens at (lx, lz) on the ground sees them: further from the lens along the
+        /// line through the front one, at most aside off that line, and at most gap beyond the front one.</summary>
+        public static bool Behind(double lx, double lz, double fx, double fz, double bx, double bz, double aside, double gap)
+        {
+            double dx = fx - lx, dz = fz - lz, len = Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-6) return false;
+            dx /= len;
+            dz /= len;
+            double along = (bx - fx) * dx + (bz - fz) * dz, off = Math.Abs(-(bx - fx) * dz + (bz - fz) * dx);
+            return along > 0.2 && along <= gap && off <= aside;
+        }
+
+        /// <summary>A point the camera sees, from its viewport position (Camera.WorldToViewportPoint): in front of the lens and inside the picture.</summary>
+        public static bool InView(double vx, double vy, double vz) => vz > 0 && vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1;
 
         /// <summary>Null when the part has no postcondition or all its scenes were checked; else why it failed. Pure; a failed scene says so itself.</summary>
         public static string Verdict(string part, int checkedScenes)
