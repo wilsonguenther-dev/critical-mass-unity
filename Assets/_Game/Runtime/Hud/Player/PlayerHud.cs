@@ -210,6 +210,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     break;
                 case SimEventType.Death:
                 {
+                    if (e.A == me) DemoMessages.Drop(EdgeFall.JumpAgain);   // he is off the island: it is no longer true
                     bool assist = Assists.OnDeath(e.A, e.B, w.Match.Time, me, me);
                     if (e.B == me && e.A != me && e.A >= 0)
                     {
