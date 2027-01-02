@@ -35,7 +35,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.Greater(one, 0.005f * stone, "seed " + seed);
                 Assert.Greater(two, 1.5f * one, "seed " + seed);
                 Assert.Greater(three, 1.5f * two, "seed " + seed);
-                Assert.Less(three, 0.25f * stone, "most of the stone stays to be seen");
+                Assert.Less(three, 0.1f * stone, "most of the stone stays to be seen");
                 foreach (Vector3 q in p)
                 {
                     float x = Mathf.Max(-q.x, q.x - 1f), y = Mathf.Max(-q.y, q.y - 3f), z = Mathf.Max(-q.z, q.z - 0.8f);
@@ -55,6 +55,52 @@ namespace CriticalMass.Runtime.Tests
                 Assert.Greater(Lowest(one), 0.9f, "seed " + seed);
                 Assert.Less(Lowest(last), 0.05f, "seed " + seed);
             }
+        }
+
+        [Test]
+        public void ItIsOneCrackWithBranchesThickAtTheBlowAndThinAtItsEnd()
+        {
+            var bits = new List<StoneCracks.Bit>();
+            for (int seed = 0; seed < 40; seed++)
+                for (int stage = 1; stage <= 3; stage++)
+                {
+                    StoneCracks.Lines(Vector2.zero, new Vector2(1, 3), seed, stage, 0.05f, bits);
+                    int starts = 0;
+                    for (int i = 0; i < bits.Count; i++)
+                    {
+                        bool hangs = i == 0;
+                        for (int j = 0; j < i; j++) hangs |= (bits[j].B - bits[i].A).magnitude < 1e-4f;
+                        Assert.IsTrue(hangs, $"seed {seed} step {stage}: a dash on its own");
+                        Assert.LessOrEqual(bits[i].HalfB, bits[i].HalfA, "never thicker on the way");
+                        for (int j = 0; j < i; j++) if ((bits[j].A - bits[i].A).magnitude < 1e-4f) starts++;
+                    }
+                    Assert.LessOrEqual(starts, 4, "few branches");
+                    Assert.AreEqual(3f, bits[0].A.y, 1e-4f, "from the upper edge");
+                    Assert.Less(bits[bits.Count - 1].HalfB, 0.2f * bits[0].HalfA);
+                }
+        }
+
+        /// <summary>A bevel between two sides took the crack of both, and every ledge a scrap of the top's.</summary>
+        [Test]
+        public void ABevelAndALedgeShowNoScraps()
+        {
+            var p = new List<Vector3>();
+            var t = new List<int>();
+            var v = new List<Vector3>(V);
+            var tris = new List<int>(T);
+            int n = v.Count;   // a ledge half way up, before the wall
+            v.AddRange(new[] { new Vector3(0, 1.5f, -0.5f), new Vector3(1, 1.5f, -0.5f), new Vector3(1, 1.5f, 0), new Vector3(0, 1.5f, 0) });
+            tris.AddRange(new[] { n, n + 2, n + 1, n, n + 3, n + 2 });
+            StoneCracks.Lay(v.ToArray(), tris.ToArray(), 5, 3, 0.012f, p, t);
+            foreach (Vector3 q in p) Assert.IsFalse(Mathf.Abs(q.y - 1.512f) < 1e-3f && q.z < -0.02f, "the top's crack on the ledge");
+            // one slanted face: the cracks of one side only, so each of its bits is laid once
+            var slant = new[] { new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(1, 3, 0), new Vector3(0, 3, 1) };
+            StoneCracks.Lay(slant, new[] { 0, 1, 2, 0, 2, 3 }, 5, 3, 0f, p, t);
+            StoneCracks.Lay(slant, new[] { 0, 2, 1, 0, 3, 2 }, 5, 3, 0f, p, t);
+            float area = 0;
+            for (int k = 0; k < t.Count; k += 3) area += Vector3.Cross(p[t[k + 1]] - p[t[k]], p[t[k + 2]] - p[t[k]]).magnitude * 0.5f;
+            Assert.Greater(area, 0.05f);
+            Assert.Less(area, 0.5f);
         }
 
         /// <summary>The ink line runs along UV3; a cut that lost it gave every wall that can break a look of its own, whole or struck.</summary>

@@ -91,6 +91,27 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.Greater(solid, SeeThrough.Solid);
         }
 
+        /// <summary>In third person "1 more hit" with its bar lay over YOU and my own bar; the sign is as large at TV size, with a chip over it larger.</summary>
+        [Test]
+        public void TheBarOfTheWallIStrikeStepsOverMyTag()
+        {
+            foreach (float high in new[] { 74f, 130f })
+            {
+                var you = new Rect(914f, 560f, 92f, high);
+                var on = new Vector2(960f, 580f);
+                Vector2 up = View.Affordance.TerrainAffordanceView.ClearOfYou(on, 120f, you, false);
+                Assert.AreEqual(on.x, up.x);
+                Assert.GreaterOrEqual(up.y - 12f, you.yMax + 4f, "the words too");
+                Assert.AreEqual(up, View.Affordance.TerrainAffordanceView.ClearOfYou(on, 120f, you, true), "and stays there");
+                var above = new Vector2(960f, you.yMax + 20f);
+                Assert.AreEqual(above, View.Affordance.TerrainAffordanceView.ClearOfYou(above, 120f, you, false), "from above it has its own place already");
+                var left = new Vector2(780f, 580f);
+                Assert.AreNotEqual(left, View.Affordance.TerrainAffordanceView.ClearOfYou(left, 120f, you, false), "its words reach the tag");
+                Assert.AreEqual(left, View.Affordance.TerrainAffordanceView.ClearOfYou(left, 0f, you, false), "without words it does not");
+                Assert.AreEqual(on, View.Affordance.TerrainAffordanceView.ClearOfYou(on, 120f, default, false), "no tag");
+            }
+        }
+
         [Test]
         public void HisBarStepsOverMyTag()
         {

@@ -67,6 +67,7 @@ jobs:
           - { part: ground-marks, sets: 'ground-marks-parts-off|ground-marks-parts' }
           - { part: kaiju-side, sets: 'kaiju-side|kaiju-side-on' }
           - { part: egg-race, sets: 'egg-race|egg-race-on' }
+          - { part: cracked-stone, sets: 'cracked-stone' }
           - { part: clear-knot, sets: 'clear-knot|clear-knot-on|player-on-top' }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
           # - { part: match-two, sets: 'whole-match-before' }

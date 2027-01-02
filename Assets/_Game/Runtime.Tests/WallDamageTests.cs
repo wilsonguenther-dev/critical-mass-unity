@@ -181,8 +181,8 @@ namespace CriticalMass.Runtime.Tests
         {
             // capture-gaps-1: three stages must read at gameplay distance (intact, cracked, broken).
             float d = (float)CriticalMass.Runtime.Camera.GameplayCamera.Distance, fov = (float)CriticalMass.Runtime.Camera.GameplayCamera.FovDeg;
-            Assert.GreaterOrEqual(DamageLook.PixelsAt(2f * StoneCracks.HalfWidth(3.4f), d, fov, 1080), 6f, "the mouth of a crack in a wall is at least 6 px across at 1080p, three times the ink line");
-            Assert.GreaterOrEqual(DamageLook.CrackLines(3), 16, "a cracked block carries many strokes");
+            Assert.GreaterOrEqual(DamageLook.PixelsAt(2f * StoneCracks.HalfWidth(3.4f), d, fov, 1080), 6f, "the main crack in a wall is at least 6 px across at its mouth at 1080p, three times the ink line");
+            Assert.LessOrEqual(DamageLook.CrackLines(3), 6, "one crack with a few branches, not a scribble");
             Assert.AreEqual(255, MeshPieces.CrackColour.a, "strokes are opaque");
             Assert.GreaterOrEqual(DamageLook.CrackedLeanDeg, 9f, "a cracked block sits visibly askew");
 

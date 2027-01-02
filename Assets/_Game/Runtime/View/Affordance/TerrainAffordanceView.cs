@@ -1159,7 +1159,11 @@ namespace CriticalMass.Runtime.View.Affordance
                 return;
             }
             float sc = _canvas.scaleFactor > 0 ? _canvas.scaleFactor : 1f;
-            _bar.anchoredPosition = new Vector2(sp.x / sc, sp.y / sc);
+            var place = new Vector2(sp.x / sc, sp.y / sc);
+            Vector2 clear = DemoHud.Active ? ClearOfYou(place, _barWords, DemoHudView.YouRect, _barOver) : place;
+            _barOver = clear != place;
+            _bar.anchoredPosition = clear;
+            BarRect = BarBox(clear, _barWords);
             float v = Mathf.Clamp01((float)Focus.Value01), nx = Mathf.Clamp01((float)Focus.Next01);
             _barFill.anchorMax = new Vector2(Focus.Filling ? v : nx, 1f);
             _barGhost.anchorMax = new Vector2(v, 1f);
@@ -1177,9 +1181,29 @@ namespace CriticalMass.Runtime.View.Affordance
                     DemoHudUi.AsDistance(_barLabel);
                 }
                 HudText.Set(_barLabel, _barText);
+                _barWords = _barText.Length == 0 ? 0f : Mathf.Min(ContainedText.NaturalWidth(_barLabel), 200f);
             }
             if (!_bar.gameObject.activeSelf) _bar.gameObject.SetActive(true);
             _barShown = true;
+        }
+
+        float _barWords;   // how wide the words beside the bar are
+        bool _barOver;     // it has stepped over my tag
+
+        /// <summary>The bar with its words, canvas units from the bottom left (films, tests).</summary>
+        public Rect BarRect { get; private set; }
+
+        /// <summary>at = the middle of the bar's lower edge; the words stand to its right and are higher than it.</summary>
+        static Rect BarBox(Vector2 at, float words) => Rect.MinMaxRect(at.x - 66f, at.y - 12f, at.x + 66f + (words > 0f ? 8f + words : 0f), at.y + 26f);
+
+        /// <summary>In third person the wall he strikes is behind his own tag: the bar steps over the tag and its bar. over: it did so the frame before, then it
+        /// stays until there is some room, or it would jump up and down. All in one space, y up (pure; tests).</summary>
+        public static Vector2 ClearOfYou(Vector2 at, float words, Rect you, bool over)
+        {
+            if (you.width <= 0f) return at;
+            float room = over ? 16f : 4f;
+            var wide = new Rect(you.x - room, you.y - room, you.width + 2f * room, you.height + 2f * room);
+            return BarBox(at, words).Overlaps(wide) ? new Vector2(at.x, you.yMax + 18f) : at;
         }
 
         /// <summary>His team's barricades under enemy attack (hit in the last 3 s): smaller bars, lower emphasis.</summary>
