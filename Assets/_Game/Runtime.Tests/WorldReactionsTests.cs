@@ -222,7 +222,7 @@ namespace CriticalMass.Runtime.Tests
                 // -eggFeels (off): who fed the egg decodes only DeliverBiomass and DeliverCorruption, once per tick, for the ring and the flying food
                 "View/Demo/EggFeelsView.cs",
                 // -eggTrail (off): counts only his own feeds of the egg, once per tick; nothing is pushed
-                "View/Demo/EggTrail.cs",
+                "View/Demo/EggTrail.cs", "View/Demo/GuideGroundView.cs",
                 // class moves (dbd80776, 2026-11-22): words, hints, pose holds and foot dust for the moves' own events (GuardBreak,
                 // Lunge, ComboStep, Slide, TravelChanged, a parry's HitBlocked), once per tick; Hit and AttackStart only pick
                 // whose word or hint shows. Nothing is pushed, so there is no WorldForce to subscribe to.
@@ -231,7 +231,7 @@ namespace CriticalMass.Runtime.Tests
                 // did, refused topples and digs among them. Those carry no WorldForce, and nothing is drawn or pushed from them
                 "Game/DemoTour.WholeMatch.cs",
                 // the film of the class signs (capture runs only): it waits for the blast of its own charge and looks who was hurt
-                "Game/DemoTour.ClassFun.cs",
+                "Game/DemoTour.ClassFun.cs", "Game/DemoTour.BigBang.cs",
                 // the class signs (ClassFun, sandbox only, behind its switch): once per tick a heal on a friend who was nearly gone, a
                 // load into the egg, who a blast hurt. HealLanded and DeliverBiomass carry no WorldForce, and nothing is pushed
                 "View/ClassFun/ClassFunCore.cs",
