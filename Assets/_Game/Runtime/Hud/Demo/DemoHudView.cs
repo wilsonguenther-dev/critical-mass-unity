@@ -1367,6 +1367,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyChip(w, s, dt);
             s.GoalOpen = DemoGuide.GoalOpen;
             s.HasFed = DemoGuide.HasFed;
+            s.HasFilled = DemoGuide.HasFilled;
             s.Still = HillGuide.Still;
             s.Wins = DemoHudWords.WinsNow(w.Match.Time, FirstMinutes.On && GameSettings.GuideOn);
             string line = _goalHold.Step(w, s, DemoGuide.Step, DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done), dt);
