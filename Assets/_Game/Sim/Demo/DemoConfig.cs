@@ -59,6 +59,8 @@ namespace CriticalMass.Sim.Config
 
         /// <summary>Picking in one go gets faster: DemoHooks.QuickPicks.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public QuickPicksDemoConfig QuickPicks = new QuickPicksDemoConfig();
+        /// <summary>Off for the owners: whose place the Builder and Demolitions take in their side: DemoHooks.FairClasses.cs.</summary>
+        public FairClassesDemoConfig FairClasses = new FairClassesDemoConfig();
 
         public DemoConfig Clone()
         {
@@ -76,6 +78,7 @@ namespace CriticalMass.Sim.Config
             c.KaijuSense = KaijuSense.Clone();
             c.SecondHalf = SecondHalf.Clone();
             c.QuickPicks = QuickPicks.Clone();
+            c.FairClasses = FairClasses.Clone();
             return c;
         }
     }

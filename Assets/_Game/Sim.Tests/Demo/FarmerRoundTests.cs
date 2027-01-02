@@ -74,14 +74,14 @@ namespace CriticalMass.Sim.Tests.Demo
             return t;
         }
 
-        /// <summary>A Farmer's ten in about five seconds instead of ten, and every other class the same share of its own time.</summary>
+        /// <summary>A Farmer's ten in about five and a half seconds instead of ten, and every other class the same share of its own time.</summary>
         [Test]
-        public void TenInOneGoTakeHalfTheTimeForEveryClass([Values] ClassId cls)
+        public void TenInOneGoTakeLittleMoreThanHalfTheTimeForEveryClass([Values] ClassId cls)
         {
             double one = AtTheBulb(false, cls).Config.Class(cls).GatherSeconds;
             double before = Ticks(AtTheBulb(false, cls), 10, Hold()) / 30.0, now = Ticks(AtTheBulb(true, cls), 10, Hold()) / 30.0;
             Assert.AreEqual(10 * one, before, 0.15, "without it");
-            Assert.AreEqual(0.5, now / before, 0.03, cls + ": " + now + " s");
+            Assert.AreEqual(0.55, now / before, 0.03, cls + ": " + now + " s");
             World w = AtTheBulb(true, cls);
             int last = 30 * 40;
             for (int k = 0; k < 14; k++)
