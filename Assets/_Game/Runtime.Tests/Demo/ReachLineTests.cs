@@ -189,6 +189,24 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(-1, lead, "Crimson is the side ahead");
         }
 
+        [Test]
+        public void ItNeedsNoKaijuOnTheField()
+        {
+            ReachLine.Override = true;
+            World w = Late(25, 126, 100);
+            w.Config.HatchSeconds = w.Config.MatchSeconds + 60;   // a match with no kaiju at all
+            Assert.IsTrue(HudState.NoKaijuIn(w.Config));
+            Assert.IsTrue(ReachLine.InWindow(w), "the line's time does not ask for a kaiju");
+            Assert.IsTrue(ReachLine.MatchPoint(w, out int lead));
+            Assert.AreEqual(1, lead);
+            Assert.AreEqual(1, MatchPoints(w), "MATCH POINT with no kaiju");
+            World close = Late(25, 105, 100);
+            close.Config.HatchSeconds = close.Config.MatchSeconds + 60;
+            Assert.IsTrue(ReachLine.InWindow(close));
+            Assert.IsFalse(ReachLine.MatchPoint(close, out _), "catchable, no kaiju: no MATCH POINT");
+            Assert.AreEqual(ReachSay.WinBack, ReachLine.Say(ReachLine.InWindow(w), true, 1, 1, 1, 0, true), "the small goal shows with no kaiju");
+        }
+
         // ---- the small win is the results page's late push
 
         [Test]
