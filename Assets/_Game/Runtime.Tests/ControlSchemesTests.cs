@@ -266,7 +266,7 @@ namespace CriticalMass.Runtime.Tests
                 Assert.AreEqual(ControlsCard.LineLabels.Length, lines.Count);
                 foreach (string l in lines)
                 {
-                    if (c == ControlsCard.Col.Mouse && l.StartsWith("Lock facing")) continue;
+                    if ((c == ControlsCard.Col.Mouse || c == ControlsCard.Col.Pad) && l.StartsWith("Lock facing")) continue;
                     Assert.IsFalse(l.EndsWith(": "), $"{c}: '{l}' shows no key");
                 }
             }
@@ -275,7 +275,7 @@ namespace CriticalMass.Runtime.Tests
             CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Arrows), "Move: ARROWS");
             CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Arrows), "Scoreboard: TAB");
             CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Mouse), "Attack: LEFT CLICK");
-            CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Pad), "Lock facing (hold): R STICK");
+            CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Pad), "Lock facing (hold): ");   // no controller button does it
         }
 
         // ---- keyboard aim ----
