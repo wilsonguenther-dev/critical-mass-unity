@@ -43,6 +43,6 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>He can carry three, so after the first one his tool still digs (ready = it does not): he has to turn it round first.</summary>
         public static string Block(ControlDevice device, bool keyboardOnly, bool ready) =>
             TrialText.FillPlain("Your block fills a hole: " + (ready ? "press {DigPlace}" : device == ControlDevice.Gamepad ? "press {Switch}, then {DigPlace}"
-                : keyboardOnly ? "press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace}" : "turn the wheel, then {DigPlace}"), device);
+                : keyboardOnly ? "press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace}" : "turn the mouse wheel, then {DigPlace}"), device);
     }
 }
