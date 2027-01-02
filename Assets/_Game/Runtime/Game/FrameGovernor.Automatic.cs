@@ -142,6 +142,17 @@ namespace CriticalMass.Runtime.Game
         /// <summary>He may close the game right after a slow match: it still counts.</summary>
         void OnApplicationQuit() => EndMatch();
 
+        /// <summary>How much of the look behind the loading screen is over, 0 to 1, by its longest time; -1 = none is made.</summary>
+        public static float LoadingLookShare
+        {
+            get
+            {
+                FrameGovernor g = _live;
+                if (g == null || !g._measures || !g.Automatic || g._auto.Checked || !g._focused) return -1f;
+                return g._lookFrom < 0 ? 0f : Mathf.Clamp01((float)((Time.realtimeSinceStartupAsDouble - g._lookFrom) / LoadingLookCapSeconds));
+            }
+        }
+
         /// <summary>
         /// The first loading screen asks every frame once the world is warm: true = nothing (more) to look at, the match may
         /// start. A step down is made at once, behind the opaque picture, and looked at again.
