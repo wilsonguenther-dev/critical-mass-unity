@@ -156,7 +156,9 @@ namespace CriticalMass.Runtime.Input
             new ControlRow("Camera view", new[] { new RebindSlot("CameraView", K) }, None),
             // Lane I: hold to look around (pan toward the pointer). Was the middle mouse button, which is Ping; R3 held on a controller.
             new ControlRow("Look around (hold)", new[] { new RebindSlot("Look", K) }, None),
-            new ControlRow("Pause menu", new[] { new RebindSlot("Pause", K) }, new[] { new RebindSlot("Pause", G) }),
+            // Pad walk (integrator, D3): the controller's menu button always opens the pause menu: a controller-only player who
+            // moved it would have no way back to the menu, so its slot is fixed (shown, not changeable; a saved change is dropped).
+            new ControlRow("Pause menu", new[] { new RebindSlot("Pause", K) }, new[] { new RebindSlot("Pause", G, rebindable: false) }),
         };
 
         /// <summary>Rows whose button does nothing in the demo's match, or that a first player does not need. (Guard is off there; its line on the controls card shows the throw.)</summary>
@@ -463,8 +465,24 @@ namespace CriticalMass.Runtime.Input
             {
                 asset.RemoveAllBindingOverrides();
                 if (!string.IsNullOrEmpty(json)) asset.LoadBindingOverridesFromJson(json);
+                DropFixedOverrides(asset);
             });
             BindingsChanged?.Invoke();
+        }
+
+        /// <summary>A slot that cannot be changed keeps its default, whatever an older save says (D3: the controller's pause).</summary>
+        public static void DropFixedOverrides(InputActionAsset asset)
+        {
+            InputActionMap map = Map(asset);
+            if (map == null) return;
+            foreach (ControlRow row in Rows)
+                foreach (RebindSlot slot in row.Gamepad)
+                {
+                    if (slot.Rebindable) continue;
+                    InputAction a = map.FindAction(slot.Action, false);
+                    int i = FindBindingIndex(a, slot);
+                    if (i >= 0 && !string.IsNullOrEmpty(a.bindings[i].overridePath)) a.RemoveBindingOverride(i);
+                }
         }
 
         /// <summary>Writes the asset's overrides to PlayerPrefs (cm.bindings) and flushes them to disk.</summary>

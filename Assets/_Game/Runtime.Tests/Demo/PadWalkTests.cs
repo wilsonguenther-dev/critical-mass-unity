@@ -385,5 +385,31 @@ namespace CriticalMass.Runtime.Tests.Demo
             StringAssert.DoesNotContain("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(true));
             StringAssert.Contains("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(false));
         }
+        [Test]
+        public void TheControllersPauseCannotBeMovedAwayAndAnOldSaveOfItIsDropped()
+        {
+            ControlRow row = System.Array.Find(ControlBindings.Rows, r => r.Label == "Pause menu");
+            Assert.IsFalse(row.Gamepad[0].Rebindable, "the menu button always opens the pause menu");
+            Assert.IsTrue(row.Keyboard[0].Rebindable, "the key may still move");
+
+            var asset = ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputActionAsset>();
+            try
+            {
+                var map = UnityEngine.InputSystem.InputActionSetupExtensions.AddActionMap(asset, ControlBindings.MapName);
+                var pause = UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(map, "Pause", UnityEngine.InputSystem.InputActionType.Button);
+                UnityEngine.InputSystem.InputActionSetupExtensions.AddBinding(pause, "<Keyboard>/escape", groups: ControlBindings.KeyboardGroup);
+                UnityEngine.InputSystem.InputActionSetupExtensions.AddBinding(pause, "<Gamepad>/start", groups: ControlBindings.GamepadGroup);
+                UnityEngine.InputSystem.InputActionRebindingExtensions.ApplyBindingOverride(pause, 1, "<Gamepad>/buttonNorth");
+                UnityEngine.InputSystem.InputActionRebindingExtensions.ApplyBindingOverride(pause, 0, "<Keyboard>/p");
+                string json = ControlBindings.SaveJson(asset);
+                ControlBindings.LoadJson(asset, json);
+                Assert.AreEqual("<Gamepad>/start", pause.bindings[1].effectivePath, "an old save that moved it is dropped");
+                Assert.AreEqual("<Keyboard>/p", pause.bindings[0].effectivePath, "the key keeps its change");
+            }
+            finally
+            {
+                Object.DestroyImmediate(asset);
+            }
+        }
     }
 }
