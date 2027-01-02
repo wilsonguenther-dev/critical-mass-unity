@@ -73,7 +73,7 @@ namespace CriticalMass.Runtime.Tests
             come.Observe(300, 41, 40);   // and ahead at 5:00
             string c = come.TurningPoint(MatchResult.Azure, 200, 150);
             Debug.Log("[b15 story] comeback: " + c);
-            Assert.AreEqual("Azure came back from 40 s down and took the lead for good at 5:00.", c);
+            Assert.AreEqual("Azure came back from 40 points down and took the lead for good at 5:00.", c);
 
             var late = MatchTimeline.Begin(480);
             late.Observe(10, 0, 5);

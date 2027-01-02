@@ -33,13 +33,13 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The winner lost the lead at least once, then took it back for good.</summary>
         public static string TurnRetook = "{team} took the lead back at {time} and held it to the end.";
         /// <summary>The winner was well behind first.</summary>
-        public static string TurnComeback = "{team} came back from {deficit} s down and took the lead for good at {time}.";
+        public static string TurnComeback = "{team} came back from {deficit} points down and took the lead for good at {time}.";
         /// <summary>The last seconds decided it (the winner's final lead came in the last 30 s).</summary>
         public static string TurnLate = "{team} took the lead at {time}, with the clock almost out.";
-        public static string TurnDraw = "Neither team pulled clear: the hill time ended level.";
-        public static string TurnNobody = "Nobody held the hill this match.";
+        public static string TurnDraw = "Neither team pulled clear: the scores ended level.";
+        public static string TurnNobody = "Nobody scored this match.";
         /// <summary>A short match (or a replay that started late) with no lead mark for the winner.</summary>
-        public static string TurnNoMark = "{team} held the hill longer.";
+        public static string TurnNoMark = "{team} scored more points.";
 
         // ---------------------------------------------------------------- role awards
 
