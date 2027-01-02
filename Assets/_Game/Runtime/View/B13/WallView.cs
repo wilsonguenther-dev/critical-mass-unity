@@ -390,7 +390,9 @@ namespace CriticalMass.Runtime.View.B13
                     }
                     double max = BuilderWalls.SlotMaxHp(w, s);
                     int stage = BuilderBlocks.Stage(max > 0 ? b.Hp / max : 1), look = (int)b.Team * 3 + stage;
-                    if (t.Look != look) { t.Look = look; t.Filter.sharedMesh = BuilderBlocks.Wall(b.Team, stage); }
+                    bool edge = stage == BuilderBlocks.Whole && Demo.WeakWalls.On && BuilderBlocks.BesideHole(w.Map.Cells, w.Map.Width, w.Map.Height, b.Cx, b.Cz);
+                    if (edge) look += 100;
+                    if (t.Look != look) { t.Look = look; t.Filter.sharedMesh = BuilderBlocks.Wall(b.Team, stage, edge); }
                     if (shade) t.Renderer.shadowCastingMode = shadow;
                     Rest(t, stage, b.Cx + 0.5, b.Cz + 0.5, now);
                     CapsDrawn++;

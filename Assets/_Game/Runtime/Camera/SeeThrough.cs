@@ -143,6 +143,8 @@ namespace CriticalMass.Runtime.Camera
                     if (_kaijuCylinder >= 0) _kaijuOnly[0] = _cyl[_kaijuCylinder];
                     covered = _kaijuCylinder >= 0 && SeeThroughProbe.Covered(null, cx, cp.y, cz, px, py, pz, _kaijuOnly, 1);
                 }
+                bool grown = View.Dressing.BodyGhost.HidesHim;   // its arm or tail as well, not only its round middle
+                covered |= grown;
                 chest = SimSpace.ToWorld(px, py + 1.0, pz);
                 if (_material != null || covered)
                 {
@@ -153,7 +155,7 @@ namespace CriticalMass.Runtime.Camera
                         if (covered && _kaijuCylinder >= 0)
                         {
                             _kaijuOnly[0] = _cyl[_kaijuCylinder];
-                            mine = NeedsOwnColour(w.Kaiju.State, w.Actors[LocalSeat.Actor].Team, SeeThroughProbe.Covered(null, cx, cp.y, cz, px, py, pz, _kaijuOnly, 1));
+                            mine = NeedsOwnColour(w.Kaiju.State, w.Actors[LocalSeat.Actor].Team, grown || SeeThroughProbe.Covered(null, cx, cp.y, cz, px, py, pz, _kaijuOnly, 1));
                         }
                         // he comes into view in the right colour at once, and changes it softly while he is covered
                         if (covered) InOwnKaiju = Fade <= 0f ? (mine ? 1f : 0f) : Mathf.MoveTowards(InOwnKaiju, mine ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);

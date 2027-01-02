@@ -53,7 +53,7 @@ namespace CriticalMass.Runtime.Menus
             calmFrames >= SettleFrames || secondsSinceFinish >= SettleWaitSeconds;
 
         /// <summary>Share of the bar per step (sums to 1).</summary>
-        public static readonly float[] Weights = { 0.35f, 0.3f, 0.2f, 0.15f };
+        public static readonly float[] Weights = { 0.35f, 0.1f, 0.05f, 0.5f };
         /// <summary>The line under the bar per step (no technology names).</summary>
         public static readonly string[] StepLabels = { "RAISING THE BASIN", "DRESSING THE WORLD", "WAKING THE BANNERS", "WARMING UP" };
 
@@ -253,6 +253,14 @@ namespace CriticalMass.Runtime.Menus
                 yield return null;
                 Report(LoadStep.WarmUp, Mathf.Min((float)f / WarmUpFrames, FirstRunWarm.Done ? 1f : FirstRunWarm.Progress));
             }
+        }
+
+        /// <summary>How far the last step is (pure; tests): the warm-up by its share or its longest time, and on a computer's first match, as the other
+        /// half, the look at how fast it draws (look -1 = none). Neither was counted: the bar stood full for seconds and nothing happened. Only Finish fills it.</summary>
+        public static float WarmUpShare(int frames, float shaders, float firstRun, float look)
+        {
+            float warm = Mathf.Min(Mathf.Min((float)frames / WarmUpFrames, shaders), firstRun);
+            return Mathf.Min(0.98f, look < 0f ? warm : 0.5f * warm + 0.5f * look);
         }
 
         /// <summary>Progress for a set of finished flags and fractions (pure; tests).</summary>
@@ -615,7 +623,7 @@ namespace CriticalMass.Runtime.Menus
                     _warmFrames++;
                     // perf/fullscreen-cost-1: draw the HUD's letters into the font textures behind the screen, not in the match.
                     if (_warmFrames == 1) { Hud.Style.GlyphWarmup.WarmScene(); FirstRunWarm.Begin(); }   // first-run-warm-1
-                    Report(LoadStep.WarmUp, Mathf.Min(Mathf.Min((float)_warmFrames / WarmUpFrames, ShaderWarmup.Done ? 1f : 0.95f), FirstRunWarm.Done ? 1f : FirstRunWarm.Progress));
+                    Report(LoadStep.WarmUp, WarmUpShare(_warmFrames, Mathf.Max(ShaderWarmup.Share, (Time.unscaledTime - _stepStart) / WarmUpWaitSeconds), FirstRunWarm.Done ? 1f : FirstRunWarm.Progress, FrameGovernor.LoadingLookShare));
                     // perf-smooth-1: also wait for the shipped shader/PSO warm-up and the first-run warm-up (bounded: never more than WarmUpWaitSeconds).
                     if (_warmFrames >= WarmUpFrames && ((ShaderWarmup.Done && FirstRunWarm.Done) || Time.unscaledTime - _stepStart > WarmUpWaitSeconds) && FrameGovernor.LoadingLookDone()) Finish();
                     break;

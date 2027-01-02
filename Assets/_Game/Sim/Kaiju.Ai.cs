@@ -51,7 +51,7 @@ namespace CriticalMass.Sim.Core
                 if (!a.Alive || !KaijuHostileTo(w, id)) continue;
                 double dx = w.X[id] - k.TelegraphX;
                 double dz = w.Z[id] - k.TelegraphZ;
-                if (dx * dx + dz * dz > r2) continue;
+                if (dx * dx + dz * dz > r2 || DemoHooks.KaijuSpares(w, id)) continue;   // demo-hook
                 if (Damage.ApplyDamage(w, id, kc.SlamDamage, Damage.KaijuSlamSource, k.TelegraphX, k.TelegraphZ) > 0) hits++;
             }
             k.SlamCd = KaijuTypes.SlamCooldown(w);
@@ -83,6 +83,7 @@ namespace CriticalMass.Sim.Core
                 double d = Math.Sqrt(dx * dx + dz * dz);
                 if (d > R) continue;
                 if (p.AirDodgesSlam && a.AirLen > 0) continue;
+                if (DemoHooks.KaijuSpares(w, id)) continue;   // demo-hook
                 if (walls && !SegmentClear.Clear(w.Map, k.TelegraphX, k.TelegraphZ, w.X[id], w.Z[id])) continue;
                 double share = d <= full ? 1 : 1 - (1 - p.SlamEdgeDamageShare) * (d - full) / (R - full);
                 double ux = d > 1e-6 ? dx / d : JsMath.Cos(id * 2.39996);
@@ -90,6 +91,7 @@ namespace CriticalMass.Sim.Core
                 double kd = p.SlamKnockCentre + (p.SlamKnockEdge - p.SlamKnockCentre) * (d / R);
                 if (Damage.ApplyHit(w, id, kc.SlamDamage * share, Damage.KaijuSlamSource, k.TelegraphX, k.TelegraphZ, DamageCause.KaijuSlam,
                     ux, uz, knock ? kd * Damage.KaijuThrow(w) : 0, knock ? w.Dur.SlamStun : 0) > 0) hits++;
+                DemoHooks.KaijuHit(w, id);   // demo-hook
             }
             k.SlamCd = KaijuTypes.SlamCooldown(w);
             World.PushEvent(w, SimEventType.KaijuSlam, -1, hits, k.TelegraphX, k.TelegraphZ, R, null, DamageCause.None, R, 0, 0, knock ? p.SlamKnockCentre : 0, 2, 0, 0);
@@ -115,7 +117,7 @@ namespace CriticalMass.Sim.Core
                 if (t >= 0 && !w.Actors[t].Alive && k.TargetId == t) k.TargetId = -1;
                 return;
             }
-            if (t < 0 || !KaijuCanTarget(w, t)) return;
+            if (t < 0 || !KaijuCanTarget(w, t) || DemoHooks.KaijuSpares(w, t)) return;   // demo-hook
             double dx = w.X[t] - k.X;
             double dz = w.Z[t] - k.Z;
             double reach = kc.MeleeRange + MeleeLeash;
@@ -124,6 +126,7 @@ namespace CriticalMass.Sim.Core
             {
                 Knock.Dir(w, t, k.X, k.Z, JsMath.Cos(k.Facing), JsMath.Sin(k.Facing), out double kx, out double kz);
                 Damage.ApplyHit(w, t, KaijuTypes.MeleeDamage(w, kc.MeleeDamage), Damage.KaijuSource, k.X, k.Z, DamageCause.KaijuMelee, kx, kz, w.Config.Physics.KaijuClawKnock, w.Dur.KaijuStun);
+                DemoHooks.KaijuHit(w, t);   // demo-hook
             }
             else Damage.ApplyDamage(w, t, KaijuTypes.MeleeDamage(w, kc.MeleeDamage), Damage.KaijuSource, k.X, k.Z);
             if (!w.Actors[t].Alive && k.TargetId == t) k.TargetId = -1;
@@ -160,11 +163,12 @@ namespace CriticalMass.Sim.Core
                 SmashBarricades(w, k.ClawX, k.ClawZ, fx, fz, kc.MeleeRange + MeleeLeash, JsMath.Cos(p.KaijuClawConeDeg / 2 * Math.PI / 180));
             for (int id = 0; id < w.ActorCount; id++)
             {
-                if (!w.Actors[id].Alive || !KaijuHostileTo(w, id) || !InClawCone(w, id)) continue;
+                if (!w.Actors[id].Alive || !KaijuHostileTo(w, id) || !InClawCone(w, id) || DemoHooks.KaijuSpares(w, id)) continue;   // demo-hook
                 if (walls && !SegmentClear.Clear(w.Map, k.ClawX, k.ClawZ, w.X[id], w.Z[id])) continue;
                 Knock.Dir(w, id, k.ClawX, k.ClawZ, fx, fz, out double dx, out double dz);
                 Damage.ApplyHit(w, id, KaijuTypes.MeleeDamage(w, kc.MeleeDamage), Damage.KaijuSource, k.ClawX, k.ClawZ, DamageCause.KaijuMelee, dx, dz,
                     knock ? p.KaijuClawKnock * Damage.KaijuThrow(w) : 0, knock ? w.Dur.KaijuStun : 0);
+                DemoHooks.KaijuHit(w, id);   // demo-hook
             }
         }
 
@@ -848,7 +852,8 @@ namespace CriticalMass.Sim.Core
                 double dx = w.X[t] - k.X;
                 double dz = w.Z[t] - k.Z;
                 // fix/movement-shiver-1: no swing at a fighter behind a wall (the claw would be blocked: a whiff every 1.6 s).
-                bool canClaw = dx * dx + dz * dz <= kc.MeleeRange * kc.MeleeRange && (!seen || SegmentClear.Clear(w.Map, k.X, k.Z, w.X[t], w.Z[t]));
+                bool canClaw = dx * dx + dz * dz <= kc.MeleeRange * kc.MeleeRange && (!seen || SegmentClear.Clear(w.Map, k.X, k.Z, w.X[t], w.Z[t]))
+                               && !DemoHooks.KaijuWaits(w, t, w.Dur.KaijuClawWindup);   // demo-hook
                 // b16 [8]: under the turn cap it turns toward the target first and claws once it faces it (the cone = the facing).
                 if (canClaw && !TurnReady(JsMath.Atan2(dz, dx))) k.Facing = JsMath.Atan2(dz, dx);
                 else if (canClaw)

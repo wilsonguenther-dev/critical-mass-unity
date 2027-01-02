@@ -305,6 +305,7 @@ Shader "CM/Toon"
                 [branch] if (_CMHatchGlow.w > 0.0 && selfLit < 0.5h) color += CMToonHatchLight(albedo, input.positionWS, normalWS);
                 color = lerp(color, _HitFlash.rgb, saturate(_HitFlash.a));   // px impact pop: the unshaded hit flash
                 color *= 0.5h + 0.5h * (half)smoothstep(0.03, 0.07, windowEdge);   // a dark line round the window: it is meant, not a fault
+                [branch] if (_Ghost > 5.5h && _Ghost < 6.5h) color *= 1.0h - 0.6h * CMGrown(input.positionWS).y;   // and round the grown kaiju's
                 if (stone) color = lerp(color, CMTodGrade(half3(0.42h, 0.40h, 0.36h), 1.0h, todLift), even);
                 [branch] if (_Ghost > 3.5h && _Ghost < 4.5h)   // the egg: what shines on it stays to be seen
                 {
@@ -382,7 +383,9 @@ Shader "CM/Toon"
                 CMToonGhost(input.positionWS, input.owner, ghost);
                 if (CMToonGhostCut(ghost)) discard;
                 if (_Ghost > 2.5h && _Ghost < 3.5h) clip(0.004h - ghost);   // no line on see-through stone
-                if (_Ghost > 4.5h && _HullMask > 0.5h) clip(0.3h - ghost);   // a kaiju's line goes first: with the lens in it one would look at the hull's dark inside
+                bool grown = _Ghost > 5.5h && _Ghost < 6.5h;
+                if (_Ghost > 4.5h && !grown && _HullMask > 0.5h) clip(0.3h - ghost);   // a kaiju's line goes first: with the lens in it one would look at the hull's dark inside
+                if (grown && _HullMask > 0.5h) clip(length(input.positionWS - _WorldSpaceCameraPos) - 1.8);   // the grown one's stays in its window too, only not right at the lens
                 if (_Ghost > 3.5h && _Ghost < 4.5h && input.outer < 0.5h) clip(0.5h - ghost);   // the egg keeps its outer line, so that one still sees where it is
                 if (_Finish.w > 0.0h) return half4(CMToonFog(input.ink, input.positionWS), 1.0);   // far rocks fade, line and all
                 if (_LineInside.a > 0.5h && input.outer < 0.5h) return half4(_LineInside.rgb, 1.0);   // inside the body: dark, never the team's colour

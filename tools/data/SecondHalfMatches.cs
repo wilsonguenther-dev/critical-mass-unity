@@ -1,6 +1,7 @@
 // What the kaiju is worth, and what the second-half rules change: one match per seed, seat and arm, one line of numbers each. Run by second-half.sh.
 //   out matches seed0 first step seats arms enemies
 // seats: bot (a computer in the player's seat), new, mid, good (a person's late hands on the computer's plan).
+//         by: as new, but from the hatch on he runs at the enemy's kaiju and hits it, whatever it does
 // arms:  words joined by '+'. Until the hatch every arm of a seed is the same match.
 //   own | azure | crimson | none      who gets the kaiju: the egg's own choice, a side by order, or nobody (it lies still for the rest of the match)
 //   harmless   it strikes and throws for nothing       nofear   the computer fighters take no notice of it
@@ -10,6 +11,7 @@
 //   second     DemoConfig.SecondHalf comes on after the first time the kaiju got up, so the second fall turns it wild      downN   a fall lasts N seconds
 //   steady     from the hatch on the enemies play at Normal, like the player's friends, whatever the score is
 //   Bots.Name=number   a field of BotsDemoConfig from the hatch on
+//   fair   DemoConfig.FairClaw on
 //   sense | old    DemoConfig.KaijuSense on or off      rule   DemoConfig.SecondHalf on      Name=number   a field of either block that is on
 using System;
 using System.Collections.Generic;
@@ -41,6 +43,8 @@ public static class SecondHalfMatches
     /// A person's hands on the computer's plan: eyes and thumbs are late, some presses never come, he stands and looks round now and then.
     static InputFrame Hands(World w, string who)
     {
+        bool by = who == "by";
+        if (by) who = "new";
         int lag = who == "new" ? 10 : who == "mid" ? 6 : 3;
         double miss = who == "new" ? 0.5 : who == "mid" ? 0.25 : 0, skill = who == "new" ? 0.15 : who == "mid" ? 0.5 : 1;
         if (_late == null)
@@ -62,6 +66,14 @@ public static class SecondHalfMatches
             if (BotSkill.Roll(w, 0, 903, w.Tick / 15) >= (who == "mid" ? 0.5 : 0.1)) f.Jump = false;
         }
         if (who == "new" && w.Tick % 240 < 45) f.MoveX = f.MoveZ = 0;
+        if (by && w.Match.Hatched && w.Kaiju.KoIn <= 0 && Kaiju.KaijuHostileTo(w, 0))
+        {
+            double far = Math.Max(1e-3, Away(w, 0));
+            f.AimX = w.Kaiju.X; f.AimZ = w.Kaiju.Z;
+            f.MoveX = far > 2.5 ? (w.Kaiju.X - w.X[0]) / far : 0;
+            f.MoveZ = far > 2.5 ? (w.Kaiju.Z - w.Z[0]) / far : 0;
+            f.Attack = far < 3.5 && w.Tick % 12 < 2;
+        }
         return f;
     }
 
@@ -73,12 +85,15 @@ public static class SecondHalfMatches
         c.Depth.Demo.Bots.Play((BotMix)Enum.Parse(typeof(BotMix), enemies));
         if (words.Contains("sense") || words.Contains("old")) Rule(c, "KaijuSense", words.Contains("sense"), arm);
         if (words.Contains("rule")) Rule(c, "SecondHalf", true, arm);
+        if (words.Contains("fair")) Rule(c, "FairClaw", true, "");
         World w = World.CreateWorld(new WorldOptions { Seed = seed, TeamSize = DemoRules.TeamSize(c), HumanTeam = TeamId.Azure, HumanClass = cls, Config = c, BotDifficulty = BotDifficulty.Easy });
         _late = null;
         InputFrame scratch = SimInput.EmptyInput();
         bool person = seat != "bot", done = false;
         string chosen = "";
         double a240 = 0, c240 = 0, fedA = 0, fedC = 0, up = 0;
+        var near = new double[2]; var nearFalls = new int[2]; var blows = new int[2]; var again = new int[2];   // within NearIt of the enemy's kaiju: the player, everybody
+        var sinceStun = new int[64]; for (int i = 0; i < 64; i++) sinceStun[i] = int.MaxValue;
         int head = 0, lead = 0, turns = 0, kaijuKos = 0, firstKo = -1, hitsOnKaiju = 0;
         var kos = new int[2]; var byKaiju = new int[2]; var down = new double[2]; var onHill = new double[2]; var kite = new double[2]; var kiteHill = new double[2]; double held = 0, firstFall = 0, calmFrom = -1; bool fell = false; bool calmDown = false; double off = 0, wasA = 0, wasC = 0; var phase = new double[2, 10];   // [stands, lies]: points, bodies on the hill, bodies alive, bodies at the lying kaiju off the hill, for each side; seconds; enemies' level
         int most = (int)((c.MatchSeconds + 5) * c.SimHz);
@@ -127,6 +142,14 @@ public static class SecondHalfMatches
             if (w.Kaiju.KoIn <= 0) { up += dt; off += dt * Math.Sqrt((w.Kaiju.X - w.Map.Hill.X) * (w.Kaiju.X - w.Map.Hill.X) + (w.Kaiju.Z - w.Map.Hill.Z) * (w.Kaiju.Z - w.Map.Hill.Z)); }
             int now = Math.Sign(Math.Round(w.Match.HillSeconds.Azure - w.Match.HillSeconds.Crimson, 6));
             if (now != 0) { if (lead != 0 && now != lead) turns++; lead = now; }
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                if (w.Actors[i].HitStunTicks <= 0 && sinceStun[i] < int.MaxValue) sinceStun[i]++;
+                if (!w.Actors[i].Alive) { sinceStun[i] = int.MaxValue; continue; }
+                if (w.Kaiju.KoIn > 0 || DemoHooks.Benched(w, i) || !Kaiju.KaijuHostileTo(w, i) || Away(w, i) > NearIt) continue;
+                near[1] += dt;
+                if (i == 0) near[0] += dt;
+            }
             BotsState st = BotBrain.GetBotsState(w);
             int lies = w.Kaiju.KoIn > 0 ? 1 : 0;
             phase[lies, 0] += w.Match.HillSeconds.Azure - wasA;
@@ -152,8 +175,15 @@ public static class SecondHalfMatches
                 SimEvent e = w.Events[head % w.Events.Length];
                 if (e.Type == SimEventType.KaijuKO) { kaijuKos++; if (firstKo < 0) firstKo = (int)w.Match.Time; }
                 else if (e.Type == SimEventType.KaijuDamaged) hitsOnKaiju++;
+                else if (e.Type == SimEventType.Hit && e.Cause.ToString().StartsWith("Kaiju"))
+                {
+                    bool early = sinceStun[e.A] < (int)Math.Round(0.6 * c.SimHz * w.Dur.Pace);
+                    for (int s = e.A == 0 ? 0 : 1; s < 2; s++) { blows[s]++; if (early) again[s]++; }
+                    if (w.Actors[e.A].HitStunTicks > 0) sinceStun[e.A] = 0;
+                }
                 else if (e.Type == SimEventType.Death)
                 {
+                    if (w.Kaiju.KoIn <= 0 && Kaiju.KaijuHostileTo(w, e.A) && Away(w, e.A) <= NearIt) { nearFalls[1]++; if (e.A == 0) nearFalls[0]++; }
                     int s = w.Actors[e.A].Team == TeamId.Azure ? 0 : 1;
                     kos[s]++;
                     if (e.Cause.ToString().StartsWith("Kaiju")) byKaiju[s]++;
@@ -167,6 +197,7 @@ public static class SecondHalfMatches
         foreach (double v in phase) row.Add(F(v));
         row.Add(F(held));
         row.Add(F(firstFall));
+        for (int s = 0; s < 2; s++) row.AddRange(new[] { F(near[s]), nearFalls[s].ToString(), blows[s].ToString(), again[s].ToString() });
         o.WriteLine(string.Join("\t", row));
         o.Flush();
     }
@@ -184,6 +215,10 @@ public static class SecondHalfMatches
             f.SetValue(rule, f.FieldType.IsEnum ? Enum.Parse(f.FieldType, kv[1]) : f.FieldType == typeof(bool) ? (object)(kv[1] == "1") : f.FieldType == typeof(int) ? int.Parse(kv[1]) : (object)double.Parse(kv[1], CultureInfo.InvariantCulture));
         }
     }
+
+    /// The reach of its stomp and a step.
+    const double NearIt = 6;
+    static double Away(World w, int i) => Math.Sqrt((w.X[i] - w.Kaiju.X) * (w.X[i] - w.Kaiju.X) + (w.Z[i] - w.Kaiju.Z) * (w.Z[i] - w.Kaiju.Z));
 
     static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 }
