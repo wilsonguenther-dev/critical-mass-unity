@@ -13,9 +13,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>The demo switch. Off everywhere except a sandbox match.</summary>
         public bool On = false;
 
-        /// <summary>A team scores nothing while its own kaiju stands on the hill it holds. This one switch turns the rule on and off
-        /// in a sandbox match; nothing else in ComebackConfig comes with it.</summary>
-        public bool KaijuStopsHillScore = false;
+        /// <summary>A team scores nothing while its own kaiju stands on the hill it holds: the agreed rule, on in every sandbox
+        /// match. This one switch turns it on and off; nothing else in ComebackConfig comes with it.</summary>
+        public bool KaijuStopsHillScore = true;
 
         /// <summary>The hill belongs to nobody and scores nothing until this many seconds of the match have gone (0 = open from the start,
         /// as agreed). Computer players walk there and take their places all the same. Waits for a yes: DemoRules.HillOpensAfter.</summary>

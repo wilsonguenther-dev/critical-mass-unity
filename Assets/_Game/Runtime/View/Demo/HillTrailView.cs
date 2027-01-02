@@ -112,7 +112,7 @@ namespace CriticalMass.Runtime.View
         void Banner(World w)
         {
             _banner.localScale = new Vector3(1f, _size, 1f);
-            HillState h = CriticalMass.Runtime.Hud.HillSays.Hill(w);
+            HillState h = CriticalMass.Runtime.Hud.HillSays.Colour(w);
             Material look = h == HillState.Azure ? _azure : h == HillState.Crimson ? _crimson : _gold;
             if (_clothLook.sharedMaterial != look) _clothLook.sharedMaterial = look;
             _cloth.localRotation = Quaternion.Euler(0f, FeelGate.ReduceMotion ? 0f : 7f * Mathf.Sin(Time.unscaledTime * 1.7f), 0f);

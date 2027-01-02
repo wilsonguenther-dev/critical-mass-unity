@@ -64,6 +64,14 @@ namespace CriticalMass.Runtime.Hud
             return hill;
         }
 
+        /// <summary>Whose colour the hill wears: of the side that gets points from it. In a sandbox match it is nobody's while a side's own kaiju stops its points,
+        /// or the ring would promise what does not come.</summary>
+        public static HillState Colour(World w)
+        {
+            Read(w, out HillState hill, out int blocks);
+            return blocks >= 0 && DemoHooks.On(w) ? HillState.Neutral : hill;
+        }
+
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => _w = null;
     }

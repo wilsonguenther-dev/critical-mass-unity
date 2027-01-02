@@ -54,14 +54,15 @@ namespace CriticalMass.Runtime.Hud
         // bodies holds the hill and scores; as many counted bodies on both sides is Contested and nobody scores. The player's own team is "Your team".
         static readonly string[] Scoring = { "Nobody is on the hill: take it", "Azure holds the hill: fight them off", "Crimson holds the hill: fight them off", "Even on the hill: nobody scores" };
         /// <summary>The same behind "Azure leads by 12.", where there is less room.</summary>
-        static readonly string[] Holds = { "Hill: nobody", "Hill: Azure", "Hill: Crimson", "Hill: even" };
+        static readonly string[] Holds = { "Hill: nobody", "Hill: Azure", "Hill: Crimson", "Hill: even", "Hill: no points" };
         /// <summary>Both teams are in the ring and one of them scores all the same: why. By heads, or, with as many heads or fewer, by a Warrior (MechRules.HillWeight).</summary>
         static readonly string[] More = { "More Azure there: fight them off", "More Crimson there: fight them off" },
             Double = { "Warriors count as two: Azure scores", "Warriors count as two: Crimson scores" };
         const string OursScores = "Your team holds the hill and scores", OursHolds = "Hill: your team", OursMore = "Your team has more there: it scores",
-            OursDouble = "Warriors count as two: your team scores", Blocked = "A kaiju on the hill: nobody scores";
-        static readonly string[,,] Leads = new string[4, 4, 1000];   // [hill, leader + 2 when the leader is the player's team, by]: that fixes ours too
-        static readonly string[,] Tied = new string[4, 2];
+            OursDouble = "Warriors count as two: your team scores", OursBlocked = "Your kaiju is on the hill: no points";
+        static readonly string[] Blocked = { "Azure's kaiju on the hill: no points", "Crimson's kaiju on the hill: no points" };
+        static readonly string[,,] Leads = new string[5, 4, 1000];   // [hill (4: a kaiju stops the points), leader + 2 when the leader is the player's team, by]: that fixes ours too
+        static readonly string[,] Tied = new string[5, 2];
 
         /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
         public static string Chip(HudState s) => Chip(s, Say(s));
@@ -72,7 +73,7 @@ namespace CriticalMass.Runtime.Hud
             int i = s.Hill == HillState.Azure ? 1 : s.Hill == HillState.Crimson ? 2 : s.Hill == HillState.Contested ? 3 : 0;
             if (s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill + 1 == i) i = 0;
             bool late = Late(s);
-            return new ChipSay(i, late ? ChipWhy.None : i == 0 && s.KaijuBlocksHill >= 0 ? ChipWhy.Blocked : Why(s, i));
+            return new ChipSay(i, i == 0 && s.KaijuBlocksHill >= 0 ? ChipWhy.Blocked : late ? ChipWhy.None : Why(s, i));
         }
 
         /// <summary>The last seconds: the line also says who leads.</summary>
@@ -85,8 +86,9 @@ namespace CriticalMass.Runtime.Hud
             int i = say.Who;
             int m = s.Team == TeamId.Crimson ? 1 : 0;
             bool ours = s.HasPlayer && i == m + 1;
-            if (!Late(s)) return say.Why == ChipWhy.Blocked ? Blocked : say.Why == ChipWhy.More ? (ours ? OursMore : More[i - 1]) : say.Why == ChipWhy.Double ? (ours ? OursDouble : Double[i - 1]) : ours ? OursScores : Scoring[i];
+            if (!Late(s)) return say.Why == ChipWhy.Blocked ? (s.HasPlayer && s.KaijuBlocksHill == m ? OursBlocked : Blocked[s.KaijuBlocksHill == 1 ? 1 : 0]) : say.Why == ChipWhy.More ? (ours ? OursMore : More[i - 1]) : say.Why == ChipWhy.Double ? (ours ? OursDouble : Double[i - 1]) : ours ? OursScores : Scoring[i];
             int by = Mathf.Min(999, Mathf.Abs(s.ScoreAzure - s.ScoreCrimson));
+            if (say.Why == ChipWhy.Blocked) i = 4;
             string hill = ours ? OursHolds : Holds[i];
             if (by == 0) return Tied[i, ours ? 1 : 0] ??= "Tied. " + hill;
             int t = s.ScoreAzure > s.ScoreCrimson ? 0 : 1;

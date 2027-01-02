@@ -33,8 +33,9 @@ namespace CriticalMass.Runtime.Menus
         public static string Title(MatchResult r) => r == MatchResult.Azure ? "Azure wins!" : r == MatchResult.Crimson ? "Crimson wins!" : "It is a draw!";
 
         /// <summary>By how much, from the two whole numbers under it, so they always add up.</summary>
-        public static string HillLine(MatchResult r, double azure, double crimson)
+        public static string HillLine(MatchResult r, double azure, double crimson, bool points = false)
         {
+            if (points) return PointsLine(r, azure, crimson);
             int a = Whole(azure), c = Whole(crimson);
             if (a == 0 && c == 0) return "Nobody held the hill.";
             if (r != MatchResult.Azure && r != MatchResult.Crimson) return a == c ? "Both teams held it just as long." : "Too close to call.";
@@ -42,6 +43,19 @@ namespace CriticalMass.Runtime.Menus
             int more = r == MatchResult.Azure ? a - c : c - a;
             return more > 0 ? team + " held it " + Seconds(more) + " longer." : Close(r, azure, crimson) ? team + " held it " + Dot(Mathf.Abs(Tenths(azure) - Tenths(crimson))) + " seconds longer." : more == 0 ? team + " held it a tiny bit longer." : team + " won the match.";
         }
+
+        /// <summary>The same in points, for a match in which seconds on the hill may have given none (EndFacts.InPoints).</summary>
+        static string PointsLine(MatchResult r, double azure, double crimson)
+        {
+            int a = Whole(azure), c = Whole(crimson);
+            if (a == 0 && c == 0) return "Nobody scored.";
+            if (r != MatchResult.Azure && r != MatchResult.Crimson) return a == c ? "Both teams scored the same." : "Too close to call.";
+            string team = r == MatchResult.Azure ? "Azure" : "Crimson";
+            int more = r == MatchResult.Azure ? a - c : c - a;
+            return more > 0 ? team + " scored " + Points(more) + " more." : Close(r, azure, crimson) ? team + " scored " + Dot(Mathf.Abs(Tenths(azure) - Tenths(crimson))) + " points more." : team + " won the match.";
+        }
+
+        public static string Points(double s) => Whole(s) == 1 ? "1 point" : NumberCache.Int(Whole(s)) + " points";
 
         public static string YouLine(double hillSeconds) =>
             Whole(hillSeconds) > 0 ? "You held the hill for " + Seconds(hillSeconds) + "." : "You did not hold the hill this time.";
@@ -213,9 +227,9 @@ namespace CriticalMass.Runtime.Menus
 
         float Width(Text t, string s) => TextFit.WidthOf(t, s, _bold ? 31 : 30);
 
-        bool _close;
+        bool _close, _points;
         string Number(double seconds) => ResultsWords.Number(seconds, _close);
-        string Said(double seconds) => _close ? Number(seconds) + " seconds" : ResultsWords.Seconds(seconds);
+        string Said(double seconds) => _close ? Number(seconds) + (_points ? " points" : " seconds") : _points ? ResultsWords.Points(seconds) : ResultsWords.Seconds(seconds);
 
         public ResultsBoard(RectTransform p)
         {
@@ -414,8 +428,9 @@ namespace CriticalMass.Runtime.Menus
             foreach (BoldShape s in new[] { _titleBar, _band, _bandLight }) s.SetVerticesDirty();
         }
 
-        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false, string tally = null)
+        public void Bind(MatchResult winner, double azure, double crimson, KaijuState kaiju, ClassId cls, TeamId team, double myHillSeconds, string you = null, bool purpleEgg = false, string tally = null, bool points = false)
         {
+            _points = points;
             _close = ResultsWords.Close(winner, azure, crimson);
             bool draw = winner != MatchResult.Azure && winner != MatchResult.Crimson;
             int won = winner == MatchResult.Crimson ? 1 : 0;
@@ -429,7 +444,7 @@ namespace CriticalMass.Runtime.Menus
                 Colour(draw ? BoldLook.Navy : won == 1 ? BoldLook.Crimson : BoldLook.Azure);
             }
             else DemoHudUi.At(Title, CMTokens.Chunky, 96, draw ? 960f : 1040f, 120f, 610f);
-            HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson));
+            HudText.Set(HillLine, ResultsWords.HillLine(winner, azure, crimson, points));
             Rect bar = _bold ? BoldBar : Bar;
             string azureWords = "Azure " + Said(azure), crimsonWords = "Crimson " + Said(crimson);
             float azurePart = Part(Share(azure, crimson), bar.width, Width(AzureSeconds, azureWords), Width(CrimsonSeconds, crimsonWords));

@@ -84,6 +84,49 @@ namespace CriticalMass.Runtime.Tests.Demo
             CollectionAssert.AreEqual(s.V, again.V, "the same seed, the same sign");
         }
 
+        /// <summary>The same wall without the glowing slab: its top stones are open to the sky.</summary>
+        static Model OpenWall()
+        {
+            var m = new Model();
+            for (int k = 0; k < 3; k++)
+                for (int j = 0; j < 2; j++) m.Box(new Vector3(j * 0.6f - 0.59f, k * 0.7f, -0.4f), new Vector3(j * 0.6f - 0.01f, k * 0.7f + 0.68f, 0.4f), Stone);
+            return m;
+        }
+
+        [Test]
+        public void FromAboveOneTopStoneIsOutOfLineAndLighterToo()
+        {
+            // the integrator saw the sign only on the sides: from the high camera one sees the top stones alone
+            Model m = OpenWall();
+            Vector3[] was = m.V.ToArray(), v = m.V.ToArray();
+            Color32[] c = m.C.ToArray();
+            WeakSign.Make(v, m.T, c, 11, WeakSign.FootRoom);
+            var stones = Enumerable.Range(0, v.Length).Where(i => v[i] != was[i]).Select(i => i / 36).Distinct().ToList();
+            Assert.AreEqual(2, stones.Count, "the side's stone and one on top");
+            int top = stones.Single(k => k >= 4);
+            var of = Enumerable.Range(top * 36, 36).ToList();
+            Assert.IsTrue(of.All(i => v[i] != was[i]), "all of it");
+            Assert.AreEqual(2.08f, of.Max(i => v[i].y), 1e-5f, "as high as it was: nothing rises");
+            Assert.Less(of.Max(i => (v[i] - was[i]).magnitude), WeakSign.Push * WeakSign.TopShare + 0.04f, "half as far as the side's");
+            Assert.Greater(of.Max(i => (v[i] - was[i]).magnitude), 0.02f, "but out of line, as a seam seen from above");
+            Assert.IsTrue(of.All(i => c[i].r > Stone.r + 20), "and lighter");
+            for (int seed = 0; seed < 8; seed++)
+            {
+                Vector3[] v2 = m.V.ToArray();
+                WeakSign.Make(v2, m.T, m.C.ToArray(), seed, WeakSign.FootRoom);
+                Assert.AreEqual(2, Enumerable.Range(0, v2.Length).Where(i => v2[i] != was[i]).Select(i => i / 36).Distinct().Count(k => k >= 4) + 1, "one top stone with seed " + seed);
+            }
+        }
+
+        [Test]
+        public void WhatLiesOnTheTopStonesKeepsThemStill()
+        {
+            Model m = Wall();
+            Vector3[] was = m.V.ToArray(), v = m.V.ToArray();
+            WeakSign.Make(v, m.T, m.C.ToArray(), 11, WeakSign.FootRoom);
+            Assert.IsTrue(Enumerable.Range(4 * 36, 2 * 36).All(i => v[i] == was[i]), "under the glowing slab no top stone moves");
+        }
+
         [Test]
         public void TheHairlineIsNoDamage()
         {

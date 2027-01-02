@@ -239,13 +239,17 @@ namespace CriticalMass.Runtime.Hud
             TrialText.FillPlain(device == ControlDevice.Gamepad ? "Press {Switch}, then {DigPlace} to put it back"
                 : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the mouse wheel, then {DigPlace} puts it back", device);
 
+        /// <summary>The rule about the hill, said once before it matters: when the egg opens for his side. What to do comes right after it, with the arrow (DemoHudWords.Goal).</summary>
+        public const string NoPointsWithIt = "No points while it is on the hill";
+        static string OursNow => KaijuHillRule.On ? NoPointsWithIt : DemoHudWords.NowTheHill;
+
         /// <summary>Whose it is, and what to do about it.</summary>
         public static string Chose(KaijuState k, TeamId mine)
         {
             switch (k)
             {
-                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + DemoHudWords.NowTheHill : "It chose Azure. " + DemoHudWords.KnockItDown;
-                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + DemoHudWords.NowTheHill : "It chose Crimson. " + DemoHudWords.KnockItDown;
+                case KaijuState.Azure: return mine == TeamId.Azure ? "It chose Azure. " + OursNow : "It chose Azure. " + DemoHudWords.KnockItDown;
+                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It chose Crimson. " + OursNow : "It chose Crimson. " + DemoHudWords.KnockItDown;
                 case KaijuState.Berserk: return DemoHudWords.KeepOut;
                 default: return "It chose nobody. " + DemoHudWords.NowTheHill;
             }
@@ -257,7 +261,7 @@ namespace CriticalMass.Runtime.Hud
             switch (s)
             {
                 case GuideStep.Crown: return "Follow the crown marker to the hill";
-                case GuideStep.Ring: return "Stand on the hill. A Warrior counts as two";
+                case GuideStep.Ring: return "Get on the hill. A Warrior counts as two";
                 case GuideStep.Scores: return "Your team scores every second here";
                 case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at biomass to pick it up", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";

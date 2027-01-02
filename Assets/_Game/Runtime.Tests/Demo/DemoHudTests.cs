@@ -718,12 +718,13 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Apply(w, s, false, false, 0.016f);
                 Text seconds = Part<Text>("Dig Seconds"), lowWord = Part<Text>("Low"), health = Part<Text>("Health");
                 RawImage bomb = Part<RawImage>("Dig");
-                Assert.IsFalse(bomb.enabled || seconds.enabled, "ready: the prompt says F, and the card is as it was");
+                bool Seen(Graphic g) => g.enabled && g.gameObject.activeInHierarchy;   // the card hides a part by its object
+                Assert.IsFalse(Seen(bomb) || Seen(seconds), "ready: the prompt says F, and the card is as it was");
                 Vector2 lowAt = lowWord.rectTransform.anchoredPosition;
 
                 w.Demolitions.TntReadyTick[0] = w.Tick + (int)(2.5 * w.Config.SimHz);
                 v.Apply(w, s, false, false, 0.016f);
-                Assert.IsTrue(bomb.enabled && seconds.enabled);
+                Assert.IsTrue(Seen(bomb) && Seen(seconds));
                 Assert.AreEqual("3", seconds.text, "the seconds the refusal would say");
                 Rect at = In(card, bomb.rectTransform);
                 foreach (string name in new[] { "Attack", "Skill" }) Assert.IsFalse(at.Overlaps(In(card, Part<RawImage>(name).rectTransform)), name);
@@ -737,7 +738,7 @@ namespace CriticalMass.Runtime.Tests.Demo
 
                 w.Demolitions.TntReadyTick[0] = w.Tick;
                 v.Apply(w, s, false, false, 0.016f);
-                Assert.IsFalse(bomb.enabled || seconds.enabled);
+                Assert.IsFalse(Seen(bomb) || Seen(seconds));
                 Assert.AreEqual(lowAt, lowWord.rectTransform.anchoredPosition);
             });
         }

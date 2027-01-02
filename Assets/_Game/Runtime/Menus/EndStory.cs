@@ -51,6 +51,9 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>What is switched on in THIS match (EndStory.Read from its config): a tip or a praise line only names what is on.
         /// The hut (ore banked, hut levels, the Miner's banking job) is off in the demo (DemoRules.ApplySandbox).</summary>
         public bool HutOn;
+        /// <summary>A side had the kaiju, and with this match's rules its seconds on the hill may have given nothing (KaijuHillRule): then the page speaks of
+        /// points. Who scored more need not have held the hill longer.</summary>
+        public bool InPoints;
         public int FedAzure, FedCrimson;
         /// <summary>The biggest swing inside SwingWindow seconds: from, to, size, and the team it went to.</summary>
         public bool HasSwing;
@@ -109,6 +112,9 @@ namespace CriticalMass.Runtime.Menus
 
         // ================================================================ facts
 
+        /// <summary>Does the page count points and not seconds (EndFacts.InPoints)? chose: whose the kaiju was when the egg hatched.</summary>
+        public static bool InPoints(KaijuState chose, GameConfig cfg) => (chose == KaijuState.Azure || chose == KaijuState.Crimson) && Hud.KaijuHillRule.Counts(cfg);
+
         /// <summary>Reads the facts of a finished match. tl may be null (then nothing over time is known and nothing over time is said).</summary>
         public static EndFacts Read(MatchTimeline tl, MatchResult winner, TeamId mine, double azure, double crimson, double endTime,
             double matchSeconds, bool feedKnown, int fedAzure, int fedCrimson, GameConfig cfg = null)
@@ -135,6 +141,7 @@ namespace CriticalMass.Runtime.Menus
                 if (m.Kind != TimelineMarkKind.Hatch) continue;
                 f.Hatched = true;
                 f.Kaiju = (KaijuState)m.Code;
+                f.InPoints = InPoints(f.Kaiju, cfg);
                 f.HatchAt = m.Time;
                 f.WinnerLeadAtHatch = win == TeamId.Azure ? m.Azure - m.Crimson : m.Crimson - m.Azure;
                 break;
@@ -208,15 +215,15 @@ namespace CriticalMass.Runtime.Menus
             string winner = TeamName(f.WinTeam);
             switch (r)
             {
-                case EndReason.NobodyHeld: return "Nobody held the hill.";
+                case EndReason.NobodyHeld: return f.InPoints ? "Nobody scored." : "Nobody held the hill.";
                 case EndReason.Draw: return "Tied at the end.";
                 case EndReason.EggNeverFed: return won ? TeamName(f.LoseTeam) + " never fed the egg." : "Your team never fed the egg.";
                 case EndReason.KaijuSwung: return won ? "Your kaiju swung it." : "Their kaiju swung it.";
                 case EndReason.CameBack: return won ? "You came back and won." : winner + " came back to win.";
                 case EndReason.PushFellShort: return won ? "You held off their late push." : "Your late push fell short.";
                 case EndReason.Whisker: return won ? "Won by a whisker." : "Lost by a whisker.";
-                case EndReason.FarLonger: return won ? "You held the hill far longer." : winner + " held the hill far longer.";
-                default: return won ? "You held the hill longer." : winner + " held the hill longer.";
+                case EndReason.FarLonger: return f.InPoints ? (won ? "You" : winner) + " scored far more points." : won ? "You held the hill far longer." : winner + " held the hill far longer.";
+                default: return f.InPoints ? (won ? "You" : winner) + " scored more points." : won ? "You held the hill longer." : winner + " held the hill longer.";
             }
         }
 
@@ -225,8 +232,9 @@ namespace CriticalMass.Runtime.Menus
         {
             bool close = ResultsWords.Close(f.Winner, f.Azure, f.Crimson);
             string score = f.Decided
-                ? ResultsWords.Number(f.Of(f.WinTeam), close) + " to " + ResultsWords.Number(f.Of(f.LoseTeam), close) + " on the hill."
-                : "Both teams held it " + ResultsWords.Seconds(f.Azure) + ".";
+                ? ResultsWords.Number(f.Of(f.WinTeam), close) + " to " + ResultsWords.Number(f.Of(f.LoseTeam), close) + (f.InPoints ? " points." : " on the hill.")
+                : f.InPoints ? "Both teams scored " + ResultsWords.Number(f.Azure, false) + "." : "Both teams held it " + ResultsWords.Seconds(f.Azure) + ".";
+            string unit = f.InPoints ? " points" : " seconds";
             if (!f.Decided && r != EndReason.NobodyHeld) return score;   // no side won: only the level score is true
             switch (r)
             {
@@ -238,9 +246,9 @@ namespace CriticalMass.Runtime.Menus
                     return "The egg opened for " + TeamName(f.WinTeam) + " at " + Clock(f.HatchAt) + ". " + score;
                 case EndReason.CameBack:
                     return (f.IWon ? "You were " : "You led by ") + N((int)Math.Round(f.WinnerWorstDeficit)) +
-                           (f.IWon ? " seconds down. " : " seconds. ") + score;
+                           unit + (f.IWon ? " down. " : ". ") + score;
                 case EndReason.PushFellShort:
-                    return (f.IWon ? "They cut your lead by " : "You cut their lead by ") + N((int)Math.Round(f.LoserWonBackLate)) + " seconds. " + score;   // round 2: the words of the reach line (ReachLine.WinBackLine), the same goal (LatePushLeast)
+                    return (f.IWon ? "They cut your lead by " : "You cut their lead by ") + N((int)Math.Round(f.LoserWonBackLate)) + unit + ". " + score;   // round 2: the words of the reach line (ReachLine.WinBackLine), the same goal (LatePushLeast)
                 default:
                     return f.Early ? "It ended early, at " + Clock(f.EndTime) + ". " + score : score;
             }
@@ -471,7 +479,7 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>The tip in words, or null for none. Short: it is one line at TV size.</summary>
-        public static string TipLine(EndTip t, ClassId tryClass)
+        public static string TipLine(EndTip t, ClassId tryClass, bool inPoints = false)
         {
             string s;
             switch (t)
@@ -486,7 +494,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndTip.FeedEarly: s = "feed the egg early to win the kaiju."; break;
                 case EndTip.HoldWhenAhead: s = "stay on the hill when you lead."; break;
                 case EndTip.PushEarlier: s = "push for the hill sooner."; break;
-                case EndTip.EverySecond: s = "every second on the hill counts."; break;
+                case EndTip.EverySecond: s = inPoints ? "every point counts." : "every second on the hill counts."; break;
                 case EndTip.StayUp: s = "back off when your health is low."; break;
                 case EndTip.TryClass: s = "try the " + ClassName(tryClass) + "."; break;
                 default: return null;
