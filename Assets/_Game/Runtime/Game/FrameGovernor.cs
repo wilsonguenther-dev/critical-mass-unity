@@ -488,9 +488,11 @@ namespace CriticalMass.Runtime.Game
             Flow.FlowState f = Flow.GameFlow.State;
             // hunt 2 (F1): results and pause count only once their page is fully faded in; closed before that, the rebuild stays owed
             // to the next quiet moment (the next match is built at it between scenes in any case).
-            bool results = f == Flow.FlowState.Results && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
+            // hunt 3 (G2): while it fades in the state is already Results, so it must count as the match still seen, not as a menu.
+            bool inResults = f == Flow.FlowState.Results;
+            bool results = inResults && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
             return TierWait.Moment(false, Menus.LoadingScreen.Opaque, results, CriticalMass.Runtime.Menu.PauseMenu.Opaque,
-                f == Flow.FlowState.Match || f == Flow.FlowState.Off);
+                TierWait.MatchSeen(f == Flow.FlowState.Match || f == Flow.FlowState.Off, inResults, results));
         }
 
         /// <summary>Every frame: his own change one frame after its line; an owed tier at the first quiet moment, once.</summary>
@@ -697,6 +699,7 @@ namespace CriticalMass.Runtime.Game
                 notice = (notice != null ? notice + "\n" : "") + AutoplayArgs.StoppedNotice;
             if (SystemEvents.Notice != null) notice = (notice != null ? notice + "\n" : "") + SystemEvents.Notice;
             _gui.Notice = notice;
+            if (notice != null) _gui.SettingsUp = CriticalMass.Runtime.Menu.PauseMenu.SettingsShown;
             if (notice != null) _gui.MenuUp = Menus.MenuGate.AnyOpen || Flow.GameFlow.State != Flow.FlowState.Match && Flow.GameFlow.State != Flow.FlowState.Off;
             _gui.enabled = notice != null;
         }
@@ -761,6 +764,8 @@ namespace CriticalMass.Runtime.Game
         public string Notice;
         /// <summary>hunt 2 (F3): a menu with a title band is up: the box goes under the band.</summary>
         public bool MenuUp;
+        /// <summary>hunt 3 (G4): the pause menu's settings page: the box goes to the foot of the screen.</summary>
+        public bool SettingsUp;
         GUIStyle _style;
 
         void OnGUI()
@@ -770,7 +775,8 @@ namespace CriticalMass.Runtime.Game
             if (_style == null) _style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             _style.fontSize = Mathf.RoundToInt(Mathf.Max(18f, 24f * s));   // a1-calm-drop: the reading floor (24 at 1080p, 18 at the least)
             float w = 760 * s, line = Mathf.Max(_style.fontSize * 1.3f, 30f * s);
-            GUI.Box(new Rect((Screen.width - w) / 2f, QualityNotice.Top(MenuUp, s), w, QualityNotice.Lines(Notice) * line + 14f * s), Notice, _style);
+            float h = QualityNotice.Lines(Notice) * line + 14f * s;
+            GUI.Box(new Rect((Screen.width - w) / 2f, QualityNotice.Top(MenuUp, SettingsUp, s, Screen.height, h), w, h), Notice, _style);
         }
     }
 }

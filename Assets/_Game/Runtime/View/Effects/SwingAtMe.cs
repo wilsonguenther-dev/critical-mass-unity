@@ -1,5 +1,6 @@
 using System;
 using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 
@@ -14,6 +15,7 @@ namespace CriticalMass.Runtime.View.Effects
     /// </summary>
     public static class SwingAtMe
     {
+        /// <summary>hunt 3 (U5): it does not bring back the old word placement (a word beside a tag keeps its side, WorldWords).</summary>
         public const string PaleFlag = "-paleSwings";
         /// <summary>Tests and pictures: on or off whatever the start line says.</summary>
         public static bool? Override;
@@ -37,6 +39,11 @@ namespace CriticalMass.Runtime.View.Effects
         public const float LeadW = 0.16f;
         /// <summary>The line round the one who swings at me: its colour and width (px), as wide as the line round my own fighter in third person.</summary>
         public static readonly Color LineColour = new Color(1f, 0.74f, 0.2f, 1f);
+        /// <summary>hunt 3 (G3): with the colour-blind team setting on, Crimson is amber (#FFB000), next to the orange: the warning turns
+        /// the dark vermilion #D55E00 (the wedge with a cream leading edge, SwingTelegraph.Warning), only under that setting.</summary>
+        public static readonly Color32 ColourSafeWarn = new Color32(0xD5, 0x5E, 0x00, 255);
+        /// <summary>The line's colour under the setting in force now.</summary>
+        public static Color Line => CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams ? (Color)ColourSafeWarn : LineColour;
         public const float LinePx = 4.5f;
         /// <summary>What is left of my YOU sign in third person while a swing is aimed at me: he stands right behind it.</summary>
         public const float YouShare = 0.25f;
@@ -55,10 +62,44 @@ namespace CriticalMass.Runtime.View.Effects
             if (w == null || me < 0 || me >= w.ActorCount || i < 0 || i >= w.ActorCount || i == me) return false;
             Actor a = w.Actors[i], m = w.Actors[me];
             if (!a.Alive || !m.Alive || a.Team == m.Team || !a.SwingPending || a.SwingWindup <= 0 || a.SwingTick + a.SwingWindup <= w.Tick) return false;
-            Shape(w, i, out float reach, out float half);
-            double dx = w.X[me] - w.X[i], dz = w.Z[me] - w.Z[i];
-            if (dx * dx + dz * dz > (double)reach * reach) return false;
-            return Math.Abs(Math.IEEERemainder(Math.Atan2(dz, dx) - a.SwingFacing, Math.PI * 2)) <= half;
+            // hunt 3 (G5): a blow that cannot hurt him is not orange, by the sim's own checks: his protection just back on his pad
+            // (Damage.Apply deals 0), a wall between (Combat.ResolveSwing, WallsBlockHits, SegmentClear), a bot in the passive window.
+            if (m.SpawnProtect > 0) return false;
+            if (!a.IsHuman && m.IsHuman && w.Match.Time < w.Config.Bots.PassiveSeconds) return false;
+            if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !CriticalMass.Sim.Grid.SegmentClear.Clear(w.Map, w.X[i], w.Z[i], w.X[me], w.Z[me])) return false;
+            // hunt 3 (G1): the sim's own reach and arc, not the drawn ones: close in, its arc widens by asin(r / d) at his real distance
+            SimShape(w, i, out double range, out double arcDeg);
+            return SimArcHolds(range, arcDeg * 0.5 * Math.PI / 180, Phys.On(w, w.Config.Physics.ArcCoversBody), w.Config.Class(m.Cls).Radius,
+                w.X[me] - w.X[i], w.Z[me] - w.Z[i], a.SwingFacing);
+        }
+
+        /// <summary>hunt 3 (G1): the reach (u, from the swinger's middle to the target's) and the arc (degrees) the sim's
+        /// Combat.ResolveSwing uses for i's swing: a light weapon's row, else the class row; a heavy swing's own shape (MovesHooks, the
+        /// same read the drawn heavy wedge makes). Read-only; a combo step changes the damage only.</summary>
+        public static void SimShape(World w, int i, out double range, out double arcDeg)
+        {
+            ClassId cls = w.Actors[i].Cls;
+            if (B17.MovesRead.HeavySwing(w, i, out _, out _))
+            {
+                MovesHooks.OffenceHeavyShape(w, cls, out range, out arcDeg);
+                return;
+            }
+            LightWeapon lw = LightWeapons.Of(w, cls);
+            range = lw != null ? lw.Range : w.Config.Class(cls).AttackRange;
+            arcDeg = lw != null ? lw.ArcDeg : w.Config.Class(cls).AttackArcDeg;
+        }
+
+        /// <summary>hunt 3 (G1): Combat.ResolveSwing's reach and arc test, line for line (pure): within range + the target's radius r,
+        /// and, unless on top of him, the angle off the facing inside the half arc, widened by Combat.WidenedCos when the arc covers the
+        /// body (ArcCoversBody). dx, dz: from the swinger to the target.</summary>
+        public static bool SimArcHolds(double range, double halfRad, bool body, double r, double dx, double dz, double facing)
+        {
+            double reach = range + r;
+            double d2 = dx * dx + dz * dz;
+            if (d2 > reach * reach) return false;
+            if (d2 <= 1e-12) return true;
+            double dot = (dx * JsMath.Cos(facing) + dz * JsMath.Sin(facing)) / Math.Sqrt(d2);
+            return dot >= (body ? Combat.WidenedCos(halfRad, r, Math.Sqrt(d2)) : JsMath.Cos(halfRad)) - 1e-9;
         }
 
         public static bool Any(World w, int me)

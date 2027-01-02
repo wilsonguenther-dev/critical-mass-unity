@@ -29,6 +29,13 @@ namespace CriticalMass.Runtime.Game
 
         /// <summary>Top of the box in screen pixels (s: the height over 1080): under the title band while a menu is up, else near the top.</summary>
         public static float Top(bool menuUp, float s) => (menuUp ? CriticalMass.Runtime.Hud.Style.UiScale.TitleBandH + CriticalMass.Runtime.Hud.Style.UiScale.S2 : 18f) * s;
+
+        /// <summary>hunt 3 (G4): on the pause menu's settings page, where the quality line is raised, under the band lies its tab row
+        /// (PanelY + 30, y 170 to 230 in the 1080 frame, in both looks). There the box stands at the foot of the screen instead, under
+        /// the panel (PanelY + PanelH = 1010) and over the key-hint strip (1020 to 1056): clear of the title and the tabs.
+        /// screenH and height in screen pixels.</summary>
+        public static float Top(bool menuUp, bool settingsUp, float s, float screenH, float height) =>
+            settingsUp ? screenH - height - 12f * s : Top(menuUp, s);
     }
 
     /// <summary>
@@ -701,6 +708,10 @@ namespace CriticalMass.Runtime.Game
             if (paused) return QuietMoment.Pause;
             return matchOnScreen ? QuietMoment.None : QuietMoment.Menu;
         }
+
+        /// <summary>hunt 3 (G2): is the match still seen (pure)? In a match (or none), and while the results page fades in over the
+        /// last picture of it: until that page is fully shown it is neither results nor a menu.</summary>
+        public static bool MatchSeen(bool inMatch, bool resultsState, bool resultsShown) => inMatch || resultsState && !resultsShown;
 
         /// <summary>The moment in words, for the log.</summary>
         public static string Words(QuietMoment m)

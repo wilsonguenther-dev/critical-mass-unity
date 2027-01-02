@@ -221,6 +221,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void AResultsPageStillFadingInIsNotQuiet()
+        {
+            // hunt 3 G2: the state is Results from the whistle, the page only fully shown a fade later
+            Assert.AreEqual(QuietMoment.None, TierWait.Moment(false, false, false, false, TierWait.MatchSeen(false, true, false)), "fading in: the match is still seen");
+            Assert.AreEqual(QuietMoment.Results, TierWait.Moment(false, false, true, false, TierWait.MatchSeen(false, true, true)), "fully shown: results");
+            Assert.AreEqual(QuietMoment.LoadingCard, TierWait.Moment(false, true, false, false, TierWait.MatchSeen(false, true, false)), "an opaque card still counts");
+            Assert.IsTrue(TierWait.MatchSeen(true, false, false), "a match");
+            Assert.IsFalse(TierWait.MatchSeen(false, false, false), "a menu");
+            Assert.AreEqual(QuietMoment.Menu, TierWait.Moment(false, false, false, false, TierWait.MatchSeen(false, false, false)));
+        }
+
+        [Test]
         public void TheQualityLineKeepsAFailureAndLeavesWithItsPage()
         {
             Assert.AreEqual("Settings could not be saved.\n" + FrameGovernor.QualityLine,
@@ -238,6 +250,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(18f, QualityNotice.Top(false, 1f), "in a match: near the top, as before");
             Assert.GreaterOrEqual(QualityNotice.Top(true, 1f), 136f, "F3: under a menu's title band");
             Assert.AreEqual(2f * QualityNotice.Top(true, 1f), QualityNotice.Top(true, 2f), 0.001f, "scaled with the screen");
+            // hunt 3 G4: on the settings page neither the title band (0 to 136) nor the tab row (170 to 230) nor the panel (to 1010)
+            float h = 24f * 1.3f + 14f, top = QualityNotice.Top(true, true, 1f, 1080f, h);
+            Assert.GreaterOrEqual(top, CriticalMass.Runtime.Menu.PauseMenu.PanelY + CriticalMass.Runtime.Menu.PauseMenu.PanelH, "under the settings panel");
+            Assert.LessOrEqual(top + h, 1080f, "on the screen");
+            Assert.AreEqual(QualityNotice.Top(true, 1f), QualityNotice.Top(true, false, 1f, 1080f, h), "other menus: under the band, as before");
         }
     }
 }

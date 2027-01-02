@@ -1458,7 +1458,7 @@ namespace CriticalMass.Runtime.View.Effects
                 // depth-tested so characters stand over it). Reduced flashing caps the bright edge (SwingTelegraph.For).
                 SwingTelegraph st = SwingTelegraph.For(atMe, FeelGate.ReduceFlashing).Fainter(CriticalMass.Runtime.View.Anim.HitFeelDemo.FanFill, atMe ? 1f : CriticalMass.Runtime.View.Anim.HitFeelDemo.FanEdge);   // demo tools: fainter in a sandbox match
                 float shape = SwingAtMe.GroundShare(alone, atMe, i == me, _ownShape), leadW = alone && atMe ? SwingAtMe.LeadW : SwingTelegraph.LeadW;
-                if (alone && atMe) st = SwingTelegraph.Warning(FeelGate.ReduceFlashing);
+                if (alone && atMe) st = SwingTelegraph.Warning(FeelGate.ReduceFlashing, CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams);
                 else if (shape < 1f) st = st.Fainter(shape, shape);
                 int seg = Mathf.Clamp((int)((mvHeavy ? half * 2f * Mathf.Rad2Deg : (float)cc.AttackArcDeg) / 9), 6, mvHeavy ? 32 : 16);
                 float r0 = SwingTelegraph.Inner;
