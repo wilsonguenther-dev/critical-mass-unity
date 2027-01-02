@@ -33,7 +33,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The words are read after this long, and then never said again.</summary>
         public const float ReadFor = 3f;
 
-        static readonly string[] Words = { "Knock out Azure's carrier: the food falls", "Knock out Crimson's carrier: the food falls" };
+        static readonly string[] Words = { "Knock out the Azure fighter carrying biomass", "Knock out the Crimson fighter carrying biomass" };
         public static string Line(TeamId theirs) => Words[theirs == TeamId.Azure ? 0 : 1];
 
         static double ToEgg(World w, int i)

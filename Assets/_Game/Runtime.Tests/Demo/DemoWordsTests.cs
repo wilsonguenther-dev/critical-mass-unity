@@ -34,7 +34,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void NoTipOrCardUsesAnotherWeaponsName()
         {
-            StringAssert.Contains("blade", MatchWords.ShortGoals[(int)ClassId.Warrior]);
+            StringAssert.Contains("Attack with", MatchWords.ShortGoals[(int)ClassId.Warrior]);
             foreach (string s in MatchWords.ShortGoals) Assert.IsFalse(Wrong.IsMatch(s), s);
             foreach (ClassId c in ClassIds.All)
             {
@@ -162,8 +162,8 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void FeedingTheEggIsSaidInTheEggBoxsWords()
         {
-            Assert.AreEqual("AZURE FED IT +25", DemoHudWords.FedPop(TeamId.Azure, 25));
-            Assert.AreEqual("CRIMSON FED IT +5", DemoHudWords.FedPop(TeamId.Crimson, 5));
+            Assert.AreEqual("Azure fed it +25", DemoHudWords.FedPop(TeamId.Azure, 25));
+            Assert.AreEqual("Crimson fed it +5", DemoHudWords.FedPop(TeamId.Crimson, 5));
             Assert.AreEqual("Azure has fed it more. Azure 50, Crimson 25.", DemoHudWords.CardLines(KaijuState.Egg, false, 50, 25, 3)[0]);
             string all = string.Join("|", DemoHudWords.CardLines(KaijuState.Neutral, true, 0, 0, 100)) + "|" + DemoHudWords.CardSub(KaijuState.Berserk) + "|" +
                          DemoHudWords.FedBy + "|" + DemoHudWords.FeedSource + "|" + DemoHudWords.FeedToWin + "|" + DemoHudWords.FeedsEgg + "|" +

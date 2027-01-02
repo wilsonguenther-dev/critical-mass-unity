@@ -551,7 +551,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 StringAssert.Contains("Egg opens|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
-                StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
+                StringAssert.Contains(two ? "It fights for your team" : "Fights for Azure", box);
                 StringAssert.DoesNotContain("35", box, "its corruption can change nothing any more");
                 StringAssert.DoesNotContain(DemoHudWords.Corruption, box);
                 StringAssert.DoesNotContain("chose", box, "said once");

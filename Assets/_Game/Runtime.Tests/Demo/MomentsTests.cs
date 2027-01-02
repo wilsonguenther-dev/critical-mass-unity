@@ -243,7 +243,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(DemoHudWords.WildEgg, KaijuMomentTracker.BerserkLockBanner().Headline, "one wording for a corrupted egg");
             HudState s = State();
             s.Hill = HillState.Crimson;
-            Assert.AreEqual("Push Crimson off the hill", DemoHudWords.Line(GuideStep.None, s), "what to do about it is on the goal line");
+            Assert.AreEqual("Fight Crimson off the hill", DemoHudWords.Line(GuideStep.None, s), "what to do about it is on the goal line");
         }
 
         [Test]
@@ -254,7 +254,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             string other = DemoHudWords.FirstKnockOut(w, 1, 0, 0);
             StringAssert.EndsWith(" got the first knock-out", other);
             StringAssert.DoesNotStartWith("You", other);
-            Assert.AreEqual("You are the first one out", DemoHudWords.FirstKnockOut(w, -1, 0, 0), "a fall");
+            Assert.AreEqual("You were knocked out first", DemoHudWords.FirstKnockOut(w, -1, 0, 0), "a fall");
             Assert.IsNull(DemoHudWords.FirstKnockOut(w, -1, -1, 0));
         }
 
@@ -570,11 +570,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             v.Apply(w, s, false, false, 0.016f);
             Assert.IsFalse(v.Box(DemoBox.Kaiju).gameObject.activeSelf, "a quiet start");
             Text chip = v.Box(DemoBox.Score).Find("Who Scores/Words").GetComponent<Text>();
-            Assert.AreEqual("Azure is on the hill and scores", chip.text);
+            Assert.AreEqual("Your team holds the hill and scores", chip.text);
             s.ClockRemaining = 20;
             s.ScoreAzure = 40;
             s.ScoreCrimson = 43;
-            Assert.AreEqual("Crimson leads by 3. Azure is on the hill", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Crimson leads by 3. Hill: your team", MatchScreenTwo.Chip(s));
             Assert.AreSame(MatchScreenTwo.Chip(s), MatchScreenTwo.Chip(s), "built once");
             Assert.AreEqual(0f, MatchScreenTwo.Shows(DemoBox.Map, 5, false));
             Assert.AreEqual(1f, MatchScreenTwo.Shows(DemoBox.Map, 11, false));

@@ -116,7 +116,7 @@ namespace CriticalMass.Runtime.Hud
         public static string ClassName(ClassId c) { Init(null); return _className[Ix(c)]; }
         public static string Attack(ClassId c) { Init(null); return _attack[Ix(c)]; }
 
-        /// <summary>"Knocked out by Crimson Warrior: Cleave"; "Knocked out by the Kaiju: Slam"; "Knocked out" when unknown.</summary>
+        /// <summary>"Knocked out by Crimson Warrior: Cleave"; "Knocked out by the kaiju: Slam"; "Knocked out" when unknown.</summary>
         public static string Recap(int killer, TeamId killerTeam, ClassId killerClass)
         {
             Init(null);
@@ -157,8 +157,8 @@ namespace CriticalMass.Runtime.Hud
                 string who = "Knocked out by " + Team[t] + " " + _className[c];
                 _recap[t, c] = _attack[c].Length > 0 ? who + ": " + _attack[c] : who;
             }
-            _recapKaijuSlam = "Knocked out by the Kaiju: Slam";
-            _recapKaiju = "Knocked out by the Kaiju";
+            _recapKaijuSlam = "Knocked out by the kaiju: Slam";
+            _recapKaiju = "Knocked out by the kaiju";
         }
 
         // ---- words pack (DG-04), read when the files exist (in the Editor and any build that ships them)

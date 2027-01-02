@@ -126,7 +126,7 @@ namespace CriticalMass.Runtime.Game
                     yield return BothSizes(name, Stand, () => !HillFree.On || LineEnds(end), () => "the line says: " + GoalNow);
                 }
                 yield return Placed(Stand, () => World.Match.Time > 62, 62);   // what is said once in a match has been said
-                yield return Say("free-go", "You can go", 20);
+                yield return Say("free-go", "You are free to leave it", 20);
                 Meal(theirs, 3);
                 yield return Say("free-egg-behind", "Feed the egg", 20);
                 me = 12;
@@ -134,7 +134,7 @@ namespace CriticalMass.Runtime.Game
                 me = 0;
                 Meal(mine, 4);
                 comes = true;
-                yield return Say("free-food-comes", "Guard the egg", 20);
+                yield return Say("free-food-comes", "Stop them feeding the egg", 20);
                 comes = false;
                 his = 25;
                 yield return Placed(Stand, () => GoalNow == DemoHudWords.OnTheHill, 8);

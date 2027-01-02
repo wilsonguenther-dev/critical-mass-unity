@@ -85,8 +85,8 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             if (pace.Length > 0) Has(Shown(), pace);
             StringAssert.DoesNotContain("Demo tools", Shown(), "a presenter's key is on no player's screen");
 
-            if (two) Has(Shown(), "Crimson is on the hill and scores");
-            else Has(Shown(), "Corruption", "At 100 it goes wild");
+            if (two) Has(Shown(), "Crimson holds the hill: fight them off");
+            else Has(Shown(), "Corruption", "100%: attacks all");
 
             // A Farmer with empty hands and an egg to win is sent to a bush, everybody else to the hill that Crimson holds.
             HudState free = State(false);
@@ -100,14 +100,14 @@ namespace CriticalMass.Runtime.PlayTests.Demo
             v.Apply(w, free, false, false, 0.016f);
             yield return null;
             yield return null;
-            Has(Shown(), "Push Crimson off the hill");
+            Has(Shown(), "Fight Crimson off the hill");
 
             DemoMessages.Say("CRIMSON TOOK THE HILL", Urgency.News, 4f);
             v.Apply(w, State(true), false, false, 0.016f);
             yield return null;
             yield return null;
             string all = Shown();
-            Has(all, "Crimson took the hill", two ? "It fights for Azure" : "Fights for Azure");
+            Has(all, "Crimson took the hill", two ? "It fights for your team" : "Fights for Azure");
             StringAssert.DoesNotContain("Corruption", all, "once it has hatched its corruption can change nothing any more, so the number goes with the egg");
             StringAssert.DoesNotContain("The kaiju chose Azure", all, "its first line says whom it fights for, once");
             StringAssert.DoesNotContain("It has hatched", all, "its first line says it");

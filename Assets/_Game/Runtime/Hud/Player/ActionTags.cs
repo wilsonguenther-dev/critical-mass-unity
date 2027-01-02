@@ -54,10 +54,10 @@ namespace CriticalMass.Runtime.Hud.Player
         {
             switch (code)
             {
-                case PlayerReasons.BlockedSpawnProtect: return "PROTECTED";
-                case PlayerReasons.BlockedDodge: return "DODGED";
+                case PlayerReasons.BlockedSpawnProtect: return "Just back: can't be hurt";
+                case PlayerReasons.BlockedDodge: return "Dodged";
                 case PlayerReasons.BlockedWard: return "WARD";
-                case PlayerReasons.BlockedWall: return "WALL IN THE WAY";
+                case PlayerReasons.BlockedWall: return "Wall in the way";
                 case PlayerReasons.BlockedPassive: return "IMMUNE";
                 case PlayerReasons.BlockedImmune: return "IMMUNE";
                 case PlayerReasons.BlockedShield: return Blocked;   // review fix (defect 6): a shield that takes the hit says BLOCKED
@@ -78,13 +78,13 @@ namespace CriticalMass.Runtime.Hud.Player
         }
 
         /// <summary>The demo says whose blow it was: one word over two fighters left a newcomer guessing.</summary>
-        public const string HeBlocked = "BLOCKED YOUR HIT", IBlocked = "YOU BLOCKED IT";
+        public const string HeBlocked = "They blocked your hit", IBlocked = "You blocked it";
         public static string Whose(string word, bool demo, bool mine) => !demo || word != Blocked ? word : mine ? IBlocked : HeBlocked;
 
-        public const string Blocked = "BLOCKED", Dodged = "DODGED", TooClose = "TOO CLOSE";
+        public const string Blocked = "Blocked", Dodged = "Dodged", TooClose = "Too close: step back";
         public const float GlanceRepeat = 2f;
         /// <summary>In the demo a tag says what to do, in four words at most.</summary>
-        public const string StepBack = "STEP BACK A BIT", GoAround = "GO AROUND IT", JumpOver = "JUMP OVER IT";
+        public const string StepBack = "Too close: step back", GoAround = "Go around it", JumpOver = "Jump over it";
 
         /// <summary>A blow from too near, which hit for less. mine: I struck it. The demo tells the striker what to do, and says nothing to the one who was hit: "too close" was no help to him. Pure.</summary>
         public static string GlanceWords(bool demo, bool mine) => !demo ? TooClose : mine ? StepBack : null;
@@ -143,34 +143,34 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 case PlayerReasons.RefusedCooldown: return Cooldown(cooldown);
                 case PlayerReasons.RefusedNoTarget:
-                    if (dig && cls == ClassId.Miner) return "NO ORE VEIN HERE";
-                    if (dig) return "NOTHING TO DIG HERE";
-                    if (cls == ClassId.Healer && (button == PlayerReasons.ButtonAttack || button == PlayerReasons.ButtonAbility)) return "NOBODY TO MEND";
-                    if (button == PlayerReasons.ButtonInteract) return "NOTHING TO USE HERE";
-                    return "NOTHING IN REACH";
+                    if (dig && cls == ClassId.Miner) return "No ore here";
+                    if (dig) return "Nothing to dig here";
+                    if (cls == ClassId.Healer && (button == PlayerReasons.ButtonAttack || button == PlayerReasons.ButtonAbility)) return "Nobody to heal here";
+                    if (button == PlayerReasons.ButtonInteract) return "Nothing to use here";
+                    return "Nothing in reach: get closer";
                 case PlayerReasons.RefusedNotYourClass:
-                    if (dig) return "ONLY MINERS AND BUILDERS DIG";
-                    if (button == PlayerReasons.ButtonAbility) return "NO SKILL ON THIS CLASS";
-                    return "YOUR CLASS CAN'T DO THAT";
+                    if (dig) return "Only Miners and Builders dig";
+                    if (button == PlayerReasons.ButtonAbility) return "This class has no skill";
+                    return "Your class can't do that";
                 case PlayerReasons.RefusedNoResource:
-                    if (builder || dig) return "NEED WOOD";
-                    if (cls == ClassId.Demolitions) return "NO TNT READY";
-                    return "NOTHING TO SPEND";
-                case PlayerReasons.RefusedBlockedPlace when button == PlayerReasons.ButtonDodge: return "NO ROOM TO DASH";   // lane DM: a dodge into a wall
-                case PlayerReasons.RefusedBlockedPlace: return builder || button == PlayerReasons.ButtonAbility ? "CAN'T BUILD HERE" : dig ? "CAN'T DIG HERE" : "NOT HERE";
-                case PlayerReasons.RefusedStaggered: return "STAGGERED";
-                case PlayerReasons.RefusedCarryFull: return "CARRY FULL";
-                case PlayerReasons.RefusedOutOfRange: return "OUT OF RANGE";
-                case PlayerReasons.RefusedNothingToCancel: return "NOTHING TO CANCEL";
-                case PlayerReasons.RefusedTeamLimit: return "TEAM LIMIT REACHED";
-                case RefusedCarrying: return button == PlayerReasons.ButtonDodge ? "CAN'T DASH WHILE CARRYING" : "PUT YOUR LOAD DOWN FIRST";
-                case RefusedInAir: return button == PlayerReasons.ButtonDodge ? "CAN'T DASH IN THE AIR" : "ALREADY IN THE AIR";
-                case RefusedRuleOff: return button == ButtonStationBuy ? "STATION UPGRADES ARE OFF: THE HUT LEVELS THE TEAM" : "OFF IN THIS MATCH";
-                case PlayerReasons.RefusedGuarding: return "LOWER YOUR GUARD FIRST";
+                    if (builder || dig) return "Need wood";
+                    if (cls == ClassId.Demolitions) return "No TNT ready yet";
+                    return "Nothing to spend";
+                case PlayerReasons.RefusedBlockedPlace when button == PlayerReasons.ButtonDodge: return "No room to dash";   // lane DM: a dodge into a wall
+                case PlayerReasons.RefusedBlockedPlace: return builder || button == PlayerReasons.ButtonAbility ? "Can't build here" : dig ? "Can't dig here" : "Not here";
+                case PlayerReasons.RefusedStaggered: return "Stunned: wait";
+                case PlayerReasons.RefusedCarryFull: return "Arms full";
+                case PlayerReasons.RefusedOutOfRange: return "Out of range: get closer";
+                case PlayerReasons.RefusedNothingToCancel: return "Nothing to cancel";
+                case PlayerReasons.RefusedTeamLimit: return "Team limit reached";
+                case RefusedCarrying: return button == PlayerReasons.ButtonDodge ? "Can't dash while carrying" : "Put your load down first";
+                case RefusedInAir: return button == PlayerReasons.ButtonDodge ? "Can't dash in the air" : "Already in the air";
+                case RefusedRuleOff: return button == ButtonStationBuy ? "STATION UPGRADES ARE OFF: THE HUT LEVELS THE TEAM" : "Off in this match";
+                case PlayerReasons.RefusedGuarding: return "Lower your guard first";
                 case PlayerReasons.RefusedGliding: return "NOT WHILE GLIDING";
-                case PlayerReasons.RefusedLanding: return button == PlayerReasons.ButtonJump ? "JUMP NOT READY" : "LANDING";
+                case PlayerReasons.RefusedLanding: return button == PlayerReasons.ButtonJump ? "Jump not ready" : "Landing";
                 case PlayerReasons.RefusedParryLockout: return "PARRY NOT READY";
-                default: return "CAN'T DO THAT NOW";
+                default: return "Can't do that now";
             }
         }
 
@@ -179,11 +179,11 @@ namespace CriticalMass.Runtime.Hud.Player
         {
             switch (code)
             {
-                case -1: reason = PlayerReasons.RefusedNoTarget; return "NO ORE VEIN HERE";
-                case -2: reason = PlayerReasons.RefusedCarryFull; return "CARRY FULL";
-                case -3: reason = PlayerReasons.RefusedCarryFull; return "HANDS FULL: DROP YOUR LOAD";
+                case -1: reason = PlayerReasons.RefusedNoTarget; return "No ore here";
+                case -2: reason = PlayerReasons.RefusedCarryFull; return "Arms full";
+                case -3: reason = PlayerReasons.RefusedCarryFull; return "Arms full: drop your load";
                 case -4: reason = PlayerReasons.RefusedTeamLimit; return "HUT AT MAX LEVEL";
-                default: reason = PlayerReasons.RefusedStaggered; return "CAN'T MINE RIGHT NOW";
+                default: reason = PlayerReasons.RefusedStaggered; return "Can't mine right now";
             }
         }
 
@@ -192,31 +192,31 @@ namespace CriticalMass.Runtime.Hud.Player
             reason = PlayerReasons.RefusedBlockedPlace;
             switch (code)
             {
-                case -1: return "OFF THE MAP";
-                case -2: return "CAN'T BUILD ON THIS GROUND";
-                case -3: return "KEEP THIS SPOT FREE";   // which place it is: WhyNot.Wall
-                case -4: return "SOMEONE IS IN THE WAY";
-                case -5: reason = PlayerReasons.RefusedNoResource; return "NEED WOOD";
-                case -7: return "WOULD BLOCK THE PATH";
-                case -8: reason = PlayerReasons.RefusedCooldown; return "TOO FAST";
-                case -9: reason = PlayerReasons.RefusedTeamLimit; return "WALL LIMIT REACHED";
-                case -10: reason = PlayerReasons.RefusedStaggered; return "CAN'T BUILD WHILE DOWN";
-                default: return TerrainHeight.Word(code, null) ?? "CAN'T BUILD HERE";   // too high, level ground only, someone is standing there
+                case -1: return "Off the map";
+                case -2: return "Can't build on this ground";
+                case -3: return "Keep this spot free";   // which place it is: WhyNot.Wall
+                case -4: return "Someone is in the way";
+                case -5: reason = PlayerReasons.RefusedNoResource; return "Need wood";
+                case -7: return "Would block the path";
+                case -8: reason = PlayerReasons.RefusedCooldown; return "Too fast: wait";
+                case -9: reason = PlayerReasons.RefusedTeamLimit; return "Wall limit reached";
+                case -10: reason = PlayerReasons.RefusedStaggered; return "Can't build while stunned";
+                default: return TerrainHeight.Word(code, null) ?? "Can't build here";   // too high, level ground only, someone is standing there
             }
         }
 
-        public static string DeliverRefusal(int code) => code == 2 ? "YOUR CLASS CAN'T CORRUPT" : "YOUR CLASS CAN'T FEED THE EGG";
-        public static string JumpRefusal(int code) => code == 2 ? "TOO LATE TO JUMP" : "NO ROOM TO LAND";
+        public static string DeliverRefusal(int code) => code == 2 ? "Your class can't use crystals" : "Your class can't feed the egg";
+        public static string JumpRefusal(int code) => code == 2 ? "Too late to jump" : "No room to land";
         /// <summary>lane S3: the words of SimEventType.AutopilotChanged for the local player (Value 1 took over, 0 handed back).</summary>
         public const string AutopilotOn = "Autopilot on: press any key", AutopilotOff = "You have control";
-        public const string Interrupted = "SWING STOPPED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", HoldsPath = "THIS BLOCK KEEPS THE PATH OPEN", NeedWoodRepair = "NEED WOOD TO REPAIR";
+        public const string Interrupted = "Swing cut by a hit", Feint = "Fake swing: wait, then hit", CantBreak = "Can't break this", OwnWall = "Can't break your own wall", MinerBreaks = "Only a Miner can break this", HoldsPath = "This block keeps the path open", NeedWoodRepair = "Need wood to repair";
 
         static readonly string[] CooldownWords = BuildCooldown();
         static string[] BuildCooldown()
         {
             var a = new string[61];
-            a[0] = "ON COOLDOWN";
-            for (int i = 1; i < a.Length; i++) a[i] = "ON COOLDOWN " + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + " s";
+            a[0] = "Not ready yet";
+            for (int i = 1; i < a.Length; i++) a[i] = "Ready in " + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + (i == 1 ? " second" : " seconds");
             return a;
         }
         public static string Cooldown(int seconds) => CooldownWords[Mathf.Clamp(seconds, 0, CooldownWords.Length - 1)];

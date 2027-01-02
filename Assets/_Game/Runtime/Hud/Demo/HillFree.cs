@@ -31,13 +31,13 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>An enemy with food this near the egg (u) makes it worth guarding; and with less time than this until it hatches nobody is sent to fetch food (s).</summary>
         public const double NearEgg = 20, TimeToFeed = 40;
 
-        static readonly string[] End = { "Feed the egg", "Guard the egg", "You can go" };
+        static readonly string[] End = { "Feed the egg", "Stop them feeding the egg", "You are free to leave it" };
         static readonly string[,] Lines = Build();
         static string[,] Build()
         {
             var l = new string[ClassIds.All.Count, End.Length];
             for (int c = 0; c < l.GetLength(0); c++)
-                for (int u = 0; u < End.Length; u++) l[c, u] = "Your " + KillWords.ClassNames[c] + " holds the hill. " + End[u];
+                for (int u = 0; u < End.Length; u++) l[c, u] = "A teammate holds the hill. " + End[u];   // one-word: the friend is a teammate, not "Your Warrior"
             return l;
         }
         public static string Line(ClassId friend, Use use) => Lines[(int)friend, (int)use];
