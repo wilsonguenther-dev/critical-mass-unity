@@ -550,7 +550,7 @@ namespace CriticalMass.Runtime.Hud
 
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
         {
-            ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
+            if (_driver != null) ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
             bool shows = !s.NoKaiju && (panel || _eggShows > 0f);
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], shows);
             if (!shows) return;
