@@ -79,7 +79,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The demo's match: X and B throw biomass there and nothing else, and Guard is off, so its line shows the throw.
         /// (In the demo build PLAY always starts that match.) Settable for tests; null = ask the game.</summary>
         public static bool? SandboxOverride;
-        public static bool Sandbox => SandboxOverride ?? (CriticalMass.Runtime.Demo.DemoBuild.On || CriticalMass.Runtime.Flow.PlayModes.SessionMode == CriticalMass.Runtime.Flow.MatchMode.Sandbox);
+        public static bool Sandbox => SandboxOverride ?? BiomassThrow.Claims(CriticalMass.Runtime.Demo.DemoBuild.On, BiomassThrow.On, CriticalMass.Runtime.Flow.PlayModes.SessionMode,
+            CriticalMass.Runtime.Flow.GameFlow.State, CriticalMass.Runtime.Flow.FlowDirector.Current != null);
         const string AbilityLine = "Class ability";
         /// <summary>The class he plays while this page lies over the demo's match, or null: then no class is meant. Settable for tests.</summary>
         public static Func<CriticalMass.Sim.Config.ClassId?> Plays = PlaysNow;
@@ -374,7 +375,20 @@ namespace CriticalMass.Runtime.Menus
                 if (!path.StartsWith("<Keyboard>", StringComparison.OrdinalIgnoreCase) || Throws(path)) continue;
                 return ControlBindings.Display(a, idx);
             }
-            return "";
+            // The throw has this hand's own key: the other hand's key does it just as well, whichever hand moves (the prompts name it too).
+            return OwnKeyThrows(map, r, hand) ? SlotsText(map, row, ControlDevice.KeyboardMouse, hand == SlotColumn.Arrows ? SlotColumn.Wasd : SlotColumn.Arrows) : "";
+        }
+
+        static bool OwnKeyThrows(InputActionMap map, ControlRow r, SlotColumn hand)
+        {
+            foreach (RebindSlot s in r.Keyboard)
+            {
+                if (s.Column != hand) continue;
+                InputAction a = map.FindAction(s.Action, false);
+                int idx = ControlBindings.FindBindingIndex(a, s);
+                if (idx >= 0 && Throws(a.bindings[idx].effectivePath)) return true;
+            }
+            return false;
         }
 
         static string JoinMove(InputActionMap map, int[] rows, SlotColumn hand)
