@@ -152,6 +152,10 @@ class-first-on | 600 | 0 | -demoTour -tourPart class-first -classFirst -noDynami
 # How a player sees that a blow would land, from above and in third person, without and with InReach, which waits for a yes: compare-films.py in-reach in-reach-on.
 in-reach | 900 | 0 | -demoTour -tourPart in-reach -noDynamicScale -quality High
 in-reach-on | 900 | 0 | -demoTour -tourPart in-reach -inReach -noDynamicScale -quality High
+# A Builder's wall: built with two presses, an enemy who comes at it, over his own, and blows at the other side's; from above and in third person, without and with the
+# rule that the second press raises the whole wall, which waits for a yes: compare-films.py tall-walls tall-walls-on.
+tall-walls | 1100 | 4 | -demoTour -tourPart tall-walls -noDynamicScale -quality High
+tall-walls-on | 1100 | 4 | -demoTour -tourPart tall-walls -tallWalls -noDynamicScale -quality High
 # A TNT thrown into three enemies, one in its middle and one near each edge, from above and in third person, without and with BigBang, which waits for a yes:
 # compare-films.py big-bang big-bang-on.
 big-bang | 900 | 0 | -demoTour -tourPart big-bang -soundVolume 1 -noDynamicScale -quality High

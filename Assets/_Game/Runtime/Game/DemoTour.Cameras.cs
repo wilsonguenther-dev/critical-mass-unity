@@ -38,6 +38,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>camera-hands: the third-person camera: turns of 45, 90 and 180 while walking, turned by hand, a strafe before an enemy, and
     /// the top-down camera that stays as it is (DemoTour.CameraHands).</item>
     /// <item>zoom-above: the view from above near, in the middle and far, and the hand that changes it (DemoTour.ZoomAbove); with -zoomAbove.</item>
+    /// <item>tall-walls: a wall built with two presses, a Warrior who comes at it, over his own, and blows at the other side's, from above and in third person (DemoTour.TallWalls);</item>
     /// <item>in-reach: an enemy too far away, within reach, three of them and a fight, from above and in third person (DemoTour.InReach); once as it is and once with
     /// -inReach.</item>
     /// <item>cracked-stone: a wall of the hill and one at the shrine: whole, one blow, broken, from above and in third person (DemoTour.CrackedStone).</item>
@@ -57,7 +58,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "kaiju-close", "young-close", "big-bang", "his-hill-rule" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "kaiju-close", "young-close", "big-bang", "tall-walls", "his-hill-rule" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -134,6 +135,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "zoom-above") yield return ZoomAboveStops();
                     else if (parts[i] == "heal-spot") yield return HealSpotStops();
                     else if (parts[i] == "in-reach") yield return InReachStops();
+                    else if (parts[i] == "tall-walls") yield return TallWallStops();
                     else if (parts[i] == "cracked-stone") yield return CrackedStoneStops();
                     else if (parts[i] == "weak-walls") yield return WeakWallsStops();
                     else if (parts[i] == "falls-feet") yield return FallsFeetStops();

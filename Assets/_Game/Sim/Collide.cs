@@ -60,7 +60,7 @@ namespace CriticalMass.Sim.Core
             if (MapGrid.IsWalkable(map, cx, cz)) return map.Lift != null && TerrainHeight.BlocksMover(map, cz * map.Width + cx);
             // CM-32: airborne actors pass over in-map VOID. CM b13: and over a short wall (Cell.LowWall); walking does not.
             return !(air && MapGrid.InBounds(map, cx, cz) && (map.Cells[cz * map.Width + cx] == Cell.Void || map.Cells[cz * map.Width + cx] == Cell.LowWall   // b13-hook
-                || DemoHooks.JumpsStone(w, cx, cz)));   // demo-hook
+                || DemoHooks.JumpsStone(w, cx, cz) || DemoHooks.HopsTall(w, DemoHooks.Mover, cx, cz)));   // demo-hook
         }
 
         private static bool RowBlocked(World w, int cx, double z, double r, bool air)
@@ -430,6 +430,7 @@ namespace CriticalMass.Sim.Core
         /// b16 [12]: walk marks an actor's own walking step (Movement), whose wall slide keeps its speed under PhysicsFeel.</summary>
         public static void MoveActor(World w, int id, double dx, double dz, bool air = false, bool walk = false)
         {
+            DemoHooks.Mover = id;   // demo-hook
             if (!(dx == dx) || !(dz == dz)) return; // NaN guard
             TerrainHeight.ClimbSeen = false;   // b15: did this move meet a climbable ledge?
             _walkSlide = walk && !air && PhysicsFeel.On(w);
@@ -445,6 +446,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>The pure core of MoveActor: sweep actor id's square from (x0, z0) by (dx, dz); touches no world state.</summary>
         public static void SweepActor(World w, int id, double x0, double z0, double dx, double dz, bool air, out double x, out double z)
         {
+            DemoHooks.Mover = id;   // demo-hook
             x = x0;
             z = z0;
             if (!(dx == dx) || !(dz == dz)) return; // NaN guard

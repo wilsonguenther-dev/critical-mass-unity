@@ -88,6 +88,16 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
             Assert.AreEqual(Mode.Keys, a.Decide(later, m), "a keyboard attack once the cursor has rested takes it, as before");
         }
 
+        /// <summary>Played 2026-12-31: a white box, the right button answered "Too close to a base", F built on that very spot.</summary>
+        [Test]
+        public void TheBuildersToolIsUsedWhereHisBoxStandsWithEitherButton()
+        {
+            Assert.IsTrue(AimDeviceArbiter.ButtonAims(attack: true, other: true, usesTool: false), "a blow goes to the cursor");
+            Assert.IsTrue(AimDeviceArbiter.ButtonAims(attack: false, other: true, usesTool: false), "so does every other class's ability");
+            Assert.IsFalse(AimDeviceArbiter.ButtonAims(attack: false, other: true, usesTool: true), "the tool is used where the box is");
+            Assert.IsFalse(AimDeviceArbiter.ButtonAims(attack: false, other: false, usesTool: true), "and F never moved the aim");
+        }
+
         [Test]
         public void TheHandOverGoesBothWays()
         {

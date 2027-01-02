@@ -376,7 +376,10 @@ namespace CriticalMass.Runtime.Flow
         public void PlayAgain()
         {
             World w = Driver != null ? Driver.World : null;
-            MatchSetupChoice again = AgainSetup(GameFlow.LastSetup, w);
+            // a class picked on the pause page of a full match waits in ClassSwitch until his next life, and the whistle may come first;
+            // a sandbox match changes the class there and then (PauseMenu.ApplyPick), so nothing waits there
+            bool held = CriticalMass.Runtime.Spectator.ClassSwitch.HasPending && (w == null || !DemoHooks.On(w));
+            MatchSetupChoice again = AgainSetup(GameFlow.LastSetup, w, held ? CriticalMass.Runtime.Spectator.ClassSwitch.Pending : (CriticalMass.Sim.Config.ClassId?)null);
             if (again.Class != GameFlow.LastSetup.Class)
             {
                 // the pause page's pick was confirmed there (it stored it already); the match's own record now follows it
@@ -388,12 +391,13 @@ namespace CriticalMass.Runtime.Flow
         }
 
         /// <summary>The setup Play again starts (pure): the last one, with the class the local fighter ends as (a pick waiting for his next
-        /// life first, as the pause page's restart does). A duel keeps its classes: its rematch is the same pairing.</summary>
-        public static MatchSetupChoice AgainSetup(MatchSetupChoice last, World w)
+        /// life first, as the pause page's restart does). A duel keeps its classes: its rematch is the same pairing. held: a class
+        /// picked on the pause page that the rules have not taken yet (ClassSwitch); it comes first, as SpectatorMode.RejoinClass.</summary>
+        public static MatchSetupChoice AgainSetup(MatchSetupChoice last, World w, CriticalMass.Sim.Config.ClassId? held = null)
         {
             if (w == null || w.ActorCount <= LocalSeat.Actor || last.Mode == MatchMode.Duel) return last;
             Actor a = w.Actors[LocalSeat.Actor];
-            last.Class = a.PendingClass ?? a.Cls;
+            last.Class = held ?? a.PendingClass ?? a.Cls;
             return last;
         }
 
@@ -423,14 +427,15 @@ namespace CriticalMass.Runtime.Flow
 
         // ---- a1 PA: tidy the heap behind the results page, as the menu does behind its picture ----
 
-        readonly HeapTidy _resultsTidy = new HeapTidy();
+        readonly HeapTidy _resultsTidy = new HeapTidy(HeapTidy.ResultsSliceNs, HeapTidy.ResultsMaxSlices);
         bool _resultsTidied;
 
         /// <summary>
         /// A fresh start comes from a menu whose picture covered the backdrop, where MenuCover had already run HeapTidy; Play again
         /// comes from eight minutes of match with nothing handed back, and the load's own clean-up (the scene change unloads what
         /// nothing uses, with a full collection) then had all of it to do while the picture stood still and the bar was empty.
-        /// The results page gives the same few-millisecond slices a frame their time, once a results page; a press stops them.
+        /// The results page gives one-millisecond slices a frame their time (HeapTidy.ResultsSliceNs: a weak machine's frame there
+        /// carries a third of what it did), once a results page; a frame with a press skips its slice, and leaving the page stops them.
         /// </summary>
         void TidyBehindResults()
         {
@@ -440,7 +445,9 @@ namespace CriticalMass.Runtime.Flow
                 _resultsTidied = true;
                 _resultsTidy.Begin();
             }
-            if (_resultsTidy.Busy) _resultsTidy.Step(UnityEngine.Scripting.GarbageCollector.CollectIncremental);
+            // a1-hunt M1: a frame with a press in it is his, not the collector's (the press is answered in a light frame); the press
+            // that leaves the page stops it for good (FadeThenLoad)
+            if (_resultsTidy.Busy && !CriticalMass.Runtime.Menus.AttractMode.AnyInput()) _resultsTidy.Step(UnityEngine.Scripting.GarbageCollector.CollectIncremental);
         }
 
         /// <summary>How dark the curtain gets for a load: full, or clear when the loading screen (opaque) already covers the

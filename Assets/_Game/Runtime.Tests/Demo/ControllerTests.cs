@@ -238,6 +238,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(InputContextKind.Play, InputContext.Resolve(false, false, false));
             Assert.IsFalse(InputContext.HudOwnsDpad(InputContextKind.PadBoard));
             Assert.IsFalse(InputContext.DigSwitchOwnsWheel(InputContextKind.PadBoard));
+            Assert.IsTrue(InputContext.BoardTakesPad(false, false, false), "down: the board has the controller");
+            Assert.IsFalse(InputContext.BoardTakesPad(true, false, false), "he stands and the row only stays: camera, tools and map are his");
+            Assert.IsTrue(InputContext.BoardTakesPad(true, false, true), "he turns to the faces");
+            Assert.IsTrue(InputContext.BoardTakesPad(true, true, false), "a face is chosen");
         }
 
         [Test]

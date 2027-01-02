@@ -342,6 +342,10 @@ namespace CriticalMass.Runtime.Menus
 
         bool _stays, _atOnce;
 
+        /// <summary>He stands in the match again and the row only stays (ClassSelect.Staying), and one of its faces has the focus.</summary>
+        public static bool Standing { get; internal set; }
+        public static bool FaceChosen { get; internal set; }
+
         /// <summary>He is back and has not read the classes yet: their row stays, who did it and the seconds go.</summary>
         public void Stay()
         {
@@ -425,6 +429,6 @@ namespace CriticalMass.Runtime.Menus
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() => Shown = false;
+        static void ResetOnPlay() => Shown = Standing = FaceChosen = false;
     }
 }

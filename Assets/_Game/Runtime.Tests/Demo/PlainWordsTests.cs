@@ -289,6 +289,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(KnockedOutWords.Trouble(w, 0, hp), "hurt from afar");
         }
 
+        /// <summary>A pause in the count closes the page; back from it, the page is the same knock-out's, with its reading time and its pick.</summary>
+        [Test]
+        public void APauseInTheCountKeepsTheSameKnockOut()
+        {
+            Assert.IsTrue(ClassSelect.SameKnockOut(true, 1, 1, 400, 400), "opened again on the tick it closed");
+            Assert.IsTrue(ClassSelect.SameKnockOut(true, 1, 1, 460, 400), "opened again after the pause");
+            Assert.IsFalse(ClassSelect.SameKnockOut(true, 2, 1, 900, 400), "knocked out again: a new knock-out");
+            Assert.IsFalse(ClassSelect.SameKnockOut(false, 1, 1, 460, 400), "another match");
+            Assert.IsFalse(ClassSelect.SameKnockOut(true, 1, 1, 120, 400), "the match started again");
+            Assert.IsFalse(ClassSelect.SameKnockOut(false, 0, 0, 0, 0), "the first page of all");
+        }
+
         /// <summary>The rules take a class from somebody who is knocked out, and from nobody who stands: so the row says "next time".</summary>
         [Test]
         public void AClassPickedWhileHeStandsIsForTheNextTime()

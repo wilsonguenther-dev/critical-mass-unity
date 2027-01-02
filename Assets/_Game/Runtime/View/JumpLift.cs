@@ -28,7 +28,7 @@ namespace CriticalMass.Runtime.View
 
         /// <summary>1, or what lifts this flight to StonesApex when it crosses those stones (sandbox match only).</summary>
         static double OverStones(World w, Actor a) =>
-            DemoHooks.StonesBetween(w, a.AirFromX, a.AirFromZ, a.AirToX, a.AirToZ) ? System.Math.Max(1, StonesApex / w.Config.Jump.ApexUnits) : 1;
+            DemoHooks.StonesBetween(w, a.AirFromX, a.AirFromZ, a.AirToX, a.AirToZ) || DemoHooks.HopsTallBetween(w, a.Id, a.AirFromX, a.AirFromZ, a.AirToX, a.AirToZ) ? System.Math.Max(1, StonesApex / w.Config.Jump.ApexUnits) : 1;
 
         /// <summary>Phase skew (more than 1 = the fall is quicker than the rise) and top flattening (under 1 = a longer hang).</summary>
         public const double FallSkew = 1.2, HangPower = 0.75;

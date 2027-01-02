@@ -886,18 +886,126 @@ namespace CriticalMass.Runtime.Hud.Interact
             }
             _iconN = _blockN;
 
-            if (_youShown) Name(_you, _youLabel, true);
-            Name(_hill, _hillLabel, true);
-            if (_kaiju.gameObject.activeSelf) Name(_kaiju, _kaijuWord, true);
-            for (int t = 0; t < 2; t++) Name(_bases[t], _baseLabels[t], true);
-            if (_shrine.gameObject.activeSelf) Name(_shrine, _shrineLabel, false);
+            _candN = 0;
+            if (_youShown) Candidate(_you, _youLabel, true);
+            Candidate(_hill, _hillLabel, true);
+            if (_kaiju.gameObject.activeSelf) Candidate(_kaiju, _kaijuWord, true);
+            for (int t = 0; t < 2; t++) Candidate(_bases[t], _baseLabels[t], true);
+            if (_shrine.gameObject.activeSelf) Candidate(_shrine, _shrineLabel, false);
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < MaxActors; i++)
                 {
                     ActorMarker m = _actors[i];
                     if (!m.Shown || m.Enemy != (pass == 1) || !m.Name.gameObject.activeSelf) continue;
-                    Name(m.Rt, m.Name, false);
+                    Candidate(m.Rt, m.Name, false);
                 }
+
+            // a1-hunt M3: nothing a name is laid from has changed (the marks, the names, their words, sizes and fonts, the screen's
+            // scale): the last laying is put back as it was (a refresh shows a name that waited; it waits again), without measuring
+            if (SameKey())
+            {
+                for (int k = 0; k < _candN; k++)
+                {
+                    Text t = _laidText[k];
+                    if (t == null) continue;
+                    if (t.gameObject.activeSelf != _laidOn[k]) t.gameObject.SetActive(_laidOn[k]);
+                    RectTransform rt = t.rectTransform;
+                    if (rt.anchoredPosition != _laidAt[k]) rt.anchoredPosition = _laidAt[k];
+                }
+                _blockN = _laidBlockN;
+                _nameN = _laidNameN;
+                MustMissed = _laidMust;
+                return;
+            }
+            Layouts++;
+            for (int k = 0; k < _candN; k++)
+            {
+                Text t = _candName[k];
+                Name(_candMark[k], t, _candMust[k]);
+                bool real = t != null && _candMark[k] != null;
+                _laidText[k] = real ? t : null;
+                _laidOn[k] = real && t.gameObject.activeSelf;
+                _laidAt[k] = real ? t.rectTransform.anchoredPosition : default;
+            }
+            _laidBlockN = _blockN;
+            _laidNameN = _nameN;
+            _laidMust = MustMissed;
+            _laidOnce = true;
+        }
+
+        // ---- a1-hunt M3: the names are laid again only when something they are laid from changed (it was ten times a second)
+
+        /// <summary>Tests and the profiler: how many times the names were measured and laid (a Reposition with nothing changed puts the
+        /// last laying back and does not count).</summary>
+        public int Layouts { get; private set; }
+
+        const int KeyMost = (MaxBlocks + MaxNames) * 4 + MaxNames * 20 + 8;
+        double[] _key = new double[KeyMost], _keyWas = new double[KeyMost];
+        string[] _keyWords = new string[MaxNames * 2], _keyWordsWas = new string[MaxNames * 2];
+        int _keyN, _keyWasN, _wordsN, _wordsWasN;
+        bool _laidOnce;
+        readonly RectTransform[] _candMark = new RectTransform[MaxNames];
+        readonly Text[] _candName = new Text[MaxNames];
+        readonly bool[] _candMust = new bool[MaxNames];
+        int _candN;
+        readonly Text[] _laidText = new Text[MaxNames];
+        readonly bool[] _laidOn = new bool[MaxNames];
+        readonly Vector2[] _laidAt = new Vector2[MaxNames];
+        int _laidBlockN, _laidNameN, _laidMust;
+
+        void Candidate(RectTransform mark, Text name, bool must)
+        {
+            if (_candN >= MaxNames) return;
+            _candMark[_candN] = mark;
+            _candName[_candN] = name;
+            _candMust[_candN] = must;
+            _candN++;
+        }
+
+        void K(double v) { if (_keyN < _key.Length) _key[_keyN++] = v; }
+        void K(Rect r) { K(r.x); K(r.y); K(r.width); K(r.height); }
+        void K(Vector2 v) { K(v.x); K(v.y); }
+        void W(string s) { if (_wordsN < _keyWords.Length) _keyWords[_wordsN++] = s; }
+
+        /// <summary>Writes down everything Name reads for this laying and says whether it is what the last laying read (then the last
+        /// laying is this one's too: Name is a function of these). Keeps this one as the last.</summary>
+        bool SameKey()
+        {
+            _keyN = _wordsN = 0;
+            K(_iconN);
+            for (int i = 0; i < _iconN; i++) K(_blocks[i]);
+            K(_candN);
+            for (int k = 0; k < _candN; k++)
+            {
+                RectTransform mark = _candMark[k];
+                Text name = _candName[k];
+                if (mark == null || name == null) { K(-1); continue; }
+                RectTransform rt = name.rectTransform;
+                K(name.GetInstanceID());
+                K(_candMust[k] ? 1 : 0);
+                K(mark.anchoredPosition);
+                K(mark.rect);
+                K(MarkRect(mark, name));
+                if (_nameHome.TryGetValue(name, out Vector2 home)) K(home); else { K(double.NaN); K(0); }   // never laid: no match
+                K(rt.rect);
+                K(rt.anchorMin);
+                K(rt.anchorMax);
+                K(rt.pivot);
+                K(name.fontSize);
+                K(name.font != null ? name.font.GetInstanceID() : 0);
+                K((int)name.fontStyle);
+                K((int)name.alignment);
+                K(TextFit.PixelsPerUnit(name));
+                W(name.text);
+                W(ContainedText.SourceOf(name));
+            }
+            bool same = _laidOnce && _keyN == _keyWasN && _wordsN == _wordsWasN;
+            for (int i = 0; same && i < _keyN; i++) same = _key[i] == _keyWas[i];   // NaN is never equal: laid again
+            for (int i = 0; same && i < _wordsN; i++) same = string.Equals(_keyWords[i], _keyWordsWas[i], StringComparison.Ordinal);
+            if (same) return true;
+            double[] d = _keyWas; _keyWas = _key; _key = d; _keyWasN = _keyN;
+            string[] s = _keyWordsWas; _keyWordsWas = _keyWords; _keyWords = s; _wordsWasN = _wordsN;
+            return false;
         }
 
         void AddBlock(Rect r) { if (_blockN < _blocks.Length) _blocks[_blockN++] = r; }
