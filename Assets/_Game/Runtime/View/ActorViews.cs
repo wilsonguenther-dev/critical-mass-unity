@@ -777,9 +777,9 @@ namespace CriticalMass.Runtime.View
             if (_swingBlock == null)
             {
                 _swingBlock = new MaterialPropertyBlock();
-                _swingBlock.SetColor(OutlineColorId, Effects.SwingAtMe.LineColour);
                 _swingBlock.SetFloat(OutlinePxId, Effects.SwingAtMe.LinePx);
             }
+            _swingBlock.SetColor(OutlineColorId, Effects.SwingAtMe.Line);   // hunt 3 (G3): the colour-blind setting may have changed
             if (_swingModel[i] != null) Wear(_swingModel[i], null);
             _swingModel[i] = want ? m : null;
             if (want) Wear(m, _swingBlock);

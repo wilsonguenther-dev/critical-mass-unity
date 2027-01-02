@@ -114,6 +114,31 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual(1f, SwingAtMe.GroundShare(false, at, mine, 0f), "-paleSwings: everything as before");
         }
 
+        /// <summary>hunt 3 G3: under each team setting the warning (wedge and line) is none of the two team colours.</summary>
+        [Test]
+        public void TheWarningIsNeverATeamColour()
+        {
+            bool was = CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams;
+            try
+            {
+                foreach (bool safe in new[] { false, true })
+                {
+                    CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams = safe;
+                    Color fill = SwingTelegraph.Warning(false, safe).Fill, line = SwingAtMe.Line;
+                    foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson })
+                    {
+                        Color team = CriticalMass.Runtime.Hud.Style.CMTokens.Team(t);
+                        Assert.Greater(Far(fill, team), 0.3f, $"wedge vs {t}, colour-blind {safe}");
+                        Assert.Greater(Far(line, team), 0.3f, $"line vs {t}, colour-blind {safe}");
+                    }
+                }
+                Assert.AreEqual((Color32)FxScene.Warn, SwingTelegraph.Warning(false, false).Fill, "the normal orange stays without the setting");
+            }
+            finally { CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams = was; }
+        }
+
+        static float Far(Color a, Color b) => Mathf.Sqrt((a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b));
+
         [Test]
         public void TheWarningIsOrangeAndKeepsTheCapOfReducedFlashing()
         {

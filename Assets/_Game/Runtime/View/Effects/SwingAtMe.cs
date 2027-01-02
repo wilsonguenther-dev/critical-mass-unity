@@ -38,6 +38,11 @@ namespace CriticalMass.Runtime.View.Effects
         public const float LeadW = 0.16f;
         /// <summary>The line round the one who swings at me: its colour and width (px), as wide as the line round my own fighter in third person.</summary>
         public static readonly Color LineColour = new Color(1f, 0.74f, 0.2f, 1f);
+        /// <summary>hunt 3 (G3): with the colour-blind team setting on, Crimson is amber (#FFB000), next to the orange: the warning turns
+        /// the dark vermilion #D55E00 (the wedge with a cream leading edge, SwingTelegraph.Warning), only under that setting.</summary>
+        public static readonly Color32 ColourSafeWarn = new Color32(0xD5, 0x5E, 0x00, 255);
+        /// <summary>The line's colour under the setting in force now.</summary>
+        public static Color Line => CriticalMass.Runtime.Hud.Style.CMTokens.ColourBlindTeams ? (Color)ColourSafeWarn : LineColour;
         public const float LinePx = 4.5f;
         /// <summary>What is left of my YOU sign in third person while a swing is aimed at me: he stands right behind it.</summary>
         public const float YouShare = 0.25f;
