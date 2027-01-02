@@ -348,6 +348,27 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void PlayAgainStartsAsTheClassPlayedAtTheEnd()
+        {
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = 5, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = GameConfig.CreateDefault() });
+            MatchSetupChoice last = MatchSetupChoice.Default;
+            last.Class = ClassId.Warrior;   // the class the match started with
+            last.Mode = MatchMode.Sandbox;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w).Class, "nothing changed: the same class");
+            w.Actors[LocalSeat.Actor].Cls = ClassId.Miner;   // changed on the pause page in the middle of the match
+            MatchSetupChoice again = FlowDirector.AgainSetup(last, w);
+            Assert.AreEqual(ClassId.Miner, again.Class, "Play again is the class he ended the match as");
+            Assert.AreEqual(last.Team, again.Team);
+            Assert.AreEqual(last.Mode, again.Mode);
+            w.Actors[LocalSeat.Actor].PendingClass = ClassId.Healer;   // picked, waiting for his next life
+            Assert.AreEqual(ClassId.Healer, FlowDirector.AgainSetup(last, w).Class, "a confirmed pick still waiting comes first, as the pause page's restart");
+            last.Mode = MatchMode.Duel;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w).Class, "a duel's rematch keeps its pairing");
+            last.Mode = MatchMode.Sandbox;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, null).Class, "no world: the last setup as it was");
+        }
+
+        [Test]
         public void TheLookChangesAreOffByDefault()
         {
             Assert.IsFalse(ResultsBoard.StoryGraph, "the score-over-time picture waits for the owners");
