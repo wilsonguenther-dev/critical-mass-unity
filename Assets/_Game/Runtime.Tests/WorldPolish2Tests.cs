@@ -320,11 +320,59 @@ namespace CriticalMass.Runtime.Tests
             finally { IslandSkirt.OwnTilt = was; }
         }
 
+        /// <summary>The same of the colour itself: a light triangle with nothing but dark rock beside it. And the cliff keeps about as much light rock as by their own tilt.</summary>
+        [Test]
+        public void NoSingleLightTriangleStandsInTheDarkRock()
+        {
+            IslandSkirt.Heavy = true;
+            float own = IslandSkirt.OwnShade, stray = IslandSkirt.StrayShade;
+            try
+            {
+                IslandSkirt.OwnShade = 1f;
+                IslandSkirt.StrayShade = 0.45f;
+                (int before, int all) = Alone(Light);
+                float light = LightShare();
+                IslandSkirt.OwnShade = own;
+                IslandSkirt.StrayShade = stray;
+                (int now, _) = Alone(Light);
+                Assert.Greater(before, 20, "the measure finds them");
+                Assert.Less(now, before * 0.4f, now + " of " + all + ", each by its own tilt " + before);
+                Assert.AreEqual(light, LightShare(), 0.12f, "about as much light rock as before");
+            }
+            finally { IslandSkirt.OwnShade = own; IslandSkirt.StrayShade = stray; }
+        }
+
+        /// <summary>1 for the two light rock colours, 0 for the shadow's, which alone is nearly as blue as it is red.</summary>
+        static int Light(IslandSkirt.Part p, int a) => p.C[a].b < p.C[a].r * 0.9f ? 1 : 0;
+
+        static float LightShare()
+        {
+            var rock = new IslandSkirt();
+            rock.Build(WorldDresser.RimOf(Map()));
+            int light = 0, all = 0;
+            foreach (IslandSkirt.Part p in rock.Parts.Values)
+                for (int t = 0; t < p.T.Count; t += 3)
+                {
+                    if (!UnderTheFirstCourse(p, t)) continue;
+                    light += Light(p, p.T[t]);
+                    all++;
+                }
+            return (float)light / all;
+        }
+
+        static bool UnderTheFirstCourse(IslandSkirt.Part p, int t) => Mathf.Min(p.W[p.T[t]].y, Mathf.Min(p.W[p.T[t + 1]].y, p.W[p.T[t + 2]].y)) >= 20.5f;
+
         static (int alone, int all) AloneInTheSun()
         {
             // the sun of the day, 50 degrees high, as GameBootstrap sets it for the map's yaw of 45
             double turn = (360.0 - 45.0 + 135.0) * Math.PI / 180, high = 50 * Math.PI / 180;
             var sun = new Vector3((float)(-Math.Sin(turn) * Math.Cos(high)), (float)Math.Sin(high), (float)(-Math.Cos(turn) * Math.Cos(high)));
+            return Alone((p, a) => { float d = Vector3.Dot(p.N[a], sun); return d > 0.35f ? 2 : d > -0.05f ? 1 : 0; });
+        }
+
+        /// <summary>The triangles under the first course whose neighbours are all darker, by any measure of light.</summary>
+        static (int alone, int all) Alone(Func<IslandSkirt.Part, int, int> light)
+        {
             var rock = new IslandSkirt();
             rock.Build(WorldDresser.RimOf(Map()));
             var at = new Dictionary<(Vector3, Vector3), List<int>>();
@@ -334,8 +382,7 @@ namespace CriticalMass.Runtime.Tests
                 for (int t = 0; t < p.T.Count; t += 3)
                 {
                     int a = p.T[t], b = p.T[t + 1], c = p.T[t + 2];
-                    if (Mathf.Min(p.W[a].y, Mathf.Min(p.W[b].y, p.W[c].y)) < 20.5f) continue;   // the painted rock under the first course
-                    float d = Vector3.Dot(p.N[a], sun);
+                    if (!UnderTheFirstCourse(p, t)) continue;
                     var s = new (Vector3, Vector3)[3];
                     int k = 0;
                     foreach ((int i, int j) in new[] { (a, b), (b, c), (c, a) })
@@ -346,7 +393,7 @@ namespace CriticalMass.Runtime.Tests
                         l.Add(band.Count);
                         k++;
                     }
-                    band.Add(d > 0.35f ? 2 : d > -0.05f ? 1 : 0);
+                    band.Add(light(p, a));
                     sides.Add(s);
                 }
             int alone = 0;
