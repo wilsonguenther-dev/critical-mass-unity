@@ -111,6 +111,8 @@ namespace CriticalMass.Runtime.Game
                 for (int i = 0; i < parts.Count; i++)
                 {
                     if (i > 0 && !(parts[i] == "dig" && parts[i - 1] == "loads")) yield return FreshMatch();
+                    _part = parts[i];
+                    _scenes = 0;
                     if (!InSandbox()) { Miss(parts[i], "no match to film it in"); continue; }
                     if (parts[i] == "loads") yield return LoadStop();
                     else if (parts[i] == "dig") yield return DigStops();

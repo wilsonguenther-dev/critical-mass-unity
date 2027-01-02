@@ -1002,6 +1002,27 @@ namespace CriticalMass.Runtime.Game
             Debug.Log($"{LogTag} {id} {(ok ? "REACHED" : "NOT REACHED: " + why)} ({numbers})");
         }
 
+        // ---------------------------------------------------------------- did the part's scene come about
+
+        /// <summary>The part being filmed, how many of its scenes have been checked, and the parts whose scene did not come about.</summary>
+        string _part;
+        int _scenes;
+        readonly List<string> _failedParts = new List<string>();
+
+        /// <summary>One scene of the part being filmed, checked from the state it left: when it did not come about, one error line says why.</summary>
+        void Scene(bool ok, string why)
+        {
+            _scenes++;
+            if (!ok) PartFailed(_part ?? "unnamed", why);
+        }
+
+        /// <summary>A part whose scene did not come about: one error line with a fixed start, and the part is named in the summary at the end.</summary>
+        void PartFailed(string part, string why)
+        {
+            if (!_failedParts.Contains(part)) _failedParts.Add(part);
+            Debug.LogError(TourChecks.Line(part, why));
+        }
+
         // ---------------------------------------------------------------- waiting
 
         static IEnumerator Frames(int n)
