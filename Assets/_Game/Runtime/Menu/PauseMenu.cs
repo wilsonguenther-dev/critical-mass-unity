@@ -293,6 +293,7 @@ namespace CriticalMass.Runtime.Menu
                 ClassSwitch.CloseExternalPicker();
                 _external = false;
             }
+            LandQuality();   // D9: a picture quality still being chosen is put in force as the page closes (B, Esc or the menu button)
             FlushSettings();   // DG-53: saved once when the menu closes, not on every slider tick
             IsOpen = false;
             // A short fade out (input goes back to the game at once); Reduce motion closes at once.
@@ -369,6 +370,9 @@ namespace CriticalMass.Runtime.Menu
                 return;
             }
             if (_group != null && _group.alpha < 1f) _group.alpha = UiMotion.Reduced ? 1f : UiMotion.Enter(Time.unscaledTime - _openedAt);
+            // D9: the picture quality is put in force when he leaves its line (or its tab), never while he steps through the choices
+            if (QualityLands(_qualityPick, EventSystem.current != null && _qualityItem != null &&
+                             EventSystem.current.currentSelectedGameObject == _qualityItem.gameObject && _qualityItem.gameObject.activeInHierarchy)) LandQuality();
             Opaque = _group == null || _group.alpha >= 0.999f;
             SettingsShown = CurrentPage == Page.Settings;
             UpdateScale();
@@ -1774,7 +1778,7 @@ namespace CriticalMass.Runtime.Menu
                 Stepper(tab, 1, "DISPLAY", () => GameSettings.FullScreen ? "FULL SCREEN" : "WINDOWED",
                     d => GameSettings.FullScreen = !GameSettings.FullScreen),
                 Stepper(tab, 2, "VERTICAL SYNC", () => GameSettings.VSync ? "ON" : "OFF", d => GameSettings.VSync = !GameSettings.VSync),
-                Stepper(tab, 3, "PICTURE QUALITY", QualityText, StepQuality),
+                (_qualityItem = Stepper(tab, 3, "PICTURE QUALITY", QualityText, StepQuality)),
                 Stepper(tab, 4, "FRAME RATE LIMIT", FpsCapText, StepFpsCap),
                 Stepper(tab, 5, "SAVE POWER IN BACKGROUND", () => GameSettings.BackgroundThrottle ? "ON" : "OFF",
                     d => GameSettings.BackgroundThrottle = !GameSettings.BackgroundThrottle),
@@ -1889,6 +1893,7 @@ namespace CriticalMass.Runtime.Menu
             MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, y, _roomy ? 520f : 420f, _roomy ? 84f : 56f, "RESET ALL SETTINGS", MenuItem.Kind.Button, _roomy ? UiScale.TypeHeading : UiScale.TypeBody, true, CMTokens.Display);
             reset.Submitted = () =>
             {
+                _qualityPick = null;   // D9: a choice still on its line gives way to the defaults
                 GameSettings.ResetAll();
                 View.Atmosphere.TimeOfDaySettings.Reset();
                 CriticalMass.Runtime.Game.SupportReport.ResetDataFiles();   // DG-64: the data files and the keys together
@@ -2152,14 +2157,43 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>"Automatic (Medium)", or the level the player chose.</summary>
-        static string QualityText()
+        string QualityText()
         {
-            string t = CriticalMass.Runtime.Game.AutoQuality.ChoiceText(GameSettings.Quality, CriticalMass.Runtime.Game.FrameGovernor.AutomaticLevel, QualitySettings.names);
+            string t = CriticalMass.Runtime.Game.AutoQuality.ChoiceText(_qualityPick ?? GameSettings.Quality, CriticalMass.Runtime.Game.FrameGovernor.AutomaticLevel, QualitySettings.names);
             return DemoBuild.On ? t : t.ToUpperInvariant();
         }
 
-        static void StepQuality(int d) => GameSettings.Quality = CriticalMass.Runtime.Game.AutoQuality.NextChoice(GameSettings.Quality, d,
+        // ---- D9 (integrator): the picture quality applies when he leaves the line or the page, never while he steps ----
+        // One path for every device: the arrows (keys, controller, or a click on them) only move the choice shown on the line; the
+        // existing apply (GameSettings.Quality, which hands it to FrameGovernor.ChooseQuality) runs once, when the focus leaves the
+        // line, the tab changes or the page closes. A click applying at once would let the mouse rebuild the scenery at every step
+        // and show a choice the pad would not have in force yet, so the two paths would disagree.
+
+        /// <summary>The quality shown on its line and not yet in force (null: none).</summary>
+        int? _qualityPick;
+        MenuItem _qualityItem;
+
+        /// <summary>The quality still being chosen (tests).</summary>
+        public int? QualityPick => _qualityPick;
+
+        void StepQuality(int d) => _qualityPick = QualityPickAfter(GameSettings.Quality, _qualityPick, d,
             CriticalMass.Runtime.Game.AutoQuality.ChoiceCount(QualitySettings.names.Length, DemoBuild.On));
+
+        /// <summary>One step from the choice on the line (the one in force when none is pending). Pure; tests.</summary>
+        public static int QualityPickAfter(int inForce, int? pick, int d, int count) =>
+            CriticalMass.Runtime.Game.AutoQuality.NextChoice(pick ?? inForce, d, count);
+
+        /// <summary>Does a pending choice go in force now: only once the focus is off its line. Pure; tests.</summary>
+        public static bool QualityLands(int? pick, bool onItsLine) => pick.HasValue && !onItsLine;
+
+        /// <summary>Hands the pending choice to the existing apply, once (nothing when it is the one in force).</summary>
+        void LandQuality()
+        {
+            if (!_qualityPick.HasValue) return;
+            int q = _qualityPick.Value;
+            _qualityPick = null;
+            if (q != GameSettings.Quality) GameSettings.Quality = q;
+        }
     }
 
     /// <summary>

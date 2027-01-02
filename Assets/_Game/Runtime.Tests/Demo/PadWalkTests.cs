@@ -411,5 +411,17 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Object.DestroyImmediate(asset);
             }
         }
+        [Test]
+        public void ThePictureQualityGoesInForceWhenHeLeavesItsLineNeverWhileHeSteps()
+        {
+            int count = 4;
+            int first = PauseMenu.QualityPickAfter(-1, null, 1, count);
+            int second = PauseMenu.QualityPickAfter(-1, first, 1, count);
+            Assert.AreNotEqual(first, second, "each step moves on from the choice on the line, not from the one in force");
+            Assert.AreEqual(CriticalMass.Runtime.Game.AutoQuality.NextChoice(first, 1, count), second);
+            Assert.IsFalse(PauseMenu.QualityLands(second, true), "still on its line: nothing is rebuilt");
+            Assert.IsTrue(PauseMenu.QualityLands(second, false), "off the line (or the page gone): it goes in force");
+            Assert.IsFalse(PauseMenu.QualityLands(null, false), "nothing chosen: nothing to do");
+        }
     }
 }
