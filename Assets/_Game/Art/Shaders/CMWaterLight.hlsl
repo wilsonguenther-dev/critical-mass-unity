@@ -13,6 +13,7 @@ float4 _CMWaterHill;       // x z the hill, z w where its light starts to fall a
 float4 _CMWaterEgg;        // x z the egg, z reach (u), w strength (0 once it has hatched)
 float4 _CMWaterTier;       // x 0 Low, 1 Medium, 2 High; y rings in use
 float4 _CMWaterRings[8];   // x z where, z when (on the same seconds), w strength
+float4 _CMLiving;          // the living world (AmbientLife.cs, LivingWorld; off unless asked for): x shore foam and swell, y glints; all 0 when off
 
 #define CM_WL_FALL_ROWS 11.0   // pieces of a fall's strip, top to bottom (WaterLight.FallRows)
 #define CM_WL_FALL_LEAD 0.4    // the part of it, on tau's scale, that is still the stream on the ground (WaterLight.FallLead)
@@ -87,6 +88,28 @@ half3 CMWlPool(half3 col, float2 sim, half shore, float2 xz)
     float2 s = float2(sim.x + sim.y, (sim.x - sim.y) * 3.2) * 0.9;
     float sky = CMWlNoise(s + float2(t * 0.10, t * 0.03) + 40.0);
     water = lerp(water, half3(0.420h, 0.570h, 0.760h), (half)(smoothstep(0.80, 0.86, sky) * smoothstep(0.20, 0.28, w) * 0.60));
+    [branch] if (_CMLiving.x > 0.5)
+    {
+        // The living world. A slow swell: long low ridges that roll one way across the water, a few percent lighter and darker, none at the rim.
+        float roll = sin(dot(sim, float2(2.1, 1.3)) - t * 0.9 + bend * 2.5);
+        water *= (half)(1.0 + 0.05 * roll * smoothstep(0.08, 0.30, w));
+        // Foam at the waterline: a thin pale line, broken in places, that laps up the shore and back. Pale and grey, never white or cyan,
+        // so it stays quieter than any fighter standing beside it.
+        float lap = 0.045 + 0.035 * sin(t * 0.85 + bend * 5.0 + fine * 2.0);
+        float band = 1.0 - smoothstep(0.012, 0.045, abs(w - lap));
+        float broken = smoothstep(0.36, 0.60, CMWlNoise(sim * 5.5 + float2(t * 0.22, -t * 0.15)));
+        water = lerp(water, half3(0.600h, 0.680h, 0.740h), (half)(band * broken * 0.50));
+        [branch] if (_CMLiving.y > 0.5)
+        {
+            // Glints: here and there the sun catches a small soft point on the water for a moment. Cells of a quarter unit that drift slowly.
+            float2 g = sim * 4.0 + float2(t * 0.12, t * 0.05), cell = floor(g);
+            float h = CMWlHash(cell + 71.0);
+            float on = saturate(sin(t * 2.1 + h * 40.0) * 2.5 - 1.5) * step(0.88, h);
+            float2 off = g - cell - (0.25 + 0.5 * float2(h, frac(h * 7.31)));
+            float spot = saturate(1.0 - dot(off, off) * 40.0);
+            water += half3(0.30h, 0.32h, 0.32h) * (half)(on * spot * smoothstep(0.12, 0.30, w));
+        }
+    }
     float ring = 0.0;
     for (int i = 0; i < 8; i++)
     {
