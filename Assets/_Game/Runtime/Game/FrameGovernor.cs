@@ -516,6 +516,10 @@ namespace CriticalMass.Runtime.Game
 
         void UpdateThermal()
         {
+            // hunt 2 (T1): his own pick waits a frame for its line (SetLevel, player). Until it is in force a heat step would be taken
+            // from the level he is leaving and then overwritten by his pick; the next check (0.5 s) steps down from his pick instead.
+            // LandTier puts the pick in force next frame whatever happens here, so nothing is stranded.
+            if (_playerLevel >= 0) return;
             bool hot = _thermal >= 2 || _pretendHot && Time.realtimeSinceStartup > 60f;
             if (hot && !_thermalDropped && _baseLevel > 0)
             {
