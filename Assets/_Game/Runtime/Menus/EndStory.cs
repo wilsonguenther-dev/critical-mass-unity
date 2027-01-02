@@ -184,8 +184,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>The main reason, first rule that holds.</summary>
         public static EndReason Reason(in EndFacts f)
         {
-            if (ResultsWords.Whole(f.Azure) == 0 && ResultsWords.Whole(f.Crimson) == 0) return EndReason.NobodyHeld;
-            if (!f.Decided) return EndReason.Draw;
+            // "nobody held it" only when nobody won: a match decided by less than a second is a whisker, not nobody's
+            if (!f.Decided) return ResultsWords.Whole(f.Azure) == 0 && ResultsWords.Whole(f.Crimson) == 0 ? EndReason.NobodyHeld : EndReason.Draw;
             TeamId win = f.WinTeam, lose = f.LoseTeam;
             KaijuState winKaiju = win == TeamId.Azure ? KaijuState.Azure : KaijuState.Crimson;
             bool kaijuForWinner = f.Hatched && f.Kaiju == winKaiju;

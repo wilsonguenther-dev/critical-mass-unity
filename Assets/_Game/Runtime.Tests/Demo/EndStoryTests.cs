@@ -81,6 +81,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void EveryReasonHasItsRule()
         {
             Assert.AreEqual(EndReason.NobodyHeld, EndStory.Reason(Facts(MatchResult.Draw, 0.2, 0.1)));
+            // decided by less than half a second each: a winner is named above, so the story never says nobody held it
+            EndFacts tiny = Facts(MatchResult.Azure, 0.4, 0.2);
+            Assert.AreEqual(EndReason.Whisker, EndStory.Reason(tiny));
+            Assert.AreNotEqual("Nobody held the hill.", EndStory.Big(EndStory.Reason(tiny), tiny));
             Assert.AreEqual(EndReason.Draw, EndStory.Reason(Facts(MatchResult.Draw, 100, 100)));
 
             EndFacts egg = Facts(MatchResult.Crimson, 100, 200);
