@@ -3,6 +3,35 @@ using System;
 namespace CriticalMass.Runtime.Game
 {
     /// <summary>
+    /// hunt 2 (T2, T3, F3): the quality line has its own slot beside the one-line notice (a failed save's warning is never pushed
+    /// out by it), lasts only while the page it was raised on is still the one shown, and sits under a menu's title band. Pure.
+    /// </summary>
+    public static class QualityNotice
+    {
+        public const float Seconds = 3f;
+
+        /// <summary>Which page is shown: the flow state, and the pause menu closed, open, or on its settings page.</summary>
+        public static int Page(int flowState, bool pauseOpen, bool settingsShown) => flowState * 4 + (settingsShown ? 2 : pauseOpen ? 1 : 0);
+
+        public static bool Stays(float now, float until, int pageThen, int pageNow) => now < until && pageThen == pageNow;
+
+        /// <summary>Lines joined under each other; a null or empty one adds nothing.</summary>
+        public static string Add(string notice, string line) =>
+            string.IsNullOrEmpty(line) ? notice : string.IsNullOrEmpty(notice) ? line : notice + "\n" + line;
+
+        public static int Lines(string notice)
+        {
+            if (string.IsNullOrEmpty(notice)) return 0;
+            int n = 1;
+            for (int i = 0; i < notice.Length; i++) if (notice[i] == '\n') n++;
+            return n;
+        }
+
+        /// <summary>Top of the box in screen pixels (s: the height over 1080): under the title band while a menu is up, else near the top.</summary>
+        public static float Top(bool menuUp, float s) => (menuUp ? CriticalMass.Runtime.Hud.Style.UiScale.TitleBandH + CriticalMass.Runtime.Hud.Style.UiScale.S2 : 18f) * s;
+    }
+
+    /// <summary>
     /// The pure rules behind FrameGovernor and SessionKeeper (no engine calls, so EditMode tests cover every branch):
     /// frame caps (DG-49), the timed-cap safety net, battery caps, the pixel budget and first-launch quality pick
     /// (DG-50), the fullscreen toggle debounce (DG-52), queued frames (DG-56), the thermal parser and the safe-mode
