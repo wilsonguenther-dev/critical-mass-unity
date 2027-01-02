@@ -140,6 +140,8 @@ namespace CriticalMass.Runtime.Menu
         PromptStrip _hintStrip;
         bool _external;
         MenuItem _resume;
+        /// <summary>Sofa: the line of the pause list that opened the page on show; B or Back comes back to it.</summary>
+        Selectable _rootOpener;
         Text _status, _hint, _title;
         readonly List<CellRef> _cells = new List<CellRef>();
         readonly List<Action> _refreshers = new List<Action>();
@@ -266,6 +268,8 @@ namespace CriticalMass.Runtime.Menu
                 _group.blocksRaycasts = true;
                 _group.interactable = true;
             }
+            _rootOpener = null;   // a new pause starts on RESUME, whatever page the last one closed on
+            CurrentPage = Page.Root;
             ShowRoot();
         }
 
@@ -417,6 +421,8 @@ namespace CriticalMass.Runtime.Menu
         {
             Build();
             CancelRebind();
+            Selectable back = _rootOpener;   // set only while a page opened from the list is on show (RememberRootFocus)
+            _rootOpener = null;
             if (CurrentPage == Page.Settings) FlushSettings();   // DG-53: the settings page closed: one save
             CurrentPage = Page.Root;
             SetExtraPage(-1);
@@ -427,13 +433,33 @@ namespace CriticalMass.Runtime.Menu
             HudText.Set(_title, Online.OnlineMatch.InMatch ? "MENU" : "PAUSED");   // online-rooms-4: an online match never pauses
             LayTitle(true);
             RefreshRootLabels();
-            Select(_resume);
+            Select(ReturnFocus(back, _rootPage != null ? _rootPage.transform : null, _resume));
             UpdateHint();
+        }
+
+        /// <summary>
+        /// Sofa: the item a page gives the focus back to when the page it opened closes (pure; tests): the one that opened it
+        /// when it is still on that page and usable, else the page's first item.
+        /// </summary>
+        public static Selectable ReturnFocus(Selectable opener, Transform page, Selectable first)
+        {
+            if (opener != null && page != null && opener.transform.IsChildOf(page) && opener.gameObject.activeInHierarchy && opener.IsInteractable())
+                return opener;
+            return first;
+        }
+
+        /// <summary>Sofa: a page is about to open over the pause list: remember the line that opened it.</summary>
+        void RememberRootFocus()
+        {
+            if (CurrentPage != Page.Root || _rootPage == null || !_rootPage.activeSelf) return;
+            GameObject sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (sel != null && sel.transform.IsChildOf(_rootPage.transform)) _rootOpener = sel.GetComponent<Selectable>();
         }
 
         public void ShowSettings(Tab tab = Tab.Controls)
         {
             Build();
+            RememberRootFocus();
             CurrentPage = Page.Settings;
             SetExtraPage(-1);
             _rootPage.SetActive(false);
@@ -449,6 +475,7 @@ namespace CriticalMass.Runtime.Menu
         public void ShowExtra(int index)
         {
             Build();
+            RememberRootFocus();
             if (index < 0 || index >= _extraPages.Count) return;
             CancelRebind();
             CurrentPage = Page.Extra;
@@ -604,6 +631,7 @@ namespace CriticalMass.Runtime.Menu
         {
             World w = CurrentWorld();
             TeamId team = w != null && w.ActorCount > 0 ? w.Actors[LocalSeat.Actor].Team : TeamId.Azure;
+            RememberRootFocus();   // the picker's B comes back to CHANGE CLASS, not to RESUME
             if (ClassSwitch.ExternalPickerAvailable)
             {
                 _external = true;
@@ -629,6 +657,7 @@ namespace CriticalMass.Runtime.Menu
         public void ShowClassPage()
         {
             Build();
+            RememberRootFocus();
             CurrentPage = Page.Class;
             SetExtraPage(-1);
             _rootPage.SetActive(false);
@@ -686,6 +715,7 @@ namespace CriticalMass.Runtime.Menu
         public void ShowSwitchTeam()
         {
             Build();
+            RememberRootFocus();
             CurrentPage = Page.Confirm;
             SetExtraPage(-1);
             _rootPage.SetActive(false);
