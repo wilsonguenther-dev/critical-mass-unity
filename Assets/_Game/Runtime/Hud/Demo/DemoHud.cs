@@ -162,8 +162,9 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The last seconds before the hatch, when the kaiju box turns orange and shows whole seconds.</summary>
         public const double HotSeconds = 10;
 
-        public const string HatchesIn = "Hatches in", Corruption = "Corruption", AtFull = "At 100 it goes wild";
-        public const string Carrying = "Carrying", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
+        public const string HatchesIn = "Egg opens", Corruption = "Corruption", AtFull = "At 100 it goes wild";
+        /// <summary>The load's box names what is in his arms: "Carrying 2" left open of what.</summary>
+        public const string Carrying = "Biomass", Low = "Low!", You = "YOU", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
             BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "The match ends first";
@@ -177,7 +178,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>What a load does to my pace, in words; the percentage is on the demo controls. Nothing under a tenth slower: that is not felt.
         /// Under three fifths of his pace he is easy prey. brief: no room for the long words.</summary>
-        public const string Slower = "Slower", MuchSlower = "Much slower";
+        public const string Slower = "Slows you", MuchSlower = "Very slow";
         public const double SlowerUnder = 0.9, MuchSlowerUnder = 0.6;
         public static string Pace(double speed, bool brief = false) =>
             speed >= SlowerUnder ? string.Empty : speed >= MuchSlowerUnder || brief ? Slower : MuchSlower;
@@ -266,6 +267,9 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>What to do with a load while there is an egg to take it: where to, and why.</summary>
         public static string TakeToTheEgg => FirstMinutes.On ? "Biomass. Take it to the egg" : "Take your biomass to the egg so it joins your team";
+        /// <summary>The first time he holds some: what he saw glow and the game's own word for it are the same thing. Said until he has fed the egg once.</summary>
+        public const string BulbsAre = "Glowing bulbs are biomass. Feed them to the egg";
+        static string Take(HudState s) => s.NewToFood ? BulbsAre : TakeToTheEgg;
         public static string TakeCrystals => FirstMinutes.On ? "Dark crystal. It turns the egg wild" : "Take the dark crystals to the egg to turn it wild";
 
         /// <summary>He threw it and it lies on the ground (HudState.Loose): a throw that missed the egg, and any other.</summary>
@@ -289,7 +293,7 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.CarryAmount <= 0) return null;
             bool egg = CanWinTheEgg(s);
-            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg ? DemoGuide.HoldToFeed : TakeToTheEgg;
+            if (s.Carry == CarryKind.Biomass) return !egg ? (told ? null : DemoGuide.NoUse) : s.AtEgg ? DemoGuide.HoldToFeed : Take(s);
             return s.Carry != CarryKind.Corruption || !egg ? null : s.AtEgg ? DemoGuide.HoldToFeed : TakeCrystals;
         }
 
@@ -409,7 +413,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The last line of the egg's box: what somebody has to do for it, in the words of the goal line, and where the food is.</summary>
         public const string FeedIt = "Bring glowing bulbs", BringIt = "Bring it your biomass", NoFood = "All the food is eaten", WillBeWild = "It will hatch wild", WildWord = "Wild";
         /// <summary>What "Wild 4%" is, in the place of that line while it is news (WildNews). Everybody who played asked.</summary>
-        public const string WildMeans = "At 100% it fights all";
+        public const string WildMeans = "100%: it hits us all";
         public static string ForTheEgg(HudState s) => s.BerserkLocked ? WillBeWild : s.CarryAmount > 0 && s.Carry == CarryKind.Biomass ? BringIt : s.NoBulb ? NoFood : FeedIt;
 
         /// <summary>How near the egg is to hatching wild. "35" beside a bar told nobody anything.</summary>
@@ -421,6 +425,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>The words of the full map and the cards about feeding: "allegiance" is a word no player knows.</summary>
         public const string DarkCrystals = "Dark crystals", CrystalSource = "Dark crystals: can turn it wild";
+        /// <summary>At a bulb; before he has fed the egg for the first time in the words of what he sees.</summary>
+        public const string PickUpBulbs = "to pick up glowing bulbs";
         public const string PickUpBiomass = "to pick up biomass", PickUpCrystals = "to pick up dark crystals";
         public const string FedBy = "FED BY", FeedSource = "Biomass: pick it up, feed the egg", FeedToWin = "FEED IT MORE TO WIN IT", FeedsEgg = "FEEDS THE EGG";
         public const string CarryMeaning = "What you carry. Biomass wins the egg for your team; dark crystals can turn it wild.";

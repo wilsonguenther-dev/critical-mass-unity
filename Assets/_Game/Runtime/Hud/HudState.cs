@@ -57,6 +57,8 @@ namespace CriticalMass.Runtime.Hud
         public bool NoBulb;
         /// <summary>He has not done the goal of his class yet, and it can be done now (DemoGuide.GoalOpen; the screen sets it).</summary>
         public bool GoalOpen;
+        /// <summary>The guide is on and he has never fed the egg in this match: the screen says what he sees, "glowing bulbs" (the screen sets it).</summary>
+        public bool NewToFood;
         /// <summary>He has fed the egg himself in this match (DemoGuide.HasFed; the screen sets it): then he is told to fetch more.</summary>
         public bool HasFed;
         /// <summary>He has once carried a good armful (DemoGuide.HasFilled; the screen sets it): then he knows that he can.</summary>
@@ -123,7 +125,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; FoeIn = o.FoeIn; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HasFed = o.HasFed; HasFilled = o.HasFilled; EggSafe = o.EggSafe; HillSlips = o.HillSlips; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; FoeIn = o.FoeIn; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HasFed = o.HasFed; NewToFood = o.NewToFood; HasFilled = o.HasFilled; EggSafe = o.EggSafe; HillSlips = o.HillSlips; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;

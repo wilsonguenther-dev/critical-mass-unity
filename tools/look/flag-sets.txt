@@ -83,6 +83,8 @@ falls-feet | 600 | 0 | -demoTour -tourPart falls-feet -tourSize 1920x1080 -noDyn
 clear-knot | 900 | 0 | -demoTour -tourPart clear-knot -tourSize 1920x1080 -noDynamicScale -quality High
 clear-knot-on | 900 | 0 | -demoTour -tourPart clear-knot -clearKnot -tourSize 1920x1080 -noDynamicScale -quality High
 player-on-top | 900 | 0 | -demoTour -tourPart clear-knot -playerOnTop -tourSize 1920x1080 -noDynamicScale -quality High
+# The same knot with FindMe (waits for a yes): his ring and sign larger and a thicker line round those beside him; the pair is no crowd and stays as it is.
+find-me-on | 900 | 0 | -demoTour -tourPart clear-knot -findMe -tourSize 1920x1080 -noDynamicScale -quality High
 # What answers when something solid is struck, without the two settings of own-walls: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
 # On in the demo (-noOwnWalls, -noHitBlocks without): his own wall falls to his own swings, a raised block comes down swing by swing.
