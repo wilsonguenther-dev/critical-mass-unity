@@ -331,3 +331,10 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
 - **The match behind the menus.** It is only a picture: `GameFlow.SaysNothing` keeps its sounds, captions and banners off every page.
 - **X and controller B** throw biomass in a sandbox match, so nothing else on screen may name them there (`BiomassThrow.Takes`; the
   controls card swaps its Guard line for the throw). With the base station open, 1 to 6 buy there and do not change class.
+- **A quality drop never freezes a fight.** When the machine reports heat (or cools again), the quality level, the render scale and the
+  frames queued change at once; the scenery's tier (`RenderTier`, the part that rebuilds every scenery group in one frame) waits for a
+  quiet moment: between scenes, the opaque loading card, the results page, the pause page or a menu, never his knocked-out wait (the
+  match goes on behind it). `TierWait` holds the rule; a second decision replaces the owed one, and it lands once. His own change on a
+  settings page is never held: "Changing the picture quality..." goes up first and the change follows one frame later. Each rebuild
+  writes `[CM.Load] scenery rebuilt in one frame: <ms> ms, quality <a> to <b>, ...; why: ...; where: ...`. `-pretendHot` reports
+  heat from a minute after the start, to watch it.
