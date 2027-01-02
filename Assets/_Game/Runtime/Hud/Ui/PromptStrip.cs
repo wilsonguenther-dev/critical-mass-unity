@@ -41,8 +41,28 @@ namespace CriticalMass.Runtime.Hud.Ui
         ControlDevice _hintDevice;
         int _floor;
         bool _large;
-        float GlyphH => _large ? Mathf.Max(_glyphH, _floor * 1.4f) : _glyphH;
-        int FontSize => _large ? Mathf.Max(_fontSize, _floor) : _fontSize;
+        float GlyphH => _glyphH * Grow;
+        int FontSize => Mathf.RoundToInt(_fontSize * Grow);
+
+        /// <summary>
+        /// a1-screens-2: the one factor a floored hint line grows by, keys and words alike, so the keys keep their size
+        /// against the words (it used to be words to the floor and keys to 1.4 x the floor: 20 to 24 is x1.2 but 30 to 33.6
+        /// only x1.12). Never so far that a key is taller than the strip's own box.
+        /// </summary>
+        float Grow
+        {
+            get
+            {
+                if (!_large || _floor <= _fontSize || _fontSize <= 0) return 1f;
+                float k = _floor / (float)_fontSize;
+                float boxH = Rect != null ? Rect.rect.height : 0f;
+                if (boxH > 1f && _glyphH > 0f) k = Mathf.Min(k, boxH / _glyphH);
+                return Mathf.Max(1f, k);
+            }
+        }
+
+        /// <summary>The factor the last hint line was laid at (1 = as built; tests).</summary>
+        public float LaidGrow { get; private set; } = 1f;
 
         /// <summary>TV SIZE: a hint line is laid again with words of at least this size and keys to match (0 = as built).</summary>
         public void SetFloor(int px)
@@ -189,10 +209,12 @@ namespace CriticalMass.Runtime.Hud.Ui
             if (ReferenceEquals(hint, _hint) && device == _hintDevice) return;
             if (hint == _hint && device == _hintDevice && hint != null) return;
             _large = _floor > 0;
+            LaidGrow = Grow;
             LayHint(hint, device);
             if (_large && Width > Rect.rect.width && Rect.rect.width > 1f)   // no room for it: as built
             {
                 _large = false;
+                LaidGrow = 1f;
                 LayHint(hint, device);
             }
             _large = false;
