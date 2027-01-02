@@ -650,6 +650,14 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             _stun.anchoredPosition = at;
         }
 
+        /// <summary>What the chip says of a stomp: asked only while it can hit him, stunned or not. Pure.</summary>
+        public static StompCall StompWords(StompCue cue, World w, int me) =>
+            w.Actors[me].Alive && UnderSlam(w, me) ? cue.Step(w, me) : StompCall.None;
+
+        /// <summary>The chip has room for one thing. What can save him goes before what has happened to him: that he is stunned, the stars over his head say too. Pure.</summary>
+        public static string ChipWords(StompCall stomp, bool stunned, string jumpNow) =>
+            stomp == StompCall.JumpNow ? jumpNow : stomp == StompCall.GetReady ? DemoHudWords.GetReady : stunned ? DemoHudWords.Stunned : null;
+
         static bool UnderSlam(World w, int me)
         {
             Kaiju k = w.Kaiju;
@@ -682,10 +690,9 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             if (stunned && px != null && px.DefendedRecently) stunned = false;
             if (DemoHud.Active)   // the sandbox screen: one small chip over the YOU tag (a dodge says so in the word row)
             {
-                bool slam = alive && !stunned && UnderSlam(w, me);
-                if (slam && _glyphDirty) RefreshGlyphs();
-                StompCall call = slam ? _stomp.Step(w, me) : StompCall.None;
-                DemoHudView.State(stunned ? DemoHudWords.Stunned : call == StompCall.JumpNow ? _jumpNow : call == StompCall.GetReady ? DemoHudWords.GetReady : null, stunned ? stunLeft : -1f);
+                StompCall call = StompWords(_stomp, w, me);
+                if (call != StompCall.None && _glyphDirty) RefreshGlyphs();
+                DemoHudView.State(ChipWords(call, stunned, _jumpNow), stunned && call == StompCall.None ? stunLeft : -1f);
                 return;
             }
             if (_stun.gameObject.activeSelf != stunned) _stun.gameObject.SetActive(stunned);

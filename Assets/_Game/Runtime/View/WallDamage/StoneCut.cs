@@ -30,7 +30,8 @@ namespace CriticalMass.Runtime.View.WallDamage
 
         public struct Point
         {
-            public Vector3 P, N;
+            /// <summary>L = the way out for the ink line (UV3 of every stone mesh); without it a piece is drawn without its line.</summary>
+            public Vector3 P, N, L;
             public Color32 C;
             public Vector2 UV;
         }
@@ -240,9 +241,17 @@ namespace CriticalMass.Runtime.View.WallDamage
 
         static Point Between(in Point p, in Point q, float t) => new Point
         {
-            P = p.P + (q.P - p.P) * t, N = (p.N + (q.N - p.N) * t).normalized, UV = t < 0.5f ? p.UV : q.UV,
+            P = p.P + (q.P - p.P) * t, N = (p.N + (q.N - p.N) * t).normalized, L = Way(p.L, q.L, t), UV = t < 0.5f ? p.UV : q.UV,
             C = new Color32((byte)(p.C.r + (q.C.r - p.C.r) * t), (byte)(p.C.g + (q.C.g - p.C.g) * t), (byte)(p.C.b + (q.C.b - p.C.b) * t), t < 0.5f ? p.C.a : q.C.a),
         };
+
+        /// <summary>The way out between two points: as long as theirs, also where they look apart (a short one draws a thin line).</summary>
+        static Vector3 Way(Vector3 a, Vector3 b, float t)
+        {
+            float length = a.magnitude + (b.magnitude - a.magnitude) * t;
+            Vector3 way = (a + (b - a) * t).normalized;
+            return (way == Vector3.zero ? a.normalized : way) * length;
+        }
 
         /// <summary>The cut's own face: the ring of cut sides, filled.</summary>
         static void Close(List<(Point from, Point to)> rim, Vector3 outward, int sub, List<Corner> into)
@@ -276,7 +285,7 @@ namespace CriticalMass.Runtime.View.WallDamage
             Vector3 sum = Vector3.zero;
             for (int i = 1; i + 1 < ring.Count; i++) sum += Vector3.Cross(ring[i] - ring[0], ring[i + 1] - ring[0]);
             if (Vector3.Dot(sum, outward) < 0f) ring.Reverse();
-            Point At(Vector3 p) => new Point { P = p, N = outward, C = colour };
+            Point At(Vector3 p) => new Point { P = p, N = outward, L = outward, C = colour };   // its line lies inside the neighbour until that one is gone
             // Ears off one after the other; a ring that turns back on itself is closed as well as it can be.
             while (ring.Count > 2)
             {

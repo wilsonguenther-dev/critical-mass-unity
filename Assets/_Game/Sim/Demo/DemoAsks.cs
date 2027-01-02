@@ -172,6 +172,19 @@ namespace CriticalMass.Sim.Core
             return dx * dx + dz * dz <= r * r;
         }
 
+        /// <summary>Does one stand so near to fighter me?</summary>
+        public static bool HillWallNear(World w, int me, double near)
+        {
+            int x0 = Math.Max(0, (int)(w.X[me] - near)), x1 = Math.Min(w.Map.Width - 1, (int)(w.X[me] + near)), z0 = Math.Max(0, (int)(w.Z[me] - near)), z1 = Math.Min(w.Map.Height - 1, (int)(w.Z[me] + near));
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    double dx = x + 0.5 - w.X[me], dz = z + 0.5 - w.Z[me];
+                    if (dx * dx + dz * dz <= near * near && HillWall(w, z * w.Map.Width + x)) return true;
+                }
+            return false;
+        }
+
         /// <summary>Is fighter i a friend of me who could use a heal?</summary>
         public static bool HurtFriend(World w, int me, int i) =>
             i != me && w.Actors[i].Alive && w.Actors[i].Team == w.Actors[me].Team && !DemoHooks.Benched(w, i) && w.Actors[i].Hp < w.Actors[i].MaxHp - 1;
