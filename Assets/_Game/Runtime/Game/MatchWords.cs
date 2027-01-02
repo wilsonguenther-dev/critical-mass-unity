@@ -95,7 +95,7 @@ namespace CriticalMass.Runtime.Game
             "Glowing bulbs are biomass. Hold {Interact} at one, feed the egg",
             "Break a cracked wall by the hill with {Attack}",
             "Hit an enemy with TNT. Throw it with {DigPlace}",
-            "Build a wall with {DigPlace}: it gives you a step up",
+            "Build a wall with {DigPlace}: enemies must jump or break it",
             "When a teammate is hurt, heal with {Attack}",
         };
         /// <summary>The same, done.</summary>
