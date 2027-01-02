@@ -469,7 +469,8 @@ namespace CriticalMass.Runtime.View.Mechanics
             if (k == null || k.State == KaijuState.Egg || k.TelegraphIn <= 0) return;
             if (HitLooks2.On && HitLooks2.SlamSpares(w, me)) return;   // nothing to run from: FxScene draws the quiet ring
             double r = w.Config.Kaiju.SlamRadius;
-            Vector3 c = P(k.TelegraphX, k.TelegraphZ, 0.04f);
+            bool hill = w.Map.Hill != null;
+            Vector3 c = P(k.TelegraphX, k.TelegraphZ, SwingTelegraph.DiscLift(k.TelegraphX, k.TelegraphZ, r, hill ? w.Map.Hill.X : 0, hill ? w.Map.Hill.Z : 0, hill));
             // falloff: five bands, strongest at the centre (DG-85: 45 at the centre, at most 22 at the edge)
             const int bands = 5;
             for (int i = 0; i < bands; i++)
