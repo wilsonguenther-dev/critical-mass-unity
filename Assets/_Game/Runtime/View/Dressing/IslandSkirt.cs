@@ -363,8 +363,8 @@ namespace CriticalMass.Runtime.View.Dressing
             if (n.sqrMagnitude < 1e-10f) return;
             if (Vector3.Dot(n, facing) < 0f) n = -n;
             n.Normalize();
-            Vector3 to = k == 0 ? flat : n;
-            float lit = to.x * 0.35f + to.y * 0.80f - to.z * 0.45f + (k == 0 ? 0f : (Hash01(s.X + salt, s.Z, 191) - 0.5f) * 0.45f);   // sim z runs south
+            Vector3 to = k == 0 ? flat : n * OwnShade + facing.normalized * (1f - OwnShade);   // the side decides, its own tilt only a little
+            float lit = to.x * 0.35f + to.y * 0.80f - to.z * 0.45f + (k == 0 ? 0f : (Hash01(s.X + salt, s.Z, 191) - 0.5f) * StrayShade);   // sim z runs south
             Color32 col = Jit(lit > 0.38f ? RockLit : lit > 0.02f ? RockMid : RockShadow, s.X + salt, s.Z, 193, RockValue[k]);
             if (Plain && k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);   // the painted rock has its own moss
             int from = part.V.Count;
@@ -385,6 +385,10 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>How much of a cliff triangle's light is its own tilt; the rest is the way the whole side looks. A single one that tipped up
         /// caught the sun alone among its neighbours in the shade: a pale star in the dark rock.</summary>
         public static float OwnTilt = 0.1f;
+
+        /// <summary>Which of the three rock colours a triangle gets below the first course: how much its own tilt says in it (the rest is the side's
+        /// direction) and how wide chance spreads it. With much of either, single pale triangles stand in the dark side.</summary>
+        public static float OwnShade = 0.3f, StrayShade = 0.2f;
 
         /// <summary>The direction a cliff triangle is lit from (pure).</summary>
         public static Vector3 Even(Vector3 own, Vector3 side) => (own.normalized * OwnTilt + side.normalized * (1f - OwnTilt)).normalized;
