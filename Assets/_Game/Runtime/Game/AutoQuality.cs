@@ -37,9 +37,10 @@ namespace CriticalMass.Runtime.Game
     /// <summary>
     /// "Automatic" picture quality (pure rules, tests; FrameGovernor applies them). There are five steps, from few pixels at
     /// Very Low to High. The machine's own description gives the first step; a short look at real frames behind the menu
-    /// picture and the loading screen corrects it; a match that ran slowly lowers it before the next one. A step that was
-    /// too slow is never tried again on that machine, so the choice can only settle, not swing. Choosing Automatic again
-    /// in Settings forgets that. In a match the level never changes: only the sharpness may drop (<see cref="SlowWatch"/>).
+    /// picture may raise it; a match that ran slowly lowers it before the next one (a1-quality-menu: only frames of a running
+    /// match lower it, see <see cref="QualityCheck.CountsFrame"/>). A step that was too slow is not tried again, so the choice
+    /// can only settle, not swing; a step lowered under the first guess lasts that start only (<see cref="QualityCheck.Remembered"/>).
+    /// Choosing Automatic again in Settings forgets that. In a match the level never changes: only the sharpness may drop (<see cref="SlowWatch"/>).
     /// <para>The step says how many pixels to draw, not a share of the screen: a small laptop screen keeps every pixel.</para>
     /// </summary>
     public static class AutoQuality
@@ -253,6 +254,15 @@ namespace CriticalMass.Runtime.Game
             _window = _match = 0;
             _frames = _slow = _row = _softer = 0;
             _matchFrames = _matchSlow = 0;
+        }
+
+        /// <summary>a1-quality-menu: a frame that does not count (menu, loading, results, a pause, a match's first seconds): the open
+        /// window and the slow windows in a row start again, so frames outside play never add to a later decision. The running
+        /// match's own totals (its played frames) stay until NewMatch.</summary>
+        public void Rest()
+        {
+            _window = 0;
+            _frames = _slow = _row = 0;
         }
 
         /// <summary>One frame of play; true when the picture should get softer now. pixelsHelp: the graphics chip is the slow part.</summary>

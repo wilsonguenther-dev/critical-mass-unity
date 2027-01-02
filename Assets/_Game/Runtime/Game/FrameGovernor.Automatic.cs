@@ -6,10 +6,13 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Game
 {
     /// <summary>
-    /// "Automatic" picture quality: the engine side of <see cref="AutoQuality"/> (the rules, tests). It looks at real frames in
-    /// three places a player cannot see a change in: behind the painted menu (the match behind it is drawn for a moment; the
-    /// answer is used by the next match), behind a later loading screen while the check is still owed (down only, at once;
-    /// never the first match's, a1-faster-start S1: see <see cref="QualityCheck"/>), and after a slow match.
+    /// "Automatic" picture quality: the engine side of <see cref="AutoQuality"/> (the rules, tests). It looks at real frames
+    /// behind the painted menu (the match behind it is drawn for a moment; the answer is used by the next match), and there it
+    /// may only raise the step or confirm it. a1-quality-menu: the step goes DOWN only for frames of a running match
+    /// (<see cref="QualityCheck.MatchInPlay"/>, from the match clock's fifth second, <see cref="QualityCheck.CountsFrame"/>):
+    /// never for the menu, a loading card (no card looks any more), the results or a pause. The Air once lowered itself to Low
+    /// on a second of uneven frames behind the menu and stayed Low on the next start. A step the game lowered lasts this start
+    /// only: machine-profile.json never keeps a step below the machine's own first guess (<see cref="QualityCheck.Remembered"/>).
     /// Off when the player chose a level, in safe mode, with -quality, and in measurement runs (-dataDir) without -autoQuality.
     /// Every decision is one "[CM.Quality]" line.
     /// </summary>
@@ -39,6 +42,9 @@ namespace CriticalMass.Runtime.Game
         /// <summary>a1 S1: the highest step seen running well on this machine this start (-1 = none yet), and the step-down
         /// looks taken for the check this start.</summary>
         int _provenStep = -1, _checkLooks;
+        /// <summary>a1-quality-menu: the machine's own first guess, the lowest step machine-profile.json may keep (0 until read).</summary>
+        int _guessStep;
+        string _guessReason = "";
         double _lookFrom = -1;
         readonly FrameSampler _sampler = new FrameSampler();
         readonly SlowWatch _slowMatch = new SlowWatch();
@@ -54,8 +60,10 @@ namespace CriticalMass.Runtime.Game
         /// <summary>a1 S1: the scene being built now is a real match of the game flow (not the backdrop behind the menus).</summary>
         static bool MatchBuild => Flow.GameFlow.Enabled && Flow.GameFlow.State == Flow.FlowState.Match;
 
-        /// <summary>a1 S1: this match's loading card may finish the check (never the first match of a start).</summary>
-        bool CardLooksNow => QualityCheck.CardMayLook(CheckOwed, MatchBuild, Flow.GameFlow.MatchesStarted, !CheckHere, _provenStep < 0);
+        /// <summary>a1-quality-menu: no loading card looks any more. Its look could only lower the step, and frames behind a loading
+        /// card never lower it now, only a running match does (QualityCheck.CountsFrame). A match while the check is owed is drawn
+        /// at the safe step (QualityCheck.StepForScene with no look). LoadingLookDone and LoadingLookShare answer "nothing to look at".</summary>
+        bool CardLooksNow => false;
 
         /// <summary>a1 S1 ruling 2: the longest look this card may take (the short one on the first match of a start).</summary>
         double CardLookCap => QualityCheck.CardLookCapSeconds(CheckHere && Flow.GameFlow.MatchesStarted < 2);
@@ -79,6 +87,7 @@ namespace CriticalMass.Runtime.Game
             _live = this;
             _facts = new MachineFacts(SystemInfo.graphicsDeviceName, SystemInfo.graphicsMemorySize, SystemInfo.systemMemorySize, SystemInfo.processorCount);
             _measures = !GamePaths.Isolated && !AutoplayArgs.Current.Autoplay || GamePaths.HasFlag(AutoFlag);
+            (_guessStep, _guessReason) = AutoQuality.FirstGuess(_facts);
             string text = SafeFile.ReadVersioned(Path.Combine(_dataDir, ProfileFile), ProfileVersion, out string why);
             bool known = text != null && AutoMemory.TryRead(BuildInfo.Parse(text), _facts, out _auto);
             if (!known)
@@ -87,11 +96,24 @@ namespace CriticalMass.Runtime.Game
                 _auto = AutoMemory.Fresh(_facts);
                 SaveAutomatic();
             }
+            else if (QualityCheck.WasLoweredByTheGame(_auto, _guessStep))
+            {
+                // a1-quality-menu: only the game ever lowers this file's step (the player's own pick is cm.video.quality), so a step
+                // under the first guess is one the game lowered on an earlier start (the old build also behind the menu): it is not
+                // kept. This start begins at the first guess, as on a fresh profile, and the file is written so.
+                int was = _auto.Step;
+                _auto = QualityCheck.Remembered(_auto, _guessStep, _guessReason);
+                SaveAutomatic();
+                Debug.Log($"[CM.Quality] a step the game lowered by itself on an earlier start is not kept: step {was + 1} back to step {_auto.Step + 1}, the first guess");
+            }
             _provenStep = _auto.Checked ? _auto.Step : -1;   // a1 S1: a check done on an earlier start proved its step
             _autoReady = true;
         }
 
-        void SaveAutomatic() => SafeFile.TryWriteAtomic(Path.Combine(_dataDir, ProfileFile), SafeFile.Versioned(ProfileVersion, _auto.Write()), true, out _);
+        /// <summary>a1-quality-menu: writes what the next start may begin from: a step the game lowered under the first guess stays
+        /// in _auto for this start only; the file keeps the first guess (QualityCheck.Remembered).</summary>
+        void SaveAutomatic() => SafeFile.TryWriteAtomic(Path.Combine(_dataDir, ProfileFile),
+            SafeFile.Versioned(ProfileVersion, QualityCheck.Remembered(_auto, _guessStep, _guessReason).Write()), true, out _);
 
         /// <summary>The one line: the choice and why, nothing personal.</summary>
         void LogAutomatic(string when) =>
@@ -238,20 +260,38 @@ namespace CriticalMass.Runtime.Game
         /// <summary>Once a frame: feeds whichever look is open.</summary>
         void TickAutomatic(float dt)
         {
-            if (!_measures || !Automatic || dt <= 0f || !_focused) return;
+            if (!_measures || !Automatic || dt <= 0f || !_focused)
+            {
+                _slowMatch.Rest();   // a1-quality-menu: a frame that does not count starts the open window again
+                return;
+            }
             double ms = dt * 1000.0;
             bool loading = Menus.LoadingScreen.IsOpen;
             if (loading && _looking)
             {
+                _slowMatch.Rest();
                 if (FirstRunWarm.Running) return;
                 if (_sampler.Frames == 0) _sampledFor = 0;
                 _sampler.Add(ms, SessionKeeper.GpuFrameMs);
                 _sampledFor += dt;
                 return;
             }
-            if (!loading && !_menuLooked && LookBehindMenu(ms, dt)) return;
-            bool play = !loading && SessionKeeper.Phase == "match" && Flow.GameFlow.State == Flow.FlowState.Match && !_title && !_inputPaused && !MenuOpen && !FirstRunWarm.Running;
-            if (!play) return;
+            if (!loading && !_menuLooked && LookBehindMenu(ms, dt))
+            {
+                _slowMatch.Rest();
+                return;
+            }
+            // a1-quality-menu: only a frame of a running match counts, from its clock's fifth second; any other frame (the menu,
+            // loading, results, a pause, the first seconds of each match) starts the open window again, so nothing from before
+            // can add to a later decision.
+            double clock = MatchClock(out bool ended);
+            bool inPlay = QualityCheck.MatchInPlay(SessionKeeper.Phase == "match" && Flow.GameFlow.State == Flow.FlowState.Match && Flow.GameFlow.LiveMatchView,
+                clock >= 0, ended, loading, _inputPaused || CriticalMass.Runtime.Menu.PauseMenu.AnyOpen, _title || MenuOpen, FirstRunWarm.Running);
+            if (!QualityCheck.CountsFrame(inPlay, clock))
+            {
+                _slowMatch.Rest();
+                return;
+            }
             if (!_playing)
             {
                 _playing = true;
@@ -263,6 +303,18 @@ namespace CriticalMass.Runtime.Game
             _dots = System.Math.Max(AutoQuality.DotsOf(0), drawn * SlowWatch.SofterShare);
             ApplyPixels();
             Debug.Log($"[CM.Quality] softer picture for the rest of this match (render scale {AppliedRenderScale:0.00}), because: {_slowMatch.Reason}");
+        }
+
+        /// <summary>a1-quality-menu: the sim clock (match seconds, stopped by a pause, 0 again on Play again and Restart) of the real
+        /// match the driver runs now, or -1: no world, the backdrop behind the menus, or a replay. ended: the match clock has stopped.</summary>
+        static double MatchClock(out bool ended)
+        {
+            ended = false;
+            Flow.FlowDirector fd = Flow.FlowDirector.Current;
+            SimDriverBehaviour d = fd != null ? fd.Driver : null;
+            if (d == null || d.World == null || d.World.Match == null || d.Request == null || d.Request.Backdrop || d.Request.Replay) return -1;
+            ended = d.World.Match.Phase == CriticalMass.Sim.Core.MatchPhase.Ended;
+            return d.World.Match.Time;
         }
 
         /// <summary>
@@ -293,6 +345,13 @@ namespace CriticalMass.Runtime.Game
             bool wasChecked = _auto.Checked;
             (int step, string reason) = AutoQuality.Judge(_auto.Step, _auto.Ceiling, _sampler.Look(PacedMs()));
             _sampler.Reset();
+            if (!QualityCheck.MenuMayMove(before, step))
+            {
+                // a1-quality-menu: frames behind the menu never lower the step (33.5 ms once here on the Air, usually 8 to 10); only a
+                // running match may. Nothing changes: the check stays as it was.
+                Debug.Log($"[CM.Quality] automatic: kept {QualitySettings.names[AutoQuality.LevelOf(before)]} behind the menu ({reason}); only a running match may lower it");
+                return true;
+            }
             (AutoMemory m, int proven) = QualityCheck.AfterLook(_auto, _provenStep, step, reason, frames, _checkLooks, LoadingLooks);
             if (m.Step < before) _checkLooks++;
             _auto = m;
@@ -313,7 +372,9 @@ namespace CriticalMass.Runtime.Game
     /// (the menu's one look a start stays as before: it may still move the step, exactly as it did).</item>
     /// <item>PLAY before the check is done: the match is drawn at the safe step, the highest step proven on this machine,
     /// or on a fresh profile the lower of the first guess and Low. The first match may look simpler; it does not stutter.</item>
-    /// <item>The check finishes only at a quiet moment: the next menu, or the loading card of a later match.</item>
+    /// <item>The check finishes only at a quiet moment: the next menu. a1-quality-menu: no loading card looks any more, and the
+    /// menu's look may raise or confirm the step, never lower it: only frames of a running match from its fifth second
+    /// lower it (SlowWatch, for the next match), and a step lowered under the first guess lasts that start only.</item>
     /// <item>The level never changes while a match is live: only when a scene is built or behind an opaque card.</item>
     /// <item>A level chosen in Settings, safe mode, -quality and the fixed levels of films and the look tools are not
     /// Automatic: nothing here touches them. Runs that do not measure never owe a check.</item>
@@ -321,6 +382,41 @@ namespace CriticalMass.Runtime.Game
     /// </summary>
     public static class QualityCheck
     {
+        /// <summary>a1-quality-menu: the first seconds of each match, on its own clock, never count (the world is still settling).</summary>
+        public const double SettleSeconds = 5.0;
+
+        /// <summary>a1-quality-menu: a match is in play (pure). flowInMatch: the game flow stands in its match and the match is on
+        /// screen (not the title, menu, setup or results; no online page over it). realMatch: the driver runs a real match (not the
+        /// backdrop behind the menus, not a replay). ended: its clock has stopped. The knocked-out board is not a full page: the
+        /// fight stays in view above it, so it is play.</summary>
+        public static bool MatchInPlay(bool flowInMatch, bool realMatch, bool ended, bool loading, bool paused, bool menuOrTitle, bool warming) =>
+            flowInMatch && realMatch && !ended && !loading && !paused && !menuOrTitle && !warming;
+
+        /// <summary>a1-quality-menu: whether a frame counts for the automatic step down (pure): in play, and from the match clock's
+        /// fifth second (match seconds, so a pause does not use them up; a new match starts its clock again).</summary>
+        public static bool CountsFrame(bool inPlay, double matchSeconds) => inPlay && matchSeconds >= SettleSeconds;
+
+        /// <summary>a1-quality-menu: what the look behind the menu may do (pure): raise the step or confirm it, never lower it.</summary>
+        public static bool MenuMayMove(int step, int judged) => judged >= step;
+
+        /// <summary>a1-quality-menu: a remembered step under the machine's own first guess (pure). Only the game lowers the step in
+        /// machine-profile.json (the player's own pick is another key), so such a step is one the game lowered by itself.</summary>
+        public static bool WasLoweredByTheGame(AutoMemory m, int guessStep) => m.Step < AutoQuality.Clamp(guessStep);
+
+        /// <summary>a1-quality-menu: what machine-profile.json keeps for the next start (pure). A step the game lowered under the
+        /// first guess lasts this start only: the file holds the first guess instead, still to be checked, as a fresh profile
+        /// does, and never a ceiling under it. A step at or above the guess (the menu may raise it) is kept as it is.</summary>
+        public static AutoMemory Remembered(AutoMemory m, int guessStep, string guessReason)
+        {
+            guessStep = AutoQuality.Clamp(guessStep);
+            if (!WasLoweredByTheGame(m, guessStep)) return m;
+            m.Step = guessStep;
+            m.Ceiling = Math.Max(AutoQuality.Clamp(m.Ceiling), guessStep);
+            m.Checked = false;
+            m.Reason = guessReason ?? "";
+            return m;
+        }
+
         /// <summary>Automatic is on: nothing chose a fixed level (pure).</summary>
         public static bool IsAutomatic(bool ready, int playerChoice, bool fixedByRun, bool safeMode) =>
             ready && playerChoice < 0 && !fixedByRun && !safeMode;

@@ -227,5 +227,35 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(0, softer);
             Assert.IsTrue(w.MatchWasSlow, "but the next match starts lower");
         }
+
+        [Test]
+        public void TheWindowStartsAgainWhenFramesStopCounting()
+        {
+            // a1-quality-menu: slow frames before a pause, a menu or the next match never add to a later decision
+            var w = new SlowWatch();
+            Assert.AreEqual(0, Play(w, 50, 6), "one slow window");
+            w.Rest();
+            Assert.AreEqual(0, Play(w, 50, 6), "after a stretch that did not count: one slow window again, not two in a row");
+            var plain = new SlowWatch();
+            Assert.AreEqual(0, Play(plain, 50, 6));
+            Assert.AreEqual(1, Play(plain, 50, 6), "the same frames without the stretch between: two in a row");
+        }
+
+        [Test]
+        public void AProfileTheOldBuildLoweredStartsAtTheFirstGuessAgain()
+        {
+            // a1-quality-menu: the Air, Medium by its first guess, was saved at Low (ceiling Low, checked) after frames behind the menu
+            MachineFacts m = Pc("Apple M1", 5461, 8192);
+            (int guess, string why) = AutoQuality.FirstGuess(m);
+            Assert.AreEqual(AutoQuality.MediumStep, guess);
+            string old = "step=" + AutoQuality.LowStep + "\nceiling=" + AutoQuality.LowStep + "\nchecked=1\nreason=too slow: the picture takes 33.5 ms\ngpu=Apple M1\nram_mb=8192\n";
+            Assert.IsTrue(AutoMemory.TryRead(Lines(old), m, out AutoMemory a));
+            Assert.IsTrue(QualityCheck.WasLoweredByTheGame(a, guess), "only the game lowers this file's step, so it can tell");
+            AutoMemory b = QualityCheck.Remembered(a, guess, why);
+            Assert.AreEqual((guess, guess, false, why), (b.Step, b.Ceiling, b.Checked, b.Reason));
+            Assert.IsTrue(AutoMemory.TryRead(Lines(b.Write()), m, out AutoMemory again));
+            Assert.AreEqual(guess, again.Step, "written so, and read so on the start after");
+            Assert.IsFalse(QualityCheck.WasLoweredByTheGame(again, guess));
+        }
     }
 }
