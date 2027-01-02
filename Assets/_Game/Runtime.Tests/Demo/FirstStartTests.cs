@@ -25,9 +25,10 @@ namespace CriticalMass.Runtime.Tests.Demo
     {
         readonly List<GameObject> _made = new List<GameObject>();
         bool _demo;
+        ControlDevice _device;
 
         [SetUp]
-        public void SetUp() => _demo = DemoBuild.On;
+        public void SetUp() { _demo = DemoBuild.On; _device = ControlBindings.ActiveDevice; }
 
         [TearDown]
         public void TearDown()
@@ -35,6 +36,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             HealSpot.Override = ClassFirst.Override = ClassFirst.First = null;
             TvSize.Override = null;
             DemoBuild.On = _demo;
+            ControlBindings.SetActiveDevice(_device);   // a controller left behind drew its letters on every later page
             foreach (GameObject go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
         }
@@ -371,7 +373,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("They blocked your hit", ActionTags.Whose("Blocked", true, false));
             Assert.AreEqual("You blocked it", ActionTags.Whose("Blocked", true, true));
             Assert.AreEqual("Dodged", ActionTags.Whose("Dodged", true, false));
-            foreach (string s in new[] { ActionTags.HeBlocked, ActionTags.IBlocked }) Assert.AreEqual(WorldWords.Rank("BLOCKED"), WorldWords.Rank(s));
+            foreach (string s in new[] { ActionTags.HeBlocked, ActionTags.IBlocked }) Assert.AreEqual(WorldWords.Rank(ActionTags.Blocked), WorldWords.Rank(s));
         }
 
         [Test]
