@@ -364,7 +364,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     // every counter filled, the hut's too (a stray event must still not make the page name the hut)
                     me.Kills = 4; me.BestMulti = 2; me.HillSeconds = 90; me.Feeds = 5; me.Biomass = 20; me.HealingDone = 200; me.Saves = 2;
                     me.StructuresBuilt = 3; me.StructuresBlown = 2; me.MultiHits = 2; me.OreBanked = 9; me.HutLevelsFunded = 2; me.KaijuKOs = 1;
-                    me.KaijuDamage = 80; me.Damage = 300; me.Deaths = 1; me.LongestLife = 200;
+                    me.KaijuDamage = 80; me.Damage = 300; me.WallsOpened = 2; me.Deaths = 1; me.LongestLife = 200;
                 }
                 ActorStats[] all = { me };
                 int n = EndStory.Praise(me, all, 1, f, true, picked);
@@ -417,6 +417,106 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         // ---------------------------------------------------------------- the counters MatchStats keeps for the page
+
+        [Test]
+        public void AWallIsOpenedOnceByTheOneWhoseBlowTookTheFirstSquare()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Miner, Config = cfg });
+            byte[] wall = MatchStats.CrackedWalls(w.Map, out bool[] opened);
+            var squares = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<int>>();
+            for (int i = 0; i < wall.Length; i++)
+            {
+                Assert.AreEqual(w.Map.Cells[i] == Cell.BreakableIntact, wall[i] != 0, "square " + i);
+                if (wall[i] == 0) continue;
+                if (!squares.TryGetValue(wall[i], out var l)) squares[wall[i]] = l = new System.Collections.Generic.List<int>();
+                l.Add(i);
+            }
+            Assert.AreEqual(6, squares.Count, "four by the hill, two at the egg's yard");
+            CollectionAssert.DoesNotContain(opened, true);
+
+            MatchStats s = MatchStats.Begin(w);
+            ulong before = CriticalMass.Net.StateHash.Of(w);
+            void Break(int who, int cell, byte to) => World.PushEvent(w, SimEventType.WallBreak, who, cell, cell % w.Map.Width + 0.5, cell / w.Map.Width + 0.5, to);
+            var big = new System.Collections.Generic.List<System.Collections.Generic.List<int>>();
+            foreach (var l in squares.Values) if (l.Count == 3) big.Add(l);
+            Assert.AreEqual(4, big.Count);
+            Break(0, big[0][0], Cell.BreakableCracked);
+            s.Consume(w);
+            Assert.AreEqual(0, s.Actors[0].WallsOpened, "cracked is not open");
+            Break(0, big[0][1], Cell.BreakableDestroyed);
+            Break(3, big[0][0], Cell.BreakableDestroyed);
+            Break(0, big[0][2], Cell.BreakableDestroyed);
+            Break(3, big[1][0], Cell.BreakableDestroyed);
+            Break(-1, big[2][0], Cell.BreakableDestroyed);
+            Break(0, big[2][1], Cell.BreakableDestroyed);
+            Break(0, big[3][0], Cell.BreakableDestroyed);
+            s.Consume(w);
+            s.Finish(w);
+            Assert.AreEqual(2, s.Actors[0].WallsOpened, "the first and the fourth; the third was open already");
+            Assert.AreEqual(1, s.Actors[3].WallsOpened);
+            ulong after = CriticalMass.Net.StateHash.Of(w);
+            s.Actors[0].WallsOpened = 99;
+            Assert.AreEqual(after, CriticalMass.Net.StateHash.Of(w), "the count stands outside the checksum");
+            Assert.AreNotEqual(0UL, before);
+        }
+
+        /// <summary>The same match with the record kept and without it ends in the same state, checksum for checksum.</summary>
+        [Test]
+        public void KeepingTheRecordChangesNothingInTheMatch()
+        {
+            ulong Play(bool keep)
+            {
+                GameConfig cfg = GameConfig.CreateDefault();
+                DemoRules.ApplySandbox(cfg);
+                World w = World.CreateWorld(new WorldOptions { Seed = 2, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Miner, Config = cfg });
+                MatchStats s = keep ? MatchStats.Begin(w) : null;
+                InputFrame scratch = SimInput.EmptyInput();
+                ulong sum = 0;
+                for (int t = 0; t < 3000; t++)
+                {
+                    CriticalMass.Sim.Bots.MatchTick.Advance(w, null, scratch);
+                    s?.Consume(w);
+                    if (t % 300 == 299) sum = sum * 31 + CriticalMass.Net.StateHash.Of(w);
+                }
+                return sum;
+            }
+            Assert.AreEqual(Play(false), Play(true));
+        }
+
+        [Test]
+        public void EveryClassIsPraisedForTheWallsItOpened()
+        {
+            EndFacts f = Facts(MatchResult.Crimson, 100, 200);
+            foreach (ClassId c in Enum.GetValues(typeof(ClassId)))
+            {
+                ActorStats me = Me(c);
+                me.Deaths = 2;
+                var all = new[] { me };
+                var picked = new EndPraise[2];
+                me.WallsOpened = 1;
+                EndStory.Praise(me, all, 1, f, true, picked);
+                Assert.AreEqual(EndPraise.WallsOpened, picked[0], c.ToString());
+                Assert.AreEqual("You opened 1 wall.", EndStory.Line(EndPraise.WallsOpened, me, all, 1, f, true));
+                me.WallsOpened = 3;
+                Assert.AreEqual("You opened 3 walls.", EndStory.Line(EndPraise.WallsOpened, me, all, 1, f, true));
+                EndStory.Praise(me, all, 1, f, false, picked);
+                CollectionAssert.DoesNotContain(picked, EndPraise.WallsOpened, "events were missed: the number could be too small");
+                me.WallsOpened = 0;
+                EndStory.Praise(me, all, 1, f, true, picked);
+                CollectionAssert.DoesNotContain(picked, EndPraise.WallsOpened, "no wall, no word");
+            }
+            ActorStats miner = Me(ClassId.Miner);
+            miner.Deaths = 2; miner.WallsOpened = 2; miner.Kills = 3; miner.HillSeconds = 60;
+            var two = new EndPraise[2];
+            EndStory.Praise(miner, new[] { miner }, 1, f, true, two);
+            Assert.AreEqual(EndPraise.WallsOpened, two[0], "it is a Miner's job");
+            ActorStats warrior = Me(ClassId.Warrior);
+            warrior.Deaths = 2; warrior.WallsOpened = 2; warrior.Kills = 3; warrior.HillSeconds = 60;
+            EndStory.Praise(warrior, new[] { warrior }, 1, f, true, two);
+            CollectionAssert.DoesNotContain(two, EndPraise.WallsOpened, "a Warrior hears of his own job first");
+        }
 
         [Test]
         public void StatsCountFeedsKaijuDamageAndTheLongestLife()
