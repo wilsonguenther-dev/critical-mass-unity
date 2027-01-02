@@ -186,12 +186,17 @@ namespace CriticalMass.Runtime.Menus
         }
 
         /// <summary>Opens setup for a team, focused on SelectedClass. onConfirm gets the chosen class; onBack runs on back.</summary>
-        public static ClassSelect ShowSetup(TeamId team, Action<ClassId> onConfirm = null, Action onBack = null)
+        public static ClassSelect ShowSetup(TeamId team, Action<ClassId> onConfirm = null, Action onBack = null) =>
+            ShowSetup(team, SelectedClass, onConfirm, onBack);
+
+        /// <summary>Opens setup focused on focus, a suggestion only: SelectedClass is left as it is until a class is confirmed
+        /// (ConfirmSetup), so backing out changes nothing that is kept.</summary>
+        public static ClassSelect ShowSetup(TeamId team, ClassId focus, Action<ClassId> onConfirm, Action onBack)
         {
             ClassSelect s = Ensure();
             // Owner walk 1: the click that opened this screen (a mode card, a double-click) must not also pick a class.
             MenuItem.SubmitBlockedUntil = Mathf.Max(MenuItem.SubmitBlockedUntil, Time.unscaledTime + CriticalMass.Runtime.Flow.FlowScreen.SubmitGuardSeconds);
-            s.OpenSetup(team, SelectedClass, onConfirm, onBack);
+            s.OpenSetup(team, focus, onConfirm, onBack);
             return s;
         }
 
