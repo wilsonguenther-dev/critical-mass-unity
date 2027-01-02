@@ -79,6 +79,16 @@ namespace CriticalMass.Runtime.View.Anim
             return p;
         }
 
+        /// <summary>How far out from the last ground that bore him the body goes: clear of the rim's rock on every side, corners too.</summary>
+        public const float EdgeOut = 2.2f, EdgeApex = 0.5f;
+
+        /// <summary>Off the island (the rule: DemoHooks.Edge.cs): a short arc out over the rim and down into the clouds, upright, nothing to bounce on.</summary>
+        public static LaunchPlan OverTheEdge(double dirX, double dirZ, float motionScale = 1f) => new LaunchPlan
+        {
+            DirX = (float)dirX, DirZ = (float)dirZ, Distance = EdgeOut, Apex = EdgeApex * motionScale, Falls = true,
+            Flight = 2f * (float)Math.Sqrt(2f * EdgeApex / Gravity),
+        };
+
         /// <summary>Wall seconds from the death to the end of the slide.</summary>
         public static float Duration(in LaunchPlan p) => p.Flight * (1f + Restitution) + SlideSeconds;
 

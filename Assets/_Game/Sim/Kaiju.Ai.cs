@@ -90,7 +90,11 @@ namespace CriticalMass.Sim.Core
                 double uz = d > 1e-6 ? dz / d : JsMath.Sin(id * 2.39996);
                 double kd = p.SlamKnockCentre + (p.SlamKnockEdge - p.SlamKnockCentre) * (d / R);
                 if (Damage.ApplyHit(w, id, kc.SlamDamage * share, Damage.KaijuSlamSource, k.TelegraphX, k.TelegraphZ, DamageCause.KaijuSlam,
-                    ux, uz, knock ? kd * Damage.KaijuThrow(w) : 0, knock ? w.Dur.SlamStun : 0) > 0) hits++;
+                    ux, uz, knock ? kd * Damage.KaijuThrow(w) : 0, knock ? w.Dur.SlamStun : 0) > 0)
+                {
+                    hits++;
+                    if (knock) DemoHooks.SlamOver(w, id, ux, uz, kd * Damage.KaijuThrow(w));   // demo-hook
+                }
                 DemoHooks.KaijuHit(w, id);   // demo-hook
             }
             k.SlamCd = KaijuTypes.SlamCooldown(w);

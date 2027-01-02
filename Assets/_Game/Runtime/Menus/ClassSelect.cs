@@ -655,7 +655,8 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(_hint, s);
         }
 
-        bool RespawnWanted() => RespawnPage() && !_driver.World.Actors[LocalSeat.Actor].Alive;
+        /// <summary>Who went over the edge is seen falling first: the board waits until he is gone (DemoHooks.Falling).</summary>
+        bool RespawnWanted() => RespawnPage() && !_driver.World.Actors[LocalSeat.Actor].Alive && !DemoHooks.Falling(_driver.World, LocalSeat.Actor);
 
         bool RespawnPage()
         {

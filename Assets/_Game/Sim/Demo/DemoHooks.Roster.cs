@@ -300,7 +300,7 @@ namespace CriticalMass.Sim.Core
                 LeaveLoad(w, id);
                 ForgetOldClass(w, id);
                 a.PendingClass = cls;
-                a.RespawnIn = 0;
+                a.RespawnIn = WaitsAnyway(w, id);
                 return;
             }
             if (a.Cls == cls) return;

@@ -535,7 +535,7 @@ namespace CriticalMass.Runtime.View.Effects
             // b16 (audit missing list: death fling): a Death without a direction (the sim gives one only with knockback physics)
             // flings away from the killing blow's source: the killer's body, the Kaiju, else no fling (a fall, a blast in place).
             if (dx * dx + dz * dz < 1e-12) KillerDir(w, e.B, e.X, e.Z, out dx, out dz);
-            LaunchPlan p = DeathLaunch.Plan(w.Map, e.X, e.Z, dx, dz, CombatFeed.TierOf(e.Value, false), e.B, motion);
+            LaunchPlan p = e.Cause == DamageCause.Fall ? DeathLaunch.OverTheEdge(dx, dz, motion) : DeathLaunch.Plan(w.Map, e.X, e.Z, dx, dz, CombatFeed.TierOf(e.Value, false), e.B, motion);
             _launch[e.A] = p;
             if (p.Distance <= 0f || _bus == null || p.Falls) return;
             double lx = e.X + p.DirX * p.Distance, lz = e.Z + p.DirZ * p.Distance;

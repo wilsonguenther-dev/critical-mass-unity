@@ -51,13 +51,15 @@ namespace CriticalMass.Runtime.Menus
         };
 
         public static bool ByFighter(int killer, DamageCause cause) => killer >= 0 && cause != DamageCause.Fall && cause != DamageCause.Crush;
+        /// <summary>A fall that an enemy's hit began: that enemy's knock-out (DemoHooks.Edge.cs).</summary>
+        public static bool HitThenFell(int killer, DamageCause cause) => cause == DamageCause.Fall && (killer >= 0 || killer == Damage.KaijuSource);
         public static bool ByKaiju(DamageCause cause) => cause == DamageCause.KaijuMelee || cause == DamageCause.KaijuSlam;
 
         /// <summary>The big line: "Crimson Miner", "The kaiju", or what happened when nobody did it.</summary>
         public static string Who(int killer, DamageCause cause, TeamId team, ClassId cls)
         {
-            if (ByFighter(killer, cause)) return DemoHudWords.TeamName(team) + " " + KillWords.ClassName(cls);
-            if (ByKaiju(cause)) return "The kaiju";
+            if (ByFighter(killer, cause) || (HitThenFell(killer, cause) && killer >= 0)) return DemoHudWords.TeamName(team) + " " + KillWords.ClassName(cls);
+            if (ByKaiju(cause) || HitThenFell(killer, cause)) return "The kaiju";
             return cause == DamageCause.Fall ? "A long fall" : cause == DamageCause.Crush ? "Falling stone" : "An accident";
         }
 
@@ -66,6 +68,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (cause == DamageCause.KaijuSlam) return "Slammed the ground next to you";
             if (cause == DamageCause.KaijuMelee) return "Hit you with its claws";
+            if (HitThenFell(killer, cause)) return "Hit you, then you fell";
             if (cause == DamageCause.Fall) return "You dropped too far";
             if (cause == DamageCause.Crush) return "A pillar came down on you";
             if (killer < 0) return string.Empty;
@@ -371,14 +374,15 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _heads.Count; i++) WoodSprites.Set(_heads[i], WoodSprites.For(_headParts[i], a.Team));   // he comes back on his own team
             int by = a.LastAttacker;
             DamageCause cause = a.LastCause;
-            bool fighter = KnockedOutWords.ByFighter(by, cause) && by < w.ActorCount;
+            bool fell = KnockedOutWords.HitThenFell(by, cause);
+            bool fighter = (KnockedOutWords.ByFighter(by, cause) || (fell && by >= 0)) && by < w.ActorCount;
             if (!fighter && by >= 0) by = -1;
             TeamId team = fighter ? w.Actors[by].Team : a.Team;
             ClassId cls = fighter ? w.Actors[by].Cls : a.Cls;
             HudText.Set(_who, KnockedOutWords.Who(by, cause, team, cls));
             HudText.Set(_how, KnockedOutWords.How(by, cause, cls));
             _who.color = fighter ? CMTokens.ParseHex(team == TeamId.Azure ? "#8CE8FF" : "#FF8C8C") : MenuLook.Heading;
-            if (KnockedOutWords.ByKaiju(cause)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
+            if (KnockedOutWords.ByKaiju(cause) || (fell && !fighter)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
             else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             Shown = true;
             _stays = false;

@@ -96,6 +96,7 @@ namespace CriticalMass.Sim.Core
         public static void Step(World w, int i, double dt)
         {
             Actor a = w.Actors[i];
+            if (DemoHooks.SlamCarries(w, i, dt)) return;   // demo-hook: a stomp throws him over the rim
             if (a.KVx == 0 && a.KVz == 0) return;
             Collide.MoveActor(w, i, a.KVx * dt, a.KVz * dt);
             double k = DecayPerTick(w.Config);

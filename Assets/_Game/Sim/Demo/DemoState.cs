@@ -42,12 +42,15 @@ namespace CriticalMass.Sim.Core
         /// <summary>Whom the kaiju spares; null (and not hashed) unless DemoConfig.FairClaw is on.</summary>
         public FairClawDemoState Fair;
 
+        /// <summary>Who falls off the island; null (and not hashed) unless DemoConfig.Edge is on.</summary>
+        public EdgeDemoState Edge;
+
         /// <summary>The world's demo state, or null when the switch is off or the rules are not Full.</summary>
         public static DemoState Create(GameConfig cfg)
         {
             DemoConfig d = cfg.Depth.Demo;
             if (d == null || !d.On || cfg.Depth.Classic || cfg.Physics.Classic) return null;
-            return new DemoState { Waking = d.Waking.On ? new WakingDemoState() : null, Picks = d.QuickPicks.On ? new QuickPicksDemoState() : null, Fair = d.FairClaw.On ? new FairClawDemoState() : null };
+            return new DemoState { Waking = d.Waking.On ? new WakingDemoState() : null, Picks = d.QuickPicks.On ? new QuickPicksDemoState() : null, Fair = d.FairClaw.On ? new FairClawDemoState() : null, Edge = d.Edge.On ? new EdgeDemoState() : null };
         }
 
         /// <summary>World.CreateWorld, once the actor arrays exist: size every array here, never in a tick.</summary>
@@ -60,6 +63,7 @@ namespace CriticalMass.Sim.Core
             Bots.Init(w);
             Picks?.Init(w);
             Fair?.Init(w);
+            Edge?.Init(w);
         }
 
         /// <summary>World.InitWorld (CreateWorld and ResetWorld), after every fighter stands at its spawn: back to the match start.</summary>
@@ -78,6 +82,7 @@ namespace CriticalMass.Sim.Core
             Waking?.Reset();
             Picks?.Reset();
             Fair?.Reset();
+            Edge?.Reset(w);
         }
     }
 }

@@ -68,6 +68,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju does not strike somebody it has just stunned: DemoHooks.FairClaw.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public FairClawDemoConfig FairClaw = new FairClawDemoConfig();
 
+        /// <summary>A stomp throws fighters off the island and a player can leap off it: DemoHooks.Edge.cs. Fingerprinted only while it is on.</summary>
+        public EdgeDemoConfig Edge = new EdgeDemoConfig();
+
         /// <summary>A TNT's own share at the edge and its own fuse: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public BigBangDemoConfig BigBang = new BigBangDemoConfig();
 
@@ -90,6 +93,7 @@ namespace CriticalMass.Sim.Config
             c.QuickPicks = QuickPicks.Clone();
             c.FairClasses = FairClasses.Clone();
             c.FairClaw = FairClaw.Clone();
+            c.Edge = Edge.Clone();
             c.BigBang = BigBang.Clone();
             return c;
         }

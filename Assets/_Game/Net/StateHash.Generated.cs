@@ -4,6 +4,7 @@
 // World and BotsState is mixed, in name order, except (each with its reason):
 //   BotFields.Dist: the bots' flow fields: rebuilt from the hashed grid; Version per field is hashed
 //   BotsState.LastTick: bookkeeping of the last GetBotsState call (the view's ShiverWatch calls it between ticks too)
+//   EdgeDemoState.Sky: open sky on the untouched map: read off the map when the match begins, never written after
 //   FlowField.Dist: a distance field: rebuilt from the hashed grid; its Version is hashed
 //   KaijuNav.Clear: the Kaiju's shadow grid: rebuilt from the hashed cells whenever ClearGridVersion (hashed) moves
 //   KaijuNav.Region: clearance regions: rebuilt with the shadow grid
@@ -336,6 +337,7 @@ namespace CriticalMass.Net
             M(ref h, o.BoardOpened ? 1 : 2);
             H_BotsDemoState(ref h, o.Bots);
             M(ref h, o.Dropped);
+            if (o.Edge != null) H_EdgeDemoState(ref h, o.Edge);
             if (o.Fair != null) H_FairClawDemoState(ref h, o.Fair);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);
@@ -1151,6 +1153,23 @@ namespace CriticalMass.Net
             M(ref h, o.StruckTick);
             M(ref h, o.Unseen);
             M(ref h, o.Wave ? 1 : 2);
+        }
+
+        private static void H_EdgeDemoState(ref ulong h, global::CriticalMass.Sim.Core.EdgeDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.BeastTick);
+            A(ref h, o.FellTick);
+            A(ref h, o.HitBy);
+            A(ref h, o.HitTick);
+            A(ref h, o.Near);
+            A(ref h, o.Over);
+            A(ref h, o.RimX);
+            A(ref h, o.RimZ);
+            // Sky: not hashed (see the header)
+            A(ref h, o.ToldTick);
+            A(ref h, o.ToldX);
+            A(ref h, o.ToldZ);
         }
 
         private static void H_FairClawDemoState(ref ulong h, global::CriticalMass.Sim.Core.FairClawDemoState o)
