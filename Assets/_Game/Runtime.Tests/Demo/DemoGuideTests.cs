@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),
                 (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, null), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your team"), (GuideStep.Heal, "Left click a hurt teammate to heal"), (GuideStep.KeepUp, "Heal your team: that's your job"),
-                (GuideStep.Pillar, "Knock over the pillar to make a ramp"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing in the ring scores"),
+                (GuideStep.Pillar, "Hit the pillar: it falls into a slope you can climb"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing on the hill scores"),
                 (GuideStep.HillWins, null), (GuideStep.EggNews, null),
                 (GuideStep.Gather, "Hold E at biomass to pick it up, then feed the egg"), (GuideStep.Feed, "Hold E at biomass to pick it up, then feed the egg"),
             })
@@ -419,7 +419,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (int k = 0; k < 2; k++)
             {
                 FirstMinutes.Override = true;
-                Assert.AreEqual("Standing in the ring scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
+                Assert.AreEqual("Standing on the hill scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
                 FirstMinutes.Override = false;
                 Assert.AreEqual("You are on the hill: your team scores", DemoGuide.Line(GuideStep.Stand, KaijuState.Egg, TeamId.Azure));
                 Assert.AreSame(DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), DemoGuide.Line(GuideStep.Gather, KaijuState.Egg, TeamId.Azure), "nothing is built per frame");
