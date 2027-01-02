@@ -596,7 +596,7 @@ namespace CriticalMass.Runtime.Hud
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
-            else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
+            else if (down) Set(_kaijuTime, DemoHudWords.Clock(HonestCard.Clock(s.KaijuDownFor, s.ClockRemaining, s.FreePlay)));
             Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.SideLine(s.Kaiju, down)) : down && DemoHudWords.Nobodys(s.Kaiju) ? DemoHudWords.NobodyNow : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
@@ -609,7 +609,8 @@ namespace CriticalMass.Runtime.Hud
             }
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
-            Set(_kaijuNote, down ? (View.Demo.KaijuSide.On || SecondHalf.On) && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            Set(_kaijuNote, down ? HonestCard.Note(s.KaijuDownFor, s.ClockRemaining, s.FreePlay) : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
         }
 
         void Tug(bool on, double azure, double crimson)
