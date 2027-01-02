@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 24;   // 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 25;   // 25: the grown kaiju's skin at 2048, his moss edge in an alpha; 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -129,15 +129,18 @@ namespace CriticalMass.Editor.Art
         public const int BaseMapMax = 1024;
         /// <summary>The same for the results page's detailed fighter, a metre high on the screen: BC7, as many bytes as DXT5 and no colour steps.</summary>
         public const int ResultPictureMax = 2048;
+        /// <summary>The grown kaiju's skin and light: in third person he fills half the screen, at 1024 one texel was eight pixels wide.</summary>
+        public const int GrownKaijuMax = 2048;
+        static bool IsGrownSkin(string path) => path.Contains("/KaijuGrown/");
 
         /// <summary>The same settings as the two textured pilots: colour space on, the alpha kept as a plain number (it is the team
         /// mask, never see-through), mipmaps, 1 byte a texel on desktop.</summary>
-        void BaseMapSettings(int max, bool colour = true, bool fine = false)
+        void BaseMapSettings(int max, bool colour = true, bool fine = false, bool smooth = false)
         {
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = colour;
-            ti.alphaSource = colour ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            ti.alphaSource = TextureImporterAlphaSource.FromInput;   // the corruption picture of the grown kaiju has the soft edge of his moss there
             ti.alphaIsTransparency = false;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.filterMode = FilterMode.Bilinear;
@@ -148,7 +151,7 @@ namespace CriticalMass.Editor.Art
             if (fine) ti.anisoLevel = 4;   // the results page shows bevels nearly edge on
             TextureImporterPlatformSettings s = ti.GetPlatformTextureSettings("Standalone");
             s.overridden = true;
-            s.format = colour && !fine ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not
+            s.format = colour && !fine && !smooth ? TextureImporterFormat.DXT5 : TextureImporterFormat.BC7;   // three separate numbers a texel: DXT mixes them, BC7 does not
             s.textureCompression = TextureImporterCompression.Compressed;
             s.maxTextureSize = max;
             ti.SetPlatformTextureSettings(s);
@@ -157,6 +160,7 @@ namespace CriticalMass.Editor.Art
         private void OnPreprocessTexture()
         {
             if (ArtMapping.IsResultPicture(assetPath)) { BaseMapSettings(ResultPictureMax, fine: true); return; }
+            if (IsGrownSkin(assetPath) && (IsBaseMap(assetPath) || IsGlowMap(assetPath))) { BaseMapSettings(GrownKaijuMax, smooth: true); return; }
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsGlowMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsCorruptMap(assetPath)) { BaseMapSettings(BaseMapMax, false); return; }

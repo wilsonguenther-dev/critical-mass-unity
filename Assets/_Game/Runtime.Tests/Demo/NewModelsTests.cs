@@ -829,11 +829,12 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
             Texture2D t = ArtMaterials.BaseMapOf(spec);
             Assert.IsNotNull(t);
-            Assert.LessOrEqual(Mathf.Max(t.width, t.height), ArtImportPostprocessor.BaseMapMax);
+            bool grown = spec.BaseMap.StartsWith("KaijuGrown/", StringComparison.Ordinal);
+            Assert.LessOrEqual(Mathf.Max(t.width, t.height), grown ? ArtImportPostprocessor.GrownKaijuMax : ArtImportPostprocessor.BaseMapMax);
             Assert.Greater(t.mipmapCount, 1);
             Assert.IsFalse(t.isReadable);
             var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t));
-            Assert.AreEqual(TextureImporterFormat.DXT5, ti.GetPlatformTextureSettings("Standalone").format, "1 byte a pixel on desktop");
+            Assert.AreEqual(grown ? TextureImporterFormat.BC7 : TextureImporterFormat.DXT5, ti.GetPlatformTextureSettings("Standalone").format, "1 byte a pixel on desktop");
         }
 
         [TestCaseSource(nameof(NewFighters))]

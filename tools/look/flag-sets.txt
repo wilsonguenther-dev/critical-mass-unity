@@ -139,3 +139,5 @@ zoom-above | 1500 | 0 | -demoTour -tourPart zoom-above -zoomAbove -noDynamicScal
 # One match from its first second to its results in one film, played by the autopilot. The view is the player's setting: demo-look.yml sets third person for the part
 # match-third. whole-match walks with the keys as they lie from above, so it cannot be played in third person.
 film-third | 2300 | 0 | -sandbox -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 2200 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 960x540 -matchVideoMaxSeconds 540 -soundVolume 1 -quality High
+# The grown kaiju a few steps before the lens, from the front, from his side and from above, for each side: his skin has to be as clean as the walls behind him.
+kaiju-close | 600 | 0 | -demoTour -tourPart kaiju-close -tourSize 1920x1080 -noDynamicScale -quality High

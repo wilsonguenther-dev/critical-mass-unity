@@ -171,6 +171,8 @@ wood because gathering is off.
   scores in the first 15 seconds (`DemoConfig.HillOpensAfter`, 0 by default). The page with all controls opens only when asked for, never by itself.
   `GuideHatch` (off; `-guideHatch`, needs `FirstMinutes`) lets the hatchling in the corner say the same words instead of the goal line.
   No line names F1, the demo tools or what they set.
+- **The grown kaiju close by:** his skin and light are 2048 (`ArtImportPostprocessor.GrownKaijuMax`), the soft edge of his moss is the alpha of
+  `Kaiju_Grown_Corrupt`, and `CMToonKaijuMoss` draws that edge where a texel is wider than a pixel. Film: `kaiju-close`.
 - **Whose kaiju:** `KaijuSide` (off; `-kaijuSide` in a film): a ring in its side's colour under the hatched kaiju, closed and double for Azure, toothed
   for Crimson; none under the young one. Down, the ring is a clock, stars go round over it and the word says "Back in 32" (`View/Demo/KaijuSide.cs`).
 - **A knot from above,** two looks for the owners, each alone. `ClearKnot` (off; `-clearKnot` in a film): no team colour over the face, hair, hat and

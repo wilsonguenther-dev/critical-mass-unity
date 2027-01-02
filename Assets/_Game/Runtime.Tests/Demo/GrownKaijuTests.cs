@@ -621,6 +621,42 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(ArtMaterials.AsPainted(ArtMapping.Spec(ArtMapping.WarriorNew)), "and so do the fighters");
         }
 
+        /// <summary>The soft edge of the moss rides in the corruption picture: the shader reckons in texels of a 2048 skin, and a picture of one even number there has no edge.</summary>
+        [Test]
+        public void TheSkinIsAsFineAsTheShaderReckonsAndTheMossHasItsEdge()
+        {
+            const string dir = "Assets/_Game/Art/Kaiju/Grown/Resources/KaijuGrown/Kaiju_Grown_";
+            StringAssert.Contains("#define KAIJU_SKIN_TEXELS " + ArtImportPostprocessor.GrownKaijuMax + ".0", System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/CMToonCommon.hlsl"));
+            foreach ((string file, int side) in new[] { ("Base", 2048), ("Glow", 2048), ("Corrupt", 1024) })
+            {
+                byte[] head = System.IO.File.ReadAllBytes(dir + file + ".png");
+                Assert.AreEqual(side, head[16] << 24 | head[17] << 16 | head[18] << 8 | head[19], file);
+                Assert.AreEqual(6, head[25], file + " has an alpha");
+            }
+            var skin = new Texture2D(2, 2);
+            var map = new Texture2D(2, 2);
+            try
+            {
+                skin.LoadImage(System.IO.File.ReadAllBytes(dir + "Base.png"));
+                map.LoadImage(System.IO.File.ReadAllBytes(dir + "Corrupt.png"));
+                int moss = 0, green = 0, soft = 0;
+                for (int y = 4; y < 1024; y += 8)
+                    for (int x = 4; x < 1024; x += 8)
+                    {
+                        float a = map.GetPixel(x, y).a;
+                        if (a > 0.02f && a < 0.98f) soft++;
+                        if (a < 0.6f) continue;
+                        moss++;
+                        Color c = skin.GetPixel(x * 2, y * 2);
+                        if (c.g > c.r && c.g > 1.5f * c.b) green++;
+                    }
+                Assert.Greater(moss, 300);
+                Assert.Greater(soft, 300, "a soft height, not a yes or no");
+                Assert.Greater(green, moss * 0.7f, "over the moss of the skin");
+            }
+            finally { Object.DestroyImmediate(skin); Object.DestroyImmediate(map); }
+        }
+
         [Test]
         public void ThePicturesAreOnAndCorruptionIsPlainNumbers()
         {
@@ -631,7 +667,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             {
                 var t = (Texture2D)m.GetTexture(p);
                 Assert.IsNotNull(t, p);
-                Assert.AreEqual(1024, t.width, p);
+                Assert.AreEqual(p == "_KaijuCorruptMap" ? 1024 : ArtImportPostprocessor.GrownKaijuMax, t.width, p);
                 Assert.Greater(t.mipmapCount, 1, p);
                 Assert.IsFalse(t.isReadable, p);
                 Assert.AreEqual(p != "_KaijuCorruptMap", ((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t))).sRGBTexture, p);
