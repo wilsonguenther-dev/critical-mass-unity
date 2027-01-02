@@ -20,4 +20,5 @@ egg-race | egg-race | egg-race-on | race-*, last-minute
 cracked-stone | cracked-stone | - | cracked-*
 clear-knot | clear-knot | clear-knot-on | knot-above-*, knot-third-*
 clear-knot | clear-knot | player-on-top | knot-above-*
+clear-knot | clear-knot | find-me-on | knot-above-*, knot-third-*
 clear-knot | clear-knot | - | why-*

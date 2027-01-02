@@ -478,10 +478,33 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Bind(ClassIds.All[i], Team, _scale);
             _shownPending = (ClassId)(-1);
             ClassId next = NextClass(w);
+            _staying = _picked = false;
+            _mayStay = _board != null && (!ReferenceEquals(w, _outIn) || w.Tick < _outTick);
+            _outIn = w;
+            _outTick = w.Tick;
             _board?.Open(w, LocalSeat.Actor);
             ShowPending(next);
             Select(RespawnTile(next));
             UpdateHint();
+        }
+
+        // the first knock-out of a match: five seconds are too short to read six classes for the first time
+        World _outIn;
+        int _outTick;
+        bool _mayStay, _staying, _picked;
+
+        /// <summary>He is back in the match, and the row of classes stays until he picks one or plays on. When he comes back is the match's own business and no later for it.</summary>
+        public bool Staying => _staying;
+
+        void StayOrClose()
+        {
+            World w = _driver != null ? _driver.World : null;
+            EventSystem es = EventSystem.current;
+            bool plays = w == null || !ReferenceEquals(w, _outIn) || KnockedOutWords.Plays(w.Inputs[LocalSeat.Actor], es != null && es.IsPointerOverGameObject());
+            if (!_mayStay || _picked || plays || !RespawnPage()) { CloseRespawn(true); return; }
+            if (_staying) return;
+            _staying = true;
+            _board.Stay();
         }
 
         ClassTile RespawnTile(ClassId c) => _board != null ? _board.Tiles[(int)c] : _respawnTiles[(int)c].Tile;
@@ -490,6 +513,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (Mode != SelectMode.Respawn) return;
             Mode = SelectMode.None;
+            _staying = false;
             _board?.Close();
             if (deselect) DeselectIfOurs();
             if (_respawnPage != null) _respawnPage.gameObject.SetActive(false);
@@ -536,6 +560,16 @@ namespace CriticalMass.Runtime.Menus
         {
             FindGame();
             if (_input == null) return;
+            if (_staying)   // he stands: the rules take a class only from who is knocked out, so it is kept for then, like a pick in the pause menu
+            {
+                CloseRespawn(true);
+                if (!Spectator.ClassSwitch.Request(_driver.World, cls)) return;
+                SelectedClass = cls;
+                RespawnPicked?.Invoke(cls);
+                return;
+            }
+            _picked = true;
+            Spectator.ClassSwitch.Clear();   // this is his last word, not what he kept for now before
             _input.State.QueueClassPick(cls);
             SelectedClass = cls;
             ShowPending(cls);
@@ -580,14 +614,15 @@ namespace CriticalMass.Runtime.Menus
             HudText.Set(_hint, s);
         }
 
-        bool RespawnWanted()
+        bool RespawnWanted() => RespawnPage() && !_driver.World.Actors[LocalSeat.Actor].Alive;
+
+        bool RespawnPage()
         {
             if (!AutoRespawn || _driver == null || _input == null) return false;
             World w = _driver.World;
             if (w == null || w.ActorCount < 1 || w.Match.Phase == MatchPhase.Ended || CriticalMass.Runtime.Flow.GameFlow.State == CriticalMass.Runtime.Flow.FlowState.Results) return false;
             if (_driver.HumanAutopilot || _input.State.Paused || ControlsCardScreen.IsOpen || LoadingScreen.IsOpen) return false;
-            if (_driver.GetComponent<TitleScreen>() != null) return false;
-            return !w.Actors[LocalSeat.Actor].Alive;
+            return _driver.GetComponent<TitleScreen>() == null;
         }
 
         void Update()
@@ -597,7 +632,8 @@ namespace CriticalMass.Runtime.Menus
             {
                 bool want = RespawnWanted();
                 if (want && Mode == SelectMode.None) OpenRespawn();
-                else if (!want && Mode == SelectMode.Respawn) CloseRespawn(true);
+                else if (want && _staying) { CloseRespawn(true); OpenRespawn(); }   // knocked out again while he was reading
+                else if (!want && Mode == SelectMode.Respawn) StayOrClose();
             }
             if (Mode == SelectMode.None) return;
             ControlBindings.Sample();

@@ -505,7 +505,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheKaijuBoxSaysWhoItFightsForAfterTheHatch()
         {
-            Assert.AreEqual("Hatches in", DemoHudWords.Kaiju(KaijuState.Egg, false));
+            Assert.AreEqual("Egg opens", DemoHudWords.Kaiju(KaijuState.Egg, false));
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
@@ -548,7 +548,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Build(root.transform);
                 w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // the egg box and the news are there
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.Contains("Hatches in|1:12|", Shown(v.Box(DemoBox.Kaiju)));
+                StringAssert.Contains("Egg opens|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
                 StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);

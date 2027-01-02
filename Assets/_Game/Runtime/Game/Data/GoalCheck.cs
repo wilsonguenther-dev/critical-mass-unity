@@ -17,6 +17,7 @@ namespace CriticalMass.Runtime.Game
         public double ToHill;
         public bool OnPad;
         public KaijuState Kaiju;
+        public HillState Hill;
 
         public static GoalFacts Of(World w, int me)
         {
@@ -25,6 +26,7 @@ namespace CriticalMass.Runtime.Game
             Actor a = w.Actors[me];
             f.Cls = a.Cls;
             f.Team = a.Team;
+            f.Hill = w.Match.HillState;
             f.Alive = a.Alive;
             f.Carry = a.Carry;
             f.Load = a.CarryAmount + a.CarryMeat;
@@ -64,6 +66,12 @@ namespace CriticalMass.Runtime.Game
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
             if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
+            if (Says("point a second"))
+            {
+                HillState whose = Says("your team") ? (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) : Says("azure") ? HillState.Azure : HillState.Crimson;
+                return f.Hill != whose ? "they do not hold the hill" : null;
+            }
+            if (Says("more than") && Says(f.Team.ToString())) return "that is his own team";
             if (Says("healing spot")) return !f.OnPad ? "he is not on the healing spot" : null;
             if (Says("nothing eats this")) return f.Load == 0 ? "he carries nothing" : f.Egg ? "there is an egg to feed" : null;
             if (Says("it chose") || Says("the kaiju chose"))

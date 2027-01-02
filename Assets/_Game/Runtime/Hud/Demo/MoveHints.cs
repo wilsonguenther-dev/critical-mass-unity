@@ -119,7 +119,7 @@ namespace CriticalMass.Runtime.Hud
     public static class MoveHints
     {
         public const string JumpKey = "cm.hint.jump", DashKey = "cm.hint.dash", HitKey = "cm.hint.hit";
-        public const string JumpWords = "jump over it", DashWords = "dash";
+        public const string JumpWords = "jump over it", DashWords = "dash to get there faster", DodgeWords = "dash to dodge";
         /// <summary>Before and behind the key: "In reach: [key] hit now".</summary>
         public const string ReachWords = "In reach:", HitWords = "hit now";
         /// <summary>For so long a free stretch is reason enough for the first time; the second time it always is.</summary>
@@ -131,11 +131,11 @@ namespace CriticalMass.Runtime.Hud
         static bool _read;
         static World _world;
         static int _tick;
-        static bool _jump, _dash, _ready, _hit;
+        static bool _jump, _dash, _ready, _hit, _foe;
 
         public static MoveHint Now => Lessons.Now;
         /// <summary>What the prompt says behind the key.</summary>
-        public static string Words => Lessons.Now == MoveHint.Hit ? HitWords : Lessons.Now == MoveHint.Dash ? DashWords : JumpWords;
+        public static string Words => Lessons.Now == MoveHint.Hit ? HitWords : Lessons.Now == MoveHint.Dash ? (_foe ? DodgeWords : DashWords) : JumpWords;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Forget()
@@ -143,7 +143,7 @@ namespace CriticalMass.Runtime.Hud
             Lessons.Forget();
             _read = false;
             _world = null;
-            _jump = _dash = _ready = _hit = false;
+            _jump = _dash = _ready = _hit = _foe = false;
         }
 
         /// <summary>One frame of a match: what the prompt should name now.</summary>
@@ -168,7 +168,9 @@ namespace CriticalMass.Runtime.Hud
                 if (w.Actors[me].AirLen > 0) Did(MoveHint.Jump, JumpKey);
                 if (Dodge.Active(w, me)) Did(MoveHint.Dash, DashKey);
                 _jump = Lessons.Left(MoveHint.Jump) && MoveCues.JumpHelps(w, me);
-                _dash = Lessons.Left(MoveHint.Dash) && (EnemyNear(w, me) || (OnTheWay(w.Match.Time, Lessons.Shown(MoveHint.Dash)) && HillGuide.Has && HillGuide.Metres > WayLeft
+                bool foe = Lessons.Left(MoveHint.Dash) && EnemyNear(w, me);
+                if (Lessons.Now != MoveHint.Dash || foe) _foe = foe;   // the reason stays the one it came with, until an enemy is the better one
+                _dash = Lessons.Left(MoveHint.Dash) && (foe || (OnTheWay(w.Match.Time, Lessons.Shown(MoveHint.Dash)) && HillGuide.Has && HillGuide.Metres > WayLeft
                     && MoveCues.DashHelps(w, me, HillGuide.X, HillGuide.Z)));
                 _ready = (_dash || Lessons.Now == MoveHint.Dash) && MoveCues.DashReady(w, me);
                 _hit = Lessons.Left(MoveHint.Hit) && InReach.Foe(w, me) >= 0;

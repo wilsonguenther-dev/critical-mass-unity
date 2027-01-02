@@ -280,8 +280,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             watch.Step(true, 4);
             Assert.AreEqual(0, watch.Step(false, 0), "he was knocked out with it up: nothing was used up");
             Assert.AreEqual("Shield up: blocks hits from the front", SelfNews.ShieldUp);
-            Assert.AreEqual("Shield used up. It is back in 7 seconds", SelfNews.ShieldDown(7));
-            Assert.AreEqual("Shield used up. It is back in 1 second", SelfNews.ShieldDown(1));
+            Assert.AreEqual("Shield down: ready again in 7 seconds", SelfNews.ShieldDown(7));
+            Assert.AreEqual("Shield down: ready again in 1 second", SelfNews.ShieldDown(1));
         }
 
         [Test]

@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Menus;
+using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Sim.Bots;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>What three people who had never seen the game did not find out: what a point is, what the bulbs are for, what comes out of the egg. Every line is held against the match.</summary>
+    public sealed class PlainWordsTests
+    {
+        const float Dt = 0.02f;
+        const string Feed = "Hold E at a glowing bulb, then feed the egg", Other = "the line that was there";
+
+        static World Demo(int seed = 7, ClassId cls = ClassId.Warrior, TeamId team = TeamId.Azure)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            return World.CreateWorld(new WorldOptions { Config = cfg, Seed = seed, TeamSize = DemoRules.TeamSize(cfg), HumanTeam = team, HumanClass = cls });
+        }
+
+        static HudState Calm(ClassId c = ClassId.Warrior, TeamId t = TeamId.Azure) => new HudState
+        {
+            HasPlayer = true, Alive = true, Hp = 100, MaxHp = 100, Cls = c, Team = t, Hill = HillState.Neutral, Kaiju = KaijuState.Egg, UntilHatch = 200, KaijuBlocksHill = -1, ClockRemaining = 440,
+        };
+
+        // ---------------------------------------------------------------- what a point is
+
+        [Test]
+        public void TheFirstPointSaysOnceWhatAPointIs([Values] TeamId mine)
+        {
+            World w = Demo();
+            HudState s = Calm(ClassId.Warrior, mine);
+            var f = new FirstLines();
+            string Now(HillState h, int azure, int crimson) { w.Tick++; w.Match.HillState = s.Hill = h; s.ScoreAzure = azure; s.ScoreCrimson = crimson; return f.Step(w, s, Other, true, 5, Dt); }
+            string Side(TeamId t) => mine == t ? FirstLines.OurPoints : DemoHudWords.TeamName(t) + " holds the hill: 1 point a second";
+            Assert.AreEqual(Other, Now(HillState.Azure, 0, 0), "no point has fallen");
+            Assert.AreEqual(Side(TeamId.Azure), Now(HillState.Azure, 1, 0));
+            Assert.AreEqual(Side(TeamId.Crimson), Now(HillState.Crimson, 1, 0), "always who holds it now");
+            Assert.AreEqual(Other, Now(HillState.Contested, 1, 0), "nobody wins one now");
+            s.KaijuBlocksHill = 0;
+            Assert.AreEqual(Other, Now(HillState.Azure, 1, 0), "its own kaiju stands in the way");
+            s.KaijuBlocksHill = -1;
+            s.Wins = true;
+            Assert.AreEqual(Other, Now(HillState.Azure, 1, 0), "first what wins");
+            s.Wins = false;
+            int frames = 2;
+            while (Now(HillState.Azure, 2, 0) != Other && frames < 10000) frames++;
+            Assert.AreEqual(FirstLines.ScoreFor, frames * Dt, 0.1f, "long enough to read, and not longer");
+            for (int i = 0; i < 200; i++) Assert.AreEqual(Other, Now(HillState.Azure, 3, 0), "once in a match");
+        }
+
+        // ---------------------------------------------------------------- the egg
+
+        [Test]
+        public void EveryClassHearsOfTheEggOnceHeKnowsTheHillAndNeverInAFight([Values] ClassId c, [Values] TeamId mine)
+        {
+            World w = Demo();
+            HudState s = Calm(c, mine);
+            var f = new FirstLines { FeedLine = Feed };
+            string Now(double time, double onHill = 4) { w.Tick++; w.Match.Time = time; return f.Step(w, s, Other, true, onHill, Dt); }
+            Assert.AreEqual(Other, Now(20), "the hill first");
+            Assert.AreEqual(Other, Now(FirstLines.HillFirst + 1, 0), "he has not been there");
+            s.InAFight = true;
+            Assert.AreEqual(Other, Now(35));
+            s.InAFight = false;
+            var said = new List<string>();
+            var time = new Dictionary<string, float>();
+            for (int i = 0; i < 2000; i++)
+            {
+                s.InAFight = i % 100 > 90;   // somebody runs past
+                string line = Now(36 + i * Dt);
+                if (s.InAFight) { Assert.AreEqual(Other, line); continue; }
+                if (line == Other) break;
+                if (said.Count == 0 || said[said.Count - 1] != line) said.Add(line);
+                time[line] = (time.TryGetValue(line, out float t) ? t : 0f) + Dt;
+            }
+            CollectionAssert.AreEqual(new[] { FirstLines.Giant, FirstLines.FightsForYou(mine), Feed }, said);
+            foreach (string line in said) Assert.GreaterOrEqual(time[line], FirstLines.NewsFor - 0.1f, line);
+            StringAssert.DoesNotContain(mine.ToString(), FirstLines.FightsForYou(mine));
+            Assert.AreEqual(Other, Now(100), "once in a match");
+            w.Tick = 0;   // the next match, and the one after it
+            Assert.AreEqual(FirstLines.Giant, Now(40));
+            for (int i = 0; i < 2000; i++) Now(41);
+            w.Tick = 0;
+            Assert.AreEqual(Other, Now(40), "he knows it");
+            f.Forget();
+            Assert.AreEqual(FirstLines.Giant, Now(40), "the next player does not");
+        }
+
+        [Test]
+        public void TheEggIsNotExplainedWhenItIsOfNoUse()
+        {
+            World w = Demo();
+            void Silent(string why, Action<HudState> change, double time = 60)
+            {
+                HudState s = Calm();
+                change(s);
+                w.Tick++;
+                w.Match.Time = time;
+                Assert.AreEqual(Other, new FirstLines { FeedLine = Feed }.Step(w, s, Other, true, 9, Dt), why);
+            }
+            Silent("it has hatched", s => s.Hatched = true);
+            Silent("it will hatch wild whatever he brings", s => s.BerserkLocked = true);
+            Silent("no bulb has anything left", s => s.NoBulb = true);
+            Silent("too late to walk there", s => s.UntilHatch = DemoHudWords.TooLateToFeed - 1);
+            Silent("he has some: his line says where to", s => s.CarryAmount = 2);
+            Silent("he has fed it", s => s.HasFed = true);
+            Silent("he is knocked out", s => s.Alive = false);
+            Silent("a kaiju is near", s => s.KaijuNear = true);
+            Silent("the first half minute", s => { }, 12);
+            Assert.AreEqual(Other, new FirstLines().Step(w, Calm(), Other, false, 9, Dt), "the line is taken");
+        }
+
+        /// <summary>A real match from its first tick, for every class: each line is true in the very tick it stands there, and each of them comes.</summary>
+        [Test]
+        public void InARealMatchEveryLineIsTrueAndComesEarly([Values] ClassId cls, [Values] TeamId mine)
+        {
+            World w = Demo(11, cls, mine);
+            var s = new HudState();
+            var f = new FirstLines { FeedLine = Feed };
+            InputFrame scratch = SimInput.EmptyInput();
+            float dt = (float)(1 / (double)w.Config.SimHz);
+            var first = new Dictionary<string, double>();
+            bool fed = false;
+            int head = w.EventHead;
+            while (!w.Match.Hatched && w.Match.Time < 200)
+            {
+                MatchTick.Advance(w, null, scratch);
+                for (; head < w.EventHead; head++) { SimEvent e = w.Events[head % World.EventCapacity]; fed |= e.Type == SimEventType.DeliverBiomass && e.A == 0; }
+                HudBinder.Read(w, 0, s);
+                s.HasFed = fed;
+                s.Wins = DemoHudWords.WinsNow(w.Match.Time, false);
+                string line = f.Step(w, s, Other, true, w.Actors[0].HillSeconds, dt);
+                if (line == Other) continue;
+                Assert.IsNull(GoalCheck.Impossible(line, GoalFacts.Of(w, 0)), line + " at " + w.Match.Time);
+                if (!line.Contains("point")) Assert.IsFalse(s.InAFight, line);
+                string key = line.Contains("point") ? "points" : line == FirstLines.Giant ? "giant" : line == Feed ? "feed" : "for you";
+                if (!first.ContainsKey(key)) first[key] = w.Match.Time;
+            }
+            string all = cls + " " + mine + ":";
+            foreach (KeyValuePair<string, double> k in first) all += " " + k.Key + " " + k.Value.ToString("0");
+            TestContext.WriteLine(all + (fed ? ", fed" : ""));
+            Assert.Less(first["points"], 40, all);
+            Assert.IsTrue(first.ContainsKey("giant") || fed || w.Actors[0].CarryAmount > 0, all);
+        }
+
+        [Test]
+        public void TheTruthOfTheNewLinesIsChecked()
+        {
+            var f = new GoalFacts { Team = TeamId.Azure, Alive = true, Egg = true, BushLeft = true, Kaiju = KaijuState.Egg, Hill = HillState.Azure };
+            Assert.IsNull(GoalCheck.Impossible(FirstLines.OurPoints, f));
+            Assert.IsNotNull(GoalCheck.Impossible("Crimson holds the hill: 1 point a second", f));
+            f.Hill = HillState.Contested;
+            Assert.IsNotNull(GoalCheck.Impossible(FirstLines.OurPoints, f));
+            Assert.IsNull(GoalCheck.Impossible(FirstLines.FightsForYou(TeamId.Azure), f));
+            Assert.IsNotNull(GoalCheck.Impossible(FirstLines.FightsForYou(TeamId.Crimson), f), "he would feed it against himself");
+            Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.BulbsAre, f), "empty hands");
+            f.Carry = CarryKind.Biomass; f.Load = 2;
+            Assert.IsNull(GoalCheck.Impossible(DemoHudWords.BulbsAre, f));
+            f.Egg = false;
+            foreach (string line in new[] { DemoHudWords.BulbsAre, FirstLines.Giant, FirstLines.FightsForYou(TeamId.Azure) }) Assert.IsNotNull(GoalCheck.Impossible(line, f), line);
+        }
+
+        // ---------------------------------------------------------------- one word for one thing
+
+        [Test]
+        public void TheFirstLoadTiesTheTwoWordsTogether()
+        {
+            HudState s = Calm();
+            s.Carry = CarryKind.Biomass; s.CarryAmount = 1; s.NewToFood = true;
+            Assert.AreEqual(DemoHudWords.BulbsAre, DemoHudWords.Line(GuideStep.None, s));
+            StringAssert.Contains("lowing bulbs are " + DemoHudWords.Carrying.ToLowerInvariant(), DemoHudWords.BulbsAre, "the box beside it says the same word");
+            s.NewToFood = false;
+            Assert.AreEqual(DemoHudWords.TakeToTheEgg, DemoHudWords.Line(GuideStep.None, s));
+        }
+
+        [Test]
+        public void NoNewWordIsLongerThanTheOneItTookThePlaceOf()
+        {
+            void Shorter(string now, string was) => Assert.LessOrEqual(now.Length, was.Length, now);
+            Shorter(DemoHudWords.HatchesIn, "Hatches in");
+            Shorter(DemoHudWords.Carrying, "Carrying");
+            Shorter(DemoHudWords.MuchSlower, "Much slower");
+            Shorter(DemoHudWords.Slower, "Much slower");
+            Shorter(DemoHudWords.WildMeans, "At 100% it fights all");
+            Shorter(DemoHudWords.BulbsAre, "Take your biomass to the egg so it joins your team");
+            Shorter(SelfNews.ShieldDown(7), "Shield used up. It is back in 7 seconds");
+            Shorter(JuvenileHud.BackWords("F5", false), "F5: back to you");
+            Assert.AreEqual("View twice: back to you", JuvenileHud.BackWords("View", true));
+        }
+
+        // ---------------------------------------------------------------- the hill, while he stands on it
+
+        /// <summary>"Go to the hill 2 m" stood there for somebody in the ring.</summary>
+        [Test]
+        public void InTheRingNobodyIsSentToTheHill([Values] ClassId cls)
+        {
+            World w = Demo(3, cls);
+            w.Match.Time = 60;
+            var s = new HudState();
+            double r = w.Config.Hill.Radius;
+            for (int i = 0; i < 720; i++)
+            {
+                double a = i * Math.PI / 90, d = (i % 7 + 0.9) / 7 * r;
+                w.X[0] = w.Map.Hill.X + Math.Cos(a) * d; w.Z[0] = w.Map.Hill.Z + Math.Sin(a) * d;
+                if (i % 3 == 0) { w.X[0] = w.Map.Hill.X + Math.Cos(a) * (r + 3); w.Z[0] = w.Map.Hill.Z + Math.Sin(a) * (r + 3); HudBinder.Read(w, 0, s); continue; }   // in and out
+                HudBinder.Read(w, 0, s);
+                if (!Hill.Inside(w, 0)) continue;
+                Assert.IsFalse(s.OffHill || s.BesideHill, "metres only belong to somebody who is away, at " + d);
+                foreach (HillState h in Enum.GetValues(typeof(HillState))) { s.Hill = h; Assert.IsFalse(DemoHudWords.LeadsToTheHill(DemoHudWords.Goal(h, s.Team, false, s.OffHill || s.BesideHill))); }
+            }
+        }
+
+        // ---------------------------------------------------------------- the classes after the first knock-out
+
+        [Test]
+        public void TheRowOfClassesStaysUntilHePlays()
+        {
+            var f = new InputFrame();
+            Assert.IsFalse(KnockedOutWords.Plays(f, false), "he reads");
+            f.AimX = 5;
+            Assert.IsFalse(KnockedOutWords.Plays(f, false), "the mouse on its way to a face");
+            f.Attack = true;
+            Assert.IsFalse(KnockedOutWords.Plays(f, true), "a click on a face");
+            Assert.IsTrue(KnockedOutWords.Plays(f, false));
+            foreach (Action<InputFrame> act in new Action<InputFrame>[] { i => i.MoveX = 1, i => i.MoveZ = -0.5, i => i.Ability = true, i => i.Interact = true, i => i.Terraform = true, i => i.Jump = true, i => i.Dodge = true, i => i.Guard = true })
+            {
+                var g = new InputFrame();
+                act(g);
+                Assert.IsTrue(KnockedOutWords.Plays(g, true));
+            }
+        }
+
+        /// <summary>The rules take a class from somebody who is knocked out, and from nobody who stands: so the row says "next time".</summary>
+        [Test]
+        public void AClassPickedWhileHeStandsIsForTheNextTime()
+        {
+            World w = Demo();
+            Assert.IsFalse(Respawn.RequestClassChange(w, 0, ClassId.Healer));
+            Assert.IsNull(w.Actors[0].PendingClass);
+            w.Actors[0].Alive = false;
+            Assert.IsTrue(Respawn.RequestClassChange(w, 0, ClassId.Healer));
+            StringAssert.Contains("next time", KnockedOutWords.ForNext);
+        }
+
+        // ---------------------------------------------------------------- -findMe
+
+        [Test]
+        public void HeStandsOutInACrowdAndOnlyThere()
+        {
+            Assert.IsFalse(FindMe.Default, "the owners have not said yes");
+            CollectionAssert.DoesNotContain(FilmLooks.Approved, FilmLooks.Me);
+            World w = Demo();
+            for (int i = 1; i < w.ActorCount; i++) w.Actors[i].Alive = false;
+            void At(int i, double away) { w.Actors[i].Alive = true; w.X[i] = w.X[0] + away; w.Z[i] = w.Z[0]; }
+            At(1, 1); At(2, -2);
+            Assert.IsFalse(FindMe.InACrowd(w, 0, false), "three");
+            At(3, 3);
+            Assert.IsTrue(FindMe.InACrowd(w, 0, false), "four");
+            At(3, 4);
+            Assert.IsFalse(FindMe.InACrowd(w, 0, false));
+            Assert.IsTrue(FindMe.InACrowd(w, 0, true), "it lets go later, so it does not come and go");
+            At(3, 5);
+            Assert.IsFalse(FindMe.InACrowd(w, 0, true));
+            At(3, 1);
+            w.Actors[0].Alive = false;
+            Assert.IsFalse(FindMe.InACrowd(w, 0, true));
+
+            float share = 0f, last = 0f;
+            for (float t = 0f; t < 1f; t += Dt) { share = FindMe.Ease(share, true, Dt); Assert.GreaterOrEqual(share, last); last = share; }
+            Assert.AreEqual(1f, share);
+            for (float t = 0f; t < 1f; t += Dt) { share = FindMe.Ease(share, false, Dt); Assert.LessOrEqual(share, last); last = share; }
+            Assert.AreEqual(0f, share);
+            Assert.AreEqual(1f, FindMe.Ring(0f), "as it is without a crowd");
+            Assert.AreEqual(0.8f, FindMe.Sign(0.8f, 0f));
+            Assert.Greater(FindMe.Sign(0.8f, 1f), 1f);
+        }
+    }
+}

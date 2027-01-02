@@ -51,10 +51,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual("", DemoHudWords.Pace(1));
             Assert.AreEqual("", DemoHudWords.Pace(0.9));
-            Assert.AreEqual("Slower", DemoHudWords.Pace(0.76));
-            Assert.AreEqual("Slower", DemoHudWords.Pace(0.6));
-            Assert.AreEqual("Much slower", DemoHudWords.Pace(0.5));
-            Assert.AreEqual("Slower", DemoHudWords.Pace(0.5, true), "no room for the long words");
+            Assert.AreEqual("Slows you", DemoHudWords.Pace(0.76));
+            Assert.AreEqual("Slows you", DemoHudWords.Pace(0.6));
+            Assert.AreEqual("Very slow", DemoHudWords.Pace(0.5));
+            Assert.AreEqual("Slows you", DemoHudWords.Pace(0.5, true), "no room for the long words");
         }
 
         [Test]

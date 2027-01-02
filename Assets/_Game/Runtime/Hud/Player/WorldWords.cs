@@ -168,12 +168,12 @@ namespace CriticalMass.Runtime.Hud.Player
         public static int Focus = -1;
 
         /// <summary>Pure: near-duplicate words share a merge group (one shows, the other refreshes it): 1 = the swing that
-        /// was broken (COUNTERED, INTERRUPTED, PUNISHED), 2 = the punish I landed (COUNTER!, PUNISH!), 0 = none.</summary>
+        /// was broken (COUNTERED, SWING STOPPED, PUNISHED), 2 = the punish I landed (COUNTER!, PUNISH!), 0 = none.</summary>
         public static int Group(string text)
         {
             switch (text)
             {
-                case "COUNTERED": case "INTERRUPTED": case "PUNISHED": return 1;
+                case "COUNTERED": case ActionTags.Interrupted: case "PUNISHED": return 1;
                 case "COUNTER!": case "PUNISH!": return 2;
                 default: return 0;
             }
