@@ -73,6 +73,7 @@ jobs:
           - { part: clear-knot, sets: 'clear-knot|clear-knot-on|player-on-top' }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
           # - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }   # needs a build with DemoTour part egg-feels (release after e2ae038f)
+          # - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }   # needs a build with DemoTour part hill-watch (branch demo/a1-look-at-the-hill)
           # - { part: match-two, sets: 'whole-match-before' }
           # - { part: tour, sets: 'smoke|demo-tour-720' }
           # - { part: signs, sets: 'demo-tour-signs' }
