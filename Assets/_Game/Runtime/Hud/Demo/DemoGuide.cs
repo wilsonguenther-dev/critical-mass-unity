@@ -225,6 +225,18 @@ namespace CriticalMass.Runtime.Hud
             WhoLines[(int)cls, team == TeamId.Crimson ? 1 : 0] ??= "You're the " + KillWords.ClassNames[(int)cls] + ", on " + DemoHudWords.TeamName(team);
 
         /// <summary>The goal line for a step, or null when the ordinary goal line should show. Each is built once per set of keys.</summary>
+        /// <summary>A Healer on the pad before anybody has scored: how he heals, the one thing his class page did not tell him (three classes: "how do I heal?").
+        /// He holds the attack on a teammate; it takes the place of what the pad is, which every other class still reads there.</summary>
+        public static string HealOnPad(ControlDevice device)
+        {
+            string key = TrialText.Glyph("Attack", device);
+            if (string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase)) return HealOnPadMouse;
+            if (key != _padKey) { _padKey = key; _padLine = "Hold " + TrialText.Plain(key) + " on a teammate to heal"; }
+            return _padLine;
+        }
+        public const string HealOnPadMouse = "Hold the left button on a teammate to heal";
+        static string _padKey, _padLine;
+
         public static string Line(GuideStep s, KaijuState kaiju, TeamId mine, ClassId cls = ClassId.Warrior)
         {
             if (s == GuideStep.None || s == GuideStep.Quiet) return null;

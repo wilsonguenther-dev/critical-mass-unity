@@ -309,5 +309,44 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0.8f, FindMe.Sign(0.8f, 0f));
             Assert.Greater(FindMe.Sign(0.8f, 1f), 1f);
         }
+    
+        /// <summary>Three classes, item f: the line that says what biomass is stands 3 s; a fight or a knock-out may still take it.</summary>
+        [Test]
+        public void BiomassLineStandsThreeSeconds()
+        {
+            HudState s = Calm();
+            string line = GoalHold.BiomassIs + ". Hold E at one";
+            Assert.IsTrue(GoalHold.MustStand(line, 1f, s), "1 s is too short to read it");
+            Assert.IsFalse(GoalHold.MustStand(line, GoalHold.LeastSeconds + 0.1f, s));
+            Assert.IsFalse(GoalHold.MustStand("Go to the hill", 1f, s), "only that line");
+            s.InAFight = true;
+            Assert.IsFalse(GoalHold.MustStand(line, 1f, s), "a fight takes it");
+            Assert.AreEqual(3f, GoalHold.LeastSeconds);
+        }
+
+        /// <summary>Three classes, items c and d: no TNT hint once he has laid a plate or thrown; the TNT hint is louder than the news that he is back.</summary>
+        [Test]
+        public void TntHintComesFirstAndOnlyBeforeHisKit()
+        {
+            Assert.IsTrue(CriticalMass.Runtime.View.B17.MovesHelp.TntHintDue(true, false, false));
+            Assert.IsFalse(CriticalMass.Runtime.View.B17.MovesHelp.TntHintDue(true, false, true), "he laid a plate: too late");
+            Assert.IsFalse(CriticalMass.Runtime.View.B17.MovesHelp.TntHintDue(false, false, false));
+            Assert.Greater(CriticalMass.Runtime.View.B17.MovesHelp.HintLevel(CriticalMass.Runtime.View.B17.MovesHelp.Verb.Tnt), Urgency.Tip, "the back line (a Tip) waits its turn");
+            Assert.AreEqual(Urgency.Tip, CriticalMass.Runtime.View.B17.MovesHelp.HintLevel(CriticalMass.Runtime.View.B17.MovesHelp.Verb.Glide));
+        }
+
+        /// <summary>Three classes, item a: a Healer on the pad at the calm start is told how to heal; later, and every other class, read what the pad is.</summary>
+        [Test]
+        public void HealerIsToldHowToHealAtTheStart()
+        {
+            HudState s = Calm(ClassId.Healer);
+            s.ScoreAzure = s.ScoreCrimson = 0;
+            Assert.IsTrue(DemoHudWords.HealerFirst(s));
+            s.ScoreAzure = 3;
+            Assert.IsFalse(DemoHudWords.HealerFirst(s), "the calm start is over");
+            Assert.IsFalse(DemoHudWords.HealerFirst(Calm(ClassId.Warrior)));
+            Assert.AreEqual("Hold the left button on a teammate to heal", DemoGuide.HealOnPadMouse);
+            Assert.LessOrEqual(DemoGuide.HealOnPadMouse.Length, DemoHudWords.HealingSpot.Length, "it fits where the pad line stands");
+        }
     }
 }

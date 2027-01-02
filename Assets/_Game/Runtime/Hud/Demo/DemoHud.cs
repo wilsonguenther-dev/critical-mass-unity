@@ -237,10 +237,13 @@ namespace CriticalMass.Runtime.Hud
             return hill == (mine == TeamId.Azure ? HillState.Azure : HillState.Crimson) ? OnTheHill : mine == TeamId.Azure ? PushCrimson : PushAzure;
         }
 
+        /// <summary>A Healer on the pad in the calm start, before anybody has scored: he is told how he heals (DemoGuide.HealOnPad). Pure.</summary>
+        public static bool HealerFirst(HudState s) => s.Cls == ClassId.Healer && s.ScoreAzure + s.ScoreCrimson <= 0;
+
         /// <summary>The same for a moment on the screen: on the healing spot he is told what it is, and just beside the ring he is not on the hill yet.</summary>
         static string TheHill(HudState s)
         {
-            if (s.OffHill && s.OnPad && !s.NoHill) return HealingSpot;
+            if (s.OffHill && s.OnPad && !s.NoHill) return HealerFirst(s) ? DemoGuide.HealOnPad(CriticalMass.Runtime.Input.ControlBindings.ActiveDevice) : HealingSpot;
             return Goal(s.Hill, s.Team, s.NoHill, s.OffHill || (s.BesideHill && !Theirs(s)));
         }
 
