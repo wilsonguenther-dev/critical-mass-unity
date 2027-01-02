@@ -330,6 +330,10 @@ namespace CriticalMass.Runtime.Menus
             _back.Submitted = GoBack;
         }
 
+        /// <summary>Back out of setup without a choice: the one path Escape, B and the BACK button share. The plain look (outside
+        /// the demo build) draws no BACK button, so BackItem is null there and this is how code and tests go back.</summary>
+        public void Back() => GoBack();
+
         /// <summary>Escape, B and the BACK button: closes without a choice.</summary>
         void GoBack()
         {

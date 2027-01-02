@@ -272,7 +272,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 ClassSelect pick = ResultsScreen.OpenChangeClass(TeamId.Azure, ClassId.Healer, c => confirmed = c, () => backed = true);
                 Assert.AreEqual(ClassId.Healer, pick.Focused, "the untried class is the focused suggestion");
                 Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "opening on a suggestion keeps nothing");
-                pick.BackItem.Submitted();
+                pick.Back();   // Escape / B: the BACK button exists only in the demo build's look, the path is the same
                 Assert.IsTrue(backed);
                 Assert.IsNull(confirmed);
                 Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "backing out leaves the kept class exactly as it was");
