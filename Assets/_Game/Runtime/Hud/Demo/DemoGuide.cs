@@ -240,7 +240,7 @@ namespace CriticalMass.Runtime.Hud
                 : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the mouse wheel, then {DigPlace} puts it back", device);
 
         /// <summary>The rule about the hill, said once before it matters: when the egg opens for his side. What to do comes right after it, with the arrow (DemoHudWords.Goal).</summary>
-        public const string NoPointsWithIt = "No points while it is on the hill";
+        public const string NoPointsWithIt = "On the hill it stops your points";
         static string OursNow => KaijuHillRule.On ? NoPointsWithIt : DemoHudWords.NowTheHill;
 
         /// <summary>Whose it is, and what to do about it.</summary>
@@ -263,7 +263,7 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Crown: return "Follow the crown marker to the hill";
                 case GuideStep.Ring: return "Get on the hill. A Warrior counts as two";
                 case GuideStep.Scores: return "Your team scores every second here";
-                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at biomass to pick it up", device);
+                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} to pick up biomass", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
                 case GuideStep.Dig: return TrialText.FillPlain("Press {DigPlace} to dig it away", device);
                 case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);

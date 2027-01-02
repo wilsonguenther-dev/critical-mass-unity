@@ -96,10 +96,14 @@ namespace CriticalMass.Runtime.Game
             yield return BeginClip(name + "-comes");
             yield return Place(reach * 0.75, false, () => InReach.Foe(World, 0) == foes[0], 4);
             yield return Place(reach * 0.75, false, () => false, 0.6);
+            bool one = InReach.Foe(World, 0) >= 0;
             yield return Shoot(name + "-one", () => InReach.Foe(World, 0) == foes[0], "no blow would land on him");
+            Scene(one, name + "-one: no enemy inside his reach");
             EndClip();
             yield return Place(reach * 0.75, true, () => false, 1.0);
+            bool three = InReach.Foe(World, 0) >= 0;
             yield return Shoot(name + "-three", () => InReach.Foe(World, 0) >= 0, "no blow would land on any of the three");
+            Scene(three, name + "-three: no enemy inside his reach");
 
             if (DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
             yield return BeginClip(name + "-fight");

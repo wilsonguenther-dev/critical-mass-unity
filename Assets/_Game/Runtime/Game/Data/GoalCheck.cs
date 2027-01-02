@@ -76,7 +76,7 @@ namespace CriticalMass.Runtime.Game
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
             if ((Says("team scores") || Says("on the hill scores") || Says("your team holds the hill: ")) && f.OursStopped) return "his team's own kaiju stops its points";
-            if (Says("no points until it leaves")) return !f.OursStopped ? "his team's points are not stopped" : null;
+            if (Says("no points until")) return !f.OursStopped ? "his team's points are not stopped" : null;
             if (Says("no points for")) return Says(f.Team.ToString()) ? "that is his own team" : !f.TheirsStopped ? "their points are not stopped" : null;
             if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
             if (Says("feed the egg") && !f.Egg) return "there is no egg to feed";
@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Game
             if (Says("crystal") && Says("egg") && (f.Carry != CarryKind.Corruption || f.Load == 0)) return "he carries no dark crystal";
             if (Says("biomass") && Says("to the egg") && (f.Carry == CarryKind.Corruption || f.Load == 0)) return "he carries no biomass";
             if (Says("to feed the egg")) return f.Load == 0 ? "his hands are empty" : f.ToEgg > 8 ? "he is not at the egg" : null;
-            if (Says("to pick it up")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
+            if (Says("to pick it up") || Says("to pick up biomass")) return f.Load > 0 ? "he holds it already" : !f.Egg ? "there is no egg any more" : null;
             if ((Says("glowing bulb") || Says("at the biomass") || Says("at biomass")) && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
             if (Says("the pillar") && !f.PillarStands) return "no pillar stands any more";
             if (Says("cracked wall")) return f.Cls != ClassId.Miner ? "he is not a Miner" : !f.CrackedWall ? "no cracked wall is left" : null;

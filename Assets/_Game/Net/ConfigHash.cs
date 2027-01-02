@@ -84,6 +84,7 @@ namespace CriticalMass.Net
                 if (f.FieldType == typeof(QuickPicksDemoConfig) && !(f.GetValue(o) is QuickPicksDemoConfig qp && qp.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(FairClassesDemoConfig) && !(f.GetValue(o) is FairClassesDemoConfig fc && fc.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(FairClawDemoConfig) && !(f.GetValue(o) is FairClawDemoConfig fw && fw.AnyOn)) continue;   // demo-hook
+                if (f.FieldType == typeof(EdgeDemoConfig) && !(f.GetValue(o) is EdgeDemoConfig ed && ed.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(BigBangDemoConfig) && !(f.GetValue(o) is BigBangDemoConfig bb && bb.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SlideDemoConfig) && !(f.GetValue(o) is SlideDemoConfig sl && sl.AnyOn)) continue;   // demo-hook
                 if (f.FieldType == typeof(SwingsDemoConfig) && !(f.GetValue(o) is SwingsDemoConfig sw && sw.SwingsLand)) continue;   // demo-hook

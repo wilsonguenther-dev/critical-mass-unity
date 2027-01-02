@@ -324,6 +324,7 @@ namespace CriticalMass.Runtime.View.Effects
                     double dx = ev.X - sx, dz = ev.Z - sz, d = Math.Sqrt(dx * dx + dz * dz);
                     if (d > 1e-6) { dx /= d; dz /= d; }
                     else { dx = -JsMath.Cos(w.Actors[t].Facing); dz = -JsMath.Sin(w.Actors[t].Facing); }
+                    if (death && ev.Cause == DamageCause.Fall && (ev.DirX != 0 || ev.DirZ != 0)) { dx = ev.DirX; dz = ev.DirZ; }   // over the edge: the way he went, not away from who hit him
                     bool blocked = !death && ((w.Actors[t].Cls == ClassId.Warrior && w.Actors[t].AbilityActive > 0 &&
                                    Damage.IsFrontal(w, t, sx, sz)) || ShieldTick[t] == w.Tick);
                     if (blocked) BlockTick[t] = w.Tick;

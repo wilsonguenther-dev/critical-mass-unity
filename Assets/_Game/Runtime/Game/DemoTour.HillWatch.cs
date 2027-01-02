@@ -107,6 +107,7 @@ namespace CriticalMass.Runtime.Game
             yield return Until(() => Me.Alive, 8);
             yield return Until(() => false, 0.3);
             yield return Shoot(name + "-up", () => Me.Alive, "he did not come back");
+            Scene(Me.Alive, $"{name}: he went down and did not come back");
             yield return Until(() => false, 1);
             EndClip();
         }

@@ -1316,6 +1316,12 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.FairClasses.MakesRoom` | Miner | ClassId | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | The class that makes room, if the side has one. |
 | `Depth.Demo.FairClaw.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | Whom the grown kaiju's stomp or claw has stunned, neither of them hits again before he could do something about it. For both sides the same. |
 | `Depth.Demo.FairClaw.After` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.FairClaw.cs` | This long after the stun is over (real s). |
+| `Depth.Demo.Edge.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | The kaiju's stomp can throw a fighter off the island, and a player can leap off it. Nothing else crosses the rim. |
+| `Depth.Demo.Edge.HitSeconds` | 5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | An enemy's hit no longer ago than this makes the fall that enemy's knock-out (real s). |
+| `Depth.Demo.Edge.AgainSeconds` | 1.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | A jump toward open sky is refused and said so; a second press the same way within this, by somebody who stands at the rim and pushes against it, leaps (real s). |
+| `Depth.Demo.Edge.FallSeconds` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | The fall itself, before the wait begins (real s). |
+| `Depth.Demo.Edge.Inland` | 2 | int | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | Who leapt with no enemy at him comes back beside the spot, on ground with no sky within this many cells. |
+| `Depth.Demo.Edge.SlamThrow` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | How far a stomp throws whoever it throws over the rim, times its plain push. 1 = only whom the plain push carries over. |
 | `Depth.Demo.BigBang.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | The thrown TNT has its own share at the edge and its own fuse. Both sides the same; her plate, every other blast and what she does to herself are not touched. |
 | `Depth.Demo.BigBang.EdgeShare` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | What is left of a TNT's damage at its edge, instead of PhysicsConfig.BlastEdgeDamageShare. |
 | `Depth.Demo.BigBang.FuseTicks` | 33 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | From the throw to the blast, in ticks of 1/30 s, instead of DemolitionsTntConfig.FuseTicks (45). It flies for 12 of them, so the red ring is seen for 0.7 s after it has landed: no shorter. |

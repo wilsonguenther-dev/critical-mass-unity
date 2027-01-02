@@ -514,7 +514,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
-            Assert.AreEqual("Has no side", DemoHudWords.Kaiju(KaijuState.Neutral, true));
+            Assert.AreEqual("Fights for nobody", DemoHudWords.Kaiju(KaijuState.Neutral, true));
             Assert.AreEqual("", DemoHudWords.Note(KaijuState.Berserk, true, 100), "its first line says it");
             Assert.AreNotEqual(DemoHudWords.KaijuIcon(KaijuState.Egg, false, false), DemoHudWords.KaijuIcon(KaijuState.Azure, true, false), "a head, not an egg");
             Assert.AreEqual("17:12", DemoHudWords.Clock(1032));

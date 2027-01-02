@@ -55,6 +55,7 @@ namespace CriticalMass.Sim.Tests.Net
             ["TerrainHeightState.MemoVersion"] = "KeepsRoutes' memo ring (see MemoKey)",
             ["TerrainHeightState.MemoOk"] = "KeepsRoutes' memo ring (see MemoKey)",
             ["TerrainHeightState.MemoNext"] = "KeepsRoutes' memo ring (see MemoKey)",
+            ["EdgeDemoState.Sky"] = "open sky on the untouched map: read off the map when the match begins, never written after",
         };
 
         /// <summary>
@@ -68,6 +69,7 @@ namespace CriticalMass.Sim.Tests.Net
             ["World.Demo"] = "demo tools state: allocated only in a sandbox match (DemoConfig.On, Full rules)",
             ["DemoState.Waking"] = "how awake the kaiju is: allocated only with DemoConfig.Waking on",
             ["DemoState.Fair"] = "whom the kaiju spares: allocated only with DemoConfig.FairClaw on",
+            ["DemoState.Edge"] = "who falls off the island: allocated only with DemoConfig.Edge on",
             ["DemoState.Picks"] = "picks in one go: allocated only with DemoConfig.QuickPicks on",
             ["InputFrame.Guard"] = "class moves GUARD held: false unless the player holds it",
             ["InputFrame.JumpHeld"] = "class moves JUMP held: false unless the player holds it",

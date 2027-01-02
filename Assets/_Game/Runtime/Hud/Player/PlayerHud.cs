@@ -254,7 +254,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (e.A == me) Tags.OnRefused(w, me, ActionTags.DeliverRefusal(e.B), PlayerReasons.RefusedNotYourClass, 940 + e.B);
                     break;
                 case SimEventType.JumpRefused:
-                    if (e.A == me) Tags.OnRefused(w, me, ActionTags.JumpRefusal((int)e.Value), PlayerReasons.RefusedBlockedPlace, 950 + (int)e.Value);
+                    if (e.A == me) Tags.OnRefused(w, me, EdgeFall.Refused(w, me, (int)e.Value), PlayerReasons.RefusedBlockedPlace, 950 + (int)e.Value);
                     break;
                 case SimEventType.BridgeRepaired:
                     if (e.A == me && e.Value <= -1.5) Tags.OnRefused(w, me, ActionTags.NeedWoodRepair, PlayerReasons.RefusedNoResource, 960);

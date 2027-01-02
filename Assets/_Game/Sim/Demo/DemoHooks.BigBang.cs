@@ -28,7 +28,7 @@ namespace CriticalMass.Sim.Core
         public static double TntEdge(World w, double share) => BigBang(w) ? Cfg(w).BigBang.EdgeShare : share;
 
         /// <summary>A TNT's fuse: ticks, or the rule's own.</summary>
-        public static double TntFuse(World w, double ticks) => BigBang(w) ? Cfg(w).BigBang.FuseTicks : ticks;
+        public static double TntFuse(World w, double ticks) => BigBang(w) ? Cfg(w).BigBang.FuseTicks : ticks;   // counted at 30 Hz like ticks; who asks turns it into ticks with Durations.T30
 
         /// <summary>The rule is on in this match (the picture asks the same question).</summary>
         public static bool BigBang(World w) => On(w) && Cfg(w).BigBang.On;

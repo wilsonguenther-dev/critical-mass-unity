@@ -128,7 +128,7 @@ namespace CriticalMass.Runtime.Tests
             World.PushEvent(w, SimEventType.KaijuSlam, -1, 1, 0, 0, 5);
             tally.Pump(w);
             Assert.AreEqual(KillSource.KaijuSlam, last);
-            Assert.AreEqual("Knocked out by the kaiju: Slam", KillWords.Recap(last, TeamId.Azure, ClassId.Warrior));
+            Assert.AreEqual("Knocked out by the kaiju", KillWords.Recap(last, TeamId.Azure, ClassId.Warrior));
 
             World.PushEvent(w, SimEventType.Death, 0, Damage.KaijuSource, 0, 0, 40);
             tally.Pump(w);

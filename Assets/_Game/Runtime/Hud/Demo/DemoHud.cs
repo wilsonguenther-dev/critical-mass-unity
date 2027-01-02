@@ -167,7 +167,7 @@ namespace CriticalMass.Runtime.Hud
         public const string Carrying = "Biomass", Low = "Low!", You = "You", DemoTools = "Demo tools", KaijuOut = "Down";
         /// <summary>A kaiju that was knocked out: the news, and its box with the time until it is back.</summary>
         public const string KaijuDown = "The kaiju is down", KaijuUp = "The kaiju is back up", DownFor = "Down for", WillBeBack = "Then it gets up again",
-            BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "Down until the end";
+            BackIn = "Back in ", DownToTheEnd = "Down to the end", NotBack = "Kaiju stays down";
         /// <summary>The news that it was knocked out. With the owners' rule of the second half (SecondHalf) a side's kaiju is gone for most of the rest.</summary>
         public const string NobodyHasIt = KaijuDown + ". Now nobody has it";
         public static string Fell(KaijuState whose) => Nobodys(whose) ? NobodyHasIt : KaijuDown;
@@ -252,8 +252,8 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds. It walks off by itself. Nobody is told to keep away: the hill is still worth taking,
         /// and a kaiju that comes near has its own line (Danger).</summary>
-        public const string NoScoreOurs = "Your kaiju is on the hill: no points until it leaves",
-            NoScoreAzure = "Azure's kaiju is on the hill: no points for Azure", NoScoreCrimson = "Crimson's kaiju is on the hill: no points for Crimson";
+        public const string NoScoreOurs = "No points until your kaiju leaves the hill",
+            NoScoreAzure = "No points for Azure: its kaiju is on the hill", NoScoreCrimson = "No points for Crimson: its kaiju is on the hill";
 
         public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KnockItDown = "Hit it together to knock it down", HitAzures = "Azure's kaiju is close. " + KnockItDown, HitCrimsons = "Crimson's kaiju is close. " + KnockItDown;
@@ -339,7 +339,9 @@ namespace CriticalMass.Runtime.Hud
         {
             if ((s.HasPlayer && !s.Alive) || step == GuideStep.Quiet) return string.Empty;
             if (step == GuideStep.Hatch || step == GuideStep.Who) return DemoGuide.Line(step, s.Kaiju, s.Team, s.Cls);
-            if (Danger(s) is string danger) return danger;
+            // their kaiju on the hill stops THEIR points: nobody is told to knock that one down
+            bool stopsThem = s.HasPlayer && s.KaijuBlocksHill >= 0 && s.KaijuBlocksHill != (int)s.Team;
+            if (!stopsThem && Danger(s) is string danger) return danger;
             if (s.Wins && s.HasPlayer && !s.NoHill && !s.FreePlay) return Wins(s.Team, s.ClockRemaining);
             bool wait = LoadWaits(s), food = CanWinTheEgg(s) && !s.NoBulb && s.UntilHatch > TooLateToFeed, bulb = food && !s.InAFight, farmer = FarmersEgg(s), one = DemoGuide.OneThing && !farmer;
             if (farmer && bulb && s.AtBulb && FillsHisArms(s)) return DemoGuide.FillArms;
@@ -463,7 +465,7 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return "Fights for Azure";
                 case KaijuState.Crimson: return "Fights for Crimson";
                 case KaijuState.Berserk: return "Fights everyone";
-                default: return "Has no side";
+                default: return "Fights for nobody";
             }
         }
 

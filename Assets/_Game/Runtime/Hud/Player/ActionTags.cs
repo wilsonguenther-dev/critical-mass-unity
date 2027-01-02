@@ -54,7 +54,7 @@ namespace CriticalMass.Runtime.Hud.Player
         {
             switch (code)
             {
-                case PlayerReasons.BlockedSpawnProtect: return "Safe: just back";
+                case PlayerReasons.BlockedSpawnProtect: return "Can't be hit yet";
                 case PlayerReasons.BlockedDodge: return "Dodged";
                 case PlayerReasons.BlockedWard: return "WARD";
                 case PlayerReasons.BlockedWall: return "Wall in the way";
@@ -151,7 +151,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 case PlayerReasons.RefusedNotYourClass:
                     if (dig) return "Your class can't dig";
                     if (button == PlayerReasons.ButtonAbility) return "This class has no skill";
-                    return "Your class can't do that";
+                    return "Nothing on this button";
                 case PlayerReasons.RefusedNoResource:
                     if (builder || dig) return "Need wood";
                     if (cls == ClassId.Demolitions) return "No TNT ready yet";
