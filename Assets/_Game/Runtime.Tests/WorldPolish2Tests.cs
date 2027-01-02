@@ -302,6 +302,36 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(low / lows, 0.7f * high / highs, "the drop is dark");
         }
 
+        /// <summary>Right under the grass the heavy rock is a fan of thin triangles. Those that lie in one plane are one stone and have one value: a single light one hung
+        /// there as a pale spike.</summary>
+        [Test]
+        public void NoPaleSpikeHangsUnderTheEdge()
+        {
+            IslandSkirt.Heavy = true;
+            var rock = new IslandSkirt();
+            rock.Build(WorldDresser.RimOf(Map()));
+            var at = new Dictionary<(Vector3, Vector3), List<(Vector3 n, float luma)>>();
+            foreach (IslandSkirt.Part p in rock.Parts.Values)
+                for (int t = 0; t < p.T.Count; t += 3)
+                {
+                    int a = p.T[t], b = p.T[t + 1], c = p.T[t + 2];
+                    float deep = Mathf.Max(p.W[a].y, Mathf.Max(p.W[b].y, p.W[c].y));
+                    if (deep < 0.5f || deep > 1.3f || p.C[a].g > p.C[a].r * 1.12f) continue;   // the first course only
+                    foreach ((int i, int j) in new[] { (a, b), (b, c), (c, a) })
+                    {
+                        Vector3 u = p.V[i], v = p.V[j];
+                        var key = u.x < v.x || (u.x == v.x && (u.z < v.z || (u.z == v.z && u.y < v.y))) ? (u, v) : (v, u);
+                        if (!at.TryGetValue(key, out List<(Vector3, float)> l)) at[key] = l = new List<(Vector3, float)>();
+                        l.Add((p.N[a], Luma(p.C[a])));
+                    }
+                }
+            int pairs = 0, split = 0;
+            foreach (List<(Vector3 n, float luma)> l in at.Values)
+                if (l.Count == 2 && Vector3.Dot(l[0].n, l[1].n) > 0.94f) { pairs++; if (Mathf.Max(l[0].luma, l[1].luma) > 1.25f * Mathf.Min(l[0].luma, l[1].luma)) split++; }
+            Assert.Greater(pairs, 1000);
+            Assert.Less(split, pairs * 0.03f, split + " of " + pairs);
+        }
+
         /// <summary>Two faces of the heavy rock that meet in a point are painted alike there: both dark with depth. What closes the rock underneath had the pale blue of
         /// the old thin rings: grey triangles at the foot of the falls.</summary>
         [Test]
