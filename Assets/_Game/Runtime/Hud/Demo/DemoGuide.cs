@@ -195,14 +195,14 @@ namespace CriticalMass.Runtime.Hud
 
         // ---------------------------------------------------------------- the words
 
-        public const string EggWarning = "The egg hatches in 10";
+        public const string EggWarning = "The egg opens in 10 seconds";
 
         static string _noUse, _feed, _more, _fill, _hold, _putBack;
 
         /// <summary>For whoever holds biomass no egg can take any more.</summary>
         public static string NoUse => _noUse ??= NoUseWords(BiomassThrow.ButtonWords);
-        public const string NothingEats = "Nothing eats this now";
-        public static string NoUseWords(string throwKey) => NothingEats + ". " + throwKey + " drops it";
+        public const string NothingEats = "No egg now";
+        public static string NoUseWords(string throwKey) => NothingEats + ". " + throwKey + " throws it away";
 
         /// <summary>Empty hands and an egg to feed: the same words as the Farmer's tip.</summary>
         public static string FeedTheEgg => _feed ??= FeedWords(ControlBindings.ActiveDevice);
@@ -210,7 +210,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>A Farmer's next round, once he has fed it: the same bulb and the same button.</summary>
         public static string FetchMore => _more ??= MoreWords(ControlBindings.ActiveDevice);
-        public static string MoreWords(ControlDevice device) => TrialText.FillPlain("The egg wants more. Hold {Interact} at a glowing bulb", device);
+        public static string MoreWords(ControlDevice device) => TrialText.FillPlain("The egg wants more. Hold {Interact} at the biomass", device);
 
         /// <summary>At the bulb with a few pieces: nobody finds out by himself that he can carry ten.</summary>
         public static string FillArms => _fill ??= FillWords(ControlBindings.ActiveDevice);
@@ -218,7 +218,7 @@ namespace CriticalMass.Runtime.Hud
 
         /// <summary>He stands at the egg with something it takes.</summary>
         public static string HoldToFeed => _hold ??= HoldWords(ControlBindings.ActiveDevice);
-        public static string HoldWords(ControlDevice device) => TrialText.FillPlain("Hold {Interact} here to feed it", device);
+        public static string HoldWords(ControlDevice device) => TrialText.FillPlain("Hold {Interact} to feed the egg", device);
 
         /// <summary>Which class he is, and for which team.</summary>
         public static string Who(ClassId cls, TeamId team) =>
@@ -237,7 +237,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>A Miner can carry three squares, so after the first one his tool still digs: he has to turn it round first.</summary>
         public static string PutBackWords(ControlDevice device, bool keyboardOnly) =>
             TrialText.FillPlain(device == ControlDevice.Gamepad ? "Press {Switch}, then {DigPlace} to put it back"
-                : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the wheel, then {DigPlace} puts it back", device);
+                : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the mouse wheel, then {DigPlace} puts it back", device);
 
         /// <summary>Whose it is, and what to do about it.</summary>
         public static string Chose(KaijuState k, TeamId mine)
@@ -256,10 +256,10 @@ namespace CriticalMass.Runtime.Hud
         {
             switch (s)
             {
-                case GuideStep.Crown: return "Follow the crown to the hill";
-                case GuideStep.Ring: return "Stand in the ring. You count double";
+                case GuideStep.Crown: return "Follow the crown marker to the hill";
+                case GuideStep.Ring: return "Stand on the hill. A Warrior counts as two";
                 case GuideStep.Scores: return "Your team scores every second here";
-                case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at the glowing bulb", device);
+                case GuideStep.Bush: return TrialText.FillPlain("Glowing bulbs are biomass. Hold {Interact} at one", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
                 case GuideStep.Dig: return TrialText.FillPlain("Press {DigPlace} to dig it away", device);
                 case GuideStep.PutBack: return TrialText.FillPlain("Press {DigPlace} again to put it back", device);
@@ -271,16 +271,16 @@ namespace CriticalMass.Runtime.Hud
                 case GuideStep.Stack: return TrialText.FillPlain("Press {DigPlace} again to stack it", device);
                 case GuideStep.Walls: return "Walls block them. Ladders climb up";
                 case GuideStep.BreakOwn: return "Wall in your way? Step up and swing";
-                case GuideStep.Friends: return "Stay close to your friends";
+                case GuideStep.Friends: return "Stay close to your team";
                 case GuideStep.Heal:
                     string key = TrialText.Glyph("Attack", device);
-                    return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt friend to heal" : "Press " + TrialText.Plain(key) + " at a hurt friend to heal";
-                case GuideStep.KeepUp: return "Keep them standing. That's your job";
-                case GuideStep.Pillar: return "Knock over the pillar to make a ramp";
+                    return string.Equals(key, "LEFT CLICK", System.StringComparison.OrdinalIgnoreCase) ? "Left click a hurt teammate to heal" : "Press " + TrialText.Plain(key) + " at a hurt teammate to heal";
+                case GuideStep.KeepUp: return "Heal your team: that's your job";
+                case GuideStep.Pillar: return "Hit the pillar: it falls into a slope you can climb";
                 case GuideStep.Follow: return DemoHudWords.GoToTheHill;
-                case GuideStep.Stand: return FirstMinutes.On ? "Standing in the ring scores" : DemoHudWords.OnTheHill;
+                case GuideStep.Stand: return FirstMinutes.On ? "Standing on the hill scores" : DemoHudWords.OnTheHill;
                 case GuideStep.HillWins: return "Most hill time at the end wins";
-                case GuideStep.EggNews: return "Whoever feeds the egg more gets the kaiju";
+                case GuideStep.EggNews: return "Feed the egg most: its kaiju fights for your team";
                 case GuideStep.Gather:
                 case GuideStep.Feed: return FeedWords(device);
                 case GuideStep.Throw: return DemoHudWords.TakeToTheEgg;

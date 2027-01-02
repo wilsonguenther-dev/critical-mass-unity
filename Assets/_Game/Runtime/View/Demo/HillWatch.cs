@@ -71,7 +71,7 @@ namespace CriticalMass.Runtime.View.Demo
 
         // ---- the words
 
-        public const string Nobody = "Nobody is on the hill", Yours = "Your side holds the hill", Holds = " holds the hill", Tied = "Tied, nobody scores", NoScore = "Nobody scores";
+        public const string Nobody = "Nobody is on the hill", Yours = "Your team holds the hill", Holds = " holds the hill", Tied = "Even: nobody scores", NoScore = "Nobody scores";
 
         /// <summary>The line for the hill as the rules see it: who scores from it now (state), then the fighters on it (bodies, the holder's
         /// side first, else yours; a side with nobody there is left out).</summary>

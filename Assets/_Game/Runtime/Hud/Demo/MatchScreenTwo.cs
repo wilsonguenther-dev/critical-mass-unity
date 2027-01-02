@@ -50,14 +50,18 @@ namespace CriticalMass.Runtime.Hud
         }
 
         // Why the points go up: who is on the hill. "Crimson is scoring" did not say it, and somebody in his base thought that he was on it.
-        static readonly string[] Scoring = { "Nobody is on the hill", "Azure is on the hill and scores", "Crimson is on the hill and scores", "Both teams are on the hill: no points" };
+        // one-word: the rule (Sim/Core/Hill.cs HillSystem) counts a Warrior as MechRulesConfig.WarriorHoldWeight (2) bodies; the team with more counted
+        // bodies holds the hill and scores; as many counted bodies on both sides is Contested and nobody scores. The player's own team is "Your team".
+        static readonly string[] Scoring = { "Nobody is on the hill: take it", "Azure holds the hill: fight them off", "Crimson holds the hill: fight them off", "Even on the hill: nobody scores" };
         /// <summary>The same behind "Azure leads by 12.", where there is less room.</summary>
-        static readonly string[] Holds = { "Nobody is on the hill", "Azure is on the hill", "Crimson is on the hill", "Both are on the hill" };
+        static readonly string[] Holds = { "Hill: nobody", "Hill: Azure", "Hill: Crimson", "Hill: even" };
         /// <summary>Both teams are in the ring and one of them scores all the same: why. By heads, or, with as many heads or fewer, by a Warrior (MechRules.HillWeight).</summary>
-        static readonly string[] More = { "More Azure on the hill: they score", "More Crimson on the hill: they score" },
-            Double = { "Azure is stronger there: it scores", "Crimson is stronger there: it scores" };
-        static readonly string[,,] Leads = new string[4, 2, 1000];
-        static readonly string[] Tied = new string[4];
+        static readonly string[] More = { "More Azure there: fight them off", "More Crimson there: fight them off" },
+            Double = { "Warriors count as two: Azure scores", "Warriors count as two: Crimson scores" };
+        const string OursScores = "Your team holds the hill and scores", OursHolds = "Hill: your team", OursMore = "Your team has more there: it scores",
+            OursDouble = "Warriors count as two: your team scores", Blocked = "A kaiju on the hill: nobody scores";
+        static readonly string[,,] Leads = new string[4, 4, 1000];   // [hill, leader + 2 when the leader is the player's team, by]: that fixes ours too
+        static readonly string[,] Tied = new string[4, 2];
 
         /// <summary>The line under the score: who scores now, and in the last seconds also who leads. Each is built once.</summary>
         public static string Chip(HudState s) => Chip(s, Say(s));
@@ -79,11 +83,15 @@ namespace CriticalMass.Runtime.Hud
         {
             if (s.HillOpensIn > 0) return HillOpens.In(s.HillOpensIn);
             int i = say.Who;
-            if (!Late(s)) return say.Why == ChipWhy.Blocked ? "Nobody is scoring" : say.Why == ChipWhy.More ? More[i - 1] : say.Why == ChipWhy.Double ? Double[i - 1] : Scoring[i];
+            int m = s.Team == TeamId.Crimson ? 1 : 0;
+            bool ours = s.HasPlayer && i == m + 1;
+            if (!Late(s)) return say.Why == ChipWhy.Blocked ? Blocked : say.Why == ChipWhy.More ? (ours ? OursMore : More[i - 1]) : say.Why == ChipWhy.Double ? (ours ? OursDouble : Double[i - 1]) : ours ? OursScores : Scoring[i];
             int by = Mathf.Min(999, Mathf.Abs(s.ScoreAzure - s.ScoreCrimson));
-            if (by == 0) return Tied[i] ??= "Tied. " + Holds[i];
+            string hill = ours ? OursHolds : Holds[i];
+            if (by == 0) return Tied[i, ours ? 1 : 0] ??= "Tied. " + hill;
             int t = s.ScoreAzure > s.ScoreCrimson ? 0 : 1;
-            return Leads[i, t, by] ??= DemoHudWords.TeamName((TeamId)t) + " leads by " + NumberCache.Int(by) + ". " + Holds[i];
+            bool we = s.HasPlayer && t == m;
+            return Leads[i, t + (we ? 2 : 0), by] ??= (we ? "Your team" : DemoHudWords.TeamName((TeamId)t)) + " leads by " + NumberCache.Int(by) + ". " + hill;
         }
 
         static ChipWhy Why(HudState s, int i)
@@ -95,24 +103,25 @@ namespace CriticalMass.Runtime.Hud
         }
 
         /// <summary>The egg box's two lines.</summary>
-        public static string EggLine(KaijuState k, bool hatched, bool down = false)
+        public static string EggLine(KaijuState k, bool hatched, bool down = false, TeamId? mine = null)
         {
             if (!hatched || k == KaijuState.Egg) return DemoHudWords.HatchesIn;
             if (down) return DemoHudWords.DownFor;
             switch (k)
             {
-                case KaijuState.Azure: return "It fights for Azure";
-                case KaijuState.Crimson: return "It fights for Crimson";
+                case KaijuState.Azure: return mine == TeamId.Azure ? "It fights for your team" : "It fights for Azure";
+                case KaijuState.Crimson: return mine == TeamId.Crimson ? "It fights for your team" : "It fights for Crimson";
                 case KaijuState.Berserk: return "It fights everyone";
-                default: return "It has no side";
+                default: return "It fights for nobody";
             }
         }
 
         /// <summary>The second line of the box once it has hatched: whose it is. One that is down and comes back only much later is nobody's, as the news said.</summary>
-        public static string SideLine(KaijuState k, bool down) => down && DemoHudWords.Nobodys(k) ? DemoHudWords.NobodyNow : EggLine(k, true);
+        public static string SideLine(KaijuState k, bool down, TeamId? mine = null) => down && DemoHudWords.Nobodys(k) ? DemoHudWords.NobodyNow : EggLine(k, true, false, mine);
 
-        public static string FedLine(double azure, double crimson) =>
-            azure > crimson ? "Azure fed it more" : crimson > azure ? "Crimson fed it more" : azure > 0 ? "Feed it more to win" : "Nobody has fed it yet";
+        public static string FedLine(double azure, double crimson, TeamId? mine = null) =>
+            azure > crimson ? (mine == TeamId.Azure ? "Your team fed it more" : "Azure fed it more") : crimson > azure ? (mine == TeamId.Crimson ? "Your team fed it more" : "Crimson fed it more")
+            : azure > 0 ? "Feed it more to win" : "Nobody has fed it yet";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()

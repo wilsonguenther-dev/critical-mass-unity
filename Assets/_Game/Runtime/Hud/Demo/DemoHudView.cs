@@ -599,10 +599,10 @@ namespace CriticalMass.Runtime.Hud
                 else { DemoHudUi.Show(_fed, told); DemoHudUi.Show(_corruptWord, egg); }
             }
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
-            Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
+            Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down, s.HasPlayer ? s.Team : (TeamId?)null) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
             else if (down) Set(_kaijuTime, DemoHudWords.Clock(HonestCard.Clock(s.KaijuDownFor, s.ClockRemaining, s.FreePlay)));
-            Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.SideLine(s.Kaiju, down)) : down && DemoHudWords.Nobodys(s.Kaiju) ? DemoHudWords.NobodyNow : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
+            Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson, s.HasPlayer ? s.Team : (TeamId?)null) : MatchScreenTwo.SideLine(s.Kaiju, down, s.HasPlayer ? s.Team : (TeamId?)null)) : down && DemoHudWords.Nobodys(s.Kaiju) ? DemoHudWords.NobodyNow : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             bool three = egg && MatchScreenTwo.On && !EggRace.On && !panel;
@@ -1038,7 +1038,7 @@ namespace CriticalMass.Runtime.Hud
             bool turn = CameraTurnHint.Due && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             HandJob hand = s.HasPlayer ? DemoAsks.AtHand(w, me) : HandJob.None;
             int feeding = s.HasPlayer ? w.Actors[me].DeliverTicks : 0;
-            if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or was hit: the egg got nothing
+            if (_feedTicks > 0 && feeding <= 0 && load > 0) _shortPressAt = Time.unscaledTime;   // he let go too soon, or a blow started his wind-up again (at most its 0.4 s; he keeps the biomass: Delivery.InterruptDelivery); only a knock-out drops it
             _feedTicks = feeding;
             bool walk = FirstMinutes.On && GameSettings.GuideOn ? w.Match.Time < GuidedMatch.QuietFor + DemoHudWords.MoveSeconds : DemoHudWords.MoveDue(w.Match.Time, LineWords);
             bool still = GameSettings.GuideOn && !hidden && s.HasPlayer && s.Alive && !DemoGuide.Quiet && !BiomassThrow.Aiming && hand == HandJob.None && !DemoPrompts.Station.Fresh && !walk && _stateAsk == null

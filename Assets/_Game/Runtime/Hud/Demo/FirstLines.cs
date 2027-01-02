@@ -19,10 +19,10 @@ namespace CriticalMass.Runtime.Hud
         public const int Enough = 2;
 
         public const string Giant = "A giant sleeps in the egg: the kaiju";
-        static readonly string[] ForYou = { "Feed it more than Crimson and it fights for you", "Feed it more than Azure and it fights for you" };
+        static readonly string[] ForYou = { "Feed the egg most: its kaiju fights for your team", "Feed the egg most: its kaiju fights for your team" };
         public static string FightsForYou(TeamId mine) => ForYou[mine == TeamId.Azure ? 0 : 1];
         /// <summary>Who fed the egg before he heard of it (a Farmer: his own line leads him there) learns it then, in place of his line, once.</summary>
-        public const string YouFed = "You fed a giant. Feed it most and it fights for you";
+        public const string YouFed = "Good. Feed the egg most: its kaiju fights for your team";
         public const float FedFor = 5f;
         public const string ASecond = "1 point a second", OurPoints = "Your team holds the hill: " + ASecond;
         static readonly string[] TheirPoints = { "Azure holds the hill: " + ASecond, "Crimson holds the hill: " + ASecond };

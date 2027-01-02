@@ -52,7 +52,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             HudState s = Far();
             s.OnPad = true;
-            Assert.AreEqual("This is your healing spot. The hill is that way", DemoHudWords.Line(GuideStep.Follow, s));
+            Assert.AreEqual("You heal on this pad. The hill is that way", DemoHudWords.Line(GuideStep.Follow, s));
             Assert.IsTrue(DemoHudWords.LeadsToTheHill(DemoHudWords.Line(GuideStep.Follow, s)), "with the metres and the arrow");
             s.OnPad = false;
             Assert.AreEqual("Go to the hill", DemoHudWords.Line(GuideStep.Follow, s));
@@ -63,7 +63,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.Stand, s));
             Assert.IsFalse(DemoHudWords.LeadsToTheHill(DemoHudWords.Line(GuideStep.Stand, s)));
             s.Hill = HillState.Crimson;
-            Assert.AreEqual("Push Crimson off the hill", DemoHudWords.Line(GuideStep.Stand, s));
+            Assert.AreEqual("Fight Crimson off the hill", DemoHudWords.Line(GuideStep.Stand, s));
             s.Kaiju = KaijuState.Berserk; s.Hatched = s.KaijuNear = true;
             Assert.AreEqual(DemoHudWords.KeepOut, DemoHudWords.Line(GuideStep.None, s), "danger first");
         }
@@ -89,9 +89,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void WhatWinsIsSaidInTheFirstTenSeconds([Values] bool jobs)
         {
             FirstMinutes.Override = jobs;
-            Assert.AreEqual("Hold the hill longer than Crimson to win. 8 minutes", DemoHudWords.Wins(TeamId.Azure, 480));
-            Assert.AreEqual("Hold the hill longer than Crimson to win. 8 minutes", DemoHudWords.Wins(TeamId.Azure, 473));
-            Assert.AreEqual("Hold the hill longer than Azure to win. 1 minute", DemoHudWords.Wins(TeamId.Crimson, 55));
+            Assert.AreEqual("Most hill time wins. Feed the egg: its kaiju helps you", DemoHudWords.Wins(TeamId.Azure, 480));
+            Assert.AreEqual("Most hill time wins. Feed the egg: its kaiju helps you", DemoHudWords.Wins(TeamId.Azure, 473));
+            Assert.AreEqual("Most hill time wins. Feed the egg: its kaiju helps you", DemoHudWords.Wins(TeamId.Crimson, 55));
             Assert.AreSame(DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Azure, 479), "built once");
             int said = 0;
             for (double t = 0; t < 60; t += 0.5)
@@ -121,20 +121,20 @@ namespace CriticalMass.Runtime.Tests.Demo
                 s.Hill = h; s.OnHillAzure = azure; s.OnHillCrimson = crimson; s.CountedAzure = countedAzure; s.CountedCrimson = countedCrimson;
             }
             Ring(HillState.Crimson, 2, 3, 2, 3);
-            Assert.AreEqual("More Crimson on the hill: they score", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("More Crimson there: fight them off", MatchScreenTwo.Chip(s));
             Ring(HillState.Azure, 2, 1, 3, 1);
-            Assert.AreEqual("More Azure on the hill: they score", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Your team has more there: it scores", MatchScreenTwo.Chip(s));
             Ring(HillState.Azure, 1, 1, 2, 1);
-            Assert.AreEqual("Azure is stronger there: it scores", MatchScreenTwo.Chip(s), "as many heads, and still they score");
+            Assert.AreEqual("Warriors count as two: your team scores", MatchScreenTwo.Chip(s), "as many heads, and still they score");
             Ring(HillState.Crimson, 3, 2, 3, 4);
-            Assert.AreEqual("Crimson is stronger there: it scores", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Warriors count as two: Crimson scores", MatchScreenTwo.Chip(s));
             Ring(HillState.Contested, 2, 1, 2, 2);
-            Assert.AreEqual("Both teams are on the hill: no points", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Even on the hill: nobody scores", MatchScreenTwo.Chip(s));
             Ring(HillState.Azure, 3, 0, 4, 0);
-            Assert.AreEqual("Azure is on the hill and scores", MatchScreenTwo.Chip(s), "alone there is nothing to explain");
+            Assert.AreEqual("Your team holds the hill and scores", MatchScreenTwo.Chip(s), "alone there is nothing to explain");
             s.ClockRemaining = 20; s.ScoreAzure = 5;
             Ring(HillState.Azure, 2, 1, 2, 1);
-            Assert.AreEqual("Azure leads by 5. Azure is on the hill", MatchScreenTwo.Chip(s), "at the end who leads goes first");
+            Assert.AreEqual("Your team leads by 5. Hill: your team", MatchScreenTwo.Chip(s), "at the end who leads goes first");
         }
 
         [Test]
@@ -161,17 +161,17 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             HudState s = Far();
             s.Hill = HillState.Crimson;
-            Assert.AreEqual("Crimson is on the hill and scores", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Crimson holds the hill: fight them off", MatchScreenTwo.Chip(s));
             s.Hill = HillState.Neutral;
-            Assert.AreEqual("Nobody is on the hill", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Nobody is on the hill: take it", MatchScreenTwo.Chip(s));
             s.Hill = HillState.Contested;
-            Assert.AreEqual("Both teams are on the hill: no points", MatchScreenTwo.Chip(s));
-            Assert.AreEqual("Bring glowing bulbs", DemoHudWords.ForTheEgg(s));
-            StringAssert.Contains("glowing bulb", DemoGuide.FeedTheEgg, "the line has the same word");
+            Assert.AreEqual("Even on the hill: nobody scores", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Bring it biomass", DemoHudWords.ForTheEgg(s));
+            StringAssert.Contains("biomass", DemoGuide.FeedTheEgg, "the line has the same word");
             s.Carry = CarryKind.Biomass; s.CarryAmount = 2;
             Assert.AreEqual("Bring it your biomass", DemoHudWords.ForTheEgg(s));
             s.BerserkLocked = true;
-            Assert.AreEqual("It will hatch wild", DemoHudWords.ForTheEgg(s));
+            Assert.AreEqual("It will attack all", DemoHudWords.ForTheEgg(s));
             Assert.AreEqual("Feed it more to win", MatchScreenTwo.FedLine(4, 4));
             Assert.AreEqual("35%", DemoHudWords.Percent(35));
         }

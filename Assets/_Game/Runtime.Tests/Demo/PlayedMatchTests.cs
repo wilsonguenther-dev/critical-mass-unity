@@ -152,7 +152,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Kaiju.State = KaijuState.Azure;
             t.Observe(w);
             MomentRequest real = Turn(t);
-            Assert.AreEqual("The kaiju changed sides", DemoHudWords.Moment(real, KaijuState.Azure, true), "a real change is news");
+            Assert.AreEqual("The kaiju changed teams", DemoHudWords.Moment(real, KaijuState.Azure, true), "a real change is news");
             Assert.IsNull(DemoHudWords.Moment(real, KaijuState.Crimson, true), "and no news once it is not true any more");
         }
 

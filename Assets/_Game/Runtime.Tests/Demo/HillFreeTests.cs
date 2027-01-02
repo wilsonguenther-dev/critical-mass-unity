@@ -84,9 +84,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             c.Run(5);
             c.Put(c.Foe, c.W.Map.Hill.X - 5, c.W.Map.Hill.Z);
             string line = c.Run(0.1);
-            StringAssert.DoesNotContain("You can go", line);
+            StringAssert.DoesNotContain("free to leave", line);
             c.Put(c.Foe, c.W.Map.Pads[1].X, c.W.Map.Pads[1].Z);
-            StringAssert.DoesNotContain("You can go", c.Run(1), "and it takes its time to come back");
+            StringAssert.DoesNotContain("free to leave", c.Run(1), "and it takes its time to come back");
         }
 
         [Test]

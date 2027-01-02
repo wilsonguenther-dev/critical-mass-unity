@@ -105,8 +105,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(38, ReachLine.Needs(-37.4, 1));
             Assert.AreEqual(1, ReachLine.Needs(0.6, 1));
             Assert.AreEqual(19, ReachLine.Needs(38, 2), "at double pace a wall second of hill is two points");
-            Assert.AreEqual("Crimson needs 38 s of hill", ReachLine.NeedsLine(1, 38));
-            Assert.AreEqual("Azure needs 75 s of hill", ReachLine.NeedsLine(0, 75));
+            Assert.AreEqual("Crimson needs 38 seconds of hill to tie", ReachLine.NeedsLine(1, 38));
+            Assert.AreEqual("Azure needs 75 seconds of hill to tie", ReachLine.NeedsLine(0, 75));
         }
 
         [Test]
@@ -137,12 +137,12 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(ReachSay.WonBack, ReachLine.Say(true, true, 1, 1, 1, 15, true));
             Assert.AreEqual(ReachSay.WonBackLate, ReachLine.Say(true, true, 1, 1, 1, 6, false), "no time left to make it: no promise");
             Assert.AreEqual(ReachSay.Wins, ReachLine.Say(true, true, 1, 1, 1, 0, false));
-            Assert.AreEqual("Out of reach. Hold on: 40 s", ReachLine.HoldLine(40));
-            Assert.AreEqual("Out of reach: Crimson wins", ReachLine.WinsLine(-1));
-            Assert.AreEqual("Win back 15 s before the whistle", ReachLine.WinBackLine);
-            Assert.AreEqual("Won back 6 of 15 s", ReachLine.SoFarLine(6));
-            Assert.AreEqual("You won back 17 s late on", ReachLine.WonLine(17));
-            Assert.AreEqual("Level: the hill decides it", ReachLine.LevelWords);
+            Assert.AreEqual("Crimson can't catch up. 40 seconds left", ReachLine.HoldLine(40));
+            Assert.AreEqual("Crimson can't be caught now", ReachLine.WinsLine(-1));
+            Assert.AreEqual("Cut their lead by 15 seconds", ReachLine.WinBackLine);
+            Assert.AreEqual("Lead cut by 6 of 15 seconds", ReachLine.SoFarLine(6));
+            Assert.AreEqual("You cut their lead by 17 seconds", ReachLine.WonLine(17));
+            Assert.AreEqual("Tied. Take the hill to win", ReachLine.LevelWords);
             Assert.IsTrue(ReferenceEquals(ReachLine.HoldLine(40), ReachLine.HoldLine(40)), "each line is built once");
         }
 

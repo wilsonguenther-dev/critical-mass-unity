@@ -97,10 +97,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void OnTheHillWithThemThereIsOneThingToDo()
         {
-            Assert.AreEqual("Push Crimson off the hill", DemoHudWords.Goal(HillState.Crimson, TeamId.Azure, false));
-            Assert.AreEqual("Push Crimson off the hill", DemoHudWords.Goal(HillState.Contested, TeamId.Azure, false));
-            Assert.AreEqual("Push Azure off the hill", DemoHudWords.Goal(HillState.Contested, TeamId.Crimson, false));
-            Assert.AreEqual("You are on the hill. Stay in the ring", DemoHudWords.Goal(HillState.Neutral, TeamId.Azure, false));
+            Assert.AreEqual("Fight Crimson off the hill", DemoHudWords.Goal(HillState.Crimson, TeamId.Azure, false));
+            Assert.AreEqual("Fight Crimson off the hill", DemoHudWords.Goal(HillState.Contested, TeamId.Azure, false));
+            Assert.AreEqual("Fight Azure off the hill", DemoHudWords.Goal(HillState.Contested, TeamId.Crimson, false));
+            Assert.AreEqual("You are on the hill. Stay on it", DemoHudWords.Goal(HillState.Neutral, TeamId.Azure, false));
             Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Goal(HillState.Azure, TeamId.Azure, false));
             Assert.AreEqual(string.Empty, DemoHudWords.Goal(HillState.Azure, TeamId.Azure, true));
         }
