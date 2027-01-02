@@ -180,7 +180,7 @@ namespace CriticalMass.Runtime.View.Demo
             _x += (x - _x) * near;
             _z += (z - _z) * near;
             if (HillWatch.On) HillLook(w);   // hill-watch: after the first seconds, the hill (off: nothing here changes)
-            else if (_plan.Decided) { _plan.Reset(); HillWatch.Clear(); HillWatch.SetBack(1); }
+            else if (_plan.Decided) { _plan.Reset(); HillWatch.Clear(); HillWatch.SetBack(1); ViewZoom.Watch(1); }
             At = SimSpace.ToWorld(_x, 0, _z);
             _camera.Watch(_x, _z);
         }
@@ -204,6 +204,7 @@ namespace CriticalMass.Runtime.View.Demo
                 double matchLeft = DemoHooks.FreePlay(w) ? double.PositiveInfinity : MatchSpeed.ToReal(w.Config.MatchSeconds - w.Match.Time);
                 _plan.Decide(_x, _z, hx, hz, FeelGate.ReduceMotion, MatchSpeed.ToReal(me.RespawnIn), matchLeft, back);
                 _leftAt = _since;
+                if (_plan.Leaves) ViewZoom.Watch(_plan.Back);   // the shadows reach as far as the picture will; once, before it sets out
                 if (_plan.Leaves && _plan.Cut) _camera.CutHome();   // a cut to the watched point (reduced motion, or a far hill)
             }
             if (HillWatch.PhaseAt(true, _plan.Leaves, HillWatch.FighterSeconds + _since - _leftAt, _plan.Seconds) == HillPhase.Fighter) return;
@@ -219,6 +220,7 @@ namespace CriticalMass.Runtime.View.Demo
             Line = string.Empty;
             HillWatch.Clear();
             HillWatch.SetBack(1);
+            ViewZoom.Watch(1);
             GroundView.KeepHigh = false;
             if (_camera != null) _camera.EndWatch();
         }

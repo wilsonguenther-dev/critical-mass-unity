@@ -128,6 +128,29 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void MossOnATopStoneDoesNotKeepItStillAndGoesWithIt()
+        {
+            // on the map nearly every stone of a wall has moss on it, and no top stone ever moved there
+            var moss = new Color32(96, 128, 60, 0);
+            Model m = OpenWall();
+            for (int j = 0; j < 2; j++) m.Box(new Vector3(j * 0.6f - 0.5f, 2.07f, -0.3f), new Vector3(j * 0.6f - 0.15f, 2.1f, 0.25f), moss);
+            Vector3[] was = m.V.ToArray();
+            for (int seed = 0; seed < 8; seed++)
+            {
+                Vector3[] v = m.V.ToArray();
+                Color32[] c = m.C.ToArray();
+                WeakSign.Make(v, m.T, c, seed, WeakSign.FootRoom);
+                List<int> moved = Enumerable.Range(0, v.Length).Where(i => v[i] != was[i]).Select(i => i / 36).Distinct().ToList();
+                int top = moved.Single(k => k == 4 || k == 5);
+                Assert.AreEqual(top + 2, moved.Single(k => k >= 6), "its own moss goes with it, the other one stays, seed " + seed);
+                Assert.IsTrue(Enumerable.Range((top + 2) * 36, 36).All(i => c[i].Equals(moss)), "moss stays moss");
+                // as if it were glued on: as far from the stone's corner as before
+                for (int i = 0; i < 36; i++)
+                    Assert.AreEqual((was[(top + 2) * 36 + i] - was[top * 36]).magnitude, (v[(top + 2) * 36 + i] - v[top * 36]).magnitude, 1e-4f);
+            }
+        }
+
+        [Test]
         public void TheHairlineIsNoDamage()
         {
             foreach (float size in new[] { 0.9f, 1.4f, 2f, 3.5f, 5f })

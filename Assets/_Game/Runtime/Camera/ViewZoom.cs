@@ -103,7 +103,7 @@ namespace CriticalMass.Runtime.Camera
             if (!free || w.Match.Phase != MatchPhase.Playing) Keep();
             if (!own || cut) { _at = own ? Goal : 0; _v = 0; }   // a shot is a cut and has the middle; from a shot without a cut it glides
             if (own) Ease(ref _at, ref _v, Goal, dt);
-            Shadows(own && !GroundView.IsActive ? Math.Max(Factor(Goal), _at == Goal ? 0 : _reach) : 1);
+            Shadows(own && !GroundView.IsActive ? Math.Max(Factor(Goal), _at == Goal ? 0 : _own) : 1);
         }
 
         static void Read(World w, double dt)
@@ -176,11 +176,26 @@ namespace CriticalMass.Runtime.Camera
 
         static UniversalRenderPipelineAsset _asset;
         static float _was;
-        static double _reach = 1;
+        static double _reach = 1, _own = 1, _watch = 1;
 
         /// <summary>Once when the view sets out to go further, and once when it has come back, so the shadows do not crawl on the way.</summary>
-        static void Shadows(double reach)
+        static void Shadows(double own)
         {
+            _own = own;
+            Lay();
+        }
+
+        /// <summary>A view that stands back times this much (HillWatch: the picture at the hill) lays them as far for as long as it lasts; 1 gives them back. At once: it
+        /// does not wait for the next step of the camera, which may never come (the match or the scene ends in it).</summary>
+        public static void Watch(double back)
+        {
+            _watch = back > 1 ? back : 1;
+            Lay();
+        }
+
+        static void Lay()
+        {
+            double reach = Math.Max(_own, _watch);
             if (reach < 1 || FrameGovernor.SafeMode) reach = 1;
             if (reach == 1 && _asset == null) return;
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
@@ -197,6 +212,7 @@ namespace CriticalMass.Runtime.Camera
         public static void Leave()
         {
             Keep();
+            _watch = 1;
             Shadows(1);
         }
 
@@ -206,7 +222,7 @@ namespace CriticalMass.Runtime.Camera
             Override = null;
             _asked = Default || Array.Exists(Environment.GetCommandLineArgs(), a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
             _v = _held = 0;
-            _bucket = _reach = 1;
+            _bucket = _reach = _own = _watch = 1;
             _known = _dirty = _filming = false;
             _asset = null;
             _at = Goal = 0;

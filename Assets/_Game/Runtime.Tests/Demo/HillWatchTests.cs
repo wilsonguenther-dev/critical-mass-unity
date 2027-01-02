@@ -15,6 +15,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             HillWatch.Override = null;
             HillWatch.Clear();
+            ViewZoom.Watch(1);
         }
 
         static World Sandbox()
@@ -275,6 +276,63 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("Even: nobody scores: Azure 3, Crimson 3", HillWatch.Line, "it follows the hill while the picture rests there");
             HillWatch.Clear();
             Assert.AreEqual(string.Empty, HillWatch.Line);
+        }
+
+        // ---- the picture of the hill
+
+        [Test]
+        public void OnlyWhoTheBoardCountsIsShownAndOnlyWhileThePictureIsThere()
+        {
+            World w = Sandbox();
+            int inside = w.ActorCount - 1, rim = w.ActorCount - 2;
+            double r = w.Config.Hill.Radius;
+            w.X[inside] = w.Map.Hill.X + r * 0.5;
+            w.Z[inside] = w.Map.Hill.Z;
+            w.X[rim] = w.Map.Hill.X + r;
+            w.Z[rim] = w.Map.Hill.Z;
+            HillWatch.Override = true;
+            Assert.IsFalse(HillWatch.Shows(w, inside), "the picture is still on the fighter");
+            HillWatch.Read(w, TeamId.Azure);
+            Assert.IsTrue(HillWatch.AtHill);
+            Assert.IsTrue(HillWatch.Shows(w, inside));
+            Assert.IsFalse(HillWatch.Shows(w, rim), "on the line is not in the ring, as the score counts");
+            Assert.IsFalse(HillWatch.Shows(w, w.ActorCount), "nobody");
+            w.Actors[inside].Alive = false;
+            Assert.IsFalse(HillWatch.Shows(w, inside), "knocked out: not counted, not shown");
+            w.Actors[inside].Alive = true;
+            HillWatch.Override = false;
+            Assert.IsFalse(HillWatch.Shows(w, inside), "off: as before");
+            HillWatch.Override = true;
+            HillWatch.Clear();
+            Assert.IsFalse(HillWatch.Shows(w, inside), "the wait is over");
+        }
+
+        [Test]
+        public void TheShadowsReachAsFarAsThePictureAndAreGivenBack()
+        {
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if (asset == null) Assert.Ignore("no render pipeline here");
+            ViewZoom.Watch(1);
+            float was = asset.shadowDistance;
+            try
+            {
+                ViewZoom.Watch(1.75);
+                Assert.AreEqual(was * 1.75f, asset.shadowDistance, 1e-3f);
+                ViewZoom.Watch(1.75);
+                Assert.AreEqual(was * 1.75f, asset.shadowDistance, 1e-3f, "asked twice it is not twice as far");
+                ViewZoom.Watch(1);
+                Assert.AreEqual(was, asset.shadowDistance, 0f, "the wait is over");
+                ViewZoom.Watch(1.75);
+                ViewZoom.Leave();
+                Assert.AreEqual(was, asset.shadowDistance, 0f, "the camera goes, with the match or the scene");
+                ViewZoom.Watch(0.5);
+                Assert.AreEqual(was, asset.shadowDistance, 0f, "never nearer");
+            }
+            finally
+            {
+                ViewZoom.Watch(1);
+                asset.shadowDistance = was;
+            }
         }
     }
 }

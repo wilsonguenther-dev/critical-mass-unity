@@ -134,8 +134,8 @@ namespace CriticalMass.Runtime.View.WallDamage
         }
 
         /// <summary>One whole stone of the thing is pushed out along its broad sides' way, turned a little and lighter: a big one that shows outside, rather high up,
-        /// where it is seen from above, but not the top, which carries other things. And one top stone with nothing lying on it, half as far out of line and
-        /// lighter still, for the camera high above (TopStone).</summary>
+        /// where it is seen from above, but not the top, which carries other things. And one top stone with nothing but moss lying on it, half as far out of line
+        /// and lighter still, for the camera high above (TopStone); its moss goes with it.</summary>
         static void OutOfLine(Vector3[] v, int[] t, Color32[] c, bool[] stone, Vector3 lo, Vector3 hi, Vector3 d, int seed)
         {
             int[] of = Dressing.ShrineEgg.Islands(v, t, out int count);
@@ -172,9 +172,38 @@ namespace CriticalMass.Runtime.View.WallDamage
                 best = k;
             }
             if (best < 0) return;
-            int top = TopStone(v, t, stone, of, a, b, laid, count, best, hi, high, seed);   // chosen before anything moves
+            int top = TopStone(v, t, c, stone, of, a, b, laid, count, best, hi, high, seed);   // chosen before anything moves
             Move(v, c, of, best, a[best], b[best], d, high, seed, 1f, Lighter);
-            if (top >= 0) Move(v, c, of, top, a[top], b[top], d, high, seed + 17, TopShare, TopLighter);
+            if (top < 0) return;
+            List<int> moss = MossOn(v, t, c, of, a[top], b[top]);   // where it lay before the stone moves
+            Move(v, c, of, top, a[top], b[top], d, high, seed + 17, TopShare, TopLighter);
+            foreach (int k in moss) Move(v, c, of, k, a[top], b[top], d, high, seed + 17, TopShare, 0f);
+        }
+
+        /// <summary>Moss: greener than it is red, and neither cloth nor glow.</summary>
+        static bool Moss(Color32 c) => c.a == 0 && c.g > c.r * 1.1f;
+
+        /// <summary>The pieces of moss that touch the stone from a to b.</summary>
+        static List<int> MossOn(Vector3[] v, int[] t, Color32[] c, int[] of, Vector3 a, Vector3 b)
+        {
+            const float Touch = 0.03f;
+            var lo = new Dictionary<int, Vector3>();
+            var hi = new Dictionary<int, Vector3>();
+            for (int i = 0; i < t.Length; i++)
+            {
+                if (!Moss(c[t[i - i % 3]])) continue;
+                int k = of[t[i]];
+                Vector3 p = v[t[i]];
+                lo[k] = lo.TryGetValue(k, out Vector3 l) ? Vector3.Min(l, p) : p;
+                hi[k] = hi.TryGetValue(k, out Vector3 h) ? Vector3.Max(h, p) : p;
+            }
+            var on = new List<int>();
+            foreach (KeyValuePair<int, Vector3> m in lo)
+            {
+                Vector3 l = m.Value, h = hi[m.Key];
+                if (l.x < b.x + Touch && h.x > a.x - Touch && l.y < b.y + Touch && h.y > a.y - Touch && l.z < b.z + Touch && h.z > a.z - Touch) on.Add(m.Key);
+            }
+            return on;
         }
 
         /// <summary>Stone k out of line along d by share of the push, turned by share of the turn, and lighter by light.</summary>
@@ -191,9 +220,9 @@ namespace CriticalMass.Runtime.View.WallDamage
             }
         }
 
-        /// <summary>A stone of the top course (it reaches the top) with nothing that is not stone lying over it (a glowing slab, cloth, a plank): the biggest
+        /// <summary>A stone of the top course (it reaches the top) with nothing lying over it (a glowing slab, cloth, a plank) but moss, which grows on nearly every stone of the map: the biggest
         /// seen from above, the seed choosing between near equals. -1 when there is none.</summary>
-        static int TopStone(Vector3[] v, int[] t, bool[] stone, int[] of, Vector3[] a, Vector3[] b, bool[] laid, int count, int skip, Vector3 hi, float high, int seed)
+        static int TopStone(Vector3[] v, int[] t, Color32[] c, bool[] stone, int[] of, Vector3[] a, Vector3[] b, bool[] laid, int count, int skip, Vector3 hi, float high, int seed)
         {
             float course = hi.y - Mathf.Max(0.05f, high * 0.12f);
             int best = -1;
@@ -207,7 +236,7 @@ namespace CriticalMass.Runtime.View.WallDamage
                 bool covered = false;
                 for (int q = 0; q + 2 < t.Length && !covered; q += 3)
                 {
-                    if (stone[q / 3] || of[t[q]] == k) continue;
+                    if (stone[q / 3] || of[t[q]] == k || Moss(c[t[q]])) continue;
                     Vector3 p0 = v[t[q]], p1 = v[t[q + 1]], p2 = v[t[q + 2]], lo = Vector3.Min(p0, Vector3.Min(p1, p2)), up = Vector3.Max(p0, Vector3.Max(p1, p2));
                     covered = up.y >= b[k].y - 0.02f && lo.x < b[k].x && up.x > a[k].x && lo.z < b[k].z && up.z > a[k].z;
                 }
