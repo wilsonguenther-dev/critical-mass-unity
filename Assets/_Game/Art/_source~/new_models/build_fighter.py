@@ -9,7 +9,7 @@ kit's own springs."""
 import sys, os, math, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import *
-import wings, healer_swing
+import wings, healer_swing, demolitions_swing
 WHO, KIT, OUT, GAME = sys.argv[sys.argv.index('--') + 1:][:4]
 CFG = {
  'miner': dict(name='Miner', tool='PickHammer', old='Art/Miner/Miner.fbx', old_clips='Art/Miner/Miner_Clips.fbx', attack='Attack2HChop', block=[], face_tris=4000,
@@ -22,8 +22,8 @@ CFG = {
  'farmer': dict(name='Farmer', tool='SeedStaff', old='Art/Characters/Warrior.fbx', old_clips='Art/Characters/Warrior_Clips.fbx', attack='Attack2HSlice', hit=.29,
                block=[], face_tris=3000, lod=dict(body1=1250, tool1=230, body2=620, tool2=160, voxel=.03), repaint=None, lined='Pack', cloth=1.2, walk_carry=True,
                staff=['PickUp', 'Gather', 'UseItem']),
- # the kit calls her the Demolitionist, the game's class is Demolitions
- 'demolitionist': dict(name='Demolitionist', game='Demolitions', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24,
+ # the kit calls her the Demolitionist, the game's class is Demolitions. clear: her bar goes up and out to the side before the jab (demolitions_swing.py)
+ 'demolitionist': dict(name='Demolitionist', game='Demolitions', tool='PryBar', old='Art/Demolitions/Demolitions.fbx', old_clips='Art/Demolitions/Demolitions_Clips.fbx', attack='Attack', hit=.24, clear=True,
                block=[], face_tris=3200, lod=dict(body1=1390, tool1=90, body2=710, tool2=70, voxel=.03), repaint=None, cloth=1.4, walk_carry=True),
  # the stone in his mallet is lime on both teams; the cap band, cuffs, straps, apron edge, ladder ties and mallet wrap are the team's
  # his old strafe drops a foot 14 cm through the floor for a frame and his old jump starts 5 cm up: his clips come from the Warrior's file too
@@ -347,8 +347,10 @@ def moved(name):
     off_floor(out, n)
     out['_up'] = up
     return out
+if CFG.get('clear'):                                                        # the Demolitionist's wind-up, up and out to the side: her right arm before the hit, nothing else
+    tv = V[rightv]; far_ = tv[np.linalg.norm(tv - R['hand.r'][:3, 3], axis=1).argmax()]; log('clear wind-up', demolitions_swing.clear(own[CFG['attack']], R, PAR, ORDER, far_))
 if CFG.get('sweep'):
-    P = healer_swing.make(own['Idle'], R, PAR, ORDER); keep = {k: P.pop(k) for k in ('_lantern', '_turn')}; assert len(P['hips']) == len(own[CFG['attack']]['hips']), 'as long as the clip it replaces'
+    P = healer_swing.make(own['Idle'], R, PAR, ORDER); keep = {k: P.pop(k) for k in ('_lantern', '_late', '_turn')}; assert len(P['hips']) == len(own[CFG['attack']]['hips']), 'as long as the clip it replaces'
     swing(KIT, WHO, P, R, PAR, RENAME, False, 0.); own[CFG['attack']] = healer_swing.finish({**P, **keep}, {b: own['Idle'][b][0] for b in ORDER}, R, PAR)
 poses = {**own, **given}; rep = {'moved': {}, 'swing_deg': {}, 'triangles': {o.name: tris(o) for o in MESHES}}
 FALLS = ['KnockDown', 'GetUp', 'Death', 'DeathB']                            # on the ground cloth and hair lie still: a spring knows no floor
@@ -386,7 +388,7 @@ path = f'{GAME}/Art/{NEW}/{NEW}.fbx'; names = [o.name for o in MESHES]; shapes =
 rep['round_trip'] = round_trip(path, FPS, poses, W, R, names)
 rep['round_trip']['shape_mm'] = shape_check(NEW + '_Face', shapes); assert rep['round_trip']['shape_mm'] < 1, 'a face shape came back different'; rep['bytes'] = os.path.getsize(path)
 kitfile = f'the kit, {WHO} {CFG["version"]}'; rep['from'] = {**{g: f'{kitfile}, {k}' for g, k in OWN.items()}, **{n: 'the kit, ' + CFG['whole'][0] for n in given},
-    **{n: f'the game, {n} of {os.path.basename(CFG["old_clips"])}' for n in rep['moved']}, **({CFG['attack']: 'the game, healer_swing.py'} if CFG.get('sweep') else {})}; assert set(rep['from']) == set(poses)
+    **{n: f'the game, {n} of {os.path.basename(CFG["old_clips"])}' for n in rep['moved']}, **({CFG['attack']: 'the game, healer_swing.py'} if CFG.get('sweep') else {CFG['attack']: f'the kit, {WHO} {CFG["version"]}, Chop; the wind-up demolitions_swing.py'} if CFG.get('clear') else {})}; assert set(rep['from']) == set(poses)
 json.dump(rep, open(os.path.dirname(os.path.abspath(__file__)) + f'/{WHO}_report.json', 'w'), indent=1, default=float)
 log(json.dumps({k: rep[k] for k in rep if k != 'round_trip'}, default=float)); log(json.dumps(rep['round_trip'], default=float))
 assert rep['round_trip']['worst_mm'] < 3, 'round trip'

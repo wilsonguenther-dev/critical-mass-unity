@@ -1269,8 +1269,12 @@ namespace CriticalMass.Runtime.Hud
             _you.gameObject.AddComponent<Canvas>();   // it follows the player every frame: moving it draws nothing again
             _youTag = MenuUi.Rt(_you, "Tag And Bar");
             MenuUi.Place(_youTag, 0f, 0f, 0f, 0f);   // its point is the head: it grows and shrinks from there
-            WoodSprites.Put(_youTag, "Tag", "hud-you", -38f, -54f);
-            DemoHudUi.Words(_youTag, "Word", CMTokens.Chunky, 27, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, -29f, 74f, DemoHudWords.You, 0f);
+            RectTransform sign = MenuUi.Rt(_youTag, "Sign");   // the sign without the bar: it steps back for him who swings at me
+            MenuUi.Place(sign, 0f, 0f, 0f, 0f);
+            _youSign = sign.gameObject.AddComponent<CanvasGroup>();
+            _youSign.blocksRaycasts = false;
+            WoodSprites.Put(sign, "Tag", "hud-you", -38f, -54f);
+            DemoHudUi.Words(sign, "Word", CMTokens.Chunky, 27, DemoHudLook.Dark, TextAnchor.MiddleCenter, 0f, -29f, 74f, DemoHudWords.You, 0f);
             _youBar = new DemoBar(_youTag, "Bar", -46f, 2f, 92f, 13f, CMTokens.Azure.Color, 3f, ShapeKind.RoundRect, true);
             _youFill = _youBar.Fill;
             _state = MenuUi.Rt(_you, "State");
@@ -1302,6 +1306,19 @@ namespace CriticalMass.Runtime.Hud
         }
 
         Rect _lineArea;
+        CanvasGroup _youSign;
+        float _youShown = 1f;
+
+        /// <summary>In third person he who swings at me stands right behind my sign: it steps back until the blow is over (SwingAtMe). The bar stays.</summary>
+        void StepBack(World w)
+        {
+            bool aimed = View.Effects.SwingAtMe.On && Player.PxProject.ThirdPerson && View.Effects.SwingAtMe.Any(w, LocalSeat.Actor);
+            float to = Mathf.MoveTowards(_youShown, aimed ? View.Effects.SwingAtMe.YouShare : 1f, Time.unscaledDeltaTime * (aimed ? 15f : 5f));
+            if (to == _youShown) return;
+            _youShown = to;
+            _youSign.alpha = to;
+        }
+
 
         /// <summary>The message line and my own tag are never written over each other: while the line stands over his head the tag hangs under
         /// it, at most its own height lower. at: the tag's tip; high: how far it reaches over it; line: what the line covers; y up (pure).</summary>
@@ -1339,6 +1356,7 @@ namespace CriticalMass.Runtime.Hud
         void Follow(World w)
         {
             int me = LocalSeat.Actor;
+            StepBack(w);
             UnityEngine.Camera cam = _canvas.worldCamera;
             Vector2 px = default;
             RectTransform line = _box[(int)DemoBox.Line];

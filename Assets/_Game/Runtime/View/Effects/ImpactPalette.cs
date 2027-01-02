@@ -145,6 +145,16 @@ namespace CriticalMass.Runtime.View.Effects
             return t;
         }
 
+        /// <summary>The demo's wedge of a swing that will reach me (SwingAtMe): as strong as For(true), filled in the warning colour with a
+        /// hot, hard edge. Not neutral on purpose, and no team's hue. A TNT's mark is a closed red ring; this is a wedge from his feet.</summary>
+        public static SwingTelegraph Warning(bool reduceFlashing)
+        {
+            SwingTelegraph t = For(true, reduceFlashing);
+            t.Fill = t.Grow = FxScene.Warn;
+            t.Lead = FxScene.WarnHot;
+            return t;
+        }
+
         public static SwingTelegraph For(bool atMe, bool reduceFlashing)
         {
             float k = atMe ? 1f : 0.8f;
@@ -175,6 +185,8 @@ namespace CriticalMass.Runtime.View.Effects
         static readonly Transform[] _hand = new Transform[Max], _elbow = new Transform[Max];
         static readonly Vector3[] _handAt = new Vector3[Max], _elbowAt = new Vector3[Max];
         static readonly int[] _frame = new int[Max];
+        static readonly Vector3[] _lampIn = new Vector3[Max], _lampAt = new Vector3[Max];   // demo/clear-poses: the middle of the new Healer's lantern, in its bone and in the world
+        static readonly bool[] _lamp = new bool[Max];
 
         public static void Record(int i, CriticalMass.Runtime.View.Art.ModelView mv)
         {
@@ -198,11 +210,24 @@ namespace CriticalMass.Runtime.View.Effects
                 }
                 _hand[i] = h;
                 _elbow[i] = e;
+                CriticalMass.Runtime.View.Art.WeaponTip end = LanternLight.Has(mv.Spec) && mv.Root != null ? mv.Root.GetComponentInChildren<CriticalMass.Runtime.View.Art.WeaponTip>(true) : null;
+                _lamp[i] = h != null && end != null && end.Bone == h.name;
+                _lampIn[i] = _lamp[i] ? end.Local * 0.6f : Vector3.zero;
             }
             if (_hand[i] == null) return;
             _handAt[i] = _hand[i].position;
+            if (_lamp[i]) _lampAt[i] = _hand[i].TransformPoint(_lampIn[i]);
             _elbowAt[i] = _elbow[i] != null ? _elbow[i].position : _handAt[i] + Vector3.up * 0.3f;
             _frame[i] = Time.frameCount;
+        }
+
+        /// <summary>The middle of her lantern as drawn this frame or the last (false: no lantern of her own).</summary>
+        public static bool TryLamp(int i, out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (i < 0 || i >= Max || _hand[i] == null || !_lamp[i] || Time.frameCount - _frame[i] > 1) return false;
+            at = _lampAt[i];
+            return true;
         }
 
         /// <summary>The weapon hand and elbow drawn this frame or the last (false: no model or no hand bone).</summary>

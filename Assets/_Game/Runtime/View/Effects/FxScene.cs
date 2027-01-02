@@ -997,6 +997,7 @@ namespace CriticalMass.Runtime.View.Effects
             DrawKaijuSide(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
+            DrawLanterns(w, air, camRight, camUp);
             DrawShields(w, air, now);
             BuildBoomGround(now, ground);
 
@@ -1214,7 +1215,7 @@ namespace CriticalMass.Runtime.View.Effects
                     float a0 = centre + half, a1 = centre - half * 1.45f;
                     float head = Mathf.Lerp(a0, a1, sweep), tail = Mathf.Lerp(a0, head, Mathf.Clamp01(t * 1.3f));
                     // fix round (item 5): the streak was too faint: navy rim + full white, 2.5x wider, an inner second band
-                    float k = tr.Local ? 1f : 0.6f;
+                    float k = tr.Local ? 1f : SwingAtMe.On ? SwingAtMe.OthersWhiff : 0.6f;
                     Vector3 cw = tr.P + Vector3.up * 0.9f;
                     air.Crescent(cw, gr, gu, tr.Radius, 0.22f, tail, head, 14, A(Navy, 0), A(Navy, fade * k * 0.75f));
                     air.Crescent(cw, gr, gu, tr.Radius, 0.17f, tail, head, 14, A(SparkWhite, 0), A(SparkWhite, fade * k));
@@ -1419,12 +1420,17 @@ namespace CriticalMass.Runtime.View.Effects
         /// <summary>b15 view polish r2: on-attacker wind-up cues drawn this frame (tests, capture logs).</summary>
         public int SwingCuesDrawn { get; private set; }
 
+        /// <summary>What is drawn of my own swing's shape on the ground (SwingAtMe).</summary>
+        private float _ownShape = 1f;
+
         private void DrawSwingTelegraphs(World w, FxMeshBuilder ground, FxMeshBuilder air, Vector3 camRight, Vector3 camUp)
         {
             SwingCuesDrawn = 0;
             if (!CombatFeel.On(w.Config)) return;
             Vector3 gr = Vector3.right, gu = Vector3.forward;
             int me = LocalSeat.Actor;
+            bool alone = SwingAtMe.On;   // the demo: the blow that is coming at me stands alone
+            _ownShape = alone ? Mathf.MoveTowards(_ownShape, SwingAtMe.Any(w, me) ? 0f : 1f, Time.unscaledDeltaTime / SwingAtMe.OwnFade) : 1f;
             for (int i = 0; i < w.ActorCount; i++)
             {
                 Actor a = w.Actors[i];
@@ -1444,30 +1450,30 @@ namespace CriticalMass.Runtime.View.Effects
                 bool hasHill = _map.Hill != null;
                 Vector3 c = W(x, Ground(x, z) + SwingTelegraph.SurfaceLift(x, z, hasHill ? _map.Hill.X : 0, hasHill ? _map.Hill.Z : 0, hasHill), z);
                 float ang = -(float)a.SwingFacing; // sim (cos f, sin f) is world (cos f, -sin f)
-                bool atMe = false;
-                if (me >= 0 && me < w.ActorCount && me != i && w.Actors[me].Alive && w.Actors[me].Team != a.Team)
-                {
-                    double dx = w.X[me] - w.X[i], dz = w.Z[me] - w.Z[i], d = Math.Sqrt(dx * dx + dz * dz);
-                    double off = Math.Abs(Math.IEEERemainder(Math.Atan2(dz, dx) - a.SwingFacing, Math.PI * 2));
-                    atMe = d <= reach && off <= half;
-                }
+                bool atMe = SwingAtMe.Reaches(w, i, me);
                 // b15 view polish (Editor review item 3): invisible at the gameplay camera (team-tinted fill at 0.07..0.16 x
                 // 0.55). Now neutral (ImpactPalette sand / cream, never a team hue), about three times as opaque, from closer
                 // to the body, with a thicker inked rim and a thin bright LEADING EDGE on the growing fill. The outer edge
                 // stays the hit shape (reach exactly). Drawn in the ground layer (queue GroundFxQueue: after the world decals,
                 // depth-tested so characters stand over it). Reduced flashing caps the bright edge (SwingTelegraph.For).
                 SwingTelegraph st = SwingTelegraph.For(atMe, FeelGate.ReduceFlashing).Fainter(CriticalMass.Runtime.View.Anim.HitFeelDemo.FanFill, atMe ? 1f : CriticalMass.Runtime.View.Anim.HitFeelDemo.FanEdge);   // demo tools: fainter in a sandbox match
+                float shape = SwingAtMe.GroundShare(alone, atMe, i == me, _ownShape), leadW = alone && atMe ? SwingAtMe.LeadW : SwingTelegraph.LeadW;
+                if (alone && atMe) st = SwingTelegraph.Warning(FeelGate.ReduceFlashing);
+                else if (shape < 1f) st = st.Fainter(shape, shape);
                 int seg = Mathf.Clamp((int)((mvHeavy ? half * 2f * Mathf.Rad2Deg : (float)cc.AttackArcDeg) / 9), 6, mvHeavy ? 32 : 16);
                 float r0 = SwingTelegraph.Inner;
-                ground.Ring(c, gr, gu, r0, reach, ang - half, ang + half, seg, A(st.Fill, st.BaseIn), A(st.Fill, st.BaseOut));
+                if (shape > 0f) ground.Ring(c, gr, gu, r0, reach, ang - half, ang + half, seg, A(st.Fill, st.BaseIn), A(st.Fill, st.BaseOut));
                 float front = Mathf.Max(r0 + 0.04f, reach * p);
-                if (p > 0.02f)
+                if (p > 0.02f && shape > 0f)
                 {
                     ground.Ring(c, gr, gu, r0, front, ang - half, ang + half, seg, A(st.Grow, st.GrowIn), A(st.Grow, st.GrowOut));
-                    ground.Ring(c, gr, gu, Mathf.Max(r0, front - SwingTelegraph.LeadW), front, ang - half, ang + half, seg, A(st.Lead, st.LeadA));
+                    ground.Ring(c, gr, gu, Mathf.Max(r0, front - leadW), front, ang - half, ang + half, seg, A(st.Lead, st.LeadA));
                 }
-                ground.Ring(c, gr, gu, reach - SwingTelegraph.InkW, reach + 0.02f, ang - half, ang + half, seg, A(Navy, st.InkA));
-                ground.Ring(c, gr, gu, reach - SwingTelegraph.EdgeW, reach, ang - half, ang + half, seg, A(st.Lead, st.EdgeA));
+                if (shape > 0f)
+                {
+                    ground.Ring(c, gr, gu, reach - SwingTelegraph.InkW, reach + 0.02f, ang - half, ang + half, seg, A(Navy, st.InkA));
+                    ground.Ring(c, gr, gu, reach - SwingTelegraph.EdgeW, reach, ang - half, ang + half, seg, A(st.Lead, st.EdgeA));
+                }
 
                 // b15 view polish r2: the primary cues ON THE ATTACKER (air layer, depth-tested: over ground and paving).
                 double tickWall = 1.0 / (_cfg.SimHz * Math.Max(1e-3, PaceNow));
@@ -1479,10 +1485,11 @@ namespace CriticalMass.Runtime.View.Effects
                 // pale paving; a brighter head sweeps along it with the wind-up (left to right in the swing's direction)
                 float arcR = SwingTelegraph.ArcRadius(reach, (float)cc.Radius);
                 Vector3 chest = feet + Vector3.up * SwingTelegraph.ArcHeight;
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcInkWidth * 0.5f, arcR + SwingTelegraph.ArcInkWidth * 0.5f, ang - half, ang + half, seg, A(Navy, 0.7f * k));
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth * 0.5f, arcR + SwingTelegraph.ArcWidth * 0.5f, ang - half, ang + half, seg, A(st.Lead, k));
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcInkWidth * 0.5f, arcR + SwingTelegraph.ArcInkWidth * 0.5f, ang - half, ang + half, seg, A(Navy, 0.7f * k * shape));
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth * 0.5f, arcR + SwingTelegraph.ArcWidth * 0.5f, ang - half, ang + half, seg, A(st.Lead, k * shape));
                 float head = ang - half + 2f * half * p, hw = Mathf.Min(half, 0.22f);
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth, arcR + SwingTelegraph.ArcWidth, Mathf.Max(ang - half, head - hw), head, 4, A(SparkWhite, k));
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth, arcR + SwingTelegraph.ArcWidth, Mathf.Max(ang - half, head - hw), head, 4, A(SparkWhite, k * shape));
+                if (alone && !atMe && i != me) k *= SwingAtMe.OthersArm;
                 // (a) the weapon arm: a streak from the elbow through the hand and on along the weapon, and a glint at the
                 // hand (a start flash in full flashing; a steady glow capped under reduced flashing)
                 if (!SwingCue.TryArm(i, out Vector3 hand, out Vector3 elbow))
@@ -1502,6 +1509,27 @@ namespace CriticalMass.Runtime.View.Effects
                 air.SoftMote(hand, camRight, camUp, SwingTelegraph.GlintRadius * SwingTelegraph.GlintScale(sinceS, reduced), 12, A(SparkHot, k));
                 air.Add = 0;
                 SwingCuesDrawn++;
+            }
+        }
+
+        /// <summary>demo/clear-poses: the Healer's lantern lights up over her head until the hit (LanternLight).</summary>
+        private void DrawLanterns(World w, FxMeshBuilder air, Vector3 camRight, Vector3 camUp)
+        {
+            if (!CombatFeel.On(w.Config)) return;
+            double tickWall = 1.0 / (_cfg.SimHz * Math.Max(1e-3, PaceNow));
+            bool reduced = FeelGate.ReduceFlashing;
+            Vector3 nearer = Vector3.Cross(camRight, camUp) * -0.14f;   // in front of the lantern, not half inside it
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Cls != ClassId.Healer || !a.Alive || a.SwingWindup <= 0) continue;
+                float light = LanternLight.Amount(LanternLight.Since(a, w.Tick, Alpha, tickWall), a.SwingWindup * tickWall, a.SwingPending);
+                if (light <= 0.01f || !SwingCue.TryLamp(i, out Vector3 at)) continue;
+                float r = LanternLight.Radius(light);
+                air.Add = 120;
+                air.SoftMote(at + nearer, camRight, camUp, r, 14, A(LanternLight.Warm, LanternLight.Alpha(LanternLight.WarmAlpha, light, reduced)));
+                air.SoftMote(at + nearer * 1.2f, camRight, camUp, r * LanternLight.CoreShare, 12, A(LanternLight.Core, LanternLight.Alpha(LanternLight.CoreAlpha, light, reduced)));
+                air.Add = 0;
             }
         }
 
