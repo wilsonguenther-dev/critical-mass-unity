@@ -606,10 +606,12 @@ namespace CriticalMass.Runtime.Hud
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
             bool three = egg && MatchScreenTwo.On && !EggRace.On && !panel;
-            bool wildNews = _wildNews.Step(corruption, three && s.Alive && s.HasPlayer && !s.BerserkLocked, matchTime);
+            DeliveredTally[] brought = w.Match.Delivered;   // who fed it dark crystals: the line names the side, not only the number
+            bool wildNews = _wildNews.Step(corruption, three && s.Alive && s.HasPlayer && !s.BerserkLocked, matchTime,
+                brought?[(int)TeamId.Azure]?.Corruption ?? 0, brought?[(int)TeamId.Crimson]?.Corruption ?? 0);
             if (three)
             {
-                Set(_eggAsk, wildNews ? DemoHudWords.WildMeans : DemoHudWords.ForTheEgg(s));
+                Set(_eggAsk, wildNews ? _wildNews.Line : DemoHudWords.ForTheEgg(s));
                 DemoHudUi.Colour(_eggAsk, wildNews ? DemoHudLook.CorruptWord : DemoHudLook.Bio);
             }
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
