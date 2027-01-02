@@ -20,7 +20,7 @@ namespace CriticalMass.Runtime.Hud
         public static bool On => Override ?? _asked;
 
         /// <summary>He jumped toward the open sky: what stopped him, and how he does it if he means it. One line: the place for messages is one line high.</summary>
-        public const string JumpAgain = "Nowhere to land: jump again to leap off";
+        public const string JumpAgain = "Jump again and you are knocked out";   // hunt 4 (H3, the integrator's words): one line, and true about the leap
 
         /// <summary>What a start line asks for; the off flag wins. Pure.</summary>
         public static bool Asked(string[] args) => !Has(args, OffFlag) && (Default || Has(args, Flag));

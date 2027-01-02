@@ -40,7 +40,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             World w = Match(true);
             Assert.AreEqual("No room to land", EdgeFall.Refused(w, 0, 1));
             w.Demo.Edge.ToldTick[0] = w.Tick;
-            Assert.AreEqual("Nowhere to land: jump again to leap off", EdgeFall.Refused(w, 0, 1));
+            Assert.AreEqual("Jump again and you are knocked out", EdgeFall.Refused(w, 0, 1));
             Assert.AreEqual(EdgeFall.JumpAgain, Menu.MenuWords.Sentence(EdgeFall.JumpAgain), "said as it is written, so it can be taken back when he has leapt");
             Assert.AreEqual("Too late to jump", EdgeFall.Refused(w, 0, 2));
             Assert.AreEqual("No room to land", EdgeFall.Refused(Match(false), 0, 1));
