@@ -1462,17 +1462,23 @@ namespace CriticalMass.Runtime.View.Effects
                 else if (shape < 1f) st = st.Fainter(shape, shape);
                 int seg = Mathf.Clamp((int)((mvHeavy ? half * 2f * Mathf.Rad2Deg : (float)cc.AttackArcDeg) / 9), 6, mvHeavy ? 32 : 16);
                 float r0 = SwingTelegraph.Inner;
-                if (shape > 0f) ground.Ring(c, gr, gu, r0, reach, ang - half, ang + half, seg, A(st.Fill, st.BaseIn), A(st.Fill, st.BaseOut));
+                bool flared = alone && atMe;
+                if (flared) Flared(w, i, me, ground, c, r0, reach, reach, ang, half, seg, st.Fill, st.BaseIn, st.BaseOut);
+                else if (shape > 0f) ground.Ring(c, gr, gu, r0, reach, ang - half, ang + half, seg, A(st.Fill, st.BaseIn), A(st.Fill, st.BaseOut));
                 float front = Mathf.Max(r0 + 0.04f, reach * p);
                 if (p > 0.02f && shape > 0f)
                 {
-                    ground.Ring(c, gr, gu, r0, front, ang - half, ang + half, seg, A(st.Grow, st.GrowIn), A(st.Grow, st.GrowOut));
-                    ground.Ring(c, gr, gu, Mathf.Max(r0, front - leadW), front, ang - half, ang + half, seg, A(st.Lead, st.LeadA));
+                    float fh = flared ? SwingAtMe.HalfAt(w, i, me, front, half, reach) : half;
+                    if (flared) Flared(w, i, me, ground, c, r0, front, reach, ang, half, seg, st.Grow, st.GrowIn, st.GrowOut);
+                    else ground.Ring(c, gr, gu, r0, front, ang - half, ang + half, seg, A(st.Grow, st.GrowIn), A(st.Grow, st.GrowOut));
+                    ground.Ring(c, gr, gu, Mathf.Max(r0, front - leadW), front, ang - fh, ang + fh, seg, A(st.Lead, st.LeadA));
                 }
                 if (shape > 0f)
                 {
+                    if (flared) Sides(w, i, me, ground, c, r0, reach, ang, half, SwingTelegraph.InkW, A(Navy, st.InkA));
                     ground.Ring(c, gr, gu, reach - SwingTelegraph.InkW, reach + 0.02f, ang - half, ang + half, seg, A(Navy, st.InkA));
                     ground.Ring(c, gr, gu, reach - SwingTelegraph.EdgeW, reach, ang - half, ang + half, seg, A(st.Lead, st.EdgeA));
+                    if (flared) Sides(w, i, me, ground, c, r0, reach, ang, half, SwingTelegraph.EdgeW, A(st.Lead, st.EdgeA));
                 }
 
                 // b15 view polish r2: the primary cues ON THE ATTACKER (air layer, depth-tested: over ground and paving).
@@ -1485,10 +1491,11 @@ namespace CriticalMass.Runtime.View.Effects
                 // pale paving; a brighter head sweeps along it with the wind-up (left to right in the swing's direction)
                 float arcR = SwingTelegraph.ArcRadius(reach, (float)cc.Radius);
                 Vector3 chest = feet + Vector3.up * SwingTelegraph.ArcHeight;
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcInkWidth * 0.5f, arcR + SwingTelegraph.ArcInkWidth * 0.5f, ang - half, ang + half, seg, A(Navy, 0.7f * k * shape));
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth * 0.5f, arcR + SwingTelegraph.ArcWidth * 0.5f, ang - half, ang + half, seg, A(st.Lead, k * shape));
-                float head = ang - half + 2f * half * p, hw = Mathf.Min(half, 0.22f);
-                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth, arcR + SwingTelegraph.ArcWidth, Mathf.Max(ang - half, head - hw), head, 4, A(SparkWhite, k * shape));
+                float ch = flared ? SwingAtMe.HalfAt(w, i, me, arcR, half, reach) : half;   // the arc round his chest passes in front of me, wherever I stand
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcInkWidth * 0.5f, arcR + SwingTelegraph.ArcInkWidth * 0.5f, ang - ch, ang + ch, seg, A(Navy, 0.7f * k * shape));
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth * 0.5f, arcR + SwingTelegraph.ArcWidth * 0.5f, ang - ch, ang + ch, seg, A(st.Lead, k * shape));
+                float head = ang - ch + 2f * ch * p, hw = Mathf.Min(ch, 0.22f);
+                air.Ring(chest, gr, gu, arcR - SwingTelegraph.ArcWidth, arcR + SwingTelegraph.ArcWidth, Mathf.Max(ang - ch, head - hw), head, 4, A(SparkWhite, k * shape));
                 if (alone && !atMe && i != me) k *= SwingAtMe.OthersArm;
                 // (a) the weapon arm: a streak from the elbow through the hand and on along the weapon, and a glint at the
                 // hand (a start flash in full flashing; a steady glow capped under reduced flashing)
@@ -1509,6 +1516,38 @@ namespace CriticalMass.Runtime.View.Effects
                 air.SoftMote(hand, camRight, camUp, SwingTelegraph.GlintRadius * SwingTelegraph.GlintScale(sinceS, reduced), 12, A(SparkHot, k));
                 air.Add = 0;
                 SwingCuesDrawn++;
+            }
+        }
+
+        /// <summary>demo/swing-at-me-3: a part of the orange wedge, wider toward his feet as the blow itself is (SwingAtMe.HalfAt).</summary>
+        private static void Flared(World w, int i, int me, FxMeshBuilder ground, Vector3 c, float from, float to, float rim, float ang, float half, int seg, Color32 colour, float alphaIn, float alphaOut)
+        {
+            for (int n = 0; n < SwingAtMe.Rings; n++)
+            {
+                float u0 = n / (float)SwingAtMe.Rings, u1 = (n + 1f) / SwingAtMe.Rings, a = Mathf.Lerp(from, to, u0), b = Mathf.Lerp(from, to, u1);
+                float h = SwingAtMe.HalfAt(w, i, me, (a + b) * 0.5f, half, rim);
+                ground.Ring(c, Vector3.right, Vector3.forward, a, b, ang - h, ang + h, seg, A(colour, Mathf.Lerp(alphaIn, alphaOut, u0)), A(colour, Mathf.Lerp(alphaIn, alphaOut, u1)));
+            }
+        }
+
+        /// <summary>demo/swing-at-me-3: the two sides of that wedge as lines, from his feet to its rim, so that its shape is closed and I see myself inside it.</summary>
+        private static void Sides(World w, int i, int me, FxMeshBuilder ground, Vector3 c, float from, float to, float ang, float half, float wide, Color32 colour)
+        {
+            const int steps = 10;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 last = default;
+                for (int n = 0; n <= steps; n++)
+                {
+                    float d = Mathf.Lerp(from, to, n / (float)steps), q = ang + side * SwingAtMe.HalfAt(w, i, me, d, half, to);
+                    Vector3 at = c + new Vector3(Mathf.Cos(q) * d, 0f, Mathf.Sin(q) * d);
+                    if (n > 0)
+                    {
+                        Vector3 way = at - last;
+                        ground.Quad((at + last) * 0.5f, new Vector3(-way.z, 0f, way.x).normalized * (wide * 0.5f), way * 0.5f, colour, colour);
+                    }
+                    last = at;
+                }
             }
         }
 
