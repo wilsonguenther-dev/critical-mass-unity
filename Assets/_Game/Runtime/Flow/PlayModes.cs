@@ -94,6 +94,7 @@ namespace CriticalMass.Runtime.Flow
             if (Hud.FairClasses.On) cfg.Depth.Demo.FairClasses.On = true;
             if (Hud.FairClaw.On) cfg.Depth.Demo.FairClaw.On = true;
             if (Hud.BigBang.On) cfg.Depth.Demo.BigBang.On = true;
+            Hud.Crits.ApplyTo(cfg);   // off; -crits, -noCrits
             if (Hud.KaijuWakes.On) cfg.Depth.Demo.Waking.On = true;
         }
 
