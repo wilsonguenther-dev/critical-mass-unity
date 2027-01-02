@@ -198,25 +198,41 @@ namespace CriticalMass.Runtime.Tests.Demo
         [TestCase(ControlDevice.Gamepad)]
         public void AtTvSizeAPromptGrowsAsAWhole(ControlDevice device)
         {
-            TvSize.Override = true;
+            // a1-screens-2: with the setting off a page already has the reading floor (24 at 1080p), so "goes back" means back
+            // to the line the player has with the setting off, not to the size it was built at; and the keys and the words
+            // grow by one factor, so the keys keep their size against the words
+            TvSize.Override = false;
             var space = (RectTransform)_go.transform;
             space.sizeDelta = new Vector2(1920f, 1080f);
             PromptStrip s = PromptStrip.Make(space, "Hint", 30f, 20, Color.white);
             MenuUi.Place(s.Rect, 260f, 1016f, 1400f, 44f);
             bool pad = device == ControlDevice.Gamepad;
             s.SetHint(pad ? "A SELECT   ·   B BACK" : "ENTER SELECT   ·   ESC BACK", device);
-            float small = s.Width;
             TvSpace tv = TvSpace.Add(space);
-            Assert.Greater(s.Width, small);
+            float off = s.Width, offGrow = s.LaidGrow;
+            Assert.AreEqual(TvSize.ReadFloor(1f, false) / 20f, offGrow, 1e-3f, "off: the reading floor, by one factor");
+            TvSize.Override = true;
+            tv.Refresh();
+            Assert.Greater(s.Width, off);
+            Assert.Greater(s.LaidGrow, offGrow);
+            Assert.LessOrEqual(s.Width, 1400f + 0.5f, "inside its box across");
             foreach (InputGlyphView g in s.GetComponentsInChildren<InputGlyphView>())
             {
                 Assert.Greater(g.Height, 30f, "the key grows");
+                Assert.AreEqual(30f * s.LaidGrow, g.Height, 0.01f, "the key grows by the line's one factor");
+                Assert.LessOrEqual(g.Height, 44f + 0.01f, "inside its box down");
                 Assert.LessOrEqual(TextFit.WidthOf(g.Cap, g.Cap.text, g.Cap.fontSize), g.GlyphWidth, g.Cap.text + " is on its key");
                 Assert.LessOrEqual(g.Cap.fontSize, g.Height * 0.6f);
             }
+            foreach (Text t in s.GetComponentsInChildren<Text>())
+            {
+                if (t.GetComponentInParent<InputGlyphView>() != null || t.text.Trim().Length == 0) continue;
+                Assert.AreEqual(Mathf.RoundToInt(20f * s.LaidGrow), t.fontSize, "'" + t.text + "' grows by the same factor");
+            }
             TvSize.Override = false;
             tv.Refresh();
-            Assert.AreEqual(small, s.Width, 0.5f, "and goes back");
+            Assert.AreEqual(off, s.Width, 0.5f, "and goes back");
+            Assert.AreEqual(offGrow, s.LaidGrow, 1e-3f);
         }
 
         // ---- the whole way from the sofa
