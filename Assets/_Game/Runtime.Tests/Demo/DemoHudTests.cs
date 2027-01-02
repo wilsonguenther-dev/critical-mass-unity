@@ -20,10 +20,14 @@ namespace CriticalMass.Runtime.Tests.Demo
     {
         float _now;
 
+        double _pace = 1;
+
         [SetUp]
         public void SetUp()
         {
             DemoHud.Override = true;
+            _pace = CriticalMass.Runtime.Flow.MatchSpeed.DisplayPace;
+            CriticalMass.Runtime.Flow.MatchSpeed.DisplayPace = 1;   // a match played in this Editor before leaves its own
             DemoMessages.Clear();
             _now = 1000f;
             DemoMessages.Tick(_now, false);
@@ -33,6 +37,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TearDown()
         {
             DemoMessages.Clear();
+            CriticalMass.Runtime.Flow.MatchSpeed.DisplayPace = _pace;
             DemoHud.Override = null;
             MatchScreenTwo.Override = null;
             FirstMinutes.Override = null;

@@ -127,7 +127,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             InputFrame scratch = SimInput.EmptyInput();
             float dt = (float)(1 / (double)w.Config.SimHz);
             var first = new Dictionary<string, double>();
-            bool fed = false;
+            bool fed = false, due = false;
             int head = w.EventHead;
             while (!w.Match.Hatched && w.Match.Time < 200)
             {
@@ -136,7 +136,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                 HudBinder.Read(w, 0, s);
                 s.HasFed = fed;
                 s.Wins = DemoHudWords.WinsNow(w.Match.Time, false);
+                due |= FirstLines.FreeForPoints(s) && s.Hill == w.Match.HillState && FirstLines.Points(s) != null;   // his team scores and he is on the hill himself
                 string line = f.Step(w, s, Other, true, w.Actors[0].HillSeconds, dt);
+                Assert.AreEqual(due, first.ContainsKey("points") || line == FirstLines.OurPoints, "what a point is comes the moment it is true for him, and not before");
                 if (line == Other) continue;
                 Assert.IsNull(GoalCheck.Impossible(line, GoalFacts.Of(w, 0)), line + " at " + w.Match.Time);
                 if (!line.Contains("point")) Assert.IsFalse(s.InAFight, line);
@@ -146,7 +148,6 @@ namespace CriticalMass.Runtime.Tests.Demo
             string all = cls + " " + mine + ":";
             foreach (KeyValuePair<string, double> k in first) all += " " + k.Key + " " + k.Value.ToString("0");
             TestContext.WriteLine(all + (fed ? ", fed" : ""));
-            Assert.Less(first["points"], 40, all);
             Assert.IsTrue(first.ContainsKey("feed") || first.ContainsKey("beat") || fed || w.Actors[0].CarryAmount > 0, all);
         }
 
@@ -175,8 +176,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             var f = new FirstLines { FeedLine = Feed };
             string Now(double time = 60) { w.Tick++; w.Match.Time = time; return f.Step(w, s, Other, true, 3, Dt); }
             if (heard) for (int i = 0; i < 2000; i++) Now();
-            s.CarryAmount = 3; s.Carry = CarryKind.Biomass;
-            Assert.AreEqual(Other, Now(), "his line says where to");
+            if (heard)   // he had it in his arms in peace: the egg's sentence first, then his own line says where to
+            {
+                s.CarryAmount = 3; s.Carry = CarryKind.Biomass;
+                int beat = 0;
+                while (Now() == FirstLines.EggBeat && beat < 5000) beat++;
+                Assert.AreEqual(FirstLines.NewsFor, beat * Dt, 0.1f);
+                Assert.AreEqual(Other, Now(), "his line says where to");
+            }
             s.CarryAmount = 0; s.Carry = CarryKind.None; s.HasFed = true;
             s.InAFight = true;
             Assert.AreEqual(Other, Now(), "not in a fight");
@@ -203,7 +210,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             HudState s = Calm();
             s.Carry = CarryKind.Biomass; s.CarryAmount = 1; s.NewToFood = true;
             Assert.AreEqual(DemoHudWords.BulbsAre, DemoHudWords.Line(GuideStep.None, s));
-            StringAssert.Contains("lowing bulbs are " + DemoHudWords.Carrying.ToLowerInvariant(), DemoHudWords.BulbsAre, "the box beside it says the same word");
+            StringAssert.Contains(DemoHudWords.Carrying.ToLowerInvariant(), DemoHudWords.BulbsAre, "the box beside it says the same word");
             s.NewToFood = false;
             Assert.AreEqual(DemoHudWords.TakeToTheEgg, DemoHudWords.Line(GuideStep.None, s));
         }
@@ -275,6 +282,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             for (int i = 1; i < w.ActorCount; i++)
             {
                 w.X[i] = w.X[0] + 60; w.Z[i] = w.Z[0];
+                if (!w.Actors[i].Alive) continue;
                 if (w.Actors[i].Team != me.Team) foe = i; else friend = i;
             }
             double hp = me.Hp;

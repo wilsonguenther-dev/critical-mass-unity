@@ -101,7 +101,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),
                 (GuideStep.Wall, "Press F to build a wall"), (GuideStep.Stack, "Press F again to stack it"), (GuideStep.Walls, null), (GuideStep.BreakOwn, "Wall in your way? Step up and swing"),
                 (GuideStep.Friends, "Stay close to your team"), (GuideStep.Heal, "Left click a hurt teammate to heal"), (GuideStep.KeepUp, "Heal your team: that's your job"),
-                (GuideStep.Pillar, "Hit the pillar: it falls into a slope you can climb"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing on the hill scores"),
+                (GuideStep.Pillar, "Hit the pillar: it falls into a slope to climb"), (GuideStep.Follow, "Go to the hill"), (GuideStep.Stand, "Standing on the hill scores"),
                 (GuideStep.HillWins, null), (GuideStep.EggNews, null),
                 (GuideStep.Gather, "Hold E at biomass to pick it up, then feed the egg"), (GuideStep.Feed, "Hold E at biomass to pick it up, then feed the egg"),
             })
@@ -384,6 +384,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 foreach (GuideStep s in System.Enum.GetValues(typeof(GuideStep)))
                 {
                     if (s == GuideStep.None || s == GuideStep.Hatch || s == GuideStep.Quiet || s == GuideStep.Who) continue;
+                    if (s == GuideStep.Walls || s == GuideStep.HillWins || s == GuideStep.EggNews) { Assert.IsNull(DemoGuide.Words(s, d), s + ": said elsewhere or never"); continue; }
                     string words = DemoGuide.Words(s, d);
                     Assert.IsFalse(string.IsNullOrEmpty(words), s.ToString());
                     Assert.IsFalse(Regex.IsMatch(words, "[{}]"), words);

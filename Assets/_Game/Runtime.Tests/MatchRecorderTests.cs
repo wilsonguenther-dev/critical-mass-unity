@@ -65,7 +65,7 @@ namespace CriticalMass.Runtime.Tests
         public void EggPillarHillAndKaiju()
         {
             GoalFacts f = Facts();
-            string pillar = DemoGuide.Words(GuideStep.Pillar, Input.ControlDevice.KeyboardMouse), egg = DemoGuide.Words(GuideStep.EggNews, Input.ControlDevice.KeyboardMouse);
+            string pillar = DemoGuide.Words(GuideStep.Pillar, Input.ControlDevice.KeyboardMouse), egg = FirstLines.EggBeat;
             Assert.IsNull(GoalCheck.Impossible(pillar, f));
             Assert.IsNull(GoalCheck.Impossible(egg, f));
             Assert.IsNotNull(GoalCheck.Impossible(DemoHudWords.TakeToTheEgg, f), "empty hands");

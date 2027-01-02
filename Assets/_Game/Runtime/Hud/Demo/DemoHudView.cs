@@ -858,7 +858,7 @@ namespace CriticalMass.Runtime.Hud
         }
 
         // The dig key's wait (DigKeyWait): a small picture between the health and the swing, there only while it counts. "Low!" makes room for it.
-        const float DigSize = 52f, DigX = 300f, DigY = 11f;
+        const float DigSize = 52f, DigX = 312f, DigY = 11f;   // 312: "Low!" beside it stays clear of a health of two figures
         HudIcon _dig;
         VectorShape _digShade;
         Text _digWait;
