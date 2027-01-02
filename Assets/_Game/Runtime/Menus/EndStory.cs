@@ -13,7 +13,7 @@ namespace CriticalMass.Runtime.Menus
     public enum EndPraise
     {
         None, MultiKO, KnockOuts, Hill, Feeds, Heals, Saves, Built, Blown, BlastHits, Ore, HutLevels, KaijuKO, KaijuDamage,
-        NeverDown, LongestLife, Damage, SawItThrough,
+        NeverDown, LongestLife, Damage, SawItThrough, WallsOpened,
     }
 
     /// <summary>The one thing to try next, tied to what went wrong.</summary>
@@ -264,7 +264,7 @@ namespace CriticalMass.Runtime.Menus
                     if (p == EndPraise.Hill) return 6;
                     break;
                 case ClassId.Miner:
-                    if (p == EndPraise.HutLevels) return 9;
+                    if (p == EndPraise.HutLevels || p == EndPraise.WallsOpened) return 9;
                     if (p == EndPraise.Ore) return 8;
                     break;
                 case ClassId.Builder:
@@ -287,7 +287,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.MultiKO: case EndPraise.KaijuKO: return 8;
                 case EndPraise.KnockOuts: case EndPraise.Hill: case EndPraise.Feeds: case EndPraise.Saves: return 5;
                 case EndPraise.Heals: case EndPraise.Built: case EndPraise.Blown: case EndPraise.BlastHits: case EndPraise.HutLevels:
-                case EndPraise.KaijuDamage: case EndPraise.NeverDown: return 4;
+                case EndPraise.KaijuDamage: case EndPraise.NeverDown: case EndPraise.WallsOpened: return 4;
                 case EndPraise.Ore: case EndPraise.LongestLife: case EndPraise.Damage: return 3;
                 case EndPraise.SawItThrough: return 1;
                 default: return 0;
@@ -310,6 +310,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.Built: return s.StructuresBuilt;
                 case EndPraise.Blown: return s.StructuresBlown;
                 case EndPraise.BlastHits: return s.MultiHits;
+                case EndPraise.WallsOpened: return lifeKnown ? s.WallsOpened : 0;   // with events missed the number could be too small
                 case EndPraise.Ore: return f.HutOn ? s.OreBanked : 0;
                 case EndPraise.HutLevels: return f.HutOn ? s.HutLevelsFunded : 0;
                 case EndPraise.KaijuKO: return s.KaijuKOs;
@@ -357,7 +358,7 @@ namespace CriticalMass.Runtime.Menus
         {
             EndPraise.MultiKO, EndPraise.KnockOuts, EndPraise.Hill, EndPraise.Feeds, EndPraise.Heals, EndPraise.Saves, EndPraise.Built,
             EndPraise.Blown, EndPraise.BlastHits, EndPraise.Ore, EndPraise.HutLevels, EndPraise.KaijuKO, EndPraise.KaijuDamage,
-            EndPraise.NeverDown, EndPraise.LongestLife, EndPraise.Damage, EndPraise.SawItThrough,
+            EndPraise.NeverDown, EndPraise.LongestLife, EndPraise.Damage, EndPraise.SawItThrough, EndPraise.WallsOpened,
         };
 
         /// <summary>A fact that says less than one already picked.</summary>
@@ -419,6 +420,7 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.Saves: return v == 1 ? "You saved a team mate who was nearly down." : "You saved " + N(v) + " team mates who were nearly down.";
                 case EndPraise.Built: return (v == 1 ? "You built 1 thing for your team" : "You built " + N(v) + " things for your team") + most;
                 case EndPraise.Blown: return (v == 1 ? "You blew up one of their builds" : "You blew up " + N(v) + " of their builds") + most;
+                case EndPraise.WallsOpened: return (v == 1 ? "You opened 1 wall" : "You opened " + N(v) + " walls") + most;
                 case EndPraise.BlastHits: return v == 1 ? "One blast caught two fighters or more." : N(v) + " blasts caught two fighters or more.";
                 case EndPraise.Ore: return "You banked " + N(v) + " ore at the hut" + most;
                 case EndPraise.HutLevels: return v == 1 ? "Your ore paid for a hut level." : "Your ore paid for " + N(v) + " hut levels.";
@@ -445,8 +447,8 @@ namespace CriticalMass.Runtime.Menus
                     case ClassId.Farmer: if (me.Feeds == 0 && me.Biomass == 0) return EndTip.JobFarmer; break;
                     case ClassId.Healer: if (ResultsWords.Whole(me.HealingDone) == 0) return EndTip.JobHealer; break;
                     case ClassId.Builder: if (me.StructuresBuilt == 0) return EndTip.JobBuilder; break;
-                    // the Miner's measured job is banking ore, which needs the hut; where it is off (the demo) his job, opening
-                    // the cracked walls, is not counted, so no job tip is given rather than a false one
+                    // this tip speaks of banking ore, which needs the hut; where it is off (the demo) none is given. The cracked walls he
+                    // opened are counted (ActorStats.WallsOpened), but both sides may have taken them all: no fault of his
                     case ClassId.Miner: if (f.HutOn && me.OreBanked == 0) return EndTip.JobMiner; break;
                     case ClassId.Demolitions: if (me.StructuresBlown == 0 && me.Kills == 0) return EndTip.JobDemolitions; break;
                     case ClassId.Warrior: if (me.Kills == 0) return EndTip.JobWarrior; break;

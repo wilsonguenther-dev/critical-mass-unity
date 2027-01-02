@@ -4,6 +4,7 @@ using System.Globalization;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.Game
@@ -43,6 +44,9 @@ namespace CriticalMass.Runtime.Game
         public int Handoffs;
         /// <summary>Enemy walls and pieces broken inside this actor's blast in the same tick (Explosion with WallBroken / PieceDestroyed).</summary>
         public int StructuresBlown;
+        /// <summary>Cracked walls of the map this actor opened: his blow or his blast took the first square out of a wall that nobody had
+        /// opened yet (WallBreak, A = who struck). One square is enough to walk through, so a wall counts once, for one fighter.</summary>
+        public int WallsOpened;
         /// <summary>Blasts that hurt two or more fighters (Explosion Value &gt;= 2).</summary>
         public int MultiHits;
         /// <summary>The most knock-outs in one go: each within MomentLog.MultiWindowSeconds of the one before.</summary>
@@ -107,6 +111,41 @@ namespace CriticalMass.Runtime.Game
         public int EventsMissed;
 
         int _head;
+        byte[] _wallOf = Array.Empty<byte>();
+        bool[] _wallOpen = Array.Empty<bool>();
+
+        /// <summary>The cracked walls of a map: per cell the number of the wall it belongs to (0 = none), squares that touch at a side or a
+        /// corner being one wall; opened[n] = a square of wall n is down already. Reads the map only.</summary>
+        public static byte[] CrackedWalls(MapDef map, out bool[] opened)
+        {
+            opened = new bool[256];
+            if (map == null || map.Cells == null) return Array.Empty<byte>();
+            var wall = new byte[map.Cells.Length];
+            var open = new Stack<int>();
+            int n = 0;
+            for (int i = 0; i < wall.Length; i++)
+            {
+                if (wall[i] != 0 || !Cracked(map.Cells[i]) || n == 255) continue;
+                wall[i] = (byte)++n;
+                open.Push(i);
+                while (open.Count > 0)
+                {
+                    int c = open.Pop(), cx = c % map.Width, cz = c / map.Width;
+                    if (map.Cells[c] == Cell.BreakableDestroyed) opened[n] = true;
+                    for (int z = Math.Max(0, cz - 1); z <= Math.Min(map.Height - 1, cz + 1); z++)
+                        for (int x = Math.Max(0, cx - 1); x <= Math.Min(map.Width - 1, cx + 1); x++)
+                        {
+                            int k = z * map.Width + x;
+                            if (wall[k] != 0 || !Cracked(map.Cells[k])) continue;
+                            wall[k] = (byte)n;
+                            open.Push(k);
+                        }
+                }
+            }
+            return wall;
+        }
+
+        static bool Cracked(byte t) => t == Cell.BreakableIntact || t == Cell.BreakableCracked || t == Cell.BreakableDestroyed;
 
         /// <summary>Starts the record for w (call at tick 0: actor 0's team and class are captured here).</summary>
         public static MatchStats Begin(World w)
@@ -123,6 +162,7 @@ namespace CriticalMass.Runtime.Game
                 _head = w.EventHead,
                 Timeline = MatchTimeline.Begin(w.Config != null ? w.Config.MatchSeconds : 480),
             };
+            s._wallOf = CrackedWalls(w.Map, out s._wallOpen);
             for (int i = 0; i < w.ActorCount; i++)
                 s.Actors[i] = new ActorStats { Id = i, Team = w.Actors[i].Team, Cls = w.Actors[i].Cls, LifeFrom = w.Match != null ? w.Match.Time : 0 };
             return s;
@@ -195,6 +235,13 @@ namespace CriticalMass.Runtime.Game
                         break;
                     case SimEventType.Explosion:
                         if (e.Value >= 2 && Valid(w, e.A) && e.A < ActorCount) Actors[e.A].MultiHits++;
+                        break;
+                    case SimEventType.WallBreak:
+                        if (e.Value == Cell.BreakableDestroyed && e.B >= 0 && e.B < _wallOf.Length && _wallOf[e.B] != 0 && !_wallOpen[_wallOf[e.B]])
+                        {
+                            _wallOpen[_wallOf[e.B]] = true;
+                            if (Valid(w, e.A) && e.A < ActorCount) Actors[e.A].WallsOpened++;
+                        }
                         break;
                     case SimEventType.WallBroken:
                     case SimEventType.PieceDestroyed:
