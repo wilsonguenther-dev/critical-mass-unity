@@ -1193,7 +1193,23 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             W.Walls.Tool[0] = 0;   // DIG
             for (int f = 0; f < 6; f++) yield return TickFrame();   // the camera follows him to the new spot
             Put(0, ClassId.Builder, aimX - dd * dx, aimZ - dd * dz);
-            MoveMouse(ScreenOf(aimX, aimZ));
+            W.Terraform.Mode[0] = (byte)TerraformMode.Dig;   // the DIG tool, empty-handed: a Place with nothing carried is -2 too
+            W.Terraform.Carried[0] = 0;
+            // The camera is a spring on the frame clock (CameraFollow.Step, FollowOmega 9; CameraFollowTarget feeds it the driver's
+            // FrameDt, real time up to 0.1 s): the Puts above took him ~50 u from his pad in one frame, six quick frames leave the
+            // camera still flying after him, and a cursor worked out on this frame was ray-cast on the next one through a camera
+            // that had moved on (online run: "v-2 at 48,4 (type 0)" for cell 46,6: 2-3 u along the pad-to-him line). A player's
+            // camera is never behind a teleport when he digs: cut it home and let it settle before the cursor is placed.
+            var lens = Object.FindAnyObjectByType<global::CriticalMass.Runtime.Camera.CameraFollowTarget>();
+            if (lens != null) lens.CutHome();
+            yield return null;
+            yield return null;
+            // The game reads the cursor on the plane at the ground height of HIS cell (HumanInputSource.PointerGround ->
+            // GroundHeight.TryAimPoint), not of the aimed cell; ScreenOf draws the point at the aimed cell's own height, so on
+            // raised or sunk ground the aim landed on a neighbouring cell (a wall or a keep-out: refused). Put the cursor where
+            // the game will read the cell centre.
+            Vector3 onHisPlane = UnityEngine.Camera.main.WorldToScreenPoint(SimSpace.ToWorld(aimX, S.Ground(W.X[0], W.Z[0]), aimZ));
+            MoveMouse(new Vector2(onHisPlane.x, onHisPlane.y));
             yield return TickFrame();
             int head = W.EventHead, cursor = PlayerFeedback.Head;
             Press(Kb.fKey);
@@ -1201,9 +1217,12 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
             Release(Kb.fKey);
             for (int f = 0; f < T.CueFrames; f++) yield return TickFrame();
             var dug = Events(head, SimEventType.Terraform).Where(q => q.A == 0).ToList();
+            // a refusal names its cell (-1: not his tool or the carry, else the cell the press went to) so a red run says which
+            string at = dug.Count == 0 ? "" : dug[0].B < 0 ? " at no cell (tool or carry; mode " + W.Terraform.Mode[0] + ", carry " + W.Terraform.Carried[0] + ", tool " + W.Walls.Tool[0] + ")"
+                : " at " + (dug[0].B % W.Map.Width) + "," + (dug[0].B / W.Map.Width) + " (type " + W.Map.Cells[dug[0].B] + ")";
             bool pop = Ledger(FeedbackChannel.WorldActionPop, 0, out FeedbackEntry p, cursor);
             AssertAtControls("the end");
-            Check("F28 WorldActionPop", "Builder DIG with F", "Terraform " + (dug.Count > 0 ? "v" + dug[0].Value : "none") + ", pop " + (pop ? "reason " + p.Reason : "none") + "; cell " + (found ? tcx + "," + tcz : "none of " + tried + " free") + " at " + dd.ToString("0.00") + " u (reach " + reachT.ToString("0.00") + ", " + tried + " spots tried)", "a pop with WorldDig (" + PlayerReasons.WorldDig + ")", pop && p.Reason == PlayerReasons.WorldDig);
+            Check("F28 WorldActionPop", "Builder DIG with F", "Terraform " + (dug.Count > 0 ? "v" + dug[0].Value + at : "none") + ", pop " + (pop ? "reason " + p.Reason : "none") + "; cell " + (found ? tcx + "," + tcz : "none of " + tried + " free") + " at " + dd.ToString("0.00") + " u (reach " + reachT.ToString("0.00") + ", " + tried + " spots tried)", "a pop with WorldDig (" + PlayerReasons.WorldDig + ")", pop && p.Reason == PlayerReasons.WorldDig);
         }
 
         [UnityTest, Timeout(SeatTestTimeoutMs)]

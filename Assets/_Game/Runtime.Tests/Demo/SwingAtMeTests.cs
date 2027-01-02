@@ -72,6 +72,21 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(SwingAtMe.Reaches(w, foe, me), "protection over");
         }
 
+        /// <summary>A fighter brought in this very tick cannot be hurt (DemoHooks.JustArrived, Damage.Apply deals 0): no orange either.</summary>
+        [Test]
+        public void ABlowAtAFighterJustBroughtInIsNotOrange()
+        {
+            World w = Duel(out int me, out int foe);
+            Assert.IsNotNull(w.Demo, "a sandbox match");
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me));
+            w.Demo.Roster.EnterTick[me] = w.Tick;
+            Assert.IsTrue(DemoHooks.JustArrived(w, me), "the sim's own question: he has just arrived");
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "just brought in: Damage deals nothing");
+            w.Demo.Roster.EnterTick[me] = w.Tick - 2;
+            Assert.IsFalse(DemoHooks.JustArrived(w, me), "two ticks on, he can be hurt");
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me), "protection over");
+        }
+
         /// <summary>hunt 3 G1: the view's answer is the sim's (Combat.ResolveSwing: d <= range + r, and the angle inside the half arc widened
         /// by asin(r / d) at his real distance), for every class's arc, close in, far out, and either side of each edge.</summary>
         [Test]

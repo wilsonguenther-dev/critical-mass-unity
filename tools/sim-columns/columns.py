@@ -4,7 +4,7 @@ columns.py table FILE.txt...    the results as one Markdown table, a line a colu
 import collections, json, re, sys
 
 PLAYER = re.compile(r'(newcomer|middling|strong)(\+late0\.8)?(\+still)?')
-SWITCHES = re.compile(r'off|(stompLate|stompCrowd|stompWide|edgeFall)(\+(stompLate|stompCrowd|stompWide|edgeFall))*')
+SWITCHES = re.compile(r'off|(stompLate|stompCrowd|stompWide|stompThrow|edgeFall)(\+(stompLate|stompCrowd|stompWide|stompThrow|edgeFall))*')
 
 
 def read(path):

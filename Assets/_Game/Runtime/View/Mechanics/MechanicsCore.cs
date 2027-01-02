@@ -352,6 +352,24 @@ namespace CriticalMass.Runtime.View.Mechanics
         /// <summary>Degrees of tilt: a full knock-down for long stuns, a stagger lean for short ones.</summary>
         public static float TiltDeg(double age, double len) => Tilt01(age, len) * (len >= MinKnockDown ? DownDeg : StaggerDeg);
 
+        /// <summary>A stomp has thrown him (-stompThrow) and he is going over, lying or getting up: by the sim's own count, so the picture is never down longer
+        /// than he is. Only a throw stuns this long (every other stun ends at CombatFeelConfig.StaggerChainCapSeconds).</summary>
+        public static bool Down(World w, Actor a) =>
+            DemoHooks.StompThrows(w) && a.Alive && a.HitStunTicks > 0 && a.HitStunLen >= MinKnockDown * w.Config.SimHz * w.Dur.Pace;
+
+        /// <summary>How much of him is off his feet 0..1, by the sim's count: 1 but while he goes over and gets up.</summary>
+        public static float Limp(World w, Actor a, double alpha)
+        {
+            double perSecond = w.Config.SimHz * w.Dur.Pace;
+            return Tilt01((a.HitStunLen - a.HitStunTicks + alpha) / perSecond, a.HitStunLen / perSecond);
+        }
+
+        /// <summary>A thrown body leaves the ground for a moment: wall seconds and the top of it (u). None with reduced motion.</summary>
+        public const double HopSeconds = 0.3;
+        public const float HopHeight = 0.45f;
+
+        public static float Hop(double age) => age <= 0 || age >= HopSeconds ? 0f : (float)(4 * HopHeight * (age / HopSeconds) * (1 - age / HopSeconds));
+
         /// <summary>The feed throw: wall seconds, and the arm swing 0..1..0 (fast up, slower follow-through).</summary>
         public const double ThrowSeconds = 0.45;
 

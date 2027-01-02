@@ -962,6 +962,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float wd = r.Width * (1f - 0.6f * t);
                 float fade = 1f - t * t;
                 if (r.Kind == RingOnGround) { DrawDustRing(ground, r, t, lift); continue; }
+                if (r.Kind == RingShock) { DrawShockRing(ground, r, t); continue; }
                 if (r.Kind == 6)
                 {
                     // lane C fix round: a dug (or placed) cell: a flat square over the cell (dark fresh earth, or none for a

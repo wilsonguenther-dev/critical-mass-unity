@@ -83,6 +83,8 @@ jobs:
           - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }
           - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }
           - { part: reach-line, sets: 'reach-line|reach-line-on' }
+          - { part: edge-fall, sets: 'edge-fall|edge-fall-on' }
+          - { part: stomps, sets: 'film-third-stomps', view: third, width: 960, height: 540 }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
           # - { part: match-two, sets: 'whole-match-before' }
           # - { part: tour, sets: 'smoke|demo-tour-720' }

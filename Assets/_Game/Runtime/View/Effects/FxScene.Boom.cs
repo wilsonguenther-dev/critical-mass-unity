@@ -145,7 +145,7 @@ namespace CriticalMass.Runtime.View.Effects
 
             if (kind == ExplosionKind.KaijuSlam)
             {
-                SpawnSlam(t, x, z, R, seed);   // FxScene.Slam.cs
+                SpawnSlam(t, x, z, R, seed, w);   // FxScene.Slam.cs
             }
             else
             {

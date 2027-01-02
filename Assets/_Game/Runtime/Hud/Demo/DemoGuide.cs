@@ -80,7 +80,7 @@ namespace CriticalMass.Runtime.Hud
             GoalOpen = false;
             if (d.IsReplay || SpectatorMode.IsSpectating || (d.Request != null && d.Request.Backdrop) || (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off)) return;
             bool on = GameSettings.GuideOn;
-            if (on && !_wasOn) { Memory.Forget(); HasFilled = false; FirstLines.NewPlayer(); }   // switched on again: somebody wants to be shown everything
+            if (on && !_wasOn) { Memory.Forget(); HasFilled = false; FirstLines.NewPlayer(); YoungNews.NewPlayer(); }   // switched on again: somebody wants to be shown everything
             _wasOn = on;
             if (!on) _guide = null;
             else
@@ -128,6 +128,7 @@ namespace CriticalMass.Runtime.Hud
             MoveHints.Forget();
             DigWords.Forget();
             FirstLines.NewPlayer();
+            YoungNews.NewPlayer();
             GuardNest.NewPlayer();
             GuideHatch.NewPlayer();
         }

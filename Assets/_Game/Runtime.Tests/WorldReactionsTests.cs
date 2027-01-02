@@ -232,6 +232,8 @@ namespace CriticalMass.Runtime.Tests
                 "Game/DemoTour.WholeMatch.cs",
                 // the film of the class signs (capture runs only): it waits for the blast of its own charge and looks who was hurt
                 "Game/DemoTour.ClassFun.cs", "Game/DemoTour.BigBang.cs",
+                // the film of the fall off the island (capture runs only): it waits for the fall itself and for who it was put down to
+                "Game/DemoTour.EdgeFall.cs",
                 // the class signs (ClassFun, sandbox only, behind its switch): once per tick a heal on a friend who was nearly gone, a
                 // load into the egg, who a blast hurt. HealLanded and DeliverBiomass carry no WorldForce, and nothing is pushed
                 "View/ClassFun/ClassFunCore.cs",

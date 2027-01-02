@@ -24,7 +24,7 @@ namespace CriticalMass.Runtime.Hud
         public static string Back(int killer, DamageCause cause, string who, bool near = false)
         {
             if (KnockedOutWords.ByFighter(killer, cause) || KnockedOutWords.ByKaiju(cause)) return who + " knocked you out. You are back";
-            if (cause == DamageCause.Fall && killer < 0 && near) return "You are back near the edge";
+            if (cause == DamageCause.Fall && killer < 0 && killer != Damage.KaijuSource && near) return "You are back near the edge";
             return cause == DamageCause.Fall ? "You fell. You are back" : cause == DamageCause.Crush ? "A pillar fell on you. You are back" : null;
         }
 

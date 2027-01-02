@@ -56,14 +56,21 @@ namespace CriticalMass.Sim.Tests.Demo
             return w;
         }
 
-        /// <summary>The person presses the ability toward +x, standing at (x, z); true when a piece of that kind was laid.</summary>
-        static bool PressToward(World w, int x, int z, bool bridge)
+        /// <summary>The person stands at (x, z), ready to press: ability ready, not stunned, no recent change to the ground.
+        /// BuiltPieces.Plan reads the actor's own cell, so BuildRefusal means nothing before this.</summary>
+        static void Stand(World w, int x, int z)
         {
             DepthKit.Put(w, 0, x + 0.5, z + 0.5);
             Actor a = w.Actors[0];
             a.AbilityCd = 0;
             a.HitStunTicks = 0;
             w.WallChangeTick = w.Tick - 100000;
+        }
+
+        /// <summary>The person presses the ability toward +x, standing at (x, z); true when a piece of that kind was laid.</summary>
+        static bool PressToward(World w, int x, int z, bool bridge)
+        {
+            Stand(w, x, z);
             int ladders = w.Builder.Stats.Ladders, bridges = w.Builder.Stats.Bridges;
             InputFrame f = DemoKit.Still();
             f.Ability = true;
@@ -82,6 +89,7 @@ namespace CriticalMass.Sim.Tests.Demo
             World w = PlayerBuilder();
             Assert.IsTrue(DemoHooks.On(w));
             Assert.IsTrue(MakeSpot(w, true, out int x, out int z), "a floor spot to make a one-cell gap in");
+            Stand(w, x, z);   // on the spot first, as the computer test does: the plan is read from where he stands
             Assert.AreEqual(0, BuiltPieces.BuildRefusal(w, 0, 1, 0), "the sim's own test accepts the bridge (refusal code 0)");
             Assert.IsTrue(PressToward(w, x, z, true), "one ability press laid a bridge");
         }
@@ -94,6 +102,7 @@ namespace CriticalMass.Sim.Tests.Demo
         {
             World w = PlayerBuilder();
             Assert.IsTrue(MakeSpot(w, false, out int x, out int z), "a floor spot to stand a one-cell wall in");
+            Stand(w, x, z);   // on the spot first, as the computer test does: the plan is read from where he stands
             Assert.AreEqual(0, BuiltPieces.BuildRefusal(w, 0, 1, 0), "the sim's own test accepts the ladder (refusal code 0)");
             Assert.IsTrue(PressToward(w, x, z, false), "one ability press laid a ladder");
         }

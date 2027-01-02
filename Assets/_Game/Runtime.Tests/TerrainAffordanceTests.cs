@@ -617,6 +617,27 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void APickUpFlashesAndChipsButDrawsNoSquareOnTheGround()
+        {
+            World w = Field(ClassId.Farmer);
+            var rx = new WorldReactions();
+            rx.Read(w, 0);
+            World.PushEvent(w, SimEventType.Gather, Me, 0, w.X[Me], w.Z[Me], 1);
+            rx.Read(w, 1);
+            int live = 0;
+            foreach (ReactPulse p in rx.Pulses)
+            {
+                if (!(1 - p.T0 >= 0 && 1 - p.T0 < WorldReactions.Life(p.Phase))) continue;
+                live++;
+                Assert.AreEqual(ReactKind.Node, p.Kind);
+                Assert.AreEqual(0, p.Phase);
+                Assert.IsFalse(TerrainAffordanceView.HasShell(p.Kind), "a green square under his feet that no sentence explains");
+            }
+            Assert.AreEqual(1, live, "the flash and the chips stay");
+            foreach (ReactKind k in new[] { ReactKind.Wall, ReactKind.Barricade, ReactKind.Pillar }) Assert.IsFalse(TerrainAffordanceView.HasShell(k), k + " shakes itself");
+        }
+
+        [Test]
         public void PiecesBuildAndBreakSequencesRaiseTheirBursts()
         {
             World w = Field(ClassId.Builder);

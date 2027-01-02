@@ -88,12 +88,12 @@ namespace CriticalMass.Sim.Core
                 double share = d <= full ? 1 : 1 - (1 - p.SlamEdgeDamageShare) * (d - full) / (R - full);
                 double ux = d > 1e-6 ? dx / d : JsMath.Cos(id * 2.39996);
                 double uz = d > 1e-6 ? dz / d : JsMath.Sin(id * 2.39996);
-                double kd = p.SlamKnockCentre + (p.SlamKnockEdge - p.SlamKnockCentre) * (d / R);
+                double push = DemoHooks.StompPush(w, d, R);   // demo-hook: SlamKnockCentre to SlamKnockEdge x KaijuThrow, or the throw
                 if (Damage.ApplyHit(w, id, kc.SlamDamage * share, Damage.KaijuSlamSource, k.TelegraphX, k.TelegraphZ, DamageCause.KaijuSlam,
-                    ux, uz, knock ? kd * Damage.KaijuThrow(w) : 0, knock ? w.Dur.SlamStun : 0) > 0)
+                    ux, uz, knock ? push : 0, knock ? DemoHooks.StompStun(w) : 0) > 0)   // demo-hook
                 {
                     hits++;
-                    if (knock) DemoHooks.SlamOver(w, id, ux, uz, kd * Damage.KaijuThrow(w));   // demo-hook
+                    if (knock) DemoHooks.SlamOver(w, id, ux, uz, push);   // demo-hook
                 }
                 DemoHooks.KaijuHit(w, id);   // demo-hook
             }

@@ -96,7 +96,7 @@ namespace CriticalMass.Runtime.Flow
             if (Hud.BigBang.On) cfg.Depth.Demo.BigBang.On = true;
             Hud.EdgeFall.ApplyTo(cfg);   // off; -edgeFall, -noEdgeFall
             Hud.Crits.ApplyTo(cfg);   // off; -crits, -noCrits
-            Hud.Stomps.ApplyTo(cfg);   // all off; -stompLate, -stompCrowd, -stompWide, -noStomps
+            Hud.Stomps.ApplyTo(cfg);   // all off; -stompLate, -stompCrowd, -stompWide, -stompThrow, -noStomps
             if (Hud.KaijuWakes.On) cfg.Depth.Demo.Waking.On = true;
         }
 

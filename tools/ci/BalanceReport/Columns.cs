@@ -55,6 +55,7 @@ namespace CriticalMass.Balance
                 // the same as the start flags of the demo
                 if (s == "stompLate") cfg.Depth.Demo.Stomp.LateEyes = true;
                 else if (s == "stompCrowd") cfg.Depth.Demo.Stomp.AtCrowd = true;
+                else if (s == "stompThrow") cfg.Depth.Demo.Stomp.Throw = true;
                 else if (s == "stompWide") cfg.Kaiju.SlamRadius = 6;
                 else if (s == "edgeFall") cfg.Depth.Demo.Edge.On = true;
                 else throw new ArgumentException("switch " + s);

@@ -7,17 +7,17 @@ using NUnit.Framework;
 
 namespace CriticalMass.Runtime.Tests.Demo
 {
-    /// <summary>-stompLate, -stompCrowd, -stompWide and -noStomps: nothing of it is in a sandbox match by itself.</summary>
+    /// <summary>-stompLate, -stompCrowd, -stompWide, -stompThrow and -noStomps: nothing of it is in a sandbox match by itself.</summary>
     public sealed class StompsTests
     {
         [TearDown]
-        public void Back() => Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = null;
+        public void Back() => Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = Stomps.ThrowOverride = null;
 
         [Test]
         public void TheStartLineDecidesAndOffIsTodaysMatch()
         {
             Assert.IsFalse(Stomps.Default);
-            foreach (string flag in new[] { Stomps.LateFlag, Stomps.CrowdFlag, Stomps.WideFlag })
+            foreach (string flag in new[] { Stomps.LateFlag, Stomps.CrowdFlag, Stomps.WideFlag, Stomps.ThrowFlag })
             {
                 Assert.IsFalse(Stomps.Asked(new[] { "game" }, flag));
                 Assert.IsTrue(Stomps.Asked(new[] { "game", flag.ToUpperInvariant() }, flag));
@@ -27,13 +27,14 @@ namespace CriticalMass.Runtime.Tests.Demo
             GameConfig plain = GameConfig.CreateDefault(), other = GameConfig.CreateDefault();
             DemoRules.ApplySandbox(plain);
             DemoRules.ApplySandbox(other);
-            Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = false;
+            Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = Stomps.ThrowOverride = false;
             Stomps.ApplyTo(other);
             Assert.AreEqual(ConfigHash.Of(plain), ConfigHash.Of(other));
-            Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = true;
+            Stomps.LateOverride = Stomps.CrowdOverride = Stomps.WideOverride = Stomps.ThrowOverride = true;
             Stomps.ApplyTo(other);
             Assert.IsTrue(other.Depth.Demo.Stomp.LateEyes);
             Assert.IsTrue(other.Depth.Demo.Stomp.AtCrowd);
+            Assert.IsTrue(other.Depth.Demo.Stomp.Throw);
             Assert.AreEqual(Stomps.WideRing, other.Kaiju.SlamRadius);
         }
 

@@ -1365,7 +1365,7 @@ namespace CriticalMass.Runtime.Camera
                 {
                     SeeThroughCylinder c = _fol[i];
                     if (c.Id == 0) continue;   // the Kaiju is never faded
-                    if (c.Keep == KeepWhole.Stone) continue;   // stone has its own rule (StoneGhost), and until that is ready it stays whole: a window cut in it shows the dark hull of its lines
+                    if (c.Keep == KeepWhole.Stone) continue;   // stone has its own rule: StoneGhost
                     double dlx = lx - c.X, dlz = lz - c.Z, dpx = px - c.X, dpz = pz - c.Z;
                     bool lensIn = dlx * dlx + dlz * dlz < (c.R + 0.35) * (c.R + 0.35) && ly > c.Y0 - 0.35 && ly < c.Y1 + 0.35;
                     bool meIn = dpx * dpx + dpz * dpz < (c.R + 0.2) * (c.R + 0.2) && c.Y1 > py + 1.0 && c.Y0 < py + 2.6;
@@ -1388,11 +1388,11 @@ namespace CriticalMass.Runtime.Camera
                 bool duel = _combat.K > 0.3 && _duelTarget >= 0 && _duelTarget < w.ActorCount;
                 Vector3 lens = SimSpace.ToWorld(_follow.CamX, _follow.CamY, _follow.CamZ);
                 Vector2 ahead = StoneGhost.Ahead(lens, (float)dt);
-                bool egg = EggHides(px, py, pz), atLens = _follow.StoneAtLens(_stone, StoneGhost.DiscSoft + 0.2, ahead.x, -ahead.y);   // world z = -sim z
-                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), egg || _follow.HiddenByStone(w.Map, _stone, px, py, pz), atLens, (float)dt);
+                bool egg = EggHides(px, py, pz), atLens = _stone == null || _follow.StoneAtLens(_stone, StoneGhost.DiscSoft + 0.2, ahead.x, -ahead.y);   // world z = -sim z; not known yet: as if, or the lens cuts a hard hole in it and one sees the dark hull of its lines
+                StoneGhost.Want(0, lens, SimSpace.ToWorld(px, py, pz), egg || Hidden(w, px, py, pz), atLens, (float)dt);
                 Vector3 foe = duel ? _duelChest : lens;
                 SimSpace.ToSim(foe, out double fx, out double fz);
-                StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || _follow.HiddenByStone(w.Map, _stone, fx, foe.y - 1.1, fz)), atLens, (float)dt);
+                StoneGhost.Want(1, lens, foe, duel && (EggHides(fx, foe.y - 1.1, fz) || Hidden(w, fx, foe.y - 1.1, fz)), atLens, (float)dt);
                 _sinceHatch = w.Match.Hatched ? _sinceHatch + dt : 0.0;
                 bool shown = !HatchShot.On && !(w.Match.Hatched && HatchShot.Shows(_sinceHatch));   // never while the hatch is shown
                 BodyGhost.Want(BodyGhost.Young, shown && JuvenileView.Shown && BodyHides(w, BodyGhost.Young, JuvenileView.DrawnX, JuvenileView.DrawnZ, JuvenileFollow.BodyRadius, JuvenileModel.HeightU, px, py, pz), (float)dt);
@@ -1413,6 +1413,15 @@ namespace CriticalMass.Runtime.Camera
         }
 
         double _sinceHatch;
+
+        /// <summary>Stone hides this body: as it is drawn, or, until that is worked out, as the round columns that stand for it.</summary>
+        bool Hidden(World w, double x, double y, double z)
+        {
+            if (_stone != null) return _follow.HiddenByStone(w.Map, _stone, x, y, z);
+            for (int i = 0; i < _folCount; i++)
+                if (_fol[i].Keep == KeepWhole.Stone && GroundCollision.Crosses(_follow.CamX, _follow.CamY, _follow.CamZ, x, y + 1.25, z, 0.0, _fol[i])) return true;
+            return false;
+        }
 
         bool BodyHides(World w, int who, double x, double z, double radius, double height, double px, double py, double pz)
         {
@@ -1738,8 +1747,10 @@ namespace CriticalMass.Runtime.Camera
             }
         }
 
-        /// <summary>How long the work on the stones may take of one frame (ms).</summary>
-        const double StoneMs = 1.5;
+        /// <summary>How long the work on the stones may take of one frame (ms): about half a second in all on a fast machine. At least this, and while there
+        /// is no shape at all a share of the time a frame takes anyway, or a machine that draws few pictures would be without it for minutes.</summary>
+        public const double StoneMs = 1.5, StoneShare = 0.2, StoneMostMs = 60;
+        public static double StoneBudget(bool none, double frameSeconds) => none ? Math.Min(StoneMostMs, Math.Max(StoneMs, StoneShare * 1000.0 * frameSeconds)) : StoneMs;
         StoneShape _stone, _stoneNext;
         System.Collections.IEnumerator _stoneWork;
         int _stoneVersion = -1, _stoneKey;
@@ -1761,7 +1772,7 @@ namespace CriticalMass.Runtime.Camera
                     _stoneWork = _stoneNext.Fill(_world.Plan.Placements, WorldKitCatalog.Load());
                 }
             }
-            if (_stoneWork != null && FrameBudget.Run(_stoneWork, StoneMs, StoneClock)) { _stone = _stoneNext; _stoneNext = null; _stoneWork = null; }
+            if (_stoneWork != null && FrameBudget.Run(_stoneWork, StoneBudget(_stone == null, Time.unscaledDeltaTime), StoneClock)) { _stone = _stoneNext; _stoneNext = null; _stoneWork = null; }
             return _stone;
         }
 
