@@ -57,10 +57,10 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[] Holds = { "Hill: nobody", "Hill: Azure", "Hill: Crimson", "Hill: even", "Hill: no points" };
         /// <summary>Both teams are in the ring and one of them scores all the same: why. By heads, or, with as many heads or fewer, by a Warrior (MechRules.HillWeight).</summary>
         static readonly string[] More = { "More Azure there: fight them off", "More Crimson there: fight them off" },
-            Double = { "Warriors count as two: Azure scores", "Warriors count as two: Crimson scores" };
+            Double = { "Azure's Warriors count as two", "Crimson's Warriors count as two" };
         const string OursScores = "Your team holds the hill and scores", OursHolds = "Hill: your team", OursMore = "Your team has more there: it scores",
-            OursDouble = "Warriors count as two: your team scores", OursBlocked = "Your kaiju is on the hill: no points";
-        static readonly string[] Blocked = { "Azure's kaiju on the hill: no points", "Crimson's kaiju on the hill: no points" };
+            OursDouble = "Your Warriors count as two: you score", OursBlocked = "Kaiju there: your team can't score";
+        static readonly string[] Blocked = { "Kaiju there: Azure can't score", "Kaiju there: Crimson can't score" };
         static readonly string[,,] Leads = new string[5, 4, 1000];   // [hill (4: a kaiju stops the points), leader + 2 when the leader is the player's team, by]: that fixes ours too
         static readonly string[,] Tied = new string[5, 2];
 

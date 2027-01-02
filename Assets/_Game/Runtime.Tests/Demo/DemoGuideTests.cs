@@ -110,7 +110,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual("You're the Warrior, on Crimson", DemoGuide.Who(ClassId.Warrior, TeamId.Crimson));
             Assert.AreEqual("Hold E to feed the egg", DemoGuide.HoldWords(ControlDevice.KeyboardMouse));
             Assert.AreEqual("Turn the mouse wheel, then F puts it back", DemoGuide.PutBackWords(ControlDevice.KeyboardMouse, false), "after one square his tool still digs");
-            Assert.AreEqual("It chose Azure. No points while it is on the hill", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), "the rule, once before it matters");
+            Assert.AreEqual("It chose Azure. On the hill it stops your points", DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), "the rule, once before it matters");
             try
             {
                 KaijuHillRule.Override = false;
@@ -530,9 +530,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void TheScoreThatStandsStillIsExplained()
         {
             Assert.AreEqual("No points until your kaiju leaves the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Azure)));
-            Assert.AreEqual("Azure's kaiju is on the hill: no points for Azure", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
-            Assert.AreEqual("Crimson's kaiju is on the hill: no points for Crimson", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
-            Assert.AreEqual("It chose Azure. No points while it is on the hill", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
+            Assert.AreEqual("No points for Azure: its kaiju is on the hill", DemoHudWords.Line(GuideStep.None, State(false, 0, TeamId.Crimson)));
+            Assert.AreEqual("No points for Crimson: its kaiju is on the hill", DemoHudWords.Line(GuideStep.None, State(false, 1, TeamId.Azure)));
+            Assert.AreEqual("It chose Azure. On the hill it stops your points", DemoHudWords.Line(GuideStep.Hatch, State(false, 0, TeamId.Azure)), "whose it is comes first");
             Assert.AreEqual("You are on the hill: your team scores", DemoHudWords.Line(GuideStep.None, State(false, -1, TeamId.Azure)));
         }
 

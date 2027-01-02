@@ -240,7 +240,7 @@ namespace CriticalMass.Runtime.Hud
                 : keyboardOnly ? "Press " + InputGlyphs.ForAction("SwitchDigPlace").Words + ", then {DigPlace} to put it back" : "Turn the mouse wheel, then {DigPlace} puts it back", device);
 
         /// <summary>The rule about the hill, said once before it matters: when the egg opens for his side. What to do comes right after it, with the arrow (DemoHudWords.Goal).</summary>
-        public const string NoPointsWithIt = "No points while it is on the hill";
+        public const string NoPointsWithIt = "On the hill it stops your points";
         static string OursNow => KaijuHillRule.On ? NoPointsWithIt : DemoHudWords.NowTheHill;
 
         /// <summary>Whose it is, and what to do about it.</summary>

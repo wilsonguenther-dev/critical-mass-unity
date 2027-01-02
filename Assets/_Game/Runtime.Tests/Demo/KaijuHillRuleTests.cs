@@ -91,10 +91,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheLineUnderTheScoreSaysWhoseKaijuAndThatThereAreNoPoints()
         {
-            Assert.AreEqual("Your kaiju is on the hill: no points", MatchScreenTwo.Chip(Stopped(TeamId.Azure, TeamId.Azure)));
-            Assert.AreEqual("Your kaiju is on the hill: no points", MatchScreenTwo.Chip(Stopped(TeamId.Crimson, TeamId.Crimson)));
-            Assert.AreEqual("Crimson's kaiju on the hill: no points", MatchScreenTwo.Chip(Stopped(TeamId.Azure, TeamId.Crimson)));
-            Assert.AreEqual("Azure's kaiju on the hill: no points", MatchScreenTwo.Chip(Stopped(TeamId.Crimson, TeamId.Azure)));
+            Assert.AreEqual("Kaiju there: your team can't score", MatchScreenTwo.Chip(Stopped(TeamId.Azure, TeamId.Azure)));
+            Assert.AreEqual("Kaiju there: your team can't score", MatchScreenTwo.Chip(Stopped(TeamId.Crimson, TeamId.Crimson)));
+            Assert.AreEqual("Kaiju there: Crimson can't score", MatchScreenTwo.Chip(Stopped(TeamId.Azure, TeamId.Crimson)));
+            Assert.AreEqual("Kaiju there: Azure can't score", MatchScreenTwo.Chip(Stopped(TeamId.Crimson, TeamId.Azure)));
             HudState s = Stopped(TeamId.Azure, TeamId.Azure, 20);
             Assert.AreEqual("Your team leads by 28. Hill: no points", MatchScreenTwo.Chip(s), "in the last seconds too");
             Assert.AreEqual("Azure leads by 28. Hill: no points", MatchScreenTwo.Chip(Stopped(TeamId.Crimson, TeamId.Azure, 20)));

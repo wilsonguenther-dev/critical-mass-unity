@@ -11,7 +11,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void DownLongerThanTheMatchSaysTheMatchEndsFirst()
         {
             Assert.AreEqual(DemoHudWords.NotBack, HonestCard.Note(52, 20, false));
-            Assert.AreEqual("Down until the end", HonestCard.Note(52, 20, false));
+            Assert.AreEqual("Kaiju stays down", HonestCard.Note(52, 20, false));
             Assert.AreEqual(20, HonestCard.Clock(52, 20, false), 1e-9, "the card's clock stops at the match's own");
         }
 

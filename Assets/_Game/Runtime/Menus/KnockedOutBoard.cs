@@ -81,7 +81,7 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>One word for what each class does, under its face, in class order.</summary>
         /// <summary>The line over the faces: what each class does, in the match's own words (the rack's lines are the loading card's).</summary>
-        public static readonly string[] Jobs = { "holds the hill", "carries the most biomass", "digs ground away and puts it back", "throws TNT into crowds", "builds bridges and walls", "heals the team" };
+        public static readonly string[] Jobs = { "holds the hill", "feeds the egg", "digs ground away and puts it back", "throws TNT into crowds", "builds bridges and walls", "heals the team" };
         public static readonly string[] Does = { "Holds", "Carries", "Digs", "Blasts", "Builds", "Heals" };
 
         /// <summary>The word under the number.</summary>
