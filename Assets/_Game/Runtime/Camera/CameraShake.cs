@@ -146,8 +146,14 @@ namespace CriticalMass.Runtime.Camera
             return new Vector2(x, y);
         }
 
+        /// <summary>A page to click on stands over the running match (the demo controls, the class row after a knock-out): the picture stands still.
+        /// The page hangs in front of the shaken lens while the click is read from the lens at rest: for up to 0.18 s after a blow a click
+        /// landed up to 600 pixels beside the button.</summary>
+        public static bool PageToClick => CriticalMass.Runtime.Menus.DemoPanel.IsOpen || CriticalMass.Runtime.Menus.KnockedOutBoard.Standing;
+
         void LateUpdate()
         {
+            if (PageToClick) { _trauma = 0f; _kickAge = _punchAge = 10f; }
             // fix round: the kick and the punch age by rendered frames (at most KickMaxFrameStep each), so the impact frame
             // always carries the full kick and a slow frame or capture never skips it (wall-clock stamps did).
             float step = Mathf.Min(Mathf.Max(0f, Time.unscaledDeltaTime), CriticalMass.Runtime.View.Anim.HitFeelTuning.KickMaxFrameStep);
