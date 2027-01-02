@@ -379,5 +379,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsTrue(label.enabled, "with the keys the line shows as before");
             Assert.IsFalse(strip.gameObject.activeSelf);
         }
+        [Test]
+        public void ThePlayAsRowsNeverAskAControllerForNumberKeys()
+        {
+            StringAssert.DoesNotContain("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(true));
+            StringAssert.Contains("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(false));
+        }
     }
 }
