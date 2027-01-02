@@ -403,8 +403,12 @@ namespace CriticalMass.Runtime.Menus
             if (_strip != null) { _strip.SetHint(HintFor(d == ControlDevice.Gamepad, OnLicences), d); return; }
             if (d == _hintDevice) return;
             _hintDevice = d;
-            HudText.Set(_hint, d == ControlDevice.Gamepad ? "A OR B   BACK" : "ENTER OR ESC   BACK");
+            string words = d == ControlDevice.Gamepad ? "A / B   BACK" : "ENTER OR ESC   BACK";
+            HudText.Set(_hint, words);
+            _hintPad = PromptStrip.PadHint(_hint, _hintPad, words, d, 30f);   // pad walk: the controller's own glyphs
         }
+
+        PromptStrip _hintPad;
 
         void UpdateScale()
         {

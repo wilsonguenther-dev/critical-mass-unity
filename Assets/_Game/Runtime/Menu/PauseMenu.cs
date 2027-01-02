@@ -293,6 +293,7 @@ namespace CriticalMass.Runtime.Menu
                 ClassSwitch.CloseExternalPicker();
                 _external = false;
             }
+            LandQuality();   // D9: a picture quality still being chosen is put in force as the page closes (B, Esc or the menu button)
             FlushSettings();   // DG-53: saved once when the menu closes, not on every slider tick
             IsOpen = false;
             // A short fade out (input goes back to the game at once); Reduce motion closes at once.
@@ -369,6 +370,9 @@ namespace CriticalMass.Runtime.Menu
                 return;
             }
             if (_group != null && _group.alpha < 1f) _group.alpha = UiMotion.Reduced ? 1f : UiMotion.Enter(Time.unscaledTime - _openedAt);
+            // D9: the picture quality is put in force when he leaves its line (or its tab), never while he steps through the choices
+            if (QualityLands(_qualityPick, EventSystem.current != null && _qualityItem != null &&
+                             EventSystem.current.currentSelectedGameObject == _qualityItem.gameObject && _qualityItem.gameObject.activeInHierarchy)) LandQuality();
             Opaque = _group == null || _group.alpha >= 0.999f;
             SettingsShown = CurrentPage == Page.Settings;
             UpdateScale();
@@ -377,6 +381,9 @@ namespace CriticalMass.Runtime.Menu
             if (_rebind != null)
             {
                 if (Time.unscaledTime - _rebindStarted > RebindTimeoutSeconds) _rebind.Cancel();
+                // Pad walk: a key or mouse button is being chosen (controller presses cannot be the answer), so B cancels it.
+                else if (PadCancelsRebind(_rebindCell != null ? _rebindCell.Slot.Device : ControlDevice.Gamepad) &&
+                         Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame) _rebind.Cancel();
                 return;
             }
             if (Time.unscaledTime < _quietUntil) return;
@@ -417,7 +424,7 @@ namespace CriticalMass.Runtime.Menu
             if (_hint == null) return;
             bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
             string s;
-            if (IsRebinding) s = pad ? "PRESS A BUTTON   ·   WAIT 8 S TO CANCEL" : "PRESS A KEY OR MOUSE BUTTON   ·   ESC CANCELS";
+            if (IsRebinding) s = RebindHint(pad, _rebindCell != null ? _rebindCell.Slot.Device : ControlDevice.Gamepad);
             else if (CurrentPage == Page.Settings)
                 s = pad ? "A SELECT   ·   B BACK   ·   LB / RB TABS   ·   LEFT / RIGHT CHANGE" : "ENTER SELECT   ·   ESC BACK   ·   LEFT / RIGHT CHANGE";
             else if (CurrentPage == Page.Extra) s = pad ? "A SELECT   ·   B BACK" : "ENTER SELECT   ·   ESC BACK";
@@ -1205,6 +1212,7 @@ namespace CriticalMass.Runtime.Menu
             int tabs = tabNames.Count;
             _tabPages = new GameObject[tabs];
             _tabButtons = new MenuItem[tabs];
+            _tabFirst = new MenuItem[tabs];
             // Four tabs keep the original layout; more share the row up to the Back button.
             float tabStride = tabs <= 4 ? 250f : 1060f / tabs, tabW = tabs <= 4 ? 230f : tabStride - 14f;
             for (int i = 0; i < tabs; i++)
@@ -1219,11 +1227,21 @@ namespace CriticalMass.Runtime.Menu
                 MenuItem.Kind.Button, UiScale.TypeButton, true, CMTokens.Display);
             back.Submitted = ShowRoot;
 
+            // Pad walk: each tab's lines lead up and round to that tab's own button (ChainInTab reads _chainTab).
+            _chainTab = 0;
             _tabPages[0] = BuildControls(page);
+            _chainTab = 1;
             _tabPages[1] = BuildAudio(page);
+            _chainTab = 2;
             _tabPages[2] = BuildVideo(page);
+            _chainTab = 3;
             _tabPages[3] = BuildGame(page);
-            for (int e = 0; e < extraTabs.Count; e++) _tabPages[4 + e] = BuildExtraTab(page, extraTabs[e]);
+            for (int e = 0; e < extraTabs.Count; e++)
+            {
+                _chainTab = 4 + e;
+                _tabPages[4 + e] = BuildExtraTab(page, extraTabs[e]);
+            }
+            _chainTab = 0;
             // hud-containment-1: a tab taller than the panel scrolls inside it (above the status line), never past its edge
             for (int i = 0; i < tabs; i++)
                 if (_tabPages[i] != null)
@@ -1250,7 +1268,7 @@ namespace CriticalMass.Runtime.Menu
             }
             for (int i = 0; i < tabs; i++)
             {
-                MenuItem first = FirstItem(_tabPages[i]);
+                MenuItem first = _tabFirst[i] != null ? _tabFirst[i] : FirstItem(_tabPages[i]);   // pad walk: the line its first line leads up from
                 Navigation n = _tabButtons[i].navigation;
                 n.selectOnDown = first;
                 _tabButtons[i].navigation = n;
@@ -1672,6 +1690,20 @@ namespace CriticalMass.Runtime.Menu
             op.Start();
         }
 
+        /// <summary>
+        /// Pad walk: B on a controller cancels the wait for a new key or mouse button: that wait only takes the keyboard and
+        /// the mouse, so B can never be the answer. A controller button being chosen may be B itself, so it waits out its
+        /// time (pure; tests).
+        /// </summary>
+        public static bool PadCancelsRebind(ControlDevice slot) => slot != ControlDevice.Gamepad;
+
+        /// <summary>The hint line while a new binding is being chosen: what to press and how to cancel, for the device in use (pure; tests).</summary>
+        public static string RebindHint(bool padInUse, ControlDevice slot)
+        {
+            if (!padInUse) return "PRESS A KEY OR MOUSE BUTTON   ·   ESC CANCELS";
+            return PadCancelsRebind(slot) ? "PRESS A KEY OR MOUSE BUTTON   ·   B CANCELS" : "PRESS A BUTTON   ·   WAIT 8 S TO CANCEL";
+        }
+
         void FinishRebind(InputAction action, int index, bool cancelled)
         {
             InputActionRebindingExtensions.RebindingOperation op = _rebind;
@@ -1746,7 +1778,7 @@ namespace CriticalMass.Runtime.Menu
                 Stepper(tab, 1, "DISPLAY", () => GameSettings.FullScreen ? "FULL SCREEN" : "WINDOWED",
                     d => GameSettings.FullScreen = !GameSettings.FullScreen),
                 Stepper(tab, 2, "VERTICAL SYNC", () => GameSettings.VSync ? "ON" : "OFF", d => GameSettings.VSync = !GameSettings.VSync),
-                Stepper(tab, 3, "PICTURE QUALITY", QualityText, StepQuality),
+                (_qualityItem = Stepper(tab, 3, "PICTURE QUALITY", QualityText, StepQuality)),
                 Stepper(tab, 4, "FRAME RATE LIMIT", FpsCapText, StepFpsCap),
                 Stepper(tab, 5, "SAVE POWER IN BACKGROUND", () => GameSettings.BackgroundThrottle ? "ON" : "OFF",
                     d => GameSettings.BackgroundThrottle = !GameSettings.BackgroundThrottle),
@@ -1861,6 +1893,7 @@ namespace CriticalMass.Runtime.Menu
             MenuItem reset = MenuUi.Item(tab, "Reset Settings", ContentX, y, _roomy ? 520f : 420f, _roomy ? 84f : 56f, "RESET ALL SETTINGS", MenuItem.Kind.Button, _roomy ? UiScale.TypeHeading : UiScale.TypeBody, true, CMTokens.Display);
             reset.Submitted = () =>
             {
+                _qualityPick = null;   // D9: a choice still on its line gives way to the defaults
                 GameSettings.ResetAll();
                 View.Atmosphere.TimeOfDaySettings.Reset();
                 CriticalMass.Runtime.Game.SupportReport.ResetDataFiles();   // DG-64: the data files and the keys together
@@ -1978,15 +2011,32 @@ namespace CriticalMass.Runtime.Menu
             GameSettings.ShakeScale = steps[((at + (d < 0 ? -1 : 1)) % n + n) % n];
         }
 
+        /// <summary>The settings tab whose lines are being built now (BuildSettings sets it): ChainInTab leads them to its button.</summary>
+        int _chainTab;
+
+        /// <summary>Each settings tab's first chained line: down from the tab's button goes there.</summary>
+        MenuItem[] _tabFirst;
+
         void ChainInTab(List<MenuItem> items)
+        {
+            bool known = _tabButtons != null && _chainTab >= 0 && _chainTab < _tabButtons.Length;
+            ChainLines(items, known ? _tabButtons[_chainTab] : null);
+            if (known && items.Count > 0 && _tabFirst != null && _chainTab < _tabFirst.Length && _tabFirst[_chainTab] == null) _tabFirst[_chainTab] = items[0];
+        }
+
+        /// <summary>
+        /// Pad walk: a tab's lines in a column, up from the first and down from the last to the tab's OWN button (it was always
+        /// the CONTROLS button, whose down led into a hidden page and did nothing). Pure; tests.
+        /// </summary>
+        public static void ChainLines(IList<MenuItem> items, Selectable ownTab)
         {
             for (int i = 0; i < items.Count; i++)
             {
                 var n = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = i == 0 ? (Selectable)_tabButtons[0] : items[i - 1],
-                    selectOnDown = i + 1 < items.Count ? items[i + 1] : (Selectable)_tabButtons[0],
+                    selectOnUp = i == 0 ? ownTab : items[i - 1],
+                    selectOnDown = i + 1 < items.Count ? items[i + 1] : ownTab,
                 };
                 items[i].navigation = n;
             }
@@ -2107,14 +2157,43 @@ namespace CriticalMass.Runtime.Menu
         }
 
         /// <summary>"Automatic (Medium)", or the level the player chose.</summary>
-        static string QualityText()
+        string QualityText()
         {
-            string t = CriticalMass.Runtime.Game.AutoQuality.ChoiceText(GameSettings.Quality, CriticalMass.Runtime.Game.FrameGovernor.AutomaticLevel, QualitySettings.names);
+            string t = CriticalMass.Runtime.Game.AutoQuality.ChoiceText(_qualityPick ?? GameSettings.Quality, CriticalMass.Runtime.Game.FrameGovernor.AutomaticLevel, QualitySettings.names);
             return DemoBuild.On ? t : t.ToUpperInvariant();
         }
 
-        static void StepQuality(int d) => GameSettings.Quality = CriticalMass.Runtime.Game.AutoQuality.NextChoice(GameSettings.Quality, d,
+        // ---- D9 (integrator): the picture quality applies when he leaves the line or the page, never while he steps ----
+        // One path for every device: the arrows (keys, controller, or a click on them) only move the choice shown on the line; the
+        // existing apply (GameSettings.Quality, which hands it to FrameGovernor.ChooseQuality) runs once, when the focus leaves the
+        // line, the tab changes or the page closes. A click applying at once would let the mouse rebuild the scenery at every step
+        // and show a choice the pad would not have in force yet, so the two paths would disagree.
+
+        /// <summary>The quality shown on its line and not yet in force (null: none).</summary>
+        int? _qualityPick;
+        MenuItem _qualityItem;
+
+        /// <summary>The quality still being chosen (tests).</summary>
+        public int? QualityPick => _qualityPick;
+
+        void StepQuality(int d) => _qualityPick = QualityPickAfter(GameSettings.Quality, _qualityPick, d,
             CriticalMass.Runtime.Game.AutoQuality.ChoiceCount(QualitySettings.names.Length, DemoBuild.On));
+
+        /// <summary>One step from the choice on the line (the one in force when none is pending). Pure; tests.</summary>
+        public static int QualityPickAfter(int inForce, int? pick, int d, int count) =>
+            CriticalMass.Runtime.Game.AutoQuality.NextChoice(pick ?? inForce, d, count);
+
+        /// <summary>Does a pending choice go in force now: only once the focus is off its line. Pure; tests.</summary>
+        public static bool QualityLands(int? pick, bool onItsLine) => pick.HasValue && !onItsLine;
+
+        /// <summary>Hands the pending choice to the existing apply, once (nothing when it is the one in force).</summary>
+        void LandQuality()
+        {
+            if (!_qualityPick.HasValue) return;
+            int q = _qualityPick.Value;
+            _qualityPick = null;
+            if (q != GameSettings.Quality) GameSettings.Quality = q;
+        }
     }
 
     /// <summary>

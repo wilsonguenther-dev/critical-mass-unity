@@ -23,10 +23,14 @@ namespace CriticalMass.Runtime.Demo.Rows
 
         internal static bool Pad => ControlBindings.ActiveDevice == ControlDevice.Gamepad;
 
+        /// <summary>How to change class from the PLAY AS rows, for a controller or the keys (pure; tests).</summary>
+        public static string SwitchWords(bool pad) => pad ? "Pick one to switch" : "Press 1 to 6 at any time";
+
         public static void Register()
         {
-            AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". Press 1 to 6 at any time.",
-                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer)).Note = _ => Pad ? "Pick one to switch" : "Press 1 to 6 at any time";
+            // pad walk: both lines follow the device used last (a controller has no number keys; it picks a face here)
+            AddPair("roster.play1", "PLAY AS", 100, c => "You are the " + KillWords.ClassName(c.World.Actors[c.Player].Cls) + ". " + SwitchWords(Pad) + ".",
+                PlayAs(ClassId.Warrior), PlayAs(ClassId.Farmer)).Note = _ => SwitchWords(Pad);
             AddPair("roster.play2", "PLAY AS", 101, null, PlayAs(ClassId.Miner), PlayAs(ClassId.Demolitions));
             AddPair("roster.play3", "PLAY AS", 102, null, PlayAs(ClassId.Builder), PlayAs(ClassId.Healer));
 

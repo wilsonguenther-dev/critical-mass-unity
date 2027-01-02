@@ -335,5 +335,93 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsEmpty(bad, string.Join("\n", bad));
             Assert.Greater(pages, 5, "the demo's pages were walked");
         }
+
+        [Test]
+        public void BCancelsTheWaitForANewKeyButNotForANewControllerButton()
+        {
+            Assert.IsTrue(PauseMenu.PadCancelsRebind(ControlDevice.KeyboardMouse), "a key is chosen: B can never be the answer");
+            Assert.IsFalse(PauseMenu.PadCancelsRebind(ControlDevice.Gamepad), "a controller button is chosen: B may be the answer");
+            StringAssert.Contains("B CANCELS", PauseMenu.RebindHint(true, ControlDevice.KeyboardMouse));
+            StringAssert.Contains("WAIT 8 S", PauseMenu.RebindHint(true, ControlDevice.Gamepad));
+            StringAssert.Contains("ESC CANCELS", PauseMenu.RebindHint(false, ControlDevice.KeyboardMouse));
+            // the pad's words become glyphs: B is a key word of the hint line
+            Assert.IsFalse(InputGlyphs.ForToken("B", ControlDevice.Gamepad).IsEmpty);
+        }
+        [Test]
+        public void ASettingsTabsLinesLeadUpAndRoundToItsOwnTabButton()
+        {
+            MenuItem tab = new GameObject("Own tab", typeof(RectTransform)).AddComponent<MenuItem>();
+            tab.transform.SetParent(_go.transform, false);
+            var lines = new List<MenuItem>();
+            for (int i = 0; i < 3; i++)
+            {
+                MenuItem it = new GameObject("Line " + i, typeof(RectTransform)).AddComponent<MenuItem>();
+                it.transform.SetParent(_go.transform, false);
+                lines.Add(it);
+            }
+            PauseMenu.ChainLines(lines, tab);
+            Assert.AreSame(tab, lines[0].navigation.selectOnUp, "up from the first line: its own tab, never CONTROLS");
+            Assert.AreSame(lines[1], lines[0].navigation.selectOnDown);
+            Assert.AreSame(lines[0], lines[1].navigation.selectOnUp);
+            Assert.AreSame(tab, lines[2].navigation.selectOnDown, "down from the last line: round to its own tab");
+        }
+        [Test]
+        public void APlainHintLineShowsTheControllersOwnButtonsWhileAControllerIsInUse()
+        {
+            Text label = new GameObject("Hint", typeof(RectTransform)).AddComponent<Text>();
+            label.transform.SetParent(_go.transform, false);
+            PromptStrip strip = PromptStrip.PadHint(label, null, "A SELECT   ·   LB / RB PAGE   ·   B BACK", ControlDevice.Gamepad, 30f);
+            Assert.IsNotNull(strip);
+            Assert.IsFalse(label.enabled, "the letters give way to the glyphs");
+            Assert.IsTrue(strip.gameObject.activeSelf);
+            Assert.GreaterOrEqual(strip.GetComponentsInChildren<InputGlyphView>(true).Length, 4, "A, LB, RB and B are glyphs");
+            Assert.AreSame(strip, PromptStrip.PadHint(label, strip, "ENTER SELECT   ·   ESC BACK", ControlDevice.KeyboardMouse, 30f));
+            Assert.IsTrue(label.enabled, "with the keys the line shows as before");
+            Assert.IsFalse(strip.gameObject.activeSelf);
+        }
+        [Test]
+        public void ThePlayAsRowsNeverAskAControllerForNumberKeys()
+        {
+            StringAssert.DoesNotContain("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(true));
+            StringAssert.Contains("1 to 6", CriticalMass.Runtime.Demo.Rows.RosterRows.SwitchWords(false));
+        }
+        [Test]
+        public void TheControllersPauseCannotBeMovedAwayAndAnOldSaveOfItIsDropped()
+        {
+            ControlRow row = System.Array.Find(ControlBindings.Rows, r => r.Label == "Pause menu");
+            Assert.IsFalse(row.Gamepad[0].Rebindable, "the menu button always opens the pause menu");
+            Assert.IsTrue(row.Keyboard[0].Rebindable, "the key may still move");
+
+            var asset = ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputActionAsset>();
+            try
+            {
+                var map = UnityEngine.InputSystem.InputActionSetupExtensions.AddActionMap(asset, ControlBindings.MapName);
+                var pause = UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(map, "Pause", UnityEngine.InputSystem.InputActionType.Button);
+                UnityEngine.InputSystem.InputActionSetupExtensions.AddBinding(pause, "<Keyboard>/escape", groups: ControlBindings.KeyboardGroup);
+                UnityEngine.InputSystem.InputActionSetupExtensions.AddBinding(pause, "<Gamepad>/start", groups: ControlBindings.GamepadGroup);
+                UnityEngine.InputSystem.InputActionRebindingExtensions.ApplyBindingOverride(pause, 1, "<Gamepad>/buttonNorth");
+                UnityEngine.InputSystem.InputActionRebindingExtensions.ApplyBindingOverride(pause, 0, "<Keyboard>/p");
+                string json = ControlBindings.SaveJson(asset);
+                ControlBindings.LoadJson(asset, json);
+                Assert.AreEqual("<Gamepad>/start", pause.bindings[1].effectivePath, "an old save that moved it is dropped");
+                Assert.AreEqual("<Keyboard>/p", pause.bindings[0].effectivePath, "the key keeps its change");
+            }
+            finally
+            {
+                Object.DestroyImmediate(asset);
+            }
+        }
+        [Test]
+        public void ThePictureQualityGoesInForceWhenHeLeavesItsLineNeverWhileHeSteps()
+        {
+            int count = 4;
+            int first = PauseMenu.QualityPickAfter(-1, null, 1, count);
+            int second = PauseMenu.QualityPickAfter(-1, first, 1, count);
+            Assert.AreNotEqual(first, second, "each step moves on from the choice on the line, not from the one in force");
+            Assert.AreEqual(CriticalMass.Runtime.Game.AutoQuality.NextChoice(first, 1, count), second);
+            Assert.IsFalse(PauseMenu.QualityLands(second, true), "still on its line: nothing is rebuilt");
+            Assert.IsTrue(PauseMenu.QualityLands(second, false), "off the line (or the page gone): it goes in force");
+            Assert.IsFalse(PauseMenu.QualityLands(null, false), "nothing chosen: nothing to do");
+        }
     }
 }

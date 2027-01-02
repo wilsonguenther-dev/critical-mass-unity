@@ -223,6 +223,7 @@ namespace CriticalMass.Runtime.Hud.Interact
         RectTransform _rt;
         VectorShape _panel;
         Text _title, _sub, _hint;
+        PromptStrip _hintPad;
         readonly Text[] _lines = new Text[MaxLines];
         string _id;
 
@@ -269,6 +270,7 @@ namespace CriticalMass.Runtime.Hud.Interact
                 y += h + 12f;
             }
             HudText.Set(_hint, hint ?? "");
+            _hintPad = PromptStrip.PadHint(_hint, _hintPad, hint ?? "", CriticalMass.Runtime.Input.ControlBindings.ActiveDevice, 20f);   // pad walk: "B CLOSE" as the controller's glyph
             MenuUi.Place(_hint.rectTransform, 32f, y + 6f, W - 64f, 24f);
             float height = y + 52f;
             MenuUi.FitPanel(_panel, W, height);

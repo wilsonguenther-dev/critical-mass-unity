@@ -313,7 +313,10 @@ namespace CriticalMass.Runtime.Tests
             CollectionAssert.AreEqual(new[] { "Move", "Look around", "Camera behind you", "Change view" }, new[] { lines[0], lines[1], lines[2], lines[3] });
             CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Mouse), "Look around: MOUSE");
             CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Mouse), "Camera behind you: MIDDLE CLICK");
-            CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Pad), "Look around: R STICK");
+            CollectionAssert.Contains(ControlsCard.Describe(ControlsCard.Col.Pad), "Look around: " +
+                ControlsCard.PadLookWords(CriticalMass.Runtime.Menu.GameSettings.CameraView != CriticalMass.Runtime.Camera.CameraView.TopDown));
+            StringAssert.StartsWith("HOLD ", ControlsCard.PadLookWords(false), "from above a controller holds the right stick's press to look");
+            Assert.AreEqual("R STICK", ControlsCard.PadLookWords(true), "behind the fighter the right stick turns the camera");
         }
 
         [Test]
