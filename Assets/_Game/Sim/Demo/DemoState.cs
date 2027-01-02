@@ -39,7 +39,7 @@ namespace CriticalMass.Sim.Core
         /// <summary>Picks in one go; null (and not hashed) unless DemoConfig.QuickPicks is on.</summary>
         public QuickPicksDemoState Picks;
 
-        /// <summary>Whom the kaiju spares; null (and not hashed) unless DemoConfig.FairClaw is on.</summary>
+        /// <summary>Whom the kaiju spares; null (and not hashed) unless DemoConfig.FairClaw or Stomp.Throw is on.</summary>
         public FairClawDemoState Fair;
 
         /// <summary>Who falls off the island; null (and not hashed) unless DemoConfig.Edge is on.</summary>
@@ -50,7 +50,7 @@ namespace CriticalMass.Sim.Core
         {
             DemoConfig d = cfg.Depth.Demo;
             if (d == null || !d.On || cfg.Depth.Classic || cfg.Physics.Classic) return null;
-            return new DemoState { Waking = d.Waking.On ? new WakingDemoState() : null, Picks = d.QuickPicks.On ? new QuickPicksDemoState() : null, Fair = d.FairClaw.On ? new FairClawDemoState() : null, Edge = d.Edge.On ? new EdgeDemoState() : null };
+            return new DemoState { Waking = d.Waking.On ? new WakingDemoState() : null, Picks = d.QuickPicks.On ? new QuickPicksDemoState() : null, Fair = d.FairClaw.On || d.Stomp.Throw ? new FairClawDemoState() : null, Edge = d.Edge.On ? new EdgeDemoState() : null };
         }
 
         /// <summary>World.CreateWorld, once the actor arrays exist: size every array here, never in a tick.</summary>
