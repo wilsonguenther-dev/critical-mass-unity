@@ -268,8 +268,8 @@ namespace CriticalMass.Runtime.Menus
             if (bold) BoldLook.OnPicture(number, 4.5f);
             skin.Carry(head.rectTransform);
             skin.Carry(number.rectTransform);
-            DemoHudUi.Words(row, "Name " + cls, MenuLook.Letters, 28, MenuLook.Cream, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 17f, w + 9f, KillWords.ClassName(cls), bold ? 0f : -1f);
-            Body(row, "Does " + cls, 24, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 46f, w + 8f, KnockedOutWords.Does[i]).color = bold ? BoldLook.Soft : MenuLook.Heading;
+            DemoHudUi.Words(row, "Name " + cls, MenuLook.Letters, 28, MenuLook.Cream, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 25f, w + 9f, KillWords.ClassName(cls), bold ? 0f : -1f);
+            Body(row, "Does " + cls, 24, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 50f, w + 8f, KnockedOutWords.Does[i]).color = bold ? BoldLook.Soft : MenuLook.Heading;
             Text now = DemoHudUi.Words(hit.transform, "Now", CMTokens.Ui, 28, BoldLook.Gold.Face, TextAnchor.MiddleRight, w - 14f, 18f, 90f, KnockedOutWords.Now, 0f);
             if (bold) BoldLook.OnPicture(now, 4f);
             DemoHudUi.Show(now, false);

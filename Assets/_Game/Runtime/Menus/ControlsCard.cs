@@ -181,7 +181,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 float ly = top + i * lineH;
                 var line = new Line { Label = shown[i], Rows = RowsFor(shown[i]) };
-                line.Name = MenuUi.Label(rt, "Line " + line.Label, CMTokens.Ui, lineH >= 36f ? 22 : 18, Cream, TextAnchor.MiddleLeft, pad, ly, labelW, lineH - 4f,
+                line.Name = MenuUi.Label(rt, "Line " + line.Label, CMTokens.Ui, lineH >= 36f ? 22 : 18, Cream, TextAnchor.MiddleLeft, pad, ly, labelW - NameAir, lineH - 4f,
                     line.Label.ToUpperInvariant(), 2f);
                 ClassCard.Fit(line.Name, 12);
                 for (int k = 0; k < cols; k++)
@@ -218,7 +218,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 Line l = _lines[i];
                 float ly = top + i * lineH;
-                Seat(l.Name, Pad, ly, labelW, lineH - 4f);
+                Seat(l.Name, Pad, ly, labelW - NameAir, lineH - 4f);
                 for (int k = 0; k < cols; k++)
                 {
                     MenuUi.Place(l.Chips[k].rectTransform, Pad + labelW + k * (chipW + Gap), ly + 0.5f, chipW, chipH);
@@ -238,6 +238,8 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>The air between two keys above each other.</summary>
         const float ChipAir = 3f;
+        /// <summary>Between a long name ("Camera behind you") and its first key.</summary>
+        const float NameAir = 12f;
 
         /// <summary>The reading floor (TvSize.ReadFloor) makes small words larger at every size: a key's words stop at their chip's height.</summary>
         static void KeepInChip(Text t, float h)
