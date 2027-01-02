@@ -648,7 +648,7 @@ namespace CriticalMass.Runtime.Input
                 Reach = abilityPress ? cfg.Abilities.FarmerRoots.CastRange : lw != null ? lw.Range : cc.AttackRange,
                 ArcDeg = lw != null ? lw.ArcDeg : cc.AttackArcDeg,
                 TntRange = cfg.Abilities.DemolitionsTnt.ThrowRange + cfg.Abilities.DemolitionsTnt.BlastRadius,
-                TntLead = Math.Min(cfg.Abilities.DemolitionsTnt.FuseTicks / cfg.SimHz, AimAssistTunables.TntLeadMaxSeconds),
+                TntLead = Math.Min(DemoHooks.TntFuse(w, cfg.Abilities.DemolitionsTnt.FuseTicks) / cfg.SimHz, AimAssistTunables.TntLeadMaxSeconds),
                 MendRange = CombatFeel.MendRange(cfg),
                 ThirdPerson = thirdPerson,
                 Swinging = self.SwingPending,

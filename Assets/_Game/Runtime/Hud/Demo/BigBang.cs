@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>
-    /// A TNT hurts nearly as much at its edge as in its middle, and looks it (the rule and its number: BigBangDemoConfig). A rule of the match, so
+    /// A TNT hurts nearly as much at its edge as in its middle, looks it, and goes off after 1.1 s instead of 1.5 (the rule and its numbers: BigBangDemoConfig). A rule of the match, so
     /// the owners decide: <see cref="Default"/> = false. A game started with -bigBang has it. The demo match reads it once, when it is made; the
     /// picture asks the match (DemoHooks.BigBang), so the two never differ.
     /// </summary>
