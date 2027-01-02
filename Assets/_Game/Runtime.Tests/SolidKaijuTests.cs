@@ -122,11 +122,11 @@ namespace CriticalMass.Runtime.Tests
         {
             GroundFollow open = Follow(t => -30, 0, out _);
             double own = open.CamZ - 20;
-            foreach (double aside in new[] { 0.0, 0.5, 0.9 })
+            foreach (double aside in new[] { 0.0, 0.5, 0.9, 2.2 })   // at 2.2 its arms still reach the lens
             {
                 GroundFollow f = Follow(t => own - 0.2, aside, out _);
                 double dx = f.CamX - 20 - aside, dz = f.CamZ - 20 - (own - 0.2);
-                Assert.Greater(Math.Sqrt(dx * dx + dz * dz), 1.64 + 1.2, $"{aside} beside the lens");
+                Assert.Greater(Math.Sqrt(dx * dx + dz * dz), 1.64 + 1.6, $"{aside} beside the lens");
             }
             Assert.AreEqual(open.CamZ, Follow(t => 0.9, 2.9, out _).CamZ, 0.05, "it stands beside him");
             Follow(t => own + 6 - 2 * t, 0.9, out double leap);   // it walks through the place of the lens

@@ -810,7 +810,7 @@ namespace CriticalMass.Runtime.Camera
 
         /// <summary>The grown kaiju is wider than the cylinder that stands for it, and it does not go see-through: a lens that would stand in its body (InBody u
         /// from its side) goes straight back along the view until all of it is before the lens (Clear u), at most PastMost.</summary>
-        public const double InBody = 0.6, InBodyKept = 1.2, PastClear = 1.7, PastMost = 5;
+        public const double InBody = 1.2, InBodyKept = 1.7, PastClear = 1.8, PastMost = 6;
         double _past;
 
         void PastTheKaiju(in GroundFollowInput f, double dt, bool snap, double ux, double uz)
