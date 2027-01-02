@@ -167,6 +167,22 @@ def part_score(ms):
             + legend(("az", "Azure won"), ("cr", "Crimson won"), ("mid", "the middle of all matches")) + p.svg("Lead of Azure over time in every match", [["middle match, Azure ahead by", [[t, num(v)] for t, v in mid if v is not None]]]))
 
 
+def part_late(ms):
+    """Who leads near the end, whether the gap can still be caught, and what came of it."""
+    rows = []
+    for left in d.LEFT:
+        v = [(m.late[left], m.teams().get(m.player)) for m in ms if left in m.late]
+        if not v:
+            continue
+        led = [x for x, _ in v if x[0]]
+        rows.append([f"{left // 60}:{left % 60:02d}", num(middle([x[1] for x, _ in v]), "s"), num(mean([x[0] == own for x, own in v]), "%"), num(mean([x[2] for x, _ in v]), "%"),
+                     num(mean([x[3] > 0 for x, _ in v]), "%"), num(mean([x[3] for x, _ in v])), num(mean([x[4] for x in led]), "%")])
+    if not rows:
+        return '<p class="small">No match here was played to the whistle.</p>'
+    return ('<p>A second on the hill is one point, so a side can catch up as long as it is not further behind than there are seconds left.</p>'
+            + table(["Time left", "Gap in the middle match", "The player's side leads", "Can still be caught", "The lead changes after that", "Changes a match", "Who leads then wins"], rows))
+
+
 def frames_svg(m, seconds):
     if not m.frames:
         return '<p class="small">No picture was drawn in this match (or its frame times are not beside the record), so there is no frame time.</p>', []
@@ -344,7 +360,7 @@ def part_unused(ms):
 
 
 def part_checks(ms):
-    ran = any(m.head.get("source") != "headless" for m in ms)
+    ran = any(not m.head.get("source", "").startswith("headless") for m in ms)
     rows = []
     for k, words in {**RULE_CHECKS, **SCREEN_CHECKS}.items():
         fl = [(m, f) for m in ms for f in m.flags if f[1] == k]
@@ -440,7 +456,7 @@ def one_set(ms, ns):
     isle, w, h = island(ms[0])
     title = f"One match: {seat(ms[0])}" if len(ms) == 1 else f"{len(ms)} matches at a glance"
     return page(title, about(ms) + (f", {ms[0].name}" if len(ms) == 1 else ""), [
-        ("", isle + glance(ms, ns) + part_numbers(ns)), ("The score, and when the lead changes", part_score(ms)), ("How much happens near the player", part_excitement(ms)),
+        ("", isle + glance(ms, ns) + part_numbers(ns)), ("The score, and when the lead changes", part_score(ms)), ("Is it still open near the end?", part_late(ms)), ("How much happens near the player", part_excitement(ms)),
         ("The first times", part_first(ms, ns)), ("Where it happens", part_maps(ms, (w, h)) + '<p class="small">Squares of 2 m on the island as it is at the start. Every fighter counts.</p>'),
         ("The fights and how they ended", part_fights(ms)), ("What nobody used, where nobody went", part_unused(ms)), ("What each class does", part_classes(ms)), ("The check list", part_checks(ms))])
 
