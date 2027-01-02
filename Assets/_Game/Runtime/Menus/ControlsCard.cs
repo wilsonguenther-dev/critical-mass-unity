@@ -187,12 +187,13 @@ namespace CriticalMass.Runtime.Menus
                 for (int k = 0; k < cols; k++)
                 {
                     float cx = pad + labelW + k * (chipW + gap);
-                    VectorShape chip = MenuUi.Shape(rt, $"Chip {line.Label} {k}", ShapeKind.RoundRect, cx, ly + 2f, chipW, lineH - 6f, Navy, 8f);
+                    VectorShape chip = MenuUi.Shape(rt, $"Chip {line.Label} {k}", ShapeKind.RoundRect, cx, ly + 0.5f, chipW, lineH - ChipAir, Navy, 8f);
                     chip.OutlinePx = 2f;
                     chip.RimPx = 2f;
                     line.Chips[k] = chip;
-                    line.Keys[k] = MenuUi.Label(chip.transform, "Key", CMTokens.Mono, lineH >= 36f ? 19 : 16, Cream, TextAnchor.MiddleCenter, 0f, 0f, chipW, lineH - 6f, "", 0f);
+                    line.Keys[k] = MenuUi.Label(chip.transform, "Key", CMTokens.Mono, lineH >= 36f ? 19 : 16, Cream, TextAnchor.MiddleCenter, 0f, 0f, chipW, lineH - ChipAir, "", 0f);
                     ClassCard.Fit(line.Keys[k], 10);
+                    KeepInChip(line.Keys[k], lineH - ChipAir);
                 }
                 card._lines.Add(line);
             }
@@ -209,7 +210,7 @@ namespace CriticalMass.Runtime.Menus
         {
             int cols = Wide ? 4 : 2;
             float high = on ? h : _h, top = on ? TvTop : _top, lineH = on ? Mathf.Min(TvLine, (h - TvTop - TvBottom) / _lines.Count) : _lineH;
-            float labelW = Wide ? 250f : 210f, chipW = (_w - Pad * 2f - labelW - Gap * (cols - 1)) / cols, air = on ? 3f : 6f, chipH = lineH - air;
+            float labelW = Wide ? 250f : 210f, chipW = (_w - Pad * 2f - labelW - Gap * (cols - 1)) / cols, chipH = lineH - ChipAir;
             MenuUi.FitPanel(Body, _w, high);
             MenuUi.Place(Root, _x, _y, _w, high);
             _footer.gameObject.SetActive(!on);
@@ -220,8 +221,9 @@ namespace CriticalMass.Runtime.Menus
                 Seat(l.Name, Pad, ly, labelW, lineH - 4f);
                 for (int k = 0; k < cols; k++)
                 {
-                    MenuUi.Place(l.Chips[k].rectTransform, Pad + labelW + k * (chipW + Gap), ly + (on ? 0.5f : 2f), chipW, chipH);
-                    Seat(l.Keys[k], 0f, 0f, chipW, chipH).GrowTo = on ? TallestIn(l.Keys[k], chipH) : 0;
+                    MenuUi.Place(l.Chips[k].rectTransform, Pad + labelW + k * (chipW + Gap), ly + 0.5f, chipW, chipH);
+                    Seat(l.Keys[k], 0f, 0f, chipW, chipH);
+                    KeepInChip(l.Keys[k], chipH);
                 }
             }
         }
@@ -232,6 +234,16 @@ namespace CriticalMass.Runtime.Menus
             ContainedText c = ContainedText.Of(t);
             c.BoxPlaced();
             return c;
+        }
+
+        /// <summary>The air between two keys above each other.</summary>
+        const float ChipAir = 3f;
+
+        /// <summary>The reading floor (TvSize.ReadFloor) makes small words larger at every size: a key's words stop at their chip's height.</summary>
+        static void KeepInChip(Text t, float h)
+        {
+            ContainedText c = ContainedText.Of(t);
+            if (c != null) c.GrowTo = TallestIn(t, h);
         }
 
         /// <summary>The largest letters whose line is no higher than h.</summary>
