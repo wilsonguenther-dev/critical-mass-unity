@@ -125,6 +125,12 @@ egg-feels-on-low | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolu
 # 2.5 s, mid-glide, at rest on the hill with its line, and the get-up; without and with -hillWatch, same names: compare-films.py hill-watch hill-watch-on.
 hill-watch | 700 | 0 | -demoTour -tourPart hill-watch -soundVolume 1 -noDynamicScale -quality High
 hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume 1 -noDynamicScale -quality High
+# The way to the egg (EggTrail, off, waiting for a yes): empty hands in the first seconds (the hill's mark, and the egg's beside it), a load on stone, on grass
+# by a bulb, on the walk over the bridge, at the egg, and after two feeds; from above and in third person; without and with -eggTrail, same names:
+# compare-films.py egg-trail egg-trail-on. The Low row is for its cost and for lime on grass with Low's picture.
+egg-trail | 900 | 0 | -demoTour -tourPart egg-trail -soundVolume 1 -noDynamicScale -quality High
+egg-trail-on | 900 | 0 | -demoTour -tourPart egg-trail -eggTrail -soundVolume 1 -noDynamicScale -quality High
+egg-trail-on-low | 900 | 0 | -demoTour -tourPart egg-trail -eggTrail -soundVolume 1 -noDynamicScale -quality Low
 # reach-line: the last stretch staged (catchable, level, out of reach and MATCH POINT, the small win shown, in progress and done), the kaiju down for less
 # and for more than the match has left, and a close finish at 27 s; without and with -reachLine, same names: compare-films.py reach-line reach-line-on.
 reach-line | 900 | 0 | -demoTour -tourPart reach-line -soundVolume 1 -noDynamicScale -quality High
