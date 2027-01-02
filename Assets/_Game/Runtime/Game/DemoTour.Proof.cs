@@ -141,7 +141,27 @@ namespace CriticalMass.Runtime.Game
             for (int i = 0; i < 4 && (ClassSelect.SetupOpen || (Pause != null && Pause.IsOpen)); i++) yield return Press(Key.Escape, 8);
             yield return Board(false);
             if (DemoHooks.BotsFrozen(World)) yield return Press(Key.F2);
+            if (World.Match.Hatched || World.Match.Time > OldMatch)
+            {
+                // the egg hatches after four minutes, and then the big kaiju comes for whoever is there: a fresh match, by the button on the demo controls
+                SimDriverBehaviour was = Driver;
+                yield return Board(true);
+                yield return Click(BoardKey("match.restart", PauseMenu.DemoRestart));
+                Time.captureFramerate = 0;
+                yield return WaitFor(() => Driver != null && Driver != was && InSandbox() && World.Match.Time > 0.3, 120f);
+                Time.captureFramerate = FilmFps;
+                Debug.Log("[CM.Proof] a fresh match for the next test");
+            }
             yield return Play(20, () => Me.Alive);
+        }
+
+        const double OldMatch = 130;
+
+        /// <summary>CLEAR THE MATCH BOTS on the demo controls, when they are not away already.</summary>
+        IEnumerator ClearBots()
+        {
+            yield return Board(true);
+            if (!DemoHooks.OtherBotsCleared(World)) yield return BoardClick("roster.others", "CLEAR");
         }
 
         // ---------------------------------------------------------------- hands
@@ -458,7 +478,7 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator ProofEnemies()
         {
-            yield return BoardClick("roster.others", "CLEAR");   // only the enemies of this test are left on the field
+            yield return ClearBots();   // only the enemies of this test are left on the field
             if (CountEnemies() > 0) yield return BoardClick("roster.enemies", "REMOVE");
             var up = new List<int> { CountEnemies() };
             bool ok = CountEnemies() == 0;
@@ -542,18 +562,22 @@ namespace CriticalMass.Runtime.Game
         {
             if (CountEnemies() < 6) yield return BoardClick("roster.enemies", "ADD ALL");
             yield return Board(false);
+            Follow(Driver);
+            _keepClock = true;
+            yield return Go(TourRoute.Around(World, World.Map.Hill.X, World.Map.Hill.Z, 0, World.Map.Hill.R * 0.6), 3);   // off his healing spot, which would heal him by itself
+            _keepClock = false;
             yield return Play(20, () => Me.Alive && Me.Hp < Me.MaxHp * 0.8);   // they hit him
             yield return Play(20, () => Me.Alive);
             yield return Press(Key.F2);   // nobody hits anybody while the numbers are read
             yield return Play(0.7);
             int[] all = new[] { 0 }.Concat(SixIds().Where(i => i >= 0 && World.Actors[i].Alive)).ToArray();
-            int fought = all.Count(i => World.Actors[i].Hp < World.Actors[i].MaxHp);
-            foreach (int i in all) if (World.Actors[i].Hp >= World.Actors[i].MaxHp) World.Actors[i].Hp = World.Actors[i].MaxHp * 0.4;
-            yield return Play(0.3);
-            string hurt = string.Join(", ", all.Select(i => F(World.Actors[i].Hp) + "/" + F(World.Actors[i].MaxHp)));
-            bool low = all.All(i => World.Actors[i].Hp < World.Actors[i].MaxHp);
+            int fought = all.Count(i => World.Actors[i].Hp <= World.Actors[i].MaxHp * 0.8);
+            foreach (int i in all) if (World.Actors[i].Hp > World.Actors[i].MaxHp * 0.8) World.Actors[i].Hp = World.Actors[i].MaxHp * 0.4;
             yield return Board(true);
+            yield return Play(0.5);
             yield return Keep(CellW, CellH);
+            string hurt = string.Join(", ", all.Select(i => F(World.Actors[i].Hp) + "/" + F(World.Actors[i].MaxHp)));
+            bool low = all.All(i => World.Actors[i].Hp < World.Actors[i].MaxHp * 0.95);   // read right before the click: nobody was healing by himself
             int clicks = _clicks;
             yield return BoardClick("roster.health", "REFILL");
             clicks = _clicks - clicks;
@@ -595,7 +619,7 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator ProofClasses()
         {
-            yield return BoardClick("roster.others", "CLEAR");
+            yield return ClearBots();
             yield return Board(false);
             Follow(Driver);
             _keepClock = true;
@@ -669,7 +693,7 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator ProofSlower()
         {
-            yield return BoardClick("roster.others", "CLEAR");
+            yield return ClearBots();
             yield return Press(Key.Digit2);   // the Farmer
             var paces = new List<float>();
             var said = new List<string>();
@@ -699,7 +723,7 @@ namespace CriticalMass.Runtime.Game
         IEnumerator ProofThrow()
         {
             const string What = "picks up without a limit, each more slows him, a throw sends it away and gives the speed back";
-            yield return BoardClick("roster.others", "CLEAR");
+            yield return ClearBots();
             yield return Press(Key.Digit2);
             yield return SetLoad(0);
             Follow(Driver);
@@ -760,8 +784,13 @@ namespace CriticalMass.Runtime.Game
             // away from the hill, or he walks into his own pile and picks it up again
             double dx = World.X[0] - World.Map.Hill.X, dz = World.Z[0] - World.Map.Hill.Z;
             double right = dx * HumanInputState.ScreenRightX + dz * HumanInputState.ScreenRightZ, up = dx * HumanInputState.ScreenUpX + dz * HumanInputState.ScreenUpZ;
-            yield return Pace(Math.Abs(right) > Math.Abs(up) ? (right > 0 ? Key.D : Key.A) : up > 0 ? Key.W : Key.S);
-            float back = _pace;
+            float back = 0f;
+            foreach (Key k in new[] { (Key.D, right), (Key.A, -right), (Key.W, up), (Key.S, -up) }.OrderByDescending(d => d.Item2).Select(d => d.Item1))
+            {
+                if (back > free * 0.9f || load() > 0) break;
+                yield return Pace(k);   // a wall on one side does not count
+                if (load() == 0) back = Mathf.Max(back, _pace);
+            }
             Sheet(9, 2);
             Row("9", What, slower && full > cap && left < full && left >= 0 && end == 0 && heavy < free * 0.8f && back > free * 0.9f,
                 $"by hand {string.Join(", ", steps)}; a normal match stops at {F(cap)}; walks {F(free)} u/s empty, {F(heavy)} u/s with {full}; a tap of X left {left} (sign \"{sign}\", rule {F(leftShare * 100)}%), holding X left {end}, and he walks {F(back)} u/s");
@@ -805,7 +834,7 @@ namespace CriticalMass.Runtime.Game
 
         IEnumerator ProofSwings()
         {
-            yield return BoardClick("roster.others", "CLEAR");
+            yield return ClearBots();
             if (!DemoHooks.EnemyIn(World, ClassId.Warrior)) yield return Click(EnemyKey(ClassId.Warrior));
             yield return Play(3);
             yield return Board(false);
