@@ -71,7 +71,10 @@ elseif (-not $driver) {
   foreach ($k in $map.Keys) {
     $part = $map[$k]; $what = $part.Substring(0, $part.IndexOf('|')); $picture = $part.Substring($part.LastIndexOf('|') + 1)
     $names = $part.Substring($what.Length + 1, $part.Length - $what.Length - $picture.Length - 2)
-    $mine = @($t | ForEach-Object { if ($_ -match '^\[CM\.DemoTour\] \d\d+-(\S+) (REACHED|NOT REACHED)(.*)$' -and $Matches[1] -match $names) { [pscustomobject]@{ Name = $Matches[1]; Ok = $Matches[2] -eq 'REACHED'; Rest = $Matches[3] } } })
+    $mine = @($t | ForEach-Object {
+      $m = [regex]::Match($_, '^\[CM\.DemoTour\] \d\d+-(\S+) (REACHED|NOT REACHED)(.*)$')
+      if ($m.Success -and [regex]::IsMatch($m.Groups[1].Value, $names)) { [pscustomobject]@{ Name = $m.Groups[1].Value; Ok = $m.Groups[2].Value -eq 'REACHED'; Rest = $m.Groups[3].Value } }
+    })
     $missed = @($mine | Where-Object { -not $_.Ok })
     $fact = "the older tour reached $($mine.Count - $missed.Count) of $($mine.Count) steps$(if ($missed.Count) { '; missed: ' + (($missed | ForEach-Object { $_.Name + $_.Rest }) -join ' / ') })"
     $rows += [pscustomobject]@{ Test = $k; What = $what; Result = $(if ($mine.Count -eq 0) { "NOT PLAYED" } else { "LOOK" }); Fact = $fact }
