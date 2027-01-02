@@ -170,7 +170,7 @@ namespace CriticalMass.Runtime.Menus
             }
             bool whole = _stats.EventsMissed == 0;
             double length = tl != null ? tl.MatchSeconds : _world.Config.MatchSeconds;
-            _facts = EndStory.Read(tl, _sum.Winner, _sum.PlayerTeam, m.HillSeconds.Azure, m.HillSeconds.Crimson, m.Time, length, whole, fedAzure, fedCrimson);
+            _facts = EndStory.Read(tl, _sum.Winner, _sum.PlayerTeam, m.HillSeconds.Azure, m.HillSeconds.Crimson, m.Time, length, whole, fedAzure, fedCrimson, _world.Config);
             _reason2 = EndStory.Reason(_facts);
             ClassId cls = me != null ? me.Cls : _stats.StartClass;
             EndStory.Remember(cls);

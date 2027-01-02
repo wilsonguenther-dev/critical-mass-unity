@@ -293,6 +293,60 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>Words that name something the demo turns off (DemoRules.ApplySandbox): the hut, its levels, banking ore.</summary>
+        static readonly string[] OffInTheDemo = { "hut", "ore", "bank" };
+
+        static void NamesNothingOff(string line, string what)
+        {
+            if (line == null) return;
+            string low = " " + line.ToLowerInvariant().Replace(".", " ").Replace(",", " ").Replace("!", " ").Replace(":", " ") + " ";
+            foreach (string word in OffInTheDemo) Assert.IsFalse(low.Contains(" " + word + " "), what + ": \"" + line + "\" names " + word);
+        }
+
+        [Test]
+        public void NoTipOrPraiseNamesWhatTheDemoTurnsOff()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            Assert.IsFalse(DepthRules.On(cfg, cfg.Depth.Hut.On), "the demo's hut is off");
+            var results = new[] { MatchResult.Azure, MatchResult.Crimson, MatchResult.Draw };
+            var picked = new EndPraise[24];
+            foreach (ClassId c in Enum.GetValues(typeof(ClassId)))
+            foreach (MatchResult res in results)
+            foreach (bool busy in new[] { false, true })
+            {
+                EndFacts f = EndStory.Read(null, res, TeamId.Azure, 200, res == MatchResult.Draw ? 200 : 100, 480, 480, true, 20, 20, cfg);
+                Assert.IsFalse(f.HutOn);
+                ActorStats me = Me(c);
+                if (busy)
+                {
+                    // every counter filled, the hut's too (a stray event must still not make the page name the hut)
+                    me.Kills = 4; me.BestMulti = 2; me.HillSeconds = 90; me.Feeds = 5; me.Biomass = 20; me.HealingDone = 200; me.Saves = 2;
+                    me.StructuresBuilt = 3; me.StructuresBlown = 2; me.MultiHits = 2; me.OreBanked = 9; me.HutLevelsFunded = 2; me.KaijuKOs = 1;
+                    me.KaijuDamage = 80; me.Damage = 300; me.Deaths = 1; me.LongestLife = 200;
+                }
+                ActorStats[] all = { me };
+                int n = EndStory.Praise(me, all, 1, f, true, picked);
+                for (int i = 0; i < n; i++)
+                {
+                    Assert.AreNotEqual(EndPraise.Ore, picked[i]);
+                    Assert.AreNotEqual(EndPraise.HutLevels, picked[i]);
+                    NamesNothingOff(EndStory.Line(picked[i], me, all, 1, f, true), c + " praise");
+                }
+                foreach (EndReason r in Enum.GetValues(typeof(EndReason)))
+                foreach (bool hasTry in new[] { false, true })
+                {
+                    EndTip t = EndStory.Tip(r, f, me, hasTry);
+                    Assert.AreNotEqual(EndTip.JobMiner, t, c + " " + r);
+                    NamesNothingOff(EndStory.TipLine(t, ClassId.Miner), c + " tip");
+                }
+            }
+            // with the hut on (a full match) the Miner's banking is a real job again
+            EndFacts on = Facts(MatchResult.Crimson, 100, 200);
+            on.HutOn = true;
+            Assert.AreEqual(EndTip.JobMiner, EndStory.Tip(EndReason.HeldLonger, on, Me(ClassId.Miner), true));
+        }
+
         [Test]
         public void TheLookChangesAreOffByDefault()
         {

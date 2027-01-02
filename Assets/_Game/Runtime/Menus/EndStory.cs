@@ -48,6 +48,9 @@ namespace CriticalMass.Runtime.Menus
         public double LateWindow, LoserWonBackLate;
         /// <summary>Biomass each team fed the egg (units); only when the counts are known.</summary>
         public bool FeedKnown;
+        /// <summary>What is switched on in THIS match (EndStory.Read from its config): a tip or a praise line only names what is on.
+        /// The hut (ore banked, hut levels, the Miner's banking job) is off in the demo (DemoRules.ApplySandbox).</summary>
+        public bool HutOn;
         public int FedAzure, FedCrimson;
         /// <summary>The biggest swing inside SwingWindow seconds: from, to, size, and the team it went to.</summary>
         public bool HasSwing;
@@ -102,13 +105,14 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>Reads the facts of a finished match. tl may be null (then nothing over time is known and nothing over time is said).</summary>
         public static EndFacts Read(MatchTimeline tl, MatchResult winner, TeamId mine, double azure, double crimson, double endTime,
-            double matchSeconds, bool feedKnown, int fedAzure, int fedCrimson)
+            double matchSeconds, bool feedKnown, int fedAzure, int fedCrimson, GameConfig cfg = null)
         {
             var f = new EndFacts
             {
                 Winner = winner, Mine = mine, Azure = azure, Crimson = crimson, EndTime = endTime, MatchSeconds = matchSeconds,
                 Early = matchSeconds > 0 && endTime < matchSeconds - EarlySlack,
                 FeedKnown = feedKnown, FedAzure = fedAzure, FedCrimson = fedCrimson,
+                HutOn = cfg != null && cfg.Depth != null && cfg.Depth.Hut != null && DepthRules.On(cfg, cfg.Depth.Hut.On),
                 WinnerLeadFrom = double.NaN, HatchAt = double.NaN,
             };
             if (tl == null) return f;
@@ -300,8 +304,8 @@ namespace CriticalMass.Runtime.Menus
                 case EndPraise.Built: return s.StructuresBuilt;
                 case EndPraise.Blown: return s.StructuresBlown;
                 case EndPraise.BlastHits: return s.MultiHits;
-                case EndPraise.Ore: return s.OreBanked;
-                case EndPraise.HutLevels: return s.HutLevelsFunded;
+                case EndPraise.Ore: return f.HutOn ? s.OreBanked : 0;
+                case EndPraise.HutLevels: return f.HutOn ? s.HutLevelsFunded : 0;
                 case EndPraise.KaijuKO: return s.KaijuKOs;
                 case EndPraise.KaijuDamage: return lifeKnown ? ResultsWords.Whole(s.KaijuDamage) : 0;
                 case EndPraise.NeverDown: return s.Deaths == 0 && f.EndTime >= NeverDownLeast ? 1 : 0;
@@ -420,7 +424,9 @@ namespace CriticalMass.Runtime.Menus
                     case ClassId.Farmer: if (me.Feeds == 0 && me.Biomass == 0) return EndTip.JobFarmer; break;
                     case ClassId.Healer: if (ResultsWords.Whole(me.HealingDone) == 0) return EndTip.JobHealer; break;
                     case ClassId.Builder: if (me.StructuresBuilt == 0) return EndTip.JobBuilder; break;
-                    case ClassId.Miner: if (me.OreBanked == 0) return EndTip.JobMiner; break;
+                    // the Miner's measured job is banking ore, which needs the hut; where it is off (the demo) his job, opening
+                    // the cracked walls, is not counted, so no job tip is given rather than a false one
+                    case ClassId.Miner: if (f.HutOn && me.OreBanked == 0) return EndTip.JobMiner; break;
                     case ClassId.Demolitions: if (me.StructuresBlown == 0 && me.Kills == 0) return EndTip.JobDemolitions; break;
                     case ClassId.Warrior: if (me.Kills == 0) return EndTip.JobWarrior; break;
                 }
