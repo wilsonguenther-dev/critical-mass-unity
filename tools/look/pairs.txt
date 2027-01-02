@@ -16,7 +16,7 @@ water-bridges | bridge-give-off | - | bridge-walk-*@2, bridge-stand-*, bridge-la
 bridge-give | bridge-give-off | bridge-give | bridge-walk-*@2, bridge-stand-*, bridge-landing-*@1, bridge-kaiju-*@2, bridge-slam-*-after, +films
 match | whole-match | - | match-start@1, pillar-ramp@2, gather-by-hand@2, throw@1, carry-crystal@2, feed-crystal@1, hill-score@3, egg-hatches-by-itself@4, bridge@2, pillar-wall@2, knocked-out@2, last-seconds@3
 match-third | film-third | - | film@10, film@40, film@80, film@120, film@160, film@200, film@245, film@300, film@360, film@420, film@470, film@483
-stomps | film-third | film-third-stomps | film@250, film@265, film@280, film@300, film@320, film@340, film@360, film@380, film@400, film@420
+stomps | film-third-stomps | - | film@250, film@265, film@280, film@300, film@320, film@340, film@360, film@380, film@400, film@420
 backdrop | backdrop | backdrop-on | rim-*-day, third-*-day, third-hill-*-dusk, third-hill-*-night
 ground-marks | ground-marks-parts-off | ground-marks-parts | attack-*, strike-*-after, slam-*-after, dig-*-put-back, crater-after, loads-*
 kaiju-side | kaiju-side | kaiju-side-on | side-*
