@@ -92,7 +92,7 @@ namespace CriticalMass.Runtime.Game
         public static string[] ShortGoals =
         {
             "Knock out enemies on the hill. Attack with {Attack}",
-            "Glowing bulbs are biomass. Hold {Interact} at one, feed the egg",
+            "Hold {Interact} at biomass to pick it up, then feed the egg",
             "Break a cracked wall by the hill with {Attack}",
             "Hit an enemy with TNT. Throw it with {DigPlace}",
             "Build a wall with {DigPlace}: enemies must jump or break it",
