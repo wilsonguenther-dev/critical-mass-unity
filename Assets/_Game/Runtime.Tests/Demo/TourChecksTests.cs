@@ -143,8 +143,49 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheFiveNewPartsHaveTheirPostconditions()
         {
-            foreach ((string part, int scenes) in new[] { ("clear-knot", 6), ("in-reach", 4), ("his-hill-rule", 2), ("kaiju-close", 6), ("hatch-moment", 4) })
+            foreach ((string part, int scenes) in new[] { ("clear-knot", 6), ("in-reach", 4), ("his-hill-rule", 2), ("kaiju-close", 6), ("hatch-moment", 4), ("edge-fall", 3) })
                 Assert.AreEqual(scenes, TourChecks.Scenes[part], part);
+        }
+
+        // an island: ground for z >= 3, open sky below it (and off the map)
+        static bool Sky(double x, double z) => z < 3;
+        static bool Ground(double x, double z) => z >= 3;
+
+        [Test]
+        public void ARimHasGroundBehindAndSkyAheadPastTheJump()
+        {
+            Assert.IsTrue(TourChecks.Rim(Sky, Ground, 10, 3.5, 0, -1, 6), "half a step from the sky, sky beyond");
+            Assert.IsFalse(TourChecks.Rim(Sky, Ground, 10, 5.5, 0, -1, 6), "too far from the rim");
+            Assert.IsFalse(TourChecks.Rim(Sky, Ground, 10, 3.5, 0, 1, 6), "facing inland");
+            Assert.IsFalse(TourChecks.Rim(Sky, Ground, 10, 3.5, 1, 0, 6), "along the rim");
+            Assert.IsFalse(TourChecks.Rim(Sky, Ground, 10, 2.5, 0, -1, 6), "already over the sky");
+            Assert.IsFalse(TourChecks.Rim((x, z) => z < 3 && z > -1, Ground, 10, 3.5, 0, -1, 6), "ground across the gap within the jump: he would land");
+            Assert.IsTrue(TourChecks.Rim((x, z) => z < 3 && z > -1, Ground, 10, 3.5, 0, -1, 3), "a shorter jump does not reach it");
+            Assert.IsFalse(TourChecks.Rim(null, Ground, 10, 3.5, 0, -1, 6));
+        }
+
+        [Test]
+        public void ALeapCameAboutOnlyAsTheRuleSays()
+        {
+            Assert.IsNull(TourChecks.LeapCameAbout(true, true, true, true, 3, 6, true));
+            StringAssert.Contains("did not go off", TourChecks.LeapCameAbout(true, false, false, true, 0, 6, true));
+            StringAssert.Contains("not by a fall", TourChecks.LeapCameAbout(true, true, false, true, 3, 6, true));
+            StringAssert.Contains("did not come back", TourChecks.LeapCameAbout(true, true, true, false, 3, 6, true));
+            StringAssert.Contains("not beside it", TourChecks.LeapCameAbout(true, true, true, true, 30, 6, true), "back in his base is not beside the spot");
+            Assert.IsNull(TourChecks.LeapCameAbout(false, false, false, true, 0, 6, true), "off: the rim held him");
+            StringAssert.Contains("rule off", TourChecks.LeapCameAbout(false, true, true, true, 0, 6, true));
+            StringAssert.Contains("over the sky", TourChecks.LeapCameAbout(false, false, false, true, 0, 6, false));
+        }
+
+        [Test]
+        public void AThrowCameAboutOnlyAsTheRuleSays()
+        {
+            Assert.IsNull(TourChecks.ThrowCameAbout(true, true, true, true, true));
+            StringAssert.Contains("did not throw", TourChecks.ThrowCameAbout(true, false, false, false, true));
+            StringAssert.Contains("not by a fall", TourChecks.ThrowCameAbout(true, true, false, true, true));
+            StringAssert.Contains("kaiju's", TourChecks.ThrowCameAbout(true, true, true, false, true));
+            Assert.IsNull(TourChecks.ThrowCameAbout(false, false, false, false, true), "off: the rim held him");
+            StringAssert.Contains("rule off", TourChecks.ThrowCameAbout(false, true, true, true, true));
         }
 
         [Test]

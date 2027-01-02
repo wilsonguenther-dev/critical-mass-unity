@@ -67,7 +67,42 @@ namespace CriticalMass.Runtime.Game
             { "his-hill-rule", 2 },// that side's kaiju awake on the hill it holds, no point for it with the rule on, and the line says so
             { "kaiju-close", 6 },  // the kaiju awake, in the picture, and as near him as the part puts it
             { "hatch-moment", 4 }, // the egg not hatched at the last picture before, hatched inside the film
+            { "edge-fall", 3 },    // the leap from above and in third person, and the stomp's throw: off the island by a fall with -edgeFall, held by the rim without
         };
+
+        /// <summary>A rim to leap or be thrown from along (ux, uz): ground under (x, z) and for two steps back, open sky within one step ahead, and nothing but
+        /// sky from there out to reach, so the jump finds no place to land. sky and ground: per point, read off the map.</summary>
+        public static bool Rim(Func<double, double, bool> sky, Func<double, double, bool> ground, double x, double z, double ux, double uz, double reach)
+        {
+            if (sky == null || ground == null) return false;
+            if (!ground(x, z) || !ground(x - ux, z - uz) || !ground(x - 2 * ux, z - 2 * uz)) return false;
+            double first = -1;
+            for (double d = 0.5; d <= 1.0001 && first < 0; d += 0.25) if (sky(x + ux * d, z + uz * d)) first = d;
+            if (first < 0) return false;
+            for (double d = first + 0.25; d <= reach + 0.0001; d += 0.25) if (!sky(x + ux * d, z + uz * d)) return false;
+            return true;
+        }
+
+        /// <summary>What the leap left to see; null when it came about. On: he went down by a fall and came back within beside of the rim. Off: the rim held
+        /// him: he is up, on the island.</summary>
+        public static string LeapCameAbout(bool on, bool down, bool byFall, bool back, double fromRim, double beside, bool onIsland)
+        {
+            if (!on) return down ? "he went down with the rule off" : onIsland ? null : "he stands over the sky with the rule off";
+            if (!down) return "he did not go off the edge";
+            if (!byFall) return "he went down, but not by a fall";
+            if (!back) return "he did not come back";
+            return fromRim <= beside ? null : $"he came back {fromRim:0.0} u from the rim, not beside it";
+        }
+
+        /// <summary>What the stomp left to see; null when it came about. On: the fighter went down by a fall, the kaiju's knock-out (no enemy fighter hit him
+        /// before). Off: the rim held him.</summary>
+        public static string ThrowCameAbout(bool on, bool down, bool byFall, bool kaijus, bool onIsland)
+        {
+            if (!on) return down ? "he went down with the rule off" : onIsland ? null : "he stands over the sky with the rule off";
+            if (!down) return "the stomp did not throw him off";
+            if (!byFall) return "he went down, but not by a fall";
+            return kaijus ? null : "his fall was not the kaiju's knock-out";
+        }
 
         /// <summary>The one at (bx, bz) stands behind the one at (fx, fz) as a lens at (lx, lz) on the ground sees them: further from the lens along the
         /// line through the front one, at most aside off that line, and at most gap beyond the front one.</summary>

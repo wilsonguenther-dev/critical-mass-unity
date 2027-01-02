@@ -131,6 +131,10 @@ hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume
 egg-trail | 900 | 0 | -demoTour -tourPart egg-trail -soundVolume 1 -noDynamicScale -quality High
 egg-trail-on | 900 | 0 | -demoTour -tourPart egg-trail -eggTrail -soundVolume 1 -noDynamicScale -quality High
 egg-trail-on-low | 900 | 0 | -demoTour -tourPart egg-trail -eggTrail -soundVolume 1 -noDynamicScale -quality Low
+# Off the island (-edgeFall): the player leaps off the rim, from above and in third person, and the kaiju's stomp throws a fighter off; without the rule
+# the same staging shows the rim holding them. compare-films.py edge-fall edge-fall-on; a scene that did not come about is a PART-FAILED line.
+edge-fall | 900 | 0 | -demoTour -tourPart edge-fall -tourSize 1920x1080 -noDynamicScale -quality High
+edge-fall-on | 900 | 0 | -demoTour -tourPart edge-fall -edgeFall -tourSize 1920x1080 -noDynamicScale -quality High
 # reach-line: the last stretch staged (catchable, level, out of reach and MATCH POINT, the small win shown, in progress and done), the kaiju down for less
 # and for more than the match has left, and a close finish at 27 s; without and with -reachLine, same names: compare-films.py reach-line reach-line-on.
 reach-line | 900 | 0 | -demoTour -tourPart reach-line -soundVolume 1 -noDynamicScale -quality High
