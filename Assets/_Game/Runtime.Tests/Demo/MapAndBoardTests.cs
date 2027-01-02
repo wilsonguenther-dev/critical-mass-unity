@@ -252,6 +252,41 @@ namespace CriticalMass.Runtime.Tests.Demo
             }
         }
 
+        /// <summary>a1-hunt M3: the names are measured and laid again only when something they are laid from changed, and the
+        /// laying put back is the one a new laying would make.</summary>
+        [Test]
+        public void TheMapLaysItsNamesAgainOnlyWhenSomethingMoved()
+        {
+            World w = MenuLookTests.Sandbox();
+            FullMapView view = Map(w);
+            view.Refresh(w, 0);
+            view.Reposition();
+            view.Refresh(w, 0);
+            view.Reposition();
+            int laid = view.Layouts;
+            var first = new List<Rect>();
+            var shown = new List<bool>();
+            for (int i = 0; i < view.NameCount; i++) { first.Add(view.NameRect(i)); shown.Add(view.NameText(i).gameObject.activeSelf); }
+            Assert.Greater(view.NameCount, 0);
+            for (int round = 0; round < 3; round++)
+            {
+                view.Refresh(w, 0);
+                view.Reposition();
+            }
+            Assert.AreEqual(laid, view.Layouts, "nothing moved: the names are not measured again");
+            Assert.AreEqual(first.Count, view.NameCount);
+            for (int i = 0; i < view.NameCount; i++)
+            {
+                Assert.AreEqual(first[i], view.NameRect(i), "the same place as before");
+                Assert.AreEqual(shown[i], view.NameText(i).gameObject.activeSelf, "a name that waited waits again after a refresh");
+            }
+            Assert.AreEqual(0, view.MustMissed);
+            w.X[0] += 12;   // he walks
+            view.Refresh(w, 0);
+            view.Reposition();
+            Assert.Greater(view.Layouts, laid, "he moved: laid again");
+        }
+
         [Test]
         public void AMapNameTakesTheFirstClearPlaceAroundItsMarkAndWaitsWhenThereIsNone()
         {
