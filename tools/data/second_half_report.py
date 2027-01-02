@@ -6,7 +6,7 @@ Standard library only."""
 import glob, math, sys
 
 NAMES = ("seed cls enemies seat arm chosen fed_a fed_c hatch_a hatch_c a c winner time turns up kos first_ko hits_on state "
-         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split() + [f"{p}_{k}" for p in ("stands", "lies") for k in ("a", "c", "hill_a", "hill_c", "alive_a", "alive_c", "by_a", "by_c", "s", "level")] + ["held", "first_fall"]
+         "kos_a by_a down_a hill_a kite_a kos_c by_c down_c hill_c kite_c hunt_a hunt_c far").split() + [f"{p}_{k}" for p in ("stands", "lies") for k in ("a", "c", "hill_a", "hill_c", "alive_a", "alive_c", "by_a", "by_c", "s", "level")] + ["held", "first_fall"] + [f"{v}_{k}" for k in ("me", "all") for v in ("near", "near_falls", "blows", "again")]
 TEXT = {"cls", "enemies", "seat", "arm", "chosen", "winner", "state"}
 
 

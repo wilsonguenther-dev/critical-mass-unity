@@ -323,5 +323,16 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(1f, LoadingScreen.Progress(done, frac), 1e-5f);
             foreach (string s in LoadingScreen.StepLabels) StringAssert.DoesNotContain("SHADER", s);
         }
+
+        /// <summary>The bar counts the look at the computer's speed too, and is not full before the match may begin.</summary>
+        [Test]
+        public void TheBarIsNotFullWhileSomethingIsStillAwaited()
+        {
+            Assert.LessOrEqual(LoadingScreen.WarmUpShare(99, 1f, 1f, 0f), 0.5f, "the look has not begun");
+            Assert.Greater(LoadingScreen.WarmUpShare(99, 1f, 1f, 0.5f), LoadingScreen.WarmUpShare(99, 1f, 1f, 0.2f));
+            Assert.Less(LoadingScreen.WarmUpShare(99, 1f, 1f, 1f), 1f, "only Finish fills it");
+            Assert.AreEqual(0.5f, LoadingScreen.WarmUpShare(99, 0.5f, 1f, -1f), 1e-5f, "no look: half of the shaders is half of the step");
+            Assert.AreEqual(0f, LoadingScreen.WarmUpShare(0, 0f, 0f, 0f));
+        }
     }
 }

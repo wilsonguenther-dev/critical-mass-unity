@@ -657,6 +657,7 @@ namespace CriticalMass.Runtime.Camera
             if (CamY - RobustFloor < floor) CamY = floor + RobustFloor;
             Govern(f, dt, snap, want);
             StandFree(f, dt, snap, ux, uz);
+            if (!f.Strict) PastTheKaiju(f, dt, snap, ux, uz);
             Glide(f, dt, snap, ux, uz);
             if (f.Strict) KeepOut(f, snap, ux, uz);
             Blocked = Hit(f, CamX, CamY, CamZ, LensClear * 0.5);
@@ -805,6 +806,33 @@ namespace CriticalMass.Runtime.Camera
             _keptR = _gr;
             _keptU = _gu;
             _keptB = _gb;
+        }
+
+        /// <summary>The grown kaiju is wider than the cylinder that stands for it, and it does not go see-through: a lens that would stand in its body (InBody u
+        /// from its side) goes straight back along the view until all of it is before the lens (Clear u), at most PastMost.</summary>
+        public const double InBody = 1.2, InBodyKept = 1.7, PastClear = 1.8, PastMost = 6;
+        double _past;
+
+        void PastTheKaiju(in GroundFollowInput f, double dt, bool snap, double ux, double uz)
+        {
+            double to = 0;
+            int n = f.Cylinders != null ? Math.Min(f.CylinderCount, f.Cylinders.Length) : 0;
+            for (int i = 0; i < n; i++)
+            {
+                SeeThroughCylinder c = f.Cylinders[i];
+                if (c.Id != 0 || c.Keep != 0 || c.Soft || c.Y1 - c.Y0 < 4) continue;   // the only one of these that walks
+                double dx = CamX - c.X, dz = CamZ - c.Z, r = c.R + (_past > 0.05 ? InBodyKept : InBody), all = c.R + PastClear;
+                if (dx * dx + dz * dz > r * r || CamY > c.Y1 + 0.3) continue;
+                for (double b = 0.3; b <= PastMost && to <= 0; b += 0.3)
+                {
+                    double x = CamX - ux * b, z = CamZ - uz * b;
+                    if ((x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z) < all * all || CamY - RobustFloor < GroundCollision.SolidTop(f.Map, x, z)) continue;
+                    if (!Hit(f, x, CamY, z, LensClear) && (f.Stone == null || !f.Stone.Encloses(x, CamY, z))) to = b;
+                }
+            }
+            _past += (to - _past) * (snap ? 1 : 1 - Math.Exp(-dt / StandTau));
+            CamX -= ux * _past;
+            CamZ -= uz * _past;
         }
 
         /// <summary>The lens goes to its new place over a few frames, seen from him and along his view, so that his own turning and running stay at once.</summary>

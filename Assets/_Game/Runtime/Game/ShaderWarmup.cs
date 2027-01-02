@@ -30,6 +30,18 @@ namespace CriticalMass.Runtime.Game
         /// <summary>true once the shipped collection for this API is fully warmed (or there is none).</summary>
         public static bool Done { get; private set; }
 
+        /// <summary>How much of it is warm, 0 to 1 (the loading bar counts it).</summary>
+        public static float Share
+        {
+            get
+            {
+                if (Done) return 1f;
+                ShaderWarmup me = _host != null ? _host.GetComponent<ShaderWarmup>() : null;
+                int all = me != null && me._warm != null ? me._warm.totalGraphicsStateCount : 0;
+                return all > 0 ? Mathf.Clamp01((float)me._warm.completedWarmupCount / all) : 0f;
+            }
+        }
+
         static GameObject _host;
         GraphicsStateCollection _warm, _trace;
         JobHandle _job;

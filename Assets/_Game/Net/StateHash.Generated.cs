@@ -336,6 +336,7 @@ namespace CriticalMass.Net
             M(ref h, o.BoardOpened ? 1 : 2);
             H_BotsDemoState(ref h, o.Bots);
             M(ref h, o.Dropped);
+            if (o.Fair != null) H_FairClawDemoState(ref h, o.Fair);
             H_FeelDemoState(ref h, o.Feel);
             H_JuvenileDemoState(ref h, o.Juvenile);
             if (o.Picks != null) H_QuickPicksDemoState(ref h, o.Picks);
@@ -1150,6 +1151,12 @@ namespace CriticalMass.Net
             M(ref h, o.StruckTick);
             M(ref h, o.Unseen);
             M(ref h, o.Wave ? 1 : 2);
+        }
+
+        private static void H_FairClawDemoState(ref ulong h, global::CriticalMass.Sim.Core.FairClawDemoState o)
+        {
+            if (o == null) { M(ref h, 0x4E554C4CL); return; }
+            A(ref h, o.Left);
         }
 
         private static void H_FeelDemoState(ref ulong h, global::CriticalMass.Sim.Core.FeelDemoState o)

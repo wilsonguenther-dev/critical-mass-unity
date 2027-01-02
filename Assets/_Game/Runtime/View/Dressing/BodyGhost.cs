@@ -6,8 +6,9 @@ using UnityEngine;
 namespace CriticalMass.Runtime.View.Dressing
 {
     /// <summary>
-    /// A kaiju between the third-person lens and the fighter, or so near the lens that it fills the picture, goes see-through as a whole, as the egg
-    /// does (StoneGhost): the young one that walks about, and the hatched one. Only the third-person view asks for it: never the view from above,
+    /// A kaiju between the third-person lens and the fighter, or so near the lens that it fills the picture. The young one that walks about goes
+    /// see-through as a whole, as the egg does (StoneGhost). The grown one strikes: it stays, and only a round window opens over him (GrownWindow),
+    /// none at all from the first frame of a wind-up until the blow is over. Only the third-person view asks for it: never the view from above,
     /// never while the hatch is shown. GroundView says how much, the model wears it (ModelView.SeeThrough). Its shadow stays. View only.
     /// </summary>
     public static class BodyGhost
@@ -18,14 +19,19 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>The lens this near its side (u) is in it: its crystals stand out further than its body.</summary>
         public const double LensIn = 0.6;
 
-        static readonly int BodyId = Shader.PropertyToID("_CMGhostBody");
+        static readonly int BodyId = Shader.PropertyToID("_CMGhostBody"), WindowId = Shader.PropertyToID("_CMGhostWindow");
         static readonly float[] Amount = new float[2], Held = new float[2];
         static readonly Vector2[] Facing = { Vector2.right, Vector2.right };
         static readonly Dictionary<Material, Material[]>[] Sets = { new Dictionary<Material, Material[]>(), new Dictionary<Material, Material[]>() };
 
         public static float AmountOf(int who) => Amount[who];
         /// <summary>What its model wears now: the shader's _Ghost, 0 = as it is.</summary>
-        public static int ModeOf(int who) => Amount[who] > 0f ? 5 + who : 0;
+        public static int ModeOf(int who) => Amount[who] > 0f || (who == Hatched && _lensIn) ? 5 + who : 0;
+        /// <summary>The grown one stands between the lens and him, whether its window is open or not: where it is solid his shape shows through (SeeThrough).</summary>
+        public static bool HidesHim { get; private set; }
+        static bool _lensIn;
+        static float _rest;
+        static int _blowUntil = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() { Sets[0].Clear(); Sets[1].Clear(); Off(); }
@@ -80,18 +86,62 @@ namespace CriticalMass.Runtime.View.Dressing
             Facing[who] = new Vector2(f.x, -f.z).normalized;   // world z = -sim z
         }
 
-        /// <summary>Once a frame from the third-person view.</summary>
+        /// <summary>Is the lens in a part of it (an arm, its tail)? Then one would look at the dark inside of its lines. Pure.</summary>
+        public static bool LensInIt(int who, double lx, double ly, double lz, double x, double y, double z, double fx, double fz, double h)
+        {
+            foreach ((double fwd, double side, double r, double top) in Parts[who])
+            {
+                double dx = x + (fx * fwd - fz * side) * h - lx, dz = z + (fz * fwd + fx * side) * h - lz, reach = r * h + 0.3;
+                if (dx * dx + dz * dz < reach * reach && ly > y - 0.3 && ly < y + top * h + 0.3) return true;
+            }
+            return false;
+        }
+
+        /// <summary>From the first tick of a wind-up until after ticks past its end. until: kept by the caller between two calls. Pure.</summary>
+        public static bool Striking(bool windup, int tick, int after, ref int until)
+        {
+            if (windup) until = tick + after;
+            else if (until - tick > after) until = -1;   // another match
+            return tick <= until;
+        }
+        public static bool Striking(bool windup, int tick, int after) => Striking(windup, tick, after, ref _blowUntil);
+
+        /// <summary>How far the grown one's window is open in the next frame: never in an enemy's blow, and it shuts at once. Pure.</summary>
+        public static float Opens(float open, ref float held, bool hides, bool ours, bool striking, float dt, bool still)
+        {
+            if (!striking || ours) return StoneGhost.Ease(open, ref held, hides, dt, still);
+            held = 0f;
+            return 0f;
+        }
+
+        /// <summary>Once a frame from the third-person view: the young one.</summary>
         public static void Want(int who, bool hides, float dt)
         {
             Amount[who] = StoneGhost.Ease(Amount[who], ref Held[who], hides, dt, FeelGate.ReduceMotion);
-            Shader.SetGlobalVector(BodyId, new Vector4(Amount[0], Amount[1], 0f, 0f));
+            Send();
         }
+
+        /// <summary>Once a frame from the third-person view: the grown one. him: the middle of the fighter (world).</summary>
+        public static void WantGrown(bool hides, bool lensIn, bool ours, bool striking, Vector3 him, float dt)
+        {
+            HidesHim = hides;
+            _lensIn = lensIn;
+            Amount[Hatched] = Opens(Amount[Hatched], ref Held[Hatched], hides, ours, striking, dt, FeelGate.ReduceMotion);
+            _rest = GrownWindow.Rest(ours, Amount[Hatched]);
+            Shader.SetGlobalVector(WindowId, new Vector4(him.x, him.y, him.z, GrownWindow.Radius * Amount[Hatched]));
+            Send();
+        }
+
+        static void Send() => Shader.SetGlobalVector(BodyId, new Vector4(Amount[Young], _rest, GrownWindow.Inside, 0f));
 
         /// <summary>At once: another view, another picture.</summary>
         public static void Off()
         {
             for (int i = 0; i < 2; i++) Amount[i] = Held[i] = 0f;
+            HidesHim = _lensIn = false;
+            _rest = 0f;
             Shader.SetGlobalVector(BodyId, Vector4.zero);
+            Shader.SetGlobalVector(WindowId, Vector4.zero);
         }
 
         /// <summary>What a part of the model wears in place of its own materials: its depth, then its colours, blended.</summary>

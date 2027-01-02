@@ -62,6 +62,9 @@ namespace CriticalMass.Sim.Config
         /// <summary>Off for the owners: whose place the Builder and Demolitions take in their side: DemoHooks.FairClasses.cs.</summary>
         public FairClassesDemoConfig FairClasses = new FairClassesDemoConfig();
 
+        /// <summary>The kaiju does not strike somebody it has just stunned: DemoHooks.FairClaw.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        public FairClawDemoConfig FairClaw = new FairClawDemoConfig();
+
         public DemoConfig Clone()
         {
             var c = (DemoConfig)MemberwiseClone();
@@ -79,6 +82,7 @@ namespace CriticalMass.Sim.Config
             c.SecondHalf = SecondHalf.Clone();
             c.QuickPicks = QuickPicks.Clone();
             c.FairClasses = FairClasses.Clone();
+            c.FairClaw = FairClaw.Clone();
             return c;
         }
     }

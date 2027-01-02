@@ -210,7 +210,7 @@ def start(a):
     box = Box(host)
     base = box.need("echo $HOME/cm-remote") if host else str(SHARED / "here")
     box.need(BATTERY + f"mkdir -p {shlex.quote(base)}/runs {shlex.quote(base)}/work")
-    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "who": a.who, "checkout": str(ROOT), "machine": machine(), "fresh": a.fresh, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
+    s = {"host": host, "base": base, "out": str(out), "step": 0, "name": name, "began": f"{time.time():.1f}".replace(".", "-"), "who": a.who, "checkout": str(ROOT), "machine": machine(), "fresh": a.fresh, "kind": "fake" if a.fake else "editor" if a.editor else "app"}
     take_wheel(box, s, a.who)
     try:
         {"fake": start_fake, "editor": start_editor, "app": start_app}[s["kind"]](box, s, a)
@@ -244,8 +244,14 @@ def give_wheel(box, s):
     box.run(f"grep -q {shlex.quote('run=' + s['name'] + ' ')} {w}/owner && unlink {w}/owner && rmdir {w}")
 
 
+def run_id(s):
+    """A folder of its own for every start, also for the second start with one name: the answers of the run before would still lie there, every
+    step would come back at once with an old picture, and the line of code after it would meet a game that has not begun."""
+    return f"hands-{s['name']}-{s['began']}"
+
+
 def start_fake(box, s, a):
-    s["folder"] = f"{s['base']}/runs/hands-{s['name']}/hands"
+    s["folder"] = f"{s['base']}/runs/{run_id(s)}/hands"
     f = shlex.quote(s["folder"])
     box.need(f"mkdir -p {f}")
     game = f"{s['base']}/work/fake_game.py"
@@ -285,7 +291,7 @@ def reload_code(box, s):
 
 def start_editor(box, s, a):
     s["project"] = str(pathlib.Path(a.project).expanduser().resolve()) if a.here else a.project.replace("~/cm-remote", s["base"], 1)
-    s["folder"] = f"{s['base']}/runs/hands-{s['name']}/hands"
+    s["folder"] = f"{s['base']}/runs/{run_id(s)}/hands"
     ready = box.run(UNITY + f"unity status --until-ready --timeout 60 --project-path {shlex.quote(s['project'])}", timeout=90)
     if ready.returncode:
         raise Trouble("the Unity Editor does not answer; tools/hands/README.md says how to open it")
@@ -322,7 +328,7 @@ def start_app(box, s, a):
         raise Trouble(f"no built player at '{app}' (--app PATH.app), or use --editor")
     stamp = re.search(rb"commit=([0-9a-f]{7,40})", (app / "Contents/Resources/Data/resources.assets").read_bytes())
     build = stamp.group(1).decode() if stamp else "hands-build"
-    rid = f"hands-{s['name']}"
+    rid = run_id(s)
     run = f"{s['base']}/runs/{rid}"
     s["folder"] = f"{run}/hands"
     box.need(f"mkdir -p {shlex.quote(s['folder'])} {s['base']}/bin {s['base']}/builds/{build} && touch {s['base']}/builds/{build}")

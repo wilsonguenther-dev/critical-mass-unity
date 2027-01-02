@@ -37,6 +37,9 @@ namespace CriticalMass.Runtime.Flow
         /// <summary>Unscaled time the match end was first seen (-1: not ended).</summary>
         public float EndedAt { get; private set; } = -1f;
         public bool Loading => _loadPath != null;
+        /// <summary>A match has been asked for and its scene is about to load. No page takes the flow back now: the match would be built behind the menu and
+        /// nobody would tell the loading screen, so it stood on its first line for ever (a start in the title's first frames).</summary>
+        bool MatchOnItsWay => Loading && GameFlow.State == FlowState.Match;
         public bool SettingsOpen => _settingsBridge;
 
         Func<bool> _onPause;
@@ -120,6 +123,8 @@ namespace CriticalMass.Runtime.Flow
                 float from = CurtainAlpha(Menus.LoadingScreen.IsOpen);
                 if (from > 0f) StartFade(from, 0f);
             }
+            // No match was built, so nothing would ever finish a loading screen that is open: it goes.
+            if (GameFlow.State != FlowState.Match && GameFlow.State != FlowState.Off) Menus.LoadingScreen.Finish();
             switch (GameFlow.State)
             {
                 case FlowState.Title:
@@ -202,6 +207,7 @@ namespace CriticalMass.Runtime.Flow
         {
             FlowDirector d = Current;
             if (d == null || GameFlow.State == FlowState.Off) return false;
+            if (d.MatchOnItsWay) return true;
             if (GameFlow.Autoplay)
             {
                 GameFlow.BeginMatch(GameFlow.LastSetup);
@@ -227,6 +233,7 @@ namespace CriticalMass.Runtime.Flow
 
         public void ShowMenu(string focusId = null)
         {
+            if (MatchOnItsWay) return;
             PlayFlow.InModeFlow = false;
             HideScreens();
             GameFlow.Enter(FlowState.Menu);

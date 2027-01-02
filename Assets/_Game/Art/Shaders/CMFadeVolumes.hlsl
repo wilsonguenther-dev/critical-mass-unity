@@ -33,7 +33,8 @@ float4 _CMKeepWhole[16];
 float _CMKeepWholeCount;
 float4 _CMGone[16];
 float _CMGoneCount;
-float4 _CMGhostBody;   // BodyGhost.cs: how see-through the young kaiju (x) and the hatched one (y) are
+float4 _CMGhostBody;   // BodyGhost.cs: how see-through the young kaiju (x) and the grown one outside its window (y) are; what is left of the grown one in the window (z)
+float4 _CMGhostWindow;   // the window in the grown one: the middle of the fighter (world), its radius there; 0 = none
 // Stone between the third-person lens and a body (StoneGhost.cs; all zero = off): A = world x, z of the lens, of the body; B = how far open, his feet's height,
 // [0]: 1 while stone is near the lens, [1]: how far the lens goes in the next moment (world x, z).
 float4 _CMGhostA[2];
