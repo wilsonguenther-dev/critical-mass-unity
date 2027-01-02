@@ -76,7 +76,7 @@ namespace CriticalMass.Runtime.View.Effects
                 if (nx != 0) pz += off; else px += off;
             }
             Vector3 face = W(px, y, pz), back = W(-e.DirX, 0, -e.DirZ);
-            byte mat = wood ? (byte)1 : low || block ? (byte)4 : (byte)0;   // the Builder's stones are pale
+            byte mat = wood ? (byte)1 : low || block ? (byte)4 : cell == Cell.Wall ? (byte)0 : WallStone;   // the Builder's stones are pale; a wall that gives has the stone it is built of
 
             int n = (hurt ? own ? 6 : 4 : own ? 4 : 2) / (calm ? 2 : 1);
             bool rock = !hurt && cell == Cell.Wall;   // nothing ever breaks it: hard sparks, and no stones that say it gives

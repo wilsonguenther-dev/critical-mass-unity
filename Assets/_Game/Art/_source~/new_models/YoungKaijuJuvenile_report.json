@@ -1,30 +1,68 @@
 {
+ "soft_landings": {},
  "lowest_mm": {
-  "Idle": [
-   -0.0,
-   0.0
-  ],
-  "Walk": [
-   -5.2,
-   0.0
-  ],
-  "TurnLeft": [
-   -0.0,
-   0.0
-  ],
-  "TurnRight": [
-   -4.7,
-   0.0
-  ],
-  "LookAround": [
-   -0.0,
-   0.0
-  ],
-  "Roar": [
-   -0.0,
-   0.0
-  ]
+  "Idle": {
+   "low": -8.9,
+   "frame": 88.75,
+   "bone": "Hand_R",
+   "whole": -8.9,
+   "test": [
+    -7.7,
+    0.5
+   ]
+  },
+  "Walk": {
+   "low": -7.0,
+   "frame": 14.75,
+   "bone": "Hand_L",
+   "whole": -5.6,
+   "test": [
+    -4.2,
+    -0.0
+   ]
+  },
+  "TurnLeft": {
+   "low": -3.3,
+   "frame": 36.75,
+   "bone": "Hand_L",
+   "whole": -3.1,
+   "test": [
+    -3.3,
+    -0.0
+   ]
+  },
+  "TurnRight": {
+   "low": -7.5,
+   "frame": 36.75,
+   "bone": "Hand_R",
+   "whole": -7.4,
+   "test": [
+    -7.4,
+    0.0
+   ]
+  },
+  "LookAround": {
+   "low": -5.3,
+   "frame": 29.5,
+   "bone": "Hand_L",
+   "whole": -5.3,
+   "test": [
+    -4.8,
+    0.0
+   ]
+  },
+  "Roar": {
+   "low": -7.3,
+   "frame": 1.25,
+   "bone": "Hand_L",
+   "whole": -6.9,
+   "test": [
+    -3.0,
+    0.0
+   ]
+  }
  },
+ "grows": {},
  "written_mm": 0.001,
  "round_trip": {
   "rig": "Rig",
@@ -63,7 +101,7 @@
   },
   "meshes": {
    "YoungKaijuJuvenile_LOD0": {
-    "tris": 8302,
+    "tris": 8510,
     "lo": [
      -1.8752000331878662,
      -1.9401999711990356,
@@ -128,7 +166,7 @@
   "rest_joint_mm": 0.0020000000949949026,
   "worst_mm": 0.627
  },
- "bytes": 2247404,
+ "bytes": 2257740,
  "shapes": [
   "Troubled"
  ],

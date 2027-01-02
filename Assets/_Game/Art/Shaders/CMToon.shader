@@ -261,7 +261,11 @@ Shader "CM/Toon"
                 }
 
                 // Handles cascades and screen-space shadows itself.
-                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                // A kaiju's shadow is cast by a coarse body of its own, which lies up to a hand in front of the fine one: on a plate the sun only
+                // grazes, its texels (4 cm) showed as saw teeth and rows of little triangles. So a kaiju asks 12 cm further out: no further
+                // texture read, and what its chin and arms cast on it stays. Everything else asks where it is.
+                float3 shadowAt = input.positionWS + (kaijuW > 0.0h ? 0.06 : 0.0) * (normalWS + _MainLightPosition.xyz);
+                float4 shadowCoord = TransformWorldToShadowCoord(shadowAt);
                 Light mainLight = GetMainLight(shadowCoord);
                 // Three bands from N.L; a cast shadow drops the pixel to the shadow band; a top-facing surface is one
                 // band lighter (2.2 bevel rule: tops exactly one band lighter than their sides).

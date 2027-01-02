@@ -335,6 +335,8 @@ namespace CriticalMass.Runtime.View.Atmosphere
             return path[3];
         }
 
+        public const float KeelTone = 0.5f;
+
         /// <summary>World finish: a buttress of the cliff under a rim edge: as wide as the edge where it leaves the rock, tapering down and
         /// back into it, in the skirt's own rock tones. It replaces the thin cones that hung in the air beside the cliff.</summary>
         public void Keel(Vector3 p0, Vector3 p1, Vector3 outward, float length, uint seed)
@@ -352,11 +354,14 @@ namespace CriticalMass.Runtime.View.Atmosphere
                 int i = Add(x, n, c), j = Add(y, n, c), k = Add(z, n, c);
                 if (flip) Tri(i, k, j); else Tri(i, j, k);
             }
-            Face(a, b, front, Rock);
-            Face(a, front, low, Rock);
-            Face(front, b, low, RockBand);
-            Face(a, low, tip, RockBand);
-            Face(low, b, tip, RockDark);
+            // as dark as the heavy rock it grows from: in the islets' own pale stone it hung there as a light grey tooth
+            Color light = Color.Lerp(Color.black, Rock, KeelTone), band = Color.Lerp(Color.black, RockBand, KeelTone), dark = Color.Lerp(Color.black, RockDark, KeelTone);
+            light.a = band.a = dark.a = Rock.a;
+            Face(a, b, front, light);
+            Face(a, front, low, light);
+            Face(front, b, low, band);
+            Face(a, low, tip, band);
+            Face(low, b, tip, dark);
         }
 
         /// <summary>A drooping grass fringe over a rim edge p0..p1 (world horizon 1): three teeth hanging out and down over

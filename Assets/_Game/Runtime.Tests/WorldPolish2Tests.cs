@@ -302,6 +302,63 @@ namespace CriticalMass.Runtime.Tests
             Assert.Less(low / lows, 0.7f * high / highs, "the drop is dark");
         }
 
+        /// <summary>A triangle of the cliff that is in the sun while all its neighbours are in the shade is a pale star in the dark rock.</summary>
+        [Test]
+        public void NoSingleTriangleOfTheCliffStandsInTheSun()
+        {
+            IslandSkirt.Heavy = true;
+            float was = IslandSkirt.OwnTilt;
+            try
+            {
+                IslandSkirt.OwnTilt = 1f;
+                (int before, int all) = AloneInTheSun();
+                IslandSkirt.OwnTilt = was;
+                (int now, _) = AloneInTheSun();
+                Assert.Greater(before, 20, "the measure finds them");
+                Assert.Less(now, before * 0.4f, now + " of " + all + ", by their own tilt " + before);   // the rest stand where the whole side turns into the sun
+            }
+            finally { IslandSkirt.OwnTilt = was; }
+        }
+
+        static (int alone, int all) AloneInTheSun()
+        {
+            // the sun of the day, 50 degrees high, as GameBootstrap sets it for the map's yaw of 45
+            double turn = (360.0 - 45.0 + 135.0) * Math.PI / 180, high = 50 * Math.PI / 180;
+            var sun = new Vector3((float)(-Math.Sin(turn) * Math.Cos(high)), (float)Math.Sin(high), (float)(-Math.Cos(turn) * Math.Cos(high)));
+            var rock = new IslandSkirt();
+            rock.Build(WorldDresser.RimOf(Map()));
+            var at = new Dictionary<(Vector3, Vector3), List<int>>();
+            var band = new List<int>();
+            var sides = new List<(Vector3, Vector3)[]>();
+            foreach (IslandSkirt.Part p in rock.Parts.Values)
+                for (int t = 0; t < p.T.Count; t += 3)
+                {
+                    int a = p.T[t], b = p.T[t + 1], c = p.T[t + 2];
+                    if (Mathf.Min(p.W[a].y, Mathf.Min(p.W[b].y, p.W[c].y)) < 20.5f) continue;   // the painted rock under the first course
+                    float d = Vector3.Dot(p.N[a], sun);
+                    var s = new (Vector3, Vector3)[3];
+                    int k = 0;
+                    foreach ((int i, int j) in new[] { (a, b), (b, c), (c, a) })
+                    {
+                        Vector3 u = p.V[i], v = p.V[j];
+                        s[k] = u.x < v.x || (u.x == v.x && (u.z < v.z || (u.z == v.z && u.y < v.y))) ? (u, v) : (v, u);
+                        if (!at.TryGetValue(s[k], out List<int> l)) at[s[k]] = l = new List<int>();
+                        l.Add(band.Count);
+                        k++;
+                    }
+                    band.Add(d > 0.35f ? 2 : d > -0.05f ? 1 : 0);
+                    sides.Add(s);
+                }
+            int alone = 0;
+            for (int i = 0; i < band.Count; i++)
+            {
+                int darker = 0, others = 0;
+                foreach ((Vector3, Vector3) e in sides[i]) foreach (int o in at[e]) if (o != i) { others++; if (band[o] < band[i]) darker++; }
+                if (others >= 2 && darker == others) alone++;
+            }
+            return (alone, band.Count);
+        }
+
         /// <summary>Right under the grass the heavy rock is a fan of thin triangles. Those that lie in one plane are one stone and have one value: a single light one hung
         /// there as a pale spike.</summary>
         [Test]
@@ -322,7 +379,7 @@ namespace CriticalMass.Runtime.Tests
                         Vector3 u = p.V[i], v = p.V[j];
                         var key = u.x < v.x || (u.x == v.x && (u.z < v.z || (u.z == v.z && u.y < v.y))) ? (u, v) : (v, u);
                         if (!at.TryGetValue(key, out List<(Vector3, float)> l)) at[key] = l = new List<(Vector3, float)>();
-                        l.Add((p.N[a], Luma(p.C[a])));
+                        l.Add((Vector3.Cross(p.V[b] - p.V[a], p.V[c] - p.V[a]).normalized, Luma(p.C[a])));   // its shape, not the way it is lit
                     }
                 }
             int pairs = 0, split = 0;
