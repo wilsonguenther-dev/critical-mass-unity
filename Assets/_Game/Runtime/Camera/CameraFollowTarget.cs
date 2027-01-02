@@ -278,6 +278,7 @@ namespace CriticalMass.Runtime.Camera
             // M11: reduce motion keeps the distance fixed (no combat or hatch zoom pumping).
             float zoom = CriticalMass.Runtime.View.Effects.FeelGate.Allowed(CriticalMass.Runtime.View.Effects.FeelEffect.CombatZoom) ? (float)_director.Zoom : 1f;
             if (ViewZoom.On) zoom = ViewZoom.Now;   // the player's hand alone moves the distance
+            if (_watch && !_override) zoom *= (float)View.Demo.HillWatch.Pull();   // knocked out, looking at the hill: back until all of it stands above the board (1 while that is off)
             if (Rig == null) return;
             if (_drawnYaw != ShotYaw)
             {

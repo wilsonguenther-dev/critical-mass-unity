@@ -22,6 +22,8 @@ namespace CriticalMass.Runtime.Menus
         /// <summary>Every frame the board is up: the hill's line, or nothing.</summary>
         public static void Show(ref Text line, Text watching)
         {
+            if (!HillWatch.On) { if (line != null) DemoHudUi.Show(line, false); return; }
+            Measure(watching);
             string s = HillWatch.Line;
             if (line == null)
             {
@@ -30,6 +32,34 @@ namespace CriticalMass.Runtime.Menus
             }
             HudText.Set(line, s);
             DemoHudUi.Show(line, s.Length > 0);
+        }
+
+        static readonly Vector3[] Corners = new Vector3[4];
+
+        /// <summary>Where the board stands on the screen now, for the hill's framing: the top of its highest part (the title plank, or at TV
+        /// size the upper box), and under the match's top panels, as the canvas scales them. Measured, not a number per screen size.</summary>
+        static void Measure(Text watching)
+        {
+            Transform root = watching.transform.parent != null ? watching.transform.parent.parent : null;
+            Canvas canvas = watching.canvas;
+            if (root == null || canvas == null || Screen.height <= 0) return;
+            canvas = canvas.rootCanvas;
+            UnityEngine.Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            float high = float.MinValue;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var rt = root.GetChild(i) as RectTransform;
+                if (rt == null || !rt.gameObject.activeInHierarchy || rt.rect.height <= 0f) continue;
+                rt.GetWorldCorners(Corners);
+                for (int k = 0; k < 4; k++)
+                {
+                    float y = RectTransformUtility.WorldToScreenPoint(cam, Corners[k]).y;
+                    if (y > high) high = y;
+                }
+            }
+            if (high == float.MinValue) return;
+            double h = Screen.height, top = HillFrame.TopPanelsRef * canvas.scaleFactor / h;
+            HillWatch.Free(top, (h - high) / h);
         }
 
         static Text Make(Text watching)

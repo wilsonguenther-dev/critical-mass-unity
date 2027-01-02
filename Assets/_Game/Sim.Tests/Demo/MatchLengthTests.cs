@@ -116,11 +116,12 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         [Test]
-        public void TheRuleIsOffUntilItsOneSwitchIsTurned()
+        public void TheRuleIsOnInEverySandboxMatchAndHasItsOneSwitch()
         {
-            Assert.IsFalse(DemoKit.Sandbox().Config.Depth.Demo.KaijuStopsHillScore);
-            Assert.AreEqual(2, TwoSeconds(KaijuState.Azure, false).Azure, 1e-6);
-            World w = DemoKit.Sandbox(tweak: c => c.Depth.Demo.KaijuStopsHillScore = true);
+            World w = DemoKit.Sandbox();
+            Assert.IsTrue(w.Config.Depth.Demo.KaijuStopsHillScore);
+            Assert.IsTrue(DemoHooks.KaijuStopsHill(w));
+            Assert.AreEqual(2, TwoSeconds(KaijuState.Azure, false).Azure, 1e-6, "switched off it scores");
             Assert.IsFalse(w.Config.Depth.Comeback.Enabled, "nothing else of the comeback rules comes with it");
             Assert.IsFalse(Comeback.On(w));
         }

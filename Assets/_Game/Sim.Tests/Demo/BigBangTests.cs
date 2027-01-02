@@ -16,16 +16,17 @@ namespace CriticalMass.Sim.Tests.Demo
             c.Depth.Dodge.TntChance = new double[] { 0, 0, 0 };
             c.Depth.Demo.BigBang.On = on;
             c.Depth.Demo.BigBang.EdgeShare = edge;
+            if (edge < 0.5) c.Depth.Demo.BigBang.FuseTicks = 20;
         });
 
-        /// <summary>A whole match with everybody's throws in it: with the switch off the rule's number changes nothing.</summary>
+        /// <summary>A whole match with everybody's throws in it: with the switch off the rule's numbers change nothing.</summary>
         [Test]
         public void OffIsTheOldMatchBitForBit()
         {
             Assert.IsFalse(new DemoConfig().BigBang.On);
             Assert.IsFalse(DemoKit.Sandbox().Config.Depth.Demo.BigBang.On);
             World a = Match(false), b = Match(false, 0.1);
-            Assert.AreEqual(ConfigHash.Of(a.Config), ConfigHash.Of(b.Config), "off: its number is in no fingerprint");
+            Assert.AreEqual(ConfigHash.Of(a.Config), ConfigHash.Of(b.Config), "off: its numbers are in no fingerprint");
             InputFrame throws = DemoKit.Still();
             for (int t = 0; t < 200 * 30; t += 30)
             {
@@ -65,11 +66,12 @@ namespace CriticalMass.Sim.Tests.Demo
                 Stay();
                 Assert.AreEqual(Demolitions.TntThrownCode, Demolitions.ThrowTnt(w, 0, x, z));
             }
+            InputFrame still = DemoKit.Still();   // she stands where she is put, whenever it goes off
             int hurt = herself ? 0 : foe, head = w.EventHead;
             for (int t = 0; t < 120; t++)
             {
                 Stay();
-                DemoKit.Run(w, 1);
+                DemoKit.Run(w, 1, still);
                 for (; head < w.EventHead; head++)
                 {
                     SimEvent e = w.Events[head % World.EventCapacity];
@@ -90,6 +92,36 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(0.85, Takes(true, 1) / middle, 0.02, "half way");
             Assert.AreEqual(0.7, Takes(true, 2.3) / middle, 0.02, "a body that touches the line");
             Assert.AreEqual(0, Takes(true, 2.6), "it reaches no further");
+        }
+
+        /// <summary>Both sides' TNT: 1.1 s from the hand to the blast, and 0.7 s of it on the ground with the red ring round it, however near she throws.</summary>
+        [Test]
+        public void TheFuseIsShorterForBothSidesAndTheRingStillWarnsForSevenTenths()
+        {
+            foreach (bool on in new[] { false, true })
+            {
+                World w = Match(on);
+                DemoKit.Run(w, 30);
+                int foe = 1;
+                while (w.Actors[foe].Team == w.Actors[0].Team || !w.Actors[foe].Alive) foe++;
+                w.Actors[foe].Cls = ClassId.Demolitions;
+                foreach (int id in new[] { 0, foe })
+                    foreach (double far in new[] { 2.0, 5.0 })
+                    {
+                        w.Demolitions.TntReadyTick[id] = 0;
+                        int head = w.EventHead;
+                        Assert.AreEqual(Demolitions.TntThrownCode, Demolitions.ThrowTnt(w, id, w.X[id] + far, w.Z[id]));
+                        int slot = -1;
+                        for (; head < w.EventHead; head++)
+                        {
+                            SimEvent e = w.Events[head % World.EventCapacity];
+                            if (e.Type == SimEventType.TntThrown) slot = e.B;
+                        }
+                        Bomb b = w.Demolitions.Bombs[slot];
+                        Assert.AreEqual(on ? 1.1 : 1.5, (b.BlastTick - b.ThrownTick) / w.Config.SimHz, 1e-9, "from the hand to the blast");
+                        Assert.GreaterOrEqual((b.BlastTick - b.LandTick) / w.Config.SimHz, 0.7 - 1e-9, "the red ring on the ground");
+                    }
+            }
         }
 
         [Test]

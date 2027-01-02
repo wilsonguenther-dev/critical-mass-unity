@@ -23,7 +23,8 @@ namespace CriticalMass.Runtime.Hud
     /// contested hill, and in the demo nothing else adds to a score (Comeback's rally credit is the only rule that could, and the
     /// line says nothing when it is on). The trailing side can add at most one point per second left and the side ahead never
     /// loses any; so the match is out of reach when the gap is more than the seconds left plus the draw margin
-    /// (Match.DecideWinner). While it can be caught: "Crimson needs 38 s of hill". Once it cannot: MATCH POINT (MomentTriggers asks
+    /// (Match.DecideWinner). A second on the hill may also give nothing: while the holder's own kaiju stands on it (KaijuHillRule). That only makes the most a side
+    /// can add smaller, so "out of reach" stays true; and with that rule the line counts points, not seconds of hill. While it can be caught: "Crimson needs 38 s of hill". Once it cannot: MATCH POINT (MomentTriggers asks
     /// <see cref="MatchPoint"/>), the side ahead reads "Out of reach. Hold on: 40 s", and the side behind gets the small win inside
     /// the loss: win back <see cref="Goal"/> seconds of the gap before the whistle, the very fact the results page praises as
     /// "You won back N seconds late on" (EndStory.LoserWonBackLate, LatePushLeast), with its progress and a small beat when it is
@@ -124,22 +125,32 @@ namespace CriticalMass.Runtime.Hud
 
         // ---- the words: each built once
 
-        public const string LevelWords = "Tied. Take the hill to win";
+        public const string LevelWords = "Tied. Take the hill to win", LevelStopped = "Tied. Nobody scores now";
         static readonly string[] WinsWords = { "Azure can't be caught now", "Crimson can't be caught now" };
-        static readonly string WinBackWords = "Cut their lead by " + Goal + " seconds";
-        static readonly string[,,] NeedsWords = new string[2, 2, 1000];
+        static readonly string WinBackWords = "Cut their lead by " + Goal + " seconds", WinBackPoints = "Cut their lead by " + Goal + " points";
+        static readonly string[,,] NeedsWords = new string[2, 2, 1000], PointsWords = new string[2, 2, 1000];
         static readonly string[,] HoldWords = new string[2, 1000];
         static string Sec(int n) => n == 1 ? "1 second" : n + " seconds";
-        static readonly string[] SoFarWords = new string[64], WonWords = new string[1000], LateWords = new string[1000];
+        static readonly string[] SoFarWords = new string[64], SoFarPoints = new string[64], WonWords = new string[1000], LateWords = new string[1000];
 
         static int Cap(int n, int size) => n < 0 ? 0 : n >= size ? size - 1 : n;
         /// <summary>mine: the player's team (0 Azure, 1 Crimson, -1 nobody's); his own team is "Your team". The seconds are what the side behind must
         /// hold the hill, with the side ahead off it, to draw level (Needs): to tie, not to lead or to win.</summary>
         public static string NeedsLine(int behind, int seconds, int mine = -1) =>
             NeedsWords[behind, behind == mine ? 1 : 0, Cap(seconds, 1000)] ??= (behind == mine ? "Your team" : DemoHudWords.TeamName((TeamId)behind)) + " needs " + Sec(Cap(seconds, 1000)) + " of hill to tie";
+        /// <summary>The same where a second on the hill may give nothing: the points it is behind. True whoever stands there, and however fast the clock runs.</summary>
+        public static string PointsLine(int behind, double gap, int mine = -1)
+        {
+            int n = Cap(Math.Max(1, (int)Math.Ceiling(Math.Abs(gap) - 1e-6)), 1000);
+            return PointsWords[behind, behind == mine ? 1 : 0, n] ??= (behind == mine ? "Your team" : DemoHudWords.TeamName((TeamId)behind)) + " needs " + (n == 1 ? "1 point" : n + " points") + " to tie";
+        }
         public static string HoldLine(int seconds, int loser = 1) => HoldWords[loser == 0 ? 0 : 1, Cap(seconds, 1000)] ??= DemoHudWords.TeamName(loser == 0 ? TeamId.Azure : TeamId.Crimson) + " can't catch up. " + Sec(Cap(seconds, 1000)) + " left";
         public static string WinsLine(int lead) => WinsWords[lead > 0 ? 0 : 1];
         public static string WinBackLine => WinBackWords;
+        /// <summary>The small win in points, as the results page says it then (EndFacts.InPoints).</summary>
+        public static string WinBack(bool inPoints) => inPoints ? WinBackPoints : WinBackWords;
+        public static string SoFar(int wonBack, bool inPoints) =>
+            !inPoints || wonBack >= Goal ? SoFarLine(wonBack) : SoFarPoints[Cap(wonBack, 64)] ??= "Lead cut by " + Cap(wonBack, 64) + " of " + Goal + " points";
         public static string SoFarLine(int wonBack) => wonBack >= Goal ? GoalReached : SoFarWords[Cap(wonBack, 64)] ??= "Lead cut by " + Cap(wonBack, 64) + " of " + Goal + " seconds";
         /// <summary>Round 2: the counter goes up to the goal and then says so, never a number above it.</summary>
         public const string GoalReached = "Goal reached";
@@ -199,13 +210,13 @@ namespace CriticalMass.Runtime.Hud
             Color colour;
             switch (say)
             {
-                case ReachSay.Level: words = LevelWords; colour = DemoHudLook.Cream; break;
-                case ReachSay.Behind: words = NeedsLine(_behind, Needs(gap, MatchSpeed.DisplayPace), mine); colour = CMTokens.TeamInk((TeamId)_behind); break;
+                case ReachSay.Level: words = s.KaijuBlocksHill >= 0 ? LevelStopped : LevelWords; colour = DemoHudLook.Cream; break;
+                case ReachSay.Behind: words = KaijuHillRule.Counts(c) ? PointsLine(_behind, gap, mine) : NeedsLine(_behind, Needs(gap, MatchSpeed.DisplayPace), mine); colour = CMTokens.TeamInk((TeamId)_behind); break;
                 case ReachSay.HoldOn:   // round 2: 'can't catch up' made people stop playing: the leader is told nothing
                 case ReachSay.Wins:     // and the side behind nothing the results page would not praise
                 case ReachSay.WonBackLate: _view.Hide(); return;
-                case ReachSay.WinBack: words = WinBackLine; colour = CMTokens.TeamInk((TeamId)mine); break;
-                case ReachSay.WonBackSoFar: words = SoFarLine((int)Math.Floor(wonBack)); colour = CMTokens.TeamInk((TeamId)mine); break;
+                case ReachSay.WinBack: words = WinBack(KaijuHillRule.Counts(c)); colour = CMTokens.TeamInk((TeamId)mine); break;
+                case ReachSay.WonBackSoFar: words = SoFar((int)Math.Floor(wonBack), KaijuHillRule.Counts(c)); colour = CMTokens.TeamInk((TeamId)mine); break;
                 case ReachSay.WonBack: words = WonLine((int)Math.Round(wonBack)); colour = DemoHudLook.You; break;
                 default: _view.Hide(); return;
             }

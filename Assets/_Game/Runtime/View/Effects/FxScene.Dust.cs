@@ -213,7 +213,7 @@ namespace CriticalMass.Runtime.View.Effects
         public static float LineAt(float metres) => LineFar * Mathf.Clamp(metres / 16f, 0.02f, 1f);
 
         /// <summary>The stones of the walls that break, in the colours they have standing there.</summary>
-        public static readonly Color32 WallStoneLight = new Color32(160, 148, 116, 255), WallStoneMid = new Color32(132, 124, 98, 255), WallStoneDark = new Color32(100, 94, 76, 255);
+        public static readonly Color32 WallStoneLight = new Color32(186, 168, 132, 255), WallStoneMid = new Color32(158, 145, 114, 255), WallStoneDark = new Color32(116, 107, 84, 255);
         const byte WallStone = 7;
 
         /// <summary>Inside a wall that still stands. A chip of a cracked wall starts in its middle: it is seen when it comes out, not stuck in the stone.</summary>

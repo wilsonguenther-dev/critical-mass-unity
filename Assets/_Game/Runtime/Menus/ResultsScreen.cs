@@ -141,7 +141,7 @@ namespace CriticalMass.Runtime.Menus
         {
             ActorStats me = _stats.ActorCount > LocalSeat.Actor ? _stats.Actors[LocalSeat.Actor] : null;
             MatchState m = _world.Match;
-            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.BestLine(me), View.Art.NewKaijuEgg.Purple(_world), ResultsWords.TallyLine(me));
+            _board.Bind(_sum.Winner, m.HillSeconds.Azure, m.HillSeconds.Crimson, _sum.Kaiju, me != null ? me.Cls : ClassId.Warrior, _sum.PlayerTeam, me != null ? me.HillSeconds : 0, ResultsWords.BestLine(me), View.Art.NewKaijuEgg.Purple(_world), ResultsWords.TallyLine(me), EndStory.InPoints(_sum.Kaiju, _world.Config));
             TellStory(me, m);
         }
 
@@ -180,7 +180,7 @@ namespace CriticalMass.Runtime.Menus
             string p1 = n > 0 ? EndStory.Line(_praise[0], me, _stats.Actors, _stats.ActorCount, _facts, whole) : null;
             string p2 = n > 1 ? EndStory.Line(_praise[1], me, _stats.Actors, _stats.ActorCount, _facts, whole) : null;
             _tip = EndStory.Tip(_reason2, _facts, me, _hasTry);
-            _board.Tell(EndStory.Big(_reason2, _facts), EndStory.Small(_reason2, _facts), p1, p2, EndStory.TipLine(_tip, _tryClass), tl,
+            _board.Tell(EndStory.Big(_reason2, _facts), EndStory.Small(_reason2, _facts), p1, p2, EndStory.TipLine(_tip, _tryClass, _facts.InPoints), tl,
                 _facts.HasSwing ? _facts.SwingFrom : -1, _facts.HasSwing ? _facts.SwingTo : -1);
         }
 

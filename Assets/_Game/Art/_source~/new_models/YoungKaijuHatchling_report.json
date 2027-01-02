@@ -368,7 +368,7 @@
   },
   "meshes": {
    "YoungKaijuHatchling_LOD0": {
-    "tris": 8370,
+    "tris": 8794,
     "lo": [
      -1.2819000482559204,
      -1.3674999475479126,
@@ -433,7 +433,7 @@
   "rest_joint_mm": 0.0020000000949949026,
   "worst_mm": 0.349
  },
- "bytes": 3927932,
+ "bytes": 3947660,
  "shapes": [
   "Troubled"
  ],

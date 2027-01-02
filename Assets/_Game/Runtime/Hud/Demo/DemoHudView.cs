@@ -358,7 +358,7 @@ namespace CriticalMass.Runtime.Hud
                 DemoHudUi.At(_clock, DemoHudLook.Letters, _freePlay ? Size(32, 26) : Size(46, 38), 246f, _freePlay ? At(46f, 44f) : 48f, 140f);
             }
             Set(_clock, s.FreePlay ? DemoHudWords.FreePlay : DemoHudWords.Clock(s.ClockRemaining));
-            int holder = s.Hill == HillState.Azure ? 0 : s.Hill == HillState.Crimson ? 1 : -1;
+            int holder = s.HillColour == HillState.Azure ? 0 : s.HillColour == HillState.Crimson ? 1 : -1;
             if (holder != _holder)
             {
                 _holder = holder;
@@ -548,9 +548,9 @@ namespace CriticalMass.Runtime.Hud
 
         readonly WildNews _wildNews = new WildNews();
 
-        void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
+        void ApplyKaiju(World w, HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
         {
-            ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
+            ReachLine.Show(this, w, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
             bool shows = !s.NoKaiju && (panel || _eggShows > 0f);
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], shows);
             if (!shows) return;
@@ -1435,7 +1435,7 @@ namespace CriticalMass.Runtime.Hud
             HillGuide.Leads = way || (away && ReferenceEquals(line, DemoHudWords.Wins(s.Team, s.ClockRemaining)));
             ApplyLine(line, panel, quiet, way);
             if (_wayShown && !quiet) PointTheWay(w);
-            ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
+            ApplyKaiju(w, s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
             ApplyDig(s, s.HasPlayer && wait <= 0f ? DigKeyWait.Seconds(w, LocalSeat.Actor) : 0f);

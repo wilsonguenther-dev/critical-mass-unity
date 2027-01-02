@@ -21,6 +21,8 @@ namespace CriticalMass.Runtime.Game
         /// <summary>The classes of his friends who stand on the hill, a bit each; how many of the others do; is one of them near the egg with food for it?</summary>
         public int FriendsOnHill, FoesOnHill;
         public bool FoodComes;
+        /// <summary>His team's, or the other team's, own kaiju stops its points on the hill.</summary>
+        public bool OursStopped, TheirsStopped;
 
         public static GoalFacts Of(World w, int me)
         {
@@ -31,6 +33,9 @@ namespace CriticalMass.Runtime.Game
             f.Team = a.Team;
             f.Hill = w.Match.HillState;
             f.Alive = a.Alive;
+            CriticalMass.Runtime.Hud.HillSays.Read(w, out _, out int stopped);   // as the screen shows it: a flicker is calmed for a second at most (HillCalm)
+            f.OursStopped = stopped == (int)f.Team;
+            f.TheirsStopped = stopped >= 0 && !f.OursStopped;
             f.Carry = a.Carry;
             f.Load = a.CarryAmount + a.CarryMeat;
             f.Blocks = w.Terraform != null && w.Terraform.Carried != null ? w.Terraform.Carried[me] : 0;
@@ -70,6 +75,9 @@ namespace CriticalMass.Runtime.Game
             if (string.IsNullOrEmpty(line)) return null;
             bool Says(string words) => line.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
             if (!f.Alive) return "he is knocked out";
+            if ((Says("team scores") || Says("on the hill scores") || Says("your team holds the hill: ")) && f.OursStopped) return "his team's own kaiju stops its points";
+            if (Says("no points until it leaves")) return !f.OursStopped ? "his team's points are not stopped" : null;
+            if (Says("no points for")) return Says(f.Team.ToString()) ? "that is his own team" : !f.TheirsStopped ? "their points are not stopped" : null;
             if (Says("stand on the hill") || Says("you are on the hill")) return f.ToHill > 1.5 ? "he is not on the hill" : null;
             if (Says("feed the egg") && !f.Egg) return "there is no egg to feed";
             if (Says("point a second"))

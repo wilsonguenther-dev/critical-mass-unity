@@ -25,6 +25,9 @@ namespace CriticalMass.Runtime.View.WallDamage
         public static float Hair(float size) => Mathf.Clamp(size * 0.0068f, 0.01f, 0.017f);
         /// <summary>So far the stone is pushed out of line (u; less in a low wall, whose inside would show) and turned (degrees).</summary>
         public const float Push = 0.11f, Turn = 5f;
+        /// <summary>The sign on top, for the camera high above, which sees only the top stones: one of them out of line by this share of Push and Turn,
+        /// and lighter by TopLighter (the side's stone: Lighter).</summary>
+        public const float TopShare = 0.5f, TopLighter = 0.4f;
         /// <summary>A loose stone at the foot lies at most this far from the wall (u).</summary>
         public const float FootRoom = 0.34f;
         const float Lift = 0.012f, Shade = 0.6f, Lighter = 0.3f, Outside = 0.2f;
@@ -131,7 +134,8 @@ namespace CriticalMass.Runtime.View.WallDamage
         }
 
         /// <summary>One whole stone of the thing is pushed out along its broad sides' way, turned a little and lighter: a big one that shows outside, rather high up,
-        /// where it is seen from above, but not the top, which carries other things.</summary>
+        /// where it is seen from above, but not the top, which carries other things. And one top stone with nothing lying on it, half as far out of line and
+        /// lighter still, for the camera high above (TopStone).</summary>
         static void OutOfLine(Vector3[] v, int[] t, Color32[] c, bool[] stone, Vector3 lo, Vector3 hi, Vector3 d, int seed)
         {
             int[] of = Dressing.ShrineEgg.Islands(v, t, out int count);
@@ -168,15 +172,50 @@ namespace CriticalMass.Runtime.View.WallDamage
                 best = k;
             }
             if (best < 0) return;
-            float way = DamageLook.Hash01(seed + 5) < 0.5f ? -1f : 1f, off = Mathf.Min(Push, high * 0.06f), turn = (DamageLook.Hash01(seed + 9) < 0.5f ? -1f : 1f) * Turn * (off / Push) * Mathf.Deg2Rad, cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
-            Vector3 mid = (a[best] + b[best]) * 0.5f, push = d * (way * off);
+            int top = TopStone(v, t, stone, of, a, b, laid, count, best, hi, high, seed);   // chosen before anything moves
+            Move(v, c, of, best, a[best], b[best], d, high, seed, 1f, Lighter);
+            if (top >= 0) Move(v, c, of, top, a[top], b[top], d, high, seed + 17, TopShare, TopLighter);
+        }
+
+        /// <summary>Stone k out of line along d by share of the push, turned by share of the turn, and lighter by light.</summary>
+        static void Move(Vector3[] v, Color32[] c, int[] of, int k, Vector3 a, Vector3 b, Vector3 d, float high, int seed, float share, float light)
+        {
+            float way = DamageLook.Hash01(seed + 5) < 0.5f ? -1f : 1f, off = Mathf.Min(Push, high * 0.06f), turn = (DamageLook.Hash01(seed + 9) < 0.5f ? -1f : 1f) * Turn * (off / Push) * share * Mathf.Deg2Rad, cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+            Vector3 mid = (a + b) * 0.5f, push = d * (way * off * share);
             for (int i = 0; i < v.Length; i++)
             {
-                if (of[i] != best) continue;
+                if (of[i] != k) continue;
                 Vector3 p = v[i] - mid;
                 v[i] = mid + push + new Vector3(p.x * cos - p.z * sin, p.y, p.x * sin + p.z * cos);
-                c[i] = Mix(c[i], new Color(0.97f, 0.91f, 0.78f), Lighter);
+                c[i] = Mix(c[i], new Color(0.97f, 0.91f, 0.78f), light);
             }
+        }
+
+        /// <summary>A stone of the top course (it reaches the top) with nothing that is not stone lying over it (a glowing slab, cloth, a plank): the biggest
+        /// seen from above, the seed choosing between near equals. -1 when there is none.</summary>
+        static int TopStone(Vector3[] v, int[] t, bool[] stone, int[] of, Vector3[] a, Vector3[] b, bool[] laid, int count, int skip, Vector3 hi, float high, int seed)
+        {
+            float course = hi.y - Mathf.Max(0.05f, high * 0.12f);
+            int best = -1;
+            float most = 0f;
+            for (int k = 0; k < count; k++)
+            {
+                if (!laid[k] || k == skip || b[k].y < course) continue;
+                Vector3 size = b[k] - a[k];
+                float score = size.x * size.z * (0.8f + 0.2f * DamageLook.Hash01(seed + 23 + k));
+                if (score <= most) continue;
+                bool covered = false;
+                for (int q = 0; q + 2 < t.Length && !covered; q += 3)
+                {
+                    if (stone[q / 3] || of[t[q]] == k) continue;
+                    Vector3 p0 = v[t[q]], p1 = v[t[q + 1]], p2 = v[t[q + 2]], lo = Vector3.Min(p0, Vector3.Min(p1, p2)), up = Vector3.Max(p0, Vector3.Max(p1, p2));
+                    covered = up.y >= b[k].y - 0.02f && lo.x < b[k].x && up.x > a[k].x && lo.z < b[k].z && up.z > a[k].z;
+                }
+                if (covered) continue;
+                most = score;
+                best = k;
+            }
+            return best;
         }
 
         /// <summary>Three stones of different size lie before the side to.</summary>

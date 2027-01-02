@@ -1215,7 +1215,7 @@ namespace CriticalMass.Runtime.Hud
             }
             _ground.Watch(w.Map, w.GridVersion);
             if (_mapFog != null) _mapFog.Sync();
-            _mapHill.SetFill(s.Hill == HillState.Neutral ? Navy : HillColour(s.Hill));
+            _mapHill.SetFill(s.HillColour == HillState.Neutral ? Navy : HillColour(s.HillColour));
             // review fix round 2 (pass-2 N4): no KAIJU on the minimap in a mode without one, no hill where there is none
             if (_mapEgg.Rt.gameObject.activeSelf == s.NoKaiju) _mapEgg.Rt.gameObject.SetActive(!s.NoKaiju);
             if (_mapHill.gameObject.activeSelf == s.NoHill) _mapHill.gameObject.SetActive(!s.NoHill);
@@ -1320,7 +1320,7 @@ namespace CriticalMass.Runtime.Hud
             hm.gameObject.SetActive(hillMark);
             if (hillMark)
             {
-                _hillMarker.SetFill(DemoHud.Active ? DemoHillMark.Strong(s.Hill) : HillColour(s.Hill));
+                _hillMarker.SetFill(DemoHud.Active ? DemoHillMark.Strong(s.HillColour) : HillColour(s.Hill));
                 if (!DemoHud.Active) HudText.Set(_hillMarkerWord, s.Hill == HillState.Contested ? "CONTESTED" : s.Hill == HillState.Neutral ? "NEUTRAL" :
                     s.Hill == HillState.Azure ? "AZURE" : "CRIMSON");
             }
@@ -1373,7 +1373,7 @@ namespace CriticalMass.Runtime.Hud
             if (p.gameObject.activeSelf != on) p.gameObject.SetActive(on);
             if (!on) return;   // no room beside the kaiju while everybody looks at it
             p.anchoredPosition = pos / scale;
-            _hillMark.Point(angle, s.Hill);
+            _hillMark.Point(angle, s.HillColour);
             HudText.Set(_ptrDist[0], DemoHudWords.Metres(HillGuide.Metres));
         }
 

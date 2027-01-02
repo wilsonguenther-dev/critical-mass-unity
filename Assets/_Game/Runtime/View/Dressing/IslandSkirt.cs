@@ -369,8 +369,10 @@ namespace CriticalMass.Runtime.View.Dressing
             if (Plain && k == 1 && n.y > 0.34f) col = Jit(Moss, s.X, s.Z, 195, 0.9f);   // the painted rock has its own moss
             int from = part.V.Count;
             Tri(part, a, b, c, facing, col, 0f);
+            Vector3 even = Even(W(n) - W(Vector3.zero), W(facing) - W(Vector3.zero));
             for (int i = from; i < part.V.Count; i++)
             {
+                part.N[i] = even;
                 // The line runs round the rock's outline and its foot; the first course hangs in the lip's own line.
                 float down = Math.Max(0f, (float)s.H - part.V[i].y);
                 part.W[i] = new Vector2(k == 0 ? 0f : 1f, k == 0 ? down : (Plain ? PlainRock : PaintedRock) + down);
@@ -379,6 +381,13 @@ namespace CriticalMass.Runtime.View.Dressing
             }
             RockTris++;
         }
+
+        /// <summary>How much of a cliff triangle's light is its own tilt; the rest is the way the whole side looks. A single one that tipped up
+        /// caught the sun alone among its neighbours in the shade: a pale star in the dark rock.</summary>
+        public static float OwnTilt = 0.1f;
+
+        /// <summary>The direction a cliff triangle is lit from (pure).</summary>
+        public static Vector3 Even(Vector3 own, Vector3 side) => (own.normalized * OwnTilt + side.normalized * (1f - OwnTilt)).normalized;
 
         void Add(double x, double z, double h, double nx, double nz, double miter, bool arc, double mx, double mz, double mmiter) =>
             _s.Add(new Sample { X = x, Z = z, H = h, Nx = nx, Nz = nz, Miter = miter, Arc = arc, Mx = mx, Mz = mz, MMiter = mmiter });

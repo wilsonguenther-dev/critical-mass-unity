@@ -31,6 +31,8 @@ namespace CriticalMass.Runtime.Hud
         public float HillShareAzure;
         /// <summary>b15 D0: the team (0 Azure, 1 Crimson) whose hill score its own Kaiju is cutting right now; -1 none.</summary>
         public int KaijuBlocksHill = -1;
+        /// <summary>Whose colour and crown the hill has on the match screen: of the side that gets points from it (HillSays.Colour).</summary>
+        public HillState HillColour => KaijuBlocksHill >= 0 && DemoHud.Active ? HillState.Neutral : Hill;
         /// <summary>The goal line's place words: I am not on the hill; a kaiju that attacks me is close; a wild one is on the
         /// hill. Each lets go a few metres later than it takes hold, so the line never flickers.</summary>
         public bool OffHill, KaijuNear, WildOnHill;
