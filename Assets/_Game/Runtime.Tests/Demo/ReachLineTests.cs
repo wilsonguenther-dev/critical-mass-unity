@@ -1,4 +1,6 @@
+using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.Menus;
 using CriticalMass.Runtime.View.Moments;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -7,7 +9,7 @@ using NUnit.Framework;
 namespace CriticalMass.Runtime.Tests.Demo
 {
     /// <summary>The reach line: its arithmetic is the scoring's own, MATCH POINT comes only when the match is out of reach with the
-    /// switch on and exactly as today with it off, and the words do not flicker.</summary>
+    /// switch on and exactly as today with it off, the words do not flicker, and the small win is the results page's late push.</summary>
     public sealed class ReachLineTests
     {
         const double Hz = 30, Eps = 0.1;
@@ -124,15 +126,22 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheLineSaysTheRightThingToEachSide()
         {
-            Assert.AreEqual(ReachSay.None, ReachLine.Say(false, false, 1, 1, 0), "outside the window");
-            Assert.AreEqual(ReachSay.Level, ReachLine.Say(true, false, -1, 1, 0));
-            Assert.AreEqual(ReachSay.Behind, ReachLine.Say(true, false, 1, 1, 1));
-            Assert.AreEqual(ReachSay.Behind, ReachLine.Say(true, false, 1, 1, 0), "the same truth for both sides");
-            Assert.AreEqual(ReachSay.HoldOn, ReachLine.Say(true, true, 1, 1, 0), "Azure ahead, out of reach, Azure's player");
-            Assert.AreEqual(ReachSay.Wins, ReachLine.Say(true, true, 1, 1, -1), "nobody's seat");
-            Assert.AreEqual(ReachSay.Wins, ReachLine.Say(true, true, 1, 1, 1), "the side behind");
+            Assert.AreEqual(ReachSay.None, ReachLine.Say(false, false, 1, 1, 0, 0, true), "outside the window");
+            Assert.AreEqual(ReachSay.Level, ReachLine.Say(true, false, -1, 1, 0, 0, true));
+            Assert.AreEqual(ReachSay.Behind, ReachLine.Say(true, false, 1, 1, 1, 0, true));
+            Assert.AreEqual(ReachSay.Behind, ReachLine.Say(true, false, 1, 1, 0, 0, true), "the same truth for both sides");
+            Assert.AreEqual(ReachSay.HoldOn, ReachLine.Say(true, true, 1, 1, 0, 0, true), "Azure ahead, out of reach, Azure's player");
+            Assert.AreEqual(ReachSay.Wins, ReachLine.Say(true, true, 1, 1, -1, 0, true), "nobody's seat");
+            Assert.AreEqual(ReachSay.WinBack, ReachLine.Say(true, true, 1, 1, 1, 0.4, true));
+            Assert.AreEqual(ReachSay.WonBackSoFar, ReachLine.Say(true, true, 1, 1, 1, 6, true));
+            Assert.AreEqual(ReachSay.WonBack, ReachLine.Say(true, true, 1, 1, 1, 15, true));
+            Assert.AreEqual(ReachSay.WonBackLate, ReachLine.Say(true, true, 1, 1, 1, 6, false), "no time left to make it: no promise");
+            Assert.AreEqual(ReachSay.Wins, ReachLine.Say(true, true, 1, 1, 1, 0, false));
             Assert.AreEqual("Out of reach. Hold on: 40 s", ReachLine.HoldLine(40));
             Assert.AreEqual("Out of reach: Crimson wins", ReachLine.WinsLine(-1));
+            Assert.AreEqual("Win back 15 s before the whistle", ReachLine.WinBackLine);
+            Assert.AreEqual("Won back 6 of 15 s", ReachLine.SoFarLine(6));
+            Assert.AreEqual("You won back 17 s late on", ReachLine.WonLine(17));
             Assert.AreEqual("Level: the hill decides it", ReachLine.LevelWords);
             Assert.IsTrue(ReferenceEquals(ReachLine.HoldLine(40), ReachLine.HoldLine(40)), "each line is built once");
         }
@@ -178,6 +187,43 @@ namespace CriticalMass.Runtime.Tests.Demo
             World w = Late(80, 10, 200);
             Assert.IsTrue(ReachLine.MatchPoint(w, out int lead));
             Assert.AreEqual(-1, lead, "Crimson is the side ahead");
+        }
+
+        // ---- the small win is the results page's late push
+
+        [Test]
+        public void TheSmallWinIsTheResultsPagesOwnRule()
+        {
+            const double length = 480;
+            Assert.AreEqual(ReachLine.Goal, (int)System.Math.Ceiling(EndStory.LatePushLeast));
+            MatchTimeline tl = MatchTimeline.Begin(length);
+            double az = 0, cr = 0;
+            for (int k = 0; k <= length * Hz; k++)
+            {
+                double t = k / Hz;
+                if (t < 390) az += 1 / Hz * 0.8;                 // Azure far ahead by the last stretch
+                else if (t < 410) cr += 1 / Hz;                  // then Crimson holds 20 s of it
+                // and after it nobody holds the hill
+                tl.Observe(t, az, cr);
+            }
+            tl.Close(length, az, cr);
+            EndFacts f = EndStory.Read(tl, MatchResult.Azure, TeamId.Crimson, az, cr, length, length, false, 0, 0);
+            Assert.AreEqual(f.LateWindow, ReachLine.Window(length), 1e-9, "the same window");
+            double start = length - ReachLine.Window(length);
+            double wonBack = ReachLine.WonBack(ReachLine.LeadThen(tl, start, 1, 0, 0), az - cr);
+            Assert.AreEqual(f.LoserWonBackLate, wonBack, 1e-6, "the same seconds won back");
+            Assert.AreEqual(ReachLine.Done(wonBack), f.LoserWonBackLate >= EndStory.LatePushLeast, "the same threshold");
+            Assert.IsTrue(ReachLine.Done(20 - 1e-9) && !ReachLine.Done(EndStory.LatePushLeast - 1e-6) && ReachLine.Done(EndStory.LatePushLeast));
+            Assert.AreEqual(ReachLine.Window(300), System.Math.Min(EndStory.LateMost, EndStory.LateShare * 300), 1e-9, "a shorter match");
+        }
+
+        [Test]
+        public void TheSmallWinIsNotPromisedWhenTheTimeIsGone()
+        {
+            Assert.IsTrue(ReachLine.StillPossible(0, 15, Hz));
+            Assert.IsFalse(ReachLine.StillPossible(0, 14, Hz));
+            Assert.IsTrue(ReachLine.StillPossible(10, 5, Hz));
+            Assert.IsTrue(ReachLine.StillPossible(15, 0, Hz), "done stays done");
         }
     }
 }

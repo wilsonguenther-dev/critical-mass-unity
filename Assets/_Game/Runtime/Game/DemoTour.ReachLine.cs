@@ -9,7 +9,8 @@ namespace CriticalMass.Runtime.Game
     /// -demoTour -tourPart reach-line: the last stretch of a match, staged by setting the clock and the hill seconds (as
     /// DemoTour.Pages and DemoTour.KaijuSide do), with everybody frozen so nobody scores by himself. First match: 85 s left and the
     /// player's side 38 ahead (catchable), then behind by 38, then level, then 100 ahead (out of reach: MATCH POINT with the switch on,
-    /// the leader's calm line). Second: the kaiju knocked down with 100 s left (down for less than the match: today's words) and
+    /// the leader's calm line). Second match: the player's side 150 behind from before the late window, so the small win shows, in
+    /// progress, and done (its beat). Third: the kaiju knocked down with 100 s left (down for less than the match: today's words) and
     /// then with 30 s left while it is still down (the honest card); last, 27 s left and 5 ahead (today MATCH POINT, with the switch
     /// none). Without and with -reachLine the names are the same:
     /// compare-films.py reach-line reach-line-on.
@@ -28,6 +29,22 @@ namespace CriticalMass.Runtime.Game
             yield return Reach("reach-out-match-point", mine, 79, 300, 200, 0.6);
             yield return Until(() => false, 2.5);
             yield return Shoot("reach-out-leader", () => !ReachLine.On || ReachLine.Words.Length > 0, "no line");
+            EndClip();
+
+            yield return FreshMatch();
+            if (!InSandbox()) { Miss("small-win-shown", "no second match"); yield break; }
+            yield return Press("roster.freeze", "FROZEN");
+            mine = Me.Team;
+            yield return BeginClip("small-win");
+            // before the window opens, so the match's timeline holds the gap the results page will measure from
+            yield return Reach("small-win-shown", mine, 92, 100, 250, 3.5);
+            Add(mine, 6);
+            yield return Until(() => false, 1.2);
+            yield return Shoot("small-win-progress", () => !ReachLine.On || ReachLine.Words.Length > 0, "no line");
+            Add(mine, 10);
+            yield return Until(() => false, 0.25);
+            yield return Shoot("small-win-done", () => !ReachLine.On || ReachLine.Words.Length > 0, "no line");
+            yield return Until(() => false, 1.5);
             EndClip();
 
             yield return FreshMatch();
@@ -65,6 +82,13 @@ namespace CriticalMass.Runtime.Game
             World.Match.HillSeconds.Crimson = mine == TeamId.Azure ? others : ours;
             yield return Until(() => false, wait);
             yield return Shoot(name, () => !ReachLine.On || ReachLine.Words.Length > 0 || !ReachLine.InWindow(World), "no line");
+        }
+
+        /// <summary>The player's side wins back seconds of the gap (the film's stand-in for holding the hill while nobody moves).</summary>
+        void Add(TeamId mine, double seconds)
+        {
+            if (mine == TeamId.Azure) World.Match.HillSeconds.Azure += seconds;
+            else World.Match.HillSeconds.Crimson += seconds;
         }
     }
 }

@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace CriticalMass.Runtime.Hud
 {
     /// <summary>What the reach line is saying (the wording, which has some hysteresis; the truth under it has none).</summary>
-    public enum ReachSay { None, Level, Behind, HoldOn, Wins }
+    public enum ReachSay { None, Level, Behind, HoldOn, Wins, WinBack, WonBackSoFar, WonBack, WonBackLate }
 
     /// <summary>
     /// The reach line (idea: the last 90 seconds). One short line under the score, in the results page's own late window
@@ -24,8 +24,10 @@ namespace CriticalMass.Runtime.Hud
     /// line says nothing when it is on). The trailing side can add at most one point per second left and the side ahead never
     /// loses any; so the match is out of reach when the gap is more than the seconds left plus the draw margin
     /// (Match.DecideWinner). While it can be caught: "Crimson needs 38 s of hill". Once it cannot: MATCH POINT (MomentTriggers asks
-    /// <see cref="MatchPoint"/>), the side ahead reads "Out of reach. Hold on: 40 s" and everybody else "Out of reach: Azure wins".
-    /// View and words only: it reads the World and never writes it; no rule, score, timer or computer player changes.
+    /// <see cref="MatchPoint"/>), the side ahead reads "Out of reach. Hold on: 40 s", and the side behind gets the small win inside
+    /// the loss: win back <see cref="Goal"/> seconds of the gap before the whistle, the very fact the results page praises as
+    /// "You won back N seconds late on" (EndStory.LoserWonBackLate, LatePushLeast), with its progress and a small beat when it is
+    /// done. View and words only: it reads the World and never writes it; no rule, score, timer or computer player changes.
     /// It waits for a yes: <see cref="Default"/> = false. A game started with -reachLine has it; tests, pictures and the Editor set
     /// <see cref="Override"/>, which is read every frame, so it may change in a match.
     /// </summary>
@@ -44,6 +46,8 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The wording's hysteresis (hill seconds): a side is named as behind once it trails by LevelOut, and the line says
         /// level again only when the gap is LevelIn or less, so a hill that changes hands every second does not make it flicker.</summary>
         public const double LevelIn = 0.5, LevelOut = 1.0;
+        /// <summary>The small win: the results page's own late push (EndStory.LatePushLeast), as a whole number for the words.</summary>
+        public static readonly int Goal = (int)Math.Ceiling(EndStory.LatePushLeast);
         /// <summary>Its letters: no smaller than the match screen's reading floor (TvSize.Words, DemoHudView.LineWordsPx).</summary>
         public const int WordsPx = 28, LeastPx = 26;
         public const float BoxW = 600f, BoxH = 40f, Gap = 6f, PulseSeconds = 0.6f, PulseGrow = 0.14f;
@@ -78,6 +82,16 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Seconds of hill the side behind needs to draw level: whole seconds on the clock, at least 1.</summary>
         public static int Needs(double gap, double pace) => Math.Max(1, (int)Math.Ceiling(Math.Abs(gap) / (pace > 0 ? pace : 1) - 1e-6));
 
+        /// <summary>The loser's seconds won back in the late window, as EndStory.Read counts them: the leader's lead when the
+        /// window opened minus the leader's lead now, never below 0.</summary>
+        public static double WonBack(double leadThen, double leadNow) => Math.Max(0, leadThen - leadNow);
+
+        /// <summary>The small win is done: the results page will name it (EndStory.Reason: LoserWonBackLate >= LatePushLeast).</summary>
+        public static bool Done(double wonBack) => wonBack >= EndStory.LatePushLeast;
+
+        /// <summary>It can still be done before the whistle.</summary>
+        public static bool StillPossible(double wonBack, double left, double simHz) => Done(wonBack) || wonBack + MostGain(left, simHz) >= EndStory.LatePushLeast;
+
         /// <summary>The arithmetic holds for these rules: nothing but a held hill adds to a score.</summary>
         public static bool Known(World w) => w != null && w.Config != null && !HudState.NoHillIn(w.Config) &&
                                              !(Comeback.On(w) && w.Config.Depth.Comeback.RallyOn);
@@ -99,26 +113,43 @@ namespace CriticalMass.Runtime.Hud
             return true;
         }
 
+        /// <summary>The leader's lead when the late window opened, as the results page will read it (EndStory.ValueAt on the match
+        /// timeline); without a timeline, the lead the line first saw inside the window.</summary>
+        public static double LeadThen(MatchTimeline tl, double windowStart, int lead, double seenAzure, double seenCrimson)
+        {
+            double az = seenAzure, cr = seenCrimson;
+            if (tl != null && tl.Count > 0) EndStory.ValueAt(tl, windowStart, out az, out cr);
+            return lead > 0 ? az - cr : cr - az;
+        }
+
         // ---- the words: each built once
 
         public const string LevelWords = "Level: the hill decides it";
         static readonly string[] WinsWords = { "Out of reach: Azure wins", "Out of reach: Crimson wins" };
+        static readonly string WinBackWords = "Win back " + Goal + " s before the whistle";
         static readonly string[,] NeedsWords = new string[2, 1000];
-        static readonly string[] HoldWords = new string[1000];
+        static readonly string[] HoldWords = new string[1000], SoFarWords = new string[64], WonWords = new string[1000], LateWords = new string[1000];
 
         static int Cap(int n, int size) => n < 0 ? 0 : n >= size ? size - 1 : n;
         public static string NeedsLine(int behind, int seconds) =>
             NeedsWords[behind, Cap(seconds, 1000)] ??= DemoHudWords.TeamName((TeamId)behind) + " needs " + Cap(seconds, 1000) + " s of hill";
         public static string HoldLine(int seconds) => HoldWords[Cap(seconds, 1000)] ??= "Out of reach. Hold on: " + Cap(seconds, 1000) + " s";
         public static string WinsLine(int lead) => WinsWords[lead > 0 ? 0 : 1];
+        public static string WinBackLine => WinBackWords;
+        public static string SoFarLine(int wonBack) => SoFarWords[Cap(wonBack, 64)] ??= "Won back " + Cap(wonBack, 64) + " of " + Goal + " s";
+        public static string WonLine(int wonBack) => WonWords[Cap(wonBack, 1000)] ??= "You won back " + Cap(wonBack, 1000) + " s late on";
+        public static string LateLine(int wonBack) => LateWords[Cap(wonBack, 1000)] ??= "Out of reach. Won back " + Cap(wonBack, 1000) + " s";
 
         /// <summary>The whole choice (pure; tests): what to say to a player of team mine (-1: nobody's), the line's side and number.</summary>
-        public static ReachSay Say(bool inWindow, bool outOfReach, int behind, int lead, int mine)
+        public static ReachSay Say(bool inWindow, bool outOfReach, int behind, int lead, int mine, double wonBack, bool possible)
         {
             if (!inWindow) return ReachSay.None;
             if (!outOfReach) return behind < 0 ? ReachSay.Level : ReachSay.Behind;
             int loser = lead > 0 ? 1 : 0;
-            return mine >= 0 && mine != loser ? ReachSay.HoldOn : ReachSay.Wins;
+            if (mine != loser) return mine < 0 ? ReachSay.Wins : ReachSay.HoldOn;
+            if (Done(wonBack)) return ReachSay.WonBack;
+            if (!possible) return wonBack >= 1 ? ReachSay.WonBackLate : ReachSay.Wins;
+            return wonBack >= 1 ? ReachSay.WonBackSoFar : ReachSay.WinBack;
         }
 
         // ---- the line on the screen
@@ -126,6 +157,8 @@ namespace CriticalMass.Runtime.Hud
         static ReachLineView _view;
         static int _behind = -1;
         static World _world;
+        static bool _seenSet, _beat;
+        static double _seenAzure, _seenCrimson;
 
         /// <summary>Every frame, from DemoHudView after the line under the score was laid: one call in.</summary>
         public static void Show(DemoHudView hud, World w, HudState s)
@@ -136,7 +169,7 @@ namespace CriticalMass.Runtime.Hud
                 if (_view != null) _view.Hide();
                 return;
             }
-            if (!ReferenceEquals(_world, w)) { _world = w; _behind = -1; }
+            if (!ReferenceEquals(_world, w)) { _world = w; _behind = -1; _seenSet = false; _beat = false; }
             if (_view == null || !_view.Of(hud)) _view = ReachLineView.Make(hud);
             bool window = InWindow(w) && !HudZones.FullPanelHeld;
             if (!window) { _view.Hide(); return; }
@@ -144,10 +177,18 @@ namespace CriticalMass.Runtime.Hud
             GameConfig c = w.Config;
             MatchState m = w.Match;
             double gap = m.HillSeconds.Azure - m.HillSeconds.Crimson, left = c.MatchSeconds - m.Time;
+            if (!_seenSet) { _seenSet = true; _seenAzure = m.HillSeconds.Azure; _seenCrimson = m.HillSeconds.Crimson; }
             _behind = Behind(_behind, gap);
             bool out_ = OutOfReach(gap, left, c.SimHz, c.DrawEpsilonSeconds);
             int lead = gap > 0 ? 1 : -1, mine = s.HasPlayer ? (int)s.Team : -1;
-            ReachSay say = Say(true, out_, _behind, lead, mine);
+            double wonBack = 0;
+            if (out_)
+            {
+                MatchTimeline tl = MatchStatsRecorder.Current != null ? MatchStatsRecorder.Current.Timeline : null;
+                double leadNow = lead > 0 ? gap : -gap;
+                wonBack = WonBack(LeadThen(tl, c.MatchSeconds - Window(c.MatchSeconds), lead, _seenAzure, _seenCrimson), leadNow);
+            }
+            ReachSay say = Say(true, out_, _behind, lead, mine, wonBack, StillPossible(wonBack, left, c.SimHz));
             string words;
             Color colour;
             switch (say)
@@ -156,7 +197,17 @@ namespace CriticalMass.Runtime.Hud
                 case ReachSay.Behind: words = NeedsLine(_behind, Needs(gap, MatchSpeed.DisplayPace)); colour = CMTokens.TeamInk((TeamId)_behind); break;
                 case ReachSay.HoldOn: words = HoldLine((int)Math.Ceiling(s.ClockRemaining - 1e-6)); colour = CMTokens.TeamInk((TeamId)mine); break;
                 case ReachSay.Wins: words = WinsLine(lead); colour = CMTokens.TeamInk(lead > 0 ? TeamId.Azure : TeamId.Crimson); break;
+                case ReachSay.WinBack: words = WinBackLine; colour = CMTokens.TeamInk((TeamId)mine); break;
+                case ReachSay.WonBackSoFar: words = SoFarLine((int)Math.Floor(wonBack)); colour = CMTokens.TeamInk((TeamId)mine); break;
+                case ReachSay.WonBackLate: words = LateLine((int)Math.Floor(wonBack)); colour = CMTokens.TeamInk((TeamId)mine); break;
+                case ReachSay.WonBack: words = WonLine((int)Math.Round(wonBack)); colour = DemoHudLook.You; break;
                 default: _view.Hide(); return;
+            }
+            if (say == ReachSay.WonBack && !_beat)
+            {
+                _beat = true;   // once a match: the moment it is done
+                _view.Pulse();
+                SoundDirector.PlayCueAt("level_up", w.Map.Hill.X, w.Map.Hill.Z, true);
             }
             _view.Set(hud, words, colour);
         }
@@ -171,6 +222,7 @@ namespace CriticalMass.Runtime.Hud
             _view = null;
             _world = null;
             _behind = -1;
+            _seenSet = _beat = false;
             _asked = Default || Array.Exists(Environment.GetCommandLineArgs(), a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
         }
     }
