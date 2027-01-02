@@ -95,7 +95,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             foreach ((GuideStep step, string words) in new[]
             {
-                (GuideStep.Crown, "Follow the crown marker to the hill"), (GuideStep.Ring, "Stand on the hill. A Warrior counts as two"), (GuideStep.Scores, "Your team scores every second here"),
+                (GuideStep.Crown, "Follow the crown marker to the hill"), (GuideStep.Ring, "Get on the hill. A Warrior counts as two"), (GuideStep.Scores, "Your team scores every second here"),
                 (GuideStep.Bush, "Hold E at biomass to pick it up"), (GuideStep.Throw, "Biomass. Take it to the egg"),
                 (GuideStep.Bridge, "Walk to the marked bridge"), (GuideStep.Dig, "Press F to dig it away"), (GuideStep.PutBack, "Press F again to put it back"),
                 (GuideStep.ThrowTnt, "Press F to throw TNT"), (GuideStep.LandTnt, "Land it on the marked ground"), (GuideStep.ThrowAgain, "Press F to throw again at the mark"), (GuideStep.Crater, "Holes stop anyone walking through"),

@@ -261,7 +261,7 @@ namespace CriticalMass.Runtime.Hud
             switch (s)
             {
                 case GuideStep.Crown: return "Follow the crown marker to the hill";
-                case GuideStep.Ring: return "Stand on the hill. A Warrior counts as two";
+                case GuideStep.Ring: return "Get on the hill. A Warrior counts as two";
                 case GuideStep.Scores: return "Your team scores every second here";
                 case GuideStep.Bush: return TrialText.FillPlain("Hold {Interact} at biomass to pick it up", device);
                 case GuideStep.Bridge: return "Walk to the marked bridge";
