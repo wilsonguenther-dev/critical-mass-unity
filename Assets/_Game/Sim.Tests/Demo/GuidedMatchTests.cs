@@ -126,6 +126,7 @@ namespace CriticalMass.Sim.Tests.Demo
             double x = d.Cx + 0.5 - 2 * d.Ramp.Dx, z = d.Cz + 0.5 - 2 * d.Ramp.Dz;
             Stand(x, z);
             At(0);
+            Alone();
             for (int t = 1; t < 120; t++) Assert.AreNotEqual(GuideStep.Pillar, At(t), "first the hill");
             OnTheHill();
             At(120);
@@ -139,6 +140,13 @@ namespace CriticalMass.Sim.Tests.Demo
             Stand(x, z - 10 * d.Ramp.Dz);
             Assert.AreNotEqual(GuideStep.Pillar, At(123), "too far off");
             Stand(x, z);
+            int enemy = -1;
+            for (int i = 1; i < _w.ActorCount && enemy < 0; i++) if (_w.Actors[i].Team != _w.Actors[0].Team && !DemoHooks.Benched(_w, i)) enemy = i;
+            _w.Actors[enemy].Alive = true;
+            _w.X[enemy] = x + 2;
+            _w.Z[enemy] = z;
+            Assert.AreNotEqual(GuideStep.Pillar, At(123.5), "not with an enemy at him");
+            _w.Actors[enemy].Alive = false;
             int shown = 0;
             for (int t = 124; t < 150; t++) if (At(t) == GuideStep.Pillar) shown++;
             Assert.LessOrEqual(shown, (int)GuidedMatch.PillarFor, "and then it lets go");
@@ -368,13 +376,17 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(GuideStep.Stack, At(9));
             Happens(SimEventType.Terraform, Terraform.Placed);
             Assert.AreEqual(GuideStep.Walls, At(12));
-            Assert.AreEqual(GuideStep.BreakOwn, At(16), "his blows break his walls again in every sandbox match: said once, before the hill");
-            Assert.AreEqual(GuideStep.Follow, At(20.5));
+            Assert.AreEqual(GuideStep.Follow, At(16), "it stands, and not in his way: nothing to tell him");
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
+            Assert.AreEqual(GuideStep.BreakOwn, At(17), "his blows break his walls again in every sandbox match: said once, before the hill");
+            Assert.AreEqual(GuideStep.BreakOwn, At(20));
+            Assert.AreEqual(GuideStep.Follow, At(21.5));
             Happens(SimEventType.WallBuilt, 3);
-            Assert.AreNotEqual(GuideStep.BreakOwn, At(21), "not for his second wall");
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(22), "not for his second wall");
         }
 
-        /// <summary>As the demo starts today, without the first jobs: the line comes when his first wall stands, for four seconds, and the step
+        /// <summary>As the demo starts today, without the first jobs: the line comes when he walks into his wall, for four seconds, and the step
         /// it stood in front of waits. After the hatch too, once the kaiju's line is over. Never for a class that builds nothing, never
         /// where his blows do not break it, and no more once he was told in two matches.</summary>
         [Test]
@@ -385,6 +397,8 @@ namespace CriticalMass.Sim.Tests.Demo
             OnTheHill();
             Assert.AreEqual(GuideStep.Stand, At(41));
             Happens(SimEventType.WallBuilt, 3);
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
             Assert.AreEqual(GuideStep.BreakOwn, At(42));
             Assert.AreEqual(GuideStep.BreakOwn, At(45));
             Assert.AreEqual(GuideStep.Stand, At(47));
@@ -396,22 +410,108 @@ namespace CriticalMass.Sim.Tests.Demo
             Hatch();
             Assert.AreEqual(GuideStep.Hatch, At(150));
             Happens(SimEventType.WallBuilt, 3);
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
             Assert.AreEqual(GuideStep.Hatch, At(160));
             Assert.AreEqual(GuideStep.BreakOwn, At(171));
             Assert.AreEqual(GuideStep.None, At(176));
 
             Begin(ClassId.Builder);
             Happens(SimEventType.WallBuilt, 3);
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
             Assert.AreEqual(GuideStep.Follow, At(35), "he knows it from two matches");
 
             _m = null;
             Begin(ClassId.Miner);
             Happens(SimEventType.WallBuilt, 3);
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
             Assert.AreEqual(GuideStep.Follow, At(35));
             Begin(ClassId.Builder);
             _w.Config.Depth.Demo.Breaks.OwnWalls = false;
             Happens(SimEventType.WallBuilt, 3);
+            Alone();
+            IntoAWall(_w.Actors[0].Team);
             Assert.AreEqual(GuideStep.Follow, At(35), "there it would be a lie");
+        }
+
+        /// <summary>"Wall in your way? Step up and swing" stood on the open hill with an enemy at him, and told a Builder in peace to break the wall he had just
+        /// put up. Now it needs a wall he walks into, and nobody near.</summary>
+        [Test]
+        public void TheWallLineComesOnlyWithAWallInHisWayAndNoEnemyNear([Values] bool own)
+        {
+            void Begin()
+            {
+                _w = DemoKit.Sandbox(4242, ClassId.Builder);
+                _g = new GuidedMatch();
+                _g.Begin(_w, _m = new GuideMemory(), false);
+                At(0);
+                Happens(SimEventType.WallBuilt, 3);
+                Alone();
+            }
+            TeamId mine = TeamId.Azure, whose = own ? TeamId.Azure : TeamId.Crimson;
+            Begin();
+            Assert.AreEqual(mine, _w.Actors[0].Team);
+            OnTheHill();
+            _w.Inputs[0].MoveX = 1;
+            for (double t = 31; t < 40; t += 0.25) Assert.AreNotEqual(GuideStep.BreakOwn, At(t), "the open hill");
+
+            IntoAWall(whose);
+            double x = _w.X[0];
+            _w.Inputs[0].MoveX = 0;
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(41), "he stands at it and goes nowhere");
+            _w.Inputs[0].MoveX = -1;
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(42), "he walks away from it");
+            _w.Inputs[0].MoveX = 1;
+            _w.X[0] = x - 1.5;
+            Assert.AreEqual(!own, At(43) == GuideStep.BreakOwn, "two steps off: the other side's wall bars his way, his own is only near");
+
+            Begin();
+            IntoAWall(whose);
+            int enemy = -1;
+            for (int i = 1; i < _w.ActorCount && enemy < 0; i++) if (_w.Actors[i].Team != mine && !DemoHooks.Benched(_w, i)) enemy = i;
+            _w.Actors[enemy].Alive = true;
+            _w.X[enemy] = _w.X[0] - 3;
+            _w.Z[enemy] = _w.Z[0];
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(41), "an enemy is at him");
+            _w.Actors[enemy].Alive = false;
+            Assert.AreEqual(GuideStep.BreakOwn, At(42));
+            Assert.AreEqual(GuideStep.BreakOwn, At(43));
+            _w.Actors[enemy].Alive = true;
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(44), "one comes: the line goes at once");
+            _w.Actors[enemy].Alive = false;
+            Assert.AreEqual(GuideStep.BreakOwn, At(50), "he had one second of it: once more");
+            Assert.AreEqual(GuideStep.BreakOwn, At(52));
+            foreach (Barricade b in _w.Barricades) if (b.Active) { b.Active = false; MapGrid.SetCell(_w, b.Cx, b.Cz, b.PrevCell); }
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(53), "it fell");
+            IntoAWall(whose);
+            Assert.AreNotEqual(GuideStep.BreakOwn, At(60), "and he has read it: once a match");
+        }
+
+        /// <summary>The others of both sides are out of it: nobody is near him.</summary>
+        void Alone() { for (int i = 1; i < _w.ActorCount; i++) _w.Actors[i].Alive = false; }
+
+        /// <summary>He stands on open ground off the hill, body against a wall of that side, and walks into it.</summary>
+        void IntoAWall(TeamId team)
+        {
+            MapDef m = _w.Map;
+            int at = -1;
+            for (int i = 6; i < m.Cells.Length && at < 0; i++)
+            {
+                double dx = i % m.Width + 0.5 - m.Hill.X, dz = i / m.Width + 0.5 - m.Hill.Z, off = _w.Config.Hill.Radius + 8;
+                bool open = i % m.Width >= 6 && dx * dx + dz * dz > off * off;
+                for (int k = 0; k <= 5 && open; k++) open = m.Cells[i - k] == Cell.Floor && !TerrainHeight.Raised(m, i - k);
+                if (open) at = i;
+            }
+            Assert.GreaterOrEqual(at, 0);
+            int cz = at / m.Width, cx = at % m.Width;
+            Barricade b = _w.Barricades[0];
+            b.Active = true; b.Owner = 0; b.Team = team; b.Cx = cx; b.Cz = cz; b.Hp = 60; b.Ttl = 1000; b.PrevCell = Cell.Floor;
+            MapGrid.SetCell(_w, cx, cz, Cell.Barricade);
+            Stand(cx - Collide.ActorRadius(_w, 0) - 0.05, cz + 0.5);
+            _w.Inputs[0].MoveX = 1;
+            _w.Inputs[0].MoveZ = 0;
         }
 
         [Test]

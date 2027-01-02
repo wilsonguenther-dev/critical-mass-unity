@@ -231,8 +231,9 @@ wood because gathering is off.
 - **A player's blows break his own side's walls / take raised blocks down:** `DemoConfig.Breaks` (`DemoHooks.Breaks.cs`), both on in
   every sandbox match (`DemoRules.ApplySandbox`), never in a normal one. To compare: `-noOwnWalls`, `-noHitBlocks`, and then a line for each on
   the panel. Computer players never do either. Numbers: `tools/ci/sim-tests-mac.sh --all WallNumbers`. A Builder's goal line says it once,
-  when his first wall stands (`GuideStep.BreakOwn`): "Wall in your way? Step up and swing", because from behind him nearly every piece
-  goes up out of his hammer's reach (`WallPlaceTests`). A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
+  after his first wall, when he walks into one his blows break and no enemy is within 7 u (`GuideStep.BreakOwn`, `GuidedMatch.WallInTheWay`): his own side's
+  when his body is against it, the other side's when it lies on his next 3 u. "Wall in your way? Step up and swing", because from behind him nearly every
+  piece goes up out of his hammer's reach (`WallPlaceTests`). It goes at once when an enemy comes or the wall falls. The pillar's line too waits until no enemy is near. A short wall has 57 health instead of 60 (`DemoRules.ShortWallHp`), one blow of a Miner.
 - **A swing counts on a wall where it touches it:** `DemoConfig.Breaks.TouchFaces`, on in every sandbox match, for everybody, computer players
   too. Walls, crates, raised blocks and a Miner's breakable walls are reached at the face, not at the middle of the square. Only the nearest
   square in the arc counts so; the others must be struck at the middle, as in a normal match, or a wall would fall all at once;
