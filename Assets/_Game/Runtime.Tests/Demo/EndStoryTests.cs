@@ -407,8 +407,11 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(last.Mode, again.Mode);
             w.Actors[LocalSeat.Actor].PendingClass = ClassId.Healer;   // picked, waiting for his next life
             Assert.AreEqual(ClassId.Healer, FlowDirector.AgainSetup(last, w).Class, "a confirmed pick still waiting comes first, as the pause page's restart");
+            Assert.AreEqual(ClassId.Builder, FlowDirector.AgainSetup(last, w, ClassId.Builder).Class, "a pause-page pick the whistle came before comes first");
+            Assert.AreEqual(ClassId.Healer, FlowDirector.AgainSetup(last, w, null).Class, "nothing held: as before");
             last.Mode = MatchMode.Duel;
             Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w).Class, "a duel's rematch keeps its pairing");
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w, ClassId.Builder).Class, "a duel keeps its pairing whatever is held");
             last.Mode = MatchMode.Sandbox;
             Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, null).Class, "no world: the last setup as it was");
         }

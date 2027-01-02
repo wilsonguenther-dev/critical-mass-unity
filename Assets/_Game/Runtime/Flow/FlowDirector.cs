@@ -376,7 +376,10 @@ namespace CriticalMass.Runtime.Flow
         public void PlayAgain()
         {
             World w = Driver != null ? Driver.World : null;
-            MatchSetupChoice again = AgainSetup(GameFlow.LastSetup, w);
+            // a class picked on the pause page of a full match waits in ClassSwitch until his next life, and the whistle may come first;
+            // a sandbox match changes the class there and then (PauseMenu.ApplyPick), so nothing waits there
+            bool held = CriticalMass.Runtime.Spectator.ClassSwitch.HasPending && (w == null || !DemoHooks.On(w));
+            MatchSetupChoice again = AgainSetup(GameFlow.LastSetup, w, held ? CriticalMass.Runtime.Spectator.ClassSwitch.Pending : (CriticalMass.Sim.Config.ClassId?)null);
             if (again.Class != GameFlow.LastSetup.Class)
             {
                 // the pause page's pick was confirmed there (it stored it already); the match's own record now follows it
@@ -388,12 +391,13 @@ namespace CriticalMass.Runtime.Flow
         }
 
         /// <summary>The setup Play again starts (pure): the last one, with the class the local fighter ends as (a pick waiting for his next
-        /// life first, as the pause page's restart does). A duel keeps its classes: its rematch is the same pairing.</summary>
-        public static MatchSetupChoice AgainSetup(MatchSetupChoice last, World w)
+        /// life first, as the pause page's restart does). A duel keeps its classes: its rematch is the same pairing. held: a class
+        /// picked on the pause page that the rules have not taken yet (ClassSwitch); it comes first, as SpectatorMode.RejoinClass.</summary>
+        public static MatchSetupChoice AgainSetup(MatchSetupChoice last, World w, CriticalMass.Sim.Config.ClassId? held = null)
         {
             if (w == null || w.ActorCount <= LocalSeat.Actor || last.Mode == MatchMode.Duel) return last;
             Actor a = w.Actors[LocalSeat.Actor];
-            last.Class = a.PendingClass ?? a.Cls;
+            last.Class = held ?? a.PendingClass ?? a.Cls;
             return last;
         }
 
