@@ -34,7 +34,7 @@ namespace CriticalMass.Editor.Art
         public const string ArtMaterialPath = "Assets/_Game/Resources/Toon/CMToonArt.mat";
 
         /// <summary>Bump when the contract changes: Unity re-imports every model this postprocessor touches.</summary>
-        public override uint GetVersion() => 26;   // 26: a mip limit group for the grown kaiju, so Low keeps the old size; 25: the grown kaiju's skin at 2048, his moss edge in an alpha; 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
+        public override uint GetVersion() => 26;   // 26: the young kaiju and the egg at twice the grain, a mip limit group so Low keeps the old size; 25: the grown kaiju's skin at 2048, his moss edge in an alpha; 24: the painted kaiju keep their clips closer (a hand stays on the ground); 23: a weapon in the left hand (the new Healer's lantern); 22: the results page's detailed fighters; 21: moving faces (blend shapes, FaceRig, their 512 pictures); 20: the weapon tip is measured in the pose the mesh was built in, also when the file opens in a clip's pose; 19: fix/hit-feel-7 keeps both weapon ends (WeaponTip.OtherEnd); 18: integration batch 10 merged both 17s: fix/hit-feel-5 weapon tip (WeaponTip) + perf/app-size-1 face decals DXT5 on desktop; 16: batch 8 reverted the HY Warrior rig (#86), importer back to the pre-#86 rules; 10: wall-damage-1, the Miner barricade imports readable
 
         public static bool IsArt(string path) =>
             path.StartsWith(ArtRoot, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -178,6 +178,8 @@ namespace CriticalMass.Editor.Art
             if (IsBaseMap(assetPath) || IsGlowMap(assetPath))
             {
                 if (assetPath.Contains("/KaijuGrown/")) { KaijuSkinSettings(false, true); return; }
+                if (assetPath.Contains("/YoungKaiju/")) { KaijuSkinSettings(false, false); return; }
+                if (assetPath.Contains("/KaijuEgg/")) { KaijuSkinSettings(true, IsBaseMap(assetPath)); return; }   // its light has a full alpha, as a picture without one reads
             }
             if (IsBaseMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }
             if (IsGlowMap(assetPath)) { BaseMapSettings(BaseMapMax); return; }

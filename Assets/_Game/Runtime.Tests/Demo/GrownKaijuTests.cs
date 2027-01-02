@@ -627,7 +627,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             const string dir = "Assets/_Game/Art/Kaiju/Grown/Resources/KaijuGrown/Kaiju_Grown_";
             StringAssert.Contains("_BaseMap.GetDimensions(", System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/CMToonCommon.hlsl"), "Low loads a smaller one: ask the picture");
-            foreach ((string file, int side) in new[] { (dir + "Base", 2048), (dir + "Glow", 2048), (dir + "Corrupt", 1024) })
+            foreach ((string file, int side) in new[] { (dir + "Base", 2048), (dir + "Glow", 2048), (dir + "Corrupt", 1024),
+                         ("Assets/_Game/Art/YoungKaiju/Resources/YoungKaiju/YoungKaijuHatchling_Base", 2048), ("Assets/_Game/Art/YoungKaiju/Resources/YoungKaiju/YoungKaijuJuvenile_Base", 2048),
+                         ("Assets/_Game/Art/Kaiju/Egg/Resources/KaijuEgg/Kaiju_Egg_Painted_Base", 1024), ("Assets/_Game/Art/Kaiju/Egg/Resources/KaijuEgg/Kaiju_Egg_Painted_Glow", 1024) })
             {
                 byte[] head = System.IO.File.ReadAllBytes(file + ".png");
                 Assert.AreEqual(side, head[16] << 24 | head[17] << 16 | head[18] << 8 | head[19], file);

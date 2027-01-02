@@ -114,6 +114,7 @@ CBUFFER_START(UnityPerMaterial)
     half4 _KaijuLookGlow;
     half4 _KaijuLookLight;
     half4 _KaijuLookTone;
+    half _NoMask;   // the picture has no alpha (the young kaiju): nothing in it is team cloth or light
 CBUFFER_END
 
 // World finish: the grain sheet, one for the whole world (global, WorldFinish.AddGrain).
@@ -362,6 +363,7 @@ void CMToonBaseMapColour(float2 uv, out half3 albedo, out half selfLit)
 #else
     half3 srgb = LinearToSRGB(t.rgb);
 #endif
+    if (_NoMask > 0.5h) t.a = 0.0h;
     half cloth = saturate(t.a * 2.0h);
     half glow = saturate(t.a * 2.0h - 1.0h);
     half3 c = lerp(srgb, CMToonSwap(srgb, _TeamCloth.rgb, _DefaultCloth.rgb), cloth);

@@ -58,6 +58,7 @@ namespace CriticalMass.Runtime.View.Art
             if (baseMap != null)
             {
                 m.SetTexture("_BaseMap", baseMap);
+                m.SetFloat("_NoMask", spec.Kind == ArtKind.Kaiju && spec.GlowMap == null ? 1f : 0f);   // the young kaiju: a picture without alpha, half the bytes
                 m.EnableKeyword(BaseMapKeyword);
             }
             else m.DisableKeyword(BaseMapKeyword);
