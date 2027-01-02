@@ -64,12 +64,39 @@ compressed in memory or streamed, effects are small.
    building the "Shadow NNN" meshes when `RenderTier.Policy(q).sceneryShadows` is false (Low and Medium), and `NeedsRebuild`
    also rebuilds when that policy changes. Before, they were built and switched off (`ch.Shadow.enabled = shadowsOn`), so they
    drew nothing. Saves their mesh memory and one loading step per casting piece and per chunk. High is unchanged.
+4. **Health bars: one place write a bar a frame, none when it is already there (commit 4aee4bee).**
+   `Hud/Player/HealthBars.cs` works out each bar's final place first (centre, then the crowd separation) and writes it once
+   through `HealthBars.MoveTo`, which skips the write when the bar is exactly there; before, every shown bar was written twice
+   a frame in the demo and crowd paths and once on walls. **Estimated saving:** 21 to 31 fewer RectTransform writes a frame at
+   16 v 16, plus the skipped ones; about 0.01 to 0.03 ms a frame on the test laptop, 0.05 to 0.1 ms on a weak PC. Basis: it sits
+   inside the measured Hud slot (0.19 ms a normal frame, cost 3) and a RectTransform write with its change notice is taken as
+   0.3 to 1 microsecond (estimated). **Why nobody can see it:** every bar ends each frame on exactly the same float place as
+   before (the compare is exact, not approximate), and the value the old second write read back is the same value passed on
+   now. A write that is left out is one that would have put the same number back. **How to measure on the older Air:** a
+   Balanced match at Low with the perf report on (the build-eighteen "shown" run, 22 fighters), read
+   `frame_recorder.slots_ms.Hud[0]` in perf.json before and after, and the Player.log line `[CM.HudMoves] health bars: moved
+   N, left as they were M` printed when the match ends. Drop the commit if the Hud slot is not at least 0.01 ms lower over two
+   runs each.
+5. **Minimap marks: anchors and place written only when they changed (commit 25c509e6).** `Hud/GameHud.cs` PlaceOnMap goes
+   through `GameHud.PlaceAt`, which writes a mark's anchors only when they differ (after the first frame they never do) and its
+   place only when it moved; before, every mark (the hill, the two bases, the egg or Kaiju, you, every fighter dot) had three
+   writes a frame. **Estimated saving:** about 70 fewer writes a frame with 32 fighters; about 0.02 to 0.05 ms a frame on the
+   test laptop, 0.1 to 0.2 ms on a weak PC. Basis: inside the measured Hud slot (0.19 ms), the same write cost as above. When
+   nothing on the map moves (fighters standing still), the map canvas also skips its re-batch; in a busy match some dot moves
+   almost every frame, so count on the write saving only. **Why nobody can see it:** each mark ends the frame with exactly the
+   same anchors and place as the three writes gave it, compared exactly. Nothing else reads the skipped writes.
+   **How to measure on the older Air:** the same run; read `slots_ms.Hud[0]` and the line `[CM.HudMoves] map: placed N, left
+   as they were M` at the match end (M should be more than half of N plus M; the two counts together are the writes made
+   before). Drop if the Hud slot is not lower over two runs each. Both 4 and 5 show in the same slot: measure them one at a time
+   (drop the other commit for the run) to tell them apart.
+
+Bigger canvas savings exist in files kept for the integrator (Depth HUD, Mechanics HUD): see the first row of the table below.
 
 ## 4. For the integrator: changes that would show, not made
 
 | Change | Saving (estimated) | What the owner would notice |
 |---|---|---|
-| Name tags in their own nested canvas: after the canvas is made at `Hud/Mechanics/DepthHud.cs:318`, give the tags' parent `AddComponent<Canvas>()` as `DemoHudView.cs:1221` does | part of cost 1, perhaps 0.3 to 1 ms on the console | nothing expected, but it is a HUD file: look at tag order over panels once |
+| Name tags in their own nested canvas. Today the tags are children of `_space` in the one "Depth HUD Canvas" (`Hud/Mechanics/DepthHud.cs:318`, tags made at about line 449 with `InteractUi.Centred(_space, ...)`) beside the objective line, the power panel and the prompts, and they move every frame (LateUpdate about line 951, then `ReprojectTags` about line 123 writes them a second time), so the whole canvas re-batches every frame. Proposal: before the tag loop make one stretch-anchored `RectTransform` "Tag Layer" under `_space` (anchorMin 0, anchorMax 1, offsets 0, not Place-style, so HudSafeSpace leaves it alone) with `AddComponent<Canvas>()` (no raycaster, overrideSorting false, as `GameHud.NestedCanvas`), and make the tags, bubbles and pops under it; in `ReprojectTags` and LateUpdate write `anchoredPosition` only when it changed. `HudZones.OverPanel(rt, _canvas)` still takes the root canvas | the largest single piece of cost 1 that can be split: perhaps 0.2 to 0.5 ms a frame on a weak PC (estimated from the 1.46 ms canvas total) | nothing expected: a nested canvas draws in the same place in the hierarchy; check tag order over panels once. Same pattern in `MechanicsHud.cs` (stun mark about line 650, chevrons about line 761 share "Mechanics HUD Canvas" with the kit panel) |
 | End-screen render targets (Result Figure, Result Figure Shadows) created when the results open and released after | about 27 MB GPU memory during the match | nothing, if the first results frame does not hitch; end-screen lane |
 | Low quality level `globalTextureMipmapLimit: 1` (half-size textures, as Very Low has) | about 40 to 50 MB texture memory | softer textures on close-ups (character screen, result figure); the gameplay camera already reads small mips |
 | Read/Write off on imported models the runtime never reads | part of cost 12 | nothing, but WorldView reads kit meshes to combine them: needs a list of which are read, checked in Unity |
