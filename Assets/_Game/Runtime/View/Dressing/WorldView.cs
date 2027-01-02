@@ -170,6 +170,9 @@ namespace CriticalMass.Runtime.View.Dressing
         /// <summary>Scenery triangles drawn once (the perf report's world_triangles; outline and shadow passes multiply it).</summary>
         public static int LastTriangles { get; private set; }
 
+        /// <summary>a1-calm-drop: the last rebuild's milliseconds in one frame (the "[CM.Load] scenery rebuilt" line; -1 none).</summary>
+        public static double LastRebuildMs { get; private set; } = -1;
+
         private void OnEnable() => RenderTier.Changed += ApplyTier;
         private void OnDisable() => RenderTier.Changed -= ApplyTier;
 
@@ -190,11 +193,17 @@ namespace CriticalMass.Runtime.View.Dressing
             // Scenery LODs: another quality level needs other levels of detail or another clutter density: rebuild once.
             if (Plan != null && _root != null && NeedsRebuild(_builtQuality, RenderTier.Level))
             {
+                var took = System.Diagnostics.Stopwatch.StartNew();
+                int from = _builtQuality, had = _groups.Count;
                 var keys = new List<int>(_groups.Keys);
                 foreach (int g in keys) DestroyGroup(g);
                 BuildGroups(null);
                 for (int k = 0; k < _breakables.Count; k++) _breakables[k] = (_breakables[k].b, _breakables[k].mf, null);
                 if (_map != null) SyncBreakables();
+                // a1-calm-drop: every rebuild in one line, to be measured (the frame it stands still)
+                LastRebuildMs = took.Elapsed.TotalMilliseconds;
+                Debug.Log($"[CM.Load] scenery rebuilt in one frame: {LastRebuildMs:0} ms, quality {from} to {_builtQuality}, {had} groups to {_groups.Count}, " +
+                          $"{Triangles} triangles; why: {RenderTier.LastWhy}; where: {RenderTier.LastWhere}");
             }
             (bool outline, bool shadows) = RenderTier.Policy(RenderTier.Level);
             if (!Application.isEditor)

@@ -57,6 +57,7 @@ jobs:
           - { part: find-the-hill, sets: 'find-the-hill|find-the-hill-on' }
           - { part: heal-spot, sets: 'heal-spot|heal-spot-on' }
           - { part: in-reach, sets: 'in-reach|in-reach-on' }
+          - { part: tall-walls, sets: 'tall-walls|tall-walls-on' }
           - { part: big-bang, sets: 'big-bang|big-bang-on' }
           - { part: class-first, sets: 'class-first|class-first-on' }
           - { part: zoom-above, sets: 'zoom-above' }

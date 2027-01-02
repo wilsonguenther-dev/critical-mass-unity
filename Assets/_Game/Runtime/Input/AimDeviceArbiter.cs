@@ -58,6 +58,12 @@ namespace CriticalMass.Runtime.Input
         {
             if (_pointerEverMoved || !ClickNeedsMovedMouse) _pointerAt = now;
         }
+        /// <summary>Does a mouse button pressed (or held) now hand the aim to the cursor? Not when all it does is use the Builder's
+        /// tool: his box stands on the ground already, the press builds what the box shows, and F, which never moved the aim, built
+        /// there while the right button asked about the ground under a cursor left lying elsewhere (played 2026-12-31: a white box, and
+        /// the right button answered "Too close to a base"). Moving the mouse takes the aim, and the box with it, as always.</summary>
+        public static bool ButtonAims(bool attack, bool other, bool usesTool) => attack || (other && !usesTool);
+
         public void NoteStick(double now) => _stickAt = now;
         /// <summary>The move keys were used (attack: a keyboard attack or ability key was pressed; arrows: on the arrow keys).</summary>
         public void NoteKeys(double now, bool attack = false, bool arrows = false)

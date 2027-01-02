@@ -476,7 +476,8 @@ namespace CriticalMass.Runtime.View.B13
             }
             if (a.Y == float.MinValue) { a.Has = false; return a; }
             a.High = tall ? TallTop : ShortTop;
-            if (stack)
+            if (stack && tall) a.High = TallTop - ShortTop;   // the whole short wall becomes a tall one (DemoHooks.TallWalls)
+            else if (stack)
             {
                 // the height the stack will have: a block on a short wall (lift 0) makes level 2 of the two of them
                 float ground = (float)GroundHeight.At(w.Map, a.Cx + 0.5, a.Cz + 0.5);

@@ -61,6 +61,8 @@ namespace CriticalMass.Runtime.View.Affordance
         public double LocalPillarAt = -1;
         public int LocalBarricade = -1;
         public double LocalBarricadeAt = -1;
+        /// <summary>What his last blow took off it: a class hits stone harder or softer than people.</summary>
+        public double LocalBlow;
         /// <summary>Counters for tests and the report.</summary>
         public int Hits, Breaks, Builds;
 
@@ -216,7 +218,6 @@ namespace CriticalMass.Runtime.View.Affordance
             }
 
             // Barricades: the Sim has no hit event, so health drops are read from Barricade.Hp each tick.
-            double bmax = Math.Max(1, c.Abilities.MinerBarricade.MaxHp);
             for (int i = 0; i < _barricadeHp.Length; i++)
             {
                 Barricade b = w.Barricades[i];
@@ -225,9 +226,9 @@ namespace CriticalMass.Runtime.View.Affordance
                     double x = b.Cx + 0.5, z = b.Cz + 0.5;
                     int near = NearestEnemySwinger(w, b);
                     Dir(w, near, x, z, out double dx, out double dz);
-                    Push(ReactKind.Barricade, 0, x, z, dx, dz, (_barricadeHp[i] - b.Hp) / bmax, now);
+                    Push(ReactKind.Barricade, 0, x, z, dx, dz, (_barricadeHp[i] - b.Hp) / FullHp(w, i), now);
                     BarricadeHitAt[i] = now;
-                    if (near == LocalActor) { LocalBarricade = i; LocalBarricadeAt = now; }
+                    if (near == LocalActor) { LocalBarricade = i; LocalBarricadeAt = now; LocalBlow = _barricadeHp[i] - b.Hp; }
                 }
                 _barricadeActive[i] = b.Active;
                 _barricadeHp[i] = b.Hp;
@@ -326,7 +327,14 @@ namespace CriticalMass.Runtime.View.Affordance
         public static double BarricadeLeft01(World w, int i)
         {
             if (w.Barricades == null || i < 0 || i >= w.Barricades.Length || !w.Barricades[i].Active) return -1;
-            return Math.Max(0, Math.Min(1, w.Barricades[i].Hp / Math.Max(1, w.Config.Abilities.MinerBarricade.MaxHp)));
+            return Math.Max(0, Math.Min(1, w.Barricades[i].Hp / FullHp(w, i)));
+        }
+
+        /// <summary>Full health of slot i: a Builder's wall has its own, a Miner's barricade the config's.</summary>
+        public static double FullHp(World w, int i)
+        {
+            double wall = BuilderWalls.SlotMaxHp(w, i);
+            return Math.Max(1, wall > 0 ? wall : w.Config.Abilities.MinerBarricade.MaxHp);
         }
 
         /// <summary>Swings left share of pillar k (-1 = fallen or none).</summary>
@@ -429,7 +437,8 @@ namespace CriticalMass.Runtime.View.Affordance
             else if (pick == 3)
             {
                 Barricade b = w.Barricades[rx.LocalBarricade];
-                double dmg = c.Class(a.Cls).AttackDamage, max = Math.Max(1, c.Abilities.MinerBarricade.MaxHp);
+                bool wall = BuilderWalls.IsWallSlot(w, rx.LocalBarricade);
+                double dmg = wall && rx.LocalBlow > 0 ? rx.LocalBlow : c.Class(a.Cls).AttackDamage, max = WorldReactions.FullHp(w, rx.LocalBarricade);
                 Hit(b.Cx + 0.5, b.Cz + 0.5, WorldReactions.BarricadeLeft01(w, rx.LocalBarricade), dmg / max, ReactKind.Barricade);
                 HitsLeft = dmg > 0 ? (int)Math.Ceiling(b.Hp / dmg - 1e-9) : -1;
                 Owner = b.Team;
