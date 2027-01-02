@@ -539,7 +539,7 @@ namespace CriticalMass.Runtime.View.Effects
                     bool wood = e.Kind == FxKind.BarricadeBroken;
                     int n = e.Kind == FxKind.WallCrack ? 5 : 12;
                     Vector3 c = W(e.X, h + (wood ? 0.6 : 0.9), e.Z);
-                    for (int k = 0; k < n; k++) AddChunk(t, c, 0.4f, seed, (uint)k, wood ? (byte)1 : (byte)0, e.Kind == FxKind.WallCrack ? 0.6f : 0.85f, 1f);
+                    for (int k = 0; k < n; k++) AddChunk(t, c, 0.4f, seed, (uint)k, wood ? (byte)1 : WallStone, e.Kind == FxKind.WallCrack ? 0.6f : 0.85f, 1f);
                     for (int k = 0; k < (n + 1) / 2; k++) AddPuff(t, c, seed, (uint)k + 20, 0.45f, DustMid, 1);
                     break;
                 }

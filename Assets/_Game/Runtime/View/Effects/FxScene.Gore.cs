@@ -73,7 +73,7 @@ namespace CriticalMass.Runtime.View.Effects
 
         // ---- spawning ----
 
-        /// <summary>A debris chunk: mat 0 rock, 1 wood, 2 dirt, 3 charred wood. speedMul scales the throw (explosions).</summary>
+        /// <summary>A debris chunk: mat 0 rock, 1 wood, 2 dirt, 3 charred wood, 7 wall stone (ChunkColours has them all). speedMul scales the throw (explosions).</summary>
         private void AddChunk(double t, Vector3 p, float spread, uint seed, uint k, byte mat, float scale, float speedMul)
         {
             ref Chunk c = ref _chunks[_nc++ % MaxChunks];
@@ -263,6 +263,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float sz = c.Size * Mathf.Clamp01(tail);
                 if (c.Land == 1 && age > c.TLand) sz *= Mathf.Clamp01(1f - (float)(age - c.TLand) * 3f);
                 Quaternion rot = Quaternion.AngleAxis(Mathf.Rad2Deg * c.Spin * spinAge, c.Axis);
+                if (InWall(p)) continue;
                 ChunkColours(c.Mat, out Color32 l, out Color32 m, out Color32 dk);
                 Vector3 half = c.Mat == 1 ? new Vector3(sz * 0.5f, sz * 0.32f, sz * 1.9f) : new Vector3(sz, sz * 0.8f, sz * 1.1f);   // wood splinters
                 solid.Chunk(p, rot, half, StoneLine(PieceLine(p), sz), l, m, dk, Navy);
@@ -278,8 +279,8 @@ namespace CriticalMass.Runtime.View.Effects
                 float sz = c.Size * Mathf.Clamp01(tail);
                 if (c.Land == 1 && age > c.TLand) sz *= Mathf.Clamp01(1f - (float)(age - c.TLand) * 3f);
                 Quaternion rot = Quaternion.AngleAxis(Mathf.Rad2Deg * c.Spin * spinAge, c.Axis);
-                if (c.Type == 1) solid.Bone(p, rot, sz * 1.6f, sz * 0.32f, 0.03f, BoneLight, BoneMid, BoneDark, Navy);
-                else solid.Chunk(p, rot, new Vector3(sz, sz * 0.75f, sz * 0.9f), 0.035f, MeatLight, MeatMid, MeatDark, Navy);
+                if (c.Type == 1) solid.Bone(p, rot, sz * 1.6f, sz * 0.32f, Mathf.Min(0.03f, PieceLine(p)), BoneLight, BoneMid, BoneDark, Navy);
+                else solid.Chunk(p, rot, new Vector3(sz, sz * 0.75f, sz * 0.9f), PieceLine(p), MeatLight, MeatMid, MeatDark, Navy);
             }
         }
 

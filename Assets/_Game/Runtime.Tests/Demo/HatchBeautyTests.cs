@@ -195,6 +195,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0f, EggStory.CrumblesAt(-1.2f), "what fell on the paving before the hatch is gone: it looked like a hole");
             Assert.Less(FxScene.StoneLine(0.035f, 0.04f), 0.011f, "a small stone is a stone, not a frame");
             Assert.AreEqual(0.035f, FxScene.StoneLine(0.035f, 0.2f));
+            Assert.AreEqual(0.035f, FxScene.LineAt(16f), 1e-6f);
+            foreach (float m in new[] { 0.5f, 1f, 2f, 5f, 10f }) Assert.AreEqual(0.035f / 16f, FxScene.LineAt(m) / m, 1e-5f, "as wide on the screen at " + m + " m as at 16");
         }
 
         static float Lum(Color32 c)

@@ -198,14 +198,31 @@ namespace CriticalMass.Runtime.View.Effects
                     Vector3 p = l.P + side * ((k - 1.5f) * 0.25f) + Vector3.up * (0.06f + 0.95f * drop);
                     Quaternion q = Quaternion.LookRotation(l.Along) * Quaternion.Euler(tilt, 0f, tilt * 0.4f);
                     Vector3 half = board ? new Vector3(0.1f, 0.035f, 0.46f) : new Vector3(0.12f, 0.1f, 0.2f);
-                    solid.Chunk(p, q, half, 0.025f, li, mi, da, Navy);
+                    solid.Chunk(p, q, half, Mathf.Min(0.025f, PieceLine(p)), li, mi, da, Navy);
                 }
             }
         }
 
         /// <summary>How thick the navy line of a thrown piece is, u. In the high view 0.035; seen from beside him the same line would be a dozen
         /// pixels wide on a stone at his feet, so there it narrows with the distance.</summary>
-        static float PieceLine(Vector3 p) => 0.035f * (CriticalMass.Runtime.Camera.ViewCull.On ? Mathf.Clamp((p - CriticalMass.Runtime.Camera.ViewCull.CamPos).magnitude / 16f, 0.3f, 1f) : 1f);
+        static float PieceLine(Vector3 p) => CriticalMass.Runtime.Camera.ViewCull.On ? LineAt((p - CriticalMass.Runtime.Camera.ViewCull.CamPos).magnitude) : LineFar;
+        const float LineFar = 0.035f;
+
+        /// <summary>The line of a thrown piece so many metres from the lens: as wide on the screen right before it as across the square. It used to stop
+        /// narrowing at 5 metres, so a stone at his feet had a line five times as thick as the wall beside it (pure).</summary>
+        public static float LineAt(float metres) => LineFar * Mathf.Clamp(metres / 16f, 0.02f, 1f);
+
+        /// <summary>The stones of the walls that break, in the colours they have standing there.</summary>
+        public static readonly Color32 WallStoneLight = new Color32(160, 148, 116, 255), WallStoneMid = new Color32(132, 124, 98, 255), WallStoneDark = new Color32(100, 94, 76, 255);
+        const byte WallStone = 7;
+
+        /// <summary>Inside a wall that still stands. A chip of a cracked wall starts in its middle: it is seen when it comes out, not stuck in the stone.</summary>
+        bool InWall(Vector3 p)
+        {
+            double x = SimX(p), z = SimZ(p);
+            byte c = CellAt(x, z);
+            return (c == Cell.Wall || c == Cell.BreakableIntact || c == Cell.BreakableCracked) && p.y < Ground(x, z) + 1.5;
+        }
 
         /// <summary>The dark edge of a small piece is never more than a quarter of it: wider, a pale chip looked like an empty frame (pure).</summary>
         public static float StoneLine(float line, float half) => Mathf.Min(line, 0.25f * half);
@@ -220,6 +237,7 @@ namespace CriticalMass.Runtime.View.Effects
                 case 4: l = SlabLight; m = SlabMid; d = SlabDark; break;
                 case 5: l = SpoiltLight; m = SpoiltMid; d = SpoiltDark; break;
                 case 6: l = NewWoodLight; m = NewWoodMid; d = NewWoodDark; break;
+                case WallStone: l = WallStoneLight; m = WallStoneMid; d = WallStoneDark; break;
                 default: l = RockLight; m = RockMid; d = RockDark; break;
             }
         }
