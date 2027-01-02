@@ -70,5 +70,58 @@ namespace CriticalMass.Runtime.Tests.Demo
             TourChecks.Across(0.7, 0.7, out dx, out dz);
             Assert.AreEqual((0, 1), (dx, dz), "a tie goes to x, as the game plans it");
         }
+
+        [Test]
+        public void AFailedPartLineReadsBackAsItsPartAndReason()
+        {
+            string line = TourChecks.Line("tall-walls", "tall-walls-above: one press stood 0 squares (3 wanted)");
+            StringAssert.StartsWith("[CM.Tour] PART-FAILED tall-walls: ", line, "the fixed start compare-films.py greps");
+            Assert.IsTrue(TourChecks.TryParse(line, out string part, out string why));
+            Assert.AreEqual("tall-walls", part);
+            Assert.AreEqual("tall-walls-above: one press stood 0 squares (3 wanted)", why, "a colon inside the reason stays in it");
+            Assert.IsTrue(TourChecks.TryParse("12:00:01 " + line + "  ", out part, out why), "words before it and spaces after are fine");
+            Assert.AreEqual("tall-walls", part);
+        }
+
+        [Test]
+        public void OtherLinesAreNotFailedParts()
+        {
+            foreach (string line in new[] { null, "", "[CM.DemoTour] tour-03-big-bang-above-ring NOT REACHED: no TNT lies there ()", "[CM.Tour] parts failed: 0",
+                         "[CM.Tour] PART-FAILED", "[CM.Tour] PART-FAILED big bang: a part name has no space", "[CM.Tour] PART-FAILED big-bang no colon" })
+                Assert.IsFalse(TourChecks.TryParse(line, out _, out _), line ?? "null");
+        }
+
+        [Test]
+        public void AReasonStaysOnOneLine()
+        {
+            string line = TourChecks.Line("big-bang", "a wall\nbetween");
+            Assert.IsFalse(line.Contains("\n"));
+            Assert.AreEqual("[CM.Tour] PART-FAILED big-bang: no reason given", TourChecks.Line("big-bang", ""));
+        }
+
+        [Test]
+        public void APartThatStoppedBeforeItsScenesFails()
+        {
+            Assert.IsNull(TourChecks.Verdict("tall-walls", 2), "both views checked");
+            StringAssert.Contains("1 of 2", TourChecks.Verdict("tall-walls", 1));
+            StringAssert.Contains("0 of 8", TourChecks.Verdict("weak-walls", 0));
+            Assert.IsNull(TourChecks.Verdict("menus", 0), "a part without a postcondition never fails here");
+            Assert.IsNull(TourChecks.Verdict(null, 0));
+        }
+
+        [Test]
+        public void EveryPostconditionBelongsToARealPart()
+        {
+            foreach (string part in TourChecks.Scenes.Keys) CollectionAssert.Contains(DemoTour.PartNames, part, part);
+            foreach (string part in new[] { "tall-walls", "big-bang", "egg-trail", "egg-feels", "hill-watch", "weak-walls", "reach-line" })
+                Assert.IsTrue(TourChecks.Scenes.ContainsKey(part), part + " has its postcondition");
+        }
+
+        [Test]
+        public void TheSummaryNamesTheFailedParts()
+        {
+            Assert.AreEqual("[CM.Tour] parts failed: 0", TourChecks.Summary(new List<string>()));
+            Assert.AreEqual("[CM.Tour] parts failed: 2 (tall-walls, big-bang)", TourChecks.Summary(new List<string> { "tall-walls", "big-bang" }));
+        }
     }
 }

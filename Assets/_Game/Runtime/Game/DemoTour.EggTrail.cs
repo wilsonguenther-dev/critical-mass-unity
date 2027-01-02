@@ -59,6 +59,7 @@ namespace CriticalMass.Runtime.Game
 
                     yield return TrailLoadUp();
                     yield return Shoot(name + "-stone", () => TrailAsked(true), "no load, or no dots with one");
+                    bool stone = TrailAsked(true);
 
                     int bulb = -1;
                     double best = double.MaxValue;
@@ -86,6 +87,8 @@ namespace CriticalMass.Runtime.Game
                     yield return Go(egg, 20);
                     yield return Until(() => false, 0.6);
                     yield return Shoot(name + "-at-egg", () => _arrived && DemoHooks.CarryLoad(World, 0) > 0, "he did not get to the egg with his load");
+                    Scene(stone && _arrived && DemoHooks.CarryLoad(World, 0) > 0,
+                        $"{name}: {(stone ? "a load" + (EggTrail.On ? " and its dots" : "") : "no load" + (EggTrail.On ? ", or no dots with one" : ""))} at the start, {(_arrived ? "at the egg" : "never got to the egg")} with a load of {DemoHooks.CarryLoad(World, 0)}");
 
                     // two feeds of his own, the way a delivery goes in, then a new load on his healing spot
                     SimResources.ApplyDelivery(World, Me.Team, CarryKind.Biomass, TrailLoad, 0, BiomassType.Plant);

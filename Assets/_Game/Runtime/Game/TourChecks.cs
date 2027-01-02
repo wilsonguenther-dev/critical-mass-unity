@@ -51,6 +51,46 @@ namespace CriticalMass.Runtime.Game
             else { dx = 1; dz = 0; }
         }
 
+        /// <summary>The parts with a postcondition, and how many scenes each checks in one run (above and third person are two): a part is failed
+        /// when one of them did not come about, and also when fewer were checked, because it stopped before them. Every other part has none yet.</summary>
+        public static readonly IReadOnlyDictionary<string, int> Scenes = new Dictionary<string, int>
+        {
+            { "tall-walls", 2 },   // the wall stands after one press, and is tall after the second with the rule on
+            { "big-bang", 2 },     // the blast hurts all three, no wall between where the TNT lies and them, nothing before the lens
+            { "egg-trail", 2 },    // a load at the start (and its dots with the switch on), and he reaches the egg with it
+            { "egg-feels", 2 },    // the egg hatches in front of the lens
+            { "hill-watch", 4 },   // he goes down and comes back, at each of the four places
+            { "weak-walls", 8 },   // a wall square at each of the four kinds of place, from above and in third person, unchanged while filmed
+            { "reach-line", 2 },   // the line shows with the switch on; the kaiju is down for the card
+        };
+
+        /// <summary>Null when the part has no postcondition or all its scenes were checked; else why it failed. Pure; a failed scene says so itself.</summary>
+        public static string Verdict(string part, int checkedScenes)
+        {
+            if (part == null || !Scenes.TryGetValue(part, out int want) || checkedScenes >= want) return null;
+            return $"it stopped before its scene: {checkedScenes} of {want} checked";
+        }
+
+        /// <summary>The tour's last summary line: which parts failed.</summary>
+        public static string Summary(IReadOnlyCollection<string> failed) =>
+            failed == null || failed.Count == 0 ? "[CM.Tour] parts failed: 0" : $"[CM.Tour] parts failed: {failed.Count} ({string.Join(", ", failed)})";
+
+        /// <summary>The part and reason of a PART-FAILED line, as tools/look/compare-films.py reads it: the fixed start, then "part: why".
+        /// Unity's log may put a time or other words before it; the line is found anywhere.</summary>
+        public static bool TryParse(string line, out string part, out string why)
+        {
+            part = why = null;
+            if (string.IsNullOrEmpty(line)) return false;
+            int at = line.IndexOf(FailedTag + " ", StringComparison.Ordinal);
+            if (at < 0) return false;
+            string rest = line.Substring(at + FailedTag.Length + 1);
+            int colon = rest.IndexOf(": ", StringComparison.Ordinal);
+            if (colon <= 0 || rest.Substring(0, colon).IndexOf(' ') >= 0) return false;
+            part = rest.Substring(0, colon);
+            why = rest.Substring(colon + 2).TrimEnd();
+            return true;
+        }
+
         /// <summary>The error line of a part whose scene did not come about. The reason stays on one line.</summary>
         public static string Line(string part, string why) =>
             $"{FailedTag} {part}: {(string.IsNullOrEmpty(why) ? "no reason given" : why.Replace('\n', ' ').Replace('\r', ' '))}";

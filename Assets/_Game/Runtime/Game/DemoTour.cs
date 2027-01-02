@@ -131,6 +131,7 @@ namespace CriticalMass.Runtime.Game
             if (_whole) CloseWholeMatch(); else StopRecorder();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
+            Debug.Log(TourChecks.Summary(_failedParts));
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
             Application.Quit(code);
 #if UNITY_EDITOR
@@ -1014,6 +1015,14 @@ namespace CriticalMass.Runtime.Game
         {
             _scenes++;
             if (!ok) PartFailed(_part ?? "unnamed", why);
+        }
+
+        /// <summary>After a part: a part with a postcondition (TourChecks.Scenes) whose scenes were not all checked ended before one of them.</summary>
+        void PartDone(string part)
+        {
+            string why = TourChecks.Verdict(part, _scenes);
+            if (why != null) PartFailed(part, why);
+            _part = null;
         }
 
         /// <summary>A part whose scene did not come about: one error line with a fixed start, and the part is named in the summary at the end.</summary>
