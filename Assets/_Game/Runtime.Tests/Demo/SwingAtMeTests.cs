@@ -59,6 +59,18 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(SwingAtMe.Reaches(w, foe, -1), "nobody plays here");
         }
 
+        /// <summary>hunt 3 G5: a blow the sim would not let hurt him is not orange.</summary>
+        [Test]
+        public void ABlowThatCannotHurtHimIsNotOrange()
+        {
+            World w = Duel(out int me, out int foe);
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me));
+            w.Actors[me].SpawnProtect = 1;
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "safe, just back on his pad: Damage deals nothing");
+            w.Actors[me].SpawnProtect = 0;
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me), "protection over");
+        }
+
         /// <summary>hunt 3 G1: the view's answer is the sim's (Combat.ResolveSwing: d <= range + r, and the angle inside the half arc widened
         /// by asin(r / d) at his real distance), for every class's arc, close in, far out, and either side of each edge.</summary>
         [Test]

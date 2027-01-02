@@ -56,6 +56,11 @@ namespace CriticalMass.Runtime.View.Effects
             if (w == null || me < 0 || me >= w.ActorCount || i < 0 || i >= w.ActorCount || i == me) return false;
             Actor a = w.Actors[i], m = w.Actors[me];
             if (!a.Alive || !m.Alive || a.Team == m.Team || !a.SwingPending || a.SwingWindup <= 0 || a.SwingTick + a.SwingWindup <= w.Tick) return false;
+            // hunt 3 (G5): a blow that cannot hurt him is not orange, by the sim's own checks: his protection just back on his pad
+            // (Damage.Apply deals 0), a wall between (Combat.ResolveSwing, WallsBlockHits, SegmentClear), a bot in the passive window.
+            if (m.SpawnProtect > 0) return false;
+            if (!a.IsHuman && m.IsHuman && w.Match.Time < w.Config.Bots.PassiveSeconds) return false;
+            if (Phys.On(w, w.Config.Physics.WallsBlockHits) && !CriticalMass.Sim.Grid.SegmentClear.Clear(w.Map, w.X[i], w.Z[i], w.X[me], w.Z[me])) return false;
             // hunt 3 (G1): the sim's own reach and arc, not the drawn ones: close in, its arc widens by asin(r / d) at his real distance
             SimShape(w, i, out double range, out double arcDeg);
             return SimArcHolds(range, arcDeg * 0.5 * Math.PI / 180, Phys.On(w, w.Config.Physics.ArcCoversBody), w.Config.Class(m.Cls).Radius,
