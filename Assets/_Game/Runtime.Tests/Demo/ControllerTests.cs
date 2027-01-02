@@ -280,11 +280,22 @@ namespace CriticalMass.Runtime.Tests.Demo
             map.SetHints(ControlDevice.KeyboardMouse, "M", "");
             string keys = Words(host).ToUpperInvariant();
             StringAssert.Contains("WHEEL", keys);
-            StringAssert.DoesNotContain("STICK", keys);
+            // the controller's glyph strip (PromptStrip.PadHint) keeps its words but is switched off with the keys (PromptStrip.cs:102),
+            // so count what an open map shows: enabled labels under active objects (the map's own closed root aside)
+            StringAssert.DoesNotContain("STICK", ShownWords(host).ToUpperInvariant());
             StringAssert.Contains("CORRUPTION", keys, "the same bar as in the match, not five marks");
         }
 
         static string Words(GameObject host) => string.Join("|", host.GetComponentsInChildren<Text>(true).Select(t => t.text));
+
+        static string ShownWords(GameObject host) => string.Join("|", host.GetComponentsInChildren<Text>(true).Where(t => t.enabled && ShownUnder(host.transform, t.transform)).Select(t => t.text));
+
+        /// <summary>Every object from t up to the host's own child is switched on (that top child is the map's root, closed in the test).</summary>
+        static bool ShownUnder(Transform host, Transform t)
+        {
+            for (; t != null && t.parent != host && t != host; t = t.parent) if (!t.gameObject.activeSelf) return false;
+            return true;
+        }
 
         // ---- knocked out
 
