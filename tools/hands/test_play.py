@@ -61,6 +61,15 @@ class Play(unittest.TestCase):
         self.assertGreater(rows[y][240 * 3], 200)
         self.assertLess(rows[y][(480 + 4 + 240) * 3], 60)
 
+    def test_a_second_run_with_one_name_gets_no_answer_of_the_first(self):
+        call("do", "w 1")
+        call("end")
+        where = ["--host", HOST] if HOST else ["--here"]
+        code, _, err = call("start", "--fake", *where, "--out", str(self.out), "--name", f"test{os.getpid()}-{Play.count}", "--who", "the-test")
+        self.assertEqual(code, 0, err)
+        _, text, err = call("do", "w 3")
+        self.assertIn("played 3.00 s", text, err)
+
     def test_live_runs_on(self):
         self.assertIn("RUNNING ON", call("live", "w 1")[1])
         self.assertIn("stands still", call("do", "0.5")[1])
