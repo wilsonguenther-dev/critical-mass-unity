@@ -37,6 +37,8 @@ namespace CriticalMass.Runtime.Audio.Sound
         public string FarCue;
         public float FarDistance;
         public string Caption;
+        /// <summary>a1-sounds: a twin that plays only while its SoundLab switch is on (SoundLab.KaijuFar for the far twins).</summary>
+        public bool Lab;
     }
 
     /// <summary>How a route picks among its cue set.</summary>
@@ -96,13 +98,13 @@ namespace CriticalMass.Runtime.Audio.Sound
     {
         private static CueDef C(string id, string[] files, string[] synth, float gain, float rate, float pitchJitter, int max,
             float cooldown, int priority, SoundRange range, SoundBus bus = SoundBus.Sfx, string layer = null, float layerGain = 0f,
-            string caption = null, bool loop = false, int variants = 0, string farCue = null, float farDistance = 0f) =>
+            string caption = null, bool loop = false, int variants = 0, string farCue = null, float farDistance = 0f, bool lab = false) =>
             new CueDef
             {
                 Id = id, Files = files ?? Array.Empty<string>(), Synth = synth ?? Array.Empty<string>(), Gain = gain, Rate = rate,
                 PitchJitter = pitchJitter, VolJitter = 0.08f, MaxVoices = max, Cooldown = cooldown, Priority = priority, Range = range,
                 Bus = bus, Layer = layer, LayerGain = layerGain, Caption = caption, Loop = loop, Variants = variants,
-                FarCue = farCue, FarDistance = farDistance,
+                FarCue = farCue, FarDistance = farDistance, Lab = lab,
             };
 
         private static string[] F(params string[] f) => f;
@@ -119,7 +121,10 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("step_dirt", null, S("step_dirt"), 0.3f, 1f, 0.08f, 3, 0.05f, 10, Near),
             C("step_water", null, S("step_water"), 0.32f, 1f, 0.08f, 3, 0.05f, 10, Near),
             C("step_weight", null, S("step_weight"), 0.25f, 1f, 0.06f, 3, 0.05f, 9, Near),
-            C("kaiju_step", null, S("kaiju_step"), 0.85f, 1f, 0.05f, 2, 0.12f, 60, Far),
+            C("kaiju_step", null, S("kaiju_step"), 0.85f, 1f, 0.05f, 2, 0.12f, 60, Far, farCue: "kaiju_step_far", farDistance: 38f),
+            // a1-sounds (SoundLab.KaijuFar, off): past 38 u his step is a low, soft rumble with two late echoes that carries
+            // across the island (Huge range, arrival delay), under everything near the player (priority 34).
+            C("kaiju_step_far", null, S("kaiju_step_far"), 0.6f, 1f, 0.05f, 2, 0.12f, 34, Huge, lab: true),
 
             // ---- swings, per class weight
             // px lane F: the Warrior's cleave is a low, wide air push (px_whoosh_cleave), not a knife slice; the knife slices moved to the feint.
@@ -159,6 +164,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             C("hit_wood", null, S("hit_wood"), 0.5f, 1f, 0.08f, 3, 0.08f, 30, Mid),
             C("kaiju_melee", F("impactPunch_heavy_002"), null, 0.8f, 0.8f, 0.05f, 2, 0.1f, 70, Far),
             C("kaiju_hurt", null, S("kaiju_hurt"), 0.55f, 1f, 0.08f, 3, 0.06f, 35, Far),
+            // a1-sounds: a blow landing on the Kaiju's rock body (SoundFeed KaijuDamaged): a thick thud with a stone clack in it.
+            C("hit_hide", null, S("hit_hide"), 0.55f, 1f, 0.07f, 3, 0.05f, 40, Mid, variants: 2),
             C("grunt", null, S("grunt"), 0.35f, 1f, 0.12f, 2, 0.2f, 20, Near),
             // feat/hit-feel-1: the voice. Pain on every melee hit taken, effort on every other swing. Near range (far fights stay
             // quiet), 3 and 2 voices at most, pitch jitter 10% on top of the body pitch (SoundFeed.Weight): a brawl is a few
@@ -249,7 +256,9 @@ namespace CriticalMass.Runtime.Audio.Sound
             // His voice through his life (KaijuVoice): the baby, the sleepy one, the grown one, the corrupted one.
             C("baby_roar", null, S("baby_roar"), 1f, 1f, 0.03f, 1, 1f, 92, Huge, caption: "The baby kaiju roars", variants: 1),
             C("baby_peep", null, S("baby_peep"), 0.5f, 1f, 0.07f, 1, 0.6f, 45, Mid, variants: 2),
-            C("kaiju_wake", null, S("kaiju_wake"), 0.8f, 1f, 0.02f, 1, 3f, 72, Far, caption: "Kaiju yawns", variants: 1),
+            C("kaiju_wake", null, S("kaiju_wake"), 0.8f, 1f, 0.02f, 1, 3f, 72, Far, caption: "Kaiju yawns", variants: 1, farCue: "kaiju_wake_far", farDistance: 45f),
+            // a1-sounds (SoundLab.KaijuFar, off): the yawn heard from anywhere on the island, softer and darker far off.
+            C("kaiju_wake_far", null, S("kaiju_wake"), 0.55f, 0.94f, 0.02f, 1, 3f, 60, Huge, caption: "Kaiju yawns", variants: 1, lab: true),
             C("kaiju_groggy", null, S("kaiju_groggy"), 0.55f, 1f, 0.06f, 1, 1f, 48, Far, variants: 1),
             C("kaiju_mutter", null, S("kaiju_mutter"), 0.5f, 1f, 0.06f, 1, 1.5f, 46, Mid, variants: 2),
             C("kaiju_murmur", null, S("kaiju_murmur"), 0.6f, 1f, 0.05f, 1, 1.5f, 48, Far, caption: "Kaiju whispers", variants: 1),

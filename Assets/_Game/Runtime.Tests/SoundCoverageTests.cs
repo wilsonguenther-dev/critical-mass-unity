@@ -436,4 +436,133 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual("step_wood", SoundTable.Cue(SoundTable.StepCues[1]).Id);
         }
     }
+
+    /// <summary>a1-sounds: the pure rules of the sound pass (steps by ground, the crowd's step budget, the shore, blows on the
+    /// Kaiju, the far twins and their switch).</summary>
+    public sealed class SoundPassTests
+    {
+        static readonly CriticalMass.Runtime.View.Effects.Surface G = CriticalMass.Runtime.View.Effects.Surface.Grass;
+
+        [Test]
+        public void StepFollowsTheCellFirstThenBridgePadAndPaint()
+        {
+            Assert.AreEqual(StepGround.Wood, StepGround.Index(CriticalMass.Runtime.View.Effects.Surface.Wood, CriticalMass.Runtime.View.GroundStuff.Stone, false, true), "a bridge cell is wood whatever is painted");
+            Assert.AreEqual(StepGround.Stone, StepGround.Index(CriticalMass.Runtime.View.Effects.Surface.Stone, CriticalMass.Runtime.View.GroundStuff.Grass, false, false));
+            Assert.AreEqual(StepGround.Dirt, StepGround.Index(CriticalMass.Runtime.View.Effects.Surface.Dirt, CriticalMass.Runtime.View.GroundStuff.Grass, false, false));
+            Assert.AreEqual(StepGround.Water, StepGround.Index(CriticalMass.Runtime.View.Effects.Surface.Water, CriticalMass.Runtime.View.GroundStuff.Nothing, true, false), "shallow water wins over a bridge above it");
+            Assert.AreEqual(StepGround.Wood, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Earth, true, true), "a laid bridge is wood");
+            Assert.AreEqual(StepGround.Stone, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Grass, false, true), "the team pad is stone");
+            Assert.AreEqual(StepGround.Stone, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Stone, false, false), "a paved path is stone");
+            Assert.AreEqual(StepGround.Dirt, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Earth, false, false), "bare earth is dirt");
+            Assert.AreEqual(StepGround.Dirt, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Spoilt, false, false), "spoilt ground is dirt");
+            Assert.AreEqual(StepGround.Grass, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Grass, false, false));
+            Assert.AreEqual(StepGround.Grass, StepGround.Index(G, CriticalMass.Runtime.View.GroundStuff.Nothing, false, false));
+        }
+
+        [Test]
+        public void StepIndicesNameTheRightCues()
+        {
+            int[] steps = SoundTable.StepCues;
+            Assert.AreEqual("step_grass", SoundTable.Cue(steps[StepGround.Grass]).Id);
+            Assert.AreEqual("step_wood", SoundTable.Cue(steps[StepGround.Wood]).Id);
+            Assert.AreEqual("step_stone", SoundTable.Cue(steps[StepGround.Stone]).Id);
+            Assert.AreEqual("step_dirt", SoundTable.Cue(steps[StepGround.Dirt]).Id);
+            Assert.AreEqual("step_water", SoundTable.Cue(steps[StepGround.Water]).Id);
+        }
+
+        [Test]
+        public void CrowdStepsAreThinnedByCountAndDistance()
+        {
+            for (int n = 0; n < StepGround.CrowdNear; n++) Assert.IsTrue(StepGround.CrowdAllows(n, 5f), "near, " + n + " playing");
+            Assert.IsFalse(StepGround.CrowdAllows(StepGround.CrowdNear, 5f), "near budget full");
+            Assert.IsTrue(StepGround.CrowdAllows(StepGround.CrowdFar - 1, 20f));
+            Assert.IsFalse(StepGround.CrowdAllows(StepGround.CrowdFar, 20f), "far budget is smaller");
+            Assert.Less(StepGround.CrowdFar, StepGround.CrowdNear);
+            Assert.LessOrEqual(StepGround.CrowdNear + 1, SoundDirector.Voices - VoicePlanner.DefaultOwnReserve, "the crowd's steps never fill the pool");
+        }
+
+        [Test]
+        public void ShorePointsSitOnWaterBesideLandOncePerBlock()
+        {
+            const int W = 8, H = 8;
+            var cells = new byte[W * H];
+            for (int i = 0; i < cells.Length; i++) cells[i] = Cell.Floor;
+            for (int z = 0; z < H; z++) for (int x = 5; x < W; x++) cells[z * W + x] = Cell.Water;   // a lake along the east side
+            var xs = new float[16];
+            var zs = new float[16];
+            int n = NearBeds.ShorePoints(cells, W, H, xs, zs);
+            Assert.AreEqual(2, n, "one point per 4x4 block that holds shore (two blocks down the lake's edge)");
+            for (int i = 0; i < n; i++)
+            {
+                Assert.AreEqual(5.5f, xs[i], 1e-4f, "on the first water column");
+                int cx = (int)xs[i], cz = (int)zs[i];
+                Assert.AreEqual(Cell.Water, cells[cz * W + cx]);
+            }
+            for (int i = 0; i < cells.Length; i++) cells[i] = Cell.Water;
+            Assert.AreEqual(0, NearBeds.ShorePoints(cells, W, H, xs, zs), "open sea with no land has no shore");
+            Assert.AreEqual(0, NearBeds.ShorePoints(null, W, H, xs, zs));
+            for (int i = 0; i < cells.Length; i++) cells[i] = (i % 2 == 0) ? Cell.Water : Cell.Floor;
+            Assert.AreEqual(1, NearBeds.ShorePoints(cells, W, H, new float[1], new float[1]), "capped by the arrays");
+        }
+
+        [Test]
+        public void BlowsOnTheKaijuWeighByDamage()
+        {
+            Assert.AreEqual(0.6f, SoundFeed.KaijuBlowGain(0), 1e-4f);
+            Assert.AreEqual(1.15f, SoundFeed.KaijuBlowGain(40), 1e-4f);
+            Assert.AreEqual(1.15f, SoundFeed.KaijuBlowGain(500), 1e-4f, "capped");
+            float last = 0f;
+            for (int d = 0; d <= 60; d += 5) { float g = SoundFeed.KaijuBlowGain(d); Assert.GreaterOrEqual(g, last); last = g; }
+            int hide = SoundTable.IndexOf("hit_hide");
+            Assert.GreaterOrEqual(hide, 0);
+            Assert.Less(SoundTable.Cue(hide).Priority, SoundTable.Cue(SoundTable.IndexOf("own_impact_thud")).Priority, "my weapon impact outranks the hide");
+        }
+
+        [Test]
+        public void FarTwinsAreLabOnlySofterAndBelowMyFeedback()
+        {
+            Assert.IsFalse(SoundLab.KaijuFar, "a new sound character ships off");
+            int twins = 0;
+            foreach (CueDef c in SoundTable.Cues)
+            {
+                if (c.FarCue != null)
+                {
+                    CueDef far = SoundTable.Cue(SoundTable.IndexOf(c.FarCue));
+                    Assert.IsNotNull(far, c.Id);
+                    Assert.IsNull(far.FarCue, c.Id + ": a far twin never swaps again");
+                }
+                if (!c.Lab) continue;
+                twins++;
+                Assert.AreEqual(SoundRange.Huge, c.Range, c.Id + " carries across the island");
+                Assert.Less(c.Priority, SoundTable.Cue(SoundTable.IndexOf("hit_confirm")).Priority, c.Id);
+                Assert.Less(c.Priority, SoundTable.Cue(SoundTable.IndexOf("own_impact_thud")).Priority, c.Id);
+                bool named = false;
+                foreach (CueDef o in SoundTable.Cues) if (o.FarCue == c.Id) { named = true; Assert.Less(c.Gain, o.Gain, c.Id + " is softer than " + o.Id); }
+                Assert.IsTrue(named, c.Id + " is some cue's far twin");
+            }
+            Assert.AreEqual(2, twins);
+            Assert.AreEqual("kaiju_step_far", SoundTable.Cue(SoundTable.IndexOf("kaiju_step")).FarCue);
+        }
+
+        [Test]
+        public void NothingIsOnABuiltPieceInAnEmptyWorld()
+        {
+            Assert.IsFalse(SoundDirector.OnBuiltBridge(null, 1, 1));
+            Assert.IsFalse(SoundDirector.OnLadder(null, 1, 1));
+        }
+
+        [Test]
+        public void TheNewStandInsRender()
+        {
+            foreach (string id in new[] { "kaiju_step_far", "hit_hide" })
+            {
+                SynthRecipe r = SynthRecipes.Find(id);
+                Assert.IsNotNull(r, id);
+                float[] a = SoundSynth.Render(r, 0);
+                float peak = 0f;
+                foreach (float v in a) peak = Math.Max(peak, Math.Abs(v));
+                Assert.Greater(peak, 0.1f, id + " is audible");
+            }
+        }
+    }
 }

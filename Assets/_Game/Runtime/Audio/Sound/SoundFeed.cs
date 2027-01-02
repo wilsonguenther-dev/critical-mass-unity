@@ -353,6 +353,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 case SimEventType.KaijuDamaged:
                     if (ev.A >= 0 && ev.A < _capacity) _answered[ev.A] = w.Tick;   // px lane F: a Kaiju hit is not a whiff
                     Emit(sink, cue, w, ev.X, ev.Z, ownA, false, 1f, (float)(1.05 - Math.Min(0.15, ev.Value / 300.0)), ev.A);
+                    if (SoundLab.KaijuHitFeedback) KaijuBlow(ev, w, sink, ownA);
                     return;
                 case SimEventType.MineArmed:
                     // Owner A: an enemy mine beside you is a threat; your own is a confirmation.
@@ -391,6 +392,28 @@ namespace CriticalMass.Runtime.Audio.Sound
         }
 
         int _effortCue = -2, _youngHit = -2;
+        int _hideCue = -2, _confirmCue = -2;
+        readonly int[] _ownImpact = { -2, -2, -2, -2 };
+        static readonly string[] OwnImpactIds = { "own_impact_thud", "own_impact_crack", "own_impact_clank", "own_impact_bell" };
+
+        /// <summary>a1-sounds (pure; tests): how heavy a blow on the Kaiju sounds, from the damage it dealt (0.6 a scratch, 1.15 a big one).</summary>
+        public static float KaijuBlowGain(double damage) => (float)(0.6 + 0.55 * Math.Max(0.0, Math.Min(1.0, damage / 40.0)));
+
+        /// <summary>a1-sounds: a blow that landed on the Kaiju (A = attacker, Value = damage). Everyone hears rock under the
+        /// weapon; MY blow adds my weapon's own impact at own priority and the hit-confirm tick, like a hit on a fighter.</summary>
+        private void KaijuBlow(SimEvent ev, World w, ISoundSink sink, bool mine)
+        {
+            if (_hideCue == -2) _hideCue = SoundTable.IndexOf("hit_hide");
+            float heft = KaijuBlowGain(ev.Value);
+            float low = (float)(1.04 - Math.Min(0.14, ev.Value / 300.0));
+            Emit(sink, _hideCue, w, ev.X, ev.Z, mine, false, mine ? 0.75f * heft : 0.6f * heft, low, ev.A);
+            if (!mine || ev.A < 0 || ev.A >= w.ActorCount) return;
+            int k = WeaponImpact(w.Actors[ev.A].Cls);
+            if (_ownImpact[k] == -2) _ownImpact[k] = SoundTable.IndexOf(OwnImpactIds[k]);
+            Emit(sink, _ownImpact[k], w, ev.X, ev.Z, true, false, heft, 0.94f, ev.A, Fb(FeedbackChannelImpact), ev.A);
+            if (_confirmCue == -2) _confirmCue = SoundTable.IndexOf("hit_confirm");
+            if (SoundPrefs.HitConfirm) Emit(sink, _confirmCue, w, ev.X, ev.Z, true, false, 1f, heft > 1f ? 1.06f : 1f, ev.A);
+        }
 
         const int ClassCount = 6;
         /// <summary>The Hit row's sandbox cues: my hit by class, then everybody else's by class, then the shield.</summary>
