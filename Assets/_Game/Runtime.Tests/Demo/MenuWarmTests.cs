@@ -18,5 +18,19 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(FirstRunWarm.MenuMayWarm(true, true, false, 0), "never under a loading screen");
             Assert.IsFalse(FirstRunWarm.MenuMayWarm(true, false, true, 0), "automated runs warm per match, as before");
         }
+
+        [Test]
+        public void TheMenuSoundsAreCountedOneFrameAtATime()
+        {
+            var t = new FirstRunWarm.MenuAudioTally();
+            t.Add(4.5f, true);
+            t.Add(12f, true);
+            t.Add(0.2f, false);   // the last frame found nothing left to load
+            Assert.AreEqual(3, t.Frames);
+            Assert.AreEqual(2, t.Loaded);
+            Assert.AreEqual(12f, t.WorstMs, 1e-4f, "the worst single frame");
+            Assert.AreEqual(16.7f, t.TotalMs, 1e-3f, "the whole of it");
+            StringAssert.StartsWith("menu audio 17 (2 clips loaded on the menu, one a frame over 3 frames, worst frame 12.0 ms)", t.Line());
+        }
     }
 }
