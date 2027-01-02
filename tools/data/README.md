@@ -64,3 +64,7 @@ counters), Frame Debugger, Memory Profiler, Profile Analyzer for two captures. W
 version, which reads the project for costly code and settings. The Performance Testing package measures frames in Play Mode tests. None
 of them knows what a match is. The open-source heat map and telemetry helpers we found were old, had no licence or needed a server, so
 nothing was added.
+
+**Walls.** `walls.sh OUT [MATCHES] [SEATS] [ARMS] [CLASSES] [SEED0]` plays the same seeds with the rule `-tallWalls` off and on, without pictures, and `walls_report.py OUT`
+prints the table: walls built, raised and broken, how long an enemy who comes to one needs to get past it, who is stuck near one, and the win shares with the difference
+seed by seed. Seats and arms are explained at the top of `WallMatches.cs`. Results: `docs/demo/WALLS-THAT-STOP.md`.
