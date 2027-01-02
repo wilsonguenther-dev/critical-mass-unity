@@ -15,11 +15,11 @@ namespace CriticalMass.Runtime.Hud
     /// <para>Watched: "depth" and "mechanics" (the two HUD canvases) always; with -tagLayer also "depth tags", "stun" and
     /// "chevrons" (the canvases that switch adds). Every line says which mode the build is in.</para>
     /// <para>What it counts, per watched HUD canvas: the frames in which at least one active RectTransform that belongs to that
-    /// canvas (not to a canvas nested in it) was written. The engine sets Transform.hasChanged on every write, even one that
-    /// puts the same value back (documented), and the same change notice is what tells a canvas to build its batch again. The
-    /// flag is read and cleared in Canvas.willRenderCanvases, after every LateUpdate and before the canvases are built. In a
-    /// still second (the clock held, nobody moving) a canvas whose pieces are re-written every frame shows about one changed
-    /// frame per frame; one that writes only on change shows about zero. "(moved N)": the canvas's own transform changed in N
+    /// canvas (not to a canvas nested in it) was written. The engine sets Transform.hasChanged when a write
+    /// really changes the transform; a place written again as it stands does not (HudArtTests, 6000.3.28f1). The flag is read
+    /// and cleared in Canvas.willRenderCanvases, after every LateUpdate and before the canvases are built. In a still second
+    /// (the clock held, nobody moving) a canvas with a piece that still moves shows about one changed frame per frame; one
+    /// whose pieces stand still shows about zero, also when their places are written again every frame. "(moved N)": the canvas's own transform changed in N
     /// frames (a screen-space canvas follows its camera); a change of a parent marks the pieces too, so a second with a
     /// moved count near its frame count says nothing about the pieces and is not a still second.</para>
     /// <para>The belief under test: the write that sets hasChanged is the same transform change that sends a canvas to

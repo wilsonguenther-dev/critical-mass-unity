@@ -348,11 +348,11 @@ namespace CriticalMass.Runtime.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
-        /// <summary>The engine fact the canvas counter stands on (checked without the game): a RectTransform write that puts the
-        /// same value back still counts as a change (Transform.hasChanged); reading is not a change. What such a change costs a
-        /// canvas is measured in the running game (-canvasCount), not here.</summary>
+        /// <summary>The engine fact the canvas counter stands on (checked without the game; two full runs on 6000.3.28f1 said so): a
+        /// RectTransform put where it already stands has not changed (Transform.hasChanged stays false); put anywhere else, it has;
+        /// reading is not a change. What a change costs a canvas is measured in the running game (-canvasCount), not here.</summary>
         [Test]
-        public void ASameValueRectTransformWriteStillCountsAsAChange()
+        public void OnlyANewPlaceCountsAsAChangeOfARectTransform()
         {
             var go = new GameObject("Tag", typeof(RectTransform));
             try
@@ -361,13 +361,12 @@ namespace CriticalMass.Runtime.Tests
                 rt.anchoredPosition = new Vector2(40f, -12f);
                 rt.hasChanged = false;
                 rt.anchoredPosition = new Vector2(40f, -12f);
-                Assert.IsTrue(rt.hasChanged, "the same place written again is a change");
-                rt.hasChanged = false;
-                rt.localScale = rt.localScale;
-                Assert.IsTrue(rt.hasChanged, "the same scale written again is a change");
+                Assert.IsFalse(rt.hasChanged, "the same place written again is no change");
+                rt.anchoredPosition = new Vector2(41f, -12f);
+                Assert.IsTrue(rt.hasChanged, "a new place is a change");
                 rt.hasChanged = false;
                 Vector2 read = rt.anchoredPosition;
-                Assert.AreEqual(new Vector2(40f, -12f), read);
+                Assert.AreEqual(new Vector2(41f, -12f), read);
                 Assert.IsFalse(rt.hasChanged, "reading is not a change");
             }
             finally { Object.DestroyImmediate(go); }
