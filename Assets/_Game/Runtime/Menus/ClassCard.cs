@@ -560,6 +560,8 @@ namespace CriticalMass.Runtime.Menus
         public Action<bool> Painted;
         /// <summary>The mouse came over it, also when it was the chosen one already.</summary>
         public Action Pointed;
+        /// <summary>The mouse went off it.</summary>
+        public Action Unpointed;
         /// <summary>The painted look's yellow ring, in place of the brass rim (null = the rim).</summary>
         public GameObject Ring;
         bool _focus;
@@ -596,6 +598,12 @@ namespace CriticalMass.Runtime.Menus
             base.OnPointerEnter(e);
             if (MenuItem.PointerCounts() && IsInteractable() && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject) Select();
             if (MenuItem.PointerCounts() && IsInteractable()) Pointed?.Invoke();
+        }
+
+        public override void OnPointerExit(PointerEventData e)
+        {
+            base.OnPointerExit(e);
+            Unpointed?.Invoke();
         }
 
         /// <summary>A controller is in use, or no longer: the one that is chosen is drawn again, with or without its ring.</summary>

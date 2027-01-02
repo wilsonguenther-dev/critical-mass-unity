@@ -241,15 +241,53 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(tv ? "Back as: Warrior" : KnockedOutWords.Pick, opens);
             c.Board.Tiles[0].Painted(true);
             Assert.AreEqual(opens, line.text, "the page opens with the invitation, not with the class he has");
-            foreach (ClassTile t in c.Board.Tiles.Skip(1))
+            foreach (ClassTile t in c.Board.Tiles)
             {
                 t.Painted(true);
-                Assert.AreEqual(KnockedOutWords.Says(t.Class), line.text);
+                t.Pointed();
+                Assert.AreEqual(KnockedOutWords.Says(t.Class), line.text, "his own face too");
+                t.Unpointed();
+                Assert.AreEqual(opens, line.text, "nothing is pointed at: not a word about a class he has not chosen");
             }
-            c.Board.Tiles[0].Pointed();
-            Assert.AreEqual(KnockedOutWords.Says(ClassId.Warrior), line.text, "his own face too");
             c.Board.Open(MenuLookTests.Sandbox(), 0);
             Assert.AreEqual(opens, line.text, "the next time it starts again");
+            c.Board.Close();
+        }
+
+        /// <summary>"Farmer: carries the most" stood over a golden Builder: the keys he walks with, still held, had moved the focus by one face.</summary>
+        [Test]
+        public void TheWordsBelongToTheGoldenFaceWhateverTheWalkingKeysDo([Values] bool tv)
+        {
+            DemoBuild.On = true;
+            TvSize.Override = tv;
+            ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject page = MenuLookTests.RespawnPage(c);
+            page.SetActive(true);
+            Text line = page.GetComponentsInChildren<Text>(true).First(t => t.name == "Pick");
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            c.Board.Tick(4, ClassId.Builder, "", false);
+            string opens = line.text;
+            foreach (ClassTile t in c.Board.Tiles)
+            {
+                Assert.IsNull(t.FindSelectableOnLeft(), t.name + ": A is for walking");
+                Assert.IsNull(t.FindSelectableOnRight(), t.name + ": and so is D");
+                t.Painted(true);
+                Assert.AreEqual(opens, line.text, t.name);
+            }
+            c.Board.Tick(4, ClassId.Healer, "", false);
+            Assert.AreEqual(KnockedOutWords.Says(ClassId.Healer), line.text, "he chose: the line says whom");
+            c.Board.Tiles[1].Painted(true);
+            Assert.AreEqual(KnockedOutWords.Says(ClassId.Healer), line.text);
+
+            ControlBindings.SetActiveDevice(ControlDevice.Gamepad);
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            c.Board.Tick(4, ClassId.Builder, "", false);
+            Assert.AreSame(c.Board.Tiles[3], c.Board.Tiles[4].FindSelectableOnLeft(), "a controller's cross goes from face to face");
+            c.Board.Tiles[4].Painted(true);
+            c.Board.Tiles[3].Painted(true);
+            Assert.AreEqual(KnockedOutWords.Says(ClassId.Demolitions), line.text, "and the words go with its ring");
             c.Board.Close();
         }
 
@@ -273,11 +311,10 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(Find("Seconds").gameObject.activeInHierarchy, "he is back: no seconds");
             Assert.IsFalse(Find("Title").gameObject.activeInHierarchy, "nor is he knocked out");
             Assert.IsTrue(Find("Pick").gameObject.activeInHierarchy);
-            Assert.AreEqual(KnockedOutWords.ForNext, Find("Pick").text);
+            Assert.AreEqual(KnockedOutWords.ForNow, Find("Pick").text, "here he changes on the spot, so not a word of a next time");
             Assert.LessOrEqual(Find("Pick").preferredWidth, KnockedOutBoard.PickW, "it fits beside the keys");
             Assert.IsTrue(KnockedOutBoard.Shown, "his own card, which lies there, rests");
-            c.Board.Tiles[2].Painted(true);
-            c.Board.Tiles[3].Painted(true);
+            c.Board.Tiles[3].Pointed();
             Assert.AreEqual(KnockedOutWords.Says(ClassId.Demolitions), Find("Pick").text, "he can read what each one does");
             c.Board.Open(MenuLookTests.Sandbox(), 0);
             Assert.IsTrue(Find("Seconds").gameObject.activeInHierarchy, "the next time as before");

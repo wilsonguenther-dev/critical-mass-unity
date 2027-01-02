@@ -277,6 +277,52 @@ namespace CriticalMass.Runtime.Tests.Demo
             StringAssert.Contains("next time", KnockedOutWords.ForNext);
         }
 
+        /// <summary>Every class whose dig key has a wait shows it on the card, with the seconds the refusal gives; the others have none.</summary>
+        [Test]
+        public void TheWaitOfTheDigKeyIsKnownForEveryClassThatHasOne()
+        {
+            World w = Demo();
+            Actor a = w.Actors[0];
+            int ticks = (int)(2.5 * w.Config.SimHz);
+            w.Demolitions.TntReadyTick[0] = w.Healer.PurifyReadyTick[0] = w.Tick + ticks;
+            foreach (ClassId cls in ClassIds.All)
+            {
+                a.Cls = cls;
+                bool waits = cls == ClassId.Demolitions || cls == ClassId.Healer;
+                Assert.AreEqual(waits ? CriticalMass.Runtime.Flow.MatchSpeed.ToReal(2.5) : 0, DigKeyWait.Seconds(w, 0), 1e-3, cls.ToString());
+            }
+            a.Cls = ClassId.Demolitions;
+            a.Alive = false;
+            Assert.AreEqual(0, DigKeyWait.Seconds(w, 0), "knocked out: no count");
+            a.Alive = true;
+            w.Demolitions.TntReadyTick[0] = w.Tick;
+            Assert.AreEqual(0, DigKeyWait.Seconds(w, 0));
+        }
+
+        /// <summary>A click on a face said "Next life" and he came back as his old class; the key beside it changed him at once. In a sandbox match both
+        /// do what the key did, whether he is down or stands again.</summary>
+        [Test]
+        public void AClickOnAFaceDoesWhatItsKeyDoes([Values] bool down)
+        {
+            World w = Demo();
+            Actor a = w.Actors[0];
+            Assert.AreNotEqual(ClassId.Demolitions, a.Cls);
+            if (down)
+            {
+                a.Alive = false;
+                a.Hp = 0;
+                a.RespawnIn = 4;
+            }
+            Assert.IsTrue(ClassSelect.AtOnce(w, ClassId.Demolitions));
+            SimStep.Step(w);
+            Assert.IsTrue(a.Alive);
+            Assert.AreEqual(ClassId.Demolitions, a.Cls);
+            StringAssert.DoesNotContain("next time", KnockedOutWords.ForNow);
+
+            World match = World.CreateWorld(new WorldOptions { Config = GameConfig.CreateDefault(), Seed = 7, TeamSize = 2 });
+            Assert.IsFalse(ClassSelect.AtOnce(match, ClassId.Demolitions), "another match has no such command: there the pick waits");
+        }
+
         // ---------------------------------------------------------------- -findMe
 
         [Test]
