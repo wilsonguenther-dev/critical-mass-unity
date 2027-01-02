@@ -29,6 +29,7 @@ namespace CriticalMass.Runtime.Game
             yield return Reach("reach-out-match-point", mine, 79, 300, 200, 0.6);
             yield return Until(() => false, 2.5);
             yield return Shoot("reach-out-leader", () => !ReachLine.On || ReachLine.Words.Length > 0, "no line");
+            Scene(!ReachLine.On || ReachLine.Words.Length > 0, "reach-out-leader: no line with the switch on");
             EndClip();
 
             yield return FreshMatch();
@@ -61,6 +62,7 @@ namespace CriticalMass.Runtime.Game
             Kaiju.DamageKaiju(World, 0, k.MaxHp * 10);
             yield return Until(() => false, 2);
             yield return Shoot("card-down-less", () => k.KoIn > 0 && k.KoIn < World.Config.MatchSeconds - World.Match.Time, "it is up, or down past the whistle");
+            Scene(k.KoIn > 0, "card-down-less: the kaiju did not go down");
             World.Match.Time = World.Config.MatchSeconds - 30;
             yield return Until(() => false, 2);
             yield return Shoot("card-down-past-whistle", () => k.KoIn > World.Config.MatchSeconds - World.Match.Time, "it gets up before the whistle");

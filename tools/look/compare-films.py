@@ -5,11 +5,17 @@ BEFORE and AFTER are two film folders of the demo-look run: whole ones (match/, 
 (world-cams-no-water and world-cams, to see one look off and on). Pictures and films pair up by set and name; the step number in front
 of a name does not count, so a stop added in between moves nothing. The same name twice in a set pairs in its order. What only one
 side has is listed at the end. The page links to the files where they lie: keep it on the Mac that has both folders.
-Click a pair to see it large; space or a click changes between before and after, Escape closes."""
+Click a pair to see it large; space or a click changes between before and after, Escape closes.
+
+A tour part whose scene did not come about writes "[CM.Tour] PART-FAILED <part>: <why>" into its Player.log (DemoTour, TourChecks.Line).
+Every such line on either side is printed as "compare-films: PART-FAILED <before|after> <set> <part>: <why>" and listed at the top of the
+page; the page is still written, and the exit code is then 3 (0 when every part came about, 1 on a wrong folder)."""
 import argparse, html, os, re, sys
 from urllib.parse import quote
 
 PICTURES, FILMS = ('.jpg', '.jpeg', '.png'), ('.mp4',)
+FAILED = re.compile(r'\[CM\.Tour\] PART-FAILED (\S+): (.*)$')
+PARTS_FAILED = 3
 NUMBER = re.compile(r'^((?:tour|world|flow|shot)-)?\d+-')
 
 
@@ -24,6 +30,30 @@ def set_of(root, folder):
     if 'data' in parts:
         parts = parts[:parts.index('data')]
     return parts[-1] if parts else ''
+
+
+def failed_line(line):
+    """(part, why) of a PART-FAILED line, anywhere in the line; None for any other line."""
+    m = FAILED.search(line.rstrip('\r\n'))
+    return (m.group(1), m.group(2).strip()) if m else None
+
+
+def failed_parts(root):
+    """[(set, part, why)] of every PART-FAILED line in the logs under root, once each, in order. The first log of a run played twice
+    (Player-first.log) is left out: the second run is the one filmed."""
+    found = []
+    for folder, dirs, files in os.walk(root):
+        dirs.sort()
+        for f in sorted(files):
+            if not f.endswith('.log') or f.endswith('-first.log'):
+                continue
+            with open(os.path.join(folder, f), encoding='utf-8', errors='replace') as h:
+                for line in h:
+                    got = failed_line(line)
+                    row = (set_of(root, folder),) + got if got else None
+                    if row and row not in found:
+                        found.append(row)
+    return found
 
 
 def collect(root):
@@ -142,9 +172,17 @@ def main():
     text, both, gone, new = page_of(a.before, a.after, a.out)
     if both == 0:
         sys.exit(f'compare-films: nothing in the two folders has the same name ({gone} only before, {new} only after)')
+    failed = [('before',) + r for r in failed_parts(a.before)] + [('after',) + r for r in failed_parts(a.after)]
+    if failed:
+        rows = ''.join(f'<li>{html.escape(side)} {html.escape(s)} <b>{html.escape(part)}</b>: {html.escape(why)}</li>' for side, s, part, why in failed)
+        text = text.replace('<input type="search"', f'<p><b>{len(failed)} tour parts whose scene did not come about:</b></p><ul>{rows}</ul><input type="search"', 1)
     with open(a.out, 'w', encoding='utf-8') as f:
         f.write(text)
     print(f'{both} pairs, {gone} only before, {new} only after: {os.path.abspath(a.out)}')
+    for side, s, part, why in failed:
+        print(f'compare-films: PART-FAILED {side} {s or "."} {part}: {why}')
+    if failed:
+        sys.exit(PARTS_FAILED)
 
 
 if __name__ == '__main__':

@@ -111,7 +111,9 @@ namespace CriticalMass.Runtime.Game
                 for (int i = 0; i < parts.Count; i++)
                 {
                     if (i > 0 && !(parts[i] == "dig" && parts[i - 1] == "loads")) yield return FreshMatch();
-                    if (!InSandbox()) { Miss(parts[i], "no match to film it in"); continue; }
+                    _part = parts[i];
+                    _scenes = 0;
+                    if (!InSandbox()) { Miss(parts[i], "no match to film it in"); PartDone(parts[i]); continue; }
                     if (parts[i] == "loads") yield return LoadStop();
                     else if (parts[i] == "dig") yield return DigStops();
                     else if (parts[i] == "slam") yield return SlamStops();
@@ -149,6 +151,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "his-hill-rule") yield return HisHillRuleStops();
                     else if (parts[i] == "egg-trail") yield return EggTrailStops();
                     EndClip();
+                    PartDone(parts[i]);
                     _slow = 1;
                 }
             }

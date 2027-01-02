@@ -131,6 +131,7 @@ namespace CriticalMass.Runtime.Game
             if (_whole) CloseWholeMatch(); else StopRecorder();
             Time.captureFramerate = 0;
             int code = AutoplayArgs.ExceptionCount > 0 ? AutoplayArgs.ExitExceptions : AutoplayArgs.ExitClean;
+            Debug.Log(TourChecks.Summary(_failedParts));
             Debug.Log($"{LogTag} {why}: {_reached} REACHED, {_missed} NOT REACHED, exceptions={AutoplayArgs.ExceptionCount} errors={AutoplayArgs.ErrorCount} exit={code}");
             Application.Quit(code);
 #if UNITY_EDITOR
@@ -1000,6 +1001,35 @@ namespace CriticalMass.Runtime.Game
         {
             if (ok) _reached++; else _missed++;
             Debug.Log($"{LogTag} {id} {(ok ? "REACHED" : "NOT REACHED: " + why)} ({numbers})");
+        }
+
+        // ---------------------------------------------------------------- did the part's scene come about
+
+        /// <summary>The part being filmed, how many of its scenes have been checked, and the parts whose scene did not come about.</summary>
+        string _part;
+        int _scenes;
+        readonly List<string> _failedParts = new List<string>();
+
+        /// <summary>One scene of the part being filmed, checked from the state it left: when it did not come about, one error line says why.</summary>
+        void Scene(bool ok, string why)
+        {
+            _scenes++;
+            if (!ok) PartFailed(_part ?? "unnamed", why);
+        }
+
+        /// <summary>After a part: a part with a postcondition (TourChecks.Scenes) whose scenes were not all checked ended before one of them.</summary>
+        void PartDone(string part)
+        {
+            string why = TourChecks.Verdict(part, _scenes);
+            if (why != null) PartFailed(part, why);
+            _part = null;
+        }
+
+        /// <summary>A part whose scene did not come about: one error line with a fixed start, and the part is named in the summary at the end.</summary>
+        void PartFailed(string part, string why)
+        {
+            if (!_failedParts.Contains(part)) _failedParts.Add(part);
+            Debug.LogError(TourChecks.Line(part, why));
         }
 
         // ---------------------------------------------------------------- waiting

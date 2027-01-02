@@ -54,6 +54,8 @@ namespace CriticalMass.Runtime.Game
                 yield return Frames(2);
             }
             yield return Shoot(name, () => World.Map.Cells[at.Cz * World.Map.Width + at.Cx] == before, "it changed while the film looked at it");
+            Scene(SegmentClear.Blocks(before) && World.Map.Cells[at.Cz * World.Map.Width + at.Cx] == before,
+                $"{name}: the square at ({at.Cx}, {at.Cz}) is {(SegmentClear.Blocks(before) ? "no longer what the film looked at" : "not a wall")}");
         }
     }
 }

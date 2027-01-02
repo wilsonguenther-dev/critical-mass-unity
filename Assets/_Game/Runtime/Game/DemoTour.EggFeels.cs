@@ -112,6 +112,7 @@ namespace CriticalMass.Runtime.Game
                 yield return Until(() => World.Match.Hatched || at - World.Match.Time <= 0.35, 5);
                 yield return Shoot(name + "-hatch-before", () => !World.Match.Hatched, "it hatched early");
                 yield return Until(() => World.Match.Hatched, 4);
+                Scene(World.Match.Hatched, $"{name}: the egg did not hatch in front of the lens");
                 double from = World.Match.Time;
                 foreach (double since in new[] { 0.1, 0.5, 1.0, 2.0 })
                 {

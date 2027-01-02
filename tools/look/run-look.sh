@@ -83,8 +83,9 @@ while IFS='|' read -r name limit cls args; do
     [[ -n "$again" ]] && echo "- played twice: the runner's virtual graphics driver stopped the first run ($again); see Player-first.log"
     echo "- graphics device: ${gpu:-not named in the log}; $verdict"
     echo "- exception lines: $(grep -a -cE '^[A-Za-z.]*Exception(:|$)' "$log")"
+    echo "- tour parts whose scene did not come about: $(grep -a -c '\[CM\.Tour\] PART-FAILED' "$log")"
     echo '```'
-    grep -a -E 'SANDBOX|MATCH END|TIMEOUT|QUIT exit|NOT REACHED|\[CM\.FlowShots\] done|\[CM\.DemoTour\]|\[CM\.WorldTour\]|\[CM\.PoseDoctor\] VERDICT|\[CM\.MatchVideo\]|^[A-Za-z.]*Exception(:|$)|invalid pass|[Ss]hader.*error' "$log" | cut -c1-300 | head -400
+    grep -a -E 'SANDBOX|MATCH END|TIMEOUT|QUIT exit|NOT REACHED|\[CM\.FlowShots\] done|\[CM\.DemoTour\]|\[CM\.Tour\]|\[CM\.WorldTour\]|\[CM\.PoseDoctor\] VERDICT|\[CM\.MatchVideo\]|^[A-Za-z.]*Exception(:|$)|invalid pass|[Ss]hader.*error' "$log" | cut -c1-300 | head -400
     [[ -f "$dir/sound.txt" ]] && cat "$dir/sound.txt"
     echo '```'
   } >> "$SUM"
