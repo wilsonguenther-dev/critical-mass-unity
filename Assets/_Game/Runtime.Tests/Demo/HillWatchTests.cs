@@ -310,28 +310,30 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheShadowsReachAsFarAsThePictureAndAreGivenBack()
         {
-            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
-            if (asset == null) Assert.Ignore("no render pipeline here");
+            UnityEngine.Rendering.RenderPipelineAsset asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            System.Reflection.PropertyInfo reach = asset != null ? asset.GetType().GetProperty("shadowDistance") : null;   // this assembly does not know the pipeline's own types
+            if (reach == null) Assert.Ignore("no render pipeline with shadows here");
+            float Now() => (float)reach.GetValue(asset);
             ViewZoom.Watch(1);
-            float was = asset.shadowDistance;
+            float was = Now();
             try
             {
                 ViewZoom.Watch(1.75);
-                Assert.AreEqual(was * 1.75f, asset.shadowDistance, 1e-3f);
+                Assert.AreEqual(was * 1.75f, Now(), 1e-3f);
                 ViewZoom.Watch(1.75);
-                Assert.AreEqual(was * 1.75f, asset.shadowDistance, 1e-3f, "asked twice it is not twice as far");
+                Assert.AreEqual(was * 1.75f, Now(), 1e-3f, "asked twice it is not twice as far");
                 ViewZoom.Watch(1);
-                Assert.AreEqual(was, asset.shadowDistance, 0f, "the wait is over");
+                Assert.AreEqual(was, Now(), 0f, "the wait is over");
                 ViewZoom.Watch(1.75);
                 ViewZoom.Leave();
-                Assert.AreEqual(was, asset.shadowDistance, 0f, "the camera goes, with the match or the scene");
+                Assert.AreEqual(was, Now(), 0f, "the camera goes, with the match or the scene");
                 ViewZoom.Watch(0.5);
-                Assert.AreEqual(was, asset.shadowDistance, 0f, "never nearer");
+                Assert.AreEqual(was, Now(), 0f, "never nearer");
             }
             finally
             {
                 ViewZoom.Watch(1);
-                asset.shadowDistance = was;
+                reach.SetValue(asset, was);
             }
         }
     }
