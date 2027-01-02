@@ -265,7 +265,7 @@ namespace CriticalMass.Runtime.Menus
                 YouTally = Line(p, "You Tally", TallyPx, BoldX(1) + 222f, BoldY(1) + 168f);
 
                 KaijuPicture = new PictureSlot(p, "Kaiju Picture", BoldX(2) + 30f, BoldY(2) + 28f, 150f);
-                _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
+                _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 80f);
                 KaijuLine = Line(p, "Kaiju Line", 44, BoldX(2) + 222f, BoldY(2) + 148f);
                 TipLine = Line(p, "Tip Line", TallyPx, BoldX(2) + 222f, BoldY(2) + 168f);
                 DemoHudUi.Show(TipLine, false);

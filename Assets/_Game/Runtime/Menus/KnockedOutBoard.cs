@@ -158,7 +158,7 @@ namespace CriticalMass.Runtime.Menus
             Glyph(_pad, "Take", "<Gamepad>/buttonSouth", 166f);
             Device();
             float each = (W - 60f) / ClassIds.All.Count;
-            for (int i = 0; i < ClassIds.All.Count; i++) Tile(row, i, 30f + i * each + 5f, 58f, each - 10f, 112f, pick);
+            for (int i = 0; i < ClassIds.All.Count; i++) Tile(row, i, 30f + i * each + 5f, 55f, each - 10f, 112f, pick);
             _top = top;
             _row = row;
             TvSpace tv = page.GetComponentInParent<TvSpace>(true);
@@ -269,7 +269,7 @@ namespace CriticalMass.Runtime.Menus
             skin.Carry(head.rectTransform);
             skin.Carry(number.rectTransform);
             DemoHudUi.Words(row, "Name " + cls, MenuLook.Letters, 28, MenuLook.Cream, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 25f, w + 9f, KillWords.ClassName(cls), bold ? 0f : -1f);
-            Body(row, "Does " + cls, 24, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 50f, w + 8f, KnockedOutWords.Does[i]).color = bold ? BoldLook.Soft : MenuLook.Heading;
+            Body(row, "Does " + cls, 24, TextAnchor.MiddleCenter, x + w * 0.5f, y + h + 54f, w + 8f, KnockedOutWords.Does[i]).color = bold ? BoldLook.Soft : MenuLook.Heading;
             Text now = DemoHudUi.Words(hit.transform, "Now", CMTokens.Ui, 28, BoldLook.Gold.Face, TextAnchor.MiddleRight, w - 14f, 18f, 90f, KnockedOutWords.Now, 0f);
             if (bold) BoldLook.OnPicture(now, 4f);
             DemoHudUi.Show(now, false);
