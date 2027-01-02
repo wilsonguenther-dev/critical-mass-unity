@@ -1,3 +1,4 @@
+using CriticalMass.Runtime.Camera;
 using CriticalMass.Runtime.View.Demo;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -159,6 +160,84 @@ namespace CriticalMass.Runtime.Tests.Demo
             p.Decide(0, 0, 7, 0, false, 2.5, 100);
             p.Point(dt, out double first, out _);
             Assert.Less(first / dt, 0.01);
+        }
+
+        // ---- the framing: the whole hill clear of the board (the integrator saw the board cover its lower half)
+
+        static readonly int[,] Sizes = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 }, { 3440, 1440 } };
+
+        [Test]
+        public void TheWholeHillAndItsFightersClearTheBoardAtEverySize()
+        {
+            double r = GameConfig.CreateDefault().Hill.Radius;
+            foreach (double boardTop in new[] { HillFrame.BoardTopRef, 478.0, HillFrame.BoardTopTvRef })
+                for (int i = 0; i < Sizes.GetLength(0); i++)
+                {
+                    double w = Sizes[i, 0], h = Sizes[i, 1], aspect = w / h;
+                    HillFrame.Band(w, h, boardTop, out double top, out double bottom);
+                    string at = w + "x" + h + " board at " + boardTop;
+                    Assert.IsTrue(HillFrame.Solve(aspect, top, bottom, r, GameplayCamera.Distance, true, out double c, out double back), at);
+                    Assert.LessOrEqual(back, HillFrame.MostBack + 1e-9, at);
+                    HillFrame.Span(c, r, GameplayCamera.Distance * back, aspect, out double hillTop, out double hillBottom, out double side);
+                    Assert.Less(hillBottom, bottom - HillFrame.Margin + 1e-6, "the hill's lowest point is over the board: " + at);
+                    Assert.Greater(hillTop, top + HillFrame.Margin - 1e-6, "and under the top panels: " + at);
+                    Assert.Less(side, 1.0, "and inside the sides: " + at);
+                    Assert.Less(hillBottom * h, boardTop * h / 1080.0 + 0.5, "in pixels too: " + at);
+                }
+        }
+
+        [Test]
+        public void TheBoardIsTheSameShareOfTheHeightAtEverySize()
+        {
+            HillFrame.Band(1920, 1080, HillFrame.BoardTopRef, out double top, out double bottom);
+            for (int i = 0; i < Sizes.GetLength(0); i++)
+            {
+                HillFrame.Band(Sizes[i, 0], Sizes[i, 1], HillFrame.BoardTopRef, out double t, out double b);
+                Assert.AreEqual(top, t, 1e-9);
+                Assert.AreEqual(bottom, b, 1e-9);
+            }
+        }
+
+        [Test]
+        public void WithoutTheCamerasHookItOnlyMovesTheHillUp()
+        {
+            HillFrame.Band(1920, 1080, HillFrame.BoardTopRef, out double top, out double bottom);
+            bool fits = HillFrame.Solve(16.0 / 9, top, bottom, 6, GameplayCamera.Distance, false, out double c, out double back);
+            Assert.AreEqual(1, back, "it does not stand back by itself");
+            Assert.IsFalse(fits, "at the match's own distance the hill is taller than the room over the board");
+            HillFrame.Span(c, 6, GameplayCamera.Distance, 16.0 / 9, out double t, out double b, out _);
+            Assert.AreEqual((top + bottom) * 0.5, (t + b) * 0.5, 1e-4, "its middle is in the middle of the free part");
+            Assert.Greater(c, CameraFollowTarget.WatchNearer, "higher than where it stood before");
+        }
+
+        [Test]
+        public void StandingBackIsCalmAndSettlesOnce()
+        {
+            var p = new HillPlan();
+            const double dt = 1.0 / 240;
+            for (double back = 1.1; back <= HillFrame.MostBack + 1e-9; back += 0.2)
+            {
+                p.Decide(0, 0, 6, 0, false, 2.5 - 0.05, 100, back);
+                Assert.IsTrue(p.Leaves, "back " + back);
+                Assert.LessOrEqual(p.Seconds, HillWatch.MostSeconds);
+                Assert.AreEqual(1, p.BackAt(0), 1e-12);
+                Assert.AreEqual(back, p.BackAt(p.Seconds), 1e-9);
+                double was = 1;
+                for (double t = dt; t <= p.Seconds + dt; t += dt)
+                {
+                    double now = p.BackAt(t);
+                    Assert.GreaterOrEqual(now, was - 1e-12, "it only goes back, never in and out");
+                    Assert.LessOrEqual(System.Math.Log(now / was) / dt, HillWatch.PullRate + 1e-3, "back " + back + " at " + t);
+                    was = now;
+                }
+            }
+            p.Decide(0, 0, 1, 0, false, 2.5, 100, 2);
+            Assert.Greater(p.Seconds, 0, "near the hill it still glides when it stands back");
+            p.Decide(0, 0, 20, 0, true, 2.5, 100, 2);
+            Assert.IsTrue(p.Cut);
+            Assert.AreEqual(2, p.BackAt(0), 1e-12, "reduced motion: at once");
+            p.Reset();
+            Assert.AreEqual(1, p.Back);
         }
 
         // ---- the words

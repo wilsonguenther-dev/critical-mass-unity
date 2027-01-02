@@ -1,5 +1,6 @@
 using CriticalMass.Runtime.Audio.Sound;
 using CriticalMass.Runtime.View.Demo;
+using CriticalMass.Sim.Config;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -70,6 +71,22 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.LessOrEqual(EggFeels.Kick(1000, true), EggFeels.KickMost);
             Assert.AreEqual(0f, EggFeels.Share(0, 0));
             Assert.AreEqual(0.25f, EggFeels.Share(1, 3), 1e-5f);
+        }
+
+        [Test]
+        public void BothSidesRingsAreTheSameButForTheirColour()
+        {
+            // the integrator saw Crimson's ring thin and gone after half a second, Azure's strong
+            EggFeels.RingLook azure = EggFeels.Ring(TeamId.Azure), crimson = EggFeels.Ring(TeamId.Crimson);
+            Assert.AreEqual(azure.Band, crimson.Band, "width");
+            Assert.AreEqual(azure.Reach, crimson.Reach, "how far it runs out");
+            Assert.AreEqual(azure.Bright, crimson.Bright, "brightness");
+            Assert.AreEqual(azure.Halo, crimson.Halo, "halo");
+            Assert.AreEqual(azure.Strength, crimson.Strength, "strength");
+            Assert.AreEqual(azure.Seconds, crimson.Seconds, "the flash's time");
+            Assert.AreEqual(azure.TallySeconds, crimson.TallySeconds, "the ring round the egg's time");
+            Assert.GreaterOrEqual(crimson.TallySeconds, 1.5f, "it stays well past half a second");
+            Assert.AreNotEqual(CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Azure), CriticalMass.Runtime.Hud.Style.CMTokens.Team(TeamId.Crimson), "the hue is the side's");
         }
 
         [Test]

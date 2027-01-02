@@ -18,8 +18,8 @@ namespace CriticalMass.Runtime.View.Demo
     /// The switch for feeding the egg that answers, and its numbers. On: what a fighter brings flies from his hands into the egg
     /// in an arc; the egg gives with a squash and settles a little bigger, as big as the hatch is near; it glows in the colour of
     /// the side it leans to, brighter the more it has grown, with a soft flash in the feeder's colour each time; a note rises with
-    /// the hatch's nearness, another sound tells of the last stretch and one more the moment it is full; the feeder sees his side's
-    /// part of the egg tick up in a ring round it. Off: the egg exactly as it was. View and sound only: the rules never see it.
+    /// the hatch's nearness, another sound tells of the last stretch and one more the moment it is full; each load ticks its side's
+    /// part of the egg up in a ring round it, the same ring for both sides. Off: the egg exactly as it was. View and sound only: the rules never see it.
     /// The egg's look has the owners' yes, so this waits for theirs: <see cref="Default"/> = false. A game started with -eggFeels has
     /// it; tests, pictures and the Editor set <see cref="Override"/>.
     /// </summary>
@@ -94,6 +94,19 @@ namespace CriticalMass.Runtime.View.Demo
             float k = Squash(amp, since), g = 1f + Mathf.Max(0f, grown);
             return new Vector3(g * (1f + 0.5f * k), g * (1f - k), g * (1f + 0.5f * k));
         }
+
+        /// <summary>How a load's ring looks: the flash's ring over the paving (its band, how far it runs out, how bright, its halo, how
+        /// strong) and the ring round the egg that ticks up the side's part (TallySeconds).</summary>
+        public struct RingLook
+        {
+            public float Band, Reach, Bright, Halo, Strength, Seconds, TallySeconds;
+        }
+
+        /// <summary>The ring of a load: the same width, brightness and time for every side, only its colour (CMTokens.Team) differs. It
+        /// once hung on whether the player fed it himself, and in the films that was always Azure: Crimson's was thin and gone in half a
+        /// second.</summary>
+        public static RingLook Ring(TeamId team) =>
+            new RingLook { Band = 0.16f, Reach = 1.9f, Bright = 0.9f, Halo = 0.55f, Strength = 1f, Seconds = PulseSeconds, TallySeconds = TallySeconds };
 
         /// <summary>A team's part of what the egg was given, 0..1 (0 when nobody has fed it).</summary>
         public static float Share(double mine, double theirs) => mine + theirs > 0 ? Mathf.Clamp01((float)(mine / (mine + theirs))) : 0f;
@@ -407,15 +420,13 @@ namespace CriticalMass.Runtime.View.Demo
             float amp = EggFeels.Kick(l.Units, l.Mine) * (FeelGate.ReduceMotion ? 0.35f : 1f);
             EggFeels.Push(amp, now);
             _grownTo = Mathf.Max(_grownTo, EggFeels.Grows * p);
-            AddPulse(CMTokens.Team(l.Team), l.Mine ? 1f : 0.6f, l.Mine, now);
-            if (l.Mine)
-            {
-                _tallyAt = now;
-                _tallyFrom = l.Before;
-                _tallyTo = l.After;
-                _tallyTeam = l.Team;
-                _tallyLoad = l.Id;
-            }
+            AddPulse(CMTokens.Team(l.Team), EggFeels.Ring(l.Team).Strength, l.Mine, now);
+            // every side's load ticks its side's part up round the egg, in the same ring (EggFeels.Ring)
+            _tallyAt = now;
+            _tallyFrom = l.Before;
+            _tallyTo = l.After;
+            _tallyTeam = l.Team;
+            _tallyLoad = l.Id;
             bool near = EggFeels.Near(left);
             if (l.Mine && !near && ClassFunStreams) return;   // ClassFun's notes are his
             if (l.Mine && now - _lastOwnNote < 0.1f) return;     // never two of his own on top of each other
@@ -527,7 +538,8 @@ namespace CriticalMass.Runtime.View.Demo
         {
             const float tau = Mathf.PI * 2f;
             bool calm = FeelGate.ReduceFlashing;
-            float seconds = EggFeels.PulseSeconds * (calm ? 1.5f : 1f);
+            EggFeels.RingLook look = EggFeels.Ring(TeamId.Azure);   // the same for both sides; only the colour is the side's
+            float seconds = look.Seconds * (calm ? 1.5f : 1f);
             for (int i = 0; i < _pulses.Length; i++)
             {
                 ref Pulse q = ref _pulses[i];
@@ -535,11 +547,11 @@ namespace CriticalMass.Runtime.View.Demo
                 float t = (now - q.At) / seconds;
                 if (t >= 1f || t < 0f) { q.Strength = 0f; continue; }
                 float open = 1f - (1f - t) * (1f - t), fade = (1f - t) * (1f - t);
-                float halo = (q.Mine ? 0.55f : 0.32f) * Mathf.Min(1f, q.Strength) * (calm ? 0.5f : 1f) * fade;
+                float halo = look.Halo * Mathf.Min(1f, q.Strength) * (calm ? 0.5f : 1f) * fade;
                 _air.Add = 255;
                 _air.Ring(egg, right, up, 0f, 1.0f + 1.2f * open, 0f, tau, 24, A(q.Col, halo), A(q.Col, 0f));
                 _air.Add = 0;
-                float r = 1.2f + (q.Mine ? 1.9f : 1.3f) * open, band = q.Mine ? 0.16f : 0.1f, ring = (q.Mine ? 0.9f : 0.55f) * (1f - t);
+                float r = 1.2f + look.Reach * open, band = look.Band, ring = look.Bright * (1f - t);
                 _ground.Ring(paving, Vector3.right, Vector3.forward, r - band - 0.06f, r + 0.06f, 0f, tau, Round, A(FxScene.Navy, 0.7f * ring));
                 _ground.Ring(paving + Vector3.up * 0.005f, Vector3.right, Vector3.forward, r - band, r, 0f, tau, Round, A(q.Col, ring));
             }
@@ -550,8 +562,9 @@ namespace CriticalMass.Runtime.View.Demo
         void Tally(World w, Vector3 paving, UnityEngine.Camera cam, float now)
         {
             float age = now - _tallyAt;
-            if (age < 0f || age > EggFeels.TallySeconds) return;
-            float shown = Mathf.Clamp01(age / 0.12f) * (1f - Mathf.Clamp01((age - (EggFeels.TallySeconds - 0.4f)) / 0.4f));
+            float tally = EggFeels.Ring(_tallyTeam).TallySeconds;
+            if (age < 0f || age > tally) return;
+            float shown = Mathf.Clamp01(age / 0.12f) * (1f - Mathf.Clamp01((age - (tally - 0.4f)) / 0.4f));
             if (shown <= 0f) return;
             int n = 1;
             for (int i = 0; i < _loads.Count; i++) if (_loads[i].Id == _tallyLoad) n = Math.Max(1, _loads[i].N);
@@ -574,7 +587,7 @@ namespace CriticalMass.Runtime.View.Demo
             float head = Mathf.Min(0.12f, tau * share);
             _ground.Add = 255;
             _ground.Ring(over + Vector3.up * 0.002f, Vector3.right, Vector3.forward, TallyIn - 0.03f, TallyOut + 0.03f, top - tau * share, top - tau * share + head, 3,
-                A(team, 0.9f * shown * (1f - Mathf.Clamp01(age / EggFeels.TallySeconds) * 0.5f)));
+                A(team, 0.9f * shown * (1f - Mathf.Clamp01(age / tally) * 0.5f)));
             _ground.Add = 0;
         }
 
