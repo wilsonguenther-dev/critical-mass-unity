@@ -221,6 +221,18 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void AResultsPageStillFadingInIsNotQuiet()
+        {
+            // hunt 3 G2: the state is Results from the whistle, the page only fully shown a fade later
+            Assert.AreEqual(QuietMoment.None, TierWait.Moment(false, false, false, false, TierWait.MatchSeen(false, true, false)), "fading in: the match is still seen");
+            Assert.AreEqual(QuietMoment.Results, TierWait.Moment(false, false, true, false, TierWait.MatchSeen(false, true, true)), "fully shown: results");
+            Assert.AreEqual(QuietMoment.LoadingCard, TierWait.Moment(false, true, false, false, TierWait.MatchSeen(false, true, false)), "an opaque card still counts");
+            Assert.IsTrue(TierWait.MatchSeen(true, false, false), "a match");
+            Assert.IsFalse(TierWait.MatchSeen(false, false, false), "a menu");
+            Assert.AreEqual(QuietMoment.Menu, TierWait.Moment(false, false, false, false, TierWait.MatchSeen(false, false, false)));
+        }
+
+        [Test]
         public void TheQualityLineKeepsAFailureAndLeavesWithItsPage()
         {
             Assert.AreEqual("Settings could not be saved.\n" + FrameGovernor.QualityLine,

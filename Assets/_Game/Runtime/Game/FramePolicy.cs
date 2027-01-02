@@ -702,6 +702,10 @@ namespace CriticalMass.Runtime.Game
             return matchOnScreen ? QuietMoment.None : QuietMoment.Menu;
         }
 
+        /// <summary>hunt 3 (G2): is the match still seen (pure)? In a match (or none), and while the results page fades in over the
+        /// last picture of it: until that page is fully shown it is neither results nor a menu.</summary>
+        public static bool MatchSeen(bool inMatch, bool resultsState, bool resultsShown) => inMatch || resultsState && !resultsShown;
+
         /// <summary>The moment in words, for the log.</summary>
         public static string Words(QuietMoment m)
         {

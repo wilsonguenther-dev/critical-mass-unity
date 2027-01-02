@@ -488,9 +488,11 @@ namespace CriticalMass.Runtime.Game
             Flow.FlowState f = Flow.GameFlow.State;
             // hunt 2 (F1): results and pause count only once their page is fully faded in; closed before that, the rebuild stays owed
             // to the next quiet moment (the next match is built at it between scenes in any case).
-            bool results = f == Flow.FlowState.Results && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
+            // hunt 3 (G2): while it fades in the state is already Results, so it must count as the match still seen, not as a menu.
+            bool inResults = f == Flow.FlowState.Results;
+            bool results = inResults && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
             return TierWait.Moment(false, Menus.LoadingScreen.Opaque, results, CriticalMass.Runtime.Menu.PauseMenu.Opaque,
-                f == Flow.FlowState.Match || f == Flow.FlowState.Off);
+                TierWait.MatchSeen(f == Flow.FlowState.Match || f == Flow.FlowState.Off, inResults, results));
         }
 
         /// <summary>Every frame: his own change one frame after its line; an owed tier at the first quiet moment, once.</summary>
