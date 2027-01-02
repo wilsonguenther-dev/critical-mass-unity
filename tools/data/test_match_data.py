@@ -59,6 +59,20 @@ class Data(unittest.TestCase):
         m = self.match(now=lambda t: (5 + t % 2 * 0.9, 5, "Contested"))
         self.assertEqual(d.leads(m.now), [], "less than a second is no lead")
 
+    def test_is_it_still_open(self):
+        # Azure has 100 points after 100 s, then only Crimson scores: level at 200, Crimson wins 140 to 100 at 240
+        long = dict(seconds=240, now=lambda t: (min(t, 100), max(0, t - 100), "Azure"), more=[(0, ["head", "match-seconds", "240"])])
+        m = self.match(**long)
+        m.end = (m.end[0], "Crimson", *m.end[2:])
+        self.assertEqual(d.late(m), {120: ("Azure", 80.0, True, 1, False), 90: ("Azure", 50.0, True, 1, False), 60: ("Azure", 20.0, True, 1, False)})
+        n = d.numbers(m)
+        self.assertEqual((n["gap, a minute left"], n["open, a minute left"], n["late lead changes"]), (20, 1, 1))
+        self.assertIn("1:30", r.part_late([m]))
+        far = self.match(seconds=240, now=lambda t: (t, 0, "Azure"), more=long["more"])
+        self.assertEqual(d.late(far)[60], ("Azure", 180.0, False, 0, True))
+        self.assertEqual(d.late(self.match()), {}, "the length of the match is not known")
+        self.assertIsNone(d.numbers(self.match())["open, a minute left"])
+
     def test_excitement_is_the_formula(self):
         self.assertEqual([d.near(x) for x in (0, 6, 12, 18, 40)], [1, 1, 0.5, 0, 0])
         m = self.match(events=[(10, "Hit", 11, 1, 5 + 12, 5, 9), (20, "Hit", 11, 0, 35, 5, 9), (30, "Topple", 1, 0, 5, 5, -2), (40, "Hatch", -1, -1, 20, 1, 0), (50, "Ability", 0, -1, 5, 5, 1)])

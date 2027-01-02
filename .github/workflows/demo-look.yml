@@ -77,6 +77,7 @@ jobs:
           # - { part: guard-nest, sets: 'guard-nest|guard-nest-on' }   # needs a build with DemoTour part guard-nest (branch demo/plain-words-2)
           # - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }   # needs a build with DemoTour part egg-feels (release after e2ae038f)
           # - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }   # needs a build with DemoTour part hill-watch (branch demo/a1-look-at-the-hill)
+          # - { part: reach-line, sets: 'reach-line|reach-line-on' }   # needs a build with DemoTour part reach-line (branch demo/a1-reach-line)
           # - { part: match-two, sets: 'whole-match-before' }
           # - { part: tour, sets: 'smoke|demo-tour-720' }
           # - { part: signs, sets: 'demo-tour-signs' }

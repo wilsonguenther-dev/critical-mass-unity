@@ -26,6 +26,7 @@ REFUSED = {"Ability", "Terraform", "Topple", "WallBuilt", "BarricadePlaced", "Pi
 STILL_SECONDS, STILL_METRES = 5.0, 0.75
 FIGHT_GAP, FIGHT_METRES = 4.0, 10.0
 LEAD_BY = 1.0                # a lead is a lead from one second on
+LEFT = (240, 120, 90, 60)    # seconds before the whistle at which the page looks at the score
 
 
 def near(metres):
@@ -164,6 +165,23 @@ def leads(now):
         team = "Azure" if gap >= LEAD_BY else "Crimson" if gap <= -LEAD_BY else None
         if team and (not out or out[-1][1] != team):
             out.append((row[0], team))
+    return out
+
+
+def late(m):
+    """{seconds left: (who leads, gap, can it be caught, lead changes after that, does he win)} at LEFT. A hill second is one point, so a side
+    can catch up while its gap is not larger than the seconds left. Empty without the length of the match or without a whistle."""
+    whole = float(m.head.get("match-seconds", 0))
+    if not whole or not m.end or m.end[4] != "whistle":
+        return {}
+    out, turns = {}, leads(m.now)
+    for left in LEFT:
+        row = next((r for r in m.now if r[1] >= whole - left - 1e-6), None)
+        if row is None or whole - left < 1:
+            continue
+        gap = row[2] - row[3]
+        who = "Azure" if gap >= LEAD_BY else "Crimson" if gap <= -LEAD_BY else None
+        out[left] = (who, abs(gap), abs(gap) <= left, sum(t > row[0] for t, _ in turns[1:]), None if who is None else m.end[1] == who)
     return out
 
 
@@ -328,12 +346,16 @@ def numbers(m):
     ms = sorted(v for _, v in m.frames)
     minutes = m.seconds / 60
     hx, hz, hr = next(((x, z, r) for k, x, z, r, _ in m.places if k == "hill"), (0, 0, 0))
-    m.line, m.dead, m.fight_list, m.still, m.lead_list = line, dead, fs, still, lead
+    m.line, m.dead, m.fight_list, m.still, m.lead_list, m.late = line, dead, fs, still, lead, late(m)
+    last = m.late.get(60)
     return {
         "lead changes": max(0, len(lead) - 1),
         "final gap": abs(a - c),
         "score of the losing team": min(a, c),
         "last lead change": lead[-1][0] if lead else None,
+        "gap, a minute left": last[1] if last else None,
+        "open, a minute left": float(last[2]) if last else None,
+        "late lead changes": last[3] if last else None,
         "hill contested": hill.count("Contested") / len(hill),
         "excitement": statistics.fmean(v for _, v in line),
         "dead seconds": sum(e - s for s, e in dead),
@@ -364,6 +386,9 @@ MEASURES = {
     "final gap": ("Gap at the whistle", "s", -1),
     "score of the losing team": ("Hill seconds of the losing team", "s", 1),
     "last lead change": ("The winner takes the lead for good at", "clock", 1),
+    "gap, a minute left": ("Gap with a minute left", "s", -1),
+    "open, a minute left": ("Matches that can still turn with a minute left", "%", 1),
+    "late lead changes": ("Lead changes in the last minute", "", 1),
     "hill contested": ("Hill: both teams on it", "%", 1),
     "excitement": ("Excitement beside the player, on average", "", 1),
     "dead seconds": ("Dead stretches of the player, in all", "s", -1),

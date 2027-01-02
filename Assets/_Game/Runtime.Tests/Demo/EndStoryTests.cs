@@ -209,9 +209,50 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, EndStory.Value(me, EndPraise.KaijuDamage, f, false));
             Assert.AreEqual(300, EndStory.Value(me, EndPraise.LongestLife, f, true));
             Assert.AreEqual("You stayed up 5 minutes in one go.", EndStory.Line(EndPraise.LongestLife, me, new[] { me }, 1, f, true));
-            me.HillSeconds = 3;
-            Assert.AreEqual(0, EndStory.Value(me, EndPraise.Hill, f, true), "3 seconds is not praise");
+            me.HillSeconds = 0.4;
+            Assert.AreEqual(0, EndStory.Value(me, EndPraise.Hill, f, true), "under a whole second is nothing to say");
             Assert.AreEqual(0, EndStory.Value(me, EndPraise.NeverDown, f, true), "he went down once");
+        }
+
+        [Test]
+        public void ALossShowsTwoTrueLinesWheneverTwoAreTrue()
+        {
+            EndFacts loss = Facts(MatchResult.Crimson, 20, 466, TeamId.Azure);
+            var picked = new EndPraise[2];
+
+            // a Warrior crushed: no knock-out, 3 s on the hill, 40 damage, down seven times
+            ActorStats warrior = Me(ClassId.Warrior);
+            warrior.HillSeconds = 3; warrior.Damage = 40; warrior.Deaths = 7;
+            Assert.AreEqual(2, EndStory.Praise(warrior, new[] { warrior }, 1, loss, true, picked));
+            CollectionAssert.AreEquivalent(new[] { EndPraise.Hill, EndPraise.Damage }, picked, "two small true facts, no filler");
+            Assert.AreEqual("You held the hill for 3 seconds.", EndStory.Line(EndPraise.Hill, warrior, new[] { warrior }, 1, loss, true));
+
+            // a Farmer who fed once and did nothing else: the fact, then "played it out", which is true of a full match
+            ActorStats farmer = Me(ClassId.Farmer);
+            farmer.Feeds = 1; farmer.Biomass = 5; farmer.Deaths = 3;
+            Assert.AreEqual(2, EndStory.Praise(farmer, new[] { farmer }, 1, loss, true, picked));
+            Assert.AreEqual(EndPraise.Feeds, picked[0]);
+            Assert.AreEqual(EndPraise.SawItThrough, picked[1]);
+
+            // a Healer with a little healing and one life of 45 s
+            ActorStats healer = Me(ClassId.Healer);
+            healer.HealingDone = 12; healer.Deaths = 2; healer.LongestLife = 45;
+            Assert.AreEqual(2, EndStory.Praise(healer, new[] { healer }, 1, loss, true, picked));
+            CollectionAssert.AreEquivalent(new[] { EndPraise.Heals, EndPraise.LongestLife }, picked);
+
+            // a strong fact still comes before a small one
+            ActorStats builder = Me(ClassId.Builder);
+            builder.StructuresBuilt = 4; builder.HillSeconds = 2; builder.Deaths = 1;
+            EndStory.Praise(builder, new[] { builder }, 1, loss, true, picked);
+            Assert.AreEqual(EndPraise.Built, picked[0]);
+            Assert.AreEqual(EndPraise.Hill, picked[1]);
+
+            // nothing at all: only the one true line; with a life unknown (events missed) it is not claimed
+            ActorStats idle = Me(ClassId.Miner);
+            idle.Deaths = 4; idle.LongestLife = 100;
+            Assert.AreEqual(2, EndStory.Praise(idle, new[] { idle }, 1, loss, true, picked), "the long life is true");
+            Assert.AreEqual(1, EndStory.Praise(idle, new[] { idle }, 1, loss, false, picked), "unknown life: one line, never padded");
+            Assert.AreEqual(EndPraise.SawItThrough, picked[0]);
         }
 
         // ---------------------------------------------------------------- the tip and the class to try
@@ -272,7 +313,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 ClassSelect pick = ResultsScreen.OpenChangeClass(TeamId.Azure, ClassId.Healer, c => confirmed = c, () => backed = true);
                 Assert.AreEqual(ClassId.Healer, pick.Focused, "the untried class is the focused suggestion");
                 Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "opening on a suggestion keeps nothing");
-                pick.BackItem.Submitted();
+                pick.Back();   // Escape / B: the BACK button exists only in the demo build's look, the path is the same
                 Assert.IsTrue(backed);
                 Assert.IsNull(confirmed);
                 Assert.AreEqual(ClassId.Builder, ClassSelect.SelectedClass, "backing out leaves the kept class exactly as it was");
@@ -291,6 +332,81 @@ namespace CriticalMass.Runtime.Tests.Demo
                 if (hadKey) CmPrefs.SetInt(ClassSelect.PrefsKey, had); else CmPrefs.DeleteKey(ClassSelect.PrefsKey);
                 GameFlow.LastSetup = last;
             }
+        }
+
+        /// <summary>Words that name something the demo turns off (DemoRules.ApplySandbox): the hut, its levels, banking ore.</summary>
+        static readonly string[] OffInTheDemo = { "hut", "ore", "bank" };
+
+        static void NamesNothingOff(string line, string what)
+        {
+            if (line == null) return;
+            string low = " " + line.ToLowerInvariant().Replace(".", " ").Replace(",", " ").Replace("!", " ").Replace(":", " ") + " ";
+            foreach (string word in OffInTheDemo) Assert.IsFalse(low.Contains(" " + word + " "), what + ": \"" + line + "\" names " + word);
+        }
+
+        [Test]
+        public void NoTipOrPraiseNamesWhatTheDemoTurnsOff()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            Assert.IsFalse(DepthRules.On(cfg, cfg.Depth.Hut.On), "the demo's hut is off");
+            var results = new[] { MatchResult.Azure, MatchResult.Crimson, MatchResult.Draw };
+            var picked = new EndPraise[24];
+            foreach (ClassId c in Enum.GetValues(typeof(ClassId)))
+            foreach (MatchResult res in results)
+            foreach (bool busy in new[] { false, true })
+            {
+                EndFacts f = EndStory.Read(null, res, TeamId.Azure, 200, res == MatchResult.Draw ? 200 : 100, 480, 480, true, 20, 20, cfg);
+                Assert.IsFalse(f.HutOn);
+                ActorStats me = Me(c);
+                if (busy)
+                {
+                    // every counter filled, the hut's too (a stray event must still not make the page name the hut)
+                    me.Kills = 4; me.BestMulti = 2; me.HillSeconds = 90; me.Feeds = 5; me.Biomass = 20; me.HealingDone = 200; me.Saves = 2;
+                    me.StructuresBuilt = 3; me.StructuresBlown = 2; me.MultiHits = 2; me.OreBanked = 9; me.HutLevelsFunded = 2; me.KaijuKOs = 1;
+                    me.KaijuDamage = 80; me.Damage = 300; me.Deaths = 1; me.LongestLife = 200;
+                }
+                ActorStats[] all = { me };
+                int n = EndStory.Praise(me, all, 1, f, true, picked);
+                for (int i = 0; i < n; i++)
+                {
+                    Assert.AreNotEqual(EndPraise.Ore, picked[i]);
+                    Assert.AreNotEqual(EndPraise.HutLevels, picked[i]);
+                    NamesNothingOff(EndStory.Line(picked[i], me, all, 1, f, true), c + " praise");
+                }
+                foreach (EndReason r in Enum.GetValues(typeof(EndReason)))
+                foreach (bool hasTry in new[] { false, true })
+                {
+                    EndTip t = EndStory.Tip(r, f, me, hasTry);
+                    Assert.AreNotEqual(EndTip.JobMiner, t, c + " " + r);
+                    NamesNothingOff(EndStory.TipLine(t, ClassId.Miner), c + " tip");
+                }
+            }
+            // with the hut on (a full match) the Miner's banking is a real job again
+            EndFacts on = Facts(MatchResult.Crimson, 100, 200);
+            on.HutOn = true;
+            Assert.AreEqual(EndTip.JobMiner, EndStory.Tip(EndReason.HeldLonger, on, Me(ClassId.Miner), true));
+        }
+
+        [Test]
+        public void PlayAgainStartsAsTheClassPlayedAtTheEnd()
+        {
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = 5, HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = GameConfig.CreateDefault() });
+            MatchSetupChoice last = MatchSetupChoice.Default;
+            last.Class = ClassId.Warrior;   // the class the match started with
+            last.Mode = MatchMode.Sandbox;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w).Class, "nothing changed: the same class");
+            w.Actors[LocalSeat.Actor].Cls = ClassId.Miner;   // changed on the pause page in the middle of the match
+            MatchSetupChoice again = FlowDirector.AgainSetup(last, w);
+            Assert.AreEqual(ClassId.Miner, again.Class, "Play again is the class he ended the match as");
+            Assert.AreEqual(last.Team, again.Team);
+            Assert.AreEqual(last.Mode, again.Mode);
+            w.Actors[LocalSeat.Actor].PendingClass = ClassId.Healer;   // picked, waiting for his next life
+            Assert.AreEqual(ClassId.Healer, FlowDirector.AgainSetup(last, w).Class, "a confirmed pick still waiting comes first, as the pause page's restart");
+            last.Mode = MatchMode.Duel;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, w).Class, "a duel's rematch keeps its pairing");
+            last.Mode = MatchMode.Sandbox;
+            Assert.AreEqual(ClassId.Warrior, FlowDirector.AgainSetup(last, null).Class, "no world: the last setup as it was");
         }
 
         [Test]

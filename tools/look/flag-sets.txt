@@ -125,6 +125,10 @@ egg-feels-on-low | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolu
 # 2.5 s, mid-glide, at rest on the hill with its line, and the get-up; without and with -hillWatch, same names: compare-films.py hill-watch hill-watch-on.
 hill-watch | 700 | 0 | -demoTour -tourPart hill-watch -soundVolume 1 -noDynamicScale -quality High
 hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume 1 -noDynamicScale -quality High
+# reach-line: the last stretch staged (catchable, level, out of reach and MATCH POINT, the small win shown, in progress and done), the kaiju down for less
+# and for more than the match has left, and a close finish at 27 s; without and with -reachLine, same names: compare-films.py reach-line reach-line-on.
+reach-line | 900 | 0 | -demoTour -tourPart reach-line -soundVolume 1 -noDynamicScale -quality High
+reach-line-on | 900 | 0 | -demoTour -tourPart reach-line -reachLine -soundVolume 1 -noDynamicScale -quality High
 # What the ground's marks cost on Low, beside world-timing-low.
 world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 # Three choices from above, at the normal and at TV size, each without and with its switch, which waits for a yes: the gold YOU beside the number of his side, for either
