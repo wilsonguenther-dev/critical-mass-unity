@@ -66,7 +66,7 @@ namespace CriticalMass.Sim.Core
 
             double now = s.One > 0 && Fights(w, s.One) ? Way(w, s.One) : double.PositiveInfinity;
             if (now > k.FirstNear + 2) s.One = -1;
-            // whom he strikes strikes back, if the other one is not at him already
+            // whoever has just struck him goes on with it, if the other one is not at him already
             if (s.Struck > 0 && s.Struck != s.One && w.Tick - s.StruckTick < 2 * w.Config.SimHz && now > 3.5 && Fights(w, s.Struck) && Way(w, s.Struck) <= 5) { s.One = s.Struck; return; }
             if (now <= 5) return;
             double best = s.One > 0 ? Worth(w, s.One) - 2 : double.PositiveInfinity;

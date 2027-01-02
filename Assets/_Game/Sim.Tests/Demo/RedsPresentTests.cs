@@ -261,13 +261,14 @@ namespace CriticalMass.Sim.Tests.Demo
             return (longest[n / 2], over / (double)n);
         }
 
-        /// <summary>Thirty whole matches in three parts, for the slow machines; every part has to hold by itself.
-        /// Each takes about 105 s, and twice that on the slowest machine, so the usual 180 s are not enough.</summary>
+        /// <summary>Forty whole matches in two parts, for the slow machines; every part has to hold by itself. Ten matches were too few: of sixteen such parts one or two
+        /// miss whatever the enemies do, of eight parts of twenty none does.
+        /// Each takes about 210 s, and twice that on the slowest machine, so the usual 180 s are not enough.</summary>
         [Test, Timeout(600000)]
-        public void ThePlayerIsNotAloneForLong([Values(0, 10, 20)] int from)
+        public void ThePlayerIsNotAloneForLong([Values(0, 20)] int from)
         {
-            (double longest, double over) before = Alone(BotMix.BalancedBefore, from, 10), now = Alone(BotMix.Balanced, from, 10);
-            Console.WriteLine($"[reds present] without an enemy near, 10 matches from {from}, before | now: longest of the middle match {before.longest:0.0} | {now.longest:0.0} s, " +
+            (double longest, double over) before = Alone(BotMix.BalancedBefore, from, 20), now = Alone(BotMix.Balanced, from, 20);
+            Console.WriteLine($"[reds present] without an enemy near, 20 matches from {from}, before | now: longest of the middle match {before.longest:0.0} | {now.longest:0.0} s, " +
                               $"stretches over 15 s a match {before.over:0.00} | {now.over:0.00}");
             Assert.Less(now.over, before.over * 0.8);
             Assert.LessOrEqual(now.longest, before.longest);

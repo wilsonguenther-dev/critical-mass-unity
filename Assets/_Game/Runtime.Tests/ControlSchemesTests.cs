@@ -397,6 +397,11 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsTrue(CursorAutoHide.CursorWanted(ControlScheme.KeyboardMouse));
             Assert.IsFalse(CursorAutoHide.CursorWanted(ControlScheme.Keyboard));
             Assert.IsFalse(CursorAutoHide.CursorWanted(ControlScheme.Gamepad));
+            // a-screens: a controller plugged in and a mouse never touched: no arrow on the first page; a touch brings it back
+            Assert.IsFalse(CursorAutoHide.CursorWanted(ControlScheme.KeyboardMouse, true, false));
+            Assert.IsTrue(CursorAutoHide.CursorWanted(ControlScheme.KeyboardMouse, true, true));
+            Assert.IsTrue(CursorAutoHide.CursorWanted(ControlScheme.KeyboardMouse, false, false));
+            Assert.IsFalse(CursorAutoHide.CursorWanted(ControlScheme.Gamepad, false, true));
         }
 
         [Test]

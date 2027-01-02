@@ -25,13 +25,13 @@ namespace CriticalMass.Sim.Tests.Demo
             {
                 k.Play(mix);
                 bool on = mix == BotMix.Balanced;
-                Assert.AreEqual((on, on, on, on), (k.Patience > 0, k.Feints > 0, k.FeintsFirst > 0, k.StayWith > 0), mix.ToString());
+                Assert.AreEqual((on, on, on, on, on, on), (k.Patience > 0, k.Feints > 0, k.FeintsFirst > 0, k.StayWith > 0, k.StepsUp, k.SecondWaits > 0), mix.ToString());
             }
             var before = new BotsDemoConfig();
             before.Play(BotMix.BalancedFourth);
             k.Play(BotMix.Balanced);
             foreach (System.Reflection.FieldInfo f in typeof(BotsDemoConfig).GetFields())
-                if (f.Name != "Patience" && f.Name != "Feints" && f.Name != "FeintsFirst" && f.Name != "StayWith") Assert.AreEqual(f.GetValue(before), f.GetValue(k), f.Name);
+                if (f.Name != "Patience" && f.Name != "Feints" && f.Name != "FeintsFirst" && f.Name != "StayWith" && f.Name != "StepsUp" && f.Name != "SecondWaits") Assert.AreEqual(f.GetValue(before), f.GetValue(k), f.Name);
         }
 
         /// <summary>The player stands on the hill, in some matches at his bush, and does nothing. How often an enemy who is after him is within

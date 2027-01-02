@@ -454,6 +454,9 @@ namespace CriticalMass.Runtime.Menus
             space.anchorMin = space.anchorMax = new Vector2(0.5f, 0.5f);
             space.pivot = new Vector2(0.5f, 0.5f);
             space.sizeDelta = new Vector2(HudLayout.RefW, HudLayout.RefH);
+            // a-screens: like every other page, the first picture's logo, caption and press line clear a television's outer
+            // 5 % at TV SIZE (they sat 48 to 64 px from the sides) and its small words keep to the reading floor.
+            TvSpace.Add(space);
 
             RawImage logo = MenuUi.Rt(space, "Logo").gameObject.AddComponent<RawImage>();
             MenuUi.Place(logo.rectTransform, 64f, 48f, 300f, 300f * 470f / 600f);
