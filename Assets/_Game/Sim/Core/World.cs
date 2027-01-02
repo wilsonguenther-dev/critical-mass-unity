@@ -257,6 +257,7 @@ namespace CriticalMass.Sim.Core
                 {
                     int donor = 0;
                     for (int k = 1; k < classCount; k++) if (counts[k] > counts[donor]) donor = k;
+                    donor = DemoHooks.MakesRoom(c, counts, donor);   // demo-hook: the same outside -fairClasses
                     counts[donor]--;
                     counts[hk]++;
                 }

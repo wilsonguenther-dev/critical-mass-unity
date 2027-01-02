@@ -92,7 +92,7 @@ namespace CriticalMass.Sim.Config
         public double ScoutAfter = 0;
 
         /// <summary>For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and
-        /// easiest within FirstNear, or the one he strikes; the others keep to their own work and to his friends; and no more than FirstLevel
+        /// easiest within FirstNear, or the one who strikes him; the others keep to their own work and to his friends; and no more than FirstLevel
         /// of the steps of FollowMost are taken. 0 = off.</summary>
         public double FirstLife = 0;
         public double FirstNear = 10;
@@ -112,6 +112,10 @@ namespace CriticalMass.Sim.Config
         public double Patience = 0;
         /// <summary>Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life.</summary>
         public double Feints = 0, FeintsFirst = 0, FeintSeconds = 0.5;
+        /// <summary>An enemy at the player who is a little too far for his blow runs up to him, instead of creeping after him at the pace he circles at.</summary>
+        public bool StepsUp = false;
+        /// <summary>In the player's first life: after one enemy's blow at him every other one holds his for this long, s. 0 = off.</summary>
+        public double SecondWaits = 0;
         /// <summary>Seconds from the beginning of a fight with the player in which a friend beside him does not leave, unless he has less than StayLife of his life. 0 = off.</summary>
         public double StayWith = 0;
         public double StayLife = 0.15;
@@ -189,10 +193,12 @@ namespace CriticalMass.Sim.Config
             FarmerHelp = young ? 35 : 0;
             FarmerSpare = young ? 70 : 0;
             bool real = mix == BotMix.Balanced;
-            Patience = real ? 1.2 : 0;
+            Patience = real ? 0.7 : 0;
             Feints = real ? 0.3 : 0;
             FeintsFirst = real ? 1 : 0;
             StayWith = real ? 4 : 0;
+            StepsUp = real;
+            SecondWaits = real ? 1 : 0;
             FollowAfter = awake && mix != BotMix.Gentle ? 0 : usual.FollowAfter;
             if (mix == BotMix.Hard)
             {
@@ -230,7 +236,7 @@ namespace CriticalMass.Sim.Core
         public int SeenTick, LookAt;
         /// <summary>Steps since he came to life without one of them having seen him.</summary>
         public int Unseen;
-        /// <summary>First life: he has had his first knock-out; the enemy who is with him (-1 nobody); the one he struck last and when; events read so far.</summary>
+        /// <summary>First life: he has had his first knock-out; the enemy who is with him (-1 nobody); the one who struck him last and when; events read so far.</summary>
         public bool FirstDone;
         /// <summary>Per friend: he already plays at his own level.</summary>
         public bool[] Awake = new bool[0];

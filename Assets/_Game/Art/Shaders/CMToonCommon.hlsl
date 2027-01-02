@@ -171,7 +171,9 @@ float CMToonIsBody()
 // the point is (u, at most 1); behind is above 0 for the outline only.
 float CMToonFade(float3 positionWS, float behind, float owner)
 {
-    if (_SwayOn > 0.5 || _GrainAmount > 0.0h) CMDugBridgeClip(positionWS);   // scenery only: never a body, never the torn boards
+    // Scenery only: never a body, never the torn or mended boards. Those wear the paint grain too (WorldView.SkirtMaterial), so the grain
+    // alone does not tell them from a deck: they are the only ones of these with outline weights in UV4 (TerrainEditMesh.Material).
+    if ((_SwayOn > 0.5 || _GrainAmount > 0.0h) && _OutlineWeightUV4 < 0.5) CMDugBridgeClip(positionWS);
     float body = CMToonIsBody();
     float edge = CMFadeWindows(positionWS, body, behind, owner);
     clip(edge);

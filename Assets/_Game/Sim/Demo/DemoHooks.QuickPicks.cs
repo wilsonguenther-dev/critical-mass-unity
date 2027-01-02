@@ -11,8 +11,8 @@ namespace CriticalMass.Sim.Config
         /// <summary>Each further pick without letting go of the button is faster; a hit, or a load handed in, starts from the beginning. For
         /// every class and both sides the same, and for the computer fighters too.</summary>
         public bool On = false;
-        /// <summary>The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds.</summary>
-        public double Faster = 0.82, Least = 0.2;
+        /// <summary>The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five and a half seconds, and from the sixth on he has time to let go at the number he wants.</summary>
+        public double Faster = 0.82, Least = 0.4;
 
         public bool AnyOn => On;
 

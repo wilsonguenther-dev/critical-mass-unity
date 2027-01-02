@@ -217,6 +217,7 @@ namespace CriticalMass.Runtime.View.Dressing
         public static bool NeedsRebuild(int built, int now)
         {
             if (built < 0) return true;
+            if (RenderTier.Policy(built).sceneryShadows != RenderTier.Policy(now).sceneryShadows) return true;   // shadow proxies are built only where scenery casts
             if (SceneryLod.ClutterDensity(built) != SceneryLod.ClutterDensity(now)) return true;
             for (int l = 0; l < SceneryLod.Levels; l++)
                 if (SceneryLod.Builds(built, l) != SceneryLod.Builds(now, l)) return true;
@@ -724,6 +725,10 @@ namespace CriticalMass.Runtime.View.Dressing
             var bgw = System.Diagnostics.Stopwatch.StartNew();
             int q = RenderTier.Level;
             _builtQuality = q;
+            // Low tier cost: the shadow-only proxies are built only where scenery casts (High and above). Below that they
+            // were built and then switched off, so they cost meshes and loading steps and drew nothing; a change to a level
+            // that casts rebuilds every group (NeedsRebuild), so the proxies come back with it.
+            bool shadowsOn = RenderTier.Policy(q).sceneryShadows;
             RetileRoofs(q > FramePolicy.LevelLow);
             var groups = new Dictionary<(int chunk, int level, Material mat), List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
             var shadows = new Dictionary<int, List<(MeshData d, int sub, Matrix4x4 m, SwayInfo sw)>>();
@@ -772,7 +777,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 }
                 // A piece too small for a shadow is a step of its own too: without this the 700 plants of the second polish, which come one
                 // after the other, were all one step (build twenty-one: one loading frame of 390 ms).
-                int lightest = SceneryLod.LargeEnoughToCast(p.Piece) ? SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile) : -1;
+                int lightest = shadowsOn && SceneryLod.LargeEnoughToCast(p.Piece) ? SceneryLod.Resolve(p.Piece, SceneryLod.ShadowProxyLevel, hasFile) : -1;
                 if (lightest < 0) { _buildDone++; yield return null; continue; }
                 IEnumerator casts = CollectSteps(p, SceneryLod.LevelPiece(p.Piece, lightest), chunk, layout, only, parts);
                 while (casts.MoveNext()) yield return null;
@@ -801,7 +806,6 @@ namespace CriticalMass.Runtime.View.Dressing
                 yield return null;   // perf-smooth-1: the per-part matrices of one group per step (was all groups in one step)
             }
             Material caster = ShadowMaterial();
-            bool shadowsOn = RenderTier.Policy(q).sceneryShadows;
             var shadowKeys = new List<int>(shadows.Count);
             if (caster != null)
                 foreach (var kv in shadows)
@@ -1826,7 +1830,7 @@ namespace CriticalMass.Runtime.View.Dressing
             bool pad = name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal), clear = WorldSwitches.On(WorldSwitch.Clear), edges = WorldSwitches.On(WorldSwitch.Edges),
                 pool = PoolsPainted && name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal), water = WaterLight.On, heal = HealSpot.On && pad,
                 seat = WorldPolish2.On && WorldPolish2.HasWalk(name), ring = ContestedHill.Shown && name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal),
-                moss = clear && StoneMoss.Wanted(name), roofs = edges && CapDetail.Wanted(name);
+                moss = clear && StoneMoss.Wanted(name), roofs = edges && CapDetail.Wanted(name), grown = Demo.WeakWalls.On && GrownStone.Wanted(name);
             string tiled = WorldPolish2.On && WorldPolish2.TilesRoof(name) ? name : null;
             return d =>
             {
@@ -1836,6 +1840,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (heal) HealSpot.Paint(d.V, d.C);
                 if (clear && pad) CalmPad(d.C);
                 if (seat) SeatBlocks(d, name);
+                if (grown) { var all = new List<int>(); foreach (int[] s in d.Subs) all.AddRange(s); GrownStone.Settle(d.V, d.C, all.ToArray()); }
                 if (ring) HitLooks2.InTurns(d.V, d.C);
                 if (edges) MarkWorn(d);
                 if (moss) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);

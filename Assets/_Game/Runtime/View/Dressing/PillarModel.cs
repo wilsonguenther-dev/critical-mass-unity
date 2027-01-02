@@ -101,7 +101,8 @@ namespace CriticalMass.Runtime.View.Dressing
                 m.Quad(Q(k, -0.09f), Q(k, 0.09f), Q(k + 1, 0.09f), Q(k + 1, -0.09f), new Vector3(lean * y0, (y0 + y1) * 0.5f, 0f), Crack);
         }
 
-        public static CrownMesh.Shape Build()
+        /// <summary>weak: it wears the one sign of what can be broken instead of its own three dark cracks.</summary>
+        public static CrownMesh.Shape Build(bool weak = false)
         {
             var m = new Maker();
             const float lean = 0.028f;
@@ -126,9 +127,12 @@ namespace CriticalMass.Runtime.View.Dressing
             Turned(m, new Vector3(-0.02f, 0f, 0.02f), 0.1f, lean, 12, 31u, 0.03f, At(y, 0.40f, 0f, Shade), At(y + 0.22f, 0.52f, 0f, Light), At(y + 0.30f, 0.52f, 0f, Stone));
             Turned(m, new Vector3(-0.03f, 0f, 0.02f), (float)(Math.PI / 4), lean, 8, 33u, 0.09f, At(y + 0.30f, 0.54f, 0f, Stone), At(y + 0.56f, 0.53f, 0f, Light), At(y + 0.62f, 0.47f, 0f, Light));
             Turned(m, new Vector3(-0.12f, 0f, 0.08f), 0.4f, lean, 7, 35u, 0.10f, At(y + 0.60f, 0.30f, 0f, Moss), At(Height, 0.22f, 0f, Moss));
-            CrackUp(m, 0.75, 1.02f, 2.55f, 0.425f, lean, 51u);
-            CrackUp(m, -1.35, 1.02f, 2.10f, 0.425f, lean, 52u);
-            CrackUp(m, 2.90, 1.02f, 2.35f, 0.425f, lean, 53u);
+            if (!weak)
+            {
+                CrackUp(m, 0.75, 1.02f, 2.55f, 0.425f, lean, 51u);
+                CrackUp(m, -1.35, 1.02f, 2.10f, 0.425f, lean, 52u);
+                CrackUp(m, 2.90, 1.02f, 2.35f, 0.425f, lean, 53u);
+            }
 
             // The line's direction: the average of every face that meets at a point, so the hull has no gaps at hard edges.
             var sum = new Dictionary<Vector3Int, Vector3>();
@@ -142,7 +146,47 @@ namespace CriticalMass.Runtime.View.Dressing
                 line[i] = s.sqrMagnitude > 1e-6f ? s.normalized : m.N[i];
                 tri[i] = i;
             }
+            if (weak)
+            {
+                Vector3[] v = m.V.ToArray();
+                Color32[] c = m.C.ToArray();
+                // its loose stones lie on the ground (FootStones): they do not fall with it
+                WallDamage.WeakSign.Shape s = WallDamage.WeakSign.Make(v, tri, c, WeakSeed, 0f);
+                T[] Join<T>(IList<T> a, List<T> b) { var j = new T[a.Count + b.Count]; a.CopyTo(j, 0); b.CopyTo(j, a.Count); return j; }
+                return new CrownMesh.Shape { V = Join(v, s.V), N = Join(m.N, s.N), Line = Join(line, s.Line), C = Join(c, s.C), T = Join(tri, s.Tris.ConvertAll(i => i + tri.Length)) };
+            }
             return new CrownMesh.Shape { V = m.V.ToArray(), N = m.N.ToArray(), Line = line, C = m.C.ToArray(), T = tri };
+        }
+
+        const int WeakSeed = 29;
+
+        /// <summary>The loose stones at the pillar's foot.</summary>
+        public static WallDamage.WeakSign.Shape FootStones()
+        {
+            CrownMesh.Shape p = Build();
+            return WallDamage.WeakSign.FootOnly(p.V, p.T, p.C, WeakSeed, WallDamage.WeakSign.FootRoom);
+        }
+
+        static Mesh _foot;
+
+        /// <summary>FootStones as the one mesh every pillar of the map shares.</summary>
+        public static Mesh FootMesh
+        {
+            get
+            {
+                if (_foot != null) return _foot;
+                WallDamage.WeakSign.Shape s = FootStones();
+                _foot = new Mesh { name = "Pillar foot stones" };
+                _foot.SetVertices(s.V);
+                _foot.SetNormals(s.N);
+                _foot.SetColors(s.C);
+                _foot.SetUVs(0, new Vector2[s.V.Count]);
+                _foot.SetUVs(2, new Vector3[s.V.Count]);
+                _foot.SetUVs(3, s.Line);
+                _foot.SetTriangles(s.Tris, 0);
+                _foot.RecalculateBounds();
+                return _foot;
+            }
         }
 
         static Mesh _mesh;
@@ -153,7 +197,7 @@ namespace CriticalMass.Runtime.View.Dressing
             get
             {
                 if (_mesh != null) return _mesh;
-                CrownMesh.Shape s = Build();
+                CrownMesh.Shape s = Build(Demo.WeakWalls.On);
                 _mesh = new Mesh { name = "Pillar" };
                 _mesh.SetVertices(s.V);
                 _mesh.SetNormals(s.N);

@@ -166,6 +166,16 @@ namespace CriticalMass.Runtime.Menus
 
         public readonly Text Title, HillLine, AzureSeconds, CrimsonSeconds, YouLine, YouTally, KaijuLine;
         readonly Text _youHeading;
+        // the end page's story (EndStory): the reason in the hill panel's heading and line, the tip under the kaiju's line
+        readonly Text _hillHeading, _kaijuHeading;
+        public readonly Text TipLine;
+        /// <summary>The hill's score over the match (only with StoryGraph on); it takes the split bar's place.</summary>
+        public readonly LeadGraph Graph;
+        readonly Graphic _barPlate;
+        /// <summary>Switch, OFF by default: the hill panel shows the score over the match (both lines, the hatch, lead
+        /// changes, the biggest swing) in place of the split bar. It changes an approved look, so the owners turn it on.</summary>
+        public static bool StoryGraph = false;
+        readonly bool _graphOn;
         public readonly RawImage StageImage;
         public readonly PictureSlot HillPicture, YouPicture, KaijuPicture;
         readonly bool _bold;
@@ -234,10 +244,12 @@ namespace CriticalMass.Runtime.Menus
                 for (int i = 0; i < 3; i++) _panels = BoldLook.Plate(p, "Panel " + i, BoldLook.Navy, BoldX(i), BoldY(i), 1120f, 206f, 0f, i == 0 ? 30f : 22f).rectTransform;
 
                 HillPicture = new PictureSlot(p, "Hill Picture", BoldX(0) + 30f, BoldY(0) + 28f, 150f);
-                Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 60f);
+                _hillHeading = Heading(p, "Hill Heading", ResultsWords.Hill, 50, BoldX(0) + 222f, BoldY(0) + 60f);
                 HillLine = Line(p, "Hill Line", 42, BoldX(0) + 222f, BoldY(0) + 112f);
                 Rect b = BoldBar;
-                BoldLook.Plate(p, "Hill Bar", BoldLook.Crimson, b.x, b.y, b.width, b.height, 0f, 0f, 4f).Edge = false;
+                BoldShape barPlate = BoldLook.Plate(p, "Hill Bar", BoldLook.Crimson, b.x, b.y, b.width, b.height, 0f, 0f, 4f);
+                barPlate.Edge = false;
+                _barPlate = barPlate;
                 BoldShape share = BoldLook.Plate(p, "Hill Bar Azure", BoldLook.Azure, b.x, b.y, b.width, b.height, 0f, 0f, 0f);
                 share.Edge = share.Shadow = false;
                 _share = share.rectTransform;
@@ -253,8 +265,12 @@ namespace CriticalMass.Runtime.Menus
                 YouTally = Line(p, "You Tally", TallyPx, BoldX(1) + 222f, BoldY(1) + 168f);
 
                 KaijuPicture = new PictureSlot(p, "Kaiju Picture", BoldX(2) + 30f, BoldY(2) + 28f, 150f);
-                Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
+                _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 54, BoldX(2) + 222f, BoldY(2) + 86f);
                 KaijuLine = Line(p, "Kaiju Line", 44, BoldX(2) + 222f, BoldY(2) + 148f);
+                TipLine = Line(p, "Tip Line", TallyPx, BoldX(2) + 222f, BoldY(2) + 168f);
+                DemoHudUi.Show(TipLine, false);
+                _graphOn = StoryGraph;
+                if (_graphOn) Graph = MakeGraph(p, new Rect(b.x, BoldY(0) + 110f, b.width, 84f));
                 return;
             }
             // the stage: a dark opening in the wall with timber round it
@@ -270,13 +286,14 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < 3; i++) WoodSprites.Put(p, "Board " + i, i % 2 == 0 ? "board-a" : "board-b", X, top[i], W, top[i + 1] - top[i] - 4f);
 
             HillPicture = new PictureSlot(p, "Hill Picture", X + 30f, top[0] + 38f, 150f);
-            Heading(p, "Hill Heading", ResultsWords.Hill, 44, TextX, top[0] + 66f);
+            _hillHeading = Heading(p, "Hill Heading", ResultsWords.Hill, 44, TextX, top[0] + 66f);
             HillLine = Line(p, "Hill Line", 44, TextX, top[0] + 122f);
             _bar = MenuUi.Shape(p, "Hill Bar", ShapeKind.RoundRect, Bar.x, Bar.y, Bar.width, Bar.height, CMTokens.Azure.Color, 12f);
             _bar.EmptyColor = CMTokens.Crimson.Color;
             _bar.OutlineColor = MenuLook.Ink;
             _bar.OutlinePx = 6f;
             _bar.RimPx = 0f;
+            _barPlate = _bar;
             _cut = DemoHudUi.Shape(p, "Hill Bar Cut", ShapeKind.RoundRect, Bar.x, Bar.y, 7f, Bar.height, MenuLook.Ink, 0f).rectTransform;
             AzureSeconds = DemoHudUi.Words(p, "Azure Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleLeft, Bar.x + 20f, Bar.y + 35f, 440f);
             CrimsonSeconds = DemoHudUi.Words(p, "Crimson Seconds", CMTokens.Ui, 30, MenuLook.Cream, TextAnchor.MiddleRight, Bar.xMax - 20f, Bar.y + 35f, 440f);
@@ -287,8 +304,75 @@ namespace CriticalMass.Runtime.Menus
             YouTally = Line(p, "You Tally", TallyPx, TextX, WoodYou + 176f);
 
             KaijuPicture = new PictureSlot(p, "Kaiju Picture", X + 30f, top[2] + 33f, 150f);
-            Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 44, TextX, top[2] + 88f);
+            _kaijuHeading = Heading(p, "Kaiju Heading", ResultsWords.Kaiju, 44, TextX, top[2] + 88f);
             KaijuLine = Line(p, "Kaiju Line", 44, TextX, top[2] + 146f);
+            TipLine = Line(p, "Tip Line", TallyPx, TextX, top[2] + 176f);
+            DemoHudUi.Show(TipLine, false);
+            _graphOn = StoryGraph;
+            if (_graphOn) Graph = MakeGraph(p, new Rect(Bar.x, top[0] + 118f, Bar.width, 96f));
+        }
+
+        static LeadGraph MakeGraph(Transform p, Rect g)
+        {
+            RectTransform grt = MenuUi.Rt(p, "Hill Graph");
+            MenuUi.Place(grt, g.x, g.y, g.width, g.height);
+            LeadGraph graph = grt.gameObject.AddComponent<LeadGraph>();
+            graph.raycastTarget = false;
+            graph.AzureColor = CMTokens.Azure.Color;
+            graph.CrimsonColor = CMTokens.Crimson.Color;
+            graph.Ink = MenuLook.Ink;
+            graph.GuideColor = CMTokens.WithAlpha(MenuLook.Cream, 0.12f);
+            graph.RuleColor = CMTokens.WithAlpha(MenuLook.Cream, 0.45f);
+            graph.SwingColor = CMTokens.WithAlpha(MenuLook.Cream, 0.16f);
+            grt.gameObject.SetActive(false);
+            return graph;
+        }
+
+        /// <summary>
+        /// The end page's story over the plain facts Bind set: the reason as the hill panel's heading and line, the praise as
+        /// his two lines, the tip under the kaiju's line. With StoryGraph on, the score over the match stands where the split
+        /// bar was (the heading and line move up to make room). Null words leave what Bind put there.
+        /// </summary>
+        public void Tell(string whyBig, string whySmall, string praise, string praise2, string tip, MatchTimeline timeline = null,
+            double swingFrom = -1, double swingTo = -1)
+        {
+            bool graph = _graphOn && Graph != null && timeline != null && timeline.Count > 1;
+            float x = _bold ? BoldX(0) + 222f : TextX, y = _bold ? BoldY(0) : 190f;
+            if (whyBig != null)
+            {
+                DemoHudUi.At(_hillHeading, MenuLook.Letters, _bold ? 50 : 44, x, y + (graph ? 46f : _bold ? 60f : 66f), _bold ? 850f : 940f);
+                HudText.Set(_hillHeading, whyBig);
+            }
+            if (whySmall != null)
+            {
+                DemoHudUi.At(HillLine, CMTokens.Ui, graph ? 34 : _bold ? 42 : 44, x, y + (graph ? 92f : _bold ? 112f : 122f), _bold ? 850f : 940f);
+                HudText.Set(HillLine, whySmall);
+            }
+            if (Graph != null)
+            {
+                Graph.gameObject.SetActive(graph);
+                if (graph)
+                {
+                    Graph.SwingFrom = swingFrom;
+                    Graph.SwingTo = swingTo;
+                    Graph.SetData(timeline);
+                }
+            }
+            if (_graphOn)
+            {
+                DemoHudUi.Show(_barPlate, !graph);
+                DemoHudUi.Show(AzureSeconds, !graph);
+                DemoHudUi.Show(CrimsonSeconds, !graph);
+                if (_share != null) DemoHudUi.Show(_share, !graph);
+                DemoHudUi.Show(_cut, !graph);
+            }
+            if (praise != null) You(praise, praise2);
+            bool three = !string.IsNullOrEmpty(tip);
+            float kx = _bold ? BoldX(2) + 222f : TextX, ky = _bold ? BoldY(2) : 650f;
+            DemoHudUi.At(_kaijuHeading, MenuLook.Letters, three ? (_bold ? 50 : 44) : _bold ? 54 : 44, kx, ky + (three ? (_bold ? 60f : 66f) : _bold ? 86f : 88f), 900f);
+            DemoHudUi.At(KaijuLine, CMTokens.Ui, three && _bold ? 42 : 44, kx, ky + (three ? (_bold ? 112f : 122f) : _bold ? 148f : 146f), _bold ? 850f : 940f);
+            DemoHudUi.Show(TipLine, three);
+            if (three) HudText.Set(TipLine, tip);
         }
 
         /// <summary>The bold panels: each one lower stands further left, along the lean.</summary>

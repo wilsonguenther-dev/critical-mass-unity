@@ -301,7 +301,7 @@ namespace CriticalMass.Runtime.Menus
             _className = MenuUi.Fit(_plate.Label, 26);
             MenuUi.Place(_className.rectTransform, 20f, 0f, plateW - 230f, plateH);
             _plate.Value = MenuUi.Label(_plate.transform, "Change", CMTokens.Display, UiScale.TypeSmall, Cream, TextAnchor.MiddleRight, plateW - 210f, 0f, 190f, plateH,
-                "CHANGE CLASS  >", 2f);
+                "CHANGE  >", 2f);   // a-screens: CHANGE CLASS did not fit its 190 px at a readable size; the plate names the class
             _plate.Submitted = OpenClassSelect;
         }
 
