@@ -113,6 +113,18 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void TheShaderNeverCutsTheBoardsThatMendAHole()
+        {
+            // The mended boards wear the paint grain like the scenery, and the shader took every grained surface for a deck:
+            // a filled hole was solid in the match and still drawn as a hole.
+            Material boards = TerrainEditMesh.Material();
+            Assert.AreEqual(1f, boards.GetFloat("_OutlineWeightUV4"), "the boards' own mark");
+            string hlsl = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "_Game", "Art", "Shaders", "CMToonCommon.hlsl"));
+            StringAssert.Contains("&& _OutlineWeightUV4 < 0.5) CMDugBridgeClip(positionWS);", hlsl, "the cut passes them by");
+            Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(hlsl, @"CMDugBridgeClip\(positionWS\)").Count, "one place cuts, for every pass");
+        }
+
+        [Test]
         public void DustAndPiecesAreWhatTheGroundIsMadeOf()
         {
             Assert.AreEqual(GroundStuff.Wood, GroundKinds.Of(Cell.Bridge, Cell.Void, GroundStuff.Grass));
