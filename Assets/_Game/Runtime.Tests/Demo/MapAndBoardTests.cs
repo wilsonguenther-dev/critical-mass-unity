@@ -8,6 +8,7 @@ using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Interact;
 using CriticalMass.Runtime.Hud.Mechanics;
+using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Runtime.View.Mechanics;
@@ -200,6 +201,72 @@ namespace CriticalMass.Runtime.Tests.Demo
                 seen++;
             }
             Assert.Greater(seen, 2);
+        }
+
+        [Test]
+        public void NoNameOnTheMapCoversAnotherNameOrAMarkAtEverySizeWithTvSizeOffAndOn()
+        {
+            Vector2[] sizes = { new Vector2(1280f, 720f), new Vector2(1920f, 1080f), new Vector2(2560f, 1080f), new Vector2(3440f, 1440f), new Vector2(1920f, 1200f) };
+            World w = MenuLookTests.Sandbox();
+            FullMapView view = Map(w);
+            GameObject host = _made[_made.Count - 1];
+            Rect bounds = FullMapView.NameBounds;
+            try
+            {
+                foreach (bool tv in new[] { false, true })
+                    foreach (Vector2 size in sizes)
+                    {
+                        TvSize.Override = tv;
+                        TvSize.ScaleOverride = HudLayout.Scale(size.x, size.y);
+                        foreach (TvSpace s in host.GetComponentsInChildren<TvSpace>(true)) s.Refresh();
+                        view.Reposition();
+                        string at = size.x + "x" + size.y + (tv ? " TV SIZE" : "") + ": ";
+                        Assert.AreEqual(0, view.MustMissed, at + "YOU, HILL, the egg and the bases always find a clear place");
+                        int must = 0;
+                        bool hill = false;
+                        var first = new List<Rect>();
+                        for (int i = 0; i < view.NameCount; i++)
+                        {
+                            Rect r = view.NameRect(i);
+                            string who = at + "'" + view.NameText(i).text + "' ";
+                            first.Add(r);
+                            if (view.NameMust(i)) must++;
+                            if (view.NameText(i).transform.parent.name == "Hill") hill = true;
+                            Assert.IsTrue(r.xMin >= bounds.xMin - 0.01f && r.xMax <= bounds.xMax + 0.01f && r.yMin >= bounds.yMin - 0.01f && r.yMax <= bounds.yMax + 0.01f, who + "inside the map " + r);
+                            for (int k = 0; k < view.IconCount; k++)
+                                Assert.IsFalse(r.Overlaps(view.IconRect(k)), who + "covers a mark " + view.IconRect(k));
+                            for (int j = 0; j < i; j++)
+                                Assert.IsFalse(r.Overlaps(view.NameRect(j)), who + "covers '" + view.NameText(j).text + "'");
+                        }
+                        Assert.IsTrue(hill, at + "HILL is named");
+                        Assert.GreaterOrEqual(must, 3, at + "HILL and both bases at least");
+                        view.Reposition();
+                        for (int i = 0; i < view.NameCount; i++) Assert.AreEqual(first[i], view.NameRect(i), at + "the same every time");
+                        Debug.Log("map names " + at + view.NameCount + " laid, " + view.IconCount + " marks");
+                    }
+            }
+            finally
+            {
+                TvSize.Override = null;
+                TvSize.ScaleOverride = null;
+            }
+        }
+
+        [Test]
+        public void AMapNameTakesTheFirstClearPlaceAroundItsMarkAndWaitsWhenThereIsNone()
+        {
+            var bounds = new Rect(-500f, -500f, 1000f, 1000f);
+            var mark = new Rect(-10f, -10f, 20f, 20f);
+            var size = new Vector2(60f, 20f);
+            var own = new Vector2(0f, -25f);   // under the mark, as built
+            var blocked = new Rect[MapNames.Spots + 2];
+            blocked[0] = mark;
+            Assert.AreEqual(0, MapNames.Place(own, size, mark, blocked, 1, bounds, out Rect a));
+            blocked[1] = a;
+            Assert.AreEqual(1, MapNames.Place(own, size, mark, blocked, 2, bounds, out Rect b), "taken: over the mark");
+            Assert.IsFalse(b.Overlaps(mark) || b.Overlaps(a));
+            Assert.AreEqual(-1, MapNames.Place(own, size, mark, new[] { bounds }, 1, bounds, out _), "nothing clear: it waits");
+            Assert.AreNotEqual(0, MapNames.Place(Vector2.zero, size, mark, blocked, 0, bounds, out _), "its own place on its mark is never taken");
         }
 
         [Test]
