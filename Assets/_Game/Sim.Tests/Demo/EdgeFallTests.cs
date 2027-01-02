@@ -134,6 +134,117 @@ namespace CriticalMass.Sim.Tests.Demo
             Assert.AreEqual(StateHash.Of(c), StateHash.Of(d), "with a leap in it");
         }
 
+        // ------------------------------------------------------------------ the question for the words on the screen
+
+        static readonly double[] WayX = { 1, 1, 0, -1, -1, -1, 0, 1 }, WayZ = { 0, 1, 1, 1, 0, -1, -1, -1 };
+
+        /// <summary>The player alive and on his feet again in the middle of this cell, with no jump told.</summary>
+        static void Again(World w, double x, double z)
+        {
+            Actor a = w.Actors[0];
+            if (!a.Alive) a.RespawnIn = 0.01;
+            for (int t = 0; t < 3 * Hz && (!a.Alive || a.AirLen > 0); t++) DemoKit.Run(w, 1, DemoKit.Still());
+            Assert.IsTrue(a.Alive);
+            a.HitStunTicks = 0;
+            a.JumpBuffer = 0;
+            a.Hp = a.MaxHp;
+            w.Demo.Edge.ToldTick[0] = World.NeverTick;
+            Put(w, 0, x, z);
+            DemoKit.Run(w, 6, DemoKit.Still());
+        }
+
+        [Test]
+        public void TheQuestionAnswersWhatThePressThenDoesAllRoundTheRim()
+        {
+            World w = AtTheRim(true);
+            int yes = 0, no = 0, offeredNo = 0, seen = 0, wide = w.Map.Width;
+            for (int c = 0; c < w.Map.Cells.Length; c++)
+            {
+                double x = c % wide + 0.5, z = c / wide + 0.5;
+                if (!Collide.FootprintClear(w, 0, x, z)) continue;
+                if (!DemoHooks.OpenSky(w, x + 1, z) && !DemoHooks.OpenSky(w, x - 1, z) && !DemoHooks.OpenSky(w, x, z + 1) && !DemoHooks.OpenSky(w, x, z - 1)) continue;
+                if (seen++ % 8 != 0) continue;   // every eighth rim cell, eight ways each
+                for (int d = 0; d < 8; d++)
+                {
+                    Again(w, x, z);
+                    DemoKit.Run(w, 10, Out(false, WayX[d], WayZ[d]));
+                    DemoKit.Run(w, 1, Out(true, WayX[d], WayZ[d]));
+                    DemoKit.Run(w, 6, Out(false, WayX[d], WayZ[d]));
+                    int e = (d + (d + seen) % 3) % 8;   // on the same way, or turned by 45 or 90 degrees
+                    DemoKit.Run(w, 8, Out(false, WayX[e], WayZ[e]));
+                    string at = "cell " + x + "/" + z + ", way " + d + " then " + e;
+                    Assert.IsTrue(w.Actors[0].Alive, at);
+                    ulong before = StateHash.Of(w);
+                    bool offered = DemoHooks.LeapOffered(w, 0), says = DemoHooks.NextPressLeaps(w, 0);
+                    Assert.AreEqual(before, StateHash.Of(w), "asking changes nothing: " + at);
+                    DemoKit.Run(w, 1, Out(true, WayX[e], WayZ[e]));
+                    Assert.AreEqual(says, !w.Actors[0].Alive, at);
+                    if (says) yes++; else no++;
+                    if (offered && !says) offeredNo++;
+                }
+            }
+            TestContext.WriteLine("next press: " + yes + " leaps, " + no + " not, " + offeredNo + " of them although a first press was just refused");
+            Assert.Greater(yes, 50);
+            Assert.Greater(no, 50);
+            Assert.Greater(offeredNo, 10, "the cases the words were wrong in");
+        }
+
+        [Test]
+        public void TheQuestionIsNoWhileSomethingHoldsHisJump()
+        {
+            World w = DemoKit.Sandbox(77, ClassId.Farmer, c => { c.Depth.Demo.Edge.On = true; c.Depth.Moves.JumpEvade = true; });
+            Assert.IsFalse(DemoHooks.NextPressLeaps(w, 0));
+            Assert.IsFalse(DemoHooks.NextPressLeaps(w, -1));
+            Assert.IsFalse(DemoHooks.NextPressLeaps(null, 0));
+            DemoKit.Run(w, 6 * Hz, DemoKit.Still());
+            w.Demo.Roster.Frozen = true;
+            Put(w, 0);
+            DemoKit.Run(w, 10, Out());
+            DemoKit.Run(w, 1, Out(true));
+            DemoKit.Run(w, 8, Out());
+            Assert.IsTrue(DemoHooks.NextPressLeaps(w, 0));
+
+            w.Actors[0].HitStunTicks = 3;
+            Assert.IsFalse(DemoHooks.NextPressLeaps(w, 0), "staggered");
+            w.Actors[0].HitStunTicks = 0;
+            w.Moves.Movement.JumpRelockUntil[0] = w.Tick + 2;
+            Assert.IsFalse(DemoHooks.NextPressLeaps(w, 0), "the jump is locked");
+            DemoKit.Run(w, 1, Out());
+            Assert.IsTrue(DemoHooks.NextPressLeaps(w, 0), "the next step is the first one free");
+            w.Moves.Movement.JumpRelockUntil[0] = w.Tick + 2;
+            DemoKit.Run(w, 1, Out(true));
+            Assert.IsTrue(w.Actors[0].Alive, "and the press in it did not leap");
+
+            World far = AtTheRim(true);
+            DemoKit.Run(far, 1, Out(true));
+            DemoKit.Run(far, 2 * Hz, Out());
+            Assert.IsFalse(DemoHooks.NextPressLeaps(far, 0), "forgotten");
+            World off = AtTheRim(false);
+            DemoKit.Run(off, 1, Out(true));
+            DemoKit.Run(off, 8, Out());
+            Assert.IsFalse(DemoHooks.NextPressLeaps(off, 0));
+        }
+
+        [Test]
+        public void AMatchThatIsAskedEveryTickIsTheSameMatch()
+        {
+            World a = Match(true), b = Match(true);
+            DemoKit.Run(a, 6 * Hz, DemoKit.Still());
+            DemoKit.Run(b, 6 * Hz, DemoKit.Still());
+            Put(a, 0);
+            Put(b, 0);
+            int yes = 0;
+            for (int t = 0; t < 60 * Hz; t++)
+            {
+                InputFrame press = Out(t % (2 * Hz) == 20);   // always a first press: the offer runs out in between
+                DemoKit.Run(a, 1, press);
+                DemoKit.Run(b, 1, Out(t % (2 * Hz) == 20));
+                for (int i = 0; i < b.ActorCount; i++) if (DemoHooks.NextPressLeaps(b, i)) yes++;
+                if (t % 10 == 0) Assert.AreEqual(StateHash.Of(a), StateHash.Of(b), "tick " + t);
+            }
+            Assert.Greater(yes, 100, "the whole sum was asked for, not only its first line");
+        }
+
         // ------------------------------------------------------------------ the sky
 
         [Test]

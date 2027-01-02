@@ -30,13 +30,28 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>Into a sandbox match's own config, after its rules.</summary>
         public static void ApplyTo(GameConfig cfg) => cfg.Depth.Demo.Edge.On = On;
 
-        /// <summary>A refused jump (code: SimEventType.JumpRefused) in the words for it.</summary>
-        public static string Refused(World w, int me, int code) => code == 1 && DemoHooks.LeapOffered(w, me) ? JumpAgain : Player.ActionTags.JumpRefusal(code);
+        /// <summary>A refused jump (code: SimEventType.JumpRefused) in the words for it. The next press is named only when it would do that.</summary>
+        public static string Refused(World w, int me, int code) => code == 1 && DemoHooks.NextPressLeaps(w, me) ? JumpAgain : Player.ActionTags.JumpRefusal(code);
+
+        static bool _leaps;
+
+        /// <summary>Every frame, after the match's events: the warning is on the screen only while the next press would knock him out. It comes when that turns true, in
+        /// place of the plain refusal, and goes the moment it does not hold any more: he let go, turned, walked along the rim, or waited too long.</summary>
+        public static void Watch(World w, int me)
+        {
+            bool leaps = DemoHooks.NextPressLeaps(w, me);
+            if (leaps == _leaps) return;
+            _leaps = leaps;
+            if (!leaps) { DemoMessages.Drop(JumpAgain); return; }
+            DemoMessages.Drop(Player.ActionTags.JumpRefusal(1));
+            DemoMessages.Say(JumpAgain, Urgency.Answer, 1.8f);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             Override = null;
+            _leaps = false;
             _asked = Asked(Environment.GetCommandLineArgs());
         }
     }

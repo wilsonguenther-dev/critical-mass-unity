@@ -157,6 +157,7 @@ namespace CriticalMass.Runtime.Hud.Player
             ScanBlasts(w, head);
             Pops.BeforeEvents(w, me);
             for (; _cursor < head; _cursor++) OnEvent(w, w.Events[_cursor % World.EventCapacity], me);
+            if (DemoHud.Active) EdgeFall.Watch(w, me);
             Bars.Tick(w, me, alpha, cam, scale, dt);
             Marker.Tick(w, me, alpha, cam, scale, dt);
             Direction.Tick(w, me, alpha, cam, scale, dt);
@@ -210,7 +211,6 @@ namespace CriticalMass.Runtime.Hud.Player
                     break;
                 case SimEventType.Death:
                 {
-                    if (e.A == me) DemoMessages.Drop(EdgeFall.JumpAgain);   // he is off the island: it is no longer true
                     bool assist = Assists.OnDeath(e.A, e.B, w.Match.Time, me, me);
                     if (e.B == me && e.A != me && e.A >= 0)
                     {
