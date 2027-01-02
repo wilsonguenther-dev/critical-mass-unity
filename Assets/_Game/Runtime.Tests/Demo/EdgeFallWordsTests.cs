@@ -112,6 +112,10 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             // hunt 4 H2: a fall nobody caused is his own leap, and he is told where he comes back
             Assert.AreEqual("You jumped off", KnockedOutWords.Who(-1, DamageCause.Fall, TeamId.Azure, ClassId.Miner));
+            Assert.AreEqual("What happened", KnockedOutWords.Lead(-1, DamageCause.Fall), "not 'Knocked out by You jumped off'");
+            Assert.AreEqual("Knocked out by", KnockedOutWords.Lead(7, DamageCause.Fall), "thrown by an enemy");
+            Assert.AreEqual("Knocked out by", KnockedOutWords.Lead(Damage.KaijuSource, DamageCause.Fall), "thrown by the kaiju");
+            Assert.AreEqual("Knocked out by", KnockedOutWords.Lead(-1, DamageCause.Crush));
             Assert.AreEqual("You come back near here", KnockedOutWords.How(-1, DamageCause.Fall, ClassId.Miner, true));
             Assert.AreEqual(string.Empty, KnockedOutWords.How(-1, DamageCause.Fall, ClassId.Miner, false), "no ground near: back at base, nothing promised");
             Assert.AreEqual("You are back near the edge", SelfNews.Back(-1, DamageCause.Fall, "You jumped off", true));
