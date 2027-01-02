@@ -1447,6 +1447,7 @@ namespace CriticalMass.Runtime.Hud
             if (ReferenceEquals(line, asked)) line = DigWords.Speak(w, s, line, quiet, dt);
             line = HillFree.Speak(w, s, line, quiet, dt);
             line = GuardNest.Speak(w, s, line, quiet, dt);
+            line = YoungNews.Speak(w, s, line, !quiet && ReferenceEquals(line, asked), _canvas.worldCamera, dt);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();

@@ -763,6 +763,10 @@ namespace CriticalMass.Runtime.View.Affordance
             }
         }
 
+        /// <summary>Does a hit draw the rounded square over this thing? Not where the thing itself shakes, and not on a bush or a crystal: there it
+        /// stood on the ground at every pick-up like a marker that means something. Their flash and chips stay. Pure (tests).</summary>
+        public static bool HasShell(ReactKind k) => k != ReactKind.Wall && k != ReactKind.Barricade && k != ReactKind.Pillar && k != ReactKind.Node;
+
         void DrawReactions(World w, double now, Vector3 right, Vector3 up, Vector3 fwd)
         {
             bool particles = WorldFeedbackSettings.Particles;
@@ -781,8 +785,8 @@ namespace CriticalMass.Runtime.View.Affordance
                 Vector3 c = SimSpace.ToWorld(p.X, ObjectY(m, p.Kind, p.X, p.Z), p.Z) - fwd * 0.55f;
                 float s = (float)p.Strength;
                 // Shake and squash: a direction-aware jolt of the object's shell (decays in about a fifth of a second).
-                // wall-damage-1: walls, barricades and pillars shake for real (BreakableCellSet, BarricadeDamage, DecorationView); no shell over them.
-                if (shake && p.Phase == 0 && p.Kind != ReactKind.Wall && p.Kind != ReactKind.Barricade && p.Kind != ReactKind.Pillar)
+                // wall-damage-1: walls, barricades and pillars shake for real (BreakableCellSet, BarricadeDamage, DecorationView); no shell over them (HasShell).
+                if (shake && p.Phase == 0 && HasShell(p.Kind))
                 {
                     float jolt = Mathf.Sin((float)age * 70f) * Mathf.Exp(-(float)age * 14f) * 0.14f * (0.5f + s);
                     Vector3 dir = SimSpace.ToWorld(p.DirX, 0, p.DirZ);
