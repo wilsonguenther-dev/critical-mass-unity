@@ -1,0 +1,146 @@
+using CriticalMass.Runtime.Game;
+using NUnit.Framework;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>a1-faster-start S1: the automatic quality check leaves the first loading card. It runs behind the menu, a PLAY
+    /// that comes first gets a short look on the first card from the first guess (never Low for it), it finishes only at a quiet moment, never changes the level in a live match, the
+    /// player's own choice and the fixed levels win, and it is done once per profile.</summary>
+    public sealed class QualityCheckTests
+    {
+        static AutoMemory Fresh(int step) => new AutoMemory { Step = step, Ceiling = AutoQuality.Steps - 1, Reason = "guess" };
+
+        [Test]
+        public void NotStartedOnAFreshProfileAndOwedOnlyWhereItMeasures()
+        {
+            Assert.IsTrue(QualityCheck.Owed(true, true, false), "fresh profile, Automatic, a run that measures");
+            Assert.IsFalse(QualityCheck.Owed(true, false, false), "films and tests that do not measure never owe a check");
+            Assert.IsFalse(QualityCheck.Owed(true, true, true), "done once per profile: a second start owes nothing");
+        }
+
+        [Test]
+        public void ThePlayersOwnChoiceAndEveryFixedLevelWin()
+        {
+            Assert.IsTrue(QualityCheck.IsAutomatic(true, -1, false, false));
+            Assert.IsFalse(QualityCheck.IsAutomatic(true, 2, false, false), "a level chosen in Settings");
+            Assert.IsFalse(QualityCheck.IsAutomatic(true, -1, true, false), "-quality, the film and look tools' fixed levels");
+            Assert.IsFalse(QualityCheck.IsAutomatic(true, -1, false, true), "safe mode");
+            Assert.IsFalse(QualityCheck.Owed(QualityCheck.IsAutomatic(true, 0, false, false), true, false), "no check over a chosen level");
+        }
+
+        [Test]
+        public void TheFirstMatchsCardLooksShortlyOnlyWhenNothingWasProvenALaterOneWhileOwed()
+        {
+            Assert.IsTrue(QualityCheck.CardMayLook(true, true, 1, false, true), "PLAY before the menu's check on a fresh profile: a short look");
+            Assert.IsFalse(QualityCheck.CardMayLook(true, true, 1, false, false), "a step-up still to be proven: the proven step, no look");
+            Assert.IsTrue(QualityCheck.CardMayLook(true, true, 2, false, false), "the card of the next match is a quiet moment");
+            Assert.IsFalse(QualityCheck.CardMayLook(false, true, 2, false, true), "done: no card ever looks");
+            Assert.IsFalse(QualityCheck.CardMayLook(true, false, 3, false, true), "never the backdrop behind the menus");
+            Assert.IsTrue(QualityCheck.CardMayLook(true, true, 1, true, false), "editor and batch runs keep the old way");
+            Assert.AreEqual(2.5, QualityCheck.CardLookCapSeconds(true), 1e-9, "the first card looks 2.5 s at most");
+            Assert.AreEqual(6.0, QualityCheck.CardLookCapSeconds(false), 1e-9, "a later card as before");
+            Assert.IsFalse(QualityCheck.Answered(AutoQuality.MinFrames - 1), "out of time without enough frames: no answer");
+            Assert.IsTrue(QualityCheck.Answered(AutoQuality.MinFrames));
+        }
+
+        /// <summary>The step the first match is drawn at when PLAY beat the menu's check: the card's scene step, then what is left
+        /// when its short look ran out of time with no answer (the look is down only, so no answer changes nothing).</summary>
+        static int FirstMatchStep(int guess, bool menuCheckDone)
+        {
+            bool owed = QualityCheck.Owed(true, true, menuCheckDone);
+            int proven = menuCheckDone ? guess : -1;
+            bool looks = QualityCheck.CardMayLook(owed, true, 1, false, proven < 0);
+            int step = QualityCheck.StepForScene(guess, proven, owed, true, looks);
+            (AutoMemory m, _) = QualityCheck.AfterLook(new AutoMemory { Step = step, Ceiling = step, Reason = "guess" }, proven, step, "not enough frames", 0, 0, 4);
+            Assert.AreEqual(menuCheckDone ? false : true, looks, "the menu's check done = no look on the card");
+            Assert.IsFalse(!menuCheckDone && m.Checked, "out of time without an answer: still owed");
+            return m.Step;
+        }
+
+        [Test]
+        public void FreshProfileInstantPlayOnAStrongMachinePlaysHigh() =>
+            Assert.AreEqual(AutoQuality.HighStep, FirstMatchStep(AutoQuality.HighStep, false), "never Low for pressing PLAY early");
+
+        [Test]
+        public void FreshProfileInstantPlayOnAWeakMachinePlaysItsGuess()
+        {
+            Assert.AreEqual(AutoQuality.LowStep, FirstMatchStep(AutoQuality.LowStep, false));
+            Assert.AreEqual(AutoQuality.LowStep - 1, FirstMatchStep(AutoQuality.LowStep - 1, false));
+        }
+
+        [Test]
+        public void TheMenuCheckDoneMeansNoLookOnTheCard() =>
+            Assert.AreEqual(AutoQuality.MediumStep, FirstMatchStep(AutoQuality.MediumStep, true));
+
+        [Test]
+        public void PlayBeforeTheCheckIsDoneGivesTheSafeStepWhichIsTheGuessOrTheProvenStep()
+        {
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.SafeStep(AutoQuality.HighStep, -1), "fresh profile: its own first guess, never Low for it");
+            Assert.AreEqual(AutoQuality.LowStep, QualityCheck.SafeStep(AutoQuality.LowStep, -1), "Low only when the guess is Low");
+            Assert.AreEqual(1, QualityCheck.SafeStep(1, -1), "never above the guess");
+            Assert.AreEqual(AutoQuality.MediumStep, QualityCheck.SafeStep(AutoQuality.HighStep, AutoQuality.MediumStep), "the proven step");
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.StepForScene(AutoQuality.HighStep, -1, true, true, false), "match while owed, nothing proven: the guess");
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.StepForScene(AutoQuality.HighStep, -1, true, false, false),
+                "the backdrop shows the remembered step, so the menu judges it");
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.StepForScene(AutoQuality.HighStep, -1, true, true, true),
+                "a card that looks shows the remembered step");
+            Assert.AreEqual(AutoQuality.HighStep, QualityCheck.StepForScene(AutoQuality.HighStep, -1, false, true, false), "done: as remembered");
+        }
+
+        [Test]
+        public void ALookBehindTheMenuFinishesTheCheckOrKeepsItOwed()
+        {
+            (AutoMemory m, int p) = QualityCheck.AfterLook(Fresh(3), -1, 3, "runs well", 40, 0, 4);
+            Assert.IsTrue(m.Checked, "judged the same: done");
+            Assert.AreEqual(3, p);
+            Assert.AreEqual(3, m.Step);
+
+            (m, p) = QualityCheck.AfterLook(Fresh(3), -1, 3, "cut short", AutoQuality.MinFrames - 1, 0, 4);
+            Assert.IsFalse(m.Checked, "PLAY came first: still owed");
+            Assert.AreEqual(-1, p);
+            Assert.AreEqual(3, m.Step);
+
+            (m, p) = QualityCheck.AfterLook(Fresh(3), -1, 2, "too slow", 40, 0, 4);
+            Assert.IsFalse(m.Checked, "a step down is looked at again at the next quiet moment");
+            Assert.AreEqual(2, m.Step);
+            Assert.AreEqual(2, m.Ceiling, "the steps above close for good");
+            Assert.AreEqual(-1, p);
+
+            (m, p) = QualityCheck.AfterLook(Fresh(3), -1, 2, "too slow", 40, 3, 4);
+            Assert.IsTrue(m.Checked, "out of looks: done, as behind the card before");
+            Assert.AreEqual(2, p);
+
+            (m, p) = QualityCheck.AfterLook(Fresh(3), -1, 4, "room", 40, 0, 4);
+            Assert.IsFalse(m.Checked, "a better step proves itself at the next quiet moment");
+            Assert.AreEqual(4, m.Step);
+            Assert.AreEqual(3, p, "the step it ran at is proven");
+            Assert.AreEqual(3, QualityCheck.StepForScene(m.Step, p, true, true, false), "so a first match plays at the proven step");
+        }
+
+        [Test]
+        public void ASecondStartKeepsItsStepAndNeverChecksAgain()
+        {
+            AutoMemory done = Fresh(3);
+            done.Checked = true;
+            Assert.IsFalse(QualityCheck.Owed(true, true, done.Checked));
+            (AutoMemory m, int p) = QualityCheck.AfterLook(done, 3, 3, "runs well", 40, 0, 4);
+            Assert.IsTrue(m.Checked);
+            Assert.AreEqual(3, p);
+            (m, p) = QualityCheck.AfterLook(done, 3, 2, "too slow", 40, 0, 4);
+            Assert.IsTrue(m.Checked, "a step down on a checked profile stays done");
+            Assert.AreEqual(2, p);
+        }
+
+        [Test]
+        public void TheCheckFinishesOnlyAtAQuietMomentAndNeverChangesALiveMatch()
+        {
+            Assert.IsTrue(QualityCheck.QuietMoment(true, false, false), "the menu's settling picture");
+            Assert.IsTrue(QualityCheck.QuietMoment(false, true, true), "a later card");
+            Assert.IsFalse(QualityCheck.QuietMoment(false, true, false), "the first match's card");
+            Assert.IsFalse(QualityCheck.QuietMoment(false, false, true), "a walk or a fight");
+            Assert.IsFalse(QualityCheck.MayChangeLevel(true, false), "never in a live match");
+            Assert.IsTrue(QualityCheck.MayChangeLevel(false, true), "behind an opaque card");
+            Assert.IsTrue(QualityCheck.MayChangeLevel(false, false), "between scenes");
+        }
+    }
+}
