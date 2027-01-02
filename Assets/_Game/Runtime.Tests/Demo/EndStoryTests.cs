@@ -209,9 +209,50 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, EndStory.Value(me, EndPraise.KaijuDamage, f, false));
             Assert.AreEqual(300, EndStory.Value(me, EndPraise.LongestLife, f, true));
             Assert.AreEqual("You stayed up 5 minutes in one go.", EndStory.Line(EndPraise.LongestLife, me, new[] { me }, 1, f, true));
-            me.HillSeconds = 3;
-            Assert.AreEqual(0, EndStory.Value(me, EndPraise.Hill, f, true), "3 seconds is not praise");
+            me.HillSeconds = 0.4;
+            Assert.AreEqual(0, EndStory.Value(me, EndPraise.Hill, f, true), "under a whole second is nothing to say");
             Assert.AreEqual(0, EndStory.Value(me, EndPraise.NeverDown, f, true), "he went down once");
+        }
+
+        [Test]
+        public void ALossShowsTwoTrueLinesWheneverTwoAreTrue()
+        {
+            EndFacts loss = Facts(MatchResult.Crimson, 20, 466, TeamId.Azure);
+            var picked = new EndPraise[2];
+
+            // a Warrior crushed: no knock-out, 3 s on the hill, 40 damage, down seven times
+            ActorStats warrior = Me(ClassId.Warrior);
+            warrior.HillSeconds = 3; warrior.Damage = 40; warrior.Deaths = 7;
+            Assert.AreEqual(2, EndStory.Praise(warrior, new[] { warrior }, 1, loss, true, picked));
+            CollectionAssert.AreEquivalent(new[] { EndPraise.Hill, EndPraise.Damage }, picked, "two small true facts, no filler");
+            Assert.AreEqual("You held the hill for 3 seconds.", EndStory.Line(EndPraise.Hill, warrior, new[] { warrior }, 1, loss, true));
+
+            // a Farmer who fed once and did nothing else: the fact, then "played it out", which is true of a full match
+            ActorStats farmer = Me(ClassId.Farmer);
+            farmer.Feeds = 1; farmer.Biomass = 5; farmer.Deaths = 3;
+            Assert.AreEqual(2, EndStory.Praise(farmer, new[] { farmer }, 1, loss, true, picked));
+            Assert.AreEqual(EndPraise.Feeds, picked[0]);
+            Assert.AreEqual(EndPraise.SawItThrough, picked[1]);
+
+            // a Healer with a little healing and one life of 45 s
+            ActorStats healer = Me(ClassId.Healer);
+            healer.HealingDone = 12; healer.Deaths = 2; healer.LongestLife = 45;
+            Assert.AreEqual(2, EndStory.Praise(healer, new[] { healer }, 1, loss, true, picked));
+            CollectionAssert.AreEquivalent(new[] { EndPraise.Heals, EndPraise.LongestLife }, picked);
+
+            // a strong fact still comes before a small one
+            ActorStats builder = Me(ClassId.Builder);
+            builder.StructuresBuilt = 4; builder.HillSeconds = 2; builder.Deaths = 1;
+            EndStory.Praise(builder, new[] { builder }, 1, loss, true, picked);
+            Assert.AreEqual(EndPraise.Built, picked[0]);
+            Assert.AreEqual(EndPraise.Hill, picked[1]);
+
+            // nothing at all: only the one true line; with a life unknown (events missed) it is not claimed
+            ActorStats idle = Me(ClassId.Miner);
+            idle.Deaths = 4; idle.LongestLife = 100;
+            Assert.AreEqual(2, EndStory.Praise(idle, new[] { idle }, 1, loss, true, picked), "the long life is true");
+            Assert.AreEqual(1, EndStory.Praise(idle, new[] { idle }, 1, loss, false, picked), "unknown life: one line, never padded");
+            Assert.AreEqual(EndPraise.SawItThrough, picked[0]);
         }
 
         // ---------------------------------------------------------------- the tip and the class to try
