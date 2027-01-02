@@ -145,6 +145,16 @@ namespace CriticalMass.Runtime.View.Effects
             return t;
         }
 
+        /// <summary>The demo's wedge of a swing that will reach me (SwingAtMe): as strong as For(true), filled in the warning colour with a
+        /// hot, hard edge. Not neutral on purpose, and no team's hue. A TNT's mark is a closed red ring; this is a wedge from his feet.</summary>
+        public static SwingTelegraph Warning(bool reduceFlashing)
+        {
+            SwingTelegraph t = For(true, reduceFlashing);
+            t.Fill = t.Grow = FxScene.Warn;
+            t.Lead = FxScene.WarnHot;
+            return t;
+        }
+
         public static SwingTelegraph For(bool atMe, bool reduceFlashing)
         {
             float k = atMe ? 1f : 0.8f;

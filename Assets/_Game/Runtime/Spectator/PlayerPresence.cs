@@ -394,6 +394,9 @@ namespace CriticalMass.Runtime.Spectator
             _introStrip.End();
         }
 
+        /// <summary>In third person he who swings at me stands right behind my sign: it steps back until the blow is over (SwingAtMe).</summary>
+        float _stepBack = 1f;
+
         void PlaceMarker(World w, float now)
         {
             UnityEngine.Camera cam = _canvas.worldCamera != null ? _canvas.worldCamera : UnityEngine.Camera.main;
@@ -411,7 +414,10 @@ namespace CriticalMass.Runtime.Spectator
             Vector2 local = CriticalMass.Runtime.Hud.Interact.InteractUi.PixelToCanvas(sp, cam.pixelRect, _canvas.scaleFactor);
             float bob = Mathf.Sin(now * 6f) * 4f;
             _marker.anchoredPosition = local + new Vector2(0f, 10f + bob);
-            _markerGroup.alpha = Fade(now, _markerUntil) * CriticalMass.Runtime.Camera.GroundView.MyTagShown(SimSpace.ToWorld(x, y, z), MarkerHeight);
+            bool aimed = CriticalMass.Runtime.View.Effects.SwingAtMe.On && CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.ThirdPerson &&
+                         CriticalMass.Runtime.View.Effects.SwingAtMe.Any(w, LocalSeat.Actor);
+            _stepBack = Mathf.MoveTowards(_stepBack, aimed ? CriticalMass.Runtime.View.Effects.SwingAtMe.YouShare : 1f, Time.unscaledDeltaTime * 10f);
+            _markerGroup.alpha = _stepBack * Fade(now, _markerUntil) * CriticalMass.Runtime.Camera.GroundView.MyTagShown(SimSpace.ToWorld(x, y, z), MarkerHeight);
         }
     }
 }

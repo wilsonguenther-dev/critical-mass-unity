@@ -482,6 +482,7 @@ namespace CriticalMass.Runtime.View
                 m.SetLod(AnimLod.PickLod(fullModel, Vector3.Distance(lodAt, _targetPos), _lodCut, row));
             if (i == LocalSeat.Actor && Demo.PlayerOnTop.On) OwnOver(w, m, i);   // before SelfRim: each clears only its own
             if (Demo.FindMe.On && i != LocalSeat.Actor) CrowdLine(w, m, i);
+            if (i != LocalSeat.Actor) SwingLine(w, m, i);   // last of the lines round others: a blow on its way goes first
             if (i == _lodSelf) SelfRim(m, _lowView && CriticalMass.Runtime.Camera.GroundView.ActiveView == CriticalMass.Runtime.Camera.CameraView.ThirdPerson);
             Vector3 basePos = SimSpace.ToWorld(x, h, z);
             // feat/hit-feel-1 step-in plus the reaction shift, horizontally capped (fix/hit-feel-3: HitFeel.MaxViewOffset).
@@ -755,6 +756,29 @@ namespace CriticalMass.Runtime.View
             if (_crowdModel[i] != null && _crowdModel[i] != _reachModel) Wear(_crowdModel[i], null);
             _crowdModel[i] = want;
             if (want != null) Wear(want, _crowdBlock);
+        }
+
+        // SwingAtMe: an orange line round whoever swings at me, for as long as his wind-up lasts. One block for all of them, written only when it changes.
+        MaterialPropertyBlock _swingBlock;
+        ModelView[] _swingModel;
+
+        void SwingLine(World w, ModelView m, int i)
+        {
+            bool want = Effects.SwingAtMe.On && Effects.SwingAtMe.Reaches(w, i, LocalSeat.Actor);
+            if (!want && (_swingModel == null || i >= _swingModel.Length || _swingModel[i] == null)) return;
+            if (_swingModel == null || _swingModel.Length < _actors.Length) System.Array.Resize(ref _swingModel, _actors.Length);
+            if (want && _swingModel[i] == m) return;
+            if (_swingBlock == null)
+            {
+                _swingBlock = new MaterialPropertyBlock();
+                _swingBlock.SetColor(OutlineColorId, Effects.SwingAtMe.LineColour);
+                _swingBlock.SetFloat(OutlinePxId, Effects.SwingAtMe.LinePx);
+            }
+            if (_swingModel[i] != null) Wear(_swingModel[i], null);
+            _swingModel[i] = want ? m : null;
+            if (want) Wear(m, _swingBlock);
+            if (_crowdModel != null && i < _crowdModel.Length) _crowdModel[i] = null;   // FindMe and InReach put theirs on again
+            if (_reachModel == m) _reachPx = -1f;
         }
 
         static void Wear(ModelView m, MaterialPropertyBlock block)
