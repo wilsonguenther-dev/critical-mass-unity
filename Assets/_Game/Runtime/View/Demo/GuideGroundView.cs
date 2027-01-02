@@ -18,6 +18,8 @@ namespace CriticalMass.Runtime.View
     /// on the ground from his feet along the way to the egg and a ring where he stands to feed it. Lime is biomass, purple is dark
     /// crystals, cream is everything else, so no mark looks like a team or like his own gold ring. Everything is built at loading; it only
     /// reads the World. The dots and the ring round the hill are part of FirstMinutes; the mark on the thing a line names is always there.
+    /// With EggTrail on, the dots to the egg are drawn in every sandbox match too, for biomass until he has fed the egg twice in this
+    /// sitting, as solid discs with the prop's ink line, and never over ground a fighter cannot walk on.
     /// </summary>
     [GameOverlay(Order = 62, Scope = OverlayScope.MatchOnly)]
     [DefaultExecutionOrder(57)]
@@ -38,6 +40,9 @@ namespace CriticalMass.Runtime.View
         readonly List<PointXZ> _egg = new List<PointXZ>();
         int _wayVersion = -1;
         float _wayAt;
+        bool _trail;          // EggTrail, read once when the match is made
+        World _seen;          // ... and the events it has read for his feeds
+        int _seenEpoch, _seenHead;
 
         /// <summary>Is the ring, and is the path, on the ground now (tests, films)?</summary>
         public bool RingShown { get; private set; }
@@ -65,7 +70,9 @@ namespace CriticalMass.Runtime.View
             _ring = Part(root, "Guide Ring", ring, out _ringLook);
             _arrow = Part(root, "Guide Arrow", FirstMinutes.ArrowMesh(), out _arrowLook);
             _feed = Part(root, "Feed Ring", ring, out _feedLook);
-            for (int i = 0; i < Dots; i++) _dots[i] = Part(root, "Way Dot " + i, ring, out _dotLooks[i]);
+            _trail = View.Demo.EggTrail.On;
+            Mesh dot = _trail ? View.Demo.EggTrail.DotMesh() : ring;
+            for (int i = 0; i < Dots; i++) _dots[i] = Part(root, "Way Dot " + i, dot, out _dotLooks[i]);
             ShrineDef egg = w.Map.Shrine;
             double r = w.Config.KaijuFeed.ShrineInteractRange;
             for (int z = (int)(egg.Z - r); z <= egg.Z + r; z++)
@@ -74,7 +81,28 @@ namespace CriticalMass.Runtime.View
                     double dx = x + 0.5 - egg.X, dz = z + 0.5 - egg.Z;
                     if (dx * dx + dz * dz <= r * r && MapGrid.IsWalkable(w.Map, x, z)) _egg.Add(new PointXZ(x + 0.5, z + 0.5));
                 }
-            if (FirstMinutes.On) FindTheWay(w);
+            if (FirstMinutes.On || _trail) FindTheWay(w);
+            if (_trail) _driver.Ticked += Counted;
+        }
+
+        void OnDestroy()
+        {
+            if (_trail && _driver != null) _driver.Ticked -= Counted;
+        }
+
+        /// <summary>EggTrail: his feeds of the egg, once a tick, into the count of this sitting.</summary>
+        void Counted(World w)
+        {
+            if (w == null) return;
+            if (!ReferenceEquals(w, _seen) || w.Epoch != _seenEpoch || w.EventHead < _seenHead)
+            {
+                _seen = w;
+                _seenEpoch = w.Epoch;
+                _seenHead = w.EventHead;
+                return;
+            }
+            View.Demo.EggTrail.CountFeeds(View.Demo.EggTrail.FeedsSince(w, LocalSeat.Actor, _seenHead));
+            _seenHead = w.EventHead;
         }
 
         static Transform Part(Transform root, string name, Mesh mesh, out Renderer look)
@@ -103,6 +131,7 @@ namespace CriticalMass.Runtime.View
             bool live = w != null && me >= 0 && me < w.ActorCount && w.Match.Phase == MatchPhase.Playing && DemoHud.Active;
             Mark(w, live && w.Actors[me].Alive);
             if (FirstMinutes.On) Way(w, me, live);   // the dots to the egg belong to the first minutes; the mark of a goal is always there
+            else if (_trail) Way(w, me, live);   // ... or to EggTrail
         }
 
         void Mark(World w, bool live)
@@ -125,7 +154,9 @@ namespace CriticalMass.Runtime.View
 
         void Way(World w, int me, bool live)
         {
-            bool on = live && !w.Match.Hatched && ShowsTheWay(w.Actors[me].Carry, w.Actors[me].CarryAmount, w.Actors[me].Alive, w.Match.Hatched, w.Match.BerserkLocked);
+            bool on = live && !w.Match.Hatched && (FirstMinutes.On
+                ? ShowsTheWay(w.Actors[me].Carry, w.Actors[me].CarryAmount, w.Actors[me].Alive, w.Match.Hatched, w.Match.BerserkLocked)
+                : View.Demo.EggTrail.Shows(_trail, w.Actors[me].Carry, w.Actors[me].CarryAmount, w.Actors[me].Alive, w.Match.Hatched, w.Match.BerserkLocked, View.Demo.EggTrail.FedThisSitting));
             PathShown = on;
             Show(_feed, on);
             if (!on)
@@ -151,9 +182,14 @@ namespace CriticalMass.Runtime.View
             {
                 double ex = egg.X - x, ez = egg.Z - z, d = System.Math.Sqrt(ex * ex + ez * ez);
                 if (d <= r) break;   // he is there
-                if (_way == null || !FlowField.SampleFlowDir(_way, w.Map, x, z, out double dx, out double dz)) { dx = ex / d; dz = ez / d; }
+                if (_way == null || !FlowField.SampleFlowDir(_way, w.Map, x, z, out double dx, out double dz))
+                {
+                    if (_trail) break;   // EggTrail: no way from here (unreachable, or at the egg): no dot rather than a straight line over a hole or water
+                    dx = ex / d; dz = ez / d;
+                }
                 x += dx * Stride;
                 z += dz * Stride;
+                if (_trail && !MapGrid.IsWalkable(w.Map, (int)System.Math.Floor(x), (int)System.Math.Floor(z))) break;   // a corner cut into a hole or water
                 gone += (float)Stride;
                 if (gone < FirstDot + run + dot * DotGap) continue;
                 Show(_dots[dot], true);

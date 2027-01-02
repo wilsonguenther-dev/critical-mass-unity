@@ -237,6 +237,13 @@ namespace CriticalMass.Runtime.Hud
             return true;
         }
 
+        /// <summary>A marker drawn where it is (not at the edge) that the markers placed after it this frame keep clear of, in screen px (EggTrail: the hill's mark over the hill).</summary>
+        public static void Keep(Vector2 at, Vector2 halfRef, float w, float h, float k)
+        {
+            Gather(w, h, k, 1f);
+            Remember(at, halfRef, k, 1f, Time.frameCount);
+        }
+
         public static Vector2 PlaceLive(Vector2 want, Vector2 halfRef, float w, float h, float k, float pxPerUnit, float inset)
         {
             using var scope = Game.FrameCostMarkers.HudEdge.Auto();
