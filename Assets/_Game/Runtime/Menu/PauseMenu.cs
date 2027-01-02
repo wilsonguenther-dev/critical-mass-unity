@@ -1361,7 +1361,9 @@ namespace CriticalMass.Runtime.Menu
         void HeadControls(RectTransform tab)
         {
             GridLayout g = _grid;
-            string[] heads = { "KEYS: W A S D", "KEYS: ARROWS", "MOUSE", "CONTROLLER", "CONTROLLER 2" };
+            // a1-screens-3: under KEYBOARD AND MOUSE the two key columns need no "KEYS:"; with it "Keys: W A S D" (about 193 units at
+            // the 720p floor of 27) could not reach the floor in its 180-unit head and shrank to about 25 (16.8 px)
+            string[] heads = { "W A S D", "ARROWS", "MOUSE", "CONTROLLER", "CONTROLLER 2" };
             for (int side = 0; side < 2; side++)
             {
                 int first = -1, last = -1;

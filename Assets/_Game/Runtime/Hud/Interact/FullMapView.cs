@@ -807,59 +807,180 @@ namespace CriticalMass.Runtime.Hud.Interact
                 m.Rt.anchoredPosition = v;
             }
             if (_youShown) _you.anchoredPosition = SimToView(_youX, _youZ);
-            if (Demo.DemoBuild.On) SpreadNames();
+            SpreadNames();
         }
 
-        // ---- the demo's map: no name lies on another name or on a mark. The first in line keeps its place; the next goes over,
-        // right or left of its mark, and a teammate's name that fits nowhere waits (its badge still shows the class).
+        // ---- a1-screens-3: no name on the map lies on another name or on any mark. The marks (icons, discs, pips, timers, the
+        // hill's counts, pings with their words, crystals) are laid first and always win, a name's own mark too. Then the names
+        // in order: YOU, HILL, the egg or Kaiju (HATCH keeps the width of its widest time, so it never jumps as the seconds
+        // run), the bases, the shrine, teammates, then the rest. Each name tries its own place and sixteen more around its
+        // mark (MapNames.Place) and takes the first that is clear and inside the map; a name that must show and finds none
+        // stays at its own place (MustMissed counts it), any other waits. It runs with Reposition (the map's refreshes and
+        // view changes), never per frame, and makes no garbage.
 
-        readonly Rect[] _laid = new Rect[MaxActors + 16];
-        int _laidN;
+        const int MaxBlocks = MaxNodes + MaxActors + MaxPings + 8, MaxNames = MaxActors + 8;
+        readonly Rect[] _blocks = new Rect[MaxBlocks + MaxNames];   // the marks first, then the names as they are laid
+        int _blockN, _iconN;
+        readonly Rect[] _nameRects = new Rect[MaxNames];
+        readonly Text[] _nameTexts = new Text[MaxNames];
+        readonly bool[] _nameMust = new bool[MaxNames];
+        int _nameN;
         readonly System.Collections.Generic.Dictionary<Text, Vector2> _nameHome = new System.Collections.Generic.Dictionary<Text, Vector2>();
+        Text _youLabel, _hillLabel, _shrineLabel;
+        readonly Text[] _baseLabels = new Text[2];
+        float _hatchW;
+        int _hatchSize = -1;
+        static readonly string[] HatchProbes = BuildHatchProbes();
+
+        static string[] BuildHatchProbes()
+        {
+            var a = new string[10];
+            for (int d = 0; d < 10; d++) a[d] = "HATCH " + d + d + ":" + d + d;
+            return a;
+        }
+
+        /// <summary>Tests: the marks' rectangles (view units, y up, centred on the map) and the names laid this time.</summary>
+        public int IconCount => _iconN;
+        public Rect IconRect(int i) => _blocks[i];
+        public int NameCount => _nameN;
+        public Rect NameRect(int i) => _nameRects[i];
+        public Text NameText(int i) => _nameTexts[i];
+        public bool NameMust(int i) => _nameMust[i];
+        /// <summary>Names that must show (YOU, HILL, the egg, the bases) but found no clear place this time.</summary>
+        public int MustMissed { get; private set; }
+        /// <summary>Where names may lie: the map picture's window.</summary>
+        public static Rect NameBounds => new Rect(-ViewW * 0.5f, -ViewH * 0.5f, ViewW, ViewH);
+
+        static Text Child(RectTransform mark, string name)
+        {
+            Transform t = mark != null ? mark.Find(name) : null;
+            return t != null ? t.GetComponent<Text>() : null;
+        }
 
         void SpreadNames()
         {
-            _laidN = 0;
-            Lay(Around(_hill, 46f, 27f));
-            Lay(Around(_kaiju, 26f, 26f));
-            if (_youShown) Lay(Around(_you, 18f, 18f));
-            for (int t = 0; t < 2; t++) Lay(Around(_bases[t], 18f, 14f));
-            if (_youShown) SpreadName(_you, "Label", true);
-            SpreadName(_hill, "Label", true);
-            SpreadName(_kaiju, "Word", true);
-            if (_shrine.gameObject.activeSelf) SpreadName(_shrine, "Label", false);
-            for (int t = 0; t < 2; t++) SpreadName(_bases[t], "Label", true);
-            for (int i = 0; i < MaxActors; i++)
+            if (_hillLabel == null)
             {
-                ActorMarker m = _actors[i];
-                if (m.Shown && !m.Enemy) SpreadName(m.Rt, m.Name, false);
+                _youLabel = Child(_you, "Label");
+                _hillLabel = Child(_hill, "Label");
+                _shrineLabel = Child(_shrine, "Label");
+                for (int t = 0; t < 2; t++) _baseLabels[t] = Child(_bases[t], "Label");
             }
+            _blockN = 0;
+            _nameN = 0;
+            MustMissed = 0;
+            for (int i = 0; i < MaxNodes; i++)
+                if (_nodeShown[i] && _nodes[i].gameObject.activeSelf) Block(_nodes[i], null);
+            for (int t = 0; t < 2; t++) Block(_bases[t], _baseLabels[t]);
+            Block(_hill, _hillLabel);
+            if (_shrine.gameObject.activeSelf) Block(_shrine, _shrineLabel);
+            if (_kaiju.gameObject.activeSelf) Block(_kaiju, _kaijuWord);
+            for (int i = 0; i < MaxActors; i++)
+                if (_actors[i].Shown && _actors[i].Rt.gameObject.activeSelf) Block(_actors[i].Rt, _actors[i].Name);
+            for (int i = 0; i < MaxPings; i++)
+                if (_pings[i].gameObject.activeSelf) Block(_pings[i], null);
+            if (_youShown)
+            {
+                Block(_you, _youLabel);
+                AddBlock(SquareAt(_you, 26f, 26f));   // the facing arrow turns round the marker
+            }
+            _iconN = _blockN;
+
+            if (_youShown) Name(_you, _youLabel, true);
+            Name(_hill, _hillLabel, true);
+            if (_kaiju.gameObject.activeSelf) Name(_kaiju, _kaijuWord, true);
+            for (int t = 0; t < 2; t++) Name(_bases[t], _baseLabels[t], true);
+            if (_shrine.gameObject.activeSelf) Name(_shrine, _shrineLabel, false);
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < MaxActors; i++)
+                {
+                    ActorMarker m = _actors[i];
+                    if (!m.Shown || m.Enemy != (pass == 1) || !m.Name.gameObject.activeSelf) continue;
+                    Name(m.Rt, m.Name, false);
+                }
         }
 
-        void Lay(Rect r) { if (_laidN < _laid.Length) _laid[_laidN++] = r; }
-        static Rect Around(RectTransform mark, float halfW, float halfH) => new Rect(mark.anchoredPosition.x - halfW, mark.anchoredPosition.y - halfH, 2f * halfW, 2f * halfH);
+        void AddBlock(Rect r) { if (_blockN < _blocks.Length) _blocks[_blockN++] = r; }
 
-        void SpreadName(RectTransform mark, string child, bool always)
+        static Rect SquareAt(RectTransform mark, float halfW, float halfH) =>
+            new Rect(mark.anchoredPosition.x - halfW, mark.anchoredPosition.y - halfH, 2f * halfW, 2f * halfH);
+
+        /// <summary>A child's rectangle in its mark's units (y up, from the mark's middle).</summary>
+        static Rect Local(RectTransform c)
         {
-            Transform t = mark.Find(child);
-            if (t != null) SpreadName(mark, t.GetComponent<Text>(), always);
+            Rect r = c.rect;
+            Vector3 p = c.localPosition;
+            return new Rect(p.x + r.x, p.y + r.y, r.width, r.height);
         }
 
-        void SpreadName(RectTransform mark, Text name, bool always)
+        /// <summary>Everything a mark draws except the name being placed, as one rectangle on the map.</summary>
+        static Rect MarkRect(RectTransform mark, Text skip)
         {
+            bool any = false;
+            Rect u = default;
+            for (int i = 0; i < mark.childCount; i++)
+            {
+                var c = mark.GetChild(i) as RectTransform;
+                if (c == null || !c.gameObject.activeSelf || (skip != null && c == skip.rectTransform)) continue;
+                Text t = c.GetComponent<Text>();
+                if (t != null && string.IsNullOrEmpty(t.text)) continue;
+                Rect r = Local(c);
+                u = any ? Rect.MinMaxRect(Mathf.Min(u.xMin, r.xMin), Mathf.Min(u.yMin, r.yMin), Mathf.Max(u.xMax, r.xMax), Mathf.Max(u.yMax, r.yMax)) : r;
+                any = true;
+            }
+            if (!any) u = new Rect(-mark.sizeDelta * 0.5f, mark.sizeDelta);
+            u.position += mark.anchoredPosition;
+            return u;
+        }
+
+        void Block(RectTransform mark, Text skip) => AddBlock(MarkRect(mark, skip));
+
+        /// <summary>The width HATCH m:ss takes at its widest, at the label's size (measured again only when the size changes).</summary>
+        float HatchWidth(Text t)
+        {
+            if (t.fontSize != _hatchSize)
+            {
+                _hatchSize = t.fontSize;
+                _hatchW = 0f;
+                for (int d = 0; d < HatchProbes.Length; d++) _hatchW = Mathf.Max(_hatchW, TextFit.WidthOf(t, HatchProbes[d], t.fontSize));
+            }
+            return _hatchW + 4f;
+        }
+
+        void Name(RectTransform mark, Text name, bool must)
+        {
+            if (name == null || mark == null) return;
             RectTransform rt = name.rectTransform;
             if (!_nameHome.TryGetValue(name, out Vector2 home)) _nameHome[name] = home = rt.anchoredPosition;
-            float wide = Mathf.Min(rt.sizeDelta.x, ContainedText.NaturalWidth(name) + 4f), high = Mathf.Min(rt.sizeDelta.y, 26f);
-            Vector2 half = mark.sizeDelta * 0.5f, box = rt.sizeDelta;
-            // the middle of the name from the middle of the mark, as built (top-left pivots, y down from the mark's corner)
-            float inset = name.alignment == TextAnchor.MiddleLeft ? wide * 0.5f : name.alignment == TextAnchor.MiddleRight ? box.x - wide * 0.5f : box.x * 0.5f;
-            var own = new Vector2(home.x - half.x + inset, half.y + home.y - box.y * 0.5f);
-            int spot = MapNames.Pick(mark.anchoredPosition, own, new Vector2(wide, high), half, _laid, _laidN, new Vector2(ViewW, ViewH) * 0.5f, out Rect at);
-            bool shown = spot >= 0 || always;
-            if (name.gameObject.activeSelf != shown) name.gameObject.SetActive(shown);
-            if (!shown) return;
-            rt.anchoredPosition = home + (at.center - mark.anchoredPosition - own);
-            Lay(at);
+            rt.anchoredPosition = home;
+            Rect box = Local(rt);
+            string words = ContainedText.SourceOf(name) ?? name.text ?? string.Empty;
+            float wide = TextFit.WidthOf(name, name.text, name.fontSize) + 4f;
+            if (words.StartsWith("HATCH", StringComparison.OrdinalIgnoreCase)) wide = Mathf.Max(wide, HatchWidth(name));
+            wide = Mathf.Min(wide, box.width);
+            float high = Mathf.Min(box.height, TextFit.LineHeightOf(name, name.fontSize) + 2f);
+            TextAnchor a = name.alignment;
+            bool left = a == TextAnchor.MiddleLeft || a == TextAnchor.UpperLeft || a == TextAnchor.LowerLeft;
+            bool right = a == TextAnchor.MiddleRight || a == TextAnchor.UpperRight || a == TextAnchor.LowerRight;
+            var own = new Vector2(left ? box.xMin + wide * 0.5f : right ? box.xMax - wide * 0.5f : box.center.x, box.center.y);
+            Vector2 at0 = mark.anchoredPosition;
+            int spot = MapNames.Place(at0 + own, new Vector2(wide, high), MarkRect(mark, name), _blocks, _blockN, NameBounds, out Rect at);
+            if (spot < 0 && !must)
+            {
+                if (name.gameObject.activeSelf) name.gameObject.SetActive(false);
+                return;
+            }
+            if (spot < 0) MustMissed++;
+            if (!name.gameObject.activeSelf) name.gameObject.SetActive(true);
+            rt.anchoredPosition = home + (at.center - (at0 + own));
+            AddBlock(at);
+            if (_nameN < MaxNames)
+            {
+                _nameRects[_nameN] = at;
+                _nameTexts[_nameN] = name;
+                _nameMust[_nameN] = must;
+                _nameN++;
+            }
         }
 
         // ---------------------------------------------------------------- hover and tooltip
