@@ -370,6 +370,9 @@ namespace CriticalMass.Runtime.Menu
             if (_rebind != null)
             {
                 if (Time.unscaledTime - _rebindStarted > RebindTimeoutSeconds) _rebind.Cancel();
+                // Pad walk: a key or mouse button is being chosen (controller presses cannot be the answer), so B cancels it.
+                else if (PadCancelsRebind(_rebindCell != null ? _rebindCell.Slot.Device : ControlDevice.Gamepad) &&
+                         Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame) _rebind.Cancel();
                 return;
             }
             if (Time.unscaledTime < _quietUntil) return;
@@ -410,7 +413,7 @@ namespace CriticalMass.Runtime.Menu
             if (_hint == null) return;
             bool pad = ControlBindings.ActiveDevice == ControlDevice.Gamepad;
             string s;
-            if (IsRebinding) s = pad ? "PRESS A BUTTON   ·   WAIT 8 S TO CANCEL" : "PRESS A KEY OR MOUSE BUTTON   ·   ESC CANCELS";
+            if (IsRebinding) s = RebindHint(pad, _rebindCell != null ? _rebindCell.Slot.Device : ControlDevice.Gamepad);
             else if (CurrentPage == Page.Settings)
                 s = pad ? "A SELECT   ·   B BACK   ·   LB / RB TABS   ·   LEFT / RIGHT CHANGE" : "ENTER SELECT   ·   ESC BACK   ·   LEFT / RIGHT CHANGE";
             else if (CurrentPage == Page.Extra) s = pad ? "A SELECT   ·   B BACK" : "ENTER SELECT   ·   ESC BACK";
@@ -1663,6 +1666,20 @@ namespace CriticalMass.Runtime.Menu
               .OnCancel(o => FinishRebind(action, index, true));
             _rebind = op;
             op.Start();
+        }
+
+        /// <summary>
+        /// Pad walk: B on a controller cancels the wait for a new key or mouse button: that wait only takes the keyboard and
+        /// the mouse, so B can never be the answer. A controller button being chosen may be B itself, so it waits out its
+        /// time (pure; tests).
+        /// </summary>
+        public static bool PadCancelsRebind(ControlDevice slot) => slot != ControlDevice.Gamepad;
+
+        /// <summary>The hint line while a new binding is being chosen: what to press and how to cancel, for the device in use (pure; tests).</summary>
+        public static string RebindHint(bool padInUse, ControlDevice slot)
+        {
+            if (!padInUse) return "PRESS A KEY OR MOUSE BUTTON   ·   ESC CANCELS";
+            return PadCancelsRebind(slot) ? "PRESS A KEY OR MOUSE BUTTON   ·   B CANCELS" : "PRESS A BUTTON   ·   WAIT 8 S TO CANCEL";
         }
 
         void FinishRebind(InputAction action, int index, bool cancelled)

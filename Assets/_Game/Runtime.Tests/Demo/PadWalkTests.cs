@@ -335,5 +335,17 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsEmpty(bad, string.Join("\n", bad));
             Assert.Greater(pages, 5, "the demo's pages were walked");
         }
+
+        [Test]
+        public void BCancelsTheWaitForANewKeyButNotForANewControllerButton()
+        {
+            Assert.IsTrue(PauseMenu.PadCancelsRebind(ControlDevice.KeyboardMouse), "a key is chosen: B can never be the answer");
+            Assert.IsFalse(PauseMenu.PadCancelsRebind(ControlDevice.Gamepad), "a controller button is chosen: B may be the answer");
+            StringAssert.Contains("B CANCELS", PauseMenu.RebindHint(true, ControlDevice.KeyboardMouse));
+            StringAssert.Contains("WAIT 8 S", PauseMenu.RebindHint(true, ControlDevice.Gamepad));
+            StringAssert.Contains("ESC CANCELS", PauseMenu.RebindHint(false, ControlDevice.KeyboardMouse));
+            // the pad's words become glyphs: B is a key word of the hint line
+            Assert.IsFalse(InputGlyphs.ForToken("B", ControlDevice.Gamepad).IsEmpty);
+        }
     }
 }
