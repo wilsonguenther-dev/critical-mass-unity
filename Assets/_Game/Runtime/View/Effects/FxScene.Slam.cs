@@ -1,5 +1,6 @@
 using System;
 using CriticalMass.Sim.Core;
+using CriticalMass.Sim.Grid;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Effects
@@ -40,6 +41,15 @@ namespace CriticalMass.Runtime.View.Effects
             return Mathf.Lerp(r0, r1, 1f - (1f - u) * (1f - u));
         }
 
+        /// <summary>What lies loose on the ground here. The hill is paved, which its cells do not say: they count as the grass under the plate.</summary>
+        public static GroundStuff StuffAt(MapDef map, double x, double z)
+        {
+            GroundStuff s = GroundKinds.At(map, x, z);
+            if (map == null || map.Hill == null || s != GroundStuff.Grass && s != GroundStuff.Earth) return s;
+            double hx = x - map.Hill.X, hz = z - map.Hill.Z, r = SwingTelegraph.HillPavingRadius;
+            return hx * hx + hz * hz < r * r ? GroundStuff.Stone : s;
+        }
+
         private static bool AtMyFeet(World w, double x, double z)
         {
             int me = LocalSeat.Actor;
@@ -70,7 +80,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float a = (k + 0.7f * R01(seed, (uint)k + 40)) / stones * Mathf.PI * 2f, d = R * (0.2f + 0.68f * R01(seed, (uint)k + 50));
                 double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (!IsGround(px, pz) || AtMyFeet(w, px, pz)) continue;
-                AddChunk(t + S(ShockSeconds * 0.8 * d / R), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(GroundKinds.At(_map, px, pz)), 1.5f + 0.7f * R01(seed, (uint)k + 140), 0.36f);
+                AddChunk(t + S(ShockSeconds * 0.8 * d / R), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(StuffAt(_map, px, pz)), 1.5f + 0.7f * R01(seed, (uint)k + 140), 0.36f);
             }
         }
 
@@ -117,7 +127,7 @@ namespace CriticalMass.Runtime.View.Effects
             double h = Ground(x, z);
             Vector3 c = W(x, h, z);
             bool calm = FeelGate.ReduceMotion;
-            AddRing(t, c, 0.4f, R, 0.62f, S(calm ? 0.5 : 0.36), DustOf(GroundKinds.At(_map, x, z)), RingOnGround);
+            AddRing(t, c, 0.4f, R, 0.62f, S(calm ? 0.5 : 0.36), DustOf(StuffAt(_map, x, z)), RingOnGround);
             AddRing(t + S(0.05), c, 0.2f, R * 0.7f, 0.3f, S(0.3), Warn, RingOnGround);
             AddMark(t, c, R, 0, seed, calm ? 0.0 : S(0.09), S(Dressing.GroundMarks.Kept ? HandedOver : 7.0));
             for (int k = 0; k < SlamPuffs; k++)
@@ -134,7 +144,7 @@ namespace CriticalMass.Runtime.View.Effects
                 float a = (k + 0.7f * R01(seed, (uint)k + 40)) / stones * Mathf.PI * 2f, d = R * (0.2f + 0.68f * R01(seed, (uint)k + 50));
                 double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (!IsGround(px, pz)) continue;
-                AddChunk(t + S(0.012 * d), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(GroundKinds.At(_map, px, pz)), 1.05f, 0.24f);
+                AddChunk(t + S(0.012 * d), W(px, Ground(px, pz) + 0.12, pz), 0.05f, seed, (uint)k, ChunkOf(StuffAt(_map, px, pz)), 1.05f, 0.24f);
             }
         }
 

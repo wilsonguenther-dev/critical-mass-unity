@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.View.Effects
         {
             bool plain = kind <= 2 || kind == PuffFoot;
             if (!plain || !Same(col, DustLight) && !Same(col, DustMid)) return col;
-            return DustOf(GroundKinds.At(_map, SimX(p), SimZ(p)));
+            return DustOf(StuffAt(_map, SimX(p), SimZ(p)));
         }
 
         private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;

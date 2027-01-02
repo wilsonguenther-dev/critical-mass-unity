@@ -111,5 +111,16 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, f.StunDirX[0], 1e-9);
             Assert.AreEqual(1, f.StunDirZ[0], 1e-9);
         }
+
+        [Test]
+        public void TheStonesOfABlowOnTheHillAreItsPaving()
+        {
+            CriticalMass.Sim.Config.GameConfig cfg = CriticalMass.Sim.Config.GameConfig.CreateDefault();
+            CriticalMass.Sim.Core.World w = CriticalMass.Sim.Core.World.CreateWorld(new CriticalMass.Sim.Core.WorldOptions { Seed = 7, Config = cfg });
+            double x = w.Map.Hill.X, z = w.Map.Hill.Z;
+            for (int k = 0; k < 8; k++)
+                Assert.AreEqual(CriticalMass.Runtime.View.GroundStuff.Stone, CriticalMass.Runtime.View.Effects.FxScene.StuffAt(w.Map, x + 3 * System.Math.Cos(k), z + 3 * System.Math.Sin(k)));
+            Assert.AreEqual(CriticalMass.Runtime.View.GroundKinds.At(w.Map, x + 8, z), CriticalMass.Runtime.View.Effects.FxScene.StuffAt(w.Map, x + 8, z), "beside the hill: what the ground says");
+        }
     }
 }
