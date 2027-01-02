@@ -48,6 +48,9 @@ namespace CriticalMass.Balance
         {
             try
             {
+#if SIM_COLUMNS
+                if (args.Length > 0 && args[0] == "columns") return Columns.Play(args);
+#endif
                 Options o = ParseArgs(args);
                 switch (o.Command)
                 {

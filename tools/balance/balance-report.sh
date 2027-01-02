@@ -14,6 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 command -v dotnet >/dev/null || { echo "balance-report: no dotnet SDK on PATH (use the balance-report GitHub workflow)" >&2; exit 78; }
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+PROPS=()
 NICE=(); [[ "${BALANCE_NICE:-0}" == 1 ]] && NICE=(nice -n 10)
 
 # build <checkout root>: compiles the tool against that checkout's Sim and Net; prints the dll path
@@ -22,7 +23,7 @@ build() {
   defines="$(sed -n '/scriptingDefineSymbols:/,/^  [a-zA-Z]/{s/^ *Standalone: *//p;}' "$root/ProjectSettings/ProjectSettings.asset" | head -1 | tr -d '\r')"
   mkdir -p "$ROOT/Temp/balance"
   if ! dotnet build "$root/tools/ci/BalanceReport/BalanceReport.csproj" -c Release -nologo -clp:ErrorsOnly \
-       "-p:CmDefines=${defines//;/%3B}" -p:TreatWarningsAsErrors=false > "$ROOT/Temp/balance/build.log" 2>&1; then
+       "-p:CmDefines=${defines//;/%3B}" -p:TreatWarningsAsErrors=false ${PROPS[@]+"${PROPS[@]}"} > "$ROOT/Temp/balance/build.log" 2>&1; then
     grep -E 'error [A-Z]+[0-9]+' "$ROOT/Temp/balance/build.log" | sort -u | head -40 >&2
     echo "balance-report: COMPILE FAILED in $root (log Temp/balance/build.log)" >&2
     return 2
@@ -76,6 +77,22 @@ if [[ "${1:-}" == compare ]]; then
   h="$(side head "$head")" || exit $?
   dll="$(build "$ROOT")" || exit 2
   exec ${NICE[@]+"${NICE[@]}"} dotnet "$dll" compare --base "$b" --head "$h" --commit "$(git rev-parse --short HEAD)" ${args[@]+"${args[@]}"}
+fi
+
+# columns NAME PLAYER SWITCHES FIRST_SEED MATCHES: demo matches with a stand-in for the player -> Temp/columns/NAME.txt, one process a core
+if [[ "${1:-}" == columns ]]; then
+  [[ $# == 6 ]] || { echo "usage: balance-report.sh columns NAME PLAYER SWITCHES FIRST_SEED MATCHES" >&2; exit 64; }
+  name="$2"; player="$3"; switches="$4"; first="$5"; seeds=$(( $6 / 6 )); rc=0; pids=()
+  PROPS=(-p:SimColumns=true); dll="$(build "$ROOT")" || exit 2
+  mkdir -p Temp/columns/parts
+  cores="$(getconf _NPROCESSORS_ONLN)"; (( cores > seeds )) && cores=$seeds
+  for (( i = 0; i < cores; i++ )); do
+    a=$(( first + seeds * i / cores )); b=$(( first + seeds * (i + 1) / cores ))
+    dotnet "$dll" columns "$player" "$switches" "$a" $(( b - a )) > "Temp/columns/parts/$(printf %03d "$i").txt" & pids+=($!)
+  done
+  for p in "${pids[@]}"; do wait "$p" || rc=1; done
+  cat Temp/columns/parts/*.txt > "Temp/columns/$name.txt"
+  exit $rc
 fi
 
 if [[ "${1:-}" == tuning-index ]]; then dll="$(build "$ROOT")" || exit 2; exec dotnet "$dll" "$@"; fi

@@ -1,0 +1,82 @@
+# Headless columns of demo matches on free Linux runners: no Unity, no licence, no secrets. tools/sim-columns/columns.txt says what is played, one job a line;
+# the same projects as sim-tests and balance-report compile the Sim. Runs on a push to its own branch and nowhere else.
+name: sim-columns
+on:
+  push:
+    branches: [demo/sim-columns]
+permissions:
+  contents: read
+concurrency:
+  group: sim-columns
+  cancel-in-progress: false
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      columns: ${{ steps.read.outputs.columns }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - id: read
+        shell: bash
+        run: |
+          set -euo pipefail
+          c="$(python3 tools/sim-columns/columns.py list tools/sim-columns/columns.txt)"
+          echo "columns=$c" >> "$GITHUB_OUTPUT"
+  column:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        column: ${{ fromJSON(needs.list.outputs.columns) }}
+    name: ${{ matrix.column.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Play
+        shell: bash
+        env:
+          NAME: ${{ matrix.column.name }}
+          PLAYER: ${{ matrix.column.player }}
+          SWITCHES: ${{ matrix.column.switches }}
+          FIRST: ${{ matrix.column.first }}
+          MATCHES: ${{ matrix.column.matches }}
+        run: |
+          tools/balance/balance-report.sh columns "$NAME" "$PLAYER" "$SWITCHES" "$FIRST" "$MATCHES"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: column-${{ matrix.column.name }}
+          path: Temp/columns/*.txt
+          if-no-files-found: warn
+          retention-days: 30
+  table:
+    needs: column
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: column-*
+          path: Temp/columns
+          merge-multiple: true
+      - name: Table
+        shell: bash
+        run: |
+          { echo "### Columns"; echo; python3 tools/sim-columns/columns.py table Temp/columns/*.txt; } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -16,9 +16,11 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DefineConstants>$(DefineConstants);$(CmDefines)</DefineConstants>
     <NoWarn>$(NoWarn);1591;0618</NoWarn>
+    <DefineConstants Condition="'$(SimColumns)' == 'true'">$(DefineConstants);SIM_COLUMNS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Columns.cs" Condition="'$(SimColumns)' == 'true'" />
     <Compile Include="../../../Assets/_Game/Sim.Tests/Harness/BalanceProbe.cs" Link="Harness/BalanceProbe.cs" />
     <Compile Include="../../../Assets/_Game/Sim.Tests/Harness/BalanceStats.cs" Link="Harness/BalanceStats.cs" />
     <Compile Include="../../../Assets/_Game/Sim.Tests/Harness/TuningIndex.cs" Link="Harness/TuningIndex.cs" />
