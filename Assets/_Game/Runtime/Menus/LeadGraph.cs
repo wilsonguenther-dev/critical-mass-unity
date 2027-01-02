@@ -27,6 +27,10 @@ namespace CriticalMass.Runtime.Menus
 
         MatchTimeline _tl;
         double _maxY = 1, _maxT = 480;
+        /// <summary>The end page: the biggest swing, a soft band from SwingFrom to SwingTo (match seconds) under the lines;
+        /// under 0 = none (the default, so the story tab draws as before). Set before SetData.</summary>
+        public double SwingFrom = -1, SwingTo = -1;
+        public Color SwingColor = new Color(1f, 1f, 1f, 0.16f);
 
         /// <summary>The timeline drawn (null = empty graph with guides only).</summary>
         public MatchTimeline Timeline => _tl;
@@ -61,6 +65,12 @@ namespace CriticalMass.Runtime.Menus
                 Line(vh, new Vector2(x, r.yMin), new Vector2(x, r.yMax), 1f, GuideColor);
             }
             if (_tl == null || _tl.Count == 0) return;
+            if (SwingFrom >= 0 && SwingTo > SwingFrom)
+            {
+                float x0 = Point(r, SwingFrom, 0, _maxT, _maxY).x, x1 = Point(r, SwingTo, 0, _maxT, _maxY).x;
+                if (x1 - x0 < 6f) { float mid = (x0 + x1) * 0.5f; x0 = mid - 3f; x1 = mid + 3f; }
+                Quad(vh, new Vector2(x0, r.yMin), new Vector2(x0, r.yMax), new Vector2(x1, r.yMax), new Vector2(x1, r.yMin), SwingColor);
+            }
             // the hatch rule sits under the lines
             for (int i = 0; i < _tl.MarkCount; i++)
             {

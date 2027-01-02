@@ -51,6 +51,17 @@ namespace CriticalMass.Runtime.Game
         internal double LastKillAt;
         /// <summary>The job points inside Points (RoleAwards.RolePoints).</summary>
         public int RolePoints;
+
+        // ---- the end page (view side, from sim events): trips to the egg, damage to the kaiju, the longest life ----
+        /// <summary>Biomass deliveries to the egg (DeliverBiomass events, A = the carrier).</summary>
+        public int Feeds;
+        /// <summary>Damage this actor's swings did to the hatched kaiju (KaijuDamaged, A = the attacker).</summary>
+        public double KaijuDamage;
+        /// <summary>The longest stretch between coming in (match start or Respawn) and going down (Death), match seconds;
+        /// closed at Finish when the actor is still up.</summary>
+        public double LongestLife;
+        internal double LifeFrom;
+        internal bool Down;
     }
 
     /// <summary>
@@ -113,7 +124,7 @@ namespace CriticalMass.Runtime.Game
                 Timeline = MatchTimeline.Begin(w.Config != null ? w.Config.MatchSeconds : 480),
             };
             for (int i = 0; i < w.ActorCount; i++)
-                s.Actors[i] = new ActorStats { Id = i, Team = w.Actors[i].Team, Cls = w.Actors[i].Cls };
+                s.Actors[i] = new ActorStats { Id = i, Team = w.Actors[i].Team, Cls = w.Actors[i].Cls, LifeFrom = w.Match != null ? w.Match.Time : 0 };
             return s;
         }
 
@@ -192,7 +203,19 @@ namespace CriticalMass.Runtime.Game
                     case SimEventType.Hit:
                         if (Valid(w, e.B) && e.B < ActorCount) Actors[e.B].Damage += e.Value;
                         break;
+                    case SimEventType.Respawn:
+                        if (Valid(w, e.A) && e.A < ActorCount) { Actors[e.A].LifeFrom = w.Match.Time; Actors[e.A].Down = false; }
+                        break;
+                    case SimEventType.KaijuDamaged:
+                        if (Valid(w, e.A) && e.A < ActorCount && e.Value > 0) Actors[e.A].KaijuDamage += e.Value;
+                        break;
                     case SimEventType.Death:
+                        if (Valid(w, e.A) && e.A < ActorCount && !Actors[e.A].Down)
+                        {
+                            ActorStats down = Actors[e.A];
+                            down.LongestLife = Math.Max(down.LongestLife, w.Match.Time - down.LifeFrom);
+                            down.Down = true;
+                        }
                         if (e.B == Damage.KaijuSource && Valid(w, e.A)) KaijuKillsOfTeam[(int)w.Actors[e.A].Team]++;
                         if (Valid(w, e.B) && e.B < ActorCount && e.B != e.A)
                         {
@@ -203,7 +226,7 @@ namespace CriticalMass.Runtime.Game
                         }
                         break;
                     case SimEventType.DeliverBiomass:
-                        if (Valid(w, e.A) && e.A < ActorCount) Actors[e.A].Biomass += (int)Math.Round(e.Value);
+                        if (Valid(w, e.A) && e.A < ActorCount) { Actors[e.A].Biomass += (int)Math.Round(e.Value); Actors[e.A].Feeds++; }
                         break;
                     case SimEventType.DeliverCorruption:
                         if (Valid(w, e.A) && e.A < ActorCount) Actors[e.A].Corruption += (int)Math.Round(e.Value);
@@ -274,6 +297,8 @@ namespace CriticalMass.Runtime.Game
                     s.Corruption = t.CorruptionDelivered;
                 }
                 s.Points = PointsFor(s);
+                // the end page: a life still going at the whistle counts to the end (once: Finish may run twice)
+                if (!s.Down && w.Match != null) s.LongestLife = Math.Max(s.LongestLife, w.Match.Time - s.LifeFrom);
             }
             Finished = w.Match.Phase == MatchPhase.Ended;
             Timeline.Close(w.Match.Time, w.Match.HillSeconds.Azure, w.Match.HillSeconds.Crimson);
