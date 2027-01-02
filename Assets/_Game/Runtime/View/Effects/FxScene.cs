@@ -997,6 +997,7 @@ namespace CriticalMass.Runtime.View.Effects
             DrawKaijuSide(w, ground, air, now, camRight, camUp);
             DrawKaijuState(w, ground, air, now);
             DrawSwingTelegraphs(w, ground, air, camRight, camUp);
+            DrawLanterns(w, air, camRight, camUp);
             DrawShields(w, air, now);
             BuildBoomGround(now, ground);
 
@@ -1509,6 +1510,27 @@ namespace CriticalMass.Runtime.View.Effects
                 air.SoftMote(hand, camRight, camUp, SwingTelegraph.GlintRadius * SwingTelegraph.GlintScale(sinceS, reduced), 12, A(SparkHot, k));
                 air.Add = 0;
                 SwingCuesDrawn++;
+            }
+        }
+
+        /// <summary>demo/clear-poses: the Healer's lantern lights up over her head until the hit (LanternLight).</summary>
+        private void DrawLanterns(World w, FxMeshBuilder air, Vector3 camRight, Vector3 camUp)
+        {
+            if (!CombatFeel.On(w.Config)) return;
+            double tickWall = 1.0 / (_cfg.SimHz * Math.Max(1e-3, PaceNow));
+            bool reduced = FeelGate.ReduceFlashing;
+            Vector3 nearer = Vector3.Cross(camRight, camUp) * -0.14f;   // in front of the lantern, not half inside it
+            for (int i = 0; i < w.ActorCount; i++)
+            {
+                Actor a = w.Actors[i];
+                if (a.Cls != ClassId.Healer || !a.Alive || a.SwingWindup <= 0) continue;
+                float light = LanternLight.Amount(LanternLight.Since(a, w.Tick, Alpha, tickWall), a.SwingWindup * tickWall, a.SwingPending);
+                if (light <= 0.01f || !SwingCue.TryLamp(i, out Vector3 at)) continue;
+                float r = LanternLight.Radius(light);
+                air.Add = 120;
+                air.SoftMote(at + nearer, camRight, camUp, r, 14, A(LanternLight.Warm, LanternLight.Alpha(LanternLight.WarmAlpha, light, reduced)));
+                air.SoftMote(at + nearer * 1.2f, camRight, camUp, r * LanternLight.CoreShare, 12, A(LanternLight.Core, LanternLight.Alpha(LanternLight.CoreAlpha, light, reduced)));
+                air.Add = 0;
             }
         }
 
