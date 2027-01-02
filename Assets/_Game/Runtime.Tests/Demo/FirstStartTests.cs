@@ -253,6 +253,38 @@ namespace CriticalMass.Runtime.Tests.Demo
             c.Board.Close();
         }
 
+        /// <summary>Two of three newcomers could not read the six classes before the board was gone.</summary>
+        [Test]
+        public void AfterTheFirstTimeTheRowOfClassesStaysAlone([Values] bool tv)
+        {
+            DemoBuild.On = true;
+            TvSize.Override = tv;
+            ControlBindings.SetActiveDevice(ControlDevice.KeyboardMouse);
+            ClassSelect c = Host().AddComponent<ClassSelect>();
+            c.Build();
+            GameObject page = MenuLookTests.RespawnPage(c);
+            page.SetActive(true);
+            Text Find(string name) => page.GetComponentsInChildren<Text>(true).First(t => t.name == name);
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            c.Board.Tick(1, ClassId.Warrior, "", false);
+            Assert.IsTrue(Find("Seconds").gameObject.activeInHierarchy);
+            Assert.AreEqual(!tv, Find("Title").gameObject.activeInHierarchy);
+            c.Board.Stay();
+            Assert.IsFalse(Find("Seconds").gameObject.activeInHierarchy, "he is back: no seconds");
+            Assert.IsFalse(Find("Title").gameObject.activeInHierarchy, "nor is he knocked out");
+            Assert.IsTrue(Find("Pick").gameObject.activeInHierarchy);
+            Assert.AreEqual(KnockedOutWords.ForNext, Find("Pick").text);
+            Assert.LessOrEqual(Find("Pick").preferredWidth, KnockedOutBoard.PickW, "it fits beside the keys");
+            Assert.IsTrue(KnockedOutBoard.Shown, "his own card, which lies there, rests");
+            c.Board.Tiles[2].Painted(true);
+            c.Board.Tiles[3].Painted(true);
+            Assert.AreEqual(KnockedOutWords.Says(ClassId.Demolitions), Find("Pick").text, "he can read what each one does");
+            c.Board.Open(MenuLookTests.Sandbox(), 0);
+            Assert.IsTrue(Find("Seconds").gameObject.activeInHierarchy, "the next time as before");
+            Assert.AreEqual(!tv, Find("Title").gameObject.activeInHierarchy);
+            c.Board.Close();
+        }
+
         [Test]
         public void TheMinersButtonIsTheBarricadeInTheDemo()
         {
