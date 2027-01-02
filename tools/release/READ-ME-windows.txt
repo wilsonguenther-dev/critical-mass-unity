@@ -15,7 +15,7 @@ You need Windows 11, or Windows 10 with all its updates (version 21H1 or newer),
 4. The first start is the slowest. The screen can stay dark for a few seconds, then the
    game's picture appears. Please give it up to a minute.
 
-5. Click Play, pick a class, and stand on the hill longer than the other team.
+5. Click Play, pick a class, and hold the hill. Most points wins.
    Esc opens the menu. Choose Quit there, then Quit again on the first page, to leave the game.
 
 
