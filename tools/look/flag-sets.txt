@@ -152,6 +152,10 @@ class-first-on | 600 | 0 | -demoTour -tourPart class-first -classFirst -noDynami
 # How a player sees that a blow would land, from above and in third person, without and with InReach, which waits for a yes: compare-films.py in-reach in-reach-on.
 in-reach | 900 | 0 | -demoTour -tourPart in-reach -noDynamicScale -quality High
 in-reach-on | 900 | 0 | -demoTour -tourPart in-reach -inReach -noDynamicScale -quality High
+# A TNT thrown into three enemies, one in its middle and one near each edge, from above and in third person, without and with BigBang, which waits for a yes:
+# compare-films.py big-bang big-bang-on.
+big-bang | 900 | 0 | -demoTour -tourPart big-bang -soundVolume 1 -noDynamicScale -quality High
+big-bang-on | 900 | 0 | -demoTour -tourPart big-bang -bigBang -soundVolume 1 -noDynamicScale -quality High
 # The view from above near, in the middle (as it is) and far, at the same places, and the wheel and the keys that change it. One run has all three.
 zoom-above | 1500 | 0 | -demoTour -tourPart zoom-above -zoomAbove -noDynamicScale -quality High
 # One match from its first second to its results in one film, played by the autopilot. The view is the player's setting: demo-look.yml sets third person for the part

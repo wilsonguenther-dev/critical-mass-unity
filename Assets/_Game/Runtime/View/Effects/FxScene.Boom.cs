@@ -19,7 +19,7 @@ namespace CriticalMass.Runtime.View.Effects
     /// </summary>
     public sealed partial class FxScene
     {
-        private struct Explosion { public double Born; public Vector3 P; public float R; public ExplosionKind Kind; public uint Seed; public bool Flash; }
+        private struct Explosion { public double Born; public Vector3 P; public float R; public ExplosionKind Kind; public uint Seed; public bool Flash, Big; }
         private struct Mark { public double Born, Life, Grow; public Vector3 P; public float Size, Rot; public uint Seed; public byte Kind; }
 
         private readonly Explosion[] _booms = new Explosion[MaxExplosions];
@@ -121,6 +121,16 @@ namespace CriticalMass.Runtime.View.Effects
             SpawnExplosion(now - S(ageSeconds), x, z, R, kind, 7331u, w);
         }
 
+        /// <summary>The rules hurt whoever's body touches the blast's circle, so its reach goes this far past the line (u): a fighter's body.</summary>
+        public const float BlastBody = 0.45f;
+        /// <summary>Half of what a ground ring still has in width at its end, with its dark rim (u).</summary>
+        const float RingRim = 0.15f;
+        /// <summary>
+        /// A TNT's two rings end where it ends (u): the hot one on the red line that lay there before the blast, the dust where the last body
+        /// was touched. The dust used to run to 1.7 R, a good unit past it, over people who were not hurt.
+        /// </summary>
+        public static float TntDustRing(float R) => R + BlastBody - RingRim;
+
         private void SpawnExplosion(double t, double x, double z, float R, ExplosionKind kind, uint seed, World w)
         {
             double h = Ground(x, z);
@@ -128,6 +138,7 @@ namespace CriticalMass.Runtime.View.Effects
             bool fire = HasFire(kind);
             ref Explosion ex = ref _booms[_nx++ % MaxExplosions];
             ex.Born = t; ex.P = c; ex.R = R; ex.Kind = kind; ex.Seed = seed;
+            ex.Big = kind == ExplosionKind.Tnt && DemoHooks.BigBang(w) && R >= (float)w.Config.Abilities.DemolitionsTnt.BlastRadius - 0.01f;   // a small charge draws as a TNT too
             ex.Flash = fire && t - _lastFlash >= S(0.34);
             if (ex.Flash) _lastFlash = t;
             Vector3 up = Vector3.up;
@@ -138,8 +149,9 @@ namespace CriticalMass.Runtime.View.Effects
             }
             else
             {
-                AddRing(t, c + up * 0.05f, 0.3f * R, 1.7f * R, 0.5f, S(0.3), fire ? DustLight : DustMid, 0);
-                if (fire) AddRing(t + S(0.04), c + up * 0.06f, 0.2f * R, 1.2f * R, 0.24f, S(0.26), WarnHot, 0);
+                bool tnt = kind == ExplosionKind.Tnt;
+                AddRing(t, c + up * 0.05f, 0.3f * R, tnt ? TntDustRing(R) : 1.7f * R, 0.5f, S(0.3), fire ? DustLight : DustMid, 0);
+                if (fire) AddRing(t + S(0.04), c + up * 0.06f, 0.2f * R, tnt ? R : 1.2f * R, ex.Big ? 0.5f : 0.24f, S(ex.Big ? 0.34 : 0.26), WarnHot, 0);
                 int n = kind == ExplosionKind.WallBreak ? 12 : kind == ExplosionKind.Mine ? 10 : kind == ExplosionKind.Barrel ? 9 : 8;
                 n = Math.Min(14, n + (int)(R * 0.8f));
                 float speed = Mathf.Clamp(0.8f + 0.25f * R, 0.8f, 1.8f);
@@ -281,6 +293,8 @@ namespace CriticalMass.Runtime.View.Effects
         /// <summary>polish-3: the widest the fireball ever draws from its centre to its halo edge (u). Fighters stand about
         /// 2.1 u; the whole blast is about 2.2 u across, so it never swallows more than about one and a half fighters.</summary>
         public const float FireballHalfMax = 1.1f;
+        /// <summary>-bigBang: a TNT that hurts out to its edge has fire most of the way there (u from its middle: 1.1 becomes 1.6 of 2).</summary>
+        public const float BigFireball = 1.45f;
         /// <summary>polish-3: the dark-red edge of the fireball ramp.</summary>
         public static readonly Color32 FireDeep = new Color32(168, 38, 30, 255);
 
@@ -397,7 +411,7 @@ namespace CriticalMass.Runtime.View.Effects
                 if (fire)
                 {
                     float t = (float)(age / S(1.0));
-                    float rc = FireballCoreRadius(R, t);
+                    float rc = FireballCoreRadius(R, t) * (ex.Big ? BigFireball : 1f);
                     if (rc > 0f)
                     {
                         float a = FireballAlpha(t);

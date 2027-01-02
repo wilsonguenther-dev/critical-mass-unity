@@ -315,11 +315,11 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>
-        /// DG-98 (BlastShockwave): damage falls from full at the centre to BlastEdgeDamageShare at the radius; walls stop it;
+        /// DG-98 (BlastShockwave): damage falls from full at the centre to edge (BlastEdgeDamageShare) at the radius; walls stop it;
         /// an airborne actor takes the push only; everyone hit is thrown outward (BlastKnockCentre to BlastKnockEdge) and
         /// staggered (BlastStunSeconds). Off: the DG-22 flat blast.
         /// </summary>
-        private static int BlastShock(World w, int owner, TeamId team, double x, double z, double radius, double damage)
+        private static int BlastShock(World w, int owner, TeamId team, double x, double z, double radius, double damage, double edge)
         {
             DemolitionsStats st = w.Demolitions.Stats;
             PhysicsConfig p = w.Config.Physics;
@@ -363,7 +363,7 @@ namespace CriticalMass.Sim.Core
                     if (knock) Knock.Push(w, j, owner, ux, uz, Knock.Effective(w, j, kd, x, z), 0, 0, DamageCause.Explosion);
                     continue;
                 }
-                double share = 1 - (1 - p.BlastEdgeDamageShare) * u;
+                double share = 1 - (1 - edge) * u;
                 double dealt = Damage.ApplyHit(w, j, damage * share, owner, x, z, DamageCause.Explosion, ux, uz, kd, stun);
                 st.Damage += dealt;
                 if (dealt > 0) hit++;
@@ -372,9 +372,9 @@ namespace CriticalMass.Sim.Core
             return hit;
         }
 
-        private static int BlastActors(World w, int owner, TeamId team, double x, double z, double radius, double damage)
+        private static int BlastActors(World w, int owner, TeamId team, double x, double z, double radius, double damage, double edge)
         {
-            if (Phys.On(w, w.Config.Physics.BlastShockwave)) return BlastShock(w, owner, team, x, z, radius, damage);
+            if (Phys.On(w, w.Config.Physics.BlastShockwave)) return BlastShock(w, owner, team, x, z, radius, damage, edge);
             DemolitionsStats st = w.Demolitions.Stats;
             bool ownerIsBot = owner >= 0 && owner < w.ActorCount && !w.Actors[owner].IsHuman;
             int hit = 0;
@@ -436,7 +436,7 @@ namespace CriticalMass.Sim.Core
                 m.Active = false;
                 s.Stats.MinesTriggered++;
                 World.PushEvent(w, SimEventType.MineTriggered, trigger, m.Owner, x, z, k, null, DamageCause.None, cfg.BlastRadius);
-                int hit = BlastActors(w, m.Owner, m.Team, x, z, cfg.BlastRadius, cfg.Damage);
+                int hit = BlastActors(w, m.Owner, m.Team, x, z, cfg.BlastRadius, cfg.Damage, w.Config.Physics.BlastEdgeDamageShare);
                 Chain(w, x, z, cfg.BlastRadius);
                 World.PushEvent(w, SimEventType.Ability, -1, m.Owner, x, z, MineBlastCode);
                 World.PushEvent(w, SimEventType.Explosion, m.Owner, ExplosionMine, x, z, hit, null, DamageCause.Explosion, cfg.BlastRadius);
@@ -506,7 +506,7 @@ namespace CriticalMass.Sim.Core
             bool gapOk = w.Tick - w.WallChangeTick >= Durations.T30(w.Config, w.Config.Abilities.MinerTerraform.MinGapTicks); // before this blast's own breaks
             s.Stats.TntBlasts++;
             double tntDamage = CombatFeel.On(w) ? w.Config.Depth.CombatFeel.TntDamage : cfg.Damage; // b15: CombatFeelConfig.TntDamage
-            int hit = BlastActors(w, b.Owner, b.Team, bx, bz, cfg.BlastRadius, tntDamage);
+            int hit = BlastActors(w, b.Owner, b.Team, bx, bz, cfg.BlastRadius, tntDamage, DemoHooks.TntEdge(w, w.Config.Physics.BlastEdgeDamageShare));   // demo-hook
             if (CombatFeel.On(w)) CombatFeel.TntSelfBlast(w, b.Owner, bx, bz, cfg.BlastRadius, tntDamage); // b15: self-risk
             Chain(w, bx, bz, cfg.BlastRadius);
             Kaiju k = w.Kaiju;
