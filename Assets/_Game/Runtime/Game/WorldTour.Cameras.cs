@@ -67,6 +67,7 @@ namespace CriticalMass.Runtime.Game
             ("-ghostBlock", "CriticalMass.Runtime.View.B13.GhostBlock"),
             ("-hitLooks2", "CriticalMass.Runtime.View.HitLooks2"),
             (Backdrop2.Flag, "CriticalMass.Runtime.View.Atmosphere.Backdrop2"),
+            (LivingWorld.Flag, "CriticalMass.Runtime.View.Atmosphere.LivingWorld"),
         };
 
         /// <summary>The kaiju's lime crystals while nobody owns him have a switch for tests only: this flag turns it for the pictures.</summary>
