@@ -339,9 +339,9 @@ namespace CriticalMass.Runtime.View.Effects
                         _e.HasAttacker = true;
                         _e.AttCls = w.Actors[ev.B].Cls;
                         _e.AttFacing = w.Actors[ev.B].Facing;
-                        if (ev.B < _capacity) LastDealtTick[ev.B] = w.Tick;
+                        if (ev.B < _capacity && ev.Cause != DamageCause.Fall) LastDealtTick[ev.B] = w.Tick;   // hunt 4 (V1): a fall tints no weapon
                     }
-                    else if (ev.B == Damage.KaijuSource) KaijuDealtTick = w.Tick;
+                    else if (ev.B == Damage.KaijuSource && ev.Cause != DamageCause.Fall) KaijuDealtTick = w.Tick;
                     if (death)
                     {
                         DeathTick[t] = w.Tick;
