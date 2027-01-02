@@ -368,5 +368,29 @@ namespace CriticalMass.Runtime.Tests
             }
             finally { Object.DestroyImmediate(go); }
         }
+
+        /// <summary>Low tier cost: a map mark gets its anchors and place written only when they differ; it ends exactly where the
+        /// old three writes put it.</summary>
+        [Test]
+        public void MapMarkPlaceAtWritesOnlyWhatChanged()
+        {
+            var go = new GameObject("Mark", typeof(RectTransform));
+            try
+            {
+                var rt = (RectTransform)go.transform;
+                var top = new Vector2(0f, 1f);
+                var a = new Vector2(33.5f, -71.75f);
+                Assert.IsTrue(CriticalMass.Runtime.Hud.GameHud.PlaceAt(rt, top, a), "new anchors and place are written");
+                Assert.AreEqual(top, rt.anchorMin);
+                Assert.AreEqual(top, rt.anchorMax);
+                Assert.AreEqual(a, rt.anchoredPosition);
+                Assert.IsFalse(CriticalMass.Runtime.Hud.GameHud.PlaceAt(rt, top, a), "nothing changed: no write");
+                var b = new Vector2(33.5f, -71.7f);
+                Assert.IsTrue(CriticalMass.Runtime.Hud.GameHud.PlaceAt(rt, top, b), "a new place is written");
+                Assert.AreEqual(b, rt.anchoredPosition);
+                Assert.AreEqual(top, rt.anchorMin);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

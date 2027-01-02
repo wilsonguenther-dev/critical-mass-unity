@@ -566,8 +566,34 @@ namespace CriticalMass.Runtime.Hud
         void PlaceOnMap(RectTransform rt, double simX, double simZ)
         {
             Vector2 p = _proj.ToPixel(simX, simZ);
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
-            rt.anchoredPosition = new Vector2(p.x, -p.y);
+            PlaceAt(rt, new Vector2(0, 1), new Vector2(p.x, -p.y));
+        }
+
+        /// <summary>Low tier cost: map marks placed this session, and left as they were because they were already exactly there
+        /// (the log line "[CM.HudMoves] map" at a match end reads them).</summary>
+        public static long MapMovesMade, MapMovesSkipped;
+
+        /// <summary>Low tier cost: sets a mark's anchors and place only when they differ from what it has (true when it wrote).
+        /// Every RectTransform write marks the canvas for re-batching even when the value is the same; the mark ends with the
+        /// same anchors and place either way, so what is drawn is the same (pure; tests). It was three writes a mark a frame.</summary>
+        public static bool PlaceAt(RectTransform rt, Vector2 anchor, Vector2 at)
+        {
+            bool wrote = false;
+            Vector2 mn = rt.anchorMin, mx = rt.anchorMax;
+            if (mn.x != anchor.x || mn.y != anchor.y || mx.x != anchor.x || mx.y != anchor.y)
+            {
+                rt.anchorMin = rt.anchorMax = anchor;
+                wrote = true;
+            }
+            Vector2 now = rt.anchoredPosition;
+            if (wrote || now.x != at.x || now.y != at.y)
+            {
+                rt.anchoredPosition = at;
+                wrote = true;
+            }
+            if (wrote) MapMovesMade++;
+            else MapMovesSkipped++;
+            return wrote;
         }
 
         // ---------------------------------------------------------------- world layer
@@ -735,6 +761,7 @@ namespace CriticalMass.Runtime.Hud
             if (State.Ended && !_countedMatch)
             {
                 _countedMatch = true;
+                Debug.Log("[CM.HudMoves] map: placed " + MapMovesMade + ", left as they were " + MapMovesSkipped);
                 CmPrefs.SetInt(MatchesPlayedKey, CmPrefs.GetInt(MatchesPlayedKey, 0) + 1);
                 if (!CriticalMass.Runtime.Game.GamePaths.IsolatedRun) CmPrefs.Save();   // DG-53: once per match; never in a -dataDir run
             }
