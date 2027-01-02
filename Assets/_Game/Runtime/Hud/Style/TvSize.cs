@@ -120,7 +120,10 @@ namespace CriticalMass.Runtime.Hud.Style
             int floor = TvSize.ReadFloor(_raisedAt, _on, _scale);
             AppliedFloor = floor;
             GetComponentsInChildren(true, _texts);
-            for (int i = 0; i < _texts.Count; i++) _texts[i].SetFloor(floor);
+            // a1-screens-2: the words and key caps of a hint line are the line's to grow, by its one factor (PromptStrip.SetFloor);
+            // floored here as well they grew a second time, by another factor than the keys
+            for (int i = 0; i < _texts.Count; i++)
+                if (_texts[i].GetComponentInParent<PromptStrip>(true) == null) _texts[i].SetFloor(floor);
             GetComponentsInChildren(true, _strips);
             for (int i = 0; i < _strips.Count; i++) _strips[i].SetFloor(floor);
             _texts.Clear();

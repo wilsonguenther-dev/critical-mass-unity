@@ -82,3 +82,28 @@ percentage, more for the side that is behind: about 60 matches in a row):
 The kaiju's side wins 80 to 82 % without the rule and 70 to 76 % with it, as before. But the player's side is now the stronger one, and it
 gets the egg more often (72, 78 and 88 %), so a side that is behind without the kaiju is mostly Crimson and wins less than in the tables
 above.
+
+## Is it still open near the end?
+
+Release 3c78fd31, enemies on Balanced, 312 matches a player, every class as often: `tools/data/run-matches.sh --player middling` (and
+`strong`), then `tools/data/match_report.py`. A second on the hill is one point, so a gap can be caught while it is not larger than the
+seconds left. Give or take 5 points of a percentage.
+
+| Time left | Gap in the middle match | The player's side leads | Can still be caught | The lead changes after that | Who leads then wins |
+|---|---|---|---|---|---|
+| middling, 4:00 | 10 | 57 % | 100 % | 85 % | 56 % |
+| 2:00 | 31 | 80 % | 100 % | 45 % | 78 % |
+| 1:30 | 30 | 80 % | 92 % | 39 % | 77 % |
+| 1:00 | 32 | 77 % | 75 % | 33 % | 73 % |
+| strong, 4:00 | 12 | 66 % | 100 % | 75 % | 66 % |
+| 2:00 | 37 | 86 % | 99 % | 35 % | 87 % |
+| 1:30 | 39 | 86 % | 88 % | 32 % | 82 % |
+| 1:00 | 42 | 87 % | 64 % | 25 % | 83 % |
+
+Older numbers (a gap of 256 with a minute left, 18 % can be caught) came from a recorder that played with the enemy setting Off.
+
+**Tried and left out: computer fighters who play the clock.** In the last 90 seconds a side that is behind and can catch up goes to the hill
+without waiting for company, and a side that is ahead stays there. 336 matches each, without and with it: the lead changes in the last minute
+in 39 and 51 % of the middling player's matches and in 22 and 40 % of the strong one's, but they win 61 instead of 74 % and 72 instead of 86 %.
+Nearly all of it is one thing: the enemies no longer send somebody after the player. Nobody gathers or carries food then anyway, so the rest
+changes nothing. In the last 45 seconds only: 66 % wins, and the lead changes no more often than by chance.
