@@ -460,6 +460,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                     DemoHudWords.BulbsAre, FirstLines.EggBeat, FirstLines.OurPoints, DemoGuide.Chose(KaijuState.Azure, TeamId.Azure), DemoGuide.Chose(KaijuState.Crimson, TeamId.Crimson),
                 };
                 goals.Add(FirstLines.YouFed);
+                goals.Add(YoungNews.Line);
                 foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson }) goals.Add(GuardNest.Line(t));
                 foreach (ClassId c in ClassIds.All) foreach (HillFree.Use u in System.Enum.GetValues(typeof(HillFree.Use))) { string l = HillFree.Line(c, u); if (l != null) goals.Add(l); }
                 foreach (string line in new[] { DemoHudWords.GoToTheHill, DemoHudWords.HealingSpot, "It chose Crimson. " + DemoHudWords.NowTheHill }) Fits(goal, line, GoalAir + DemoHudView.WayRoom);
