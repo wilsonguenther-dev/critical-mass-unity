@@ -60,7 +60,7 @@ namespace CriticalMass.Runtime.View.B13
         }
 
         static readonly Piece[] _pieces = new Piece[Names.Length];
-        static readonly Mesh[] _wallMesh = new Mesh[6];
+        static readonly Mesh[] _wallMesh = new Mesh[6], _edgeMesh = new Mesh[2];   // the second: whole, beside a hole, with WeakWalls
         static bool _tried, _have;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -81,6 +81,7 @@ namespace CriticalMass.Runtime.View.B13
                 Mesh m = f.sharedMesh;
                 _pieces[at] = Cut(m.vertices, m.normals, m.colors32, m.uv, m.triangles, f.transform.localToWorldMatrix);
                 if (at < 6) _wallMesh[at] = ToMesh(at % 3 == Whole && Demo.WeakWalls.On ? Weak(_pieces[at], at) : _pieces[at], Names[at]);
+                if (at < 6 && at % 3 == Whole) _edgeMesh[at / 3] = Demo.WeakWalls.On ? ToMesh(Weak(_pieces[at], at, true), Names[at] + "_Edge") : null;
                 found++;
             }
             _have = found == Names.Length;
@@ -93,6 +94,17 @@ namespace CriticalMass.Runtime.View.B13
         public static Piece Top => _pieces[8];
         /// <summary>The ready mesh of a wall. Load first.</summary>
         public static Mesh Wall(TeamId team, int stage) => _wallMesh[WallIndex(team, stage)];
+        /// <summary>The same where a wall stands beside a hole: a whole one's loose stones lie inside its cell. Without WeakWalls it has none, and this is the one above.</summary>
+        public static Mesh Wall(TeamId team, int stage, bool edge) => edge && stage == Whole && _edgeMesh[team == TeamId.Azure ? 0 : 1] is Mesh m && m != null ? m : Wall(team, stage);
+
+        /// <summary>A hole, or the end of the island, touches this cell. Pure.</summary>
+        public static bool BesideHole(byte[] cells, int width, int height, int cx, int cz)
+        {
+            for (int z = cz - 1; z <= cz + 1; z++)
+                for (int x = cx - 1; x <= cx + 1; x++)
+                    if (x < 0 || z < 0 || x >= width || z >= height || cells[z * width + x] == Cell.Void) return true;
+            return false;
+        }
 
         /// <summary>One piece out of its imported arrays: placed by its node, with one outline direction a corner (the mean of the faces
         /// that meet there, so the line does not tear at the hard edges). UV0.x of the file says where the line is drawn. Pure.</summary>
@@ -122,11 +134,12 @@ namespace CriticalMass.Runtime.View.B13
         const float WeakFoot = 0.16f;
 
         /// <summary>The wall with the sign that it can be broken; the piece itself is not touched. Pure.</summary>
-        public static Piece Weak(Piece p, int seed)
+        public static Piece Weak(Piece p, int seed, bool edge = false)
         {
             var v = (Vector3[])p.Verts.Clone();
             var c = (Color32[])p.Colors.Clone();
             WallDamage.WeakSign.Shape s = WallDamage.WeakSign.Make(v, p.Tris, c, seed, WeakFoot);
+            if (edge) WallDamage.WeakSign.KeepIn(s, 0.48f);
             T[] Join<T>(T[] a, List<T> b) { var j = new T[a.Length + b.Count]; a.CopyTo(j, 0); b.CopyTo(j, a.Length); return j; }
             var w = new List<Vector2>(s.V.Count);
             for (int i = 0; i < s.V.Count; i++) w.Add(new Vector2(i < s.Hairline ? 1f : 0f, 0f));

@@ -466,7 +466,7 @@ namespace CriticalMass.Runtime.View.Dressing
             foreach (Vector3 v in ring) c += v;
             c /= n;
             Part part = PartFor(c.x, c.z);
-            Color32 col = Jit(Keel, c.x, c.z, 77, 0.9f);
+            Color32 col = Heavy ? Jit(RockShadow, c.x, c.z, 77, RockValue[RockValue.Length - 1]) : Jit(Keel, c.x, c.z, 77, 0.9f);
             int guard = n * n;
             while (idx.Count > 3 && guard-- > 0)
             {
@@ -485,7 +485,7 @@ namespace CriticalMass.Runtime.View.Dressing
                         inside = InTri(ring[iq], a, b, d, sgn);
                     }
                     if (inside) continue;
-                    Tri(part, a, b, d, Vector3.down, col, 0f);
+                    Lid(part, a, b, d, Vector3.down, col, 0f);
                     CapTris++;
                     idx.RemoveAt(k);
                     clipped = true;
@@ -497,11 +497,22 @@ namespace CriticalMass.Runtime.View.Dressing
                     Vector3 f = Vector3.zero;
                     foreach (int i in idx) f += ring[i];
                     f /= idx.Count;
-                    for (int k = 0; k < idx.Count; k++) { Tri(part, f, ring[idx[k]], ring[idx[(k + 1) % idx.Count]], Vector3.down, col, 0f); CapTris++; }
+                    for (int k = 0; k < idx.Count; k++) { Lid(part, f, ring[idx[k]], ring[idx[(k + 1) % idx.Count]], Vector3.down, col, 0f); CapTris++; }
                     idx.Clear();
                 }
             }
-            if (idx.Count == 3) { Tri(part, ring[idx[0]], ring[idx[1]], ring[idx[2]], Vector3.down, col, 0f); CapTris++; }
+            if (idx.Count == 3) { Lid(part, ring[idx[0]], ring[idx[1]], ring[idx[2]], Vector3.down, col, 0f); CapTris++; }
+        }
+
+        /// <summary>One triangle of the cap. Under the heavy rock it carries the rock's own mark and depth, as the courses it closes do: with the old
+        /// rings' depth it got their pale blue paint (CMCliff), and stood as grey triangles between the dark points.</summary>
+        void Lid(Part part, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Color32 col, float w)
+        {
+            int from = part.V.Count;
+            Tri(part, a, b, c, facing, col, w);
+            if (!Heavy) return;
+            float ground = (float)_s[0].H;
+            for (int i = from; i < part.V.Count; i++) part.W[i] = new Vector2(w, (Plain ? PlainRock : PaintedRock) + Math.Max(0f, ground - part.V[i].y));
         }
 
         static bool InTri(Vector3 p, Vector3 a, Vector3 b, Vector3 c, float sgn)

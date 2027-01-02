@@ -133,6 +133,36 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void BesideAHoleTheLooseStonesLieInsideTheCell()
+        {
+            Model m = Wall();
+            var p = new BuilderBlocks.Piece { Verts = m.V.Select(q => new Vector3(q.x * 0.8f, q.y, q.z)).ToArray(), Normals = new Vector3[m.V.Count], Outline = new Vector3[m.V.Count],
+                Colors = m.C.ToArray(), Weights = new Vector2[m.V.Count], Tris = m.T };
+            int from = p.Verts.Length, moved = 0;
+            for (int seed = 0; seed < 6; seed++)
+            {
+                BuilderBlocks.Piece open = BuilderBlocks.Weak(p, seed), edge = BuilderBlocks.Weak(p, seed, true);
+                Assert.AreEqual(open.Verts.Length, edge.Verts.Length);
+                int stones = Enumerable.Range(from, open.Verts.Length - from).Count(i => open.Weights[i].x == 1f);
+                Assert.AreEqual(6 * WeakSign.StonePoints, stones, "three on each side");
+                for (int i = 0; i < open.Verts.Length; i++)
+                {
+                    Assert.AreEqual(open.Verts[i].y, edge.Verts[i].y);
+                    if (i < from || i >= from + stones) { Assert.AreEqual(open.Verts[i], edge.Verts[i], "nothing but loose stones moves"); continue; }
+                    Assert.LessOrEqual(Mathf.Max(Mathf.Abs(edge.Verts[i].x), Mathf.Abs(edge.Verts[i].z)), 0.4801f);
+                    if (open.Verts[i] != edge.Verts[i]) moved++;
+                }
+            }
+            Assert.Greater(moved, 0, "they did reach out of it");
+            var cells = new byte[25];
+            for (int i = 0; i < 25; i++) cells[i] = Cell.Floor;
+            cells[6] = Cell.Void;
+            Assert.IsTrue(BuilderBlocks.BesideHole(cells, 5, 5, 2, 2), "corner to corner");
+            Assert.IsFalse(BuilderBlocks.BesideHole(cells, 5, 5, 3, 3));
+            Assert.IsTrue(BuilderBlocks.BesideHole(cells, 5, 5, 4, 2), "the end of the map");
+        }
+
+        [Test]
         public void ABuildersWallWearsItAndThePieceStaysAsItIs()
         {
             Model m = Wall();

@@ -231,6 +231,23 @@ namespace CriticalMass.Runtime.View.WallDamage
             }
         }
 
+        /// <summary>The points of one loose stone (Block).</summary>
+        public const int StonePoints = 54;
+
+        /// <summary>Loose stones that reach out of the cell round the middle, half wide each way, are moved in whole, up against the foot of the thing: outside it may be nothing
+        /// to lie on.</summary>
+        public static void KeepIn(Shape s, float half)
+        {
+            for (int from = 0; from + StonePoints <= s.Hairline; from += StonePoints)
+            {
+                Vector3 lo = s.V[from], hi = lo;
+                for (int i = from + 1; i < from + StonePoints; i++) { lo = Vector3.Min(lo, s.V[i]); hi = Vector3.Max(hi, s.V[i]); }
+                var by = new Vector3(Mathf.Max(0f, -half - lo.x) - Mathf.Max(0f, hi.x - half), 0f, Mathf.Max(0f, -half - lo.z) - Mathf.Max(0f, hi.z - half));
+                if (by == Vector3.zero) continue;
+                for (int i = from; i < from + StonePoints; i++) s.V[i] += by;
+            }
+        }
+
         static void Point(Shape s, Vector3 p, Vector3 n, Vector3 line, Color32 col)
         {
             s.Tris.Add(s.V.Count);
