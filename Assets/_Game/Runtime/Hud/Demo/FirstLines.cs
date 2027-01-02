@@ -21,6 +21,9 @@ namespace CriticalMass.Runtime.Hud
         public const string Giant = "A giant sleeps in the egg: the kaiju";
         static readonly string[] ForYou = { "Feed it more than Crimson and it fights for you", "Feed it more than Azure and it fights for you" };
         public static string FightsForYou(TeamId mine) => ForYou[mine == TeamId.Azure ? 0 : 1];
+        /// <summary>Who fed the egg before he heard of it (a Farmer: his own line leads him there) learns it then, in place of his line, once.</summary>
+        public const string YouFed = "You fed a giant. Feed it most and it fights for you";
+        public const float FedFor = 5f;
         public const string ASecond = "1 point a second", OurPoints = "Your team holds the hill: " + ASecond;
         static readonly string[] TheirPoints = { "Azure holds the hill: " + ASecond, "Crimson holds the hill: " + ASecond };
         /// <summary>Who wins a point now, and what a point is; null while nobody does.</summary>
@@ -36,11 +39,12 @@ namespace CriticalMass.Runtime.Hud
 
         WatchGap _gap;
         float _score, _egg;
+        float _fed;
         bool _counted;
         int _heard;
 
         /// <summary>Another player.</summary>
-        public void Forget() { _heard = 0; Again(); }
+        public void Forget() { _heard = 0; _fed = 0f; Again(); }
         void Again() { _score = _egg = 0f; _counted = false; }
 
         /// <summary>Can he read about the points now: he sees the match and nothing is more urgent. A fight is no reason to wait: it is on the hill that he wonders. Pure.</summary>
@@ -48,9 +52,11 @@ namespace CriticalMass.Runtime.Hud
             s.HasPlayer && s.Alive && !s.Ended && !s.FreePlay && !s.Hatched && !s.Wins && !s.KaijuNear && s.ScoreAzure + s.ScoreCrimson > 0;
 
         /// <summary>Is it time for the egg? It is there to be won, food can still reach it, his hands are empty and nobody is near. Pure.</summary>
-        public static bool FreeForEgg(HudState s, double matchTime, double onHill) =>
-            s.HasPlayer && s.Alive && !s.Ended && !s.Hatched && !s.NoKaiju && !s.BerserkLocked && !s.NoBulb && !s.Wins && !s.KaijuNear && !s.InAFight && !s.HasFed && s.CarryAmount <= 0
-            && s.UntilHatch > DemoHudWords.TooLateToFeed && matchTime >= HillFirst && (onHill > 0 || matchTime >= HillEnough);
+        public static bool FreeForEgg(HudState s, double matchTime, double onHill) => !s.HasFed && CalmWithAnEgg(s) && matchTime >= HillFirst && (onHill > 0 || matchTime >= HillEnough);
+
+        static bool CalmWithAnEgg(HudState s) =>
+            s.HasPlayer && s.Alive && !s.Ended && !s.Hatched && !s.NoKaiju && !s.BerserkLocked && !s.NoBulb && !s.Wins && !s.KaijuNear && !s.InAFight && s.CarryAmount <= 0
+            && s.UntilHatch > DemoHudWords.TooLateToFeed;
 
         /// <summary>One frame: the line, or what he has to know now. open: the line can be seen and may be taken.</summary>
         public string Step(World w, HudState s, string line, bool open, double onHill, float dt)
@@ -61,6 +67,11 @@ namespace CriticalMass.Runtime.Hud
             {
                 _score += dt;
                 return points;
+            }
+            if (s.HasFed && _heard == 0 && _egg < 2f * NewsFor && _fed < FedFor && CalmWithAnEgg(s))
+            {
+                _fed += dt;
+                return YouFed;
             }
             if (s.HasFed || s.CarryAmount > 0 || _heard >= Enough) return line;   // his hands are full: his line says what to do with it
             const float all = 2f * NewsFor + ShowFor;

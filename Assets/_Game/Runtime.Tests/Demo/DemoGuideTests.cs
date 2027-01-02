@@ -452,6 +452,9 @@ namespace CriticalMass.Runtime.Tests.Demo
                     DemoHudWords.StayOnTheHill, DemoHudWords.OnTheHill, DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Crimson, 900),
                     DemoHudWords.BulbsAre, FirstLines.Giant, FirstLines.FightsForYou(TeamId.Azure), FirstLines.FightsForYou(TeamId.Crimson), FirstLines.OurPoints, "Crimson holds the hill: " + FirstLines.ASecond,
                 };
+                goals.Add(FirstLines.YouFed);
+                foreach (TeamId t in new[] { TeamId.Azure, TeamId.Crimson }) goals.Add(GuardNest.Line(t));
+                foreach (ClassId c in ClassIds.All) foreach (HillFree.Use u in System.Enum.GetValues(typeof(HillFree.Use))) goals.Add(HillFree.Line(c, u));
                 foreach (string line in new[] { DemoHudWords.GoToTheHill, DemoHudWords.HealingSpot, "It chose Crimson. " + DemoHudWords.NowTheHill }) Fits(goal, line, GoalAir + DemoHudView.WayRoom);
                 foreach (HudState s in Moments())
                     foreach (GuideStep step in System.Enum.GetValues(typeof(GuideStep))) goals.Add(DemoHudWords.Line(step, s));

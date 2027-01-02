@@ -120,7 +120,10 @@ namespace CriticalMass.Runtime.Hud
             _panelSpace.gameObject.SetActive(false);
             HudKeepOut.Add(_panelSpace);
             BuildYou();
+            if (GuardNest.On) _nest = new NestMark(_world);
         }
+
+        NestMark _nest;
 
         RectTransform Make(DemoBox b)
         {
@@ -243,11 +246,11 @@ namespace CriticalMass.Runtime.Hud
             _clock = Label(rt, "Clock", DemoHudLook.Letters, Size(46, 38), TextAnchor.MiddleCenter, 246f, 48f, 140f);
             _push = new DemoBar(rt, "Push", 186f, 58f, 120f, 10f, CMTokens.Azure.Color, 3f);
             _pushBack = _push.Back;
-            _mine = DemoHudUi.Words(rt, "Mine", CMTokens.Chunky, MinePx, DemoHudLook.You, TextAnchor.MiddleCenter, MineX[0], MineY, 64f, DemoHudWords.You, 2.5f);
+            if (YourNumber.On) _mine = DemoHudUi.Words(rt, "Mine", CMTokens.Chunky, MinePx, DemoHudLook.You, TextAnchor.MiddleCenter, MineX[0], MineY, 64f, DemoHudWords.You, 2.5f);
             if (MatchScreenTwo.On) BuildChip(rt);
         }
 
-        // which number is mine: the word from the sign over his head, in its colour, beside the plate of his team and over the "+1"
+        // which number is mine (YourNumber, off): the word from the sign over his head, in its colour, beside the plate of his team and over the "+1"
         Text _mine;
         int _mineSeen = -1;
         public const int MinePx = 24;
@@ -256,6 +259,7 @@ namespace CriticalMass.Runtime.Hud
 
         void ApplyMine(HudState s)
         {
+            if (_mine == null) return;
             int t = s.NoHill || !s.HasPlayer ? 2 : s.Team == TeamId.Azure ? 0 : 1;
             if (t == _mineSeen) return;
             _mineSeen = t;
@@ -1320,6 +1324,7 @@ namespace CriticalMass.Runtime.Hud
                 Rect r = HudZones.ScreenRectOf(line, _canvas);
                 _lineArea = new Rect(r.x / fit, r.y / fit, r.width / fit, r.height / fit);
             }
+            _nest?.Show(w, w.Match.Phase == MatchPhase.Playing ? GuardNest.Marked : -1, _canvas, _driver.Alpha);
             bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing && !CriticalMass.Runtime.View.Demo.HatchMoment.FaceToFace(w, _driver.Alpha) &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
             PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, CriticalMass.Runtime.View.Demo.FindMe.Sign(YouSizeAt(w.Match.Time), CriticalMass.Runtime.View.Demo.FindMe.Share(w)));
@@ -1395,6 +1400,8 @@ namespace CriticalMass.Runtime.Hud
             string asked = line;
             line = FirstLines.Speak(w, s, line, quiet, dt);
             if (ReferenceEquals(line, asked)) line = DigWords.Speak(w, s, line, quiet, dt);
+            line = HillFree.Speak(w, s, line, quiet, dt);
+            line = GuardNest.Speak(w, s, line, quiet, dt);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();

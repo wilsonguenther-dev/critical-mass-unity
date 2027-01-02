@@ -127,6 +127,14 @@ hill-watch | 700 | 0 | -demoTour -tourPart hill-watch -soundVolume 1 -noDynamicS
 hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume 1 -noDynamicScale -quality High
 # What the ground's marks cost on Low, beside world-timing-low.
 world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
+# Three choices from above, at the normal and at TV size, each without and with its switch, which waits for a yes: the gold YOU beside the number of his side, for either
+# side (YourNumber); what the line says when a friend holds the hill with him (HillFree); the mark on an enemy who brings food to the egg (GuardNest).
+my-number | 900 | 0 | -demoTour -tourPart my-number -noDynamicScale -quality High
+my-number-on | 900 | 0 | -demoTour -tourPart my-number -yourNumber -noDynamicScale -quality High
+hill-free | 900 | 0 | -demoTour -tourPart hill-free -noDynamicScale -quality High
+hill-free-on | 900 | 0 | -demoTour -tourPart hill-free -hillFree -noDynamicScale -quality High
+guard-nest | 900 | 0 | -demoTour -tourPart guard-nest -noDynamicScale -quality High
+guard-nest-on | 900 | 0 | -demoTour -tourPart guard-nest -guardNest -noDynamicScale -quality High
 # Not played by any part now: the menus with the mark of the chosen item before BoldFocus. compare-films.py menus-before cams-ground.
 menus-before | 600 | 2 | -demoTour -tourPart menus -without boldFocus -noDynamicScale -quality High
 # The owners' choices, each without and with its switch, the same places and names: the way to the hill in the world, the healing spot, the class page before the very

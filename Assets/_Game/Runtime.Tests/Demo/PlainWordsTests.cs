@@ -110,7 +110,6 @@ namespace CriticalMass.Runtime.Tests.Demo
             Silent("no bulb has anything left", s => s.NoBulb = true);
             Silent("too late to walk there", s => s.UntilHatch = DemoHudWords.TooLateToFeed - 1);
             Silent("he has some: his line says where to", s => s.CarryAmount = 2);
-            Silent("he has fed it", s => s.HasFed = true);
             Silent("he is knocked out", s => s.Alive = false);
             Silent("a kaiju is near", s => s.KaijuNear = true);
             Silent("the first half minute", s => { }, 12);
@@ -165,6 +164,35 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsNull(GoalCheck.Impossible(DemoHudWords.BulbsAre, f));
             f.Egg = false;
             foreach (string line in new[] { DemoHudWords.BulbsAre, FirstLines.Giant, FirstLines.FightsForYou(TeamId.Azure) }) Assert.IsNotNull(GoalCheck.Impossible(line, f), line);
+        }
+
+        /// <summary>The Farmer's own line leads him to the egg before he hears what sleeps in it: he learns it when he has fed it.</summary>
+        [Test]
+        public void WhoFedItFirstLearnsOnceWhatHeFed([Values] bool heard)
+        {
+            World w = Demo(7, ClassId.Farmer);
+            HudState s = Calm(ClassId.Farmer);
+            var f = new FirstLines { FeedLine = Feed };
+            string Now(double time = 60) { w.Tick++; w.Match.Time = time; return f.Step(w, s, Other, true, 3, Dt); }
+            if (heard) for (int i = 0; i < 2000; i++) Now();
+            s.CarryAmount = 3; s.Carry = CarryKind.Biomass;
+            Assert.AreEqual(Other, Now(), "his line says where to");
+            s.CarryAmount = 0; s.Carry = CarryKind.None; s.HasFed = true;
+            s.InAFight = true;
+            Assert.AreEqual(Other, Now(), "not in a fight");
+            s.InAFight = false;
+            int frames = 0;
+            while (Now() == FirstLines.YouFed && frames < 5000) frames++;
+            Assert.AreEqual(heard ? 0 : FirstLines.FedFor, frames * Dt, 0.1f);
+            w.Tick = 0;
+            Assert.AreEqual(Other, Now(), "nor in the next match");
+            f.Forget();
+            s.Hatched = true;
+            Assert.AreEqual(Other, Now(), "it is no egg any more");
+            s.Hatched = false;
+            Assert.AreEqual(FirstLines.YouFed, Now(), "another player");
+            s.BerserkLocked = true;
+            Assert.AreEqual(Other, Now(), "it will fight for nobody");
         }
 
         // ---------------------------------------------------------------- one word for one thing

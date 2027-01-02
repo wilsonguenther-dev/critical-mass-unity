@@ -849,9 +849,10 @@ namespace CriticalMass.Runtime.Tests.Demo
 
         /// <summary>One of three newcomers thought the wrong side led, and one could not read his health while it was orange.</summary>
         [Test]
-        public void MyScoreHasMyNameBesideItAndMyHealthKeepsItsColour([Values] TeamId mine)
+        public void MyScoreHasMyNameBesideItOnlyWithItsSwitchAndMyHealthKeepsItsColour([Values] TeamId mine, [Values] bool on)
         {
-            WithView((v, w) =>
+            if (on) YourNumber.Set(true); else YourNumber.ResetForTests();   // off is how the game starts
+            try { WithView((v, w) =>
             {
                 w.Match.Time = MatchScreenTwo.QuietSeconds + 1;
                 HudState s = State(KaijuState.Egg, false);
@@ -861,13 +862,18 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Apply(w, s, false, false, 0.016f);
                 UnityEngine.UI.Text Find(DemoBox b, string name) { foreach (UnityEngine.UI.Text t in v.Box(b).GetComponentsInChildren<UnityEngine.UI.Text>(true)) if (t.name == name) return t; return null; }
                 UnityEngine.UI.Text me = Find(DemoBox.Score, "Mine");
+                Assert.AreEqual(on, me != null, "the box the owners approved has no word there");
+                if (on)
+                {
                 Assert.AreEqual(DemoHudWords.You, me.text);
                 Assert.IsTrue(me.gameObject.activeInHierarchy);
                 Vector3 own = Find(DemoBox.Score, "Score " + (mine == TeamId.Azure ? 0 : 1)).transform.position, other = Find(DemoBox.Score, "Score " + (mine == TeamId.Azure ? 1 : 0)).transform.position;
                 Assert.Less((me.transform.position - own).magnitude, (me.transform.position - other).magnitude, "beside my number");
+                }
                 Assert.IsTrue(Find(DemoBox.Player, "Low").gameObject.activeInHierarchy, "the word warns");
                 Assert.AreEqual(DemoHudLook.Cream, Find(DemoBox.Player, "Health").color, "and the number is read");
-            });
+            }); }
+            finally { YourNumber.ResetForTests(); }
         }
 
         static void WithView(System.Action<DemoHudView, World> look)

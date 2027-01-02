@@ -72,6 +72,9 @@ jobs:
           - { part: falls-feet, sets: 'falls-feet' }
           - { part: clear-knot, sets: 'clear-knot|clear-knot-on|player-on-top|find-me-on' }
           # ---- SWITCHED OFF: every part below this line. To play one again, take the # in front of it away. ----
+          # - { part: my-number, sets: 'my-number|my-number-on' }   # needs a build with DemoTour part my-number (branch demo/plain-words-2)
+          # - { part: hill-free, sets: 'hill-free|hill-free-on' }   # needs a build with DemoTour part hill-free (branch demo/plain-words-2)
+          # - { part: guard-nest, sets: 'guard-nest|guard-nest-on' }   # needs a build with DemoTour part guard-nest (branch demo/plain-words-2)
           # - { part: egg-feels, sets: 'egg-feels|egg-feels-on|egg-feels-on-low' }   # needs a build with DemoTour part egg-feels (release after e2ae038f)
           # - { part: hill-watch, sets: 'hill-watch|hill-watch-on' }   # needs a build with DemoTour part hill-watch (branch demo/a1-look-at-the-hill)
           # - { part: match-two, sets: 'whole-match-before' }
