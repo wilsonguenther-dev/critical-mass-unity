@@ -10,6 +10,8 @@ demo-tour-720 | 1500 | 0 | -demoTour -tourSize 1280x720 -quality High
 # The same tour with the pillar's new marks, which wait for a yes, and the Builder's see-through block, which the owners do not want (they keep the white frame): compare-films.py demo-tour-720 demo-tour-signs.
 demo-tour-signs | 1500 | 0 | -demoTour -tourSize 1280x720 -pillarMarks -ghostBlock -quality High
 whole-match | 2200 | 0 | -demoTour -wholeMatch -soundVolume 1 -fastClock 4 -quality High
+# the whole match with the stomp that hits and the fall off the island: what a player sees of both. compare by eye with whole-match.
+whole-match-stomps | 2200 | 0 | -demoTour -wholeMatch -stompLate -edgeFall -soundVolume 1 -fastClock 4 -quality High
 # The same film with the match screen before MatchScreenTwo: compare-films.py whole-match-before whole-match.
 whole-match-before | 2200 | 0 | -demoTour -wholeMatch -without matchScreenTwo -soundVolume 1 -fastClock 4 -quality High
 # The same film with the marks a match leaves on the ground, and the pillar's signs with them: compare-films.py whole-match ground-marks, and look at hill-score,
@@ -179,6 +181,7 @@ zoom-above | 1500 | 0 | -demoTour -tourPart zoom-above -zoomAbove -noDynamicScal
 # One match from its first second to its results in one film, played by the autopilot. The view is the player's setting: demo-look.yml sets third person for the part
 # match-third. whole-match walks with the keys as they lie from above, so it cannot be played in third person.
 film-third | 2300 | 0 | -sandbox -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 2200 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 960x540 -matchVideoMaxSeconds 540 -soundVolume 1 -quality High
+film-third-stomps | 2300 | 0 | -sandbox -stompLate -edgeFall -autoplay -autoplayTitleSeconds 3 -autoplayTimeout 2200 -seed 7 -noReplay -matchVideo @OUT@/capture -matchVideoFps 15 -matchVideoSize 960x540 -matchVideoMaxSeconds 540 -soundVolume 1 -quality High
 # The grown kaiju a few steps before the lens, from the front, from his side and from above, for each side: his skin has to be as clean as the walls behind him.
 kaiju-close | 600 | 0 | -demoTour -tourPart kaiju-close -tourSize 1920x1080 -noDynamicScale -quality High
 # The egg, the baby and the young kaiju a few steps before the lens and from above, the same way.
