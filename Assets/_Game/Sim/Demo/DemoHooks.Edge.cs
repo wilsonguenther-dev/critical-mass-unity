@@ -276,7 +276,7 @@ namespace CriticalMass.Sim.Core
         {
             EdgeDemoState s = w.Demo.Edge;
             Actor a = w.Actors[id];
-            int credit = FallCredit(w, id);
+            int credit = leap ? FallCredit(w, id) : Damage.KaijuSource;   // hunt 4 (H1): the 5 s rule is for leaps; thrown by the stomp, the kaiju did it
             w.X[id] = JsMath.F32(s.RimX[id]);
             w.Z[id] = JsMath.F32(s.RimZ[id]);
             w.Vx[id] = JsMath.F32(0);

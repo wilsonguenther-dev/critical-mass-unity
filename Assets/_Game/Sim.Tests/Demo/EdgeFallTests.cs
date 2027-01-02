@@ -379,7 +379,7 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         [Test]
-        public void AFighterWhoHitHimBeforeTheStompGetsTheKnockOut()
+        public void AStompThrowIsTheKaijusEvenAfterAFightersHit()
         {
             World w = Hatched(true);
             Put(w, 0);
@@ -388,8 +388,9 @@ namespace CriticalMass.Sim.Tests.Demo
             Stomp(w, KaijuState.Crimson, RimX, RimZ + 0.4);
             DemoKit.Run(w, 20, DemoKit.Still());
             Assert.IsFalse(w.Actors[0].Alive);
-            Assert.AreEqual(foe, w.Actors[0].LastAttacker);
-            Assert.AreEqual(kills + 1, w.Actors[foe].Kills);
+            // hunt 4 H1 (the integrator's ruling): the 5 s rule is for leaps only; the stomp threw him, so the kaiju has the knock-out
+            Assert.AreEqual(Damage.KaijuSource, w.Actors[0].LastAttacker);
+            Assert.AreEqual(kills, w.Actors[foe].Kills, "the fighter who hit him before gets no knock-out for it");
         }
 
         [Test]
