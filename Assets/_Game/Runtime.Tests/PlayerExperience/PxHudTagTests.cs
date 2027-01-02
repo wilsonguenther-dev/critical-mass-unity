@@ -38,8 +38,7 @@ namespace CriticalMass.Runtime.Tests.PlayerExperience
                 // A raised guard says BLOCKED on purpose since the class moves (dbd80776, 2026-11-22: "a frontal guard cut the
                 // hit"; 8ca5941e ranks PARRY > GUARD BREAK > FINISHER > BLOCKED). Every other code still needs its own word.
                 if (c.Value != PlayerReasons.BlockedShield && c.Value != PlayerReasons.BlockedGuard) Assert.AreNotEqual("Blocked", w, c.Key + " falls through to the generic word (only a shield or a guard says BLOCKED)");
-                // the small tags say what to do ("Too close: step back", 20 letters); the pill is as wide as its word (WorldWords)
-                Assert.LessOrEqual(w.Length, 20, c.Key + " fits one pill");
+                Assert.LessOrEqual(w.Length, c.Value == PlayerReasons.BlockedGlancing ? 20 : 16, c.Key + " fits one pill");   // "Too close: step back" says what to do and is drawn small
             }
             Assert.AreEqual("Blocked", ActionTags.BlockedWords(PlayerReasons.BlockedShield, 12), "a shield that takes the hit says BLOCKED");
             Assert.AreEqual("Blocked", ActionTags.BlockedWords(PlayerReasons.BlockedGuard, 12), "a guard that cuts the hit says BLOCKED");
