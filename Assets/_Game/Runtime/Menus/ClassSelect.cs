@@ -487,7 +487,7 @@ namespace CriticalMass.Runtime.Menus
             for (int i = 0; i < _respawnTiles.Count; i++) _respawnTiles[i].Bind(ClassIds.All[i], Team, _scale);
             _shownPending = (ClassId)(-1);
             ClassId next = NextClass(w);
-            _staying = _picked = false;
+            _staying = _picked = KnockedOutBoard.Standing = KnockedOutBoard.FaceChosen = false;
             _mayStay = _board != null && (!ReferenceEquals(w, _outIn) || w.Tick < _outTick);
             _outIn = w;
             _outTick = w.Tick;
@@ -516,6 +516,8 @@ namespace CriticalMass.Runtime.Menus
             if (KnockedOutWords.Trouble(w, LocalSeat.Actor, _stayHp)) { CloseRespawn(true); return; }
             if (_staying) return;
             _staying = true;
+            KnockedOutBoard.Standing = true;
+            KnockedOutBoard.FaceChosen = false;
             DeselectIfOurs();   // he stands: a controller's A is his jump again, until he turns to the faces with the D-pad
             _board.Stay();
         }
@@ -526,7 +528,7 @@ namespace CriticalMass.Runtime.Menus
         {
             if (Mode != SelectMode.Respawn) return;
             Mode = SelectMode.None;
-            _staying = false;
+            _staying = KnockedOutBoard.Standing = KnockedOutBoard.FaceChosen = false;
             _board?.Close();
             if (deselect) DeselectIfOurs();
             if (_respawnPage != null) _respawnPage.gameObject.SetActive(false);
@@ -706,6 +708,7 @@ namespace CriticalMass.Runtime.Menus
             if (es != null && es.currentSelectedGameObject == null &&
                 (_staying ? ClassSelectNav.Turns() : (Gamepad.current != null && ControlBindings.ActiveDevice == ControlDevice.Gamepad) || ClassSelectNav.Pressed()))
                 Select(RespawnTile(NextClass(w)));
+            KnockedOutBoard.FaceChosen = _staying && es != null && es.currentSelectedGameObject != null && es.currentSelectedGameObject.transform.IsChildOf(Canvas.transform);
         }
 
         void UpdateSetup()
