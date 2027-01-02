@@ -18,6 +18,9 @@ namespace CriticalMass.Runtime.Game
         public bool OnPad;
         public KaijuState Kaiju;
         public HillState Hill;
+        /// <summary>The classes of his friends who stand on the hill, a bit each; how many of the others do; is one of them near the egg with food for it?</summary>
+        public int FriendsOnHill, FoesOnHill;
+        public bool FoodComes;
 
         public static GoalFacts Of(World w, int me)
         {
@@ -44,6 +47,8 @@ namespace CriticalMass.Runtime.Game
             {
                 Actor o = w.Actors[i];
                 if (i == me || !o.Alive || DemoHooks.Benched(w, i)) continue;
+                if (CriticalMass.Sim.Core.Hill.Inside(w, i)) { if (o.Team == a.Team) f.FriendsOnHill |= 1 << (int)o.Cls; else f.FoesOnHill++; }
+                f.FoodComes |= f.Egg && o.Team != a.Team && o.Carry == CarryKind.Biomass && o.CarryAmount > 0 && Distance(w, i, w.Map.Shrine.X, w.Map.Shrine.Z) <= 22;
                 f.FriendHurt |= o.Team == a.Team && o.Hp < o.MaxHp - 0.5;
                 f.EnemyOnHill |= o.Team != a.Team && Distance(w, i, w.Map.Hill.X, w.Map.Hill.Z) <= w.Config.Hill.Radius + 1;
             }
@@ -71,6 +76,15 @@ namespace CriticalMass.Runtime.Game
                 HillState whose = Says("your team") ? (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) : Says("azure") ? HillState.Azure : HillState.Crimson;
                 return f.Hill != whose ? "they do not hold the hill" : null;
             }
+            if (line.StartsWith("Your ", StringComparison.Ordinal) && Says("holds the hill"))
+            {
+                if (f.Hill != (f.Team == TeamId.Azure ? HillState.Azure : HillState.Crimson) || f.FoesOnHill > 0) return "they do not hold the hill unchallenged";
+                bool named = false;
+                for (int c = 0; c < 6; c++) named |= (f.FriendsOnHill & (1 << c)) != 0 && Says("Your " + CriticalMass.Runtime.Hud.KillWords.ClassNames[c] + " ");
+                if (!named) return "no such friend is on the hill";
+                if (Says("feed the egg") && f.Load == 0 && !f.BushLeft) return "no bulb has anything left";
+            }
+            if (Says("carrier")) return Says(f.Team.ToString()) ? "that is his own team" : !f.FoodComes ? "nobody brings food" : null;
             if (Says("more than") && Says(f.Team.ToString())) return "that is his own team";
             if (Says("healing spot")) return !f.OnPad ? "he is not on the healing spot" : null;
             if (Says("nothing eats this")) return f.Load == 0 ? "he carries nothing" : f.Egg ? "there is an egg to feed" : null;

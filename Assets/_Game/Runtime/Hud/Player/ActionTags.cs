@@ -443,17 +443,14 @@ namespace CriticalMass.Runtime.Hud.Player
             return t == Cell.LowWall || t == Cell.Barricade ? OwnWall : t == Cell.BreakableIntact || t == Cell.BreakableCracked ? MinerBreaks : CantBreak;
         }
 
-        const int RockAgainTicks = 90;   // 3 s
-        double _rockX = double.NaN, _rockZ;
-        int _rockTick;
+        /// <summary>The demo's answer to dark stone (when, how often, in which words).</summary>
+        public readonly RockAnswer Rock = new RockAnswer();
 
         /// <summary>A structure that cannot be broken (StructureSolid, Value 0) answered my swing.</summary>
         public void OnCantBreak(World w, double x, double z, int kind)
         {
-            // In a fight one blow beside an enemy may meet a wall by chance; the second at the same stone is meant for it.
-            bool again = x == _rockX && z == _rockZ && w.Tick - _rockTick is > 0 and < RockAgainTicks;
-            (_rockX, _rockZ, _rockTick) = (x, z, w.Tick);
-            string word = kind == PlayerReasons.StructureBlock ? HoldsPath : SolidAnswer(SolidWord(w, x, z), DemoHooks.JumpsStone(w, (int)System.Math.Floor(x), (int)System.Math.Floor(z)), DemoHud.Active, PxFight.Active && !again);
+            string word = kind == PlayerReasons.StructureBlock ? HoldsPath : SolidWord(w, x, z);
+            if (DemoHud.Active && word == CantBreak) word = Rock.Blow(w, HudBinder.LocalActor, x, z, DemoHooks.JumpsStone(w, (int)System.Math.Floor(x), (int)System.Math.Floor(z)));
             if (word == null) return;
             if (DemoHud.Active) { DemoMessages.Say(word, Urgency.Answer, 1.8f); return; }
             Text t = _words.Show(word, 4000, -1, PxProject.Point(w, x, z, 1.6f), 1.6f, PxPalette.Cream, CriticalMass.Runtime.Hud.Style.CMTokens.Stone.Color, true, Seconds);

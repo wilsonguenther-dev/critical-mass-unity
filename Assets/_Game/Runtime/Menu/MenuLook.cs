@@ -226,9 +226,14 @@ namespace CriticalMass.Runtime.Menu
             return before || after;
         }
 
+        /// <summary>1ST, 2ND, 3RD, 10TH: written small, as in any sentence.</summary>
+        static bool Ordinal(string w) => w.Length > 2 && char.IsDigit(w[0]) && char.IsDigit(w[w.Length - 3])
+            && (w.EndsWith("ST", StringComparison.Ordinal) || w.EndsWith("ND", StringComparison.Ordinal) || w.EndsWith("RD", StringComparison.Ordinal) || w.EndsWith("TH", StringComparison.Ordinal));
+
         static string Word(string w, bool start, bool key)
         {
             if (key || Codes.Contains(w)) return w;
+            if (Ordinal(w)) return w.ToLowerInvariant();
             for (int i = 0; i < w.Length; i++) if (char.IsDigit(w[i])) return w;   // F2, 60, 1920
             string low = w.ToLowerInvariant();
             return start || Names.Contains(w) ? char.ToUpperInvariant(low[0]) + low.Substring(1) : low;

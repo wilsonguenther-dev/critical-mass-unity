@@ -144,6 +144,8 @@ namespace CriticalMass.Runtime.Hud.Player
                 Tally?.Clear();
                 Assists.Clear();
                 Criticals = 0;
+                Tags.Rock.Clear();
+                _answered = false;
             }
             if (_cursor < 0 || _cursor > head) _cursor = head;
             if (head - _cursor > World.EventCapacity)
@@ -169,9 +171,21 @@ namespace CriticalMass.Runtime.Hud.Player
             Hurt.Tick(me, s != null && s.HasPlayer ? s.Hp01 : 1f, s != null && s.HasPlayer && s.Alive, dt);
         }
 
+        bool _answered;   // something took my blow: what comes before its AttackContact in the same tick
+
         void OnEvent(World w, SimEvent e, int me)
         {
             Pops.OnEvent(w, e, me);
+            if (e.A == me && DemoHud.Active)
+            {
+                if (e.Type is SimEventType.StructureHit or SimEventType.WallBreak or SimEventType.KaijuDamaged or SimEventType.Topple or SimEventType.ToppleHit or SimEventType.Terraform) _answered = true;
+                else if (e.Type == SimEventType.AttackStart) _answered = false;
+                else if (e.Type == SimEventType.AttackContact)
+                {
+                    if (!_answered && e.Value <= 0 && RockAnswer.Touched(w, me, e.DirX, e.DirZ, out double rx, out double rz)) Tags.OnCantBreak(w, rx, rz, PlayerReasons.StructureSolid);
+                    _answered = false;
+                }
+            }
             if (e.A == me)
             {
                 if (e.Type == SimEventType.WorldAction && e.Value <= 0) Channel.OnStart(e.B, (float)e.Radius, me);
