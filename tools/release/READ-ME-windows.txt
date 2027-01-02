@@ -16,7 +16,8 @@ You need Windows 11, or Windows 10 with all its updates (version 21H1 or newer),
    game's picture appears. Please give it up to a minute.
 
 5. Click Play, pick a class, and hold the hill. Most points wins.
-   Esc opens the menu. Choose Quit there, then Quit again on the first page, to leave the game.
+   Esc opens the menu. Choose Quit there and press it again, then do the same with Quit on the
+   first page, to leave the game.
 
 
 THE BUTTONS
@@ -29,18 +30,19 @@ THE BUTTONS
    Build or mine     F
    Throw biomass     X
    Jump              Space
-   Dodge             left Shift
+   Dash              left Shift
    Map               M
    Scores            hold Tab
    Demo tools        F1  (also in the Esc menu, under Demo controls)
 
-A controller works too. The game shows its buttons as soon as you touch it.
-You can change every button: Esc, Settings, Controls.
+A controller works too. The game shows its buttons as soon as you touch it. Its menu button
+opens the menu.
+You can change most buttons: Esc, Settings, Controls.
 
 The demo keeps its own settings. It does not read or change those of an older test build.
 
 The game picks a picture quality that suits your computer. You can change it yourself:
-Esc, Settings, Video, Picture quality.
+Esc, Settings, Video, Picture quality. The new quality comes in when you leave that line.
 
 
 IF IT DOES NOT START
