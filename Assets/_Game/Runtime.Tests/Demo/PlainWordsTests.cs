@@ -15,7 +15,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     public sealed class PlainWordsTests
     {
         const float Dt = 0.02f;
-        const string Feed = "Hold E at biomass to pick it up, then feed the egg", Other = "the line that was there";
+        const string Feed = "Hold E to pick up biomass, then feed the egg", Other = "the line that was there";
 
         static World Demo(int seed = 7, ClassId cls = ClassId.Warrior, TeamId team = TeamId.Azure)
         {

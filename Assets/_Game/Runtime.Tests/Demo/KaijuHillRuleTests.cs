@@ -118,6 +118,12 @@ namespace CriticalMass.Runtime.Tests.Demo
                         }
             Assert.AreEqual(DemoHudWords.NoScoreOurs, DemoHudWords.Line(GuideStep.None, Stopped(TeamId.Azure, TeamId.Azure)));
             Assert.AreEqual(DemoHudWords.NoScoreCrimson, DemoHudWords.Line(GuideStep.None, Stopped(TeamId.Azure, TeamId.Crimson)));
+            HudState near = Stopped(TeamId.Azure, TeamId.Crimson);
+            near.Kaiju = KaijuState.Crimson;
+            near.KaijuNear = true;
+            Assert.AreEqual(DemoHudWords.NoScoreCrimson, DemoHudWords.Line(GuideStep.None, near), "it stops Crimson's points: nobody is sent to knock it down");
+            near.KaijuBlocksHill = -1;
+            Assert.AreEqual(DemoHudWords.HitCrimsons, DemoHudWords.Line(GuideStep.None, near), "off the hill it is a danger again");
         }
 
         /// <summary>The recorder of whole matches knows it too: a promise of points that do not come, and a stop that is none, are both found.</summary>
