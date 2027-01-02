@@ -711,8 +711,13 @@ namespace CriticalMass.Runtime.Hud
             if (Time.frameCount % 60 == 2) HudStyle.Sweep(transform);   // the HUD object: its canvas and the feed, toast and ping canvases under it
             AttachCamera();
             UpdateScale();
-            Refresh(Driver.World, Time.unscaledDeltaTime);
+            Refresh(Driver.World, FrameSeconds(Time.captureDeltaTime, Time.unscaledDeltaTime));
         }
+
+        /// <summary>How long this frame lasts for the match screen: real time, or the film's own frame while one is taken (captureDeltaTime above 0), the rule the
+        /// match itself keeps (SimDriverBehaviour.Update). On a slow machine a filmed frame is 1/30 s of play and 0.1 s of real time, more with a picture to save:
+        /// by real time a number of 0.85 s was gone after four filmed frames. Pure (tests).</summary>
+        public static float FrameSeconds(float capture, float unscaled) => capture > 0f ? capture : unscaled;
 
         /// <summary>Reads the World and applies it. Allocation-free after the first call (GameHudTests).</summary>
         public void Refresh(World w, float dt)

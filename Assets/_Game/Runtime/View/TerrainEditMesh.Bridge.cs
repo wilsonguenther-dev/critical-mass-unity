@@ -9,9 +9,9 @@ namespace CriticalMass.Runtime.View
     /// A bridge square dug out and put back. The scenery shader cuts the deck itself (DugBridges); this draws what the cut leaves:
     /// <list type="bullet">
     /// <item>HOLE: the torn ends of the deck's own boards reaching in from every side that still carries, each split in two with
-    /// pale fresh wood where it broke, two snapped beams along the bridge, the cut deck's edge, and below it a dark drop: walls
-    /// that go from wood to near black, and a floor so dark that the square reads as a hole against the bright sky under a
-    /// bridge. A few splinters lie on the boards round it.</item>
+    /// pale fresh wood where it broke, two snapped beams along the bridge, and the cut deck's edge. Nothing under it: one sees the
+    /// sky and the mist through it, as beside the bridge. A few splinters lie on the boards round it. However the square was opened (the
+    /// Miner's dig, a TNT): only the cells are read. A pit in the ground keeps its floor (TerrainEditMesh.Organic).</item>
     /// <item>MENDED: new, paler boards laid across the bridge over the hole, a little uneven, two nails at each end, two bearers.</item>
     /// </list>
     /// Boards follow the bridge's own direction (BridgeSpans), so a slanted bridge breaks along its own boards. Nothing reaches
@@ -22,9 +22,7 @@ namespace CriticalMass.Runtime.View
     {
         /// <summary>A torn board's shortest and longest reach into the hole (u), its width and how far it starts under the deck beside it.</summary>
         public const float StubLeast = 0.08f, StubMost = 0.25f, BoardWide = 0.25f, StubRoot = 0.14f;
-        /// <summary>The drop: deep in the middle of a bridge, shallow at its open side (a deep one would show under the deck from outside).</summary>
-        public const float DropDeep = 0.9f, DropShallow = 0.36f;
-        /// <summary>HitLooks2: no drop and no floor, only the cut edge of the deck, this deep (5 pixels at 1080 from the match camera).</summary>
+        /// <summary>The cut edge of the deck, this deep (5 pixels at 1080 from the match camera).</summary>
         public const float CutEdge = 0.12f;
         public const int MaxTrisPerBridgeHole = 420, MaxTrisPerMendedSquare = 170;
 
@@ -32,7 +30,7 @@ namespace CriticalMass.Runtime.View
         public int BridgeHoles, TornBoards;
 
         static readonly Color32 Fresh = C(236, 192, 130), FreshSide = C(196, 144, 88), NewBoard = C(214, 164, 104), Nail = C(74, 66, 62),
-            CutDeck = C(112, 72, 46), Under = C(82, 56, 44), Dark = C(44, 34, 42), Bottom = C(20, 18, 30);
+            CutDeck = C(112, 72, 46), Dark = C(44, 34, 42);
 
         /// <summary>The spans are the island map's: any other map is read cell by cell.</summary>
         const int MapWide = 112;
@@ -61,15 +59,6 @@ namespace CriticalMass.Runtime.View
         /// <summary>Something to stand on (or to break off from) at a cell.</summary>
         bool Carries(int cx, int cz) => Cur(cx, cz) == Cell.Bridge || TerrainEdits.Land(Cur(cx, cz));
 
-        /// <summary>Not open to the sky at its side: every cell round it is, or was, bridge or land.</summary>
-        double DropOf(int cx, int cz)
-        {
-            for (int dz = -1; dz <= 1; dz++)
-            for (int dx = -1; dx <= 1; dx++)
-                if (Was(cx + dx, cz + dz) != Cell.Bridge && !TerrainEdits.Land(Was(cx + dx, cz + dz))) return DropShallow;
-            return DropDeep;
-        }
-
         /// <summary>
         /// The part of the line (middle of the cell + a along (ax, az)) that lies in the cell, running in direction (bx, bz):
         /// from b0 to b1. False when it misses the cell.
@@ -94,7 +83,7 @@ namespace CriticalMass.Runtime.View
             BridgeHoles++;
             BridgeWay(cx, cz);
             double top = H(cx, cz), mx = cx + 0.5, mz = cz + 0.5;
-            Drop(cx, cz, top);
+            Cut(cx, cz, top);
             // The torn boards: they lie across the bridge.
             for (int k = -3; k <= 3; k++)
             {
@@ -160,42 +149,27 @@ namespace CriticalMass.Runtime.View
             }
         }
 
-        /// <summary>The drop under the hole: the cut deck, then wood going to black, and a near-black floor. No lines on it.</summary>
-        void Drop(int cx, int cz, double top)
+        /// <summary>The cut edge of the deck round the hole, a board deep, and nothing under it: through a bridge one sees the sky. No lines on it.
+        /// (It had a near-black floor and dark walls, as if it were a pit in the ground: a black patch in the middle of the bright sky.)</summary>
+        void Cut(int cx, int cz, double top)
         {
             const double e = 0.11;   // just past the ragged cut, under the boards that stay
-            double deep = DropOf(cx, cz), yf = top - deep;
-            bool w = Holds(cx, cz, 0), o = Holds(cx, cz, 1), n = Holds(cx, cz, 2), s = Holds(cx, cz, 3);
-            // An open side has no wall, and the floor stays back from it, so nothing hangs out under the bridge.
-            double x0 = cx + (w ? -e : OpenBack(cx, cz, 0)), x1 = cx + 1 - (o ? -e : OpenBack(cx, cz, 1));
-            double z0 = cz + (n ? -e : OpenBack(cx, cz, 2)), z1 = cz + 1 - (s ? -e : OpenBack(cx, cz, 3));
-            bool open = HitLooks2.On;   // through a bridge one sees the sky
-            if (!open) QuadSim(x0, yf, z0, x1, yf, z0, x1, yf, z1, x0, yf, z1, 0, 1, 0, Bottom, 0f, default);
+            // An open side has no edge, and the edges beside it stay back from it, so nothing hangs out under the bridge.
+            double x0 = cx + (Holds(cx, cz, 0) ? -e : OpenBack(cx, cz, 0)), x1 = cx + 1 - (Holds(cx, cz, 1) ? -e : OpenBack(cx, cz, 1));
+            double z0 = cz + (Holds(cx, cz, 2) ? -e : OpenBack(cx, cz, 2)), z1 = cz + 1 - (Holds(cx, cz, 3) ? -e : OpenBack(cx, cz, 3));
+            double y = top - 0.015, ym = top - 0.07, ye = top - CutEdge;
             for (int k = 0; k < 4; k++)
             {
                 if (!Holds(cx, cz, k)) continue;
                 double ax = k == 1 ? x1 : x0, bx = k == 0 ? x0 : x1, az = k == 3 ? z1 : z0, bz = k == 2 ? z0 : z1;
-                double y = top - 0.015;
-                if (open)
-                {
-                    double ym = top - 0.07, ye = top - CutEdge;
-                    QuadSim(ax, y, az, bx, y, bz, bx, ym, bz, ax, ym, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, CutDeck, 0f, default);
-                    QuadSim(ax, ym, az, bx, ym, bz, bx, ye, bz, ax, ye, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, Dark, 0f, default);
-                    continue;
-                }
-                for (int band = 0; band < 3; band++)
-                {
-                    double d = band == 0 ? 0.13 : band == 1 ? System.Math.Min(0.3, deep) : deep, yb = top - d;
-                    if (yb >= y - 1e-4) continue;
-                    QuadSim(ax, y, az, bx, y, bz, bx, yb, bz, ax, yb, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, band == 0 ? CutDeck : band == 1 ? Under : Dark, 0f, default);
-                    y = yb;
-                }
+                QuadSim(ax, y, az, bx, y, bz, bx, ym, bz, ax, ym, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, CutDeck, 0f, default);
+                QuadSim(ax, ym, az, bx, ym, bz, bx, ye, bz, ax, ye, az, -DX[k] * 0.5, 0.6, -DZ[k] * 0.5, Dark, 0f, default);
             }
         }
 
-        /// <summary>Side s of a hole has something that carries: it gets a wall.</summary>
+        /// <summary>Side s of a hole has something that carries: it gets a cut edge.</summary>
         bool Holds(int cx, int cz, int s) => Carries(cx + DX[s], cz + DZ[s]);
-        /// <summary>How far the floor stays back from a side without one: none where the next square is a hole too.</summary>
+        /// <summary>How far the edges stay back from a side without one: none where the next square is a hole too.</summary>
         double OpenBack(int cx, int cz, int s) => BridgeAt(cx + DX[s], cz + DZ[s]) == DugBridges.State.Hole ? 0 : 0.16;
 
         /// <summary>A bridge square put back: new boards across the bridge, proud of the old deck by less than a finger.</summary>

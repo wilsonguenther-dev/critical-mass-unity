@@ -3,17 +3,10 @@
 # player:   newcomer, middling or strong; +late0.8 = sees a stomp's warning only after 0.8 s; +still = stands still in its ring
 # switches: off, or any of stompLate stompCrowd stompWide stompThrow edgeFall joined with +
 # matches:  a multiple of 6 (every seed is played with all six classes), at most 672
-middling-late | middling | stompLate | 0 | 672
-middling-throw | middling | stompLate+stompThrow | 0 | 672
-strong-late | strong | stompLate | 0 | 336
-strong-throw | strong | stompLate+stompThrow | 0 | 336
-newcomer-late | newcomer | stompLate | 0 | 672
-newcomer-throw | newcomer | stompLate+stompThrow | 0 | 672
-slow-late | middling+late0.8 | stompLate | 0 | 336
-slow-throw | middling+late0.8 | stompLate+stompThrow | 0 | 336
-still-late | middling+still | stompLate | 0 | 336
-still-throw | middling+still | stompLate+stompThrow | 0 | 336
-middling-fall-late | middling | edgeFall+stompLate | 0 | 672
-middling-fall-throw | middling | edgeFall+stompLate+stompThrow | 0 | 672
-newcomer-fall-late | newcomer | edgeFall+stompLate | 0 | 672
-newcomer-fall-throw | newcomer | edgeFall+stompLate+stompThrow | 0 | 672
+middling-throw2 | middling | stompLate+stompThrow | 0 | 672
+strong-throw2 | strong | stompLate+stompThrow | 0 | 336
+newcomer-throw2 | newcomer | stompLate+stompThrow | 0 | 672
+slow-throw2 | middling+late0.8 | stompLate+stompThrow | 0 | 336
+still-throw2 | middling+still | stompLate+stompThrow | 0 | 336
+middling-fall-throw2 | middling | edgeFall+stompLate+stompThrow | 0 | 672
+newcomer-fall-throw2 | newcomer | edgeFall+stompLate+stompThrow | 0 | 672

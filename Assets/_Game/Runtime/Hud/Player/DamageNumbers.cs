@@ -91,8 +91,21 @@ namespace CriticalMass.Runtime.Hud.Player
             if (o != null) { o.OutlineColor = DemoHudLook.Ink; o.Radius = 3.6f; }
         }
 
+        /// <summary>A number ages by at most this much from one drawn frame to the next (s).</summary>
+        public const float MostPerFrame = 0.1f;
+        /// <summary>A step as long as this is no frame: pictures that want every movement finished (GameHud.SnapAnimations).</summary>
+        const float FinishAll = 5f;
+
+        /// <summary>
+        /// A number's age at the next drawn frame. The frame that first shows it costs it nothing: dt there is the time of the frame BEFORE, when it was not up yet,
+        /// and the frame of a blast is the longest of all. A hitch costs at most MostPerFrame. So at 10 frames a second and more a number is up for its real time,
+        /// and on any machine for seven drawn frames or more (Life / MostPerFrame). Pure (tests).
+        /// </summary>
+        public static float NextAge(float age, float dt, bool first) => dt >= FinishAll ? age + dt : first ? age : age + Mathf.Min(dt, MostPerFrame);
+
         sealed class Num
         {
+            public bool First;   // not drawn yet with the amount it has now
             public Text Text;
             public CanvasGroup Group;
             public float Age, Life, Punch;
@@ -202,6 +215,7 @@ namespace CriticalMass.Runtime.Hud.Player
                     if (!o.Active || o.Actor != actor || o.Kind == Kind.Heal || o.Age > MergeWindow) continue;
                     o.Value += v;
                     o.Age = 0f;
+                    o.First = true;
                     o.Punch = 0f;
                     Kind k = Stronger(o.Kind, kind);
                     if (k != o.Kind)
@@ -232,6 +246,7 @@ namespace CriticalMass.Runtime.Hud.Player
             int size = Mathf.RoundToInt(SizeFor(kind, PxProject.ThirdPerson) * bigger);
             n.Active = true;
             n.Age = 0f;
+            n.First = true;
             n.Life = kind == Kind.Heavy || kind == Kind.Crit ? HeavyLife : Life;
             n.Actor = actor;
             n.Point = point;
@@ -306,7 +321,9 @@ namespace CriticalMass.Runtime.Hud.Player
             {
                 Num n = _nums[k];
                 if (!n.Active) continue;
-                n.Age += dt;
+                float was = n.Age;
+                n.Age = NextAge(was, dt, n.First);
+                n.First = false;
                 if (n.Age >= n.Life) { n.Active = false; n.Text.gameObject.SetActive(false); continue; }
                 float t = n.Age / n.Life;
                 float up = calm ? 0f : Rise * t;
@@ -336,7 +353,7 @@ namespace CriticalMass.Runtime.Hud.Player
                 }
                 if (n.Punch > 0f)
                 {
-                    n.Punch = calm ? 0f : Mathf.Max(0f, n.Punch - dt);
+                    n.Punch = calm ? 0f : Mathf.Max(0f, n.Punch - (n.Age - was));
                     float ps = 1f + (PunchScale - 1f) * (n.Punch / Punch);
                     n.Text.rectTransform.localScale = new Vector3(ps, ps, 1f);
                 }

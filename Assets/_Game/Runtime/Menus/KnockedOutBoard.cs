@@ -43,7 +43,7 @@ namespace CriticalMass.Runtime.Menus
             return false;
         }
 
-        public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", BackAs = "Back as: ", Now = "Now", Then = "then";
+        public const string Title = "Knocked out", By = "Knocked out by", Happened = "What happened", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", BackAs = "Back as: ", Now = "Now", Then = "then";
 
         static readonly string[] Hits =
         {
@@ -62,6 +62,9 @@ namespace CriticalMass.Runtime.Menus
             if (ByKaiju(cause) || HitThenFell(killer, cause)) return "The kaiju";
             return cause == DamageCause.Fall ? "You jumped off" : cause == DamageCause.Crush ? "Falling stone" : "An accident";
         }
+
+        /// <summary>The small line over it. His own leap is nobody's doing: "Knocked out by" over "You jumped off" was no sentence.</summary>
+        public static string Lead(int killer, DamageCause cause) => cause == DamageCause.Fall && !HitThenFell(killer, cause) ? Happened : By;
 
         /// <summary>The line under it: how.</summary>
         /// <param name="near">hunt 4 (H2): after a leap he comes back beside the spot (DemoHooks.BackBeside); at base when there was no ground for it.</param>
@@ -115,7 +118,7 @@ namespace CriticalMass.Runtime.Menus
         readonly RectTransform _root;
         readonly Vector2 _home;
         readonly PictureSlot _face;
-        readonly Text _who, _how, _seconds, _unit, _watching;
+        readonly Text _by, _who, _how, _seconds, _unit, _watching;
         readonly List<ClassTile> _tiles = new List<ClassTile>();
         readonly List<Image> _heads = new List<Image>();
         readonly List<string> _headParts = new List<string>();
@@ -151,7 +154,7 @@ namespace CriticalMass.Runtime.Menus
             _title = DemoHudUi.Words(_root, "Title", MenuLook.Letters, bold ? 100 : 84, MenuLook.Cream, TextAnchor.MiddleCenter, X + W * 0.5f, Y + (bold ? 3f : -4f), 600f, KnockedOutWords.Title, bold ? 0f : -1f);
 
             _face = new PictureSlot(top, "Face", 36f, 52f, 170f);
-            Body(top, "By", 30, TextAnchor.MiddleLeft, 240f, 84f, 560f, KnockedOutWords.By);
+            _by = Body(top, "By", 30, TextAnchor.MiddleLeft, 240f, 84f, 560f, KnockedOutWords.By);
             _who = DemoHudUi.Words(top, "Who", MenuLook.Letters, bold ? 72 : 62, MenuLook.Cream, TextAnchor.MiddleLeft, 240f, bold ? 143f : 142f, 562f, "", bold ? 0f : -1f);
             _how = Body(top, "How", 34, TextAnchor.MiddleLeft, 240f, 190f, 562f);
             _watching = Body(top, "Watching", 26, TextAnchor.MiddleLeft, 240f, 228f, 562f);
@@ -387,6 +390,7 @@ namespace CriticalMass.Runtime.Menus
             if (!fighter && by >= 0) by = -1;
             TeamId team = fighter ? w.Actors[by].Team : a.Team;
             ClassId cls = fighter ? w.Actors[by].Cls : a.Cls;
+            HudText.Set(_by, KnockedOutWords.Lead(by, cause));
             HudText.Set(_who, KnockedOutWords.Who(by, cause, team, cls));
             HudText.Set(_how, KnockedOutWords.How(by, cause, cls, DemoHooks.BackBeside(w, me)));
             _who.color = fighter ? CMTokens.ParseHex(team == TeamId.Azure ? "#8CE8FF" : "#FF8C8C") : MenuLook.Heading;

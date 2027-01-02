@@ -111,5 +111,82 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.AreEqual(0, f.StunDirX[0], 1e-9);
             Assert.AreEqual(1, f.StunDirZ[0], 1e-9);
         }
+
+        /// <summary>The thrown pieces of a stomp on the hill, this many wall seconds ago: how many, how many of them lie flat, the longest, the thickest, and how many are big.</summary>
+        int Pieces(double after, out int flat, out float longest, out float thickest, out int big)
+        {
+            World w = Match(true);
+            var scene = new FxScene(w.Config, w.Map);
+            var e = new FxEvent { Kind = FxKind.KaijuSlam, Tick = 30, A = -1, B = 0, X = w.Map.Hill.X, Z = w.Map.Hill.Z, Value = KaijuTypes.SlamRadius(w) };
+            scene.OnFx(ref e, w);
+            double now = 30 / w.Config.SimHz + scene.S(after);
+            scene.Advance(now);
+            scene.Build(now, w, Vector3.right, Vector3.up, _g, _a, _s);
+            flat = big = 0;
+            longest = thickest = 0f;
+            Assert.AreEqual(0, _s.VertCount % FxMeshBuilder.SlabVerts, "nothing but flat pieces: no box");
+            FxScene.BrokenColours(4, 0f, out Color32 top, out _, out _);
+            for (int o = 0; o < _s.VertCount; o += FxMeshBuilder.SlabVerts)
+            {
+                float lo = float.MaxValue, hi = float.MinValue, wide = 0f;
+                for (int i = o; i < o + FxMeshBuilder.SlabCorners * 2; i++)   // its line, the outermost of it
+                {
+                    Vector3 p = _s.PosAt(i);
+                    lo = Mathf.Min(lo, p.y);
+                    hi = Mathf.Max(hi, p.y);
+                    for (int j = o; j < i; j++) { Vector3 q = _s.PosAt(j); wide = Mathf.Max(wide, new Vector2(p.x - q.x, p.z - q.z).magnitude); }
+                }
+                for (int i = o; i < o + FxMeshBuilder.SlabVerts; i++) Assert.LessOrEqual(_s.ColorAt(i).r, top.r, "brighter than the paving");
+                float low = float.MaxValue, high = float.MinValue;   // its upper corners
+                for (int i = o + FxMeshBuilder.SlabCorners * 2; i < o + FxMeshBuilder.SlabCorners * 3; i++) { low = Mathf.Min(low, _s.PosAt(i).y); high = Mathf.Max(high, _s.PosAt(i).y); }
+                if (high - low <= 0.02f) flat++;
+                if (wide > 0.22f) big++;
+                longest = Mathf.Max(longest, wide);
+                thickest = Mathf.Max(thickest, hi - lo);
+            }
+            return _s.VertCount / FxMeshBuilder.SlabVerts;
+        }
+
+        [Test]
+        public void ThePavingBreaksIntoManySmallFlatPiecesThatTurnLieAndAreGone()
+        {
+            int air = Pieces(0.25, out int flat, out _, out _, out _);
+            Assert.Greater(air, 30);
+            Assert.Less(flat, air * 0.7, "some still turn in the air");
+            int lie = Pieces(0.8, out flat, out float longest, out float thickest, out int big);
+            Assert.Greater(lie, 40);
+            Assert.AreEqual(lie, flat, "all of them lie flat");
+            Assert.LessOrEqual(longest, 0.35f);
+            Assert.LessOrEqual(thickest, 0.12f);
+            Assert.Less(big, lie * 0.25, "most are small");
+            Assert.AreEqual(0, Pieces(1.5, out _, out _, out _, out _));
+            FeelGate.ReduceMotionOverride = true;
+            Assert.That(Pieces(0.8, out _, out _, out _, out _), Is.InRange(1, FxScene.ThrowStones / 4));
+        }
+
+        [Test]
+        public void ABrokenPieceIsDarkBelowAndNoneIsBrighterThanThePaving()
+        {
+            foreach (byte mat in new byte[] { 1, 2, 4, FxScene.TurfPiece })
+                foreach (float tone in new[] { 0f, 0.5f, 1f })
+                {
+                    FxScene.BrokenColours(mat, tone, out Color32 top, out Color32 side, out Color32 under);
+                    Assert.Greater(top.r + top.g + top.b, side.r + side.g + side.b, mat + " " + tone);
+                    Assert.Greater(side.r + side.g + side.b, under.r + under.g + under.b, mat + " " + tone);
+                    if (mat == 4) Assert.LessOrEqual(top.r, 182, "the paving on the screen: 182 165 131");
+                }
+            Assert.LessOrEqual(FxMeshBuilder.SlabVerts, FxScene.CostChunk, "inside the budget of the thrown stones");
+        }
+
+        [Test]
+        public void TheStonesOfABlowOnTheHillAreItsPaving()
+        {
+            CriticalMass.Sim.Config.GameConfig cfg = CriticalMass.Sim.Config.GameConfig.CreateDefault();
+            CriticalMass.Sim.Core.World w = CriticalMass.Sim.Core.World.CreateWorld(new CriticalMass.Sim.Core.WorldOptions { Seed = 7, Config = cfg });
+            double x = w.Map.Hill.X, z = w.Map.Hill.Z;
+            for (int k = 0; k < 8; k++)
+                Assert.AreEqual(CriticalMass.Runtime.View.GroundStuff.Stone, CriticalMass.Runtime.View.Effects.FxScene.StuffAt(w.Map, x + 3 * System.Math.Cos(k), z + 3 * System.Math.Sin(k)));
+            Assert.AreEqual(CriticalMass.Runtime.View.GroundKinds.At(w.Map, x + 8, z), CriticalMass.Runtime.View.Effects.FxScene.StuffAt(w.Map, x + 8, z), "beside the hill: what the ground says");
+        }
     }
 }
