@@ -231,9 +231,16 @@ namespace CriticalMass.Runtime.Menu
                 return true;
             }
             if (IsRebinding || Time.unscaledTime < _quietUntil) return true;
-            Back();
+            // Sofa: the controller's menu button closes the pause from any of its pages, as it opened it; Escape (the same
+            // action on the keys) still goes back one page at a time.
+            Gamepad start = Gamepad.current;
+            if (StartCloses(start != null && start.startButton.wasPressedThisFrame)) Resume();
+            else Back();
             return true;
         }
+
+        /// <summary>Sofa: a pause press closes the whole menu (pure; tests): the controller's menu button does, Escape goes Back.</summary>
+        public static bool StartCloses(bool padStartThisFrame) => padStartThisFrame;
 
         /// <summary>Settings, class or confirm page: back to the root page. Root: resume the match.</summary>
         public void Back()
