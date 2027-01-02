@@ -32,6 +32,11 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>From here down the number is gold.</summary>
         public const int GoldFrom = 3;
         public const string Word = "Time!";
+        /// <summary>Switch, OFF by default (it adds to an approved moment): under "Time!" the winner's name lands on a plate
+        /// of the winner's colour once the held pose is over, so the last second says who won before the page does.</summary>
+        public static bool WinnerBeat = false;
+        /// <summary>The winner's plate comes at the end of the held pose.</summary>
+        public const float WinnerFrom = HoldSeconds;
 
         static float _t = -1f;
         static bool _pressed, _over, _calm;
@@ -110,13 +115,17 @@ namespace CriticalMass.Runtime.Hud
     public sealed class MatchEndingView : MonoBehaviour
     {
         /// <summary>Where they stand, in the 1920 x 1080 reference. The number keeps clear of the line of news above it.</summary>
-        public static readonly Rect NumberBox = new Rect(877f, 176f, 166f, 132f), WordBox = new Rect(600f, 330f, 720f, 214f);
+        public static readonly Rect NumberBox = new Rect(877f, 176f, 166f, 132f), WordBox = new Rect(600f, 330f, 720f, 214f),
+            WinnerBox = new Rect(640f, 566f, 640f, 124f);
         const float NumberDrop = 0.18f, WordDrop = 0.16f;
 
         SimDriverBehaviour _driver;
         Canvas _canvas;
         CanvasGroup _wordFade;
-        RectTransform _number, _word;
+        RectTransform _number, _word, _winner;
+        BoldShape _winnerPlate;
+        Text _winnerWords;
+        MatchResult _winnerShown = MatchResult.None;
         Text _digits;
         int _shown;
         float _since;
@@ -164,6 +173,28 @@ namespace CriticalMass.Runtime.Hud
             _wordFade = _word.gameObject.AddComponent<CanvasGroup>();
             BoldLook.Plate(_word, "Plate", BoldLook.Gold, 20f, 10f, WordBox.width - 40f, WordBox.height - 34f, 16f, 46f, 8f);
             DemoHudUi.Words(_word, "Word", DemoHudLook.Letters, 168, DemoHudLook.Bold ? BoldLook.OnGold : DemoHudLook.Dark, TextAnchor.MiddleCenter, WordBox.width * 0.5f, 156f, 640f, MatchEnding.Word, 0f);
+
+            if (!MatchEnding.WinnerBeat) return;
+            _winner = Group(space, "Winner", WinnerBox);
+            _winnerPlate = BoldLook.Plate(_winner, "Plate", BoldLook.Navy, 14f, 8f, WinnerBox.width - 28f, WinnerBox.height - 16f, 12f, 30f, 6f);
+            _winnerWords = DemoHudUi.Words(_winner, "Word", DemoHudLook.Letters, 80, DemoHudLook.Cream, TextAnchor.MiddleCenter, WinnerBox.width * 0.5f, 88f, 580f, "", 0f);
+        }
+
+        /// <summary>The winner's plate (WinnerBeat only): the winner's colour and name, from the end of the held pose.</summary>
+        public void ShowWinner(float t, MatchResult winner, bool calm)
+        {
+            if (_winner == null) return;
+            bool on = t >= MatchEnding.WinnerFrom;
+            DemoHudUi.Show(_winner, on);
+            if (!on) return;
+            if (winner != _winnerShown)
+            {
+                _winnerShown = winner;
+                _winnerPlate.Paint = winner == MatchResult.Azure ? BoldLook.Azure : winner == MatchResult.Crimson ? BoldLook.Crimson : BoldLook.Navy;
+                _winnerPlate.SetVerticesDirty();
+                HudText.Set(_winnerWords, CriticalMass.Runtime.Menus.ResultsWords.Title(winner));
+            }
+            Scale(_winner, MatchEnding.SizeAt(t - MatchEnding.WinnerFrom, 1.3f, WordDrop, calm));
         }
 
         /// <summary>A group that grows from its own middle.</summary>
@@ -192,6 +223,12 @@ namespace CriticalMass.Runtime.Hud
             int n = playing ? MatchEnding.Count(Match.GetMatchClock(w).Remaining) : 0;
             if (n > 0 || MatchEnding.On) FeedUi.Refresh(_canvas);
             Show(n, MatchEnding.T, UiMotion.Reduced, Time.unscaledDeltaTime);
+            if (_winner != null)
+            {
+                MatchResult r = w.Match.Winner != MatchResult.None ? w.Match.Winner
+                    : Match.DecideWinner(w.Match.HillSeconds.Azure, w.Match.HillSeconds.Crimson, w.Config.DrawEpsilonSeconds);
+                ShowWinner(MatchEnding.T, r, UiMotion.Reduced);
+            }
         }
 
         /// <summary>n: the second to show, 0 = none. t: seconds since the whistle, under 0 = not yet.</summary>

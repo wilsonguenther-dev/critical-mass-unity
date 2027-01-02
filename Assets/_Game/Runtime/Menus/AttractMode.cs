@@ -4,6 +4,7 @@ using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
@@ -131,7 +132,6 @@ namespace CriticalMass.Runtime.Menus
         const string CrimsonLine = "Crimson fed it most. It fights for Crimson.";
         const string BerserkTitle = "WILD";
         const string BerserkLine = "Corruption won. It attacks everyone.";
-        const string PressAnyKey = "PRESS ANY KEY";
 
         SimDriverBehaviour _driver;
         TitleScreen _title;
@@ -301,6 +301,7 @@ namespace CriticalMass.Runtime.Menus
             dc.a = Mathf.Clamp01(a);
             _dip.color = dc;
 
+            HudText.Set(_press, Sofa.PressWords(ControlBindings.ActiveDevice));   // a controller player is never told to press a key
             if (!_reduced)
             {
                 _breathe += dt;
@@ -472,7 +473,7 @@ namespace CriticalMass.Runtime.Menus
             _capLine.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             _press = MenuUi.Label(space, "Press", CMTokens.Display, UiScale.TypeHeading, CMTokens.WarmCream.Color, TextAnchor.MiddleRight,
-                HudLayout.RefW - 664f, 940f, 600f, 50f, PressAnyKey, CMTokens.OutlinePx);
+                HudLayout.RefW - 664f, 940f, 600f, 50f, Sofa.PressWords(ControlBindings.ActiveDevice), CMTokens.OutlinePx);
 
             _dip = MenuUi.Rt(root, "Dip").gameObject.AddComponent<Image>();
             MenuUi.Stretch(_dip.rectTransform);

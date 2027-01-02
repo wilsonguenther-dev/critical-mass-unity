@@ -75,6 +75,20 @@ namespace CriticalMass.Runtime.Tests
         }
 
         [Test]
+        public void TheKaijusMarksLieOverTheHillPaving()
+        {
+            const float measuredPavingTop = 0.145f;
+            Assert.Greater(SwingTelegraph.DiscLift(56, 40, 4.5, 56, 40, true), measuredPavingTop, "in the middle of the hill");
+            Assert.Greater(SwingTelegraph.DiscLift(56 + 9, 40, 4.5, 56, 40, true), measuredPavingTop, "beside the paving, but the mark reaches over it");
+            Assert.Less(SwingTelegraph.DiscLift(56 + 20, 40, 4.5, 56, 40, true), measuredPavingTop, "far from the hill: on the ground");
+            Assert.AreEqual(SwingTelegraph.GroundLift, SwingTelegraph.DiscLift(56, 40, 4.5, 0, 0, false), 1e-6f, "a map without a hill");
+            string rt = Path.Combine(Application.dataPath, "_Game", "Runtime", "View");
+            string fx = File.ReadAllText(Path.Combine(rt, "Effects", "FxScene.cs"));
+            StringAssert.DoesNotContain("h + 0.04, k.TelegraphZ", fx, "no stomp ring under the paving");
+            StringAssert.DoesNotContain("k.TelegraphZ, 0.04f", File.ReadAllText(Path.Combine(rt, "Mechanics", "MechanicsWorldView.cs")), "no falloff under the paving");
+        }
+
+        [Test]
         public void TheCuesAreDrawnOnTheAttackerInTheAirLayer()
         {
             string rt = Path.Combine(Application.dataPath, "_Game", "Runtime", "View");

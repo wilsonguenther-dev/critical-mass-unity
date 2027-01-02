@@ -1338,6 +1338,13 @@ namespace CriticalMass.Runtime.View.Effects
             }
         }
 
+        /// <summary>How high a flat mark of this radius lies over the ground, so that the hill's paving never covers it.</summary>
+        private float DiscLift(double x, double z, double radius)
+        {
+            bool hill = _map != null && _map.Hill != null;
+            return SwingTelegraph.DiscLift(x, z, radius, hill ? _map.Hill.X : 0, hill ? _map.Hill.Z : 0, hill);
+        }
+
         private void DrawKaijuState(World w, FxMeshBuilder ground, FxMeshBuilder air, double now)
         {
             Kaiju k = w.Kaiju;
@@ -1347,7 +1354,7 @@ namespace CriticalMass.Runtime.View.Effects
             // disc fills as the wind-up runs out.
             bool spares = HitLooks2.On && HitLooks2.SlamSpares(w, LocalSeat.Actor);
             if (k.TelegraphIn > 0 && spares)
-                DrawSlamThatSpares(ground, W(k.TelegraphX, Ground(k.TelegraphX, k.TelegraphZ) + 0.04, k.TelegraphZ), (float)_cfg.Kaiju.SlamRadius,
+                DrawSlamThatSpares(ground, W(k.TelegraphX, Ground(k.TelegraphX, k.TelegraphZ) + DiscLift(k.TelegraphX, k.TelegraphZ, _cfg.Kaiju.SlamRadius), k.TelegraphZ), (float)_cfg.Kaiju.SlamRadius,
                     Mathf.Clamp01(1f - (float)(k.TelegraphIn / Telegraphs.SlamTotalSim(w))), CriticalMass.Runtime.Hud.Style.CMTokens.Team(k.State == KaijuState.Azure ? TeamId.Azure : TeamId.Crimson));
             else if (k.TelegraphIn > 0)
             {
@@ -1356,7 +1363,7 @@ namespace CriticalMass.Runtime.View.Effects
                 // pace), not the config's 1.2 s: at pace 2 the disc stayed empty for the first quarter of the warning.
                 float p = Mathf.Clamp01(1f - (float)(k.TelegraphIn / Telegraphs.SlamTotalSim(w)));
                 double h = Ground(k.TelegraphX, k.TelegraphZ);
-                Vector3 c = W(k.TelegraphX, h + 0.04, k.TelegraphZ);
+                Vector3 c = W(k.TelegraphX, h + DiscLift(k.TelegraphX, k.TelegraphZ, R), k.TelegraphZ);
                 float pulse = 0.75f + 0.25f * (FeelGate.Pulse(now, PaceNow, SlamPulseHz) * 2f - 1f) * (FeelGate.ReduceFlashing ? 0.4f : 1f);
                 ground.Blob(c, gr, gu, R, null, 48, 0, A(WarnHot, 0.14f));
                 ground.Blob(c, gr, gu, Mathf.Max(0.05f, R * p), null, 48, 0, A(Warn, 0.32f + 0.2f * p));
@@ -1382,7 +1389,7 @@ namespace CriticalMass.Runtime.View.Effects
             {
                 Demo.HatchWalk.Shown(w, 1, out double bx, out double bz);
                 double h = Ground(bx, bz);
-                Vector3 c = W(bx, h + 0.05, bz);
+                Vector3 c = W(bx, h + DiscLift(bx, bz, _cfg.Kaiju.Radius * 1.7) + 0.01, bz);
                 float R = (float)_cfg.Kaiju.Radius * 1.7f;
                 float pulse = FeelGate.Pulse(now, PaceNow, BerserkPulseHz);
                 if (FeelGate.ReduceFlashing) pulse = 0.5f + 0.2f * (pulse - 0.5f);
@@ -1517,13 +1524,13 @@ namespace CriticalMass.Runtime.View.Effects
             float p = Telegraphs.MeleeProgress(k.MeleeWindupIn, k.MeleeWindupLen > 0 ? k.MeleeWindupLen : _cfg.Kaiju.MeleeWindupTicks, Alpha);
             float pulse = 0.7f + 0.3f * FeelGate.Pulse(now, PaceNow, MeleePulseHz) * (FeelGate.ReduceFlashing ? 0.4f : 1f);
             double kx = k.PrevX + (k.X - k.PrevX) * Alpha, kz = k.PrevZ + (k.Z - k.PrevZ) * Alpha;
-            Vector3 c = W(kx, Ground(kx, kz) + 0.05, kz);
+            Vector3 c = W(kx, Ground(kx, kz) + DiscLift(kx, kz, reach) + 0.01, kz);
             ground.Ring(c, gr, gu, reach - 0.12f, reach + 0.06f, 0, Mathf.PI * 2f, 48, A(Navy, 0.75f));
             ground.Ring(c, gr, gu, reach - 0.08f, reach + 0.02f, 0, Mathf.PI * 2f, 48, A(WarnHot, 0.55f * pulse));
             int t = k.MeleeTargetId;
             if (t < 0 || t >= w.ActorCount || !w.Actors[t].Alive) return;
             double tx = w.PrevX[t] + (w.X[t] - w.PrevX[t]) * Alpha, tz = w.PrevZ[t] + (w.Z[t] - w.PrevZ[t]) * Alpha;
-            Vector3 tc = W(tx, Ground(tx, tz) + 0.06, tz);
+            Vector3 tc = W(tx, Ground(tx, tz) + DiscLift(tx, tz, 1.0) + 0.02, tz);
             Vector3 d = tc - c;
             float ang = Mathf.Atan2(d.z, d.x);
             const float half = 0.42f;   // about 24 degrees each side: reads as "this one is coming at you"
@@ -1544,7 +1551,7 @@ namespace CriticalMass.Runtime.View.Effects
             Kaiju k = w.Kaiju;
             Vector3 gr = Vector3.right, gu = Vector3.forward;
             double kx = k.PrevX + (k.X - k.PrevX) * Alpha, kz = k.PrevZ + (k.Z - k.PrevZ) * Alpha;
-            Vector3 c = W(kx, Ground(kx, kz) + 0.045, kz);
+            Vector3 c = W(kx, Ground(kx, kz) + DiscLift(kx, kz, _cfg.Kaiju.MeleeRange) + 0.005, kz);
             int t = Telegraphs.ClawPreWarning(w, PaceNow);
             if (t >= 0)
             {

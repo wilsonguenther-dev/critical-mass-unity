@@ -19,6 +19,7 @@ kaiju-side | kaiju-side | kaiju-side-on | side-*
 egg-race | egg-race | egg-race-on | race-*, last-minute
 cracked-stone | cracked-stone | - | cracked-*
 weak-walls | weak-walls | weak-walls-on | weak-*
+egg-feels | egg-feels | egg-feels-on | feels-*, +films
 clear-knot | clear-knot | clear-knot-on | knot-above-*, knot-third-*
 clear-knot | clear-knot | player-on-top | knot-above-*
 clear-knot | clear-knot | - | why-*

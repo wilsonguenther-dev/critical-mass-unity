@@ -963,7 +963,9 @@ namespace CriticalMass.Runtime.View.Moments
                 _stingerClip = Resources.Load<AudioClip>(AudioStinger);
             }
             AudioClip clip = takeover ? _takeoverClip : _stingerClip;
-            if (clip != null)
+            // a1-sounds: the sound director plays this moment's stinger through the Sink below; this clip is only for a build
+            // without it (else one moment would sound twice the day the optional clip is added).
+            if (clip != null && BigMomentsAudio.Sink == null)
             {
                 if (_audio == null)
                 {

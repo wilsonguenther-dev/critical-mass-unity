@@ -103,6 +103,10 @@ namespace CriticalMass.Runtime.Audio.Sound
         private readonly float[] _treeX = new float[MaxTrees], _treeZ = new float[MaxTrees], _bridgeX = new float[MaxBridges], _bridgeZ = new float[MaxBridges];
         private int _fallCount, _treeCount, _bridgeCount, _fallTries;
         private int _nearFall = -1, _nearTree = -1, _nearBridge = -1;
+        // a1-sounds: where open water meets land (NearBeds.ShorePoints), found with the falls; the nearest one feeds the water bed.
+        private const int MaxShore = 160;
+        private readonly float[] _shoreX = new float[MaxShore], _shoreZ = new float[MaxShore];
+        private int _shoreCount, _nearShore = -1;
         private bool _fallsFound;
         private double _nextBird, _nextCreak;
         private readonly NearBeds _beds = new NearBeds();
@@ -317,6 +321,8 @@ namespace CriticalMass.Runtime.Audio.Sound
             _fallsFound = false;
             _fallTries = 0;
             _fallCount = _treeCount = _bridgeCount = 0;
+            _shoreCount = 0;
+            _nearShore = -1;
             _nearFall = _nearTree = _nearBridge = -1;
             _beds.Reset();
             StopAll(true);
@@ -407,12 +413,14 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (w == null || f.Actor < 0 || f.Actor >= w.ActorCount) return;
             SimSpace.ToSim(f.Position, out double x, out double z);
             bool own = f.Actor == LocalSeat.Actor;
+            int[] steps = SoundTable.StepCues;
             if (!own)
             {
                 float dx = (float)x - _lx, dz = (float)z - _lz;
                 if (dx * dx + dz * dz > 28f * 28f) return; // beyond the Near range: skip the surface lookup
+                // a1-sounds: the crowd's steps share a small budget, fewer the farther out (never the player's own).
+                if (SoundLab.CrowdStepBudget && !StepGround.CrowdAllows(StepsPlaying(steps), Mathf.Sqrt(dx * dx + dz * dz))) { Refused++; return; }
             }
-            int[] steps = SoundTable.StepCues;
             int cue = steps[StepIndex(w, f.Actor, x, z)];
             if (OnLadder(w, x, z))
             {
@@ -431,21 +439,36 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (weight > 0f && steps.Length > 5) PlayCue(steps[5], x, z, own, false, weight, 1f - 0.3f * SandboxSounds.Heft(load + 1), w.Tick);
         }
 
+        /// <summary>a1-sounds: step voices playing now (the surface cues, not the weight layer). No allocation.</summary>
+        private int StepsPlaying(int[] steps)
+        {
+            if (_plan == null) return 0;
+            double now = Time.unscaledTimeAsDouble;
+            int n = 0, last = Mathf.Min(steps.Length, 5);
+            for (int i = 0; i < last; i++) if (steps[i] >= 0) n += _plan.Playing(steps[i], now);
+            return n;
+        }
+
         /// <summary>b15 (pure; tests): (x, z) is on a standing ladder (within its half length along it, 0.6 across).</summary>
-        public static bool OnLadder(World w, double x, double z)
+        public static bool OnLadder(World w, double x, double z) => OnPiece(w, x, z, BuiltPieces.Ladder, 0.6);
+
+        /// <summary>a1-sounds (pure; tests): (x, z) is on a laid Builder bridge (within its half length, 0.8 across).</summary>
+        public static bool OnBuiltBridge(World w, double x, double z) => OnPiece(w, x, z, BuiltPieces.Bridge, 0.8);
+
+        private static bool OnPiece(World w, double x, double z, int kind, double across)
         {
             BuiltPiece[] ps = w != null && w.Builder != null ? w.Builder.Pieces : null;
             if (ps == null) return false;
             for (int i = 0; i < ps.Length; i++)
             {
                 BuiltPiece p = ps[i];
-                if (p == null || !p.Active || p.Carried || p.Kind != BuiltPieces.Ladder) continue;
+                if (p == null || !p.Active || p.Carried || p.Kind != kind) continue;
                 double ax = p.Dx, az = p.Dz, al = Math.Sqrt(ax * ax + az * az);
                 if (al < 1e-6) continue;
                 ax /= al; az /= al;
                 double ox = x - p.X, oz = z - p.Z;
                 double along = ox * ax + oz * az, side = -ox * az + oz * ax;
-                if (Math.Abs(along) <= p.HalfLen + 0.25 && Math.Abs(side) <= 0.6) return true;
+                if (Math.Abs(along) <= p.HalfLen + 0.25 && Math.Abs(side) <= across) return true;
             }
             return false;
         }
@@ -457,13 +480,10 @@ namespace CriticalMass.Runtime.Audio.Sound
             if (map == null || map.Cells == null) return 0;
             int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
             if (cx < 0 || cz < 0 || cx >= map.Width || cz >= map.Height) return 0;
-            switch (WorldForceBus.SurfaceOf(map.Cells[cz * map.Width + cx]))
-            {
-                case Surface.Wood: return 1;
-                case Surface.Stone: return 2;
-                case Surface.Dirt: return 3;
-                case Surface.Water: return 4;
-            }
+            Surface cell = WorldForceBus.SurfaceOf(map.Cells[cz * map.Width + cx]);
+            if (cell == Surface.Wood || cell == Surface.Stone || cell == Surface.Dirt || cell == Surface.Water)
+                return StepGround.Index(cell, View.GroundStuff.Grass, false, false);
+            bool onPad = false;
             if (map.Pads != null && actor >= 0 && actor < w.ActorCount)
             {
                 int t = (int)w.Actors[actor].Team;
@@ -471,10 +491,13 @@ namespace CriticalMass.Runtime.Audio.Sound
                 {
                     PadDef pad = map.Pads[t];
                     double dx = x - pad.X, dz = z - pad.Z;
-                    if (dx * dx + dz * dz < (pad.R + 2) * (pad.R + 2)) return 2;
+                    onPad = dx * dx + dz * dz < (pad.R + 2) * (pad.R + 2);
                 }
             }
-            return 0;
+            // a1-sounds: what the ground shows (paved path, bare earth, corruption) and a laid bridge, behind SoundLab.PaintedSteps.
+            bool lab = SoundLab.PaintedSteps;
+            View.GroundStuff painted = lab ? View.GroundKinds.At(map, x, z) : View.GroundStuff.Grass;
+            return StepGround.Index(cell, painted, lab && OnBuiltBridge(w, x, z), onPad);
         }
 
         /// <summary>A small Kaiju's step is quieter and higher than a grown one's; every other force plays as it is.</summary>
@@ -864,7 +887,8 @@ namespace CriticalMass.Runtime.Audio.Sound
                 if (c.FarCue != null && dist > c.FarDistance)
                 {
                     int far = SoundTable.IndexOf(c.FarCue);
-                    if (far >= 0 && far != cue) return PlayCue(far, x, z, own, threat, gainScale, rateScale, tick);
+                    // a1-sounds: a Lab twin only while its switch is on; else the near cue plays on, as before
+                    if (far >= 0 && far != cue && (!SoundTable.Cue(far).Lab || SoundLab.KaijuFar)) return PlayCue(far, x, z, own, threat, gainScale, rateScale, tick);
                 }
             }
             // b15: LESS SOUND keeps your own sounds, threats and the big ones (priority 50+) from the crowd
@@ -1174,14 +1198,19 @@ namespace CriticalMass.Runtime.Audio.Sound
                 _nearFall = Nearest(_fallX, _fallZ, _fallCount);
                 _nearTree = Nearest(_treeX, _treeZ, _treeCount);
                 _nearBridge = Nearest(_bridgeX, _bridgeZ, _bridgeCount);
+                _nearShore = SoundLab.ShoreWater ? Nearest(_shoreX, _shoreZ, _shoreCount) : -1;
             }
             HillDef hill = w.Map != null ? w.Map.Hill : null;
             _bedGain[NearBeds.Water] = _nearFall >= 0 ? PlaceGain(_nearFall, _fallX, _fallZ, 4f, 26f, waterCue) : 0f;
+            float shore = _nearShore >= 0 && _nearShore < _shoreCount ? PlaceGain(_nearShore, _shoreX, _shoreZ, NearBeds.ShoreNear, NearBeds.ShoreFar, waterCue) * NearBeds.ShoreShare : 0f;
+            bool shoreWins = shore > _bedGain[NearBeds.Water];
+            if (shoreWins) _bedGain[NearBeds.Water] = shore;
             _bedGain[NearBeds.Hill] = hill == null ? 0f : SoundSpace.Gain(Far((float)hill.X, (float)hill.Z), (float)hill.R, (float)hill.R + 9f) * SoundTable.Cue(_bedCue[NearBeds.Hill]).Gain;
             _bedGain[NearBeds.Leaves] = _nearTree >= 0 ? PlaceGain(_nearTree, _treeX, _treeZ, 2f, 10f, _bedCue[NearBeds.Leaves]) : 0f;
             float g = _beds.Step(_bedGain, Time.unscaledDeltaTime) * _duckAmb * FilmWorldGain, pan = 0f;
             int now = _beds.Now;
-            if (now == NearBeds.Water && _nearFall >= 0) pan = SoundSpace.Pan(_fallX[_nearFall] - _lx, -(_fallZ[_nearFall] - _lz), _rx, _rz);
+            if (now == NearBeds.Water && shoreWins) pan = SoundSpace.Pan(_shoreX[_nearShore] - _lx, -(_shoreZ[_nearShore] - _lz), _rx, _rz);
+            else if (now == NearBeds.Water && _nearFall >= 0) pan = SoundSpace.Pan(_fallX[_nearFall] - _lx, -(_fallZ[_nearFall] - _lz), _rx, _rz);
             else if (now == NearBeds.Hill && hill != null) pan = SoundSpace.Pan((float)hill.X - _lx, -((float)hill.Z - _lz), _rx, _rz);
             else if (now == NearBeds.Leaves && _nearTree >= 0) pan = SoundSpace.Pan(_treeX[_nearTree] - _lx, -(_treeZ[_nearTree] - _lz), _rx, _rz);
             Loop(_water, _bedCue[now], true, g, pan);
@@ -1253,6 +1282,7 @@ namespace CriticalMass.Runtime.Audio.Sound
                 x[count] = (float)p.SimX;
                 z[count++] = (float)p.SimZ;
             }
+            _shoreCount = w != null && w.Map != null ? NearBeds.ShorePoints(w.Map.Cells, w.Map.Width, w.Map.Height, _shoreX, _shoreZ) : 0;
             _fallsFound = true;
         }
     }

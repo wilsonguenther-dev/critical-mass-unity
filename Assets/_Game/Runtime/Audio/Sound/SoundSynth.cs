@@ -521,6 +521,15 @@ namespace CriticalMass.Runtime.Audio.Sound
 
             // ---- egg, corruption, shrine
             R("egg_feed", 0.32f, 0f, L(Si, 0, 0.25f, 520, 780, 0.005f, 0.12f, 0.6f), L(Si, 0.06f, 0.25f, 780, 1040, 0.005f, 0.12f, 0.5f), L(Nz, 0, 0.1f, 1, 1, 0.002f, 0.03f, 0.2f, 1500)),
+            // EggFeels (off by default): the egg takes in what it was given. A soft round note that leans up a little; it is
+            // played higher the nearer the hatch (EggFeels.Note). In the last stretch a brighter, trembling pair instead; at the
+            // hatch one warm chord over a low swell.
+            R("egg_grow", 0.45f, 0f, L(Si, 0, 0.42f, 392, 440, 0.006f, 0.15f, 0.8f), L(Si, 0.03f, 0.3f, 587, 660, 0.006f, 0.1f, 0.28f), L(Tr, 0, 0.16f, 784, 880, 0.004f, 0.05f, 0.18f)),
+            R("egg_near", 0.62f, 0f, L(Tr, 0, 0.3f, 659, 659, 0.004f, 0.1f, 0.6f, am: 0.45f, amRate: 14f), L(Tr, 0.09f, 0.42f, 988, 988, 0.004f, 0.14f, 0.55f, am: 0.45f, amRate: 14f),
+                L(Si, 0.18f, 0.38f, 1319, 1319, 0.004f, 0.12f, 0.3f), L(Si, 0, 0.55f, 165, 196, 0.02f, 0.2f, 0.45f)),
+            R("egg_full", 1.25f, 0f, L(Si, 0, 0.75f, 523, 523, 0.004f, 0.3f, 0.55f), L(Si, 0.06f, 0.75f, 659, 659, 0.004f, 0.3f, 0.5f), L(Si, 0.12f, 0.8f, 784, 784, 0.004f, 0.32f, 0.5f),
+                L(Si, 0.18f, 0.9f, 1047, 1047, 0.004f, 0.36f, 0.45f), L(Tr, 0.18f, 0.5f, 2093, 2093, 0.003f, 0.18f, 0.14f), L(Si, 0, 1.1f, 131, 196, 0.06f, 0.4f, 0.55f),
+                L(Nz, 0.16f, 0.6f, 1, 1, 0.01f, 0.22f, 0.12f, am: 0.5f, amRate: 18f, bp0: 4200, bp1: 5200, q: 1.2f)),
             // Fed by amount: one to five rising notes, 70 ms apart (C, D, F, G, C: at home over the score's F minor).
             Feed(1), Feed(2), Feed(3), Feed(4), Feed(5),
             // The corruption ladder: one low note a step, played higher each step (SoundFeed.LadderRate), with a sour one growing on
@@ -595,6 +604,12 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("sub_huge", 1.4f, 0f, L(Si, 0, 1.4f, 48, 26, 0.005f, 0.5f, 1f)),
             R("sub_big", 0.9f, 0f, L(Si, 0, 0.9f, 55, 32, 0.004f, 0.3f, 1f)),
             R("sub_step", 0.45f, 0f, L(Si, 0, 0.45f, 45, 32, 0.004f, 0.12f, 1f)),
+            // a1-sounds: stand-ins until recordings exist. The Kaiju's step far away: a slow low swell, no click, and two
+            // softer repeats as if off the hills. A blow on his rock hide: a thick thud with one stone clack in it.
+            R("kaiju_step_far", 1.1f, 0.6f, L(Si, 0, 0.7f, 62, 34, 0.03f, 0.22f, 1f), L(Br, 0, 0.6f, 1, 1, 0.04f, 0.18f, 0.5f, 260, 120),
+                L(Si, 0.26f, 0.5f, 56, 34, 0.04f, 0.16f, 0.38f), L(Si, 0.52f, 0.5f, 52, 32, 0.05f, 0.16f, 0.18f)),
+            Stones("hit_hide", 0.36f, 1.1f, new[] { Stone(0.004f, 860, 0.42f) },
+                L(Si, 0, 0.3f, 118, 50, 0.002f, 0.075f, 0.9f), L(Br, 0, 0.24f, 1, 1, 0.002f, 0.06f, 0.55f, 520, 180)),
             R("sub_small", 0.35f, 0f, L(Si, 0, 0.35f, 70, 45, 0.003f, 0.1f, 1f)),
 
             // ---- ambience

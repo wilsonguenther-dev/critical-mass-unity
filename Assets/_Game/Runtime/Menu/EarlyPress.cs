@@ -62,4 +62,26 @@ namespace CriticalMass.Runtime.Menu
             return c == null || c.enabled;
         }
     }
+
+    /// <summary>
+    /// Sofa rules (a player with only a controller, far from a TV): the words and choices that depend on the device in use
+    /// or on the machine being a console. Pure, so every page reads the same rule and the tests check it.
+    /// </summary>
+    public static class Sofa
+    {
+        public const string PressAnyKey = "PRESS ANY KEY", PressAnyButton = "PRESS ANY BUTTON";
+
+        /// <summary>The "press to go on" line for the device used last.</summary>
+        public static string PressWords(CriticalMass.Runtime.Input.ControlDevice d) =>
+            d == CriticalMass.Runtime.Input.ControlDevice.Gamepad ? PressAnyButton : PressAnyKey;
+
+        /// <summary>
+        /// The machine closes its games itself, so a game offers no QUIT of its own (pure; tests): a console platform, or a
+        /// console running a desktop-style app build (it reports itself as a console device).
+        /// </summary>
+        public static bool ClosesItsOwnGames(bool consolePlatform, DeviceType device) => consolePlatform || device == DeviceType.Console;
+
+        /// <summary>The same for this machine.</summary>
+        public static bool ClosesItsOwnGamesHere => ClosesItsOwnGames(Application.isConsolePlatform, SystemInfo.deviceType);
+    }
 }
