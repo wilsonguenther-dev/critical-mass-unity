@@ -39,7 +39,7 @@ namespace CriticalMass.Runtime.Game
                 try { yield return LeapStop(name, third); }
                 finally
                 {
-                    Hold(Key.W, false);
+                    Lean(default, false, false);
                     LetLookGo(was);
                 }
             }
@@ -51,6 +51,44 @@ namespace CriticalMass.Runtime.Game
 
         // ---------------------------------------------------------------- the leap
 
+        /// <summary>He is sent out from above with the two keys of the place; in third person the lens is turned that way and W does it.</summary>
+        void Lean(RimStage.Spot s, bool third, bool on)
+        {
+            Hold(Key.W, on && (third || s.Up > 0));
+            Hold(Key.S, on && !third && s.Up < 0);
+            Hold(Key.D, on && !third && s.Right > 0);
+            Hold(Key.A, on && !third && s.Right < 0);
+        }
+
+        /// <summary>He stands at the place, whole. The lens of the third person looks far out the same way, so it does not turn when he takes a step.</summary>
+        IEnumerator ToTheRim(RimStage.Spot s, bool third)
+        {
+            StandAt(0, s.X, s.Z);
+            Whole(0);
+            if (third) yield return LookFromBehind(s.X + s.Ux * 40, s.Z + s.Uz * 40);
+            else yield return Until(() => false, 0.6);
+        }
+
+        /// <summary>Until something holds him while he pushes: five ticks running he has hardly moved.</summary>
+        IEnumerator UntilHeld(double matchSeconds)
+        {
+            double x = World.X[0], z = World.Z[0];
+            int tick = World.Tick, still = 0;
+            yield return Until(() =>
+            {
+                if (World.Tick == tick) return false;
+                double dx = World.X[0] - x, dz = World.Z[0] - z, vx = World.Vx[0], vz = World.Vz[0];
+                still = dx * dx + dz * dz < 0.0004 && vx * vx + vz * vz > 1 ? still + 1 : 0;
+                x = World.X[0];
+                z = World.Z[0];
+                tick = World.Tick;
+                return still >= 5;
+            }, matchSeconds);
+        }
+
+        /// <summary>So many presses at most: two do it, and a pair that fell apart is made again.</summary>
+        const int LeapPresses = 6;
+
         IEnumerator LeapStop(string name, bool third)
         {
             yield return Press("roster.others", "CLEAR");   // nobody at him: the fall is nobody's, and he comes back beside the spot
@@ -58,45 +96,68 @@ namespace CriticalMass.Runtime.Game
             if (!DemoHooks.BotsFrozen(World)) yield return Tap(Key.F2);
             GroundView.ViewOverride = CameraView.TopDown;
             yield return Until(() => GroundView.ActiveView == CameraView.TopDown, 3);
-            double ux = HumanInputState.ScreenUpX, uz = HumanInputState.ScreenUpZ;   // W walks this way from above; in third person the lens is turned to it
-            double reach = Jump.AirTicks(World.Config) * World.Config.Class(Me.Cls).MoveSpeed / World.Config.SimHz + 0.5;
-            if (!RimSpot(ux, uz, reach, out double rx, out double rz))
+            // The place: tried with the same keys before the film begins, because a rim he only brushes lets him walk along it (RimStage).
+            List<RimStage.Spot> spots = RimStage.Spots(World, _sky);
+            RimStage.Spot at = default;
+            bool found = false;
+            int tried = 0;
+            foreach (RimStage.Spot s in spots)
             {
-                Miss(name, "no rim up the screen with open sky beyond a jump");
-                Scene(false, name + ": no rim up the screen with open sky beyond a jump");
+                tried++;
+                yield return ToTheRim(s, third);
+                Lean(s, third, true);
+                yield return UntilHeld(1.5);
+                found = RimStage.LeansOut(World, _sky, 0);
+                Lean(s, third, false);
+                if (!found) continue;
+                at = s;
+                break;
+            }
+            if (!found)
+            {
+                Miss(name, $"no rim holds him over the open sky ({tried} places tried)");
+                Scene(false, $"{name}: no rim holds him over the open sky ({tried} places tried)");
                 yield break;
             }
-            StandAt(0, rx, rz);
-            Whole(0);
-            Me.SpawnProtect = 0;
-            if (third) yield return LookFromBehind(rx + ux * 4, rz + uz * 4);
-            else yield return Until(() => false, 0.6);
+            yield return ToTheRim(at, third);
             yield return BeginClip(name);
-            Hold(Key.W, true);
-            yield return Until(() => false, 0.5);   // to the rim, leaning on it
-            yield return Shoot(name + "-rim", () => Me.Alive, "he is down");
-            int head = World.EventHead;
-            yield return Tap(Key.Space);
-            yield return Until(() => false, 0.15);
-            bool offered = DemoHooks.LeapOffered(World, 0);   // the sim's own verdict: the first press was refused, and the next one that way leaps
-            int from = World.Tick;
-            yield return Tap(Key.Space);
-            yield return Until(() => false, 0.1);
-            Hold(Key.W, false);
-            bool down = false, byFall = false;
-            double fx = rx, fz = rz;
+            Lean(at, third, true);
+            yield return UntilHeld(2);
+            yield return Shoot(name + "-rim", () => RimStage.LeansOut(World, _sky, 0), "he does not lean out over the sky");
+
+            // The presses: each waits for what the match said to the one before it, in match time, so no machine is too slow for it.
+            bool on = DemoHooks.EdgeOn(World), offered = false, down = false, byFall = false;
+            int head = World.EventHead, from = World.Tick, refused = 0;
+            double rx = World.X[0], rz = World.Z[0], fx = rx, fz = rz;
             void Heard()
             {
                 for (; head < World.EventHead; head++)
                 {
                     SimEvent e = World.Events[head % World.EventCapacity];
-                    if (e.Type != SimEventType.Death || e.A != 0 || down) continue;
+                    if (e.A != 0) continue;
+                    if (e.Type == SimEventType.JumpRefused) refused++;
+                    if (e.Type != SimEventType.Death || down) continue;
                     down = true;
                     byFall = e.Cause == DamageCause.Fall;
                     fx = e.X;
                     fz = e.Z;
+                    from = World.Tick;
                 }
             }
+            int presses = 0;
+            for (; presses < LeapPresses && !down; presses++)
+            {
+                yield return Until(() => Me.AirLen <= 0 && Me.StandUp <= 0, 2);   // never out of a hop
+                int had = refused;
+                bool second = had > 0;
+                from = World.Tick;
+                yield return Tap(Key.Space);
+                yield return Until(() => { Heard(); return down || refused > had; }, 0.5);
+                offered |= DemoHooks.LeapOffered(World, 0);   // the sim's own verdict: that press was refused, and the next one that way leaps
+                if (second && !on) { presses++; break; }   // without the rule the same two presses, and the rim holds him
+                if (presses == 0) yield return Shoot(name + "-told", () => refused > 0, "the first press was not refused");
+            }
+            Lean(at, third, false);
             yield return After(from, FallAir);
             yield return Shoot(name + "-air", () => true, "");
             yield return After(from, FallGone);
@@ -114,42 +175,17 @@ namespace CriticalMass.Runtime.Game
             EndClip();
             Heard();
             double off = Math.Sqrt((World.X[0] - fx) * (World.X[0] - fx) + (World.Z[0] - fz) * (World.Z[0] - fz));
-            bool on = DemoHooks.EdgeOn(World), island = !SkyAt(World.X[0], World.Z[0]);
+            bool island = !SkyAt(World.X[0], World.Z[0]);
             string why = TourChecks.LeapCameAbout(on, down, byFall, Me.Alive, off, FallBeside, island);
+            if (why == null && refused == 0) why = "no press was refused: he did not jump toward the open sky";
             if (why == null && on && !offered) why = "the first press did not offer the leap";
-            Debug.Log($"{LogTag} {name}: rule {(on ? "on" : "off")}, rim ({F(rx)}, {F(rz)}), offered {offered}, down {down}, by a fall {byFall}, back {F(off)} u from the rim");
+            Debug.Log($"{LogTag} {name}: rule {(on ? "on" : "off")}, rim ({F(rx)}, {F(rz)}), place {tried} of {spots.Count}, {presses} presses, {refused} refused, offered {offered}, down {down}, by a fall {byFall}, back {F(off)} u from the rim");
             Scene(why == null, $"{name}: {why}");
         }
 
-        /// <summary>The first rim, outward from the hill, with open sky straight up the screen from it out past a jump (TourChecks.Rim on the rule's own sky).</summary>
-        bool RimSpot(double ux, double uz, double reach, out double x, out double z)
-        {
-            HillDef hill = World.Map.Hill;
-            double keep = World.Config.Hill.Radius + 2;
-            List<(int X, int Z)> found = TourChecks.FirstOpen((int)Math.Floor(hill.X), (int)Math.Floor(hill.Z), Math.Max(World.Map.Width, World.Map.Height), 1, 0, (cx, cz) =>
-            {
-                double px = cx + 0.5, pz = cz + 0.5;
-                return (px - hill.X) * (px - hill.X) + (pz - hill.Z) * (pz - hill.Z) > keep * keep && TourChecks.Rim(SkyAt, GroundAt, px, pz, ux, uz, reach);
-            });
-            x = found.Count > 0 ? found[0].X + 0.5 : 0;
-            z = found.Count > 0 ? found[0].Z + 0.5 : 0;
-            return found.Count > 0;
-        }
+        bool SkyAt(double x, double z) => RimStage.SkyAt(World, _sky, x, z);
 
-        /// <summary>Open sky as the rule counts it (EdgeDemoState.OpenSky when the match began, and empty now), in both runs alike. Off the map is sky.</summary>
-        bool SkyAt(double x, double z)
-        {
-            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
-            if (!MapGrid.InBounds(World.Map, cx, cz)) return true;
-            int c = cz * World.Map.Width + cx;
-            return c < _sky.Length && _sky[c] && World.Map.Cells[c] == Cell.Void;
-        }
-
-        static bool GroundAt(double x, double z)
-        {
-            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
-            return OpenUnder(x, z) && World.Map.Cells[cz * World.Map.Width + cx] != Cell.Bridge;
-        }
+        static bool GroundAt(double x, double z) => RimStage.GroundAt(World, x, z);
 
         // ---------------------------------------------------------------- the stomp
 
