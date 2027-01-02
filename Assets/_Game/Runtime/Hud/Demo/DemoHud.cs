@@ -465,7 +465,7 @@ namespace CriticalMass.Runtime.Hud
                 case KaijuState.Azure: return "Fights for Azure";
                 case KaijuState.Crimson: return "Fights for Crimson";
                 case KaijuState.Berserk: return "Fights everyone";
-                default: return "Has no side";
+                default: return "Fights for nobody";
             }
         }
 
