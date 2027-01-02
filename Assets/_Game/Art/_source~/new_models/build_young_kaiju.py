@@ -7,6 +7,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from faces import shape_points, shape_check
 from landings import soft_landings, played
+from mouth_walls import close_mouth
 SRC, NAME, OUT, GAME, FINE = sys.argv[sys.argv.index('--') + 1:][:5]
 bpy.ops.wm.open_mainfile(filepath=SRC); sc = bpy.context.scene; FPS = sc.render.fps
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.vertex_groups))
@@ -40,9 +41,10 @@ for m in list(body.modifiers):
     if m.type != 'ARMATURE': log('dropping preview step', m.name, m.type); body.modifiers.remove(m)
 lod0, shapes = near_body(body, NAME + '_LOD0')
 lod1, shadow = copy_mesh(body, NAME + '_LOD1', 1480), copy_mesh(body, NAME + '_Shadow', 1450)
+fine = np.load(FINE); close_mouth(lod0, NAME, fine['base'])                 # only near by: from where LOD1 is drawn no one sees into the mouth
 finish_mesh(lod0, arm); finish_mesh(lod1, arm, 50); finish_mesh(shadow, arm, 60)
 log('glowing polygons', [mark_glow(o, imgs['glow'], .2) for o in (lod0, lod1, shadow)], 'whole crystals', [mark_crystals(o) for o in (lod0, lod1, shadow)], 'triangles', [tris(o) for o in (lod0, lod1, shadow)])
-fine = np.load(FINE); assert fine['base'].shape == (2048, 2048, 3) and abs(fine['base'].reshape(1024, 2, 1024, 2, 3).mean((1, 3)) - imgs['base']).mean() < .04, 'the fine picture is of another body'
+assert fine['base'].shape == (2048, 2048, 3) and abs(fine['base'].reshape(1024, 2, 1024, 2, 3).mean((1, 3)) - imgs['base']).mean() < .04, 'the fine picture is of another body'
 save_png(f'{GAME}/Art/YoungKaiju/Resources/YoungKaiju/{NAME}_Base.png', glow_added(fine['base'], fine['glow']), np.zeros((2048, 2048)))
 for o in (lod0, lod1, shadow): o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(NAME) or bpy.data.materials.new(NAME))
 for o in [o for o in bpy.data.objects if o not in (arm, lod0, lod1, shadow)]: bpy.data.objects.remove(o)
