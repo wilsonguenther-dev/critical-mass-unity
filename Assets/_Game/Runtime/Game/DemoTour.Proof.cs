@@ -188,14 +188,36 @@ namespace CriticalMass.Runtime.Game
             SendMouse(by);
         }
 
+        /// <summary>
+        /// The cursor goes to the button and stays two frames, once the button is where it is drawn. A hit kicks the camera for
+        /// 0.18 s and the pages hang 0.36 u before it: CameraShakeReset puts the camera back before the clicks are read, the page
+        /// follows only with the next picture, so until the kick is over a button is measured (and clicked) hundreds of pixels
+        /// beside its picture. Waited for, and said in the log.
+        /// </summary>
+        IEnumerator PointStill(Component c)
+        {
+            int beside = 0, there = 0;
+            float most = 0f;
+            for (int i = 0; i < 90 && there < 2; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                if (c == null) throw new InvalidOperationException("the button to click went away");
+                Vector2 drawn = OnTheScreen(c);   // page and camera of one picture
+                yield return null;
+                if (c == null) throw new InvalidOperationException("the button to click went away");
+                float off = Vector2.Distance(drawn, OnTheScreen(c));   // as a click of this frame finds it
+                if (off > 2f) { beside++; most = Mathf.Max(most, off); there = 0; continue; }
+                if (Vector2.Distance(drawn, _cursor) <= 2f) there++;
+                else { PointAt(c); there = 0; }
+            }
+            if (beside > 0) Debug.Log($"[CM.Proof] note: {c.name} could not be clicked where it is drawn for {beside} frames (up to {F(most)} pixels beside it)");
+        }
+
         /// <summary>The cursor goes to the middle of the button and the left button goes down and up there. Counted.</summary>
         IEnumerator Click(Component c, Func<bool> holdUntil = null, float atMost = 60f)
         {
             if (c == null || !c.gameObject.activeInHierarchy) throw new InvalidOperationException("the button to click is not on the screen" + (c != null ? ": " + c.name : ""));
-            PointAt(c);
-            yield return Frames(2);
-            PointAt(c);   // the page may have moved under it
-            yield return Frames(2);
+            yield return PointStill(c);
             if (_cursor.x < 0 || _cursor.y < 0 || _cursor.x > Screen.width || _cursor.y > Screen.height) throw new InvalidOperationException($"{c.name} lies outside the window at {_cursor}");
             _clicks++;
             Mouse(true);
