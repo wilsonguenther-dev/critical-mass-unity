@@ -197,6 +197,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
         // chevrons
         readonly RectTransform[] _chev = new RectTransform[DamageDirection.Slots];
         readonly CanvasGroup[] _chevGroup = new CanvasGroup[DamageDirection.Slots];
+        /// <summary>The angle each chevron was last turned to (NaN: never), so it is turned only when the angle changes.</summary>
+        readonly float[] _chevAngle = new float[DamageDirection.Slots];
 
         // recap
         RectTransform _recap;
@@ -343,6 +345,11 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             _stunPie.EmptyColor = CMTokens.MeterEmpty.Color;
             _stunPie.RimPx = 0f;
             MenuUi.Label(_stun, "Word", CMTokens.Display, UiScale.TypeBody, cream, TextAnchor.MiddleLeft, 56f, 0f, 180f, 52f, "STUNNED", 3f);
+            // a canvas of its own (sorting, scale and pixel snapping inherited, no raycaster: it takes no clicks): it follows
+            // the head every frame and its pie fills, and neither makes the panels' canvas build again
+            Canvas stunCanvas = _stun.gameObject.AddComponent<Canvas>();
+            stunCanvas.overrideSorting = false;
+            CriticalMass.Runtime.Hud.CanvasCount.Watch(stunCanvas, "stun");   // measurement only (-canvasCount)
             _stun.gameObject.SetActive(false);
 
             _dodge = MenuUi.Rt(_space, "Dodged");
@@ -362,10 +369,20 @@ namespace CriticalMass.Runtime.Hud.Mechanics
             _jumpText = MenuUi.Label(_jump, "Word", CMTokens.Ui, UiScale.TypeBody, cream, TextAnchor.MiddleCenter, 0f, 0f, 300f, 50f, "", 2f);
             _jump.gameObject.SetActive(false);
 
-            // off-screen damage chevrons
+            // off-screen damage chevrons, on a canvas of their own that fills _space exactly and stands where they stood
+            // (same places, same draw order; sorting, scale and pixel snapping inherited; no raycaster: no clicks)
+            RectTransform chevLayer = MenuUi.Rt(_space, "Damage Chevrons");
+            chevLayer.anchorMin = Vector2.zero;
+            chevLayer.anchorMax = Vector2.one;
+            chevLayer.pivot = new Vector2(0.5f, 0.5f);
+            chevLayer.offsetMin = chevLayer.offsetMax = Vector2.zero;
+            Canvas chevCanvas = chevLayer.gameObject.AddComponent<Canvas>();
+            chevCanvas.overrideSorting = false;
+            CriticalMass.Runtime.Hud.CanvasCount.Watch(chevCanvas, "chevrons");   // measurement only (-canvasCount)
             for (int i = 0; i < DamageDirection.Slots; i++)
             {
-                RectTransform rt = InteractUi.Centred(_space, "Damage Chevron " + i, 54f, 40f);
+                _chevAngle[i] = float.NaN;
+                RectTransform rt = InteractUi.Centred(chevLayer, "Damage Chevron " + i, 54f, 40f);
                 _chevGroup[i] = rt.gameObject.AddComponent<CanvasGroup>();
                 _chevGroup[i].blocksRaycasts = false;
                 VectorShape s = MenuUi.Shape(rt, "Shape", ShapeKind.TriangleDown, 0f, 0f, 54f, 40f, CMTokens.Crimson.Color, 6f);
@@ -648,7 +665,8 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                     at = new Vector2(Mathf.Clamp(local.x, -halfW, halfW), Mathf.Clamp(local.y + up, -halfH, halfH));
                 }
             }
-            _stun.anchoredPosition = at;
+            Vector2 now = _stun.anchoredPosition;
+            if (now.x != at.x || now.y != at.y) _stun.anchoredPosition = at;   // exact compare: written only when it moved
         }
 
         /// <summary>What the chip says of a stomp: asked only while it can hit him, stunned or not. Pure.</summary>
@@ -759,11 +777,15 @@ namespace CriticalMass.Runtime.Hud.Mechanics
                         {
                             Vector2 dir = DamageDirection.ScreenDir(vp);
                             RectTransform rt = _chev[i];
-                            rt.anchoredPosition = DamageDirection.EdgePoint(dir, half, 46f);
-                            rt.localEulerAngles = new Vector3(0f, 0f, DamageDirection.AngleDeg(dir) + 180f);
+                            // written only when the value changed (exact compare)
+                            Vector2 edge = DamageDirection.EdgePoint(dir, half, 46f), was = rt.anchoredPosition;
+                            if (was.x != edge.x || was.y != edge.y) rt.anchoredPosition = edge;
+                            float turn = DamageDirection.AngleDeg(dir) + 180f;
+                            if (!(turn == _chevAngle[i])) { _chevAngle[i] = turn; rt.localEulerAngles = new Vector3(0f, 0f, turn); }
                             float s = DamageDirection.Scale(h.Dmg);
-                            rt.localScale = new Vector3(s, s, 1f);
-                            _chevGroup[i].alpha = alpha;
+                            Vector3 sc = rt.localScale;
+                            if (sc.x != s || sc.y != s || sc.z != 1f) rt.localScale = new Vector3(s, s, 1f);
+                            if (_chevGroup[i].alpha != alpha) _chevGroup[i].alpha = alpha;
                             on = true;
                             shown++;
                         }
