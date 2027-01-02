@@ -65,7 +65,7 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju does not strike somebody it has just stunned: DemoHooks.FairClaw.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public FairClawDemoConfig FairClaw = new FairClawDemoConfig();
 
-        /// <summary>A TNT's own share at the edge: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
+        /// <summary>A TNT's own share at the edge and its own fuse: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public BigBangDemoConfig BigBang = new BigBangDemoConfig();
 
         public DemoConfig Clone()
