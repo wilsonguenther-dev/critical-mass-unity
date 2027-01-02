@@ -319,4 +319,60 @@ namespace CriticalMass.Runtime.Audio.Sound
             return current + (target - current) * k;
         }
     }
+
+    /// <summary>
+    /// a1-sounds: the switches of the sound pass. The first group mends plain faults (a wrong or missing sound) and is on;
+    /// the last is a new sound character and stays off until someone has listened to it in Unity. View only.
+    /// </summary>
+    public static class SoundLab
+    {
+        /// <summary>Steps follow what the ground LOOKS like (paved path = stone, bare earth = dirt, a built bridge = wood),
+        /// not only the rules' cell. Off = the cell only.</summary>
+        public static bool PaintedSteps = true;
+        /// <summary>The crowd's steps share a small budget (StepGround.CrowdAllows), so 32 fighters never fill the voices.</summary>
+        public static bool CrowdStepBudget = true;
+        /// <summary>The water bed also plays beside open water (the shore), not only beside waterfalls.</summary>
+        public static bool ShoreWater = true;
+        /// <summary>A blow on the Kaiju sounds like a blow: rock under the weapon, and my own weapon impact when it is mine.</summary>
+        public static bool KaijuHitFeedback = true;
+        /// <summary>NEW CHARACTER, OFF: far from the camera the Kaiju's steps and yawn swap to soft, low distant twins that
+        /// carry across the whole island (cues marked Lab in the table).</summary>
+        public static bool KaijuFar = false;
+    }
+
+    /// <summary>a1-sounds (pure; tests): which step sound a foot makes, and how many crowd steps may sound at once.</summary>
+    public static class StepGround
+    {
+        /// <summary>Indices into SoundTable.StepCues.</summary>
+        public const int Grass = 0, Wood = 1, Stone = 2, Dirt = 3, Water = 4;
+        /// <summary>Crowd steps playing at once: this many for a foot within CrowdNearDistance of the camera's focus, fewer farther out.</summary>
+        public const int CrowdNear = 4, CrowdFar = 2;
+        public const float CrowdNearDistance = 10f;
+
+        /// <summary>The step under a foot. cell: the rules' surface; painted: what the ground shows there; onBuiltBridge: a
+        /// Builder's bridge under the foot; onPad: the team's stone pad.</summary>
+        public static int Index(CriticalMass.Runtime.View.Effects.Surface cell, CriticalMass.Runtime.View.GroundStuff painted, bool onBuiltBridge, bool onPad)
+        {
+            switch (cell)
+            {
+                case CriticalMass.Runtime.View.Effects.Surface.Wood: return Wood;
+                case CriticalMass.Runtime.View.Effects.Surface.Stone: return Stone;
+                case CriticalMass.Runtime.View.Effects.Surface.Dirt: return Dirt;
+                case CriticalMass.Runtime.View.Effects.Surface.Water: return Water;
+            }
+            if (onBuiltBridge) return Wood;
+            if (onPad) return Stone;
+            switch (painted)
+            {
+                case CriticalMass.Runtime.View.GroundStuff.Stone: return Stone;
+                case CriticalMass.Runtime.View.GroundStuff.Wood: return Wood;
+                case CriticalMass.Runtime.View.GroundStuff.Earth:
+                case CriticalMass.Runtime.View.GroundStuff.Spoilt: return Dirt;
+            }
+            return Grass;
+        }
+
+        /// <summary>May one more crowd step start, with this many steps playing and the foot this far from the focus?</summary>
+        public static bool CrowdAllows(int stepsPlaying, float distance) => stepsPlaying < (distance <= CrowdNearDistance ? CrowdNear : CrowdFar);
+    }
 }

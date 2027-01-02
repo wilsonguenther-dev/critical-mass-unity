@@ -595,6 +595,12 @@ namespace CriticalMass.Runtime.Audio.Sound
             R("sub_huge", 1.4f, 0f, L(Si, 0, 1.4f, 48, 26, 0.005f, 0.5f, 1f)),
             R("sub_big", 0.9f, 0f, L(Si, 0, 0.9f, 55, 32, 0.004f, 0.3f, 1f)),
             R("sub_step", 0.45f, 0f, L(Si, 0, 0.45f, 45, 32, 0.004f, 0.12f, 1f)),
+            // a1-sounds: stand-ins until recordings exist. The Kaiju's step far away: a slow low swell, no click, and two
+            // softer repeats as if off the hills. A blow on his rock hide: a thick thud with one stone clack in it.
+            R("kaiju_step_far", 1.1f, 0.6f, L(Si, 0, 0.7f, 62, 34, 0.03f, 0.22f, 1f), L(Br, 0, 0.6f, 1, 1, 0.04f, 0.18f, 0.5f, 260, 120),
+                L(Si, 0.26f, 0.5f, 56, 34, 0.04f, 0.16f, 0.38f), L(Si, 0.52f, 0.5f, 52, 32, 0.05f, 0.16f, 0.18f)),
+            Stones("hit_hide", 0.36f, 1.1f, new[] { Stone(0.004f, 860, 0.42f) },
+                L(Si, 0, 0.3f, 118, 50, 0.002f, 0.075f, 0.9f), L(Br, 0, 0.24f, 1, 1, 0.002f, 0.06f, 0.55f, 520, 180)),
             R("sub_small", 0.35f, 0f, L(Si, 0, 0.35f, 70, 45, 0.003f, 0.1f, 1f)),
 
             // ---- ambience
