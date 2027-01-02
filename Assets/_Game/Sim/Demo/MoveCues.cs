@@ -22,12 +22,12 @@ namespace CriticalMass.Sim.Core
             if (!a.Alive || a.StandUp > 0 || a.AirLen > 0 || a.HitStunTicks > 0 || Dodge.Active(w, id) || MovesHooks.JumpLocked(w, id)) return false;
             if (!Heading(w, id, out double ux, out double uz)) return false;
             double x = w.X[id], z = w.Z[id], vx = w.Vx[id], vz = w.Vz[id], dt = SimStep.Dt(w.Config);
-            if (!LowAhead(w, x, z, ux, uz, Collide.ActorRadius(w, id) + Near)) return false;
+            if (!LowAhead(w, id, x, z, ux, uz, Collide.ActorRadius(w, id) + Near)) return false;
             DemoHooks.StoneSpring(w, id, dt, ref vx, ref vz);
             int air = Jump.PlanJump(w, id, vx, vz, dt);
             double lx = x, lz = z;
             for (int k = 0; k < air; k++) Collide.SweepActor(w, id, lx, lz, vx * dt, vz * dt, true, out lx, out lz);
-            return air > 0 && LowBetween(w, x, z, lx, lz);
+            return air > 0 && LowBetween(w, id, x, z, lx, lz);
         }
 
         /// <summary>A dash pressed now starts and goes its whole way: nothing holds him, and there is room where he would go.</summary>
@@ -59,25 +59,25 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>What a jump goes over and a walk does not (Collide.CellBlocks), without the holes in the ground.</summary>
-        static bool Low(World w, int cx, int cz) =>
-            MapGrid.InBounds(w.Map, cx, cz) && !MapGrid.IsWalkable(w.Map, cx, cz) && (w.Map.Cells[cz * w.Map.Width + cx] == Cell.LowWall || DemoHooks.JumpsStone(w, cx, cz));
+        static bool Low(World w, int id, int cx, int cz) =>
+            MapGrid.InBounds(w.Map, cx, cz) && !MapGrid.IsWalkable(w.Map, cx, cz) && (w.Map.Cells[cz * w.Map.Width + cx] == Cell.LowWall || DemoHooks.JumpsStone(w, cx, cz) || DemoHooks.HopsTall(w, id, cx, cz));
 
         /// <summary>The first thing in his way, no further than reach, is low.</summary>
-        static bool LowAhead(World w, double x, double z, double ux, double uz, double reach)
+        static bool LowAhead(World w, int id, double x, double z, double ux, double uz, double reach)
         {
             for (double s = 0.1; s <= reach; s += 0.1)
             {
                 int cx = JsMath.FloorToInt(x + ux * s), cz = JsMath.FloorToInt(z + uz * s);
-                if (!MapGrid.IsWalkable(w.Map, cx, cz)) return Low(w, cx, cz);
+                if (!MapGrid.IsWalkable(w.Map, cx, cz)) return Low(w, id, cx, cz);
             }
             return false;
         }
 
-        static bool LowBetween(World w, double x0, double z0, double x1, double z1)
+        static bool LowBetween(World w, int id, double x0, double z0, double x1, double z1)
         {
             double dx = x1 - x0, dz = z1 - z0;
             int n = 1 + (int)(Math.Sqrt(dx * dx + dz * dz) * 8);
-            for (int i = 0; i <= n; i++) if (Low(w, JsMath.FloorToInt(x0 + dx * i / n), JsMath.FloorToInt(z0 + dz * i / n))) return true;
+            for (int i = 0; i <= n; i++) if (Low(w, id, JsMath.FloorToInt(x0 + dx * i / n), JsMath.FloorToInt(z0 + dz * i / n))) return true;
             return false;
         }
     }

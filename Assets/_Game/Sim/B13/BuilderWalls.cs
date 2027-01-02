@@ -201,6 +201,9 @@ namespace CriticalMass.Sim.Core
         /// 0 and below = a pit being filled).</summary>
         private static int _stackTo;
         private const int NoStack = -100;
+        /// <summary>Plan's answer: the standing short piece this press raises as a whole (DemoHooks.TallWalls), or -1.</summary>
+        private static int _raise = -1;
+        private static readonly int[] RaiseCells = new int[16];
         /// <summary>WallsState.LastFill for a stack that reaches level 0; one more or less per level.</summary>
         private const int StackBase = 50;
         private static readonly int[] ProofIdx = new int[8];
@@ -507,8 +510,23 @@ namespace CriticalMass.Sim.Core
             tall = s.Tall[id] == 1 && tier >= 1;
             fill = false;
             _stackTo = NoStack;
+            _raise = -1;
             MapDef map = w.Map;
             if (!MapGrid.InBounds(map, cx, cz)) { len = 0; return RefusedOutside; }
+            if (piece == BuildPiece.Wall && DemoHooks.TallWalls(w) && (a.IsHuman || s.Tall[id] == 1))   // demo-hook: a bot asks for it by name
+            {
+                int p = PieceAt(w, a.Team, tx, tz, cx, cz, dx, dz, out bool tallThere);
+                if (p >= 0)
+                {
+                    int n = PieceShape(w, p, out cx, out cz, out dx, out dz, out len);
+                    tall = true;
+                    _stackTo = DemoHooks.LevelsOnAWall;
+                    if (tallThere) return TerrainHeight.RefusedTooHigh;
+                    _raise = p;
+                    return RaiseRefusal(w, id, n);
+                }
+                if (!a.IsHuman) { len = 0; return RefusedGround; }
+            }
             if (piece == BuildPiece.Wall && DemoHooks.WallStacks(w, id, cx, cz)) piece = BuildPiece.Block;   // demo-hook
             if (piece == BuildPiece.Block)
             {
@@ -673,6 +691,7 @@ namespace CriticalMass.Sim.Core
                 s.BotRule[id] = 0;
                 return Filled;
             }
+            if (_raise >= 0) return Raise(w, id, _raise);   // demo-hook
             if (_stackTo != NoStack)
             {
                 int wall = DemoHooks.WallUnder(w, id, cx, cz);   // demo-hook
@@ -778,6 +797,138 @@ namespace CriticalMass.Sim.Core
             if (quick) MovesHooks.BotsQuickWallBuilt(w, id, pieceSlot, s.PSeq[pieceSlot]);
             World.PushEvent(w, SimEventType.WallBuilt, id, first, cx + 0.5, cz + 0.5, len);
             return Built;
+        }
+
+        // -----------------------------------------------------------------------------------------------------------
+        // Demo: the second press raises the whole piece (DemoHooks.TallWalls). Nothing here runs with the rule off.
+
+        /// <summary>The standing piece of team's that he means with the aim point: the one with the nearest square, its middle within
+        /// RaiseReach, or one the new wall (middle cx, cz, along ax, az) would stand back to back with: his own side could not jump two at once.
+        /// tall = it is up already. -1 = none: he builds a new wall.</summary>
+        private static int PieceAt(World w, TeamId team, double tx, double tz, int cx, int cz, int ax, int az, out bool tall)
+        {
+            WallsState s = w.Walls;
+            Barricade[] list = w.Barricades;
+            double reach = DemoHooks.Cfg(w).TallWalls.RaiseReach, best = double.PositiveInfinity;
+            int half = (int)w.Config.Depth.Build.WallCells / 2;
+            int p = -1;
+            tall = false;
+            for (int slot = s.BaseSlots; slot < list.Length; slot++)
+            {
+                Barricade b = list[slot];
+                if (b.Team != team || !IsWallSlot(w, slot) || b.Hp <= 0) continue;
+                double dx = b.Cx + 0.5 - tx, dz = b.Cz + 0.5 - tz, d2 = dx * dx + dz * dz;
+                if (d2 >= best || d2 > reach * reach + 1e-9 && !(Math.Abs((b.Cx - cx) * az + (b.Cz - cz) * ax) == 1
+                    && Math.Abs((b.Cx - cx) * ax + (b.Cz - cz) * az) <= half && RunsAlong(w, slot, ax, az))) continue;
+                best = d2;
+                p = s.PieceOf[slot];
+                tall = s.Kind[slot] == KindTall;
+            }
+            return p;
+        }
+
+        /// <summary>The piece of this slot runs along (ax, az).</summary>
+        private static bool RunsAlong(World w, int slot, int ax, int az)
+        {
+            WallsState s = w.Walls;
+            for (int k = s.BaseSlots; k < w.Barricades.Length; k++)
+                if (k != slot && s.PieceOf[k] == s.PieceOf[slot] && IsWallSlot(w, k)) return ax == 1 ? w.Barricades[k].Cz == w.Barricades[slot].Cz : w.Barricades[k].Cx == w.Barricades[slot].Cx;
+            return true;
+        }
+
+        /// <summary>The squares of piece p that still stand, in RaiseCells (returned: how many), and its middle, axis and length for the preview.</summary>
+        private static int PieceShape(World w, int p, out int cx, out int cz, out int dx, out int dz, out int len)
+        {
+            WallsState s = w.Walls;
+            int n = 0, W = w.Map.Width, lo = int.MaxValue, hi = -1;
+            for (int slot = s.BaseSlots; slot < w.Barricades.Length && n < RaiseCells.Length; slot++)
+            {
+                if (s.PieceOf[slot] != p || !IsWallSlot(w, slot) || w.Barricades[slot].Hp <= 0) continue;
+                int i = s.SlotCell[slot];
+                RaiseCells[n++] = i;
+                if (i < lo) lo = i;
+                if (i > hi) hi = i;
+            }
+            dx = hi - lo >= W ? 0 : 1;
+            dz = 1 - dx;
+            len = n == 0 ? 0 : (hi - lo) / (dx == 1 ? 1 : W) + 1;
+            cx = lo % W + len / 2 * dx;
+            cz = lo / W + len / 2 * dz;
+            return n;
+        }
+
+        /// <summary>Piece in RaiseCells: 0 = it may go up now. Nobody may be inside a square (touching it is fine: that is when he needs it), one more
+        /// wood, the build lock, and no way may close.</summary>
+        private static int RaiseRefusal(World w, int id, int n)
+        {
+            BuildConfig b = w.Config.Depth.Build;
+            int W = w.Map.Width;
+            for (int k = 0; k < n; k++)
+            {
+                int cx = RaiseCells[k] % W, cz = RaiseCells[k] / W;
+                for (int j = 0; j <= w.ActorCount; j++)
+                {
+                    bool kaiju = j == w.ActorCount;
+                    if (kaiju ? w.Kaiju.State == KaijuState.Egg : !w.Actors[j].Alive) continue;
+                    double x = kaiju ? w.Kaiju.X : w.X[j], z = kaiju ? w.Kaiju.Z : w.Z[j];
+                    double r = (kaiju ? w.Config.Kaiju.Radius : w.Config.Class(w.Actors[j].Cls).Radius) - 0.05;
+                    if (Near(x, z, Math.Max(cx, Math.Min(cx + 1, x)), Math.Max(cz, Math.Min(cz + 1, z)), r)) return TerrainHeight.RefusedSomeone;
+                }
+                ProofIdx[k] = RaiseCells[k];
+                ProofNext[k] = Cell.Barricade;
+            }
+            if (Wood(w, w.Actors[id].Team) < b.CostTallWall - b.CostShortWall) return RefusedWood;
+            if (w.Tick < w.Walls.ReadyTick[id]) return RefusedLock;
+            return Terraform.CellsKeepRoutes(w, ProofIdx, ProofNext, n) && !DemoHooks.CutsGround(w, RaiseCells, n) ? 0 : RefusedRoute;
+        }
+
+        private static int Raise(World w, int id, int p)
+        {
+            WallsState s = w.Walls;
+            BuildConfig b = w.Config.Depth.Build;
+            Actor a = w.Actors[id];
+            MapDef map = w.Map;
+            int n = PieceShape(w, p, out int cx, out int cz, out _, out _, out _);
+            double tough = HutChoices.WallScale(w, a.Team), hp = b.TallHp * tough, life = Durations.T30(w.Config, b.TallLifeTicks) / w.Config.SimHz * tough;
+            for (int slot = s.BaseSlots; slot < w.Barricades.Length; slot++)
+            {
+                if (s.PieceOf[slot] != p || !IsWallSlot(w, slot) || w.Barricades[slot].Hp <= 0) continue;
+                Barricade bs = w.Barricades[slot];
+                bs.Hp = hp;
+                bs.Ttl = life;
+                s.Kind[slot] = KindTall;
+                s.MaxHp[slot] = hp;
+                MapGrid.SetCell(w, bs.Cx, bs.Cz, Cell.Barricade);
+            }
+            Spend(w, a.Team, b.CostTallWall - b.CostShortWall);
+            s.ReadyTick[id] = w.Tick + Durations.T30(w.Config, b.LockTicks);
+            s.BotRule[id] = 0;
+            // the same word as a block that goes on top: the goal, the sound and "Placed" are the ones he knows
+            World.PushEvent(w, SimEventType.Terraform, id, cz * map.Width + cx, cx + 0.5, cz + 0.5, Terraform.Placed);
+            return Built;
+        }
+
+        /// <summary>BotBuild: a short wall of his own, all of it within his reach, that it makes sense to raise now (DemoHooks.BotRaises); false = none.</summary>
+        public static bool BotRaiseSpot(World w, int id, out double x, out double z)
+        {
+            x = z = 0;
+            WallsState s = w.Walls;
+            int tall = 0, pick = -1;
+            for (int slot = s.BaseSlots; slot < w.Barricades.Length; slot++)
+            {
+                if (!IsWallSlot(w, slot) || s.SlotOwner[slot] != id) continue;
+                if (s.Kind[slot] == KindTall) { if (w.Map.Cells[s.SlotCell[slot]] == Cell.Barricade && s.PFirst[s.PieceOf[slot]] >= 0) tall |= 1 << (s.PieceOf[slot] & 31); continue; }
+                int p = s.PieceOf[slot];
+                if (pick >= 0) continue;
+                int n = PieceShape(w, p, out int cx, out int cz, out int dx, out int dz, out _);
+                if (n < 2 || !Near(w.X[id], w.Z[id], cx + 0.5, cz + 0.5, w.Config.Depth.Build.Reach) || !DemoHooks.BotRaises(w, id, cx + 0.5, cz + 0.5, dz, dx)) continue;
+                pick = p;
+                x = cx + 0.5;
+                z = cz + 0.5;
+            }
+            int standing = 0;
+            for (; tall != 0; tall &= tall - 1) standing++;
+            return pick >= 0 && standing < DemoHooks.Cfg(w).TallWalls.BotTallMost;
         }
 
         // -----------------------------------------------------------------------------------------------------------

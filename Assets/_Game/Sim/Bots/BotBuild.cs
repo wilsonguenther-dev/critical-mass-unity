@@ -39,6 +39,10 @@ namespace CriticalMass.Sim.Bots
             double x = w.X[id];
             double z = w.Z[id];
 
+            // Demo rule (DemoHooks.TallWalls): his own short wall goes up while somebody comes at it from the other side.
+            if (DemoHooks.TallWalls(w) && BuilderWalls.BotRaiseSpot(w, id, out double rx, out double rz)   // demo-hook
+                && BuilderWalls.QueueBotPress(w, id, rx, rz, BuildPiece.Wall, true)) return true;
+
             // (2) Hurt and pressed: a short wall between him and the nearest enemy.
             if (a.Hp < b.BotGuardHpShare * a.MaxHp && w.Tick - ws.BotGuardTick[id] >= GuardEveryTicks)
             {
