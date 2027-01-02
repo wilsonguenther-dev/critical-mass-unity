@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1219 fields.
+1221 fields.
 
 ## (top level)
 
@@ -1304,3 +1304,5 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.QuickPicks.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | Each further pick without letting go of the button is faster; a hit, or a load handed in, starts from the beginning. For every class and both sides the same, and for the computer fighters too. |
 | `Depth.Demo.QuickPicks.Faster` | 0.82 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
 | `Depth.Demo.QuickPicks.Least` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
+| `Depth.Demo.FairClasses.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | A side is two Warriors, a Farmer, a Miner and a Healer. Who picks the Builder or Demolitions takes the place of a Warrior, and his side fights with one Warrior against two. |
+| `Depth.Demo.FairClasses.MakesRoom` | Miner | ClassId | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | The class that makes room, if the side has one. |
