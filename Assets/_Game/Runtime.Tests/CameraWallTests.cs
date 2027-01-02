@@ -675,5 +675,14 @@ namespace CriticalMass.Runtime.Tests
             Assert.IsFalse(s.Touches(13.5, 4, 10, 0.3));
             Assert.IsFalse(s.Touches(11, 2, 11, 0.5));
         }
+
+        [Test]
+        public void TheFirstStoneShapeIsReadyInTimeOnASlowMachineToo()
+        {
+            Assert.AreEqual(GroundView.StoneMs, GroundView.StoneBudget(false, 0.5), 1e-9, "a new one while the old one serves: never more than a little");
+            Assert.GreaterOrEqual(GroundView.StoneBudget(true, 1 / 60.0), GroundView.StoneMs);
+            foreach (double frame in new[] { 1 / 60.0, 1 / 30.0, 1 / 10.0, 0.3 })   // a machine that is four times as slow: two seconds of work
+                Assert.LessOrEqual(2000.0 / GroundView.StoneBudget(true, frame) * frame, 10.01, "seconds, at " + frame + " s a frame");
+        }
     }
 }
