@@ -752,7 +752,7 @@ namespace CriticalMass.Runtime.View
         void CrowdLine(World w, ModelView m, int i)
         {
             if (_crowdModel == null || _crowdModel.Length < _actors.Length) _crowdModel = new ModelView[_actors.Length];
-            ModelView want = m != _reachModel && Demo.FindMe.Lined(w, i) ? m : null;
+            ModelView want = m != _reachModel && !Orange(i, m) && Demo.FindMe.Lined(w, i) ? m : null;   // hunt 3 (U2): orange wins
             if (_crowdModel[i] == want) return;
             if (_crowdBlock == null)
             {
@@ -787,7 +787,7 @@ namespace CriticalMass.Runtime.View
             if (_reachModel == m) _reachPx = -1f;
         }
 
-        /// <summary>hunt 3 (U1): m wears i's orange line now.</summary>
+        /// <summary>hunt 3 (U1, U2): m wears i's orange line now.</summary>
         bool Orange(int i, ModelView m) => m != null && _swingModel != null && i >= 0 && i < _swingModel.Length && _swingModel[i] == m;
 
         static void Wear(ModelView m, MaterialPropertyBlock block)
@@ -806,6 +806,12 @@ namespace CriticalMass.Runtime.View
         {
             int foe = Hud.InReach.Marked(w, LocalSeat.Actor);
             ModelView m = foe >= 0 && foe < _actors.Length ? _actors[foe].Model : null;
+            if (Orange(foe, m))
+            {
+                // hunt 3 (U2): while he swings at me his line is the orange one; In reach comes back when it ends
+                if (_reachModel == m) _reachModel = null;
+                m = null;
+            }
             if (_reachModel != null && _reachModel != m)
             {
                 foreach (Renderer r in _reachModel.Renderers) if (r != null) r.SetPropertyBlock(null);
