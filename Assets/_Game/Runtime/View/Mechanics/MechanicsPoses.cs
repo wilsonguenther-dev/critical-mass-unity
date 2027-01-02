@@ -1,5 +1,6 @@
 using CriticalMass.Runtime.View.Anim;
 using CriticalMass.Runtime.View.Art;
+using CriticalMass.Runtime.View.Effects;
 using UnityEngine;
 
 namespace CriticalMass.Runtime.View.Mechanics
@@ -48,6 +49,13 @@ namespace CriticalMass.Runtime.View.Mechanics
             float tilt = f.StunTiltDeg(actor, now);
             if (tilt > 0.01f && actor < f.StunDirX.Length)
             {
+                double down = f.Wall(f.StunLen[actor]);
+                if (down >= KnockPose.MinKnockDown)   // a stomp threw him (-stompThrow); nothing else stuns this long
+                {
+                    double age = f.Wall(now - f.StunStart[actor]);
+                    if (FeelGate.ReduceMotion) tilt = KnockPose.Tilt01(age, down) * KnockPose.StaggerDeg;   // he leans until he can move again
+                    else root.position += Vector3.up * KnockPose.Hop(age);
+                }
                 Vector3 dir = SimSpace.ToWorld(f.StunDirX[actor], 0, f.StunDirZ[actor]);
                 Vector3 axis = Vector3.Cross(Vector3.up, dir.sqrMagnitude > 1e-6f ? dir.normalized : -fwd);
                 root.rotation = Quaternion.AngleAxis(tilt, axis) * root.rotation;

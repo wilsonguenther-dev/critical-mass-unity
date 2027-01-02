@@ -418,10 +418,11 @@ namespace CriticalMass.Runtime.View.Anim
             if (BodyMotion.On && !corpse)
             {
                 // demo/move-feel: where the weight goes, and a step in the floor taken over a few frames instead of one.
-                _body.Step(BodyFeel.Of(actor.Cls), basePos, _yaw, !air && actor.StandUp <= 0 && _climbW <= 0f, hasFx && fx.HitT < 0.5 ? 1f : 0f, (float)dMotion);
+                _body.Step(BodyFeel.Of(actor.Cls), basePos, _yaw, !air && actor.StandUp <= 0 && _climbW <= 0f && !Mechanics.KnockPose.Down(w, actor), hasFx && fx.HitT < 0.5 ? 1f : 0f, (float)dMotion);
                 m.Transform.localPosition += Vector3.up * _body.Rise;
             }
 
+            bool thrown = !corpse && !air && Mechanics.KnockPose.Down(w, actor);   // -stompThrow: MechanicsPoses tips him over, here his legs stop running
             bool over = w.Match != null && w.Match.Phase == MatchPhase.Ended;
             // the demo's "Time!": for a breath everyone stands as the whistle found him, then the poses below blend in
             bool ended = over && !CriticalMass.Runtime.Hud.MatchEnding.Holding;
@@ -477,6 +478,15 @@ namespace CriticalMass.Runtime.View.Anim
                 double total = Math.Max(1e-3, cfg.Respawn.StandUpSeconds);
                 double u = Math.Max(0, Math.Min(1, 1 - (actor.StandUp - alpha / hz) / total));
                 m.Pose(ArtMapping.GetUp, start + u * (len - start), 1f, false);
+            }
+            else if (thrown && m.HasClip(ArtMapping.JumpAir))
+            {
+                // limbs loose as in the air, back into standing as he gets up; reduced motion: he stands and leans
+                upperAllowed = false;
+                _legActW = 0f;
+                float limp = FeelGate.ReduceMotion ? 0f : Mechanics.KnockPose.Limp(w, actor, alpha);
+                m.Pose(ArtMapping.JumpAir, 0.5 * m.ClipLength(ArtMapping.JumpAir), limp, false);
+                m.Pose(ArtMapping.Idle, simTime + _id * 0.37, 1f - limp, true);
             }
             else if (air && m.HasClip(ArtMapping.JumpAir))
             {
@@ -562,9 +572,9 @@ namespace CriticalMass.Runtime.View.Anim
             if (evaluated) ApplyLegWarp(m);
             if (evaluated && !corpse && !air) ApplyClimb(m, w, i, simTime);
             // demo/foot-slide: last of the leg writers. A skipped frame keeps the bones it had, so the held points wait with them.
-            bool feet = !corpse && !air && !ended && actor.StandUp <= 0 && mvSlide < 0f && _climbW <= 0f && _legActW <= 0f && (!AnimLod.Enabled || AnimLod.Near(basePos));
+            bool feet = !corpse && !air && !ended && !thrown && actor.StandUp <= 0 && mvSlide < 0f && _climbW <= 0f && _legActW <= 0f && (!AnimLod.Enabled || AnimLod.Near(basePos));
             float groundL = 0f, groundR = 0f;
-            if (BodyMotion.On) ApplyBody(m, w, i, actor, hasFx && !fx.Corpse && fx.HitT < 0.5, evaluated, mvSlide >= 0f || corpse || ended || actor.StandUp > 0, basePos, dMotion, out groundL, out groundR);
+            if (BodyMotion.On) ApplyBody(m, w, i, actor, hasFx && !fx.Corpse && fx.HitT < 0.5, evaluated, mvSlide >= 0f || corpse || ended || thrown || actor.StandUp > 0, basePos, dMotion, out groundL, out groundR);
             if (!feet || BodyMotion.On && _body.Standing) _feet.Reset();
             else if (evaluated) _feet.Apply(m, _phase, ClipFacts.LeftPlant(ArtMapping.Run, 0.203f), _speed, dMotion, groundL, groundR);
             if (evaluated) _body.After();
@@ -590,7 +600,7 @@ namespace CriticalMass.Runtime.View.Anim
                 float breath = evaluated && idleW > 0.01f ? 1f + 0.02f * idleW * Mathf.Sin((float)(2 * Math.PI * 0.3 * simTime + _id * 1.7)) : 1f;
                 if (chest != null) chest.localScale = ModelScale.FromRest(m.RestScale(chest), breath);
             }
-            if (!corpse && !air && actor.StandUp <= 0) EmitSteps(m, w, actor, i, basePos, evaluated);
+            if (!corpse && !air && !thrown && actor.StandUp <= 0) EmitSteps(m, w, actor, i, basePos, evaluated);
 
             state.Actor = i;
             state.Tick = w.Tick;

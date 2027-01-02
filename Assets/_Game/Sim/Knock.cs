@@ -73,6 +73,7 @@ namespace CriticalMass.Sim.Core
             }
             if (stunTicks > 0 && CombatFeel.On(w))
             {
+                DemoHooks.StompRoom(w, target, cause);   // demo-hook
                 // b15 pass 3: one unbroken stagger run (CombatFeel.BeginMovement counts it) never passes the chain cap.
                 int room = CombatFeel.Ticks(w, w.Config.Depth.CombatFeel.StaggerChainCapSeconds) - w.Depth.Feel.LockRun[target];
                 if (stunTicks > room) stunTicks = room;

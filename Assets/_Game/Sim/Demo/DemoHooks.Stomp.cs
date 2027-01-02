@@ -20,8 +20,17 @@ namespace CriticalMass.Sim.Config
         /// <summary>The kaiju puts its foot down where most enemies stand, no farther than Reach from itself, instead of always under itself.</summary>
         public bool AtCrowd = false;
         public double Reach = 3;
+        /// <summary>Whom the stomp catches it throws: ThrowCentre and ThrowEdge instead of PhysicsConfig.SlamKnockCentre / SlamKnockEdge x KaijuKnockScale, and
+        /// ThrowStunSeconds instead of SlamStunSeconds. Damage, jumping over it, his weight and a raised shield from the front stay as they are.</summary>
+        public bool Throw = false;
+        /// <summary>How far, for a fighter of mass 1, outward (u): right under the foot and at the ring's edge, even in between. Divided by his mass as every
+        /// push is: a Warrior (1.6) goes 1.5 and 0.75, a Farmer (0.8) 3 and 1.5. With the fall off the island on, about 1.75 and more can carry him over a rim.</summary>
+        public double ThrowCentre = 2.4, ThrowEdge = 1.2;
+        /// <summary>How long he can do nothing (real s, at most 1): 0.14 to go over, 0.3 on the ground, 0.36 to get up (KnockPose), and the push has run out by then.
+        /// Below 0.55 the picture only staggers. As long as the get-up after a knock-out (RespawnConfig.StandUpSeconds).</summary>
+        public double ThrowStunSeconds = 0.8;
 
-        public bool AnyOn => LateEyes || AtCrowd;
+        public bool AnyOn => LateEyes || AtCrowd || Throw;
 
         public StompDemoConfig Clone() => (StompDemoConfig)MemberwiseClone();
     }
@@ -49,6 +58,30 @@ namespace CriticalMass.Sim.Core
             StompDemoConfig c = StompCfg(w);
             if (c == null || !c.LateEyes || c.JumpShare >= 1 || w.Actors[id].IsHuman) return true;
             return BotSkill.Roll(w, id, 942, w.Tick + StompCue.TicksToBlow(w)) < c.JumpShare;
+        }
+
+        /// <summary>This match's stomp throws whom it catches.</summary>
+        public static bool StompThrows(World w) => w != null && w.Demo != null && Cfg(w).Stomp.Throw;
+
+        /// <summary>Kaiju.Ai: how far the stomp pushes a fighter who stands d from its middle (u, before his own weight and shield).</summary>
+        public static double StompPush(World w, double d, double r)
+        {
+            PhysicsConfig p = w.Config.Physics;
+            if (!StompThrows(w)) return (p.SlamKnockCentre + (p.SlamKnockEdge - p.SlamKnockCentre) * (d / r)) * Damage.KaijuThrow(w);
+            StompDemoConfig c = Cfg(w).Stomp;
+            return c.ThrowCentre + (c.ThrowEdge - c.ThrowCentre) * (d / r);
+        }
+
+        /// <summary>Kaiju.Ai: how long whoever it catches is stunned (ticks).</summary>
+        public static int StompStun(World w) => StompThrows(w) ? Durations.RealSeconds(w.Config, Cfg(w).Stomp.ThrowStunSeconds, w.Dur.Pace) : w.Dur.SlamStun;
+
+        /// <summary>Knock.Push, before a stun is cut to what one unbroken run may last (CombatFeelConfig.StaggerChainCapSeconds, 0.5 s): a run with a throw in it may
+        /// last as long as the throw's own stun, what came before it counted. Without this the throw would end after half a second.</summary>
+        internal static void StompRoom(World w, int id, DamageCause cause)
+        {
+            if (cause != DamageCause.KaijuSlam || !StompThrows(w)) return;
+            int more = StompStun(w) - CombatFeel.Ticks(w, CombatFeel.Cfg(w).StaggerChainCapSeconds);
+            if (more > 0) w.Depth.Feel.LockRun[id] -= more;
         }
 
         /// <summary>Kaiju.Ai: where the foot comes down and how many enemies stand there. Off: under the kaiju itself.</summary>

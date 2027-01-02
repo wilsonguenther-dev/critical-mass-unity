@@ -264,7 +264,7 @@ namespace CriticalMass.Runtime.Game
             if (d > R || d < 1e-6) { why = "outside the stomp"; return false; }
             if (!Damage.Knocks(World, DamageCause.KaijuSlam)) { why = "the stomp does not push"; return false; }
             if (Phys.On(World, p.WallsBlockHits) && !SegmentClear.Clear(World.Map, tx, tz, World.X[id], World.Z[id])) { why = "a wall between"; return false; }
-            double kd = p.SlamKnockCentre + (p.SlamKnockEdge - p.SlamKnockCentre) * (d / R), push = kd * Damage.KaijuThrow(World);
+            double push = DemoHooks.StompPush(World, d, R);
             double dt = 1.0 / World.Config.SimHz, keep = Knock.DecayPerTick(World.Config), stop = p.KnockStopSpeed;
             double speed = Knock.Effective(World, id, push, tx, tz) * World.Config.Depth.Demo.Edge.SlamThrow * (1 - keep) / dt;
             double ux = dx / d, uz = dz / d, x = World.X[id], z = World.Z[id];
