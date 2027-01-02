@@ -165,7 +165,8 @@ namespace CriticalMass.Runtime.Input
                     {
                         if (b == B.Attack || b == B.Ability) _keyAimPressed = true;
                         KeyboardHand? hand = ControlBindings.HandOf(ctx.action, ctx.control);
-                        if (hand.HasValue) ControlBindings.SetHand(hand.Value);
+                        // while X throws, K is the ability key of both hands: it says nothing about where his hand is
+                        if (hand.HasValue && !(b == B.Ability && BiomassThrow.On)) ControlBindings.SetHand(hand.Value);
                     }
                     else if (ctx.control != null && ctx.control.device is Mouse && (b == B.Attack || b == B.Ability))
                     {

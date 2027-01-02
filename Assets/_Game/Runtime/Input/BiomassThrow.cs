@@ -87,7 +87,9 @@ namespace CriticalMass.Runtime.Input
         /// otherwise it is only a direction and the throw goes to full range.</summary>
         internal static void Step(World w, int me, bool mayThrow, bool pointer)
         {
+            bool was = On;
             On = w != null && me >= 0 && me < w.ActorCount && DemoHooks.On(w);
+            if (On != was) ControlBindings.RedrawPrompts();   // the prompts were drawn before the match ran: one may name X for the ability
             Aiming = All = AtTheEgg = false;
             Units = 0;
             if (!On || !mayThrow || !w.Actors[me].Alive || w.Match.Phase == MatchPhase.Ended)

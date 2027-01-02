@@ -374,7 +374,20 @@ namespace CriticalMass.Runtime.Menus
                 if (!path.StartsWith("<Keyboard>", StringComparison.OrdinalIgnoreCase) || Throws(path)) continue;
                 return ControlBindings.Display(a, idx);
             }
-            return "";
+            // The throw has this hand's own key: the other hand's key does it just as well, whichever hand moves (the prompts name it too).
+            return OwnKeyThrows(map, r, hand) ? SlotsText(map, row, ControlDevice.KeyboardMouse, hand == SlotColumn.Arrows ? SlotColumn.Wasd : SlotColumn.Arrows) : "";
+        }
+
+        static bool OwnKeyThrows(InputActionMap map, ControlRow r, SlotColumn hand)
+        {
+            foreach (RebindSlot s in r.Keyboard)
+            {
+                if (s.Column != hand) continue;
+                InputAction a = map.FindAction(s.Action, false);
+                int idx = ControlBindings.FindBindingIndex(a, s);
+                if (idx >= 0 && Throws(a.bindings[idx].effectivePath)) return true;
+            }
+            return false;
         }
 
         static string JoinMove(InputActionMap map, int[] rows, SlotColumn hand)
