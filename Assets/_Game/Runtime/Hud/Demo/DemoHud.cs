@@ -250,9 +250,10 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>The clock box once the demo board has been opened: this match does not end by itself.</summary>
         public const string FreePlay = "Free play";
 
-        /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds.</summary>
-        public const string NoScoreOurs = "Your kaiju on the hill stops your points",
-            NoScoreAzure = "Azure's kaiju on the hill stops their points. Keep away", NoScoreCrimson = "Crimson's kaiju on the hill stops their points. Keep away";
+        /// <summary>Why the score stands still: a team's own kaiju is on the hill it holds. It walks off by itself. Nobody is told to keep away: the hill is still worth taking,
+        /// and a kaiju that comes near has its own line (Danger).</summary>
+        public const string NoScoreOurs = "Your kaiju is on the hill: no points until it leaves",
+            NoScoreAzure = "Azure's kaiju is on the hill: no points for Azure", NoScoreCrimson = "Crimson's kaiju is on the hill: no points for Crimson";
 
         public const string KeepOut = "The kaiju is wild. Keep away from it", WildHill = "The wild kaiju is on the hill. Keep out of its reach",
             KnockItDown = "Hit it together to knock it down", HitAzures = "Azure's kaiju is close. " + KnockItDown, HitCrimsons = "Crimson's kaiju is close. " + KnockItDown;

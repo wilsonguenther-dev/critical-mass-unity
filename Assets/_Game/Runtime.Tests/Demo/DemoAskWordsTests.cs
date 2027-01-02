@@ -88,7 +88,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 { DemoHudWords.TakeToTheEgg, DemoAsk.FeedTheEgg }, { DemoGuide.HoldToFeed, DemoAsk.FeedTheEgg }, { DemoGuide.FetchMore, DemoAsk.FeedTheEgg }, { DemoGuide.FillArms, DemoAsk.FeedTheEgg }, { DemoHudWords.TakeCrystals, DemoAsk.FeedCrystals }, { DemoGuide.NoUse, DemoAsk.DropTheLoad },
                 { DemoHudWords.Missed, DemoAsk.PickItUp }, { DemoHudWords.OnTheGround, DemoAsk.PickItUp },
                 { DemoHudWords.KeepOut, DemoAsk.KeepAway }, { DemoHudWords.WildHill, DemoAsk.KeepAway }, { DemoHudWords.HitAzures, DemoAsk.KnockItDown }, { DemoHudWords.HitCrimsons, DemoAsk.KnockItDown },
-                { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.KeepAway }, { DemoHudWords.NoScoreCrimson, DemoAsk.KeepAway },
+                { DemoHudWords.NoScoreOurs, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreAzure, DemoAsk.StandOnTheHill }, { DemoHudWords.NoScoreCrimson, DemoAsk.StandOnTheHill },
                 { "", DemoAsk.None },
             };
             foreach (GuideStep s in Enum.GetValues(typeof(GuideStep))) if (DemoGuide.Words(s, ControlDevice.KeyboardMouse) is string w) known[w] = DemoAsks.OfStep(s);

@@ -58,7 +58,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "kaiju-close", "young-close", "big-bang", "tall-walls" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch", "reach-line", "my-number", "hill-free", "guard-nest", "kaiju-close", "young-close", "big-bang", "tall-walls", "his-hill-rule" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -146,6 +146,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "hill-free") yield return HillFreeStops();
                     else if (parts[i] == "guard-nest") yield return GuardNestStops();
                     else if (parts[i] == "big-bang") yield return BigBangStops();
+                    else if (parts[i] == "his-hill-rule") yield return HisHillRuleStops();
                     EndClip();
                     _slow = 1;
                 }

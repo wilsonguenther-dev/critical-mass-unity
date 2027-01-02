@@ -422,7 +422,7 @@ namespace CriticalMass.Runtime.View.Dressing
             // Behind a menu picture no camera shows the world: nothing to pick a detail level for.
             if (_replanning == null && !_replanPending && CriticalMass.Runtime.Flow.MenuCover.WorldHidden) return;
             UpdateLods();
-            if (w.Match != null) ApplyHill(CriticalMass.Runtime.Hud.HillSays.Hill(w));   // never another side than the words
+            if (w.Match != null) ApplyHill(CriticalMass.Runtime.Hud.HillSays.Colour(w));   // never another side than the words
             if (_replanning != null)
             {
                 // the new groups are made under a hidden staging parent, so the old ones draw alone until the swap

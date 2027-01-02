@@ -113,8 +113,8 @@ namespace CriticalMass.Runtime.View.Demo
         public const string Nobody = "Nobody is on the hill", Yours = "Your team holds the hill", Holds = " holds the hill", Tied = "Even: nobody scores", NoScore = "Nobody scores";
 
         /// <summary>The line for the hill as the rules see it: who scores from it now (state), then the fighters on it (bodies, the holder's
-        /// side first, else yours; a side with nobody there is left out).</summary>
-        public static string Words(TeamId mine, HillState state, int azure, int crimson)
+        /// side first, else yours; a side with nobody there is left out). stopped: the holder's own kaiju stops its points.</summary>
+        public static string Words(TeamId mine, HillState state, int azure, int crimson, bool stopped = false)
         {
             if (azure <= 0 && crimson <= 0) return Nobody;
             TeamId theirs = mine == TeamId.Azure ? TeamId.Crimson : TeamId.Azure;
@@ -123,7 +123,7 @@ namespace CriticalMass.Runtime.View.Demo
             if (state == HillState.Azure || state == HillState.Crimson)
             {
                 TeamId owner = state == HillState.Azure ? TeamId.Azure : TeamId.Crimson;
-                head = owner == mine ? Yours : DemoHudWords.TeamName(owner) + Holds;
+                head = stopped ? NoScore : owner == mine ? Yours : DemoHudWords.TeamName(owner) + Holds;
                 first = owner;
             }
             else head = state == HillState.Contested ? Tied : NoScore;
@@ -141,6 +141,7 @@ namespace CriticalMass.Runtime.View.Demo
         static string _line = string.Empty;
         static int _azure = -1, _crimson = -1;
         static HillState _state;
+        static bool _stopped;
         static TeamId _mine;
 
         /// <summary>The line for the board; empty when the switch is off or the picture is not at the hill.</summary>
@@ -151,12 +152,14 @@ namespace CriticalMass.Runtime.View.Demo
         {
             int azure = (int)w.Match.HillCount.Azure, crimson = (int)w.Match.HillCount.Crimson;
             HillState state = w.Match.HillState;
-            if (_line.Length > 0 && azure == _azure && crimson == _crimson && state == _state && mine == _mine) return;
+            bool stopped = Comeback.KaijuBlocking(w) >= 0;
+            if (_line.Length > 0 && stopped == _stopped && azure == _azure && crimson == _crimson && state == _state && mine == _mine) return;
             _azure = azure;
             _crimson = crimson;
             _state = state;
+            _stopped = stopped;
             _mine = mine;
-            _line = Words(mine, state, azure, crimson);
+            _line = Words(mine, state, azure, crimson, stopped);
         }
 
         /// <summary>The wait is over, or the picture is not at the hill: no line.</summary>

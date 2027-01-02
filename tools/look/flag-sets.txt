@@ -160,6 +160,10 @@ tall-walls-on | 1100 | 4 | -demoTour -tourPart tall-walls -tallWalls -noDynamicS
 # compare-films.py big-bang big-bang-on.
 big-bang | 900 | 0 | -demoTour -tourPart big-bang -soundVolume 1 -noDynamicScale -quality High
 big-bang-on | 900 | 0 | -demoTour -tourPart big-bang -bigBang -soundVolume 1 -noDynamicScale -quality High
+# A side's own kaiju on the hill that side holds: no points, and the screen says why. The player's own, then Crimson's, each from above and in third person. The rule is on;
+# his-hill-rule-without is the match without it (-kaijuHillScores), to compare: compare-films.py his-hill-rule-without his-hill-rule.
+his-hill-rule | 900 | 0 | -demoTour -tourPart his-hill-rule -soundVolume 1 -noDynamicScale -quality High
+his-hill-rule-without | 900 | 0 | -demoTour -tourPart his-hill-rule -kaijuHillScores -soundVolume 1 -noDynamicScale -quality High
 # The view from above near, in the middle (as it is) and far, at the same places, and the wheel and the keys that change it. One run has all three.
 zoom-above | 1500 | 0 | -demoTour -tourPart zoom-above -zoomAbove -noDynamicScale -quality High
 # One match from its first second to its results in one film, played by the autopilot. The view is the player's setting: demo-look.yml sets third person for the part

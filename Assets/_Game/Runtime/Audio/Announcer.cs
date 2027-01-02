@@ -419,7 +419,7 @@ namespace CriticalMass.Runtime.Audio
                 q.Enqueue(AnnouncerTrigger.Rally, now);
             }
             // b15 D0: one line, once a match, the first time a team's own Kaiju on the hill cuts its score
-            if (!_kaijuHillCalled && w.Rally != null && Comeback.KaijuBlocking(w) >= 0)
+            if (!_kaijuHillCalled && (w.Rally != null || DemoHooks.KaijuStopsHill(w)) && Comeback.KaijuBlocking(w) >= 0)
             {
                 _kaijuHillCalled = true;
                 q.Enqueue(AnnouncerTrigger.KaijuHill, now);

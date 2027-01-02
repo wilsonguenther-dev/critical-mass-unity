@@ -635,7 +635,7 @@ namespace CriticalMass.Runtime.Hud.Interact
             _kaijuState.color = KaijuColour(s.Kaiju, egg);
 
             // hill
-            _hillDisc.SetFill(s.Hill == HillState.Azure ? CMTokens.Azure.Color : s.Hill == HillState.Crimson ? CMTokens.Crimson.Color :
+            _hillDisc.SetFill(s.HillColour == HillState.Azure ? CMTokens.Azure.Color : s.HillColour == HillState.Crimson ? CMTokens.Crimson.Color :
                 s.Hill == HillState.Contested ? CMTokens.Stone.Color : Navy);
             _hillShare.Fill01 = s.HillShareAzure;
             HudText.Set(_hillA, NumberCache.Int(s.OnHillAzure));
