@@ -26,6 +26,7 @@ falls-feet | falls-feet | - | falls-*, +films
 egg-feels | egg-feels | egg-feels-on | feels-*, +films
 hill-watch | hill-watch | hill-watch-on | watch-*, +films
 egg-trail | egg-trail | egg-trail-on | trail-*, +films
+edge-fall | edge-fall | edge-fall-on | fall-*, +films
 reach-line | reach-line | reach-line-on | reach-*, small-win-*, card-down-*, match-point-close, +films
 my-number | my-number | my-number-on | number-*
 hill-free | hill-free | hill-free-on | free-*
