@@ -338,3 +338,9 @@ Tests: `Assets/_Game/Sim.Tests/Demo/TogetherTests.cs`.
   settings page is never held: "Changing the picture quality..." goes up first and the change follows one frame later. Each rebuild
   writes `[CM.Load] scenery rebuilt in one frame: <ms> ms, quality <a> to <b>, ...; why: ...; where: ...`. `-pretendHot` reports
   heat from a minute after the start, to watch it.
+- **Counting canvas rebuilds without a profiler.** `-canvasCount` prints one `[CM.Canvas]` line a second (`Hud/CanvasCount.cs`):
+  per watched HUD canvas ("depth", "depth tags", "mechanics", "stun", "chevrons") the frames in which one of its own pieces was
+  written (Transform.hasChanged, read and cleared in Canvas.willRenderCanvases), "(moved N)" when the canvas itself moved, and
+  the calls and ms of the engine's `Canvas.BuildBatch` and `PostLateUpdate.PlayerUpdateCanvases` where the player records
+  them ("n/a" otherwise). `-canvasStillAt S` holds the clock for 10 s from match second S, as the film shots do; those lines
+  say STILL. Without the flag nothing is hooked. A canvas that writes only on change shows about 0 in a still second.
