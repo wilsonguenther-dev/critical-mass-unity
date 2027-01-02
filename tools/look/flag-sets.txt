@@ -72,6 +72,9 @@ egg-race-on | 1200 | 0 | -demoTour -tourPart egg-race -eggRace -soundVolume 1 -n
 # A wall of the hill and one at the shrine: whole, one blow (nearly through: two break it), broken, from above and in third person, and the bar with "1 more hit" where
 # he strikes, also at TV size. As the build is.
 cracked-stone | 900 | 0 | -demoTour -tourPart cracked-stone -tourSize 1920x1080 -noDynamicScale -quality High
+# What can be broken, whole, and the rock that cannot, without and with the sign: compare-films.py weak-walls weak-walls-on.
+weak-walls | 900 | 0 | -demoTour -tourPart weak-walls -tourSize 1920x1080 -noDynamicScale -quality High
+weak-walls-on | 900 | 0 | -demoTour -tourPart weak-walls -weakWalls -tourSize 1920x1080 -noDynamicScale -quality High
 # All six classes in one knot on the hill, the same with the sides changed, and a pair, from above and in third person, everybody standing still; without a
 # switch also why-*: the same frame with one thing taken away. Two looks that wait for a yes, each alone: ClearKnot (the colours) and PlayerOnTop (the player
 # over his neighbours): compare-films.py clear-knot clear-knot-on, compare-films.py clear-knot player-on-top.

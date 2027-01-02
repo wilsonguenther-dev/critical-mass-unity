@@ -68,6 +68,9 @@ namespace CriticalMass.Runtime.View.WallDamage
             }
         }
 
+        /// <summary>So many bits of Lines are the crack itself; its branches come after them.</summary>
+        static int SpineBits(int stage) => Mathf.CeilToInt(Through[Mathf.Clamp(stage, 0, 3)] * Steps);
+
         /// <summary>Thick where the blow landed, running out thin.</summary>
         static float Taper(float mouth, float t) => mouth * (0.16f + 0.84f * Mathf.Pow(1f - t, 1.8f));
 
@@ -94,15 +97,15 @@ namespace CriticalMass.Runtime.View.WallDamage
             return new Vector2(d.x * c - d.y * s, d.x * s + d.y * c);
         }
 
-        /// <summary>The cracks laid on the piece v, t at a step: points and triangles, lifted off the stone by lift.</summary>
-        public static void Lay(Vector3[] v, int[] t, int seed, int stage, float lift, List<Vector3> points, List<int> tris)
+        /// <summary>The cracks laid on the piece v, t at a step: points and triangles, lifted off the stone by lift. hair: only the one line without branches, this half as wide (u); 0 = the crack of a blow, by the size of the piece.</summary>
+        public static void Lay(Vector3[] v, int[] t, int seed, int stage, float lift, List<Vector3> points, List<int> tris, float hair = 0f)
         {
             points.Clear();
             tris.Clear();
             if (v.Length == 0 || t.Length < 3) return;
             Vector3 lo = v[t[0]], hi = lo;
             foreach (int i in t) { lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]); }
-            float half = HalfWidth((hi - lo).magnitude);
+            float half = hair > 0f ? hair : HalfWidth((hi - lo).magnitude);
             int count = t.Length / 3;
             var n = new Vector3[count];
             var of = new int[count];
@@ -137,6 +140,7 @@ namespace CriticalMass.Runtime.View.WallDamage
                 }
                 if (from.x > to.x) continue;
                 Lines(from, to, seed + side * 131, stage, half, bits);
+                if (hair > 0f) bits.RemoveRange(SpineBits(stage), bits.Count - SpineBits(stage));
                 for (int k = 0; k < count; k++)
                 {
                     if (of[k] != side) continue;

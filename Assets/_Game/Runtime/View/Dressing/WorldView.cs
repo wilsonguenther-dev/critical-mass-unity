@@ -1830,7 +1830,7 @@ namespace CriticalMass.Runtime.View.Dressing
             bool pad = name.StartsWith(ClearFloor.StartPad, StringComparison.Ordinal), clear = WorldSwitches.On(WorldSwitch.Clear), edges = WorldSwitches.On(WorldSwitch.Edges),
                 pool = PoolsPainted && name.StartsWith(GroundMarks.Shrine, StringComparison.Ordinal), water = WaterLight.On, heal = HealSpot.On && pad,
                 seat = WorldPolish2.On && WorldPolish2.HasWalk(name), ring = ContestedHill.Shown && name.StartsWith(HitLooks2.HillRing, StringComparison.Ordinal),
-                moss = clear && StoneMoss.Wanted(name), roofs = edges && CapDetail.Wanted(name);
+                moss = clear && StoneMoss.Wanted(name), roofs = edges && CapDetail.Wanted(name), grown = Demo.WeakWalls.On && GrownStone.Wanted(name);
             string tiled = WorldPolish2.On && WorldPolish2.TilesRoof(name) ? name : null;
             return d =>
             {
@@ -1840,6 +1840,7 @@ namespace CriticalMass.Runtime.View.Dressing
                 if (heal) HealSpot.Paint(d.V, d.C);
                 if (clear && pad) CalmPad(d.C);
                 if (seat) SeatBlocks(d, name);
+                if (grown) { var all = new List<int>(); foreach (int[] s in d.Subs) all.AddRange(s); GrownStone.Settle(d.V, d.C, all.ToArray()); }
                 if (ring) HitLooks2.InTurns(d.V, d.C);
                 if (edges) MarkWorn(d);
                 if (moss) StoneMoss.Settle(d.V, d.C, d.UV, d.Subs);
