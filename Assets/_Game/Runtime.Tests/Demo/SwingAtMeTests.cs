@@ -37,11 +37,14 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void OnlyABlowThatReachesMeCounts()
         {
             World w = Duel(out int me, out int foe);
-            SwingAtMe.Shape(w, foe, out float reach, out float half);
+            SwingAtMe.SimShape(w, foe, out double range, out double arcDeg);
+            double r = w.Config.Class(w.Actors[me].Cls).Radius, reach = range + r, d = w.X[foe] - w.X[me];
+            // hunt 3 G1: the sim's arc, widened at his real distance (Combat.WidenedCos)
+            double half = Math.Acos(Combat.WidenedCos(arcDeg * 0.5 * Math.PI / 180, r, d));
             Assert.IsTrue(SwingAtMe.Reaches(w, foe, me));
             Assert.IsTrue(SwingAtMe.Any(w, me));
             Assert.IsFalse(SwingAtMe.Reaches(w, me, foe), "I am not swinging");
-            w.Actors[foe].SwingFacing = Math.PI + half + 0.05;
+            w.Actors[foe].SwingFacing = Math.PI + half + 0.02;
             Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "past me");
             w.Actors[foe].SwingFacing = -Math.PI;
             Assert.IsTrue(SwingAtMe.Reaches(w, foe, me), "a turn round the circle changes nothing");
@@ -54,6 +57,38 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Actors[foe].Team = w.Actors[me].Team;
             Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "a friend's");
             Assert.IsFalse(SwingAtMe.Reaches(w, foe, -1), "nobody plays here");
+        }
+
+        /// <summary>hunt 3 G1: the view's answer is the sim's (Combat.ResolveSwing: d <= range + r, and the angle inside the half arc widened
+        /// by asin(r / d) at his real distance), for every class's arc, close in, far out, and either side of each edge.</summary>
+        [Test]
+        public void TheOrangeAnswerIsTheSimsHitTest()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            foreach (ClassId cls in (ClassId[])Enum.GetValues(typeof(ClassId)))
+            {
+                ClassConfig cc = cfg.Class(cls);
+                if (cc == null || cc.AttackRange <= 0) continue;
+                double halfRad = cc.AttackArcDeg * 0.5 * Math.PI / 180, r = cc.Radius;
+                foreach (double d in new[] { 0.6 * r, r, 2 * r, 0.5 * (cc.AttackRange + r), cc.AttackRange + r - 0.01, cc.AttackRange + r + 0.01 })
+                {
+                    double edge = Math.Acos(Combat.WidenedCos(halfRad, r, d));
+                    foreach (double off in new[] { 0, halfRad, edge - 0.01, edge + 0.01, Math.PI - 0.01 })
+                    foreach (bool body in new[] { true, false })
+                    {
+                        bool sim = d <= cc.AttackRange + r && (d * Math.Cos(off)) / d >= (body ? Combat.WidenedCos(halfRad, r, d) : Math.Cos(halfRad)) - 1e-9;
+                        bool view = SwingAtMe.SimArcHolds(cc.AttackRange, halfRad, body, r, d * Math.Cos(off), d * Math.Sin(off), 0);
+                        Assert.AreEqual(sim, view, $"{cls} at {d:0.00} u, {off * 180 / Math.PI:0.0} deg off, body {body}");
+                    }
+                }
+                Assert.IsTrue(SwingAtMe.SimArcHolds(cc.AttackRange, halfRad, true, r, 0, 0, 0), "on top of him: hit, as in the sim");
+            }
+            // the case the hunter found: a Warrior's blow at his shoulder, far outside the drawn wedge, is a hit in the sim
+            ClassConfig war = cfg.Class(ClassId.Warrior);
+            double at = war.AttackArcDeg * 0.5 + 20;
+            Assert.IsTrue(SwingAtMe.SimArcHolds(war.AttackRange, war.AttackArcDeg * 0.5 * Math.PI / 180, true, war.Radius,
+                1.2 * Math.Cos(at * Math.PI / 180), 1.2 * Math.Sin(at * Math.PI / 180), 0), "at the shoulder, 1.2 u away");
         }
 
         [Test]

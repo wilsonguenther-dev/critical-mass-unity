@@ -1,5 +1,6 @@
 using System;
 using CriticalMass.Runtime.View.Anim;
+using CriticalMass.Sim.Config;
 using CriticalMass.Sim.Core;
 using UnityEngine;
 
@@ -55,10 +56,39 @@ namespace CriticalMass.Runtime.View.Effects
             if (w == null || me < 0 || me >= w.ActorCount || i < 0 || i >= w.ActorCount || i == me) return false;
             Actor a = w.Actors[i], m = w.Actors[me];
             if (!a.Alive || !m.Alive || a.Team == m.Team || !a.SwingPending || a.SwingWindup <= 0 || a.SwingTick + a.SwingWindup <= w.Tick) return false;
-            Shape(w, i, out float reach, out float half);
-            double dx = w.X[me] - w.X[i], dz = w.Z[me] - w.Z[i];
-            if (dx * dx + dz * dz > (double)reach * reach) return false;
-            return Math.Abs(Math.IEEERemainder(Math.Atan2(dz, dx) - a.SwingFacing, Math.PI * 2)) <= half;
+            // hunt 3 (G1): the sim's own reach and arc, not the drawn ones: close in, its arc widens by asin(r / d) at his real distance
+            SimShape(w, i, out double range, out double arcDeg);
+            return SimArcHolds(range, arcDeg * 0.5 * Math.PI / 180, Phys.On(w, w.Config.Physics.ArcCoversBody), w.Config.Class(m.Cls).Radius,
+                w.X[me] - w.X[i], w.Z[me] - w.Z[i], a.SwingFacing);
+        }
+
+        /// <summary>hunt 3 (G1): the reach (u, from the swinger's middle to the target's) and the arc (degrees) the sim's
+        /// Combat.ResolveSwing uses for i's swing: a light weapon's row, else the class row; a heavy swing's own shape (MovesHooks, the
+        /// same read the drawn heavy wedge makes). Read-only; a combo step changes the damage only.</summary>
+        public static void SimShape(World w, int i, out double range, out double arcDeg)
+        {
+            ClassId cls = w.Actors[i].Cls;
+            if (B17.MovesRead.HeavySwing(w, i, out _, out _))
+            {
+                MovesHooks.OffenceHeavyShape(w, cls, out range, out arcDeg);
+                return;
+            }
+            LightWeapon lw = LightWeapons.Of(w, cls);
+            range = lw != null ? lw.Range : w.Config.Class(cls).AttackRange;
+            arcDeg = lw != null ? lw.ArcDeg : w.Config.Class(cls).AttackArcDeg;
+        }
+
+        /// <summary>hunt 3 (G1): Combat.ResolveSwing's reach and arc test, line for line (pure): within range + the target's radius r,
+        /// and, unless on top of him, the angle off the facing inside the half arc, widened by Combat.WidenedCos when the arc covers the
+        /// body (ArcCoversBody). dx, dz: from the swinger to the target.</summary>
+        public static bool SimArcHolds(double range, double halfRad, bool body, double r, double dx, double dz, double facing)
+        {
+            double reach = range + r;
+            double d2 = dx * dx + dz * dz;
+            if (d2 > reach * reach) return false;
+            if (d2 <= 1e-12) return true;
+            double dot = (dx * JsMath.Cos(facing) + dz * JsMath.Sin(facing)) / Math.Sqrt(d2);
+            return dot >= (body ? Combat.WidenedCos(halfRad, r, Math.Sqrt(d2)) : JsMath.Cos(halfRad)) - 1e-9;
         }
 
         public static bool Any(World w, int me)
