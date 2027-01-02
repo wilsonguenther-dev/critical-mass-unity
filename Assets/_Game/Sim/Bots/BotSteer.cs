@@ -489,13 +489,14 @@ namespace CriticalMass.Sim.Bots
             double oz;
             if (k.TelegraphIn > 0 && Phys.On(w, cfg.Physics.SlamShockwave))
             {
+                if (DemoHooks.StompUnseen(w, id)) return false;   // demo-hook
                 ox = k.TelegraphX;
                 oz = k.TelegraphZ;
                 double ddx = w.X[id] - ox;
                 double ddz = w.Z[id] - oz;
                 if (ddx * ddx + ddz * ddz > (KaijuTypes.SlamRadius(w) + 0.5) * (KaijuTypes.SlamRadius(w) + 0.5)) return false;
                 int left = (int)Math.Ceiling(k.TelegraphIn * cfg.SimHz - 1e-9);
-                if (Phys.On(w, cfg.Physics.AirDodgesSlam) && w.Actors[id].AirLen == 0 && left >= 1 && left <= Jump.AirTicks(cfg) - 2) output.Jump = true;
+                if (Phys.On(w, cfg.Physics.AirDodgesSlam) && w.Actors[id].AirLen == 0 && left >= 1 && left <= Jump.AirTicks(cfg) - 2 && DemoHooks.StompJumped(w, id)) output.Jump = true;   // demo-hook
             }
             else if (k.MeleeWindupIn > 0 && Phys.On(w, cfg.Physics.KaijuClawCone) && Kaiju.InClawCone(w, id))
             {

@@ -70,6 +70,8 @@ namespace CriticalMass.Sim.Config
 
         /// <summary>A stomp throws fighters off the island and a player can leap off it: DemoHooks.Edge.cs. Fingerprinted only while it is on.</summary>
         public EdgeDemoConfig Edge = new EdgeDemoConfig();
+        /// <summary>Where the grown kaiju stomps and how soon the computer fighters notice it: DemoHooks.Stomp.cs. Fingerprinted only while one of them is on.</summary>
+        public StompDemoConfig Stomp = new StompDemoConfig();
 
         /// <summary>A TNT's own share at the edge and its own fuse: DemoHooks.BigBang.cs. Off; waits for a yes. Fingerprinted only while it is on.</summary>
         public BigBangDemoConfig BigBang = new BigBangDemoConfig();
@@ -94,6 +96,7 @@ namespace CriticalMass.Sim.Config
             c.FairClasses = FairClasses.Clone();
             c.FairClaw = FairClaw.Clone();
             c.Edge = Edge.Clone();
+            c.Stomp = Stomp.Clone();
             c.BigBang = BigBang.Clone();
             return c;
         }
