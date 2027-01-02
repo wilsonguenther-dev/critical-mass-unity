@@ -1,6 +1,19 @@
-# The columns that .github/workflows/sim-columns.yml plays when this branch is pushed: one job a line, at most 10 lines.
+# The columns that .github/workflows/sim-columns.yml plays when this branch is pushed: one job a line, at most 20 lines, 9 at a time.
 # name | player | switches | first seed | matches
 # player:   newcomer, middling or strong; +late0.8 = sees a stomp's warning only after 0.8 s; +still = stands still in its ring
 # switches: off, or any of stompLate stompCrowd stompWide edgeFall joined with +
 # matches:  a multiple of 6 (every seed is played with all six classes), at most 672
-middling-off | middling | off | 0 | 336
+strong-off | strong | off | 0 | 336
+strong-late | strong | stompLate | 0 | 336
+slow-off | middling+late0.8 | off | 0 | 336
+slow-late | middling+late0.8 | stompLate | 0 | 336
+still-off | middling+still | off | 0 | 336
+still-late | middling+still | stompLate | 0 | 336
+newcomer-B-off | newcomer | off | 56 | 336
+newcomer-B-late | newcomer | stompLate | 56 | 336
+newcomer-C-off | newcomer | off | 112 | 336
+newcomer-C-late | newcomer | stompLate | 112 | 336
+middling-fall | middling | edgeFall | 0 | 672
+middling-fall-late | middling | edgeFall+stompLate | 0 | 672
+newcomer-fall | newcomer | edgeFall | 0 | 672
+newcomer-fall-late | newcomer | edgeFall+stompLate | 0 | 672

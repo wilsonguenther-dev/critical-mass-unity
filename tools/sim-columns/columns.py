@@ -19,8 +19,8 @@ def read(path):
         if not ok:
             sys.exit(f'{path}:{n}: not a column')
         out.append(dict(zip(('name', 'player', 'switches', 'first', 'matches'), p)))
-    if not 0 < len(out) <= 10 or len({c['name'] for c in out}) != len(out):
-        sys.exit(f'{path}: 1 to 10 columns, each with its own name')
+    if not 0 < len(out) <= 20 or len({c['name'] for c in out}) != len(out):
+        sys.exit(f'{path}: 1 to 20 columns, each with its own name')
     return out
 
 
