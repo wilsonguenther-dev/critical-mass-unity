@@ -26,6 +26,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Z[foe] = 50;
             Actor a = w.Actors[foe];
             a.Alive = w.Actors[me].Alive = true;
+            w.Actors[me].SpawnProtect = 0;   // he stands on the hill, not on his pad where the match put him
             a.SwingPending = true;
             a.SwingTick = w.Tick;
             a.SwingWindup = 9;
@@ -101,6 +102,29 @@ namespace CriticalMass.Runtime.Tests.Demo
             double at = war.AttackArcDeg * 0.5 + 20;
             Assert.IsTrue(SwingAtMe.SimArcHolds(war.AttackRange, war.AttackArcDeg * 0.5 * Math.PI / 180, true, war.Radius,
                 1.2 * Math.Cos(at * Math.PI / 180), 1.2 * Math.Sin(at * Math.PI / 180), 0), "at the shoulder, 1.2 u away");
+        }
+
+        /// <summary>demo/swing-at-me-3: wherever the blow takes me, the wedge drawn at me holds my middle, and close in my whole body; at the rim it is the plain wedge.</summary>
+        [Test]
+        public void TheWedgeAtMeCoversMeWhereverTheBlowDoes()
+        {
+            World w = Duel(out int me, out int foe);
+            foreach (ClassId cls in (ClassId[])Enum.GetValues(typeof(ClassId)))
+            {
+                ClassConfig cc = w.Config.Class(cls);
+                if (cc == null || cc.AttackRange <= 0) continue;
+                w.Actors[foe].Cls = cls;
+                SwingAtMe.SimShape(w, foe, out double range, out double arcDeg);
+                double r = w.Config.Class(w.Actors[me].Cls).Radius, half = arcDeg * 0.5 * Math.PI / 180, rim = range + r;
+                float least = (float)(half + Math.Asin(r / rim));
+                for (double d = 0.3 * r; d < rim; d += 0.1)
+                {
+                    double blow = Math.Min(Math.PI, half + (d <= r ? Math.PI * 0.5 : Math.Asin(r / d))), drawn = SwingAtMe.HalfAt(w, foe, me, (float)d, least, (float)rim);
+                    Assert.GreaterOrEqual(drawn, blow - 1e-4, $"{cls} at {d:0.0}: as wide as the blow");
+                    if (d > r && d <= SwingAtMe.FullTo * rim) Assert.GreaterOrEqual(drawn, Math.Min(Math.PI, blow + Math.Asin(r / d)) - 1e-4, $"{cls} at {d:0.0}: my whole body");
+                }
+                Assert.AreEqual(least, SwingAtMe.HalfAt(w, foe, me, (float)rim, least, (float)rim), 1e-4f, $"{cls}: nothing more at the rim");
+            }
         }
 
         [Test]

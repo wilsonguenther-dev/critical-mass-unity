@@ -102,6 +102,22 @@ namespace CriticalMass.Runtime.View.Effects
             return dot >= (body ? Combat.WidenedCos(halfRad, r, Math.Sqrt(d2)) : JsMath.Cos(halfRad)) - 1e-9;
         }
 
+        /// <summary>demo/swing-at-me-3: half the angle (radians) of the wedge drawn at me, at this distance from his middle. Close in the sim takes
+        /// me by my body, not by my middle, so a blow at his shoulder is a hit: there the wedge is as wide as the blow and a body more, so that I stand
+        /// inside it and not on its edge. Toward the rim it is the plain wedge (least) again. View only: who is hit is Reaches' answer.</summary>
+        public static float HalfAt(World w, int i, int me, float distance, float least, float rim)
+        {
+            if (!Phys.On(w, w.Config.Physics.ArcCoversBody)) return least;
+            SimShape(w, i, out _, out double arcDeg);
+            double r = w.Config.Class(w.Actors[me].Cls).Radius, body = distance <= r ? Math.PI * 0.5 : Math.Asin(r / distance);
+            double near = Math.Min(1.0, Math.Max(0.0, (rim - distance) / (rim * (1.0 - FullTo))));
+            return Mathf.Max(least, (float)Math.Min(Math.PI, arcDeg * 0.5 * Math.PI / 180 + body * (1.0 + near)));
+        }
+        /// <summary>Up to this share of the rim's distance the wedge has the whole body more.</summary>
+        public const float FullTo = 0.6f;
+        /// <summary>The orange wedge is laid in this many rings from his feet outward, each as wide as HalfAt says.</summary>
+        public const int Rings = 10;
+
         public static bool Any(World w, int me)
         {
             if (w == null) return false;
