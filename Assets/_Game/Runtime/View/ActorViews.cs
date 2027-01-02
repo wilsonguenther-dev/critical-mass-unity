@@ -368,6 +368,12 @@ namespace CriticalMass.Runtime.View
 
             if (slot.Model != null && (!alive || slot.Model.Entry.Key != key))
             {
+                // hunt 3 (U1): a model going back to the pool takes no orange line with it, nor leaves this fighter's slot pointing at it
+                if (Orange(i, slot.Model))
+                {
+                    Wear(slot.Model, null);
+                    _swingModel[i] = null;
+                }
                 Give(slot.Model);
                 slot.Model = null;
             }
@@ -780,6 +786,9 @@ namespace CriticalMass.Runtime.View
             if (_crowdModel != null && i < _crowdModel.Length) _crowdModel[i] = null;   // FindMe and InReach put theirs on again
             if (_reachModel == m) _reachPx = -1f;
         }
+
+        /// <summary>hunt 3 (U1): m wears i's orange line now.</summary>
+        bool Orange(int i, ModelView m) => m != null && _swingModel != null && i >= 0 && i < _swingModel.Length && _swingModel[i] == m;
 
         static void Wear(ModelView m, MaterialPropertyBlock block)
         {
