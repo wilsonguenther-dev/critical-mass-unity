@@ -114,6 +114,10 @@ living-world-timing-low | 1500 | 0 | -worldTour -livingWorld -autoplay -stressHi
 egg-feels | 1300 | 1 | -demoTour -tourPart egg-feels -soundVolume 1 -noDynamicScale -quality High
 egg-feels-on | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolume 1 -noDynamicScale -quality High
 egg-feels-on-low | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolume 1 -noDynamicScale -quality Low
+# The wait after a knock-out (HillWatch, off, waiting for a yes): knocked out far from the hill, near it, on it, and far with reduced motion; pictures at 1 s,
+# 2.5 s, mid-glide, at rest on the hill with its line, and the get-up; without and with -hillWatch, same names: compare-films.py hill-watch hill-watch-on.
+hill-watch | 700 | 0 | -demoTour -tourPart hill-watch -soundVolume 1 -noDynamicScale -quality High
+hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume 1 -noDynamicScale -quality High
 # What the ground's marks cost on Low, beside world-timing-low.
 world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 # Not played by any part now: the menus with the mark of the chosen item before BoldFocus. compare-films.py menus-before cams-ground.
