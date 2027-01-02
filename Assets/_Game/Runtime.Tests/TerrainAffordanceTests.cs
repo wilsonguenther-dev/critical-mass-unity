@@ -551,8 +551,8 @@ namespace CriticalMass.Runtime.Tests
         public void ARaisedBlockCountsItsHitsDownToTheGround()
         {
             GameConfig cfg = GameConfig.CreateDefault();
-            CriticalMass.Runtime.Game.DemoRules.ApplySandbox(cfg);
-            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = CriticalMass.Runtime.Game.DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
+            CriticalMass.Sim.Core.DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Seed = 7, TeamSize = CriticalMass.Sim.Core.DemoRules.TeamSize(cfg), HumanTeam = TeamId.Azure, HumanClass = ClassId.Warrior, Config = cfg });
             MapDef m = w.Map;
             int at = -1;
             for (int i = 0; i < m.Cells.Length && at < 0; i++)
