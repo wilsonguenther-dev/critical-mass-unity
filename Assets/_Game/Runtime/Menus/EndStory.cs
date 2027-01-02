@@ -48,6 +48,9 @@ namespace CriticalMass.Runtime.Menus
         public double LateWindow, LoserWonBackLate;
         /// <summary>Biomass each team fed the egg (units); only when the counts are known.</summary>
         public bool FeedKnown;
+        /// <summary>What is switched on in THIS match (EndStory.Read from its config): a tip or a praise line only names what is on.
+        /// The hut (ore banked, hut levels, the Miner's banking job) is off in the demo (DemoRules.ApplySandbox).</summary>
+        public bool HutOn;
         public int FedAzure, FedCrimson;
         /// <summary>The biggest swing inside SwingWindow seconds: from, to, size, and the team it went to.</summary>
         public bool HasSwing;
@@ -87,7 +90,13 @@ namespace CriticalMass.Runtime.Menus
         public const double SwingWindow = 30.0, SwingLeast = 10.0;
 
         // ---- praise floors ----
+        /// <summary>From here a fact is strong praise; under it (but true) it is still said, behind every strong fact.</summary>
         public const double HillLeast = 5.0, HealLeast = 20.0, DamageLeast = 50.0, LifeLeast = 60.0, NeverDownLeast = 60.0;
+        /// <summary>The least a fact needs to be said at all: a whole second on the hill, a whole point healed or dealt, half a
+        /// minute of one life. Under these it would read as nothing.</summary>
+        public const double LifeSaid = 30.0;
+        /// <summary>A fact under its strong floor loses this much of its weight.</summary>
+        public const int SmallFact = 3;
         /// <summary>A job tip needs this much match: a player who had no time is not told off.</summary>
         public const double JobTipAfter = 120.0;
         public const int StayUpDeaths = 6;
@@ -102,13 +111,14 @@ namespace CriticalMass.Runtime.Menus
 
         /// <summary>Reads the facts of a finished match. tl may be null (then nothing over time is known and nothing over time is said).</summary>
         public static EndFacts Read(MatchTimeline tl, MatchResult winner, TeamId mine, double azure, double crimson, double endTime,
-            double matchSeconds, bool feedKnown, int fedAzure, int fedCrimson)
+            double matchSeconds, bool feedKnown, int fedAzure, int fedCrimson, GameConfig cfg = null)
         {
             var f = new EndFacts
             {
                 Winner = winner, Mine = mine, Azure = azure, Crimson = crimson, EndTime = endTime, MatchSeconds = matchSeconds,
                 Early = matchSeconds > 0 && endTime < matchSeconds - EarlySlack,
                 FeedKnown = feedKnown, FedAzure = fedAzure, FedCrimson = fedCrimson,
+                HutOn = cfg != null && cfg.Depth != null && cfg.Depth.Hut != null && DepthRules.On(cfg, cfg.Depth.Hut.On),
                 WinnerLeadFrom = double.NaN, HatchAt = double.NaN,
             };
             if (tl == null) return f;
@@ -293,22 +303,36 @@ namespace CriticalMass.Runtime.Menus
             {
                 case EndPraise.MultiKO: return s.BestMulti >= 2 ? s.BestMulti : 0;
                 case EndPraise.KnockOuts: return s.Kills;
-                case EndPraise.Hill: return ResultsWords.Whole(s.HillSeconds) >= HillLeast ? ResultsWords.Whole(s.HillSeconds) : 0;
+                case EndPraise.Hill: return ResultsWords.Whole(s.HillSeconds);
                 case EndPraise.Feeds: return s.Feeds;
-                case EndPraise.Heals: return ResultsWords.Whole(s.HealingDone) >= HealLeast ? ResultsWords.Whole(s.HealingDone) : 0;
+                case EndPraise.Heals: return ResultsWords.Whole(s.HealingDone);
                 case EndPraise.Saves: return s.Saves;
                 case EndPraise.Built: return s.StructuresBuilt;
                 case EndPraise.Blown: return s.StructuresBlown;
                 case EndPraise.BlastHits: return s.MultiHits;
-                case EndPraise.Ore: return s.OreBanked;
-                case EndPraise.HutLevels: return s.HutLevelsFunded;
+                case EndPraise.Ore: return f.HutOn ? s.OreBanked : 0;
+                case EndPraise.HutLevels: return f.HutOn ? s.HutLevelsFunded : 0;
                 case EndPraise.KaijuKO: return s.KaijuKOs;
                 case EndPraise.KaijuDamage: return lifeKnown ? ResultsWords.Whole(s.KaijuDamage) : 0;
                 case EndPraise.NeverDown: return s.Deaths == 0 && f.EndTime >= NeverDownLeast ? 1 : 0;
-                case EndPraise.LongestLife: return lifeKnown && s.Deaths > 0 && s.LongestLife >= LifeLeast ? Math.Floor(s.LongestLife) : 0;
-                case EndPraise.Damage: return ResultsWords.Whole(s.Damage) >= DamageLeast ? ResultsWords.Whole(s.Damage) : 0;
+                case EndPraise.LongestLife: return lifeKnown && s.Deaths > 0 && s.LongestLife >= LifeSaid ? Math.Floor(s.LongestLife) : 0;
+                case EndPraise.Damage: return ResultsWords.Whole(s.Damage);
                 case EndPraise.SawItThrough: return 1;
                 default: return 0;
+            }
+        }
+
+        /// <summary>True but under its strong floor: said only behind the strong facts.</summary>
+        public static bool Small(ActorStats s, EndPraise p, in EndFacts f, bool lifeKnown)
+        {
+            double v = Value(s, p, f, lifeKnown);
+            switch (p)
+            {
+                case EndPraise.Hill: return v < HillLeast;
+                case EndPraise.Heals: return v < HealLeast;
+                case EndPraise.Damage: return v < DamageLeast;
+                case EndPraise.LongestLife: return v < LifeLeast;
+                default: return false;
             }
         }
 
@@ -365,11 +389,12 @@ namespace CriticalMass.Runtime.Menus
                 foreach (EndPraise p in Every)
                 {
                     if (Array.IndexOf(picked, p, 0, n) >= 0 || Covered(p, picked, n)) continue;
-                    if (p == EndPraise.SawItThrough && n > 0) continue;   // the fallback only stands alone
+                    // the fallback is true of anyone who got here: it comes last, and stands as the second line only when nothing else is true
                     if (Value(me, p, f, lifeKnown) <= 0) continue;
                     int w = Weight(me != null ? me.Cls : ClassId.Warrior, p);
                     if (w <= 0) continue;
-                    int score = w + (TeamBest(me, all, count, p, f, lifeKnown) ? 4 : 0);
+                    int score = w + (TeamBest(me, all, count, p, f, lifeKnown) ? 4 : 0) - (Small(me, p, f, lifeKnown) ? SmallFact : 0);
+                    if (score < 1) score = 1;
                     if (score > bestScore) { bestScore = score; best = p; }
                 }
                 if (best == EndPraise.None) break;
@@ -388,7 +413,7 @@ namespace CriticalMass.Runtime.Menus
             {
                 case EndPraise.MultiKO: return v == 2 ? "A double knock-out!" : v == 3 ? "A triple knock-out!" : N(v) + " knock-outs in a row!";
                 case EndPraise.KnockOuts: return (v == 1 ? "You knocked out a fighter" : "You knocked out " + N(v) + " fighters") + most;
-                case EndPraise.Hill: return "You held the hill for " + N(v) + " seconds" + most;
+                case EndPraise.Hill: return "You held the hill for " + (v == 1 ? "1 second" : N(v) + " seconds") + most;
                 case EndPraise.Feeds: return (v == 1 ? "You fed the egg once" : "You fed the egg " + N(v) + " times") + most;
                 case EndPraise.Heals: return "You healed " + N(v) + " health" + most;
                 case EndPraise.Saves: return v == 1 ? "You saved a team mate who was nearly down." : "You saved " + N(v) + " team mates who were nearly down.";
@@ -420,7 +445,9 @@ namespace CriticalMass.Runtime.Menus
                     case ClassId.Farmer: if (me.Feeds == 0 && me.Biomass == 0) return EndTip.JobFarmer; break;
                     case ClassId.Healer: if (ResultsWords.Whole(me.HealingDone) == 0) return EndTip.JobHealer; break;
                     case ClassId.Builder: if (me.StructuresBuilt == 0) return EndTip.JobBuilder; break;
-                    case ClassId.Miner: if (me.OreBanked == 0) return EndTip.JobMiner; break;
+                    // the Miner's measured job is banking ore, which needs the hut; where it is off (the demo) his job, opening
+                    // the cracked walls, is not counted, so no job tip is given rather than a false one
+                    case ClassId.Miner: if (f.HutOn && me.OreBanked == 0) return EndTip.JobMiner; break;
                     case ClassId.Demolitions: if (me.StructuresBlown == 0 && me.Kills == 0) return EndTip.JobDemolitions; break;
                     case ClassId.Warrior: if (me.Kills == 0) return EndTip.JobWarrior; break;
                 }

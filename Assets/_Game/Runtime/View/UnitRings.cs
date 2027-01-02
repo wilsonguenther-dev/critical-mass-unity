@@ -229,7 +229,7 @@ namespace CriticalMass.Runtime.View
                 lockT = -1;
                 calm = points = true;
             }
-            float now = Time.unscaledTime;
+            float now = Time.unscaledTime, mine = Demo.FindMe.Ring(Demo.FindMe.Share(w));
             for (int i = 0; i < _styles.Length; i++)
             {
                 int v = i * 4;
@@ -248,7 +248,7 @@ namespace CriticalMass.Runtime.View
                 double gh = map != null ? GroundHeight.At(map, x, z) - BridgeGive.Dip(map, x, z) : 0;
                 Vector3 c = SimSpace.ToWorld(x, gh + Lift, z);
                 _centres[i] = c;
-                float q = s == Style.Enemy ? QuadHalf * RingScale(i, hittable, lockT, now, calm) : QuadHalf;
+                float q = s == Style.Enemy ? QuadHalf * RingScale(i, hittable, lockT, now, calm) : s == Style.Self ? QuadHalf * mine : QuadHalf;
                 _vertices[v] = new Vector3(c.x - q, c.y, c.z - q);
                 _vertices[v + 1] = new Vector3(c.x - q, c.y, c.z + q);
                 _vertices[v + 2] = new Vector3(c.x + q, c.y, c.z + q);

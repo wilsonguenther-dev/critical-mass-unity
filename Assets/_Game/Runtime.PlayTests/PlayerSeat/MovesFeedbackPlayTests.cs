@@ -171,7 +171,7 @@ namespace CriticalMass.Runtime.PlayTests.PlayerSeat
         [Test]
         public void OneCalloutBudgetRules()   // readability-3 items 1, 2
         {
-            Assert.AreEqual(WorldWords.Group("COUNTERED"), WorldWords.Group("INTERRUPTED"), "near-duplicates merge");
+            Assert.AreEqual(WorldWords.Group("COUNTERED"), WorldWords.Group(ActionTags.Interrupted), "near-duplicates merge");
             Assert.AreEqual(WorldWords.Group("COUNTER!"), WorldWords.Group("PUNISH!"));
             Assert.AreNotEqual(WorldWords.Group("COUNTER!"), WorldWords.Group("COUNTERED"), "mine and his are different words");
             Assert.AreEqual(0, WorldWords.Group("BLOCKED"));

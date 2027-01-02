@@ -46,6 +46,7 @@ namespace CriticalMass.Runtime.Game
     /// <item>falls-feet: the foot of two falls and the rock beside it, from above, in third person and from near by (DemoTour.FallsFeet).</item>
     /// <item>clear-knot: all six classes in one knot and a pair, from above and in third person (DemoTour.ClearKnot); once as it is and once with -clearKnot.</item>
     /// <item>egg-feels: a load of ten into the egg by each side, one in the last half minute and the hatch, from above and in third person (DemoTour.EggFeels); once as it is and once with -eggFeels.</item>
+    /// <item>hill-watch: knocked out far from the hill, near it, on it and far with reduced motion; the wait's pictures and the get-up (DemoTour.HillWatch); once as it is and once with -hillWatch.</item>
     /// <item>crowd: 16 against 16 on the hill, one stopped moment on Low, Medium and High.</item>
     /// </list>
     /// The film puts people and the kaiju in place (as DemoTour.Walls does); what they then do comes from the keys and the rules. The camera
@@ -54,7 +55,7 @@ namespace CriticalMass.Runtime.Game
     public sealed partial class DemoTour
     {
         public const string PartFlag = "-tourpart";
-        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet" };
+        public static readonly string[] PartNames = { "menus", "loads", "dig", "slam", "hatch", "hits", "hatch-moment", "breaks", "bridge", "crowd", "camera-hands", "first-minutes", "class-fun", "water", "own-walls", "wall-falls", "clear-screen", "egg-race", "kaiju-side", "find-the-hill", "heal-spot", "class-first", "zoom-above", "in-reach", "cracked-stone", "weak-walls", "clear-knot", "egg-feels", "falls-feet", "hill-watch" };
         /// <summary>The loads in the one picture, from left to right.</summary>
         public static readonly int[] LoadsShown = { 1, 10, 25, 50, 100, 200 };
         public const double HatchBefore = 10, HatchAfter = 15;
@@ -133,6 +134,7 @@ namespace CriticalMass.Runtime.Game
                     else if (parts[i] == "weak-walls") yield return WeakWallsStops();
                     else if (parts[i] == "falls-feet") yield return FallsFeetStops();
                     else if (parts[i] == "egg-feels") yield return EggFeelsStops();
+                    else if (parts[i] == "hill-watch") yield return HillWatchStops();
                     EndClip();
                     _slow = 1;
                 }

@@ -15,6 +15,13 @@ namespace CriticalMass.Runtime.Menus
     /// <summary>What the knocked-out board says (pure).</summary>
     public static class KnockedOutWords
     {
+        /// <summary>Over the faces once he is back (KnockedOutBoard.Stay): a class counts from the next time.</summary>
+        public const string ForNext = "For next time: pick a class, or just move";
+
+        /// <summary>He wants to play: he walks, hits, jumps or does anything else. onBoard: the mouse is on the board, and its click is a choice. Pure.</summary>
+        public static bool Plays(InputFrame f, bool onBoard) =>
+            f.MoveX * f.MoveX + f.MoveZ * f.MoveZ > 0.01 || (f.Attack && !onBoard) || f.Ability || f.Interact || f.Terraform || f.Jump || f.Dodge || f.Guard || f.Cancel;
+
         public const string Title = "Knocked out", By = "Knocked out by", BackIn = "You are back in", Pick = "Come back as a different class", Keys = "Press 1 to 6", BackAs = "Back as: ", Now = "Now", Then = "then";
 
         static readonly string[] Hits =
@@ -91,6 +98,7 @@ namespace CriticalMass.Runtime.Menus
         readonly RectTransform _pad;
         bool _padShown;
         int _secondsShown = -1, _chosen = -1;
+        Text _hillLine;   // hill-watch (KnockedOutBoard.Hill.cs): made the first time the hill has words
 
         public IReadOnlyList<ClassTile> Tiles => _tiles;
         public string WhoText => _who.text;
@@ -176,15 +184,14 @@ namespace CriticalMass.Runtime.Menus
             Line();
         }
 
-        void Line() => HudText.Set(_pick, _told && _at >= 0 ? KnockedOutWords.Says(ClassIds.All[_at]) : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
+        void Line() => HudText.Set(_pick, _told && _at >= 0 ? KnockedOutWords.Says(ClassIds.All[_at]) : _stays ? KnockedOutWords.ForNext : _tv && _chosen >= 0 ? BackAs() : KnockedOutWords.Pick);
 
         /// <summary>TV size: lower, so the fight is seen over it; the class you were has a word on it (BoldFocus on: and gold is not a choice).</summary>
         void Lay(bool on)
         {
             if (_tv == on) return;
             _tv = on;
-            _plank.gameObject.SetActive(!on);
-            _title.gameObject.SetActive(!on);
+            Parts();
             float h = on ? 250f - TvUp : 250f;
             foreach (Transform t in _top)
                 if (t.name != "Wood") ((RectTransform)t).anchoredPosition += new Vector2(0f, on ? TvUp : -TvUp);
@@ -278,6 +285,26 @@ namespace CriticalMass.Runtime.Menus
             _skins.Add(skin);
         }
 
+        bool _stays;
+
+        /// <summary>He is back and has not read the classes yet: their row stays, who did it and the seconds go.</summary>
+        public void Stay()
+        {
+            _stays = true;
+            Parts();
+            Line();
+        }
+
+        void Parts()
+        {
+            _top.gameObject.SetActive(!_stays);
+            _title.gameObject.SetActive(!_stays && !_tv);
+            if (_plank != null) _plank.gameObject.SetActive(!_stays && !_tv);
+            else
+                foreach (Transform t in _root)
+                    if (t != _top && t != _row) t.gameObject.SetActive(!_stays);   // the older look: the plank and its nails
+        }
+
         /// <summary>me is waiting to come back: who did it, from what the match itself recorded.</summary>
         public void Open(World w, int me)
         {
@@ -295,6 +322,8 @@ namespace CriticalMass.Runtime.Menus
             if (KnockedOutWords.ByKaiju(cause)) _face.Show(PictureSlot.PlainStone, PictureSlot.KaijuIcon(w.Kaiju.State), PictureSlot.ForKaiju(w.Kaiju.State));
             else _face.Show(fighter ? PictureSlot.Stone(team) : PictureSlot.PlainStone, UiIcons.Portrait[(int)cls, (int)team], PictureSlot.ForClass(cls, team));
             Shown = true;
+            _stays = false;
+            Parts();
             _was = (int)a.Cls;
             _at = -1;
             _told = false;
@@ -315,6 +344,7 @@ namespace CriticalMass.Runtime.Menus
                 HudText.Set(_unit, KnockedOutWords.Unit(s));
             }
             HudText.Set(_watching, watching);
+            KnockedOutHillLine.Show(ref _hillLine, _watching);   // hill-watch: the hill's line (nothing with the switch off)
             Vector2 at = _home + new Vector2(panel ? -PanelShift : 0f, 0f);
             if (_root.anchoredPosition != at) _root.anchoredPosition = at;
             if (_padShown != Pad) Device();

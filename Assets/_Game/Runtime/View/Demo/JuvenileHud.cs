@@ -4,6 +4,7 @@ using CriticalMass.Runtime.Hud;
 using CriticalMass.Runtime.Hud.Interact;
 using CriticalMass.Runtime.Hud.Style;
 using CriticalMass.Runtime.Hud.Ui;
+using CriticalMass.Runtime.Input;
 using CriticalMass.Runtime.Menu;
 using CriticalMass.Sim.Core;
 using UnityEngine;
@@ -37,6 +38,12 @@ namespace CriticalMass.Runtime.View.Demo
         Canvas _canvas;
         RectTransform _root, _space, _tag, _edge, _arrow, _map;
         Text _tagHint, _distance;
+        ControlDevice _hintFor;
+
+        /// <summary>The camera key ends the following; on a controller that is View, pressed twice (tests).</summary>
+        public static string BackWords(ControlDevice device) => device == ControlDevice.Gamepad ? BackWords(InputGlyphs.ForPath("<Gamepad>/select").Words, true)
+            : BackWords(InputGlyphs.Words("CameraView", device), false);
+        public static string BackWords(string key, bool twice) => key + (twice ? " twice" : string.Empty) + ": back to you";
         HudIcon _edgeIcon, _mapIcon;
         GameHud _hud;
 
@@ -47,7 +54,7 @@ namespace CriticalMass.Runtime.View.Demo
 
             _tag = InteractUi.Centred(_space, "Young Kaiju Name", NameW, NameH);
             MenuUi.Label(_tag, "Name", CMTokens.Ui, UiScale.TypeSmall, Gold, TextAnchor.MiddleCenter, 0f, 0f, 180f, 24f, Name, 2.5f);
-            _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, 0f, 24f, 180f, 20f, "F5: back to you", 2.5f);
+            _tagHint = MenuUi.Label(_tag, "Hint", CMTokens.Ui, UiScale.TypeMin, CMTokens.WarmCream.Color, TextAnchor.MiddleCenter, -40f, 24f, 260f, 20f, "", 2.5f);
             VectorShape point = MenuUi.Shape(_tag, "Point", ShapeKind.TriangleDown, 82f, 44f, 16f, 14f, Gold, 2f);
             point.RimPx = 0f;
 
@@ -128,7 +135,9 @@ namespace CriticalMass.Runtime.View.Demo
             if (inside)
             {
                 _tag.anchoredPosition = local + new Vector2(0f, NameH * 0.5f + up);
-                Show(_tagHint.rectTransform, HintDue(JuvenileFollow.On, DemoHud.PanelOpen));
+                bool hint = HintDue(JuvenileFollow.On, DemoHud.PanelOpen);
+                if (hint && (_hintFor != ControlBindings.ActiveDevice || _tagHint.text.Length == 0)) HudText.Set(_tagHint, BackWords(_hintFor = ControlBindings.ActiveDevice));
+                Show(_tagHint.rectTransform, hint);
                 return;
             }
             int me = LocalSeat.Actor;

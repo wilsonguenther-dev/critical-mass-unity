@@ -10,7 +10,7 @@ namespace CriticalMass.Runtime.Hud.Player
     /// Plan items 13, 16, 18, 28 (P2 "a blocked hit says why", P6 "every button does something"): one word system for
     /// what my press did when it did not do what I wanted, shown WHERE it happened (WorldWords pills):
     /// my swing reached a body and dealt nothing or less (HitBlocked): IMMUNE / PROTECTED / DODGED / WARD / BLOCKED (a wall
-    /// between) / SHIELD -N / TOO CLOSE -N, on the target; my wind-up was cancelled by a stagger (AttackCancel): INTERRUPTED,
+    /// between) / SHIELD -N / TOO CLOSE -N, on the target; my wind-up was cancelled by a stagger (AttackCancel): SWING STOPPED,
     /// on me; a press the sim could not act on (ActionRefused, and the older per-system refusals OreMined &lt; 0, WallBuilt
     /// &lt; 0, DeliverRefused, JumpRefused, BridgeRepaired -2): the reason in plain words per button and class, on me; my
     /// feint: FEINT. Only the local player's events. One identical word a second at most.
@@ -209,7 +209,7 @@ namespace CriticalMass.Runtime.Hud.Player
         public static string JumpRefusal(int code) => code == 2 ? "TOO LATE TO JUMP" : "NO ROOM TO LAND";
         /// <summary>lane S3: the words of SimEventType.AutopilotChanged for the local player (Value 1 took over, 0 handed back).</summary>
         public const string AutopilotOn = "Autopilot on: press any key", AutopilotOff = "You have control";
-        public const string Interrupted = "INTERRUPTED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", HoldsPath = "THIS BLOCK KEEPS THE PATH OPEN", NeedWoodRepair = "NEED WOOD TO REPAIR";
+        public const string Interrupted = "SWING STOPPED", Feint = "FEINT", CantBreak = "CAN'T BREAK", OwnWall = "CAN'T BREAK YOUR OWN WALL", MinerBreaks = "THE MINER CAN BREAK THIS", HoldsPath = "THIS BLOCK KEEPS THE PATH OPEN", NeedWoodRepair = "NEED WOOD TO REPAIR";
 
         static readonly string[] CooldownWords = BuildCooldown();
         static string[] BuildCooldown()

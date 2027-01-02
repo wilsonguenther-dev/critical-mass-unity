@@ -125,9 +125,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             Ring(HillState.Azure, 2, 1, 3, 1);
             Assert.AreEqual("More Azure on the hill: they score", MatchScreenTwo.Chip(s));
             Ring(HillState.Azure, 1, 1, 2, 1);
-            Assert.AreEqual("Warriors count twice: Azure scores", MatchScreenTwo.Chip(s), "as many heads, and still they score");
+            Assert.AreEqual("Azure is stronger there: it scores", MatchScreenTwo.Chip(s), "as many heads, and still they score");
             Ring(HillState.Crimson, 3, 2, 3, 4);
-            Assert.AreEqual("Warriors count twice: Crimson scores", MatchScreenTwo.Chip(s));
+            Assert.AreEqual("Crimson is stronger there: it scores", MatchScreenTwo.Chip(s));
             Ring(HillState.Contested, 2, 1, 2, 2);
             Assert.AreEqual("Both teams are on the hill: no points", MatchScreenTwo.Chip(s));
             Ring(HillState.Azure, 3, 0, 4, 0);
