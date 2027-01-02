@@ -26,6 +26,9 @@ namespace CriticalMass.Runtime.Tests.Demo
             w.Z[foe] = 50;
             Actor a = w.Actors[foe];
             a.Alive = w.Actors[me].Alive = true;
+            // G5 reads his spawn protection: a new world gives every fighter Respawn.ProtectionSeconds at tick 0 (World.InitWorld), and
+            // a protected man takes nothing (Damage.Apply), so the duel starts off the pad, protection spent, as in the middle of a match.
+            a.SpawnProtect = w.Actors[me].SpawnProtect = 0;
             a.SwingPending = true;
             a.SwingTick = w.Tick;
             a.SwingWindup = 9;
@@ -41,6 +44,8 @@ namespace CriticalMass.Runtime.Tests.Demo
             double r = w.Config.Class(w.Actors[me].Cls).Radius, reach = range + r, d = w.X[foe] - w.X[me];
             // hunt 3 G1: the sim's arc, widened at his real distance (Combat.WidenedCos)
             double half = Math.Acos(Combat.WidenedCos(arcDeg * 0.5 * Math.PI / 180, r, d));
+            Assert.IsTrue(CriticalMass.Sim.Grid.SegmentClear.Clear(w.Map, w.X[foe], w.Z[foe], w.X[me], w.Z[me]), "scene: no wall between us");
+            Assert.IsFalse(w.Match.Time < w.Config.Bots.PassiveSeconds, "scene: no passive window under the sandbox rules alone");
             Assert.IsTrue(SwingAtMe.Reaches(w, foe, me));
             Assert.IsTrue(SwingAtMe.Any(w, me));
             Assert.IsFalse(SwingAtMe.Reaches(w, me, foe), "I am not swinging");
