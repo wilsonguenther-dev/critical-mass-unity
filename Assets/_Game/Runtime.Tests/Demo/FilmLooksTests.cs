@@ -7,7 +7,7 @@ namespace CriticalMass.Runtime.Tests.Demo
     /// <summary>The looks a film turns on or, once they have the owners' yes, leaves out; a player's start never changes.</summary>
     public sealed class FilmLooksTests
     {
-        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear, FilmLooks.Loads, FilmLooks.Hatch, FilmLooks.Side, FilmLooks.Knot, FilmLooks.OnTop };
+        static readonly string[] Looks = { FilmLooks.Egg, FilmLooks.Lime, FilmLooks.Fear, FilmLooks.Loads, FilmLooks.Hatch, FilmLooks.Side, FilmLooks.Knot, FilmLooks.OnTop, FilmLooks.Weak };
 
         [Test]
         public void AFilmTurnsALookOn()
@@ -51,6 +51,7 @@ namespace CriticalMass.Runtime.Tests.Demo
             Assert.IsFalse(View.PillarMarks.Default);
             Assert.IsFalse(View.Atmosphere.Backdrop2.Default);
             Assert.IsFalse(View.BridgeGive.Default);
+            Assert.IsFalse(View.Demo.WeakWalls.Default);
         }
 
         [Test]

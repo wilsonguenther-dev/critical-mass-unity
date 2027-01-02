@@ -73,17 +73,9 @@ namespace CriticalMass.Runtime.Game
             for (int i = 0; i < m.Cells.Length; i++)
             {
                 if (m.Cells[i] != Cell.BreakableIntact) continue;
-                double x = i % m.Width + 0.5, z = i / m.Width + 0.5, hill = Far(x, z, m.Hill.X, m.Hill.Z), egg = Far(x, z, m.Shrine.X, m.Shrine.Z), best = double.PositiveInfinity;
+                double x = i % m.Width + 0.5, z = i / m.Width + 0.5, hill = Far(x, z, m.Hill.X, m.Hill.Z), egg = Far(x, z, m.Shrine.X, m.Shrine.Z);
                 if (egg < hill != shrine) continue;
-                Spot? at = null;
-                for (int k = 0; k < 4; k++)
-                {
-                    int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
-                    double up = dx * upX + dz * upZ;
-                    if (up >= best || !All(w, x + dx * 2.5, z + dz * 2.5, 1.6, MapGrid.IsWalkableType) || MapGrid.CellAt(m, (int)Math.Floor(x + dx), (int)Math.Floor(z + dz)) != Cell.Floor) continue;
-                    best = up;
-                    at = new Spot(x, z, x + dx * 1.15, z + dz * 1.15);
-                }
+                Spot? at = Before(w, x, z, upX, upZ);
                 if (at.HasValue) all.Add((shrine ? egg : hill, i, at.Value));
             }
             all.Sort((a, b) => a.D != b.D ? a.D.CompareTo(b.D) : a.Cell.CompareTo(b.Cell));
@@ -91,6 +83,48 @@ namespace CriticalMass.Runtime.Game
             foreach ((double D, int Cell, Spot At) c in all)
                 if (found.Count < Most && !found.Exists(f => Near(c.At.X, c.At.Z, f.X, f.Z, Apart))) found.Add(c.At);
             return found;
+        }
+
+        /// <summary>So far from the middle of a wall's cell stands who looks at it or strikes it.</summary>
+        public const double Stand = 1.15;
+
+        /// <summary>The floor before the cell with this middle, with room to step back and aside; the side nearest the camera where there is a choice.</summary>
+        static Spot? Before(World w, double x, double z, double upX, double upZ)
+        {
+            MapDef m = w.Map;
+            double best = double.PositiveInfinity;
+            Spot? at = null;
+            for (int k = 0; k < 4; k++)
+            {
+                int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                double up = dx * upX + dz * upZ;
+                if (up >= best || !All(w, x + dx * 2.5, z + dz * 2.5, 1.6, MapGrid.IsWalkableType) || MapGrid.CellAt(m, (int)Math.Floor(x + dx), (int)Math.Floor(z + dz)) != Cell.Floor) continue;
+                best = up;
+                at = new Spot(x, z, x + dx * Stand, z + dz * Stand);
+            }
+            return at;
+        }
+
+        /// <summary>The pillars that still stand.</summary>
+        public static List<Spot> Pillars(World w, double upX, double upZ)
+        {
+            var found = new List<Spot>();
+            for (int k = 0; w.Map.Decorations != null && k < w.Map.Decorations.Length; k++)
+                if (w.Topple.Fallen[k] == Topple.Standing && Before(w, w.Map.Decorations[k].Cx + 0.5, w.Map.Decorations[k].Cz + 0.5, upX, upZ) is Spot s) found.Add(s);
+            return found;
+        }
+
+        /// <summary>Rock that never breaks, nearest to a wall of the hill that does.</summary>
+        public static List<Spot> Rock(World w, double upX, double upZ)
+        {
+            MapDef m = w.Map;
+            var found = new List<(double D, Spot At)>();
+            foreach (Spot wall in MapWalls(w, false, upX, upZ))
+                for (int cz = wall.Cz - 6; cz <= wall.Cz + 6; cz++)
+                    for (int cx = wall.Cx - 6; cx <= wall.Cx + 6; cx++)
+                        if (MapGrid.CellAt(m, cx, cz) == Cell.Wall && Before(w, cx + 0.5, cz + 0.5, upX, upZ) is Spot s) found.Add(((cx - wall.Cx) * (cx - wall.Cx) + (cz - wall.Cz) * (cz - wall.Cz), s));
+            found.Sort((a, b) => a.D != b.D ? a.D.CompareTo(b.D) : a.At.Cz != b.At.Cz ? a.At.Cz.CompareTo(b.At.Cz) : a.At.Cx.CompareTo(b.At.Cx));
+            return found.ConvertAll(f => f.At);
         }
 
         /// <summary>Middles of a row of n fighters, gap apart along the screen (right = to the right on the screen), all on open floor.</summary>

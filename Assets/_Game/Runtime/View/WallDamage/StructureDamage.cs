@@ -473,6 +473,14 @@ namespace CriticalMass.Runtime.View.WallDamage
             var chunks = new MeshPiece[cells.Count][];
             for (int c = 0; c < cells.Count; c++)
                 chunks[c] = byLook[0][c] != null ? MeshPieces.TryGrid(byLook[0][c].Mesh, 2, seed + c * 3) : null;
+            if (Demo.WeakWalls.On && byLook[1] == null)
+            {
+                // the whole one wears the sign that it can be broken; the struck one is the plain slice with its crack
+                byLook[1] = byLook[0];
+                byLook[0] = new MeshPiece[cells.Count];
+                for (int c = 0; c < cells.Count; c++)
+                    if (byLook[1][c] != null) byLook[0][c] = new MeshPiece { Mesh = WeakSign.Signed(byLook[1][c].Mesh, seed + c * 13, WeakSign.FootRoom), Pivot = byLook[1][c].Pivot, Size = byLook[1][c].Size, Cracks = byLook[1][c].Cracks };
+            }
             var set = new BreakableCellSet(cells.ToArray(), byLook, chunks, section);
             if (_byCell.Length != mapCells) { _byCell = new BreakableCellSet[mapCells]; _localByCell = new int[mapCells]; }
             for (int c = 0; c < cells.Count; c++)
