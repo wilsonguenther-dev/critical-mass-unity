@@ -243,7 +243,25 @@ namespace CriticalMass.Runtime.Hud
             _clock = Label(rt, "Clock", DemoHudLook.Letters, Size(46, 38), TextAnchor.MiddleCenter, 246f, 48f, 140f);
             _push = new DemoBar(rt, "Push", 186f, 58f, 120f, 10f, CMTokens.Azure.Color, 3f);
             _pushBack = _push.Back;
+            _mine = DemoHudUi.Words(rt, "Mine", CMTokens.Chunky, MinePx, DemoHudLook.You, TextAnchor.MiddleCenter, MineX[0], MineY, 64f, DemoHudWords.You, 2.5f);
             if (MatchScreenTwo.On) BuildChip(rt);
+        }
+
+        // which number is mine: the word from the sign over his head, in its colour, beside the plate of his team and over the "+1"
+        Text _mine;
+        int _mineSeen = -1;
+        public const int MinePx = 24;
+        public const float MineY = 20f;
+        public static readonly float[] MineX = { -34f, 526f };
+
+        void ApplyMine(HudState s)
+        {
+            int t = s.NoHill || !s.HasPlayer ? 2 : s.Team == TeamId.Azure ? 0 : 1;
+            if (t == _mineSeen) return;
+            _mineSeen = t;
+            Changes++;
+            DemoHudUi.Show(_mine, t < 2);
+            if (t < 2) DemoHudUi.At(_mine, CMTokens.Chunky, MinePx, MineX[t], MineY, 64f);
         }
 
         // ---- MatchScreenTwo: who scores, a point that rises, and a clock that says the end is near
@@ -528,6 +546,7 @@ namespace CriticalMass.Runtime.Hud
 
         void ApplyKaiju(HudState s, int corruption, PerTeam fed, bool panel, double matchTime)
         {
+            ReachLine.Show(this, _driver.World, s);   // -reachLine: one line under the score in the last stretch (ReachLine.cs)
             bool shows = !s.NoKaiju && (panel || _eggShows > 0f);
             DemoHudUi.Show(_box[(int)DemoBox.Kaiju], shows);
             if (!shows) return;
@@ -578,7 +597,7 @@ namespace CriticalMass.Runtime.Hud
             Icon(_kaijuIcon, DemoHudWords.KaijuIcon(s.Kaiju, s.Hatched, hot, View.Art.NewKaijuEgg.Purple(corruption)));
             Set(_kaijuWords, MatchScreenTwo.On ? MatchScreenTwo.EggLine(s.Kaiju, s.Hatched, down) : down ? DemoHudWords.DownFor : DemoHudWords.Kaiju(s.Kaiju, s.Hatched));
             if (egg) Set(_kaijuTime, hot ? DemoHudWords.Sec(Mathf.CeilToInt((float)System.Math.Max(0, s.UntilHatch))) : DemoHudWords.Clock(s.UntilHatch));
-            else if (down) Set(_kaijuTime, DemoHudWords.Clock(s.KaijuDownFor));
+            else if (down) Set(_kaijuTime, DemoHudWords.Clock(HonestCard.Clock(s.KaijuDownFor, s.ClockRemaining, s.FreePlay)));
             Set(_fed, MatchScreenTwo.On ? (egg ? MatchScreenTwo.FedLine(fed.Azure, fed.Crimson) : MatchScreenTwo.SideLine(s.Kaiju, down)) : down && DemoHudWords.Nobodys(s.Kaiju) ? DemoHudWords.NobodyNow : down ? DemoHudWords.Kaiju(s.Kaiju, true) : DemoHudWords.Fed(s.Kaiju, s.Hatched, fed.Azure, fed.Crimson));
             Tug(egg && View.Demo.HatchMoment.Now && !EggRace.On, fed.Azure, fed.Crimson);
             Race(egg && EggRace.On, s, fed.Azure, fed.Crimson, hot, matchTime);
@@ -591,7 +610,7 @@ namespace CriticalMass.Runtime.Hud
             }
             Set(_corruptNumber, three ? DemoHudWords.Percent(corruption) : NumberCache.Int(corruption));
             _corruptBar.Set(corruption / (float)DemoHooks.CorruptionMax);
-            Set(_kaijuNote, down ? (View.Demo.KaijuSide.On || SecondHalf.On) && !s.FreePlay && s.KaijuDownFor >= s.ClockRemaining ? DemoHudWords.NotBack : DemoHudWords.WillBeBack : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
+            Set(_kaijuNote, down ? HonestCard.Note(s.KaijuDownFor, s.ClockRemaining, s.FreePlay) : DemoHudWords.Note(s.Kaiju, s.Hatched, corruption));
         }
 
         void Tug(bool on, double azure, double crimson)
@@ -609,7 +628,7 @@ namespace CriticalMass.Runtime.Hud
 
         float _eggShows = 1f, _tagShows = 1f;
 
-        /// <summary>"Hatches in" and "10 sec" side by side in 222: the widths of their boxes, which do not touch, and letters that fill them.</summary>
+        /// <summary>"Egg opens" and "10 sec" side by side in 222: the widths of their boxes, which do not touch, and letters that fill them.</summary>
         public const int EggWordsPx = 27, EggTimePx = 34, EggNumberPx = 30;
         public const float EggWordsW = 124f, EggTimeW = 92f, EggNumberY = 109f, TugTop = 77f;
 
@@ -754,7 +773,8 @@ namespace CriticalMass.Runtime.Hud
 
         void ApplyLoad(World w, HudState s, int load)
         {
-            DemoHudUi.Show(_box[(int)DemoBox.Load], load > 0);
+            // food nothing eats any more: the line has said so and how to drop it, and then the box goes with the prompt
+            DemoHudUi.Show(_box[(int)DemoBox.Load], load > 0 && !(s.Carry == CarryKind.Biomass && _leftover.Done));
             bool dark = s.Carry == CarryKind.Corruption;
             if (load <= 0 || (load == _loadSeen && s.Cls == _loadClass && dark == _loadDark)) return;
             _loadSeen = load;
@@ -853,7 +873,7 @@ namespace CriticalMass.Runtime.Hud
                 Icon(_heart, UiIcons.Heart[team]);
                 Icon(_ability, UiIcons.Ability[cls, team]);
                 DemoHudUi.Show(_lowWord, low);
-                DemoHudUi.Colour(_hp, low ? DemoHudLook.Low : DemoHudLook.Cream);
+                DemoHudUi.Colour(_hp, DemoHudLook.Cream);   // the word beside it and the bar are the warning: the number has to be read
                 _hpBar.Fill.SetFill(low ? DemoHudLook.Low : CMTokens.Team(s.Team));
                 _hpBar.Shine.SetFill(CMTokens.WithAlpha(CMTokens.ParseHex(low ? "#FFD3A8" : team == 0 ? "#C9F8FF" : "#FFD0CC"), 0.7f));
             }
@@ -959,7 +979,7 @@ namespace CriticalMass.Runtime.Hud
         {
             RectTransform rt = _box[(int)DemoBox.Moves];
             if (rt == null) return;
-            bool on = s.HasPlayer && (s.Alive || !Menus.KnockedOutBoard.Shown);
+            bool on = s.HasPlayer && !Menus.KnockedOutBoard.Shown;
             DemoHudUi.Show(rt, on);
             if (!on) return;
             float left = s.Alive && Dodge.On(w) ? (float)MatchSpeed.ToReal((w.Dodges.Ready[LocalSeat.Actor] - w.Tick) / (double)w.Config.SimHz) : 0f;
@@ -1020,7 +1040,7 @@ namespace CriticalMass.Runtime.Hud
             bool still = GameSettings.GuideOn && !hidden && s.HasPlayer && s.Alive && !DemoGuide.Quiet && !BiomassThrow.Aiming && hand == HandJob.None && !DemoPrompts.Station.Fresh && !walk && _stateAsk == null
                 && !(turn && w.Match.Time < CameraTurnHint.FirstSeconds) && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             MoveHint move = MoveHints.Step(w, me, still, !view && !ViewHintGate.ComesSoon(w.Match.Time, pad), Time.deltaTime);
-            if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet) kind = 0;
+            if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet || Menus.KnockedOutBoard.Shown) kind = 0;
             else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; if (BiomassThrow.AtTheEgg) text = DemoHudWords.ToFeed; }
             else if (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)
             {
@@ -1035,9 +1055,9 @@ namespace CriticalMass.Runtime.Hud
                 kind = 3; text = DemoPrompts.Station.Words; action = DemoPrompts.Station.Action; progress = DemoPrompts.Station.Progress;
                 if (load > 0 && s.Carry == CarryKind.Biomass && progress < 0f && text.Length <= ShortWords) count = DemoHooks.Cfg(w).Biomass.TapUnits;   // at the base he may bank it or throw it
             }
-            else if (hand != HandJob.None) { kind = 4; action = "Interact"; text = hand == HandJob.PickUpCrystals ? DemoHudWords.PickUpCrystals : DemoHudWords.PickUpBiomass; }
+            else if (hand != HandJob.None) { kind = 4; action = "Interact"; text = hand == HandJob.PickUpCrystals ? DemoHudWords.PickUpCrystals : s.NewToFood ? DemoHudWords.PickUpBulbs : DemoHudWords.PickUpBiomass; }
             else if (DemoAsks.DigsForNothing(w, me)) { kind = 8; text = DemoGuide.NothingEats; }
-            else if (load > 0 && s.Carry == CarryKind.Biomass) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
+            else if (load > 0 && s.Carry == CarryKind.Biomass && !_leftover.Done) { kind = 5; count = DemoHooks.Cfg(w).Biomass.TapUnits; }
             else if (walk && FirstMinutes.On && GameSettings.GuideOn) { kind = 9; text = DemoHudWords.JustMoveWith; }
             else if (walk) { kind = 9; text = DemoHudWords.MoveWith[s.Team == TeamId.Crimson ? 1 : 0]; }
             else if (turn && w.Match.Time < CameraTurnHint.FirstSeconds) { kind = 10; text = TurnWords(); }
@@ -1303,7 +1323,7 @@ namespace CriticalMass.Runtime.Hud
             }
             bool on = cam != null && me >= 0 && me < w.ActorCount && w.Actors[me].Alive && w.Match.Phase == MatchPhase.Playing && !CriticalMass.Runtime.View.Demo.HatchMoment.FaceToFace(w, _driver.Alpha) &&
                       PxProject.Screen(cam, PxProject.Actor(w, me, _driver.Alpha, HealthBars.Lift), 0f, out px);
-            PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, YouSizeAt(w.Match.Time));
+            PlaceYou(on, px / Mathf.Max(1e-4f, _canvas.scaleFactor), on ? w.Actors[me].Team : TeamId.Azure, _hud.PlayerHud != null && _hud.PlayerHud.Hurt.Low, CriticalMass.Runtime.View.Demo.FindMe.Sign(YouSizeAt(w.Match.Time), CriticalMass.Runtime.View.Demo.FindMe.Share(w)));
         }
 
         // ---------------------------------------------------------------- one frame
@@ -1364,14 +1384,18 @@ namespace CriticalMass.Runtime.Hud
             ApplyGuide(w);
             Seat(panel);
             ApplyScore(s);
+            ApplyMine(s);
             ApplyChip(w, s, dt);
             s.GoalOpen = DemoGuide.GoalOpen;
             s.HasFed = DemoGuide.HasFed;
             s.HasFilled = DemoGuide.HasFilled;
+            s.NewToFood = GameSettings.GuideOn && !FirstMinutes.On && !DemoGuide.HasFed;
             s.Still = HillGuide.Still;
             s.Wins = DemoHudWords.WinsNow(w.Match.Time, FirstMinutes.On && GameSettings.GuideOn);
             string line = _goalHold.Step(w, s, DemoGuide.Step, DemoHudWords.Line(DemoGuide.Step, s, _leftover.Done), dt);
-            line = DigWords.Speak(w, s, line, quiet, dt);
+            string asked = line;
+            line = FirstLines.Speak(w, s, line, quiet, dt);
+            if (ReferenceEquals(line, asked)) line = DigWords.Speak(w, s, line, quiet, dt);
             DemoGuide.Goal = quiet || !s.HasPlayer || !s.Alive ? DemoAsk.None : DemoHudWords.AskOf(line, s.Cls);
             _leftover.Step(DemoHudWords.Leftover(s), !quiet && DemoMessages.Text == null && line == DemoGuide.NoUse, dt);
             if (quiet) GuideHatch.StepAside();
@@ -1383,7 +1407,7 @@ namespace CriticalMass.Runtime.Hud
             ApplyKaiju(s, DemoHooks.CorruptionNumber(w), w.Match.Allegiance, panel, w.Match.Time);
             ApplyLoad(w, s, load);
             ApplyPlayer(s, low, attack, wait, shake, dt);
-            DemoHudUi.Show(_box[(int)DemoBox.Player], s.Alive || !Menus.KnockedOutBoard.Shown);
+            DemoHudUi.Show(_box[(int)DemoBox.Player], !Menus.KnockedOutBoard.Shown);   // it lies where the board is
             ApplyMoves(w, s);
             ApplyPrompt(w, s, load, quiet);
             ApplyWood(w, s);

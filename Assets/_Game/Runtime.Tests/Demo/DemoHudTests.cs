@@ -505,7 +505,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheKaijuBoxSaysWhoItFightsForAfterTheHatch()
         {
-            Assert.AreEqual("Hatches in", DemoHudWords.Kaiju(KaijuState.Egg, false));
+            Assert.AreEqual("Egg opens", DemoHudWords.Kaiju(KaijuState.Egg, false));
             Assert.AreEqual("Fights for Azure", DemoHudWords.Kaiju(KaijuState.Azure, true));
             Assert.AreEqual("Fights for Crimson", DemoHudWords.Kaiju(KaijuState.Crimson, true));
             Assert.AreEqual("Fights everyone", DemoHudWords.Kaiju(KaijuState.Berserk, true));
@@ -548,7 +548,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.Build(root.transform);
                 w.Match.Time = MatchScreenTwo.QuietSeconds + 1;   // the egg box and the news are there
                 v.Apply(w, State(KaijuState.Egg, false), false, false, 0.016f);
-                StringAssert.Contains("Hatches in|1:12|", Shown(v.Box(DemoBox.Kaiju)));
+                StringAssert.Contains("Egg opens|1:12|", Shown(v.Box(DemoBox.Kaiju)));
                 v.Apply(w, State(KaijuState.Azure, true), false, false, 0.016f);
                 string box = Shown(v.Box(DemoBox.Kaiju));
                 StringAssert.Contains(two ? "It fights for Azure" : "Fights for Azure", box);
@@ -686,13 +686,15 @@ namespace CriticalMass.Runtime.Tests.Demo
                     v.SetPrompt(14, MoveHints.JumpWords, "Jump", -1, -1f);
                     Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Jump").Words + " jump over it", v.PromptLine);
                     v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
-                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash", v.PromptLine);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash to get there faster", v.PromptLine);
+                    v.SetPrompt(14, MoveHints.DodgeWords, "Dodge", -1, -1f);
+                    Assert.AreEqual(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words + " dash to dodge", v.PromptLine);
                     v.SetPrompt(15, MoveHints.HitWords, "Attack", -1, -1f);
                     Assert.AreEqual("In reach: " + CriticalMass.Runtime.Input.InputGlyphs.ForAction("Attack").Words + " hit now", v.PromptLine);
                     Assert.LessOrEqual(v.Box(DemoBox.Prompt).sizeDelta.x, DemoHudLayout.PromptMax);
                     v.SetPrompt(14, MoveHints.DashWords, "Dodge", -1, -1f);
                     Assert.Greater(CriticalMass.Runtime.Input.InputGlyphs.ForAction("Dodge").Words.Length, 0);
-                    Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, 300f);
+                    Assert.Less(v.Box(DemoBox.Prompt).sizeDelta.x, 520f, "a key and a reason, not a sentence");
                 });
             }
             finally { CriticalMass.Runtime.Hud.Style.TvSize.Override = null; }
@@ -842,6 +844,29 @@ namespace CriticalMass.Runtime.Tests.Demo
                     for (int i = 0; i < 20; i++) v.Apply(w, still, false, false, 0.016f);
                     Assert.AreEqual(before, v.Changes, "nothing changed");
                 }
+            });
+        }
+
+        /// <summary>One of three newcomers thought the wrong side led, and one could not read his health while it was orange.</summary>
+        [Test]
+        public void MyScoreHasMyNameBesideItAndMyHealthKeepsItsColour([Values] TeamId mine)
+        {
+            WithView((v, w) =>
+            {
+                w.Match.Time = MatchScreenTwo.QuietSeconds + 1;
+                HudState s = State(KaijuState.Egg, false);
+                s.Team = mine;
+                s.HasPlayer = s.Alive = true;
+                s.MaxHp = 100; s.Hp = 12;
+                v.Apply(w, s, false, false, 0.016f);
+                UnityEngine.UI.Text Find(DemoBox b, string name) { foreach (UnityEngine.UI.Text t in v.Box(b).GetComponentsInChildren<UnityEngine.UI.Text>(true)) if (t.name == name) return t; return null; }
+                UnityEngine.UI.Text me = Find(DemoBox.Score, "Mine");
+                Assert.AreEqual(DemoHudWords.You, me.text);
+                Assert.IsTrue(me.gameObject.activeInHierarchy);
+                Vector3 own = Find(DemoBox.Score, "Score " + (mine == TeamId.Azure ? 0 : 1)).transform.position, other = Find(DemoBox.Score, "Score " + (mine == TeamId.Azure ? 1 : 0)).transform.position;
+                Assert.Less((me.transform.position - own).magnitude, (me.transform.position - other).magnitude, "beside my number");
+                Assert.IsTrue(Find(DemoBox.Player, "Low").gameObject.activeInHierarchy, "the word warns");
+                Assert.AreEqual(DemoHudLook.Cream, Find(DemoBox.Player, "Health").color, "and the number is read");
             });
         }
 

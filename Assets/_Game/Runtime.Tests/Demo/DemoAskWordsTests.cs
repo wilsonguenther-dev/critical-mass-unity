@@ -150,7 +150,7 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual("Hold " + key + " to feed the egg", v.PromptLine);
                 v.SetPrompt(13, DemoHudWords.ToFeed, "Interact", -1, -1f);
                 Assert.AreEqual("Keep holding " + key + " to feed the egg", v.PromptLine);
-                foreach (string what in new[] { DemoHudWords.PickUpBiomass, DemoHudWords.PickUpCrystals })
+                foreach (string what in new[] { DemoHudWords.PickUpBulbs, DemoHudWords.PickUpBiomass, DemoHudWords.PickUpCrystals })
                 {
                     v.SetPrompt(4, what, "Interact", -1, -1f);
                     Assert.AreEqual("Hold " + key + " " + what, v.PromptLine);

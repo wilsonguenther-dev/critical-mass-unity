@@ -218,7 +218,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         [Test]
         public void TheWordsOfTheEggBoxDoNotTouch()
         {
-            Assert.Less(100f + DemoHudView.EggWordsW, 322f - DemoHudView.EggTimeW, "Hatches in | 10 sec");
+            Assert.Less(100f + DemoHudView.EggWordsW, 322f - DemoHudView.EggTimeW, "Egg opens | 10 sec");
             Assert.LessOrEqual(DemoHudView.EggNumberY, 118f - 4f, "inside the box");
             Assert.Greater(DemoHudView.EggNumberY - 0.72f * DemoHudView.EggNumberPx, DemoHudView.TugTop + 6f, "under the two-colour bar");
         }

@@ -83,6 +83,8 @@ falls-feet | 600 | 0 | -demoTour -tourPart falls-feet -tourSize 1920x1080 -noDyn
 clear-knot | 900 | 0 | -demoTour -tourPart clear-knot -tourSize 1920x1080 -noDynamicScale -quality High
 clear-knot-on | 900 | 0 | -demoTour -tourPart clear-knot -clearKnot -tourSize 1920x1080 -noDynamicScale -quality High
 player-on-top | 900 | 0 | -demoTour -tourPart clear-knot -playerOnTop -tourSize 1920x1080 -noDynamicScale -quality High
+# The same knot with FindMe (waits for a yes): his ring and sign larger and a thicker line round those beside him; the pair is no crowd and stays as it is.
+find-me-on | 900 | 0 | -demoTour -tourPart clear-knot -findMe -tourSize 1920x1080 -noDynamicScale -quality High
 # What answers when something solid is struck, without the two settings of own-walls: his own wall, a block, the other team's wall until it falls, a hole and a step into it.
 break-things | 700 | 0 | -demoTour -tourPart breaks -noOwnWalls -noHitBlocks -soundVolume 1 -noDynamicScale -quality High
 # On in the demo (-noOwnWalls, -noHitBlocks without): his own wall falls to his own swings, a raised block comes down swing by swing.
@@ -119,6 +121,14 @@ living-world-timing-low | 1500 | 0 | -worldTour -livingWorld -autoplay -stressHi
 egg-feels | 1300 | 1 | -demoTour -tourPart egg-feels -soundVolume 1 -noDynamicScale -quality High
 egg-feels-on | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolume 1 -noDynamicScale -quality High
 egg-feels-on-low | 1300 | 1 | -demoTour -tourPart egg-feels -eggFeels -soundVolume 1 -noDynamicScale -quality Low
+# The wait after a knock-out (HillWatch, off, waiting for a yes): knocked out far from the hill, near it, on it, and far with reduced motion; pictures at 1 s,
+# 2.5 s, mid-glide, at rest on the hill with its line, and the get-up; without and with -hillWatch, same names: compare-films.py hill-watch hill-watch-on.
+hill-watch | 700 | 0 | -demoTour -tourPart hill-watch -soundVolume 1 -noDynamicScale -quality High
+hill-watch-on | 700 | 0 | -demoTour -tourPart hill-watch -hillWatch -soundVolume 1 -noDynamicScale -quality High
+# reach-line: the last stretch staged (catchable, level, out of reach and MATCH POINT, the small win shown, in progress and done), the kaiju down for less
+# and for more than the match has left, and a close finish at 27 s; without and with -reachLine, same names: compare-films.py reach-line reach-line-on.
+reach-line | 900 | 0 | -demoTour -tourPart reach-line -soundVolume 1 -noDynamicScale -quality High
+reach-line-on | 900 | 0 | -demoTour -tourPart reach-line -reachLine -soundVolume 1 -noDynamicScale -quality High
 # What the ground's marks cost on Low, beside world-timing-low.
 world-timing-low-marks | 1500 | 0 | -worldTour -groundMarks -autoplay -stressHill -novsync -noDynamicScale -seed 7 -autoplayTimeout 1400 -quality Low
 # Not played by any part now: the menus with the mark of the chosen item before BoldFocus. compare-films.py menus-before cams-ground.

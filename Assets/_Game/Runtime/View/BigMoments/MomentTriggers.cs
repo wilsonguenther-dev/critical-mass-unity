@@ -344,10 +344,13 @@ namespace CriticalMass.Runtime.View.Moments
                 if (diff > _deficitCrimson) _deficitCrimson = diff;
             }
 
-            if (!_matchPoint && m.Phase == MatchPhase.Playing && !DemoHooks.FreePlay(w) && c.MatchSeconds - now <= MatchPointRemaining && _leader != 0)
+            // -reachLine: MATCH POINT only when the match is truly out of reach (ReachLine.MatchPoint); off, the last 30 s with any lead
+            int pointLead = _leader;
+            if (!_matchPoint && m.Phase == MatchPhase.Playing && !DemoHooks.FreePlay(w) &&
+                (global::CriticalMass.Runtime.Hud.ReachLine.On ? global::CriticalMass.Runtime.Hud.ReachLine.MatchPoint(w, out pointLead) : c.MatchSeconds - now <= MatchPointRemaining && _leader != 0))
             {
                 _matchPoint = true;
-                TeamId t = _leader > 0 ? TeamId.Azure : TeamId.Crimson;
+                TeamId t = pointLead > 0 ? TeamId.Azure : TeamId.Crimson;
                 MomentRequest r = MomentRequest.Of(MomentId.MatchPoint, t);
                 r.PlayerOwned = w.ActorCount > LocalActor && w.Actors[LocalActor].Team == t;
                 r.Tick = w.Tick;

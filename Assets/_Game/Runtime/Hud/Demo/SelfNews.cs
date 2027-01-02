@@ -17,7 +17,7 @@ namespace CriticalMass.Runtime.Hud
         public const double OneMeal = 1;
 
         public static string EggAte(int units) => "The egg ate " + units;
-        public static string ShieldDown(int seconds) => seconds > 0 ? "Shield used up. It is back in " + seconds + (seconds == 1 ? " second" : " seconds") : "Shield used up. It is ready again";
+        public static string ShieldDown(int seconds) => seconds > 0 ? "Shield down: ready again in " + seconds + (seconds == 1 ? " second" : " seconds") : "Shield down: ready again now";
 
         /// <summary>Who or what it was, for the moment he is back: the board that said so may have been up while he looked away. Null when nobody knows.</summary>
         public static string Back(int killer, DamageCause cause, string who)

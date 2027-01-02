@@ -365,7 +365,31 @@ namespace CriticalMass.Runtime.Flow
         }
 
         /// <summary>Results' PLAY AGAIN (focused, one press): the same setup on a new seed, with the short loading screen.</summary>
-        public void PlayAgain() => GameFlow.BeginMatch(GameFlow.LastSetup, true);
+        /// <summary>Play again: the class he was playing when the match ended (a class changed on the pause page included, and one
+        /// picked there still waiting for his next life), so the next spawn, the pause page and the results page agree.</summary>
+        public void PlayAgain()
+        {
+            World w = Driver != null ? Driver.World : null;
+            MatchSetupChoice again = AgainSetup(GameFlow.LastSetup, w);
+            if (again.Class != GameFlow.LastSetup.Class)
+            {
+                // the pause page's pick was confirmed there (it stored it already); the match's own record now follows it
+                ClassSelect.SelectedClass = again.Class;
+                CriticalMass.Runtime.Spectator.ClassSwitch.Clear();
+            }
+            GameFlow.LastSetup = again;
+            GameFlow.BeginMatch(again, true);
+        }
+
+        /// <summary>The setup Play again starts (pure): the last one, with the class the local fighter ends as (a pick waiting for his next
+        /// life first, as the pause page's restart does). A duel keeps its classes: its rematch is the same pairing.</summary>
+        public static MatchSetupChoice AgainSetup(MatchSetupChoice last, World w)
+        {
+            if (w == null || w.ActorCount <= LocalSeat.Actor || last.Mode == MatchMode.Duel) return last;
+            Actor a = w.Actors[LocalSeat.Actor];
+            last.Class = a.PendingClass ?? a.Cls;
+            return last;
+        }
 
         public void ToMainMenu() => GameFlow.ReturnTo(FlowState.Menu);
 

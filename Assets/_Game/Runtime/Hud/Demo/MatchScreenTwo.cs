@@ -55,7 +55,7 @@ namespace CriticalMass.Runtime.Hud
         static readonly string[] Holds = { "Nobody is on the hill", "Azure is on the hill", "Crimson is on the hill", "Both are on the hill" };
         /// <summary>Both teams are in the ring and one of them scores all the same: why. By heads, or, with as many heads or fewer, by a Warrior (MechRules.HillWeight).</summary>
         static readonly string[] More = { "More Azure on the hill: they score", "More Crimson on the hill: they score" },
-            Double = { "Warriors count twice: Azure scores", "Warriors count twice: Crimson scores" };
+            Double = { "Azure is stronger there: it scores", "Crimson is stronger there: it scores" };
         static readonly string[,,] Leads = new string[4, 2, 1000];
         static readonly string[] Tied = new string[4];
 
