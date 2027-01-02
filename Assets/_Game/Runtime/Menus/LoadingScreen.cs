@@ -159,6 +159,8 @@ namespace CriticalMass.Runtime.Menus
         public static LoadingScreen Instance => _instance;
         public static bool IsOpen => _instance != null && _instance._open;
         public static event Action Hidden;
+        /// <summary>a1-faster-start S4: the screen starts its fade (FadeOutSeconds before Hidden): the match may run from here.</summary>
+        public static event Action Lifting;
 
         public Canvas Canvas { get; private set; }
         /// <summary>The progress target (running maximum of reports), 0..1.</summary>
@@ -586,6 +588,7 @@ namespace CriticalMass.Runtime.Menus
                 _closing = true;
                 _closeAt = Time.unscaledTime;
                 _bar.Fill01 = 1f;
+                Lifting?.Invoke();   // a1 S4
             }
         }
 

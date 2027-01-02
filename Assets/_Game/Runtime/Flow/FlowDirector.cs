@@ -111,6 +111,7 @@ namespace CriticalMass.Runtime.Flow
         {
             if (Current == this) Current = null;
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
             if (Input != null && Input.PauseHandler == _onPause) Input.PauseHandler = null;
             MatchEnding.Stop();
         }
@@ -153,7 +154,8 @@ namespace CriticalMass.Runtime.Flow
 
         double _heldPace = -1;
 
-        /// <summary>The loading screen is up (GameFlow.BeginMatch): no sim tick runs until it hides.</summary>
+        /// <summary>The loading screen is up (GameFlow.BeginMatch): no sim tick runs until it starts to fade (a1-faster-start S4:
+        /// the 0.2 s fade no longer waits; the hold itself is unchanged, and Hidden still releases it if no fade came first).</summary>
         void HoldForLoading()
         {
             if (!Menus.LoadingScreen.IsOpen || Driver == null) return;
@@ -161,12 +163,15 @@ namespace CriticalMass.Runtime.Flow
             Driver.TimeScale = 0;
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
             Menus.LoadingScreen.Hidden += ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting += ReleaseLoadingHold;
             Menus.LoadingScreen.WatchBuilt();
         }
 
         void ReleaseLoadingHold()
         {
             Menus.LoadingScreen.Hidden -= ReleaseLoadingHold;
+            Menus.LoadingScreen.Lifting -= ReleaseLoadingHold;
             if (_heldPace >= 0 && Driver != null) Driver.TimeScale = _heldPace;
             _heldPace = -1;
         }
