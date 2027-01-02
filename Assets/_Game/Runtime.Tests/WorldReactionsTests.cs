@@ -221,6 +221,8 @@ namespace CriticalMass.Runtime.Tests
                 "View/B16/JumpRefusedView.cs",
                 // -eggFeels (off): who fed the egg decodes only DeliverBiomass and DeliverCorruption, once per tick, for the ring and the flying food
                 "View/Demo/EggFeelsView.cs",
+                // -eggTrail (off): counts only his own feeds of the egg, once per tick; nothing is pushed
+                "View/Demo/EggTrail.cs",
                 // class moves (dbd80776, 2026-11-22): words, hints, pose holds and foot dust for the moves' own events (GuardBreak,
                 // Lunge, ComboStep, Slide, TravelChanged, a parry's HitBlocked), once per tick; Hit and AttackStart only pick
                 // whose word or hint shows. Nothing is pushed, so there is no WorldForce to subscribe to.
