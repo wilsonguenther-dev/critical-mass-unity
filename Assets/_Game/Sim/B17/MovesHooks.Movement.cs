@@ -359,7 +359,8 @@ namespace CriticalMass.Sim.Core
             return tick < until;
         }
 
-        /// <summary>A slide or its recovery has actor id at this tick, so MovementGroundStep takes the tick before a jump is looked at. Reads only.</summary>
+        /// <summary>A slide or its recovery has actor id when this tick begins. MovementGroundStep then takes the tick before a jump is looked at, but for one: a slide stopped
+        /// by a wall or the rim hands that same tick over to the walk. Nobody leaps in it (DemoHooks.LeapHolds). Reads only.</summary>
         internal static bool SlideHolds(World w, int id, int tick)
         {
             if (w.Moves == null) return false;

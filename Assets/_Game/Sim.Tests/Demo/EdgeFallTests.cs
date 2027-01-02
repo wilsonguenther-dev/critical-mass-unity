@@ -226,6 +226,36 @@ namespace CriticalMass.Sim.Tests.Demo
         }
 
         [Test]
+        public void ASlideThatStopsAtTheRimNeverEndsInALeapInThatSameTick()
+        {
+            World w = DemoKit.Sandbox(77, ClassId.Farmer, c => { c.Depth.Demo.Edge.On = true; c.Depth.Moves.Slide = true; });
+            DemoKit.Run(w, 6 * Hz, DemoKit.Still());
+            w.Demo.Roster.Frozen = true;
+            Put(w, 0);
+            DemoKit.Run(w, 10, Out());
+            DemoKit.Run(w, 1, Out(true));
+            DemoKit.Run(w, 8, Out());
+            Assert.IsTrue(DemoHooks.NextPressLeaps(w, 0), "without a slide the next press leaps");
+
+            MovementMovesState m = w.Moves.Movement;
+            m.SlideStart[0] = w.Tick;   // in the middle of a slide, straight at the rim he stands at
+            m.SlideDirX[0] = 0;
+            m.SlideDirZ[0] = -1;
+            Assert.IsFalse(DemoHooks.NextPressLeaps(w, 0), "no warning is up");
+            DemoKit.Run(w, 1, Out(true));
+            Assert.AreEqual(-1, m.SlideStart[0], "the rim stopped the slide, and the walk had the same tick");
+            Assert.IsTrue(w.Actors[0].Alive, "so the press in it is no leap");
+            Assert.AreEqual(0, w.Actors[0].AirLen);
+
+            Assert.IsTrue(DemoHooks.NextPressLeaps(w, 0), "the next tick is like any other: the warning is up");
+            DemoKit.Run(w, 1, Out());
+            Assert.IsTrue(w.Actors[0].Alive, "the press that was refused does not come back as a leap");
+            Assert.IsTrue(DemoHooks.NextPressLeaps(w, 0));
+            DemoKit.Run(w, 1, Out(true));
+            Assert.IsFalse(w.Actors[0].Alive, "a new press leaps");
+        }
+
+        [Test]
         public void AMatchThatIsAskedEveryTickIsTheSameMatch()
         {
             World a = Match(true), b = Match(true);
