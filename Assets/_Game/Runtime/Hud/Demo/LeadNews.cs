@@ -12,7 +12,7 @@ namespace CriticalMass.Runtime.Hud
         /// <summary>From one such banner to the next (match seconds), and how many points ahead is a lead.</summary>
         public const double Every = 10, Ahead = 1;
         public const float Seconds = 3f, EggSeconds = 5f;
-        public const string EggIsFor = "Feed the egg most: its kaiju fights for your team";
+        public const string EggIsFor = FirstLines.EggBeat;
 
         static readonly string[] Takes = { "Azure takes the lead", "Crimson takes the lead" };
         public static string Words(TeamId t) => Takes[t == TeamId.Azure ? 0 : 1];

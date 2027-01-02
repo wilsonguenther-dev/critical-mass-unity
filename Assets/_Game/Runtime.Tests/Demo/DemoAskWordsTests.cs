@@ -149,14 +149,14 @@ namespace CriticalMass.Runtime.Tests.Demo
                 v.SetPrompt(12, DemoHudWords.ToFeed, "Interact", -1, -1f);
                 Assert.AreEqual("Hold " + key + " to feed the egg", v.PromptLine);
                 v.SetPrompt(13, DemoHudWords.ToFeed, "Interact", -1, -1f);
-                Assert.AreEqual("Keep holding " + key + " to feed the egg", v.PromptLine);
+                Assert.AreEqual("Hold " + key + " to feed the egg", v.PromptLine, "one prompt for feeding");
                 foreach (string what in new[] { DemoHudWords.PickUpBulbs, DemoHudWords.PickUpBiomass, DemoHudWords.PickUpCrystals })
                 {
                     v.SetPrompt(4, what, "Interact", -1, -1f);
                     Assert.AreEqual("Hold " + key + " " + what, v.PromptLine);
                 }
-                v.SetPrompt(1, DemoHudWords.ToFeed, null, 8, -1f);
-                Assert.AreEqual("Let go to feed the egg: 8", v.PromptLine);
+                v.SetPrompt(1, null, null, 8, -1f);
+                Assert.AreEqual("Let go to throw all 8", v.PromptLine, "a throw is a throw, at the egg too");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

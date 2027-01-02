@@ -346,7 +346,7 @@ namespace CriticalMass.Runtime.View.Moments
 
             // -reachLine: MATCH POINT only when the match is truly out of reach (ReachLine.MatchPoint); off, the last 30 s with any lead
             int pointLead = _leader;
-            if (!_matchPoint && m.Phase == MatchPhase.Playing && !DemoHooks.FreePlay(w) &&
+            if (!_matchPoint && m.Phase == MatchPhase.Playing && !DemoHooks.FreePlay(w) && !global::CriticalMass.Runtime.Hud.DemoHud.Active &&   // round 2: never explained to a first match: not shown
                 (global::CriticalMass.Runtime.Hud.ReachLine.On ? global::CriticalMass.Runtime.Hud.ReachLine.MatchPoint(w, out pointLead) : c.MatchSeconds - now <= MatchPointRemaining && _leader != 0))
             {
                 _matchPoint = true;

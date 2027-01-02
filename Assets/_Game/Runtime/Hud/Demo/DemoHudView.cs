@@ -336,7 +336,7 @@ namespace CriticalMass.Runtime.Hud
             for (int t = 0; t < 2; t++)
             {
                 bool on = t == _plusTeam && _plusAge < PlusSeconds;
-                DemoHudUi.Show(_plus[t], on);
+                DemoHudUi.Show(_plus[t], false);   // round 2: a bare +1 was never explained: out
                 if (!on) continue;
                 float k = _plusAge / PlusSeconds;
                 _plus[t].canvasRenderer.SetAlpha(Mathf.Clamp01((1f - k) * 2.5f));
@@ -1069,7 +1069,7 @@ namespace CriticalMass.Runtime.Hud
                 && !(turn && w.Match.Time < CameraTurnHint.FirstSeconds) && !CriticalMass.Runtime.View.Demo.HatchMoment.NoHints(w, 1);
             MoveHint move = MoveHints.Step(w, me, still, !view && !ViewHintGate.ComesSoon(w.Match.Time, pad), Time.deltaTime);
             if (hidden || !s.HasPlayer || !s.Alive || DemoGuide.Quiet || Menus.KnockedOutBoard.Shown) kind = 0;
-            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; if (BiomassThrow.AtTheEgg) text = DemoHudWords.ToFeed; }
+            else if (BiomassThrow.Aiming) { kind = BiomassThrow.All ? 1 : 2; count = BiomassThrow.Units; }   // round 2: feeding has one prompt, Hold E; a throw is a throw
             else if (hand == HandJob.FeedBiomass || hand == HandJob.FeedCrystals)
             {
                 kind = feeding <= 0 && Time.unscaledTime - _shortPressAt < 3f ? 13 : 12; action = "Interact"; text = DemoHudWords.ToFeed;
