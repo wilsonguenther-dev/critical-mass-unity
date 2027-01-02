@@ -293,7 +293,8 @@ namespace CriticalMass.Runtime.Game
             {
                 _playerLevel = level;
                 _playerAt = Time.frameCount + 1;
-                ShowNotice(QualityLine, 3f);
+                _qualityUntil = Time.realtimeSinceStartup + QualityNotice.Seconds;
+                _qualityPage = PageNow();
                 return;
             }
             if (level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, true);
@@ -476,13 +477,19 @@ namespace CriticalMass.Runtime.Game
 
         readonly TierWait _tierWait = new TierWait();
         int _playerLevel = -1, _playerAt;
+        static float _qualityUntil = -1f;
+        static int _qualityPage;
+        static int PageNow() => QualityNotice.Page((int)Flow.GameFlow.State, CriticalMass.Runtime.Menu.PauseMenu.AnyOpen, CriticalMass.Runtime.Menu.PauseMenu.SettingsShown);
         bool _playerNow;
         static FrameGovernor _me;
 
         static QuietMoment QuietNow()
         {
             Flow.FlowState f = Flow.GameFlow.State;
-            return TierWait.Moment(false, Menus.LoadingScreen.Opaque, f == Flow.FlowState.Results, CriticalMass.Runtime.Menu.PauseMenu.AnyOpen,
+            // hunt 2 (F1): results and pause count only once their page is fully faded in; closed before that, the rebuild stays owed
+            // to the next quiet moment (the next match is built at it between scenes in any case).
+            bool results = f == Flow.FlowState.Results && Flow.FlowDirector.Current != null && Flow.FlowDirector.Current.Results.FullyShown;
+            return TierWait.Moment(false, Menus.LoadingScreen.Opaque, results, CriticalMass.Runtime.Menu.PauseMenu.Opaque,
                 f == Flow.FlowState.Match || f == Flow.FlowState.Off);
         }
 
@@ -516,6 +523,10 @@ namespace CriticalMass.Runtime.Game
 
         void UpdateThermal()
         {
+            // hunt 2 (T1): his own pick waits a frame for its line (SetLevel, player). Until it is in force a heat step would be taken
+            // from the level he is leaving and then overwritten by his pick; the next check (0.5 s) steps down from his pick instead.
+            // LandTier puts the pick in force next frame whatever happens here, so nothing is stranded.
+            if (_playerLevel >= 0) return;
             bool hot = _thermal >= 2 || _pretendHot && Time.realtimeSinceStartup > 60f;
             if (hot && !_thermalDropped && _baseLevel > 0)
             {
@@ -677,10 +688,16 @@ namespace CriticalMass.Runtime.Game
 
             string notice = null;
             if (_notice != null && Time.realtimeSinceStartup < _noticeUntil) notice = _notice;
+            if (_qualityUntil > 0f)
+            {
+                if (QualityNotice.Stays(Time.realtimeSinceStartup, _qualityUntil, _qualityPage, PageNow())) notice = QualityNotice.Add(notice, QualityLine);
+                else _qualityUntil = -1f;
+            }
             if (AutoplayArgs.StoppedNotice != null && Time.realtimeSinceStartup < AutoplayArgs.StoppedNoticeUntil)
                 notice = (notice != null ? notice + "\n" : "") + AutoplayArgs.StoppedNotice;
             if (SystemEvents.Notice != null) notice = (notice != null ? notice + "\n" : "") + SystemEvents.Notice;
             _gui.Notice = notice;
+            if (notice != null) _gui.MenuUp = Menus.MenuGate.AnyOpen || Flow.GameFlow.State != Flow.FlowState.Match && Flow.GameFlow.State != Flow.FlowState.Off;
             _gui.enabled = notice != null;
         }
 
@@ -742,6 +759,8 @@ namespace CriticalMass.Runtime.Game
     public sealed class FrameGovernorGui : MonoBehaviour
     {
         public string Notice;
+        /// <summary>hunt 2 (F3): a menu with a title band is up: the box goes under the band.</summary>
+        public bool MenuUp;
         GUIStyle _style;
 
         void OnGUI()
@@ -751,7 +770,7 @@ namespace CriticalMass.Runtime.Game
             if (_style == null) _style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             _style.fontSize = Mathf.RoundToInt(Mathf.Max(18f, 24f * s));   // a1-calm-drop: the reading floor (24 at 1080p, 18 at the least)
             float w = 760 * s, line = Mathf.Max(_style.fontSize * 1.3f, 30f * s);
-            GUI.Box(new Rect((Screen.width - w) / 2f, 18 * s, w, (Notice.Contains("\n") ? 2f : 1f) * line + 14f * s), Notice, _style);
+            GUI.Box(new Rect((Screen.width - w) / 2f, QualityNotice.Top(MenuUp, s), w, QualityNotice.Lines(Notice) * line + 14f * s), Notice, _style);
         }
     }
 }

@@ -33,6 +33,7 @@ namespace CriticalMass.Runtime.Hud.Player
             public bool Row;
             public int Key;
             public bool Active;
+            public float Side;   // which side of the tag it came up on; it stays there (0 = not yet)
             public int Rank;   // mv-6: the word's priority (Rank) while MovesCap is on
             public string Word;   // mv-6 readability-3: the words shown (merge groups)
         }
@@ -119,6 +120,7 @@ namespace CriticalMass.Runtime.Hud.Player
             }
             s.Rank = rank;
             s.Active = true;
+            s.Side = 0f;
             s.Age = 0f;
             s.Life = seconds;
             s.Actor = actor;
@@ -329,7 +331,9 @@ namespace CriticalMass.Runtime.Hud.Player
                     {
                         // readability-3 item 1: BESIDE the name tag (its height, clear of the name and the bar under it), on
                         // the side away from the other fighter of the pair (me / my opponent), never above the tag
-                        float side = SideFor(w, s.Actor, alpha, cam, hp);
+                        // in the demo it stays on the side it came up on: with a new opponent every half second it jumped over the fight
+                        if (s.Side == 0f || !DemoHud.Active) s.Side = SideFor(w, s.Actor, alpha, cam, hp);
+                        float side = s.Side;
                         float half = s.Rt.sizeDelta.x * 0.5f * s.Rt.localScale.x;   // a word drawn larger keeps clear of the tag too
                         s.Rt.anchoredPosition = hp / scale + new Vector2(side * (UnitStack.NameHalfWMax * tag + 8f + half), 0f);
                     }

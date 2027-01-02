@@ -26,6 +26,32 @@ namespace CriticalMass.Runtime.Tests
             Assert.AreEqual(1f, SwingTelegraph.Strength(1f, 0.5f));
         }
 
+        /// <summary>The Healer's lantern: brighter and wider with every picture until the hit, and gone a quarter of a second after it.</summary>
+        [Test]
+        public void TheLanternGrowsUntilTheHitAndFallsBack()
+        {
+            const double windup = 0.2;
+            float last = 0f;
+            for (int k = 0; k <= 12; k++)
+            {
+                float now = LanternLight.Amount(k / 60.0, windup, true);
+                Assert.Greater(now, last, "picture " + k);
+                Assert.Greater(LanternLight.Radius(now), LanternLight.Radius(last));
+                last = now;
+            }
+            Assert.AreEqual(1f, last, 1e-4f, "fullest on the hit");
+            for (int k = 13; k <= 25; k++)
+            {
+                float now = LanternLight.Amount(k / 60.0, windup, false);
+                Assert.Less(now, last, "and back, picture " + k);
+                last = now;
+            }
+            Assert.AreEqual(0f, LanternLight.Amount(windup + LanternLight.FallSeconds, windup, false));
+            Assert.AreEqual(0f, LanternLight.Amount(0.1, windup, false), "a swing knocked out of her hands gives no light");
+            Assert.AreEqual(0f, LanternLight.Amount(-1, windup, false), "nor does one she never made");
+            Assert.LessOrEqual(LanternLight.Alpha(1f, 1f, true), SwingTelegraph.ReducedEdgeCap);
+        }
+
         [Test]
         public void ReducedFlashingIsASteadyCappedGlow()
         {

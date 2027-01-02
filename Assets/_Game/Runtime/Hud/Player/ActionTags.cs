@@ -54,7 +54,7 @@ namespace CriticalMass.Runtime.Hud.Player
         {
             switch (code)
             {
-                case PlayerReasons.BlockedSpawnProtect: return "Just back: can't be hurt";
+                case PlayerReasons.BlockedSpawnProtect: return "Safe: just back";
                 case PlayerReasons.BlockedDodge: return "Dodged";
                 case PlayerReasons.BlockedWard: return "WARD";
                 case PlayerReasons.BlockedWall: return "Wall in the way";

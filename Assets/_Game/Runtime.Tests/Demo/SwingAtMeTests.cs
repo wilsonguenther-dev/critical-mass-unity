@@ -1,0 +1,82 @@
+using System;
+using CriticalMass.Runtime.Game;
+using CriticalMass.Runtime.View.Effects;
+using CriticalMass.Sim.Config;
+using CriticalMass.Sim.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CriticalMass.Runtime.Tests.Demo
+{
+    /// <summary>The blow that is coming at me stands alone: only a swing that will reach me is orange, the others leave the ground free, and
+    /// my own gives way only while an orange one is up.</summary>
+    public sealed class SwingAtMeTests
+    {
+        static World Duel(out int me, out int foe)
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            DemoRules.ApplySandbox(cfg);
+            World w = World.CreateWorld(new WorldOptions { Config = cfg, Seed = 7, TeamSize = DemoRules.TeamSize(cfg) });
+            me = 0;
+            foe = -1;
+            for (int i = 0; i < w.ActorCount && foe < 0; i++) if (w.Actors[i].Team != w.Actors[0].Team) foe = i;
+            w.X[me] = w.Z[me] = 50;
+            SwingAtMe.Shape(w, foe, out float reach, out _);
+            w.X[foe] = 50 + reach * 0.8;
+            w.Z[foe] = 50;
+            Actor a = w.Actors[foe];
+            a.Alive = w.Actors[me].Alive = true;
+            a.SwingPending = true;
+            a.SwingTick = w.Tick;
+            a.SwingWindup = 9;
+            a.SwingFacing = Math.PI;   // at me
+            return w;
+        }
+
+        [Test]
+        public void OnlyABlowThatReachesMeCounts()
+        {
+            World w = Duel(out int me, out int foe);
+            SwingAtMe.Shape(w, foe, out float reach, out float half);
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me));
+            Assert.IsTrue(SwingAtMe.Any(w, me));
+            Assert.IsFalse(SwingAtMe.Reaches(w, me, foe), "I am not swinging");
+            w.Actors[foe].SwingFacing = Math.PI + half + 0.05;
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "past me");
+            w.Actors[foe].SwingFacing = -Math.PI;
+            Assert.IsTrue(SwingAtMe.Reaches(w, foe, me), "a turn round the circle changes nothing");
+            w.X[foe] = 50 + reach + 0.05;
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "I stepped out of it");
+            w.X[foe] = 50 + reach - 0.05;
+            w.Actors[foe].SwingWindup = 0;
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "no wind-up left");
+            w.Actors[foe].SwingWindup = 9;
+            w.Actors[foe].Team = w.Actors[me].Team;
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, me), "a friend's");
+            Assert.IsFalse(SwingAtMe.Reaches(w, foe, -1), "nobody plays here");
+        }
+
+        [Test]
+        public void TheGroundBelongsToTheOneAtMe()
+        {
+            Assert.AreEqual(1f, SwingAtMe.GroundShare(true, true, false, 0f));
+            Assert.AreEqual(0f, SwingAtMe.GroundShare(true, false, false, 1f), "somebody else's swing leaves the ground free");
+            Assert.AreEqual(1f, SwingAtMe.GroundShare(true, false, true, 1f), "mine, with nothing coming at me, is as it was");
+            Assert.AreEqual(0f, SwingAtMe.GroundShare(true, false, true, 0f), "mine gives way");
+            foreach (bool at in new[] { false, true }) foreach (bool mine in new[] { false, true })
+                Assert.AreEqual(1f, SwingAtMe.GroundShare(false, at, mine, 0f), "-paleSwings: everything as before");
+        }
+
+        [Test]
+        public void TheWarningIsOrangeAndKeepsTheCapOfReducedFlashing()
+        {
+            SwingTelegraph hot = SwingTelegraph.Warning(false), calm = SwingTelegraph.Warning(true), before = SwingTelegraph.For(true, false);
+            Color.RGBToHSV(hot.Fill, out float hue, out float sat, out _);
+            Assert.That(hue * 360f, Is.InRange(20f, 50f), "orange, not the TNT's red");
+            Assert.Greater(sat, 0.7f);
+            Assert.AreEqual(before.GrowOut, hot.GrowOut, 1e-6f, "at full strength");
+            Assert.LessOrEqual(calm.LeadA, SwingTelegraph.ReducedEdgeCap);
+            Assert.LessOrEqual(calm.EdgeA, SwingTelegraph.ReducedEdgeCap);
+        }
+    }
+}

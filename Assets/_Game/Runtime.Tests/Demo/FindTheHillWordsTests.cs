@@ -89,9 +89,9 @@ namespace CriticalMass.Runtime.Tests.Demo
         public void WhatWinsIsSaidInTheFirstTenSeconds([Values] bool jobs)
         {
             FirstMinutes.Override = jobs;
-            Assert.AreEqual("Hold the hill. Most time there wins", DemoHudWords.Wins(TeamId.Azure, 480));
-            Assert.AreEqual("Hold the hill. Most time there wins", DemoHudWords.Wins(TeamId.Azure, 473));
-            Assert.AreEqual("Hold the hill. Most time there wins", DemoHudWords.Wins(TeamId.Crimson, 55));
+            Assert.AreEqual("Hold the hill. Most points wins", DemoHudWords.Wins(TeamId.Azure, 480));
+            Assert.AreEqual("Hold the hill. Most points wins", DemoHudWords.Wins(TeamId.Azure, 473));
+            Assert.AreEqual("Hold the hill. Most points wins", DemoHudWords.Wins(TeamId.Crimson, 55));
             Assert.AreSame(DemoHudWords.Wins(TeamId.Azure, 480), DemoHudWords.Wins(TeamId.Azure, 479), "built once");
             int said = 0;
             for (double t = 0; t < 60; t += 0.5)

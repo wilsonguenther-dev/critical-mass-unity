@@ -191,7 +191,7 @@ namespace CriticalMass.Runtime.Tests.Demo
         {
             Assert.AreEqual("Not on the hill", GhostBlock.Reason(BuilderWalls.RefusedKeepOut, AffordanceScan.HillKeepoutWord));
             Assert.AreEqual("Too close to the egg", GhostBlock.Reason(BuilderWalls.RefusedKeepOut, WhyNot.PlaceSmall(KeepOut.Egg)));
-            Assert.AreEqual("Too close to a bulb", GhostBlock.Reason(BuilderWalls.RefusedKeepOut, WhyNot.PlaceSmall(KeepOut.Bulb)));
+            Assert.AreEqual("Too close to biomass", GhostBlock.Reason(BuilderWalls.RefusedKeepOut, WhyNot.PlaceSmall(KeepOut.Bulb)));
         }
     }
 }

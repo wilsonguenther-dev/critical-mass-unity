@@ -170,6 +170,6 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
-        public void TheFirstWordRanksLikeTheSmallOne() => Assert.AreEqual(WorldWords.Rank("BLOCKED"), WorldWords.Rank(ActionTags.FirstBlockWord));
+        public void TheFirstWordRanksLikeTheSmallOne() => Assert.AreEqual(WorldWords.Rank(ActionTags.Blocked), WorldWords.Rank(ActionTags.FirstBlockWord));
     }
 }
