@@ -4,7 +4,7 @@ Every tuning field the sim reads from `GameConfig`, found by reflection (`Assets
 
 Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report workflow, mode tuning-index)`. `TuningIndexTests` fails when a field has no row here. Paths work as `--set Path=Value` switches for the balance report.
 
-1221 fields.
+1223 fields.
 
 ## (top level)
 
@@ -1243,7 +1243,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.SightRange` | 18 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.SightMemory` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.ScoutAfter` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | When none of them has seen him for this long after he came to life, one goes to look: at the egg, where the food goes, then at the bushes of his side. 0 = off. |
-| `Depth.Demo.Bots.FirstLife` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and easiest within FirstNear, or the one he strikes; the others keep to their own work and ... |
+| `Depth.Demo.Bots.FirstLife` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | For this many seconds of the match, or until the player has knocked out an enemy: one enemy at a time fights him, the nearest and easiest within FirstNear, or the one who strikes him; the others keep to their own work... |
 | `Depth.Demo.Bots.FirstNear` | 10 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstLevel` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstFarmer` | 0 | int | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | ... and this many against a Farmer, whose first minute is the food and the egg, not the hill. |
@@ -1256,6 +1256,8 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Bots.Feints` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
 | `Depth.Demo.Bots.FeintsFirst` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
 | `Depth.Demo.Bots.FeintSeconds` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Then this share of them springs back for FeintSeconds and comes again with a blow; FeintsFirst in the player's first life. |
+| `Depth.Demo.Bots.StepsUp` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | An enemy at the player who is a little too far for his blow runs up to him, instead of creeping after him at the pace he circles at. |
+| `Depth.Demo.Bots.SecondWaits` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | In the player's first life: after one enemy's blow at him every other one holds his for this long, s. 0 = off. |
 | `Depth.Demo.Bots.StayWith` | 0 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | Seconds from the beginning of a fight with the player in which a friend beside him does not leave, unless he has less than StayLife of his life. 0 = off. |
 | `Depth.Demo.Bots.StayLife` | 0.15 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` |  |
 | `Depth.Demo.Bots.FirstBreath` | 45 | double | `Assets/_Game/Sim/Demo/DemoHooks.Bots.cs` | After his first knock-out the others come only this many seconds later. |
@@ -1302,7 +1304,7 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.SecondHalf.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | A side's kaiju that the other side knocks out stays down for most of what is left: then nobody has it. |
 | `Depth.Demo.SecondHalf.DownSeconds` | 105 | double | `Assets/_Game/Sim/Demo/DemoHooks.SecondHalf.cs` | For this long, instead of KaijuConfig.KoSeconds. |
 | `Depth.Demo.QuickPicks.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | Each further pick without letting go of the button is faster; a hit, or a load handed in, starts from the beginning. For every class and both sides the same, and for the computer fighters too. |
-| `Depth.Demo.QuickPicks.Faster` | 0.82 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
-| `Depth.Demo.QuickPicks.Least` | 0.2 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five seconds. |
+| `Depth.Demo.QuickPicks.Faster` | 0.82 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five and a half seconds, and from the sixth on he has time to let go at the number he wants. |
+| `Depth.Demo.QuickPicks.Least` | 0.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.QuickPicks.cs` | The next pick takes this share of the time of the one before, down to Least of the class's own time: a Farmer's ten take five and a half seconds, and from the sixth on he has time to let go at the number he wants. |
 | `Depth.Demo.FairClasses.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | A side is two Warriors, a Farmer, a Miner and a Healer. Who picks the Builder or Demolitions takes the place of a Warrior, and his side fights with one Warrior against two. |
 | `Depth.Demo.FairClasses.MakesRoom` | Miner | ClassId | `Assets/_Game/Sim/Demo/DemoHooks.FairClasses.cs` | The class that makes room, if the side has one. |
