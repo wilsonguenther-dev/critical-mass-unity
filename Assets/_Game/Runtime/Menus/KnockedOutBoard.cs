@@ -91,6 +91,7 @@ namespace CriticalMass.Runtime.Menus
         readonly RectTransform _pad;
         bool _padShown;
         int _secondsShown = -1, _chosen = -1;
+        Text _hillLine;   // hill-watch (KnockedOutBoard.Hill.cs): made the first time the hill has words
 
         public IReadOnlyList<ClassTile> Tiles => _tiles;
         public string WhoText => _who.text;
@@ -315,6 +316,7 @@ namespace CriticalMass.Runtime.Menus
                 HudText.Set(_unit, KnockedOutWords.Unit(s));
             }
             HudText.Set(_watching, watching);
+            KnockedOutHillLine.Show(ref _hillLine, _watching);   // hill-watch: the hill's line (nothing with the switch off)
             Vector2 at = _home + new Vector2(panel ? -PanelShift : 0f, 0f);
             if (_root.anchoredPosition != at) _root.anchoredPosition = at;
             if (_padShown != Pad) Device();

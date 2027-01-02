@@ -3,6 +3,7 @@ using CriticalMass.Runtime.Demo;
 using CriticalMass.Runtime.Flow;
 using CriticalMass.Runtime.Game;
 using CriticalMass.Runtime.Hud;
+using CriticalMass.Runtime.View.Effects;
 using CriticalMass.Runtime.View.Mechanics;
 using CriticalMass.Sim.Core;
 using CriticalMass.Sim.Grid;
@@ -140,6 +141,9 @@ namespace CriticalMass.Runtime.View.Demo
         int _epoch, _lastTick;
         double _x, _z;
         bool _fresh;
+        // hill-watch (HillWatch, off by default): one wait's way to the hill, the wait's length (sim s) and when the view left the fighter (s)
+        readonly HillPlan _plan = new HillPlan();
+        double _wait, _since, _leftAt;
 
         /// <summary>The player of w is waiting to come back (pure).</summary>
         public static bool Waiting(World w, int me) =>
@@ -163,6 +167,10 @@ namespace CriticalMass.Runtime.View.Demo
                 DepthNames.Bind(w);
                 Line = _target.Line(w);
                 GroundView.KeepHigh = true;
+                _plan.Reset();   // hill-watch: every wait starts on the one who got you
+                HillWatch.Clear();
+                _wait = w.Actors[LocalSeat.Actor].RespawnIn;
+                _since = 0;
             }
             _target.Step(w, _driver.Alpha);
             if (_target.Held) Line = string.Empty;   // they are gone: nobody to name
@@ -171,14 +179,40 @@ namespace CriticalMass.Runtime.View.Demo
             _fresh = false;
             _x += (x - _x) * near;
             _z += (z - _z) * near;
+            if (HillWatch.On) HillLook(w);   // hill-watch: after the first seconds, the hill (off: nothing here changes)
+            else if (_plan.Decided) { _plan.Reset(); HillWatch.Clear(); }
             At = SimSpace.ToWorld(_x, 0, _z);
             _camera.Watch(_x, _z);
+        }
+
+        /// <summary>hill-watch: from FighterSeconds into the wait the picture goes to the hill and rests there, and the board gets the hill's line.
+        /// The time is the wait's own (sim seconds between ticks, as the wall sees them), so a pause stops it with the match.</summary>
+        void HillLook(World w)
+        {
+            Actor me = w.Actors[LocalSeat.Actor];
+            double simHz = w.Config.SimHz > 0 ? w.Config.SimHz : 30;
+            double since = MatchSpeed.ToReal(_wait - me.RespawnIn - (1 - _driver.Alpha) / simHz);
+            if (since > _since) _since = since;
+            if (!_plan.Decided)
+            {
+                if (_since < HillWatch.FighterSeconds) return;
+                WatchView.Steady(w.Map, w.Map.Hill.X, w.Map.Hill.Z, _camera.UpX, _camera.UpZ, out double hx, out double hz);
+                double matchLeft = DemoHooks.FreePlay(w) ? double.PositiveInfinity : MatchSpeed.ToReal(w.Config.MatchSeconds - w.Match.Time);
+                _plan.Decide(_x, _z, hx, hz, FeelGate.ReduceMotion, MatchSpeed.ToReal(me.RespawnIn), matchLeft);
+                _leftAt = _since;
+                if (_plan.Leaves && _plan.Cut) _camera.CutHome();   // a cut to the watched point (reduced motion, or a far hill)
+            }
+            if (HillWatch.PhaseAt(true, _plan.Leaves, HillWatch.FighterSeconds + _since - _leftAt, _plan.Seconds) == HillPhase.Fighter) return;
+            _plan.Point(_since - _leftAt, out _x, out _z);
+            Line = string.Empty;   // the fighter is no longer in the picture
+            HillWatch.Read(w, me.Team);
         }
 
         void End()
         {
             On = false;
             Line = string.Empty;
+            HillWatch.Clear();
             GroundView.KeepHigh = false;
             if (_camera != null) _camera.EndWatch();
         }
