@@ -220,6 +220,10 @@ namespace CriticalMass.Runtime.View.WallDamage
             }
         }
 
+        /// <summary>This share of a top stone at each side does not count as lying under something: the hill's walls run slantwise, and the glowing slab of the next
+        /// stone reached into the corner of this one's box.</summary>
+        const float Rim = 0.2f;
+
         /// <summary>A stone of the top course (it reaches the top) with nothing lying over it (a glowing slab, cloth, a plank) but moss, which grows on nearly every stone of the map: the biggest
         /// seen from above, the seed choosing between near equals. -1 when there is none.</summary>
         static int TopStone(Vector3[] v, int[] t, Color32[] c, bool[] stone, int[] of, Vector3[] a, Vector3[] b, bool[] laid, int count, int skip, Vector3 hi, float high, int seed)
@@ -233,12 +237,13 @@ namespace CriticalMass.Runtime.View.WallDamage
                 Vector3 size = b[k] - a[k];
                 float score = size.x * size.z * (0.8f + 0.2f * DamageLook.Hash01(seed + 23 + k));
                 if (score <= most) continue;
+                float ix = size.x * Rim, iz = size.z * Rim;
                 bool covered = false;
                 for (int q = 0; q + 2 < t.Length && !covered; q += 3)
                 {
                     if (stone[q / 3] || of[t[q]] == k || Moss(c[t[q]])) continue;
                     Vector3 p0 = v[t[q]], p1 = v[t[q + 1]], p2 = v[t[q + 2]], lo = Vector3.Min(p0, Vector3.Min(p1, p2)), up = Vector3.Max(p0, Vector3.Max(p1, p2));
-                    covered = up.y >= b[k].y - 0.02f && lo.x < b[k].x && up.x > a[k].x && lo.z < b[k].z && up.z > a[k].z;
+                    covered = up.y >= b[k].y - 0.02f && lo.x < b[k].x - ix && up.x > a[k].x + ix && lo.z < b[k].z - iz && up.z > a[k].z + iz;
                 }
                 if (covered) continue;
                 most = score;

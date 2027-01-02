@@ -151,6 +151,20 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void ASlabOnTheNextStoneDoesNotKeepThisOneStill()
+        {
+            Model m = OpenWall();
+            m.Box(new Vector3(-0.08f, 2.1f, -0.4f), new Vector3(0.59f, 2.2f, 0.4f), Glow);   // lies on the right one, touches the left one's edge
+            Vector3[] was = m.V.ToArray();
+            for (int seed = 0; seed < 8; seed++)
+            {
+                Vector3[] v = m.V.ToArray();
+                WeakSign.Make(v, m.T, m.C.ToArray(), seed, WeakSign.FootRoom);
+                Assert.AreEqual(4, Enumerable.Range(4 * 36, 3 * 36).Where(i => v[i] != was[i]).Select(i => i / 36).Distinct().Single(), "the free one, seed " + seed);
+            }
+        }
+
+        [Test]
         public void TheHairlineIsNoDamage()
         {
             foreach (float size in new[] { 0.9f, 1.4f, 2f, 3.5f, 5f })
