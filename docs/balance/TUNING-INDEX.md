@@ -1322,6 +1322,12 @@ Regenerate: `tools/balance/balance-report.sh tuning-index (or the balance-report
 | `Depth.Demo.Edge.FallSeconds` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | The fall itself, before the wait begins (real s). |
 | `Depth.Demo.Edge.Inland` | 2 | int | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | Who leapt with no enemy at him comes back beside the spot, on ground with no sky within this many cells. |
 | `Depth.Demo.Edge.SlamThrow` | 1 | double | `Assets/_Game/Sim/Demo/DemoHooks.Edge.cs` | How far a stomp throws whoever it throws over the rim, times its plain push. 1 = only whom the plain push carries over. |
+| `Depth.Demo.Stomp.LateEyes` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` | A computer fighter notices the warning of a stomp only after a person's time, a new one for every stomp, instead of in the same tick. |
+| `Depth.Demo.Stomp.EyesFrom` | 0.4 | double | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` | That time lies between these two (real s). |
+| `Depth.Demo.Stomp.EyesTo` | 0.6 | double | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` |  |
+| `Depth.Demo.Stomp.JumpShare` | 0.5 | double | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` | ... and, still in the ring at the end, it gets its jump over the blow right in this share of the stomps. 1 = always, as ever. |
+| `Depth.Demo.Stomp.AtCrowd` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` | The kaiju puts its foot down where most enemies stand, no farther than Reach from itself, instead of always under itself. |
+| `Depth.Demo.Stomp.Reach` | 3 | double | `Assets/_Game/Sim/Demo/DemoHooks.Stomp.cs` |  |
 | `Depth.Demo.BigBang.On` | false | bool | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | The thrown TNT has its own share at the edge and its own fuse. Both sides the same; her plate, every other blast and what she does to herself are not touched. |
 | `Depth.Demo.BigBang.EdgeShare` | 0.7 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | What is left of a TNT's damage at its edge, instead of PhysicsConfig.BlastEdgeDamageShare. |
 | `Depth.Demo.BigBang.FuseTicks` | 33 | double | `Assets/_Game/Sim/Demo/DemoHooks.BigBang.cs` | From the throw to the blast, in ticks of 1/30 s, instead of DemolitionsTntConfig.FuseTicks (45). It flies for 12 of them, so the red ring is seen for 0.7 s after it has landed: no shorter. |

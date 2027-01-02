@@ -205,7 +205,7 @@ namespace CriticalMass.Sim.Bots
             Kaiju k = w.Kaiju;
             bool hatched = k.State != KaijuState.Egg;
             // (1) slam telegraph
-            if (hatched && k.TelegraphIn > 0)
+            if (hatched && k.TelegraphIn > 0 && !DemoHooks.StompUnseen(w, id))   // demo-hook
             {
                 int left = (int)System.Math.Ceiling(k.TelegraphIn * cfg.SimHz - 1e-6);
                 double r = cfg.Kaiju.SlamRadius + myR;

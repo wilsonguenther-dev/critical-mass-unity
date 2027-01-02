@@ -14,7 +14,7 @@ namespace CriticalMass.Sim.Core
         }
 
         /// <summary>Hostile, living, unprotected actors within `r` of (x, z).</summary>
-        private static int CountHostilesWithin(World w, double x, double z, double r, bool seen = false)
+        internal static int CountHostilesWithin(World w, double x, double z, double r, bool seen = false)
         {
             int n = w.ActorCount;
             double r2 = r * r;
@@ -733,20 +733,20 @@ namespace CriticalMass.Sim.Core
                 if (nav.RetargetIn <= 0) nav.RetargetIn = KaijuRetargetSeconds;
             }
 
-            if (k.SlamCd <= 0 && CountHostilesWithin(w, k.X, k.Z, KaijuTypes.SlamRadius(w), seen) >= 2)
+            if (k.SlamCd <= 0 && DemoHooks.StompPlace(w, KaijuTypes.SlamRadius(w), seen, out double footX, out double footZ) >= 2)   // demo-hook
             {
-                k.TelegraphX = k.X;
-                k.TelegraphZ = k.Z;
+                k.TelegraphX = footX;
+                k.TelegraphZ = footZ;
                 if (Phys.On(w, true))
                 {
                     // DG-85 / OD-7: at least KaijuSlamMinRealSeconds on screen at the match pace (48 ticks at pace 2).
                     k.TelegraphIn = w.Dur.SlamTelegraph / cfg.SimHz;
-                    World.PushEvent(w, SimEventType.KaijuTelegraph, -1, -1, k.X, k.Z, KaijuTypes.SlamRadius(w), null, DamageCause.None, KaijuTypes.SlamRadius(w), 0, 0, 0, 0, w.Dur.SlamTelegraph, 0);
+                    World.PushEvent(w, SimEventType.KaijuTelegraph, -1, -1, footX, footZ, KaijuTypes.SlamRadius(w), null, DamageCause.None, KaijuTypes.SlamRadius(w), 0, 0, 0, 0, w.Dur.SlamTelegraph, 0);
                 }
                 else
                 {
                     k.TelegraphIn = kc.SlamTelegraphSeconds;
-                    World.PushEvent(w, SimEventType.KaijuTelegraph, -1, -1, k.X, k.Z, KaijuTypes.SlamRadius(w));
+                    World.PushEvent(w, SimEventType.KaijuTelegraph, -1, -1, footX, footZ, KaijuTypes.SlamRadius(w));
                 }
                 return;
             }
