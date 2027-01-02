@@ -156,7 +156,7 @@ namespace CriticalMass.Runtime.Game
                 }
             }
             if (crowd) yield return CrowdStop();
-            if (knot) yield return ClearKnotStop();
+            if (knot) { _part = "clear-knot"; _scenes = 0; yield return ClearKnotStop(); PartDone("clear-knot"); }
         }
 
         /// <summary>This build has nothing to show here yet: one quiet line, neither reached nor missed.</summary>

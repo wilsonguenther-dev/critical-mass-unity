@@ -118,6 +118,36 @@ namespace CriticalMass.Runtime.Tests.Demo
         }
 
         [Test]
+        public void AFriendBehindAnEnemyIsFurtherAlongTheLineFromTheLens()
+        {
+            // the lens at the origin looking along +z; the enemy 5 u ahead
+            Assert.IsTrue(TourChecks.Behind(0, 0, 0, 5, 0, 5.95, 0.5, 2), "right behind him");
+            Assert.IsTrue(TourChecks.Behind(0, 0, 0, 5, 0.3, 6.2, 0.5, 2), "a little aside is still behind");
+            Assert.IsFalse(TourChecks.Behind(0, 0, 0, 5, 0, 4.05, 0.5, 2), "before him: the friend hides the enemy");
+            Assert.IsFalse(TourChecks.Behind(0, 0, 0, 5, 1.2, 5.9, 0.5, 2), "beside him: both are seen whole");
+            Assert.IsFalse(TourChecks.Behind(0, 0, 0, 5, 0, 9, 0.5, 2), "far beyond him is not a knot");
+            Assert.IsFalse(TourChecks.Behind(0, 0, 0, 0, 0, 1, 0.5, 2), "a lens on top of the enemy sees no line");
+            Assert.IsTrue(TourChecks.Behind(-3, -4, 0, 0, 0.6, 0.8, 0.3, 2), "along any heading");
+        }
+
+        [Test]
+        public void APointIsInThePictureOnlyBeforeTheLensAndInsideTheFrame()
+        {
+            Assert.IsTrue(TourChecks.InView(0.5, 0.5, 10));
+            Assert.IsTrue(TourChecks.InView(0, 1, 0.1), "the very edge counts");
+            Assert.IsFalse(TourChecks.InView(0.5, 0.5, -3), "behind the lens");
+            Assert.IsFalse(TourChecks.InView(1.2, 0.5, 10), "off to the right");
+            Assert.IsFalse(TourChecks.InView(0.5, -0.1, 10), "below the frame");
+        }
+
+        [Test]
+        public void TheFiveNewPartsHaveTheirPostconditions()
+        {
+            foreach ((string part, int scenes) in new[] { ("clear-knot", 6), ("in-reach", 4), ("his-hill-rule", 2), ("kaiju-close", 6), ("hatch-moment", 4) })
+                Assert.AreEqual(scenes, TourChecks.Scenes[part], part);
+        }
+
+        [Test]
         public void TheSummaryNamesTheFailedParts()
         {
             Assert.AreEqual("[CM.Tour] parts failed: 0", TourChecks.Summary(new List<string>()));

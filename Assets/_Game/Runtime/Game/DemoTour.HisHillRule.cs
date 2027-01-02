@@ -83,6 +83,11 @@ namespace CriticalMass.Runtime.Game
             yield return Hold(4);
             int had = Score(side);
             yield return Hold(3);
+            bool rule = KaijuHillRule.On, blocks = Blocks(), holds = World.Match.HillState == (side == TeamId.Azure ? HillState.Azure : HillState.Crimson);
+            int came = Score(side) - had;
+            HillSays.Read(World, out HillState _, out int says);
+            Scene(blocks && holds && (!rule || came == 0) && (!rule || says == (int)side),
+                $"{name}: {Why()}, the hill is {World.Match.HillState}, {came} points came, the screen says {says} stops it, rule {(rule ? "on" : "off")}");
             yield return Shoot(name + "-above", Blocks, Why());
             yield return Shoot(name + "-no-points", () => !KaijuHillRule.On || Score(side) == had, $"{Score(side) - had} points came");
             GroundView.ViewOverride = CameraView.ThirdPerson;

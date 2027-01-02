@@ -80,9 +80,11 @@ namespace CriticalMass.Runtime.Game
                     yield return Until(() => World.Match.Hatched || at - World.Match.Time <= left, MomentBefore + 2);
                     yield return Shoot($"{name}-{left:0}-before", () => !World.Match.Hatched, "it hatched early");
                 }
+                bool notYet = !World.Match.Hatched;
                 yield return Until(() => World.Match.Hatched, 4);
                 double from = World.Match.Time;
                 bool hatched = World.Match.Hatched;
+                Scene(notYet && hatched, $"{name}: {(notYet ? "it did not hatch within 4 s of the last picture before" : "it had hatched before the last picture before")}");
                 foreach (double since in new[] { 0.1, 0.5, 1.0, 1.9, 2.9, 4.3, 7.3, 7.9, 8.1, 8.6, 9.2, 10.3, 12.0 })
                 {
                     yield return Until(() => LookAlong(World.Match.Time - from >= since), 8);
