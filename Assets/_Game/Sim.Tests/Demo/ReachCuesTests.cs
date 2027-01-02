@@ -41,6 +41,22 @@ namespace CriticalMass.Sim.Tests.Demo
             Aim();
         }
 
+        /// <summary>Nobody asked for a second (the HUD was away): the one he had then is not marked from memory.</summary>
+        [Test]
+        public void AfterAPauseNobodyIsMarkedFromMemory()
+        {
+            Meet(ClassId.Warrior, ClassId.Warrior, 1.2, 0, 0, 0);
+            var sign = new ReachSign();
+            for (int t = 0; t < 10; t++) { _w.Tick++; sign.Step(_w, 0, 0); }
+            Assert.AreEqual(_foe, sign.Foe);
+            _w.Actors[0].SwingPending = true;
+            _w.Tick++;
+            Assert.AreEqual(_foe, sign.Step(_w, 0, 0), "through his own swing it stays");
+            _w.X[_foe] += 30;
+            _w.Tick += (int)_w.Config.SimHz;
+            Assert.AreEqual(-1, sign.Step(_w, 0, 0));
+        }
+
         void Open(out double ox, out double oz)
         {
             for (int z = 8; z < _w.Map.Height - 8; z++)

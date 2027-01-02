@@ -346,7 +346,7 @@ namespace CriticalMass.Runtime.Hud
             if (s.HillOpensIn > 0 && s.HasPlayer && !s.OffHill) return HillOpens.In(s.HillOpensIn);   // he is there before it counts
             if (farmer && bulb && FarmerFeeds(s) && (step == GuideStep.Follow || (step == GuideStep.Stand && s.OffHill))) return ToTheBulb(s);
             bool feed = step == GuideStep.Gather || step == GuideStep.Feed || step == GuideStep.Bush;
-            if (farmer && food && s.InAFight && s.OffHill && FarmerFeeds(s) && (feed || step == GuideStep.None || step == GuideStep.Follow || step == GuideStep.Stand)) return string.Empty;
+            if (farmer && food && s.InAFight && s.OffHill && (FarmerFeeds(s) || s.AtBulb) && (feed || step == GuideStep.None || step == GuideStep.Follow || step == GuideStep.Stand)) return string.Empty;
             bool stand = step == GuideStep.Stand || step == GuideStep.Scores;
             if (step == GuideStep.Follow || (stand && (s.OffHill || s.BesideHill || Theirs(s) || (step == GuideStep.Stand && !FirstMinutes.On)))) return TheHill(s);
             if (step == GuideStep.Bush && bulb) return DemoGuide.Line(step, s.Kaiju, s.Team);

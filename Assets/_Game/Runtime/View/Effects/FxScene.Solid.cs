@@ -79,12 +79,13 @@ namespace CriticalMass.Runtime.View.Effects
             byte mat = wood ? (byte)1 : low || block ? (byte)4 : (byte)0;   // the Builder's stones are pale
 
             int n = (hurt ? own ? 6 : 4 : own ? 4 : 2) / (calm ? 2 : 1);
-            if (crystal) n = 0;
+            bool rock = !hurt && cell == Cell.Wall;   // nothing ever breaks it: hard sparks, and no stones that say it gives
+            if (crystal || rock) n = 0;
             if (block && hurt && e.Extra <= 0) { BlockDown(ref e, t, top, mat, seed); return; }
             for (int k = 0; k < n; k++) AddPiece(t, face, 0.12f, seed, (uint)k, mat, hurt ? 0.55f : 0.45f, hurt ? 0.4f : 0.3f, back * 1.6f, own ? GritSeconds : 1.6);
-            int sparks = own ? 5 : 3;
-            for (int k = 0; k < sparks; k++) AddSpark(t, face, -e.DirX, -e.DirZ, seed, (uint)(k + 10), wood ? (byte)7 : crystal || hurt ? (byte)1 : (k & 1) == 0 ? (byte)2 : (byte)7);
-            AddPuff(t, face, seed, 34, hurt ? 0.38f : 0.3f, wood ? DustWood : DustMid, 1);
+            int sparks = rock && own && !calm ? 9 : own ? 5 : 3;
+            for (int k = 0; k < sparks; k++) AddSpark(t, face, -e.DirX, -e.DirZ, seed, (uint)(k + 10), wood ? (byte)7 : crystal || hurt ? (byte)1 : rock || (k & 1) == 0 ? (byte)2 : (byte)7);
+            if (!rock) AddPuff(t, face, seed, 34, hurt ? 0.38f : 0.3f, wood ? DustWood : DustMid, 1);
             if (hurt && own) AddBurst(t, face, 0.6f, 0, seed, Vector3.down, S(0.16));
             if (e.B == SolidAhead.Tree) Rustle(CellIndex(e.X, e.Z), t, seed);
 

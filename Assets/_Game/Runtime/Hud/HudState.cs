@@ -51,6 +51,8 @@ namespace CriticalMass.Runtime.Hud
         public const double FoeNear = 8, FoeGone = 10, FightSeconds = 2;
         internal bool LowHealth, FoeBeside;
         internal double FoeAt = double.NegativeInfinity;
+        /// <summary>The match FoeAt is a time of.</summary>
+        internal World FoeIn;
         /// <summary>No bulb on the map has anything left to pick up.</summary>
         public bool NoBulb;
         /// <summary>He has not done the goal of his class yet, and it can be done now (DemoGuide.GoalOpen; the screen sets it).</summary>
@@ -121,7 +123,7 @@ namespace CriticalMass.Runtime.Hud
             ScoreAzure = o.ScoreAzure; ScoreCrimson = o.ScoreCrimson; OnHillAzure = o.OnHillAzure; OnHillCrimson = o.OnHillCrimson;
             CountedAzure = o.CountedAzure; CountedCrimson = o.CountedCrimson; HillCap = o.HillCap; Autopiloted = o.Autopiloted;
             Hill = o.Hill; HillShareAzure = o.HillShareAzure; KaijuBlocksHill = o.KaijuBlocksHill;
-            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HasFed = o.HasFed; HasFilled = o.HasFilled; EggSafe = o.EggSafe; HillSlips = o.HillSlips; HillOpensIn = o.HillOpensIn;
+            OffHill = o.OffHill; BesideHill = o.BesideHill; OnPad = o.OnPad; Still = o.Still; Wins = o.Wins; KaijuNear = o.KaijuNear; WildOnHill = o.WildOnHill; AtEgg = o.AtEgg; AtBulb = o.AtBulb; Loose = o.Loose; InAFight = o.InAFight; LowHealth = o.LowHealth; FoeBeside = o.FoeBeside; FoeAt = o.FoeAt; FoeIn = o.FoeIn; NoBulb = o.NoBulb; GoalOpen = o.GoalOpen; HasFed = o.HasFed; HasFilled = o.HasFilled; EggSafe = o.EggSafe; HillSlips = o.HillSlips; HillOpensIn = o.HillOpensIn;
             Kaiju = o.Kaiju; Hatched = o.Hatched; UntilHatch = o.UntilHatch; KaijuDownFor = o.KaijuDownFor; KaijuMeter01 = o.KaijuMeter01;
             Instability01 = o.Instability01; BerserkLocked = o.BerserkLocked; AllegianceAzure = o.AllegianceAzure; AllegianceCrimson = o.AllegianceCrimson;
             HasPlayer = o.HasPlayer; Team = o.Team; Cls = o.Cls; Alive = o.Alive; Hp = o.Hp; MaxHp = o.MaxHp;
@@ -229,7 +231,7 @@ namespace CriticalMass.Runtime.Hud
             s.AtBulb = DemoAsks.AtHand(w, me) == HandJob.PickUpBiomass;
             s.Loose = w.Actors[me].CarryAmount > 0 ? DemoHooks.LooseLoad.None : DemoHooks.Loose(w, me);
             s.OffHill = !s.NoHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.OffHill ? 0 : HudState.HillSlack));
-            s.BesideHill = !s.NoHill && !s.OffHill && !Within(w.X[me] - hx, w.Z[me] - hz, r + (s.BesideHill ? 0 : 0.6));
+            s.BesideHill = !s.NoHill && !s.OffHill && !CriticalMass.Sim.Core.Hill.Inside(w, me);   // no slack: on the rim the line said "you are on the hill" under "nobody is on the hill"
             s.OnPad = HillLead.OnPad(w, me);
             Fight(w, me, s);
             bool foe = k.State == KaijuState.Berserk || k.State == (w.Actors[me].Team == TeamId.Azure ? KaijuState.Crimson : KaijuState.Azure);
@@ -241,7 +243,15 @@ namespace CriticalMass.Runtime.Hud
         {
             Actor a = w.Actors[me];
             s.LowHealth = HurtEdge.LowState(s.LowHealth, a.MaxHp > 0 ? (float)(a.Hp / a.MaxHp) : 0f, a.Alive);
-            double r = s.FoeBeside ? HudState.FoeGone : HudState.FoeNear, now = w.Match.Time;
+            double now = w.Match.Time;
+            if (w != s.FoeIn || now < s.FoeAt || !a.Alive)   // another match, or he is out: who stood beside him there is no fight where he comes back
+            {
+                s.FoeIn = w;
+                s.FoeBeside = false;
+                s.FoeAt = double.NegativeInfinity;
+                if (!a.Alive) { s.InAFight = false; return; }
+            }
+            double r = s.FoeBeside ? HudState.FoeGone : HudState.FoeNear;
             s.FoeBeside = false;
             for (int i = 0; i < w.ActorCount && !s.FoeBeside; i++)
                 s.FoeBeside = w.Actors[i].Alive && w.Actors[i].Team != a.Team && Within(w.X[i] - w.X[me], w.Z[i] - w.Z[me], r) && MapRules.Visible(w, i, me);

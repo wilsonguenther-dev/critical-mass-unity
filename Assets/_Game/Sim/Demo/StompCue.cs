@@ -15,6 +15,9 @@ namespace CriticalMass.Sim.Core
         /// <summary>A person presses so long after the words come, in real seconds.</summary>
         public const double Quick = 0.1, Slow = 0.4;
 
+        /// <summary>The stomp that "jump now" was said for: the match, the fighter and the tick in which it lands. Nobody asks between two stomps, so nothing may have to be cleared.</summary>
+        World _w;
+        int _id = -1, _lands = -1, _seen;
         bool _said;
 
         /// <summary>One look, as often as wanted. Ask only for somebody whom this stomp can hit.</summary>
@@ -22,7 +25,9 @@ namespace CriticalMass.Sim.Core
         {
             int blow = TicksToBlow(w);
             Actor a = w.Actors[id];
-            if (blow <= 0 || !a.Alive) { _said = false; return StompCall.None; }
+            if (blow <= 0 || !a.Alive) { _lands = -1; return StompCall.None; }
+            if (w != _w || id != _id || w.Tick + blow != _lands || w.Tick < _seen) { _w = w; _id = id; _lands = w.Tick + blow; _said = false; }
+            _seen = w.Tick;
             if (a.AirLen - a.AirTick > blow) return StompCall.None;   // he has jumped, and is still up when it lands
             if (a.AirLen > 0 || a.StandUp > 0 || a.HitStunTicks > 0 || Dodge.Active(w, id)) return StompCall.GetReady;
             int air = Flight(w, id);

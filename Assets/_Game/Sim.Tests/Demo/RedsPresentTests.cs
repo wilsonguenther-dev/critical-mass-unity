@@ -261,8 +261,9 @@ namespace CriticalMass.Sim.Tests.Demo
             return (longest[n / 2], over / (double)n);
         }
 
-        /// <summary>Thirty whole matches in three parts, for the slow machines; every part has to hold by itself.</summary>
-        [Test]
+        /// <summary>Thirty whole matches in three parts, for the slow machines; every part has to hold by itself.
+        /// Each takes about 105 s, and twice that on the slowest machine, so the usual 180 s are not enough.</summary>
+        [Test, Timeout(600000)]
         public void ThePlayerIsNotAloneForLong([Values(0, 10, 20)] int from)
         {
             (double longest, double over) before = Alone(BotMix.BalancedBefore, from, 10), now = Alone(BotMix.Balanced, from, 10);

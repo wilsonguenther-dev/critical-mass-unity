@@ -178,7 +178,14 @@ namespace CriticalMass.Runtime.Tests.Demo
                 Assert.AreEqual(goal, DemoHudWords.Line(GuideStep.None, s), c.ToString());
                 Assert.AreEqual(DemoAsks.OfClass(c), DemoHudWords.AskOf(DemoHudWords.Line(GuideStep.None, s), c), c + ": the mark is for what the line says");
                 s.GoalOpen = false;
+                if (c == ClassId.Farmer)   // his job is the egg, round after round: done means that he has fed it, and then it wants more until it is safe
+                {
+                    s.HasFed = true;
+                    Assert.AreEqual(DemoGuide.FetchMore, DemoHudWords.Line(GuideStep.None, s), "Farmer, done: the next round");
+                    s.EggSafe = true;
+                }
                 Assert.AreEqual(DemoHudWords.GoToTheHill, DemoHudWords.Line(GuideStep.None, s), c + ", done");
+                s.HasFed = s.EggSafe = false;
                 Assert.AreEqual(DemoAsk.None, DemoHudWords.AskOf(DemoHudWords.GoToTheHill, c));
                 s.GoalOpen = true;
                 s.Carry = CarryKind.Biomass; s.CarryAmount = 3;
